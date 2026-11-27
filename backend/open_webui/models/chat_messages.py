@@ -301,12 +301,13 @@ class ChatMessageTable:
     @classmethod
     def _message_to_dict(cls, message: ChatMessage | Row) -> dict:
         """Convert a row to the chat.history.messages shape, keeping only the fields it has set."""
+        get = message._mapping.__getitem__ if isinstance(message, Row) else message.__getattribute__
         message_dict = {
-            'id': message.id.removeprefix(f'{message.chat_id}-'),
+            'id': get('id').removeprefix(f'{get("chat_id")}-'),
             **{
-                cls.DB_TO_JSON_KEY_MAP.get(column.key, column.key): getattr(message, column.key)
+                cls.DB_TO_JSON_KEY_MAP.get(column.key, column.key): value
                 for column in ChatMessage.__table__.columns
-                if column.key not in cls.EXCLUDED_COLUMNS and getattr(message, column.key) is not None
+                if column.key not in cls.EXCLUDED_COLUMNS and (value := get(column.key)) is not None
             },
         }
         if message_dict.get('role') == '':
