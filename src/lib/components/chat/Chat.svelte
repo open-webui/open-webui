@@ -1700,6 +1700,7 @@
 	};
 
 	let joinedChatId = '';
+	let freshChatId = '';
 	let liveParticipants: { id: string; name: string }[] = [];
 	const clearPresence = () => (liveParticipants = []);
 	let chatRefresh: { id: string; promise: Promise<void> } | null = null;
@@ -1836,13 +1837,26 @@
 			socket.emit('events:chat', { chat_id: joinedChatId, data: { type: 'leave' } });
 		joinedChatId = next;
 		const connectionId = socket?.id;
-		if (next && socket)
+		if (next && socket) {
+			freshChatId = '';
 			socket.emit('events:chat', { chat_id: next, data: { type: 'join' } }, (accepted: boolean) => {
 				if (!socket.connected || socket.id !== connectionId || $chatId !== next) return;
 				if (!accepted) clearPresence();
+				const fresh = freshChatId === next;
+				freshChatId = '';
+				if (
+					accepted &&
+					fresh &&
+					!taskIds?.length &&
+					!Object.values(history.messages).some(
+						(message: any) => message.role === 'assistant' && message.done === false
+					)
+				)
+					return;
 				// A refused join can mean access was lost; the refresh then sends the reader home.
 				void refreshChat();
 			});
+		}
 	};
 	$: syncChatRoom($socket, $chatId, $temporaryChat);
 	let openEmbeddedChatId: string = '';
@@ -3581,6 +3595,7 @@
 				// nodes from failed regenerations (#24424, #24157, #20474)
 				sanitizeHistory(history);
 				cachedHistory = cached ? { ...history, messages: { ...history.messages } } : null;
+				freshChatId = cached ? '' : id;
 
 				chatTitle.set(chatContent.title);
 				branchPointMessageId =
