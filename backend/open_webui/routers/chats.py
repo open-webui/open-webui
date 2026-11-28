@@ -1500,7 +1500,7 @@ async def get_chat_view(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    if not await Chats.get_accessible_chat_by_id(id, user, db=db):
+    if not await Chats.has_chat_access(id, user, db=db):
         raise HTTPException(status_code=404, detail='Chat not found')
     return {'state': await ChatViewStates.get(user.id, id, db)}
 
@@ -1520,7 +1520,7 @@ async def update_chat_view(
     form: ChatViewStateForm = Depends(bounded_chat_view),
     db: AsyncSession = Depends(get_async_session),
 ):
-    if not await Chats.get_accessible_chat_by_id(id, user, db=db):
+    if not await Chats.has_chat_access(id, user, db=db):
         raise HTTPException(status_code=404, detail='Chat not found')
     return await ChatViewStates.upsert(user.id, id, form.state.model_dump(exclude_unset=True), db)
 
@@ -1652,7 +1652,7 @@ async def update_chat_params(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    if not await Chats.get_chat_by_id_and_user_id(id, user.id, db=db):
+    if not await Chats.is_chat_owner(id, user.id, db=db):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
