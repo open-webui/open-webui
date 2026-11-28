@@ -951,7 +951,10 @@ async def get_models(
             )
         except Exception as exc:
             log.debug('Agent discovery unavailable: %s', type(exc).__name__)
-    return {'data': models}
+    try:
+        return JSONResponse({'data': models})
+    except (TypeError, ValueError):
+        return {'data': models}
 
 
 @app.get('/api/models/base')
