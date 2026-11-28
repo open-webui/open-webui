@@ -3040,7 +3040,7 @@
 			if (message?.role !== 'user') {
 				const messageContent =
 					getOutputText(message?.output) || removeAllDetails(message?.content ?? '');
-				if (!messageContent.trim()) {
+				if (!messageContent.includes('```') && !messageContent.includes('<')) {
 					return;
 				}
 
