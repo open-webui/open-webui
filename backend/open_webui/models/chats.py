@@ -1882,6 +1882,8 @@ class ChatTable:
         self,
         id: str,
         db: AsyncSession | None = None,
+        *,
+        history: bool = True,
     ) -> ChatModel | None:
         """Fetch a chat by PK, auto-sanitizing null bytes on read."""
         try:
@@ -1889,6 +1891,8 @@ class ChatTable:
                 chat_item = await session.get(Chat, id)
                 if chat_item is None:
                     return None
+                if not history:
+                    return ChatModel.model_validate(chat_item)
 
                 model = await self._with_history(chat_item, db=session)
                 model.chat = self._clean_null_bytes(model.chat)
