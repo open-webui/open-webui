@@ -1510,7 +1510,7 @@ def add_file_context(messages: list) -> list:
 
         content = message.get('content', '')
         if isinstance(content, list):
-            message['content'] = [{'type': 'text', 'text': file_context}] + content
+            message['content'] = content + [{'type': 'text', 'text': file_context}]
         else:
             message['content'] = file_context + content
 
