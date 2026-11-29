@@ -144,8 +144,13 @@
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}
+	title={$i18n.t('Delete user?')}
 	on:confirm={() => withListFocus(listElement, selectedUser.id, deleteUserHandler, searchInput)}
-/>
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')} <span class="  font-normal">{selectedUser?.name}</span>.
+	</div>
+</ConfirmDialog>
 
 <AddUserModal
 	bind:show={showAddUserModal}

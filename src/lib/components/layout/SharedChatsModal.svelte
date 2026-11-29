@@ -125,6 +125,7 @@
 
 <UnshareAllConfirmDialog
 	bind:show={showUnshareAllConfirmDialog}
+	title={$i18n.t('Unshare All')}
 	message={$i18n.t(
 		'Are you sure you want to unshare all shared chats? This will remove all share links.'
 	)}

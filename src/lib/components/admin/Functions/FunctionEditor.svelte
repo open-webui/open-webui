@@ -734,6 +734,7 @@ class Pipe:
 
 <ConfirmDialog
 	bind:show={showConfirm}
+	title={$i18n.t('Save function?')}
 	on:confirm={() => {
 		submitHandler();
 	}}

@@ -520,8 +520,16 @@
 {#if loaded && models !== null && total !== null}
 	<ModelDeleteConfirmDialog
 		bind:show={showModelDeleteConfirm}
+		title={$i18n.t('Delete model?')}
 		on:confirm={() => withListFocus(listElement, selectedModel, deleteModelHandler)}
-	/>
+	>
+		<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+			{$i18n.t('This will delete')}
+			<span class="  font-normal"
+				>{selectedModel ? resolveLocalizedModelName(selectedModel, $i18n.language) : ''}</span
+			>.
+		</div>
+	</ModelDeleteConfirmDialog>
 
 	<input
 		id="models-import-input"

@@ -771,6 +771,7 @@
 
 	<ConfirmDialog
 		bind:show={showConfirm}
+		title={$i18n.t('Import Tools')}
 		on:confirm={() => {
 			const reader = new FileReader();
 			reader.onload = async (event) => {

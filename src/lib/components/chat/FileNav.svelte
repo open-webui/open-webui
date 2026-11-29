@@ -2386,6 +2386,7 @@
 
 <ConfirmDialog
 	bind:show={showDeleteConfirm}
+	title={$i18n.t('Delete')}
 	on:confirm={() => {
 		if (deleteTarget) {
 			if (deleteTarget.path === '__bulk__') {

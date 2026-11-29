@@ -526,6 +526,7 @@
 
 <ResetUploadDirConfirmDialog
 	bind:show={showResetUploadDirConfirm}
+	title={$i18n.t('settings.admin.documents.resetUploadDirectory.label')}
 	on:confirm={async () => {
 		const res = await deleteAllFiles(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
@@ -540,6 +541,7 @@
 
 <ResetVectorDBConfirmDialog
 	bind:show={showResetConfirm}
+	title={$i18n.t('settings.admin.documents.resetVectorStorageKnowledge.label')}
 	on:confirm={() => {
 		const res = resetVectorDB(localStorage.token).catch((error) => {
 			toast.error(`${error}`);

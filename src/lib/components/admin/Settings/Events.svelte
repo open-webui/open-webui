@@ -687,12 +687,17 @@
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}
-	message={$i18n.t('Are you sure you want to delete this webhook? This action cannot be undone.')}
+	title={$i18n.t('Delete webhook?')}
 	confirmLabel={$i18n.t('Delete')}
 	on:confirm={() => {
 		deleteWebhook();
 	}}
-/>
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')}
+		<span class="  font-normal">{editing?.name || editing?.url || ''}</span>.
+	</div>
+</ConfirmDialog>
 
 <div class="mt-5">
 	<div class="mb-2 text-xs text-base-400 dark:text-base-600">

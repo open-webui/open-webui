@@ -1055,6 +1055,7 @@
 </Modal>
 <ConfirmDialog
 	bind:show={showDelete}
+	title={$i18n.t('Delete {{name}}?', { name: name || url })}
 	message={managed
 		? $i18n.t('Remove this machine? This also uninstalls Open Terminal from it.')
 		: $i18n.t('Delete this connection?')}
@@ -1063,6 +1064,7 @@
 />
 <ConfirmDialog
 	bind:show={showForceDelete}
+	title={$i18n.t('Delete {{name}}?', { name: name || url })}
 	message={$i18n.t(
 		"Couldn't reach the machine to uninstall Open Terminal. Remove it from Open WebUI anyway?"
 	)}

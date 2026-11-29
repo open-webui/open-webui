@@ -94,7 +94,18 @@
 	}
 </script>
 
-<ConfirmDialog bind:show={showDeleteConfirmDialog} on:confirm={deleteHandler} />
+<ConfirmDialog
+	bind:show={showDeleteConfirmDialog}
+	title={$i18n.t('Delete webhook?')}
+	on:confirm={deleteHandler}
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')}
+		<span class="  font-normal"
+			>{webhooks.find((webhook) => webhook.id === selectedWebhookId)?.name}</span
+		>.
+	</div>
+</ConfirmDialog>
 
 {#if channel}
 	<Modal ariaLabel={$i18n.t('Webhooks')} size="sm" bind:show>

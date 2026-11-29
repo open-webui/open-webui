@@ -893,6 +893,7 @@
 <FilesOverlay show={dragged} />
 <SyncConfirmDialog
 	bind:show={showSyncConfirmModal}
+	title={$i18n.t('Sync directory')}
 	message={$i18n.t(
 		'{{count}} files selected. Only new and modified files will be uploaded. Deleted files will be removed. The folder structure will be mirrored. Continue?',
 		{ count: pendingSyncFiles?.length ?? 0 }

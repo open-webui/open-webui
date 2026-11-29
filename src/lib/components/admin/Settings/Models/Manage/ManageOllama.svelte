@@ -530,10 +530,15 @@
 
 <ModelDeleteConfirmDialog
 	bind:show={showModelDeleteConfirm}
+	title={$i18n.t('Delete model?')}
 	on:confirm={() => {
 		deleteModelHandler();
 	}}
-/>
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')} <span class="  font-normal">{deleteModelTag}</span>.
+	</div>
+</ModelDeleteConfirmDialog>
 
 {#if !loading}
 	<div class=" flex flex-col w-full">

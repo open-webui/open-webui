@@ -223,11 +223,16 @@
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}
+	title={$i18n.t('Delete router model?')}
 	on:confirm={() => {
 		dispatch('delete', model);
 		show = false;
 	}}
-/>
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')} <span class="  font-normal">{name}</span>.
+	</div>
+</ConfirmDialog>
 
 <AccessControlModal bind:show={showAccessControlModal} bind:accessGrants accessRoles={['read']} />
 

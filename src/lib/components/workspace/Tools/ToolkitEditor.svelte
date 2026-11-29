@@ -605,6 +605,7 @@ class Tools:
 
 <ConfirmDialog
 	bind:show={showConfirm}
+	title={$i18n.t('Save tool?')}
 	on:confirm={() => {
 		submitHandler();
 	}}

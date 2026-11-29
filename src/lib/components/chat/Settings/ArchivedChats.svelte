@@ -195,13 +195,22 @@
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}
+	title={$i18n.t('Delete chat?')}
 	on:confirm={() => {
 		if (selectedChatId) withListFocus(chatListElement, selectedChatId, deleteHandler, searchInput);
 	}}
-/>
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')}
+		<span class="  font-normal"
+			>{(chatList ?? []).find((chat) => chat.id === selectedChatId)?.title}</span
+		>.
+	</div>
+</ConfirmDialog>
 
 <ConfirmDialog
 	bind:show={showUnarchiveAllConfirmDialog}
+	title={$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
 	message={$i18n.t('Are you sure you want to unarchive all archived chats?')}
 	confirmLabel={$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
 	on:confirm={() => {

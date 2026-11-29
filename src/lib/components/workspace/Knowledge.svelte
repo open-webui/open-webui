@@ -322,8 +322,13 @@
 {#if loaded && items !== null && total !== null}
 	<DeleteConfirmDialog
 		bind:show={showDeleteConfirm}
+		title={$i18n.t('Delete knowledge base?')}
 		on:confirm={() => selectedItem && withListFocus(listElement, selectedItem, deleteHandler)}
-	/>
+	>
+		<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+			{$i18n.t('This will delete')} <span class="  font-normal">{selectedItem?.name}</span>.
+		</div>
+	</DeleteConfirmDialog>
 
 	<Modal bind:show={showCreateModal} size="md" ariaLabel={$i18n.t('Create a knowledge base')}>
 		<KnowledgeEditor

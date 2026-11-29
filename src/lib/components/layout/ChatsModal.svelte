@@ -91,13 +91,21 @@
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}
+	title={$i18n.t('Delete chat?')}
 	on:confirm={() => {
 		if (selectedChatId) {
 			deleteHandler(selectedChatId);
 			selectedChatId = null;
 		}
 	}}
-/>
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3 [overflow-wrap:anywhere]">
+		{$i18n.t('This will delete')}
+		<span class="  font-normal"
+			>{(chatList ?? []).find((chat) => chat.id === selectedChatId)?.title}</span
+		>.
+	</div>
+</ConfirmDialog>
 
 <Modal ariaLabel={title} size="lg" bind:show>
 	<div>
