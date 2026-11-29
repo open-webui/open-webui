@@ -150,8 +150,13 @@ async def load_function_from_url(request: Request, form_data: LoadUrlForm, user=
 # Sync Functions
 
 
+class SyncFunctionForm(FunctionWithValvesModel):
+    updated_at: int | None = None
+    created_at: int | None = None
+
+
 class SyncFunctionsForm(BaseModel):
-    functions: list[FunctionWithValvesModel] = []
+    functions: list[SyncFunctionForm] = []
 
 
 @router.post('/sync', response_model=list[FunctionWithValvesModel])
