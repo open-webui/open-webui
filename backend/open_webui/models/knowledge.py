@@ -384,7 +384,7 @@ class KnowledgeTable:
 
             return KnowledgeListResponse(items=knowledge_bases, total=total)
         except Exception as e:
-            print(e)
+            log.exception(e)
             return KnowledgeListResponse(items=[], total=0)
 
     async def search_knowledge_files(
@@ -484,7 +484,7 @@ class KnowledgeTable:
                 return KnowledgeFileListResponse(items=items, total=total)
 
         except Exception as e:
-            print('search_knowledge_files error:', e)
+            log.exception(e)
             return KnowledgeFileListResponse(items=[], total=0)
 
     async def check_access_by_user_id(
@@ -676,7 +676,7 @@ class KnowledgeTable:
                     total=total,
                 )
         except Exception as e:
-            print(e)
+            log.exception(e)
             return KnowledgeFileListResponse(items=[], total=0)
 
     async def get_files_by_id(self, knowledge_id: str, db: Optional[AsyncSession] = None) -> list[FileModel]:
