@@ -540,8 +540,8 @@
 
 <ResetVectorDBConfirmDialog
 	bind:show={showResetConfirm}
-	on:confirm={() => {
-		const res = resetVectorDB(localStorage.token).catch((error) => {
+	on:confirm={async () => {
+		const res = await resetVectorDB(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
