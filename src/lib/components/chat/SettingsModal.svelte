@@ -6,7 +6,7 @@
 		type SettingsTab
 	} from '$lib/utils/settings-search';
 	import { browser } from '$app/environment';
-	import { getContext, tick } from 'svelte';
+	import { getContext, setContext, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
 	import { config, mobile, settings, user, visibleControls } from '$lib/stores';
@@ -385,9 +385,16 @@
 	$: filteredPersonalSettings = filteredSettings.filter((id) => !isAdminTab(id));
 	$: filteredAdminSettings = filteredSettings.filter(isAdminTab);
 
+	const beforeLeave = new Set<() => boolean | Promise<boolean>>();
+	setContext('settingsBeforeLeave', beforeLeave);
+	const leave = async (action: () => void) => {
+		for (const check of beforeLeave) if (!(await check())) return;
+		action();
+	};
+
 	const selectTab = (id: string) => {
-		if (!availableSettings.some((tab) => tab.id === id)) return;
-		selectedTab = id;
+		if (!availableSettings.some((tab) => tab.id === id) || id === selectedTab) return;
+		void leave(() => (selectedTab = id));
 	};
 
 	const toggleSearch = async () => {
@@ -481,6 +488,7 @@
 	className="h-[calc(100dvh-1.5rem)] sm:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] flex flex-col md:flex-row bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
 	ariaLabel={$i18n.t('Settings')}
 	bind:show={modalShow}
+	onRequestClose={() => leave(() => (modalShow = false))}
 >
 	<nav
 		id="settings-tabs-container"
@@ -490,9 +498,7 @@
 			<button
 				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-500 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
 				type="button"
-				on:click={() => {
-					show = false;
-				}}
+				on:click={() => leave(() => (show = false))}
 			>
 				<ChevronLeft className="size-3" strokeWidth="2" />
 				<span>{$i18n.t('Back')}</span>

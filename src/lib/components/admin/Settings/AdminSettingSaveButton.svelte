@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, onDestroy } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
 
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
@@ -17,6 +18,8 @@
 
 	let saveButton: HTMLButtonElement;
 	let showConfirm: boolean = false;
+	let showDiscard: boolean = false;
+	let resolveLeave: ((leave: boolean) => void) | null = null;
 
 	// numbers typed into text fields and cleared fields compare equal to what was loaded
 	const serialize = (value: any) =>
@@ -27,6 +30,21 @@
 				(key) => serialize(savedConfig[key]) !== serialize(settings?.[key])
 			)
 		: [];
+
+	const beforeLeave = getContext<Set<() => boolean | Promise<boolean>> | undefined>(
+		'settingsBeforeLeave'
+	);
+	const confirmLeave = () =>
+		changedKeys.length === 0 ||
+		new Promise<boolean>((resolve) => {
+			resolveLeave = resolve;
+			showDiscard = true;
+		});
+	beforeLeave?.add(confirmLeave);
+	onDestroy(() => beforeLeave?.delete(confirmLeave));
+	beforeNavigate(({ cancel, willUnload }) => {
+		if (willUnload && changedKeys.length > 0) cancel();
+	});
 
 	const formatValue = (value: any) => {
 		if (value === null || value === undefined || value === '') {
@@ -86,14 +104,7 @@
 	{/if}
 {/snippet}
 
-<ConfirmDialog
-	bind:show={showConfirm}
-	title={$i18n.t('Unsaved changes')}
-	confirmLabel={$i18n.t('Save')}
-	onConfirm={() => {
-		saveButton.form!.requestSubmit();
-	}}
->
+{#snippet changeList()}
 	<div class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
 		{#each changedKeys as key (key)}
 			<div class="flex flex-col gap-1">
@@ -119,4 +130,25 @@
 			</div>
 		{/each}
 	</div>
+{/snippet}
+
+<ConfirmDialog
+	bind:show={showConfirm}
+	title={$i18n.t('Unsaved changes')}
+	confirmLabel={$i18n.t('Save')}
+	onConfirm={() => {
+		saveButton.form!.requestSubmit();
+	}}
+>
+	{@render changeList()}
+</ConfirmDialog>
+
+<ConfirmDialog
+	bind:show={showDiscard}
+	title={$i18n.t('Discard unsaved changes?')}
+	message={$i18n.t('Your unsaved changes will be lost.')}
+	onConfirm={() => resolveLeave?.(true)}
+	on:cancel={() => resolveLeave?.(false)}
+>
+	{@render changeList()}
 </ConfirmDialog>
