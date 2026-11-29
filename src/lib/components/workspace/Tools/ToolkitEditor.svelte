@@ -136,7 +136,7 @@
 
 	let codeEditor: CodeEditor;
 	let boilerplate = `import os
-import requests
+import aiohttp
 from datetime import datetime
 from pydantic import BaseModel, Field
 
@@ -146,7 +146,7 @@ class Tools:
 
     # Add your custom tools using pure Python code here, make sure to add type hints and descriptions
 	
-    def get_user_name_and_email_and_id(self, __user__: dict = {}) -> str:
+    async def get_user_name_and_email_and_id(self, __user__: dict = {}) -> str:
         """
         Get the user name, Email and ID from the user object.
         """
@@ -169,7 +169,7 @@ class Tools:
 
         return result
 
-    def get_current_time(self) -> str:
+    async def get_current_time(self) -> str:
         """
         Get the current time in a more human-readable format.
         """
@@ -182,7 +182,7 @@ class Tools:
 
         return f"Current Date and Time = {current_date}, {current_time}"
 
-    def calculator(
+    async def calculator(
         self,
         equation: str = Field(
             ..., description="The mathematical equation to calculate."
@@ -201,7 +201,7 @@ class Tools:
             print(e)
             return "Invalid equation"
 
-    def get_current_weather(
+    async def get_current_weather(
         self,
         city: str = Field(
             "New York, NY", description="Get the current weather for a given city."
@@ -225,9 +225,10 @@ class Tools:
         }
 
         try:
-            response = requests.get(base_url, params=params)
-            response.raise_for_status()  # Raise HTTPError for bad responses (4xx and 5xx)
-            data = response.json()
+            async with aiohttp.ClientSession() as session:
+                async with session.get(base_url, params=params) as response:
+                    response.raise_for_status()  # Raise ClientResponseError for bad responses (4xx and 5xx)
+                    data = await response.json()
 
             if data.get("cod") != 200:
                 return f"Error fetching weather data: {data.get('message')}"
@@ -238,7 +239,7 @@ class Tools:
             wind_speed = data["wind"]["speed"]
 
             return f"Weather in {city}: {temperature}°C"
-        except requests.RequestException as e:
+        except aiohttp.ClientError as e:
             return f"Error fetching weather data: {str(e)}"
 `;
 
