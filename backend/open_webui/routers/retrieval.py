@@ -2737,7 +2737,7 @@ async def process_web_search(request: Request, form_data: SearchForm, user=Depen
                 if hasattr(result, 'snippet') and result.snippet is not None
             ]
         else:
-            loader = get_web_loader(urls, config)
+            loader = await asyncio.to_thread(get_web_loader, urls, config)
             docs = await loader.aload()
 
         urls = [
