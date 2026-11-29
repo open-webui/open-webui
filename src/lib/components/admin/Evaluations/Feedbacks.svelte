@@ -53,7 +53,7 @@
 			direction = direction === 'asc' ? 'desc' : 'asc';
 		} else {
 			orderBy = key;
-			direction = 'asc';
+			direction = key === 'updated_at' ? 'desc' : 'asc';
 		}
 	};
 
