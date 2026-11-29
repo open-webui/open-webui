@@ -4451,7 +4451,7 @@
 		compacting = true;
 		const model = atSelectedModel?.id ?? selectedModels.find((modelId) => modelId);
 		const compactChatId = $chatId;
-		const toastId = toast.loading($i18n.t('Compacting context...'));
+		const toastId = toast.loading($i18n.t('Compacting context...'), { duration: Infinity });
 
 		try {
 			const result = await compactChatById(localStorage.token, compactChatId, model);
@@ -4464,9 +4464,9 @@
 							: result?.reason === 'disabled'
 								? $i18n.t('Context compaction is disabled')
 								: $i18n.t('Nothing to compact');
-				toast.message(skippedReason, { id: toastId });
+				toast.message(skippedReason, { id: toastId, duration: 4000 });
 			} else {
-				toast.success($i18n.t('Context compacted'), { id: toastId });
+				toast.success($i18n.t('Context compacted'), { id: toastId, duration: 4000 });
 			}
 			if ($chatId !== compactChatId) return;
 
@@ -4474,7 +4474,8 @@
 			await loadChat();
 		} catch (error) {
 			toast.error(String(error?.detail ?? error?.message ?? $i18n.t('Context compaction failed')), {
-				id: toastId
+				id: toastId,
+				duration: 4000
 			});
 		} finally {
 			compacting = false;
@@ -4542,7 +4543,7 @@
 			return;
 		}
 
-		const toastId = toast.loading($i18n.t('Forking chat...'));
+		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 
 		try {
 			const result = await forkChatById(
@@ -4559,12 +4560,12 @@
 					await onSelectEmbeddedChat?.(result.id);
 					await refreshChatList(localStorage.token, { refreshPinned: true });
 				}
-				toast.success($i18n.t('Chat forked'), { id: toastId });
+				toast.success($i18n.t('Chat forked'), { id: toastId, duration: 4000 });
 			} else {
-				toast.error($i18n.t('Failed to fork chat'), { id: toastId });
+				toast.error($i18n.t('Failed to fork chat'), { id: toastId, duration: 4000 });
 			}
 		} catch (error) {
-			toast.error(`${error}`, { id: toastId });
+			toast.error(`${error}`, { id: toastId, duration: 4000 });
 		} finally {
 			messageInput?.focus({ preventScroll: true });
 		}
