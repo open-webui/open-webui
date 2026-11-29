@@ -203,15 +203,19 @@ async def _verify_knowledge_file_access(
     knowledge_items: list | None,
     user,
     db: AsyncSession,
+    previous: list | None = None,
 ) -> None:
-    """Raise 403 if any knowledge item references a file the caller cannot read."""
+    """Raise 403 if any newly added knowledge item references a file the caller cannot read."""
     if not knowledge_items or user.role == 'admin':
         return
+    previous_file_ids = {
+        item.get('id') for item in previous or [] if isinstance(item, dict) and item.get('type') == 'file'
+    }
     for item in knowledge_items:
         if not isinstance(item, dict) or item.get('type') != 'file':
             continue
         file_id = item.get('id')
-        if not file_id:
+        if not file_id or file_id in previous_file_ids:
             continue
         if not await has_access_to_file(file_id, 'read', user, db=db):
             log.warning(
@@ -575,6 +579,7 @@ async def import_models(
                             (model_data.get('meta') or {}).get('knowledge'),
                             user,
                             db,
+                            existing_models[model_id].meta.knowledge if model_id in existing_models else None,
                         )
                     except HTTPException:
                         log.warning(
@@ -889,7 +894,7 @@ async def delete_model_history_entry(
     return True
 
 
-async def _verify_version_dependencies(request, form, user, db):
+async def _verify_version_dependencies(request, form, user, db, previous: list | None = None):
     from open_webui.models.functions import Functions
     from open_webui.models.knowledge import Knowledges
     from open_webui.models.notes import Notes
@@ -914,10 +919,15 @@ async def _verify_version_dependencies(request, form, user, db):
         available = await get_all_models(request, user=user)
         if not any(model['id'] == form.base_model_id for model in available):
             raise HTTPException(400, 'The base model is unavailable.')
+    previous_file_ids = {
+        item.get('id') for item in previous or [] if isinstance(item, dict) and item.get('type') == 'file'
+    }
     for item in form.meta.knowledge or []:
         if not isinstance(item, dict) or not item.get('id') or item.get('legacy'):
             continue
         if item.get('type') == 'file':
+            if item['id'] in previous_file_ids:
+                continue
             file = await Files.get_file_by_id(item['id'], db=db)
             if not file or not (user.role == 'admin' or await has_access_to_file(file.id, 'read', user, db=db)):
                 raise HTTPException(400, 'A referenced knowledge file is missing or inaccessible.')
@@ -964,7 +974,7 @@ async def set_model_version(
     if user.role != 'admin' and model.base_model_id and not form.base_model_id:
         raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _check_model_controls(form, model, user, request)
-    await _verify_version_dependencies(request, form, user, db)
+    await _verify_version_dependencies(request, form, user, db, model.meta.knowledge)
     await _verify_images(form.meta, user, db)
     await _verify_voice_avatar(form.meta.voice_avatar, user, db)
     result = await Models.update_model_by_id(id, form, db=db, user_id=user.id, production_version_id=entry.id)
@@ -1177,6 +1187,7 @@ async def update_model_by_id(
         getattr(form_data.meta, 'knowledge', None) if form_data.meta else None,
         user,
         db,
+        model.meta.knowledge,
     )
 
     if 'base_model_id' not in form_data.model_fields_set:

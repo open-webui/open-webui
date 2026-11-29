@@ -43,6 +43,7 @@ from open_webui.env import (
 )
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
+from open_webui.models.files import Files
 from open_webui.models.groups import Groups
 from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel
@@ -114,6 +115,7 @@ from open_webui.tools.builtin import (
 )
 from open_webui.tools.visualizations import DEFAULT_VISUALIZATION_PROMPT_TEMPLATE
 from open_webui.utils.access_control import has_access, has_connection_access, has_permission
+from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.headers import (
     bearer_auth_header,
@@ -628,7 +630,7 @@ def is_file_context_enabled(model: dict, metadata: dict) -> bool:
     )
 
 
-def get_attached_knowledge(model: dict, metadata: dict) -> list[dict]:
+async def get_attached_knowledge(model: dict, metadata: dict, user: UserModel) -> list[dict]:
     model_meta = model.get('info', {}).get('meta', {})
     knowledge = []
     seen = set()
@@ -662,6 +664,19 @@ def get_attached_knowledge(model: dict, metadata: dict) -> list[dict]:
                 }
             )
             seen.add(key)
+
+    if user.role != 'admin':
+        file_owner_ids = await Files.get_owner_ids_by_file_ids(
+            [item['id'] for item in knowledge if item['type'] == 'file' and item['source'] == 'model']
+        )
+        knowledge = [
+            item
+            for item in knowledge
+            if item['type'] != 'file'
+            or item['source'] != 'model'
+            or file_owner_ids.get(item['id']) == model.get('info', {}).get('user_id')
+            or await has_access_to_file(item['id'], 'read', user)
+        ]
 
     return knowledge
 
@@ -791,7 +806,7 @@ async def get_builtin_tools(
     # Knowledge base tools - conditional injection based on model knowledge
     # If model has attached knowledge (any type), only provide query_knowledge_files
     # Otherwise, provide all KB browsing tools
-    model_knowledge = get_attached_knowledge(model, metadata)
+    model_knowledge = await get_attached_knowledge(model, metadata, UserModel(**user))
     if is_builtin_tool_enabled('knowledge'):
         from open_webui.env import ENABLE_KB_EXEC
 
