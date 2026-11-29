@@ -5185,6 +5185,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 raw_obj = JSONCodec.loads(data)
                                 raw_error = raw_obj.get('error') if isinstance(raw_obj, dict) else None
                                 if raw_error:
+                                    finish_reason = 'failed'
                                     if save_to_chat:
                                         try:
                                             await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -5302,6 +5303,7 @@ async def streaming_chat_response_handler(response, ctx):
                                             response_metadata['usage'] = usage
 
                                         if response_metadata.get('error'):
+                                            finish_reason = 'failed'
                                             log.error(
                                                 'Provider returned error (streaming): %s', response_metadata['error']
                                             )
@@ -5354,6 +5356,7 @@ async def streaming_chat_response_handler(response, ctx):
                                     if not choices:
                                         error = data.get('error', {})
                                         if error:
+                                            finish_reason = 'failed'
                                             log.error('Provider returned error (streaming): %s', error)
                                             if save_to_chat:
                                                 try:
@@ -6359,6 +6362,9 @@ async def streaming_chat_response_handler(response, ctx):
                         return
 
                     await emit_output()
+                    # The provider error is already shown.
+                    if finish_reason == 'failed':
+                        break
                     if final_answer_requested:
                         await emit_message_error(round_error or 'The provider requested tools after tool use stopped.')
                         break
