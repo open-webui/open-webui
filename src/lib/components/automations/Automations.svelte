@@ -10,6 +10,7 @@
 	import relativeTime from 'dayjs/plugin/relativeTime';
 	import { toast } from 'svelte-sonner';
 	import { closePageTabs } from '$lib/stores/chatViewStates';
+	import { refreshFolderChatLists } from '$lib/stores/chatList';
 
 	import { WEBUI_NAME, user, config, channels, folders, mobile, showSidebar } from '$lib/stores';
 	import { getFolders } from '$lib/apis/folders';
@@ -166,6 +167,7 @@
 		});
 		if (res) {
 			automations = (automations ?? []).map((a) => (a.id === res.id ? res : a));
+			if (res.folder_id) void refreshFolderChatLists(res.folder_id);
 		}
 	};
 
@@ -184,6 +186,8 @@
 
 		try {
 			await Promise.all(targets.map((a) => toggleAutomationById(localStorage.token, a.id)));
+			for (const id of new Set(targets.map((a) => a.folder_id)))
+				if (id) void refreshFolderChatLists(id);
 			if (statusFilter !== 'all') page = 1;
 			await getAutomationList();
 		} catch (err) {
@@ -225,6 +229,7 @@
 		});
 		if (res) {
 			closePageTabs(`/automations/${automation.id}`);
+			if (automation.folder_id) void refreshFolderChatLists(automation.folder_id);
 			toast.success($i18n.t(`Deleted {{name}}`, { name: automation.name }));
 		}
 

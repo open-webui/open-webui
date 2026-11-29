@@ -1060,7 +1060,8 @@
 
 	onMount(() => {
 		const unregister = registerFolderRefreshHandler((id) => {
-			if (id == null || id === folder?.id) return Promise.all([load(), loadNotes()]);
+			if (id == null || id === folder?.id)
+				return Promise.all([load(), loadNotes(), loadAutomations()]);
 		});
 		const connection = $socket;
 		const events = (event: {

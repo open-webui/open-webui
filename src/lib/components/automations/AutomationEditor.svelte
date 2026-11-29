@@ -30,6 +30,7 @@
 	import { getMachines, type MachineServer } from '$lib/apis/machines';
 	import { getFolders } from '$lib/apis/folders';
 	import { getChannels } from '$lib/apis/channels';
+	import { refreshFolderChatLists } from '$lib/stores/chatList';
 
 	import {
 		getAutomationById,
@@ -233,7 +234,9 @@
 				meta: automation.meta ?? undefined,
 				is_active
 			};
+			const previousFolderId = automation.folder_id;
 			await updateAutomationById(localStorage.token, automation.id, form);
+			for (const id of [previousFolderId, form.folder_id]) if (id) void refreshFolderChatLists(id);
 			await editSavedHandler();
 			await resetFields(automation);
 			toast.success($i18n.t('Automation updated'));
@@ -352,6 +355,7 @@
 		if (res) {
 			is_active = res.is_active;
 			automation = res;
+			if (res.folder_id) void refreshFolderChatLists(res.folder_id);
 		} else {
 			is_active = previousState;
 		}
@@ -417,6 +421,7 @@
 			return null;
 		});
 		if (res) {
+			if (automation.folder_id) void refreshFolderChatLists(automation.folder_id);
 			toast.success($i18n.t(`Deleted {{name}}`, { name: automation.name }));
 			goto('/automations');
 		}
