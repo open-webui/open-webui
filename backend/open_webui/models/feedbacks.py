@@ -254,6 +254,8 @@ class FeedbackTable:
             else:
                 stmt = stmt.order_by(Feedback.created_at.desc())
 
+            stmt = stmt.order_by(Feedback.id)
+
             # Count before pagination without wrapping the ordered item query.
             count_result = await db.execute(count_stmt)
             total = count_result.scalar() or 0
@@ -435,7 +437,7 @@ class FeedbackTable:
                 select(Feedback, User)
                 .join(User, Feedback.user_id == User.id)
                 .filter(Feedback.user_id == user_id)
-                .order_by(Feedback.updated_at.desc())
+                .order_by(Feedback.updated_at.desc(), Feedback.id)
             )
 
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))

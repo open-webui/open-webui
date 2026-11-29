@@ -529,6 +529,8 @@ class UsersTable:
             if order_by == 'created_at':
                 stmt = stmt.order_by(User.created_at.asc() if direction == 'asc' else User.created_at.desc())
 
+            stmt = stmt.order_by(User.id)
+
             count_result = await session.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
 
@@ -678,6 +680,8 @@ class UsersTable:
                     stmt = stmt.order_by(User.role.desc())
             elif not filter:
                 stmt = stmt.order_by(User.created_at.desc())
+
+            stmt = stmt.order_by(User.id)
 
             # Count BEFORE pagination
             count_result = await session.execute(select(func.count()).select_from(stmt.subquery()))

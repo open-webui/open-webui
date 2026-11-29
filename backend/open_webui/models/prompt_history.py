@@ -81,7 +81,7 @@ class PromptHistoryTable:
             result = await db.execute(
                 select(PromptHistory)
                 .filter(PromptHistory.prompt_id == prompt_id)
-                .order_by(PromptHistory.created_at.desc())
+                .order_by(PromptHistory.created_at.desc(), PromptHistory.id.desc())
                 .offset(offset)
                 .limit(limit)
             )
