@@ -457,7 +457,8 @@
 						await createNewPrompt(localStorage.token, {
 							command: prompt.command,
 							name: prompt.name,
-							content: prompt.content
+							content: prompt.content,
+							tags: prompt.tags
 						}).catch((error) => {
 							toast.error(typeof error === 'string' ? error : JSON.stringify(error));
 							return null;
