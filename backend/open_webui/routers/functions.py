@@ -425,6 +425,19 @@ async def delete_function_by_id(
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    function = await Functions.get_function_by_id(id, db=db)
+    if function:
+        lifecycle_event = build_event(
+            request,
+            EVENTS.FUNCTION_DELETE_STARTED,
+            actor=user,
+            subject_id=function.id,
+            subject_type='function',
+            data={'type': function.type, 'name': function.name},
+        )
+        await dispatch_event_functions(request, lifecycle_event)
+        schedule_webhook_dispatch(request.app, lifecycle_event)
+
     result = await Functions.delete_function_by_id(id, db=db)
 
     if result:

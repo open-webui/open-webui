@@ -553,6 +553,11 @@ class EventDefinitions(BaseModel):
         description='A function is about to be disabled.',
         message='Function disable started',
     )
+    FUNCTION_DELETE_STARTED: EventDefinition = EventDefinition(
+        name='function.delete_started',
+        description='A function is about to be deleted.',
+        message='Function delete started',
+    )
     FUNCTION_VALVES_UPDATED: EventDefinition = EventDefinition(
         name='function.valves_updated', description='Function valves were updated.', message='Function valves updated'
     )
