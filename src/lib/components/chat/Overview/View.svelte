@@ -47,15 +47,40 @@
 		custom: CustomNode
 	};
 
+	let pendingDraw = 0;
+	let lastCurrentId: string | null = null;
+
+	const handleHistoryChange = (currentId: string | null) => {
+		const currentIdChanged = currentId !== lastCurrentId;
+		lastCurrentId = currentId;
+
+		if (currentIdChanged) {
+			cancelAnimationFrame(pendingDraw);
+			pendingDraw = 0;
+			drawFlow(layoutDirection);
+			return;
+		}
+
+		// A click that left the current message unchanged must not steer the next re-centre.
+		selectedMessageId = null;
+		if (!pendingDraw) {
+			pendingDraw = requestAnimationFrame(() => {
+				pendingDraw = 0;
+				drawFlow(layoutDirection);
+			});
+		}
+	};
+
 	$: if (history) {
-		drawFlow(layoutDirection);
+		handleHistoryChange(history.currentId);
 	}
 
-	$: if (history && history.currentId && !pinned) {
+	$: if (lastCurrentId && !pinned) {
 		focusNode();
 	}
 
 	const focusNode = async () => {
+		await tick();
 		if (selectedMessageId === null) {
 			await fitView({ nodes: [{ id: history.currentId }] });
 		} else {
@@ -168,6 +193,7 @@
 
 		return () => {
 			console.log('Overview destroyed');
+			cancelAnimationFrame(pendingDraw);
 			stopNodesInitialized();
 			stopWidth();
 			stopHeight();
