@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { getContext, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { onTabLeave } from '$lib/utils/page';
 	import VersionDiff from '$lib/components/workspace/common/VersionDiff.svelte';
 	import FunctionHistory from './FunctionHistory.svelte';
 	import { getFunctionHistoryDiff } from '$lib/apis/functions';
@@ -111,6 +112,11 @@
 	let savedDraft = draftSnapshot(id, name, meta, content);
 	$: draft = draftSnapshot(id, name, meta, _content);
 	$: changed = draft !== savedDraft;
+	$: dirty = changed || !!commitMessage;
+	onTabLeave(() => !dirty || loading || window.confirm($i18n.t('Discard unsaved changes?')));
+	beforeNavigate(({ cancel }) => {
+		if (dirty && !loading && !window.confirm($i18n.t('Discard unsaved changes?'))) cancel();
+	});
 
 	$: _content = content;
 
@@ -480,7 +486,7 @@ class Pipe:
 						bind:selected
 						bind:selecting
 						bind:promoting
-						dirty={changed || !!commitMessage}
+						{dirty}
 						disabled={loading}
 						onProduction={productionHandler}
 					/>
