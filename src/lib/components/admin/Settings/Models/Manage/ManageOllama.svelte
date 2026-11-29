@@ -73,6 +73,7 @@
 
 	const updateModelsHandler = async () => {
 		updateCancelled = false;
+		let updateFailed = false;
 		toast.info('Checking for model updates...');
 
 		for (const model of ollamaModels) {
@@ -86,6 +87,7 @@
 			const [res, controller] = await pullModel(localStorage.token, model.id, urlIdx).catch(
 				(error) => {
 					if (error.name !== 'AbortError') {
+						updateFailed = true;
 						toast.error(`${error}`);
 					}
 					return [null, null];
@@ -136,6 +138,8 @@
 					} catch (err) {
 						if (err.name !== 'AbortError') {
 							console.error(err);
+							updateFailed = true;
+							toast.error(`${model.id}: ${err}`);
 						}
 						break;
 					}
@@ -148,7 +152,7 @@
 
 		if (updateCancelled) {
 			toast.info('Model update cancelled');
-		} else {
+		} else if (!updateFailed) {
 			toast.success('All models are up to date');
 		}
 		updateModelId = null;
