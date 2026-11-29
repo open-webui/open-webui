@@ -1268,7 +1268,6 @@
 			if (content === null) {
 				fileItem.status = 'error';
 				fileItem.error = $i18n.t('Failed to extract content from the file.');
-				toast.error($i18n.t('Failed to extract content from the file.'));
 				files = files.filter((item) => item?.itemId !== tempItemId);
 				onUpdate({ file: fileItem });
 				return null;
