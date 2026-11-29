@@ -53,7 +53,8 @@ async def async_reset_config():
 
 class EndpointFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        return record.getMessage().find('/health') == -1
+        message = record.getMessage()
+        return '/health' not in message and '/ready' not in message
 
 
 logging.getLogger('uvicorn.access').addFilter(EndpointFilter())
