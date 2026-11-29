@@ -518,6 +518,7 @@ class ModelsTable:
                     stmt = stmt.filter(
                         or_(
                             Model.name.ilike(f'%{query_key}%'),
+                            Model.id.ilike(f'%{query_key}%'),
                             Model.base_model_id.ilike(f'%{query_key}%'),
                             User.name.ilike(f'%{query_key}%'),
                             User.email.ilike(f'%{query_key}%'),

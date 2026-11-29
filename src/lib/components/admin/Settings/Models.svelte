@@ -165,7 +165,12 @@
 
 		filteredModels = models
 			.filter((m) => !selectedTag || modelTags(m).includes(selectedTag))
-			.filter((m) => searchValue === '' || m.name.toLowerCase().includes(searchValue.toLowerCase()))
+			.filter(
+				(m) =>
+					searchValue === '' ||
+					m.name.toLowerCase().includes(searchValue.toLowerCase()) ||
+					m.id.toLowerCase().includes(searchValue.toLowerCase())
+			)
 			.filter((m) => {
 				if (viewOption === 'available') return availableModelIds.has(m.id) || isPresetModel(m);
 				if (viewOption === 'unavailable') return !availableModelIds.has(m.id) && !isPresetModel(m);
