@@ -3244,7 +3244,14 @@ async def readiness_check():
 @app.get('/health/db')
 async def check_db_health():
     """Verify database connectivity by issuing a lightweight ping."""
-    await async_db_ping()
+    try:
+        await async_db_ping()
+    except Exception as e:
+        log.warning('Health check DB ping failed: %r', e)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail='Database not ready',
+        )
     return {'status': True}
 
 
