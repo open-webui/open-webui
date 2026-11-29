@@ -38,6 +38,7 @@
 					bind:value={inputValue}
 					autocomplete="off"
 					on:keydown={(e) => {
+						if (e.isComposing || e.keyCode === 229) return;
 						if (e.key === 'Enter') {
 							onRegenerate(inputValue);
 							show = false;

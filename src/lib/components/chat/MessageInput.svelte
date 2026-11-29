@@ -2468,6 +2468,7 @@
 													}}
 													on:keydown={async (e) => {
 														e = e.detail.event;
+														if (e.isComposing || e.keyCode === 229) return;
 
 														const isCtrlPressed = e.ctrlKey || e.metaKey; // metaKey is for Cmd key on Mac
 														const suggestionsContainerElement =

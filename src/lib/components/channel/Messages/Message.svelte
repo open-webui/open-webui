@@ -633,6 +633,7 @@
 								bind:value={editedContent}
 								ariaLabel={$i18n.t('Message')}
 								onKeydown={(e) => {
+									if (e.isComposing || e.keyCode === 229) return;
 									if (e.key === 'Escape') {
 										cancelEditMessage();
 									}

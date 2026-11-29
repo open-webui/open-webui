@@ -130,6 +130,7 @@
 		positionPopup();
 	}}
 	on:keydown={(event) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			if (optionVoices.length === 0) return;
 			event.preventDefault();

@@ -901,6 +901,8 @@
 	const onKeyDown = (e) => {
 		if (
 			e.key === 'Escape' &&
+			!e.isComposing &&
+			e.keyCode !== 229 &&
 			!inboxOpened &&
 			$selectedChatIds.size > 0 &&
 			!showDeleteSelectedConfirm

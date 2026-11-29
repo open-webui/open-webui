@@ -330,6 +330,7 @@
 		}
 	}}
 	on:keydown={(event) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape') {
 			pinned = false;
 			hoveredId = null;

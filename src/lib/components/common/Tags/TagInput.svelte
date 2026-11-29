@@ -44,6 +44,7 @@
 			aria-label={$i18n.t('Add a tag')}
 			list="tagOptions"
 			on:keydown={(event) => {
+				if (event.isComposing || event.keyCode === 229) return;
 				if (event.key === 'Enter' || event.key === ' ') {
 					event.preventDefault();
 					addTagHandler();

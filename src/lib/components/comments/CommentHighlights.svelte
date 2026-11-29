@@ -305,6 +305,7 @@
 			hide();
 	};
 	const keydown = (event: KeyboardEvent) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if ($commentSelectionDraft) {
 			if (event.key === 'Escape' && !document.getElementById('suggestions-container')) {
 				event.stopPropagation();

@@ -652,6 +652,7 @@
 									? 'w-full flex-none text-center ring-1 ring-blue-500 rounded'
 									: ''}"
 								on:keydown={(e) => {
+									if (e.isComposing || e.keyCode === 229) return;
 									if (e.key === 'Enter') {
 										e.preventDefault();
 										submitRename();
