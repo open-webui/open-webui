@@ -170,7 +170,8 @@
 	const exportTableToCSVHandler = (token, tokenIdx = 0) => {
 		// Extract header row text, decode HTML entities, and escape for CSV.
 		const header = token.header.map(
-			(headerCell) => `"${decode(headerCell.text).replace(/"/g, '""')}"`
+			(headerCell) =>
+				`"${decode(headerCell.tokens.map((token) => token.text).join('')).replace(/"/g, '""')}"`
 		);
 
 		// Create an array for rows that will hold the mapped cell text.
