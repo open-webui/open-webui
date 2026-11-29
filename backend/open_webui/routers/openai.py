@@ -1117,6 +1117,8 @@ async def verify_connection(
             # ClientError covers all aiohttp requests issues
             log.exception(f'Client error: {str(e)}')
             raise HTTPException(status_code=500, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
+        except HTTPException:
+            raise
         except Exception as e:
             log.exception(f'Unexpected error: {e}')
             raise HTTPException(status_code=500, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
