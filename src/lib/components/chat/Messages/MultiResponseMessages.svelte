@@ -92,7 +92,7 @@
 		// Clamp messageIdx to ensure it's within valid range
 		groupedMessageIdsIdx[modelIdx] = Math.max(
 			0,
-			Math.min(messageIdx, groupedMessageIds[modelIdx].messageIds.length - 1)
+			Math.min(Math.round(messageIdx), groupedMessageIds[modelIdx].messageIds.length - 1)
 		);
 
 		// Get the messageId at the specified index
