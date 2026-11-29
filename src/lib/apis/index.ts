@@ -1268,7 +1268,7 @@ export const createEventWebhook = async (
 		})
 		.catch((err) => {
 			console.error(err);
-			error = err;
+			error = err?.detail ?? err;
 			return null;
 		});
 
@@ -1300,7 +1300,7 @@ export const updateEventWebhook = async (
 		})
 		.catch((err) => {
 			console.error(err);
-			error = err;
+			error = err?.detail ?? err;
 			return null;
 		});
 
