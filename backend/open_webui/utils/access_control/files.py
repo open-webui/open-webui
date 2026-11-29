@@ -59,7 +59,7 @@ async def has_access_to_file(
     - Knowledge bases (ownership or access grants)
     - Shared workspace models that attach the file directly
     - Channels the user is a member of
-    - Shared chats
+    - Shared chats where the file owner owns the chat or attached the file (read only)
     - Shared notes whose owner owns the attached file (read only)
 
     NOTE: This does NOT check direct file ownership — callers should check
@@ -103,7 +103,7 @@ async def has_access_to_file(
         return True
 
     # Check if the file is associated with any chats the user has access to
-    shared_chat_ids = await Chats.get_shared_chat_ids_by_file_id(file_id, db=db)
+    shared_chat_ids = await Chats.get_shared_chat_ids_by_file_id(file_id, owner_id=file.user_id, db=db)
     if access_type == 'read' and shared_chat_ids:
         accessible_ids = await AccessGrants.get_accessible_resource_ids(
             user_id=user.id,
