@@ -816,6 +816,11 @@ async def speech(request: Request, user=Depends(get_verified_user)):
             body
             + str(engine).encode('utf-8')
             + str(await Config.get('audio.tts.model')).encode('utf-8')
+            + str(await Config.get('audio.tts.openai.api_base_url')).encode('utf-8')
+            + str(await Config.get('audio.tts.openai.params')).encode('utf-8')
+            + str(await Config.get('audio.tts.azure.speech_output_format')).encode('utf-8')
+            + str(await Config.get('audio.tts.azure.speech_base_url')).encode('utf-8')
+            + str(await Config.get('audio.tts.mistral.api_base_url')).encode('utf-8')
             + (b':slim' if USE_SLIM else b'')
         ).hexdigest()
 
