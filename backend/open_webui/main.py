@@ -1121,6 +1121,17 @@ async def chat_completion(
     tasks = form_data.pop('background_tasks', None)
     normalize_machine_id(form_data)
 
+    # A present-but-null value isn't covered by get()'s default, and every downstream
+    # reader iterates messages, so normalize once at entry instead of re-checking at each reader.
+    if form_data.get('messages') is None:
+        if 'messages' in form_data:
+            log.warning(
+                'Chat request carried "messages": null (model=%s, user_id=%s); normalized to []',
+                model_id,
+                user.id,
+            )
+        form_data['messages'] = []
+
     from open_webui.utils.machines import (
         can_use_machine,
         get_folder_directory,
@@ -1699,7 +1710,7 @@ async def chat_completion(
     except HTTPException:
         raise
     except Exception as e:
-        log.warning(f'Error processing chat metadata: {e}')
+        log.exception('Error processing chat metadata')
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
@@ -1818,6 +1829,9 @@ async def chat_completion(
                 raise  # re-raise to ensure proper task cancellation handling
             except Exception as e:
                 error_detail = e.detail if isinstance(e, HTTPException) else str(e)
+                if not isinstance(e, (HTTPException, aiohttp.ClientPayloadError)):
+                    # The UI only sees the string; the traceback makes the report diagnosable.
+                    log.exception('Chat payload processing failed (chat_id=%s)', metadata.get('chat_id'))
                 if not (metadata.get('session_id') and metadata.get('chat_id')):
                     raise
                 if isinstance(e, aiohttp.ClientPayloadError):
