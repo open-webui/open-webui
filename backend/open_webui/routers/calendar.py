@@ -184,7 +184,7 @@ async def get_events(
     for event in events:
         event_dict = event.model_dump()
         if event_dict.get('rrule'):
-            instances = expand_recurring_event(event_dict, start_ns, end_ns, tz=user.timezone)
+            instances = await expand_recurring_event(event_dict, start_ns, end_ns, tz=user.timezone)
             for inst in instances:
                 expanded.append(CalendarEventUserResponse(**{**inst, 'user': event.user}))
         else:
@@ -237,7 +237,7 @@ async def get_events(
                 # Only expand into the future — past runs are handled below
                 now_ns = int(time.time_ns())
                 rrule_start = max(start_ns, now_ns)
-                instances = expand_recurring_event(virtual, rrule_start, end_ns, tz=user.timezone)
+                instances = await expand_recurring_event(virtual, rrule_start, end_ns, tz=user.timezone)
                 for inst in instances:
                     expanded.append(CalendarEventUserResponse(**inst))
 

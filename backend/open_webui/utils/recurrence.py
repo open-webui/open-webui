@@ -2,9 +2,10 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from functools import partial
-from typing import Optional
+from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 import anyio
@@ -100,19 +101,23 @@ def _next_occurrences(s: str, now: datetime, n: int) -> list[datetime]:
     return occurrences
 
 
-async def _get_next_occurrences(s: str, now: datetime, n: int) -> list[datetime]:
+async def _evaluate_in_worker(func: Callable, *args: Any) -> Any:
     # A result-count or date limit cannot bound work before the first match.
     try:
         with fail_after(RRULE_TIMEOUT_SECONDS):
-            return await to_process.run_sync(_next_occurrences, s, now, n, cancellable=True)
+            return await to_process.run_sync(func, *args, cancellable=True)
     except TimeoutError as e:
         raise RecurrenceEvaluationTimeout('Schedule took too long to evaluate; simplify its recurrence rule.') from e
     except NotImplementedError:
         # Windows' SelectorEventLoop (required by psycopg) cannot spawn subprocesses.
         run_on_proactor_loop = partial(
-            anyio.run, _get_next_occurrences, s, now, n, backend_options={'loop_factory': asyncio.ProactorEventLoop}
+            anyio.run, _evaluate_in_worker, func, *args, backend_options={'loop_factory': asyncio.ProactorEventLoop}
         )
         return await to_thread.run_sync(run_on_proactor_loop)
+
+
+async def _get_next_occurrences(s: str, now: datetime, n: int) -> list[datetime]:
+    return await _evaluate_in_worker(_next_occurrences, s, now, n)
 
 
 async def validate_rrule(s: str, tz: str = None) -> None:

@@ -9,12 +9,22 @@ import logging
 from zoneinfo import ZoneInfo
 
 from dateutil.rrule import rrulestr
-from open_webui.utils.automations import _resolve_tz
+from open_webui.utils.recurrence import RecurrenceEvaluationTimeout, _evaluate_in_worker, _resolve_tz
 
 log = logging.getLogger(__name__)
 
 
-def expand_recurring_event(
+async def expand_recurring_event(
+    event_dict: dict, range_start_ns: int, range_end_ns: int, tz: str | None = None
+) -> list[dict]:
+    try:
+        return await _evaluate_in_worker(_expand_recurring_event, event_dict, range_start_ns, range_end_ns, tz)
+    except RecurrenceEvaluationTimeout:
+        log.warning('Timed out expanding RRULE for event %s: %s', event_dict.get('id'), event_dict.get('rrule'))
+        return [event_dict]
+
+
+def _expand_recurring_event(
     event_dict: dict,
     range_start_ns: int,
     range_end_ns: int,
