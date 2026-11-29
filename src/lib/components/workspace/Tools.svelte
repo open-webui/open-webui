@@ -777,14 +777,16 @@
 				const _tools = JSON.parse(event.target.result);
 				console.log(_tools);
 
+				let imported = false;
 				for (const tool of _tools) {
 					const res = await createNewTool(localStorage.token, tool).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					});
+					if (res) imported = true;
 				}
 
-				toast.success($i18n.t('Tool imported successfully'));
+				if (imported) toast.success($i18n.t('Tool imported successfully'));
 				await init();
 				importFiles = null;
 				toolsImportInputElement.value = '';
