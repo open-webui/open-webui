@@ -31,7 +31,8 @@ export const uploadFile = async (
 		body: data
 	})
 		.then(async (res) => {
-			if (!res.ok) throw await res.json();
+			if (!res.ok)
+				throw await res.json().catch(() => ({ detail: `Unable to upload file (${res.status})` }));
 			return res.json();
 		})
 		.catch((err) => {
