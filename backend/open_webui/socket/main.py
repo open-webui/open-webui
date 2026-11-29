@@ -244,6 +244,19 @@ def get_session_pool_batches():
     return [list(SESSION_POOL.items())]
 
 
+async def get_room_session_batches(kind: str, room_id: str):
+    """Session pool entries of one chat or note, read through its sid index instead of a full scan on Redis."""
+    if WEBSOCKET_MANAGER != 'redis':
+        return get_session_pool_batches()
+    index_key = f'{REDIS_KEY_PREFIX}:{kind}:{room_id}:sessions'
+    sids = await REDIS.smembers(index_key)
+    entries = list(zip(sids, SESSION_POOL.get_many(*sids)))
+    disconnected_sids = [sid for sid, session in entries if not session]
+    if disconnected_sids:
+        await REDIS.srem(index_key, *disconnected_sids)
+    return [entries]
+
+
 async def publish_chat_presence(chat_id: str):
     # Room maps only contain this worker's sockets; the session pool spans workers.
     lock = (
@@ -259,7 +272,7 @@ async def publish_chat_presence(chat_id: str):
         async with lock, asyncio.timeout(WEBSOCKET_REDIS_LOCK_TIMEOUT / 2):
             now = time.time()
             people = {}
-            for batch in get_session_pool_batches():
+            for batch in await get_room_session_batches('chat', chat_id):
                 for _, session in batch:
                     if (
                         session
@@ -298,7 +311,7 @@ async def publish_note_presence(note_id: str):
     async with lock, asyncio.timeout(WEBSOCKET_REDIS_LOCK_TIMEOUT / 2):
         now = time.time()
         people = {}
-        for batch in get_session_pool_batches():
+        for batch in await get_room_session_batches('note', note_id):
             for _, session in batch:
                 if (
                     not session
@@ -741,6 +754,8 @@ async def refresh_chat_access(chat_id=None):
                             **current,
                             'chat_ids': [id for id in current.get('chat_ids', []) if id != cid],
                         }
+                        if WEBSOCKET_MANAGER == 'redis':
+                            await REDIS.srem(f'{REDIS_KEY_PREFIX}:chat:{cid}:sessions', sid)
                 await sio.emit(
                     'events', {'chat_id': cid, 'shared': True, 'data': {'type': 'chat:access', 'data': {}}}, to=sid
                 )
@@ -842,6 +857,8 @@ async def join_note(sid, data):
     session = SESSION_POOL.get(sid)
     if session:
         SESSION_POOL[sid] = {**session, 'note_ids': list(set(session.get('note_ids', [])) | {note.id})}
+        if WEBSOCKET_MANAGER == 'redis':
+            await REDIS.sadd(f'{REDIS_KEY_PREFIX}:note:{note.id}:sessions', sid)
         await publish_note_presence(note.id)
 
 
@@ -859,6 +876,8 @@ async def leave_note(sid, data):
                 'note_ids': [id for id in session.get('note_ids', []) if id != note_id],
                 'note_locations': locations,
             }
+            if WEBSOCKET_MANAGER == 'redis':
+                await REDIS.srem(f'{REDIS_KEY_PREFIX}:note:{note_id}:sessions', sid)
             await publish_note_presence(note_id)
 
 
@@ -966,6 +985,11 @@ async def chat_events(sid, data):
             else:
                 chat_ids.add(chat_id)
             SESSION_POOL[sid] = {**session, 'chat_ids': list(chat_ids)}
+            if WEBSOCKET_MANAGER == 'redis':
+                if event_type == 'leave':
+                    await REDIS.srem(f'{REDIS_KEY_PREFIX}:chat:{chat_id}:sessions', sid)
+                else:
+                    await REDIS.sadd(f'{REDIS_KEY_PREFIX}:chat:{chat_id}:sessions', sid)
         await publish_chat_presence(chat_id)
         return True
 
