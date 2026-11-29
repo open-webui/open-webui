@@ -221,6 +221,7 @@
 										src="{WEBUI_API_BASE_URL}/models/model/profile/image?id={model.id}&v={model.info
 											?.updated_at}"
 										alt={model.name}
+										loading="lazy"
 										class="size-5 rounded-full object-cover shrink-0"
 										on:error={(e) => {
 											// LICENSE covers this Open WebUI fallback logo.
