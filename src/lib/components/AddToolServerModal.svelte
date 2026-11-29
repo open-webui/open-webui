@@ -696,7 +696,10 @@
 									</Tooltip>
 
 									<Tooltip content={enable ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
-										<Switch bind:state={enable} />
+										<Switch
+											bind:state={enable}
+											ariaLabel={$i18n.t('Toggle whether current connection is active.')}
+										/>
 									</Tooltip>
 								</div>
 							</div>
