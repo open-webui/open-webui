@@ -760,7 +760,7 @@ async def get_filtered_models(models, user, db=None):
     key_builder=lambda _func, request, user=None: f'openai_all_models_{user.id}' if user else 'openai_all_models',
 )
 async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
-    log.info('get_all_models()')
+    log.debug('get_all_models()')
 
     enable_openai_api, api_base_urls, _, api_configs = await get_openai_runtime_config()
     if not enable_openai_api:
