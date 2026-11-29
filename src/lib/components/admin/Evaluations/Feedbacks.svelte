@@ -55,6 +55,7 @@
 			orderBy = key;
 			direction = 'asc';
 		}
+		page = 1;
 	};
 
 	let showFeedbackModal = false;
