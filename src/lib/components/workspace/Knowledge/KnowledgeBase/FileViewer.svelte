@@ -127,7 +127,7 @@
 				const bytes = await blob.arrayBuffer();
 				if (signal.aborted || key !== request) return;
 				const workbook = await readExcelWorkbook(bytes);
-				if (!workbook.SheetNames.length) throw new Error('This workbook has no sheets.');
+				if (!workbook.SheetNames.length) throw new Error($i18n.t('This workbook has no sheets.'));
 				selectedExcelSheet = workbook.SheetNames[0];
 				data = { excelWorkbook: workbook };
 			} else if (ext === 'pptx' || mime.includes('presentationml')) {
@@ -150,7 +150,7 @@
 				sourceToggle = /\.(md|markdown|mdx|csv|tsv|json|jsonc|jsonl|json5|html?|svg|ipynb)$/i.test(
 					previewName
 				);
-			} else throw new Error('Preview is not available for this file type.');
+			} else throw new Error($i18n.t('Preview is not available for this file type.'));
 			if (signal.aborted || key !== request) return;
 			previewData = data;
 			originalLoaded = true;

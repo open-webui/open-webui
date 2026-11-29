@@ -85,7 +85,7 @@
 							) {
 								validRows.push({ idx, columns });
 							} else {
-								toast.error(`Row ${idx + 1}: invalid format.`);
+								toast.error($i18n.t('Row {{row}}: invalid format.', { row: idx + 1 }));
 							}
 						}
 					}
@@ -105,7 +105,7 @@
 									columns[3].toLowerCase(),
 									generateInitialsImage(columns[0])
 								).catch((error) => {
-									toast.error(`Row ${idx + 1}: ${error}`);
+									toast.error($i18n.t('Row {{row}}: {{error}}', { row: idx + 1, error }));
 									return null;
 								})
 							)
