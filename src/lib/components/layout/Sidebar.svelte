@@ -743,9 +743,11 @@
 
 	const refreshChatRows = async () => {
 		markFolderChatsDirty();
-		const result = await refreshChatList(localStorage.token, { refreshPinned: true });
+		const [result] = await Promise.all([
+			refreshChatList(localStorage.token, { refreshPinned: true }),
+			initFolders()
+		]);
 		if (result.accepted) {
-			await initFolders();
 			await Promise.all(Object.values(folderRegistry).map((folder) => folder?.setFolderItems?.()));
 			chatListReady = true;
 		}
