@@ -16,7 +16,7 @@
 		toggleChatPinnedStatusById
 	} from '$lib/apis/chats';
 	import { chats, folders, settings, theme, user, visibleControls } from '$lib/stores';
-	import { createMessagesList } from '$lib/utils';
+	import { createMessagesList, removeAllDetails } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
 	import ArchiveBoxIcon from '$lib/components/icons/ArchiveBox.svelte';
@@ -73,7 +73,7 @@
 		const history = chat.chat.history;
 		const messages = createMessagesList(history, history.currentId);
 		const chatText = messages.reduce((a, message, i, arr) => {
-			const content = getOutputText(message.output) || message.content || '';
+			const content = getOutputText(message.output) || removeAllDetails(message.content ?? '');
 			return `${a}### ${message.role.toUpperCase()}\n${content}\n\n`;
 		}, '');
 
