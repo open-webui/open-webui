@@ -1443,7 +1443,7 @@ ${content}
 										>
 									{:else if dayjs(note.created_at / 1000000)
 										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'week'), 'week')}
+										.isAfter(dayjs().subtract(7, 'day'), 'day')}
 										<span
 											>{dayjs(note.created_at / 1000000)
 												.locale($i18n.language)
@@ -1453,7 +1453,7 @@ ${content}
 										<span
 											>{dayjs(note.created_at / 1000000)
 												.locale($i18n.language)
-												.format($i18n.t('DD/MM/YYYY'))}</span
+												.format('L')}</span
 										>
 									{/if}
 								</div>
