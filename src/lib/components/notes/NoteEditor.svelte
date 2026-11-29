@@ -42,13 +42,15 @@
 
 	import { onNavigate } from '$app/navigation';
 
-	import dayjs from '$lib/dayjs';
+	import dayjs, { getDayjsLocale } from '$lib/dayjs';
 	import calendar from 'dayjs/plugin/calendar';
 	import duration from 'dayjs/plugin/duration';
+	import localizedFormat from 'dayjs/plugin/localizedFormat';
 	import relativeTime from 'dayjs/plugin/relativeTime';
 
 	dayjs.extend(calendar);
 	dayjs.extend(duration);
+	dayjs.extend(localizedFormat);
 	dayjs.extend(relativeTime);
 
 	import {
@@ -1426,34 +1428,38 @@ ${content}
 									<!-- check for same date, yesterday, last week, and other -->
 
 									{#if dayjs(note.created_at / 1000000)
-										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language), 'day')}
+										.locale(getDayjsLocale($i18n.language))
+										.isSame(dayjs().locale(getDayjsLocale($i18n.language)), 'day')}
 										<span
 											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
+												.locale(getDayjsLocale($i18n.language))
 												.format($i18n.t('[Today at] h:mm A'))}</span
 										>
 									{:else if dayjs(note.created_at / 1000000)
-										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'day'), 'day')}
+										.locale(getDayjsLocale($i18n.language))
+										.isSame(dayjs()
+												.locale(getDayjsLocale($i18n.language))
+												.subtract(1, 'day'), 'day')}
 										<span
 											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
+												.locale(getDayjsLocale($i18n.language))
 												.format($i18n.t('[Yesterday at] h:mm A'))}</span
 										>
 									{:else if dayjs(note.created_at / 1000000)
-										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'week'), 'week')}
+										.locale(getDayjsLocale($i18n.language))
+										.isSame(dayjs()
+												.locale(getDayjsLocale($i18n.language))
+												.subtract(1, 'week'), 'week')}
 										<span
 											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
+												.locale(getDayjsLocale($i18n.language))
 												.format($i18n.t('[Last] dddd [at] h:mm A'))}</span
 										>
 									{:else}
 										<span
 											>{dayjs(note.created_at / 1000000)
-												.locale($i18n.language)
-												.format($i18n.t('DD/MM/YYYY'))}</span
+												.locale(getDayjsLocale($i18n.language))
+												.format('L')}</span
 										>
 									{/if}
 								</div>
