@@ -139,6 +139,7 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_NOTIFICATIONS': 'notifications.enable',
     'ENABLE_ENCRYPTED_CHANNELS': 'channels.encryption.enable',
     'ENABLE_APPS': 'apps.enable',
+    'ENABLE_TETHER': 'tether.enable',
     'CHANNEL_MODEL_RESPONSE_MODE': 'channels.model_response_mode',
     'ENABLE_CALENDAR': 'calendar.enable',
     'ENABLE_MEMORIES': 'memories.enable',
@@ -1196,6 +1197,7 @@ class AdminConfig(MfaConfigForm):
     ENABLE_NOTIFICATIONS: bool = True
     ENABLE_ENCRYPTED_CHANNELS: bool = False
     ENABLE_APPS: bool = False
+    ENABLE_TETHER: bool = True
     CHANNEL_MODEL_RESPONSE_MODE: str = 'thread'
     ENABLE_CALENDAR: bool
     ENABLE_MEMORIES: bool
@@ -1255,6 +1257,8 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
         updates.pop('notifications.enable', None)
     if 'ENABLE_APPS' not in form_data.model_fields_set:
         updates.pop('apps.enable', None)
+    if 'ENABLE_TETHER' not in form_data.model_fields_set:
+        updates.pop('tether.enable', None)
     if 'I18N' not in form_data.model_fields_set:
         updates.pop('ui.i18n', None)
     if 'ENABLE_SKILL_LAZY_LOADING' not in form_data.model_fields_set:

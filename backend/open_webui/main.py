@@ -2444,6 +2444,7 @@ async def get_app_config(request: Request):
         'channels.enable',
         'channels.encryption.enable',
         'apps.enable',
+        'tether.enable',
         'calendar.enable',
         'automations.enable',
         'automations.webhooks.enable',
@@ -2522,7 +2523,9 @@ async def get_app_config(request: Request):
         'features': {
             'slim': USE_SLIM,
             'auth_sessions': True,
-            'tether': ENABLE_WEBSOCKET_SUPPORT and (UVICORN_WORKERS == 1 or bool(REDIS_URL)),
+            'tether': config.get('tether.enable')
+            and ENABLE_WEBSOCKET_SUPPORT
+            and (UVICORN_WORKERS == 1 or bool(REDIS_URL)),
             # Public: required by login/signup page pre-auth
             'auth': WEBUI_AUTH,
             'auth_trusted_header': bool(WEBUI_AUTH_TRUSTED_EMAIL_HEADER),

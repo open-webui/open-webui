@@ -1086,6 +1086,24 @@
 			</div>
 		{/if}
 
+		{#if $config?.features?.tether}
+			<div class="flex flex-col w-full">
+				<div class="flex w-full justify-between my-1">
+					<div class=" self-center text-xs font-normal">
+						{$i18n.t('Tether')}
+					</div>
+					<Switch bind:state={permissions.features.tether} ariaLabel={$i18n.t('Tether')} />
+				</div>
+				{#if defaultPermissions?.features?.tether && !permissions.features.tether}
+					<div>
+						<div class="text-xs text-base-500">
+							{$i18n.t('This is a default user permission and will remain enabled.')}
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/if}
+
 		{#if $config?.features?.enable_folders}
 			<div class="flex flex-col w-full">
 				<div class="flex w-full justify-between my-1">

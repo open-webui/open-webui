@@ -7,6 +7,9 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, WebSocket
 from open_webui.models.auth_sessions import AuthSessions
+from open_webui.models.config import Config
+from open_webui.models.users import UserModel
+from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import decode_token, get_verified_user_by_token
 from open_webui.utils.tether import (
     CHUNK,
@@ -29,6 +32,13 @@ async def changed(user_id):
 
     await get_tether_models.cache.clear()
     await notify_machines_changed([user_id])
+
+
+async def can_use_tether(user: UserModel) -> bool:
+    config = await Config.get_many('tether.enable', 'user.permissions')
+    if not config.get('tether.enable'):
+        return False
+    return user.role == 'admin' or await has_permission(user.id, 'features.tether', config.get('user.permissions'))
 
 
 @router.websocket('/connect')
@@ -57,6 +67,8 @@ async def connect(ws: WebSocket):
         row = await AuthSessions.get(claims['sid'])
         if not row or row.user_id != user.id or row.refresh_token_id is None:
             raise ValueError('Invalid session')
+        if not await can_use_tether(user):
+            raise ValueError('Tether is not allowed for this user')
         connection_id = str(UUID(hello['connection_id']))
         name = hello.get('name')
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
@@ -96,7 +108,7 @@ async def connect(ws: WebSocket):
             while True:
                 await asyncio.sleep(15)
                 current = await get_verified_user_by_token(token, getattr(ws.app.state, 'redis', None))
-                if not current or current.id != user.id:
+                if not current or current.id != user.id or not await can_use_tether(current):
                     await ws.close(code=4001)
                     return
                 async with presence_lock:

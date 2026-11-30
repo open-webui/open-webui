@@ -67,6 +67,7 @@ export const DEFAULT_PERMISSIONS = {
 		notes: true,
 		channels: true,
 		encrypted_channels: false,
+		tether: true,
 		folders: true,
 		web_search: true,
 		image_generation: true,

@@ -78,6 +78,7 @@
 		ENABLE_AUTOMATION_WEBHOOKS: $i18n.t('settings.admin.general.automationWebhooks.label'),
 		AUTOMATION_CODE_TIMEOUT: $i18n.t('settings.admin.general.automationCodeTimeout.label'),
 		ENABLE_USER_WEBHOOKS: $i18n.t('settings.admin.general.userWebhooks.label'),
+		ENABLE_TETHER: $i18n.t('settings.admin.general.tether.label'),
 		ENABLE_USER_STATUS: $i18n.t('settings.admin.general.userStatus.label'),
 		RESPONSE_WATERMARK: $i18n.t('settings.admin.general.responseWatermark.label'),
 		WEBUI_URL: $i18n.t('settings.admin.general.webuiUrl.label'),
@@ -560,6 +561,13 @@
 					let:labelId
 				>
 					<Switch bind:state={adminConfig.ENABLE_USER_WEBHOOKS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.tether.label')}
+					description={$i18n.t('settings.admin.general.tether.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_TETHER} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.userStatus.label')}

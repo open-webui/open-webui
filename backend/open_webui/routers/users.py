@@ -282,6 +282,7 @@ class FeaturesPermissions(BaseModel):
     notes: bool = True
     channels: bool = True
     encrypted_channels: bool = False
+    tether: bool = True
     folders: bool = True
 
     web_search: bool = True
