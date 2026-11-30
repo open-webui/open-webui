@@ -65,6 +65,7 @@
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 	export let machineSkills: Writable<any[]>;
 	export let messageInput = null;
+	export let autofocus = true;
 
 	export let selectedToolIds = [];
 	export let selectedSkillIds = [];
@@ -159,6 +160,7 @@
 {#snippet composer(defaultPlaceholder = '')}
 	<MessageInput
 		{selectedMachineId}
+		{autofocus}
 		{machineSelectionEnabled}
 		{disabled}
 		{machineSkills}

@@ -429,8 +429,8 @@
 	export let insertPromptAsRichText = false;
 	export let floatingMenuPlacement = 'bottom-start';
 
-	// Avoid opening the mobile keyboard or stealing focus from the call overlay.
-	$: suppressAutoFocus = messageInput && ($mobile || $voiceCall);
+	// Avoid opening the mobile keyboard, stealing focus from the call overlay, or focusing an input that opts out.
+	$: suppressAutoFocus = messageInput && ($mobile || $voiceCall || !autofocus);
 
 	let content = null;
 	let htmlValue = '';

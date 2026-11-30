@@ -210,6 +210,8 @@
 	$: if (isSavedChatId($chatId)) mainChatHref = `/c/${$chatId}`;
 	export let embedded = false;
 	export let tabbed = false;
+	// A chat in a background tab must not take focus, or focusing it makes it the active tab.
+	export let tabActive = true;
 	const chatId = embedded ? writable('') : _chatId;
 	const chatTitle = embedded ? writable('') : _chatTitle;
 	const audioQueue = embedded ? writable<AudioQueue | null>(null) : _audioQueue;
@@ -1228,7 +1230,7 @@
 			({ prompt, files } = embeddedDraft);
 			if (prompt) messageInput?.setText(prompt);
 		}
-		if (!$mobile) messageInput?.focus({ preventScroll: true });
+		if (!$mobile && tabActive) messageInput?.focus({ preventScroll: true });
 		if (embeddedDraft?.submit || initialPrompt) {
 			await tick();
 			if (!signal.aborted)
@@ -2410,7 +2412,7 @@
 				await restoreChatInput(storageChatInput);
 			}
 
-			if (!$mobile) messageInput?.focus({ preventScroll: true });
+			if (!$mobile && tabActive) messageInput?.focus({ preventScroll: true });
 		};
 		if (embedded) init();
 		else
@@ -3684,7 +3686,7 @@
 						({ prompt, files } = embeddedDraft);
 						messageInput?.setText(prompt);
 					}
-					if (!$mobile) messageInput?.focus({ preventScroll: true });
+					if (!$mobile && tabActive) messageInput?.focus({ preventScroll: true });
 				}
 				return true;
 			} else {
@@ -3907,6 +3909,7 @@
 			if (!message) return;
 			files = message.files ?? [];
 			messageInput?.setText(message.content);
+			if (!$mobile && !$voiceCall) messageInput?.focus({ preventScroll: true });
 			return;
 		}
 		const queue = $chatRequestQueues[$chatId] ?? [];
@@ -3919,6 +3922,7 @@
 		}));
 		files = item.files;
 		messageInput?.setText(item.prompt);
+		if (!$mobile && !$voiceCall) messageInput?.focus({ preventScroll: true });
 
 		await processNextInQueue($chatId);
 	};
@@ -6650,7 +6654,7 @@
 										{contextUsage}
 										{contextCompactionEnabled}
 										{embedded}
-										autofocus={!embeddedCollapsed}
+										autofocus={!embeddedCollapsed && tabActive}
 										{onRecordedAudio}
 										compactHandler={handleManualCompact}
 										statusHandler={handleStatusCommand}
@@ -6788,7 +6792,7 @@
 										{contextUsage}
 										{contextCompactionEnabled}
 										{embedded}
-										autofocus={!embeddedCollapsed}
+										autofocus={!embeddedCollapsed && tabActive}
 										{onRecordedAudio}
 										compactHandler={handleManualCompact}
 										statusHandler={handleStatusCommand}
@@ -6836,6 +6840,7 @@
 									bind:folderTabActions
 									{selectedMachineId}
 									machineSelectionEnabled={!machineFixed}
+									autofocus={tabActive}
 									disabled={!canUseMachine}
 									placeholder={canUseMachine
 										? ''

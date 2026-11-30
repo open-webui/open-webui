@@ -546,7 +546,7 @@
 
 	export const setText = (text: string = '') => {
 		chatInputElement?.setText(text);
-		if (!$mobile && !$voiceCall) {
+		if (autofocus && !$mobile && !$voiceCall) {
 			focus();
 		}
 	};
