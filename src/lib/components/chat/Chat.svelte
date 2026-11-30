@@ -4102,7 +4102,12 @@
 			const _chatId = $chatId || (await getChatId(history));
 			if (_chatId === null) return;
 			if (_chatId) {
-				await saveChatHandler(_chatId, history);
+				// The server merges a partial history, so send only the new pair and its parent.
+				const pair = [parentMessage, userMessage, ...responseMessages].filter(Boolean);
+				await saveChatHandler(_chatId, {
+					messages: Object.fromEntries(pair.map((message) => [message.id, message])),
+					currentId: history.currentId
+				});
 			} else {
 				await initChatHandler(history);
 			}
