@@ -157,6 +157,9 @@
 	let webhookAllowGet = false;
 	// A local date and time, as the datetime input holds it; empty means it never expires.
 	let expiresAt = '';
+	$: savedExpiresAt = automation.expires_at
+		? dayjs(automation.expires_at / 1_000_000).format('YYYY-MM-DDTHH:mm')
+		: '';
 	$: allowWebhook = !!$config?.features?.enable_automation_webhooks;
 	$: hookUrl = getAutomationHookUrl(automation);
 	let saving = false;
@@ -217,10 +220,7 @@
 					automation.data.triggers.some(
 						(trigger) => trigger.type === 'webhook' && !!trigger.allow_get
 					)) ||
-			expiresAt !==
-				(automation.expires_at
-					? dayjs(automation.expires_at / 1_000_000).format('YYYY-MM-DDTHH:mm')
-					: ''));
+			expiresAt !== savedExpiresAt);
 
 	// Agent models depend on the chosen machine, as in the automation modal.
 	let modelRequest = 0;
@@ -297,7 +297,11 @@
 				},
 				meta: automation.meta ?? undefined,
 				is_active,
-				expires_at: expiresAt ? dayjs(expiresAt).valueOf() * 1_000_000 : null
+				expires_at: expiresAt
+					? expiresAt === savedExpiresAt
+						? automation.expires_at
+						: dayjs(expiresAt).valueOf() * 1_000_000
+					: null
 			};
 			await updateAutomationById(localStorage.token, automation.id, form);
 			await editSavedHandler();
