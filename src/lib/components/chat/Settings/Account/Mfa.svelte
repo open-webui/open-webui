@@ -18,26 +18,27 @@
 		'text-xs text-base-500 transition-colors hover:text-base-700 disabled:opacity-40 dark:text-base-500 dark:hover:text-base-200';
 	onMount(async () => {
 		try {
-			status = await mfaRequest('status', undefined, localStorage.token);
+			status = await mfaRequest('status', undefined, sessionStorage.token);
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		}
 	});
 	const signIn = () => {
 		localStorage.removeItem('token');
+		sessionStorage.removeItem('token');
 		window.location.href = '/auth?state=logout&form=signin';
 	};
 	const manage = async (replace: boolean) => {
 		if (busy) return;
 		if (!replace) {
-			showMfaManagement({ code, recovery, token: localStorage.token });
+			showMfaManagement({ code, recovery, token: sessionStorage.token });
 			code = '';
 			return;
 		}
 		busy = true;
 		error = '';
 		try {
-			const response = await mfaRequest('replace', { code, recovery }, localStorage.token);
+			const response = await mfaRequest('replace', { code, recovery }, sessionStorage.token);
 			code = '';
 			showMfaManagement({ challenge: response });
 		} catch (e) {

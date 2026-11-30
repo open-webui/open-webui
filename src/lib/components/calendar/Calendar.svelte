@@ -89,7 +89,7 @@
 
 	async function loadCalendars() {
 		try {
-			calendars = (await getCalendars(localStorage.token)) ?? [];
+			calendars = (await getCalendars(sessionStorage.token)) ?? [];
 			visibleCalendarIds = new Set(calendars.map((c) => c.id));
 		} catch (err) {
 			console.error('loadCalendars', err);
@@ -100,7 +100,7 @@
 	async function loadEvents() {
 		try {
 			const { start, end } = getVisibleRange();
-			events = await getCalendarEvents(localStorage.token, start, end);
+			events = await getCalendarEvents(sessionStorage.token, start, end);
 		} catch (err) {
 			toast.error(`${err}`);
 		}
@@ -122,7 +122,7 @@
 
 	async function handleDeleteCalendar(id: string) {
 		try {
-			const result = await deleteCalendar(localStorage.token, id);
+			const result = await deleteCalendar(sessionStorage.token, id);
 			if (result) {
 				toast.success($i18n.t('Calendar deleted'));
 				await loadCalendars();
@@ -153,7 +153,7 @@
 		}
 		occurrenceStart = evt.start_at;
 		editEvent = evt.instance_id
-			? ((await getCalendarEventById(localStorage.token, evt.id)) ?? evt)
+			? ((await getCalendarEventById(sessionStorage.token, evt.id)) ?? evt)
 			: evt;
 		defaultStartAt = null;
 		showEventModal = true;
@@ -220,7 +220,7 @@
 			return;
 		}
 		try {
-			const event = await getCalendarEventById(localStorage.token, id);
+			const event = await getCalendarEventById(sessionStorage.token, id);
 			if ($pageUrl.searchParams.get('event') !== id) return;
 			currentDate = new Date(event.start_at / 1e6);
 			occurrenceStart = event.start_at;

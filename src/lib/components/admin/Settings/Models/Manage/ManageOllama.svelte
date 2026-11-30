@@ -83,7 +83,7 @@
 			console.debug(model);
 
 			updateModelId = model.id;
-			const [res, controller] = await pullModel(localStorage.token, model.id, urlIdx).catch(
+			const [res, controller] = await pullModel(sessionStorage.token, model.id, urlIdx).catch(
 				(error) => {
 					if (error.name !== 'AbortError') {
 						toast.error(`${error}`);
@@ -174,7 +174,7 @@
 		}
 
 		modelLoading = true;
-		const [res, controller] = await pullModel(localStorage.token, sanitizedModelTag, urlIdx).catch(
+		const [res, controller] = await pullModel(sessionStorage.token, sanitizedModelTag, urlIdx).catch(
 			(error) => {
 				if (error.name !== 'AbortError') {
 					toast.error(`${error}`);
@@ -270,7 +270,7 @@
 					})
 				);
 
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(sessionStorage.token));
 			} else {
 				toast.error($i18n.t('Download canceled'));
 			}
@@ -298,14 +298,14 @@
 			if (file) {
 				uploadMessage = 'Uploading...';
 
-				fileResponse = await uploadModel(localStorage.token, file, urlIdx).catch((error) => {
+				fileResponse = await uploadModel(sessionStorage.token, file, urlIdx).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});
 			}
 		} else {
 			uploadProgress = 0;
-			fileResponse = await downloadModel(localStorage.token, modelFileUrl, urlIdx).catch(
+			fileResponse = await downloadModel(sessionStorage.token, modelFileUrl, urlIdx).catch(
 				(error) => {
 					toast.error(`${error}`);
 					return null;
@@ -370,11 +370,11 @@
 		modelLoading = false;
 		uploadProgress = null;
 
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(sessionStorage.token));
 	};
 
 	const deleteModelHandler = async () => {
-		const res = await deleteModel(localStorage.token, deleteModelTag, urlIdx).catch((error) => {
+		const res = await deleteModel(sessionStorage.token, deleteModelTag, urlIdx).catch((error) => {
 			toast.error(`${error}`);
 		});
 
@@ -383,9 +383,9 @@
 		}
 
 		deleteModelTag = '';
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(sessionStorage.token));
 
-		ollamaModels = await getOllamaModels(localStorage.token, urlIdx).catch((error) => {
+		ollamaModels = await getOllamaModels(sessionStorage.token, urlIdx).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -428,7 +428,7 @@
 		}
 
 		const res = await createModel(
-			localStorage.token,
+			sessionStorage.token,
 			{
 				model: createModelName,
 				...modelObject
@@ -501,7 +501,7 @@
 			}
 		}
 
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(sessionStorage.token));
 
 		createModelLoading = false;
 
@@ -513,7 +513,7 @@
 
 	const init = async () => {
 		loading = true;
-		ollamaModels = await getOllamaModels(localStorage.token, urlIdx).catch((error) => {
+		ollamaModels = await getOllamaModels(sessionStorage.token, urlIdx).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

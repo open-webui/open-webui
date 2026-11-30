@@ -36,8 +36,8 @@
 
 	onMount(async () => {
 		await Promise.all([
-			loadFolderDetails(localStorage.token, folder.id).catch(() => null),
-			loadFolderChatPage(localStorage.token, folder.id).catch(() => null)
+			loadFolderDetails(sessionStorage.token, folder.id).catch(() => null),
+			loadFolderChatPage(sessionStorage.token, folder.id).catch(() => null)
 		]);
 		loading = false;
 	});

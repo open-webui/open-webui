@@ -43,10 +43,10 @@
 		loading = true;
 		error = '';
 		try {
-			history = await getModelHistory(localStorage.token, model.id, page);
+			history = await getModelHistory(sessionStorage.token, model.id, page);
 			production =
 				history.find((entry) => entry.id === model.version_id) ||
-				(await getModelHistoryEntry(localStorage.token, model.id, model.version_id));
+				(await getModelHistoryEntry(sessionStorage.token, model.id, model.version_id));
 		} catch (e) {
 			error = message(e);
 		} finally {
@@ -64,7 +64,7 @@
 		}
 		selecting = true;
 		try {
-			const entry = await getModelHistoryEntry(localStorage.token, model.id, id);
+			const entry = await getModelHistoryEntry(sessionStorage.token, model.id, id);
 			if (request === selection) {
 				selected = entry;
 			}
@@ -79,7 +79,7 @@
 		if (deleting || promoting || !deleteVersionId || deleteVersionId === model.version_id) return;
 		deleting = true;
 		try {
-			await deleteModelHistoryVersion(localStorage.token, model.id, deleteVersionId);
+			await deleteModelHistoryVersion(sessionStorage.token, model.id, deleteVersionId);
 			// Invalidate an in-flight preview response for the deleted version.
 			selection++;
 			selecting = false;
@@ -103,7 +103,7 @@
 		if (!selected || promoting || deleting) return;
 		promoting = true;
 		try {
-			const result = await setProductionModelVersion(localStorage.token, model.id, selected.id);
+			const result = await setProductionModelVersion(sessionStorage.token, model.id, selected.id);
 			await onProduction(result);
 			selected = null;
 			production = null;

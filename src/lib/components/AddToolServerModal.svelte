@@ -148,7 +148,7 @@
 				: {})
 		};
 
-		const res = await registerOAuthClient(localStorage.token, formData, 'mcp').catch((err) => {
+		const res = await registerOAuthClient(sessionStorage.token, formData, 'mcp').catch((err) => {
 			toast.error($i18n.t('Registration failed'));
 			return null;
 		});
@@ -197,7 +197,7 @@
 			}
 		}
 
-		const res = await verifyToolServerConnection(localStorage.token, {
+		const res = await verifyToolServerConnection(sessionStorage.token, {
 			url,
 			path,
 			type,

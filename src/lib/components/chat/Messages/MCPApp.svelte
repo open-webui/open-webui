@@ -47,7 +47,7 @@
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
-					Authorization: `Bearer ${localStorage.token}`
+					Authorization: `Bearer ${sessionStorage.token}`
 				},
 				body: JSON.stringify({ tool_name: app.tool_name, binding: app.binding, method, params }),
 				signal: AbortSignal.any([

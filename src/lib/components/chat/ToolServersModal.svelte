@@ -22,7 +22,7 @@
 		if (discovery[tool.id]?.loading) return;
 		discovery = { ...discovery, [tool.id]: { loading: true } };
 		try {
-			const specs = await getToolSpecs(localStorage.token, tool.id);
+			const specs = await getToolSpecs(sessionStorage.token, tool.id);
 			discovery = { ...discovery, [tool.id]: { specs } };
 		} catch (error) {
 			discovery = {

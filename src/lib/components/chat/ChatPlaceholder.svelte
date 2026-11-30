@@ -71,7 +71,7 @@
 
 	onMount(() => {
 		mounted = true;
-		refreshRecentChats(localStorage.token);
+		refreshRecentChats(sessionStorage.token);
 	});
 </script>
 

@@ -46,13 +46,13 @@
 	}
 
 	async function remove(note: any) {
-		const res = await deleteNoteById(localStorage.token, note.id).catch((error) => {
+		const res = await deleteNoteById(sessionStorage.token, note.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (!res) return;
 		closePageTabs(`/notes/${note.id}`);
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+		pinnedNotes.set(await getPinnedNoteList(sessionStorage.token).catch(() => []));
 		await onReload();
 	}
 </script>

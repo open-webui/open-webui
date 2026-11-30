@@ -112,7 +112,7 @@
 		error = false;
 		try {
 			const result = await getSessions(
-				localStorage.token,
+				sessionStorage.token,
 				scope,
 				{
 					...(tokenRange !== null

@@ -37,14 +37,14 @@
 
 	const getItems = async () => {
 		const [res, machineItems] = await Promise.all([
-			getSkillItems(localStorage.token, query).catch(() => null),
+			getSkillItems(sessionStorage.token, query).catch(() => null),
 			getMachineItems(query)
 		]);
 		filteredItems = [...(res?.items ?? []), ...machineItems];
 	};
 
 	const getMachineItems = async (query = ''): Promise<MachineSkill[]> => {
-		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], sessionStorage.token, {
 			chatId: $chatId || null,
 			modelId: modelId
 		});

@@ -83,7 +83,7 @@
 			const page = more ? previous.page + 1 : 1;
 			const fetchPage = (page: number) =>
 				searchKnowledgeFilesById(
-					localStorage.token,
+					sessionStorage.token,
 					knowledge.id,
 					search ? query : '',
 					viewOption,
@@ -135,7 +135,7 @@
 		clearTimeout(timer);
 		try {
 			const previous = pending;
-			const response = await getPendingKnowledgeFiles(localStorage.token, knowledge.id);
+			const response = await getPendingKnowledgeFiles(sessionStorage.token, knowledge.id);
 			if (!mounted) return;
 			pending = response.map((file: KnowledgeFile) => ({
 				...file,
@@ -202,7 +202,7 @@
 		creatingBusy = true;
 		const { parent, name } = creating;
 		try {
-			await createKnowledgeDirectory(localStorage.token, knowledge.id, name.trim(), parent);
+			await createKnowledgeDirectory(sessionStorage.token, knowledge.id, name.trim(), parent);
 			toast.success($i18n.t('Directory created.'));
 			creating = null;
 			await reload([parent]);
@@ -216,7 +216,7 @@
 		try {
 			const name = fileName(file);
 			const blob = await getFileBlobById(
-				localStorage.token,
+				sessionStorage.token,
 				file.id!,
 				file.has_original === false ? { filename: name } : { attachment: true }
 			);
@@ -233,7 +233,7 @@
 	};
 	const renameFile = async (file: KnowledgeFile, name: string) => {
 		try {
-			await renameFileById(localStorage.token, file.id!, name);
+			await renameFileById(sessionStorage.token, file.id!, name);
 			toast.success($i18n.t('File renamed.'));
 			onChanged({ ...file, filename: name, name, meta: { ...file.meta, name } });
 			await reload([file.directory_id ?? null]);
@@ -244,7 +244,7 @@
 	};
 	const renameDirectory = async (directory: KnowledgeDirectory, name: string) => {
 		try {
-			await updateKnowledgeDirectory(localStorage.token, knowledge.id, directory.id, { name });
+			await updateKnowledgeDirectory(sessionStorage.token, knowledge.id, directory.id, { name });
 			toast.success($i18n.t('Directory renamed.'));
 			await reload();
 		} catch (error) {
@@ -255,9 +255,9 @@
 	const move = async (kind: 'file' | 'directory', id: string, target: string | null) => {
 		if (!knowledge.write_access || (kind === 'directory' && id === target)) return;
 		try {
-			if (kind === 'file') await moveFileInKnowledge(localStorage.token, knowledge.id, id, target);
+			if (kind === 'file') await moveFileInKnowledge(sessionStorage.token, knowledge.id, id, target);
 			else
-				await updateKnowledgeDirectory(localStorage.token, knowledge.id, id, { parent_id: target });
+				await updateKnowledgeDirectory(sessionStorage.token, knowledge.id, id, { parent_id: target });
 			toast.success(kind === 'file' ? $i18n.t('File moved.') : $i18n.t('Directory moved.'));
 			if (target) expanded = new Set([...expanded, target]);
 			await reload();
@@ -269,12 +269,12 @@
 		if (!deletion || !knowledge.write_access) return;
 		try {
 			if (deletion.file) {
-				await removeFileFromKnowledgeById(localStorage.token, knowledge.id, deletion.file.id!);
+				await removeFileFromKnowledgeById(sessionStorage.token, knowledge.id, deletion.file.id!);
 				toast.success($i18n.t('File removed successfully.'));
 				onChanged(undefined, [deletion.file.id!]);
 			} else if (deletion.directory) {
 				const res = await deleteKnowledgeDirectory(
-					localStorage.token,
+					sessionStorage.token,
 					knowledge.id,
 					deletion.directory.id,
 					!deleteContents

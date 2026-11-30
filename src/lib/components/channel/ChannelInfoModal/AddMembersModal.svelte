@@ -34,7 +34,7 @@
 		let changed = false;
 		try {
 			if (userIds.length || groupIds.length) {
-				await addMembersById(localStorage.token, channel.id, {
+				await addMembersById(sessionStorage.token, channel.id, {
 					user_ids: userIds,
 					group_ids: groupIds
 				});
@@ -43,7 +43,7 @@
 				changed = true;
 			}
 			for (const id of [...appIds]) {
-				await inviteAppToChannel(localStorage.token, channel.id, id);
+				await inviteAppToChannel(sessionStorage.token, channel.id, id);
 				appIds = appIds.filter((appId) => appId !== id);
 				changed = true;
 			}
@@ -63,7 +63,7 @@
 	$: if (show && !opened) {
 		opened = true;
 		if ($config?.features?.enable_apps && channel?.type !== 'dm') {
-			getApps(localStorage.token)
+			getApps(sessionStorage.token)
 				.then((value) => (apps = value))
 				.catch((error) => toast.error(`${error}`));
 		}

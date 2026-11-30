@@ -23,6 +23,7 @@
 
 	const signIn = async () => {
 		localStorage.removeItem('token');
+		sessionStorage.removeItem('token');
 		user.set(undefined);
 		await goto('/auth?state=logout&form=signin', { replaceState: true });
 		onClose();

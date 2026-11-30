@@ -19,11 +19,11 @@
 	$: skillId = $pageUrl.searchParams.get('id');
 
 	const onSubmit = async (_skill: any) => {
-		const updatedSkill = await updateSkillById(localStorage.token, skillId!, _skill);
+		const updatedSkill = await updateSkillById(sessionStorage.token, skillId!, _skill);
 
 		if (updatedSkill) {
 			toast.success($i18n.t('Skill updated successfully'));
-			await skills.set(await getSkills(localStorage.token));
+			await skills.set(await getSkills(sessionStorage.token));
 			skill = updatedSkill;
 		}
 		return updatedSkill;
@@ -31,7 +31,7 @@
 
 	onMount(async () => {
 		if (skillId) {
-			const _skill = await getSkillById(localStorage.token, skillId).catch((error) => {
+			const _skill = await getSkillById(sessionStorage.token, skillId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

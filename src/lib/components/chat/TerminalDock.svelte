@@ -182,7 +182,7 @@
 		target = resolveMachineTarget(
 			machineId ?? $selectedMachineId,
 			$machines ?? [],
-			localStorage.getItem('token') ?? '',
+			sessionStorage.getItem('token') ?? '',
 			{ chatId: chatId, modelId: modelId }
 		);
 		if (target) {

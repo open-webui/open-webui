@@ -31,7 +31,7 @@
 		results = [];
 		items = [];
 		try {
-			const previewItems = await importSkillBundles(localStorage.token, previewFiles);
+			const previewItems = await importSkillBundles(sessionStorage.token, previewFiles);
 			if (files !== previewFiles) return;
 			items = previewItems.map((item: any) => ({
 				...item,
@@ -51,7 +51,7 @@
 		loading = true;
 		try {
 			const importResults: any[] = await importSkillBundles(
-				localStorage.token,
+				sessionStorage.token,
 				importFiles,
 				items.map(({ action, id, name, expected_version_id }) => ({
 					action,

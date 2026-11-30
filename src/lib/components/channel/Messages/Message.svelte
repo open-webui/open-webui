@@ -201,7 +201,7 @@
 
 	const loadMessageData = async () => {
 		if (message && message?.data === true) {
-			const res = await getMessageData(localStorage.token, channel?.id, message.id);
+			const res = await getMessageData(sessionStorage.token, channel?.id, message.id);
 			if (res) {
 				message.data = res;
 			}

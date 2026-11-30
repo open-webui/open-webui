@@ -163,7 +163,7 @@
 					class="text-[0.6875rem] text-base-500 transition-colors duration-100 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
 					type="button"
 					on:click={async () => {
-						const url = await getGravatarUrl(localStorage.token, user?.email);
+						const url = await getGravatarUrl(sessionStorage.token, user?.email);
 
 						profileImageUrl = url;
 					}}>{$i18n.t('Gravatar')}</button
@@ -237,7 +237,7 @@
 				class="rounded-lg py-0.5 text-center text-xs text-base-600 opacity-0 transition-all group-hover:opacity-100 group-focus-within:opacity-100 dark:text-base-400"
 				type="button"
 				on:click={async () => {
-					const url = await getGravatarUrl(localStorage.token, user?.email);
+					const url = await getGravatarUrl(sessionStorage.token, user?.email);
 
 					profileImageUrl = url;
 				}}>{$i18n.t('Gravatar')}</button

@@ -62,7 +62,7 @@
 		try {
 			assigned = await action();
 			if (reset) query = '';
-			$userTags = await getAllTags(localStorage.token);
+			$userTags = await getAllTags(sessionStorage.token);
 			await onChange(assigned);
 		} catch (error) {
 			toast.error(String(error));
@@ -76,16 +76,16 @@
 	const toggle = (tag: FolderTag) =>
 		mutate(() =>
 			isAssigned(tag)
-				? removers[resourceType](localStorage.token, id, tag.name)
-				: adders[resourceType](localStorage.token, id, tag.name)
+				? removers[resourceType](sessionStorage.token, id, tag.name)
+				: adders[resourceType](sessionStorage.token, id, tag.name)
 		);
 
 	onMount(async () => {
 		input?.focus();
 		try {
 			const [all, mine] = await Promise.all([
-				getAllTags(localStorage.token),
-				assigned ? Promise.resolve(assigned) : loaders[resourceType](localStorage.token, id)
+				getAllTags(sessionStorage.token),
+				assigned ? Promise.resolve(assigned) : loaders[resourceType](sessionStorage.token, id)
 			]);
 			$userTags = all;
 			assigned = mine ?? [];
@@ -100,7 +100,7 @@
 		const exact = options.find((tag) => tag.name.toLowerCase() === needle);
 		if (exact) void toggle(exact);
 		else if (canCreate)
-			void mutate(() => adders[resourceType](localStorage.token, id, query.trim()), true);
+			void mutate(() => adders[resourceType](sessionStorage.token, id, query.trim()), true);
 	}}
 >
 	<input
@@ -173,7 +173,7 @@
 						class="flex size-5 items-center justify-center rounded-md hover:bg-base-50 dark:hover:bg-base-800"
 						disabled={busy}
 						on:click={() =>
-							mutate(() => colorers[resourceType](localStorage.token, id, tag.name, color))}
+							mutate(() => colorers[resourceType](sessionStorage.token, id, tag.name, color))}
 					>
 						<span
 							class="size-2 rounded-full {colorDot(color)} {tagColor(tag) === color
@@ -192,7 +192,7 @@
 			class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] hover:bg-base-50/60 dark:hover:bg-base-800/60"
 			disabled={busy}
 			on:click={() =>
-				mutate(() => adders[resourceType](localStorage.token, id, query.trim()), true)}
+				mutate(() => adders[resourceType](sessionStorage.token, id, query.trim()), true)}
 		>
 			<Plus className="size-3 text-base-400" />
 			<span class="min-w-0 truncate">{$i18n.t('Create “{{name}}”', { name: query.trim() })}</span>

@@ -83,7 +83,7 @@
 	};
 
 	const loadPersonalUiSettings = async () => {
-		const userSettings = await getUserSettings(localStorage.token, true).catch((error) => {
+		const userSettings = await getUserSettings(sessionStorage.token, true).catch((error) => {
 			console.error(error);
 			return null;
 		});
@@ -436,7 +436,7 @@
 	};
 
 	const saveSettings = async (updated: Record<string, any>) => {
-		const saved = await updateUserSettings(localStorage.token, {
+		const saved = await updateUserSettings(sessionStorage.token, {
 			ui: updated
 		}).catch((error) => {
 			toast.error(`${error}`);
@@ -450,7 +450,7 @@
 	};
 
 	const getModels = async () => {
-		return await _getModels(localStorage.token);
+		return await _getModels(sessionStorage.token);
 	};
 
 	const adminConfigSaveHandler = async () => {

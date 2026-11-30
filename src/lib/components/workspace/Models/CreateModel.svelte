@@ -32,7 +32,7 @@
 		}
 
 		if (modelInfo) {
-			const res = await createNewModel(localStorage.token, {
+			const res = await createNewModel(sessionStorage.token, {
 				...modelInfo,
 				meta: {
 					...modelInfo.meta,
@@ -53,7 +53,7 @@
 
 			if (res) {
 				try {
-					await models.set(await getModels(localStorage.token));
+					await models.set(await getModels(sessionStorage.token));
 					toast.success($i18n.t('Model created successfully!'));
 					await goto('/workspace/models');
 				} catch (error: any) {

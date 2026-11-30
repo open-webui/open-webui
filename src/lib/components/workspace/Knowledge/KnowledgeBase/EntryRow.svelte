@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 	import { formatFileSize } from '$lib/utils';
+	import { config } from '$lib/stores';
 	import FileTypeIcon from '$lib/components/chat/FileNav/FileTypeIcon.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -188,8 +189,10 @@
 								>{$i18n.t('Upload directory')}</button
 							><button type="button" on:click={() => onAdd('text')}
 								>{$i18n.t('Add text content')}</button
-							><button type="button" on:click={() => onAdd('web')}>{$i18n.t('Add webpage')}</button
-							>{/if}
+							>{#if $config?.features?.enable_webpage_attachment ?? true}<button
+									type="button"
+									on:click={() => onAdd('web')}>{$i18n.t('Add webpage')}</button
+								>{/if}{/if}
 						<hr class="border-base-100 dark:border-base-800" />
 						<button type="button" on:click={startRename}>{$i18n.t('Rename')}</button><button
 							type="button"

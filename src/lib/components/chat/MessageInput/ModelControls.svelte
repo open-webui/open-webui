@@ -68,7 +68,7 @@
 		});
 		saving = true;
 		try {
-			if (!(await updateUserSettings(localStorage.token, { ui: { params: $settings.params } }))) {
+			if (!(await updateUserSettings(sessionStorage.token, { ui: { params: $settings.params } }))) {
 				throw new Error($i18n.t('Failed to save settings'));
 			}
 		} catch (error) {

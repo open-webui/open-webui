@@ -163,7 +163,7 @@ export const createNoteHandler = async (
 	folderId: string | null = null
 ) => {
 	//  $i18n.t('New Note'),
-	const res = await createNewNote(localStorage.token, {
+	const res = await createNewNote(sessionStorage.token, {
 		// YYYY-MM-DD
 		title: title,
 		data: {

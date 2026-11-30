@@ -130,7 +130,7 @@
 				else {
 					if (!/^[a-f0-9-]{36}$/i.test(config.file_id)) throw new Error('Avatar file is missing.');
 					const response = await fetch(`${WEBUI_API_BASE_URL}/files/${config.file_id}/content`, {
-						headers: { Authorization: `Bearer ${localStorage.token}` },
+						headers: { Authorization: `Bearer ${sessionStorage.token}` },
 						signal: abort.signal
 					});
 					if (!response.ok) throw new Error('Avatar file is unavailable. Upload it again.');
@@ -164,7 +164,7 @@
 											if (files[id]) bytes = await files[id].arrayBuffer();
 											else {
 												const response = await fetch(`${WEBUI_API_BASE_URL}/files/${id}/content`, {
-													headers: { Authorization: `Bearer ${localStorage.token}` },
+													headers: { Authorization: `Bearer ${sessionStorage.token}` },
 													signal: abort.signal
 												});
 												if (!response.ok)

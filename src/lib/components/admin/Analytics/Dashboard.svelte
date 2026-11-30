@@ -187,17 +187,17 @@
 		try {
 			const { start, end } = getDateRange(selectedPeriod);
 			if (analyticsView === 'sessions') {
-				const result = await getModelAnalytics(localStorage.token, start, end, selectedGroupId);
+				const result = await getModelAnalytics(sessionStorage.token, start, end, selectedGroupId);
 				if (!result) throw new Error('Incomplete analytics response');
 				if (id === loadId) modelStats = result.models ?? [];
 				return;
 			}
 			const [summaryRes, modelsRes, usersRes, dailyRes, tokensRes] = await Promise.all([
-				getSummary(localStorage.token, start, end, selectedGroupId),
-				getModelAnalytics(localStorage.token, start, end, selectedGroupId),
-				getUserAnalytics(localStorage.token, start, end, 50, selectedGroupId, selectedMetric),
+				getSummary(sessionStorage.token, start, end, selectedGroupId),
+				getModelAnalytics(sessionStorage.token, start, end, selectedGroupId),
+				getUserAnalytics(sessionStorage.token, start, end, 50, selectedGroupId, selectedMetric),
 				getDailyStats(
-					localStorage.token,
+					sessionStorage.token,
 					start,
 					end,
 					granularity,
@@ -205,7 +205,7 @@
 					selectedMetric,
 					comparing
 				),
-				getTokenUsage(localStorage.token, start, end, selectedGroupId)
+				getTokenUsage(sessionStorage.token, start, end, selectedGroupId)
 			]);
 
 			if (id !== loadId) return;
@@ -266,7 +266,7 @@
 		mounted = true;
 		// Load groups for filter
 		try {
-			const res = await getGroups(localStorage.token);
+			const res = await getGroups(sessionStorage.token);
 			groups = res ?? [];
 		} catch (e) {
 			console.error('Failed to load groups:', e);

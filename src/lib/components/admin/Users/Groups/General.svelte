@@ -51,7 +51,7 @@
 	let globalDefaultModels: string[] = [];
 	onMount(async () => {
 		try {
-			const modelConfig = await getModelsConfig(localStorage.token);
+			const modelConfig = await getModelsConfig(sessionStorage.token);
 			globalDefaultModels = modelConfig.DEFAULT_MODELS?.split(',').filter(Boolean) ?? [];
 		} catch (error) {
 			toast.error(String(error));

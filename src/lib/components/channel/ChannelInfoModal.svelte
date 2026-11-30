@@ -31,7 +31,7 @@
 	};
 	const removeAppHandler = async (appId: string) => {
 		try {
-			await removeAppFromChannel(localStorage.token, channel.id, appId);
+			await removeAppFromChannel(sessionStorage.token, channel.id, appId);
 			await updateMembers();
 		} catch (error) {
 			toast.error(`${error}`);
@@ -59,7 +59,7 @@
 	};
 
 	const removeMemberHandler = async (userId) => {
-		const res = await removeMembersById(localStorage.token, channel.id, {
+		const res = await removeMembersById(sessionStorage.token, channel.id, {
 			user_ids: [userId]
 		}).catch((error) => {
 			toast.error(`${error}`);
@@ -77,7 +77,7 @@
 	const init = async () => {
 		joinedApps = [];
 		if (show && channel?.type !== 'dm' && $config?.features?.enable_apps) {
-			joinedApps = await getChannelAppsById(localStorage.token, channel.id).catch((error) => {
+			joinedApps = await getChannelAppsById(sessionStorage.token, channel.id).catch((error) => {
 				toast.error(`${error}`);
 				return [];
 			});

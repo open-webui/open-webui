@@ -54,7 +54,7 @@
 		loading = true;
 		try {
 			const nextPage = append ? page + 1 : 1;
-			const res = await getSharedFolderChats(localStorage.token, folder.id, {
+			const res = await getSharedFolderChats(sessionStorage.token, folder.id, {
 				page: nextPage
 			});
 			if (res) {

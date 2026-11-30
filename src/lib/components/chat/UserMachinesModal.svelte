@@ -173,7 +173,7 @@
 		}
 	}
 
-	const refreshServers = async () => machines.set(await getMachines(localStorage.token));
+	const refreshServers = async () => machines.set(await getMachines(sessionStorage.token));
 
 	async function loadInstances() {
 		if (machineId) instances = await templatesApi(`${path(machineId)}/instances`);
@@ -277,7 +277,7 @@
 	function instanceTarget(instance: any) {
 		if (!machineId || instance.status !== 'running') return null;
 		const context = instance.context ?? {};
-		return resolveMachineTarget(machineId, $machines ?? [], localStorage.token ?? '', {
+		return resolveMachineTarget(machineId, $machines ?? [], sessionStorage.token ?? '', {
 			userId: context.user_id ?? null,
 			chatId: context.chat_id ?? null,
 			modelId: context.model_id ?? null

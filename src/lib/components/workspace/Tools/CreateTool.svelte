@@ -37,7 +37,7 @@
 			return;
 		}
 
-		const res = await createNewTool(localStorage.token, {
+		const res = await createNewTool(sessionStorage.token, {
 			id: data.id,
 			name: data.name,
 			meta: data.meta,
@@ -51,7 +51,7 @@
 
 		if (res) {
 			toast.success($i18n.t('Tool created successfully'));
-			tools.set(await getTools(localStorage.token));
+			tools.set(await getTools(sessionStorage.token));
 
 			await goto('/workspace/tools');
 		}

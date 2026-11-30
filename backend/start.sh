@@ -91,6 +91,13 @@ if [[ -n "${SPACE_ID:-}" ]]; then
   export WEBUI_URL="${SPACE_HOST}"
 fi
 
+# Database migrations
+
+# Run migrations explicitly before serving traffic. The app also runs them at
+# startup, but this guarantees the custom token_jti migration is applied first.
+# alembic.ini's script_location is relative to the CWD, so run from open_webui/.
+(cd open_webui && WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-}" alembic upgrade head)
+
 # Launch uvicorn
 
 PYTHON_CMD=$(command -v python3 || command -v python)

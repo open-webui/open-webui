@@ -19,7 +19,7 @@
 
 	onMount(async () => {
 		try {
-			const note = await getNoteById(localStorage.token, noteId);
+			const note = await getNoteById(sessionStorage.token, noteId);
 			if (note) {
 				const pageId = new URL(href, window.location.origin).searchParams.get('page');
 				const page = note.data?.pages?.find((p) => p.id === pageId);
@@ -27,7 +27,7 @@
 
 				if (note.user_id) {
 					try {
-						const userInfo = await getUserInfoById(localStorage.token, note.user_id);
+						const userInfo = await getUserInfoById(sessionStorage.token, note.user_id);
 						if (userInfo) {
 							author = capitalizeFirstLetter(userInfo.name ?? userInfo.email ?? '');
 						}

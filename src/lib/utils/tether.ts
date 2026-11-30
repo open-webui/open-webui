@@ -14,6 +14,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 	if (!access) {
 		generation++;
 		localStorage.removeItem('token');
+		sessionStorage.removeItem('token');
 		document.cookie = 'token=; Max-Age=0; path=/';
 		user.set(undefined);
 		get(socket)?.disconnect();
@@ -33,7 +34,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 			const current = get(user);
 			if (current && current.id !== sessionUser.id)
 				throw new Error('Sign out before switching accounts.');
-			localStorage.token = access.token;
+			sessionStorage.token = access.token;
 			user.set(sessionUser);
 			const connection = get(socket);
 			if (connection) {

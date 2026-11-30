@@ -18,7 +18,7 @@
 
 	onMount(async () => {
 		if ($imageModels === null) {
-			imageModels.set(await getImageModels(localStorage.token).catch(() => []));
+			imageModels.set(await getImageModels(sessionStorage.token).catch(() => []));
 		}
 	});
 

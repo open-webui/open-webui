@@ -62,7 +62,7 @@
 		itemsLoading = true;
 		const value = query.trim();
 		const filename = value ? (/[?*]/.test(value) ? value : `*${value}*`) : '*';
-		let res = await searchFiles(localStorage.token, filename, page * limit, limit).catch(() => []);
+		let res = await searchFiles(sessionStorage.token, filename, page * limit, limit).catch(() => []);
 		if (activeRequestId !== requestId) return res;
 
 		if ((res ?? []).length < limit) {

@@ -37,7 +37,7 @@
 
 	const load = async () => {
 		const id = chatId;
-		const result = await getChatChildren(localStorage.token, id).catch(() => null);
+		const result = await getChatChildren(sessionStorage.token, id).catch(() => null);
 		if (result && id === chatId) children = result;
 	};
 
@@ -73,8 +73,8 @@
 
 	const stop = async (child: ChatChild) => {
 		try {
-			if (child.type === 'timer') await deleteChatById(localStorage.token, child.id);
-			else await stopTasksByChatId(localStorage.token, child.id);
+			if (child.type === 'timer') await deleteChatById(sessionStorage.token, child.id);
+			else await stopTasksByChatId(sessionStorage.token, child.id);
 		} catch (error) {
 			toast.error(`${error}`);
 		}

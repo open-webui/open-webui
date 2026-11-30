@@ -186,7 +186,7 @@
 		if (!machineId || target !== 'chat' || automation.user_id !== $user?.id) return;
 		try {
 			const available = await getAutomationModels(
-				localStorage.token,
+				sessionStorage.token,
 				machineId,
 				cwd.trim(),
 				automation.id
@@ -233,7 +233,7 @@
 				meta: automation.meta ?? undefined,
 				is_active
 			};
-			await updateAutomationById(localStorage.token, automation.id, form);
+			await updateAutomationById(sessionStorage.token, automation.id, form);
 			await editSavedHandler();
 			await resetFields(automation);
 			toast.success($i18n.t('Automation updated'));
@@ -269,7 +269,7 @@
 		try {
 			const response = await fetch(
 				`${WEBUI_API_BASE_URL}/automations/${encodeURIComponent(automation.id)}/runs/${encodeURIComponent(id)}`,
-				{ headers: { Authorization: `Bearer ${localStorage.token}` } }
+				{ headers: { Authorization: `Bearer ${sessionStorage.token}` } }
 			);
 			if (!response.ok) throw new Error($i18n.t('Run not found'));
 			const run = await response.json();
@@ -291,14 +291,14 @@
 
 	const ensureFolders = async () => {
 		if (foldersLoaded || ($folders ?? []).length > 0) return;
-		const res = await getFolders(localStorage.token).catch(() => null);
+		const res = await getFolders(sessionStorage.token).catch(() => null);
 		if (res) folders.set(res);
 		foldersLoaded = true;
 	};
 
 	const ensureChannels = async () => {
 		if (channelsLoaded || ($channels ?? []).length > 0) return;
-		const res = await getChannels(localStorage.token).catch(() => null);
+		const res = await getChannels(sessionStorage.token).catch(() => null);
 		if (res) channels.set(res);
 		channelsLoaded = true;
 	};
@@ -345,7 +345,7 @@
 
 	const toggleHandler = async () => {
 		const previousState = automation.is_active;
-		const res = await toggleAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await toggleAutomationById(sessionStorage.token, automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -372,7 +372,7 @@
 	};
 
 	const regenerateHookUrlHandler = async () => {
-		const res = await regenerateAutomationToken(localStorage.token, automation.id).catch((err) => {
+		const res = await regenerateAutomationToken(sessionStorage.token, automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -384,7 +384,7 @@
 
 	const run = async (variables?: Record<string, any>) => {
 		loading = true;
-		const res = await runAutomationById(localStorage.token, automation.id, variables).catch(
+		const res = await runAutomationById(sessionStorage.token, automation.id, variables).catch(
 			(err) => {
 				toast.error(`${err}`);
 				return null;
@@ -399,7 +399,7 @@
 	};
 
 	const editSavedHandler = async () => {
-		const updated = await getAutomationById(localStorage.token, automation.id).catch((err) => {
+		const updated = await getAutomationById(sessionStorage.token, automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -412,7 +412,7 @@
 	};
 
 	const deleteHandler = async () => {
-		const res = await deleteAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await deleteAutomationById(sessionStorage.token, automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -435,7 +435,7 @@
 		try {
 			const fetchedRuns =
 				(await getAutomationRuns(
-					localStorage.token,
+					sessionStorage.token,
 					automation.id,
 					runsPage * RUNS_PAGE_SIZE,
 					// One extra row tells us whether another page exists without an empty "Show more".
@@ -476,7 +476,7 @@
 		showPrompt = !prompt.trim();
 		await ensureFolders();
 		await ensureChannels();
-		machines = await getMachines(localStorage.token).catch(() => []);
+		machines = await getMachines(sessionStorage.token).catch(() => []);
 		await loadRuns();
 	});
 
@@ -525,7 +525,7 @@
 		onChange={async () => {
 			try {
 				automation = await updateAutomationAccessGrants(
-					localStorage.token,
+					sessionStorage.token,
 					automation.id,
 					accessGrants
 				);

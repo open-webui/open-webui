@@ -66,20 +66,20 @@
 		renaming = false;
 		if (!title || title === note.title) return;
 
-		const res = await updateNoteById(localStorage.token, note.id, { title }).catch((error) => {
+		const res = await updateNoteById(sessionStorage.token, note.id, { title }).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (!res) return;
 
 		note = { ...note, title };
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+		pinnedNotes.set(await getPinnedNoteList(sessionStorage.token).catch(() => []));
 		await onChange();
 	};
 
 	const moveHandler = async (folderId: string | null) => {
 		const previous = note.folder_id;
-		const res = await updateNoteFolderIdById(localStorage.token, note.id, folderId).catch(
+		const res = await updateNoteFolderIdById(sessionStorage.token, note.id, folderId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -95,7 +95,7 @@
 	const downloadHandler = async (type: string) => {
 		// Fetch the full note since the list response may not contain full content
 		try {
-			await downloadNote(await getNoteById(localStorage.token, note.id), type);
+			await downloadNote(await getNoteById(sessionStorage.token, note.id), type);
 		} catch (error) {
 			toast.error(`${error}`);
 		}
@@ -108,8 +108,8 @@
 	};
 
 	const pinHandler = async () => {
-		await toggleNotePinnedStatusById(localStorage.token, note.id);
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+		await toggleNotePinnedStatusById(sessionStorage.token, note.id);
+		pinnedNotes.set(await getPinnedNoteList(sessionStorage.token).catch(() => []));
 	};
 
 	const clickHandler = (event: MouseEvent) => {

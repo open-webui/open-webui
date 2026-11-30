@@ -60,7 +60,7 @@
 
 		targetFolder.name = name;
 
-		const res = await updateFolderById(localStorage.token, targetFolder.id, {
+		const res = await updateFolderById(sessionStorage.token, targetFolder.id, {
 			name,
 			...(meta ? { meta } : {}),
 			...(data ? { data } : {})
@@ -80,7 +80,7 @@
 
 			toast.success($i18n.t('Folder updated successfully'));
 
-			const _folder = await loadFolderDetails(localStorage.token, targetFolder.id, true).catch(
+			const _folder = await loadFolderDetails(sessionStorage.token, targetFolder.id, true).catch(
 				(error) => {
 					toast.error(`${error}`);
 					return null;
@@ -97,7 +97,7 @@
 		const targetFolder = folder;
 		if (!targetFolder) return;
 		const res = await deleteFolderById(
-			localStorage.token,
+			sessionStorage.token,
 			targetFolder.id,
 			deleteFolderContents
 		).catch((error) => {
@@ -113,17 +113,17 @@
 	};
 
 	const markAllReadHandler = async () => {
-		const res = await markFolderChatsReadById(localStorage.token, folder.id).catch((error) => {
+		const res = await markFolderChatsReadById(sessionStorage.token, folder.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (!res) return;
 
-		await refreshSidebar(localStorage.token);
+		await refreshSidebar(sessionStorage.token);
 	};
 
 	const exportHandler = async () => {
-		const chats = await getChatsByFolderId(localStorage.token, folder.id).catch((error) => {
+		const chats = await getChatsByFolderId(sessionStorage.token, folder.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -145,7 +145,7 @@
 			return;
 		}
 
-		const res = await createNewFolder(localStorage.token, {
+		const res = await createNewFolder(sessionStorage.token, {
 			name,
 			data,
 			meta,

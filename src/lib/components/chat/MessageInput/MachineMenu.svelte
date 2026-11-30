@@ -155,7 +155,7 @@
 	let info: { target: MachineTarget; label: string } | null = null;
 	let files: { target: MachineTarget; label: string } | null = null;
 	const openFiles = async (selector: string, label: string) => {
-		const target = resolveMachineTarget(selector, systemMachines, localStorage.token ?? '', {
+		const target = resolveMachineTarget(selector, systemMachines, sessionStorage.token ?? '', {
 			chatId: $activeChatId || null,
 			modelId: modelId
 		});
@@ -170,7 +170,7 @@
 			!isSavedChatId($activeChatId)
 		)
 			return;
-		const target = resolveMachineTarget(selector, systemMachines, localStorage.token ?? '', {
+		const target = resolveMachineTarget(selector, systemMachines, sessionStorage.token ?? '', {
 			chatId: $activeChatId || null,
 			modelId: modelId
 		});
@@ -415,7 +415,7 @@
 			bind:machineContext
 			onSelect={async (path) => {
 				if (isSavedChatId(chatId)) {
-					await updateChatById(localStorage.token, chatId!, { working_directory: path });
+					await updateChatById(sessionStorage.token, chatId!, { working_directory: path });
 				}
 			}}
 			{disabled}

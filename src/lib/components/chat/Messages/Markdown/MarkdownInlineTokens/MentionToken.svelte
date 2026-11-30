@@ -126,7 +126,7 @@
 
 	async function resolveUser(userId: string) {
 		try {
-			const user = await loadMentionUser(localStorage.token, userId);
+			const user = await loadMentionUser(sessionStorage.token, userId);
 			if (requestedUserId === userId) {
 				resolvedUser = user;
 				userUnavailable = !user;

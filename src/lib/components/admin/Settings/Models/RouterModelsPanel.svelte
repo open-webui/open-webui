@@ -36,7 +36,7 @@
 		model = null,
 		accessGrants = null
 	) => {
-		const result = await setRouterModelsConfig(localStorage.token, nextConfig).catch((err) => {
+		const result = await setRouterModelsConfig(sessionStorage.token, nextConfig).catch((err) => {
 			toast.error(
 				Array.isArray(err?.detail)
 					? err.detail.map((entry) => entry.msg).join('\n')
@@ -48,12 +48,12 @@
 		if (result) {
 			routerModelsConfig = result;
 			if (model && accessGrants) {
-				await updateModelAccessGrants(localStorage.token, model.id, model.name, accessGrants).catch(
+				await updateModelAccessGrants(sessionStorage.token, model.id, model.name, accessGrants).catch(
 					(err) => toast.error(`${err?.detail ?? err}`)
 				);
 			}
 			toast.success($i18n.t('Settings saved successfully!'));
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(sessionStorage.token));
 			await initHandler();
 		}
 		return !!result;
@@ -91,7 +91,7 @@
 	};
 
 	onMount(async () => {
-		routerModelsConfig = await getRouterModelsConfig(localStorage.token).catch((err) => {
+		routerModelsConfig = await getRouterModelsConfig(sessionStorage.token).catch((err) => {
 			toast.error(`${err?.detail ?? err}`);
 			return null;
 		});

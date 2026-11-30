@@ -41,7 +41,7 @@
 	const closeModal = async () => {
 		localStorage.version = $config.version;
 		await settings.set({ ...$settings, ...{ version: $config.version } });
-		await updateUserSettings(localStorage.token, { ui: { version: $config.version } });
+		await updateUserSettings(sessionStorage.token, { ui: { version: $config.version } });
 		show = false;
 	};
 

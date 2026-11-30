@@ -61,10 +61,10 @@
 	const getItemsPage = async (activeRequestId = requestId) => {
 		itemsLoading = true;
 		const res = query.trim()
-			? await searchNotes(localStorage.token, query.trim(), null, 'read', null, page).catch(
+			? await searchNotes(sessionStorage.token, query.trim(), null, 'read', null, page).catch(
 					() => null
 				)
-			: await getNoteList(localStorage.token, page).catch(() => {
+			: await getNoteList(sessionStorage.token, page).catch(() => {
 					return [];
 				});
 		if (activeRequestId !== requestId) return res;

@@ -86,7 +86,7 @@
 			}
 		}
 
-		const res = await verifyOllamaConnection(localStorage.token, {
+		const res = await verifyOllamaConnection(sessionStorage.token, {
 			url,
 			key,
 			config: {
@@ -123,7 +123,7 @@
 			}
 		}
 
-		const res = await verifyOpenAIConnection(localStorage.token, {
+		const res = await verifyOpenAIConnection(sessionStorage.token, {
 			url,
 			key,
 			config: {

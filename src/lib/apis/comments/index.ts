@@ -55,7 +55,7 @@ export async function commentsRequest<T>(
 	const response = await fetch(`${WEBUI_API_BASE_URL}/comments${path}`, {
 		method,
 		signal,
-		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.token}` },
+		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionStorage.token}` },
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
 	const data = await response.json();

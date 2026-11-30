@@ -133,7 +133,7 @@
 	const loadUsage = async () => {
 		loading = true;
 		try {
-			usage = await getUserUsage(localStorage.token);
+			usage = await getUserUsage(sessionStorage.token);
 		} catch (error) {
 			console.error('Usage load failed:', error);
 			usage = null;

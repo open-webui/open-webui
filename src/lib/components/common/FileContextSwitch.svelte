@@ -30,7 +30,7 @@
 		if (item?.type === 'file') {
 			const file =
 				item.file?.full_text === undefined
-					? await getFileById(localStorage.token, item.id).catch(() => null)
+					? await getFileById(sessionStorage.token, item.id).catch(() => null)
 					: item.file;
 			fullText = Boolean(file?.full_text);
 		}

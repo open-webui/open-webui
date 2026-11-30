@@ -198,7 +198,7 @@
 					: file.content
 			]);
 		if (file.upload) return file.upload;
-		return getSkillFile(localStorage.token, skillId, versionId!, file.sourcePath || file.path);
+		return getSkillFile(sessionStorage.token, skillId, versionId!, file.sourcePath || file.path);
 	};
 	const resolveRelative = (href: string, base: string) => {
 		if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('/') || href.startsWith('#'))
@@ -307,7 +307,7 @@
 		const key = loadKey;
 		try {
 			if (versionId) {
-				const result = await getSkillFiles(localStorage.token, skillId, versionId);
+				const result = await getSkillFiles(sessionStorage.token, skillId, versionId);
 				if (key !== loadKey) return;
 				files = result.files.map((file: SkillFileSummary) => ({ ...file, sourcePath: file.path }));
 			} else
@@ -524,7 +524,7 @@
 		// Reconcile structural edits against original paths. New draft files never reach the server until save.
 		const original = new Set(files.map((f) => f.sourcePath).filter(Boolean));
 		const baseline = versionId
-			? (await getSkillFiles(localStorage.token, skillId, versionId)).files
+			? (await getSkillFiles(sessionStorage.token, skillId, versionId)).files
 			: [];
 		const changes: SkillFileOperation[] = baseline
 			.filter((f: SkillFileSummary) => !original.has(f.path) && f.path !== 'SKILL.md')

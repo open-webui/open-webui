@@ -57,7 +57,7 @@
 		const request = ++comparisonRequest;
 		comparing = true;
 		try {
-			const result = await getFunctionHistoryDiff(localStorage.token, id, selected.id, version_id);
+			const result = await getFunctionHistoryDiff(sessionStorage.token, id, selected.id, version_id);
 			if (request === comparisonRequest) comparison = result;
 		} catch (error: any) {
 			if (request === comparisonRequest) toast.error(error?.detail || String(error));

@@ -75,7 +75,7 @@
 
 	const saveKeybindings = async (next: KeybindingsMap) => {
 		keybindings.set(next);
-		await updateUserSettings(localStorage.token, { keybindings: next });
+		await updateUserSettings(sessionStorage.token, { keybindings: next });
 	};
 
 	const setBinding = async (id: Shortcut, chord: string) => {
@@ -85,7 +85,7 @@
 
 	const resetBindings = async () => {
 		resetKeybindings();
-		await updateUserSettings(localStorage.token, { keybindings: DEFAULT_KEYBINDINGS });
+		await updateUserSettings(sessionStorage.token, { keybindings: DEFAULT_KEYBINDINGS });
 	};
 
 	const getConflict = (id: Shortcut, chord: string): Shortcut | null => {

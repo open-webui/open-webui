@@ -79,7 +79,7 @@
 		modelTimer = setTimeout(async () => {
 			try {
 				const available = await getAutomationModels(
-					localStorage.token,
+					sessionStorage.token,
 					machineId,
 					cwd.trim(),
 					automationId
@@ -152,12 +152,12 @@
 			};
 
 			if (automation) {
-				await updateAutomationById(localStorage.token, automation.id, form);
+				await updateAutomationById(sessionStorage.token, automation.id, form);
 				toast.success($i18n.t('Automation updated'));
 				show = false;
 				dispatch('save', { id: automation.id });
 			} else {
-				const created = await createAutomation(localStorage.token, form);
+				const created = await createAutomation(sessionStorage.token, form);
 				toast.success($i18n.t('Automation created'));
 				show = false;
 				dispatch('save', { id: created?.id });
@@ -172,14 +172,14 @@
 	const init = async () => {
 		initialized = false;
 		await tick();
-		machines = await getMachines(localStorage.token);
+		machines = await getMachines(sessionStorage.token);
 		if (!foldersLoaded && ($folders ?? []).length === 0) {
-			const res = await getFolders(localStorage.token).catch(() => null);
+			const res = await getFolders(sessionStorage.token).catch(() => null);
 			if (res) folders.set(res);
 			foldersLoaded = true;
 		}
 		if (!channelsLoaded && ($channels ?? []).length === 0) {
-			const res = await getChannels(localStorage.token).catch(() => null);
+			const res = await getChannels(sessionStorage.token).catch(() => null);
 			if (res) channels.set(res);
 			channelsLoaded = true;
 		}

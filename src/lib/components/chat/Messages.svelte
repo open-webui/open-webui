@@ -202,7 +202,7 @@
 		if (!$temporary) {
 			history = history;
 			await tick();
-			const res = await updateChatById(localStorage.token, chatId, {
+			const res = await updateChatById(sessionStorage.token, chatId, {
 				history: history,
 				messages: messages
 			});
@@ -217,7 +217,7 @@
 				history = history;
 			}
 
-			await refreshChatList(localStorage.token);
+			await refreshChatList(sessionStorage.token);
 		}
 	};
 
@@ -494,12 +494,12 @@
 		history = history;
 
 		if (!$temporary) {
-			const res = await deleteChatMessageById(localStorage.token, chatId, messageId);
+			const res = await deleteChatMessageById(sessionStorage.token, chatId, messageId);
 			if (res?.chat?.history) {
 				history = res.chat.history;
 			}
 
-			await refreshChatList(localStorage.token);
+			await refreshChatList(sessionStorage.token);
 		}
 	};
 

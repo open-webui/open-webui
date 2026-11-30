@@ -58,7 +58,7 @@
 	{onUpdate}
 	onSubmit={async (payload: any) => {
 		const { name, is_private, group_ids, user_ids } = payload ?? {};
-		const res = await updateChannelById(localStorage.token, channel.id, {
+		const res = await updateChannelById(sessionStorage.token, channel.id, {
 			name,
 			is_private,
 			group_ids,
@@ -222,7 +222,7 @@
 			onHide={channel.type === 'dm'
 				? async () => {
 						try {
-							await updateChannelMemberActiveStatusById(localStorage.token, channel.id, false);
+							await updateChannelMemberActiveStatusById(sessionStorage.token, channel.id, false);
 							channels.update((items) => items.filter((item) => item.id !== channel.id));
 						} catch (error) {
 							toast.error(`${error}`);

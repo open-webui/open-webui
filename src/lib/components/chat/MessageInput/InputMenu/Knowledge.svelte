@@ -58,7 +58,7 @@
 		selectedFileItemsLoading = true;
 
 		const res = await searchKnowledgeFilesById(
-			localStorage.token,
+			sessionStorage.token,
 			selectedItem.id,
 			query.trim() || null,
 			null,
@@ -141,7 +141,7 @@
 	const getItemsPage = async (activeRequestId = requestId) => {
 		itemsLoading = true;
 		const res = await searchKnowledgeBases(
-			localStorage.token,
+			sessionStorage.token,
 			query.trim() || null,
 			null,
 			page

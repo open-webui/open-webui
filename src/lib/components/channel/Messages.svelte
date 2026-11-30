@@ -176,7 +176,7 @@
 				onDelete={() => {
 					messages = messages.filter((m) => m.id !== message.id);
 
-					const res = deleteMessage(localStorage.token, message.channel_id, message.id).catch(
+					const res = deleteMessage(sessionStorage.token, message.channel_id, message.id).catch(
 						(error) => {
 							toast.error(`${error}`);
 							return null;
@@ -191,7 +191,7 @@
 						return m;
 					});
 
-					const res = updateMessage(localStorage.token, message.channel_id, message.id, {
+					const res = updateMessage(sessionStorage.token, message.channel_id, message.id, {
 						content: content
 					}).catch((error) => {
 						toast.error(`${error}`);
@@ -217,7 +217,7 @@
 
 					onPin(message.id, pinned, pinnedBy, pinnedAt);
 
-					await pinMessage(localStorage.token, message.channel_id, message.id, pinned).catch(
+					await pinMessage(sessionStorage.token, message.channel_id, message.id, pinned).catch(
 						(error) => {
 							toast.error(`${error}`);
 							return null;
@@ -249,7 +249,7 @@
 						});
 
 						const res = removeReaction(
-							localStorage.token,
+							sessionStorage.token,
 							message.channel_id,
 							message.id,
 							name
@@ -278,7 +278,7 @@
 							return m;
 						});
 
-						const res = addReaction(localStorage.token, message.channel_id, message.id, name).catch(
+						const res = addReaction(sessionStorage.token, message.channel_id, message.id, name).catch(
 							(error) => {
 								toast.error(`${error}`);
 								return null;

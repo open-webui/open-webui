@@ -90,7 +90,7 @@
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 	const checkForVersionUpdates = async () => {
 		updateAvailable = null;
-		version = await getVersionUpdates(localStorage.token).catch((error) => {
+		version = await getVersionUpdates(sessionStorage.token).catch((error) => {
 			return {
 				current: WEBUI_VERSION,
 				latest: null
@@ -104,7 +104,7 @@
 	};
 
 	const updateBanners = async () => {
-		_banners.set(await setBanners(localStorage.token, banners));
+		_banners.set(await setBanners(sessionStorage.token, banners));
 	};
 
 	const saveDefaultInterfaceSettings = (updated: Record<string, any>) => {
@@ -121,7 +121,7 @@
 		saving = true;
 		try {
 			const cleaned = entriesToI18n(uiI18nEntries);
-			const res = await updateAdminConfig(localStorage.token, {
+			const res = await updateAdminConfig(sessionStorage.token, {
 				...adminConfig,
 				SKILL_CONTENT_MAX_CHARS: adminConfig.SKILL_CONTENT_MAX_CHARS ?? null,
 				SKILL_PREVIEW_MAX_CHARS: adminConfig.SKILL_PREVIEW_MAX_CHARS ?? null,
@@ -133,6 +133,7 @@
 			if (!res) throw new Error($i18n.t('Failed to update settings'));
 			if (res.sessions_revoked) {
 				localStorage.removeItem('token');
+				sessionStorage.removeItem('token');
 				window.location.href = '/auth?state=logout&form=signin';
 				return;
 			}
@@ -155,7 +156,7 @@
 	};
 
 	onMount(async () => {
-		adminConfig = await getAdminConfig(localStorage.token);
+		adminConfig = await getAdminConfig(sessionStorage.token);
 		defaultInterfaceSettings = getDefaultInterfaceSettings();
 		uiI18nEntries = i18nToEntries(adminConfig.I18N ?? {});
 

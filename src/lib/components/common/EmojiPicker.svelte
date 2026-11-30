@@ -51,7 +51,7 @@
 		// Debounce backend save (avoid API spam on rapid picks)
 		if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
 		saveDebounceTimer = setTimeout(async () => {
-			await updateUserSettings(localStorage.token, { ui: { recentEmojis: updated } });
+			await updateUserSettings(sessionStorage.token, { ui: { recentEmojis: updated } });
 		}, 1000);
 	}
 

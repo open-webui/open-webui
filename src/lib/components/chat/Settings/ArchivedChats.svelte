@@ -77,11 +77,11 @@
 		chatListLoading = false;
 		page = 1;
 		chatList = null;
-		const res = await getArchivedChatList(localStorage.token, page, getFilter(), signal);
+		const res = await getArchivedChatList(sessionStorage.token, page, getFilter(), signal);
 		if (signal.aborted) return;
 		chatList = res;
 		allChatsLoaded = (chatList ?? []).length === 0;
-		const count = await getArchivedChatCount(localStorage.token);
+		const count = await getArchivedChatCount(sessionStorage.token);
 		if (!signal.aborted) chatCount = count;
 	};
 
@@ -105,7 +105,7 @@
 		chatListLoading = true;
 		page += 1;
 
-		const newChatList = await getArchivedChatList(localStorage.token, page, getFilter(), signal);
+		const newChatList = await getArchivedChatList(sessionStorage.token, page, getFilter(), signal);
 		if (signal.aborted) return;
 		allChatsLoaded = newChatList.length === 0;
 
@@ -128,7 +128,7 @@
 	};
 
 	const exportChatsHandler = async () => {
-		const chats = await getAllArchivedChats(localStorage.token);
+		const chats = await getAllArchivedChats(sessionStorage.token);
 		const blob = new Blob([JSON.stringify(chats)], {
 			type: 'application/json'
 		});
@@ -136,7 +136,7 @@
 	};
 
 	const unarchiveHandler = async (id: string) => {
-		const restored = await archiveChatById(localStorage.token, id).catch((error) => {
+		const restored = await archiveChatById(sessionStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
 		});
 		if (!restored) return;
@@ -145,14 +145,14 @@
 		chatList = chatList?.filter((chat) => chat.id !== id) ?? null;
 		if (chatCount !== null) chatCount -= 1;
 
-		await refreshChatList(localStorage.token, { refreshPinned: true });
+		await refreshChatList(sessionStorage.token, { refreshPinned: true });
 	};
 
 	const deleteHandler = async () => {
 		if (!selectedChatId) return;
 
 		const id = selectedChatId;
-		const deleted = await deleteChatById(localStorage.token, id).catch((error) => {
+		const deleted = await deleteChatById(sessionStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
 		});
 		if (!deleted) return;
@@ -168,17 +168,17 @@
 			chatId.set('');
 		}
 
-		await refreshChatList(localStorage.token);
+		await refreshChatList(sessionStorage.token);
 	};
 
 	const unarchiveAllHandler = async () => {
 		loading = true;
 		try {
-			const success = await unarchiveAllChats(localStorage.token);
+			const success = await unarchiveAllChats(sessionStorage.token);
 			if (!success) return;
 			toast.success($i18n.t('All chats have been unarchived.'));
 			await loadChats();
-			await refreshSidebar(localStorage.token);
+			await refreshSidebar(sessionStorage.token);
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {

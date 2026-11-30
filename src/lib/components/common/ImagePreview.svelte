@@ -148,8 +148,8 @@
 
 							fetch(
 								src,
-								isBackendUrl && localStorage.token
-									? { headers: { Authorization: `Bearer ${localStorage.token}` } }
+								isBackendUrl && sessionStorage.token
+									? { headers: { Authorization: `Bearer ${sessionStorage.token}` } }
 									: undefined
 							)
 								.then((response) => {

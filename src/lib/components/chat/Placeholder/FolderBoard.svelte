@@ -87,11 +87,11 @@
 		renaming = '';
 		if (!title || title === chat.title) return;
 		try {
-			await updateChatById(localStorage.token, chat.id, { title });
+			await updateChatById(sessionStorage.token, chat.id, { title });
 			setChatTitle(chat.id, title);
 			if (chat.id === $chatId) chatTitle.set(title);
 			await Promise.all([
-				refreshChatList(localStorage.token, { refreshPinned: true }),
+				refreshChatList(sessionStorage.token, { refreshPinned: true }),
 				onTagsChange()
 			]);
 		} catch (error) {

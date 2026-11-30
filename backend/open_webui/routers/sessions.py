@@ -26,7 +26,17 @@ from open_webui.utils.misc import parse_duration
 from open_webui.utils.rate_limit import RateLimiter
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-router = APIRouter(route_class=MfaRoute)
+
+
+async def native_sessions_disabled():
+    """이 포크는 사용자당 세션 1개(JTI) 정책을 쓴다. 네이티브(데스크톱) 클라이언트 세션은 브라우저 세션과
+    별개로 최대 90일 갱신되는 로그인 채널이라, 로그아웃·재로그인 뒤에도 살아남는다. 그래서 발급·갱신·승인
+    경로 전체를 막는다. 다시 열려면 단일 세션 정책에서 이 채널을 어떻게 다룰지부터 정해야 한다
+    (utils/auth.py::is_valid_token 의 sid 거절과 한 세트)."""
+    raise HTTPException(403, 'Native client sessions are disabled on this server.')
+
+
+router = APIRouter(route_class=MfaRoute, dependencies=[Depends(native_sessions_disabled)])
 limiter = RateLimiter(limit=30, window=60)
 PROOF_KEYS = ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')
 

@@ -19,7 +19,7 @@
 	onMount(async () => {
 		const _id = $pageUrl.searchParams.get('id');
 		if (_id) {
-			model = await getModelById(localStorage.token, _id).catch((e) => {
+			model = await getModelById(sessionStorage.token, _id).catch((e) => {
 				return null;
 			});
 
@@ -38,11 +38,11 @@
 	});
 
 	const onSubmit = async (modelInfo) => {
-		const res = await updateModelById(localStorage.token, modelInfo.id, modelInfo);
+		const res = await updateModelById(sessionStorage.token, modelInfo.id, modelInfo);
 
 		if (res) {
 			try {
-				await models.set(await getModels(localStorage.token));
+				await models.set(await getModels(sessionStorage.token));
 				toast.success($i18n.t('Model updated successfully'));
 				await goto('/workspace/models');
 			} catch (error) {

@@ -102,7 +102,7 @@
 
 	const refreshModels = async () => {
 		loading = true;
-		const res = await getProviderModelCatalog(localStorage.token, urlIdx).catch((error) => {
+		const res = await getProviderModelCatalog(sessionStorage.token, urlIdx).catch((error) => {
 			toast.error(getErrorMessage(error));
 			return null;
 		});
@@ -111,7 +111,7 @@
 	};
 
 	const refreshGlobalModels = async () => {
-		await models.set(await getModels(localStorage.token));
+		await models.set(await getModels(sessionStorage.token));
 	};
 
 	const runModelAction = async (
@@ -120,7 +120,7 @@
 		successMessage: string
 	) => {
 		actionModel = modelId;
-		const res = await action(localStorage.token, urlIdx, modelId).catch((error) => {
+		const res = await action(sessionStorage.token, urlIdx, modelId).catch((error) => {
 			toast.error(getErrorMessage(error));
 			return null;
 		});
@@ -150,7 +150,7 @@
 		const instanceId = getUnloadId(model);
 
 		actionModel = modelId;
-		const res = await unloadProviderModel(localStorage.token, urlIdx, modelId, instanceId).catch(
+		const res = await unloadProviderModel(sessionStorage.token, urlIdx, modelId, instanceId).catch(
 			(error) => {
 				toast.error(getErrorMessage(error));
 				return null;

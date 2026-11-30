@@ -37,7 +37,7 @@
 			return;
 		}
 		const chat = await (
-			shared ? getChatByShareId(localStorage.token, shared) : getChatById(localStorage.token, id)
+			shared ? getChatByShareId(sessionStorage.token, shared) : getChatById(sessionStorage.token, id)
 		).catch(() => null);
 		if (version !== generation) return;
 		if (chat) {

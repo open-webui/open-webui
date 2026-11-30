@@ -101,7 +101,7 @@
 		dropTarget = '';
 		moving = true;
 		try {
-			await updateGroupById(localStorage.token, group.id, {
+			await updateGroupById(sessionStorage.token, group.id, {
 				name: group.name,
 				description: group.description,
 				parent_group_id: parentId
@@ -131,7 +131,7 @@
 
 	const setGroups = async () => {
 		/** @type {any[]} */
-		const result = await getGroups(localStorage.token);
+		const result = await getGroups(sessionStorage.token);
 		const byId = new Map(result.map((group) => [group.id, group]));
 		groups = result.map((group) => {
 			const ancestors = [];
@@ -159,7 +159,7 @@
 
 	/** @param {any} group */
 	const addGroupHandler = async (group) => {
-		const res = await createNewGroup(localStorage.token, group).catch((error) => {
+		const res = await createNewGroup(sessionStorage.token, group).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -175,7 +175,7 @@
 	const updateDefaultPermissionsHandler = async (group) => {
 		console.debug(group.permissions);
 
-		const res = await updateUserDefaultPermissions(localStorage.token, group.permissions).catch(
+		const res = await updateUserDefaultPermissions(sessionStorage.token, group.permissions).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -184,7 +184,7 @@
 
 		if (res) {
 			toast.success($i18n.t('Default permissions updated successfully'));
-			defaultPermissions = await getUserDefaultPermissions(localStorage.token);
+			defaultPermissions = await getUserDefaultPermissions(sessionStorage.token);
 		}
 		return !!res;
 	};
@@ -195,7 +195,7 @@
 			return;
 		}
 
-		defaultPermissions = await getUserDefaultPermissions(localStorage.token);
+		defaultPermissions = await getUserDefaultPermissions(sessionStorage.token);
 		await setGroups();
 		loaded = true;
 	});

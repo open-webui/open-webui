@@ -48,7 +48,7 @@
 					current.splice(oldIndex, 1);
 					current.splice(newIndex, 0, noteId);
 					settings.set({ ...$settings, pinnedNotesOrder: current });
-					await updateUserSettings(localStorage.token, { ui: { pinnedNotesOrder: current } });
+					await updateUserSettings(sessionStorage.token, { ui: { pinnedNotesOrder: current } });
 				}
 			});
 		}
@@ -90,8 +90,8 @@
 				<button
 					class="hover-reveal self-center py-0.5 rounded-lg transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 					on:click|preventDefault|stopPropagation={async () => {
-						await toggleNotePinnedStatusById(localStorage.token, note.id);
-						const _pinnedNotes = await getPinnedNoteList(localStorage.token).catch(() => []);
+						await toggleNotePinnedStatusById(sessionStorage.token, note.id);
+						const _pinnedNotes = await getPinnedNoteList(sessionStorage.token).catch(() => []);
 						pinnedNotes.set(_pinnedNotes);
 					}}
 					aria-label={$i18n.t('Unpin')}

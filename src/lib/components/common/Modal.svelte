@@ -12,7 +12,12 @@
 	export let className = 'bg-base-0 dark:bg-base-900 rounded-4xl';
 	export let onRequestClose: (() => void) | null = null;
 	export let ariaLabel: string | undefined = undefined;
-	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
+	// dismissible=false 이면 Escape·닫기 단축키·배경 클릭으로 닫히지 않는다 (이용 동의 모달 등 강제 확인용)
+	export let dismissible = true;
+	const requestClose = () => {
+		if (!dismissible) return;
+		onRequestClose ? onRequestClose() : (show = false);
+	};
 
 	let modalElement: HTMLDivElement | null = null;
 	let previousOverflow: string | null = null;

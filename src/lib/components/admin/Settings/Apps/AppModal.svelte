@@ -86,7 +86,7 @@
 	async function submit() {
 		await run(async () => {
 			if (!manifest) {
-				manifest = await previewAppManifest(localStorage.token, url, {
+				manifest = await previewAppManifest(sessionStorage.token, url, {
 					...(apiKey ? { api_key: apiKey } : {}),
 					...(app ? { app_id: app.id } : {})
 				});
@@ -112,7 +112,7 @@
 				}
 				if (!app) {
 					manifest = { ...manifest, name };
-					app = await createNewApp(localStorage.token, {
+					app = await createNewApp(sessionStorage.token, {
 						manifest,
 						url,
 						api_key: apiKey,
@@ -122,7 +122,7 @@
 					});
 					apiKey = '';
 				} else {
-					app = await updateAppById(localStorage.token, app.id, {
+					app = await updateAppById(sessionStorage.token, app.id, {
 						name,
 						access_grants: grants,
 						granted_scopes: scopes,
@@ -133,7 +133,7 @@
 				try {
 					if (!app!.is_active || apiKey) {
 						app = await connectAppById(
-							localStorage.token,
+							sessionStorage.token,
 							app!.id,
 							apiKey ? { api_key: apiKey } : {}
 						);
@@ -149,7 +149,7 @@
 	}
 	async function destructive() {
 		await run(async () => {
-			await deleteAppById(localStorage.token, app!.id);
+			await deleteAppById(sessionStorage.token, app!.id);
 			show = false;
 			await onChange();
 		});
@@ -173,7 +173,7 @@
 		loading = !!app;
 		if (app)
 			await run(async () => {
-				grants = (await getAppById(localStorage.token, app!.id)).access_grants;
+				grants = (await getAppById(sessionStorage.token, app!.id)).access_grants;
 			});
 		loading = false;
 	}
@@ -415,7 +415,7 @@
 										class="self-center flex size-6 shrink-0 items-center justify-center bg-transparent hover:bg-base-100 dark:hover:bg-base-850 rounded-lg transition disabled:opacity-50"
 										on:click={() =>
 											run(async () => {
-												manifest = await previewAppManifest(localStorage.token, url, {
+												manifest = await previewAppManifest(sessionStorage.token, url, {
 													...(apiKey ? { api_key: apiKey } : {}),
 													app_id: app!.id
 												});

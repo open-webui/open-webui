@@ -22,11 +22,12 @@
 			return null;
 		});
 		localStorage.removeItem('token');
+		sessionStorage.removeItem('token');
 		location.href = getLogoutRedirectUrl(res?.redirect_url);
 	};
 
 	onMount(async () => {
-		adminDetails = await getAdminDetails(localStorage.token).catch((err) => {
+		adminDetails = await getAdminDetails(sessionStorage.token).catch((err) => {
 			console.error(err);
 			return null;
 		});

@@ -118,7 +118,7 @@
 		if (!isExternalKnowledge || !externalTestQuery.trim()) return;
 
 		const external = knowledge?.meta?.external ?? {};
-		const res = await testExternalKnowledgeRetrieval(localStorage.token, external.connection_id, {
+		const res = await testExternalKnowledgeRetrieval(sessionStorage.token, external.connection_id, {
 			query: externalTestQuery,
 			source: external.source,
 			count: 5
@@ -151,7 +151,7 @@
 		// $i18n.t('You can only upload a maximum of {{maxCount}} file(s) per batch.')
 		try {
 			await validateKnowledgeUpload(
-				localStorage.token,
+				sessionStorage.token,
 				knowledge.id,
 				count,
 				removedFileIds,
@@ -195,7 +195,7 @@
 		for (const fileItem of newFileItems) {
 			try {
 				console.log(fileItem);
-				const res = await processUrl(localStorage.token, fileItem.url);
+				const res = await processUrl(sessionStorage.token, fileItem.url);
 
 				if (res) {
 					console.log(res);
@@ -211,14 +211,14 @@
 							res.content ?? ''
 						);
 
-						uploadedFile = await uploadFile(localStorage.token, file, {
+						uploadedFile = await uploadFile(sessionStorage.token, file, {
 							knowledge_id: knowledge.id,
 							directory_id: targetDirectoryId,
 							source_url: fileItem.url
 						});
 					} else if (uploadedFile?.id) {
 						const linkedKnowledge = await addFileToKnowledgeById(
-							localStorage.token,
+							sessionStorage.token,
 							knowledge.id,
 							uploadedFile.id,
 							targetDirectoryId
@@ -327,7 +327,7 @@
 			};
 
 			const uploadedFile = await uploadFile(
-				localStorage.token,
+				sessionStorage.token,
 				file,
 				metadata,
 				null,
@@ -517,7 +517,7 @@
 			const parentId = parentPath ? directoryIdByPath[parentPath] : null;
 
 			const directory = await createKnowledgeDirectory(
-				localStorage.token,
+				sessionStorage.token,
 				knowledge.id,
 				name,
 				parentId
@@ -545,7 +545,7 @@
 			});
 
 			const fileObject = new File([entry.file], entry.filename, { type: entry.file.type });
-			const uploadedFile = await uploadFile(localStorage.token, fileObject, {
+			const uploadedFile = await uploadFile(sessionStorage.token, fileObject, {
 				knowledge_id: knowledge.id,
 				file_hash: entry.checksum,
 				directory_id: resolveDirectoryId(entry)
@@ -596,7 +596,7 @@
 
 			syncing = $i18n.t('Comparing with knowledge base...');
 			const diff = await syncKnowledgeDiff(
-				localStorage.token,
+				sessionStorage.token,
 				id,
 				manifest.map(({ filename, path, checksum, size }) => ({
 					filename,
@@ -644,7 +644,7 @@
 			// 3. Diff against knowledge base
 			syncing = $i18n.t('Comparing with knowledge base...');
 			const diff = await syncKnowledgeDiff(
-				localStorage.token,
+				sessionStorage.token,
 				id,
 				manifest.map(({ filename, path, checksum, size }) => ({ filename, path, checksum, size }))
 			);
@@ -663,7 +663,7 @@
 
 			if (staleFileIds.length > 0 || diff.rmdir.length > 0) {
 				syncing = $i18n.t('Removing {{count}} stale files...', { count: staleFileIds.length });
-				await syncKnowledgeCleanup(localStorage.token, id, staleFileIds, diff.rmdir);
+				await syncKnowledgeCleanup(sessionStorage.token, id, staleFileIds, diff.rmdir);
 				browser?.clearRemovedSelection(staleFileIds);
 			}
 
@@ -719,7 +719,7 @@
 				return;
 			}
 
-			const res = await updateKnowledgeById(localStorage.token, id, {
+			const res = await updateKnowledgeById(sessionStorage.token, id, {
 				name: knowledge.name,
 				description: knowledge.description
 			}).catch((e) => {
@@ -861,7 +861,7 @@
 	};
 
 	onMount(async () => {
-		const res = await getKnowledgeById(localStorage.token, id).catch((e) => {
+		const res = await getKnowledgeById(sessionStorage.token, id).catch((e) => {
 			toast.error(`${e}`);
 			return null;
 		});
@@ -961,7 +961,7 @@
 			onChange={async () => {
 				try {
 					const saved = await updateKnowledgeAccessGrants(
-						localStorage.token,
+						sessionStorage.token,
 						id,
 						knowledge.access_grants ?? []
 					);
@@ -1178,7 +1178,7 @@
 	bind:show={showResetConfirm}
 	title={$i18n.t('Reset knowledge base?')}
 	on:confirm={async () => {
-		await resetKnowledgeById(localStorage.token, id);
+		await resetKnowledgeById(sessionStorage.token, id);
 		browser?.clearRemovedSelection();
 		toast.success($i18n.t('Knowledge base has been reset'));
 		init();

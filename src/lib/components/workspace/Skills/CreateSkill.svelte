@@ -23,11 +23,11 @@
 	let clone = false;
 
 	const onSubmit = async (_skill: any) => {
-		const res = await createNewSkill(localStorage.token, _skill);
+		const res = await createNewSkill(sessionStorage.token, _skill);
 
 		if (res) {
 			toast.success($i18n.t('Skill created successfully'));
-			await skills.set(await getSkills(localStorage.token));
+			await skills.set(await getSkills(sessionStorage.token));
 			return res;
 		}
 	};

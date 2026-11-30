@@ -204,9 +204,9 @@
 		typingUsers = [];
 		typingUsersTimeout = {};
 
-		const messagesRequest = getChannelMessages(localStorage.token, id, 0).catch(() => null);
+		const messagesRequest = getChannelMessages(sessionStorage.token, id, 0).catch(() => null);
 
-		channel = await getChannelById(localStorage.token, id).catch((error) => {
+		channel = await getChannelById(sessionStorage.token, id).catch((error) => {
 			return null;
 		});
 
@@ -367,7 +367,7 @@
 		await tick();
 		if (id === channel_id) scrollToBottom();
 
-		const res = await sendMessage(localStorage.token, channel_id, message).catch((error) => {
+		const res = await sendMessage(sessionStorage.token, channel_id, message).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -472,7 +472,7 @@
 					{channel}
 					onPin={pinHandler}
 					onUpdate={async () => {
-						channel = await getChannelById(localStorage.token, id).catch((error) => {
+						channel = await getChannelById(sessionStorage.token, id).catch((error) => {
 							return null;
 						});
 					}}
@@ -531,7 +531,7 @@
 									onPin={pinHandler}
 									onLoad={async () => {
 										const newMessages = await getChannelMessages(
-											localStorage.token,
+											sessionStorage.token,
 											id,
 											messages.length
 										);

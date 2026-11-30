@@ -45,7 +45,7 @@
 							...$pinnedModels.filter((id) => !$visiblePinnedModels.includes(id))
 						]
 					});
-					await updateUserSettings(localStorage.token, {
+					await updateUserSettings(sessionStorage.token, {
 						ui: { pinnedModels: $settings.pinnedModels }
 					});
 				}
@@ -76,7 +76,7 @@
 					...$settings,
 					pinnedModels: $pinnedModels.filter((id) => id !== modelId)
 				});
-				updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
+				updateUserSettings(sessionStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
 			}}
 		/>
 	{/each}

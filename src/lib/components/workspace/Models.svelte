@@ -181,7 +181,7 @@
 		updatingModels = { ...updatingModels, [model.id]: true };
 
 		try {
-			const updatedModel = await toggleModelById(localStorage.token, model.id);
+			const updatedModel = await toggleModelById(sessionStorage.token, model.id);
 			model.is_active = updatedModel.is_active;
 			models = models;
 		} catch (error: any) {
@@ -194,7 +194,7 @@
 		}
 
 		try {
-			_models.set(await getModels(localStorage.token));
+			_models.set(await getModels(sessionStorage.token));
 		} catch (error: any) {
 			toast.error(`${error?.detail ?? error}`);
 		}
@@ -210,7 +210,7 @@
 
 		try {
 			const res = await getWorkspaceModels(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				viewOption,
 				selectedTag,
@@ -231,7 +231,7 @@
 				workspaceCounts.update((counts) => ({ ...counts, models: total }));
 
 				// get tags
-				const fetchedTags = await getModelTags(localStorage.token).catch((error) => {
+				const fetchedTags = await getModelTags(sessionStorage.token).catch((error) => {
 					if (!signal.aborted) toast.error(`${error}`);
 					return [];
 				});
@@ -243,7 +243,7 @@
 	};
 
 	const deleteModelHandler = async (model) => {
-		const res = await deleteModelById(localStorage.token, model.id).catch((e) => {
+		const res = await deleteModelById(sessionStorage.token, model.id).catch((e) => {
 			toast.error(`${e}`);
 			return null;
 		});
@@ -255,11 +255,11 @@
 			await getModelList();
 		}
 
-		await _models.set(await getModels(localStorage.token));
+		await _models.set(await getModels(sessionStorage.token));
 	};
 
 	const getFullModel = async (model: any) =>
-		(await getModelById(localStorage.token, model.id).catch(() => null)) ?? model;
+		(await getModelById(sessionStorage.token, model.id).catch(() => null)) ?? model;
 
 	const cloneModelHandler = async (model) => {
 		model = await getFullModel(model);
@@ -302,7 +302,7 @@
 			}
 		};
 
-		const res = await updateModelById(localStorage.token, updatedModel.id, updatedModel);
+		const res = await updateModelById(sessionStorage.token, updatedModel.id, updatedModel);
 
 		if (res) {
 			models = models.map((model) => (model.id === updatedModel.id ? updatedModel : model));
@@ -317,7 +317,7 @@
 			await getModelList();
 		}
 
-		await _models.set(await getModels(localStorage.token));
+		await _models.set(await getModels(sessionStorage.token));
 	};
 
 	const copyLinkHandler = async (model) => {
@@ -334,7 +334,7 @@
 	const downloadModels = async (models = null) => {
 		try {
 			models = await exportModels(
-				localStorage.token,
+				sessionStorage.token,
 				models ? models.map((model: { id: string }) => model.id) : undefined
 			);
 		} catch (error: any) {
@@ -349,7 +349,7 @@
 
 	const exportModelHandler = async (model) => {
 		try {
-			[model] = await exportModels(localStorage.token, [model.id]);
+			[model] = await exportModels(sessionStorage.token, [model.id]);
 		} catch (error: any) {
 			toast.error(`${error?.detail ?? error}`);
 			return;
@@ -367,7 +367,7 @@
 				? $pinnedModels.filter((id) => id !== modelId)
 				: [...$pinnedModels, modelId]
 		});
-		await updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
+		await updateUserSettings(sessionStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
 	};
 
 	const fetchAllWorkspaceModels = async () => {
@@ -378,7 +378,7 @@
 
 		while (true) {
 			const res = await getWorkspaceModels(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				viewOption,
 				selectedTag,
@@ -404,7 +404,7 @@
 		(models ?? []).forEach((m) => (m.is_active = true));
 		models = models;
 		// Sync with server
-		await Promise.all(modelsToEnable.map((model) => toggleModelById(localStorage.token, model.id)));
+		await Promise.all(modelsToEnable.map((model) => toggleModelById(sessionStorage.token, model.id)));
 		await getModelList();
 	};
 
@@ -417,7 +417,7 @@
 		models = models;
 		// Sync with server
 		await Promise.all(
-			modelsToDisable.map((model) => toggleModelById(localStorage.token, model.id))
+			modelsToDisable.map((model) => toggleModelById(sessionStorage.token, model.id))
 		);
 		await getModelList();
 	};
@@ -435,7 +435,7 @@
 		await Promise.all(
 			modelsToShow.map((model) => {
 				model.meta = { ...model.meta, hidden: false };
-				return updateModelById(localStorage.token, model.id, model);
+				return updateModelById(sessionStorage.token, model.id, model);
 			})
 		);
 		await getModelList();
@@ -455,7 +455,7 @@
 		await Promise.all(
 			modelsToHide.map((model) => {
 				model.meta = { ...model.meta, hidden: true };
-				return updateModelById(localStorage.token, model.id, model);
+				return updateModelById(sessionStorage.token, model.id, model);
 			})
 		);
 		await getModelList();
@@ -550,7 +550,7 @@
 				}
 				try {
 					await importModels(
-						localStorage.token,
+						sessionStorage.token,
 						savedModels.map((model) => model.info ?? model)
 					);
 				} catch (error: any) {
@@ -558,7 +558,7 @@
 					return;
 				}
 
-				await _models.set(await getModels(localStorage.token));
+				await _models.set(await getModels(sessionStorage.token));
 
 				page = 1;
 				getModelList();

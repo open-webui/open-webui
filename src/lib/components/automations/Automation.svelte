@@ -41,7 +41,7 @@
 	async function loadAutomation(id: string) {
 		loaded = false;
 		if (id) {
-			const res = await getAutomationById(localStorage.token, id).catch((error) => {
+			const res = await getAutomationById(sessionStorage.token, id).catch((error) => {
 				if (ready && loadingId === id) toast.error(`${error}`);
 				return null;
 			});

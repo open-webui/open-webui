@@ -195,7 +195,7 @@
 		error = '';
 		try {
 			const result = await transcribeAudio(
-				localStorage.token,
+				sessionStorage.token,
 				new File([draft.audio], `recording.${voiceNoteExtension(draft.audio.type)}`, {
 					type: draft.audio.type
 				}),

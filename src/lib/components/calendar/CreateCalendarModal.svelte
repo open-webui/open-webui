@@ -47,8 +47,8 @@
 		try {
 			const form = { name: name.trim(), color };
 			const result = calendar
-				? await updateCalendar(localStorage.token, calendar.id, form)
-				: await createCalendar(localStorage.token, form);
+				? await updateCalendar(sessionStorage.token, calendar.id, form)
+				: await createCalendar(sessionStorage.token, form);
 			if (result) {
 				toast.success(calendar ? $i18n.t('Saved') : $i18n.t('Calendar created'));
 				dispatch('created', result);

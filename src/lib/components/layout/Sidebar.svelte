@@ -203,7 +203,7 @@
 			for (const id of ids) {
 				try {
 					const result = await (action === 'archive' ? archiveChatById : deleteChatById)(
-						localStorage.token,
+						sessionStorage.token,
 						id
 					);
 					if (!result) throw new Error('Chat action failed');
@@ -227,9 +227,9 @@
 					chatId.set('');
 				}
 				await Promise.all([
-					refreshSidebar(localStorage.token),
+					refreshSidebar(sessionStorage.token),
 					...(action === 'delete'
-						? [getAllTags(localStorage.token).then((value) => tags.set(value))]
+						? [getAllTags(sessionStorage.token).then((value) => tags.set(value))]
 						: [])
 				]);
 			}
@@ -400,7 +400,7 @@
 					current.splice(oldIndex, 1);
 					current.splice(newIndex, 0, itemId);
 					settings.set({ ...$settings, pinnedMenuItems: current });
-					await updateUserSettings(localStorage.token, { ui: { pinnedMenuItems: current } });
+					await updateUserSettings(sessionStorage.token, { ui: { pinnedMenuItems: current } });
 				}
 			});
 		}
@@ -414,10 +414,10 @@
 		}
 
 		const [folderList, sharedFolderList] = await Promise.all([
-			getFolders(localStorage.token).catch((error) => {
+			getFolders(sessionStorage.token).catch((error) => {
 				return [];
 			}),
-			getSharedFolders(localStorage.token).catch((error) => {
+			getSharedFolders(sessionStorage.token).catch((error) => {
 				return [];
 			})
 		]);
@@ -512,7 +512,7 @@
 			}
 		};
 
-		const res = await createNewFolder(localStorage.token, {
+		const res = await createNewFolder(sessionStorage.token, {
 			name,
 			data,
 			meta,
@@ -540,7 +540,7 @@
 			return;
 		}
 
-		const res = await getChannels(localStorage.token).catch((error) => {
+		const res = await getChannels(sessionStorage.token).catch((error) => {
 			return null;
 		});
 
@@ -557,7 +557,7 @@
 		await Promise.all([
 			(async () => {
 				console.log('Init tags');
-				const _tags = await getAllTags(localStorage.token);
+				const _tags = await getAllTags(sessionStorage.token);
 				tags.set(_tags);
 			})(),
 			(async () => {
@@ -566,7 +566,7 @@
 					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
 				) {
 					console.log('Init pinned notes');
-					const _pinnedNotes = await getPinnedNoteList(localStorage.token).catch(() => []);
+					const _pinnedNotes = await getPinnedNoteList(sessionStorage.token).catch(() => []);
 					pinnedNotes.set(_pinnedNotes);
 				}
 			})(),
@@ -583,7 +583,7 @@
 
 	const refreshChatRows = async () => {
 		markFolderChatsDirty();
-		const result = await refreshChatList(localStorage.token, { refreshPinned: true });
+		const result = await refreshChatList(sessionStorage.token, { refreshPinned: true });
 		if (result.accepted) {
 			await initFolders();
 			await Promise.all(Object.values(folderRegistry).map((folder) => folder?.setFolderItems?.()));
@@ -598,7 +598,7 @@
 
 		chatListLoading = true;
 
-		await loadNextChatListPage(localStorage.token);
+		await loadNextChatListPage(sessionStorage.token);
 
 		chatListLoading = false;
 	};
@@ -633,7 +633,7 @@
 	};
 
 	const markAllChatsReadHandler = async () => {
-		const res = await markChatsRead(localStorage.token).catch((error) => {
+		const res = await markChatsRead(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -659,7 +659,7 @@
 		for (const item of items) {
 			console.log(item);
 			if (item.chat) {
-				await importChats(localStorage.token, [
+				await importChats(sessionStorage.token, [
 					{
 						chat: item.chat,
 						meta: item?.meta ?? {},
@@ -1106,7 +1106,7 @@
 			}
 		}
 
-		const res = await createNewChannel(localStorage.token, {
+		const res = await createNewChannel(sessionStorage.token, {
 			type: type,
 			name: name,
 			is_private: is_private,
@@ -1657,7 +1657,7 @@
 										return;
 									}
 
-									const res = await updateFolderParentIdById(localStorage.token, id, null).catch(
+									const res = await updateFolderParentIdById(sessionStorage.token, id, null).catch(
 										(error) => {
 											toast.error(`${error}`);
 											return null;
@@ -1715,7 +1715,7 @@
 							const { type, id, item } = e.detail;
 
 							if (type === 'chat') {
-								let chat = await getChatById(localStorage.token, id).catch((error) => {
+								let chat = await getChatById(sessionStorage.token, id).catch((error) => {
 									return null;
 								});
 								if (!chat && item) {
@@ -1724,7 +1724,7 @@
 										return;
 									}
 
-									chat = await importChats(localStorage.token, [
+									chat = await importChats(sessionStorage.token, [
 										{
 											chat: item.chat,
 											meta: item?.meta ?? {},
@@ -1744,7 +1744,7 @@
 
 									if (chat.folder_id) {
 										const res = await updateChatFolderIdById(
-											localStorage.token,
+											sessionStorage.token,
 											chat.id,
 											null
 										).catch((error) => {
@@ -1761,7 +1761,7 @@
 									}
 
 									if (chat.pinned) {
-										const res = await toggleChatPinnedStatusById(localStorage.token, chat.id);
+										const res = await toggleChatPinnedStatusById(sessionStorage.token, chat.id);
 									}
 
 									await initChatList();
@@ -1772,7 +1772,7 @@
 									return;
 								}
 
-								const res = await updateFolderParentIdById(localStorage.token, id, null).catch(
+								const res = await updateFolderParentIdById(sessionStorage.token, id, null).catch(
 									(error) => {
 										toast.error(`${error}`);
 										return null;
@@ -1829,7 +1829,7 @@
 														on:click={() => {
 															showChatsMenu = false;
 															if (choice.value !== current?.value) {
-																setChatListView(localStorage.token, {
+																setChatListView(sessionStorage.token, {
 																	[menu.key]: choice.value
 																});
 															}
@@ -1869,7 +1869,7 @@
 											const { type, id, item } = e.detail;
 
 											if (type === 'chat') {
-												let chat = await getChatById(localStorage.token, id).catch((error) => {
+												let chat = await getChatById(sessionStorage.token, id).catch((error) => {
 													return null;
 												});
 												if (!chat && item) {
@@ -1878,7 +1878,7 @@
 														return;
 													}
 
-													chat = await importChats(localStorage.token, [
+													chat = await importChats(sessionStorage.token, [
 														{
 															chat: item.chat,
 															meta: item?.meta ?? {},
@@ -1894,7 +1894,7 @@
 													console.log(chat);
 													if (chat.folder_id) {
 														const res = await updateChatFolderIdById(
-															localStorage.token,
+															sessionStorage.token,
 															chat.id,
 															null
 														).catch((error) => {
@@ -1910,7 +1910,7 @@
 
 													if (!chat.pinned) {
 														const res = await toggleChatPinnedStatusById(
-															localStorage.token,
+															sessionStorage.token,
 															chat.id
 														);
 													}

@@ -215,6 +215,7 @@ class TikaLoader:
         self.extract_images = extract_images
 
     def load(self) -> list[Document]:
+        log.info(f'Starting Tika extraction for file: {self.file_path}')
         with open(self.file_path, 'rb') as f:
             data = f.read()
 
@@ -226,11 +227,19 @@ class TikaLoader:
         if self.extract_images == True:
             headers['X-Tika-PDFextractInlineImages'] = 'true'
 
+        # 엔드포인트는 업스트림 그대로 둔다(Tika 3: tika/text, Tika 4: tika/json/md).
+        # rmeta/text 전환 금지 — 응답이 구성요소별 배열로 쪼개져 HWP/HWPX 본문이 유실된다
+        # (0.6.43에서 당일 롤백, 0.10.2-fix1.1에서 재발 후 원복한 이력 있음).
         endpoint_path = 'tika/json/md' if self.server_version == '4' else 'tika/text'
         content_key = 'tk:content' if self.server_version == '4' else 'X-TIKA:content'
         endpoint = f'{self.url.rstrip("/")}/{endpoint_path}'
 
-        r = requests.put(endpoint, data=data, headers=headers, verify=REQUESTS_VERIFY)
+        log.debug(f'Tika endpoint: {endpoint}')
+        try:
+            r = requests.put(endpoint, data=data, headers=headers, verify=REQUESTS_VERIFY)
+        except Exception as e:
+            log.error(f'Failed to connect to Tika at {endpoint}: {e}')
+            raise e
 
         if r.ok:
             raw_metadata = r.json()
@@ -243,7 +252,8 @@ class TikaLoader:
 
             return [Document(page_content=text, metadata=headers)]
         else:
-            raise Exception(f'Error calling Tika: {r.reason}')
+            log.error(f'Error calling Tika: {r.status_code} {r.reason} - {r.text}')
+            raise Exception(f'Error calling Tika: {r.status_code} {r.reason} - {r.text}')
 
 
 class DoclingLoader:
@@ -593,8 +603,11 @@ class Loader:
             )
         elif self.engine == 'tika' and self.config['rag.tika_server_url']:
             if self._is_text_file(file_ext, file_content_type):
+                log.debug('Falling back to TextLoader for text file (Tika configured)')
                 loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
             else:
+                # mime_type을 넘기지 않는다 — 브라우저가 붙인 부정확한 MIME(octet-stream 등)이
+                # Content-Type 힌트로 전달되면 Tika 파서 선택을 방해한다. 바이트 스니핑에 맡길 것.
                 loader = TikaLoader(
                     url=self.config['rag.tika_server_url'],
                     file_path=file_path,

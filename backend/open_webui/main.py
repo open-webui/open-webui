@@ -82,6 +82,7 @@ from open_webui.env import (
     BYPASS_MODEL_ACCESS_CONTROL,
     CHANGELOG,
     DEPLOYMENT_ID,
+    DISABLE_ADMIN,
     ENABLE_AUDIT_ANONYMOUS_REQUESTS,
     ENABLE_AUDIT_GET_REQUESTS,
     ENABLE_COMPRESSION_MIDDLEWARE,
@@ -256,6 +257,7 @@ from open_webui.utils.images.connections import migrate_legacy_image_config
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.json_response import apply_orjson_http_json
 from open_webui.utils.logger import start_logger
+from open_webui.utils.misc import parse_duration
 from open_webui.utils.middleware import (
     background_tasks_handler,
     build_chat_response_context,
@@ -451,9 +453,31 @@ async def lifespan(app: FastAPI):
     app.state.periodic_usage_pool_cleanup = asyncio.create_task(periodic_usage_pool_cleanup())
     app.state.periodic_session_pool_cleanup = asyncio.create_task(periodic_session_pool_cleanup())
 
+    # Automatic chat deletion (data retention policy)
+    async def periodic_chat_deletion():
+        while True:
+            if await Config.get('chat.delete.enable'):
+                try:
+                    days = int(await Config.get('chat.delete.days'))
+                    count = await Chats.delete_chats_older_than(days)
+                    if count > 0:
+                        log.info(f'Deleted {count} old chats')
+                except Exception as e:
+                    log.error(f'Error in periodic chat deletion: {e}')
+
+            # Check every hour
+            await asyncio.sleep(60 * 60)
+
+    app.state.periodic_chat_deletion = asyncio.create_task(periodic_chat_deletion())
+
     from open_webui.utils.automations import scheduler_worker_loop
 
     app.state.scheduler_worker_loop = asyncio.create_task(scheduler_worker_loop(app))
+
+    # 인사·조직 마스터 데이터 일일 동기화 (HR_SYNC_* 환경변수, 기본 비활성)
+    from open_webui.utils.hr_sync import hr_sync_loop
+
+    app.state.hr_sync_loop = asyncio.create_task(hr_sync_loop())
 
     if await Config.get('models.base_models_cache'):
         try:
@@ -551,6 +575,8 @@ async def lifespan(app: FastAPI):
     app.state.periodic_usage_pool_cleanup.cancel()
     app.state.periodic_session_pool_cleanup.cancel()
     app.state.scheduler_worker_loop.cancel()
+    app.state.periodic_chat_deletion.cancel()
+    app.state.hr_sync_loop.cancel()
 
     await publish_event(request, EVENTS.SYSTEM_SHUTDOWN_COMPLETED, source='system')
 
@@ -2093,6 +2119,17 @@ async def passthrough_anthropic_messages(request: Request, form_data: dict, user
         )
 
         if 'text/event-stream' in response.headers.get('Content-Type', ''):
+            if response.status >= 400:
+                # 오류 상태인데 SSE 로 온 본문은 그대로 흘려보내지 않는다 (외부 서버 오류 원문은 로그에만)
+                error_body = await response.text()
+                log.error('Anthropic Messages Error (%d, SSE): %s', response.status, error_body[:1000])
+                return JSONResponse(
+                    status_code=response.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers={
+                        k: v for k, v in response.headers.items() if k.lower() in ('retry-after', 'retry-after-ms')
+                    },
+                )
             streaming = True
             return StreamingResponse(
                 stream_wrapper(response),
@@ -2119,9 +2156,13 @@ async def passthrough_anthropic_messages(request: Request, form_data: dict, user
             retry_headers = {
                 k: v for k, v in response.headers.items() if k.lower() in ('retry-after', 'retry-after-ms')
             }
-            if isinstance(response_data, (dict, list)):
-                return JSONResponse(status_code=response.status, content=response_data, headers=retry_headers)
-            return Response(status_code=response.status, content=response_data, headers=retry_headers)
+            # 외부 서버의 오류 본문은 로그에만 남기고 클라이언트에는 고정 문구를 돌려준다
+            log.error(f'Anthropic Messages Error ({response.status}): {response_data}')
+            return JSONResponse(
+                status_code=response.status,
+                content={'detail': 'An error occurred. Please contact the administrator.'},
+                headers=retry_headers,
+            )
 
         return response_data
     except HTTPException:
@@ -2448,6 +2489,10 @@ async def get_app_config(request: Request):
         'chat.context_compaction.enable',
         'chat.tool_permissions.enable',
         'chat.tool_permissions.auto.enable',
+        'ui.enable_image_capture',
+        'ui.enable_webpage_attachment',
+        'ui.enable_user_personal_info',
+        'auth.jwt_expiry',
         'web.search.enable',
         'web.search.confirmation.enable',
         'web.search.confirmation.content',
@@ -2526,6 +2571,7 @@ async def get_app_config(request: Request):
             'enable_signup': config.get('ui.enable_signup'),
             'enable_login_form': config.get('ui.enable_login_form'),
             'enable_websocket': ENABLE_WEBSOCKET_SUPPORT,
+            'disable_admin': DISABLE_ADMIN,
             **(
                 {'websocket_heartbeat_interval': WEBSOCKET_HEARTBEAT_INTERVAL}
                 if WEBSOCKET_HEARTBEAT_INTERVAL is not None
@@ -2561,6 +2607,14 @@ async def get_app_config(request: Request):
                     'enable_tool_permissions': config.get('chat.tool_permissions.enable'),
                     'enable_tool_permissions_auto': bool(
                         config.get('chat.tool_permissions.enable') and config.get('chat.tool_permissions.auto.enable')
+                    ),
+                    'enable_image_capture': config.get('ui.enable_image_capture'),
+                    'enable_webpage_attachment': config.get('ui.enable_webpage_attachment'),
+                    'enable_user_personal_info': config.get('ui.enable_user_personal_info'),
+                    'jwt_expires_in': (
+                        f'{parse_duration(config.get("auth.jwt_expiry")).total_seconds()}'
+                        if parse_duration(config.get('auth.jwt_expiry'))
+                        else '0'
                     ),
                     'enable_web_search': config.get('web.search.enable'),
                     'enable_web_search_confirmation': config.get('web.search.confirmation.enable'),

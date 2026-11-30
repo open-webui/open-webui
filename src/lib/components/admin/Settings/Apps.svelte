@@ -21,7 +21,7 @@
 	let busy = '';
 	async function load(silent = false) {
 		try {
-			apps = await getApps(localStorage.token);
+			apps = await getApps(sessionStorage.token);
 		} catch (error) {
 			if (!silent) {
 				toast.error(String(error));
@@ -40,7 +40,7 @@
 		}
 		busy = app.id;
 		try {
-			await updateAppById(localStorage.token, app.id, { is_active: false });
+			await updateAppById(sessionStorage.token, app.id, { is_active: false });
 			await load();
 		} catch (error) {
 			toast.error(String(error));

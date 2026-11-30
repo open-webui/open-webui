@@ -37,7 +37,7 @@ export type InboxPage = {
 export async function inboxRequest<T>(path: string, method = 'GET'): Promise<T> {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/notifications/inbox${path}`, {
 		method,
-		headers: { Authorization: `Bearer ${localStorage.token}`, Accept: 'application/json' }
+		headers: { Authorization: `Bearer ${sessionStorage.token}`, Accept: 'application/json' }
 	});
 	if (!response.ok) {
 		const error = await response.json().catch(() => ({}));

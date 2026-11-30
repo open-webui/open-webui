@@ -44,7 +44,7 @@
 		const parentId = folders[targetId].parent_id;
 
 		if (folders[id].parent_id !== parentId) {
-			const res = await updateFolderParentIdById(localStorage.token, id, parentId).catch(
+			const res = await updateFolderParentIdById(sessionStorage.token, id, parentId).catch(
 				(error) => {
 					toast.error(`${error}`);
 					return null;
@@ -65,7 +65,7 @@
 
 		const folderOrder = { ...$settings?.folderOrder, [key]: order };
 		settings.set({ ...$settings, folderOrder });
-		await updateUserSettings(localStorage.token, { ui: { folderOrder } }).catch((error) => {
+		await updateUserSettings(sessionStorage.token, { ui: { folderOrder } }).catch((error) => {
 			toast.error(`${error}`);
 		});
 	};

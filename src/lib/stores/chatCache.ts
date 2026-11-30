@@ -21,7 +21,7 @@ export const pendingChatRequest = writable<{
 } | null>(null);
 
 export const requestChat = (id: string) => {
-	const promise = getChatById(localStorage.token, id);
+	const promise = getChatById(sessionStorage.token, id);
 	promise.catch(() => {});
 	pendingChatRequest.set({ id, promise });
 	return promise;

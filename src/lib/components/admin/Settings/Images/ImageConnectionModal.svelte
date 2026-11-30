@@ -219,7 +219,7 @@
 
 		if (!validate()) return;
 
-		const res = await verifyImageConnection(localStorage.token, buildConnection()).catch(
+		const res = await verifyImageConnection(sessionStorage.token, buildConnection()).catch(
 			(error) => {
 				toast.error(`${error}`);
 			}

@@ -18,7 +18,7 @@
 	let valueElement: HTMLElement | null = null;
 
 	onMount(async () => {
-		machineList = await getMachines(localStorage.token);
+		machineList = await getMachines(sessionStorage.token);
 	});
 
 	$: items = [

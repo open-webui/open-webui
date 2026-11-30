@@ -40,7 +40,7 @@
 		const request = ++requestId;
 		show = false;
 		try {
-			const result = await loaders[resourceType](localStorage.token, id);
+			const result = await loaders[resourceType](sessionStorage.token, id);
 			if (request !== requestId) return;
 			resource = result;
 			accessGrants = structuredClone(result.access_grants ?? []);
@@ -59,8 +59,8 @@
 		try {
 			const updated =
 				resourceType === 'models'
-					? await updateModelAccessGrants(localStorage.token, resource.id, resource.name, grants)
-					: await savers[resourceType](localStorage.token, resource.id, grants);
+					? await updateModelAccessGrants(sessionStorage.token, resource.id, resource.name, grants)
+					: await savers[resourceType](sessionStorage.token, resource.id, grants);
 			if (request === requestId) {
 				accessGrants = structuredClone(updated.access_grants ?? []);
 				savedGrants = structuredClone(accessGrants);

@@ -18,7 +18,7 @@
 
 	onMount(async () => {
 		if ($videoModels === null) {
-			videoModels.set(await getVideoModels(localStorage.token).catch(() => []));
+			videoModels.set(await getVideoModels(sessionStorage.token).catch(() => []));
 		}
 	});
 

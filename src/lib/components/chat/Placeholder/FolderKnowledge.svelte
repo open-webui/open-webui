@@ -83,10 +83,10 @@
 		saving++;
 		const run = queue
 			.then(async () => {
-				const latest = await getFolderById(localStorage.token, folderId);
+				const latest = await getFolderById(sessionStorage.token, folderId);
 				const next = change((latest?.data?.files ?? []) as Item[]);
 				if (!next) return false;
-				const updated = await updateFolderById(localStorage.token, folderId, {
+				const updated = await updateFolderById(sessionStorage.token, folderId, {
 					data: { files: next }
 				});
 				if (!updated) return false;
@@ -174,7 +174,7 @@
 				(file.type.startsWith('audio/') || file.type.startsWith('video/')) && language
 					? { language }
 					: null;
-			const uploaded = await uploadFile(localStorage.token, file, metadata);
+			const uploaded = await uploadFile(sessionStorage.token, file, metadata);
 			if (!uploaded) return;
 			if (uploaded.error) toast.warning(uploaded.error);
 

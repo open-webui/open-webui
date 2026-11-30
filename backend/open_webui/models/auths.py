@@ -35,6 +35,7 @@ class Auth(Base):  # credential ↔ user linkage
     active = Column(Boolean)  # account soft-disable toggle
     mfa = Column(JSON, nullable=True)
     session_stamp = Column(Text, nullable=True)
+    token_jti = Column(String, nullable=True)  # currently valid JWT ID (single session enforcement)
 
 
 class MfaLimit(BaseModel):
@@ -85,6 +86,7 @@ class AuthModel(BaseModel):
     active: bool = True
     mfa: MfaData | None = None
     session_stamp: str | None = None
+    token_jti: str | None = None
 
 
 class Token(BaseModel):
@@ -105,6 +107,7 @@ class SigninResponse(Token, UserProfileImageResponse):
 class SessionUserResponse(Token, UserProfileImageResponse):
     expires_at: int | None = None
     permissions: dict | None = None
+    server_timestamp: int | None = None  # 응답 생성 시점의 서버 시간 (프런트 clockSkew 보정용)
 
 
 class SessionUserInfoResponse(SessionUserResponse, UserStatus):
@@ -416,6 +419,37 @@ class AuthsTable:
             await session.execute(update(Auth).where(Auth.id == user_id).values(password=new_password))
             await session.commit()
             return True
+
+    async def update_user_token_jti_by_id(
+        self,
+        user_id: str,
+        token_jti: str | None,
+        db: AsyncSession | None = None,
+    ) -> bool:
+        """Store the currently valid JWT ID for single-session enforcement."""
+        try:
+            async with get_async_db_context(db) as session:
+                auth_row = await session.get(Auth, user_id)
+                if auth_row is None:
+                    return False
+                auth_row.token_jti = token_jti
+                await session.commit()
+                return True
+        except Exception:
+            return False
+
+    async def get_user_token_jti_by_id(
+        self,
+        user_id: str,
+        db: AsyncSession | None = None,
+    ) -> str | None:
+        """Return the currently valid JWT ID stored for the user, if any."""
+        try:
+            async with get_async_db_context(db) as session:
+                auth_row = await session.get(Auth, user_id)
+                return auth_row.token_jti if auth_row else None
+        except Exception:
+            return None
 
     async def delete_auth_by_id(
         self,

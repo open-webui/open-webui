@@ -29,7 +29,7 @@
 				? 'bridge'
 				: 'current';
 		if (callMode === 'bridge') {
-			void bridge.connect(localStorage.token);
+			void bridge.connect(sessionStorage.token);
 		} else if ($config?.audio?.stt?.engine === 'web') {
 			toast.error($i18n.t('Call feature is not supported when using Web STT engine'));
 			close();

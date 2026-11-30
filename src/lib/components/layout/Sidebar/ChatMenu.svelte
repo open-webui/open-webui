@@ -61,12 +61,12 @@
 	}) => void | Promise<void> = () => {};
 
 	const pinHandler = async () => {
-		const chat = await toggleChatPinnedStatusById(localStorage.token, chatId);
+		const chat = await toggleChatPinnedStatusById(sessionStorage.token, chatId);
 		await onPinChange(chat);
 	};
 
 	const checkPinned = async () => {
-		pinned = await getChatPinnedStatusById(localStorage.token, chatId);
+		pinned = await getChatPinnedStatusById(sessionStorage.token, chatId);
 	};
 
 	const getChatAsText = async (chat) => {
@@ -81,7 +81,7 @@
 	};
 
 	const downloadTxt = async () => {
-		const chat = await getChatById(localStorage.token, chatId);
+		const chat = await getChatById(sessionStorage.token, chatId);
 		if (!chat) {
 			return;
 		}
@@ -95,7 +95,7 @@
 	};
 
 	const downloadPdf = async () => {
-		chat = await getChatById(localStorage.token, chatId);
+		chat = await getChatById(sessionStorage.token, chatId);
 		if (!chat) {
 			return;
 		}
@@ -116,7 +116,7 @@
 	};
 
 	const downloadJSONExport = async () => {
-		const chat = await getChatById(localStorage.token, chatId);
+		const chat = await getChatById(sessionStorage.token, chatId);
 
 		if (chat) {
 			let blob = new Blob([JSON.stringify([chat])], {

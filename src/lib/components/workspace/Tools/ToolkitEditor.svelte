@@ -70,7 +70,7 @@
 		const request = ++comparisonRequest;
 		comparing = true;
 		try {
-			const result = await getToolHistoryDiff(localStorage.token, id, selected.id, version_id);
+			const result = await getToolHistoryDiff(sessionStorage.token, id, selected.id, version_id);
 			if (request === comparisonRequest) comparison = result;
 		} catch (error: any) {
 			if (request === comparisonRequest) toast.error(error?.detail || String(error));
@@ -305,7 +305,7 @@ class Tools:
 	onChange={async () => {
 		if (edit && id) {
 			try {
-				const saved = await updateToolAccessGrants(localStorage.token, id, accessGrants);
+				const saved = await updateToolAccessGrants(sessionStorage.token, id, accessGrants);
 				savedAccessGrants = structuredClone(saved.access_grants);
 				toast.success($i18n.t('Saved'));
 			} catch (error: any) {

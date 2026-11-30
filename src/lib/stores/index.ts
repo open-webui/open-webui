@@ -515,6 +515,11 @@ type Config = {
 		enable_pyodide_file_persistence?: boolean;
 		folder_max_file_count?: number;
 		websocket_heartbeat_interval?: number | null;
+		jwt_expires_in?: string;
+		enable_image_capture?: boolean;
+		enable_webpage_attachment?: boolean;
+		enable_user_personal_info?: boolean;
+		disable_admin?: boolean;
 	};
 	oauth: {
 		providers: {
@@ -544,4 +549,6 @@ export type SessionUser = {
 	name: string;
 	role: string;
 	profile_image_url: string;
+	expires_at?: number;
+	server_timestamp?: number; // 응답 생성 시점의 서버 시간 (시계 차이 보정용)
 };

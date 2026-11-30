@@ -36,10 +36,10 @@
 			let openaiConfig: any = null;
 			await Promise.all([
 				(async () => {
-					ollamaConfig = await getOllamaConfig(localStorage.token);
+					ollamaConfig = await getOllamaConfig(sessionStorage.token);
 				})(),
 				(async () => {
-					openaiConfig = await getOpenAIConfig(localStorage.token);
+					openaiConfig = await getOpenAIConfig(sessionStorage.token);
 				})()
 			]);
 

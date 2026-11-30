@@ -2129,6 +2129,12 @@ ENABLE_NOTIFICATIONS = os.getenv('ENABLE_NOTIFICATIONS', 'True').lower() == 'tru
 
 ENABLE_NOTES = os.getenv('ENABLE_NOTES', 'True').lower() == 'true'
 
+ENABLE_IMAGE_CAPTURE = os.getenv('ENABLE_IMAGE_CAPTURE', 'True').lower() == 'true'
+
+ENABLE_WEBPAGE_ATTACHMENT = os.getenv('ENABLE_WEBPAGE_ATTACHMENT', 'True').lower() == 'true'
+
+ENABLE_USER_PERSONAL_INFO = os.getenv('ENABLE_USER_PERSONAL_INFO', 'True').lower() == 'true'
+
 ENABLE_USER_STATUS = os.getenv('ENABLE_USER_STATUS', 'True').lower() == 'true'
 
 try:
@@ -2392,6 +2398,11 @@ JSON format: { "follow_ups": ["Suggested next message 1", "Suggested next messag
 
 ENABLE_FOLLOW_UP_GENERATION = os.getenv('ENABLE_FOLLOW_UP_GENERATION', 'True').lower() == 'true'
 
+# Automatic chat deletion (data retention policy)
+CHAT_DELETE_ENABLED = os.getenv('CHAT_DELETE_ENABLED', 'False').lower() == 'true'
+
+CHAT_DELETE_DAYS = int(os.getenv('CHAT_DELETE_DAYS', '365'))
+
 ENABLE_TAGS_GENERATION = os.getenv('ENABLE_TAGS_GENERATION', 'True').lower() == 'true'
 
 ENABLE_TITLE_GENERATION = os.getenv('ENABLE_TITLE_GENERATION', 'True').lower() == 'true'
@@ -2581,7 +2592,7 @@ ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS = (
 
 API_KEYS_ALLOWED_ENDPOINTS = os.getenv('API_KEYS_ALLOWED_ENDPOINTS', os.getenv('API_KEY_ALLOWED_ENDPOINTS', ''))
 
-JWT_EXPIRES_IN = os.getenv('JWT_EXPIRES_IN', '4w')
+JWT_EXPIRES_IN = os.getenv('JWT_EXPIRES_IN', '24h')
 SESSION_EXPIRES_IN = os.getenv('SESSION_EXPIRES_IN', '90d')
 
 if JWT_EXPIRES_IN == '-1':
@@ -3290,6 +3301,9 @@ DEFAULT_CONFIG = {
     'notes.enable': ENABLE_NOTES,
     'comments.enable': ENABLE_COMMENTS,
     'notifications.enable': ENABLE_NOTIFICATIONS,
+    'ui.enable_image_capture': ENABLE_IMAGE_CAPTURE,
+    'ui.enable_webpage_attachment': ENABLE_WEBPAGE_ATTACHMENT,
+    'ui.enable_user_personal_info': ENABLE_USER_PERSONAL_INFO,
     'users.enable_status': ENABLE_USER_STATUS,
     'router.models': ROUTER_MODELS,
     'webhook_url': WEBHOOK_URL,
@@ -3303,6 +3317,8 @@ DEFAULT_CONFIG = {
     'task.model.external': TASK_MODEL_EXTERNAL,
     'task.model.params': TASK_MODEL_PARAMS,
     'chat.context_compaction.model': CONTEXT_COMPACTION_MODEL,
+    'chat.delete.enable': CHAT_DELETE_ENABLED,
+    'chat.delete.days': CHAT_DELETE_DAYS,
     'chat.context_compaction.enable': ENABLE_CONTEXT_COMPACTION,
     'chat.context_compaction.token_threshold': CONTEXT_COMPACTION_TOKEN_THRESHOLD,
     'chat.context_compaction.token_cap': CONTEXT_COMPACTION_TOKEN_CAP,

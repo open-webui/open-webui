@@ -143,7 +143,7 @@
 		);
 
 	onMount(() => {
-		refreshRecentChats(localStorage.token);
+		refreshRecentChats(sessionStorage.token);
 	});
 
 	// True when viewing a shared folder the current user doesn't own AND lacks write access

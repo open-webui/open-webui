@@ -24,7 +24,7 @@
 		busy = true;
 		error = '';
 		try {
-			const result = await createAppInteraction(localStorage.token, appId, {
+			const result = await createAppInteraction(sessionStorage.token, appId, {
 				message_id: source.id,
 				action_id: actionId
 			});

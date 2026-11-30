@@ -37,7 +37,7 @@
 			return;
 		}
 
-		const res = await createNewFunction(localStorage.token, {
+		const res = await createNewFunction(sessionStorage.token, {
 			id: data.id,
 			name: data.name,
 			meta: data.meta,
@@ -50,8 +50,8 @@
 
 		if (res) {
 			toast.success($i18n.t('Function created successfully'));
-			functions.set(await getFunctions(localStorage.token));
-			models.set(await getModels(localStorage.token, false, true));
+			functions.set(await getFunctions(sessionStorage.token));
+			models.set(await getModels(sessionStorage.token, false, true));
 
 			await goto('/admin/functions');
 		}

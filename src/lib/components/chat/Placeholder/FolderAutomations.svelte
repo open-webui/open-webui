@@ -41,7 +41,7 @@
 	async function toggle(automation: FolderAutomation) {
 		busy = automation.id;
 		try {
-			await toggleAutomationById(localStorage.token, automation.id);
+			await toggleAutomationById(sessionStorage.token, automation.id);
 			await onReload();
 		} catch (error: any) {
 			toast.error(error?.detail ?? String(error));

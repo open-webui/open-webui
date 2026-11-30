@@ -19,7 +19,7 @@
 		loading = true;
 		error = false;
 		content = '';
-		const note = await getNoteById(localStorage.token, noteId).catch(() => null);
+		const note = await getNoteById(sessionStorage.token, noteId).catch(() => null);
 		if (version !== generation) return;
 		if (note) {
 			const terms = search.toLowerCase().split(/\s+/).filter(Boolean);

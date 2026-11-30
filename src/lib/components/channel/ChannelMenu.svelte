@@ -47,7 +47,7 @@
 		saving = true;
 		const channelId = channel.id;
 		try {
-			const result = await updateChannelMemberMuteStatusById(localStorage.token, channelId, muted);
+			const result = await updateChannelMemberMuteStatusById(sessionStorage.token, channelId, muted);
 			channels.update((items) =>
 				items.map((item) => (item.id === channelId ? { ...item, ...result } : item))
 			);

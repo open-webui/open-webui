@@ -100,7 +100,7 @@
 		error = false;
 		try {
 			const result = await getSessionTrace(
-				localStorage.token,
+				sessionStorage.token,
 				session.id,
 				scope,
 				page * 50,

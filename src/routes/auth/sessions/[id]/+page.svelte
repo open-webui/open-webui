@@ -33,7 +33,7 @@
 				`${WEBUI_API_BASE_URL}/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
 				{
 					method: 'POST',
-					headers: { Authorization: `Bearer ${localStorage.token}` },
+					headers: { Authorization: `Bearer ${sessionStorage.token}` },
 					credentials: 'include'
 				}
 			);

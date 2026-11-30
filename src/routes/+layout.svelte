@@ -195,7 +195,7 @@
 			randomizationFactor: 0.5,
 			path: '/ws/socket.io',
 			transports: enableWebsocket ? ['websocket'] : ['polling', 'websocket'],
-			auth: (cb) => cb({ token: localStorage.token })
+			auth: (cb) => cb({ token: sessionStorage.token })
 		});
 		await socket.set(_socket);
 
@@ -218,7 +218,7 @@
 			disconnectWarningShown = false;
 			disconnectReason = null;
 
-			const res = await getVersion(localStorage.token);
+			const res = await getVersion(sessionStorage.token);
 
 			const deploymentId = res?.deployment_id ?? null;
 			const version = res?.version ?? null;
@@ -256,9 +256,9 @@
 
 			console.log('version', version);
 
-			if (localStorage.getItem('token')) {
+			if (sessionStorage.getItem('token')) {
 				// Emit user-join event with auth token
-				_socket.emit('user-join', { auth: { token: localStorage.token } });
+				_socket.emit('user-join', { auth: { token: sessionStorage.token } });
 			} else {
 				console.warn('No token found in localStorage, user-join event not emitted');
 			}
@@ -603,9 +603,9 @@
 				}
 			} else if (type === 'chat:title') {
 				setChatTitle(event.chat_id, data);
-				await refreshChatList(localStorage.token);
+				await refreshChatList(sessionStorage.token);
 			} else if (type === 'chat:tags') {
-				tags.set(await getAllTags(localStorage.token));
+				tags.set(await getAllTags(sessionStorage.token));
 			}
 		}
 	};
@@ -628,7 +628,7 @@
 
 		// handle channel created event
 		if (event.data?.type === 'channel:created') {
-			const res = await getChannels(localStorage.token).catch(async (error) => {
+			const res = await getChannels(sessionStorage.token).catch(async (error) => {
 				return null;
 			});
 
@@ -681,7 +681,7 @@
 						})
 					);
 				} else {
-					const res = await getChannels(localStorage.token).catch(async (error) => {
+					const res = await getChannels(sessionStorage.token).catch(async (error) => {
 						return null;
 					});
 
@@ -700,7 +700,7 @@
 			if (type === 'message') {
 				const preference =
 					$channels?.find((item) => item.id === event.channel_id) ??
-					(await getChannelById(localStorage.token, event.channel_id).catch(() => null));
+					(await getChannelById(sessionStorage.token, event.channel_id).catch(() => null));
 				if (
 					!preference ||
 					!shouldNotifyChannelMessage(
@@ -750,7 +750,9 @@
 		}
 	};
 
-	const TOKEN_EXPIRY_BUFFER = 60; // seconds
+	const TOKEN_EXPIRY_BUFFER = 0; // seconds
+	let unwrappedFetch = null; // onMount에서 씌우는 401 리다이렉트 래퍼를 거치지 않는 원본 fetch
+
 	const resolveFetchUrl = (input) => {
 		if (input instanceof Request) {
 			return new URL(input.url, window.location.origin);
@@ -800,10 +802,18 @@
 		});
 		user.set(null);
 		localStorage.removeItem('token');
+		sessionStorage.removeItem('token');
 		// Clear the OAuth token cookie so /auth doesn't auto-login and redirect-loop
 		document.cookie = 'token=; Max-Age=0; path=/';
 		toast.error($i18n.t('Session expired. Please sign in again.'));
-		isAuthRedirectInProgress = false;
+
+		if (window.location.pathname === '/auth') {
+			isAuthRedirectInProgress = false;
+			return;
+		}
+		// 메모리에 남은 상태를 전부 비우기 위해 SPA 이동이 아니라 전체 리로드로 /auth 로 보낸다.
+		const currentPath = `${window.location.pathname}${window.location.search}`;
+		window.location.href = `/auth?redirect=${encodeURIComponent(currentPath)}`;
 	};
 
 	const isCurrentSessionUnauthorized = async (originalFetch) => {
@@ -811,7 +821,7 @@
 			method: 'GET',
 			headers: {
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${localStorage.token}`
+				Authorization: `Bearer ${sessionStorage.token}`
 			},
 			credentials: 'include'
 		})
@@ -835,6 +845,11 @@
 				} catch {
 					return;
 				}
+			}
+			// expires_at은 서버 시계 기준이므로, 서버-클라이언트 시계 차이 때문에
+			// 유효한 세션이 끊기지 않도록 로그아웃 전에 서버에 실제 만료 여부(401)를 확인한다.
+			if (!(await isCurrentSessionUnauthorized(unwrappedFetch ?? window.fetch))) {
+				return;
 			}
 			clearExpiredSession();
 		}
@@ -860,14 +875,14 @@
 			return;
 		}
 		if (event.type === 'models:refresh') {
-			const token = localStorage.token;
+			const token = sessionStorage.token;
 			if (token) {
 				models.set(await getModels(token));
 			}
 			return;
 		}
 
-		const token = localStorage.token;
+		const token = sessionStorage.token;
 		if (!token) return;
 
 		// Only admins can modify system-level connections
@@ -913,13 +928,14 @@
 
 	onMount(async () => {
 		const originalFetch = window.fetch.bind(window);
+		unwrappedFetch = originalFetch;
 		stopTether = await initializeTether(originalFetch);
 		window.fetch = async (input, init) => {
 			const response = await originalFetch(input, init);
 
 			if (
 				response.status === 401 &&
-				localStorage.token &&
+				sessionStorage.token &&
 				isAuthenticatedBackendFetch(input, init) &&
 				(await isCurrentSessionUnauthorized(originalFetch))
 			) {
@@ -1096,7 +1112,7 @@
 		};
 		window.addEventListener('beforeunload', beforeUnloadHandler);
 
-		const token = localStorage.token;
+		const token = sessionStorage.token;
 		const sessionUserRequest = token ? getSessionUser(token) : null;
 		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
@@ -1111,7 +1127,7 @@
 
 		let backendConfig = null;
 		try {
-			backendConfig = await getBackendConfig(localStorage.token);
+			backendConfig = await getBackendConfig(sessionStorage.token);
 			console.log('Backend config:', backendConfig);
 		} catch (error) {
 			if (error?.authRedirect) {
@@ -1162,7 +1178,7 @@
 						// Keep user timezone in sync on every app load/refresh
 						const timezone = getUserTimezone();
 						if (timezone) {
-							updateUserTimezone(localStorage.token, timezone);
+							updateUserTimezone(sessionStorage.token, timezone);
 						}
 
 						// Relay auth token to desktop app for API access
@@ -1170,12 +1186,13 @@
 							window.electronAPI
 								.send({
 									type: 'token:update',
-									token: localStorage.token
+									token: sessionStorage.token
 								})
 								.catch(() => {});
 						}
 					} else {
 						localStorage.removeItem('token');
+						sessionStorage.removeItem('token');
 						await user.set(null);
 					}
 				}

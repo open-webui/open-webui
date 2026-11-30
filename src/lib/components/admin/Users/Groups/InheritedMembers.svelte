@@ -11,7 +11,7 @@
 	export let groups: import('../Groups.svelte').GroupListItem[] = [];
 	let query = '';
 	let page = 1;
-	$: members = getGroupMembers(localStorage.token, groupId, 'inherited', query, page);
+	$: members = getGroupMembers(sessionStorage.token, groupId, 'inherited', query, page);
 </script>
 
 <div class="flex w-full min-w-0 flex-col text-sm">

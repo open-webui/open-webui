@@ -49,8 +49,8 @@
 
 	const loadCounts = async () => {
 		const [usersRes, groupsRes] = await Promise.all([
-			getUsers(localStorage.token, undefined, 'created_at', 'asc', 1).catch(() => null),
-			getGroups(localStorage.token).catch(() => null)
+			getUsers(sessionStorage.token, undefined, 'created_at', 'asc', 1).catch(() => null),
+			getGroups(sessionStorage.token).catch(() => null)
 		]);
 
 		adminUserCount.set(usersRes?.total ?? null);

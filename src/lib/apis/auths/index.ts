@@ -110,6 +110,26 @@ export const getSessionUser = async (token: string) => {
 	return res;
 };
 
+export const refreshSession = async (token: string) => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/refresh`, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`
+		},
+		credentials: 'include'
+	});
+
+	// Preserve the HTTP status so callers can tell a revoked token (401)
+	// apart from a transient failure and redirect to /auth accordingly.
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({}));
+		throw { status: res.status, detail: body?.detail ?? res.statusText };
+	}
+
+	return res.json();
+};
+
 export const ldapUserSignIn = async (user: string, password: string) => {
 	let error = null;
 
@@ -384,7 +404,7 @@ export const userSignOut = async () => {
 	clearChatViews();
 	const { clearFolderStates } = await import('$lib/stores/folderStates');
 	clearFolderStates();
-	const token = localStorage.getItem('token');
+	const token = sessionStorage.getItem('token');
 	// Stop local access even if the hosted server cannot be reached.
 	await window.tether?.signedOut();
 	let error = null;

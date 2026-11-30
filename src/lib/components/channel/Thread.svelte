@@ -59,7 +59,7 @@
 		typingUsersTimeout = {};
 
 		if (channel) {
-			loading = getChannelThreadMessages(localStorage.token, channel.id, threadId, 0, 50, {
+			loading = getChannelThreadMessages(sessionStorage.token, channel.id, threadId, 0, 50, {
 				around: anchor
 			}).catch((error) => {
 				if (request === loading) toast.error(String(error));
@@ -189,7 +189,7 @@
 			return;
 		}
 
-		const res = await sendMessage(localStorage.token, channel_id, {
+		const res = await sendMessage(sessionStorage.token, channel_id, {
 			parent_id: parent_id ?? undefined,
 			reply_to_id: reply_to_message?.id ?? null,
 			content: content,
@@ -281,7 +281,7 @@
 						}}
 						onLoad={async () => {
 							const newMessages = await getChannelThreadMessages(
-								localStorage.token,
+								sessionStorage.token,
 								channel.id,
 								threadId,
 								searchAnchor ? 0 : messages.length,

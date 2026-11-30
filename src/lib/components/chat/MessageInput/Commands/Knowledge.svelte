@@ -113,7 +113,7 @@
 
 	const getKnowledgeItems = async (signal: AbortSignal) => {
 		const res = await searchKnowledgeBases(
-			localStorage.token,
+			sessionStorage.token,
 			query,
 			null,
 			null,
@@ -137,7 +137,7 @@
 
 	const getKnowledgeFileItems = async (signal: AbortSignal) => {
 		const res = await searchKnowledgeFiles(
-			localStorage.token,
+			sessionStorage.token,
 			query,
 			null,
 			null,
@@ -163,7 +163,7 @@
 
 	onMount(async () => {
 		if ($folders === null) {
-			await folders.set(await getFolders(localStorage.token));
+			await folders.set(await getFolders(sessionStorage.token));
 		}
 
 		await tick();

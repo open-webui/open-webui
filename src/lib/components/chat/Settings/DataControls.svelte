@@ -57,7 +57,7 @@
 
 	const importChatsHandler = async (_chats) => {
 		const res = await importChats(
-			localStorage.token,
+			sessionStorage.token,
 			_chats.map((chat) => {
 				if (chat.chat) {
 					return {
@@ -87,11 +87,11 @@
 			toast.success(`Successfully imported ${res.length} chats.`);
 		}
 
-		await refreshSidebar(localStorage.token);
+		await refreshSidebar(sessionStorage.token);
 	};
 
 	const exportChats = async () => {
-		let blob = new Blob([JSON.stringify(await getAllChats(localStorage.token))], {
+		let blob = new Blob([JSON.stringify(await getAllChats(sessionStorage.token))], {
 			type: 'application/json'
 		});
 		saveAs(blob, `chat-export-${Date.now()}.json`);
@@ -99,22 +99,22 @@
 
 	const archiveAllChatsHandler = async () => {
 		await goto('/');
-		const success = await archiveAllChats(localStorage.token).catch((error) => {
+		const success = await archiveAllChats(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 		});
 		if (!success) return;
 
-		await refreshSidebar(localStorage.token);
+		await refreshSidebar(sessionStorage.token);
 	};
 
 	const deleteAllChatsHandler = async () => {
 		await goto('/');
-		const success = await deleteAllChats(localStorage.token).catch((error) => {
+		const success = await deleteAllChats(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 		});
 		if (!success) return;
 
-		await refreshSidebar(localStorage.token);
+		await refreshSidebar(sessionStorage.token);
 	};
 </script>
 

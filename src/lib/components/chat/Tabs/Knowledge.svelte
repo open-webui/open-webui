@@ -47,7 +47,7 @@
 	};
 
 	onMount(async () => {
-		knowledge = await getKnowledgeById(localStorage.token, embed.file.knowledgeId).catch(
+		knowledge = await getKnowledgeById(sessionStorage.token, embed.file.knowledgeId).catch(
 			() => null
 		);
 		loading = false;

@@ -31,7 +31,7 @@
 				? [getToolValvesSpecById, getToolUserValvesSpec]
 				: [getFunctionValvesSpecById, getFunctionUserValvesSpec];
 		const results = await Promise.allSettled(
-			loaders.map((loader) => loader(localStorage.token, id))
+			loaders.map((loader) => loader(sessionStorage.token, id))
 		);
 		fields = Object.assign(
 			{},

@@ -143,7 +143,7 @@
 		resolvingCallId = callId;
 		try {
 			const res = await resolveChatMessageToolCall(
-				localStorage.token,
+				sessionStorage.token,
 				chatId,
 				messageId,
 				callId,

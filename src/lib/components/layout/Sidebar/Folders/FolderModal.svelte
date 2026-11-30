@@ -71,7 +71,7 @@
 
 		modelTimer = setTimeout(async () => {
 			try {
-				const available = await getModels(localStorage.token, false, false, {
+				const available = await getModels(sessionStorage.token, false, false, {
 					machineId,
 					cwd: cwd.trim()
 				});
@@ -147,7 +147,7 @@
 	const init = async () => {
 		folder = null;
 		if (folderId) {
-			folder = await getFolderById(localStorage.token, folderId).catch((error) => {
+			folder = await getFolderById(sessionStorage.token, folderId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

@@ -55,7 +55,7 @@
 		chatListLoading = false;
 
 		const loadChats = async () => {
-			const res = await getSharedChatList(localStorage.token, page, filter, signal);
+			const res = await getSharedChatList(sessionStorage.token, page, filter, signal);
 			if (signal.aborted) return;
 			chatList = res;
 			allChatsLoaded = (chatList ?? []).length === 0;
@@ -74,7 +74,7 @@
 		chatListLoading = true;
 		page += 1;
 
-		const newChatList = await getSharedChatList(localStorage.token, page, filter, signal);
+		const newChatList = await getSharedChatList(sessionStorage.token, page, filter, signal);
 		if (signal.aborted) return;
 		allChatsLoaded = newChatList.length === 0;
 
@@ -86,7 +86,7 @@
 	};
 
 	const unshareHandler = async (chatId: string) => {
-		const res = await deleteSharedChatById(localStorage.token, chatId).catch((error) => {
+		const res = await deleteSharedChatById(sessionStorage.token, chatId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -103,7 +103,7 @@
 	const unshareAllHandler = async () => {
 		loading = true;
 		try {
-			await unshareAllChats(localStorage.token);
+			await unshareAllChats(sessionStorage.token);
 			toast.success($i18n.t('All shared chats have been unshared.'));
 			onUpdate();
 			await searchHandler();

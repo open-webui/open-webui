@@ -196,7 +196,7 @@ export const resolveMachineTarget = (
 			},
 			// Panels outlive Tether's token rotations; read the current session at request time.
 			get key() {
-				return typeof localStorage === 'undefined' ? token : (localStorage.getItem('token') ?? '');
+				return typeof localStorage === 'undefined' ? token : (sessionStorage.getItem('token') ?? '');
 			},
 			system: true
 		};
@@ -851,7 +851,7 @@ export async function templatesApi(path = '', method = 'GET', body?: unknown) {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/machines/templates${path}`, {
 		method,
 		headers: {
-			Authorization: `Bearer ${localStorage.token}`,
+			Authorization: `Bearer ${sessionStorage.token}`,
 			...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
 		},
 		...(body !== undefined ? { body: JSON.stringify(body) } : {})

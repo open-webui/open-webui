@@ -75,12 +75,20 @@
 		'directory'
 	].includes(tab);
 
-	$: showImageCapture = visionCapableModels.length > 0 && $visibleControls['chat.capture'];
+	// 화면/카메라 캡처는 서버 토글(ENABLE_IMAGE_CAPTURE)로도 끌 수 있다. 키가 없으면(미인증 등) 노출.
+	$: showImageCapture =
+		visionCapableModels.length > 0 &&
+		$visibleControls['chat.capture'] &&
+		($config?.features?.enable_image_capture ?? true);
 	$: showCapture = showImageCapture || !!recordActions;
 
 	let showAttachWebpageModal = false;
+	// 웹페이지 첨부는 서버 토글(ENABLE_WEBPAGE_ATTACHMENT)로도 끌 수 있다. 키가 없으면 노출.
+	$: showAttachWebpage =
+		$visibleControls['chat.attach_webpage'] &&
+		($config?.features?.enable_webpage_attachment ?? true);
 	$: showAddContext =
-		$visibleControls['chat.attach_webpage'] ||
+		showAttachWebpage ||
 		$visibleControls['chat.attach_files'] ||
 		(($config?.features?.enable_notes ?? false) &&
 			($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)) &&
@@ -391,7 +399,7 @@
 						<div>{$i18n.t('Attachments')}</div>
 					</button>
 
-					{#if $visibleControls['chat.attach_webpage']}
+					{#if showAttachWebpage}
 						<Tooltip
 							content={!webUploadEnabled
 								? $i18n.t('You do not have permission to upload web content.')

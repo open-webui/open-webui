@@ -70,16 +70,16 @@
 
 		const [modelRes, knowledgeRes, promptRes, skillRes, toolRes] = await Promise.all([
 			canViewModels
-				? getModelItems(localStorage.token, null, null, null, null, null, 1).catch(() => null)
+				? getModelItems(sessionStorage.token, null, null, null, null, null, 1).catch(() => null)
 				: null,
 			canViewKnowledge
-				? searchKnowledgeBases(localStorage.token, null, null, 1, null).catch(() => null)
+				? searchKnowledgeBases(sessionStorage.token, null, null, 1, null).catch(() => null)
 				: null,
 			canViewPrompts
-				? getPromptItems(localStorage.token, null, null, null, null, null, 1).catch(() => null)
+				? getPromptItems(sessionStorage.token, null, null, null, null, null, 1).catch(() => null)
 				: null,
-			canViewSkills ? getSkillItems(localStorage.token, null, null, 1).catch(() => null) : null,
-			canViewTools ? getToolList(localStorage.token).catch(() => null) : null
+			canViewSkills ? getSkillItems(sessionStorage.token, null, null, 1).catch(() => null) : null,
+			canViewTools ? getToolList(sessionStorage.token).catch(() => null) : null
 		]);
 
 		workspaceCounts.set({

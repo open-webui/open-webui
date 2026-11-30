@@ -55,11 +55,11 @@
 	const getUserValves = async () => {
 		loading = true;
 		if (tab === 'tools') {
-			valves = await getToolUserValvesById(localStorage.token, selectedId);
-			valvesSpec = await getToolUserValvesSpecById(localStorage.token, selectedId);
+			valves = await getToolUserValvesById(sessionStorage.token, selectedId);
+			valvesSpec = await getToolUserValvesSpecById(sessionStorage.token, selectedId);
 		} else if (tab === 'functions') {
-			valves = await getFunctionUserValvesById(localStorage.token, selectedId);
-			valvesSpec = await getFunctionUserValvesSpecById(localStorage.token, selectedId);
+			valves = await getFunctionUserValvesById(sessionStorage.token, selectedId);
+			valvesSpec = await getFunctionUserValvesSpecById(sessionStorage.token, selectedId);
 		}
 
 		if (valvesSpec) {
@@ -103,7 +103,7 @@
 			}
 
 			if (tab === 'tools') {
-				const res = await updateToolUserValvesById(localStorage.token, selectedId, valves).catch(
+				const res = await updateToolUserValvesById(sessionStorage.token, selectedId, valves).catch(
 					(error) => {
 						toast.error(`${error}`);
 						return null;
@@ -116,7 +116,7 @@
 				}
 			} else if (tab === 'functions') {
 				const res = await updateFunctionUserValvesById(
-					localStorage.token,
+					sessionStorage.token,
 					selectedId,
 					valves
 				).catch((error) => {
@@ -148,10 +148,10 @@
 		loading = true;
 
 		if ($functions === null) {
-			functions.set(await getFunctions(localStorage.token));
+			functions.set(await getFunctions(sessionStorage.token));
 		}
 		if ($tools === null) {
-			tools.set(await getTools(localStorage.token));
+			tools.set(await getTools(sessionStorage.token));
 		}
 
 		loading = false;

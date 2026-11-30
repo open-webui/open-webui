@@ -44,10 +44,10 @@
 		loading = true;
 		error = '';
 		try {
-			history = await getToolHistory(localStorage.token, resource.id, page);
+			history = await getToolHistory(sessionStorage.token, resource.id, page);
 			production =
 				history.find((entry) => entry.id === resource.version_id) ||
-				(await getToolHistoryEntry(localStorage.token, resource.id, resource.version_id));
+				(await getToolHistoryEntry(sessionStorage.token, resource.id, resource.version_id));
 		} catch (e) {
 			error = message(e);
 		} finally {
@@ -65,7 +65,7 @@
 		}
 		selecting = true;
 		try {
-			const entry = await getToolHistoryEntry(localStorage.token, resource.id, id);
+			const entry = await getToolHistoryEntry(sessionStorage.token, resource.id, id);
 			if (request === selection) {
 				selected = entry;
 			}
@@ -81,7 +81,7 @@
 			return;
 		deleting = true;
 		try {
-			await deleteToolHistoryVersion(localStorage.token, resource.id, deleteVersionId);
+			await deleteToolHistoryVersion(sessionStorage.token, resource.id, deleteVersionId);
 			// Invalidate an in-flight preview response for the deleted version.
 			selection++;
 			selecting = false;
@@ -105,7 +105,7 @@
 		if (!selected || promoting || deleting) return;
 		promoting = true;
 		try {
-			const result = await setProductionToolVersion(localStorage.token, resource.id, selected.id);
+			const result = await setProductionToolVersion(sessionStorage.token, resource.id, selected.id);
 			await onProduction(result);
 			selected = null;
 			production = null;

@@ -85,7 +85,7 @@
 
 	const init = async () => {
 		loading = true;
-		config = await getModelsConfig(localStorage.token);
+		config = await getModelsConfig(sessionStorage.token);
 
 		const savedMeta = config?.DEFAULT_MODEL_METADATA;
 		if (savedMeta && Object.keys(savedMeta).length > 0) {
@@ -102,7 +102,7 @@
 			machineId = '';
 		}
 
-		await tools.set((await getTools(localStorage.token).catch(() => null)) ?? []);
+		await tools.set((await getTools(sessionStorage.token).catch(() => null)) ?? []);
 
 		defaultParams = config?.DEFAULT_MODEL_PARAMS ?? {};
 		useDefaultPromptSuggestions = $appConfig?.default_prompt_suggestions == null;
@@ -130,9 +130,9 @@
 			...(machineId ? { machineId } : {})
 		};
 
-		config = await getModelsConfig(localStorage.token);
+		config = await getModelsConfig(sessionStorage.token);
 
-		const res = await setModelsConfig(localStorage.token, {
+		const res = await setModelsConfig(sessionStorage.token, {
 			DEFAULT_MODELS: config?.DEFAULT_MODELS ?? null,
 			DEFAULT_PINNED_MODELS: config?.DEFAULT_PINNED_MODELS ?? null,
 			MODEL_ORDER_LIST: config?.MODEL_ORDER_LIST ?? [],
@@ -147,7 +147,7 @@
 			config = res;
 			promptSuggestions = promptSuggestions.filter((p) => p.content !== '');
 			const suggestionsRes = await setDefaultPromptSuggestions(
-				localStorage.token,
+				sessionStorage.token,
 				useDefaultPromptSuggestions ? null : promptSuggestions,
 				promptSuggestionsI18n
 			);

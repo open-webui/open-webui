@@ -227,15 +227,15 @@
 
 		try {
 			[taskConfig, chatConfig, visibility] = await Promise.all([
-				updateTaskConfig(localStorage.token, taskConfigPayload),
-				updateChatConfig(localStorage.token, {
+				updateTaskConfig(sessionStorage.token, taskConfigPayload),
+				updateChatConfig(sessionStorage.token, {
 					...chatConfig,
 					TOOL_SEARCH_ALWAYS_LOADED: toolSearchAlwaysLoaded
 						.split(',')
 						.map((item) => item.trim())
 						.filter((item) => item !== '')
 				}),
-				setInterfaceVisibility(localStorage.token, visibility)
+				setInterfaceVisibility(sessionStorage.token, visibility)
 			]);
 		} catch (error) {
 			toast.error(
@@ -303,10 +303,10 @@
 	const init = async () => {
 		try {
 			[taskConfig, chatConfig, workspaceModels, baseModels] = await Promise.all([
-				getTaskConfig(localStorage.token),
-				getChatConfig(localStorage.token),
-				getBaseModels(localStorage.token),
-				getModels(localStorage.token)
+				getTaskConfig(sessionStorage.token),
+				getChatConfig(sessionStorage.token),
+				getBaseModels(sessionStorage.token),
+				getModels(sessionStorage.token)
 			]);
 			taskConfig.TASK_MODEL_PARAMS = taskConfig.TASK_MODEL_PARAMS ?? {};
 			toolSearchAlwaysLoaded = (chatConfig.TOOL_SEARCH_ALWAYS_LOADED ?? []).join(', ');

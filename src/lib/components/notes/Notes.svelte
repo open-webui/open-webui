@@ -109,7 +109,7 @@
 	].filter((tag) => tag.name.toLowerCase().includes(tagQuery.trim().toLowerCase()));
 
 	const loadTagOptions = async () => {
-		tagOptions = await getNoteTags(localStorage.token, permission).catch(() => tagOptions);
+		tagOptions = await getNoteTags(sessionStorage.token, permission).catch(() => tagOptions);
 	};
 	const toggleTag = (id: string) => {
 		selectedTags = selectedTags.includes(id)
@@ -132,7 +132,7 @@
 
 	const downloadHandler = async (type) => {
 		// Fetch the full note since the list response may not contain full content
-		const note = await getNoteById(localStorage.token, selectedNote.id).catch((error) => {
+		const note = await getNoteById(sessionStorage.token, selectedNote.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -147,7 +147,7 @@
 	};
 
 	const deleteNoteHandler = async (id) => {
-		const res = await deleteNoteById(localStorage.token, id).catch((error) => {
+		const res = await deleteNoteById(sessionStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -157,13 +157,13 @@
 			// The row goes right away; the refresh reconciles the pages already loaded.
 			items = (items ?? []).filter((note) => note.id !== id);
 			total = Math.max(0, (total ?? 1) - 1);
-			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+			pinnedNotes.set(await getPinnedNoteList(sessionStorage.token).catch(() => []));
 			getItemsPage(true);
 		}
 	};
 
 	const moveNoteHandler = async (note, folderId: string | null) => {
-		const res = await updateNoteFolderIdById(localStorage.token, note.id, folderId).catch(
+		const res = await updateNoteFolderIdById(sessionStorage.token, note.id, folderId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -193,7 +193,7 @@
 			const content = await file.text();
 			const name = file.name.replace(/\.(md|txt)$/i, '');
 
-			const res = await createNewNote(localStorage.token, {
+			const res = await createNewNote(sessionStorage.token, {
 				title: name,
 				data: {
 					content: {
@@ -309,7 +309,7 @@
 		const results = await Promise.all(
 			pageNumbers.map((pageNumber) =>
 				searchNotes(
-					localStorage.token,
+					sessionStorage.token,
 					query,
 					viewOption,
 					permission,
@@ -1123,9 +1123,9 @@
 														}}
 														isPinned={$pinnedNotes.some((n) => n.id === note.id)}
 														onPin={async () => {
-															await toggleNotePinnedStatusById(localStorage.token, note.id);
+															await toggleNotePinnedStatusById(sessionStorage.token, note.id);
 															pinnedNotes.set(
-																await getPinnedNoteList(localStorage.token).catch(() => [])
+																await getPinnedNoteList(sessionStorage.token).catch(() => [])
 															);
 														}}
 														onChange={(state) => {

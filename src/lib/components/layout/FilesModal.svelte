@@ -73,7 +73,7 @@
 		loadError = false;
 		try {
 			const result = await searchUserFiles(
-				localStorage.token,
+				sessionStorage.token,
 				query ? `*${query}*` : '*',
 				nextPage * PAGE_SIZE,
 				PAGE_SIZE
@@ -83,7 +83,7 @@
 			page = nextPage;
 			allFilesLoaded = result.length < PAGE_SIZE;
 			if (!more && !query) {
-				const count = await getUserFileCount(localStorage.token);
+				const count = await getUserFileCount(sessionStorage.token);
 				if (request === generation) fileCount = count;
 			}
 		} catch {
@@ -125,7 +125,7 @@
 		selectionStatus = 'loading';
 		try {
 			for (let skip = 0; ; skip += PAGE_SIZE) {
-				const result = await searchUserFiles(localStorage.token, pattern, skip, PAGE_SIZE);
+				const result = await searchUserFiles(sessionStorage.token, pattern, skip, PAGE_SIZE);
 				if (request !== generation) return;
 				for (const file of result) ids.add(file.id);
 				if (result.length < PAGE_SIZE) break;
@@ -154,7 +154,7 @@
 			await Promise.all(
 				deleteIds.slice(offset, offset + 3).map(async (id) => {
 					try {
-						await deleteFileById(localStorage.token, id);
+						await deleteFileById(sessionStorage.token, id);
 						// toast.success($i18n.t('File deleted successfully.'));
 						selectedIds.delete(id);
 						files = files?.filter((file) => file.id !== id) ?? null;
@@ -196,9 +196,9 @@
 			for (const id of ids) {
 				if (stopRequested) return;
 				const file =
-					files?.find((file) => file.id === id) ?? (await getFileById(localStorage.token, id));
+					files?.find((file) => file.id === id) ?? (await getFileById(sessionStorage.token, id));
 				if (!file) throw new Error($i18n.t('Could not load files.'));
-				const blob = await getFileBlobById(localStorage.token, id, { attachment: true });
+				const blob = await getFileBlobById(sessionStorage.token, id, { attachment: true });
 				filename = (file.filename || 'file').replace(/[\\/]/g, '_');
 				if (filename === '.' || filename === '..') filename = 'file';
 				if (zip) {

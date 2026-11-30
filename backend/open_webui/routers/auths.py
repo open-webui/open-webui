@@ -47,6 +47,7 @@ from open_webui.models.auths import (
     Auths,
     LdapForm,
     SessionUserInfoResponse,
+    SessionUserResponse,
     SigninForm,
     SigninResult,
     SignupForm,
@@ -245,9 +246,67 @@ async def get_session_user(
         'status_message': user.status_message,
         'status_expires_at': user.status_expires_at,
         'permissions': user_permissions,
+        'server_timestamp': int(time.time()),
     }
 
     return response_data
+
+
+############################
+# RefreshSession
+############################
+
+
+@router.post('/refresh', response_model=SessionUserResponse)
+async def refresh_session(
+    request: Request,
+    response: Response,
+    user=Depends(get_human_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """
+    Issue a fresh token for an already-authenticated browser session (sliding session).
+    Rotates the stored JTI, so the previous token is invalidated immediately.
+    """
+    claims = request.state.claims
+    # 네이티브 클라이언트 세션(sid)은 자체 갱신 경로(/auths/sessions/refresh)를 쓴다.
+    if claims.get('sid'):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.INVALID_TOKEN)
+
+    expires_delta = parse_duration(await Config.get('auth.jwt_expiry'))
+    expires_at = int(time.time()) + int(expires_delta.total_seconds()) if expires_delta else None
+
+    # 로그인 시점에 확정된 증빙(인증 수단·시각·session_stamp·MFA 통과 여부)을 그대로 이어받는다.
+    # get_human_user가 is_valid_token을 거쳤으므로 이 값들은 현재 계정 상태와 일치한다.
+    proof = {key: claims[key] for key in sessions.PROOF_KEYS if key in claims}
+    token = create_token({'id': user.id, 'typ': 'session', **proof}, expires_delta=expires_delta)
+
+    # Single Session Enforcement: rotate the stored JTI to the new token
+    decoded = decode_token(token)
+    if decoded and 'jti' in decoded:
+        await Auths.update_user_token_jti_by_id(user.id, decoded['jti'], db=db)
+
+    response.set_cookie(
+        'token',
+        token,
+        httponly=True,
+        secure=WEBUI_AUTH_COOKIE_SECURE,
+        samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
+        max_age=int(expires_delta.total_seconds()) if expires_delta else None,
+    )
+
+    return {
+        'token': token,
+        'token_type': 'Bearer',
+        'expires_at': expires_at,
+        'id': user.id,
+        'email': user.email,
+        'name': user.name,
+        'role': user.role,
+        'profile_image_url': f'/api/v1/users/{user.id}/profile/image',
+        'permissions': await get_permissions(user.id, await Config.get('user.permissions'), db=db),
+        'server_timestamp': int(time.time()),
+    }
 
 
 # Update Profile
@@ -338,7 +397,10 @@ async def update_password(
 
         if user:
             try:
-                validate_password(form_data.new_password)
+                validate_password(
+                    form_data.new_password,
+                    {'email': session_user.email, 'name': session_user.name},
+                )
             except Exception as e:
                 raise HTTPException(400, detail=str(e))
             hashed = await get_password_hash(form_data.new_password)
@@ -879,7 +941,10 @@ async def signup(
 
     try:
         try:
-            validate_password(form_data.password)
+            validate_password(
+                form_data.password,
+                {'email': form_data.email, 'name': form_data.name},
+            )
         except Exception as e:
             raise HTTPException(400, detail=str(e))
 
@@ -937,6 +1002,17 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
             if any(other.provider == session.provider and other.id != session.id for other in sessions):
                 await OAuthSessions.delete_session_by_id(session.id, db=db)
         await invalidate_token(request, token)
+
+        # Single Session Enforcement: clear the stored JTI so the token
+        # cannot be reused after signout. Only the currently valid token may
+        # clear it — a superseded token must not sign out the newer session
+        # (same rule as invalidate_token above).
+        try:
+            if data and data.get('id') and data.get('jti'):
+                if await Auths.get_user_token_jti_by_id(data['id'], db=db) == data['jti']:
+                    await Auths.update_user_token_jti_by_id(data['id'], None, db=db)
+        except Exception as e:
+            log.error(f'Error clearing JTI on signout: {e}')
         await publish_event(
             request,
             EVENTS.AUTH_LOGOUT,
@@ -1074,7 +1150,10 @@ async def add_user(
 
     try:
         try:
-            validate_password(form_data.password)
+            validate_password(
+                form_data.password,
+                {'email': form_data.email, 'name': form_data.name},
+            )
         except Exception as e:
             raise HTTPException(400, detail=str(e))
 

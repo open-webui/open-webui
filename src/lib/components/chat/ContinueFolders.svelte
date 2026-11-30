@@ -17,7 +17,7 @@
 		path.replace(/^(\/(home|Users)\/[^/]+|\/root)(?=\/|$)/, '~');
 
 	onMount(() => {
-		refreshActiveFolders(localStorage.token);
+		refreshActiveFolders(sessionStorage.token);
 	});
 </script>
 

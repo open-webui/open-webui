@@ -36,7 +36,7 @@
 			return;
 		}
 
-		const res = await updateToolById(localStorage.token, tool.id, {
+		const res = await updateToolById(sessionStorage.token, tool.id, {
 			id: data.id,
 			name: data.name,
 			meta: data.meta,
@@ -50,7 +50,7 @@
 
 		if (res) {
 			toast.success($i18n.t('Tool updated successfully'));
-			tools.set(await getTools(localStorage.token));
+			tools.set(await getTools(sessionStorage.token));
 
 			// await goto('/workspace/tools');
 		}
@@ -62,7 +62,7 @@
 		const id = $pageUrl.searchParams.get('id');
 
 		if (id) {
-			const res = await getToolById(localStorage.token, id).catch((error) => {
+			const res = await getToolById(sessionStorage.token, id).catch((error) => {
 				toast.error(`${error}`);
 				goto('/workspace/tools');
 				return null;
@@ -97,7 +97,7 @@
 			accessGrants={tool.access_grants ?? []}
 			version_id={tool.version_id}
 			onProduction={async () => {
-				tools.set(await getTools(localStorage.token));
+				tools.set(await getTools(sessionStorage.token));
 			}}
 			onSave={saveHandler}
 		/>

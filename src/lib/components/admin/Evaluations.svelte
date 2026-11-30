@@ -48,8 +48,8 @@
 
 	const loadCounts = async () => {
 		const [leaderboardRes, feedbackRes] = await Promise.all([
-			getLeaderboard(localStorage.token).catch(() => null),
-			getFeedbackItems(localStorage.token, 'updated_at', 'desc', 1).catch(() => null)
+			getLeaderboard(sessionStorage.token).catch(() => null),
+			getFeedbackItems(sessionStorage.token, 'updated_at', 'desc', 1).catch(() => null)
 		]);
 
 		adminLeaderboardCount.set(getLeaderboardCount(leaderboardRes));

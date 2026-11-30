@@ -59,7 +59,7 @@
 	// Follows the machine menu: the card only reaches its file while that machine is selected.
 	$: machine =
 		selector && $selectedMachineId === selector
-			? resolveMachineTarget(selector, $machines ?? [], localStorage.token, {
+			? resolveMachineTarget(selector, $machines ?? [], sessionStorage.token, {
 					chatId,
 					modelId: item?.model_id ?? modelId
 				})

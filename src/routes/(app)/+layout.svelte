@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { onMount, tick, getContext, setContext } from 'svelte';
+	import { onMount, onDestroy, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
 	import { goto } from '$app/navigation';
@@ -12,7 +12,12 @@
 	import { getSkills } from '$lib/apis/skills';
 	import { getFunctions } from '$lib/apis/functions';
 	import { getFolders } from '$lib/apis/folders';
-	import { getSessionUser } from '$lib/apis/auths';
+	import {
+		getSessionUser,
+		getLogoutRedirectUrl,
+		refreshSession,
+		userSignOut
+	} from '$lib/apis/auths';
 	import { getBanners } from '$lib/apis/configs';
 	import { getMachines } from '$lib/apis/machines';
 	import { setAppFontFamily, setTextScale } from '$lib/utils/text-scale';
@@ -53,13 +58,36 @@
 	import Chat from '$lib/components/chat/Chat.svelte';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 	import ChangelogModal from '$lib/components/ChangelogModal.svelte';
+	import AgreementModal from '$lib/components/AgreementModal.svelte';
 	import AccountPending from '$lib/components/layout/Overlay/AccountPending.svelte';
+	import SessionTimeoutModal from '$lib/components/layout/Overlay/SessionTimeoutModal.svelte';
 	import UpdateInfoToast from '$lib/components/layout/UpdateInfoToast.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
+	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
+
+	let showTimeoutModal = false;
+	let showAgreement = false;
+
+	// Token Refresh State
+	let lastRefresh = Date.now();
+	let clockSkew = 0;
+	let tokenDuration = 60 * 60; // Default 1 hour
+
+	// Auto refresh on user activity (sliding session): a user action while the
+	// token is past half of its lifetime triggers a renewal — no activity
+	// window is tracked, only the moment of actual use counts.
+	const MIN_AUTO_REFRESH_INTERVAL = 10 * 1000; // ms - minimum gap between auto refresh attempts (spaces out retries on failure)
+	let autoRefreshInFlight = false;
+	let lastAutoRefreshAttempt = 0;
+	let timerInterval: ReturnType<typeof setInterval> | null = null;
+	// Tokens live in sessionStorage (per tab) while the backend enforces a single
+	// JTI per user, so a refresh in one tab invalidates every other tab's token.
+	// Broadcast refreshed tokens so all tabs stay on the current one.
+	let sessionChannel: BroadcastChannel | null = null;
 
 	const i18n = getContext('i18n');
 	const getUserSettings = getContext<(token: string) => Promise<any>>('getUserSettings');
@@ -87,7 +115,7 @@
 	};
 
 	const setUserSettings = async (cb?: () => Promise<void>) => {
-		const userSettings = await getUserSettings(localStorage.token);
+		const userSettings = await getUserSettings(sessionStorage.token);
 
 		if (userSettings?.ui) {
 			settings.set(userSettings.ui);
@@ -103,7 +131,7 @@
 	};
 
 	const setModels = async () => {
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(sessionStorage.token));
 	};
 
 	const refreshMachines = async () => {
@@ -112,32 +140,32 @@
 			return;
 		}
 		const userId = $user?.id;
-		if (!userId || !localStorage.token) return;
-		const systemMachines = await getMachines(localStorage.token);
+		if (!userId || !sessionStorage.token) return;
+		const systemMachines = await getMachines(sessionStorage.token);
 		if ($user?.id !== userId || !$config?.features?.enable_tool_servers) return;
 		machines.set(
 			systemMachines.map((machine) => ({
 				...machine,
 				url: `${WEBUI_API_BASE_URL}/machines/${machine.id}`,
-				key: localStorage.token
+				key: sessionStorage.token
 			}))
 		);
 	};
 
 	const setBanners = async () => {
-		const bannersData = await getBanners(localStorage.token);
+		const bannersData = await getBanners(sessionStorage.token);
 		banners.set(bannersData);
 	};
 
 	const setTools = async () => {
-		const toolsData = await getTools(localStorage.token);
+		const toolsData = await getTools(sessionStorage.token);
 		tools.set(toolsData);
 	};
 
 	const refreshAccess = async () => {
-		if (!localStorage.token) return;
+		if (!sessionStorage.token) return;
 		try {
-			user.set(await getSessionUser(localStorage.token));
+			user.set(await getSessionUser(sessionStorage.token));
 			if (
 				$user?.role !== 'admin' &&
 				$user?.permissions?.chat?.temporary &&
@@ -151,8 +179,8 @@
 				setModels(),
 				setTools(),
 				refreshMachines(),
-				getSkills(localStorage.token).then((value) => skills.set(value)),
-				getFolders(localStorage.token)
+				getSkills(sessionStorage.token).then((value) => skills.set(value)),
+				getFolders(sessionStorage.token)
 					.catch(() => [])
 					.then((value) => folders.set(value))
 			]);
@@ -221,6 +249,88 @@
 		await goto(`/auth?redirect=${encodeURIComponent(currentUrl)}`);
 	};
 
+	// Helper functions defined at top-level
+	// 사용자 조작(click, keydown, touchstart, scroll)마다 호출:
+	// 실제 사용 시점에만, 토큰 수명의 절반이 지난 경우에만 세션을 갱신한다.
+	// 마우스 포인터 이동(mousemove)은 수동적 동작이라 갱신 트리거에서 제외.
+	// attemptAutoRefresh가 고빈도 이벤트를 스로틀링한다.
+	const onUserActivity = () => {
+		if (!$user?.expires_at) {
+			return;
+		}
+		const diff = $user.expires_at - (Math.floor(Date.now() / 1000) - clockSkew);
+		if (diff > 0 && diff <= Math.floor(tokenDuration / 2)) {
+			attemptAutoRefresh();
+		}
+	};
+
+	const calculateClockSkew = (serverTimestamp: number) => {
+		if (serverTimestamp) {
+			const now = Math.floor(Date.now() / 1000);
+			clockSkew = now - serverTimestamp;
+			console.log('Clock skew:', clockSkew);
+		}
+	};
+
+	const adoptRefreshedToken = (res: any) => {
+		sessionStorage.token = res.token;
+		// 소켓 세션이 들고 있는 토큰도 새 것으로 바꾼다. 서버는 소켓 토큰을 30초마다 다시 검증하고
+		// 갱신할 때마다 세션 ID(JTI)가 바뀌므로, 알려 주지 않으면 갱신 직후 소켓이 끊겼다가 다시 붙는다.
+		$socket?.emit('user-join', { auth: { token: res.token } });
+		if (res.expires_at) {
+			user.update((u: any) => ({ ...u, expires_at: res.expires_at }));
+
+			if (res.server_timestamp) {
+				tokenDuration = res.expires_at - res.server_timestamp;
+			}
+		}
+		if (res.server_timestamp) {
+			calculateClockSkew(res.server_timestamp);
+		}
+		lastRefresh = Date.now();
+		showTimeoutModal = false;
+	};
+
+	// Coalesce concurrent callers (timer, manual button, modal extend) onto one
+	// request: the backend rotates the JTI on every refresh, so parallel refreshes
+	// can leave the stored token and the DB JTI out of sync.
+	let refreshPromise: Promise<void> | null = null;
+	const refreshSessionHelper = () => {
+		if (refreshPromise) {
+			return refreshPromise;
+		}
+		refreshPromise = (async () => {
+			if (!sessionStorage.token) {
+				return;
+			}
+			try {
+				const res = await refreshSession(sessionStorage.token);
+				if (res && res.token) {
+					adoptRefreshedToken(res);
+					sessionChannel?.postMessage({
+						type: 'token-refreshed',
+						// 받는 탭이 같은 계정일 때만 쓰도록 계정 ID 를 함께 보낸다
+						user_id: $user?.id,
+						token: res.token,
+						expires_at: res.expires_at,
+						server_timestamp: res.server_timestamp
+					});
+				}
+			} catch (err: any) {
+				console.error('Refresh failed:', err);
+				if (err?.status === 401) {
+					localStorage.removeItem('token');
+					sessionStorage.removeItem('token');
+					user.set(null);
+					window.location.href = '/auth';
+				}
+			}
+		})().finally(() => {
+			refreshPromise = null;
+		});
+		return refreshPromise;
+	};
+
 	// Chat shortcuts act on the chat that has focus, otherwise the main chat. Chat tabs sit
 	// inside the main chat, so an element belongs to the nearest [data-chat] around it.
 	const chatElements = <T extends HTMLElement = HTMLElement>(selector: string): T[] => {
@@ -258,26 +368,49 @@
 			return;
 		}
 
+		// 로그인/세션 응답의 server_timestamp로 시계 차이를 즉시 보정한다.
+		// 첫 토큰 갱신 전까지 clockSkew=0이면, 서버 시계가 브라우저보다 느릴 때
+		// 아래 1초 타이머가 만료로 오판해 로그인 직후 바로 로그아웃되는 문제가 있었다.
+		if ($user?.server_timestamp) {
+			calculateClockSkew($user.server_timestamp);
+			if ($user?.expires_at) {
+				tokenDuration = $user.expires_at - $user.server_timestamp;
+			}
+		}
+		// 토큰 전체 수명은 서버 설정값이 기준이다. 위 값은 새로고침으로 들어온 경우
+		// "남은 시간"일 뿐이라, 설정값이 있으면 그것으로 덮어쓴다(자동 갱신 임계 = 수명의 절반).
+		// 이후에는 갱신 응답(adoptRefreshedToken)이 최신 값으로 유지한다.
+		if ($config?.features?.jwt_expires_in) {
+			const configDuration = parseFloat($config.features.jwt_expires_in);
+			if (!isNaN(configDuration) && configDuration > 0) {
+				tokenDuration = configDuration;
+			}
+		}
+
+		// 세션 타이머·자동 갱신은 설정/모델 로딩 성공 여부와 무관하게 걸려 있어야 하므로
+		// (아래 setUserSettings 실패 시 onMount가 조기 종료된다) 여기서 먼저 등록한다.
+		startSessionWatch();
+
 		clearChatInputStorage();
 		// Requested beside settings. The page is drawn once settings are in;
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
 		// The new-chat page lists these under the composer; started now so they're in before it draws.
-		void refreshRecentChats(localStorage.token);
-		void refreshActiveFolders(localStorage.token);
+		void refreshRecentChats(sessionStorage.token);
+		void refreshActiveFolders(sessionStorage.token);
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
 			// The chat needs these to apply a model's defaults; without them here it
 			// fetches them one after the other during set-up.
-			getFunctions(localStorage.token)
+			getFunctions(sessionStorage.token)
 				.then((value) => functions.set(value))
 				.catch((e) => console.error('Failed to load functions:', e)),
-			getSkills(localStorage.token)
+			getSkills(sessionStorage.token)
 				.then((value) => skills.set(value))
 				.catch((e) => console.error('Failed to load skills:', e))
 		]);
-		const modelList = getModels(localStorage.token).catch((e) => {
+		const modelList = getModels(sessionStorage.token).catch((e) => {
 			console.error('Failed to load models:', e);
 			// Loaded, with nothing to list: null would mean the list is still on its way.
 			return [];
@@ -396,10 +529,6 @@
 		};
 		setupKeyboardShortcuts();
 
-		if ($user?.role === 'admin' && ($settings?.showChangelog ?? true)) {
-			showChangelog.set($settings?.version !== $config.version);
-		}
-
 		// Check for version updates
 		if (
 			WEBUI_BUILD_CHANNEL === 'main' &&
@@ -426,6 +555,11 @@
 		});
 
 		await tick();
+
+		// 이용 동의(고지사항)는 브라우저 단위로 1회 받는다.
+		if (!localStorage.getItem('agreedToTerms')) {
+			showAgreement = true;
+		}
 
 		loaded = true;
 
@@ -454,8 +588,143 @@
 		void gotoAuth();
 	}
 
+	const startSessionWatch = () => {
+		if (typeof BroadcastChannel !== 'undefined') {
+			sessionChannel = new BroadcastChannel('session-token');
+			sessionChannel.onmessage = (event: MessageEvent) => {
+				const msg = event.data;
+				// 같은 브라우저의 다른 탭에 다른 계정이 로그인해 있을 수 있다. 계정이 다르면 무시한다
+				// (그대로 받으면 이 탭이 남의 토큰으로 바뀐다).
+				if (
+					msg?.type === 'token-refreshed' &&
+					msg.token &&
+					msg.user_id &&
+					msg.user_id === $user?.id
+				) {
+					adoptRefreshedToken(msg);
+				}
+			};
+		}
+
+		window.addEventListener('keydown', onUserActivity);
+		window.addEventListener('click', onUserActivity);
+		window.addEventListener('touchstart', onUserActivity);
+		// capture: true so scrolling inside nested containers (chat list, sidebar) counts too
+		window.addEventListener('scroll', onUserActivity, true);
+
+		// Integrated Timer (check every second)
+		timerInterval = setInterval(async () => {
+			if ($user?.expires_at) {
+				// Use server time for calculation: now - clockSkew
+				const currentServerTime = Math.floor(Date.now() / 1000) - clockSkew;
+				const diff = $user.expires_at - currentServerTime;
+
+				const isVisible = document.visibilityState === 'visible';
+				// warningThreshold: When to show the modal
+				// If token duration > 60s, show at 60s remaining.
+				// If token duration <= 60s, show at 10s remaining.
+				const warningThreshold = tokenDuration > 60 ? 60 : 10;
+
+				if (diff <= 0) {
+					if (timerInterval) {
+						clearInterval(timerInterval);
+						timerInterval = null;
+					}
+					await logoutHandler();
+					return;
+				}
+
+				// Auto refresh is event-driven (onUserActivity) — the timer only
+				// handles expiry, the warning modal and the countdown badge.
+				if (diff <= warningThreshold) {
+					if (isVisible && !showTimeoutModal) {
+						showTimeoutModal = true;
+					}
+				} else {
+					if (showTimeoutModal) {
+						showTimeoutModal = false;
+					}
+				}
+
+				modalCountdown = Math.max(0, diff);
+
+				const m = Math.floor(diff / 60);
+				const s = diff % 60;
+				timeRemaining = `로그아웃 ${m}분 ${s}초 남음`;
+				isExpiringSoon = diff < 60;
+			} else {
+				timeRemaining = '';
+				isExpiringSoon = false;
+			}
+		}, 1000);
+	};
+
+	// onMount is async, so a cleanup function returned from it would be ignored —
+	// teardown must live in onDestroy.
+	onDestroy(() => {
+		if (typeof window === 'undefined') {
+			return;
+		}
+		window.removeEventListener('keydown', onUserActivity);
+		window.removeEventListener('click', onUserActivity);
+		window.removeEventListener('touchstart', onUserActivity);
+		window.removeEventListener('scroll', onUserActivity, true);
+		if (timerInterval) {
+			clearInterval(timerInterval);
+		}
+		sessionChannel?.close();
+	});
+
+	const logoutHandler = async () => {
+		let redirectUrl: string | null = null;
+		try {
+			const res = await userSignOut();
+			redirectUrl = res?.redirect_url ?? null;
+		} catch (e) {
+			console.error(e);
+		}
+		// Fallback clearing just in case
+		localStorage.removeItem('token');
+		sessionStorage.removeItem('token');
+		user.set(null);
+
+		// Force reload to clear state and ensure clean logout
+		window.location.href = getLogoutRedirectUrl(redirectUrl);
+	};
+
+	const attemptAutoRefresh = async () => {
+		if (autoRefreshInFlight) {
+			return;
+		}
+		const now = Date.now();
+		if (now - lastAutoRefreshAttempt < MIN_AUTO_REFRESH_INTERVAL) {
+			return;
+		}
+		lastAutoRefreshAttempt = now;
+		autoRefreshInFlight = true;
+		try {
+			await refreshSessionHelper();
+		} finally {
+			autoRefreshInFlight = false;
+		}
+	};
+
+	let manualRefreshLoading = false;
+	const onManualRefresh = async () => {
+		if (manualRefreshLoading) return;
+		manualRefreshLoading = true;
+		await refreshSessionHelper();
+		setTimeout(() => {
+			manualRefreshLoading = false;
+		}, 10000); // 10s cooldown
+	};
+
+	let timeRemaining = '';
+	let isExpiringSoon = false;
+	let modalCountdown = 0;
+
 	const checkForVersionUpdates = async () => {
-		version = await getVersionUpdates(localStorage.token).catch((error) => {
+		version = await getVersionUpdates(sessionStorage.token).catch((error) => {
 			return {
 				current: WEBUI_VERSION,
 				latest: null
@@ -497,7 +766,10 @@
 		<SettingsModal bind:show={$showSettings} />
 	{/await}
 {/if}
+<!-- 변경 내역 모달: 로그인 시 자동 표시만 끈다(onMount의 showChangelog 트리거 제거).
+	컴포넌트는 그대로 두어 설정 > 정보의 "새로운 기능 보기"는 동작한다. -->
 <ChangelogModal bind:show={$showChangelog} />
+<AgreementModal bind:show={showAgreement} />
 
 {#if WEBUI_BUILD_CHANNEL === 'main' && version && compareVersion(version.latest, version.current) && ($settings?.showUpdateToast ?? true)}
 	<div class=" absolute bottom-8 right-8 z-50" in:fade={{ duration: 100 }}>
@@ -508,6 +780,36 @@
 				version = null;
 			}}
 		/>
+	</div>
+{/if}
+
+{#if timeRemaining}
+	<div
+		class="fixed top-4 right-36 z-[999] flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md shadow-sm border border-base-100 dark:border-base-800 bg-base-0/80 dark:bg-base-900/80 transition-all duration-300"
+	>
+		<div
+			class="text-xs font-mono font-medium tabular-nums transition-colors duration-300 {isExpiringSoon
+				? 'text-red-500 animate-pulse'
+				: 'text-base-600 dark:text-base-300'}"
+		>
+			{timeRemaining}
+		</div>
+
+		<button
+			class="p-0.5 rounded-full hover:bg-base-100 dark:hover:bg-base-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed group"
+			on:click={onManualRefresh}
+			disabled={manualRefreshLoading}
+			title="세션 연장 (10초 대기)"
+			aria-label="세션 연장"
+		>
+			<div
+				class={manualRefreshLoading
+					? 'animate-spin'
+					: 'group-hover:rotate-180 transition-transform duration-500'}
+			>
+				<ArrowPath className="size-3.5 text-base-500 dark:text-base-400" />
+			</div>
+		</button>
 	</div>
 {/if}
 
@@ -546,6 +848,15 @@
 		</div>
 	</div>
 {/if}
+
+<SessionTimeoutModal
+	bind:show={showTimeoutModal}
+	countdown={modalCountdown}
+	on:extend={async () => {
+		await refreshSessionHelper();
+	}}
+	on:logout={logoutHandler}
+/>
 
 <style>
 	.loading {

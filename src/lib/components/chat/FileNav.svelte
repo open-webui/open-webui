@@ -852,7 +852,7 @@
 		return resolveMachineTarget(
 			effectiveMachineId ?? systemMachine?.id ?? null,
 			$machines ?? [],
-			localStorage.token,
+			sessionStorage.token,
 			{ chatId: chatId, modelId: modelId }
 		);
 	};
