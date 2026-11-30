@@ -990,12 +990,12 @@ async def image_edits(
             if isinstance(form_data.image, str):
                 image = form_data.image
                 if ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION:
-                    image = normalize_openai_edit_image_data_url(image)
+                    image = await asyncio.to_thread(normalize_openai_edit_image_data_url, image)
                 files = [get_image_file_item(image)]
             elif isinstance(form_data.image, list):
                 for img in form_data.image:
                     if ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION:
-                        img = normalize_openai_edit_image_data_url(img)
+                        img = await asyncio.to_thread(normalize_openai_edit_image_data_url, img)
                     files.append(get_image_file_item(img, 'image[]'))
 
             url_search_params = ''
