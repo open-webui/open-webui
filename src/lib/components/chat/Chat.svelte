@@ -6583,7 +6583,7 @@
 							{#if isShared && !chat?.write_access}
 								{#if canClone}
 									<div
-										class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center gap-2 bg-linear-to-t from-base-0 dark:from-base-900 to-transparent pb-5 pt-10"
+										class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center gap-2 bg-linear-to-t from-base-0 dark:from-base-900 to-transparent pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10"
 									>
 										<button
 											class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 pointer-events-auto"
@@ -6597,7 +6597,7 @@
 							{:else}
 								<div
 									id={embedded ? messageInputDropzoneId : undefined}
-									class=" pb-2 {dragged ? 'z-0' : 'z-10'}"
+									class=" pb-[max(0.5rem,env(safe-area-inset-bottom))] {dragged ? 'z-0' : 'z-10'}"
 								>
 									<MessageInput
 										{selectedMachineId}
@@ -6736,7 +6736,10 @@
 										</div>
 									</div>
 								{/if}
-								<div id={embedded ? messageInputDropzoneId : undefined} class="pb-2 z-10">
+								<div
+									id={embedded ? messageInputDropzoneId : undefined}
+									class="pb-[max(0.5rem,env(safe-area-inset-bottom))] z-10"
+								>
 									<MessageInput
 										{selectedMachineId}
 										machineSelectionEnabled={!machineFixed}

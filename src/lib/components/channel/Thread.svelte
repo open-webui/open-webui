@@ -344,7 +344,7 @@
 			</div>
 		</div>
 
-		<div class=" pb-3 px-3 w-full">
+		<div class=" pb-[max(0.75rem,env(safe-area-inset-bottom))] px-3 w-full">
 			<MessageInput
 				{messages}
 				bind:replyToMessage
