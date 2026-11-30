@@ -924,7 +924,7 @@
 						</div>
 						{#if showPrompt || !promptClamped}
 							<Textarea
-								className="mt-1 w-full resize-none overflow-hidden bg-transparent text-xs font-normal leading-relaxed text-base-500 outline-hidden placeholder:text-base-400 dark:text-base-400 dark:placeholder:text-base-500"
+								className="mt-1 w-full resize-none overflow-hidden bg-transparent text-xs font-normal leading-relaxed text-base-700 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
 								bind:value={prompt}
 								readonly={!canEdit}
 								rows={1}
@@ -940,7 +940,7 @@
 									on:click={() => {
 										showPrompt = true;
 									}}
-									class="mt-1 w-full cursor-text text-start line-clamp-5 whitespace-pre-wrap break-words text-xs font-normal leading-relaxed text-base-500 dark:text-base-400"
+									class="mt-1 w-full cursor-text text-start line-clamp-5 whitespace-pre-wrap break-words text-xs font-normal leading-relaxed text-base-700 dark:text-base-300"
 								>
 									{prompt}
 								</button>
