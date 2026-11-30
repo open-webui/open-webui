@@ -1900,13 +1900,20 @@ class ChatTable:
 
     async def get_chat_metadata_by_id(self, id: str) -> Row | None:
         """
-        Fetch only the id, user_id, meta, folder_id and current_message_id columns
-        for a chat, without loading the full JSON blob.
+        Fetch a chat's row columns without its messages, which live in chat_message rows.
         """
         try:
             async with get_async_db_context() as session:
                 result = await session.execute(
-                    select(Chat.id, Chat.user_id, Chat.meta, Chat.folder_id, Chat.current_message_id).filter_by(id=id)
+                    select(
+                        Chat.id,
+                        Chat.user_id,
+                        Chat.chat,
+                        Chat.meta,
+                        Chat.variables,
+                        Chat.folder_id,
+                        Chat.current_message_id,
+                    ).filter_by(id=id)
                 )
                 return result.first()
         except Exception:
