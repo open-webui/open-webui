@@ -2002,7 +2002,6 @@
 	bind:value={prompt}
 	bind:inputContent
 	onChange={(content) => {
-		console.log(content);
 		chatInputElement?.setContent(content?.json ?? null);
 	}}
 	onClose={async () => {
