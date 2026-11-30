@@ -121,6 +121,7 @@
 	} from './Messages/structuredOutput';
 
 	import {
+		addChatMessagesById,
 		addTagById,
 		archiveChatById,
 		compactChatById,
@@ -4105,15 +4106,15 @@
 
 			const _chatId = $chatId || (await getChatId(history));
 			if (_chatId === null) return;
-			if (_chatId) {
-				// The server merges a partial history, so send only the new pair and its parent.
-				const pair = [parentMessage, userMessage, ...responseMessages].filter(Boolean);
-				await saveChatHandler(_chatId, {
-					messages: Object.fromEntries(pair.map((message) => [message.id, message])),
-					currentId: history.currentId
-				});
-			} else {
+			if (!_chatId) {
 				await initChatHandler(history);
+			} else if (!$temporaryChat) {
+				const pair = [userMessage, ...responseMessages];
+				await addChatMessagesById(
+					localStorage.token,
+					_chatId,
+					Object.fromEntries(pair.map((message) => [message.id, message]))
+				).catch((error) => toast.error(`${error}`));
 			}
 		}
 	};
