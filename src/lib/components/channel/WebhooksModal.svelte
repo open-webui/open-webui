@@ -78,6 +78,7 @@
 		try {
 			await deleteChannelWebhook(localStorage.token, channel.id, selectedWebhookId);
 			webhooks = webhooks.filter((webhook) => webhook.id !== selectedWebhookId);
+			delete pendingChanges[selectedWebhookId];
 			toast.success($i18n.t('Deleted'));
 		} catch (error) {
 			toast.error(`${error}`);
