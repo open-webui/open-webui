@@ -6490,8 +6490,7 @@ async def streaming_chat_response_handler(response, ctx):
                                     for message, content in user_messages:
                                         message['content'] = content
                                 if compacted:
-                                    if user_prompt is not None:
-                                        messages = [message for message in messages if message != user_prompt]
+                                    if user_prompt is not None and user_prompt not in messages:
                                         messages.insert(
                                             1 if messages and messages[0].get('role') == 'system' else 0,
                                             dict(user_prompt),
