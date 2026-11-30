@@ -26,7 +26,12 @@ from open_webui.models.users import UserModel
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.calendar import expand_recurring_event
-from open_webui.utils.recurrence import next_run_ns, schedule_start_ns
+from open_webui.utils.recurrence import (
+    RecurrenceEvaluationTimeout,
+    evaluate_recurrence,
+    next_run_ns,
+    schedule_start_ns,
+)
 from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
@@ -184,7 +189,13 @@ async def get_events(
     for event in events:
         event_dict = event.model_dump()
         if event_dict.get('rrule'):
-            instances = expand_recurring_event(event_dict, start_ns, end_ns, tz=user.timezone)
+            try:
+                instances = await evaluate_recurrence(
+                    expand_recurring_event, event_dict, start_ns, end_ns, user.timezone
+                )
+            except RecurrenceEvaluationTimeout:
+                log.warning(f'Timed out expanding RRULE for event {event.id}: {event.rrule}')
+                instances = [event_dict]
             for inst in instances:
                 expanded.append(CalendarEventUserResponse(**{**inst, 'user': event.user}))
         else:
@@ -236,7 +247,9 @@ async def get_events(
                     # Only expand into the future — past runs are handled below
                     now_ns = int(time.time_ns())
                     rrule_start = max(start_ns, now_ns)
-                    instances = expand_recurring_event(virtual, rrule_start, end_ns, tz=user.timezone)
+                    instances = await evaluate_recurrence(
+                        expand_recurring_event, virtual, rrule_start, end_ns, user.timezone
+                    )
                     for inst in instances:
                         expanded.append(CalendarEventUserResponse(**inst))
 

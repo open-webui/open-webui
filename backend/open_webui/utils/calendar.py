@@ -9,7 +9,7 @@ import logging
 from zoneinfo import ZoneInfo
 
 from dateutil.rrule import rrulestr
-from open_webui.utils.automations import _resolve_tz
+from open_webui.utils.recurrence import _resolve_tz
 
 log = logging.getLogger(__name__)
 
