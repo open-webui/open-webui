@@ -20,7 +20,23 @@ log = logging.getLogger(__name__)
 MAX_STRING_LENGTH = 1000
 EVENT_WEBHOOKS_CONFIG_KEY = 'events.webhooks'
 # Renamed events, so saved webhook filters that name the old event keep working (and are not skipped as invalid).
-LEGACY_EVENT_NAMES = {'config.terminal_servers.updated': 'config.machines.updated'}
+LEGACY_EVENT_NAMES = {
+    'config.terminal_servers.updated': 'config.machines.updated',
+    'auth.signup': 'auth.signed_up',
+    'auth.login': 'auth.logged_in',
+    'auth.logout': 'auth.logged_out',
+    'chat.finished': 'chat.response_completed',
+    'chat.failed': 'chat.response_failed',
+    'chat.deleted_all': 'chat.all_deleted',
+    'channel.message': 'channel.message_posted',
+    'file.deleted_all': 'file.all_deleted',
+    'function.enable_started': 'function.enabling',
+    'function.disable_started': 'function.disabling',
+    'calendar.alert': 'calendar.alert_triggered',
+    'feedback.deleted_all': 'feedback.all_deleted',
+    'notification.test': 'notification.test_sent',
+    'notification.manual': 'notification.sent',
+}
 LEGACY_WEBHOOK_CONFIG_KEY = 'webhook_url'
 DEFAULT_WEBHOOK_ID = 'default'
 
