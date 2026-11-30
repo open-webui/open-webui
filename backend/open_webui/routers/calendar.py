@@ -247,8 +247,9 @@ async def get_events(
                     # Only expand into the future — past runs are handled below
                     now_ns = int(time.time_ns())
                     rrule_start = max(start_ns, now_ns)
+                    rrule_end = min(end_ns, auto.expires_at) if auto.expires_at else end_ns
                     instances = await evaluate_recurrence(
-                        expand_recurring_event, virtual, rrule_start, end_ns, user.timezone
+                        expand_recurring_event, virtual, rrule_start, rrule_end, user.timezone
                     )
                     for inst in instances:
                         expanded.append(CalendarEventUserResponse(**inst))

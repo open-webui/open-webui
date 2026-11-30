@@ -4604,7 +4604,11 @@ async def create_automation(
                 'triggers': automation.data['triggers'],
                 'action': {k: v for k, v in automation.data['action'].items() if k != 'tools'},
                 'is_active': automation.is_active,
-                'next_runs': await schedule_next_runs(automation.data, tz=tz),
+                'next_runs': [
+                    run
+                    for run in await schedule_next_runs(automation.data, tz=tz)
+                    if not automation.expires_at or run < automation.expires_at
+                ],
                 **({'preview': preview.model_dump() if preview else None} if action['type'] == 'code' else {}),
             },
             ensure_ascii=False,
@@ -4762,7 +4766,11 @@ async def update_automation(
                 'is_active': updated.is_active,
                 'next_run_at': updated.next_run_at,
                 'expires_at': updated.expires_at,
-                'next_runs': await schedule_next_runs(updated.data, tz=tz),
+                'next_runs': [
+                    run
+                    for run in await schedule_next_runs(updated.data, tz=tz)
+                    if not updated.expires_at or run < updated.expires_at
+                ],
             },
             ensure_ascii=False,
         )
@@ -4832,7 +4840,11 @@ async def list_automations(
                     'webhook': has_webhook(item.data),
                     'is_active': item.is_active,
                     'last_run_at': item.last_run_at,
-                    'next_runs': await schedule_next_runs(item.data, tz=user.timezone if user else None),
+                    'next_runs': [
+                        run
+                        for run in await schedule_next_runs(item.data, tz=user.timezone if user else None)
+                        if not item.expires_at or run < item.expires_at
+                    ],
                 }
             )
 

@@ -228,7 +228,11 @@ async def enrich_automation(automation: AutomationModel, db: AsyncSession, viewe
         # The webhook URL starts runs as the owner, so only the owner sees its token.
         **{**automation.model_dump(), 'data': automation.data if is_owner else hide_webhook_token(automation.data)},
         last_run=last_run,
-        next_runs=await schedule_next_runs(automation.data, tz=owner.timezone if owner else None),
+        next_runs=[
+            run
+            for run in await schedule_next_runs(automation.data, tz=owner.timezone if owner else None)
+            if not automation.expires_at or run < automation.expires_at
+        ],
         user=UserResponse(**owner.model_dump()) if owner else None,
         write_access=await has_automation_access(viewer, automation, 'write', db=db),
         access_grants=[AccessGrantResponse.from_grant(g) for g in grants] if grants is not None else None,
