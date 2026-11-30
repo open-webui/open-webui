@@ -438,7 +438,7 @@
 						disabled={busy}
 						class="hidden items-center justify-end gap-1 hover:text-base-700 dark:hover:text-base-200 sm:flex"
 						on:click={() => {
-							direction = orderBy === 'created_at' && direction === 'asc' ? 'desc' : 'asc';
+							direction = orderBy === 'created_at' && direction === 'desc' ? 'asc' : 'desc';
 							orderBy = 'created_at';
 						}}
 					>

@@ -569,7 +569,7 @@
 			sortAsc = !sortAsc;
 		} else {
 			sortBy = mode;
-			sortAsc = true;
+			sortAsc = mode !== 'date' && mode !== 'created';
 		}
 		void refreshBrowser();
 	};

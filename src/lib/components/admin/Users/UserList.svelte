@@ -84,7 +84,7 @@
 			direction = direction === 'asc' ? 'desc' : 'asc';
 		} else {
 			orderBy = key;
-			direction = 'asc';
+			direction = key === 'created_at' || key === 'last_active_at' ? 'desc' : 'asc';
 		}
 		page = 1;
 	};
