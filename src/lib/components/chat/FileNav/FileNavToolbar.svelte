@@ -25,6 +25,7 @@
 	export let onViewModeChange: (mode: 'grid' | 'list') => void = () => {};
 
 	export let onNavigate: (path: string) => void = () => {};
+	export let onGoToPath: ((path: string) => void) | null = null;
 	export let listFolders: ((path: string) => Promise<string[]>) | null = null;
 	export let onRefresh: () => void = () => {};
 	export let showSearch = false;
@@ -83,7 +84,7 @@
 
 	const goToPath = () => {
 		typingPath = false;
-		if (pathInput.value.trim()) onNavigate(resolve(pathInput.value));
+		if (pathInput.value.trim()) (onGoToPath ?? onNavigate)(resolve(pathInput.value));
 	};
 
 	// Tab / Shift+Tab cycle through the folders matching the last name typed

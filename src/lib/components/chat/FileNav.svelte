@@ -1572,6 +1572,40 @@
 		} as BrowserRow);
 	};
 
+	// The path bar cannot tell a file from a folder
+	const goToPath = async (path: string) => {
+		const machine = selectedMachine;
+		const generation = loadGeneration;
+		const selector = effectiveMachineId,
+			session = chatId;
+		const filePath = path.replace(/\/$/, '');
+		const fileName = filePath.split('/').pop();
+		const parentPath = parentDirectoryPath(filePath);
+		const listing =
+			machine && !onSelectDirectory && isInsideFileRoot(parentPath)
+				? await listFiles(machine, parentPath)
+				: null;
+		if (generation !== loadGeneration || selector !== effectiveMachineId || session !== chatId)
+			return;
+		const entry = listing?.entries.find(
+			(item) => item.type === 'file' && cleanEntryName(item.name) === fileName
+		);
+		if (entry) {
+			await openEntry({
+				...entry,
+				name: fileName,
+				fullPath: filePath,
+				parentPath,
+				depth: 0,
+				rowIndex: -1
+			} as BrowserRow);
+		} else if (initialFile && onBrowseDirectory) {
+			onBrowseDirectory(path);
+		} else {
+			await loadDir(path);
+		}
+	};
+
 	const openContentMatch = async (match: MachineFileMatch, contentMatch: MachineContentMatch) => {
 		await openFileMatch(match);
 		fileSearchTarget = {
@@ -2540,6 +2574,7 @@
 			onGoBack={goBack}
 			onGoForward={goForward}
 			onNavigate={initialFile && onBrowseDirectory ? onBrowseDirectory : loadDir}
+			onGoToPath={goToPath}
 			listFolders={async (path) => {
 				const machine = selectedMachine;
 				const entries =
