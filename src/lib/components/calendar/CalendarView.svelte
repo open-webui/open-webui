@@ -342,7 +342,7 @@
 							: 'hover:bg-base-50/80 dark:hover:bg-base-850/30'}
 							{col > 0 ? 'border-l border-base-100/20 dark:border-base-850/20' : ''}
 							{row > 0 ? 'border-t border-base-100/20 dark:border-base-850/20' : ''}"
-						role="list"
+						role="presentation"
 						on:dragover={(e) => allowDrop(e, key)}
 						on:drop|preventDefault={() => dropOn(day)}
 					>
@@ -440,7 +440,7 @@
 										key
 											? 'bg-base-100/60 dark:bg-base-800/40'
 											: ''}"
-										role="list"
+										role="presentation"
 										on:dragover={(e) => allowDrop(e, key)}
 										on:drop|preventDefault={() => dropOn(day)}
 									>
@@ -476,7 +476,7 @@
 							{@const key = dayKey(day)}
 							<div
 								class="relative border-l border-base-100/20 dark:border-base-850/20"
-								role="list"
+								role="presentation"
 								on:dragover={(e) => allowTimeDrop(e, key)}
 								on:drop|preventDefault={(e) => dropOn(day, minuteAt(e))}
 							>
