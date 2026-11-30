@@ -160,7 +160,7 @@ async def process_uploaded_file(
 
             # Detect mis-labeled text files (e.g. .ts → video/mp2t)
             if content_type and content_type.startswith(('image/', 'video/')):
-                if _is_text_file(file_path):
+                if await asyncio.to_thread(_is_text_file, file_path):
                     content_type = 'text/plain'
 
             stt_supported = await Config.get('audio.stt.supported_content_types', [])
