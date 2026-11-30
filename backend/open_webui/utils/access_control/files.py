@@ -77,7 +77,7 @@ async def has_access_to_file(
     # Check if the file is associated with any knowledge bases the user has access to.
     # An object (knowledge base or workspace model) confers write/delete on a file only when
     # the object's OWNER owns that file; otherwise a read-only file laundered into an object
-    # the user controls would gain write/delete on it (CWE-863). Read access is unaffected.
+    # the user controls would gain write/delete on it (CWE-863). Knowledge base read is unaffected.
     knowledge_bases = await Knowledges.get_knowledges_by_file_id(file_id, db=db)
     if user_group_ids is None:
         user_group_ids = {
@@ -137,10 +137,10 @@ async def has_access_to_file(
                 return True
 
     # Check if the file is directly attached to a shared workspace model (per the ownership
-    # note above, model write is conferred only for files the model owner owns).
-    model_owners = await Models.get_model_owner_ids_by_file_id(file.id, db=db, include_background=access_type == 'read')
-    if access_type != 'read':
-        model_owners = {model_id: owner_id for model_id, owner_id in model_owners.items() if owner_id == file.user_id}
+    # note above, model access is conferred only for files the model owner owns).
+    model_owners = await Models.get_model_owner_ids_by_file_id(
+        file.id, owner_id=file.user_id, db=db, include_background=access_type == 'read'
+    )
     if user.id in model_owners.values():
         return True
 

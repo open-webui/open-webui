@@ -3057,7 +3057,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 from html import escape
 
                 knowledge_tags = []
-                for item in get_attached_knowledge(model, metadata):
+                for item in await get_attached_knowledge(model, metadata, user):
                     # Chat attachments are already replayed from each user message's files.
                     if item.get('source') == 'chat':
                         continue

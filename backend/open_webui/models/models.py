@@ -429,9 +429,9 @@ class ModelsTable:
             return models
 
     async def get_model_owner_ids_by_file_id(
-        self, file_id: str, db: AsyncSession | None = None, include_background: bool = False
+        self, file_id: str, owner_id: str, db: AsyncSession | None = None, include_background: bool = False
     ) -> dict[str, str]:
-        """Find file references; include_background adds read-only background/profile/avatar assets."""
+        """Find owner_id's file references; include_background adds read-only background/profile/avatar assets."""
         async with get_async_db_context(db) as db:
             # File ids are server-generated uuids, so the text match can only over-match.
             result = await db.execute(
@@ -443,9 +443,12 @@ class ModelsTable:
             return {
                 model_id: user_id
                 for model_id, user_id, meta in result.all()
-                if any(
-                    isinstance(item, dict) and item.get('type') == 'file' and item.get('id') == file_id
-                    for item in meta.get('knowledge') or []
+                if (
+                    user_id == owner_id
+                    and any(
+                        isinstance(item, dict) and item.get('type') == 'file' and item.get('id') == file_id
+                        for item in meta.get('knowledge') or []
+                    )
                 )
                 or (
                     include_background
