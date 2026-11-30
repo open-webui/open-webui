@@ -198,7 +198,7 @@ async def get_tools(
                     **{
                         'id': tool_id,
                         'user_id': tool_id,
-                        'name': info.get('name', 'MCP Tool Server'),
+                        'name': info.get('name') or 'MCP Tool Server',
                         'meta': {
                             'description': info.get('description', ''),
                         },
