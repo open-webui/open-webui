@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { getPageContext } from '$lib/utils/page';
+	import { getPageContext, onTabLeave } from '$lib/utils/page';
+	import { beforeNavigate } from '$app/navigation';
 	const { goto } = getPageContext();
 
 	import CommentsDropdown from '$lib/components/comments/CommentsDropdown.svelte';
@@ -127,6 +128,12 @@
 	let savedDraft = draftSnapshot(id, name, meta, content);
 	$: draft = draftSnapshot(id, name, meta, _content);
 	$: changed = draft !== savedDraft;
+	$: dirty = changed || !!commitMessage;
+	const canLeave = () => !dirty || loading || window.confirm($i18n.t('Discard unsaved changes?'));
+	onTabLeave(canLeave);
+	beforeNavigate(({ cancel }) => {
+		if (!canLeave()) cancel();
+	});
 
 	$: _content = content;
 
@@ -350,7 +357,7 @@ class Tools:
 						bind:selected
 						bind:selecting
 						bind:promoting
-						dirty={changed || !!commitMessage}
+						{dirty}
 						disabled={loading}
 						onProduction={productionHandler}
 					/>

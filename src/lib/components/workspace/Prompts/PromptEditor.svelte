@@ -138,9 +138,10 @@
 			showDiscard = true;
 		} else action();
 	};
-	onTabLeave(() => !dirty || loading || window.confirm($i18n.t('Discard unsaved changes?')));
+	const canLeave = () => !dirty || loading || window.confirm($i18n.t('Discard unsaved changes?'));
+	onTabLeave(canLeave);
 	beforeNavigate(({ cancel }) => {
-		if (dirty && !loading && !window.confirm($i18n.t('Discard unsaved changes?'))) cancel();
+		if (!canLeave()) cancel();
 	});
 
 	const validateCommandString = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value);

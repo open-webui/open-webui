@@ -4,7 +4,7 @@
 
 	import { getToolById, getTools, updateToolById } from '$lib/apis/tools';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import ToolkitEditor from '$lib/components/workspace/Tools/ToolkitEditor.svelte';
+	import ToolEditor from '$lib/components/workspace/Tools/ToolEditor.svelte';
 	import { WEBUI_VERSION } from '$lib/constants';
 	import { tools } from '$lib/stores';
 	import { compareVersion, extractFrontmatter } from '$lib/utils';
@@ -88,7 +88,7 @@
 
 {#if tool}
 	<div class="h-full min-w-0 overflow-x-hidden">
-		<ToolkitEditor
+		<ToolEditor
 			edit={true}
 			id={tool.id}
 			name={tool.name}
