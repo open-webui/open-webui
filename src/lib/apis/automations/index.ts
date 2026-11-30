@@ -440,12 +440,17 @@ export const getAutomationRuns = async (
 	id: string,
 	skip: number = 0,
 	limit: number = 50,
-	direction: 'asc' | 'desc' = 'desc'
+	direction: 'asc' | 'desc' = 'desc',
+	query: string = '',
+	status: '' | 'success' | 'error' = ''
 ) => {
 	let error = null;
 
+	const params = new URLSearchParams({ skip: `${skip}`, limit: `${limit}`, direction });
+	if (query) params.set('query', query);
+	if (status) params.set('status', status);
 	const res = await fetch(
-		`${WEBUI_API_BASE_URL}/automations/${id}/runs?skip=${skip}&limit=${limit}&direction=${direction}`,
+		`${WEBUI_API_BASE_URL}/automations/${id}/runs?${params}`,
 		{
 			method: 'GET',
 			headers: {

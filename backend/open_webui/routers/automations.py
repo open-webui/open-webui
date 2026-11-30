@@ -666,12 +666,16 @@ async def get_automation_runs(
     skip: int = 0,
     limit: int = 50,
     direction: Literal['asc', 'desc'] = 'desc',
+    query: Optional[str] = None,
+    status: Optional[Literal['success', 'error']] = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     await check_automations_permission(request, user)
     await get_accessible_automation(id, user, 'read', db)
-    return await AutomationRuns.get_by_automation(id, skip=skip, limit=limit, direction=direction, db=db)
+    return await AutomationRuns.get_by_automation(
+        id, skip=skip, limit=limit, direction=direction, query=query, status=status, db=db
+    )
 
 
 @router.get('/{id}/runs/{run_id}', response_model=AutomationRunModel)
