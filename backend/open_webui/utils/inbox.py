@@ -81,22 +81,11 @@ async def validate_source(event_type, resource_type, resource_id, object_type, o
         raise ValueError('Notification object does not belong to resource')
 
 
-async def resource_queries(user, db):
-    """One set of indexed permission subqueries, shared by listing, counts and writes."""
-    from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_USER_PERMISSIONS
-    from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS
-    from open_webui.models.access_grants import AccessGrants
-    from open_webui.models.channels import ChannelMember
+async def resource_access(user_ids, db):
+    """Config and groups behind resource_queries, loaded once for any number of users."""
     from open_webui.models.config import Config
-    from open_webui.models.folders import Folder
     from open_webui.models.groups import Groups
-    from open_webui.models.shared_chats import SharedChat
-    from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
 
-    if user.role not in {'user', 'admin'}:
-        return {}
-    user_groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
-    groups = [group.id for group in user_groups]
     config = await Config.get_many(
         'comments.enable',
         'notes.enable',
@@ -106,6 +95,22 @@ async def resource_queries(user, db):
         'user.permissions',
         db=db,
     )
+    return config, await Groups.get_groups_by_member_ids(list(user_ids), db=db, include_inherited=True)
+
+
+def resource_queries(user, user_groups, config):
+    """One set of indexed permission subqueries, shared by listing, counts and writes."""
+    from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_USER_PERMISSIONS
+    from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS
+    from open_webui.models.access_grants import AccessGrants
+    from open_webui.models.channels import ChannelMember
+    from open_webui.models.folders import Folder
+    from open_webui.models.shared_chats import SharedChat
+    from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
+
+    if user.role not in {'user', 'admin'}:
+        return {}
+    groups = [group.id for group in user_groups]
     admin = user.role == 'admin'
     permissions = fill_missing_permissions(deepcopy(config.get('user.permissions') or {}), DEFAULT_USER_PERMISSIONS)
     for group in user_groups:
@@ -185,15 +190,15 @@ async def resource_queries(user, db):
 
 async def eligible_recipients(recipients, resource_type, resource_id, actor_id, db):
     from open_webui.models.chats import Chats
-    from open_webui.models.config import Config
     from open_webui.models.users import User, UserModel
 
-    if not await Config.get('comments.enable'):
-        recipients = {id: kind for id, kind in recipients.items() if not kind.startswith('comment.')}
     users = (await db.scalars(select(User).where(User.id.in_(recipients), User.role.in_(['user', 'admin'])))).all()
+    config, groups = await resource_access([row.id for row in users], db)
     eligible = {}
     for row in users:
         kind = recipients[row.id]
+        if kind.startswith('comment.') and not config.get('comments.enable'):
+            continue
         if row.id == actor_id and kind.startswith(('comment.', 'channel.')):
             continue
         if kind == 'chat.mentioned':
@@ -201,7 +206,7 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
                 eligible[row.id] = kind
             continue
         if resource_type is not None:
-            queries = await resource_queries(UserModel.model_validate(row), db=db)
+            queries = resource_queries(row, groups[row.id], config)
             query = queries.get(resource_type)
             if query is None or not await db.scalar(
                 select(query.where(query.selected_columns.id == resource_id).exists())
@@ -212,10 +217,9 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
 
 
 async def visible_clause(user, db):
-    from open_webui.models.config import Config
-
-    queries = await resource_queries(user, db=db)
-    comments_enabled = await Config.get('comments.enable', db=db)
+    config, groups = await resource_access([user.id], db)
+    queries = resource_queries(user, groups[user.id], config)
+    comments_enabled = config.get('comments.enable')
     models = source_models()
     resources = or_(
         *[
