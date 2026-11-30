@@ -1,5 +1,4 @@
 import time
-from typing import Optional
 
 from open_webui.env import REDIS_KEY_PREFIX
 from redis.asyncio import Redis
@@ -102,6 +101,7 @@ class RateLimiter:
         now_bucket = self._current_bucket()
         self._prune_memory_store(now_bucket)
 
+        key = key.lower()
         current_bucket_counts = self._memory_store.setdefault(now_bucket, {})
         current_bucket_counts[key] = current_bucket_counts.get(key, 0) + 1
 
@@ -111,4 +111,5 @@ class RateLimiter:
     def _get_count_memory(self, key: str) -> int:
         now_bucket = self._current_bucket()
         self._prune_memory_store(now_bucket)
+        key = key.lower()
         return sum(bucket_counts.get(key, 0) for bucket_counts in self._memory_store.values())
