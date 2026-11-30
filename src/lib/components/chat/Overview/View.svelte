@@ -35,8 +35,9 @@
 		position: number;
 	};
 
-	let selectedMessageId: string | null = null;
 	let pinned = false;
+	let focusedId: string | null = null;
+	let frame = 0;
 
 	const nodes = writable<Node[]>([]);
 	const edges = writable<Edge[]>([]);
@@ -47,22 +48,28 @@
 		custom: CustomNode
 	};
 
+	// Re-centre only when the current message moves; streamed tokens redraw at most once per frame
 	$: if (history) {
-		drawFlow(layoutDirection);
-	}
-
-	$: if (history && history.currentId && !pinned) {
-		focusNode();
-	}
-
-	const focusNode = async () => {
-		if (selectedMessageId === null) {
-			await fitView({ nodes: [{ id: history.currentId }] });
-		} else {
-			await fitView({ nodes: [{ id: selectedMessageId }] });
+		if (history.currentId !== focusedId) {
+			cancelAnimationFrame(frame);
+			frame = 0;
+			drawFlow(layoutDirection);
+			focusCurrent();
+		} else if (!frame) {
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				drawFlow(layoutDirection);
+			});
 		}
+	}
 
-		selectedMessageId = null;
+	$: if (!pinned) focusCurrent();
+
+	const focusCurrent = () => {
+		focusedId = history?.currentId ?? null;
+		if (focusedId && !pinned) {
+			fitView({ nodes: [{ id: focusedId }] });
+		}
 	};
 
 	const drawFlow = async (direction: LayoutDirection) => {
@@ -168,6 +175,7 @@
 
 		return () => {
 			console.log('Overview destroyed');
+			cancelAnimationFrame(frame);
 			stopNodesInitialized();
 			stopWidth();
 			stopHeight();
@@ -187,8 +195,9 @@
 			bind:pinned
 			on:nodeclick={(e) => {
 				onNodeClick(e.detail);
+				// The click already moved the current message; keep the clicked node in view instead
+				focusedId = history.currentId;
 				const clickedMessageId = e.detail.node.data.message.id as string;
-				selectedMessageId = clickedMessageId;
 				if (!pinned) {
 					fitView({ nodes: [{ id: clickedMessageId }] });
 				}
