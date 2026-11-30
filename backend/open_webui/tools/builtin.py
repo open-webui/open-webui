@@ -4674,6 +4674,7 @@ async def update_automation(
             new_triggers = triggers + [t for t in new_triggers if t['type'] == 'webhook']
 
         new_action = automation.data['action']
+        chat_id = None
         if action is not None:
             action = TypeAdapter(AutomationActionForm).validate_python(
                 action.model_dump(exclude_unset=True) if isinstance(action, BaseModel) else action
@@ -4691,6 +4692,8 @@ async def update_automation(
             }
             if action.type == 'code' and 'args' not in action.model_fields_set:
                 new_action['args'] = old.get('args')
+            if 'new_chat' in action.model_fields_set:
+                chat_id = (built['target'] or {}).get('chat_id')
 
         tz = user.timezone
         form = AutomationForm(
@@ -4700,6 +4703,10 @@ async def update_automation(
             is_active=automation.is_active,
         )
         updated = await Automations.update_by_id(automation_id, form, await schedule_next_run(form.data.model_dump(), tz=tz))
+        if chat_id:
+            # A save keeps the runner's chat; point it at the one asked from.
+            await Automations.set_target_ref(automation_id, 'chat_id', chat_id)
+            updated = await Automations.get_by_id(automation_id)
         if next_run_at:
             try:
                 await Automations.update_state_by_id(
