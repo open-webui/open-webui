@@ -215,7 +215,7 @@
 							<td class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0">
 								{model.rating !== '-' ? idx + 1 : '-'}
 							</td>
-							<td class="px-3 py-1.5">
+							<td class="px-3 py-1.5 w-full max-w-0">
 								<div class="flex items-center gap-2">
 									<img
 										src="{WEBUI_API_BASE_URL}/models/model/profile/image?id={model.id}&v={model.info
@@ -229,10 +229,14 @@
 											e.target.src = '/favicon.png';
 										}}
 									/>
-									<Tooltip content={`${model.name} (${model.id})`} placement="top-start">
+									<Tooltip
+										content={`${model.name} (${model.id})`}
+										placement="top-start"
+										className="flex min-w-0"
+									>
 										<button
 											type="button"
-											class="cursor-pointer font-normal text-left text-base-800 dark:text-base-200 line-clamp-1"
+											class="cursor-pointer font-normal text-left text-base-800 dark:text-base-200 truncate"
 											on:click={() => openModal(model)}>{model.name}</button
 										>
 									</Tooltip>
