@@ -379,7 +379,7 @@ async def get_ollama_connection_config() -> tuple[list, dict]:
 )
 async def get_all_models(request: Request, user: UserModel | None = None):
     """Aggregate model tags from every enabled Ollama backend."""
-    log.info('get_all_models()')
+    log.debug('get_all_models()')
 
     if not await Config.get('ollama.enable'):
         models_dict: dict = {'models': []}
