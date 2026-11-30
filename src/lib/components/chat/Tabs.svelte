@@ -446,16 +446,13 @@
 			let panels = setMainChatTab(entry.state.panels, true, mainTabTitle);
 			const mainGroup = panels.groups.find((group) => group.tabIds.includes(mainChatTabId));
 			const activeIds = [panels.activeId, mainGroup?.activeId];
-			// Opening a chat shows that chat, not the page or other chat it was left on. A folder opens
-			// as it was left; opening it again from inside shows the folder itself.
+			// Opening a chat shows that chat, not the page it was left on; a chat tab in front stays there.
+			// A folder opens as it was left; opening it again from inside shows the folder itself.
 			if (isFolderSessionId(id)) {
 				if (id === lastFolderView && !pendingPageTab) panels = activateTab(panels, mainChatTabId);
 			} else if (
 				panels.tabs.some(
-					(tab) =>
-						activeIds.includes(tab.id) &&
-						tab.id !== mainChatTabId &&
-						(tab.kind === 'page' || tab.kind === 'chat')
+					(tab) => activeIds.includes(tab.id) && tab.id !== mainChatTabId && tab.kind === 'page'
 				)
 			)
 				panels = activateTab(panels, mainChatTabId);
@@ -2077,10 +2074,7 @@
 	$: mainChatActive = fullWidth && visibleTabIds.has(mainChatTabId);
 	$: if (isMounted && viewReady && !chatLoading) {
 		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
-		// A chat tab beside the main chat keeps its address; one covering it has its own.
-		const main =
-			active?.id === mainChatTabId ||
-			(active?.kind === 'chat' && isSavedChatId(chatId) && mainChatActive);
+		const main = active?.id === mainChatTabId || (active?.kind === 'chat' && isSavedChatId(chatId));
 		const href =
 			active?.kind === 'page'
 				? active.href
