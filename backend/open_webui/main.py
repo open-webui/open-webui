@@ -1999,7 +1999,7 @@ async def chat_completion(
                 await event_emitter({'type': 'chat:active', 'data': {'active': True, 'folder_id': folder_id}})
 
         # Automation chat runs must finish before their caller records success.
-        if metadata.get('automation_id') and is_saved_chat_id(chat_id):
+        if metadata.get('automation_id'):
             await asyncio.gather(*chat_tasks.values())
 
         return {

@@ -382,6 +382,12 @@ async def _execute_channel_automation(
         )
     await app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
 
+    reply = await Messages.get_message_by_id(assistant_message.id, include_thread_replies=False)
+    if reply and (reply.data or {}).get('error'):
+        raise ValueError(str(reply.data['error']['content']))
+    if not reply or not (reply.meta or {}).get('done'):
+        raise ValueError('Automation reply did not complete')
+
     from open_webui.socket.main import sio
 
     await sio.emit(

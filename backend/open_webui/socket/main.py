@@ -1528,6 +1528,13 @@ async def _make_channel_emitter(request_info):
             content = data.get('content') or get_output_text(output)
             done = data.get('done', False)
 
+            if data.get('error'):
+                from open_webui.models.messages import Messages
+
+                msg = await Messages.get_message_by_id(message_id)
+                if msg:
+                    await _emit_channel_update(msg.content, data={'error': {'content': data['error']}})
+
             if not content and not output and not done:
                 return
 
@@ -1578,7 +1585,7 @@ async def _make_channel_emitter(request_info):
         elif event_type == 'chat:message:error':
             error = event_data.get('data', {}).get('error', {})
             error_content = error.get('content', 'An error occurred') if isinstance(error, dict) else str(error)
-            await _emit_channel_update(f'Error: {error_content}', done=True)
+            await _emit_channel_update(f'Error: {error_content}', done=True, data={'error': {'content': error_content}})
 
     return __channel_emitter__
 
