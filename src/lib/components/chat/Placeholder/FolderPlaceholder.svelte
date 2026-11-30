@@ -3,6 +3,7 @@
 	import { writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
 	import { config, machines, showFileNavPath, socket, selectedFolder, user } from '$lib/stores';
+	import type { AppLayoutContext } from '$lib/types';
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import { machineIdOf } from '$lib/utils/machines';
 	import { folderSessionId } from '$lib/utils/chatId';
@@ -87,6 +88,7 @@
 	import EmojiPicker from '$lib/components/common/EmojiPicker.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	export let folder: FolderDetails | null = null;
 	export let readOnly = false;
@@ -1481,6 +1483,20 @@
 									href="/workspace/knowledge"
 									target="_blank"
 									rel="noreferrer"
+									on:click={(event) => {
+										if (
+											!appLayout?.openPageTab ||
+											event.button !== 0 ||
+											event.metaKey ||
+											event.ctrlKey ||
+											event.shiftKey ||
+											event.altKey
+										)
+											return;
+										event.preventDefault();
+										showKnowledgePicker = false;
+										appLayout.openPageTab({ href: '/workspace/knowledge', label: '' });
+									}}
 									class="ml-auto hover:text-base-900 dark:hover:text-base-100"
 									>{$i18n.t('Manage')}</a
 								>
