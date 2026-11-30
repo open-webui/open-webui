@@ -86,6 +86,7 @@
 			orderBy = key;
 			direction = 'asc';
 		}
+		page = 1;
 	};
 
 	const roleClass = (role) => {
