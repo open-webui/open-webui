@@ -732,6 +732,10 @@
 		opacity: 0.55;
 		text-decoration-line: line-through;
 	}
+	:global(:where(html.high-contrast)) input.task-checkbox:checked ~ :global(p),
+	:global(:where(html.high-contrast)) input.task-checkbox:checked ~ .task-content > :global(p) {
+		opacity: 1;
+	}
 
 	.task-content > :global(p:first-child) {
 		margin-top: 0;
