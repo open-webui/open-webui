@@ -197,6 +197,8 @@ class FunctionsTable:
                     data['valves'] = encrypt_valves(data.get('valves'))
                     data['user_id'] = user_id
                     resource = existing.get(func.id)
+                    if data['created_at'] is None:
+                        data['created_at'] = resource.created_at if resource else int(time.time())
                     if resource is None:
                         resource = Function(**data)
                         session.add(resource)
