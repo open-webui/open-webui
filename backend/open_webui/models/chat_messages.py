@@ -548,7 +548,7 @@ class ChatMessageTable:
             result = await db.execute(
                 select(ChatMessage)
                 .filter_by(user_id=user_id)
-                .order_by(ChatMessage.created_at.desc())
+                .order_by(ChatMessage.created_at.desc(), ChatMessage.id)
                 .offset(skip)
                 .limit(limit)
             )
@@ -570,7 +570,7 @@ class ChatMessageTable:
                 stmt = stmt.filter(ChatMessage.created_at >= start_date)
             if end_date:
                 stmt = stmt.filter(ChatMessage.created_at <= end_date)
-            stmt = stmt.order_by(ChatMessage.created_at.desc()).offset(skip).limit(limit)
+            stmt = stmt.order_by(ChatMessage.created_at.desc(), ChatMessage.id).offset(skip).limit(limit)
             result = await db.execute(stmt)
             messages = result.scalars().all()
             return [ChatMessageModel.model_validate(message) for message in messages]

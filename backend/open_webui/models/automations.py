@@ -293,7 +293,7 @@ class AutomationTable:
             elif status == 'paused':
                 stmt = stmt.filter(Automation.is_active == False)
 
-            stmt = stmt.order_by(Automation.created_at.desc())
+            stmt = stmt.order_by(Automation.created_at.desc(), Automation.id)
 
             # Get total count
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))

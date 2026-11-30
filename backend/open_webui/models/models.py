@@ -574,6 +574,8 @@ class ModelsTable:
             else:
                 stmt = stmt.order_by(Model.created_at.desc())
 
+            stmt = stmt.order_by(Model.id)
+
             # Count BEFORE pagination
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
