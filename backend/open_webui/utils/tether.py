@@ -630,6 +630,7 @@ class RelayResponse:
         self.content_type = self.headers.get('Content-Type', '').split(';')[0]
         self.content = self
         self.cached = None
+        self.error = None
         self.closed = False
 
     async def iter_any(self):
@@ -651,13 +652,17 @@ class RelayResponse:
             yield data, False
 
     async def read(self):
+        # The stream is closed, so a second read would wait forever.
+        if self.error:
+            raise self.error
         if self.cached is None:
             parts, size = [], 0
             async for data in self.iter_any():
                 size += len(data)
                 if size > MAX_MESSAGE:
                     await self.close()
-                    raise HTTPException(413, 'Response too large to buffer; use streaming.')
+                    self.error = HTTPException(413, 'Response too large to buffer; use streaming.')
+                    raise self.error
                 parts.append(data)
             self.cached = b''.join(parts)
         return self.cached
