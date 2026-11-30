@@ -131,6 +131,7 @@ ADMIN_CONFIG_KEYS = {
     'AUTOMATION_MAX_COUNT': 'automations.max_count',
     'AUTOMATION_MIN_INTERVAL': 'automations.min_interval',
     'AUTOMATION_MAX_CONCURRENT': 'automations.max_concurrent',
+    'AUTOMATION_CODE_TIMEOUT': 'automations.code_timeout',
     'ENABLE_AUTOMATIONS': 'automations.enable',
     'ENABLE_AUTOMATION_WEBHOOKS': 'automations.webhooks.enable',
     'ENABLE_CHANNELS': 'channels.enable',
@@ -1187,6 +1188,7 @@ class AdminConfig(MfaConfigForm):
     AUTOMATION_MAX_COUNT: int | str | None = None
     AUTOMATION_MIN_INTERVAL: int | str | None = None
     AUTOMATION_MAX_CONCURRENT: int | None = Field(default=None, gt=0)
+    AUTOMATION_CODE_TIMEOUT: int | None = Field(default=None, gt=0)
     ENABLE_AUTOMATIONS: bool
     ENABLE_AUTOMATION_WEBHOOKS: bool = True
     ENABLE_CHANNELS: bool
@@ -1271,6 +1273,9 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
     updates['automations.min_interval'] = (
         int(form_data.AUTOMATION_MIN_INTERVAL) if form_data.AUTOMATION_MIN_INTERVAL else ''
     )
+    # Code runs always need a limit, so an empty field keeps the current one.
+    if form_data.AUTOMATION_CODE_TIMEOUT is None:
+        updates.pop('automations.code_timeout', None)
     if 'AUTOMATION_MAX_CONCURRENT' not in form_data.model_fields_set:
         updates.pop('automations.max_concurrent', None)
 

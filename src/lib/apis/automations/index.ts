@@ -28,21 +28,53 @@ export const startsNew = (target?: AutomationTarget | null) =>
 export const repliesInThread = (target?: AutomationTarget | null) =>
 	target?.reply_in_thread !== false;
 
+export type AutomationSchedule = {
+	type: 'schedule';
+	rrule: string;
+};
+
 export type AutomationWebhook = {
+	type: 'webhook';
 	/** Set by the server. */
 	token?: string | null;
 	allow_get?: boolean;
 };
 
-export type AutomationData = {
+export type AutomationTrigger = AutomationSchedule | AutomationWebhook;
+
+export type AutomationPromptAction = {
+	type: 'prompt';
 	prompt: string;
 	model_id: string;
-	/** Empty: no schedule. */
-	rrule: string;
-	machine?: AutomationMachineConfig;
-	terminal?: AutomationMachineConfig; // former name of machine, on automations saved before the rename
+	machine?: AutomationMachineConfig | null;
 	target?: AutomationTarget | null;
-	webhook?: AutomationWebhook | null;
+};
+
+/** A tool a code action calls, as `call_tool(namespace, name, ...)`. */
+export type AutomationTool = {
+	namespace: string;
+	name: string;
+	source: Record<string, any>;
+};
+
+/** Python run without a model on every trigger; a prompt it sends goes to `target` with `model_id`. */
+export type AutomationCodeAction = {
+	type: 'code';
+	code: string;
+	args?: any;
+	model_id: string;
+	machine?: AutomationMachineConfig | null;
+	target?: AutomationTarget | null;
+	/** Set by the server. */
+	tools: AutomationTool[];
+};
+
+export type AutomationAction = AutomationPromptAction | AutomationCodeAction;
+
+export type AutomationData = {
+	/** Empty: run manually only. */
+	triggers: AutomationTrigger[];
+	action: AutomationAction;
 };
 
 // Filled by the server, not the Run form.
@@ -54,10 +86,12 @@ export const getRunVariables = (prompt: string): Record<string, any> =>
 		Object.entries(extractInputVariables(prompt)).filter(([name]) => !BUILTIN_VARIABLE.test(name))
 	);
 
-export const getAutomationHookUrl = (automation: { id: string; data: AutomationData }) =>
-	automation.data.webhook?.token
-		? `${window.location.origin}${WEBUI_API_BASE_URL}/automations/hooks/${automation.id}/${automation.data.webhook.token}`
+export const getAutomationHookUrl = (automation: { id: string; data: AutomationData }) => {
+	const webhook = automation.data.triggers.find((trigger) => trigger.type === 'webhook');
+	return webhook?.type === 'webhook' && webhook.token
+		? `${window.location.origin}${WEBUI_API_BASE_URL}/automations/hooks/${automation.id}/${webhook.token}`
 		: '';
+};
 
 export type AutomationForm = {
 	name: string;
@@ -78,6 +112,8 @@ export type AutomationRunModel = {
 	chat_id: string | null;
 	status: string;
 	error: string | null;
+	/** What a code run printed, then what it returned as JSON. */
+	output: string | null;
 	created_at: number;
 };
 
@@ -91,6 +127,8 @@ export type AutomationResponse = {
 	is_active: boolean;
 	last_run_at: number | null;
 	next_run_at: number | null;
+	/** A code action's state between runs. */
+	state?: any;
 
 	created_at: number;
 	updated_at: number;

@@ -2125,6 +2125,9 @@ AUTOMATION_MAX_CONCURRENT = int(AUTOMATION_MAX_CONCURRENT) if AUTOMATION_MAX_CON
 
 AUTOMATION_AUTH_TOKEN_EXPIRES_IN = os.getenv('AUTOMATION_AUTH_TOKEN_EXPIRES_IN', '1h')
 
+# Seconds a code automation may compute per run, not counting time waiting on tools.
+AUTOMATION_CODE_TIMEOUT = int(os.getenv('AUTOMATION_CODE_TIMEOUT', '30'))
+
 ENABLE_COMMENTS = os.getenv('ENABLE_COMMENTS', 'False').lower() == 'true'
 ENABLE_NOTIFICATIONS = os.getenv('ENABLE_NOTIFICATIONS', 'True').lower() == 'true'
 
@@ -3288,6 +3291,7 @@ DEFAULT_CONFIG = {
     'automations.min_interval': AUTOMATION_MIN_INTERVAL,
     'automations.max_concurrent': AUTOMATION_MAX_CONCURRENT,
     'automations.auth_token_expires_in': AUTOMATION_AUTH_TOKEN_EXPIRES_IN,
+    'automations.code_timeout': AUTOMATION_CODE_TIMEOUT,
     'notes.enable': ENABLE_NOTES,
     'comments.enable': ENABLE_COMMENTS,
     'notifications.enable': ENABLE_NOTIFICATIONS,

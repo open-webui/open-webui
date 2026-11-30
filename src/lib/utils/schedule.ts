@@ -1,10 +1,13 @@
 import type { i18n as I18n } from 'i18next';
+import type { AutomationTrigger } from '$lib/apis/automations';
 
-export const formatTrigger = (
-	data: { rrule: string; webhook?: object | null },
-	i18n: I18n
-): string =>
-	[data.rrule ? formatSchedule(data.rrule, i18n) : '', data.webhook ? i18n.t('Webhook') : '']
+export const formatTrigger = (data: { triggers: AutomationTrigger[] }, i18n: I18n): string =>
+	[
+		...data.triggers.map((trigger) =>
+			trigger.type === 'schedule' ? formatSchedule(trigger.rrule, i18n) : ''
+		),
+		data.triggers.some((trigger) => trigger.type === 'webhook') ? i18n.t('Webhook') : ''
+	]
 		.filter(Boolean)
 		.join(' + ') || i18n.t('None');
 

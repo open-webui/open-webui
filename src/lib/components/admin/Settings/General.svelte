@@ -76,6 +76,7 @@
 		ENABLE_CALENDAR: $i18n.t('settings.admin.general.calendar.label'),
 		ENABLE_AUTOMATIONS: $i18n.t('settings.admin.general.automations.label'),
 		ENABLE_AUTOMATION_WEBHOOKS: $i18n.t('settings.admin.general.automationWebhooks.label'),
+		AUTOMATION_CODE_TIMEOUT: $i18n.t('settings.admin.general.automationCodeTimeout.label'),
 		ENABLE_USER_WEBHOOKS: $i18n.t('settings.admin.general.userWebhooks.label'),
 		ENABLE_USER_STATUS: $i18n.t('settings.admin.general.userStatus.label'),
 		RESPONSE_WATERMARK: $i18n.t('settings.admin.general.responseWatermark.label'),
@@ -127,6 +128,7 @@
 				SKILL_PREVIEW_MAX_CHARS: adminConfig.SKILL_PREVIEW_MAX_CHARS ?? null,
 				VIEW_CHAT_MAX_CHARS: adminConfig.VIEW_CHAT_MAX_CHARS ?? null,
 				TOOL_OUTPUT_MAX_CHARS: adminConfig.TOOL_OUTPUT_MAX_CHARS ?? null,
+				AUTOMATION_CODE_TIMEOUT: adminConfig.AUTOMATION_CODE_TIMEOUT || null,
 				DEFAULT_INTERFACE_SETTINGS: defaultInterfaceSettings,
 				I18N: cleaned
 			});
@@ -537,6 +539,20 @@
 							ariaLabelledbyId={labelId}
 						/>
 					</AdminSettingRow>
+					<AdminSettingField
+						forId="automation-code-timeout"
+						label={$i18n.t('settings.admin.general.automationCodeTimeout.label')}
+						description={$i18n.t('settings.admin.general.automationCodeTimeout.description')}
+					>
+						<input
+							id="automation-code-timeout"
+							class={inputClass}
+							type="number"
+							min="1"
+							step="1"
+							bind:value={adminConfig.AUTOMATION_CODE_TIMEOUT}
+						/>
+					</AdminSettingField>
 				{/if}
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.userWebhooks.label')}

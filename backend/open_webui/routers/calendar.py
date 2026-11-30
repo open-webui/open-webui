@@ -26,7 +26,7 @@ from open_webui.models.users import UserModel
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.calendar import expand_recurring_event
-from open_webui.utils.recurrence import schedule_start_ns
+from open_webui.utils.recurrence import next_run_ns, schedule_start_ns
 from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
@@ -200,46 +200,45 @@ async def get_events(
             # Future runs: expand RRULEs for active automations only
             active_automations = await Automations.get_active_by_user(user.id)
             for auto in active_automations:
-                rrule_str = auto.data.get('rrule', '') if auto.data else ''
-                if not rrule_str:
-                    continue
+                schedules = [t['rrule'] for t in auto.data['triggers'] if t['type'] == 'schedule']
+                for i, rrule_str in enumerate(schedules):
+                    start_at = await next_run_ns(rrule_str, tz=user.timezone) or 0
+                    upper_rrule = rrule_str.upper()
+                    if 'COUNT=' in upper_rrule and 'DTSTART' in upper_rrule:
+                        # COUNT runs from DTSTART, anchoring on the next run would restart it
+                        try:
+                            start_at = schedule_start_ns(rrule_str, user.timezone)
+                        except ValueError:
+                            pass
 
-                start_at = auto.next_run_at or 0
-                upper_rrule = rrule_str.upper()
-                if 'COUNT=' in upper_rrule and 'DTSTART' in upper_rrule:
-                    # COUNT runs from DTSTART, anchoring on the next run would restart it
-                    try:
-                        start_at = schedule_start_ns(rrule_str, user.timezone)
-                    except ValueError:
-                        pass
+                    action = auto.data['action']
+                    virtual = {
+                        'id': f'auto_{auto.id}_{i}',
+                        'calendar_id': SCHEDULED_TASKS_CALENDAR_ID,
+                        'user_id': user.id,
+                        'title': auto.name,
+                        'description': action.get('prompt') or action.get('code') or '',
+                        'start_at': start_at,
+                        'end_at': None,
+                        'all_day': False,
+                        'rrule': rrule_str,
+                        'color': None,
+                        'location': None,
+                        'data': None,
+                        'meta': {'automation_id': auto.id},
+                        'is_cancelled': False,
+                        'attendees': [],
+                        'created_at': auto.created_at,
+                        'updated_at': auto.updated_at,
+                        'user': None,
+                    }
 
-                virtual = {
-                    'id': f'auto_{auto.id}',
-                    'calendar_id': SCHEDULED_TASKS_CALENDAR_ID,
-                    'user_id': user.id,
-                    'title': auto.name,
-                    'description': auto.data.get('prompt', '') if auto.data else '',
-                    'start_at': start_at,
-                    'end_at': None,
-                    'all_day': False,
-                    'rrule': rrule_str,
-                    'color': None,
-                    'location': None,
-                    'data': None,
-                    'meta': {'automation_id': auto.id},
-                    'is_cancelled': False,
-                    'attendees': [],
-                    'created_at': auto.created_at,
-                    'updated_at': auto.updated_at,
-                    'user': None,
-                }
-
-                # Only expand into the future — past runs are handled below
-                now_ns = int(time.time_ns())
-                rrule_start = max(start_ns, now_ns)
-                instances = expand_recurring_event(virtual, rrule_start, end_ns, tz=user.timezone)
-                for inst in instances:
-                    expanded.append(CalendarEventUserResponse(**inst))
+                    # Only expand into the future — past runs are handled below
+                    now_ns = int(time.time_ns())
+                    rrule_start = max(start_ns, now_ns)
+                    instances = expand_recurring_event(virtual, rrule_start, end_ns, tz=user.timezone)
+                    for inst in instances:
+                        expanded.append(CalendarEventUserResponse(**inst))
 
             # Past runs: single range query joined with automation
             runs_with_auto = await AutomationRuns.get_runs_by_user_range(user.id, start_ns, end_ns)

@@ -197,7 +197,9 @@
 	let showVariablesModal = false;
 
 	const runNowHandler = async (automation: AutomationResponse) => {
-		runVariables = getRunVariables(automation.data.prompt);
+		runVariables = getRunVariables(
+			automation.data.action.type === 'prompt' ? automation.data.action.prompt : ''
+		);
 		if (Object.keys(runVariables).length > 0) {
 			runTarget = automation;
 			showVariablesModal = true;
@@ -249,14 +251,14 @@
 	};
 
 	const formatDestination = (automation: AutomationResponse): string => {
-		if (automation.data.target?.type === 'channel') {
+		if (automation.data.action.target?.type === 'channel') {
 			const channel = ($channels ?? []).find(
-				(channel) => channel.id === automation.data.target?.channel_id
+				(channel) => channel.id === automation.data.action.target?.channel_id
 			);
 			return channel?.name ? `#${channel.name}` : $i18n.t('Channel');
 		}
 		if (automation.folder_id) return $i18n.t('Folder');
-		return startsNew(automation.data.target) ? $i18n.t('New chat') : $i18n.t('Ongoing chat');
+		return startsNew(automation.data.action.target) ? $i18n.t('New chat') : $i18n.t('Ongoing chat');
 	};
 
 	const getAllAutomations = async (query: string | null = null, status = 'all') => {

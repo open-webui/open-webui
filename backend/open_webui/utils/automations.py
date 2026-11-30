@@ -15,13 +15,16 @@ Environment:
     CALENDAR_ALERT_LOOKAHEAD_MINUTES   – default alert window (default: 5)
 """
 
+import ast
 import asyncio
 import copy
+import json
 import logging
 import os
 import random
+import re
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Optional
 from uuid import uuid4
 
@@ -31,7 +34,7 @@ from open_webui.utils.machines import automation_machine_of, machine_id_of
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, build_event, publish_event
 from open_webui.internal.db import get_async_db
-from open_webui.models.automations import AutomationModel, AutomationRuns, Automations
+from open_webui.models.automations import AutomationCodeResult, AutomationModel, AutomationRuns, Automations
 from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
 from open_webui.models.folders import Folders
@@ -58,6 +61,7 @@ from open_webui.utils.machines import (
     initialize_machine_directory,
     resolve_machine_connection,
 )
+from pydantic_monty import AsyncMonty
 from starlette.datastructures import Headers
 
 log = logging.getLogger(__name__)
@@ -71,11 +75,25 @@ CALENDAR_ALERT_LOOKAHEAD_MINUTES = int(os.getenv('CALENDAR_ALERT_LOOKAHEAD_MINUT
 
 
 async def schedule_next_run(data: dict, tz: str = None) -> Optional[int]:
-    return await next_run_ns(data['rrule'], tz=tz) if data.get('rrule') else None
+    runs = [await next_run_ns(t['rrule'], tz=tz) for t in data.get('triggers', []) if t['type'] == 'schedule']
+    return min((run for run in runs if run), default=None)
+
+
+async def schedule_next_run_at(value: str, user) -> int:
+    """A next run asked for by code or a run, as the timer tool's `at` takes it, no sooner than automations may run."""
+    from open_webui.utils.timers import parse_timer_at
+
+    floor = SCHEDULER_POLL_INTERVAL
+    if user.role != 'admin':
+        floor = max(floor, int(await Config.get('automations.min_interval') or 0))
+    return max(parse_timer_at(value), time.time_ns() + floor * 1_000_000_000)
 
 
 async def schedule_next_runs(data: dict, tz: str = None) -> list[int]:
-    return await next_n_runs_ns(data['rrule'], tz=tz) if data.get('rrule') else []
+    runs = [
+        run for t in data.get('triggers', []) if t['type'] == 'schedule' for run in await next_n_runs_ns(t['rrule'], tz=tz)
+    ]
+    return sorted(runs)[:5]
 
 
 # Worker Loop
@@ -130,7 +148,7 @@ async def scheduler_worker_loop(app) -> None:
                     if batch:
                         log.info('Claimed %s due automation(s)', len(batch))
                     for automation in batch:
-                        asyncio.create_task(execute_automation(app, automation))
+                        asyncio.create_task(execute_automation(app, automation, trigger='schedule'))
                 except Exception:
                     log.exception('Scheduler: automation error')
 
@@ -219,9 +237,9 @@ async def _resolve_model_defaults(app, model_id: str) -> dict:
     return defaults
 
 
-async def validate_automation_machine(request, user, data: dict, automation_id: str | None = None):
-    machine = automation_machine_of(data)
-    model_id = data['model_id']
+async def validate_automation_machine(request, user, action: dict, automation_id: str | None = None):
+    machine = automation_machine_of(action)
+    model_id = action['model_id']
     is_agent = model_id.startswith('agent:')
     if not machine.get('server_id'):
         if is_agent:
@@ -232,7 +250,7 @@ async def validate_automation_machine(request, user, data: dict, automation_id: 
 
         _, template = await template_connection(user, machine['server_id'])
         scope = (template.get('data') or {}).get('scope')
-        if (data.get('target') or {}).get('type') == 'channel' and (is_agent or scope == 'chat'):
+        if (action.get('target') or {}).get('type') == 'channel' and (is_agent or scope == 'chat'):
             raise HTTPException(400, 'This machine requires a chat destination.')
         if scope == 'model':
             await require_model_access(user, model_id, machine['server_id'], request)
@@ -243,7 +261,7 @@ async def validate_automation_machine(request, user, data: dict, automation_id: 
     if not await resolve_machine_connection(request, user, metadata):
         raise HTTPException(400, 'The configured machine is unavailable for this automation.')
     if is_agent:
-        if (data.get('target') or {}).get('type') == 'channel':
+        if (action.get('target') or {}).get('type') == 'channel':
             raise HTTPException(400, 'Agent automations require a chat destination.')
         available = await get_agent_models(request, user, metadata, cwd=machine.get('cwd'))
         if not any(model['id'] == model_id for model in available):
@@ -257,8 +275,9 @@ async def _execute_channel_automation(
     prompt: str,
     model_id: str,
     token: str,
+    output: Optional[str] = None,
 ) -> None:
-    target = automation.data.get('target') or {}
+    target = automation.data['action'].get('target') or {}
     channel_id = target.get('channel_id')
     if not channel_id or not await Config.get('channels.enable'):
         raise ValueError('Channel not found')
@@ -351,7 +370,7 @@ async def _execute_channel_automation(
         'automation_id': automation.id,
         'background_tasks': {},
     }
-    machine = automation_machine_of(automation.data)
+    machine = automation_machine_of(automation.data['action'])
     if machine.get('server_id'):
         form_data['machine_id'] = machine['server_id']
         await initialize_machine_directory(
@@ -377,7 +396,7 @@ async def _execute_channel_automation(
         room=f'user:{automation.user_id}',
     )
 
-    await _record_run(request, automation.id, 'success', chat_id=f'channel:{channel.id}')
+    await _record_run(request, automation.id, 'success', chat_id=f'channel:{channel.id}', output=output)
     await publish_event(
         request,
         EVENTS.AUTOMATION_RUN_COMPLETED,
@@ -390,18 +409,23 @@ async def _execute_channel_automation(
 _run_semaphore: asyncio.Semaphore | None = None
 
 
-async def execute_automation(app, automation: AutomationModel, variables: Optional[dict] = None) -> None:
+async def execute_automation(
+    app, automation: AutomationModel, variables: Optional[dict] = None, trigger: str = 'manual'
+) -> None:
+    """`trigger` is what started the run: schedule, webhook or manual. A webhook's variables are its body."""
     global _run_semaphore
     max_concurrent = await Config.get('automations.max_concurrent')
     if not max_concurrent:
-        return await _execute_automation(app, automation, variables)
+        return await _execute_automation(app, automation, variables, trigger)
     if _run_semaphore is None:
         _run_semaphore = asyncio.Semaphore(int(max_concurrent))
     async with _run_semaphore:
-        await _execute_automation(app, automation, variables)
+        await _execute_automation(app, automation, variables, trigger)
 
 
-async def _execute_automation(app, automation: AutomationModel, variables: Optional[dict] = None) -> None:
+async def _execute_automation(
+    app, automation: AutomationModel, variables: Optional[dict] = None, trigger: str = 'manual'
+) -> None:
     """Execute an automation through the full chat completion pipeline.
 
     Creates a real chat or channel message, then calls chat_completion exactly like the frontend:
@@ -409,6 +433,7 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
     (filters, model params, knowledge/RAG, tools, DB saves, webhooks).
     """
     chat = None
+    code_output = None
     request = _build_request(app)
     try:
         user = await Users.get_user_by_id(automation.user_id)
@@ -427,8 +452,8 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
             await _record_run(request, automation.id, 'error', error=error, actor=user)
             return
 
-        prompt = fill_variables(await prompt_template(automation.data['prompt'], user), variables, strict=False)
-        model_id = automation.data['model_id']
+        action = automation.data['action']
+        model_id = action['model_id']
         try:
             expires_delta = parse_duration(str(await Config.get('automations.auth_token_expires_in', '1h')))
         except ValueError:
@@ -447,11 +472,56 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
             await get_all_models(_build_request(app, token=token), user=user)
 
         request = _build_request(app, token=token)
-        await validate_automation_machine(request, user, automation.data, automation.id)
+        await validate_automation_machine(request, user, action, automation.id)
 
-        target = automation.data.get('target') or {}
+        if action['type'] == 'code':
+            from open_webui.socket.main import sio
+
+            # Open editors reload the state and activity when a run that sends nothing ends.
+            finished = {'automation_id': automation.id, 'name': automation.name, 'status': 'success'}
+            latest = await AutomationRuns.get_latest(automation.id)
+            failing = latest is not None and latest.status == 'error'
+            # Every run is recorded with what it printed and returned, capped like a chat tool result.
+            limit = await Config.get('tools.output_max_chars')
+            prints: list[str] = []
+            try:
+                returned = await execute_automation_code(
+                    request, user, automation, trigger, variables if trigger == 'webhook' else None, prints
+                )
+                result = returned or AutomationCodeResult(state=automation.state)
+                next_run_at = await schedule_next_run_at(result.next_run_at, user) if result.next_run_at else None
+            except Exception as e:
+                # A failure notifies once per streak, or every time when run by hand.
+                output = ''.join(prints)[:limit] if limit else ''.join(prints)
+                await _record_run(
+                    request,
+                    automation.id,
+                    'error',
+                    error=f'Code failed: {e}'[:4000],
+                    actor=user,
+                    output=output or None,
+                    notify=not failing or trigger == 'manual',
+                )
+                await sio.emit('automation:result', {**finished, 'status': 'error'}, room=f'user:{automation.user_id}')
+                return
+            # A result without `state` keeps the saved one.
+            state = result.state if 'state' in result.model_fields_set else automation.state
+            code_output = ''.join(prints) + json.dumps(
+                returned.model_dump(exclude_unset=True) if returned else None, default=str
+            )
+            code_output = code_output[:limit] if limit else code_output
+            await Automations.update_state_by_id(automation.id, state, next_run_at, is_active=not result.done)
+            if not result.prompt:
+                await _record_run(request, automation.id, 'success', actor=user, output=code_output)
+                await sio.emit('automation:result', finished, room=f'user:{automation.user_id}')
+                return
+            prompt = result.prompt
+        else:
+            prompt = fill_variables(await prompt_template(action['prompt'], user), variables, strict=False)
+
+        target = action.get('target') or {}
         if target.get('type') == 'channel':
-            await _execute_channel_automation(app, automation, user, prompt, model_id, token)
+            await _execute_channel_automation(app, automation, user, prompt, model_id, token, code_output)
             return
 
         # Runs land in the automation's folder while its creator can still write there.
@@ -465,7 +535,7 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
         assistant_msg_id = str(uuid4())
         parent_id = None
         defaults = await _resolve_model_defaults(app, model_id)
-        machine = automation_machine_of(automation.data)
+        machine = automation_machine_of(action)
         if folder_id and await get_folder_machine_mismatch(folder_id, machine.get('server_id')):
             folder_machine = await get_folder_machine(folder_id)
             if machine.get('server_id') or await can_use_machine(user, folder_machine['machine_id']):
@@ -579,7 +649,7 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
             room=f'user:{automation.user_id}',
         )
 
-        await _record_run(request, automation.id, 'success', chat_id=chat.id)
+        await _record_run(request, automation.id, 'success', chat_id=chat.id, output=code_output)
         await publish_event(
             request,
             EVENTS.AUTOMATION_RUN_COMPLETED,
@@ -591,9 +661,217 @@ async def _execute_automation(app, automation: AutomationModel, variables: Optio
     except (Exception, asyncio.CancelledError) as e:
         log.exception(f'Automation {automation.id} failed')
         error = 'Automation reply was cancelled' if isinstance(e, asyncio.CancelledError) else str(e)[:4000]
-        await _record_run(request, automation.id, 'error', chat_id=chat.id if chat else None, error=error)
+        await _record_run(
+            request, automation.id, 'error', chat_id=chat.id if chat else None, error=error, output=code_output
+        )
         if isinstance(e, asyncio.CancelledError):
             raise
+
+
+# Code actions
+
+
+async def get_automation_tools(
+    code: str, chat_tools: Optional[dict], saved: list[dict], request: Optional[Request] = None, user=None
+) -> list[dict]:
+    """The tools a program calls, as `call_tool("namespace.name", {...})` with a literal path.
+
+    Each comes from `saved` (approved earlier), the creating chat's tools, or, for code the owner
+    writes in the editor (`request` and `user` given), any tool the owner can use. Any other use of
+    `call_tool` is refused, so every tool a run can reach is known when the automation is saved.
+    """
+    tree = ast.parse(code)
+    # The sandbox (Monty) has no generators yet; say so on save rather than on the first run.
+    if any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(tree)):
+        raise ValueError('Automation code cannot use yield (generators); build and return a list instead.')
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, 'id', None) == 'call_tool']
+    direct = {id(n.func) for n in calls}
+    for node in ast.walk(tree):
+        name = getattr(node, 'id', None) or getattr(node, 'arg', None) or getattr(node, 'name', None)
+        if isinstance(node, ast.alias):
+            name = node.asname or node.name
+        if name == 'call_tool' and id(node) not in direct:
+            raise ValueError('call_tool can only be called directly, as call_tool("namespace.name", {...}).')
+
+    available = {f"{t['namespace']}.{t['name']}": t for t in saved}
+    for key, tool in (chat_tools or {}).items():
+        if tool.get('type') == 'mcp':
+            # The chat's key flattens server and tool; the client still has both.
+            client = tool['client']
+            name = next(
+                (n for n in client.tool_definitions if re.sub(r'[^a-zA-Z0-9_-]', '_', f'{client.server_name}_{n}') == key),
+                None,
+            )
+            if name is None:
+                continue
+            pair, source = (client.server_name, name), {'type': 'mcp', 'server_id': client.server_name}
+        elif tool.get('type') == 'terminal':
+            pair, source = ('machine', key), {'type': 'machine'}
+        elif tool.get('type') == 'builtin':
+            # Other built-ins need a chat around them.
+            if key != 'fetch_url':
+                continue
+            pair, source = ('builtin', key), {'type': 'builtin'}
+        else:
+            pair, source = (tool['tool_id'], key), {'type': 'tool', 'tool_id': tool['tool_id']}
+        available.setdefault(
+            f'{pair[0]}.{pair[1]}', {'namespace': pair[0], 'name': pair[1], 'source': {**source, 'name': pair[1]}}
+        )
+
+    tools = {}
+    for call in calls:
+        path = call.args[0] if call.args else None
+        if not (isinstance(path, ast.Constant) and isinstance(path.value, str)):
+            raise ValueError('call_tool needs a literal path, as call_tool("gmail.search_emails", {...}).')
+        path = path.value
+        if path not in available and request is not None:
+            from open_webui.utils.oauth import get_system_oauth_token
+            from open_webui.utils.tools import connect_mcp_server, get_tools
+
+            extra_params = {
+                '__user__': user.model_dump(),
+                '__request__': request,
+                '__metadata__': {},
+                '__event_emitter__': None,
+                '__event_call__': None,
+                '__oauth_token__': await get_system_oauth_token(request, user),
+            }
+            # A namespace may itself contain dots, so try each split, shortest namespace first.
+            parts = path.split('.')
+            for i in range(1, len(parts)):
+                namespace, name = '.'.join(parts[:i]), '.'.join(parts[i:])
+                source = None
+                if namespace == 'machine':
+                    source = {'type': 'machine'}
+                elif namespace == 'builtin':
+                    source = {'type': 'builtin'} if name == 'fetch_url' else None
+                elif name in await get_tools(request, [namespace], user, extra_params):
+                    source = {'type': 'tool', 'tool_id': namespace}
+                elif connected := await connect_mcp_server(request, namespace, user, extra_params):
+                    client, _ = connected
+                    if name in client.tool_definitions:
+                        source = {'type': 'mcp', 'server_id': namespace}
+                    await client.disconnect()
+                if source:
+                    available[path] = {'namespace': namespace, 'name': name, 'source': {**source, 'name': name}}
+                    break
+        if path not in available and request is not None:
+            raise ValueError(f'No tool "{path}" you can use.')
+        if path not in available:
+            choices = ', '.join(f'"{p}"' for p in sorted(available)) or 'none'
+            raise ValueError(f'No tool "{path}" in this chat. Available: {choices}.')
+        tools[path] = available[path]
+    return list(tools.values())
+
+
+async def execute_automation_code(
+    request: Request,
+    user,
+    automation: AutomationModel,
+    trigger: str,
+    event: Optional[dict] = None,
+    prints: Optional[list[str]] = None,
+) -> Optional[AutomationCodeResult]:
+    """Run a code action once in the Monty sandbox. It reaches nothing but the tools it was approved for.
+
+    What the program prints is appended to `prints`, kept even when the run fails.
+    """
+    from open_webui.tools.builtin import fetch_url
+    from open_webui.utils.oauth import get_system_oauth_token
+    from open_webui.utils.tools import connect_mcp_server, get_machine_tools, get_tools
+
+    action = automation.data['action']
+    approved = {f"{t['namespace']}.{t['name']}": t['source'] for t in action.get('tools', [])}
+    machine = automation_machine_of(action)
+    extra_params = {
+        '__user__': user.model_dump(),
+        '__request__': request,
+        '__metadata__': {
+            'automation_id': automation.id,
+            'model_id': action['model_id'],
+            'machine_id': machine.get('server_id'),
+        },
+        '__event_emitter__': None,
+        '__event_call__': None,
+        '__oauth_token__': await get_system_oauth_token(request, user),
+    }
+
+    async def call_tool(path: str, arguments: Optional[dict] = None):
+        source = approved.get(path)
+        if source is None:
+            raise ValueError(f'Tool "{path}" was not approved for this automation.')
+        arguments = arguments or {}
+        if source['type'] == 'mcp':
+            connected = await connect_mcp_server(request, source['server_id'], user, extra_params)
+            if not connected:
+                raise ValueError(f'MCP server {source["server_id"]} is not available.')
+            client, _ = connected
+            try:
+                raw = await client.call_tool_raw(source['name'], arguments)
+            finally:
+                await client.disconnect()
+            texts = [item['text'] for item in raw.get('content', []) if item.get('type') == 'text']
+            if raw.get('isError'):
+                raise ValueError('\n'.join(texts) or 'The MCP tool returned an error.')
+            if raw.get('structuredContent') is not None:
+                return raw['structuredContent']
+            result = '\n'.join(texts)
+        elif source['type'] == 'builtin':
+            result = await fetch_url(**arguments, __request__=request, __user__=user.model_dump())
+        else:
+            if source['type'] == 'machine':
+                if not machine.get('server_id'):
+                    raise ValueError(f'Tool "{path}" needs a machine; choose one in the automation\'s Machine row.')
+                tools = await get_machine_tools(request, machine.get('server_id'), user, extra_params)
+                tools = tools[0] if isinstance(tools, tuple) else tools
+            else:
+                tools = await get_tools(request, [source['tool_id']], user, extra_params)
+            if not tools or source['name'] not in tools:
+                raise ValueError(f'Tool "{path}" is not available.')
+            # A machine runs commands in the background unless asked to wait. Like OpenCode's shell in an
+            # automation, wait for the output; a command still running when the run's time is up fails the call.
+            if source['type'] == 'machine' and source['name'] == 'run_command':
+                arguments = {'wait': min(timeout, 300), **arguments}
+            result = await tools[source['name']]['callable'](**arguments)
+            result = result[0] if isinstance(result, tuple) else result
+            if source['type'] == 'machine' and source['name'] == 'run_command':
+                if result.get('status') == 'running':
+                    await tools['kill_process']['callable'](process_id=result['id'])
+                    raise ValueError(f'Command still running after {arguments["wait"]:g}s; stopped.')
+                # The shape of OpenCode's shell result: one output string with stdout and stderr together.
+                result = {
+                    'output': ''.join(item.get('data', '') for item in result.get('output', [])),
+                    'exit_code': result.get('exit_code'),
+                }
+        if isinstance(result, str):
+            try:
+                return json.loads(result)
+            except ValueError:
+                return result
+        # Values cross into the sandbox as JSON.
+        return json.loads(json.dumps(result, default=str))
+
+    # At most AUTOMATION_CODE_TIMEOUT, and done before its next scheduled run.
+    intervals = [
+        await rrule_interval_seconds(t['rrule']) for t in automation.data['triggers'] if t['type'] == 'schedule'
+    ]
+    timeout = min([float(await Config.get('automations.code_timeout')), *(i for i in intervals if i)])
+    zone = _resolve_tz(user.timezone)
+    async with AsyncMonty() as pool:
+        async with pool.checkout(limits={'max_feed_duration_secs': timeout}) as session:
+            value = await session.feed_run(
+                action['code'],
+                inputs={
+                    'state': automation.state,
+                    'args': action.get('args'),
+                    'now': (datetime.now(zone) if zone else datetime.now().astimezone()).isoformat(),
+                    'trigger': {'type': trigger},
+                    'event': event,
+                },
+                external_lookup={'call_tool': call_tool},
+                print_callback=None if prints is None else lambda _stream, text: prints.append(text),
+            )
+    return None if value is None else AutomationCodeResult.model_validate(value)
 
 
 # Internals
@@ -817,9 +1095,19 @@ async def _record_run(
     chat_id: str = None,
     error: str = None,
     actor=None,
+    output: str = None,
+    notify: bool = True,
 ):
     """Insert a run record into automation_run."""
     async with get_async_db() as db:
         await AutomationRuns.insert(
-            automation_id, status, chat_id=chat_id, error=error, request=request, event_actor=actor, db=db
+            automation_id,
+            status,
+            chat_id=chat_id,
+            error=error,
+            output=output,
+            notify=notify,
+            request=request,
+            event_actor=actor,
+            db=db,
         )

@@ -10,12 +10,13 @@ import asyncio
 import logging
 import ntpath
 import time
-from typing import Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 
-from open_webui.utils.machines import automation_machine_of, is_machine_ref, machine_id_of, strip_machine_prefix
+from open_webui.models.automations import AutomationSchedule
+from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
 from open_webui.env import (
     KNOWLEDGE_GREP_MAX_MATCHES,
     VIEW_FILE_DEFAULT_MAX_CHARS,
@@ -4272,7 +4273,7 @@ async def search_tools(
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 
 VALID_TASK_STATUSES = {'pending', 'in_progress', 'completed', 'cancelled'}
 
@@ -4425,36 +4426,93 @@ async def _validate_owned_automation_folder(user_id: str, folder_id: Optional[st
     return folder.id
 
 
+class AutomationPromptForm(BaseModel):
+    type: Literal['prompt'] = 'prompt'
+    prompt: str = Field(..., description='What the current model is asked on every run.')
+    new_chat: bool = Field(True, description='True starts a new chat each run; false continues this chat.')
+
+
+class AutomationCodeForm(BaseModel):
+    type: Literal['code'] = 'code'
+    code: str = Field(
+        ...,
+        description=(
+            'Python run without a model on every trigger, in a sandbox: no generators (yield), and only some of the standard '
+            'library (json, re, datetime and hashlib work). Call tools from this chat as '
+            '`await call_tool("namespace.name", {arguments})` with a literal path: the namespace is the MCP server id, '
+            'the tool id, "machine" for the machine\'s tools, or "builtin" for fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
+            'last run returned, first None), `args`, `now`, `trigger` ({"type": "schedule" | "webhook" | "manual"}) and '
+            '`event` (a webhook\'s body). Return nothing to stay quiet, or {"state", "done", "next_run_at", "prompt"}: '
+            '`prompt` runs with the current model, `done` turns the automation off, `next_run_at` ("20m", '
+            '"in 2 hours" or an RFC 3339 time) replaces the next scheduled run once.'
+        ),
+    )
+    args: Optional[Any] = Field(None, description='JSON passed to every run as `args`.')
+    new_chat: bool = Field(False, description='True sends each prompt to a new chat; false sends them to this chat.')
+
+
+AutomationActionForm = Annotated[Union[AutomationPromptForm, AutomationCodeForm], Field(discriminator='type')]
+
+
+async def _automation_action(action, metadata: dict, user_id: str, saved_tools: list[dict]) -> dict:
+    """The stored action for a form from this chat: its model and machine, and where sent prompts go."""
+    from open_webui.utils.automations import get_automation_tools
+
+    action = TypeAdapter(AutomationActionForm).validate_python(
+        action.model_dump() if isinstance(action, BaseModel) else action
+    )
+    model_id = metadata.get('model_id') or (
+        metadata.get('model', {}).get('id') if isinstance(metadata.get('model'), dict) else None
+    )
+    if not model_id:
+        raise ValueError('Could not detect current model')
+    current_chat_id = metadata.get('chat_id') or ''
+    target = None
+    if current_chat_id.startswith('channel:'):
+        target = {'type': 'channel', 'channel_id': current_chat_id.removeprefix('channel:'), 'new_thread': action.new_chat}
+    elif not action.new_chat:
+        # Continue the chat it was asked from, when that chat is the user's own saved chat.
+        chat = (
+            await Chats.get_chat_by_id_and_user_id(current_chat_id, user_id)
+            if current_chat_id and not current_chat_id.startswith('local:')
+            else None
+        )
+        target = {'new_chat': False, 'chat_id': chat.id if chat else None}
+    data = {**action.model_dump(exclude={'new_chat'}), 'model_id': model_id, 'target': target}
+    if action.type == 'code':
+        data['machine'] = {'server_id': metadata['machine_id']} if metadata.get('machine_id') else None
+        data['tools'] = await get_automation_tools(action.code, metadata.get('tools'), saved_tools)
+    return data
+
+
 async def create_automation(
     name: str,
-    prompt: str,
-    rrule: str = '',
+    action: AutomationActionForm,
+    triggers: Optional[list[AutomationSchedule]] = None,
     folder_id: Optional[str] = None,
-    new_chat: bool = True,
     __request__: Request = None,
     __user__: dict = None,
     __metadata__: dict = None,
 ) -> str:
     """
-    Create an automation that runs a prompt manually or on a recurring or one-time schedule.
-    The automation will use the current chat model.
+    Create an automation: what it does (action) and when it runs (triggers).
+    Use this when the user asks to schedule, remind, repeat, watch or check back on something, instead of waiting or polling.
 
-    For scheduled runs, provide a valid iCalendar RRULE string. Common examples:
+    A prompt action asks the current model on every run. A code action checks something without a model and sends a prompt
+    only when there is something to act on; it runs once now as a preview, which sets the first state.
+    Example code: found = await call_tool("gmail.search_emails", {"query": "from:landlord"})\nseen = (state or {}).get("seen", [])\nnew = [m for m in found if m["id"] not in seen]\nresult = {"state": {"seen": [m["id"] for m in found]}}\nif new:\n    result["prompt"] = "New email from the landlord: " + new[0]["subject"]\nreturn result
+
+    Triggers are schedules with iCalendar RRULE strings. Omit them for manual runs only. Examples:
     - Every day at 9am: "DTSTART:20250101T090000\nRRULE:FREQ=DAILY"
     - Every Monday at 8am: "DTSTART:20250106T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO"
-    - Every hour: "RRULE:FREQ=HOURLY;INTERVAL=1"
     - Every 30 minutes: "RRULE:FREQ=MINUTELY;INTERVAL=30"
     - Once at a specific time: "DTSTART:20250415T140000\nRRULE:FREQ=DAILY;COUNT=1"
-    - First day of every month: "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1"
-
-    The DTSTART time should reflect the desired execution time. Use COUNT=1 for one-time automations.
 
     :param name: A short descriptive name for the automation
-    :param prompt: The prompt/instructions to execute on each run
-    :param rrule: An iCalendar RRULE string defining the schedule. Omit for manual runs only.
+    :param action: What it does: a prompt or code
+    :param triggers: When it runs
     :param folder_id: Optional owner-owned folder ID for generated chats
-    :param new_chat: True starts each run in a new chat. False continues this chat on every run (in a channel, one thread), so each run sees the earlier ones.
-    :return: JSON with the created automation details including id, next scheduled runs
+    :return: JSON with the created automation, its next runs, and for code its preview result
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -4463,70 +4521,58 @@ async def create_automation(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
-        from open_webui.models.automations import AutomationData, AutomationForm, Automations, AutomationTarget
+        from open_webui.models.automations import AutomationData, AutomationForm, Automations
         from open_webui.models.users import Users
         from open_webui.routers.automations import check_automation_limits
-        from open_webui.utils.automations import schedule_next_run, schedule_next_runs, validate_rrule
+        from open_webui.utils.automations import (
+            execute_automation_code,
+            schedule_next_run,
+            schedule_next_runs,
+            validate_rrule,
+        )
 
         user_id = __user__.get('id')
         user = await Users.get_user_by_id(user_id)
         if not user:
             return JSONCodec.dumps({'error': 'User not found'})
 
-        # Fall back to model dict ID since __metadata__ may predate model_id assignment
         metadata = __metadata__ or {}
-        model_id = metadata.get('model_id') or (
-            metadata.get('model', {}).get('id') if isinstance(metadata.get('model'), dict) else None
-        )
-        if not model_id:
-            return JSONCodec.dumps({'error': 'Could not detect current model'})
 
         try:
             folder_id = await _validate_owned_automation_folder(user_id, folder_id)
         except ValueError as e:
             return JSONCodec.dumps({'error': str(e)})
 
-        if rrule:
+        # Tool calls may pass plain JSON; read both shapes as the forms above.
+        triggers = [
+            (t.model_dump() if isinstance(t, BaseModel) else AutomationSchedule.model_validate(t).model_dump())
+            for t in triggers or []
+        ]
+        for i, trigger in enumerate(triggers):
             try:
-                await validate_rrule(rrule, tz=user.timezone)
+                await validate_rrule(trigger['rrule'], tz=user.timezone)
+                await check_automation_limits(__request__, user, trigger['rrule'], None, is_create=i == 0)
             except ValueError as e:
                 return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})
+            except HTTPException as e:
+                return JSONCodec.dumps({'error': e.detail})
 
-        try:
-            await check_automation_limits(__request__, user, rrule, None, is_create=True)
-        except HTTPException as e:
-            return JSONCodec.dumps({'error': e.detail})
+        action = await _automation_action(action, metadata, user_id, [])
 
-        current_chat_id = metadata.get('chat_id') or ''
-        if current_chat_id.startswith('channel:'):
-            target = AutomationTarget(
-                type='channel', channel_id=current_chat_id.removeprefix('channel:'), new_thread=new_chat
-            )
-        elif not new_chat:
-            # Continue the chat it was asked from, when that chat is the user's own saved chat.
-            chat = (
-                await Chats.get_chat_by_id_and_user_id(current_chat_id, user_id)
-                if current_chat_id and not current_chat_id.startswith('local:')
-                else None
-            )
-            target = AutomationTarget(new_chat=False, chat_id=chat.id if chat else None)
-        else:
-            target = None
-
-        tz = user.timezone
         form = AutomationForm(
-            name=name,
-            folder_id=folder_id,
-            data=AutomationData(
-                prompt=prompt,
-                model_id=model_id,
-                rrule=rrule,
-                target=target,
-            ),
-            is_active=True,
+            name=name, folder_id=folder_id, data=AutomationData(triggers=triggers, action=action), is_active=True
         )
-
+        tz = user.timezone
         automation = await Automations.insert(user_id, form, await schedule_next_run(form.data.model_dump(), tz=tz))
+
+        preview = None
+        if action['type'] == 'code':
+            try:
+                preview = await execute_automation_code(__request__, user, automation, 'manual')
+            except Exception as e:
+                await Automations.delete(automation.id)
+                return JSONCodec.dumps({'error': f'The code failed its first run, so nothing was saved: {e}'})
+            await Automations.update_state_by_id(automation.id, preview.state if preview else None)
 
         return JSONCodec.dumps(
             {
@@ -4534,10 +4580,11 @@ async def create_automation(
                 'id': automation.id,
                 'name': automation.name,
                 'folder_id': automation.folder_id,
-                'model_id': model_id,
-                'target': automation.data.get('target'),
+                'triggers': automation.data['triggers'],
+                'action': {k: v for k, v in automation.data['action'].items() if k != 'tools'},
                 'is_active': automation.is_active,
                 'next_runs': await schedule_next_runs(automation.data, tz=tz),
+                **({'preview': preview.model_dump() if preview else None} if action['type'] == 'code' else {}),
             },
             ensure_ascii=False,
         )
@@ -4547,24 +4594,26 @@ async def create_automation(
 
 
 async def update_automation(
-    automation_id: str,
+    automation_id: Optional[str] = None,
     name: Optional[str] = None,
-    prompt: Optional[str] = None,
-    rrule: Optional[str] = None,
-    model_id: Optional[str] = None,
+    action: Optional[AutomationActionForm] = None,
+    triggers: Optional[list[AutomationSchedule]] = None,
     folder_id: Optional[str] = '',
+    next_run_at: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,
 ) -> str:
     """
     Update an existing automation. Only the provided fields are changed; omitted fields stay the same.
+    In a run of an automation, omit automation_id to update that automation, and use next_run_at to decide when it runs next.
 
-    :param automation_id: The ID of the automation to update
+    :param automation_id: The ID of the automation to update; defaults to the automation this run belongs to
     :param name: New name for the automation (optional)
-    :param prompt: New prompt/instructions (optional)
-    :param rrule: New iCalendar RRULE string. Omit to keep the schedule or pass an empty string to remove it.
-    :param model_id: New model ID to use (optional); blank values are ignored
+    :param action: New prompt or code (optional). The model, machine and destination stay unless new_chat is given; code is re-checked against this chat's tools.
+    :param triggers: New schedules (optional); a webhook set in the editor is kept. Pass [] to remove the schedules.
     :param folder_id: New owner-owned folder ID (optional); omit or pass blank to keep unchanged, pass null to clear
+    :param next_run_at: When it runs next, once, instead of at its next scheduled time: "20m", "in 2 hours", or an RFC 3339 time with a timezone (optional)
     :return: JSON with the updated automation details
     """
     if __request__ is None:
@@ -4574,34 +4623,30 @@ async def update_automation(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
-        from open_webui.models.automations import (
-            AutomationData,
-            AutomationForm,
-            Automations,
-            AutomationTarget,
-            AutomationMachineConfig,
-            AutomationWebhook,
-        )
+        from open_webui.models.automations import AutomationData, AutomationForm, Automations
         from open_webui.models.users import Users
         from open_webui.routers.automations import check_automation_limits
-        from open_webui.utils.automations import schedule_next_run, schedule_next_runs, validate_rrule
+        from open_webui.utils.automations import (
+            schedule_next_run,
+            schedule_next_run_at,
+            schedule_next_runs,
+            validate_rrule,
+        )
 
         user_id = __user__.get('id')
         user = await Users.get_user_by_id(user_id)
         if not user:
             return JSONCodec.dumps({'error': 'User not found'})
 
+        automation_id = automation_id or (__metadata__ or {}).get('automation_id')
+        if not automation_id:
+            return JSONCodec.dumps({'error': 'automation_id is required outside a run of an automation'})
         automation = await Automations.get_by_id(automation_id)
         if not automation:
             return JSONCodec.dumps({'error': 'Automation not found'})
         if automation.user_id != user_id:
             return JSONCodec.dumps({'error': 'Access denied'})
 
-        # Merge provided fields with existing values
-        new_name = name if name is not None else automation.name
-        new_prompt = prompt if prompt is not None else automation.data.get('prompt', '')
-        new_model_id = model_id.strip() if model_id and model_id.strip() else automation.data.get('model_id', '')
-        new_rrule = rrule if rrule is not None else automation.data.get('rrule', '')
         if folder_id is None:
             new_folder_id = None
         elif not folder_id.strip():
@@ -4612,38 +4657,57 @@ async def update_automation(
             except ValueError as e:
                 return JSONCodec.dumps({'error': str(e)})
 
-        # Validate RRULE if changed
-        if rrule:
-            try:
-                await validate_rrule(new_rrule, tz=user.timezone)
-            except ValueError as e:
-                return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})
+        new_triggers = automation.data['triggers']
+        if triggers is not None:
+            triggers = [
+                (t.model_dump() if isinstance(t, BaseModel) else AutomationSchedule.model_validate(t).model_dump())
+                for t in triggers
+            ]
+            for trigger in triggers:
+                try:
+                    await validate_rrule(trigger['rrule'], tz=user.timezone)
+                    await check_automation_limits(__request__, user, trigger['rrule'], None)
+                except ValueError as e:
+                    return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})
+                except HTTPException as e:
+                    return JSONCodec.dumps({'error': e.detail})
+            new_triggers = triggers + [t for t in new_triggers if t['type'] == 'webhook']
 
-        try:
-            await check_automation_limits(__request__, user, new_rrule or None, None)
-        except HTTPException as e:
-            return JSONCodec.dumps({'error': e.detail})
+        new_action = automation.data['action']
+        if action is not None:
+            action = TypeAdapter(AutomationActionForm).validate_python(
+                action.model_dump(exclude_unset=True) if isinstance(action, BaseModel) else action
+            )
+            built = await _automation_action(
+                action, __metadata__ or {}, user_id, automation.data['action'].get('tools', [])
+            )
+            # Only what was given changes: the prompt or code, and where prompts go only when new_chat is set.
+            old = automation.data['action']
+            new_action = {
+                **{key: built[key] for key in ('type', 'prompt', 'code', 'args', 'tools') if key in built},
+                'model_id': old['model_id'],
+                'machine': old.get('machine') or built.get('machine'),
+                'target': built['target'] if 'new_chat' in action.model_fields_set else old.get('target'),
+            }
+            if action.type == 'code' and 'args' not in action.model_fields_set:
+                new_action['args'] = old.get('args')
 
         tz = user.timezone
         form = AutomationForm(
-            name=new_name,
+            name=name if name is not None else automation.name,
             folder_id=new_folder_id,
-            data=AutomationData(
-                prompt=new_prompt,
-                model_id=new_model_id,
-                rrule=new_rrule,
-                target=AutomationTarget(**automation.data['target']) if automation.data.get('target') else None,
-                machine=AutomationMachineConfig(**automation_machine_of(automation.data))
-                if automation_machine_of(automation.data)
-                else None,
-                webhook=AutomationWebhook(**automation.data['webhook']) if automation.data.get('webhook') else None,
-            ),
+            data=AutomationData(triggers=new_triggers, action=new_action),
             is_active=automation.is_active,
         )
-
-        updated = await Automations.update_by_id(
-            automation_id, form, await schedule_next_run(form.data.model_dump(), tz=tz)
-        )
+        updated = await Automations.update_by_id(automation_id, form, await schedule_next_run(form.data.model_dump(), tz=tz))
+        if next_run_at:
+            try:
+                await Automations.update_state_by_id(
+                    automation_id, updated.state, await schedule_next_run_at(next_run_at, user)
+                )
+            except ValueError as e:
+                return JSONCodec.dumps({'error': f'Invalid next_run_at: {e}'})
+            updated = await Automations.get_by_id(automation_id)
 
         return JSONCodec.dumps(
             {
@@ -4651,9 +4715,10 @@ async def update_automation(
                 'id': updated.id,
                 'name': updated.name,
                 'folder_id': updated.folder_id,
-                'model_id': new_model_id,
-                'target': updated.data.get('target'),
+                'triggers': [t for t in updated.data['triggers'] if t['type'] == 'schedule'],
+                'action': {k: v for k, v in updated.data['action'].items() if k != 'tools'},
                 'is_active': updated.is_active,
+                'next_run_at': updated.next_run_at,
                 'next_runs': await schedule_next_runs(updated.data, tz=tz),
             },
             ensure_ascii=False,
@@ -4676,7 +4741,7 @@ async def list_automations(
     :param status: Filter by status: "active", "paused", or omit for all
     :param folder_id: Optional owner-owned folder ID filter; pass an empty string to clear the folder filter
     :param count: Maximum number of automations to return (default: 10)
-    :return: JSON list of automations with id, name, prompt snippet, schedule, status, and next runs
+    :return: JSON list of automations with id, name, action type and snippet, schedules, status, and next runs
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -4707,19 +4772,20 @@ async def list_automations(
 
         automations = []
         for item in result.items:
-            rrule = item.data.get('rrule', '')
-            prompt_text = item.data.get('prompt', '')
-            snippet = prompt_text[:100] + ('...' if len(prompt_text) > 100 else '')
+            action = item.data['action']
+            text = action.get('prompt') or action.get('code') or ''
+            snippet = text[:100] + ('...' if len(text) > 100 else '')
 
             automations.append(
                 {
                     'id': item.id,
                     'name': item.name,
                     'folder_id': item.folder_id,
-                    'prompt_snippet': snippet,
-                    'model_id': item.data.get('model_id', ''),
-                    'target': item.data.get('target'),
-                    'rrule': rrule,
+                    'action_type': action['type'],
+                    'snippet': snippet,
+                    'model_id': action['model_id'],
+                    'target': action.get('target'),
+                    'schedules': [t['rrule'] for t in item.data['triggers'] if t['type'] == 'schedule'],
                     'webhook': has_webhook(item.data),
                     'is_active': item.is_active,
                     'last_run_at': item.last_run_at,

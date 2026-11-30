@@ -5,6 +5,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import CodeEditor from '$lib/components/common/CodeEditor.svelte';
 
 	import ScheduleDropdown from '$lib/components/automations/ScheduleDropdown.svelte';
 	import ModelDropdown from '$lib/components/automations/ModelDropdown.svelte';
@@ -25,7 +26,6 @@
 		type AutomationForm,
 		type AutomationResponse
 	} from '$lib/apis/automations';
-	import { automationMachineOf } from '$lib/utils/machines';
 
 	const i18n = getContext('i18n');
 	const dispatch = createEventDispatcher();
@@ -38,6 +38,8 @@
 
 	let name = '';
 	let prompt = '';
+	let code = '';
+	let action_type: 'prompt' | 'code' = 'prompt';
 	let model_id = '';
 	let machineServerId = '';
 	let machineCwd = '';
@@ -108,7 +110,7 @@
 	$: allowWebhook = !!$config?.features?.enable_automation_webhooks;
 
 	const submitHandler = async () => {
-		if (!name.trim() || !prompt.trim() || !model_id.trim()) {
+		if (!name.trim() || !(action_type === 'code' ? code : prompt).trim() || !model_id.trim()) {
 			toast.error($i18n.t('Name, prompt, and model are required'));
 			return;
 		}
@@ -130,23 +132,35 @@
 		loading = true;
 		try {
 			const rrule = scheduleDropdown.buildRrule();
-			const sourceRrule = (automation ?? cloneFrom)?.data.rrule;
+			// The modal edits the first schedule; any others are kept as they are.
+			const sourceRrules = ((automation ?? cloneFrom)?.data.triggers ?? []).flatMap((trigger) =>
+				trigger.type === 'schedule' ? [trigger.rrule] : []
+			);
 			const form: AutomationForm = {
 				name: name.trim(),
 				folder_id: target_type === 'channel' ? null : folder_id || null,
 				data: {
-					prompt: prompt.trim(),
-					model_id: model_id.trim(),
-					// An untouched schedule keeps its stored start date.
-					rrule: sourceRrule && rrule === savedRrule ? sourceRrule : rrule,
-					webhook: webhookEnabled ? { allow_get: webhookAllowGet } : null,
-					machine: machineServerId
-						? { server_id: machineServerId, cwd: machineCwd.trim() || undefined }
-						: undefined,
-					target:
-						target_type === 'channel'
-							? { type: 'channel', channel_id, new_thread: start_new, reply_in_thread }
-							: { type: 'chat', new_chat: start_new }
+					triggers: [
+						// An untouched schedule keeps its stored start date.
+						...[(rrule === savedRrule && sourceRrules[0]) || rrule, ...sourceRrules.slice(1)]
+							.filter(Boolean)
+							.map((rrule) => ({ type: 'schedule' as const, rrule })),
+						...(webhookEnabled ? [{ type: 'webhook' as const, allow_get: webhookAllowGet }] : [])
+					],
+					action: {
+						// The server works out a code action's tools from the code.
+						...(action_type === 'code'
+							? { type: 'code' as const, code, tools: [] }
+							: { type: 'prompt' as const, prompt: prompt.trim() }),
+						model_id: model_id.trim(),
+						machine: machineServerId
+							? { server_id: machineServerId, cwd: machineCwd.trim() || undefined }
+							: undefined,
+						target:
+							target_type === 'channel'
+								? { type: 'channel', channel_id, new_thread: start_new, reply_in_thread }
+								: { type: 'chat', new_chat: start_new }
+					}
 				},
 				is_active
 			};
@@ -184,43 +198,61 @@
 			channelsLoaded = true;
 		}
 
-		machineServerId = automationMachineOf((automation ?? cloneFrom)?.data)?.server_id ?? '';
-		machineCwd = automationMachineOf((automation ?? cloneFrom)?.data)?.cwd ?? '';
+		machineServerId = (automation ?? cloneFrom)?.data.action.machine?.server_id ?? '';
+		machineCwd = (automation ?? cloneFrom)?.data.action.machine?.cwd ?? '';
 		if (automation) {
 			name = automation.name;
-			prompt = automation.data.prompt;
-			model_id = automation.data.model_id;
+			prompt = automation.data.action.type === 'prompt' ? automation.data.action.prompt : '';
+			code = automation.data.action.type === 'code' ? automation.data.action.code : '';
+			action_type = automation.data.action.type;
+			model_id = automation.data.action.model_id;
 			folder_id = automation.folder_id ?? '';
-			target_type = automation.data.target?.type === 'channel' ? 'channel' : 'chat';
-			channel_id = automation.data.target?.channel_id ?? '';
-			start_new = startsNew(automation.data.target);
-			reply_in_thread = repliesInThread(automation.data.target);
+			target_type = automation.data.action.target?.type === 'channel' ? 'channel' : 'chat';
+			channel_id = automation.data.action.target?.channel_id ?? '';
+			start_new = startsNew(automation.data.action.target);
+			reply_in_thread = repliesInThread(automation.data.action.target);
 			is_active = automation.is_active;
-			webhookEnabled = !!automation.data.webhook;
-			webhookAllowGet = !!automation.data.webhook?.allow_get;
-			scheduleDropdown?.parseRrule(automation.data.rrule);
+			webhookEnabled = automation.data.triggers.some((trigger) => trigger.type === 'webhook');
+			webhookAllowGet = automation.data.triggers.some(
+				(trigger) => trigger.type === 'webhook' && !!trigger.allow_get
+			);
+			scheduleDropdown?.parseRrule(
+				automation.data.triggers.flatMap((trigger) =>
+					trigger.type === 'schedule' ? [trigger.rrule] : []
+				)[0] ?? ''
+			);
 		} else if (cloneFrom) {
 			name = cloneFrom.name;
-			prompt = cloneFrom.data.prompt;
-			model_id = cloneFrom.data.model_id;
+			prompt = cloneFrom.data.action.type === 'prompt' ? cloneFrom.data.action.prompt : '';
+			code = cloneFrom.data.action.type === 'code' ? cloneFrom.data.action.code : '';
+			action_type = cloneFrom.data.action.type;
+			model_id = cloneFrom.data.action.model_id;
 			folder_id = ($folders ?? []).some((folder) => folder.id === cloneFrom.folder_id)
 				? (cloneFrom.folder_id ?? '')
 				: '';
-			target_type = cloneFrom.data.target?.type === 'channel' ? 'channel' : 'chat';
+			target_type = cloneFrom.data.action.target?.type === 'channel' ? 'channel' : 'chat';
 			channel_id = ($channels ?? []).some(
-				(channel) => channel.id === cloneFrom.data.target?.channel_id
+				(channel) => channel.id === cloneFrom.data.action.target?.channel_id
 			)
-				? (cloneFrom.data.target?.channel_id ?? '')
+				? (cloneFrom.data.action.target?.channel_id ?? '')
 				: '';
-			start_new = startsNew(cloneFrom.data.target);
-			reply_in_thread = repliesInThread(cloneFrom.data.target);
+			start_new = startsNew(cloneFrom.data.action.target);
+			reply_in_thread = repliesInThread(cloneFrom.data.action.target);
 			is_active = true;
-			webhookEnabled = !!cloneFrom.data.webhook;
-			webhookAllowGet = !!cloneFrom.data.webhook?.allow_get;
-			scheduleDropdown?.parseRrule(cloneFrom.data.rrule);
+			webhookEnabled = cloneFrom.data.triggers.some((trigger) => trigger.type === 'webhook');
+			webhookAllowGet = cloneFrom.data.triggers.some(
+				(trigger) => trigger.type === 'webhook' && !!trigger.allow_get
+			);
+			scheduleDropdown?.parseRrule(
+				cloneFrom.data.triggers.flatMap((trigger) =>
+					trigger.type === 'schedule' ? [trigger.rrule] : []
+				)[0] ?? ''
+			);
 		} else {
 			name = '';
 			prompt = '';
+			code = '';
+			action_type = 'prompt';
 			model_id = '';
 			folder_id = folderId ?? '';
 			target_type = 'chat';
@@ -260,18 +292,41 @@
 			</button>
 		</div>
 
-		<!-- Prompt -->
+		<!-- Prompt or code -->
 		<div class="px-4 pb-2">
-			<label for="automation-instructions" class="block mb-1 text-xs text-base-500"
-				>{$i18n.t('Instructions')}</label
-			>
-			<textarea
-				id="automation-instructions"
-				class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 resize-none min-h-[min(28rem,55vh)]"
-				bind:value={prompt}
-				rows={8}
-				placeholder={$i18n.t('Enter prompt here.')}
-			/>
+			<div class="mb-1 flex gap-2 text-xs">
+				<button
+					type="button"
+					class={action_type === 'prompt' ? 'text-base-800 dark:text-base-200' : 'text-base-500'}
+					on:click={() => (action_type = 'prompt')}>{$i18n.t('Instructions')}</button
+				>
+				<button
+					type="button"
+					class={action_type === 'code' ? 'text-base-800 dark:text-base-200' : 'text-base-500'}
+					on:click={() => (action_type = 'code')}>{$i18n.t('Code')}</button
+				>
+			</div>
+			{#if action_type === 'code'}
+				<div class="min-h-[min(28rem,55vh)]">
+					<CodeEditor
+						value={code}
+						lang="python"
+						ariaLabel={$i18n.t('Code Editor')}
+						onChange={(value) => {
+							code = value;
+						}}
+					/>
+				</div>
+			{:else}
+				<textarea
+					id="automation-instructions"
+					aria-label={$i18n.t('Instructions')}
+					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 resize-none min-h-[min(28rem,55vh)]"
+					bind:value={prompt}
+					rows={8}
+					placeholder={$i18n.t('Enter prompt here.')}
+				/>
+			{/if}
 		</div>
 
 		<!-- Bottom toolbar -->
