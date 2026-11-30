@@ -136,6 +136,12 @@ class RedisDict:
             if cursor == 0:
                 break
 
+    def get_many(self, *keys):
+        """Values of fields in one HMGET, None where missing; no keys returns [] (HMGET rejects an empty field list)."""
+        if not keys:
+            return []
+        return [JSONCodec.loads(v) if v is not None else None for v in self.redis.hmget(self.name, keys)]
+
     def delete_many(self, *keys):
         """Delete fields in one HDEL; no keys is a no-op (HDEL rejects an empty field list)."""
         if keys:

@@ -65,10 +65,11 @@
 
 	$: if (!pinned) focusCurrent();
 
-	const focusCurrent = () => {
+	const focusCurrent = async () => {
 		focusedId = history?.currentId ?? null;
 		if (focusedId && !pinned) {
-			fitView({ nodes: [{ id: focusedId }] });
+			await tick();
+			await fitView({ nodes: [{ id: focusedId }] });
 		}
 	};
 
