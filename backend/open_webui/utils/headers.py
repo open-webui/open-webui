@@ -1,5 +1,7 @@
+import asyncio
 import logging
 import time
+from functools import lru_cache
 from string import punctuation
 from typing import Any, Optional
 from urllib.parse import quote
@@ -219,7 +221,7 @@ async def get_headers_and_cookies(
             token = f'{oauth_token.get("access_token", "")}'
 
     elif auth_type in ('azure_ad', 'microsoft_entra_id'):
-        token = get_microsoft_entra_id_access_token()
+        token = await asyncio.to_thread(get_microsoft_entra_id_access_token)
 
     elif auth_type == 'aws_sigv4':
         headers['Authorization'] = AWS_SIGV4
@@ -234,17 +236,21 @@ async def get_headers_and_cookies(
     return headers, cookies
 
 
+@lru_cache(maxsize=1)
+def get_microsoft_entra_id_token_provider():
+    from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+
+    # Reused so the token is cached until it nears expiry.
+    return get_bearer_token_provider(DefaultAzureCredential(), 'https://cognitiveservices.azure.com/.default')
+
+
 def get_microsoft_entra_id_access_token():
     """
     Get Microsoft Entra ID access token using DefaultAzureCredential for Azure OpenAI.
     Returns the token string or None if authentication fails.
     """
-    from azure.identity import DefaultAzureCredential, get_bearer_token_provider
-
     try:
-        token_provider = get_bearer_token_provider(
-            DefaultAzureCredential(), 'https://cognitiveservices.azure.com/.default'
-        )
+        token_provider = get_microsoft_entra_id_token_provider()
         return token_provider()
     except Exception as e:
         log.error(f'Error getting Microsoft Entra ID access token: {e}')
