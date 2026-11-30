@@ -104,6 +104,14 @@
 		}
 	});
 
+	// a lazily loaded chunk from the old build is gone after an update (https://vite.dev/guide/build#load-error-handling)
+	window.addEventListener('vite:preloadError', async () => {
+		if (!mfaManagement && (await updated.check())) {
+			await unregisterServiceWorkers();
+			location.reload();
+		}
+	});
+
 	setContext('i18n', i18n);
 	/** @type {import('$lib/components/auth/MfaManagement.svelte').MfaManagementFlow | null} */
 	let mfaManagement = null;

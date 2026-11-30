@@ -2077,7 +2077,10 @@
 	$: mainChatActive = fullWidth && visibleTabIds.has(mainChatTabId);
 	$: if (isMounted && viewReady && !chatLoading) {
 		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
-		const main = active?.id === mainChatTabId || (active?.kind === 'chat' && isSavedChatId(chatId));
+		// A chat tab beside the main chat keeps its address; one covering it has its own.
+		const main =
+			active?.id === mainChatTabId ||
+			(active?.kind === 'chat' && isSavedChatId(chatId) && mainChatActive);
 		const href =
 			active?.kind === 'page'
 				? active.href
