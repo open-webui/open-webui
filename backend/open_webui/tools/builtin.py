@@ -10,7 +10,7 @@ import asyncio
 import logging
 import ntpath
 import time
-from typing import Annotated, Any, Literal, Optional, Union
+from typing import Any, Literal, Optional, Union
 from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
@@ -4451,7 +4451,8 @@ class AutomationCodeForm(BaseModel):
     new_chat: bool = Field(False, description='True sends each prompt to a new chat; false sends them to this chat.')
 
 
-AutomationActionForm = Annotated[Union[AutomationPromptForm, AutomationCodeForm], Field(discriminator='type')]
+# Untagged, so an action without a type is read by its fields, as the schema's type defaults promise.
+AutomationActionForm = Union[AutomationPromptForm, AutomationCodeForm]
 
 
 async def _automation_action(action, metadata: dict, user_id: str, saved_tools: list[dict]) -> dict:
