@@ -449,17 +449,14 @@ export const getAutomationRuns = async (
 	const params = new URLSearchParams({ skip: `${skip}`, limit: `${limit}`, direction });
 	if (query) params.set('query', query);
 	if (status) params.set('status', status);
-	const res = await fetch(
-		`${WEBUI_API_BASE_URL}/automations/${id}/runs?${params}`,
-		{
-			method: 'GET',
-			headers: {
-				Accept: 'application/json',
-				'Content-Type': 'application/json',
-				authorization: `Bearer ${token}`
-			}
+	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/${id}/runs?${params}`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
 		}
-	)
+	})
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();
