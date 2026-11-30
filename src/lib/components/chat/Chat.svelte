@@ -6607,7 +6607,9 @@
 							{:else}
 								<div
 									id={embedded ? messageInputDropzoneId : undefined}
-									class=" pb-2 {dragged ? 'z-0' : 'z-10'}"
+									class=" pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] {dragged
+										? 'z-0'
+										: 'z-10'}"
 								>
 									<MessageInput
 										{selectedMachineId}
@@ -6746,7 +6748,10 @@
 										</div>
 									</div>
 								{/if}
-								<div id={embedded ? messageInputDropzoneId : undefined} class="pb-2 z-10">
+								<div
+									id={embedded ? messageInputDropzoneId : undefined}
+									class="pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] z-10"
+								>
 									<MessageInput
 										{selectedMachineId}
 										machineSelectionEnabled={!machineFixed}
