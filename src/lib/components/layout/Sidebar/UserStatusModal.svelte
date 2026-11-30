@@ -41,11 +41,9 @@
 		if (res) {
 			toast.success($i18n.t('Status updated successfully'));
 			onSave();
-		} else {
-			toast.error($i18n.t('Failed to update status'));
+			show = false;
 		}
 
-		show = false;
 		loading = false;
 	};
 
