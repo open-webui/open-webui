@@ -1146,6 +1146,7 @@ export const removeDetails = (content, types) => {
 };
 
 export const removeAllDetails = (content) => {
+	if (!/<details/i.test(content)) return content.trim();
 	// Strip details before splitting code fences, which can separate opening and closing tags.
 	content = content.replace(/<details[^>]*>[\s\S]*?<\/details>/gi, '');
 	// Second pass: catch any remaining blocks that live outside code fences
