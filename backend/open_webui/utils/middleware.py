@@ -269,7 +269,7 @@ async def publish_chat_finished_event(
     model = (getattr(request.app.state, 'MODELS', {}) or {}).get(metadata.get('model_id'), {})
     event = build_event(
         request,
-        EVENTS.CHAT_FINISHED,
+        EVENTS.CHAT_RESPONSE_COMPLETED,
         actor=user,
         subject_id=chat_id,
         subject_type='chat',
@@ -312,7 +312,7 @@ async def publish_chat_failed_event(request: Request, user: UserModel, metadata:
     webui_url = await Config.get('webui.url')
     await publish_event(
         request,
-        EVENTS.CHAT_FAILED,
+        EVENTS.CHAT_RESPONSE_FAILED,
         actor=user,
         subject_id=chat_id,
         subject_type='chat',

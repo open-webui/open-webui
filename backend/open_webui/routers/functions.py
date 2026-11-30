@@ -292,7 +292,7 @@ async def toggle_function_by_id(
     if function:
         lifecycle_event = build_event(
             request,
-            EVENTS.FUNCTION_DISABLE_STARTED if function.is_active else EVENTS.FUNCTION_ENABLE_STARTED,
+            EVENTS.FUNCTION_DISABLING if function.is_active else EVENTS.FUNCTION_ENABLING,
             actor=user,
             subject_id=function.id,
             subject_type='function',

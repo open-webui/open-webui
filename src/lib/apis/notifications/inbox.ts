@@ -61,7 +61,7 @@ export const inboxLabels: Record<string, string> = {
 	'channel.mentioned': '{{name}} mentioned you',
 	'chat.mentioned': '{{modelName}} mentioned you',
 	'channel.replied': '{{name}} replied',
-	'calendar.alert': 'Upcoming event',
+	'calendar.alert_triggered': 'Upcoming event',
 	'automation.run_failed': 'Automation failed',
 	'system.announcement': 'Announcement'
 };

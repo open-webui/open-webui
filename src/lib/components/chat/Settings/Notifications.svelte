@@ -50,12 +50,12 @@
 	// $i18n.t('Chat failed'); $i18n.t('A chat run failed.');
 	let events: { event: string; label: string; description?: string }[] = [
 		{
-			event: 'chat.finished',
+			event: 'chat.response_completed',
 			label: 'Chat finished',
 			description: 'A chat run finished successfully.'
 		},
 		{
-			event: 'chat.failed',
+			event: 'chat.response_failed',
 			label: 'Chat failed',
 			description: 'A chat run failed.'
 		}

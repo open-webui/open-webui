@@ -14,12 +14,12 @@ from open_webui.utils.webhook import post_webhook
 
 
 VALID_EVENTS = set(NOTIFICATION_EVENTS)
-LEGACY_EVENTS = {'chat.finished', 'chat.failed'}
+LEGACY_EVENTS = {'chat.response_completed', 'chat.response_failed'}
 VALID_DELIVERY = {'away', 'always'}
-CHAT_FINISHED_EVENT = 'chat.finished'
-CHAT_FAILED_EVENT = 'chat.failed'
-CHANNEL_MESSAGE_EVENT = 'channel.message'
-CALENDAR_ALERT_EVENT = 'calendar.alert'
+CHAT_FINISHED_EVENT = 'chat.response_completed'
+CHAT_FAILED_EVENT = 'chat.response_failed'
+CHANNEL_MESSAGE_EVENT = 'channel.message_posted'
+CALENDAR_ALERT_EVENT = 'calendar.alert_triggered'
 
 DEFAULT_TARGET_ID = 'webhook'
 DESCRIPTION_DEFAULT = object()

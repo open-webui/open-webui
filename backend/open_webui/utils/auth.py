@@ -748,7 +748,7 @@ async def create_session_response(
         )
     await publish_event(
         request,
-        EVENTS.AUTH_LOGIN,
+        EVENTS.AUTH_LOGGED_IN,
         actor=user,
         subject_id=user.id,
         subject_type='user',

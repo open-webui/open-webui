@@ -268,7 +268,7 @@ async def delete_all_feedbacks(
     if success:
         await publish_event(
             request,
-            EVENTS.FEEDBACK_DELETED_ALL,
+            EVENTS.FEEDBACK_ALL_DELETED,
             actor=user,
             subject_id='all',
         )
@@ -312,7 +312,7 @@ async def delete_feedbacks(
     if success:
         await publish_event(
             request,
-            EVENTS.FEEDBACK_DELETED_ALL,
+            EVENTS.FEEDBACK_ALL_DELETED,
             actor=user,
             subject_id=user.id,
             subject_type='user',

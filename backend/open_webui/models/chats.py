@@ -476,7 +476,9 @@ class ChatTable:
             if chat is None:
                 yield None
                 return
-            row = await session.get(ChatMessage, f'{chat_id}-{message_id}')
+            row = (
+                await session.execute(select(ChatMessage.__table__).where(ChatMessage.id == f'{chat_id}-{message_id}'))
+            ).first()
             if row is None:
                 yield None
                 return

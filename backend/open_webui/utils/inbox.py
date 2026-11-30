@@ -70,7 +70,7 @@ async def validate_source(event_type, resource_type, resource_id, object_type, o
             and obj.automation_id == resource_id
             and obj.status == 'error'
         )
-    elif event_type == 'calendar.alert':
+    elif event_type == 'calendar.alert_triggered':
         valid = (
             object_type == 'calendar_event'
             and resource_type == 'calendar'
@@ -229,7 +229,7 @@ async def visible_clause(user, db):
         ('message', 'channel_id', ['channel.mentioned', 'channel.replied']),
         ('chat_message', 'chat_id', ['chat.mentioned']),
         ('automation_run', 'automation_id', ['automation.run_failed']),
-        ('calendar_event', 'calendar_id', ['calendar.alert']),
+        ('calendar_event', 'calendar_id', ['calendar.alert_triggered']),
     ):
         model = models[kind]
         conditions = [model.id == Notification.object_id, getattr(model, parent_column) == Notification.resource_id]
@@ -435,7 +435,7 @@ async def consume_event(event, db):
 
     subject_id = (event.subject or {}).get('id')
     models = source_models()
-    if event.event == EVENTS.CHAT_FINISHED.name:
+    if event.event == EVENTS.CHAT_RESPONSE_COMPLETED.name:
         from open_webui.utils.chat_id import is_saved_chat_id
 
         message_id = event.data.get('message_id')
@@ -507,7 +507,7 @@ async def consume_event(event, db):
             object_id=run.id,
             db=db,
         )
-    elif event.event == EVENTS.CALENDAR_ALERT.name:
+    elif event.event == EVENTS.CALENDAR_ALERT_TRIGGERED.name:
         calendar_event = await db.get(models['calendar_event'], subject_id)
         if not calendar_event or event.data.get('start_at') != calendar_event.start_at:
             raise ValueError('Calendar alert must reference the current occurrence')

@@ -1132,7 +1132,7 @@ async def send_notification(request, channel, message, active_user_ids, db=None)
             if enable_user_webhooks and u.settings:
                 await publish_event(
                     request,
-                    EVENTS.CHANNEL_MESSAGE,
+                    EVENTS.CHANNEL_MESSAGE_POSTED,
                     subject_id=channel.id,
                     subject_type='channel',
                     data={

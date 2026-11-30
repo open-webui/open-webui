@@ -70,7 +70,7 @@ DATA_TYPES = {
     'channel.mentioned': NotificationData,
     'chat.mentioned': ChatMentionData,
     'channel.replied': NotificationData,
-    'calendar.alert': ReminderData,
+    'calendar.alert_triggered': ReminderData,
     'automation.run_failed': NotificationData,
     'system.announcement': SystemData,
 }

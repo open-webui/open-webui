@@ -895,7 +895,7 @@ async def signup(
         )
         await publish_event(
             request,
-            EVENTS.AUTH_SIGNUP,
+            EVENTS.AUTH_SIGNED_UP,
             actor=user,
             subject_id=user.id,
             subject_type='user',
@@ -941,7 +941,7 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
         await invalidate_token(request, token)
         await publish_event(
             request,
-            EVENTS.AUTH_LOGOUT,
+            EVENTS.AUTH_LOGGED_OUT,
             actor=actor,
             subject_id=actor.id if actor else None,
             subject_type='user' if actor else None,

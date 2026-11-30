@@ -1094,7 +1094,7 @@ async def _check_calendar_alerts(app) -> None:
 
             alert_event = build_event(
                 request,
-                EVENTS.CALENDAR_ALERT,
+                EVENTS.CALENDAR_ALERT_TRIGGERED,
                 subject_id=event.id,
                 subject_type='calendar.event',
                 source='scheduler',

@@ -847,7 +847,7 @@ async def delete_all_user_chats(
 
         await publish_event(
             request,
-            EVENTS.CHAT_DELETED_ALL,
+            EVENTS.CHAT_ALL_DELETED,
             actor=user,
             subject_id=user.id,
             subject_type='user',

@@ -106,8 +106,8 @@ class EventDefinitions(BaseModel):
         description='Suggestion configuration was updated.',
         message='Config Suggestions updated',
     )
-    AUTH_SIGNUP: EventDefinition = EventDefinition(
-        name='auth.signup', description='A user account was created through signup.', message='User signed up'
+    AUTH_SIGNED_UP: EventDefinition = EventDefinition(
+        name='auth.signed_up', description='A user account was created through signup.', message='User signed up'
     )
     AUTH_MFA_ENROLLED: EventDefinition = EventDefinition(
         name='auth.mfa.enrolled', description='MFA enrolled.', message='MFA enrolled'
@@ -138,14 +138,14 @@ class EventDefinitions(BaseModel):
     AUTH_MFA_POLICY_CHANGED: EventDefinition = EventDefinition(
         name='auth.mfa.policy_changed', description='MFA policy changed.', message='MFA policy changed'
     )
-    AUTH_LOGIN: EventDefinition = EventDefinition(
-        name='auth.login', description='A user successfully logged in.', message='User logged in'
+    AUTH_LOGGED_IN: EventDefinition = EventDefinition(
+        name='auth.logged_in', description='A user successfully logged in.', message='User logged in'
     )
     AUTH_SESSIONS_REVOKED: EventDefinition = EventDefinition(
         name='auth.sessions_revoked', description='All user sessions were revoked.', message='User sessions revoked'
     )
-    AUTH_LOGOUT: EventDefinition = EventDefinition(
-        name='auth.logout', description='A user logged out.', message='User logged out'
+    AUTH_LOGGED_OUT: EventDefinition = EventDefinition(
+        name='auth.logged_out', description='A user logged out.', message='User logged out'
     )
     AUTH_PASSWORD_CHANGED: EventDefinition = EventDefinition(
         name='auth.password_changed', description='A user password was changed.', message='Password changed'
@@ -203,11 +203,11 @@ class EventDefinitions(BaseModel):
     CHAT_CREATED: EventDefinition = EventDefinition(
         name='chat.created', description='A chat was created.', message='Chat created'
     )
-    CHAT_FINISHED: EventDefinition = EventDefinition(
-        name='chat.finished', description='A chat response finished.', message='Chat finished'
+    CHAT_RESPONSE_COMPLETED: EventDefinition = EventDefinition(
+        name='chat.response_completed', description='A chat response finished.', message='Chat finished'
     )
-    CHAT_FAILED: EventDefinition = EventDefinition(
-        name='chat.failed', description='A chat response failed.', message='Chat failed'
+    CHAT_RESPONSE_FAILED: EventDefinition = EventDefinition(
+        name='chat.response_failed', description='A chat response failed.', message='Chat failed'
     )
     CHAT_IMPORTED: EventDefinition = EventDefinition(
         name='chat.imported', description='A chat was imported.', message='Chat imported'
@@ -218,8 +218,8 @@ class EventDefinitions(BaseModel):
     CHAT_DELETED: EventDefinition = EventDefinition(
         name='chat.deleted', description='A chat was deleted.', message='Chat deleted'
     )
-    CHAT_DELETED_ALL: EventDefinition = EventDefinition(
-        name='chat.deleted_all', description='All chats for a scope were deleted.', message='Chat deleted all'
+    CHAT_ALL_DELETED: EventDefinition = EventDefinition(
+        name='chat.all_deleted', description='All chats for a scope were deleted.', message='All chats deleted'
     )
     CHAT_COMPACTED: EventDefinition = EventDefinition(
         name='chat.compacted', description='A chat was compacted.', message='Chat compacted'
@@ -306,8 +306,8 @@ class EventDefinitions(BaseModel):
         description='A channel member active state was updated.',
         message='Channel member active updated',
     )
-    CHANNEL_MESSAGE: EventDefinition = EventDefinition(
-        name='channel.message',
+    CHANNEL_MESSAGE_POSTED: EventDefinition = EventDefinition(
+        name='channel.message_posted',
         description='A channel message was posted.',
         message='Channel message',
     )
@@ -338,8 +338,8 @@ class EventDefinitions(BaseModel):
     FILE_DELETED: EventDefinition = EventDefinition(
         name='file.deleted', description='A file was deleted.', message='File deleted'
     )
-    FILE_DELETED_ALL: EventDefinition = EventDefinition(
-        name='file.deleted_all', description='All files for a scope were deleted.', message='File deleted all'
+    FILE_ALL_DELETED: EventDefinition = EventDefinition(
+        name='file.all_deleted', description='All files for a scope were deleted.', message='All files deleted'
     )
     FOLDER_CREATED: EventDefinition = EventDefinition(
         name='folder.created', description='A folder was created.', message='Folder created'
@@ -543,15 +543,15 @@ class EventDefinitions(BaseModel):
     FUNCTION_DISABLED: EventDefinition = EventDefinition(
         name='function.disabled', description='A function was disabled.', message='Function disabled'
     )
-    FUNCTION_ENABLE_STARTED: EventDefinition = EventDefinition(
-        name='function.enable_started',
+    FUNCTION_ENABLING: EventDefinition = EventDefinition(
+        name='function.enabling',
         description='A function is about to be enabled.',
-        message='Function enable started',
+        message='Function enabling',
     )
-    FUNCTION_DISABLE_STARTED: EventDefinition = EventDefinition(
-        name='function.disable_started',
+    FUNCTION_DISABLING: EventDefinition = EventDefinition(
+        name='function.disabling',
         description='A function is about to be disabled.',
-        message='Function disable started',
+        message='Function disabling',
     )
     FUNCTION_VALVES_UPDATED: EventDefinition = EventDefinition(
         name='function.valves_updated', description='Function valves were updated.', message='Function valves updated'
@@ -653,8 +653,8 @@ class EventDefinitions(BaseModel):
         description='A calendar event RSVP was updated.',
         message='Calendar Event rsvp updated',
     )
-    CALENDAR_ALERT: EventDefinition = EventDefinition(
-        name='calendar.alert',
+    CALENDAR_ALERT_TRIGGERED: EventDefinition = EventDefinition(
+        name='calendar.alert_triggered',
         description='A calendar event alert was triggered.',
         message='Calendar alert',
     )
@@ -696,8 +696,8 @@ class EventDefinitions(BaseModel):
     FEEDBACK_DELETED: EventDefinition = EventDefinition(
         name='feedback.deleted', description='A feedback was deleted.', message='Feedback deleted'
     )
-    FEEDBACK_DELETED_ALL: EventDefinition = EventDefinition(
-        name='feedback.deleted_all', description='All feedback for a scope was deleted.', message='Feedback deleted all'
+    FEEDBACK_ALL_DELETED: EventDefinition = EventDefinition(
+        name='feedback.all_deleted', description='All feedback for a scope was deleted.', message='All feedback deleted'
     )
     IMAGE_GENERATED: EventDefinition = EventDefinition(
         name='image.generated', description='An image was generated.', message='Image generated'
@@ -722,11 +722,13 @@ class EventDefinitions(BaseModel):
     TERMINAL_SESSION_CLOSED: EventDefinition = EventDefinition(
         name='terminal.session.closed', description='A terminal session was closed.', message='Terminal Session closed'
     )
-    NOTIFICATION_TEST: EventDefinition = EventDefinition(
-        name='notification.test', description='A notification target test was sent.', message='Notification test'
+    NOTIFICATION_TEST_SENT: EventDefinition = EventDefinition(
+        name='notification.test_sent',
+        description='A notification target test was sent.',
+        message='Notification test sent',
     )
-    NOTIFICATION_MANUAL: EventDefinition = EventDefinition(
-        name='notification.manual', description='A manual notification was sent.', message='Notification sent'
+    NOTIFICATION_SENT: EventDefinition = EventDefinition(
+        name='notification.sent', description='A manual notification was sent.', message='Notification sent'
     )
 
 
@@ -736,10 +738,10 @@ EVENT_DEFINITIONS_BY_NAME = {definition.name: definition for definition in EVENT
 EVENT_CATALOG = tuple(definition.name for definition in EVENT_DEFINITIONS)
 EVENT_CATALOG_SET = set(EVENT_CATALOG)
 NOTIFICATION_EVENTS = (
-    EVENTS.CHAT_FINISHED.name,
-    EVENTS.CHAT_FAILED.name,
-    EVENTS.CHANNEL_MESSAGE.name,
-    EVENTS.CALENDAR_ALERT.name,
+    EVENTS.CHAT_RESPONSE_COMPLETED.name,
+    EVENTS.CHAT_RESPONSE_FAILED.name,
+    EVENTS.CHANNEL_MESSAGE_POSTED.name,
+    EVENTS.CALENDAR_ALERT_TRIGGERED.name,
     EVENTS.AUTOMATION_RUN_FAILED.name,
 )
 
@@ -1166,10 +1168,10 @@ class SocketSessionEventSink:
             EVENTS.FOLDER_UPDATED.name,
             EVENTS.FOLDER_PARENT_UPDATED.name,
             EVENTS.FOLDER_DELETED.name,
-            EVENTS.CHAT_DELETED_ALL.name,
+            EVENTS.CHAT_ALL_DELETED.name,
         }:
             await refresh_chat_access()
-            if event.event != EVENTS.CHAT_DELETED_ALL.name:
+            if event.event != EVENTS.CHAT_ALL_DELETED.name:
                 await refresh_note_access()
         elif event.event == EVENTS.NOTE_FOLDER_UPDATED.name:
             await refresh_note_access((event.subject or {}).get('id'))

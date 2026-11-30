@@ -2,6 +2,7 @@ import os
 import time
 import uuid
 from collections import Counter
+from collections.abc import Mapping
 from contextlib import nullcontext
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -269,7 +270,7 @@ class ChatMessageTable:
             value = next((data[key] for key in keys if data.get(key)), None)
             return value if isinstance(value, str) else None
 
-        message = ChatMessage(
+        columns = dict(
             id=composite_id,
             chat_id=chat_id,
             user_id=user_id,
@@ -290,7 +291,8 @@ class ChatMessageTable:
             created_at=(recorded_timestamp(data.get('timestamp')) or 0) if 'timestamp' in data else now,
             updated_at=now,
         )
-        from_columns = ChatMessageTable._message_to_dict(message)
+        message = ChatMessage(**columns)
+        from_columns = ChatMessageTable._message_to_dict(columns)
         message.data = {
             key: value
             for key, value in data.items()
@@ -299,14 +301,14 @@ class ChatMessageTable:
         return message
 
     @classmethod
-    def _message_to_dict(cls, message: ChatMessage | Row) -> dict:
-        """Convert a row to the chat.history.messages shape, keeping only the fields it has set."""
+    def _message_to_dict(cls, message: Mapping[str, Any]) -> dict:
+        """Convert a row's columns to the chat.history.messages shape, keeping only the fields it has set."""
         message_dict = {
-            'id': message.id.removeprefix(f'{message.chat_id}-'),
+            'id': message['id'].removeprefix(f'{message["chat_id"]}-'),
             **{
-                cls.DB_TO_JSON_KEY_MAP.get(column.key, column.key): getattr(message, column.key)
+                cls.DB_TO_JSON_KEY_MAP.get(column.key, column.key): message[column.key]
                 for column in ChatMessage.__table__.columns
-                if column.key not in cls.EXCLUDED_COLUMNS and getattr(message, column.key) is not None
+                if column.key not in cls.EXCLUDED_COLUMNS and message[column.key] is not None
             },
         }
         if message_dict.get('role') == '':
@@ -425,9 +427,10 @@ class ChatMessageTable:
         child_ids = message.get('childrenIds')
         return [child_id for child_id in child_ids if isinstance(child_id, str)] if isinstance(child_ids, list) else []
 
-    def to_message(self, row: ChatMessage | Row) -> dict:
+    def to_message(self, row: Row) -> dict:
         """The message dict a row was saved from, in the shape of chat.history.messages."""
-        return {**self._message_to_dict(row), **(row.data or {})}
+        # Read by key: attribute reads on a Row are several times slower, which long chats feel.
+        return {**self._message_to_dict(row._mapping), **(row.data or {})}
 
     async def get_messages_map_by_chat_id(self, chat_id: str, db: Optional[AsyncSession] = None) -> Optional[dict]:
         """Build a {message_id: message_dict} map from chat_message rows.

@@ -629,7 +629,7 @@ async def delete_all_files(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=ERROR_MESSAGES.DEFAULT('Error deleting files'),
             )
-        await publish_event(request, EVENTS.FILE_DELETED_ALL, actor=user, subject_type='file')
+        await publish_event(request, EVENTS.FILE_ALL_DELETED, actor=user, subject_type='file')
         return {'message': 'All files deleted successfully'}
     else:
         raise HTTPException(
