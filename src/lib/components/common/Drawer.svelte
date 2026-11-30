@@ -6,6 +6,13 @@
 	import { settings } from '$lib/stores';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 
+	const SWIPE_SLOP = 8;
+	const AXIS_RATIO = 1.2;
+	const FLICK_VELOCITY = 0.55;
+	const SETTLE_MS = 210;
+	// Matches the touch delay of long-press drags such as note page reordering.
+	const LONG_PRESS_MS = 200;
+
 	export let show = false;
 	export let className = '';
 	export let zIndexClass = 'z-999';
@@ -20,6 +27,129 @@
 	let modalElement = null;
 	let mounted = false;
 	let focusTrap: FocusTrap.FocusTrap | null = null;
+
+	let panelElement: HTMLElement;
+	let active = false;
+	let locked = false;
+	let startX = 0;
+	let startY = 0;
+	let startTime = 0;
+	let lastY = 0;
+	let lastTime = 0;
+	let velocity = 0;
+	let swipeOffset = 0;
+
+	$: swipeStyle = swipeSide
+		? ''
+		: `${swipeOffset > 0 ? `transform: translateY(${swipeOffset}px); ` : ''}transition: ${
+				locked ? 'none' : `transform ${SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+			};`;
+
+	const shouldSkipSwipe = (target: EventTarget | null) =>
+		!(target instanceof Element) ||
+		!!target.closest(
+			'input, textarea, select, [role="menu"], [role="listbox"], [role="slider"], [contenteditable="true"], [data-swipe-no-gesture], .svelte-flow, .cm-editor'
+		);
+
+	const hasTextSelection = () => {
+		const selection = window.getSelection();
+		return !!selection && !selection.isCollapsed;
+	};
+
+	const canScrollUp = (target: Element) => {
+		let element: Element | null = target;
+		while (element && panelElement.contains(element)) {
+			const style = window.getComputedStyle(element);
+			if (/(auto|scroll|overlay)/.test(style.overflowY) && element.scrollTop > 0) return true;
+			element = element.parentElement;
+		}
+		return false;
+	};
+
+	const cancelSwipe = () => {
+		active = false;
+		locked = false;
+		swipeOffset = 0;
+	};
+
+	const handleTouchStart = (e: TouchEvent) => {
+		if (
+			swipeSide ||
+			e.touches.length !== 1 ||
+			shouldSkipSwipe(e.target) ||
+			canScrollUp(e.target as Element)
+		) {
+			return;
+		}
+
+		active = true;
+		locked = false;
+		startX = e.touches[0].clientX;
+		startY = e.touches[0].clientY;
+		startTime = e.timeStamp;
+		lastY = startY;
+		lastTime = e.timeStamp;
+		velocity = 0;
+	};
+
+	const handleTouchMove = (e: TouchEvent) => {
+		if (!active) {
+			return;
+		}
+		if (e.touches.length !== 1) {
+			cancelSwipe();
+			return;
+		}
+
+		const touch = e.touches[0];
+		const dx = touch.clientX - startX;
+		const dy = touch.clientY - startY;
+
+		if (!locked) {
+			if (hasTextSelection() || e.timeStamp - startTime > LONG_PRESS_MS) {
+				cancelSwipe();
+				return;
+			}
+
+			if (Math.abs(dx) < SWIPE_SLOP && Math.abs(dy) < SWIPE_SLOP) {
+				return;
+			}
+
+			if (dy < Math.abs(dx) * AXIS_RATIO) {
+				cancelSwipe();
+				return;
+			}
+
+			locked = true;
+		}
+
+		e.preventDefault();
+
+		const elapsed = Math.max(1, e.timeStamp - lastTime);
+		velocity = (touch.clientY - lastY) / elapsed;
+		lastY = touch.clientY;
+		lastTime = e.timeStamp;
+
+		swipeOffset = Math.max(0, dy);
+	};
+
+	const handleTouchEnd = () => {
+		if (!locked) {
+			active = false;
+			return;
+		}
+
+		let shouldClose = swipeOffset > panelElement.offsetHeight * 0.35;
+
+		if (velocity > FLICK_VELOCITY) {
+			shouldClose = true;
+		} else if (velocity < -FLICK_VELOCITY) {
+			shouldClose = false;
+		}
+
+		cancelSwipe();
+		if (shouldClose) requestClose();
+	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.isComposing || event.keyCode === 229) return;
@@ -140,13 +270,18 @@
 			<div class="absolute inset-0 bg-base-1000" style={backdropStyle}></div>
 		{/if}
 		<div
+			bind:this={panelElement}
 			class="{swipeSide
 				? 'relative'
 				: ''} mt-auto w-full bg-base-50 dark:bg-base-900 dark:text-base-100 {className} scrollbar-hidden max-h-[100dvh] overflow-y-auto"
-			style={panelStyle}
+			style="{panelStyle}{swipeStyle}"
 			on:mousedown={(e) => {
 				e.stopPropagation();
 			}}
+			on:touchstart={handleTouchStart}
+			on:touchmove|nonpassive={handleTouchMove}
+			on:touchend={handleTouchEnd}
+			on:touchcancel={cancelSwipe}
 		>
 			<slot />
 		</div>
