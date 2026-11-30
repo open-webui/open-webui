@@ -224,6 +224,8 @@
 				(selected) => new Set([...selected].filter((id) => !succeeded.has(id)))
 			);
 			if (succeeded.size > 0) {
+				// $i18n.t('{{count}} chats archived.', { count })
+				// $i18n.t('{{count}} chats deleted.', { count })
 				toast.success(
 					$i18n.t(action === 'archive' ? '{{count}} chats archived.' : '{{count}} chats deleted.', {
 						count: succeeded.size

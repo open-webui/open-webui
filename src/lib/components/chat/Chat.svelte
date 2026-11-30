@@ -4495,7 +4495,7 @@
 			);
 			toast.message(
 				currentModels.length
-					? `Current model: ${currentModels.join(', ')}`
+					? $i18n.t('Current model: {{models}}', { models: currentModels.join(', ') })
 					: $i18n.t('Model not selected')
 			);
 			messageInput?.setText('');
@@ -4506,7 +4506,7 @@
 
 		const model = ($models ?? []).find((model) => model.id === modelId);
 		if (!model) {
-			toast.error(`Model not found: ${modelId}`);
+			toast.error($i18n.t('Model not found: {{modelId}}', { modelId }));
 			messageInput?.setText('');
 			prompt = '';
 			messageInput?.focus({ preventScroll: true });
@@ -4517,7 +4517,7 @@
 		selectedModels = [model.id];
 		saveControls(selectedModels);
 		saveSessionSelectedModels();
-		toast.success(`Model switched to: ${model.id}`);
+		toast.success($i18n.t('Model switched to: {{modelId}}', { modelId: model.id }));
 		messageInput?.setText('');
 		prompt = '';
 		messageInput?.focus({ preventScroll: true });
