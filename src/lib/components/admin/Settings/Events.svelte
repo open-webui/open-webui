@@ -449,7 +449,7 @@
 								bind:value={form.url}
 							/>
 							<Tooltip content={form.enabled ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
-								<Switch bind:state={form.enabled} />
+								<Switch bind:state={form.enabled} ariaLabel={$i18n.t('Enabled')} />
 							</Tooltip>
 						</div>
 					</div>
