@@ -1565,6 +1565,7 @@
 					(m) => m.replace(/ /g, '\u00a0')
 				)
 			)
+			.replace(/^ {2}$/gm, '')
 			.replace(/\u00a0/g, ' ');
 
 		if (value === '') {
