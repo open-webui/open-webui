@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import json
 import logging
+import time
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -94,6 +95,16 @@ async def check_automation_triggers(form_data: AutomationForm, user, db, is_crea
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     for i, rrule in enumerate(schedules or [None]):
         await check_automation_limits(None, user, rrule, db, is_create=is_create and i == 0)
+
+
+def check_automation_expiry(expires_at: Optional[int], next_run_at: Optional[int]):
+    """An expiry must be ahead, and not before the first scheduled run."""
+    if expires_at is None:
+        return
+    if expires_at <= time.time_ns():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='The expiry time is in the past.')
+    if next_run_at and next_run_at > expires_at:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='The automation expires before it first runs.')
 
 
 def check_automation_access(automation, user):
@@ -346,6 +357,7 @@ async def create_new_automation(
 
     tz = user.timezone
     next_run_at = await schedule_next_run(form_data.data.model_dump(), tz=tz)
+    check_automation_expiry(form_data.expires_at, next_run_at)
     automation = await Automations.insert(user.id, form_data, next_run_at, db=db)
     response = await enrich_automation(automation, db, viewer=user)
     await publish_event(
@@ -413,6 +425,7 @@ async def update_automation_by_id(
             ),
             meta=automation.meta,
             is_active=form_data.is_active,
+            expires_at=automation.expires_at,
         )
         owner_tz = await get_owner_timezone(automation, user)
         for schedule in schedules:
@@ -423,6 +436,9 @@ async def update_automation_by_id(
             await check_automation_limits(None, user, schedule.rrule, db)
 
     next_run_at = await schedule_next_run(form_data.data.model_dump(), tz=await get_owner_timezone(automation, user))
+    # An unchanged expiry, even a passed one, doesn't block other edits.
+    if form_data.expires_at != automation.expires_at:
+        check_automation_expiry(form_data.expires_at, next_run_at)
     updated = await Automations.update_by_id(id, form_data, next_run_at, db=db)
     response = await enrich_automation(updated, db, viewer=user)
     await publish_event(
@@ -571,6 +587,8 @@ async def trigger_automation_webhook(request: Request, id: str, token: str):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     if not automation.is_active:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Automation is paused')
+    if automation.expires_at and time.time_ns() > automation.expires_at:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Automation has expired')
     if await hook_limiter.is_limited(getattr(request.app.state, 'redis', None), f'automation-hook:{id}'):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS)
 

@@ -307,11 +307,12 @@
 				>
 			</div>
 			{#if action_type === 'code'}
-				<div class="min-h-[min(28rem,55vh)]">
+				<div class="h-[min(28rem,55vh)]">
 					<CodeEditor
 						value={code}
 						lang="python"
 						ariaLabel={$i18n.t('Code Editor')}
+						className="text-xs"
 						onChange={(value) => {
 							code = value;
 						}}

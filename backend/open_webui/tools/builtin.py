@@ -4490,6 +4490,7 @@ async def create_automation(
     action: AutomationActionForm,
     triggers: Optional[list[AutomationSchedule]] = None,
     folder_id: Optional[str] = None,
+    expires_at: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
     __metadata__: dict = None,
@@ -4512,6 +4513,7 @@ async def create_automation(
     :param action: What it does: a prompt or code
     :param triggers: When it runs
     :param folder_id: Optional owner-owned folder ID for generated chats
+    :param expires_at: When it stops for good, whatever its triggers: "8h", "in 2 hours", or an RFC 3339 time with a timezone (optional)
     :return: JSON with the created automation, its next runs, and for code its preview result
     """
     if __request__ is None:
@@ -4523,7 +4525,8 @@ async def create_automation(
     try:
         from open_webui.models.automations import AutomationData, AutomationForm, Automations
         from open_webui.models.users import Users
-        from open_webui.routers.automations import check_automation_limits
+        from open_webui.routers.automations import check_automation_expiry, check_automation_limits
+        from open_webui.utils.timers import parse_timer_at
         from open_webui.utils.automations import (
             execute_automation_code,
             schedule_next_run,
@@ -4559,11 +4562,24 @@ async def create_automation(
 
         action = await _automation_action(action, metadata, user_id, [])
 
+        try:
+            expires = parse_timer_at(expires_at) if expires_at else None
+        except ValueError as e:
+            return JSONCodec.dumps({'error': f'Invalid expires_at: {e}'})
         form = AutomationForm(
-            name=name, folder_id=folder_id, data=AutomationData(triggers=triggers, action=action), is_active=True
+            name=name,
+            folder_id=folder_id,
+            data=AutomationData(triggers=triggers, action=action),
+            is_active=True,
+            expires_at=expires,
         )
         tz = user.timezone
-        automation = await Automations.insert(user_id, form, await schedule_next_run(form.data.model_dump(), tz=tz))
+        next_run = await schedule_next_run(form.data.model_dump(), tz=tz)
+        try:
+            check_automation_expiry(expires, next_run)
+        except HTTPException as e:
+            return JSONCodec.dumps({'error': e.detail})
+        automation = await Automations.insert(user_id, form, next_run)
 
         preview = None
         if action['type'] == 'code':
@@ -4600,6 +4616,7 @@ async def update_automation(
     triggers: Optional[list[AutomationSchedule]] = None,
     folder_id: Optional[str] = '',
     next_run_at: Optional[str] = None,
+    expires_at: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
     __metadata__: dict = None,
@@ -4614,6 +4631,7 @@ async def update_automation(
     :param triggers: New schedules (optional); a webhook set in the editor is kept. Pass [] to remove the schedules.
     :param folder_id: New owner-owned folder ID (optional); omit or pass blank to keep unchanged, pass null to clear
     :param next_run_at: When it runs next, once, instead of at its next scheduled time: "20m", "in 2 hours", or an RFC 3339 time with a timezone (optional)
+    :param expires_at: When it stops for good, in the same forms (optional); pass an empty string to remove the expiry
     :return: JSON with the updated automation details
     """
     if __request__ is None:
@@ -4625,7 +4643,8 @@ async def update_automation(
     try:
         from open_webui.models.automations import AutomationData, AutomationForm, Automations
         from open_webui.models.users import Users
-        from open_webui.routers.automations import check_automation_limits
+        from open_webui.routers.automations import check_automation_expiry, check_automation_limits
+        from open_webui.utils.timers import parse_timer_at
         from open_webui.utils.automations import (
             schedule_next_run,
             schedule_next_run_at,
@@ -4692,14 +4711,25 @@ async def update_automation(
             if action.type == 'code' and 'args' not in action.model_fields_set:
                 new_action['args'] = old.get('args')
 
+        try:
+            expires = automation.expires_at if expires_at is None else parse_timer_at(expires_at) if expires_at else None
+        except ValueError as e:
+            return JSONCodec.dumps({'error': f'Invalid expires_at: {e}'})
         tz = user.timezone
         form = AutomationForm(
             name=name if name is not None else automation.name,
             folder_id=new_folder_id,
             data=AutomationData(triggers=new_triggers, action=new_action),
             is_active=automation.is_active,
+            expires_at=expires,
         )
-        updated = await Automations.update_by_id(automation_id, form, await schedule_next_run(form.data.model_dump(), tz=tz))
+        next_run = await schedule_next_run(form.data.model_dump(), tz=tz)
+        if expires != automation.expires_at:
+            try:
+                check_automation_expiry(expires, next_run)
+            except HTTPException as e:
+                return JSONCodec.dumps({'error': e.detail})
+        updated = await Automations.update_by_id(automation_id, form, next_run)
         if next_run_at:
             try:
                 await Automations.update_state_by_id(
@@ -4719,6 +4749,7 @@ async def update_automation(
                 'action': {k: v for k, v in updated.data['action'].items() if k != 'tools'},
                 'is_active': updated.is_active,
                 'next_run_at': updated.next_run_at,
+                'expires_at': updated.expires_at,
                 'next_runs': await schedule_next_runs(updated.data, tz=tz),
             },
             ensure_ascii=False,

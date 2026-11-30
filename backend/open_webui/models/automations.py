@@ -32,6 +32,7 @@ class Automation(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     last_run_at = Column(BigInteger, nullable=True)
     next_run_at = Column(BigInteger, nullable=True)
+    expires_at = Column(BigInteger, nullable=True)  # never runs after this
 
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
@@ -188,6 +189,7 @@ class AutomationModel(BaseModel):
     is_active: bool
     last_run_at: Optional[int] = None
     next_run_at: Optional[int] = None
+    expires_at: Optional[int] = None
     state: Optional[Any] = None
 
     created_at: int
@@ -212,6 +214,7 @@ class AutomationForm(BaseModel):
     data: AutomationData
     meta: Optional[dict] = None
     is_active: Optional[bool] = True
+    expires_at: Optional[int] = None
 
 
 class AutomationResponse(AutomationModel):
@@ -252,6 +255,7 @@ class AutomationTable:
                 meta=form.meta,
                 is_active=form.is_active,
                 next_run_at=next_run_at,
+                expires_at=form.expires_at,
                 created_at=now,
                 updated_at=now,
             )
@@ -379,6 +383,7 @@ class AutomationTable:
             if form.is_active is not None:
                 row.is_active = form.is_active
             row.next_run_at = next_run_at
+            row.expires_at = form.expires_at
             row.updated_at = int(time.time_ns())
             await db.commit()
             return AutomationModel.model_validate(row)
@@ -409,7 +414,8 @@ class AutomationTable:
                 row.is_active = False
                 row.next_run_at = None
             elif next_run_at is not None:
-                row.next_run_at = next_run_at
+                # A run asked for after the automation expires never happens.
+                row.next_run_at = None if row.expires_at and next_run_at > row.expires_at else next_run_at
             await db.commit()
 
     async def regenerate_webhook_token(self, id: str, db: Optional[AsyncSession] = None) -> Optional[AutomationModel]:
@@ -522,13 +528,18 @@ class AutomationTable:
 
             claimed = []
             for row in rows:
+                # Past its expiry it turns off instead, like a pause, even for a slot that came due before.
+                if row.expires_at and now_ns > row.expires_at:
+                    row.is_active = False
+                    row.next_run_at = None
+                    continue
                 try:
                     next_run_at = await schedule_next_run(row.data, tz=timezone_by_user_id.get(row.user_id))
                 except RecurrenceEvaluationTimeout:
                     log.warning('Skipping automation %s: recurrence evaluation timed out', row.id)
                     continue
                 row.last_run_at = now_ns
-                row.next_run_at = next_run_at
+                row.next_run_at = None if row.expires_at and next_run_at and next_run_at > row.expires_at else next_run_at
                 claimed.append(row)
 
             await db.commit()

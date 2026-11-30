@@ -155,6 +155,8 @@
 	let savedRrules: string[] = [];
 	let webhookEnabled = false;
 	let webhookAllowGet = false;
+	// A local date and time, as the datetime input holds it; empty means it never expires.
+	let expiresAt = '';
 	$: allowWebhook = !!$config?.features?.enable_automation_webhooks;
 	$: hookUrl = getAutomationHookUrl(automation);
 	let saving = false;
@@ -177,6 +179,9 @@
 		webhookAllowGet = source.data.triggers.some(
 			(trigger) => trigger.type === 'webhook' && !!trigger.allow_get
 		);
+		expiresAt = source.expires_at
+			? dayjs(source.expires_at / 1_000_000).format('YYYY-MM-DDTHH:mm')
+			: '';
 		const rrules = source.data.triggers.flatMap((trigger) =>
 			trigger.type === 'schedule' ? [trigger.rrule] : []
 		);
@@ -211,7 +216,11 @@
 				webhookAllowGet !==
 					automation.data.triggers.some(
 						(trigger) => trigger.type === 'webhook' && !!trigger.allow_get
-					)));
+					)) ||
+			expiresAt !==
+				(automation.expires_at
+					? dayjs(automation.expires_at / 1_000_000).format('YYYY-MM-DDTHH:mm')
+					: ''));
 
 	// Agent models depend on the chosen machine, as in the automation modal.
 	let modelRequest = 0;
@@ -287,7 +296,8 @@
 					}
 				},
 				meta: automation.meta ?? undefined,
-				is_active
+				is_active,
+				expires_at: expiresAt ? dayjs(expiresAt).valueOf() * 1_000_000 : null
 			};
 			await updateAutomationById(localStorage.token, automation.id, form);
 			await editSavedHandler();
@@ -531,6 +541,8 @@
 	let runsSearchTimer: ReturnType<typeof setTimeout>;
 	const searchRuns = () => {
 		clearTimeout(runsSearchTimer);
+		runs = [];
+		runsLoading = true;
 		runsSearchTimer = setTimeout(() => loadRuns(), 300);
 	};
 	const menuLabel = 'px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500';
@@ -720,6 +732,104 @@
 			{#if selectedTab === 'overview'}
 				<div class="mx-1 py-1">
 					<div class="mb-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+						{$i18n.t('Triggers')}
+					</div>
+					<div class="-mx-2">
+						{#each scheduleRows as row, i (row)}
+							<div class={rowClass}>
+								<span class={labelClass}
+									>{#if i === 0}<Calendar className="size-3 shrink-0" />{$i18n.t(
+											'Schedule'
+										)}{/if}</span
+								>
+								<div class="min-w-0 flex-1" inert={!canManage || undefined}>
+									<ScheduleDropdown
+										bind:this={row.dropdown}
+										plain
+										side="bottom"
+										align="start"
+										onChange={() => scheduleTick++}
+									/>
+								</div>
+								{#if canManage && scheduleRows.length > 1}
+									<Tooltip content={$i18n.t('Remove schedule')}>
+										<button
+											type="button"
+											class="flex size-5 shrink-0 items-center justify-center rounded text-base-500 transition-colors duration-100 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
+											aria-label={$i18n.t('Remove schedule')}
+											on:click={() => {
+												scheduleRows = scheduleRows.filter((other) => other !== row);
+												scheduleTick++;
+											}}
+										>
+											<XMark className="size-3" />
+										</button>
+									</Tooltip>
+								{/if}
+								{#if canManage && i === scheduleRows.length - 1}
+									<Tooltip content={$i18n.t('Add schedule')}>
+										<button
+											type="button"
+											class="flex size-5 shrink-0 items-center justify-center rounded text-base-500 transition-colors duration-100 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
+											aria-label={$i18n.t('Add schedule')}
+											on:click={async () => {
+												scheduleRows = [...scheduleRows, {}];
+												await tick();
+												scheduleTick++;
+											}}
+										>
+											<Plus className="size-3" strokeWidth="2" />
+										</button>
+									</Tooltip>
+								{/if}
+							</div>
+						{/each}
+
+						{#if allowWebhook || automation.data.triggers.some((trigger) => trigger.type === 'webhook')}
+							<div class={rowClass}>
+								<span class={labelClass}
+									><LinkIcon className="size-3 shrink-0" />{$i18n.t('Webhook')}</span
+								>
+								<div class="min-w-0 flex-1" inert={!canEdit || undefined}>
+									<WebhookDropdown
+										bind:enabled={webhookEnabled}
+										bind:allowGet={webhookAllowGet}
+										url={webhookEnabled ? hookUrl : ''}
+										onRegenerate={regenerateHookUrlHandler}
+										plain
+										side="bottom"
+										align="start"
+									/>
+								</div>
+							</div>
+						{/if}
+
+						<div class={rowClass}>
+							<span class={labelClass}
+								><Calendar className="size-3 shrink-0" />{$i18n.t('Expires')}</span
+							>
+							<div class="flex min-w-0 flex-1 items-center gap-1" inert={!canEdit || undefined}>
+								<input
+									type="datetime-local"
+									class="min-w-0 flex-1 bg-transparent text-xs text-base-700 outline-hidden dark:text-base-300 dark:[color-scheme:dark]"
+									aria-label={$i18n.t('Expires')}
+									bind:value={expiresAt}
+								/>
+								{#if expiresAt}
+									<button
+										type="button"
+										class="flex size-4 shrink-0 items-center justify-center rounded-full text-base-400 hover:text-base-700 dark:hover:text-base-200"
+										aria-label={$i18n.t('Clear')}
+										on:click={() => (expiresAt = '')}
+									>
+										<XMark className="size-3" strokeWidth="2" />
+									</button>
+								{/if}
+							</div>
+						</div>
+					</div>
+
+					<div class="mt-6 mb-1 text-[0.6875rem] text-base-400 dark:text-base-500">
 						{$i18n.t('Action')}
 					</div>
 					<div class="-mx-2">
@@ -852,80 +962,6 @@
 							>
 						{/if}
 					{/if}
-
-					<div class="mt-6 mb-1 text-[0.6875rem] text-base-400 dark:text-base-500">
-						{$i18n.t('Triggers')}
-					</div>
-					<div class="-mx-2">
-						{#each scheduleRows as row, i (row)}
-							<div class={rowClass}>
-								<span class={labelClass}
-									>{#if i === 0}<Calendar className="size-3 shrink-0" />{$i18n.t(
-											'Schedule'
-										)}{/if}</span
-								>
-								<div class="min-w-0 flex-1" inert={!canManage || undefined}>
-									<ScheduleDropdown
-										bind:this={row.dropdown}
-										plain
-										side="bottom"
-										align="start"
-										onChange={() => scheduleTick++}
-									/>
-								</div>
-								{#if canManage && scheduleRows.length > 1}
-									<Tooltip content={$i18n.t('Remove schedule')}>
-										<button
-											type="button"
-											class="flex size-5 shrink-0 items-center justify-center rounded text-base-500 transition-colors duration-100 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
-											aria-label={$i18n.t('Remove schedule')}
-											on:click={() => {
-												scheduleRows = scheduleRows.filter((other) => other !== row);
-												scheduleTick++;
-											}}
-										>
-											<XMark className="size-3" />
-										</button>
-									</Tooltip>
-								{/if}
-								{#if canManage && i === scheduleRows.length - 1}
-									<Tooltip content={$i18n.t('Add schedule')}>
-										<button
-											type="button"
-											class="flex size-5 shrink-0 items-center justify-center rounded text-base-500 transition-colors duration-100 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
-											aria-label={$i18n.t('Add schedule')}
-											on:click={async () => {
-												scheduleRows = [...scheduleRows, {}];
-												await tick();
-												scheduleTick++;
-											}}
-										>
-											<Plus className="size-3" strokeWidth="2" />
-										</button>
-									</Tooltip>
-								{/if}
-							</div>
-						{/each}
-
-						{#if allowWebhook || automation.data.triggers.some((trigger) => trigger.type === 'webhook')}
-							<div class={rowClass}>
-								<span class={labelClass}
-									><LinkIcon className="size-3 shrink-0" />{$i18n.t('Webhook')}</span
-								>
-								<div class="min-w-0 flex-1" inert={!canEdit || undefined}>
-									<WebhookDropdown
-										bind:enabled={webhookEnabled}
-										bind:allowGet={webhookAllowGet}
-										url={webhookEnabled ? hookUrl : ''}
-										onRegenerate={regenerateHookUrlHandler}
-										plain
-										side="bottom"
-										align="start"
-									/>
-								</div>
-							</div>
-						{/if}
-					</div>
 
 					<div class="mt-6 mb-1 text-[0.6875rem] text-base-400 dark:text-base-500">
 						{$i18n.t('Properties')}
@@ -1180,6 +1216,7 @@
 									aria-checked={runsStatus === value}
 									on:click={() => {
 										runsStatus = value;
+										runs = [];
 										void loadRuns();
 									}}
 								>
@@ -1226,6 +1263,10 @@
 					{/if}
 					{#if runsLoading && visibleRuns.length === 0}
 						<div class="flex px-2 py-3"><Spinner className="size-3.5" /></div>
+					{:else if visibleRuns.length === 0 && (runsQuery || runsStatus)}
+						<div class="flex h-7 items-center px-2 text-xs text-base-500 dark:text-base-400">
+							{$i18n.t('No results found')}
+						</div>
 					{/if}
 					{#each visibleRuns as run (run.id)}
 						<button
