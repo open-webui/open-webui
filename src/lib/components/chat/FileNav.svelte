@@ -1623,7 +1623,7 @@
 		if (!machine || downloading) return;
 
 		downloading = true;
-		const toastId = toast.loading($i18n.t('Preparing download...'));
+		const toastId = toast.loading($i18n.t('Preparing download...'), { duration: Infinity });
 		try {
 			// Directories end with '/', downloaded as a ZIP archive
 			const isDir = path.endsWith('/');
@@ -2185,7 +2185,7 @@
 		}
 
 		downloading = true;
-		const toastId = toast.loading($i18n.t('Preparing download...'));
+		const toastId = toast.loading($i18n.t('Preparing download...'), { duration: Infinity });
 		try {
 			// Archive everything into a single ZIP
 			const result = await archiveFromMachine(machine, paths);
