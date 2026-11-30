@@ -242,6 +242,9 @@
 												class="w-full text-sm bg-transparent disabled:text-base-500 dark:disabled:text-base-500 outline-hidden"
 												type="text"
 												inputmode="email"
+												autocapitalize="off"
+												autocorrect="off"
+												spellcheck="false"
 												bind:value={_user.email}
 												aria-label={$i18n.t('Email')}
 												placeholder={$i18n.t('Enter Your Email')}
