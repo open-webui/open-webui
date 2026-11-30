@@ -22,6 +22,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n: any = getContext('i18n');
@@ -54,6 +55,9 @@
 	$: oauthEditable = oauthConfig?.ENABLE_OAUTH_PERSISTENT_CONFIG ?? true;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = { ...adminConfig, ENABLE_LDAP, ...LDAP_SERVER, ...oauthConfig };
 	$: settingLabels = {
 		DEFAULT_USER_ROLE: $i18n.t('settings.admin.authentication.defaultUserRole.label'),

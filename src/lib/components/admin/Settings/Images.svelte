@@ -14,6 +14,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import ImageConnection from './Images/ImageConnection.svelte';
 	import ImageConnectionModal from './Images/ImageConnectionModal.svelte';
 	import Videos from './Videos.svelte';
@@ -39,6 +40,13 @@
 	let videos: Videos;
 	let videoConfig: any = null;
 	let videoSavedConfig: any = null;
+
+	export let dirty = false;
+	$: dirty =
+		getChangedKeys(
+			savedConfig && { ...savedConfig, ...videoSavedConfig },
+			config && { ...config, ...videoConfig }
+		).length > 0;
 
 	// Settings search reads these keys from the locale file, which i18n:parse cannot see: $i18n.t('settings.admin.images.title')
 	$: settingLabels = {

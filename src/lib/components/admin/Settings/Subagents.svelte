@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import { getContext, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -22,6 +23,9 @@
 	let systemPrompt = '';
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
 		ENABLE_SUBAGENTS: enabled,
 		SUBAGENTS_MAX_CONCURRENT: maxConcurrent,

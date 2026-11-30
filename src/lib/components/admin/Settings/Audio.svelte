@@ -28,6 +28,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -88,6 +89,9 @@
 	let STT_WHISPER_MODEL_LOADING = false;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
 		AUDIO_REALTIME_ENABLED: realtime.ENABLED,
 		AUDIO_REALTIME_PROVIDER: realtime.PROVIDER,

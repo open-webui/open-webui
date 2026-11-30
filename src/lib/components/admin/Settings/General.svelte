@@ -23,6 +23,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import I18nSettings from './I18nSettings.svelte';
 	import { loadBundledResource, updateI18n } from '$lib/i18n';
@@ -48,6 +49,9 @@
 	let bannerLocale = '';
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
 		...adminConfig,
 		DEFAULT_INTERFACE_SETTINGS: defaultInterfaceSettings,

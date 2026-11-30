@@ -13,6 +13,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 
 	const i18n: any = getContext('i18n');
 
@@ -63,6 +64,9 @@
 	let webConfig: any = null;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, webConfig).length > 0;
 	$: settingLabels = {
 		ENABLE_WEB_SEARCH: $i18n.t('settings.admin.web.webSearch.label'),
 		ENABLE_WEB_SEARCH_CONFIRMATION: $i18n.t('settings.admin.web.webSearchConfirmation.label'),

@@ -2623,3 +2623,17 @@ export function commentLink(
 		query.set('page', comment.target_id);
 	return `${path}?${query}`;
 }
+
+// numbers typed into text fields and cleared fields compare equal to what was loaded
+const serializeSetting = (value: any) =>
+	value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+
+export const getChangedKeys = (
+	saved: Record<string, any> | null,
+	current: Record<string, any> | null
+) =>
+	saved
+		? Object.keys({ ...saved, ...current }).filter(
+				(key) => serializeSetting(saved[key]) !== serializeSetting(current?.[key])
+			)
+		: [];

@@ -37,6 +37,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 
 	const i18n: any = getContext('i18n');
 
@@ -80,6 +81,9 @@
 	let RAGConfig: any = null;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: embeddingSettings = {
 		RAG_EMBEDDING_ENGINE,
 		RAG_EMBEDDING_MODEL,

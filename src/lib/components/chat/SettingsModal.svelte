@@ -6,6 +6,7 @@
 		type SettingsTab
 	} from '$lib/utils/settings-search';
 	import { browser } from '$app/environment';
+	import { beforeNavigate } from '$app/navigation';
 	import { getContext, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
@@ -385,8 +386,21 @@
 	$: filteredPersonalSettings = filteredSettings.filter((id) => !isAdminTab(id));
 	$: filteredAdminSettings = filteredSettings.filter(isAdminTab);
 
+	// bound to the open admin page; true while it has unsaved changes
+	let dirty = false;
+	$: if (!modalShow) dirty = false;
+	const canLeave = () => !dirty || window.confirm($i18n.t('Discard unsaved changes?'));
+	const close = () => {
+		if (canLeave()) modalShow = false;
+	};
+	beforeNavigate(({ cancel, willUnload }) => {
+		if (willUnload && dirty) cancel();
+	});
+
 	const selectTab = (id: string) => {
-		if (!availableSettings.some((tab) => tab.id === id)) return;
+		if (!availableSettings.some((tab) => tab.id === id) || id === selectedTab) return;
+		if (!canLeave()) return;
+		dirty = false;
 		selectedTab = id;
 	};
 
@@ -482,6 +496,7 @@
 	className="h-[calc(100dvh-1.5rem)] sm:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] flex flex-col md:flex-row bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
 	ariaLabel={$i18n.t('Settings')}
 	bind:show={modalShow}
+	onRequestClose={close}
 >
 	<nav
 		id="settings-tabs-container"
@@ -491,9 +506,7 @@
 			<button
 				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-500 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
 				type="button"
-				on:click={() => {
-					show = false;
-				}}
+				on:click={close}
 			>
 				<ChevronLeft className="size-3" strokeWidth="2" />
 				<span>{$i18n.t('Back')}</span>
@@ -847,11 +860,11 @@
 				{/await}
 			{:else if selectedTab === 'admin:general'}
 				{#await import('$lib/components/admin/Settings/General.svelte') then { default: AdminGeneral }}
-					<AdminGeneral saveHandler={adminConfigSaveHandler} />
+					<AdminGeneral bind:dirty saveHandler={adminConfigSaveHandler} />
 				{/await}
 			{:else if selectedTab === 'admin:authentication'}
 				{#await import('$lib/components/admin/Settings/Authentication.svelte') then { default: AdminAuthentication }}
-					<AdminAuthentication />
+					<AdminAuthentication bind:dirty />
 				{/await}
 			{:else if selectedTab === 'admin:connections'}
 				{#await import('$lib/components/admin/Settings/Connections.svelte') then { default: AdminConnections }}
@@ -867,7 +880,7 @@
 				{/await}
 			{:else if selectedTab === 'admin:subagents'}
 				{#await import('$lib/components/admin/Settings/Subagents.svelte') then { default: AdminSubagents }}
-					<AdminSubagents />
+					<AdminSubagents bind:dirty />
 				{/await}
 			{:else if selectedTab === 'admin:analytics'}
 				{#await import('$lib/components/admin/Analytics.svelte') then { default: AdminAnalytics }}
@@ -879,19 +892,20 @@
 				{/await}
 			{:else if selectedTab === 'admin:documents'}
 				{#await import('$lib/components/admin/Settings/Documents.svelte') then { default: AdminDocuments }}
-					<AdminDocuments on:save={adminConfigSaveHandler} />
+					<AdminDocuments bind:dirty on:save={adminConfigSaveHandler} />
 				{/await}
 			{:else if selectedTab === 'admin:web'}
 				{#await import('$lib/components/admin/Settings/WebSearch.svelte') then { default: AdminWebSearch }}
-					<AdminWebSearch saveHandler={adminConfigSaveHandler} />
+					<AdminWebSearch bind:dirty saveHandler={adminConfigSaveHandler} />
 				{/await}
 			{:else if selectedTab === 'admin:code-execution'}
 				{#await import('$lib/components/admin/Settings/CodeExecution.svelte') then { default: AdminCodeExecution }}
-					<AdminCodeExecution saveHandler={adminConfigSaveHandler} />
+					<AdminCodeExecution bind:dirty saveHandler={adminConfigSaveHandler} />
 				{/await}
 			{:else if selectedTab === 'admin:pipelines'}
 				{#await import('$lib/components/admin/Settings/Pipelines.svelte') then { default: AdminPipelines }}
 					<AdminPipelines
+						bind:dirty
 						saveHandler={() => {
 							toast.success($i18n.t('Settings saved successfully!'));
 						}}
@@ -900,6 +914,7 @@
 			{:else if selectedTab === 'admin:interface'}
 				{#await import('$lib/components/admin/Settings/Interface.svelte') then { default: AdminInterface }}
 					<AdminInterface
+						bind:dirty
 						saveHandler={() => {
 							toast.success($i18n.t('Settings saved successfully!'));
 						}}
@@ -908,6 +923,7 @@
 			{:else if selectedTab === 'admin:audio'}
 				{#await import('$lib/components/admin/Settings/Audio.svelte') then { default: AdminAudio }}
 					<AdminAudio
+						bind:dirty
 						saveHandler={() => {
 							toast.success($i18n.t('Settings saved successfully!'));
 						}}
@@ -916,6 +932,7 @@
 			{:else if selectedTab === 'admin:images'}
 				{#await import('$lib/components/admin/Settings/Images.svelte') then { default: AdminImages }}
 					<AdminImages
+						bind:dirty
 						on:save={() => {
 							toast.success($i18n.t('Settings saved successfully!'));
 						}}

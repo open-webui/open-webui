@@ -17,6 +17,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import { config as appConfig } from '$lib/stores';
 	import { setInterfaceVisibility } from '$lib/apis/configs';
 	import type { Visibility } from '$lib/utils/ui-visibility';
@@ -103,6 +104,9 @@
 	let visibility: Visibility = { ...($appConfig?.ui?.visibility ?? {}) };
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
 		...Object.fromEntries(
 			(Object.keys(CONTROL_LABELS) as ControlId[]).map((id) => [id, visibility[id] !== false])

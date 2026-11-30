@@ -22,6 +22,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n: Writable<i18nType> = getContext('i18n');
@@ -43,6 +44,9 @@
 	let selectedPipelineIdx = 0;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, valves).length > 0;
 	$: settingLabels = Object.fromEntries(
 		Object.entries(valves_spec?.properties ?? {}).map(([property, spec]: [string, any]) => [
 			property,
