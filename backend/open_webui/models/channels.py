@@ -671,6 +671,9 @@ class ChannelTable:
             membership = await db.scalar(select(ChannelMember).filter_by(channel_id=channel_id, user_id=user_id))
             now = time.time_ns()
             if membership is None:
+                channel = await db.scalar(select(Channel).filter_by(id=channel_id))
+                if channel.type in ['group', 'dm']:
+                    return False
                 # Accessible legacy channels may not have a membership yet. Muting is not reading.
                 membership = ChannelMember(
                     id=str(uuid.uuid4()),
