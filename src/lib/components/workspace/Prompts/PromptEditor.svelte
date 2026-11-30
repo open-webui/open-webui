@@ -335,6 +335,7 @@
 		if (debounceTimer) clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
 			metadataSave = metadataSave.then(async () => {
+				if (!name.trim()) return;
 				if (!validateCommandString(command)) {
 					toast.error(
 						$i18n.t('Only alphanumeric characters and hyphens are allowed in the command string.')
