@@ -231,6 +231,7 @@
 	};
 
 	const keydownHandler = (e) => {
+		if (e.isComposing || e.keyCode === 229) return;
 		if (e.key === 'Escape') {
 			closeFloatingButtons();
 		}

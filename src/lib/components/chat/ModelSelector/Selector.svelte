@@ -194,6 +194,7 @@
 	};
 
 	const handleKeydown = (e: KeyboardEvent) => {
+		if (e.isComposing || e.keyCode === 229) return;
 		if (show && e.key === 'Escape') {
 			if ((e.target as HTMLElement).closest?.('.model-selector-child-menu')) return;
 			e.preventDefault();
@@ -954,6 +955,7 @@
 									? `model-option-${selectedModelIdx}`
 									: undefined}
 								on:keydown={(e) => {
+									if (e.isComposing || e.keyCode === 229) return;
 									if (e.code === 'Enter') {
 										if (selectedModelIdx >= filteredItems.length) {
 											const target = downloadTargets[selectedModelIdx - filteredItems.length];

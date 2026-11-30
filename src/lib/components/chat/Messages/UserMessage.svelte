@@ -325,6 +325,7 @@
 								if (editScrollContainer) editScrollContainer.scrollTop = savedInnerScroll;
 							}}
 							on:keydown={(e) => {
+								if (e.isComposing || e.keyCode === 229) return;
 								if (e.key === 'Escape') {
 									cancelEditMessage();
 								}

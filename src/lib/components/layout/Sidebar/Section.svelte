@@ -170,6 +170,7 @@
 									class="flex-1 h-full min-w-0 bg-transparent text-xs text-base-500 dark:text-base-400 outline-hidden"
 									on:blur={saveRename}
 									on:keydown={(e) => {
+										if (e.isComposing || e.keyCode === 229) return;
 										if (e.key === 'Enter') e.currentTarget.blur();
 										if (e.key === 'Escape') {
 											nameDraft = name;

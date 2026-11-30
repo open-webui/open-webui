@@ -480,6 +480,7 @@
 						bind:value={query}
 						on:input={handleSearchInput}
 						on:keydown={(event) => {
+							if (event.isComposing || event.keyCode === 229) return;
 							if (event.key === 'Escape' && query) {
 								query = '';
 								handleSearchInput();

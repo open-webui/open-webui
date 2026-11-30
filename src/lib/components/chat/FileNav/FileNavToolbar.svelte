@@ -171,8 +171,9 @@
 			class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden dark:text-base-200"
 			aria-label={$i18n.t('Path')}
 			on:keydown={(e) => {
+				if (e.isComposing || e.keyCode === 229) return;
 				if (selectedFile && e.key !== 'Escape') return;
-				if (e.key === 'Enter' && !e.isComposing) {
+				if (e.key === 'Enter') {
 					goToPath();
 				} else if (e.key === 'Tab' && listFolders) {
 					e.preventDefault();

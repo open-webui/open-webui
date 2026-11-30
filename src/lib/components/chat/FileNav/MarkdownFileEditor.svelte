@@ -198,6 +198,7 @@
 						render();
 					};
 					input.onkeydown = (event) => {
+						if (event.isComposing || event.keyCode === 229) return;
 						if (inline && event.key === 'Enter' && !event.shiftKey) {
 							event.preventDefault();
 							input.blur();

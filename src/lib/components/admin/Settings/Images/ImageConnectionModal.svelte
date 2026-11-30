@@ -618,6 +618,7 @@
 								placeholder={$i18n.t('Add a model ID')}
 								list={availableModelIds.length ? 'image-model-id-suggestions' : undefined}
 								on:keydown={(event) => {
+									if (event.isComposing || event.keyCode === 229) return;
 									if (event.key === 'Enter') {
 										event.preventDefault();
 										addModelHandler();

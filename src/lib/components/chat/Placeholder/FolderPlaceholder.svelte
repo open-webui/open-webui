@@ -1505,6 +1505,7 @@
 								if (!search) searchOpen = false;
 							}}
 							on:keydown={(event) => {
+								if (event.isComposing || event.keyCode === 229) return;
 								if (event.key === 'Enter') apply();
 								if (event.key === 'Escape') {
 									search = '';

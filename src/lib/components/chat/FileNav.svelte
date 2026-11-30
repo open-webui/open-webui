@@ -2417,6 +2417,7 @@
 <svelte:window
 	on:keydown={(event) => {
 		if (!active) return;
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape' && fileAsk) {
 			fileAsk = null;
 		} else handleKeydown(event);
@@ -2752,6 +2753,7 @@
 					aria-label={$i18n.t('Search files and contents')}
 					bind:value={searchQuery}
 					on:keydown={(event) => {
+						if (event.isComposing || event.keyCode === 229) return;
 						if (event.key === 'Escape') {
 							event.preventDefault();
 							event.stopPropagation();
@@ -3076,6 +3078,7 @@
 										placeholder={$i18n.t('Folder name')}
 										aria-label={$i18n.t('Folder name')}
 										on:keydown={(e) => {
+											if (e.isComposing || e.keyCode === 229) return;
 											if (e.key === 'Enter') submitNewFolder();
 											if (e.key === 'Escape') {
 												creatingFolder = false;
@@ -3106,6 +3109,7 @@
 										placeholder={$i18n.t('File name')}
 										aria-label={$i18n.t('File name')}
 										on:keydown={(e) => {
+											if (e.isComposing || e.keyCode === 229) return;
 											if (e.key === 'Enter') submitNewFile();
 											if (e.key === 'Escape') {
 												creatingFile = false;

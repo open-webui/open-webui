@@ -398,6 +398,7 @@
 	};
 
 	const searchKeydown = (event: KeyboardEvent) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape' && (search || $mobile)) {
 			event.preventDefault();
 			event.stopPropagation();
