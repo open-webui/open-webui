@@ -187,7 +187,7 @@
 
 			if (!isSupportedFile) {
 				toast.error('Only txt and md files are allowed');
-				return;
+				continue;
 			}
 
 			const content = await file.text();
