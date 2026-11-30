@@ -571,6 +571,8 @@
 			sortBy = mode;
 			sortAsc = mode !== 'date' && mode !== 'created';
 		}
+		localStorage.setItem('fileNav:sortBy', sortBy);
+		localStorage.setItem('fileNav:sortAsc', String(sortAsc));
 		void refreshBrowser();
 	};
 
@@ -2238,6 +2240,8 @@
 		document.addEventListener('spreadsheetselection', captureSelection);
 		showHidden = localStorage.getItem('fileNav:showHidden') === 'true';
 		viewMode = localStorage.getItem('fileNav:viewMode') === 'grid' ? 'grid' : 'list';
+		sortBy = (localStorage.getItem('fileNav:sortBy') as SortMode) ?? 'name';
+		sortAsc = localStorage.getItem('fileNav:sortAsc') !== 'false';
 		const machine = getMachine();
 
 		let handledDisplayFile = false;
