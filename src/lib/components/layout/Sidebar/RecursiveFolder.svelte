@@ -761,6 +761,8 @@
 
 		if (res) {
 			toast.success($i18n.t('Folder created successfully'));
+			open = true;
+			isExpandedUpdateDebounceHandler();
 			dispatch('update');
 			return true;
 		}
