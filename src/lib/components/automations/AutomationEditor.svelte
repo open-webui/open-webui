@@ -1066,19 +1066,30 @@
 										<div class="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
 											{#each Object.entries(automation.state) as [key, value]}
 												<span class="text-base-400 dark:text-base-500">{key}</span>
-												<span
-													class="min-w-0 truncate font-mono text-[0.6875rem] {valueClass}"
-													title={JSON.stringify(value, null, 2)}
-													>{typeof value === 'string' ? value : JSON.stringify(value)}</span
-												>
+												{#if value !== null && typeof value === 'object'}
+													<!-- Nested objects and lists read better indented. -->
+													<pre
+														class="min-w-0 whitespace-pre-wrap break-words font-mono text-[0.6875rem] {valueClass}">{JSON.stringify(
+															value,
+															null,
+															2
+														)}</pre>
+												{:else}
+													<span
+														class="min-w-0 truncate font-mono text-[0.6875rem] {valueClass}"
+														title={JSON.stringify(value, null, 2)}
+														>{typeof value === 'string' ? value : JSON.stringify(value)}</span
+													>
+												{/if}
 											{/each}
 										</div>
 									{:else}
-										<span
-											class="min-w-0 truncate font-mono text-[0.6875rem] {valueClass}"
-											title={JSON.stringify(automation.state, null, 2)}
-											>{JSON.stringify(automation.state)}</span
-										>
+										<pre
+											class="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-[0.6875rem] {valueClass}">{JSON.stringify(
+												automation.state,
+												null,
+												2
+											)}</pre>
 									{/if}
 								</div>
 							{/if}
