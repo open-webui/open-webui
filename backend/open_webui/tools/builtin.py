@@ -4551,10 +4551,14 @@ async def create_automation(
             (t.model_dump() if isinstance(t, BaseModel) else AutomationSchedule.model_validate(t).model_dump())
             for t in triggers or []
         ]
-        for i, trigger in enumerate(triggers):
+        try:
+            await check_automation_limits(__request__, user, None, None, is_create=True)
+        except HTTPException as e:
+            return JSONCodec.dumps({'error': e.detail})
+        for trigger in triggers:
             try:
                 await validate_rrule(trigger['rrule'], tz=user.timezone)
-                await check_automation_limits(__request__, user, trigger['rrule'], None, is_create=i == 0)
+                await check_automation_limits(__request__, user, trigger['rrule'], None)
             except ValueError as e:
                 return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})
             except HTTPException as e:
