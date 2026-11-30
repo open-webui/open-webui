@@ -324,6 +324,8 @@
 	let processing = '';
 	let messagesContainerElement: HTMLDivElement;
 	$: lastScrollTop = messagesContainerElement?.scrollTop ?? 0;
+	let lastScrollHeight: number = 0;
+	let userScrolled: boolean = false;
 	$: isNearTop = lastScrollTop <= 100;
 
 	let showEventConfirmation = false;
@@ -6523,14 +6525,21 @@
 								class:px-2={embeddedInset}
 								id={messagesContainerId}
 								bind:this={messagesContainerElement}
+								on:wheel={(e) => (userScrolled = e.deltaY < 0)}
+								on:touchmove={() => (userScrolled = true)}
 								on:scroll={(e) => {
 									if (!messagesContainerElement) return;
 									const { scrollTop, scrollHeight, clientHeight } = messagesContainerElement;
 									// Content growing below the viewport must not stop following.
+									// Safari can shift the view up while content re-renders.
 									autoScroll =
 										scrollHeight - scrollTop <= clientHeight + 5 ||
-										(autoScroll && scrollTop >= lastScrollTop);
+										(autoScroll &&
+											(scrollTop >= lastScrollTop ||
+												(scrollHeight > lastScrollHeight && !userScrolled)));
 									lastScrollTop = scrollTop;
+									lastScrollHeight = scrollHeight;
+									userScrolled = false;
 								}}
 							>
 								<div class=" h-full w-full flex flex-col">
