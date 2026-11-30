@@ -382,7 +382,7 @@ class AutomationTable:
             row.meta = form.meta
             if form.is_active is not None:
                 row.is_active = form.is_active
-            row.next_run_at = next_run_at
+            row.next_run_at = None if form.expires_at and next_run_at and next_run_at > form.expires_at else next_run_at
             row.expires_at = form.expires_at
             row.updated_at = int(time.time_ns())
             await db.commit()
@@ -469,6 +469,8 @@ class AutomationTable:
             if not row:
                 return None
             row.is_active = not row.is_active
+            if row.expires_at and next_run_at and next_run_at > row.expires_at:
+                next_run_at = None
             row.next_run_at = next_run_at if row.is_active else None
             row.updated_at = int(time.time_ns())
             await db.commit()
