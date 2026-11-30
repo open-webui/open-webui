@@ -435,6 +435,9 @@ async def update_automation_by_id(
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
             await check_automation_limits(None, user, schedule.rrule, db)
 
+    # Browsers round nanosecond timestamps, so an expiry within a millisecond of the stored one is unchanged.
+    if form_data.expires_at and automation.expires_at and abs(form_data.expires_at - automation.expires_at) < 1_000_000:
+        form_data.expires_at = automation.expires_at
     next_run_at = await schedule_next_run(form_data.data.model_dump(), tz=await get_owner_timezone(automation, user))
     # An unchanged expiry, even a passed one, doesn't block other edits.
     if form_data.expires_at != automation.expires_at:
