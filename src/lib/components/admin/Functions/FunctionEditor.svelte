@@ -159,7 +159,7 @@ class Filter:
         self.valves = self.Valves()
         pass
 
-    def inlet(self, body: dict, __user__: Optional[dict] = None) -> dict:
+    async def inlet(self, body: dict, __user__: Optional[dict] = None) -> dict:
         # Modify the request body or validate it before processing by the chat completion API.
         # This function is the pre-processor for the API where various checks on the input can be performed.
         # It can also modify the request before sending it to the API.
@@ -178,7 +178,7 @@ class Filter:
 
         return body
 
-    def request(self, body: dict, __user__: Optional[dict] = None) -> dict:
+    async def request(self, body: dict, __user__: Optional[dict] = None) -> dict:
         # Modify the request body before each model/provider call.
         print(f"request:{__name__}")
         print(f"request:body:{body}")
@@ -186,7 +186,7 @@ class Filter:
 
         return body
 
-    def outlet(self, body: dict, __user__: Optional[dict] = None) -> dict:
+    async def outlet(self, body: dict, __user__: Optional[dict] = None) -> dict:
         # Modify or analyze the response body after processing by the API.
         # This function is the post-processor for the API, which can be used to modify the response
         # or perform additional checks and analytics.
