@@ -1331,7 +1331,6 @@
 				<button
 					type="button"
 					class="-mx-1 flex shrink-0 items-center gap-1 rounded-md px-1 transition-colors hover:bg-base-100 dark:hover:bg-base-850"
-					aria-label={$i18n.t('Switch section')}
 				>
 					{#if folderSection === 'files'}
 						<span>{$i18n.t('Files')}</span>
@@ -1353,7 +1352,10 @@
 							<span class="text-sm opacity-60">{formatNumber(total)}</span>
 						{/if}
 					{/if}
-					<ChevronDown className="size-2.5 text-base-400 dark:text-base-500" strokeWidth="2.5" />
+					<span class="sr-only">{$i18n.t('Switch section')}</span><ChevronDown
+						className="size-2.5 text-base-400 dark:text-base-500"
+						strokeWidth="2.5"
+					/>
 				</button>
 				<DropdownMenu slot="content" className="w-44">
 					{#if filesTarget}

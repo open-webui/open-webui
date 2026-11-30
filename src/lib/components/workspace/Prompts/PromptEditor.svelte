@@ -585,7 +585,6 @@
 							<Dropdown bind:show={showHistory} align="start">
 								<button
 									type="button"
-									aria-label={$i18n.t('History')}
 									class="flex max-w-full items-center gap-2 py-0.5 text-base-500 hover:text-base-900 dark:hover:text-base-100"
 									disabled={loading}
 								>
@@ -593,7 +592,9 @@
 										>{historical
 											? selectedHistoryEntry.commit_message || selectedVersionId.slice(0, 7)
 											: $i18n.t('Live')}{editingHistory ? ` · ${$i18n.t('Editing')}` : ''}</span
-									><ChevronDown className="size-3 shrink-0" />
+									>{' '}<span class="sr-only">{$i18n.t('History')}</span><ChevronDown
+										className="size-3 shrink-0"
+									/>
 								</button>
 								<div slot="content">
 									<DropdownMenu className="w-72 max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto">
