@@ -149,7 +149,7 @@
 
 			loading = false;
 		} catch (e) {
-			toast.error($i18n.t('Failed to load valves'));
+			toast.error(`${e}`);
 			show = false;
 		}
 	};
