@@ -471,7 +471,13 @@
 		if (window.tether) return;
 		if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
 		if (!userId) return;
-		const notification = new Notification(title, options);
+		let notification;
+		try {
+			notification = new Notification(title, options);
+		} catch {
+			// Chrome on Android throws here; it only allows notifications from a service worker.
+			return;
+		}
 		notification.onclick = async () => {
 			notification.close();
 			if ($user?.id !== userId) return;
