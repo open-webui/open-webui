@@ -58,11 +58,13 @@
 					{...props}
 					type="button"
 					aria-label={user.name || $i18n.t('User')}
-					onclick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+					aria-haspopup={undefined}
+					aria-expanded={undefined}
+					aria-controls={undefined}
+					onfocus={undefined}
+					onclick={() => {
 						const open = onClick ?? appLayout?.openProfile;
 						openPreview = open ? false : !openPreview;
-						// Getting focus back from the dialog after a mouse click would reopen the preview.
-						if (open && event.detail) event.currentTarget.blur();
 						if (user.id) open?.(user.id);
 					}}
 				>
