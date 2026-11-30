@@ -1003,7 +1003,7 @@
 						</div>
 					</div>
 
-					{#if action_type === 'code' || automation.data.triggers.some((trigger) => trigger.type === 'schedule') || automation.last_run_at}
+					{#if action_type === 'code' || automation.next_run_at || automation.data.triggers.some((trigger) => trigger.type === 'schedule') || automation.last_run_at}
 						<div class="mt-6 mb-1 text-[0.6875rem] text-base-400 dark:text-base-500">
 							{$i18n.t('Runtime')}
 						</div>
@@ -1049,9 +1049,8 @@
 
 							<div
 								class={rowClass}
-								class:hidden={!automation.data.triggers.some(
-									(trigger) => trigger.type === 'schedule'
-								)}
+								class:hidden={!automation.next_run_at &&
+									!automation.data.triggers.some((trigger) => trigger.type === 'schedule')}
 							>
 								<span class={labelClass}>
 									<svg
@@ -1075,9 +1074,7 @@
 									class="min-w-0 flex-1 truncate text-xs {is_active
 										? 'text-base-700 dark:text-base-300'
 										: 'text-base-400 dark:text-base-500'}"
-									>{is_active
-										? formatNextRun(automation.next_runs?.[0] ?? automation.next_run_at)
-										: $i18n.t('Paused')}</span
+									>{is_active ? formatNextRun(automation.next_run_at) : $i18n.t('Paused')}</span
 								>
 							</div>
 
