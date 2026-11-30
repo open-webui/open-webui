@@ -106,6 +106,9 @@
 
 	// Schedule dropdown ref
 	let scheduleDropdown: ScheduleDropdown;
+	let scheduleFrequency: string;
+	let scheduleOnceDate: string;
+	let scheduleOnceTime: string;
 	let savedRrule = '';
 	$: allowWebhook = !!$config?.features?.enable_automation_webhooks;
 
@@ -118,12 +121,12 @@
 			toast.error($i18n.t('Channel is required'));
 			return;
 		}
-		if (scheduleDropdown.frequency === 'CUSTOM' && !scheduleDropdown.buildRrule().trim()) {
+		if (scheduleFrequency === 'CUSTOM' && !scheduleDropdown.buildRrule().trim()) {
 			toast.error($i18n.t('Invalid value') + ': ' + $i18n.t('Custom schedule'));
 			return;
 		}
-		if (scheduleDropdown?.frequency === 'ONCE') {
-			const scheduled = new Date(`${scheduleDropdown.onceDate}T${scheduleDropdown.onceTime}`);
+		if (scheduleFrequency === 'ONCE') {
+			const scheduled = new Date(`${scheduleOnceDate}T${scheduleOnceTime}`);
 			if (scheduled <= new Date()) {
 				toast.error($i18n.t('Scheduled time must be in the future'));
 				return;
@@ -335,7 +338,14 @@
 			class="flex flex-col sm:flex-row sm:items-center sm:justify-between px-4 pb-3.5 pt-1 gap-2"
 		>
 			<div class="flex items-center gap-0.5 flex-wrap min-w-0 sm:flex-1">
-				<ScheduleDropdown bind:this={scheduleDropdown} side="top" align="start" />
+				<ScheduleDropdown
+					bind:this={scheduleDropdown}
+					bind:frequency={scheduleFrequency}
+					bind:onceDate={scheduleOnceDate}
+					bind:onceTime={scheduleOnceTime}
+					side="top"
+					align="start"
+				/>
 
 				{#if allowWebhook || webhookEnabled}
 					<WebhookDropdown

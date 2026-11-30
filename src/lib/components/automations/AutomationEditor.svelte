@@ -149,7 +149,7 @@
 	let machines: MachineServer[] = [];
 	let agentModels: AgentModel[] = [];
 	// One row per schedule, and an empty one (None) when there is none.
-	let scheduleRows: { dropdown?: ScheduleDropdown }[] = [];
+	let scheduleRows: { dropdown?: ScheduleDropdown; frequency?: string }[] = [];
 	let scheduleTick = 0;
 	// The stored rules as the schedule fields rebuild them, so an untouched schedule is not a change.
 	let savedRrules: string[] = [];
@@ -257,7 +257,7 @@
 			return;
 		}
 		const rrules = scheduleRows.map((row) => row.dropdown?.buildRrule() ?? '');
-		if (scheduleRows.some((row, i) => row.dropdown?.frequency === 'CUSTOM' && !rrules[i].trim())) {
+		if (scheduleRows.some((row, i) => row.frequency === 'CUSTOM' && !rrules[i].trim())) {
 			toast.error($i18n.t('Invalid value') + ': ' + $i18n.t('Custom schedule'));
 			return;
 		}
@@ -745,6 +745,7 @@
 								<div class="min-w-0 flex-1" inert={!canManage || undefined}>
 									<ScheduleDropdown
 										bind:this={row.dropdown}
+										bind:frequency={row.frequency}
 										plain
 										side="bottom"
 										align="start"
