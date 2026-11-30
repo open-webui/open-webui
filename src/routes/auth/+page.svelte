@@ -31,6 +31,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import OnBoarding from '$lib/components/OnBoarding.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
+	import PasswordResetModal from '$lib/components/PasswordResetModal.svelte';
 	import { redirect } from '@sveltejs/kit';
 
 	const i18n = getContext('i18n');
@@ -44,6 +45,8 @@
 	let name = '';
 	let email = '';
 	let password = '';
+	// 비밀번호 재설정(메일 인증코드) 모달 — 서버가 features.enable_password_reset 을 켰을 때만 링크가 보인다
+	let showPasswordReset = false;
 	let confirmPassword = '';
 
 	let ldapUsername = '';
@@ -266,6 +269,15 @@
 	}}
 />
 
+<PasswordResetModal
+	bind:show={showPasswordReset}
+	{email}
+	onDone={(address) => {
+		email = address;
+		password = '';
+	}}
+/>
+
 <div class="w-full h-dvh text-white relative" id="auth-page">
 	<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
 	<div class="w-full h-full absolute top-0 left-0 bg-base-0 dark:bg-base-1000"></div>
@@ -436,6 +448,20 @@
 												aria-required="true"
 											/>
 										</div>
+
+										{#if mode === 'signin' && $config?.features?.enable_password_reset}
+											<div class="mt-1.5 text-right">
+												<button
+													type="button"
+													class="text-xs text-base-500 underline underline-offset-2 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100"
+													on:click={() => {
+														showPasswordReset = true;
+													}}
+												>
+													{$i18n.t('Forgot your password?')}
+												</button>
+											</div>
+										{/if}
 
 										{#if mode === 'signup' && $config?.features?.enable_signup_password_confirmation}
 											<div class="mt-2">

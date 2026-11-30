@@ -64,6 +64,7 @@
 - [ ] **⑤ compose 환경변수 점검**
   - 없어진 변수가 남아 있으면 지운다(남아 있어도 무시된다): `ENABLE_DIRECT_CONNECTIONS`, `USER_PERMISSIONS_FEATURES_DIRECT_TOOL_SERVERS`, `ENABLE_EVALUATION_ARENA_MODELS`, `EVALUATION_ARENA_MODELS`, `FONTS_DIR`
   - 새 기능 중 끌 것을 정해 **첫 기동 전에** 넣는다 → 7장
+  - 비밀번호 재설정(메일 인증코드)을 쓸 거면 메일 서버 값을 준비한다 → 7장. 넣지 않으면 꺼진 채로 올라가고, 나중에 켜도 된다.
   - `PASSWORD_BLACKLIST`는 운영 compose의 현재 값을 그대로 둔다. 저장소의 compose에는 기관명 같은 금지어가 들어 있지 않으므로, 저장소 파일로 덮어쓰면 그 단어가 빠진다.
 
 ## 2. 이미지 로드
@@ -155,6 +156,7 @@ WHERE table_name = 'auth' AND column_name IN ('token_jti', 'session_stamp', 'mfa
 - [ ] 꺼 둔 기능(웹페이지 첨부, 개인정보 입력 등)이 화면에 보이지 않는다
 - [ ] 관리자 설정을 하나 바꾸고 재기동해도 값이 유지된다
 - [ ] 업무 연동 Filter: 질문 → 출처 칩·AI 고지 표시, 미등록 계정 차단 (7장 참고)
+- [ ] (비밀번호 재설정을 켰다면) 로그인 화면의 "비밀번호를 잊으셨나요?" → 내 주소로 코드 수신 → 변경 → 새 비밀번호로 로그인
 
 **마무리**
 - [ ] 서버의 `scripts/*.sh`를 반입한 새 버전으로 교체했다(cron 포함). **구 버전 스크립트를 새 DB에 쓰면 안 된다.**
@@ -194,6 +196,32 @@ WHERE table_name = 'auth' AND column_name IN ('token_jti', 'session_stamp', 'mfa
 
 기존 커스텀 환경변수(`JWT_EXPIRES_IN`, `DISABLE_ADMIN`, `CHAT_DELETE_*`, `ENABLE_PASSWORD_VALIDATION`, `PASSWORD_BLACKLIST`, `ENABLE_IMAGE_CAPTURE`, `ENABLE_WEBPAGE_ATTACHMENT`, `ENABLE_USER_PERSONAL_INFO`, `HR_SYNC_*`)는 이름과 의미가 그대로다.
 
+**비밀번호 재설정 (새 기능, 기본 꺼짐)**
+
+로그인 화면에서 이메일로 6자리 인증코드를 받아 비밀번호를 다시 정하는 기능이다. 켜려면 compose에 아래를 넣고 재기동한다. 이 값들은 DB에 저장되지 않으므로 compose를 고치고 재기동하면 바로 바뀐다.
+
+```yaml
+- 'PASSWORD_RESET_ENABLED=true'
+- 'SMTP_HOST=<메일 서버 주소>'
+- 'SMTP_PORT=25'                  # 서버에 맞게. 비우면 방식에 따라 25 / 587 / 465
+- 'SMTP_SECURITY=none'            # none | starttls | ssl
+- 'SMTP_FROM=<발신 주소>'
+# - 'SMTP_FROM_NAME=<표시 이름>'
+# - 'SMTP_USERNAME=<계정>'         # 계정 인증을 쓰는 서버만
+# - 'SMTP_PASSWORD=<비밀번호>'
+# - 'SMTP_TLS_CA_FILE=<CA 파일>'   # 사설 인증서 서버. 파일을 컨테이너에 마운트하거나 SMTP_TLS_VERIFY=false
+```
+
+- 메일 서버에서 **이 서버의 IP가 발송(릴레이) 허용**돼 있어야 한다. 켜기 전에 컨테이너 안에서 한 통 보내 본다. 아무 출력 없이 끝나면 성공이고, 실패하면 원인이 예외로 찍힌다.
+  ```bash
+  docker exec <컨테이너> python3 -c "import asyncio; from open_webui.utils import mailer; asyncio.run(mailer.send_mail('<내 메일 주소>', '발송 시험', '본문'))"
+  ```
+- `SMTP_HOST`나 `SMTP_FROM`이 비어 있으면 `PASSWORD_RESET_ENABLED=true`여도 꺼진다(로그인 화면에 링크가 안 보인다).
+- 대상은 이메일·비밀번호로 로그인하는 계정이다. 계정 이메일이 실제 메일함이어야 하고, LDAP·OAuth 계정은 제외된다. 관리자 계정도 포함되며 `PASSWORD_RESET_ALLOW_ADMIN=false`로 뺄 수 있다.
+- 코드는 10분간 유효하고 5회 틀리면 폐기된다. 같은 주소는 15분에 3번까지 요청할 수 있다. 비밀번호가 바뀌면 그 계정의 기존 로그인은 모두 끊긴다.
+- 화면은 계정이 있든 없든, 메일이 나갔든 실패했든 **같은 안내**를 보여 준다. "메일이 안 온다"는 문의는 로그로 확인한다 → 8장.
+- 컨테이너를 재기동하면 발급돼 있던 코드는 사라진다(사용자가 다시 요청하면 된다).
+
 **전환 후 달라지는 동작**
 - **화면**: 색상·레이아웃·설정 화면이 전면 개편됐다. 세션 배지, 만료 모달, 이용 동의 모달은 그대로 있다.
 - **첨부 문서**: 기본 설정에서는 첨부 본문이 모델 입력에 자동으로 들어가지 않는다. 모델이 파일 조회 도구를 직접 호출해 읽는 방식으로 바뀌었고, 모델에 넘기는 내장 도구도 34개에서 43개로 늘었다. 모델 설정의 고급 매개변수 `function_calling`을 `legacy`로 두면 이전처럼 본문이 들어가고 내장 도구는 넘기지 않는다.
@@ -214,6 +242,7 @@ WHERE table_name = 'auth' AND column_name IN ('token_jti', 'session_stamp', 'mfa
 | 문서 추출 실패 | `Error calling Tika`, `Failed to connect to Tika` |
 | 대화 자동 삭제 | `Deleted N old chats`, `Failed to delete chats` |
 | 인사 동기화 | `HR sync` |
+| 비밀번호 재설정 | `Password reset` (`mail failed` = 발송 실패와 원인, `unknown or ineligible` = 없는 주소·대상 아님, `wrong code`, `completed`) |
 
 ```bash
 docker logs --since 1h <컨테이너> 2>&1 | grep -E "Upstream|OpenAI Error|Ollama Error|Anthropic .* Error|Provider returned"

@@ -29,6 +29,7 @@
 | B8 | Tika 로깅·에러 처리 | `retrieval/loaders/main.py` | 엔드포인트는 업스트림 로직 유지(Tika 4 분기 포함) |
 | B9 | 인사·조직 일일 동기화 | `utils/hr_sync.py`, `main.py` | 파일 그대로. 태스크 핸들을 `app.state`에 보관 |
 | B10 | 기동 시 alembic 실행, 구 포크 stamp 교정 | `backend/start.sh`, `migrations/env.py` | 변화 없음 |
+| B11 | 비밀번호 재설정(메일 인증코드) | `routers/password_reset.py`, `utils/mailer.py`, `main.py`, `PasswordResetModal.svelte`, `src/routes/auth/+page.svelte` | **0.13.5-fix1에서 새로 만든 기능**(이식 아님). 기본 꺼짐 (§2.7) |
 | C1 | 이용 동의 모달, 변경 내역 자동 팝업 제거 | `AgreementModal.svelte`, `static/agreement.md`, `Modal.svelte` | 변경 내역 모달 컴포넌트는 유지 (§3.1) |
 | C2 | 오류 문구 일반화 | `Error.svelte`, `apis/files`, `MessageInput.svelte`, `Account.svelte`, ko-KR 번역 | 새 마크업에 맞춰 재작성 |
 | D1 | 비루트 이미지, 파싱 의존성 | `Dockerfile` | 변화 없음 (4지점) |
@@ -87,6 +88,7 @@
    grep -n "upstream_error" backend/open_webui/routers/*.py   # 외부 오류 본문을 그대로 내보내는 지점
    grep -rn "localStorage.removeItem('token')" src        # sessionStorage 병기 누락
    grep -rn "LICENSE covers" backend src                  # 건드리면 안 되는 지점
+   grep -n "update_user_password_by_id\|disconnect_user_sessions" backend/open_webui/routers/auths.py   # 비밀번호 변경 경로가 바뀌면 routers/password_reset.py 도 맞출 것
    ```
 7. **버전·태그 갱신** — `package.json` version = 브랜치명, compose 이미지 태그.
 8. **빌드·검증** (§6) → **폐쇄망 적용 가이드 작성**(`UPGRADE_GUIDE_to_0.13.5.md`를 틀로 사용) → **이 문서를 새 버전 기준으로 재작성**하고 구 문서에 대체 배너, `CLAUDE.md` 참조 갱신.
@@ -256,6 +258,35 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 - `HR_SYNC_TIME` 형식 오류 시 로그는 08:00이라고 하지만 실제 기본값은 08:10이다.
 - `useYn`은 `Y`와 빈 값만 유지한다(주석의 "명시적 N만 제외"와 다르다).
 
+### 2.7 비밀번호 재설정 — 메일 인증코드 (`PASSWORD_RESET_*`, `SMTP_*`)
+업스트림에는 비밀번호를 잊었을 때 쓸 기능이 없다(관리자 수정, 현재 비밀번호를 아는 본인 변경뿐). 사내 메일로 6자리 인증코드를 보내 본인 확인 후 새 비밀번호를 정하게 한다. **기본 꺼짐.**
+
+| 구분 | 위치 | 내용 |
+|---|---|---|
+| 발송부 | `utils/mailer.py` (신규) | 표준 `smtplib`만 사용. `none` / `starttls` / `ssl`, 계정 인증 유무, 사설 CA 파일. 메일 API로 바꾸려면 `send_mail()`만 교체 |
+| API | `routers/password_reset.py` (신규) | `POST /api/v1/auths/password/reset/request`, `.../confirm`. 설정·코드 보관·대상 판정이 모두 이 파일에 있다 |
+| 등록 | `main.py` — `auths.router` 등록 바로 아래 | `include_router(..., prefix='/api/v1/auths/password')` + import 한 줄 |
+| 노출 | `main.py` — `/api/config` features의 `disable_admin` 아래 | `enable_password_reset` (로그인 화면이 쓰므로 **인증 전** 구역) |
+| 메시지 | `constants.py` | `PASSWORD_RESET_DISABLED`, `PASSWORD_RESET_INVALID_CODE` |
+| 화면 | `src/lib/components/PasswordResetModal.svelte` (신규), `src/routes/auth/+page.svelte` | 비밀번호 칸 아래 링크(로그인 모드 + 기능 켜짐일 때만), 모달 2단계 |
+| API 함수·번역 | `src/lib/apis/auths/index.ts`, ko-KR `translation.json` | `requestPasswordReset` / `confirmPasswordReset`, 번역 키 15개 |
+
+동작과 그렇게 정한 이유
+- **임시 비밀번호가 아니라 인증코드**: 임시 비밀번호는 요청 즉시 기존 비밀번호를 바꾸므로 남의 이메일만 넣어도 그 사람 로그인을 막을 수 있고, 메일에 비밀번호가 평문으로 남는다. 코드는 확인 전까지 계정을 건드리지 않는다.
+- **계정 유무를 알려 주지 않는다**: 요청 응답은 항상 같고(`{status, expires_in, resend_after}`), 메일은 응답과 분리해 백그라운드로 보낸다. 확인 단계도 비밀번호 정책을 **계정을 찾기 전에** 입력값만으로 먼저 본다(계정을 찾은 뒤에 보면 "정책 오류 = 있는 계정"으로 드러난다). 이름이 들어간 비밀번호 같은 계정 정보 기반 규칙은 코드가 맞은 뒤에 한 번 더 본다.
+- **코드**: 6자리, `WEBUI_SECRET_KEY`로 HMAC한 해시만 보관, 유효 10분, 5회 틀리면 폐기, 1회용. 실패 횟수는 비교보다 먼저 올린다(동시 요청으로 한도를 넘지 못하게).
+- **한도**: 주소당 요청 15분 3회·확인 15분 10회, IP당 15분 100회, 같은 계정 재발송 간격 60초(간격 안의 요청은 응답만 같고 새 코드를 만들지 않는다). 한도는 없는 주소에도 똑같이 적용된다.
+- **변경은 업스트림 경로 그대로**: `Auths.update_user_password_by_id` → `session_stamp`가 바뀌어 그 계정의 기존 토큰이 HTTP·웹소켓 모두 무효. 이어서 `token_jti`를 비우고 소켓을 끊고 `AUTH_PASSWORD_CHANGED` 이벤트를 낸다. 자동 로그인은 하지 않는다.
+- **대상**: 로컬 비밀번호 계정만. OAuth 연동 계정(`user.oauth`가 있음)과 LDAP 계정(비밀번호 칸이 해시가 아님)은 제외한다 — 재설정하면 외부 인증을 우회하는 로컬 비밀번호가 생긴다. 관리자는 기본 포함, `PASSWORD_RESET_ALLOW_ADMIN=false`로 제외.
+- **코드 보관은 Redis 또는 프로세스 메모리**(업스트림 `RateLimiter`와 같은 방식). **DB 테이블·마이그레이션이 없다.** 재기동하면 발급된 코드가 사라지고(다시 요청), 워커·복제본이 여럿이면 Redis가 필요하다.
+- **설정은 환경변수 전용**(`HR_SYNC_*`와 같은 방식, DB `config`를 거치지 않음): 메일 서버 주소·계정을 저장소가 아니라 배포 compose에만 두기 위해서다. 그래서 compose 값을 고치고 재기동하면 바로 반영된다. 항목은 두 파일 상단 docstring 참조. `PASSWORD_RESET_ENABLED=true`여도 `SMTP_HOST`·`SMTP_FROM`이 없으면 꺼진 것으로 본다(경고 로그).
+- **로그**: `Password reset code issued / mail sent / mail failed / wrong code / completed` 등. 코드는 어디에도 남기지 않고 주소는 가려서 남긴다. 발송 실패는 원인(접속 거부, 릴레이 거부, 인증 실패, 인증서 오류)을 한 줄로 남긴다 — 사용자 응답은 성공과 같으므로 **메일이 안 온다는 문의는 로그로만 확인된다.**
+- 화면의 재발송 대기 표시는 브라우저 시계가 아니라 지나간 틱 수로 센다. 만료·한도 판정은 전부 서버가 한다.
+
+알려진 한계
+- 남의 주소로 요청을 반복하면 그 주소는 15분 동안 재설정 요청이 막힌다(로그인에는 영향 없음). 메일은 15분에 최대 3통.
+- 계정 이메일이 실제 메일함이 아니면 이 기능으로 복구할 수 없다(관리자가 사용자 관리에서 바꿔 준다).
+
 ---
 
 # 3. 프런트엔드
@@ -358,6 +389,19 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 | 브라우저 시계 ±180초 | 위와 같음 | 동일하게 통과 |
 | API 21항목, 연동 Filter(도구 호출·확인 창) | 위와 같음 | 통과, 결과 동일 |
 | Anthropic 호환 경로·SSE 오류 은닉 | 오류를 내는 가짜 서버에 `/api/v1/messages`, `/api/v1/messages/count_tokens`, 임베딩·responses(SSE 400) | 응답은 고정 문구, 원문은 서버 로그에 기록 |
+
+**비밀번호 재설정 검증 (2026-11-30, arm64 테스트 이미지 + 가짜 SMTP 서버)**
+
+| 항목 | 방법 | 결과 |
+|---|---|---|
+| API 38항목 | 기능 켠 컨테이너, 코드 수명 3초·관리자 제외 컨테이너, 기본값 컨테이너 | 전부 통과 — 계정 유무와 무관한 응답(요청·확인 모두), 틀린 코드·만료·5회 초과·재사용 거절, 정책 위반 시 같은 코드로 재시도, 재발송 간격, 주소당 요청 한도(없는 주소 포함), 변경 후 기존 토큰 HTTP 401·웹소켓 거절, LDAP 형태·OAuth 연동 계정 제외, 관리자 포함/제외, 기본값에서는 403 |
+| 메일 서버 방식 | 평문 / STARTTLS / SSL / 계정 인증 서버 각각 | 발송 성공(한글 제목·본문·표시 이름 정상). 사설 인증서는 검증 켬 = 실패, CA 파일 지정·검증 끔 = 성공 |
+| 발송 실패 | 릴레이 거부(550), 인증 실패, 평문 거부, 닫힌 포트, 응답 없는 주소 | 사용자 응답은 성공과 같고, 원인이 `Password reset mail failed … cause=…` 한 줄로 기록 |
+| 코드 노출 | 발급된 코드 전부를 서버 로그에서 검색 | 0건 |
+| 화면 15항목 | 운영 빌드, Playwright (밝은·어두운·좁은 화면) | 통과 — 링크 → 코드 수신 → 불일치·틀린 코드·정책 안내 → 재발송 → 변경 → 새 비밀번호 로그인. 기능이 꺼져 있으면 링크 없음 |
+| 회귀 | API 21항목, 브라우저 시계 ±180초 | 이전과 같은 결과 |
+
+실제 사내 메일 서버로의 발송은 확인하지 못했다(운영 적용 가이드 7장의 시험 명령으로 확인).
 
 확인하지 못한 것: 실제 데이터 규모의 마이그레이션 시간, 벡터 DB의 기존 컬렉션 검색, Tika/HWP 업로드, LDAP·OAuth 로그인, 인사 동기화의 실제 API 연동, 다중 탭 토큰 동기화의 수동 조작.
 

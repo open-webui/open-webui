@@ -130,6 +130,27 @@ export const refreshSession = async (token: string) => {
 	return res.json();
 };
 
+// 비밀번호 재설정 (메일 인증코드). 서버가 꺼 두었으면 403 을 돌려준다.
+const postPasswordReset = async (path: string, body: object) => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/password/reset/${path}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body)
+	});
+	const data = await res.json().catch(() => null);
+	if (!res.ok) {
+		throw data?.detail ?? `Request failed (${res.status})`;
+	}
+	return data;
+};
+
+// 계정 유무와 무관하게 같은 응답이 온다: { status, expires_in, resend_after } (초 단위, 안내용)
+export const requestPasswordReset = async (email: string) =>
+	postPasswordReset('request', { email });
+
+export const confirmPasswordReset = async (email: string, code: string, newPassword: string) =>
+	postPasswordReset('confirm', { email, code, new_password: newPassword });
+
 export const ldapUserSignIn = async (user: string, password: string) => {
 	let error = null;
 

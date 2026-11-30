@@ -40,6 +40,7 @@
   WHERE key IN ('ui.enable_webpage_attachment', 'ui.enable_user_personal_info');
   ```
   `Config.get_many()`는 캐시 없이 매 요청 DB를 조회하므로 재기동 없이 즉시 반영된다.
+- 반대로 **`HR_SYNC_*`, `PASSWORD_RESET_*`, `SMTP_*`는 env 전용**이다(DB `config`를 거치지 않는다). 메일 서버 주소 같은 사내 값을 배포 compose에만 두기 위한 선택이며, compose를 고치고 재기동하면 바로 반영된다.
 - 커스텀 기능 토글 3종(`ui.enable_image_capture` / `ui.enable_webpage_attachment` / `ui.enable_user_personal_info`)은 **쓰기 API가 없다** (`routers/` 전체에 쓰기 경로 0건, `main.py`의 읽기 전용 노출뿐). 관리자 UI로 되돌아갈 일이 없으므로 위 UPDATE는 사실상 영구 설정이다.
 
 ## 서버 환경 (배포 대상)

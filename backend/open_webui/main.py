@@ -865,6 +865,10 @@ from open_webui.routers import tether
 
 app.include_router(tether.router, prefix='/api/v1/tether', tags=['tether'])
 app.include_router(auths.router, prefix='/api/v1/auths', tags=['auths'])
+# 메일 인증코드로 비밀번호 재설정 (기본 꺼짐: PASSWORD_RESET_ENABLED + SMTP_*)
+from open_webui.routers import password_reset
+
+app.include_router(password_reset.router, prefix='/api/v1/auths/password', tags=['auths'])
 app.include_router(mfa.router, prefix='/api/v1/auths/mfa', tags=['auths'])
 app.include_router(users.router, prefix='/api/v1/users', tags=['users'])
 
@@ -2572,6 +2576,8 @@ async def get_app_config(request: Request):
             'enable_login_form': config.get('ui.enable_login_form'),
             'enable_websocket': ENABLE_WEBSOCKET_SUPPORT,
             'disable_admin': DISABLE_ADMIN,
+            # 로그인 화면이 '비밀번호를 잊으셨나요?' 링크를 띄울지 결정하므로 인증 전에도 내려 준다
+            'enable_password_reset': password_reset.is_enabled(),
             **(
                 {'websocket_heartbeat_interval': WEBSOCKET_HEARTBEAT_INTERVAL}
                 if WEBSOCKET_HEARTBEAT_INTERVAL is not None
