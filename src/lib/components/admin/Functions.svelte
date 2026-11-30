@@ -771,6 +771,7 @@
 				const _functions = JSON.parse(event.target.result);
 				console.log(_functions);
 
+				let imported = false;
 				for (let func of _functions) {
 					if ('function' in func) {
 						// Required for Community JSON import
@@ -781,9 +782,10 @@
 						toast.error(`${error}`);
 						return null;
 					});
+					if (res) imported = true;
 				}
 
-				toast.success($i18n.t('Functions imported successfully'));
+				if (imported) toast.success($i18n.t('Functions imported successfully'));
 				functions = await getFunctionList(localStorage.token);
 				_functions.set(await getFunctions(localStorage.token));
 				models.set(await getModels(localStorage.token, false, true));
