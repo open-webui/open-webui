@@ -13,8 +13,9 @@
 ## 반입물
 - 이미지 파일: `ax-open-webui-0.13.5-fix1-linux-amd64` (확장자 없음. 내용은 gzip으로 압축한 `docker save` 결과)
   - 크기 약 1.6GB, 플랫폼 `linux/amd64`, 이미지 이름 `ax/open-webui:0.13.5-fix1`
+  - 빌드 기준 커밋 `8eda67adb` — 로드 후 `docker run --rm --entrypoint sh ax/open-webui:0.13.5-fix1 -c 'echo $WEBUI_BUILD_HASH'`로 확인할 수 있다
   - 반입 후 손상 여부 확인: `sha256sum ax-open-webui-0.13.5-fix1-linux-amd64`
-    → `2bf3399133f0afb4437335460de477e3ff7ee4adf42317e7d6957fa11c32b017`
+    → `ee7d85bd210c456716a70dd4fd9bc57170352fd49b733e3a65829593e2cc3bf9`
 - 운영 스크립트 3종: `scripts/cleanup_chats.sh`, `chat_audit_report.sh`, `daily_active_users.sh`
 - 이 문서
 
