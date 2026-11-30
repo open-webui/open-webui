@@ -87,11 +87,14 @@
 	};
 
 	const downloadArtifact = () => {
-		const blob = new Blob([contents[selectedContentIdx].content], { type: 'text/html' });
+		const isSvg = contents[selectedContentIdx].type === 'svg';
+		const blob = new Blob([contents[selectedContentIdx].content], {
+			type: isSvg ? 'image/svg+xml' : 'text/html'
+		});
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `artifact-${chatId}-${selectedContentIdx}.html`;
+		a.download = `artifact-${chatId}-${selectedContentIdx}.${isSvg ? 'svg' : 'html'}`;
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
