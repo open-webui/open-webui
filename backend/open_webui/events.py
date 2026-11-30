@@ -1183,6 +1183,17 @@ class SocketSessionEventSink:
             subject = event.subject or {}
             # User-scoped events (archive all, unshare all) recheck every chat.
             await refresh_chat_access(subject.get('id') if subject.get('type') == 'chat' else None)
+        elif event.actor and event.event in {
+            EVENTS.AUTOMATION_CREATED.name,
+            EVENTS.AUTOMATION_UPDATED.name,
+            EVENTS.AUTOMATION_ENABLED.name,
+            EVENTS.AUTOMATION_DISABLED.name,
+            EVENTS.AUTOMATION_DELETED.name,
+        }:
+            from open_webui.socket.main import emit_to_users
+
+            # Open folder pages reload their automations.
+            await emit_to_users('automation:list', {}, [event.actor['id']])
 
         if event.event not in {EVENTS.USER_DELETED.name, EVENTS.USER_ROLE_UPDATED.name}:
             return

@@ -1093,6 +1093,7 @@
 		};
 		connection?.on('events', events);
 		connection?.on('connect', reconnect);
+		connection?.on('automation:list', loadAutomations);
 		return () => {
 			++generation;
 			++optionsGeneration;
@@ -1100,6 +1101,7 @@
 			unregister();
 			connection?.off('events', events);
 			connection?.off('connect', reconnect);
+			connection?.off('automation:list', loadAutomations);
 		};
 	});
 
