@@ -22,6 +22,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
+	import CalendarIcon from '$lib/components/icons/Calendar.svelte';
 	import Select from '$lib/components/common/Select.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
@@ -43,6 +44,7 @@
 	let defaultStartAt: number | null = null;
 	let showCreateCalendarModal = false;
 	let editCalendar: CalendarModel | null = null;
+	let showCalendarList = false;
 
 	const MONTH_NAMES = [
 		'January',
@@ -182,6 +184,7 @@
 	}
 
 	async function handleDateSelect(date: Date) {
+		showCalendarList = false;
 		currentDate = date;
 		view = 'day';
 		await tick();
@@ -334,7 +337,7 @@
 					</div>
 				{/if}
 
-				<div class="flex w-full items-center">
+				<div class="flex w-full flex-wrap items-center">
 					<div class="flex items-center gap-0.5 py-1">
 						<span class="min-w-fit px-1 text-sm select-none">{headerText}</span>
 						<button
@@ -378,6 +381,18 @@
 					</div>
 
 					<div class="ml-auto flex items-center gap-1">
+						<Tooltip content={$i18n.t('Calendars')} className="flex @3xl:hidden">
+							<button
+								class="flex p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition text-base-500 hover:text-base-700 dark:hover:text-base-0"
+								aria-label={$i18n.t('Calendars')}
+								aria-expanded={showCalendarList}
+								aria-controls="calendar-list"
+								on:click={() => (showCalendarList = !showCalendarList)}
+							>
+								<CalendarIcon className="size-4" />
+							</button>
+						</Tooltip>
+
 						<button
 							class="hidden sm:inline text-xs px-2 py-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition text-base-500 hover:text-base-700 dark:hover:text-base-0"
 							on:click={goToToday}
@@ -427,7 +442,12 @@
 
 		<div class="flex flex-1 min-h-0">
 			<!-- Sidebar -->
-			<div class="hidden @3xl:flex flex-col w-56 shrink-0 pr-1.5 pl-3 overflow-y-auto">
+			<div
+				id="calendar-list"
+				class="{showCalendarList
+					? 'flex w-full @3xl:w-56'
+					: 'hidden w-56'} @3xl:flex flex-col shrink-0 pr-1.5 pl-3 overflow-y-auto"
+			>
 				<CalendarSidebar
 					{calendars}
 					{visibleCalendarIds}
@@ -441,7 +461,7 @@
 			</div>
 
 			<!-- Calendar -->
-			<div class="flex-1 flex flex-col min-h-0">
+			<div class="{showCalendarList ? 'hidden @3xl:flex' : 'flex'} flex-1 flex-col min-h-0">
 				<CalendarView
 					bind:this={calendarView}
 					{events}
