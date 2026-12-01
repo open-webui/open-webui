@@ -6070,8 +6070,8 @@ async def streaming_chat_response_handler(response, ctx):
 
                 async def emit_output():
                     await save_current_response_stream()
-                    # Channels publish whole messages; Continue can merge into the preceding item.
-                    snapshot = continuing or (metadata.get('chat_id') or '').startswith('channel:')
+                    # Continue can merge into the preceding item.
+                    snapshot = continuing
                     frontend_output = []
                     for item in full_output() if snapshot else full_output()[output_start:]:
                         if item.get('type') == 'function_call_output':
@@ -6883,6 +6883,8 @@ async def streaming_chat_response_handler(response, ctx):
                         metadata['message_id'],
                         {'output': failed_output},
                     )
+                elif chat_id.startswith('channel:'):
+                    await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
                 await clear_response_stream(request.app.state.redis, response_stream_task_id)
                 raise
 
