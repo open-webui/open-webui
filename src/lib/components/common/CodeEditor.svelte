@@ -8,7 +8,12 @@
 	import { acceptCompletion } from '@codemirror/autocomplete';
 	import { indentWithTab } from '@codemirror/commands';
 
-	import { indentUnit } from '@codemirror/language';
+	import {
+		defaultHighlightStyle,
+		HighlightStyle,
+		indentUnit,
+		syntaxHighlighting
+	} from '@codemirror/language';
 	import { languages } from '@codemirror/language-data';
 
 	import { oneDark } from '@codemirror/theme-one-dark';
@@ -92,6 +97,16 @@
 	let editorLanguage = new Compartment();
 	const editorPlaceholder = new Compartment();
 	const editorReadOnly = new Compartment();
+	const editorHighlight = new Compartment();
+	let isHighContrast = false;
+
+	const highContrastHighlight = syntaxHighlighting(
+		HighlightStyle.define(
+			defaultHighlightStyle.specs.map((spec) =>
+				spec.color === '#e40' ? { ...spec, color: '#b93800' } : spec
+			)
+		)
+	);
 	$: if (codeEditor) {
 		codeEditor.dispatch({
 			effects: editorReadOnly.reconfigure([
@@ -241,6 +256,7 @@ print("${endTag}")
 			}
 		}),
 		editorTheme.of([]),
+		editorHighlight.of([]),
 		editorLanguage.of([])
 	];
 
@@ -282,6 +298,13 @@ print("${endTag}")
 			});
 		}
 
+		isHighContrast = document.documentElement.classList.contains('high-contrast') && !isDarkMode;
+		if (isHighContrast) {
+			codeEditor.dispatch({
+				effects: editorHighlight.reconfigure(highContrastHighlight)
+			});
+		}
+
 		// listen to html class changes this should fire only when dark mode is toggled
 		const observer = new MutationObserver((mutations) => {
 			mutations.forEach((mutation) => {
@@ -299,6 +322,15 @@ print("${endTag}")
 								effects: editorTheme.reconfigure()
 							});
 						}
+					}
+
+					const _isHighContrast =
+						document.documentElement.classList.contains('high-contrast') && !_isDarkMode;
+					if (_isHighContrast !== isHighContrast) {
+						isHighContrast = _isHighContrast;
+						codeEditor.dispatch({
+							effects: editorHighlight.reconfigure(_isHighContrast ? highContrastHighlight : [])
+						});
 					}
 				}
 			});
