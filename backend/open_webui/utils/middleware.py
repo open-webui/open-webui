@@ -5817,6 +5817,7 @@ async def streaming_chat_response_handler(response, ctx):
                                                 ]
 
                                         tag_output = None
+                                        tag_output_index = len(output) - 1
 
                                         if DETECT_REASONING_TAGS:
                                             if not any(
@@ -5869,11 +5870,22 @@ async def streaming_chat_response_handler(response, ctx):
 
                                         # the raw chunk still carries the tag text: resend the cleaned output instead
                                         if tag_output is not None:
-                                            await flush_pending_delta_data()
-                                            await event_emitter(
-                                                {'type': 'chat:completion', 'data': {'output': full_output()}}
-                                            )
-                                            stream_size = 0
+                                            # Channels publish whole messages; Continue would send one whole reply per item.
+                                            if continuing or (metadata.get('chat_id') or '').startswith('channel:'):
+                                                await flush_pending_delta_data()
+                                                await event_emitter(
+                                                    {'type': 'chat:completion', 'data': {'output': full_output()}}
+                                                )
+                                                stream_size = 0
+                                            else:
+                                                for output_index in range(tag_output_index, len(output)):
+                                                    await emit_response_completion_event(
+                                                        {
+                                                            'type': 'response.output_item.done',
+                                                            'output_index': output_index,
+                                                            'item': copy.deepcopy(output[output_index]),
+                                                        }
+                                                    )
                                             data = None
 
                                 if delta and data:
