@@ -1699,6 +1699,7 @@
 	let liveParticipants: { id: string; name: string }[] = [];
 	const clearPresence = () => (liveParticipants = []);
 	let chatRefresh: { id: string; promise: Promise<void> } | null = null;
+	let sharedEventsRefresh: Promise<void> | null = null;
 	let typingUsers: { id: string; name: string }[] = [];
 	let typingUsersTimeout: Record<string, ReturnType<typeof setTimeout>> = {};
 	let lastTypingEmit = 0;
@@ -1951,7 +1952,12 @@
 					if (type === 'chat:access' || event.data.data?.active === false) await refreshChat();
 					return;
 				}
-				if (!history.messages[event.message_id]) await refreshChat();
+				if (!history.messages[event.message_id] || sharedEventsRefresh) {
+					sharedEventsRefresh ??= refreshChat().then(() => {
+						sharedEventsRefresh = null;
+					});
+					await sharedEventsRefresh;
+				}
 				if ($chatId !== event.chat_id) return;
 			}
 			if (type === 'chat:reload') {
@@ -2001,7 +2007,7 @@
 					}
 				} else if (type === 'response:completion' || type === 'chat:completion') {
 					if (type === 'response:completion') {
-						responseCompletionEventHandler(data, message);
+						responseCompletionEventHandler(data, message, event.shared);
 					} else {
 						await chatCompletionEventHandler(data, message, event.chat_id, event.shared);
 					}
@@ -4174,7 +4180,7 @@
 		}
 	};
 
-	const responseCompletionEventHandler = (data, message) => {
+	const responseCompletionEventHandler = (data, message, shared = false) => {
 		message.output = applyResponseStreamEvent(message.output ?? [], data);
 
 		if (data?.type === 'response.output_text.delta') {
@@ -4182,10 +4188,10 @@
 			if (!(message.content == '' && value == '\n')) {
 				message.content += value;
 
-				if (navigator.vibrate && ($settings?.hapticFeedback ?? false)) {
+				if (!shared && navigator.vibrate && ($settings?.hapticFeedback ?? false)) {
 					navigator.vibrate(5);
 				}
-				dispatchCallOverlayAudio(message);
+				if (!shared) dispatchCallOverlayAudio(message);
 			}
 		} else if (data?.type === 'response.completed' || data?.type?.endsWith('.done')) {
 			message.content = getOutputText(message.output) || message.content;

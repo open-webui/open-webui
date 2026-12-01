@@ -529,6 +529,13 @@ def get_session_ids_from_room(room):
     return list(members) if members else []
 
 
+async def get_chat_session_ids(chat_id: str) -> set[str]:
+    """Get the session IDs that have a chat open, across workers."""
+    if WEBSOCKET_MANAGER == 'redis':
+        return set(await REDIS.smembers(f'{REDIS_KEY_PREFIX}:chat:{chat_id}:session_ids'))
+    return set(get_session_ids_from_room(f'chat:{chat_id}'))
+
+
 async def get_session_ids_by_user_ids(user_ids: list[str]) -> list[str]:
     """Get known session IDs for users across the local rooms and shared session pool."""
     if not user_ids:
@@ -1625,11 +1632,11 @@ async def get_event_emitter(request_info, update_db=True):
     if (request_info.get('chat_id') or '').startswith('channel:'):
         return await _make_channel_emitter(request_info)
 
-    last_shared_emit = 0.0
     output = None
+    synced_session_ids: set[str] = set()
 
     async def __event_emitter__(event_data):
-        nonlocal last_shared_emit, output
+        nonlocal output, synced_session_ids
         user_id = request_info['user_id']
         chat_id = request_info['chat_id']
         message_id = request_info['message_id']
@@ -1687,23 +1694,41 @@ async def get_event_emitter(request_info, update_db=True):
                 shared_event = event_data
             elif event_type in {'chat:completion', 'response:completion'}:
                 data = event_data.get('data') or {}
+                session_ids = await get_chat_session_ids(chat_id) - {request_info.get('session_id')}
                 if isinstance(data.get('output'), list):
                     output = copy.deepcopy(data['output'])
-                elif event_type == 'response:completion':
+                elif output is not None or event_type == 'response:completion':
+                    # Pages that opened the chat mid-reply need the reply so far before the next update.
+                    for session_id in session_ids - synced_session_ids:
+                        await sio.emit(
+                            'events',
+                            {
+                                'chat_id': chat_id,
+                                'message_id': message_id,
+                                'user_id': user_id,
+                                'shared': True,
+                                'data': {'type': 'chat:completion', 'data': {'output': output or []}},
+                            },
+                            to=session_id,
+                        )
+                if event_type == 'response:completion':
                     from open_webui.utils.response import handle_responses_streaming_event
 
                     output, _ = handle_responses_streaming_event(data, output or [])
-                now = time.monotonic()
-                if not (data.get('type') or '').endswith('.delta') or now - last_shared_emit >= 0.15:
-                    last_shared_emit = now
+                    shared_event = event_data
+                else:
                     payload = {
                         key: value
                         for key, value in data.items()
                         if key in {'done', 'error', 'usage', 'finish_reason', 'content', 'selected_model_id', 'sources'}
                     }
-                    if output is not None:
+                    if isinstance(data.get('output'), list):
                         payload['output'] = output
                     shared_event = {'type': 'chat:completion', 'data': payload}
+                if output is not None:
+                    synced_session_ids = session_ids
+                if not session_ids:
+                    shared_event = None
             if shared_event:
                 await sio.emit(
                     'events',
