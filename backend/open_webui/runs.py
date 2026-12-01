@@ -254,12 +254,14 @@ async def append_response_stream(redis: Redis, run_id: str, delta: bytes, size: 
 
 def load_response_stream(value: str | bytes) -> dict:
     lines = value.split(b'\n' if isinstance(value, bytes) else '\n')
-    snapshot, *deltas = (JSONCodec.loads(line) for line in lines if line)
+    snapshot, *events = (JSONCodec.loads(line) for line in lines if line)
     # Join adjacent text deltas before applying them, avoiding a full text copy per token.
-    for _, events in groupby(deltas, key=get_response_delta_key):
-        first, *rest = events
-        delta = {**first, 'delta': first['delta'] + ''.join(event['delta'] for event in rest)}
-        snapshot['output'], _ = handle_responses_streaming_event(delta, snapshot['output'])
+    for delta_key, group in groupby(events, key=get_response_delta_key):
+        if delta_key:
+            first, *rest = group
+            group = [{**first, 'delta': first['delta'] + ''.join(event['delta'] for event in rest)}]
+        for event in group:
+            snapshot['output'], _ = handle_responses_streaming_event(event, snapshot['output'])
     return snapshot
 
 
