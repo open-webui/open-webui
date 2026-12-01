@@ -847,6 +847,7 @@
 										<ScheduleTrigger
 											bind:this={card.fields}
 											bind:frequency={card.frequency}
+											fallbackStart={dayjs(automation.created_at / 1_000_000).format('YYYY-MM-DD')}
 											onChange={() => scheduleTick++}
 										/>
 									{/if}
@@ -966,6 +967,9 @@
 								{/if}
 							</div>
 						</div>
+					</div>
+					<div class="mt-3 text-[0.6875rem] text-base-400 dark:text-base-500">
+						{action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}
 					</div>
 					{#if action_type === 'code'}
 						<div class="relative mt-1 {showCode || !codeClamped ? '' : 'max-h-40 overflow-hidden'}">
