@@ -942,8 +942,12 @@ async def run_program(
     from open_webui.utils.tool_permissions import ToolApprovalRequired
 
     async def call_tool(name: str, arguments: dict | None = None):
+        # OpenAI models address their tools as `functions.<name>`; tool names cannot contain dots.
+        name = name.removeprefix('functions.')
         tool = __metadata__['tools'].get(name)
-        if name in ('run_program', 'ask_user') or not tool or 'callable' not in tool:
+        if not tool:
+            return f'Error: No tool named "{name}". Use the exact name from your tool list.'
+        if name in ('run_program', 'ask_user') or 'callable' not in tool:
             return f'Error: Tool "{name}" cannot be called from a program.'
         tool_call = {'call_id': f'call_{uuid4().hex[:24]}', 'name': name, 'arguments': JSONCodec.dumps(arguments or {})}
         try:

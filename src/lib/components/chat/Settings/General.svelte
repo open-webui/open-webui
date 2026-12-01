@@ -180,43 +180,38 @@
 					<option value="system">⚙️ {$i18n.t('System')}</option>
 					<option value="dark">🌑 {$i18n.t('Dark')}</option>
 					<option value="light">☀️ {$i18n.t('Light')}</option>
-					{#if $config?.features?.enable_easter_eggs}
-						<option value="her">🌷 Her</option>
-					{/if}
 				</SettingsSelect>
 			</UserSettingRow>
 
-			{#if selectedTheme !== 'her'}
-				<UserSettingRow
-					label={$i18n.t('settings.personal.general.themeColors.label')}
-					description={$i18n.t('settings.personal.general.themeColors.description')}
-				>
-					<div class="flex items-center gap-2">
-						{#if themeColors[mode]}
-							<button
-								type="button"
-								class="text-xs text-base-500 transition-colors hover:text-base-900 dark:hover:text-base-0"
-								on:click={() => {
-									themeColors = { ...themeColors, [mode]: undefined };
-									setThemeColors(themeColors);
-								}}
-							>
-								{$i18n.t('Reset')}
-							</button>
-						{/if}
-						{#each [{ key: 'bg', label: $i18n.t('settings.personal.general.themeColors.background') }, { key: 'fg', label: $i18n.t('settings.personal.general.themeColors.text') }] as item (item.key)}
-							<input
-								type="color"
-								class="size-5 cursor-pointer appearance-none rounded-full border border-base-200 bg-transparent p-0 dark:border-base-700 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none"
-								title={item.label}
-								aria-label={item.label}
-								value={modeColors[item.key]}
-								on:input={(e) => setModeColor(item.key, e.currentTarget.value)}
-							/>
-						{/each}
-					</div>
-				</UserSettingRow>
-			{/if}
+			<UserSettingRow
+				label={$i18n.t('settings.personal.general.themeColors.label')}
+				description={$i18n.t('settings.personal.general.themeColors.description')}
+			>
+				<div class="flex items-center gap-2">
+					{#if themeColors[mode]}
+						<button
+							type="button"
+							class="text-xs text-base-500 transition-colors hover:text-base-900 dark:hover:text-base-0"
+							on:click={() => {
+								themeColors = { ...themeColors, [mode]: undefined };
+								setThemeColors(themeColors);
+							}}
+						>
+							{$i18n.t('Reset')}
+						</button>
+					{/if}
+					{#each [{ key: 'bg', label: $i18n.t('settings.personal.general.themeColors.background') }, { key: 'fg', label: $i18n.t('settings.personal.general.themeColors.text') }] as item (item.key)}
+						<input
+							type="color"
+							class="size-5 cursor-pointer appearance-none rounded-full border border-base-200 bg-transparent p-0 dark:border-base-700 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none"
+							title={item.label}
+							aria-label={item.label}
+							value={modeColors[item.key]}
+							on:input={(e) => setModeColor(item.key, e.currentTarget.value)}
+						/>
+					{/each}
+				</div>
+			</UserSettingRow>
 
 			<UserSettingRow
 				label={$i18n.t('settings.personal.general.language.label')}

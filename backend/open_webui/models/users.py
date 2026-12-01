@@ -95,6 +95,7 @@ class InterfaceSettings(BaseModel):
     renderMarkdownInUserMessages: bool | None = None
     renderMarkdownInAssistantMessages: bool | None = None
     expandDetails: bool | None = None
+    collapseIntermediateSteps: bool | None = None
     chatHoverPreview: bool | None = None
     renderMarkdownInPreviews: bool | None = None
     chatBubble: bool | None = None

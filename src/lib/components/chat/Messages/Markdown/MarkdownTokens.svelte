@@ -159,7 +159,7 @@
 
 	$: detailButtonClassName = `py-0.5 ${
 		compactPreview ? 'text-xs' : 'text-[0.90625rem]'
-	} text-base-500 hover:text-base-700 dark:hover:text-base-300 transition`;
+	} text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition`;
 
 	$: displayTokens = getDisplayTokens(tokens);
 	$: renderHtml = tokens.some((token) => token.type === 'html') ? markdown?.renderHtml : undefined;

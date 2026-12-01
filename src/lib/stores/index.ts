@@ -340,6 +340,7 @@ type Settings = {
 	voiceInterruption?: boolean;
 	collapseCodeBlocks?: boolean;
 	expandDetails?: boolean;
+	collapseIntermediateSteps?: boolean;
 	notificationSound?: boolean;
 	notificationSoundType?: NotificationSoundStyle;
 	notificationSoundAlways?: boolean;

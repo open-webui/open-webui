@@ -87,6 +87,7 @@
 	let renderMarkdownInUserMessages = true;
 	let renderMarkdownInAssistantMessages = true;
 	let expandDetails = false;
+	let collapseIntermediateSteps = false;
 	let chatHoverPreview = true;
 	let renderMarkdownInPreviews = true;
 	let showChatTitleInTab = true;
@@ -367,6 +368,7 @@
 		renderMarkdownInUserMessages = currentSettings?.renderMarkdownInUserMessages ?? true;
 		renderMarkdownInAssistantMessages = currentSettings?.renderMarkdownInAssistantMessages ?? true;
 		expandDetails = currentSettings?.expandDetails ?? false;
+		collapseIntermediateSteps = currentSettings?.collapseIntermediateSteps ?? false;
 		chatHoverPreview = currentSettings?.chatHoverPreview ?? true;
 		renderMarkdownInPreviews = currentSettings?.renderMarkdownInPreviews ?? true;
 
@@ -1456,6 +1458,33 @@
 		</div>
 		<p class={settingDescriptionClass}>
 			{$i18n.t('settings.personal.interface.alwaysExpandDetails.description')}
+		</p>
+	</div>
+
+	<div>
+		<div class={settingRowClass}>
+			<label
+				id="collapse-intermediate-steps-label"
+				class={settingLabelClass}
+				for="collapse-intermediate-steps-label-control"
+			>
+				{$i18n.t('settings.personal.interface.collapseIntermediateSteps.label')}
+			</label>
+
+			<div class={settingControlClass}>
+				<Switch
+					ariaLabelledbyId="collapse-intermediate-steps-label"
+					tooltip={true}
+					bind:state={collapseIntermediateSteps}
+					inherited={isDefaultSetting('collapseIntermediateSteps')}
+					on:change={() => {
+						saveSettings({ collapseIntermediateSteps });
+					}}
+				/>
+			</div>
+		</div>
+		<p class={settingDescriptionClass}>
+			{$i18n.t('settings.personal.interface.collapseIntermediateSteps.description')}
 		</p>
 	</div>
 

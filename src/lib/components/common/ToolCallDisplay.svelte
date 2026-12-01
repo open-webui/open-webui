@@ -59,7 +59,7 @@
 
 	$: if (!open) expandedResult = false;
 	export let buttonClassName =
-		'py-1 text-[0.9375rem] text-base-500 hover:text-base-700 dark:hover:text-base-300 transition';
+		'py-1 text-[0.9375rem] text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition';
 
 	const componentId = id || uuidv4();
 
@@ -309,9 +309,8 @@
 				<div class="flex-1 min-w-0 flex items-baseline gap-1.5">
 					<div class="min-w-0 line-clamp-1">
 						<!-- Short label (below md) -->
-						<span
-							class="@md:hidden text-base-1000 dark:text-base-0"
-							title={displayLabel ? attributes.name : undefined}>{displayLabel || toolName}</span
+						<span class="@md:hidden" title={displayLabel ? attributes.name : undefined}
+							>{displayLabel || toolName}</span
 						>
 						<!-- Full label (md and above) -->
 						<span

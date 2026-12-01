@@ -92,6 +92,10 @@
 	export let topPadding = false;
 	export let allowEmbeds = false;
 	export let allowToolApproval = false;
+	/** @type {number | null} */
+	export let responseStartedAt = null;
+	/** @type {number | null} */
+	export let responseEndedAt = null;
 
 	export let onSave = (e) => {};
 	export let onSourceClick = (e) => {};
@@ -287,6 +291,8 @@
 			{done}
 			{allowEmbeds}
 			{allowToolApproval}
+			{responseStartedAt}
+			{responseEndedAt}
 			{editCodeBlock}
 			{topPadding}
 			{sourceIds}

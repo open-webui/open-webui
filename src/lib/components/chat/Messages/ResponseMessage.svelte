@@ -126,7 +126,7 @@
 			usage?: unknown;
 		};
 		annotation?: { type: string; rating: number };
-		meta?: { response_ended_at?: number };
+		meta?: { response_started_at?: number; response_ended_at?: number };
 	}
 
 	export let chatId = '';
@@ -983,6 +983,10 @@
 									allowEmbeds={!readOnly}
 									allowToolApproval={allowToolApproval &&
 										(!message.user_id || message.user_id === $user?.id)}
+									responseStartedAt={message?.meta?.response_started_at ??
+										message?.timestamp ??
+										null}
+									responseEndedAt={message?.meta?.response_ended_at ?? null}
 									{model}
 									onTaskClick={async (e) => {
 										console.log(e);
