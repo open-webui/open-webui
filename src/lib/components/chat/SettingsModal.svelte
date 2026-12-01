@@ -158,6 +158,23 @@
 	// Open once when a legacy tab becomes selected, but leave it collapsible afterwards.
 	$: if (legacyAdminTabs.includes(selectedTab)) showLegacyTabs = true;
 	$: legacyTabsOpen = showLegacyTabs || search.trim() !== '';
+	$: adminTabGroups = filteredAdminSettings.reduce(
+		(groups: { legacy: boolean; tabIds: string[] }[], tabId) => {
+			const legacy = legacyAdminTabs.includes(tabId);
+			const last = groups[groups.length - 1];
+			if (
+				last &&
+				last.legacy === legacy &&
+				settingGroupTitle(last.tabIds[0]) === settingGroupTitle(tabId)
+			) {
+				last.tabIds.push(tabId);
+			} else {
+				groups.push({ legacy, tabIds: [tabId] });
+			}
+			return groups;
+		},
+		[]
+	);
 	const settingGroupHeadingClass = (first: boolean) =>
 		`hidden md:block shrink-0 text-[0.625rem] text-base-600 dark:text-base-500 px-2 ${
 			first ? 'mt-0.5' : 'mt-2'
@@ -726,18 +743,20 @@
 					{$i18n.t('Admin')}
 				</span>
 
-				<div role="tablist" aria-label={$i18n.t('Admin')} class="contents">
-					{#each filteredAdminSettings as tabId, index (tabId)}
-						{#if shouldShowSettingGroup(filteredAdminSettings, index)}
-							<span class={settingGroupHeadingClass(index === 0)}>
-								{settingGroupTitle(tabId)}
+				<div role="group" aria-label={$i18n.t('Admin')} class="contents">
+					{#each adminTabGroups as group, groupIndex (group.tabIds[0])}
+						{#if !group.legacy || groupIndex === 0 || settingGroupTitle(group.tabIds[0]) !== settingGroupTitle(adminTabGroups[groupIndex - 1].tabIds[0])}
+							<span
+								id="settings-admin-group-{groupIndex}"
+								class={settingGroupHeadingClass(groupIndex === 0)}
+							>
+								{settingGroupTitle(group.tabIds[0])}
 							</span>
 						{/if}
 
-						{@const tab = adminSettings.find((setting) => setting.id === tabId)}
-						{@const legacy = legacyAdminTabs.includes(tabId)}
-						{#if legacy && tabId === filteredAdminSettings.find( (id) => legacyAdminTabs.includes(id) )}
+						{#if group.legacy}
 							<button
+								id="settings-admin-legacy"
 								type="button"
 								aria-expanded={legacyTabsOpen}
 								class="flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition-colors duration-75"
@@ -757,19 +776,38 @@
 								<span>{$i18n.t('Legacy')}</span>
 							</button>
 						{/if}
-						{#if tab && (!legacy || legacyTabsOpen)}
-							<button
-								role="tab"
-								aria-controls={adminTabPanelId(tab.id)}
-								aria-selected={selectedTab === tab.id}
-								class="{tabButtonClass(selectedTab === tab.id)} {legacy ? 'md:pl-4' : ''}"
-								on:click={() => {
-									selectTab(tab.id);
-								}}
+						{#if !group.legacy || legacyTabsOpen}
+							<div
+								role="tablist"
+								aria-labelledby={group.legacy
+									? 'settings-admin-legacy'
+									: `settings-admin-group-${groupIndex}`}
+								class="contents"
 							>
-								<AdminTabIcon id={adminTabSegment(tab.id)} className="size-3.5" strokeWidth="2" />
-								<span>{tab.title}</span>
-							</button>
+								{#each group.tabIds as tabId (tabId)}
+									{@const tab = adminSettings.find((setting) => setting.id === tabId)}
+									{#if tab}
+										<button
+											role="tab"
+											aria-controls={adminTabPanelId(tab.id)}
+											aria-selected={selectedTab === tab.id}
+											class="{tabButtonClass(selectedTab === tab.id)} {group.legacy
+												? 'md:pl-4'
+												: ''}"
+											on:click={() => {
+												selectTab(tab.id);
+											}}
+										>
+											<AdminTabIcon
+												id={adminTabSegment(tab.id)}
+												className="size-3.5"
+												strokeWidth="2"
+											/>
+											<span>{tab.title}</span>
+										</button>
+									{/if}
+								{/each}
+							</div>
 						{/if}
 					{/each}
 				</div>
