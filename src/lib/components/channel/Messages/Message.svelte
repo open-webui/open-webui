@@ -756,7 +756,7 @@
 												{disabled}
 												class="flex min-h-6 items-center gap-1.5 text-sm leading-4 transition rounded-lg px-1.5 py-0.5 cursor-pointer {(reaction.reacted ??
 												reaction.users.map((u) => u.id).includes($user?.id))
-													? ' bg-blue-300/10 outline outline-blue-500/50 outline-1'
+													? ` bg-blue-300/10 outline outline-1 ${($settings?.highContrastMode ?? false) ? 'outline-blue-500' : 'outline-blue-500/50'}`
 													: 'bg-base-300/10 dark:bg-base-500/10 hover:outline hover:outline-base-700/30 dark:hover:outline-base-300/30 hover:outline-1'}"
 												on:click={() => {
 													if (onReaction) {
