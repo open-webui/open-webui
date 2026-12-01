@@ -5154,13 +5154,20 @@ async def streaming_chat_response_handler(response, ctx):
                             )
                             return
 
+                        # item 0 can merge into or split from the stopped message
+                        snapshot = (
+                            continuing
+                            and response_data.get('output_index') == 0
+                            and prior_output
+                            and prior_output[-1].get('type') == 'message'
+                        )
                         response_data = get_response_data_with_full_output_index(response_data)
                         await flush_pending_delta_data()
                         await event_emitter(
                             {
-                                'type': 'chat:completion' if continuing else 'response:completion',
+                                'type': 'chat:completion' if snapshot else 'response:completion',
                                 'data': {'output': full_output()}
-                                if continuing
+                                if snapshot
                                 else get_response_completion_event_data(response_data),
                             }
                         )
@@ -6070,10 +6077,11 @@ async def streaming_chat_response_handler(response, ctx):
 
                 async def emit_output():
                     await save_current_response_stream()
-                    # Channels publish whole messages; Continue can merge into the preceding item.
-                    snapshot = continuing or (metadata.get('chat_id') or '').startswith('channel:')
+                    # Channels publish whole messages.
+                    snapshot = (metadata.get('chat_id') or '').startswith('channel:')
+                    start = output_start - 1 if is_message_continuation() else output_start
                     frontend_output = []
-                    for item in full_output() if snapshot else full_output()[output_start:]:
+                    for item in full_output() if snapshot else full_output()[start:]:
                         if item.get('type') == 'function_call_output':
                             # input_image parts are for the LLM only, via convert_output_to_messages
                             item = {
@@ -6093,7 +6101,7 @@ async def streaming_chat_response_handler(response, ctx):
                         )
                         return
 
-                    for output_index, item in enumerate(frontend_output, start=output_start):
+                    for output_index, item in enumerate(frontend_output, start=start):
                         await event_emitter(
                             {
                                 'type': 'response:completion',
