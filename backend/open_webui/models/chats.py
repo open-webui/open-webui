@@ -1787,6 +1787,14 @@ class ChatTable:
             all_chats = result.scalars().all()
             return [ChatModel.model_validate(chat) for chat in all_chats]
 
+    async def get_chats_by_chat_ids(self, chat_ids: list[str], db: AsyncSession | None = None) -> list[ChatModel]:
+        """The chats with their histories."""
+        async with get_async_db_context(db) as session:
+            result = await session.execute(
+                select(Chat).filter(Chat.id.in_(chat_ids)).order_by(Chat.updated_at.desc(), Chat.id)
+            )
+            return await self._with_histories(result.scalars().all(), db=session)
+
     async def get_chat_metas_by_chat_ids(
         self,
         chat_ids: list[str],

@@ -1114,6 +1114,7 @@ async def get_user_pinned_chats(
 # Get Chats
 
 CHAT_EXPORT_BATCH_SIZE = 100
+CHAT_EXPORT_BATCH_MAX_BYTES = 4 * 1024 * 1024
 
 
 async def generate_chat_export_ndjson(user_id: str):
@@ -1126,22 +1127,35 @@ async def generate_chat_export_ndjson(user_id: str):
     skip = 0
 
     while True:
-        result = await Chats.get_chats_by_user_id(
+        chat_list = await Chats.get_chat_list_by_user_id(
             user_id,
+            include_archived=True,
             skip=skip,
             limit=CHAT_EXPORT_BATCH_SIZE,
-            db=None,
         )
-        if not result.items:
+        if not chat_list:
             break
 
-        for chat in await chat_responses(result.items):
-            try:
-                yield chat.model_dump_json() + '\n'
-            except Exception as e:
-                log.exception(f'Error serializing chat {chat.id}: {e}')
+        # A batch of long chats can take gigabytes.
+        sizes = await ChatMessages.get_message_sizes_by_chat_ids([chat.id for chat in chat_list])
+        chat_id_groups = [[]]
+        group_size = 0
+        for chat in chat_list:
+            chat_size = sizes.get(chat.id, 0)
+            if chat_id_groups[-1] and group_size + chat_size > CHAT_EXPORT_BATCH_MAX_BYTES:
+                chat_id_groups.append([])
+                group_size = 0
+            chat_id_groups[-1].append(chat.id)
+            group_size += chat_size
 
-        if len(result.items) < CHAT_EXPORT_BATCH_SIZE:
+        for chat_ids in chat_id_groups:
+            for chat in await chat_responses(await Chats.get_chats_by_chat_ids(chat_ids)):
+                try:
+                    yield chat.model_dump_json() + '\n'
+                except Exception as e:
+                    log.exception(f'Error serializing chat {chat.id}: {e}')
+
+        if len(chat_list) < CHAT_EXPORT_BATCH_SIZE:
             break
 
         skip += CHAT_EXPORT_BATCH_SIZE

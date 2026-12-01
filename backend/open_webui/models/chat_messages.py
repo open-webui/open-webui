@@ -22,6 +22,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Row,
     Text,
     case,
@@ -458,6 +459,25 @@ class ChatMessageTable:
         for row in sorted(rows, key=lambda row: (row.created_at or 0, row.id)):
             rows_by_chat_id.setdefault(row.chat_id, []).append(row)
         return {chat_id: self._messages_map(chat_id, rows) for chat_id, rows in rows_by_chat_id.items()}
+
+    async def get_message_sizes_by_chat_ids(
+        self, chat_ids: list[str], db: Optional[AsyncSession] = None
+    ) -> dict[str, int]:
+        """Stored size of each chat's messages, from their largest fields."""
+        async with get_async_db_context(db) as db:
+            bind = await db.connection()
+            fields = (ChatMessage.content, ChatMessage.output, ChatMessage.sources)
+            if bind.dialect.name == 'postgresql':
+                field_sizes = [func.pg_column_size(field) for field in fields]
+            else:
+                field_sizes = [func.length(cast(field, LargeBinary)) for field in fields]
+            size = sum(func.coalesce(field_size, 0) for field_size in field_sizes)
+            result = await db.execute(
+                select(ChatMessage.chat_id, func.sum(size))
+                .where(ChatMessage.chat_id.in_(chat_ids))
+                .group_by(ChatMessage.chat_id)
+            )
+            return dict(result.all())
 
     def _messages_map(self, chat_id: str, rows: list[Row]) -> dict:
         """The {message_id: message} map of one chat's rows."""
