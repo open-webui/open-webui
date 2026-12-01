@@ -4763,7 +4763,7 @@
 	"This user will need to sign in again on every device. API keys remain active.": "",
 	"This week": "",
 	"This will delete": "Бу ўчирилади",
-	"This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.": "Бу <стронг>{{NAME}}</стронг> ва <стронг>барча мазмунини</стронг> ўчириб ташлайди.",
+	"This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.": "Бу <strong>{{NAME}}</strong> ва <strong>барча мазмунини</strong> ўчириб ташлайди.",
 	"This will delete all models including custom models and cannot be undone.": "Бу барча моделларни, жумладан, махсус моделларни ҳам ўчириб ташлайди ва уларни ортга қайтариб бўлмайди.",
 	"This will delete the cached model and cannot be undone.": "",
 	"This will permanently delete the calendar \"{{name}}\" and all its events. This action cannot be undone.": "",
