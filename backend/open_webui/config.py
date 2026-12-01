@@ -278,7 +278,7 @@ def _resolve_ollama_base_url(url: str) -> str:
 
 # Auto-resolve Ollama port when no explicit URL was provided by the user.
 # The Dockerfile default is "/ollama" which the block above rewrites to :11434.
-if os.getenv('OLLAMA_BASE_URL', '') in ('', '/ollama') and not os.getenv('OLLAMA_BASE_URLS', ''):
+if ENABLE_OLLAMA_API and os.getenv('OLLAMA_BASE_URL', '') in ('', '/ollama') and not os.getenv('OLLAMA_BASE_URLS', ''):
     OLLAMA_BASE_URL = _resolve_ollama_base_url(OLLAMA_BASE_URL)
 
 
