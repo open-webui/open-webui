@@ -513,7 +513,6 @@
 								>
 									<button
 										type="button"
-										aria-label={$i18n.t('Select version')}
 										class="flex h-7 max-w-full items-center gap-2 rounded-lg bg-transparent px-2 text-xs text-base-500 transition hover:text-base-900 dark:hover:text-base-100"
 									>
 										<span class="truncate"
@@ -523,7 +522,9 @@
 												? ` · ${selectedCommitMessage}`
 												: ''}</span
 										>
-										<ChevronDown className="size-3 shrink-0" />
+										<span class="sr-only">{$i18n.t('Select version')}</span><ChevronDown
+											className="size-3 shrink-0"
+										/>
 									</button>
 									<div slot="content">
 										<DropdownMenu

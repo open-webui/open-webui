@@ -1660,7 +1660,6 @@ ${content}
 											<button
 												type="button"
 												class="mb-0.5 ml-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-												aria-label={$i18n.t('Expand')}
 												aria-expanded="false"
 												bind:this={noteChatExpandButtonElement}
 												on:click={async () => {
@@ -1675,7 +1674,8 @@ ${content}
 													>{noteChats.find((chat) => chat.id === noteChatId)?.title ||
 														$i18n.t('Chat')}</span
 												>
-											</button>
+												<span class="sr-only">{$i18n.t('Expand')}</span></button
+											>
 										{/if}
 										<div class="flex min-h-0 flex-1 flex-col">
 											{#if !noteChatLoading && (noteChatId || noteChatDraftKey)}
