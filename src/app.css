@@ -399,7 +399,7 @@ input[type='number'] {
 .codespan {
 	padding: 0.15rem 0.3rem;
 	font-size: 0.85em;
-	@apply font-mono rounded-md text-base-800 bg-base-100 dark:text-base-200 dark:bg-base-800 mx-0.5;
+	@apply font-mono rounded-md text-base-800 bg-base-100/60 dark:text-base-200 dark:bg-base-800/60 mx-0.5;
 }
 
 .svelte-flow {
