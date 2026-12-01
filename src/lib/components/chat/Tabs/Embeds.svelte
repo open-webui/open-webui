@@ -67,6 +67,10 @@
 			if (IMAGE_EXTS.has(ext)) fileImageUrl = url;
 			else if (VIDEO_EXTS.has(ext)) fileVideoUrl = url;
 			else if (AUDIO_EXTS.has(ext)) fileAudioUrl = url;
+			if (fileVideoUrl || fileAudioUrl) {
+				const file = await getFileById(localStorage.token, id).catch(() => null);
+				if (fileId === id) fileText = file?.data?.content ?? '';
+			}
 			if (fileImageUrl || fileVideoUrl || fileAudioUrl) return;
 
 			const data = await getFileContentById(id);
@@ -431,6 +435,16 @@
 								{#if openUrl}<OpenFileLink href={openUrl} label={openLabel} />{/if}
 							</svelte:fragment>
 						</FilePreview>
+						{#if fileText}
+							<div class="flex min-h-0 basis-3/5 flex-col">
+								<FilePreview
+									selectedFile={`${fileName}.md`}
+									fileContent={fileText}
+									wrapLines={true}
+									readOnly={true}
+								/>
+							</div>
+						{/if}
 					</div>
 				{:else if !fileLoading && fileSource?.passages?.length}
 					<!-- The file itself cannot be shown, but what was retrieved from it can -->
