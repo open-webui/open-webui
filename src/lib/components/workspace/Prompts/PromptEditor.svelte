@@ -445,7 +445,7 @@
 />
 
 <div
-	class="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden {modal
+	class="flex h-full min-h-0 w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto {modal
 		? 'px-5 pt-3 pb-1'
 		: ''}"
 >
@@ -565,7 +565,7 @@
 		</div>
 
 		<div
-			class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-base-100/80 bg-base-50/60 dark:border-base-0/[0.04] dark:bg-base-0/[0.03]"
+			class="flex min-h-32 flex-1 flex-col overflow-hidden rounded-2xl border border-base-100/80 bg-base-50/60 dark:border-base-0/[0.04] dark:bg-base-0/[0.03]"
 		>
 			{#if historyDiff}
 				<VersionDiff
