@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount, onDestroy, tick } from 'svelte';
-	import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+	import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 	import panzoom, { type PanZoom } from 'panzoom';
 	import { clampDocumentTargetPage } from '$lib/utils/documentPreview';
 	import Spinner from './Spinner.svelte';
@@ -467,7 +467,7 @@
 
 	const renderPage = async (wrapper: HTMLElement, forZoom: number) => {
 		const page = await pdfDoc!.getPage(Number(wrapper.dataset.pageNumber));
-		const pdfjs = await import('pdfjs-dist');
+		const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 		const dpr = window.devicePixelRatio || 1;
 		const viewport = page.getViewport({ scale: 1 });
 		const cssScale = parseFloat(wrapper.style.width) / viewport.width;
@@ -709,7 +709,7 @@
 		comments = [];
 
 		try {
-			const pdfjs = await import('pdfjs-dist');
+			const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 			pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 			let pdfData: ArrayBuffer | Uint8Array;
