@@ -1506,14 +1506,15 @@ async def disconnect(sid, reason=None):
 async def _make_channel_emitter(request_info):
     """Event emitter that routes pipeline output to a channel message.
 
-    Translates chat:completion events into channel message:update socket
-    emissions, throttled to avoid flooding with per-token updates.
+    Relays response:completion events to members as message:delta socket
+    emissions and saves the message about once a second and as steps complete.
     """
     channel_id = request_info['chat_id'].removeprefix('channel:')
     message_id = request_info['message_id']
 
-    state = {'last_emit_at': 0.0, 'output': []}
+    state = {'last_emit_at': 0.0, 'last_save_at': 0.0, 'output': []}
     THROTTLE_INTERVAL = 0.15  # ~6 updates/sec
+    SAVE_INTERVAL = 1.0
 
     async def _emit_channel_update(
         content: str,
@@ -1527,7 +1528,7 @@ async def _make_channel_emitter(request_info):
         if not msg or msg.channel_id != channel_id:
             return
 
-        update_data = data or ({'output': output} if output else None)
+        update_data = {'output': output, **(data or {})} if output else data
         update_form = MessageForm(content=content, data=update_data)
         if done:
             # Merge done flag into existing meta (preserve model_id etc.)
@@ -1568,7 +1569,11 @@ async def _make_channel_emitter(request_info):
 
                 msg = await Messages.get_message_by_id(message_id)
                 if msg:
-                    await _emit_channel_update(msg.content, data={'error': {'content': data['error']}})
+                    await _emit_channel_update(
+                        get_output_text(state['output']) or msg.content,
+                        output=state['output'],
+                        data={'error': {'content': data['error']}},
+                    )
 
             if not content and not output and not done:
                 return
@@ -1577,22 +1582,44 @@ async def _make_channel_emitter(request_info):
                 state['output'] = copy.deepcopy(output)
 
             now = time.time()
-            # Tool boundaries must publish all results before waiting on the next model response.
-            if done or data.get('flush') or (now - state['last_emit_at']) >= THROTTLE_INTERVAL:
+            # Snapshots are never throttled; members apply later deltas on top of them.
+            if done or isinstance(output, list) or (now - state['last_emit_at']) >= THROTTLE_INTERVAL:
                 state['last_emit_at'] = now
-                await _emit_channel_update(content, done, output if isinstance(output, list) else None)
+                await _emit_channel_update(content, done, state['output'])
 
         elif event_type == 'response:completion':
             from open_webui.utils.response import handle_responses_streaming_event
 
             data = event_data.get('data', {})
             state['output'], _ = handle_responses_streaming_event(data, state['output'])
-            content = get_output_text(state['output'])
+            await sio.emit(
+                'events:channel',
+                {
+                    'channel_id': channel_id,
+                    'message_id': message_id,
+                    'data': {
+                        'type': 'message:delta',
+                        'data': {'id': message_id, 'event': data},
+                    },
+                },
+                to=f'channel:{channel_id}',
+            )
 
+            # Tools publish the saved message with their own emitter, so it must be current while they run.
             now = time.time()
-            if content and (now - state['last_emit_at']) >= THROTTLE_INTERVAL:
-                state['last_emit_at'] = now
-                await _emit_channel_update(content, False, state['output'])
+            if data.get('type') == 'response.output_item.done' or now - state['last_save_at'] >= SAVE_INTERVAL:
+                from open_webui.models.messages import MessageForm, Messages
+
+                state['last_save_at'] = now
+                if await Messages.get_message_by_id(message_id, include_thread_replies=False):
+                    await Messages.update_message_by_id(
+                        message_id,
+                        MessageForm(content=get_output_text(state['output']), data={'output': state['output']}),
+                    )
+
+        elif event_type == 'chat:tasks:cancel' and event_data.get('data', {}).get('output'):
+            output = event_data['data']['output']
+            await _emit_channel_update(get_output_text(output), True, output)
 
         elif event_type in ('files', 'chat:message:files'):
             from open_webui.models.messages import Messages
@@ -1615,7 +1642,9 @@ async def _make_channel_emitter(request_info):
             if isinstance(existing_files, list):
                 files.extend(existing_files)
 
-            await _emit_channel_update(msg.content, data={'files': files})
+            await _emit_channel_update(
+                get_output_text(state['output']) or msg.content, output=state['output'], data={'files': files}
+            )
 
         elif event_type == 'chat:message:error':
             error = event_data.get('data', {}).get('error', {})

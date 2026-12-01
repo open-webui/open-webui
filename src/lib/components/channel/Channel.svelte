@@ -18,6 +18,10 @@
 		user
 	} from '$lib/stores';
 	import { getChannelById, getChannelMessages, sendMessage } from '$lib/apis/channels';
+	import {
+		applyResponseStreamEvent,
+		getOutputText
+	} from '$lib/components/chat/Messages/structuredOutput';
 
 	import Messages from './Messages.svelte';
 	import MessageInput from './MessageInput.svelte';
@@ -266,6 +270,17 @@
 
 				if (idx !== -1) {
 					messages[idx] = { ...messages[idx], ...data };
+				}
+			} else if (type === 'message:delta') {
+				const idx = (messages ?? []).findIndex((message) => message.id === data.id);
+
+				if (idx !== -1 && messages[idx].data !== true) {
+					const output = applyResponseStreamEvent(messages[idx].data?.output ?? [], data.event);
+					messages[idx] = {
+						...messages[idx],
+						content: getOutputText(output),
+						data: { ...messages[idx].data, output }
+					};
 				}
 			} else if (type === 'message:delete') {
 				messages = messages
