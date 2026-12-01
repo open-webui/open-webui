@@ -148,13 +148,15 @@
 										{section}
 									</div>
 
-									<div class="space-y-2 text-[0.8125rem] leading-relaxed">
+									<div class="space-y-2 text-[0.8125rem] leading-relaxed" role="list">
 										{#each getSectionEntries(version, section) as entry}
-											<div class="flex gap-2.5">
+											<div class="flex gap-2.5" role="none">
 												<span
 													class="mt-[0.6em] h-1 w-1 shrink-0 rounded-full bg-base-300 dark:bg-base-700"
+													aria-hidden="true"
 												></span>
 												<div
+													role="none"
 													class="min-w-0 markdown-prose-sm list-none !max-w-none !text-[0.8125rem] text-base-600 dark:text-base-300 [&_*]:!my-0 [&_b]:!font-normal [&_strong]:!font-normal"
 												>
 													<!-- eslint-disable-next-line svelte/no-at-html-tags -->
