@@ -314,12 +314,14 @@
 								.filter((event) => target.events.includes(event.event))
 								.map((event) => $i18n.t(event.label))
 								.join(', ')}
-							<div class="group/setting-row flex items-center gap-3 px-1 py-1.5">
+							<div
+								class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex items-center gap-3 px-1 py-1.5"
+							>
 								<div class="min-w-0 flex-1">
 									<div class="flex min-w-0 items-center gap-2">
 										<label
 											for={`notification-${target.id}-control`}
-											class="truncate text-[0.71875rem] text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white group-has-[button[id$=-control]:enabled]/setting-row:cursor-pointer group-has-[button[id$=-control]:disabled]/setting-row:cursor-not-allowed"
+											class="truncate text-[0.71875rem] text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 										>
 											{target.id}
 										</label>
