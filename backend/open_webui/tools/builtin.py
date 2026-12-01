@@ -926,8 +926,7 @@ async def run_program(
     aggregate, then print only what you need. Tool results stay inside the program; only its printed output
     and return value come back. Call a tool directly when one call is enough.
     Call a tool with `await call_tool("tool_name", {...})`, using the exact name and arguments from your tool list.
-    It returns the tool's result, decoded from JSON when possible, in the same shape as a direct call;
-    print one result first if you are unsure of its shape.
+    It returns the tool's result, decoded from JSON when possible, in the same shape as a direct call.
     The sandbox runs a subset of Python with no packages, files or network; json, re, datetime, math,
     statistics, collections, itertools and asyncio.gather are available. For data analysis with packages,
     use execute_code instead.
