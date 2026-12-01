@@ -5567,6 +5567,9 @@
 						if (Object.keys(params).length > 0) {
 							await updateChatParams(localStorage.token, res.chat_id, params);
 						}
+						// Controls only save once the chat record is loaded.
+						const savedChat = await getChatById(localStorage.token, res.chat_id).catch(() => null);
+						if (savedChat && $chatId === res.chat_id) chat = savedChat;
 					}
 					await processNextInQueue(res.chat_id);
 				}
