@@ -98,6 +98,8 @@ CHAT_CONFIG_KEYS = {
     'TOOL_SEARCH_ALWAYS_LOADED': 'chat.tool_search.always_loaded',
     'TOOL_SEARCH_DEFER_BUILTIN_TOOLS': 'chat.tool_search.defer_builtin_tools',
     'TOOL_SEARCH_LIST_TOOLS': 'chat.tool_search.list_tools',
+    'ENABLE_PROGRAMMATIC_TOOL_CALLING': 'chat.programmatic_tool_calling.enable',
+    'PROGRAMMATIC_TOOL_CALLING_TIMEOUT': 'chat.programmatic_tool_calling.timeout',
 }
 
 
@@ -288,6 +290,8 @@ class ChatConfigForm(BaseModel):
     TOOL_SEARCH_ALWAYS_LOADED: list[str] = []
     TOOL_SEARCH_DEFER_BUILTIN_TOOLS: bool = True
     TOOL_SEARCH_LIST_TOOLS: bool = True
+    ENABLE_PROGRAMMATIC_TOOL_CALLING: bool = False
+    PROGRAMMATIC_TOOL_CALLING_TIMEOUT: int = 30
 
     @field_validator('TOOL_SEARCH_DECISIONS_API_BASE_URL', 'TOOL_PERMISSIONS_AUTO_DECISIONS_API_BASE_URL')
     @classmethod
@@ -986,6 +990,8 @@ async def set_chat_config(form_data: ChatConfigForm, user=Depends(get_admin_user
                 'TOOL_SEARCH_LIST_TOOLS',
                 'ENABLE_TOOL_PERMISSIONS_AUTO',
                 'ENABLE_TOOL_CALL_LABELS',
+                'ENABLE_PROGRAMMATIC_TOOL_CALLING',
+                'PROGRAMMATIC_TOOL_CALLING_TIMEOUT',
                 'VISUALIZATION_PROMPT_TEMPLATE',
             }
             or field.startswith(('TOOL_SEARCH_DECISIONS_', 'TOOL_PERMISSIONS_AUTO_'))
@@ -1016,6 +1022,7 @@ async def set_chat_config(form_data: ChatConfigForm, user=Depends(get_admin_user
                 'CONTEXT_COMPACTION_RETENTION_PERCENTAGE': retention_percentage,
                 'TOOL_SEARCH_DEFER_THRESHOLD': tool_search_defer_threshold,
                 'TOOL_SEARCH_ALWAYS_LOADED': tool_search_always_loaded,
+                'PROGRAMMATIC_TOOL_CALLING_TIMEOUT': max(1, form_data.PROGRAMMATIC_TOOL_CALLING_TIMEOUT),
             }
         )
     )

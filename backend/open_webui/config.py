@@ -2305,6 +2305,12 @@ TOOL_SEARCH_DEFER_BUILTIN_TOOLS = os.getenv('TOOL_SEARCH_DEFER_BUILTIN_TOOLS', '
 # (and the provider prompt cache is invalidated) whenever the set of deferred tools changes.
 TOOL_SEARCH_LIST_TOOLS = os.getenv('TOOL_SEARCH_LIST_TOOLS', 'True').lower() == 'true'
 
+# Adds the run_program builtin: the model writes a Python program that calls its tools,
+# and only what the program prints returns to the conversation.
+ENABLE_PROGRAMMATIC_TOOL_CALLING = os.getenv('ENABLE_PROGRAMMATIC_TOOL_CALLING', 'False').lower() == 'true'
+# Seconds a program may compute, not counting time waiting on tools. Same sandbox and default as code automations.
+PROGRAMMATIC_TOOL_CALLING_TIMEOUT = int(os.getenv('PROGRAMMATIC_TOOL_CALLING_TIMEOUT', '30'))
+
 TITLE_GENERATION_PROMPT_TEMPLATE = os.getenv('TITLE_GENERATION_PROMPT_TEMPLATE', '')
 
 DEFAULT_TITLE_GENERATION_PROMPT_TEMPLATE = """### Task:
@@ -3334,6 +3340,8 @@ DEFAULT_CONFIG = {
     'chat.tool_search.always_loaded': TOOL_SEARCH_ALWAYS_LOADED,
     'chat.tool_search.defer_builtin_tools': TOOL_SEARCH_DEFER_BUILTIN_TOOLS,
     'chat.tool_search.list_tools': TOOL_SEARCH_LIST_TOOLS,
+    'chat.programmatic_tool_calling.enable': ENABLE_PROGRAMMATIC_TOOL_CALLING,
+    'chat.programmatic_tool_calling.timeout': PROGRAMMATIC_TOOL_CALLING_TIMEOUT,
     'task.title.prompt_template': TITLE_GENERATION_PROMPT_TEMPLATE,
     'task.tags.prompt_template': TAGS_GENERATION_PROMPT_TEMPLATE,
     'task.image.prompt_template': IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE,

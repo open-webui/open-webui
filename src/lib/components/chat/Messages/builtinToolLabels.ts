@@ -21,6 +21,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Reading web page'), t('Read web page'), t('Failed to read web page')];
 		case 'execute_code':
 			return [t('Running code'), t('Ran code'), t('Failed to run code')];
+		case 'run_program':
+			return [t('Running program'), t('Ran program'), t('Failed to run program')];
 
 		// Time
 		case 'get_current_timestamp':

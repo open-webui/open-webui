@@ -911,6 +911,85 @@ async def execute_code(
         return JSONCodec.dumps({'error': str(e)})
 
 
+async def run_program(
+    code: str,
+    __request__: Request = None,
+    __user__: dict = None,
+    __event_call__: callable = None,
+    __metadata__: dict = None,
+    __messages__: list = None,
+) -> str:
+    """
+    Run a short Python program that calls your other tools, and return what it prints.
+    Prefer this over calling tools one at a time when a task needs several tool calls, or a tool may return
+    more than you need: loop over items, run independent calls together with asyncio.gather, filter and
+    aggregate, then print only what you need. Tool results stay inside the program; only its printed output
+    and return value come back. Call a tool directly when one call is enough.
+    Call a tool with `await call_tool("tool_name", {...})`, using the exact name and arguments from your tool list.
+    It returns the tool's result, decoded from JSON when possible, in the same shape as a direct call;
+    print one result first if you are unsure of its shape.
+    The sandbox runs a subset of Python with no packages, files or network; json, re, datetime, math,
+    statistics, collections, itertools and asyncio.gather are available. For data analysis with packages,
+    use execute_code instead.
+
+    :param code: Python source. Top-level await and return are allowed.
+    :return: JSON with stdout, stderr, and the program's return value
+    """
+    from uuid import uuid4
+
+    from pydantic_monty import AsyncMonty, MontyError
+
+    from open_webui.utils.middleware import execute_tool_call, process_tool_result
+    from open_webui.utils.tool_permissions import ToolApprovalRequired
+
+    async def call_tool(name: str, arguments: dict | None = None):
+        tool = __metadata__['tools'].get(name)
+        if name in ('run_program', 'ask_user') or not tool or 'callable' not in tool:
+            return f'Error: Tool "{name}" cannot be called from a program.'
+        tool_call = {'call_id': f'call_{uuid4().hex[:24]}', 'name': name, 'arguments': JSONCodec.dumps(arguments or {})}
+        try:
+            _, result, _, tool_type = await execute_tool_call(
+                {'messages': __messages__ or []}, __metadata__, __event_call__, tool_call
+            )
+        except ToolApprovalRequired:
+            return f'Error: {name} needs approval. Call it directly, not from a program.'
+        result, _, _ = await process_tool_result(
+            __request__, name, result, tool_type, __metadata__, UserModel(**__user__)
+        )
+        try:
+            return JSONCodec.loads(result)
+        except (JSONCodec.JSONDecodeError, TypeError):
+            return result
+
+    output = {'stdout': [], 'stderr': []}
+    result = None
+    try:
+        async with AsyncMonty() as pool:
+            async with pool.checkout(
+                limits={'max_feed_duration_secs': float(await Config.get('chat.programmatic_tool_calling.timeout'))}
+            ) as session:
+                result = await session.feed_run(
+                    code,
+                    external_lookup={'call_tool': call_tool},
+                    print_callback=lambda stream, text: output[stream].append(text),
+                )
+    except MontyError as e:
+        output['stderr'].append(str(e))
+    except Exception as e:
+        log.exception(f'run_program error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
+
+    return JSONCodec.dumps(
+        {
+            'status': 'error' if output['stderr'] else 'success',
+            'stdout': ''.join(output['stdout']),
+            'stderr': ''.join(output['stderr']),
+            'result': result,
+        },
+        ensure_ascii=False,
+    )
+
+
 # Memory tools
 
 

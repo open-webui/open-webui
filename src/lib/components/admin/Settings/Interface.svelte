@@ -78,7 +78,9 @@
 		TOOL_SEARCH_DEFER_THRESHOLD: 400,
 		TOOL_SEARCH_ALWAYS_LOADED: [] as string[],
 		TOOL_SEARCH_DEFER_BUILTIN_TOOLS: true,
-		TOOL_SEARCH_LIST_TOOLS: true
+		TOOL_SEARCH_LIST_TOOLS: true,
+		ENABLE_PROGRAMMATIC_TOOL_CALLING: false,
+		PROGRAMMATIC_TOOL_CALLING_TIMEOUT: 30
 	};
 	let toolSearchAlwaysLoaded = '';
 	let defaultDecisionsPrompt = '';
@@ -173,6 +175,12 @@
 		TOOL_SEARCH_LIST_TOOLS: $i18n.t('settings.admin.interface.toolSearchListTools.label'),
 		TOOL_SEARCH_DEFER_THRESHOLD: $i18n.t('settings.admin.interface.toolSearchThreshold.label'),
 		TOOL_SEARCH_ALWAYS_LOADED: $i18n.t('settings.admin.interface.toolSearchAlwaysLoaded.label'),
+		ENABLE_PROGRAMMATIC_TOOL_CALLING: $i18n.t(
+			'settings.admin.interface.programmaticToolCalling.label'
+		),
+		PROGRAMMATIC_TOOL_CALLING_TIMEOUT: $i18n.t(
+			'settings.admin.interface.programmaticToolCallingTimeout.label'
+		),
 		VISUALIZATION_PROMPT_TEMPLATE: $i18n.t('settings.admin.interface.visualizationPrompt.label'),
 		ENABLE_TITLE_GENERATION: $i18n.t('settings.admin.interface.titleGeneration.label'),
 		TITLE_GENERATION_PROMPT_TEMPLATE: $i18n.t(
@@ -851,6 +859,42 @@
 							autocomplete="off"
 						/>
 					</AdminSettingField>
+				{/if}
+
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.interface.programmaticToolCalling.label')}
+					description={$i18n.t('settings.admin.interface.programmaticToolCalling.description')}
+					let:labelId
+				>
+					<div slot="label" class="flex items-center gap-2">
+						<span>{$i18n.t('settings.admin.interface.programmaticToolCalling.label')}</span>
+						<ExperimentalBadge />
+					</div>
+					<Switch
+						bind:state={chatConfig.ENABLE_PROGRAMMATIC_TOOL_CALLING}
+						ariaLabelledbyId={labelId}
+					/>
+				</AdminSettingRow>
+
+				{#if chatConfig.ENABLE_PROGRAMMATIC_TOOL_CALLING}
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.interface.programmaticToolCallingTimeout.label')}
+						description={$i18n.t(
+							'settings.admin.interface.programmaticToolCallingTimeout.description'
+						)}
+						let:labelId
+					>
+						<div class="w-24">
+							<input
+								id={`${labelId}-control`}
+								type="number"
+								min="1"
+								step="1"
+								class={inputClass}
+								bind:value={chatConfig.PROGRAMMATIC_TOOL_CALLING_TIMEOUT}
+							/>
+						</div>
+					</AdminSettingRow>
 				{/if}
 
 				<AdminSettingField

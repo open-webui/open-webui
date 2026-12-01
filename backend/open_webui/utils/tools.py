@@ -83,6 +83,7 @@ from open_webui.tools.builtin import (
     replace_memory_content,
     replace_note_content,
     render_visualization,
+    run_program,
     search_calendar_events,
     search_channel_messages,
     search_channels,
@@ -723,6 +724,7 @@ async def get_builtin_tools(
         'ui.enable_user_webhooks',
         'subagents.enable',
         'chat.visualizations.prompt_template',
+        'chat.programmatic_tool_calling.enable',
     )
 
     async def has_user_permission(feature_key: str) -> bool:
@@ -940,6 +942,10 @@ async def get_builtin_tools(
         and await has_user_permission('code_interpreter')
     ):
         builtin_functions.append(execute_code)
+
+    # Programmatic tool calling - a program calls the other tools; only its output returns
+    if config.get('chat.programmatic_tool_calling.enable'):
+        builtin_functions.append(run_program)
 
     # Notes tools - search, view, create, and update user's notes
     if (
