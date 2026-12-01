@@ -131,9 +131,10 @@
 	let fontFamilyInput = '';
 	let showTextScaleSlider = false;
 	let showFontFamilyInput = false;
-	const settingRowClass = 'group/setting-row flex items-center justify-between gap-2.5';
+	const settingRowClass =
+		'group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex items-center justify-between gap-2.5';
 	const settingLabelClass =
-		'min-w-0 text-xs text-base-600 group-has-[button[id$=-control]:enabled]/setting-row:cursor-pointer group-has-[button[id$=-control]:disabled]/setting-row:cursor-not-allowed transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-400 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white';
+		'min-w-0 text-xs text-base-600 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-400 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white';
 	const settingControlClass = 'flex shrink-0 items-center justify-end gap-1.5';
 	const sectionHeadingClass = 'mt-4 text-xs text-base-600 dark:text-base-500';
 	const firstSectionHeadingClass = 'text-xs text-base-600 dark:text-base-500';
