@@ -49,15 +49,16 @@ export const formatSchedule = (rrule: string, i18n: I18n): string => {
 		return interval === 1
 			? i18n.t('Every minute')
 			: i18n.t('Every {{count}} minutes', { count: interval });
+	const days = parts.BYDAY?.split(',')
+		.map((day) => i18n.t(day[0] + day.slice(1).toLowerCase(), { context: 'day_of_week' }))
+		.join(', ');
+
 	if (freq === 'HOURLY')
-		return interval === 1 ? i18n.t('Hourly') : i18n.t('Every {{count}} hours', { count: interval });
-	if (freq === 'DAILY') return `${i18n.t('Daily at')} ${time}`;
-	if (freq === 'WEEKLY')
-		return parts.BYDAY
-			? `${parts.BYDAY.split(',')
-					.map((day) => i18n.t(day[0] + day.slice(1).toLowerCase(), { context: 'day_of_week' }))
-					.join(', ')} ${i18n.t('at')} ${time}`
-			: `${i18n.t('Weekly at')} ${time}`;
+		return `${interval === 1 ? i18n.t('Hourly') : i18n.t('Every {{count}} hours', { count: interval })}${days ? ` · ${days}` : ''}`;
+	if (freq === 'DAILY' || freq === 'WEEKLY')
+		return days
+			? `${days} ${i18n.t('at')} ${time}`
+			: `${freq === 'DAILY' ? i18n.t('Daily at') : i18n.t('Weekly at')} ${time}`;
 	if (freq === 'MONTHLY')
 		return `${i18n.t('Monthly')} ${parts.BYMONTHDAY ?? '1'} ${i18n.t('at')} ${time}`;
 

@@ -17,8 +17,6 @@
 
 	export let side: 'top' | 'bottom' = 'top';
 	export let align: 'start' | 'end' = 'start';
-	/** Render the trigger as a bare value, for label | value rows. */
-	export let plain = false;
 
 	export let onChange: () => void = () => {};
 
@@ -33,32 +31,24 @@
 	<button
 		type="button"
 		aria-label={$i18n.t('Webhook')}
-		class={plain
-			? 'flex w-full min-w-0 items-center text-left text-xs font-normal leading-6 text-base-700 dark:text-base-300'
-			: `flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs transition ${enabled ? 'text-base-1000 dark:text-base-100' : 'text-base-600 dark:text-base-400'} hover:text-base-900 dark:hover:text-base-100`}
+		class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs transition {enabled
+			? 'text-base-1000 dark:text-base-100'
+			: 'text-base-600 dark:text-base-400'} hover:text-base-900 dark:hover:text-base-100"
 	>
-		{#if plain}
-			<span
-				class="truncate {enabled ? '' : 'text-base-400 dark:text-base-500'} {enabled && url
-					? 'font-mono'
-					: ''}">{enabled ? url || $i18n.t('On') : $i18n.t('Off')}</span
-			>
-		{:else}
-			<LinkIcon className="size-3.5 shrink-0" strokeWidth="2" />
-			{#if enabled}
-				<span class="whitespace-nowrap">{$i18n.t('Webhook')}</span>
-			{/if}
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				fill="none"
-				viewBox="0 0 24 24"
-				stroke-width="2"
-				stroke="currentColor"
-				class="size-2.5"
-			>
-				<path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-			</svg>
+		<LinkIcon className="size-3.5 shrink-0" strokeWidth="2" />
+		{#if enabled}
+			<span class="whitespace-nowrap">{$i18n.t('Webhook')}</span>
 		{/if}
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			fill="none"
+			viewBox="0 0 24 24"
+			stroke-width="2"
+			stroke="currentColor"
+			class="size-2.5"
+		>
+			<path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+		</svg>
 	</button>
 
 	<div

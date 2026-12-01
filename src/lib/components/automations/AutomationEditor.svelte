@@ -66,7 +66,9 @@
 	import Folder from '$lib/components/icons/Folder.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
-	import ScheduleDropdown from '$lib/components/automations/ScheduleDropdown.svelte';
+	import ScheduleTrigger from '$lib/components/automations/ScheduleTrigger.svelte';
+	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ModelDropdown from '$lib/components/automations/ModelDropdown.svelte';
 	import DestinationDropdown from '$lib/components/automations/DestinationDropdown.svelte';
 	import MachineDropdown from '$lib/components/automations/MachineDropdown.svelte';
@@ -75,7 +77,6 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import LinkIcon from '$lib/components/icons/Link.svelte';
-	import WebhookDropdown from '$lib/components/automations/WebhookDropdown.svelte';
 	import InputVariablesModal from '$lib/components/chat/MessageInput/InputVariablesModal.svelte';
 	import CodeEditor from '$lib/components/common/CodeEditor.svelte';
 	import CodeEditorModal from '$lib/components/common/CodeEditorModal.svelte';
@@ -148,8 +149,10 @@
 	let machineCwd = '';
 	let machines: MachineServer[] = [];
 	let agentModels: AgentModel[] = [];
-	// One row per schedule, and an empty one (None) when there is none.
-	let scheduleRows: { dropdown?: ScheduleDropdown; frequency?: string }[] = [];
+	// One card per schedule, then the webhook's card when it is on.
+	type TriggerCard = { fields?: ScheduleTrigger; frequency?: string; showMenu?: boolean };
+	let scheduleRows: TriggerCard[] = [];
+	const webhookCard: TriggerCard = {};
 	let scheduleTick = 0;
 	// The stored rules as the schedule fields rebuild them, so an untouched schedule is not a change.
 	let savedRrules: string[] = [];
@@ -162,6 +165,42 @@
 		: '';
 	$: allowWebhook = !!$config?.features?.enable_automation_webhooks;
 	$: hookUrl = getAutomationHookUrl(automation);
+	$: triggerCards = [...scheduleRows, ...(webhookEnabled ? [webhookCard] : [])];
+	$: triggerKinds = [
+		{ key: 'SCHEDULE', label: $i18n.t('Schedule'), icon: ClockRotateRight },
+		{ key: 'ONCE', label: $i18n.t('Once'), icon: Calendar },
+		{ key: 'CUSTOM', label: $i18n.t('Custom'), icon: CodeBracket },
+		{ key: 'WEBHOOK', label: $i18n.t('Webhook'), icon: LinkIcon }
+	];
+	const kindOf = (card: TriggerCard) =>
+		card === webhookCard
+			? 'WEBHOOK'
+			: card.frequency === 'ONCE' || card.frequency === 'CUSTOM'
+				? card.frequency
+				: 'SCHEDULE';
+
+	const setTriggerKind = async (card: TriggerCard, kind: string) => {
+		card.showMenu = false;
+		if (kind === kindOf(card)) return;
+		if (kind === 'WEBHOOK') {
+			scheduleRows = scheduleRows.filter((other) => other !== card);
+			webhookEnabled = true;
+		} else if (card === webhookCard) {
+			webhookEnabled = false;
+			scheduleRows = [...scheduleRows, { frequency: kind === 'SCHEDULE' ? 'DAILY' : kind }];
+		} else {
+			card.frequency = kind === 'SCHEDULE' ? 'DAILY' : kind;
+			scheduleRows = scheduleRows;
+		}
+		await tick();
+		scheduleTick++;
+	};
+
+	const removeTrigger = (card: TriggerCard) => {
+		if (card === webhookCard) webhookEnabled = false;
+		else scheduleRows = scheduleRows.filter((other) => other !== card);
+		scheduleTick++;
+	};
 	let saving = false;
 	let fieldsReady = false;
 
@@ -188,16 +227,16 @@
 		const rrules = source.data.triggers.flatMap((trigger) =>
 			trigger.type === 'schedule' ? [trigger.rrule] : []
 		);
-		scheduleRows = (rrules.length ? rrules : ['']).map(() => ({}));
+		scheduleRows = rrules.map(() => ({}));
 		await tick();
-		scheduleRows.forEach((row, i) => row.dropdown?.parseRrule(rrules[i] ?? ''));
-		savedRrules = rrules.map((rrule, i) => scheduleRows[i].dropdown?.buildRrule?.() ?? rrule);
+		scheduleRows.forEach((row, i) => row.fields?.parseRrule(rrules[i]));
+		savedRrules = rrules.map((rrule, i) => scheduleRows[i].fields?.buildRrule?.() ?? rrule);
 		scheduleTick++;
 		fieldsReady = true;
 	}
 
 	const rrulesNow = (_tick: number) =>
-		scheduleRows.map((row) => row.dropdown?.buildRrule?.() ?? '').filter(Boolean);
+		scheduleRows.map((row) => row.fields?.buildRrule?.() ?? '').filter(Boolean);
 	$: dirty =
 		fieldsReady &&
 		(name.trim() !== automation.name ||
@@ -256,7 +295,7 @@
 			toast.error($i18n.t('Channel is required'));
 			return;
 		}
-		const rrules = scheduleRows.map((row) => row.dropdown?.buildRrule() ?? '');
+		const rrules = scheduleRows.map((row) => row.fields?.buildRrule() ?? '');
 		if (scheduleRows.some((row, i) => row.frequency === 'CUSTOM' && !rrules[i].trim())) {
 			toast.error($i18n.t('Invalid value') + ': ' + $i18n.t('Custom schedule'));
 			return;
@@ -739,76 +778,117 @@
 						{$i18n.t('Triggers')}
 					</div>
 					<div class="-mx-2">
-						{#each scheduleRows as row, i (row)}
-							<div class={rowClass}>
-								<span class={labelClass}
-									>{#if i === 0}<Calendar className="size-3 shrink-0" />{$i18n.t(
-											'Schedule'
-										)}{/if}</span
-								>
-								<div class="min-w-0 flex-1" inert={!canManage || undefined}>
-									<ScheduleDropdown
-										bind:this={row.dropdown}
-										bind:frequency={row.frequency}
-										plain
-										side="bottom"
-										align="start"
-										onChange={() => scheduleTick++}
-									/>
-								</div>
-								{#if canManage && scheduleRows.length > 1}
-									<Tooltip content={$i18n.t('Remove schedule')}>
+						{#each triggerCards as card (card)}
+							{@const kind = triggerKinds.find((option) => option.key === kindOf(card))}
+							<div
+								class="group flex items-start gap-2 rounded-lg px-2 transition-colors hover:bg-base-50 dark:hover:bg-base-850/50"
+								inert={!(card === webhookCard ? canEdit : canManage) || undefined}
+							>
+								<div class="flex h-7 w-[5.375rem] shrink-0 items-center">
+									<Dropdown bind:show={card.showMenu} align="start" sideOffset={4}>
 										<button
 											type="button"
-											class="flex size-5 shrink-0 items-center justify-center rounded text-base-500 transition-colors duration-100 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
-											aria-label={$i18n.t('Remove schedule')}
-											on:click={() => {
-												scheduleRows = scheduleRows.filter((other) => other !== row);
-												scheduleTick++;
-											}}
+											aria-label={$i18n.t('Trigger')}
+											class="flex min-w-0 items-center gap-1.5 text-xs text-base-500 transition-colors hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
+										>
+											<svelte:component this={kind?.icon} className="size-3 shrink-0" />
+											<span class="truncate">{kind?.label}</span>
+										</button>
+										<div slot="content">
+											<DropdownMenu className="min-w-[9.375rem]">
+												{#each triggerKinds.filter((option) => option.key !== 'WEBHOOK' || card === webhookCard || (canEdit && allowWebhook && !webhookEnabled)) as option (option.key)}
+													<button
+														type="button"
+														class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
+														on:click={() => setTriggerKind(card, option.key)}
+													>
+														<svelte:component this={option.icon} className="size-3 shrink-0" />
+														<span class="flex-1 text-left">{option.label}</span>
+														{#if option.key === kind?.key}
+															<Check className="size-3 text-base-500 dark:text-base-400" />
+														{/if}
+													</button>
+												{/each}
+											</DropdownMenu>
+										</div>
+									</Dropdown>
+								</div>
+
+								<div class="min-w-0 flex-1">
+									{#if card === webhookCard}
+										<div class="flex min-h-7 min-w-0 items-center gap-2">
+											{#if hookUrl}
+												<button
+													type="button"
+													class="min-w-0 truncate text-left font-mono text-[0.6875rem] text-base-700 transition-colors hover:text-base-900 dark:text-base-300 dark:hover:text-base-0"
+													title={$i18n.t('Copy')}
+													on:click={async () => {
+														if (await copyToClipboard(hookUrl)) toast.success($i18n.t('Copied'));
+													}}>{hookUrl}</button
+												>
+												<button
+													type="button"
+													class="shrink-0 text-xs text-base-400 transition-colors hover:text-base-800 dark:text-base-500 dark:hover:text-base-200"
+													on:click={regenerateHookUrlHandler}>{$i18n.t('Regenerate')}</button
+												>
+											{:else}
+												<span class="text-xs text-base-400 dark:text-base-500"
+													>{$i18n.t('The URL appears once saved.')}</span
+												>
+											{/if}
+										</div>
+										<div class="flex min-h-7 items-center gap-x-1">
+											<span class="mr-1 text-xs text-base-400 dark:text-base-500"
+												>{$i18n.t('Allow GET')}</span
+											>
+											<Switch bind:state={webhookAllowGet} ariaLabel={$i18n.t('Allow GET')} />
+										</div>
+									{:else}
+										<ScheduleTrigger
+											bind:this={card.fields}
+											bind:frequency={card.frequency}
+											onChange={() => scheduleTick++}
+										/>
+									{/if}
+								</div>
+
+								<div class="flex h-7 shrink-0 items-center">
+									<Tooltip content={$i18n.t('Remove trigger')}>
+										<button
+											type="button"
+											class="flex size-5 items-center justify-center rounded text-base-400 opacity-0 transition hover:text-base-800 focus-visible:opacity-100 group-hover:opacity-100 dark:text-base-500 dark:hover:text-base-200"
+											aria-label={$i18n.t('Remove trigger')}
+											on:click={() => removeTrigger(card)}
 										>
 											<XMark className="size-3" />
 										</button>
 									</Tooltip>
-								{/if}
-								{#if canManage && i === scheduleRows.length - 1}
-									<Tooltip content={$i18n.t('Add schedule')}>
-										<button
-											type="button"
-											class="flex size-5 shrink-0 items-center justify-center rounded text-base-500 transition-colors duration-100 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
-											aria-label={$i18n.t('Add schedule')}
-											on:click={async () => {
-												scheduleRows = [...scheduleRows, {}];
-												await tick();
-												scheduleTick++;
-											}}
-										>
-											<Plus className="size-3" strokeWidth="2" />
-										</button>
-									</Tooltip>
-								{/if}
-							</div>
-						{/each}
-
-						{#if allowWebhook || automation.data.triggers.some((trigger) => trigger.type === 'webhook')}
-							<div class={rowClass}>
-								<span class={labelClass}
-									><LinkIcon className="size-3 shrink-0" />{$i18n.t('Webhook')}</span
-								>
-								<div class="min-w-0 flex-1" inert={!canEdit || undefined}>
-									<WebhookDropdown
-										bind:enabled={webhookEnabled}
-										bind:allowGet={webhookAllowGet}
-										url={webhookEnabled ? hookUrl : ''}
-										onRegenerate={regenerateHookUrlHandler}
-										plain
-										side="bottom"
-										align="start"
-									/>
 								</div>
 							</div>
-						{/if}
+						{:else}
+							{#if !canManage}
+								<div class={rowClass}>
+									<span class="text-xs text-base-400 dark:text-base-500"
+										>{$i18n.t('No triggers')}</span
+									>
+								</div>
+							{/if}
+						{/each}
 
+						{#if canManage}
+							<button
+								type="button"
+								class="{rowClass} w-full text-xs text-base-400 hover:text-base-800 dark:text-base-500 dark:hover:text-base-200"
+								on:click={async () => {
+									scheduleRows = [...scheduleRows, {}];
+									await tick();
+									scheduleTick++;
+								}}
+							>
+								<Plus className="size-3" strokeWidth="2" />
+								{$i18n.t('Add trigger')}
+							</button>
+						{/if}
 						<div class={rowClass}>
 							<span class={labelClass}
 								><Calendar className="size-3 shrink-0" />{$i18n.t('Expires')}</span
