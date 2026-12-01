@@ -90,6 +90,7 @@
 				id="overview"
 				href="/admin/users/overview"
 				draggable="false"
+				aria-current={selectedTab === 'overview' ? 'page' : null}
 				class="px-0.5 py-1 min-w-fit rounded-lg lg:flex-none flex items-center gap-1.5 text-right transition select-none {selectedTab ===
 				'overview'
 					? ''
@@ -111,6 +112,7 @@
 				id="groups"
 				href="/admin/users/groups"
 				draggable="false"
+				aria-current={selectedTab === 'groups' ? 'page' : null}
 				class="px-0.5 py-1 min-w-fit rounded-lg lg:flex-none flex items-center gap-1.5 text-right transition select-none {selectedTab ===
 				'groups'
 					? ''
