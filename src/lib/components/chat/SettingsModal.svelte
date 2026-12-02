@@ -404,16 +404,16 @@
 			searchPrefixes: ['settings.admin.integrations.', 'settings.admin.general.apps.']
 		},
 		{
-			id: 'admin:web',
-			titleKey: 'settings.admin.web.title',
-			title: $i18n.t('settings.admin.web.title'),
-			searchPrefixes: ['settings.admin.web.']
-		},
-		{
 			id: 'admin:documents',
 			titleKey: 'settings.admin.documents.title',
 			title: $i18n.t('settings.admin.documents.title'),
 			searchPrefixes: ['settings.admin.documents.']
+		},
+		{
+			id: 'admin:web',
+			titleKey: 'settings.admin.web.title',
+			title: $i18n.t('settings.admin.web.title'),
+			searchPrefixes: ['settings.admin.web.']
 		},
 		{
 			id: 'admin:images',
