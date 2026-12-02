@@ -73,7 +73,7 @@
 	bind:this={textareaElement}
 	bind:value
 	{placeholder}
-	aria-label={ariaLabel || placeholder}
+	aria-label={ariaLabel}
 	class={className}
 	style="field-sizing: content;{maxSize ? ` max-height: ${maxSize}px;` : ''}"
 	{rows}
