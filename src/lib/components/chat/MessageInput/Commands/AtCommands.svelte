@@ -362,7 +362,7 @@
 						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.info?.updated_at}`}
 						alt={resolveLocalizedModelName(model, $i18n.language) ?? model.id}
 						loading="lazy"
-						class="size-4 shrink-0 rounded-full object-cover"
+						class="size-4 shrink-0 rounded object-cover"
 						on:error={(e) => {
 							// LICENSE covers this Open WebUI fallback logo.
 							// Do not alter, remove, obscure, or replace it except as LICENSE permits:

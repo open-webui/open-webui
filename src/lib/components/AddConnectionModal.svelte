@@ -442,7 +442,7 @@
 								/>
 								<Tooltip content={$i18n.t('Upload')}>
 									<button
-										class="block size-7 overflow-hidden rounded-2xl"
+										class="block size-7 overflow-hidden rounded-lg"
 										type="button"
 										aria-label={$i18n.t('Upload')}
 										on:click={() => profileImageInput.click()}

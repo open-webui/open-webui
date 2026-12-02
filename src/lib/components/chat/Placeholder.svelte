@@ -292,7 +292,7 @@
 										>
 											<img
 												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-												class=" size-9 @sm:size-10 rounded-2xl"
+												class=" size-9 @sm:size-10 rounded-[25%]"
 												aria-hidden="true"
 												draggable="false"
 												on:error={(e) => {

@@ -2249,7 +2249,7 @@
 										<div class="pl-[0.0625rem] flex items-center gap-2 text-sm dark:text-base-500">
 											<img
 												alt={$i18n.t('model profile')}
-												class="size-3.5 max-w-[1.75rem] object-cover rounded-full"
+												class="size-3.5 max-w-[1.75rem] object-cover rounded"
 												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${($models ?? []).find((model) => model.id === atSelectedModel.id).id}&lang=${$i18n.language}&v=${($models ?? []).find((model) => model.id === atSelectedModel.id)?.info?.updated_at}`}
 											/>
 											<div class="translate-y-[0.5px]">

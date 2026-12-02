@@ -101,7 +101,7 @@
 						>
 							<img
 								src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-								class=" size-[2.7rem] rounded-2xl"
+								class=" size-[2.7rem] rounded-xl"
 								alt=""
 								draggable="false"
 								on:error={(e) => {

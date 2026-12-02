@@ -54,7 +54,7 @@
 				: config.profile_image_url
 			: `${WEBUI_BASE_URL}/static/favicon.png`}
 		alt=""
-		class="size-5 shrink-0 rounded-xl object-cover"
+		class="size-5 shrink-0 rounded-md object-cover"
 		class:opacity-50={!(config?.enable ?? true)}
 	/>
 	<Tooltip

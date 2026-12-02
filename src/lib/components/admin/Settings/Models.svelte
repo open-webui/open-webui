@@ -1089,7 +1089,7 @@
 												<img
 													src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.updated_at}`}
 													alt={$i18n.t('modelfile profile')}
-													class=" rounded-lg size-5 object-cover"
+													class=" rounded-md size-5 object-cover"
 													loading="lazy"
 													decoding="async"
 													on:error={(e) => {

@@ -727,7 +727,7 @@
 															(item) => item.id === model.model_id
 														)?.info?.updated_at}"
 														alt={model.name}
-														class="size-5 rounded-full object-cover shrink-0"
+														class="size-5 rounded-md object-cover shrink-0"
 														on:error={(e) => {
 															// LICENSE covers this Open WebUI fallback logo.
 															// Do not alter, remove, obscure, or replace it except as LICENSE permits:

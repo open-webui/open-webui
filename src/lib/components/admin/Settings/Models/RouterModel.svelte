@@ -34,7 +34,7 @@
 	<img
 		src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&v=${$models.find((item) => item.id === model.id)?.info?.updated_at}`}
 		alt=""
-		class="size-4 shrink-0 rounded-full object-cover"
+		class="size-4 shrink-0 rounded object-cover"
 	/>
 	<span class="truncate text-base-900 dark:text-base-100">
 		{resolveLocalizedResource(model, $i18n.language)}

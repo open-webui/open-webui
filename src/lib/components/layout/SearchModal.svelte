@@ -87,9 +87,9 @@
 	$: canCreateNote = kinds.includes('note');
 	$: selectionClass = $settings?.highContrastMode
 		? 'bg-base-200 dark:bg-base-800'
-		: 'bg-base-50/70 dark:bg-base-800/60';
+		: 'bg-base-1000/[0.035] dark:bg-base-0/[0.045]';
 	const quietButton =
-		'focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[0.6875rem] font-normal text-base-500 hover:bg-base-50/60 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/60 dark:hover:text-base-200';
+		'focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[0.6875rem] font-normal text-base-500 hover:bg-base-1000/[0.035] hover:text-base-700 dark:text-base-400 dark:hover:bg-base-0/[0.045] dark:hover:text-base-200';
 	$: if (show && typeof window !== 'undefined') {
 		const savedPreview = localStorage.getItem('searchPreview');
 		preview =
@@ -329,7 +329,7 @@
 	size={preview ? 'xl' : 'lg'}
 	ariaLabel={$i18n.t('Search workspace')}
 	onRequestClose={close}
-	className="bg-base-0 dark:bg-base-850 rounded-2xl !border-base-100 dark:!border-base-800"
+	className="bg-base-0 dark:bg-base-900 rounded-2xl !border-base-100 dark:!border-base-850"
 >
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<div
