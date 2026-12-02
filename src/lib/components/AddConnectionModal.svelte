@@ -431,8 +431,8 @@
 							</div>
 						</div>
 
-						<div class="flex gap-2 mt-1.5">
-							<div class="relative shrink-0 self-end">
+						<div class="flex items-center gap-2 mt-1.5">
+							<div class="relative shrink-0">
 								<input
 									bind:this={profileImageInput}
 									type="file"
@@ -499,7 +499,7 @@
 								</div>
 							</div>
 
-							<Tooltip content={$i18n.t('Verify Connection')} className="self-end -mb-1">
+							<Tooltip content={$i18n.t('Verify Connection')}>
 								<button
 									class="self-center p-1 bg-transparent hover:bg-base-100 dark:hover:bg-base-850 rounded-lg transition"
 									on:click={() => {
@@ -524,7 +524,7 @@
 								</button>
 							</Tooltip>
 
-							<div class="flex flex-col shrink-0 self-end">
+							<div class="flex flex-col shrink-0">
 								<label class="sr-only" for="toggle-connection"
 									>{$i18n.t('Toggle whether current connection is active.')}</label
 								>
