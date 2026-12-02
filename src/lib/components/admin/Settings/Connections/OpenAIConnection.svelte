@@ -42,7 +42,7 @@
 	}}
 />
 
-<div class="group/setting-row flex w-full gap-2 items-center">
+<div class="group/setting-row flex w-full gap-2 items-center text-xs">
 	<Tooltip
 		className="w-full"
 		content={$i18n.t(`WebUI will make requests to "{{url}}/chat/completions"`, {

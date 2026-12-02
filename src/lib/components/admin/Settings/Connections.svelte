@@ -232,22 +232,8 @@
 		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null && connectionsConfig !== null}
 			<AdminSettingSection title={$i18n.t('settings.admin.connections.title')} first>
 				<AdminSettingRow label={$i18n.t('settings.admin.connections.openaiApi.label')} let:labelId>
-					<Switch
-						bind:state={ENABLE_OPENAI_API}
-						on:change={async () => {
-							updateOpenAIHandler();
-						}}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if ENABLE_OPENAI_API}
-					<div>
-						<div class="mb-2 flex items-center justify-between gap-4">
-							<div class="text-xs text-base-800 dark:text-base-200">
-								{$i18n.t('settings.admin.connections.manageOpenaiApiConnections.label')}
-							</div>
-
+					<div class="flex items-center gap-1.5">
+						{#if ENABLE_OPENAI_API}
 							<Tooltip content={$i18n.t('settings.admin.connections.addConnection.label')}>
 								<button
 									aria-label={$i18n.t('settings.admin.connections.addConnection.label')}
@@ -260,8 +246,19 @@
 									<Plus />
 								</button>
 							</Tooltip>
-						</div>
+						{/if}
+						<Switch
+							bind:state={ENABLE_OPENAI_API}
+							on:change={async () => {
+								updateOpenAIHandler();
+							}}
+							ariaLabelledbyId={labelId}
+						/>
+					</div>
+				</AdminSettingRow>
 
+				{#if ENABLE_OPENAI_API}
+					<div>
 						<div class="flex flex-col gap-1.5">
 							{#each OPENAI_API_BASE_URLS as url, idx}
 								<OpenAIConnection
@@ -292,22 +289,8 @@
 				{/if}
 
 				<AdminSettingRow label={$i18n.t('settings.admin.connections.ollamaApi.label')} let:labelId>
-					<Switch
-						bind:state={ENABLE_OLLAMA_API}
-						on:change={async () => {
-							updateOllamaHandler();
-						}}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if ENABLE_OLLAMA_API}
-					<div>
-						<div class="mb-2 flex items-center justify-between gap-4">
-							<div class="text-xs text-base-800 dark:text-base-200">
-								{$i18n.t('settings.admin.connections.manageOllamaApiConnections.label')}
-							</div>
-
+					<div class="flex items-center gap-1.5">
+						{#if ENABLE_OLLAMA_API}
 							<Tooltip content={$i18n.t('settings.admin.connections.addConnection.label')}>
 								<button
 									aria-label={$i18n.t('settings.admin.connections.addConnection.label')}
@@ -320,8 +303,29 @@
 									<Plus />
 								</button>
 							</Tooltip>
-						</div>
+						{/if}
+						<Switch
+							bind:state={ENABLE_OLLAMA_API}
+							on:change={async () => {
+								updateOllamaHandler();
+							}}
+							ariaLabelledbyId={labelId}
+						/>
+					</div>
+				</AdminSettingRow>
 
+				{#if ENABLE_OLLAMA_API}
+					<p class="-mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+						{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
+						<a
+							class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
+							href="https://github.com/open-webui/open-webui#troubleshooting"
+							target="_blank"
+						>
+							{$i18n.t('Click here for help.')}
+						</a>
+					</p>
+					<div>
 						<div class="flex flex-col gap-1.5">
 							{#each OLLAMA_BASE_URLS as url, idx}
 								<OllamaConnection
@@ -344,24 +348,11 @@
 								/>
 							{/each}
 						</div>
-
-						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
-							{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
-							<a
-								class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
-								href="https://github.com/open-webui/open-webui#troubleshooting"
-								target="_blank"
-							>
-								{$i18n.t('Click here for help.')}
-							</a>
-						</div>
 					</div>
 				{/if}
 			</AdminSettingSection>
 
-			<AdminSettingSection
-				title={$i18n.t('settings.admin.connections.sections.userConnections.title')}
-			>
+			<AdminSettingSection title={$i18n.t('Base Models')}>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.connections.cacheBaseModelList.label')}
 					description={$i18n.t('settings.admin.connections.cacheBaseModelList.description')}

@@ -386,6 +386,12 @@
 			searchPrefixes: ['settings.admin.subagents.']
 		},
 		{
+			id: 'admin:integrations',
+			titleKey: 'settings.admin.integrations.title',
+			title: $i18n.t('settings.admin.integrations.title'),
+			searchPrefixes: ['settings.admin.integrations.', 'settings.admin.general.apps.']
+		},
+		{
 			id: 'admin:web',
 			titleKey: 'settings.admin.web.title',
 			title: $i18n.t('settings.admin.web.title'),
@@ -408,12 +414,6 @@
 			titleKey: 'settings.admin.audio.title',
 			title: $i18n.t('settings.admin.audio.title'),
 			searchPrefixes: ['settings.admin.audio.']
-		},
-		{
-			id: 'admin:integrations',
-			titleKey: 'settings.admin.integrations.title',
-			title: $i18n.t('settings.admin.integrations.title'),
-			searchPrefixes: ['settings.admin.integrations.', 'settings.admin.general.apps.']
 		},
 		{
 			id: 'admin:code-execution',

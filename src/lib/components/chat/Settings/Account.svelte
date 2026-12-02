@@ -167,7 +167,6 @@
 
 	// System prompt and model parameters, kept under the collapsed Advanced section.
 	let system = '';
-	let showAdvanced = false;
 	const systemPromptTextareaClass =
 		'w-full resize-y rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 	let params = {
@@ -478,94 +477,82 @@
 					autocomplete="bday"
 				/>
 			</UserSettingField>
+
+			<ModelSettingsSection label={$i18n.t('Advanced')}>
+				<div class="flex flex-col">
+					{#if canEditSystemPrompt}
+						<ModelSettingsSection
+							label={$i18n.t('settings.personal.general.sections.systemPrompt.title')}
+							description={$i18n.t('settings.personal.general.sections.systemPrompt.description')}
+							summary={system.trim() || $i18n.t('Default')}
+						>
+							<Textarea
+								bind:value={system}
+								className={systemPromptTextareaClass}
+								rows="4"
+								placeholder={$i18n.t('Enter system prompt here')}
+							/>
+						</ModelSettingsSection>
+					{/if}
+
+					{#if canEditParams}
+						<ModelSettingsSection
+							label={$i18n.t('settings.personal.general.sections.advancedParameters.title')}
+							description={$i18n.t('settings.personal.general.modelParameters.description')}
+						>
+							<AdvancedParams
+								admin={$user?.role === 'admin'}
+								custom={true}
+								layout="grid"
+								bind:params
+							/>
+						</ModelSettingsSection>
+					{/if}
+
+					<ModelSettingsSection
+						label={$i18n.t('User Variables')}
+						summary={`${variableRows.length}`}
+					>
+						<div class="flex flex-col gap-1 py-1">
+							{#each variableRows as row, idx}
+								<div class={variableRowClass}>
+									<div class="min-w-0 truncate font-mono text-xs text-base-700 dark:text-base-300">
+										{row.key || $i18n.t('key_name')}
+									</div>
+									<div class="min-w-0 flex-1 truncate text-xs text-base-500 dark:text-base-400">
+										{row.value || $i18n.t('Empty')}
+									</div>
+									<button
+										class={actionButtonClass}
+										type="button"
+										on:click={() => openVariableModal(idx)}
+									>
+										{$i18n.t('Edit')}
+									</button>
+								</div>
+							{/each}
+
+							{#if variableRows.length === 0}
+								<div class="text-xs text-base-500 dark:text-base-400">
+									{$i18n.t('No user variables configured.')}
+								</div>
+							{/if}
+						</div>
+
+						<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
+							{$i18n.t('Use these in model system prompts as {{example}}.', {
+								example: '{{user.variables.key_name}}'
+							})}
+						</div>
+						<div class="mt-1 flex justify-end">
+							<button class={actionButtonClass} type="button" on:click={() => openVariableModal()}>
+								{$i18n.t('Add')}
+							</button>
+						</div>
+					</ModelSettingsSection>
+				</div>
+			</ModelSettingsSection>
 		</UserSettingSection>
-
-		<button
-			class="mt-4 flex items-center gap-1 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100"
-			type="button"
-			aria-expanded={showAdvanced}
-			on:click={() => {
-				showAdvanced = !showAdvanced;
-			}}
-		>
-			{$i18n.t('Advanced')}
-			<ChevronRight
-				className="size-3 transition-transform {showAdvanced ? 'rotate-90' : ''}"
-				strokeWidth="2"
-			/>
-		</button>
-
-		{#if showAdvanced}
-			<div class="mt-3 flex flex-col">
-				{#if canEditSystemPrompt}
-					<ModelSettingsSection
-						label={$i18n.t('settings.personal.general.sections.systemPrompt.title')}
-						description={$i18n.t('settings.personal.general.sections.systemPrompt.description')}
-						summary={system.trim() || $i18n.t('Default')}
-					>
-						<Textarea
-							bind:value={system}
-							className={systemPromptTextareaClass}
-							rows="4"
-							placeholder={$i18n.t('Enter system prompt here')}
-						/>
-					</ModelSettingsSection>
-				{/if}
-
-				{#if canEditParams}
-					<ModelSettingsSection
-						label={$i18n.t('settings.personal.general.sections.advancedParameters.title')}
-						description={$i18n.t('settings.personal.general.modelParameters.description')}
-					>
-						<AdvancedParams
-							admin={$user?.role === 'admin'}
-							custom={true}
-							layout="grid"
-							bind:params
-						/>
-					</ModelSettingsSection>
-				{/if}
-
-				<ModelSettingsSection label={$i18n.t('User Variables')} summary={`${variableRows.length}`}>
-					<div class="flex flex-col gap-1 py-1">
-						{#each variableRows as row, idx}
-							<div class={variableRowClass}>
-								<div class="min-w-0 truncate font-mono text-xs text-base-700 dark:text-base-300">
-									{row.key || $i18n.t('key_name')}
-								</div>
-								<div class="min-w-0 flex-1 truncate text-xs text-base-500 dark:text-base-400">
-									{row.value || $i18n.t('Empty')}
-								</div>
-								<button
-									class={actionButtonClass}
-									type="button"
-									on:click={() => openVariableModal(idx)}
-								>
-									{$i18n.t('Edit')}
-								</button>
-							</div>
-						{/each}
-
-						{#if variableRows.length === 0}
-							<div class="text-xs text-base-500 dark:text-base-400">
-								{$i18n.t('No user variables configured.')}
-							</div>
-						{/if}
-					</div>
-
-					<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
-						{$i18n.t('Use these in model system prompts as {{example}}.', {
-							example: '{{user.variables.key_name}}'
-						})}
-					</div>
-					<div class="mt-1 flex justify-end">
-						<button class={actionButtonClass} type="button" on:click={() => openVariableModal()}>
-							{$i18n.t('Add')}
-						</button>
-					</div>
-				</ModelSettingsSection>
-			</div>
-		{/if}
 
 		{#if $config?.features.enable_login_form && $config?.features.enable_password_change_form}
 			<UserSettingSection title={$i18n.t('settings.personal.account.sections.password.title')}>

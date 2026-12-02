@@ -45,7 +45,7 @@
 
 <ManageOllamaModal bind:show={showManageModal} urlIdx={idx} />
 
-<div class="group/setting-row flex gap-1.5">
+<div class="group/setting-row flex gap-1.5 text-xs">
 	<Tooltip
 		className="w-full"
 		content={$i18n.t(`WebUI will make requests to "{{url}}/api/chat"`, {
@@ -55,7 +55,7 @@
 	>
 		<button
 			type="button"
-			class="block text-left truncate cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white w-full text-sm bg-transparent outline-hidden"
+			class="block text-left truncate cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white w-full bg-transparent outline-hidden"
 			class:opacity-50={!(config?.enable ?? true)}
 			on:click={() => (showConfigModal = true)}
 		>
