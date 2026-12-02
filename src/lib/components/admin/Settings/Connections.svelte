@@ -47,6 +47,8 @@
 	let pipelineUrls: Record<string, boolean> = {};
 	let showAddOpenAIConnectionModal = false;
 	let showAddOllamaConnectionModal = false;
+	// The add menu offers Open Responses-Compatible as its own choice, preselecting the Responses API.
+	let addResponsesConnection = false;
 	// The two global switches sit under a collapsed Advanced row; each connection has its own switch.
 	let showAdvanced = false;
 
@@ -222,6 +224,7 @@
 </script>
 
 <AddConnectionModal
+	responses={addResponsesConnection}
 	bind:show={showAddOpenAIConnectionModal}
 	onSubmit={addOpenAIConnectionHandler}
 />
@@ -309,9 +312,24 @@
 									<button
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
-										on:click={() => (showAddOpenAIConnectionModal = true)}
+										on:click={() => {
+											addResponsesConnection = false;
+											showAddOpenAIConnectionModal = true;
+										}}
 									>
-										{$i18n.t('settings.admin.connections.openaiApi.label')}
+										{$i18n.t('settings.admin.connections.openaiApi.label')} ({$i18n.t(
+											'Chat Completions'
+										)})
+									</button>
+									<button
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+										type="button"
+										on:click={() => {
+											addResponsesConnection = true;
+											showAddOpenAIConnectionModal = true;
+										}}
+									>
+										{$i18n.t('settings.admin.connections.openaiApi.label')} ({$i18n.t('Responses')})
 									</button>
 									<button
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"

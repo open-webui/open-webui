@@ -30,6 +30,8 @@
 	export let edit = false;
 
 	export let ollama = false;
+	// Adding from the Open Responses-Compatible choice starts on the Responses API.
+	export let responses = false;
 
 	export let connection: any = null;
 
@@ -323,6 +325,7 @@
 
 	const init = () => {
 		availableModelIds = [];
+		if (!connection && !ollama) apiType = responses ? 'responses' : '';
 		profileImageUrl = connection?.config?.profile_image_url ?? '';
 		forwardCookies = connection?.config?.forward_cookies ?? false;
 		if (connection) {
@@ -608,26 +611,20 @@
 						{#if !ollama}
 							<div class="flex flex-row justify-between items-center w-full mt-1">
 								<label
-									for="api-type-toggle"
+									for="api-type-select"
 									class={`mb-0.5 text-xs text-base-500
 							`}>{$i18n.t('API Type')}</label
 								>
 
 								<div>
-									<button
-										on:click={() => {
-											apiType = apiType === 'responses' ? '' : 'responses';
-										}}
-										type="button"
-										id="api-type-toggle"
-										class=" text-xs text-base-700 dark:text-base-300"
+									<select
+										id="api-type-select"
+										bind:value={apiType}
+										class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
 									>
-										{#if apiType === 'responses'}
-											{$i18n.t('Responses')}
-										{:else}
-											{$i18n.t('Chat Completions')}
-										{/if}
-									</button>
+										<option value="">{$i18n.t('Chat Completions')}</option>
+										<option value="responses">{$i18n.t('Responses')}</option>
+									</select>
 								</div>
 							</div>
 						{/if}
