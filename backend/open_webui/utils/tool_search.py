@@ -239,7 +239,10 @@ def resolve_tool_call(tool_call: dict, tools: dict[str, dict]) -> str | None:
 
 def strip_deferred_tools_manifest(system_prompt: str | None) -> str | None:
     """Remove the manifest from a system prompt that is reused by a request which builds its own."""
-    return _MANIFEST_RE.sub('', system_prompt) if system_prompt else system_prompt
+    if not system_prompt:
+        return system_prompt
+    head, tag, tail = system_prompt.rpartition('</available_tools>')
+    return _MANIFEST_RE.sub('', head + tag) + tail
 
 
 # Letters, digits and combining marks, so vowel signs in scripts like Devanagari stay attached to their word.
