@@ -2301,7 +2301,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             db_messages = await load_messages_from_db(metadata['chat_id'], metadata['user_message_id'])
             if db_messages:
                 routing_form_data = {**form_data, 'messages': db_messages}
-        selected_model_id, strategy = await resolve_router_model(model['id'], routing_form_data, user)
+        selected_model_id, strategy = await resolve_router_model(request, model['id'], routing_form_data, user)
         selected_model = request.app.state.MODELS.get(selected_model_id)
         if not selected_model:
             raise HTTPException(status_code=404, detail='Model not found')

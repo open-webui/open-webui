@@ -1373,6 +1373,14 @@ def convert_to_responses_payload(payload: dict) -> dict:
     ):
         responses_payload.pop(unsupported_key, None)
 
+    # Responses moved response_format to text.format, with json_schema's fields inlined.
+    response_format = responses_payload.pop('response_format', None)
+    if isinstance(response_format, dict):
+        text_format = {'type': response_format.get('type')}
+        if response_format.get('type') == 'json_schema':
+            text_format.update(response_format.get('json_schema') or {})
+        responses_payload['text'] = {**(responses_payload.get('text') or {}), 'format': text_format}
+
     # Convert Chat Completions tools format to Responses API format
     # Chat Completions: {"type": "function", "function": {"name": ..., "description": ..., "parameters": ...}}
     # Responses API:    {"type": "function", "name": ..., "description": ..., "parameters": ...}

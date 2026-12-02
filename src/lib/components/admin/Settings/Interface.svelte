@@ -75,6 +75,7 @@
 		TOOL_SEARCH_DECISIONS_MODEL: 'gpt-6-luna',
 		TOOL_SEARCH_DECISIONS_THRESHOLD: 0.5,
 		TOOL_SEARCH_DECISIONS_PROMPT: '',
+		TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL: '',
 		TOOL_SEARCH_DEFER_THRESHOLD: 400,
 		TOOL_SEARCH_ALWAYS_LOADED: [] as string[],
 		TOOL_SEARCH_DEFER_BUILTIN_TOOLS: true,
@@ -168,6 +169,9 @@
 		),
 		TOOL_SEARCH_DECISIONS_PROMPT: $i18n.t(
 			'settings.admin.interface.toolSearchDecisionsPrompt.label'
+		),
+		TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL: $i18n.t(
+			'settings.admin.interface.toolSearchStructuredOutputsModel.label'
 		),
 		TOOL_SEARCH_DEFER_BUILTIN_TOOLS: $i18n.t(
 			'settings.admin.interface.toolSearchDeferBuiltinTools.label'
@@ -720,6 +724,7 @@
 								>{$i18n.t('settings.admin.interface.toolSearchEmbeddings.label')}</option
 							>
 							<option value="decisions">Decisions API</option>
+							<option value="structured_outputs">Structured Outputs</option>
 						</SettingsSelect>
 					</AdminSettingRow>
 
@@ -732,45 +737,72 @@
 								{$i18n.t('settings.admin.interface.toolSearchEmbeddings.settings')}
 							</a>
 						</p>
-					{:else if chatConfig.TOOL_SEARCH_ENGINE === 'decisions'}
+					{:else if chatConfig.TOOL_SEARCH_ENGINE === 'decisions' || chatConfig.TOOL_SEARCH_ENGINE === 'structured_outputs'}
 						<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsUrl.label')}
-								description={$i18n.t('settings.admin.interface.toolSearchDecisionsUrl.description')}
-								forId="tool-search-decisions-url"
-							>
-								<input
-									id="tool-search-decisions-url"
-									type="url"
-									class={inputClass}
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_API_BASE_URL}
-									required
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsKey.label')}
-								forId="tool-search-decisions-key"
-							>
-								<SensitiveInput
-									id="tool-search-decisions-key"
-									type="password"
-									variant="settings"
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_API_KEY}
-									required={false}
-									screenReader={false}
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsModel.label')}
-								forId="tool-search-decisions-model"
-							>
-								<input
-									id="tool-search-decisions-model"
-									class={inputClass}
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_MODEL}
-									required
-								/>
-							</AdminSettingField>
+							{#if chatConfig.TOOL_SEARCH_ENGINE === 'structured_outputs'}
+								<AdminSettingField
+									label={$i18n.t('settings.admin.interface.toolSearchStructuredOutputsModel.label')}
+									description={$i18n.t(
+										'settings.admin.interface.toolSearchStructuredOutputsModel.description'
+									)}
+									forId="tool-search-structured-outputs-model"
+								>
+									<SettingsSelect
+										id="tool-search-structured-outputs-model"
+										bind:value={chatConfig.TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL}
+										className="w-full"
+										placeholder={$i18n.t('Select a model')}
+									>
+										<option value="" disabled>{$i18n.t('Select a model')}</option>
+										{#each modelOptions as model}
+											<option value={model.id} class="bg-base-100 dark:bg-base-700">
+												{model.name}
+												{model?.connection_type === 'local' ? `(${$i18n.t('Local')})` : ''}
+											</option>
+										{/each}
+									</SettingsSelect>
+								</AdminSettingField>
+							{:else}
+								<AdminSettingField
+									label={$i18n.t('settings.admin.interface.toolSearchDecisionsUrl.label')}
+									description={$i18n.t(
+										'settings.admin.interface.toolSearchDecisionsUrl.description'
+									)}
+									forId="tool-search-decisions-url"
+								>
+									<input
+										id="tool-search-decisions-url"
+										type="url"
+										class={inputClass}
+										bind:value={chatConfig.TOOL_SEARCH_DECISIONS_API_BASE_URL}
+										required
+									/>
+								</AdminSettingField>
+								<AdminSettingField
+									label={$i18n.t('settings.admin.interface.toolSearchDecisionsKey.label')}
+									forId="tool-search-decisions-key"
+								>
+									<SensitiveInput
+										id="tool-search-decisions-key"
+										type="password"
+										variant="settings"
+										bind:value={chatConfig.TOOL_SEARCH_DECISIONS_API_KEY}
+										required={false}
+										screenReader={false}
+									/>
+								</AdminSettingField>
+								<AdminSettingField
+									label={$i18n.t('settings.admin.interface.toolSearchDecisionsModel.label')}
+									forId="tool-search-decisions-model"
+								>
+									<input
+										id="tool-search-decisions-model"
+										class={inputClass}
+										bind:value={chatConfig.TOOL_SEARCH_DECISIONS_MODEL}
+										required
+									/>
+								</AdminSettingField>
+							{/if}
 							<AdminSettingField
 								label={$i18n.t('settings.admin.interface.toolSearchDecisionsThreshold.label')}
 								description={$i18n.t(

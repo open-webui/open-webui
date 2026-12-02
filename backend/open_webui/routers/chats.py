@@ -94,6 +94,7 @@ CHAT_CONFIG_KEYS = {
     'TOOL_SEARCH_DECISIONS_MODEL': 'chat.tool_search.decisions.model',
     'TOOL_SEARCH_DECISIONS_THRESHOLD': 'chat.tool_search.decisions.threshold',
     'TOOL_SEARCH_DECISIONS_PROMPT': 'chat.tool_search.decisions.prompt',
+    'TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL': 'chat.tool_search.structured_outputs.model',
     'TOOL_SEARCH_DEFER_THRESHOLD': 'chat.tool_search.defer_threshold',
     'TOOL_SEARCH_ALWAYS_LOADED': 'chat.tool_search.always_loaded',
     'TOOL_SEARCH_DEFER_BUILTIN_TOOLS': 'chat.tool_search.defer_builtin_tools',
@@ -280,12 +281,13 @@ class ChatConfigForm(BaseModel):
     TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL: str = 'gpt-6-luna'
     TOOL_PERMISSIONS_AUTO_DECISIONS_THRESHOLD: float = Field(default=0.5, ge=0, le=1, allow_inf_nan=False)
     ENABLE_TOOL_SEARCH: bool = False
-    TOOL_SEARCH_ENGINE: Literal['bm25', 'embeddings', 'decisions'] = 'bm25'
+    TOOL_SEARCH_ENGINE: Literal['bm25', 'embeddings', 'decisions', 'structured_outputs'] = 'bm25'
     TOOL_SEARCH_DECISIONS_API_BASE_URL: str = 'https://api.openai.com/v1'
     TOOL_SEARCH_DECISIONS_API_KEY: str = ''
     TOOL_SEARCH_DECISIONS_MODEL: str = 'gpt-6-luna'
     TOOL_SEARCH_DECISIONS_THRESHOLD: float = Field(default=0.5, ge=0, le=1, allow_inf_nan=False)
     TOOL_SEARCH_DECISIONS_PROMPT: str = ''
+    TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL: str = ''
     TOOL_SEARCH_DEFER_THRESHOLD: int = 400
     TOOL_SEARCH_ALWAYS_LOADED: list[str] = []
     TOOL_SEARCH_DEFER_BUILTIN_TOOLS: bool = True
@@ -298,7 +300,9 @@ class ChatConfigForm(BaseModel):
     def normalize_decisions_url(cls, value: str) -> str:
         return value.strip().rstrip('/')
 
-    @field_validator('TOOL_SEARCH_DECISIONS_MODEL', 'TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL')
+    @field_validator(
+        'TOOL_SEARCH_DECISIONS_MODEL', 'TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL', 'TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL'
+    )
     @classmethod
     def normalize_decisions_model(cls, value: str) -> str:
         return value.strip()
@@ -316,6 +320,12 @@ class ChatConfigForm(BaseModel):
             )
         if self.ENABLE_TOOL_SEARCH and self.TOOL_SEARCH_ENGINE == 'decisions':
             validate_decisions_config(self.TOOL_SEARCH_DECISIONS_API_BASE_URL, self.TOOL_SEARCH_DECISIONS_MODEL)
+        if (
+            self.ENABLE_TOOL_SEARCH
+            and self.TOOL_SEARCH_ENGINE == 'structured_outputs'
+            and not self.TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL
+        ):
+            raise ValueError('Structured Outputs search requires a model.')
         return self
 
 
@@ -994,7 +1004,7 @@ async def set_chat_config(form_data: ChatConfigForm, user=Depends(get_admin_user
                 'PROGRAMMATIC_TOOL_CALLING_TIMEOUT',
                 'VISUALIZATION_PROMPT_TEMPLATE',
             }
-            or field.startswith(('TOOL_SEARCH_DECISIONS_', 'TOOL_PERMISSIONS_AUTO_'))
+            or field.startswith(('TOOL_SEARCH_DECISIONS_', 'TOOL_SEARCH_STRUCTURED_OUTPUTS_', 'TOOL_PERMISSIONS_AUTO_'))
         ) and (field not in form_data.model_fields_set):
             updates[field] = current.get(field, updates[field])
     try:

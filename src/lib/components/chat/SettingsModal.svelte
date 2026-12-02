@@ -18,18 +18,18 @@
 	import Modal from '../common/Modal.svelte';
 	import Search from '../icons/Search.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
-	import DatabaseSettings from '../icons/DatabaseSettings.svelte';
+	import ShieldCheck from '../icons/ShieldCheck.svelte';
 	import SettingsAlt from '../icons/SettingsAlt.svelte';
-	import UserCircle from '../icons/UserCircle.svelte';
+	import UserCircleAlt from '../icons/UserCircleAlt.svelte';
 	import SoundHigh from '../icons/SoundHigh.svelte';
 	import InfoCircle from '../icons/InfoCircle.svelte';
 	import Face from '../icons/Face.svelte';
 	import AppNotification from '../icons/AppNotification.svelte';
-	import AdjustmentsHorizontal from '../icons/AdjustmentsHorizontal.svelte';
-	import ArchiveBox from '../icons/ArchiveBox.svelte';
+	import AppWindow from '../icons/AppWindow.svelte';
+	import Archive from '../icons/Archive.svelte';
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
-	import Keyboard from '../icons/Keyboard.svelte';
-	import UsageIcon from '../icons/UsageIcon.svelte';
+	import KeyCommand from '../icons/KeyCommand.svelte';
+	import StatUp from '../icons/StatUp.svelte';
 	import AdminTabIcon from '$lib/components/admin/Settings/AdminTabIcon.svelte';
 
 	const i18n: Writable<any> = getContext('i18n');
@@ -610,7 +610,7 @@
 									selectTab('interface');
 								}}
 							>
-								<AdjustmentsHorizontal className="size-3.5" strokeWidth="2" />
+								<AppWindow className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.interface.title')}</span>
 							</button>
 						{:else if tabId === 'notifications'}
@@ -636,7 +636,7 @@
 									selectTab('shortcuts');
 								}}
 							>
-								<Keyboard className="size-3.5" strokeWidth="2" />
+								<KeyCommand className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.shortcuts.title')}</span>
 							</button>
 						{:else if tabId === 'personalization'}
@@ -675,7 +675,7 @@
 									selectTab('data_controls');
 								}}
 							>
-								<DatabaseSettings className="size-3.5" strokeWidth="2" />
+								<ShieldCheck className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.dataControls.title')}</span>
 							</button>
 						{:else if tabId === 'usage'}
@@ -688,7 +688,7 @@
 									selectTab('usage');
 								}}
 							>
-								<UsageIcon className="size-3.5" strokeWidth="2" />
+								<StatUp className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.usage.title')}</span>
 							</button>
 						{:else if tabId === 'archived_chats'}
@@ -701,7 +701,7 @@
 									selectTab('archived_chats');
 								}}
 							>
-								<ArchiveBox className="size-3.5" strokeWidth="2" />
+								<Archive className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.archivedChats.title')}</span>
 							</button>
 						{:else if tabId === 'account'}
@@ -714,7 +714,7 @@
 									selectTab('account');
 								}}
 							>
-								<UserCircle className="size-3.5" strokeWidth="2" />
+								<UserCircleAlt className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.account.title')}</span>
 							</button>
 						{:else if tabId === 'about'}

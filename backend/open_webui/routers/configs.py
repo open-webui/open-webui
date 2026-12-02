@@ -770,6 +770,9 @@ class RouterModelMeta(BaseModel):
 
 
 class RouterModelDecisionsConfig(BaseModel):
+    # Structured Outputs asks model_id, a connected model, the same questions as the Decisions API.
+    engine: Literal['decisions', 'structured_outputs'] = 'decisions'
+    model_id: str = ''
     api_base_url: str = 'https://api.openai.com/v1'
     api_key: str = ''
     model: str = 'gpt-6-luna'
@@ -793,11 +796,15 @@ class RouterModel(BaseModel):
         if any(route.condition for route in self.meta.routes):
             decisions = self.config.decisions
             if not decisions:
-                raise ValueError('Routes with a condition need a Decisions API.')
-            try:
-                validate_decisions_config(decisions.api_base_url.strip(), decisions.model.strip())
-            except ToolSearchError as e:
-                raise ValueError(str(e))
+                raise ValueError('Routes with a condition need a scoring engine.')
+            if decisions.engine == 'structured_outputs':
+                if not decisions.model_id.strip():
+                    raise ValueError('Structured Outputs needs a model.')
+            else:
+                try:
+                    validate_decisions_config(decisions.api_base_url.strip(), decisions.model.strip())
+                except ToolSearchError as e:
+                    raise ValueError(str(e))
         else:
             self.config.decisions = None
         return self

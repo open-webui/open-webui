@@ -11,11 +11,15 @@
 	fill="none"
 	stroke="currentColor"
 	viewBox="0 0 24 24"
-	><path d="M2 21L17 21" stroke-linecap="round" stroke-linejoin="round"></path><path
-		d="M21 21L22 21"
+>
+	<path
+		d="M7 18V17C7 14.2386 9.23858 12 12 12V12C14.7614 12 17 14.2386 17 17V18"
+		stroke-linecap="round"
+	/>
+	<path
+		d="M12 12C13.6569 12 15 10.6569 15 9C15 7.34315 13.6569 6 12 6C10.3431 6 9 7.34315 9 9C9 10.6569 10.3431 12 12 12Z"
 		stroke-linecap="round"
 		stroke-linejoin="round"
-	></path><path
-		d="M2 16.4V3.6C2 3.26863 2.26863 3 2.6 3H21.4C21.7314 3 22 3.26863 22 3.6V16.4C22 16.7314 21.7314 17 21.4 17H2.6C2.26863 17 2 16.7314 2 16.4Z"
-	></path></svg
->
+	/>
+	<circle cx="12" cy="12" r="10" />
+</svg>
