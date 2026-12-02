@@ -269,7 +269,8 @@ revocation_log.addFilter(RateLimitFilter())
 async def is_valid_token(decoded, redis=None) -> bool:
     """Check persistent account revocation, then optional Redis per-token revocation.
 
-    Database failures fail closed. Redis failures retain the existing availability policy.
+    Database failures fail closed. An unreadable Redis revocation store also fails
+    closed, because the revocation state of the token cannot be verified.
     """
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
 
@@ -326,7 +327,8 @@ async def is_valid_token(decoded, redis=None) -> bool:
                 except (ValueError, TypeError):
                     pass
     except RedisError as e:
-        revocation_log.warning('Revocation check failed; accepting token: %s', e)
+        revocation_log.warning('Revocation check failed; rejecting token: %s', e)
+        return False
 
     return True
 
@@ -347,11 +349,16 @@ async def invalidate_token(request, token):
             ttl = exp - int(datetime.now(UTC).timestamp())  # Calculate time-to-live for the token
 
             if ttl > 0:
-                # Revoked tokens must not be able to disconnect newer sessions.
-                if not await is_valid_token(decoded, request.app.state.redis):
-                    return
+                # The revocation store may be unreadable, so this answer can be
+                # "unknown" rather than "not revoked". A sign-out must still
+                # attempt the revocation write: it is the only event that
+                # persists the per-token record, and the write can succeed
+                # while the read path is failing.
+                still_valid = await is_valid_token(decoded, request.app.state.redis)
 
-                # Store the revoked token in Redis with an expiration time
+                # Store the revoked token in Redis with an expiration time. If
+                # the store is unavailable this raises, so the caller does not
+                # report a successful sign-out without a stored revocation.
                 await request.app.state.redis.set(
                     f'{REDIS_KEY_PREFIX}:auth:token:{jti}:revoked',
                     '1',
@@ -359,7 +366,8 @@ async def invalidate_token(request, token):
                 )
 
                 user_id = decoded.get('id')
-                if user_id:
+                # Revoked tokens must not be able to disconnect newer sessions.
+                if still_valid and user_id:
                     from open_webui.socket.main import disconnect_user_sessions
 
                     await disconnect_user_sessions(user_id)
