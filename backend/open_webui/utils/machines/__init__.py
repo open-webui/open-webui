@@ -907,6 +907,7 @@ async def get_machine_agents_md(request, user, metadata: dict, extra_params: dic
             if not isinstance(home, str) or not (posixpath.isabs(home) or ntpath.isabs(home)):
                 return None
             contents = []
+            total_bytes = 0
             candidates = [[home, ('AGENTS.md',)]]
             directory = await get_chat_folder_directory(metadata)
             if directory and directory != home:
@@ -918,10 +919,11 @@ async def get_machine_agents_md(request, user, metadata: dict, extra_params: dic
                     content = data.get('content') if isinstance(data, dict) else None
                     if not isinstance(content, str) or not content.strip():
                         continue
-                    size = sum(len(text.encode('utf-8')) for text in [*contents, content])
-                    if size > MAX_AGENTS_MD_BYTES:
+                    size = len(content.encode('utf-8'))
+                    if total_bytes + size > MAX_AGENTS_MD_BYTES:
                         log.warning('Skipping machine %s: exceeds %s bytes', name, MAX_AGENTS_MD_BYTES)
                     else:
+                        total_bytes += size
                         contents.append(f'# {name}\n\n{content}')
                     break
         return '\n\n'.join(contents) or None
