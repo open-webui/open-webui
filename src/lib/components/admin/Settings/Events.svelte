@@ -697,7 +697,7 @@
 />
 
 <AdminSettingSection title={$i18n.t('settings.admin.general.events.events.label')}>
-	<div class="flex flex-col w-full justify-between gap-2.5">
+	<div class="flex flex-col w-full justify-between gap-2">
 		<div class="flex w-full items-start justify-between gap-4">
 			<div class="min-w-0">
 				<div class="text-xs text-base-800 dark:text-base-200">

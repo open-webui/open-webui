@@ -580,7 +580,7 @@
 				</UserSettingRow>
 
 				{#if showAPIKeys}
-					<div class="flex flex-col gap-2.5">
+					<div class="flex flex-col gap-2">
 						{#if $user?.role === 'admin'}
 							<UserSettingField
 								label={$i18n.t('settings.personal.account.jwtToken.label')}

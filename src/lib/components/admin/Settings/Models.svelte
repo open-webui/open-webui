@@ -1373,7 +1373,7 @@
 							</button>
 
 							{#if showAdvanced}
-								<div class="flex flex-col gap-2.5 pb-2 pl-4 pr-1 pt-1">
+								<div class="flex flex-col gap-2 pb-2 pl-4 pr-1 pt-1">
 									<AdminSettingRow
 										label={$i18n.t('settings.admin.connections.cacheBaseModelList.label')}
 										description={$i18n.t(

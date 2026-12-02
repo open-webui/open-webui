@@ -11,7 +11,7 @@
 		</h3>
 	{/if}
 
-	<div class="flex flex-col gap-2.5">
+	<div class="flex flex-col gap-2">
 		<slot />
 	</div>
 </section>

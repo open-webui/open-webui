@@ -138,9 +138,9 @@
 		'min-w-0 text-xs text-base-800 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-200 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white';
 	const settingControlClass = 'flex shrink-0 items-center justify-end gap-1.5';
 	const sectionHeadingClass =
-		'mt-5.5 mb-0.5 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100';
+		'mt-6 mb-1 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100';
 	const firstSectionHeadingClass =
-		'mb-0.5 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100';
+		'mb-1 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100';
 	const settingDescriptionClass = 'mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400';
 	const actionButtonClass =
 		'text-xs text-base-600 transition-colors hover:text-base-900 dark:text-base-400 dark:hover:text-base-0';
@@ -477,7 +477,7 @@
 	}}
 />
 
-<div class="flex flex-col gap-2.5">
+<div class="flex flex-col gap-2">
 	<h3 class={firstSectionHeadingClass}>
 		{$i18n.t('settings.personal.interface.sections.ui.title')}
 	</h3>

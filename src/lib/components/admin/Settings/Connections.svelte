@@ -282,7 +282,7 @@
 				</AdminSettingRow>
 
 				{#if ENABLE_OLLAMA_API}
-					<p class="-mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+					<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 						{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
 						<a
 							class="font-normal underline hover:text-base-700 dark:hover:text-base-300"

@@ -125,7 +125,7 @@
 				</SettingsSelect>
 			</UserSettingRow>
 			{#if $i18n.language === 'en-US' && !($config?.license_metadata ?? false)}
-				<div class="-mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+				<div class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t("Couldn't find your language?")}
 					<a
 						class="font-normal underline text-base-500 dark:text-base-400"

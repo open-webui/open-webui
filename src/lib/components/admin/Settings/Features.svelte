@@ -336,20 +336,20 @@
 							ariaLabelledbyId={labelId}
 						/>
 					</AdminSettingRow>
-					<AdminSettingField
-						forId="automation-code-timeout"
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.general.automationCodeTimeout.label')}
 						description={$i18n.t('settings.admin.general.automationCodeTimeout.description')}
+						let:labelId
 					>
 						<input
-							id="automation-code-timeout"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							min="1"
 							step="1"
 							bind:value={adminConfig.AUTOMATION_CODE_TIMEOUT}
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 				{/if}
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.apps.label')}
@@ -369,20 +369,20 @@
 					<Switch bind:state={adminConfig.ENABLE_FOLDERS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				{#if adminConfig.ENABLE_FOLDERS}
-					<AdminSettingField
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.general.folderMaxFileCount.label')}
 						description={$i18n.t('settings.admin.general.folderMaxFileCount.description')}
-						forId="folder-max-file-count"
+						let:labelId
 					>
 						<input
-							id="folder-max-file-count"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							min="0"
 							placeholder={$i18n.t('Leave empty for unlimited')}
 							bind:value={adminConfig.FOLDER_MAX_FILE_COUNT}
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 				{/if}
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.memories.label')}
@@ -439,21 +439,21 @@
 						maxSize={200}
 					/>
 				</AdminSettingField>
-				<AdminSettingField
-					forId="view-chat-max-chars"
+				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.viewChatMaxChars.label')}
 					description={$i18n.t('settings.admin.general.viewChatMaxChars.description')}
+					let:labelId
 				>
 					<input
-						id="view-chat-max-chars"
-						class={inputClass}
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
 						type="number"
 						min="1"
 						step="1"
 						placeholder={$i18n.t('No limit')}
 						bind:value={adminConfig.VIEW_CHAT_MAX_CHARS}
 					/>
-				</AdminSettingField>
+				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.contextCompaction.label')}
 					description={$i18n.t('settings.admin.interface.contextCompaction.description')}
@@ -488,51 +488,51 @@
 						</SettingsSelect>
 					</AdminSettingField>
 
-					<AdminSettingField
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.tokenThreshold.label')}
 						description={$i18n.t('settings.admin.interface.tokenThreshold.description')}
-						forId="context-compaction-token-threshold"
+						let:labelId
 					>
 						<input
-							id="context-compaction-token-threshold"
+							id={`${labelId}-control`}
 							type="number"
 							min="1"
 							step="1"
-							class={inputClass}
+							class="{inputClass} w-28!"
 							bind:value={chatConfig.CONTEXT_COMPACTION_TOKEN_THRESHOLD}
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 
-					<AdminSettingField
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.tokenCap.label')}
 						description={$i18n.t('settings.admin.interface.tokenCap.description')}
-						forId="context-compaction-token-cap"
+						let:labelId
 					>
 						<input
-							id="context-compaction-token-cap"
+							id={`${labelId}-control`}
 							type="number"
 							min="1"
 							step="1"
-							class={inputClass}
+							class="{inputClass} w-28!"
 							bind:value={chatConfig.CONTEXT_COMPACTION_TOKEN_CAP}
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 
-					<AdminSettingField
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.retainedMessages.label')}
 						description={$i18n.t('settings.admin.interface.retainedMessages.description')}
-						forId="context-compaction-retained-messages"
+						let:labelId
 					>
 						<input
-							id="context-compaction-retained-messages"
+							id={`${labelId}-control`}
 							type="number"
 							min="10"
 							max="50"
 							step="1"
-							class={inputClass}
+							class="{inputClass} w-28!"
 							bind:value={chatConfig.CONTEXT_COMPACTION_RETENTION_PERCENTAGE}
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.contextCompactionPrompt.label')}
@@ -583,51 +583,51 @@
 				>
 					<Switch bind:state={adminConfig.ENABLE_SKILL_LAZY_LOADING} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-				<AdminSettingField
-					forId="skill-content-max-chars"
+				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.skillContentMaxChars.label')}
 					description={$i18n.t('settings.admin.general.skillContentMaxChars.description')}
+					let:labelId
 				>
 					<input
-						id="skill-content-max-chars"
-						class={inputClass}
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
 						type="number"
 						min="1"
 						step="1"
 						placeholder={$i18n.t('Default')}
 						bind:value={adminConfig.SKILL_CONTENT_MAX_CHARS}
 					/>
-				</AdminSettingField>
-				<AdminSettingField
-					forId="skill-preview-max-chars"
+				</AdminSettingRow>
+				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.skillPreviewMaxChars.label')}
 					description={$i18n.t('settings.admin.general.skillPreviewMaxChars.description')}
+					let:labelId
 				>
 					<input
-						id="skill-preview-max-chars"
-						class={inputClass}
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
 						type="number"
 						min="1"
 						step="1"
 						placeholder={$i18n.t('Default')}
 						bind:value={adminConfig.SKILL_PREVIEW_MAX_CHARS}
 					/>
-				</AdminSettingField>
-				<AdminSettingField
-					forId="tool-output-max-chars"
+				</AdminSettingRow>
+				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.toolOutputMaxChars.label')}
 					description={$i18n.t('settings.admin.general.toolOutputMaxChars.description')}
+					let:labelId
 				>
 					<input
-						id="tool-output-max-chars"
-						class={inputClass}
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
 						type="number"
 						min="1"
 						step="1"
 						placeholder={$i18n.t('No limit')}
 						bind:value={adminConfig.TOOL_OUTPUT_MAX_CHARS}
 					/>
-				</AdminSettingField>
+				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.toolCallLabels.label')}
 					description={$i18n.t('settings.admin.interface.toolCallLabels.description')}

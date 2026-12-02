@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModelSettingsSection from '$lib/components/workspace/Models/ModelSettingsSection.svelte';
 	import { toast } from 'svelte-sonner';
 	import { createEventDispatcher, onMount, getContext } from 'svelte';
 
@@ -202,64 +203,62 @@
 							</div>
 						</div>
 					{/if}
-				</AdminSettingSection>
 
-				{#if config.ENABLE_IMAGE_GENERATION || config.ENABLE_IMAGE_EDIT}
-					<AdminSettingSection
-						title={$i18n.t('settings.admin.images.sections.defaultModels.title')}
-					>
-						{#if config.ENABLE_IMAGE_GENERATION}
-							<AdminSettingRow
-								label={$i18n.t('settings.admin.images.defaultGenerationModel.label')}
-								description={$i18n.t('settings.admin.images.defaultGenerationModel.description')}
-								let:labelId
-							>
-								<SettingsSelect
-									id={`${labelId}-control`}
-									bind:value={config.IMAGE_GENERATION_DEFAULT_MODEL}
-								>
-									<option value="">{$i18n.t('First available')}</option>
-									{#each generationModelOptions as option (option.value)}
-										<option value={option.value}>{option.label}</option>
-									{/each}
-								</SettingsSelect>
-							</AdminSettingRow>
-						{/if}
-
-						{#if config.ENABLE_IMAGE_EDIT}
-							<AdminSettingRow
-								label={$i18n.t('settings.admin.images.defaultEditModel.label')}
-								description={$i18n.t('settings.admin.images.defaultEditModel.description')}
-								let:labelId
-							>
-								<SettingsSelect
-									id={`${labelId}-control`}
-									bind:value={config.IMAGE_EDIT_DEFAULT_MODEL}
-								>
-									<option value="">{$i18n.t('First available')}</option>
-									{#each editModelOptions as option (option.value)}
-										<option value={option.value}>{option.label}</option>
-									{/each}
-								</SettingsSelect>
-							</AdminSettingRow>
-						{/if}
-					</AdminSettingSection>
-				{/if}
-
-				{#if config.ENABLE_IMAGE_GENERATION}
-					<AdminSettingSection title={$i18n.t('settings.admin.images.sections.legacy.title')}>
+					{#if config.ENABLE_IMAGE_GENERATION}
 						<AdminSettingRow
-							label={$i18n.t('settings.admin.images.imagePromptGeneration.label')}
-							description={$i18n.t('settings.admin.images.imagePromptGeneration.legacyDescription')}
+							label={$i18n.t('settings.admin.images.defaultGenerationModel.label')}
+							description={$i18n.t('settings.admin.images.defaultGenerationModel.description')}
 							let:labelId
 						>
-							<Switch
-								bind:state={config.ENABLE_IMAGE_PROMPT_GENERATION}
-								ariaLabelledbyId={labelId}
-							/>
+							<SettingsSelect
+								id={`${labelId}-control`}
+								bind:value={config.IMAGE_GENERATION_DEFAULT_MODEL}
+							>
+								<option value="">{$i18n.t('First available')}</option>
+								{#each generationModelOptions as option (option.value)}
+									<option value={option.value}>{option.label}</option>
+								{/each}
+							</SettingsSelect>
 						</AdminSettingRow>
-					</AdminSettingSection>
-				{/if}
+					{/if}
+
+					{#if config.ENABLE_IMAGE_EDIT}
+						<AdminSettingRow
+							label={$i18n.t('settings.admin.images.defaultEditModel.label')}
+							description={$i18n.t('settings.admin.images.defaultEditModel.description')}
+							let:labelId
+						>
+							<SettingsSelect
+								id={`${labelId}-control`}
+								bind:value={config.IMAGE_EDIT_DEFAULT_MODEL}
+							>
+								<option value="">{$i18n.t('First available')}</option>
+								{#each editModelOptions as option (option.value)}
+									<option value={option.value}>{option.label}</option>
+								{/each}
+							</SettingsSelect>
+						</AdminSettingRow>
+					{/if}
+
+					{#if config.ENABLE_IMAGE_GENERATION}
+						<ModelSettingsSection label={$i18n.t('settings.admin.images.sections.legacy.title')}>
+							<div class="flex flex-col gap-2">
+								<AdminSettingRow
+									label={$i18n.t('settings.admin.images.imagePromptGeneration.label')}
+									description={$i18n.t(
+										'settings.admin.images.imagePromptGeneration.legacyDescription'
+									)}
+									let:labelId
+								>
+									<Switch
+										bind:state={config.ENABLE_IMAGE_PROMPT_GENERATION}
+										ariaLabelledbyId={labelId}
+									/>
+								</AdminSettingRow>
+							</div>
+						</ModelSettingsSection>
+					{/if}
+				</AdminSettingSection>
 
 				<Videos bind:this={videos} bind:config={videoConfig} bind:savedConfig={videoSavedConfig} />
 			</div>

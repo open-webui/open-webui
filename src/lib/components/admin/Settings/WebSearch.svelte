@@ -799,10 +799,10 @@
 							<AdminSettingField
 								className="mt-1.5"
 								label={$i18n.t('Max Snippets')}
-								forId="staan-max-snippets"
 								description={$i18n.t(
 									'Maximum extra snippets returned per result. Set to 0 to disable them.'
 								)}
+								forId="staan-max-snippets"
 							>
 								<input
 									id="staan-max-snippets"
@@ -972,8 +972,8 @@
 							<AdminSettingField
 								className="mt-1.5"
 								label={$i18n.t('settings.admin.web.maxContentLength.label')}
-								forId="exa-max-content-length"
 								description={$i18n.t('settings.admin.web.maxContentLength.description')}
+								forId="exa-max-content-length"
 							>
 								<input
 									id="exa-max-content-length"
@@ -1427,20 +1427,20 @@
 						</div>
 					</AdminSettingField>
 
-					<AdminSettingField
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.web.fetchUrlContentLengthLimit.label')}
 						description={$i18n.t('settings.admin.web.fetchUrlContentLengthLimit.description')}
-						forId="web-fetch-max-content-length"
+						let:labelId
 					>
 						<input
-							id="web-fetch-max-content-length"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							placeholder={$i18n.t('No limit')}
 							bind:value={webConfig.WEB_FETCH_MAX_CONTENT_LENGTH}
 							type="number"
 							min="0"
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 
 					<AdminSettingField
 						label={$i18n.t('settings.admin.web.domainFilterList.label')}

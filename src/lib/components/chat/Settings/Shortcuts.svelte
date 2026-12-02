@@ -158,7 +158,7 @@
 
 		{#each Object.entries(categorizedShortcuts) as [category, items], categoryIndex}
 			<UserSettingSection title={$i18n.t(category)}>
-				<div role="list" aria-label={$i18n.t(category)} class="flex flex-col gap-2.5">
+				<div role="list" aria-label={$i18n.t(category)} class="flex flex-col gap-2">
 					<!-- {$i18n.t('Chat')} -->
 					<!-- {$i18n.t('Global')} -->
 					<!-- {$i18n.t('Input')} -->

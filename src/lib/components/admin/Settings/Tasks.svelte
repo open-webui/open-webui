@@ -381,23 +381,23 @@
 					/>
 				</AdminSettingRow>
 				{#if taskConfig.ENABLE_AUTOCOMPLETE_GENERATION}
-					<AdminSettingField
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.autocompleteGenerationInputMaxLength.label')}
 						description={$i18n.t(
 							'settings.admin.interface.autocompleteGenerationInputMaxLength.description'
 						)}
-						forId="autocomplete-generation-input-max-length"
+						let:labelId
 					>
 						<input
-							id="autocomplete-generation-input-max-length"
+							id={`${labelId}-control`}
 							type="number"
 							min="-1"
 							step="1"
-							class={inputClass}
+							class="{inputClass} w-28!"
 							bind:value={taskConfig.AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH}
 							placeholder={$i18n.t('-1 for no limit, or a positive integer for a specific limit')}
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.autocompleteGenerationPrompt.label')}
