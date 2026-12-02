@@ -977,7 +977,8 @@ async def run_program(
     # On its own line: a program may start with `def` or `for`, which cannot follow `;`.
     prelude = (
         'import asyncio, json, re, math, collections, itertools, datetime\n'
-        f'tools = {{n: (lambda n: lambda **kw: call_tool(n, kw))(n) for n in {callable_names!r}}}\n'
+        'tools = {n: (lambda n: lambda _arguments={}, **kw: call_tool(n, {**_arguments, **kw}))(n) '
+        f'for n in {callable_names!r}}}\n'
     )
 
     output = {'stdout': [], 'stderr': []}
