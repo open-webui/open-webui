@@ -584,14 +584,22 @@
 		localStorage.setItem('sidebarWidth', String($sidebarWidth));
 	};
 
-	// Caps a page's scrolling content at the chat's width (58rem) with padding inside the scroll
-	// area, so the scrollbar stays at the edge and footers such as Save keep the full width.
-	// The vertical padding also sits inside the scroll area, so it scrolls with the content.
+	// Side padding sits inside each part of a page, not around the panel, so scroll areas reach
+	// the window edge and keep their scrollbar there. Rows such as Save keep 12px on the right.
+	const pagePaddingClass = [
+		'[&>*>.overflow-y-auto]:px-4 md:[&>*>.overflow-y-auto]:px-5',
+		'[&>.overflow-y-auto]:px-4 md:[&>.overflow-y-auto]:px-5',
+		'[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pl-4 [&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pr-3 md:[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pl-5'
+	].join(' ');
+	// Caps a page's scrolling content at the chat's width (58rem), keeping at least the usual side
+	// padding. The vertical padding also sits inside the scroll area, so it scrolls with the content.
 	// Data-heavy pages use the full width and sit right under the breadcrumb.
 	const fullWidthTabs = ['archived_chats', 'usage', 'admin:analytics', 'admin:models'];
 	const chatWidthClass = [
-		'[&>*>.overflow-y-auto]:pl-[max(0px,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pr-[max(0.375rem,calc((100%_-_58rem)/2))]!',
-		'[&>.overflow-y-auto>*]:pl-[max(0px,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto>*]:pr-[max(0.375rem,calc((100%_-_58rem)/2))]!',
+		'[&>*>.overflow-y-auto]:pl-[max(1rem,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pr-[max(1rem,calc((100%_-_58rem)/2))]!',
+		'md:[&>*>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>*>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
+		'[&>.overflow-y-auto]:pl-[max(1rem,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto]:pr-[max(1rem,calc((100%_-_58rem)/2))]!',
+		'md:[&>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
 		'md:[&>*>.overflow-y-auto]:py-6 md:[&>.overflow-y-auto]:py-6'
 	].join(' ');
 
@@ -977,7 +985,7 @@
 		<div
 			class="flex-1 min-h-0 overflow-hidden {fullWidthTabs.includes(selectedTab)
 				? 'mt-1'
-				: 'mt-3'} pl-4 pr-3 pb-3 md:pl-5 {($settings?.widescreenMode ?? null) ||
+				: 'mt-3'} pb-3 {pagePaddingClass} {($settings?.widescreenMode ?? null) ||
 			fullWidthTabs.includes(selectedTab)
 				? ''
 				: chatWidthClass}"
