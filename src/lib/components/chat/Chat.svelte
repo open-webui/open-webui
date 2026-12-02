@@ -5567,6 +5567,8 @@
 						if (Object.keys(params).length > 0) {
 							await updateChatParams(localStorage.token, res.chat_id, params);
 						}
+						// Load the chat the backend created so later Controls changes save to it.
+						void refreshChat();
 					}
 					await processNextInQueue(res.chat_id);
 				}

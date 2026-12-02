@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import copy
 import logging
 import random
 import sys
@@ -1625,11 +1624,7 @@ async def get_event_emitter(request_info, update_db=True):
     if (request_info.get('chat_id') or '').startswith('channel:'):
         return await _make_channel_emitter(request_info)
 
-    last_shared_emit = 0.0
-    output = None
-
     async def __event_emitter__(event_data):
-        nonlocal last_shared_emit, output
         user_id = request_info['user_id']
         chat_id = request_info['chat_id']
         message_id = request_info['message_id']
@@ -1683,27 +1678,13 @@ async def get_event_emitter(request_info, update_db=True):
                 'chat:message:error',
                 'chat:tasks:cancel',
                 'chat:message:follow_ups',
+                'response:completion',
             }:
                 shared_event = event_data
-            elif event_type in {'chat:completion', 'response:completion'}:
+            elif event_type == 'chat:completion':
                 data = event_data.get('data') or {}
-                if isinstance(data.get('output'), list):
-                    output = copy.deepcopy(data['output'])
-                elif event_type == 'response:completion':
-                    from open_webui.utils.response import handle_responses_streaming_event
-
-                    output, _ = handle_responses_streaming_event(data, output or [])
-                now = time.monotonic()
-                if not (data.get('type') or '').endswith('.delta') or now - last_shared_emit >= 0.15:
-                    last_shared_emit = now
-                    payload = {
-                        key: value
-                        for key, value in data.items()
-                        if key in {'done', 'error', 'usage', 'finish_reason', 'content', 'selected_model_id', 'sources'}
-                    }
-                    if output is not None:
-                        payload['output'] = output
-                    shared_event = {'type': 'chat:completion', 'data': payload}
+                keys = {'done', 'error', 'usage', 'finish_reason', 'content', 'selected_model_id', 'sources', 'output'}
+                shared_event = {'type': event_type, 'data': {key: value for key, value in data.items() if key in keys}}
             if shared_event:
                 await sio.emit(
                     'events',

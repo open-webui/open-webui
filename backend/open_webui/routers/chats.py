@@ -1137,28 +1137,33 @@ async def generate_chat_export_ndjson(user_id: str):
     """
     Async generator that streams all user chats as NDJSON (one JSON object per line).
 
-    Uses short-lived DB sessions per batch to avoid holding locks for the
-    entire duration, which is critical for SQLite environments.
+    Pages through chat ids and loads one full chat at a time, so memory never
+    holds more than the largest chat. Uses short-lived DB sessions to avoid
+    holding locks for the entire duration, which is critical for SQLite.
     """
     skip = 0
 
     while True:
-        result = await Chats.get_chats_by_user_id(
+        chat_list = await Chats.get_chat_list_by_user_id(
             user_id,
+            include_archived=True,
             skip=skip,
             limit=CHAT_EXPORT_BATCH_SIZE,
-            db=None,
         )
-        if not result.items:
+        if not chat_list:
             break
 
-        for chat in await chat_responses(result.items):
+        for item in chat_list:
+            chat = await Chats.get_chat_by_id(item.id)
+            if chat is None:
+                log.warning(f'Skipping chat {item.id} in export: it could not be loaded')
+                continue
             try:
-                yield chat.model_dump_json() + '\n'
+                yield (await chat_response(chat)).model_dump_json() + '\n'
             except Exception as e:
                 log.exception(f'Error serializing chat {chat.id}: {e}')
 
-        if len(result.items) < CHAT_EXPORT_BATCH_SIZE:
+        if len(chat_list) < CHAT_EXPORT_BATCH_SIZE:
             break
 
         skip += CHAT_EXPORT_BATCH_SIZE
