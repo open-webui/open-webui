@@ -6694,7 +6694,7 @@
 								</div>
 							{/if}
 						{:else if embedded}
-							<div class="flex h-full min-h-0 flex-col justify-end">
+							<div class="flex min-h-full shrink-0 flex-col justify-end">
 								{#if tabbed}
 									<div class="flex flex-1 items-center justify-center px-6">
 										<div class="max-w-56 text-center">
@@ -6709,8 +6709,8 @@
 										</div>
 									</div>
 								{:else if suggestedPrompts.length > 0 && !embeddedCollapsed}
-									<div class="flex flex-1 items-end px-5 pb-8">
-										<div class="w-full">
+									<div class="flex min-h-20 flex-1 flex-col overflow-y-auto px-5 pb-8">
+										<div class="mt-auto w-full">
 											<div class="mb-2 text-[0.75rem] text-base-300 dark:text-base-700">
 												{$i18n.t('Suggested prompts')}
 											</div>
