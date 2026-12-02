@@ -3813,6 +3813,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Nombre maximal de caractères d'un résultat d'outil envoyé au modèle. Les résultats plus longs sont tronqués. Lorsqu'une machine est connectée, les résultats des outils externes y sont enregistrés en intégralité. Laissez vide pour aucune limite.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limite de sortie des outils",
 	"settings.admin.general.translations.addTranslation.label": "Ajouter une traduction",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Traductions de l'interface",
 	"settings.admin.general.userStatus.description": "Activer le statut utilisateur.",
 	"settings.admin.general.userStatus.label": "Statut utilisateur",

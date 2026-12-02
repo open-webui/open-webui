@@ -3844,6 +3844,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Maximální počet znaků výsledku nástroje, který se odešle modelu. Delší výsledky se zkrátí. Pro neomezenou délku ponechte prázdné.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limit výstupu nástroje",
 	"settings.admin.general.translations.addTranslation.label": "Přidat překlad",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Překlady rozhraní",
 	"settings.admin.general.userStatus.description": "Zobrazovat v aplikaci informace o stavu uživatelů.",
 	"settings.admin.general.userStatus.label": "Stav uživatele",

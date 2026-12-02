@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Uaslíon carachtar i dtoradh uirlise a sheoltar chuig an tsamhail. Teasctar torthaí níos faide. Fág folamh mura bhfuil teorainn ag teastáil.",
 	"settings.admin.general.toolOutputMaxChars.label": "Teorainn Aschuir Uirlise",
 	"settings.admin.general.translations.addTranslation.label": "Cuir aistriúchán leis",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Aistriúcháin Chomhéadain",
 	"settings.admin.general.userStatus.description": "Taispeáin faisnéis stádais úsáideora san aip.",
 	"settings.admin.general.userStatus.label": "Stádas Úsáideora",

@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Μέγιστος αριθμός χαρακτήρων του αποτελέσματος εργαλείου που αποστέλλεται στο μοντέλο. Τα μεγαλύτερα αποτελέσματα περικόπτονται. Αφήστε κενό για να μην υπάρχει όριο.",
 	"settings.admin.general.toolOutputMaxChars.label": "Όριο αποτελέσματος εργαλείου",
 	"settings.admin.general.translations.addTranslation.label": "Προσθήκη μετάφρασης",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Μεταφράσεις διεπαφής",
 	"settings.admin.general.userStatus.description": "Εμφανίζει πληροφορίες κατάστασης χρηστών στην εφαρμογή.",
 	"settings.admin.general.userStatus.label": "Κατάσταση χρήστη",

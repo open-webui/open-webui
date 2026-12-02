@@ -3784,6 +3784,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Pinakamaraming character ng resulta ng tool na ipinapadala sa modelo. Pinuputol ang mas mahahabang resulta. Iwanang blangko para walang limitasyon.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limitasyon ng Output ng Tool",
 	"settings.admin.general.translations.addTranslation.label": "Magdagdag ng salin",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Mga Salin ng UI",
 	"settings.admin.general.userStatus.description": "Ipakita ang impormasyon ng katayuan ng gumagamit sa app.",
 	"settings.admin.general.userStatus.label": "Katayuan ng Gumagamit",

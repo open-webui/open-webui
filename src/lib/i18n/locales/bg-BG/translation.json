@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Максимален брой знаци от резултата на инструмент, изпратени до модела. По-дългите резултати се съкращават. Оставете празно за неограничено.",
 	"settings.admin.general.toolOutputMaxChars.label": "Ограничение на резултата от инструмент",
 	"settings.admin.general.translations.addTranslation.label": "Добави превод",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Преводи на интерфейса",
 	"settings.admin.general.userStatus.description": "Показване на информация за състоянието на потребителите в приложението.",
 	"settings.admin.general.userStatus.label": "Състояние на потребителя",

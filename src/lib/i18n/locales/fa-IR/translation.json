@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "حداکثر تعداد کاراکترهایی از نتیجه ابزار که به مدل ارسال می\u200cشود. نتایج طولانی\u200cتر بریده می\u200cشوند. برای نداشتن محدودیت، خالی بگذارید.",
 	"settings.admin.general.toolOutputMaxChars.label": "محدودیت خروجی ابزار",
 	"settings.admin.general.translations.addTranslation.label": "افزودن ترجمه",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "ترجمه\u200cهای رابط کاربری",
 	"settings.admin.general.userStatus.description": "اطلاعات وضعیت کاربر را در برنامه نمایش دهید.",
 	"settings.admin.general.userStatus.label": "وضعیت کاربر",

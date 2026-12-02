@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "মডেলে পাঠানো টুলের ফলাফলের সর্বোচ্চ অক্ষরসংখ্যা। দীর্ঘতর ফলাফল কেটে ছোট করা হয়। সীমাহীন রাখতে ফাঁকা রাখুন।",
 	"settings.admin.general.toolOutputMaxChars.label": "টুলের আউটপুটের সীমা",
 	"settings.admin.general.translations.addTranslation.label": "অনুবাদ যোগ করুন",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "ইন্টারফেসের অনুবাদসমূহ",
 	"settings.admin.general.userStatus.description": "অ্যাপে ব্যবহারকারীর স্ট্যাটাসের তথ্য দেখান।",
 	"settings.admin.general.userStatus.label": "ব্যবহারকারীর স্ট্যাটাস",

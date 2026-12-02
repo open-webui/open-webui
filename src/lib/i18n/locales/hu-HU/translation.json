@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Az eszköz modellnek küldött eredményének maximális karakterszáma. A hosszabb eredmények csonkolva lesznek. Ha nem szeretnél korlátot, hagyd üresen.",
 	"settings.admin.general.toolOutputMaxChars.label": "Eszközeredmény korlátja",
 	"settings.admin.general.translations.addTranslation.label": "Fordítás hozzáadása",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Felület fordításai",
 	"settings.admin.general.userStatus.description": "Felhasználói állapotinformációk megjelenítése az alkalmazásban.",
 	"settings.admin.general.userStatus.label": "Felhasználói állapot",

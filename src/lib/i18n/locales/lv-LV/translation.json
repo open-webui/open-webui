@@ -3813,6 +3813,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Maksimālais modelim nosūtītā rīka rezultāta rakstzīmju skaits. Garāki rezultāti tiek apgriezti. Atstājiet tukšu, lai ierobežojuma nebūtu.",
 	"settings.admin.general.toolOutputMaxChars.label": "Rīka izvades ierobežojums",
 	"settings.admin.general.translations.addTranslation.label": "Pievienot tulkojumu",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Saskarnes tulkojumi",
 	"settings.admin.general.userStatus.description": "Rādīt lietotāju statusa informāciju lietotnē.",
 	"settings.admin.general.userStatus.label": "Lietotāja statuss",

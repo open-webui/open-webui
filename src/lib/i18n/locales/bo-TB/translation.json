@@ -3751,6 +3751,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "དཔེ་དབྱིབས་ལ་གཏོང་བའི་ལག་ཆའི་འབྲས་བུའི་ཡིག་རྟགས་མང་ཤོས། དེ་ལས་རིང་བའི་འབྲས་བུ་གཅོད་ཀྱི་ཡོད། ཚད་བཀག་མེད་པར་སྟོང་པ་འཇོག་པ།",
 	"settings.admin.general.toolOutputMaxChars.label": "ལག་ཆའི་ཐོན་འབྲས་ཚད་བཀག",
 	"settings.admin.general.translations.addTranslation.label": "ཡིག་སྒྱུར་སྣོན།",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "འཆར་ངོས་ཀྱི་ཡིག་བསྒྱུར།",
 	"settings.admin.general.userStatus.description": "མཉེན་ཆས་ནང་བེད་སྤྱོད་མཁན་གྱི་གནས་བབ་སྟོན་པ།",
 	"settings.admin.general.userStatus.label": "བེད་སྤྱོད་མཁན་གྱི་གནས་སྟངས།",

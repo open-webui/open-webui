@@ -3813,6 +3813,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Najveći broj znakova rezultata alata koji se šalje modelu. Dulji rezultati se skraćuju. Ostavite prazno za neograničen broj.",
 	"settings.admin.general.toolOutputMaxChars.label": "Ograničenje izlaza alata",
 	"settings.admin.general.translations.addTranslation.label": "Dodaj prijevod",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Prijevodi sučelja",
 	"settings.admin.general.userStatus.description": "Prikaži podatke o statusu korisnika u aplikaciji.",
 	"settings.admin.general.userStatus.label": "Status korisnika",

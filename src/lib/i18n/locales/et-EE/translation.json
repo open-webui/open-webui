@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Mudelile saadetava tööriista tulemuse maksimaalne märkide arv. Pikemad tulemused kärbitakse. Jätke tühjaks, kui piirangut pole vaja.",
 	"settings.admin.general.toolOutputMaxChars.label": "Tööriista väljundi piirang",
 	"settings.admin.general.translations.addTranslation.label": "Lisa tõlge",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Kasutajaliidese tõlked",
 	"settings.admin.general.userStatus.description": "Kuva rakenduses kasutaja oleku teave.",
 	"settings.admin.general.userStatus.label": "Kasutaja olek",

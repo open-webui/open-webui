@@ -3844,6 +3844,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Įrankio rezultato, siunčiamo modeliui, didžiausias simbolių skaičius. Ilgesni rezultatai sutrumpinami. Palikite tuščią, jei norite neriboti.",
 	"settings.admin.general.toolOutputMaxChars.label": "Įrankio išvesties riba",
 	"settings.admin.general.translations.addTranslation.label": "Pridėti vertimą",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Sąsajos vertimai",
 	"settings.admin.general.userStatus.description": "Rodo naudotojų būsenos informaciją programoje.",
 	"settings.admin.general.userStatus.label": "Naudotojų būsena",

@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Maksimalt antall tegn fra et verktøyresultat som sendes til modellen. Lengre resultater kuttes av. La stå tomt for ubegrenset.",
 	"settings.admin.general.toolOutputMaxChars.label": "Grense for verktøyutdata",
 	"settings.admin.general.translations.addTranslation.label": "Legg til oversettelse",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI-oversettelser",
 	"settings.admin.general.userStatus.description": "Vis informasjon om brukerstatus i appen.",
 	"settings.admin.general.userStatus.label": "Brukerstatus",

@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Maximumaantal tekens van een gereedschapsresultaat dat naar het model wordt gestuurd. Langere resultaten worden afgekapt. Laat leeg voor geen limiet.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limiet voor gereedschapsuitvoer",
 	"settings.admin.general.translations.addTranslation.label": "Vertaling toevoegen",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Interfacevertalingen",
 	"settings.admin.general.userStatus.description": "Toon informatie over de gebruikersstatus in de app.",
 	"settings.admin.general.userStatus.label": "Gebruikersstatus",

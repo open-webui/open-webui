@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "ماڈل کو بھیجے جانے والے ٹول کے نتیجے میں حروف کی زیادہ سے زیادہ تعداد۔ طویل نتائج کا اضافی حصہ کاٹ دیا جاتا ہے۔ کوئی حد نہ رکھنے کے لیے خالی چھوڑیں۔",
 	"settings.admin.general.toolOutputMaxChars.label": "ٹول آؤٹ پٹ کی حد",
 	"settings.admin.general.translations.addTranslation.label": "ترجمہ شامل کریں",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "انٹرفیس کے تراجم",
 	"settings.admin.general.userStatus.description": "ایپ میں صارف کی حالت کی معلومات دکھائیں۔",
 	"settings.admin.general.userStatus.label": "صارف کی حالت",

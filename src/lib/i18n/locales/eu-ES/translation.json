@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Modelora bidaltzen den tresna-emaitzaren gehieneko karaktere-kopurua. Emaitza luzeagoak moztu egiten dira. Utzi hutsik mugarik ez ezartzeko.",
 	"settings.admin.general.toolOutputMaxChars.label": "Tresna-emaitzaren muga",
 	"settings.admin.general.translations.addTranslation.label": "Gehitu itzulpena",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Interfazearen itzulpenak",
 	"settings.admin.general.userStatus.description": "Erakutsi erabiltzaileen egoera-informazioa aplikazioan.",
 	"settings.admin.general.userStatus.label": "Erabiltzailearen egoera",

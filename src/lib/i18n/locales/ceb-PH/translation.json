@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Kinadaghanang karakter sa resulta sa himan nga ipadala sa modelo. Putlon ang mas taas nga mga resulta. Biyai nga walay sulod aron walay limitasyon.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limitasyon sa output sa himan",
 	"settings.admin.general.translations.addTranslation.label": "Idugang ang hubad",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Mga hubad sa interface",
 	"settings.admin.general.userStatus.description": "Ipakita ang impormasyon sa kahimtang sa tiggamit sulod sa app.",
 	"settings.admin.general.userStatus.label": "Kahimtang sa tiggamit",

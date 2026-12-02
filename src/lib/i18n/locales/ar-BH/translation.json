@@ -3906,6 +3906,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "الحد الأقصى لأحرف نتيجة الأداة المرسلة إلى النموذج. تُقتطع النتائج الأطول. عند اتصال جهاز، تُحفظ نتائج الأدوات الموجودة خارجه كاملةً عليه. اتركه فارغًا لعدم تحديد حد.",
 	"settings.admin.general.toolOutputMaxChars.label": "حد مخرجات الأداة",
 	"settings.admin.general.translations.addTranslation.label": "إضافة ترجمة",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "ترجمات واجهة المستخدم",
 	"settings.admin.general.userStatus.description": "عرض معلومات حالة المستخدم في التطبيق.",
 	"settings.admin.general.userStatus.label": "حالة المستخدم",

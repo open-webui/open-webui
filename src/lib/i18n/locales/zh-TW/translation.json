@@ -3751,6 +3751,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "傳送給模型的工具結果字元數上限。較長的結果會被截斷。連線至機器時，機器以外的工具結果會完整儲存在該機器上。留空表示不限制。",
 	"settings.admin.general.toolOutputMaxChars.label": "工具輸出上限",
 	"settings.admin.general.translations.addTranslation.label": "新增翻譯",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "使用者介面翻譯",
 	"settings.admin.general.userStatus.description": "在應用程式中顯示使用者狀態資訊。",
 	"settings.admin.general.userStatus.label": "使用者狀態",

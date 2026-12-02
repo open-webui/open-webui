@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "மாதிரிக்கு அனுப்பப்படும் கருவி முடிவின் அதிகபட்ச எழுத்துகள். நீண்ட முடிவுகள் வெட்டப்படும். வரம்பு வேண்டாமெனில் காலியாக விடவும்.",
 	"settings.admin.general.toolOutputMaxChars.label": "கருவி வெளியீட்டு வரம்பு",
 	"settings.admin.general.translations.addTranslation.label": "மொழிபெயர்ப்பைச் சேர்க்கவும்",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI மொழிபெயர்ப்புகள்",
 	"settings.admin.general.userStatus.description": "செயலியில் பயனர் நிலைத் தகவலைக் காட்டவும்.",
 	"settings.admin.general.userStatus.label": "பயனர் நிலை",

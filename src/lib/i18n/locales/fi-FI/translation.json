@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Mallille lähetettävän työkalun tuloksen merkkien enimmäismäärä. Pidemmät tulokset katkaistaan. Kun pääte on yhdistetty, sen ulkopuolisten työkalujen tulokset tallennetaan sinne kokonaisina. Jätä tyhjäksi, jos et halua asettaa rajaa.",
 	"settings.admin.general.toolOutputMaxChars.label": "Työkalun tuloksen raja",
 	"settings.admin.general.translations.addTranslation.label": "Lisää käännös",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Käyttöliittymän käännökset",
 	"settings.admin.general.userStatus.description": "Näytä käyttäjän tilatiedot sovelluksessa",
 	"settings.admin.general.userStatus.label": "Käyttäjän tila",

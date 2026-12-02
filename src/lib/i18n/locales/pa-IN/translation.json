@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "ਮਾਡਲ ਨੂੰ ਭੇਜੇ ਜਾਣ ਵਾਲੇ ਟੂਲ ਨਤੀਜੇ ਦੇ ਵੱਧ ਤੋਂ ਵੱਧ ਅੱਖਰ। ਲੰਮੇ ਨਤੀਜੇ ਕੱਟ ਦਿੱਤੇ ਜਾਂਦੇ ਹਨ। ਕੋਈ ਸੀਮਾ ਨਾ ਰੱਖਣ ਲਈ ਖਾਲੀ ਛੱਡੋ।",
 	"settings.admin.general.toolOutputMaxChars.label": "ਟੂਲ ਆਉਟਪੁੱਟ ਸੀਮਾ",
 	"settings.admin.general.translations.addTranslation.label": "ਅਨੁਵਾਦ ਸ਼ਾਮਲ ਕਰੋ",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI ਅਨੁਵਾਦ",
 	"settings.admin.general.userStatus.description": "ਐਪ ਵਿੱਚ ਉਪਭੋਗਤਾ ਦੀ ਸਥਿਤੀ ਬਾਰੇ ਜਾਣਕਾਰੀ ਦਿਖਾਓ।",
 	"settings.admin.general.userStatus.label": "ਉਪਭੋਗਤਾ ਸਥਿਤੀ",

@@ -5,6 +5,7 @@
 	import { getAdminConfig, updateAdminConfig } from '$lib/apis/auths';
 	import { setBanners, setInterfaceVisibility } from '$lib/apis/configs';
 	import InterfaceSettings from '$lib/components/common/InterfaceSettings.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import LanguageModeSelect from '$lib/components/common/LanguageModeSelect.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
@@ -30,6 +31,7 @@
 	let adminConfig: any = null;
 	let defaultInterfaceSettings: Record<string, any> = {};
 	let showUserUiDefaults = false;
+	$: configuredDefaults = Object.keys(defaultInterfaceSettings).length;
 	let uiI18nEntries: I18nEntry[] = [];
 	let saving = false;
 
@@ -129,64 +131,52 @@
 			<VisibilitySettings bind:visibility />
 
 			<AdminSettingSection title={$i18n.t('settings.admin.general.sections.ui.title')}>
-				<fieldset id="ui-i18n-settings" disabled={saving} class="min-w-0">
-					<I18nSettings bind:entries={uiI18nEntries} />
-				</fieldset>
-				<div class="shrink-0">
-					<div class="flex items-center justify-between gap-4 py-0.5">
-						<button
-							class="min-w-0 flex-1 text-left text-xs text-base-600 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100"
-							type="button"
-							on:click={() => {
-								showUserUiDefaults = !showUserUiDefaults;
-							}}
+				<div>
+					<button
+						class="group/setting-row flex min-h-7 w-full items-center justify-between gap-2.5 text-left"
+						type="button"
+						aria-expanded={showUserUiDefaults}
+						on:click={() => (showUserUiDefaults = !showUserUiDefaults)}
+					>
+						<span
+							class="min-w-0 text-xs text-base-800 transition-colors duration-150 group-hover/setting-row:text-base-900 dark:text-base-200 dark:group-hover/setting-row:text-white"
 						>
-							<div>{$i18n.t('Default Interface Settings')}</div>
-							<div class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
-								{$i18n.t(
-									'Set system-wide interface defaults for every account. Personal settings override these defaults.'
-								)}
-							</div>
-						</button>
-
-						<button
-							class="shrink-0 text-[0.6875rem] text-base-400 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-							type="button"
-							on:click={() => {
-								showUserUiDefaults = !showUserUiDefaults;
-							}}
-						>
-							{showUserUiDefaults ? $i18n.t('Close') : $i18n.t('Configure')}
-						</button>
-					</div>
+							{$i18n.t('Default Interface Settings')}
+						</span>
+						<span class="flex shrink-0 items-center gap-2 text-xs text-base-500 dark:text-base-400">
+							{#if configuredDefaults}
+								<span>{configuredDefaults} {$i18n.t('settings configured')}</span>
+							{/if}
+							<ChevronRight
+								className="size-3 text-base-400 transition-transform {showUserUiDefaults
+									? 'rotate-90'
+									: ''}"
+							/>
+						</span>
+					</button>
+					<p class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+						{$i18n.t(
+							'Set system-wide interface defaults for every account. Personal settings override these defaults.'
+						)}
+					</p>
 
 					{#if showUserUiDefaults}
-						<div class="mt-0.5 space-y-2">
-							<div class="flex items-center justify-between gap-4 py-0.5">
-								<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
-									{Object.keys(defaultInterfaceSettings).length}
-									{$i18n.t('settings configured')}
-								</div>
-
-								{#if Object.keys(defaultInterfaceSettings).length > 0}
+						<div class="mt-2 pl-3">
+							<InterfaceSettings
+								settingsValue={defaultInterfaceSettings}
+								saveSettings={saveDefaultInterfaceSettings}
+							/>
+							{#if configuredDefaults > 0}
+								<div class="mt-2 flex justify-end">
 									<button
-										class="shrink-0 text-[0.6875rem] text-base-400 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+										class="text-[0.6875rem] text-base-500 transition-colors hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
 										type="button"
-										on:click={() => {
-											defaultInterfaceSettings = {};
-										}}
+										on:click={() => (defaultInterfaceSettings = {})}
 									>
 										{$i18n.t('Clear')}
 									</button>
-								{/if}
-							</div>
-
-							<div class="max-h-[28rem] overflow-y-auto pb-2 pr-1 scrollbar-hover">
-								<InterfaceSettings
-									settingsValue={defaultInterfaceSettings}
-									saveSettings={saveDefaultInterfaceSettings}
-								/>
-							</div>
+								</div>
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -201,7 +191,7 @@
 								<LanguageModeSelect bind:value={bannerLocale} className="w-fit" />
 							{/if}
 							<button
-								class="flex size-6 items-center justify-center text-base-400 dark:text-base-600"
+								class="flex size-6 items-center justify-end text-base-400 dark:text-base-600"
 								type="button"
 								aria-label={$i18n.t('settings.admin.general.addBanner.label')}
 								on:click={() => {
@@ -220,7 +210,7 @@
 									}
 								}}
 							>
-								<Plus />
+								<Plus className="size-3.5" />
 							</button>
 						</div>
 					</div>
@@ -229,6 +219,10 @@
 					</div>
 					<Banners bind:banners locale={bannerLocale} />
 				</div>
+
+				<fieldset id="ui-i18n-settings" disabled={saving} class="min-w-0">
+					<I18nSettings bind:entries={uiI18nEntries} />
+				</fieldset>
 			</AdminSettingSection>
 		</div>
 

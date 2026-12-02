@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Maximum characters of a tool result sent to the model. Longer results are cut off. With a machine connected, results from tools outside it are saved there in full. Leave empty for no limit.",
 	"settings.admin.general.toolOutputMaxChars.label": "Tool Output Limit",
 	"settings.admin.general.translations.addTranslation.label": "Add translation",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI Translations",
 	"settings.admin.general.userStatus.description": "Show user status information in the app.",
 	"settings.admin.general.userStatus.label": "User Status",

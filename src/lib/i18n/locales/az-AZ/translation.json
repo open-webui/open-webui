@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Modelə göndərilən alət nəticəsinin maksimum simvol sayı. Daha uzun nəticələr kəsilir. Limitsiz olması üçün boş saxlayın.",
 	"settings.admin.general.toolOutputMaxChars.label": "Alət nəticəsi limiti",
 	"settings.admin.general.translations.addTranslation.label": "Tərcümə əlavə et",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "İnterfeys tərcümələri",
 	"settings.admin.general.userStatus.description": "Tətbiqdə istifadəçi statusu məlumatlarını göstərin.",
 	"settings.admin.general.userStatus.label": "İstifadəçi statusu",

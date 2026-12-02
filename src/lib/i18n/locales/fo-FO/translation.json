@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Mesta tal av teknum í einum amboðsúrsliti, sum verður sent til modellið. Longri úrslit verða avskorin. Lat standa tómt fyri einki mark.",
 	"settings.admin.general.toolOutputMaxChars.label": "Mark fyri amboðsúrslit",
 	"settings.admin.general.translations.addTranslation.label": "Legg umseting afturat",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Umsetingar av markamóti",
 	"settings.admin.general.userStatus.description": "Vís støðuupplýsingar hjá brúkarum í appini.",
 	"settings.admin.general.userStatus.label": "Brúkarastøða",

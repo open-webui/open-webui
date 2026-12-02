@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "مودېلغا يوللىنىدىغان قورال نەتىجىسىنىڭ ئەڭ كۆپ ھەرپ سانى. بۇنىڭدىن ئۇزۇن نەتىجىلەر كېسىلىدۇ. چەكلىمە بولمىسا بوش قالدۇرۇڭ.",
 	"settings.admin.general.toolOutputMaxChars.label": "قورال نەتىجىسى چەكلىمىسى",
 	"settings.admin.general.translations.addTranslation.label": "تەرجىمە قوشۇش",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI تەرجىمىلىرى",
 	"settings.admin.general.userStatus.description": "ئەپتە ئىشلەتكۈچى ئەھۋال ئۇچۇرىنى كۆرسىتىڭ.",
 	"settings.admin.general.userStatus.label": "ئىشلەتكۈچى ئەھۋالى",

@@ -3844,6 +3844,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Максимальна кількість символів результату інструмента, що надсилається моделі. Довші результати обрізаються. Залиште порожнім, щоб не обмежувати.",
 	"settings.admin.general.toolOutputMaxChars.label": "Обмеження виведення інструмента",
 	"settings.admin.general.translations.addTranslation.label": "Додати переклад",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Переклади інтерфейсу",
 	"settings.admin.general.userStatus.description": "Показувати інформацію про статус користувача в застосунку.",
 	"settings.admin.general.userStatus.label": "Статус користувача",

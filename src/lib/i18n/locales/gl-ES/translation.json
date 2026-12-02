@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Número máximo de caracteres do resultado dunha ferramenta enviados ao modelo. Os resultados máis longos trúncanse. Deixe en branco para non establecer un límite.",
 	"settings.admin.general.toolOutputMaxChars.label": "Límite de saída das ferramentas",
 	"settings.admin.general.translations.addTranslation.label": "Engadir tradución",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Traducións da interface",
 	"settings.admin.general.userStatus.description": "Mostra información sobre o estado dos usuarios na aplicación.",
 	"settings.admin.general.userStatus.label": "Estado do usuario",

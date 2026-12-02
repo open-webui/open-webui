@@ -3763,6 +3763,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "发送给模型的工具结果的最大字符数。较长的结果将被截断。连接机器后，来自该机器以外的工具的结果会完整保存在该机器上。留空表示不限制。",
 	"settings.admin.general.toolOutputMaxChars.label": "工具输出限制",
 	"settings.admin.general.translations.addTranslation.label": "添加翻译",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "界面翻译",
 	"settings.admin.general.userStatus.description": "在应用中显示用户状态信息。",
 	"settings.admin.general.userStatus.label": "用户状态",

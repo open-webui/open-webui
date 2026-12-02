@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Maximale Zeichenanzahl eines Werkzeugergebnisses, das an das Modell gesendet wird. Längere Ergebnisse werden abgeschnitten. Leer lassen, um kein Limit festzulegen.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limit für Werkzeugausgaben",
 	"settings.admin.general.translations.addTranslation.label": "Übersetzung hinzufügen",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Oberflächenübersetzungen",
 	"settings.admin.general.userStatus.description": "Zeigt Statusinformationen zu Benutzern in der App an.",
 	"settings.admin.general.userStatus.label": "Benutzerstatus",

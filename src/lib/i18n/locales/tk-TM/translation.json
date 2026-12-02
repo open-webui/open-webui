@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Modele iberilýän gural netijesindäki nyşanlaryň iň köp sany. Has uzyn netijeler kesilýär. Çäksiz bolmagy üçin boş goýuň.",
 	"settings.admin.general.toolOutputMaxChars.label": "Gural Çykyşynyň Çägi",
 	"settings.admin.general.translations.addTranslation.label": "Terjime goş",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI Terjimeleri",
 	"settings.admin.general.userStatus.description": "Programmada ulanyjynyň ýagdaýy baradaky maglumatlary görkeziň.",
 	"settings.admin.general.userStatus.label": "Ulanyjynyň Ýagdaýy",

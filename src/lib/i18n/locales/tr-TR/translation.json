@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Modele gönderilen bir araç sonucundaki maksimum karakter sayısı. Daha uzun sonuçlar kesilir. Sınır koymamak için boş bırakın.",
 	"settings.admin.general.toolOutputMaxChars.label": "Araç Çıktısı Sınırı",
 	"settings.admin.general.translations.addTranslation.label": "Çeviri ekle",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Arayüz Çevirileri",
 	"settings.admin.general.userStatus.description": "Uygulamada kullanıcı durumu bilgilerini göster.",
 	"settings.admin.general.userStatus.label": "Kullanıcı Durumu",

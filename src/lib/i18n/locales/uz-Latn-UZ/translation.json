@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Asbob natijasidan modelga yuboriladigan belgilarning maksimal soni. Uzunroq natijalar qisqartiriladi. Mashina ulangan bo'lsa, undan tashqaridagi asboblar natijalari o'sha mashinada to'liq saqlanadi. Cheklov qo'ymaslik uchun bo'sh qoldiring.",
 	"settings.admin.general.toolOutputMaxChars.label": "Asbob natijasi chegarasi",
 	"settings.admin.general.translations.addTranslation.label": "Tarjima qo'shish",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI tarjimalari",
 	"settings.admin.general.userStatus.description": "Ilovada foydalanuvchi holati haqidagi ma'lumotlarni ko'rsatish.",
 	"settings.admin.general.userStatus.label": "Foydalanuvchi holati",

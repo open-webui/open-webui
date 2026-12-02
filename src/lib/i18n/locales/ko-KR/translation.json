@@ -3753,6 +3753,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "모델에 전송할 도구 결과의 최대 문자 수입니다. 더 긴 결과는 잘립니다. 제한하지 않으려면 비워 두세요.",
 	"settings.admin.general.toolOutputMaxChars.label": "도구 출력 제한",
 	"settings.admin.general.translations.addTranslation.label": "번역 추가",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI 번역",
 	"settings.admin.general.userStatus.description": "앱에 사용자 상태 정보를 표시합니다.",
 	"settings.admin.general.userStatus.label": "사용자 상태",

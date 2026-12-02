@@ -3766,6 +3766,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Bilangan maksimum aksara hasil alat yang dihantar kepada model. Hasil yang lebih panjang akan dipotong. Biarkan kosong untuk tiada had.",
 	"settings.admin.general.toolOutputMaxChars.label": "Had Output Alat",
 	"settings.admin.general.translations.addTranslation.label": "Tambah terjemahan",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Terjemahan UI",
 	"settings.admin.general.userStatus.description": "Tunjukkan maklumat status pengguna dalam apl.",
 	"settings.admin.general.userStatus.label": "Status Pengguna",

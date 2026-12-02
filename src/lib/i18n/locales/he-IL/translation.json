@@ -3813,6 +3813,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "מספר התווים המרבי של תוצאת כלי שנשלחת למודל. תוצאות ארוכות יותר נקטעות. השאר ריק כדי לא להגביל.",
 	"settings.admin.general.toolOutputMaxChars.label": "מגבלת פלט של כלי",
 	"settings.admin.general.translations.addTranslation.label": "הוסף תרגום",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "תרגומי ממשק המשתמש",
 	"settings.admin.general.userStatus.description": "הצגת מידע על סטטוס המשתמש באפליקציה.",
 	"settings.admin.general.userStatus.label": "סטטוס משתמש",

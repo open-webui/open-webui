@@ -3751,6 +3751,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Số ký tự tối đa trong kết quả của tool được gửi đến mô hình. Kết quả dài hơn sẽ bị cắt bớt. Để trống để không giới hạn.",
 	"settings.admin.general.toolOutputMaxChars.label": "Giới hạn đầu ra của tool",
 	"settings.admin.general.translations.addTranslation.label": "Thêm bản dịch",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Bản dịch giao diện",
 	"settings.admin.general.userStatus.description": "Hiển thị thông tin trạng thái người dùng trong ứng dụng.",
 	"settings.admin.general.userStatus.label": "Trạng thái người dùng",

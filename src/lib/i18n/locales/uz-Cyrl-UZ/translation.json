@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Моделга юбориладиган асбоб натижасининг максимал белгилар сони. Узунроқ натижалар қисқартирилади. Машина уланган бўлса, ундан ташқаридаги асбоблар натижалари у ерда тўлиқ сақланади. Чеклов бўлмаслиги учун бўш қолдиринг.",
 	"settings.admin.general.toolOutputMaxChars.label": "Асбоб натижаси чеклови",
 	"settings.admin.general.translations.addTranslation.label": "Таржима қўшиш",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Интерфейс таржималари",
 	"settings.admin.general.userStatus.description": "Иловада фойдаланувчи ҳолати ҳақидаги маълумотларни кўрсатиш.",
 	"settings.admin.general.userStatus.label": "Фойдаланувчи ҳолати",

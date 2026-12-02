@@ -3813,6 +3813,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Numărul maxim de caractere din rezultatul unui instrument care sunt trimise modelului. Rezultatele mai lungi sunt trunchiate. Lăsați gol pentru a nu impune o limită.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limita rezultatului instrumentului",
 	"settings.admin.general.translations.addTranslation.label": "Adaugă traducere",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Traduceri ale interfeței",
 	"settings.admin.general.userStatus.description": "Afișează în aplicație informații despre starea utilizatorilor.",
 	"settings.admin.general.userStatus.label": "Starea utilizatorului",

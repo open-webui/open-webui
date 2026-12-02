@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "მოდელისთვის გაგზავნილი ხელსაწყოს შედეგის სიმბოლოების მაქსიმალური რაოდენობა. უფრო გრძელი შედეგები იჭრება. შეუზღუდავი რაოდენობისთვის დატოვეთ ცარიელი.",
 	"settings.admin.general.toolOutputMaxChars.label": "ხელსაწყოს შედეგის ლიმიტი",
 	"settings.admin.general.translations.addTranslation.label": "თარგმანის დამატება",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI თარგმანები",
 	"settings.admin.general.userStatus.description": "აპლიკაციაში აჩვენებს მომხმარებლის სტატუსის ინფორმაციას.",
 	"settings.admin.general.userStatus.label": "მომხმარებლის სტატუსი",

@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "मॉडल को भेजे जाने वाले टूल परिणाम में अक्षरों की अधिकतम संख्या. लंबे परिणाम काट दिए जाते हैं. कोई सीमा न रखने के लिए खाली छोड़ें.",
 	"settings.admin.general.toolOutputMaxChars.label": "टूल आउटपुट सीमा",
 	"settings.admin.general.translations.addTranslation.label": "अनुवाद जोड़ें",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "UI अनुवाद",
 	"settings.admin.general.userStatus.description": "ऐप में उपयोगकर्ता की स्थिति की जानकारी दिखाएँ.",
 	"settings.admin.general.userStatus.label": "उपयोगकर्ता की स्थिति",

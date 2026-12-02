@@ -3782,6 +3782,7 @@
 	"settings.admin.general.toolOutputMaxChars.description": "Amḍan afellay n yisekkilen n ugmuḍ n ufecku yettwaznen ɣer tmudemt. Igmaḍ i ɣezzifen ugar ad ttwagzmen. Eǧǧ-it d ilem i war talast.",
 	"settings.admin.general.toolOutputMaxChars.label": "Talast n ugmuḍ n ufecku",
 	"settings.admin.general.translations.addTranslation.label": "Rnu tasuqqilt",
+	"settings.admin.general.translations.uiTranslations.description": "",
 	"settings.admin.general.translations.uiTranslations.label": "Tisuqqilin n ugrudem n useqdac",
 	"settings.admin.general.userStatus.description": "Sken talɣut n waddad n useqdac deg usnas.",
 	"settings.admin.general.userStatus.label": "Addad n useqdac",
