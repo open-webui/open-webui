@@ -209,62 +209,74 @@
 						{@const configurable = isConfigurableShortcut(id)}
 						{@const chord = configurable ? $keybindings[id] : ''}
 						{@const conflict = configurable ? getConflict(id, chord) : null}
-						<div role="listitem" class="flex w-full items-center justify-between gap-3">
-							<ShortcutItem {id} {shortcut} {isMac} compact />
+						<div role="listitem" class="flex flex-col gap-2">
+							<div class="flex min-h-7 w-full items-center justify-between gap-3">
+								<ShortcutItem {id} {shortcut} {isMac} compact />
 
-							<div class="flex w-[9.5rem] shrink-0 items-center justify-end gap-1">
-								{#if configurable}
-									{#if recordingShortcut === id}
-										<span
-											id="shortcut-binding-{id}"
-											tabindex="-1"
-											class="inline-flex min-h-[1.125rem] items-center rounded-full bg-base-100 px-[0.4375rem] py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
-										>
-											{$i18n.t('Press keys...')}
-										</span>
-									{:else if chord}
-										<button
-											id="shortcut-binding-{id}"
-											class="inline-flex rounded-full"
-											title={$i18n.t('Click to rebind')}
-											on:click={() => startRecording(id)}
-										>
-											<KeyPill text={formatChord(chord)} />
-										</button>
-										<button
-											class="rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-											type="button"
-											aria-label={$i18n.t('Remove')}
-											title={$i18n.t('Remove')}
-											on:click={async () => {
-												await setBinding(id, '');
-												focusBinding(id);
-											}}
-										>
-											<XMark className="size-3" strokeWidth="2" />
-										</button>
+								<div class="flex w-[9.5rem] shrink-0 items-center justify-end gap-1">
+									{#if configurable}
+										{#if recordingShortcut === id}
+											<span
+												id="shortcut-binding-{id}"
+												tabindex="-1"
+												class="inline-flex min-h-[1.125rem] items-center rounded-full bg-base-100 px-[0.4375rem] py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+											>
+												{$i18n.t('Press keys...')}
+											</span>
+										{:else if chord}
+											<button
+												id="shortcut-binding-{id}"
+												class="inline-flex rounded-full"
+												title={$i18n.t('Click to rebind')}
+												on:click={() => startRecording(id)}
+											>
+												<KeyPill text={formatChord(chord)} />
+											</button>
+											<button
+												class="rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+												type="button"
+												aria-label={$i18n.t('Remove')}
+												title={$i18n.t('Remove')}
+												on:click={async () => {
+													await setBinding(id, '');
+													focusBinding(id);
+												}}
+											>
+												<XMark className="size-3" strokeWidth="2" />
+											</button>
+										{:else}
+											<button
+												id="shortcut-binding-{id}"
+												class="text-[0.625rem] text-base-500 transition hover:text-base-400 dark:text-base-600"
+												on:click={() => startRecording(id)}
+											>
+												{$i18n.t('Unassigned')}
+											</button>
+										{/if}
+
+										{#if conflict}
+											<span
+												class="text-[0.5625rem] text-amber-500"
+												title={$i18n.t('Also bound to {{action}}', {
+													action: shortcuts[conflict]?.name($i18n.t) ?? conflict
+												})}>!</span
+											>
+										{/if}
 									{:else}
-										<button
-											id="shortcut-binding-{id}"
-											class="text-[0.625rem] text-base-500 transition hover:text-base-400 dark:text-base-600"
-											on:click={() => startRecording(id)}
-										>
-											{$i18n.t('Unassigned')}
-										</button>
+										<ShortcutItem {id} {shortcut} {isMac} keysOnly />
 									{/if}
-
-									{#if conflict}
-										<span
-											class="text-[0.5625rem] text-amber-500"
-											title={$i18n.t('Also bound to {{action}}', {
-												action: shortcuts[conflict]?.name($i18n.t) ?? conflict
-											})}>!</span
-										>
-									{/if}
-								{:else}
-									<ShortcutItem {id} {shortcut} {isMac} keysOnly />
-								{/if}
+								</div>
 							</div>
+							{#if shortcut.description || shortcut.tooltip}
+								<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+									{[
+										shortcut.description?.($i18n.t),
+										shortcut.tooltip ? $i18n.t(shortcut.tooltip) : ''
+									]
+										.filter(Boolean)
+										.join(' ')}
+								</p>
+							{/if}
 						</div>
 					{/each}
 				</div>

@@ -119,7 +119,7 @@
 				? ''
 				: 'min-w-0 flex-1 text-[0.71875rem] leading-tight text-base-700 dark:text-base-300'}
 		>
-			{#if shortcut.tooltip}
+			{#if shortcut.tooltip && !compact}
 				<Tooltip content={$i18n.t(shortcut.tooltip)}>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<span class="relative inline-flex max-w-full items-baseline gap-1" tabindex="0">
