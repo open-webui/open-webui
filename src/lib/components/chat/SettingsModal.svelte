@@ -10,7 +10,7 @@
 	import { getContext, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
-	import { config, mobile, settings, user, visibleControls } from '$lib/stores';
+	import { config, mobile, settings, sidebarWidth, user, visibleControls } from '$lib/stores';
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
 	import { getBackendConfig, getModels as _getModels } from '$lib/apis';
@@ -176,7 +176,7 @@
 		[]
 	);
 	const settingGroupHeadingClass = (first: boolean) =>
-		`hidden md:block shrink-0 text-[0.625rem] text-base-600 dark:text-base-500 px-2 ${
+		`hidden md:block shrink-0 text-[0.6875rem] text-base-600 dark:text-base-500 px-2 ${
 			first ? 'mt-0.5' : 'mt-2'
 		} mb-0.5`;
 
@@ -465,10 +465,39 @@
 		await config.set(await getBackendConfig());
 	};
 
+	// Shares its width with the main sidebar, so it uses the main sidebar's bounds and storage.
+	const MIN_SIDEBAR_WIDTH = 220;
+	const MAX_SIDEBAR_WIDTH = 480;
+	let resizeStart: { x: number; width: number } | null = null;
+
+	const setSidebarWidth = (width: number) =>
+		sidebarWidth.set(Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width)));
+
+	const resizeStartHandler = (e: PointerEvent) => {
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		resizeStart = { x: e.clientX, width: $sidebarWidth };
+		document.body.style.userSelect = 'none';
+	};
+
+	const resizeEndHandler = () => {
+		if (!resizeStart) return;
+		resizeStart = null;
+		document.body.style.userSelect = '';
+		localStorage.setItem('sidebarWidth', String($sidebarWidth));
+	};
+
+	const resizeKeyHandler = (e: KeyboardEvent) => {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+		e.preventDefault();
+		setSidebarWidth($sidebarWidth + (e.key === 'ArrowLeft' ? -10 : 10));
+		localStorage.setItem('sidebarWidth', String($sidebarWidth));
+	};
+
 	const tabButtonClass = (active: boolean) =>
 		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left transition-colors duration-75 ${
 			active
-				? 'font-medium text-base-900 dark:text-base-0 bg-base-50 dark:bg-base-0/[0.04]'
+				? 'font-medium text-base-900 dark:text-base-0 bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
 				: 'text-base-600 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300'
 		}`;
 
@@ -509,29 +538,32 @@
 
 <Modal
 	size="full"
-	containerClassName="p-3 sm:p-4 lg:p-6"
-	className="h-[calc(100dvh-1.5rem)] sm:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] flex flex-col md:flex-row bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
+	containerClassName="p-0 [scrollbar-gutter:auto]!"
+	className="h-[100dvh] flex flex-col md:flex-row bg-base-0 dark:bg-base-900 border-0! overflow-hidden"
 	ariaLabel={$i18n.t('Settings')}
 	bind:show={modalShow}
 	onRequestClose={close}
 >
 	<nav
 		id="settings-tabs-container"
-		class="shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-100/30 dark:border-base-0/[0.02] md:w-[15rem]"
+		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-50 dark:border-base-850/30 bg-base-50 dark:bg-base-950 md:w-[var(--sidebar-width)]"
+		style="--sidebar-width: {$sidebarWidth}px"
 	>
-		<div class="flex items-center gap-1 m-1 md:mb-0 shrink-0">
+		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-0 shrink-0">
 			<button
 				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-500 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
 				type="button"
 				on:click={close}
 			>
-				<ChevronLeft className="size-3" strokeWidth="2" />
+				<span class="flex size-3.5 shrink-0 items-center justify-center">
+					<ChevronLeft className="size-3" strokeWidth="2" />
+				</span>
 				<span>{$i18n.t('Back')}</span>
 			</button>
 			<button
 				bind:this={searchButton}
 				type="button"
-				class="flex md:hidden size-7 shrink-0 items-center justify-center rounded-lg text-base-600 hover:bg-base-50 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-0/[0.04] dark:hover:text-base-300"
+				class="flex md:hidden size-7 shrink-0 items-center justify-center rounded-lg text-base-600 hover:bg-base-1000/[0.035] hover:text-base-700 dark:text-base-500 dark:hover:bg-base-0/[0.045] dark:hover:text-base-300"
 				aria-label={$i18n.t('Search')}
 				aria-expanded={showSearch || !!search}
 				aria-controls="search-input-settings-modal"
@@ -543,7 +575,7 @@
 
 		{#if !$mobile || showSearch || search}
 			<div
-				class="flex items-center gap-1.5 h-7 px-2 mx-1 md:mt-1 mb-0.5 shrink-0 rounded-lg text-xs bg-base-50/70 dark:bg-base-0/[0.03]"
+				class="flex items-center gap-1.5 h-7 px-2 mx-1 md:mx-2 mb-0.5 shrink-0 rounded-lg text-xs"
 			>
 				<div class="self-center rounded-l-xl bg-transparent">
 					<Search className="size-3.5" strokeWidth="1.5" />
@@ -570,14 +602,8 @@
 		</div>
 
 		<div
-			class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 pl-0 md:pl-1 gap-px"
+			class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 pl-0 md:px-2 gap-px"
 		>
-			<span
-				class="hidden md:block text-[0.625rem] text-base-600 dark:text-base-500 px-2 mt-1.5 mb-0.5"
-			>
-				{$i18n.t('Personal')}
-			</span>
-
 			{#if filteredPersonalSettings.length > 0}
 				<div role="tablist" aria-label={$i18n.t('Personal')} class="contents">
 					{#each filteredPersonalSettings as tabId, index (tabId)}
@@ -737,11 +763,8 @@
 
 			{#if $user?.role === 'admin' && filteredAdminSettings.length > 0}
 				<div
-					class="hidden md:block shrink-0 self-stretch h-px mx-1 my-2 bg-base-100/40 dark:bg-base-0/[0.025]"
+					class="hidden md:block shrink-0 self-stretch h-px mx-2 my-2 bg-base-100/40 dark:bg-base-0/[0.025]"
 				></div>
-				<span class="hidden md:block text-[0.625rem] text-base-600 dark:text-base-500 px-2 mb-0.5">
-					{$i18n.t('Admin')}
-				</span>
 
 				<div role="group" aria-label={$i18n.t('Admin')} class="contents">
 					{#each adminTabGroups as group, groupIndex (group.tabIds[0])}
@@ -819,11 +842,51 @@
 				</div>
 			{/if}
 		</div>
+
+		{#if !$mobile}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
+			<div
+				class="group absolute inset-y-0 -right-1.5 z-10 hidden md:flex w-3 justify-center cursor-col-resize"
+				style="touch-action: none;"
+				role="separator"
+				tabindex="0"
+				aria-label={$i18n.t('Resize panel')}
+				aria-orientation="vertical"
+				aria-valuenow={$sidebarWidth}
+				aria-valuemin={MIN_SIDEBAR_WIDTH}
+				aria-valuemax={MAX_SIDEBAR_WIDTH}
+				on:pointerdown={resizeStartHandler}
+				on:pointermove={(e) => {
+					if (resizeStart) setSidebarWidth(resizeStart.width + e.clientX - resizeStart.x);
+				}}
+				on:pointerup={resizeEndHandler}
+				on:pointercancel={resizeEndHandler}
+				on:keydown={resizeKeyHandler}
+			>
+				<div
+					class="w-px h-full transition group-hover:bg-base-200 dark:group-hover:bg-base-800"
+				></div>
+			</div>
+		{/if}
 	</nav>
 
-	<div class="flex-1 min-w-0 min-h-0 p-4 md:px-5 flex flex-col">
+	<div class="flex-1 min-w-0 min-h-0 flex flex-col">
+		<nav
+			aria-label={$i18n.t('Breadcrumb')}
+			class="shrink-0 flex items-center h-7 mt-2 px-4 md:px-5"
+		>
+			<ol class="flex items-center gap-1.5 min-w-0 text-[0.8125rem]">
+				<li class="shrink-0 text-base-600 dark:text-base-400">{$i18n.t('Settings')}</li>
+				<li class="flex shrink-0 text-base-400 dark:text-base-600" aria-hidden="true">
+					<ChevronRight className="size-3" strokeWidth="2" />
+				</li>
+				<li class="truncate text-base-900 dark:text-base-0" aria-current="page">
+					{availableSettings.find((tab) => tab.id === selectedTab)?.title ?? ''}
+				</li>
+			</ol>
+		</nav>
 		<div
-			class="flex-1 min-h-0 overflow-hidden"
+			class="flex-1 min-h-0 overflow-hidden mt-3 px-4 pb-4 md:px-5 md:pb-5"
 			id={isAdminTab(selectedTab) ? adminTabPanelId(selectedTab) : undefined}
 		>
 			{#if selectedTab === 'general'}

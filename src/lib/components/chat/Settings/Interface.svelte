@@ -19,10 +19,6 @@
 		dispatch('save');
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.personal.interface.title')}
-	</h2>
-
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<InterfaceSettings bind:this={interfaceSettings} {saveSettings} {personalSettingsValue} />
 	</div>

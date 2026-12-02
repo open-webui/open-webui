@@ -775,15 +775,6 @@
 {#if models !== null}
 	{#if selectedModelId === null}
 		<div class="flex h-full min-h-0 flex-col text-sm">
-			<div class="mb-0.5 flex items-center justify-between">
-				<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-					{$i18n.t('settings.admin.models.title')}
-					<span class="ml-2 font-normal text-base-500 dark:text-base-500">
-						{filteredModels.length}
-					</span>
-				</h2>
-			</div>
-
 			{#if $user?.role === 'admin'}
 				<input
 					id="models-import-input"

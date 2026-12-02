@@ -274,12 +274,6 @@
 </script>
 
 <div id="tab-usage" class="flex h-full min-h-0 flex-col">
-	<div class="mb-4">
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.usage.title')}
-		</h2>
-	</div>
-
 	{#if loading}
 		<div class="flex flex-1 items-center justify-center">
 			<Spinner className="size-5" />

@@ -213,10 +213,6 @@
 
 <div id="tab-notifications" class="flex h-full flex-col text-sm">
 	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pr-1.5">
-		<h2 class="mb-4 text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.notifications.title')}
-		</h2>
-
 		<div class="flex flex-col gap-2.5">
 			<UserSettingRow let:labelId>
 				<span slot="label">

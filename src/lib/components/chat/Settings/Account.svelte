@@ -274,10 +274,6 @@
 	}}
 >
 	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pr-1.5">
-		<h2 class="mb-4 text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.account.title')}
-		</h2>
-
 		<UserSettingSection title={$i18n.t('settings.personal.account.sections.profile.title')} first>
 			<UserProfileBanner bind:src={bannerUrl} bind:file={bannerFile}>
 				<UserProfileImage

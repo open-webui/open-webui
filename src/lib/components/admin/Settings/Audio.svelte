@@ -407,9 +407,6 @@
 		dispatch('save');
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.audio.title')}
-	</h2>
 	{#if $config?.features?.slim === true}
 		<p class="mb-4 text-xs text-base-500">
 			{$i18n.t(

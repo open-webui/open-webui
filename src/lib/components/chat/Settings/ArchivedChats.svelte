@@ -24,7 +24,6 @@
 	} from '$lib/apis/chats';
 	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList, refreshSidebar } from '$lib/stores/chatList';
-	import { formatNumber } from '$lib/utils';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -214,17 +213,6 @@
 	id="tab-archived-chats"
 	class="flex flex-col h-full overflow-y-auto text-sm"
 >
-	<div class="mb-3 flex items-center justify-between">
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.archivedChats.title')}
-			{#if chatCount !== null}
-				<span class="ml-2 font-normal text-base-500 dark:text-base-500">
-					{formatNumber(chatCount)}
-				</span>
-			{/if}
-		</h2>
-	</div>
-
 	<div class="flex h-7 shrink-0 items-center w-full gap-2">
 		<div class="flex min-w-0 flex-1 items-center gap-2">
 			<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />

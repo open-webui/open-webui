@@ -132,11 +132,7 @@
 <svelte:window on:keydown|capture={handleRecordingKeydown} />
 
 <div id="tab-shortcuts" class="flex h-full flex-col overflow-y-auto text-sm">
-	<div class="mb-4 flex items-center justify-between">
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.shortcuts.title')}
-		</h2>
-
+	<div class="mb-4 flex items-center justify-end">
 		<button
 			class="text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
 			on:click={resetBindings}
