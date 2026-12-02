@@ -825,8 +825,8 @@
 			{/if}
 
 			<div class="flex min-h-0 flex-1 flex-col space-y-1">
-				<div class="flex h-8 shrink-0 items-center w-full gap-2">
-					<div class="flex min-w-0 flex-1 items-center">
+				<div class="flex min-h-8 shrink-0 flex-wrap items-center w-full gap-x-2 gap-y-1">
+					<div class="flex min-w-40 flex-1 items-center">
 						<div class=" self-center ml-1 mr-3">
 							<Search className="size-3.5" />
 						</div>
@@ -853,7 +853,7 @@
 					</div>
 
 					<div
-						class="flex max-w-[60%] shrink-0 items-center gap-1 overflow-x-auto scrollbar-none"
+						class="ml-auto flex max-w-full shrink-0 items-center gap-1 overflow-x-auto scrollbar-none"
 						bind:this={tagsContainerElement}
 						on:wheel={(e) => {
 							if (e.deltaY !== 0) {
