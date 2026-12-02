@@ -6,7 +6,7 @@ authors = [
 ]
 license = { file = "LICENSE" }
 dependencies = [
-    "fastapi==0.136.3",
+    "fastapi==0.163.2",
     "uvicorn[standard]==0.54.0",
     "pydantic==2.13.4",
     "pydantic-monty==1.6.0",
