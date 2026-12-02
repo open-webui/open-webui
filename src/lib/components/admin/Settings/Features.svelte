@@ -577,43 +577,6 @@
 
 			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.tools.title')}>
 				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.skillLazyLoading.label')}
-					description={$i18n.t('settings.admin.general.skillLazyLoading.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_SKILL_LAZY_LOADING} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.skillContentMaxChars.label')}
-					description={$i18n.t('settings.admin.general.skillContentMaxChars.description')}
-					let:labelId
-				>
-					<input
-						id={`${labelId}-control`}
-						class="{inputClass} w-28!"
-						type="number"
-						min="1"
-						step="1"
-						placeholder={$i18n.t('Default')}
-						bind:value={adminConfig.SKILL_CONTENT_MAX_CHARS}
-					/>
-				</AdminSettingRow>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.skillPreviewMaxChars.label')}
-					description={$i18n.t('settings.admin.general.skillPreviewMaxChars.description')}
-					let:labelId
-				>
-					<input
-						id={`${labelId}-control`}
-						class="{inputClass} w-28!"
-						type="number"
-						min="1"
-						step="1"
-						placeholder={$i18n.t('Default')}
-						bind:value={adminConfig.SKILL_PREVIEW_MAX_CHARS}
-					/>
-				</AdminSettingRow>
-				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.toolOutputMaxChars.label')}
 					description={$i18n.t('settings.admin.general.toolOutputMaxChars.description')}
 					let:labelId
@@ -988,6 +951,46 @@
 						/>
 					</AdminSettingField>
 				{/if}
+			</AdminSettingSection>
+
+			<AdminSettingSection title={$i18n.t('Skills')}>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.skillLazyLoading.label')}
+					description={$i18n.t('settings.admin.general.skillLazyLoading.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_SKILL_LAZY_LOADING} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.skillContentMaxChars.label')}
+					description={$i18n.t('settings.admin.general.skillContentMaxChars.description')}
+					let:labelId
+				>
+					<input
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
+						type="number"
+						min="1"
+						step="1"
+						placeholder={$i18n.t('Default')}
+						bind:value={adminConfig.SKILL_CONTENT_MAX_CHARS}
+					/>
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.skillPreviewMaxChars.label')}
+					description={$i18n.t('settings.admin.general.skillPreviewMaxChars.description')}
+					let:labelId
+				>
+					<input
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
+						type="number"
+						min="1"
+						step="1"
+						placeholder={$i18n.t('Default')}
+						bind:value={adminConfig.SKILL_PREVIEW_MAX_CHARS}
+					/>
+				</AdminSettingRow>
 			</AdminSettingSection>
 		</div>
 
