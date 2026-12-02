@@ -169,6 +169,7 @@
 		const listed = count('list');
 		const webSearches = count('web');
 		const fetched = count('fetch');
+		const programs = count('program');
 		const running = new Set(
 			tokens.flatMap((t) =>
 				t?.view &&
@@ -251,6 +252,16 @@
 					: fetched === 1
 						? $i18n.t('Fetched 1 page')
 						: $i18n.t('Fetched {{COUNT}} pages', { COUNT: fetched })
+			);
+		if (programs)
+			parts.push(
+				running.has('program')
+					? programs === 1
+						? $i18n.t('Running 1 program')
+						: $i18n.t('Running {{COUNT}} programs', { COUNT: programs })
+					: programs === 1
+						? $i18n.t('Ran 1 program')
+						: $i18n.t('Ran {{COUNT}} programs', { COUNT: programs })
 			);
 
 		return parts.join(', ');

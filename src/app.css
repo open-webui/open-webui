@@ -675,6 +675,15 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 	@import 'highlight.js/styles/github-dark.css';
 }
 
+/* run_program code in tool cards. Two classes outrank CodeBlock's global github-dark theme. */
+:where(html:not(.dark)) .program-code {
+	@import 'highlight.js/styles/github.css';
+}
+
+:where(html.dark) .program-code {
+	@import 'highlight.js/styles/github-dark.css';
+}
+
 /* Table styling for tiptap editors */
 .tiptap table {
 	@apply w-full text-sm text-start text-base-500 dark:text-base-400 max-w-full;

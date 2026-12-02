@@ -1006,6 +1006,7 @@ async def run_program(
             'result': result,
         },
         ensure_ascii=False,
+        default=str,
     )
 
 
