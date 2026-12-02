@@ -1082,7 +1082,12 @@ html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {
 		background-color: var(--color-base-600);
 	}
 
-	html:where(.high-contrast) a.min-w-fit[aria-current='page'] {
+	html:where(.high-contrast)
+		:is(
+			a.min-w-fit[aria-current='page'],
+			button.min-w-fit[role='tab'][aria-selected='true'],
+			#admin-settings-tabs-container > button[aria-current='page']
+		) {
 		text-decoration-line: underline;
 		text-decoration-thickness: 2px;
 		text-underline-offset: 6px;

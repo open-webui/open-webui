@@ -757,3 +757,11 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	:global(:where(html.high-contrast)) button[aria-pressed='true'] {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
+	}
+</style>
