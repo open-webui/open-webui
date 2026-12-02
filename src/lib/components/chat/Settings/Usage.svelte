@@ -329,7 +329,7 @@
 				</div>
 			</UserSettingSection>
 
-			<section class="mt-4 w-full">
+			<section class="mt-8 w-full">
 				<div class="mb-3 flex min-w-0 items-center justify-between gap-3">
 					<h3
 						class="min-w-0 shrink truncate text-[0.8125rem] font-[450] text-base-900 dark:text-base-100"

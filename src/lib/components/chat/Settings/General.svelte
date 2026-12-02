@@ -142,7 +142,7 @@
 		</UserSettingSection>
 
 		{#if canEditInterface}
-			<div class="mt-4">
+			<div class="mt-8">
 				<InterfaceSettings bind:this={interfaceSettings} {saveSettings} {personalSettingsValue} />
 			</div>
 		{/if}
