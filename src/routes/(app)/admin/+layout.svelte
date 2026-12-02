@@ -70,6 +70,7 @@
 					>
 						<a
 							draggable="false"
+							aria-current={$page.url.pathname.includes('/admin/users') ? 'page' : null}
 							class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/users')
 								? ''
 								: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
@@ -78,6 +79,7 @@
 
 						<a
 							draggable="false"
+							aria-current={$page.url.pathname.includes('/admin/evaluations') ? 'page' : null}
 							class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/evaluations')
 								? ''
 								: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
@@ -87,6 +89,7 @@
 						{#if $config?.features?.enable_functions}
 							<a
 								draggable="false"
+								aria-current={$page.url.pathname.includes('/admin/functions') ? 'page' : null}
 								class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/functions')
 									? ''
 									: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
@@ -96,6 +99,7 @@
 
 						<a
 							draggable="false"
+							aria-current={$page.url.pathname.includes('/admin/settings') ? 'page' : null}
 							class="min-w-fit px-1 text-sm {$page.url.pathname.includes('/admin/settings')
 								? ''
 								: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"

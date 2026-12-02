@@ -1082,6 +1082,12 @@ html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {
 		background-color: var(--color-base-600);
 	}
 
+	html:where(.high-contrast) a.min-w-fit[aria-current='page'] {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
+	}
+
 	/* Hover states that land lighter than the new resting colour. */
 	html:where(.high-contrast):not(:where(.dark))
 		:is(
