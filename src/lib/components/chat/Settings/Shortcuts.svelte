@@ -134,7 +134,7 @@
 
 <div id="tab-shortcuts" class="flex h-full flex-col text-sm">
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-		<UserSettingSection first>
+		<UserSettingSection title={$i18n.t('Shortcuts')} first>
 			<UserSettingRow
 				let:labelId
 				description={$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.description')}

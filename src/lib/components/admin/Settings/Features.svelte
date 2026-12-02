@@ -265,156 +265,13 @@
 		}}
 	>
 		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-			<AdminSettingSection first>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.communitySharing.label')}
-					description={$i18n.t('settings.admin.general.communitySharing.description')}
-					let:labelId
-				>
-					<!-- LICENSE covers this Open WebUI Community wordmark.
-					Do not alter, remove, obscure, or replace it except as LICENSE permits:
-					https://docs.openwebui.com/license. -->
-					<Switch bind:state={adminConfig.ENABLE_COMMUNITY_SHARING} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.messageRating.label')}
-					description={$i18n.t('settings.admin.general.messageRating.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_MESSAGE_RATING} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.folders.label')}
-					description={$i18n.t('settings.admin.general.folders.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_FOLDERS} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if adminConfig.ENABLE_FOLDERS}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.general.folderMaxFileCount.label')}
-						description={$i18n.t('settings.admin.general.folderMaxFileCount.description')}
-						forId="folder-max-file-count"
-					>
-						<input
-							id="folder-max-file-count"
-							class={inputClass}
-							type="number"
-							min="0"
-							placeholder={$i18n.t('Leave empty for unlimited')}
-							bind:value={adminConfig.FOLDER_MAX_FILE_COUNT}
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.memories.label')}
-					description={$i18n.t('settings.admin.general.memories.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_MEMORIES} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				{#if adminConfig.ENABLE_MEMORIES}
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.general.memorySystemContext.label')}
-						description={$i18n.t('settings.admin.general.memorySystemContext.description')}
-						labelClassName="text-base-500 dark:text-base-400"
-						let:labelId
-					>
-						<Switch
-							bind:state={adminConfig.ENABLE_MEMORY_SYSTEM_CONTEXT}
-							ariaLabelledbyId={labelId}
-						/>
-					</AdminSettingRow>
-				{/if}
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.skillLazyLoading.label')}
-					description={$i18n.t('settings.admin.general.skillLazyLoading.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_SKILL_LAZY_LOADING} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				<AdminSettingField
-					forId="skill-content-max-chars"
-					label={$i18n.t('settings.admin.general.skillContentMaxChars.label')}
-					description={$i18n.t('settings.admin.general.skillContentMaxChars.description')}
-				>
-					<input
-						id="skill-content-max-chars"
-						class={inputClass}
-						type="number"
-						min="1"
-						step="1"
-						placeholder={$i18n.t('Default')}
-						bind:value={adminConfig.SKILL_CONTENT_MAX_CHARS}
-					/>
-				</AdminSettingField>
-				<AdminSettingField
-					forId="skill-preview-max-chars"
-					label={$i18n.t('settings.admin.general.skillPreviewMaxChars.label')}
-					description={$i18n.t('settings.admin.general.skillPreviewMaxChars.description')}
-				>
-					<input
-						id="skill-preview-max-chars"
-						class={inputClass}
-						type="number"
-						min="1"
-						step="1"
-						placeholder={$i18n.t('Default')}
-						bind:value={adminConfig.SKILL_PREVIEW_MAX_CHARS}
-					/>
-				</AdminSettingField>
-				<AdminSettingField
-					forId="view-chat-max-chars"
-					label={$i18n.t('settings.admin.general.viewChatMaxChars.label')}
-					description={$i18n.t('settings.admin.general.viewChatMaxChars.description')}
-				>
-					<input
-						id="view-chat-max-chars"
-						class={inputClass}
-						type="number"
-						min="1"
-						step="1"
-						placeholder={$i18n.t('No limit')}
-						bind:value={adminConfig.VIEW_CHAT_MAX_CHARS}
-					/>
-				</AdminSettingField>
-				<AdminSettingField
-					forId="tool-output-max-chars"
-					label={$i18n.t('settings.admin.general.toolOutputMaxChars.label')}
-					description={$i18n.t('settings.admin.general.toolOutputMaxChars.description')}
-				>
-					<input
-						id="tool-output-max-chars"
-						class={inputClass}
-						type="number"
-						min="1"
-						step="1"
-						placeholder={$i18n.t('No limit')}
-						bind:value={adminConfig.TOOL_OUTPUT_MAX_CHARS}
-					/>
-				</AdminSettingField>
+			<AdminSettingSection title={$i18n.t('settings.admin.general.sections.features.title')} first>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.notes.label')}
 					description={$i18n.t('settings.admin.general.notes.description')}
 					let:labelId
 				>
 					<Switch bind:state={adminConfig.ENABLE_NOTES} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.comments.label')}
-					description={$i18n.t('settings.admin.general.comments.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_COMMENTS} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.notifications.label')}
-					description={$i18n.t('settings.admin.general.notifications.description')}
-					let:labelId
-				>
-					<Switch bind:state={adminConfig.ENABLE_NOTIFICATIONS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.channels.label')}
@@ -448,11 +305,11 @@
 					</AdminSettingRow>
 				{/if}
 				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.apps.label')}
-					description={$i18n.t('settings.admin.general.apps.description')}
+					label={$i18n.t('settings.admin.general.userStatus.label')}
+					description={$i18n.t('settings.admin.general.userStatus.description')}
 					let:labelId
 				>
-					<Switch bind:state={adminConfig.ENABLE_APPS} ariaLabelledbyId={labelId} />
+					<Switch bind:state={adminConfig.ENABLE_USER_STATUS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.calendar.label')}
@@ -495,20 +352,82 @@
 					</AdminSettingField>
 				{/if}
 				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.userWebhooks.label')}
-					description={$i18n.t('settings.admin.general.userWebhooks.description')}
+					label={$i18n.t('settings.admin.general.apps.label')}
+					description={$i18n.t('settings.admin.general.apps.description')}
 					let:labelId
 				>
-					<Switch bind:state={adminConfig.ENABLE_USER_WEBHOOKS} ariaLabelledbyId={labelId} />
+					<Switch bind:state={adminConfig.ENABLE_APPS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+			</AdminSettingSection>
+
+			<AdminSettingSection title={$i18n.t('Chats')}>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.folders.label')}
+					description={$i18n.t('settings.admin.general.folders.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_FOLDERS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				{#if adminConfig.ENABLE_FOLDERS}
+					<AdminSettingField
+						label={$i18n.t('settings.admin.general.folderMaxFileCount.label')}
+						description={$i18n.t('settings.admin.general.folderMaxFileCount.description')}
+						forId="folder-max-file-count"
+					>
+						<input
+							id="folder-max-file-count"
+							class={inputClass}
+							type="number"
+							min="0"
+							placeholder={$i18n.t('Leave empty for unlimited')}
+							bind:value={adminConfig.FOLDER_MAX_FILE_COUNT}
+						/>
+					</AdminSettingField>
+				{/if}
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.memories.label')}
+					description={$i18n.t('settings.admin.general.memories.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_MEMORIES} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				{#if adminConfig.ENABLE_MEMORIES}
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.memorySystemContext.label')}
+						description={$i18n.t('settings.admin.general.memorySystemContext.description')}
+						labelClassName="text-base-500 dark:text-base-400"
+						let:labelId
+					>
+						<Switch
+							bind:state={adminConfig.ENABLE_MEMORY_SYSTEM_CONTEXT}
+							ariaLabelledbyId={labelId}
+						/>
+					</AdminSettingRow>
+				{/if}
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.comments.label')}
+					description={$i18n.t('settings.admin.general.comments.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_COMMENTS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingRow
-					label={$i18n.t('settings.admin.general.userStatus.label')}
-					description={$i18n.t('settings.admin.general.userStatus.description')}
+					label={$i18n.t('settings.admin.general.messageRating.label')}
+					description={$i18n.t('settings.admin.general.messageRating.description')}
 					let:labelId
 				>
-					<Switch bind:state={adminConfig.ENABLE_USER_STATUS} ariaLabelledbyId={labelId} />
+					<Switch bind:state={adminConfig.ENABLE_MESSAGE_RATING} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.communitySharing.label')}
+					description={$i18n.t('settings.admin.general.communitySharing.description')}
+					let:labelId
+				>
+					<!-- LICENSE covers this Open WebUI Community wordmark.
+					Do not alter, remove, obscure, or replace it except as LICENSE permits:
+					https://docs.openwebui.com/license. -->
+					<Switch bind:state={adminConfig.ENABLE_COMMUNITY_SHARING} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
 				<AdminSettingField
 					label={$i18n.t('settings.admin.general.responseWatermark.label')}
 					description={$i18n.t('settings.admin.general.responseWatermark.description')}
@@ -520,9 +439,21 @@
 						maxSize={200}
 					/>
 				</AdminSettingField>
-			</AdminSettingSection>
-
-			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.chat.title')}>
+				<AdminSettingField
+					forId="view-chat-max-chars"
+					label={$i18n.t('settings.admin.general.viewChatMaxChars.label')}
+					description={$i18n.t('settings.admin.general.viewChatMaxChars.description')}
+				>
+					<input
+						id="view-chat-max-chars"
+						class={inputClass}
+						type="number"
+						min="1"
+						step="1"
+						placeholder={$i18n.t('No limit')}
+						bind:value={adminConfig.VIEW_CHAT_MAX_CHARS}
+					/>
+				</AdminSettingField>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.contextCompaction.label')}
 					description={$i18n.t('settings.admin.interface.contextCompaction.description')}
@@ -530,7 +461,6 @@
 				>
 					<Switch bind:state={chatConfig.ENABLE_CONTEXT_COMPACTION} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
 				{#if chatConfig.ENABLE_CONTEXT_COMPACTION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.contextCompactionModel.label')}
@@ -628,7 +558,76 @@
 				{/if}
 			</AdminSettingSection>
 
+			<AdminSettingSection title={$i18n.t('Notifications')}>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.notifications.label')}
+					description={$i18n.t('settings.admin.general.notifications.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_NOTIFICATIONS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.userWebhooks.label')}
+					description={$i18n.t('settings.admin.general.userWebhooks.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_USER_WEBHOOKS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+			</AdminSettingSection>
+
 			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.tools.title')}>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.skillLazyLoading.label')}
+					description={$i18n.t('settings.admin.general.skillLazyLoading.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_SKILL_LAZY_LOADING} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingField
+					forId="skill-content-max-chars"
+					label={$i18n.t('settings.admin.general.skillContentMaxChars.label')}
+					description={$i18n.t('settings.admin.general.skillContentMaxChars.description')}
+				>
+					<input
+						id="skill-content-max-chars"
+						class={inputClass}
+						type="number"
+						min="1"
+						step="1"
+						placeholder={$i18n.t('Default')}
+						bind:value={adminConfig.SKILL_CONTENT_MAX_CHARS}
+					/>
+				</AdminSettingField>
+				<AdminSettingField
+					forId="skill-preview-max-chars"
+					label={$i18n.t('settings.admin.general.skillPreviewMaxChars.label')}
+					description={$i18n.t('settings.admin.general.skillPreviewMaxChars.description')}
+				>
+					<input
+						id="skill-preview-max-chars"
+						class={inputClass}
+						type="number"
+						min="1"
+						step="1"
+						placeholder={$i18n.t('Default')}
+						bind:value={adminConfig.SKILL_PREVIEW_MAX_CHARS}
+					/>
+				</AdminSettingField>
+				<AdminSettingField
+					forId="tool-output-max-chars"
+					label={$i18n.t('settings.admin.general.toolOutputMaxChars.label')}
+					description={$i18n.t('settings.admin.general.toolOutputMaxChars.description')}
+				>
+					<input
+						id="tool-output-max-chars"
+						class={inputClass}
+						type="number"
+						min="1"
+						step="1"
+						placeholder={$i18n.t('No limit')}
+						bind:value={adminConfig.TOOL_OUTPUT_MAX_CHARS}
+					/>
+				</AdminSettingField>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.toolCallLabels.label')}
 					description={$i18n.t('settings.admin.interface.toolCallLabels.description')}
@@ -636,7 +635,53 @@
 				>
 					<Switch bind:state={chatConfig.ENABLE_TOOL_CALL_LABELS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.interface.programmaticToolCalling.label')}
+					description={$i18n.t('settings.admin.interface.programmaticToolCalling.description')}
+					let:labelId
+				>
+					<div slot="label" class="flex items-center gap-2">
+						<span>{$i18n.t('settings.admin.interface.programmaticToolCalling.label')}</span>
+						<ExperimentalBadge />
+					</div>
+					<Switch
+						bind:state={chatConfig.ENABLE_PROGRAMMATIC_TOOL_CALLING}
+						ariaLabelledbyId={labelId}
+					/>
+				</AdminSettingRow>
+				{#if chatConfig.ENABLE_PROGRAMMATIC_TOOL_CALLING}
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.interface.programmaticToolCallingTimeout.label')}
+						description={$i18n.t(
+							'settings.admin.interface.programmaticToolCallingTimeout.description'
+						)}
+						let:labelId
+					>
+						<div class="w-24">
+							<input
+								id={`${labelId}-control`}
+								type="number"
+								min="1"
+								step="1"
+								class={inputClass}
+								bind:value={chatConfig.PROGRAMMATIC_TOOL_CALLING_TIMEOUT}
+							/>
+						</div>
+					</AdminSettingRow>
+				{/if}
+				<AdminSettingField
+					label={$i18n.t('settings.admin.interface.visualizationPrompt.label')}
+					description={$i18n.t('settings.admin.interface.visualizationPrompt.description')}
+					forId="visualization-prompt"
+				>
+					<Textarea
+						id="visualization-prompt"
+						className={textareaClass}
+						bind:value={chatConfig.VISUALIZATION_PROMPT_TEMPLATE}
+						maxSize={300}
+						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
+					/>
+				</AdminSettingField>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.toolPermissions.label')}
 					description={$i18n.t('settings.admin.interface.toolPermissions.description')}
@@ -648,7 +693,6 @@
 					</div>
 					<Switch bind:state={chatConfig.ENABLE_TOOL_PERMISSIONS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
 				{#if chatConfig.ENABLE_TOOL_PERMISSIONS}
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.toolPermissionsAuto.label')}
@@ -753,7 +797,6 @@
 						</AdminSettingField>
 					{/if}
 				{/if}
-
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.toolSearch.label')}
 					description={$i18n.t('settings.admin.interface.toolSearch.description')}
@@ -765,7 +808,6 @@
 					</div>
 					<Switch bind:state={chatConfig.ENABLE_TOOL_SEARCH} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
 				{#if chatConfig.ENABLE_TOOL_SEARCH}
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.toolSearchEngine.label')}
@@ -946,56 +988,6 @@
 						/>
 					</AdminSettingField>
 				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.programmaticToolCalling.label')}
-					description={$i18n.t('settings.admin.interface.programmaticToolCalling.description')}
-					let:labelId
-				>
-					<div slot="label" class="flex items-center gap-2">
-						<span>{$i18n.t('settings.admin.interface.programmaticToolCalling.label')}</span>
-						<ExperimentalBadge />
-					</div>
-					<Switch
-						bind:state={chatConfig.ENABLE_PROGRAMMATIC_TOOL_CALLING}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if chatConfig.ENABLE_PROGRAMMATIC_TOOL_CALLING}
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.programmaticToolCallingTimeout.label')}
-						description={$i18n.t(
-							'settings.admin.interface.programmaticToolCallingTimeout.description'
-						)}
-						let:labelId
-					>
-						<div class="w-24">
-							<input
-								id={`${labelId}-control`}
-								type="number"
-								min="1"
-								step="1"
-								class={inputClass}
-								bind:value={chatConfig.PROGRAMMATIC_TOOL_CALLING_TIMEOUT}
-							/>
-						</div>
-					</AdminSettingRow>
-				{/if}
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.interface.visualizationPrompt.label')}
-					description={$i18n.t('settings.admin.interface.visualizationPrompt.description')}
-					forId="visualization-prompt"
-				>
-					<Textarea
-						id="visualization-prompt"
-						className={textareaClass}
-						bind:value={chatConfig.VISUALIZATION_PROMPT_TEMPLATE}
-						maxSize={300}
-						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
-					/>
-				</AdminSettingField>
 			</AdminSettingSection>
 		</div>
 

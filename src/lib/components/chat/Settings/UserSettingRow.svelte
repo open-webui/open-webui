@@ -10,7 +10,7 @@
 </script>
 
 <div
-	class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex items-center justify-between gap-2.5 {className}"
+	class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex min-h-7 items-center justify-between gap-2.5 {className}"
 >
 	<label
 		id={labelId}

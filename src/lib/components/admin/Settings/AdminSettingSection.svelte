@@ -6,7 +6,7 @@
 
 <section class="w-full {first ? '' : 'mt-4'} {className}">
 	{#if title}
-		<h3 class="mb-2 text-xs text-base-900 dark:text-base-100">
+		<h3 class="mb-3 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100">
 			{title}
 		</h3>
 	{/if}

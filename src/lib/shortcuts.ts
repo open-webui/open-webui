@@ -270,86 +270,86 @@ export const shortcuts: ShortcutRegistry = {
 	[Shortcut.VOICE_NOTE]: {
 		name: (t) => t('settings.personal.shortcuts.voiceNote.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.QUICK_OPEN]: {
 		name: (t) => t('settings.personal.shortcuts.quickOpen.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_FILES]: {
 		name: (t) => t('settings.personal.shortcuts.openFiles.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_DESKTOP]: {
 		name: (t) => t('settings.personal.shortcuts.openDesktop.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_GIT]: {
 		name: (t) => t('settings.personal.shortcuts.openGit.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEW_CHAT_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.newChatTab.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_COMMENTS]: {
 		name: (t) => t('settings.personal.shortcuts.openComments.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 
 	[Shortcut.NEW_FILE]: {
 		name: (t) => t('settings.personal.shortcuts.newFile.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEW_TERMINAL]: {
 		name: (t) => t('settings.personal.shortcuts.newTerminal.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEW_BROWSER]: {
 		name: (t) => t('settings.personal.shortcuts.newBrowser.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.CLOSE_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.closeTab.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEXT_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.nextTab.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.PREVIOUS_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.prevTab.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.TOGGLE_SPLIT]: {
 		name: (t) => t('settings.personal.shortcuts.toggleSplit.label'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 

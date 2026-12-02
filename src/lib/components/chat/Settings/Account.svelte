@@ -481,7 +481,7 @@
 		</UserSettingSection>
 
 		<button
-			class="mt-4 flex items-center gap-1 text-xs text-base-900 dark:text-base-100"
+			class="mt-4 flex items-center gap-1 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100"
 			type="button"
 			aria-expanded={showAdvanced}
 			on:click={() => {
@@ -496,7 +496,7 @@
 		</button>
 
 		{#if showAdvanced}
-			<div class="mt-2 flex flex-col">
+			<div class="mt-3 flex flex-col">
 				{#if canEditSystemPrompt}
 					<ModelSettingsSection
 						label={$i18n.t('settings.personal.general.sections.systemPrompt.title')}

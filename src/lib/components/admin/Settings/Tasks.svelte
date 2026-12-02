@@ -264,7 +264,7 @@
 				</div>
 			</AdminSettingSection>
 
-			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.generation.title')}>
+			<AdminSettingSection title={$i18n.t('Chats')}>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.titleGeneration.label')}
 					description={$i18n.t('settings.admin.interface.titleGeneration.description')}
@@ -272,7 +272,6 @@
 				>
 					<Switch bind:state={taskConfig.ENABLE_TITLE_GENERATION} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
 				{#if taskConfig.ENABLE_TITLE_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.titleGenerationPrompt.label')}
@@ -288,31 +287,6 @@
 						/>
 					</AdminSettingField>
 				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.voiceModePrompt.label')}
-					description={$i18n.t('settings.admin.interface.voiceModePrompt.description')}
-					let:labelId
-				>
-					<Switch bind:state={taskConfig.ENABLE_VOICE_MODE_PROMPT} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if taskConfig.ENABLE_VOICE_MODE_PROMPT}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.promptTemplate.label')}
-						description={$i18n.t('settings.admin.interface.promptTemplate.description')}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={taskConfig.VOICE_MODE_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-					</AdminSettingField>
-				{/if}
-
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.followUpGeneration.label')}
 					description={$i18n.t('settings.admin.interface.followUpGeneration.description')}
@@ -320,7 +294,6 @@
 				>
 					<Switch bind:state={taskConfig.ENABLE_FOLLOW_UP_GENERATION} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
 				{#if taskConfig.ENABLE_FOLLOW_UP_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.followUpGenerationPrompt.label')}
@@ -336,7 +309,6 @@
 						/>
 					</AdminSettingField>
 				{/if}
-
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.tagsGeneration.label')}
 					description={$i18n.t('settings.admin.interface.tagsGeneration.description')}
@@ -344,7 +316,6 @@
 				>
 					<Switch bind:state={taskConfig.ENABLE_TAGS_GENERATION} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
-
 				{#if taskConfig.ENABLE_TAGS_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.tagsGenerationPrompt.label')}
@@ -360,7 +331,9 @@
 						/>
 					</AdminSettingField>
 				{/if}
+			</AdminSettingSection>
 
+			<AdminSettingSection title={$i18n.t('Search')}>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.retrievalQueryGeneration.label')}
 					description={$i18n.t('settings.admin.interface.retrievalQueryGeneration.description')}
@@ -371,7 +344,6 @@
 						ariaLabelledbyId={labelId}
 					/>
 				</AdminSettingRow>
-
 				{#if $appConfig?.features?.enable_web_search}
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.webSearchQueryGeneration.label')}
@@ -384,7 +356,6 @@
 						/>
 					</AdminSettingRow>
 				{/if}
-
 				<AdminSettingField
 					label={$i18n.t('settings.admin.interface.queryGenerationPrompt.label')}
 					description={$i18n.t('settings.admin.interface.queryGenerationPrompt.description')}
@@ -396,7 +367,9 @@
 						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
 					/>
 				</AdminSettingField>
+			</AdminSettingSection>
 
+			<AdminSettingSection title={$i18n.t('Input')}>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.interface.autocompleteGeneration.label')}
 					description={$i18n.t('settings.admin.interface.autocompleteGeneration.description')}
@@ -407,7 +380,6 @@
 						ariaLabelledbyId={labelId}
 					/>
 				</AdminSettingRow>
-
 				{#if taskConfig.ENABLE_AUTOCOMPLETE_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.autocompleteGenerationInputMaxLength.label')}
@@ -443,7 +415,9 @@
 						/>
 					</AdminSettingField>
 				{/if}
+			</AdminSettingSection>
 
+			<AdminSettingSection title={$i18n.t('Prompts')}>
 				<AdminSettingField
 					label={$i18n.t('settings.admin.interface.imagePromptGenerationPrompt.label')}
 					description={$i18n.t('settings.admin.interface.imagePromptGenerationPrompt.description')}
@@ -455,7 +429,28 @@
 						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
 					/>
 				</AdminSettingField>
-
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.interface.voiceModePrompt.label')}
+					description={$i18n.t('settings.admin.interface.voiceModePrompt.description')}
+					let:labelId
+				>
+					<Switch bind:state={taskConfig.ENABLE_VOICE_MODE_PROMPT} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				{#if taskConfig.ENABLE_VOICE_MODE_PROMPT}
+					<AdminSettingField
+						label={$i18n.t('settings.admin.interface.promptTemplate.label')}
+						description={$i18n.t('settings.admin.interface.promptTemplate.description')}
+					>
+						<Textarea
+							className={textareaClass}
+							bind:value={taskConfig.VOICE_MODE_PROMPT_TEMPLATE}
+							maxSize={300}
+							placeholder={$i18n.t(
+								'Leave empty to use the default prompt, or enter a custom prompt'
+							)}
+						/>
+					</AdminSettingField>
+				{/if}
 				<AdminSettingField
 					label={$i18n.t('settings.admin.interface.toolsFunctionCallingPrompt.label')}
 					description={$i18n.t('settings.admin.interface.toolsFunctionCallingPrompt.description')}

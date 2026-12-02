@@ -330,8 +330,10 @@
 			</UserSettingSection>
 
 			<section class="mt-4 w-full">
-				<div class="mb-2 flex min-w-0 items-center justify-between gap-3">
-					<h3 class="min-w-0 shrink truncate text-xs text-base-900 dark:text-base-100">
+				<div class="mb-3 flex min-w-0 items-center justify-between gap-3">
+					<h3
+						class="min-w-0 shrink truncate text-[0.8125rem] font-[450] text-base-900 dark:text-base-100"
+					>
 						{$i18n.t('Token activity')}
 					</h3>
 					<div

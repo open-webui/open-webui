@@ -19,7 +19,7 @@
 	import Search from '../icons/Search.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
 	import ShieldCheck from '../icons/ShieldCheck.svelte';
-	import SettingsAlt from '../icons/SettingsAlt.svelte';
+	import AdjustmentsHorizontalOutline from '../icons/AdjustmentsHorizontalOutline.svelte';
 	import UserCircleAlt from '../icons/UserCircleAlt.svelte';
 	import SoundHigh from '../icons/SoundHigh.svelte';
 	import InfoCircle from '../icons/InfoCircle.svelte';
@@ -112,12 +112,12 @@
 	let adminSettingGroups: Record<string, string> = {};
 
 	$: personalSettingGroups = {
-		general: $i18n.t('Experience'),
-		audio: $i18n.t('Experience'),
-		shortcuts: $i18n.t('Experience'),
-		account: $i18n.t('Account'),
-		personalization: $i18n.t('Account'),
-		notifications: $i18n.t('Account'),
+		general: $i18n.t('Personal'),
+		audio: $i18n.t('Personal'),
+		shortcuts: $i18n.t('Personal'),
+		account: $i18n.t('Personal'),
+		personalization: $i18n.t('Personal'),
+		notifications: $i18n.t('Personal'),
 		archived_chats: $i18n.t('Data'),
 		data_controls: $i18n.t('Data'),
 		usage: $i18n.t('Data'),
@@ -712,7 +712,7 @@
 									selectTab('general');
 								}}
 							>
-								<SettingsAlt className="size-3.5" strokeWidth="2" />
+								<AdjustmentsHorizontalOutline className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.general.title')}</span>
 							</button>
 						{:else if tabId === 'notifications'}
