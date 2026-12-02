@@ -82,7 +82,7 @@
 	{/if}
 
 	<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
-		<span class="min-w-0 flex-1 truncate">{$i18n.t('Chat ID')}</span>
+		<span class="flex-1 whitespace-nowrap">{$i18n.t('Chat ID')}</span>
 		{#if chatId}
 			<button
 				type="button"
