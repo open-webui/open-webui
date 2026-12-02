@@ -669,8 +669,8 @@
 		}
 
 		if (isPresetModel(model)) {
-			showSettings.set(false);
 			await goto(`/workspace/models/edit?id=${encodeURIComponent(model.id)}`);
+			showSettings.set(false);
 			return;
 		}
 
@@ -685,8 +685,8 @@
 			id: `${model.id}-clone`,
 			name: `${model.name} (Clone)`
 		});
-		showSettings.set(false);
 		await goto('/workspace/models/create');
+		showSettings.set(false);
 	};
 
 	const exportModelHandler = async (model) => {

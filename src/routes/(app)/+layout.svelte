@@ -3,7 +3,7 @@
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
-	import { goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { fade } from 'svelte/transition';
 
@@ -60,6 +60,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
+	import { parseSettingsPath, settingsPath } from '$lib/utils/settings-routes';
 
 	const i18n = getContext('i18n');
 	const getUserSettings = getContext<(token: string) => Promise<any>>('getUserSettings');
@@ -203,21 +204,74 @@
 		}
 		handledSettingsUrl = urlKey;
 
-		showSettings.set(
+		const tab =
 			requestedSettings.startsWith('admin:') && $user?.role !== 'admin'
 				? 'general'
-				: requestedSettings
-		);
+				: requestedSettings;
+		const modelId = $page.url.searchParams.get('model');
 
+		// Strip the params before opening: opening adds the settings address to history, and
+		// this replace would otherwise overwrite it.
 		const params = new URLSearchParams($page.url.searchParams);
 		params.delete('settings');
+		params.delete('model');
 		const query = params.toString();
 		await goto(`${$page.url.pathname}${query ? `?${query}` : ''}${$page.url.hash}`, {
 			replaceState: true,
 			noScroll: true,
 			keepFocus: true
 		});
+
+		showSettings.set(tab === 'admin:models' && modelId ? { tab, state: { id: modelId } } : tab);
 	};
+
+	// Settings has its own address. Opening it adds one history entry, switching tabs replaces
+	// it, and closing steps back off it, so Back closes settings in one step.
+	let settingsEntry = false;
+	let settingsOpen = false;
+	let stepBackPending = false;
+	let leavingSettings = false;
+
+	const syncSettingsUrl = (tab: string) => {
+		const path = settingsPath(tab);
+		if (settingsEntry) {
+			if (location.pathname !== path) replaceState(path, { ...$page.state, settings: true });
+		} else {
+			pushState(path, { ...$page.state, settings: true });
+		}
+	};
+
+	$: onSettingsEntry(!!$page.state.settings);
+	const onSettingsEntry = (entry: boolean) => {
+		if (entry === settingsEntry) return;
+		settingsEntry = entry;
+		if (!entry) {
+			// Left the settings entry: Back, or the step back taken when settings closed.
+			if (stepBackPending) stepBackPending = false;
+			else if ($showSettings) showSettings.set(false);
+		} else if (!$showSettings) {
+			// Forward (or Back) onto a settings entry reopens it on that tab.
+			showSettings.set(parseSettingsPath(location.pathname)?.tab ?? 'general');
+		}
+	};
+
+	$: onSettingsOpen(!!$showSettings);
+	const onSettingsOpen = (open: boolean) => {
+		if (open === settingsOpen) return;
+		settingsOpen = open;
+		if (!open && settingsEntry && !leavingSettings) {
+			stepBackPending = true;
+			history.back();
+		}
+	};
+
+	// Following a link out of settings keeps the settings entry behind it in history.
+	beforeNavigate((navigation) => {
+		if (navigation.type !== 'popstate' && settingsEntry) leavingSettings = true;
+	});
+	afterNavigate(() => {
+		leavingSettings = false;
+	});
 
 	const gotoAuth = async () => {
 		const currentUrl = `${$page.url.pathname}${$page.url.search}`;
@@ -468,7 +522,7 @@
 </script>
 
 {#if settingsRequested}
-	<SettingsModal bind:show={$showSettings} />
+	<SettingsModal bind:show={$showSettings} onTabChange={syncSettingsUrl} />
 {/if}
 <ChangelogModal bind:show={$showChangelog} />
 <UserProfileModal bind:userId={profileUserId} />

@@ -36,6 +36,7 @@ declare global {
 			inbox?: boolean;
 			inboxUserId?: string;
 			tab?: string;
+			settings?: boolean;
 		}
 		// interface Error {}
 		// interface Locals {}

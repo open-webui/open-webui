@@ -34,6 +34,8 @@
 	const i18n: Writable<any> = getContext('i18n');
 
 	export let show: boolean | string | SettingsModalRequest = false;
+	// Called with the open tab whenever it changes, so the page address can follow it.
+	export let onTabChange: (tab: string) => void = () => {};
 	let modalShow = false;
 	let lastShow: boolean | string | SettingsModalRequest = false;
 	let tabState: Record<string, unknown> | null = null;
@@ -628,6 +630,7 @@
 
 	$: if (modalShow && selectedTab) {
 		scrollToSelectedTab();
+		onTabChange(selectedTab);
 	}
 
 	$: if ($config && $user) {

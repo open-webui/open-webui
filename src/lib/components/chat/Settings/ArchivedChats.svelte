@@ -379,10 +379,10 @@
 										class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
 										href={`/c/${chat.id}`}
 										title={chat?.title}
-										on:click={(event) => {
+										on:click={async (event) => {
 											event.preventDefault();
+											await goto(`/c/${chat.id}`);
 											showSettings.set(false);
-											goto(`/c/${chat.id}`);
 										}}
 									>
 										{chat?.title}
