@@ -398,7 +398,7 @@ async def generate_queries(request: Request, form_data: dict, user=Depends(get_v
             )
 
     if getattr(request.state, 'cached_queries', None):
-        log.info('Reusing cached queries')
+        log.debug('Reusing cached queries')
         return request.state.cached_queries
 
     models = await add_tether_model(request, user, form_data.get('model'))

@@ -17,7 +17,7 @@ default_headers = {'User-Agent': 'Mozilla/5.0'}
 
 
 async def queue_prompt(prompt, client_id, base_url, api_key):
-    log.info('queue_prompt')
+    log.debug('queue_prompt')
     p = {'prompt': prompt, 'client_id': client_id}
     log.debug('queue_prompt data: %s', p)
     try:
@@ -36,7 +36,7 @@ async def queue_prompt(prompt, client_id, base_url, api_key):
 
 
 async def get_image(filename, subfolder, folder_type, base_url, api_key):
-    log.info('get_image')
+    log.debug('get_image')
     data = {'filename': filename, 'subfolder': subfolder, 'type': folder_type}
     url_values = urllib.parse.urlencode(data)
     session = await get_session()
@@ -50,14 +50,14 @@ async def get_image(filename, subfolder, folder_type, base_url, api_key):
 
 
 def get_image_url(filename, subfolder, folder_type, base_url):
-    log.info('get_image')
+    log.debug('get_image')
     data = {'filename': filename, 'subfolder': subfolder, 'type': folder_type}
     url_values = urllib.parse.urlencode(data)
     return f'{base_url}/view?{url_values}'
 
 
 async def get_history(prompt_id, base_url, api_key):
-    log.info('get_history')
+    log.debug('get_history')
     session = await get_session()
     async with session.get(
         f'{base_url}/history/{prompt_id}',
@@ -223,8 +223,8 @@ async def comfyui_create_image(model: str, payload: ComfyUICreateImageForm, clie
             headers=headers,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
         ) as ws:
-            log.info('WebSocket connection established.')
-            log.info('Sending workflow to WebSocket server.')
+            log.debug('WebSocket connection established.')
+            log.debug('Sending workflow to WebSocket server.')
             log.debug('Workflow: %s', workflow)
             images = await _ws_get_images(ws, workflow, client_id, base_url, api_key)
     except aiohttp.WSServerHandshakeError as e:
@@ -264,8 +264,8 @@ async def comfyui_edit_image(model: str, payload: ComfyUIEditImageForm, client_i
             headers=headers,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
         ) as ws:
-            log.info('WebSocket connection established.')
-            log.info('Sending workflow to WebSocket server.')
+            log.debug('WebSocket connection established.')
+            log.debug('Sending workflow to WebSocket server.')
             log.debug('Workflow: %s', workflow)
             images = await _ws_get_images(ws, workflow, client_id, base_url, api_key)
     except aiohttp.WSServerHandshakeError as e:

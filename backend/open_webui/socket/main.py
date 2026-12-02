@@ -1125,7 +1125,7 @@ async def ydoc_document_join(sid, data):
                 log.warning('User %s is at the open-document limit. Rejecting join.', user_id)
                 return
 
-            log.info('User %s joining document %s', user_id, document_id)
+            log.debug('User %s joining document %s', user_id, document_id)
             await YDOC_MANAGER.add_user(document_id=document_id, user_id=sid)
 
         # Join Socket.IO room
@@ -1173,7 +1173,7 @@ async def ydoc_document_join(sid, data):
             skip_sid=sid,
         )
 
-        log.info('User %s successfully joined document %s', user_id, document_id)
+        log.debug('User %s successfully joined document %s', user_id, document_id)
 
     except Exception as e:
         log.error(f'Error in yjs_document_join: {e}')
@@ -1395,7 +1395,7 @@ async def yjs_document_leave(sid, data):
     try:
         document_id = normalize_document_id(data['document_id'])
 
-        log.info('User %s leaving document %s', user['id'], document_id)
+        log.debug('User %s leaving document %s', user['id'], document_id)
 
         # Remove user from the document
         await YDOC_MANAGER.remove_user(document_id=document_id, user_id=sid)
@@ -1411,7 +1411,7 @@ async def yjs_document_leave(sid, data):
         )
 
         if not await YDOC_MANAGER.get_users(document_id) and not await has_active_tasks(REDIS, document_id):
-            log.info('Cleaning up document %s as no users are left', document_id)
+            log.debug('Cleaning up document %s as no users are left', document_id)
             await YDOC_MANAGER.clear_document(document_id)
 
     except Exception as e:

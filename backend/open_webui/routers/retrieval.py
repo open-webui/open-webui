@@ -1440,12 +1440,12 @@ def _chunk_docs(
     # Check if entries with the same hash (metadata.hash) already exist
     if metadata and 'hash' in metadata:
         if has_duplicate_content(collection_name, metadata['hash'], metadata.get('file_id')):
-            log.info('Document with hash %s already exists', metadata['hash'])
+            log.debug('Document with hash %s already exists', metadata['hash'])
             raise ValueError(ERROR_MESSAGES.DUPLICATE_CONTENT)
 
     if split:
         if config['rag.enable_markdown_header_text_splitter']:
-            log.info('Using markdown header text splitter')
+            log.debug('Using markdown header text splitter')
             # Define headers to split on - covering most common markdown header levels
             markdown_splitter = MarkdownHeaderTextSplitter(
                 headers_to_split_on=[
@@ -1483,7 +1483,7 @@ def _chunk_docs(
             )
             docs = text_splitter.split_documents(docs)
         elif config['rag.text_splitter'] == 'token':
-            log.info('Using token text splitter: %s', config['rag.tiktoken_encoding_name'])
+            log.debug('Using token text splitter: %s', config['rag.tiktoken_encoding_name'])
 
             tiktoken.get_encoding(str(config['rag.tiktoken_encoding_name']))
             text_splitter = TokenTextSplitter(
@@ -1495,7 +1495,7 @@ def _chunk_docs(
             )
             docs = text_splitter.split_documents(docs)
         elif config['rag.text_splitter'] == 'token_transformers':
-            log.info('Using transformers token text splitter')
+            log.debug('Using transformers token text splitter')
 
             text_splitter = RecursiveCharacterTextSplitter(
                 chunk_size=config['rag.chunk_size'],
@@ -1542,16 +1542,16 @@ async def save_docs_to_vector_db(
 
     try:
         if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=collection_name):
-            log.info('collection %s already exists', collection_name)
+            log.debug('collection %s already exists', collection_name)
 
             if overwrite:
                 await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=collection_name)
                 log.info('deleting existing collection %s', collection_name)
             elif add is False:
-                log.info('collection %s already exists, overwrite is False and add is False', collection_name)
+                log.debug('collection %s already exists, overwrite is False and add is False', collection_name)
                 return True
 
-        log.info('generating embeddings for %s', collection_name)
+        log.debug('generating embeddings for %s', collection_name)
         embedding_function = get_embedding_function(
             config['rag.embedding_engine'],
             config['rag.embedding_model'],
@@ -1590,7 +1590,7 @@ async def save_docs_to_vector_db(
 
         embedding_timeout = RAG_EMBEDDING_TIMEOUT
 
-        log.info('adding to collection %s', collection_name)
+        log.debug('adding to collection %s', collection_name)
         inserted_ids = []
         try:
             for start in range(0, len(texts), buffer_size):
@@ -1606,7 +1606,7 @@ async def save_docs_to_vector_db(
                 )
                 if embedding_timeout is not None:
                     embedding_timeout = max(embedding_timeout - (time.monotonic() - started_at), 0)
-                log.info('embeddings generated %s for %s items', len(embeddings), len(buffer_texts))
+                log.debug('embeddings generated %s for %s items', len(embeddings), len(buffer_texts))
 
                 items = [
                     {
@@ -1858,7 +1858,7 @@ async def index_file(
                             add=(True if form_data.collection_name else False),
                             user=user,
                         )
-                    log.info('added %s items to collection %s', len(docs), collection_name)
+                    log.debug('added %s items to collection %s', len(docs), collection_name)
 
                     if result:
                         # Fresh session for the final update.
