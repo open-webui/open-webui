@@ -20,6 +20,17 @@
 	export let key = '';
 	export let config: Record<string, any> = {};
 
+	// Same labels as the provider choice in the connection dialog.
+	const providerLabels: Record<string, string> = {
+		azure: 'Azure OpenAI',
+		'llama.cpp': 'llama.cpp',
+		lmstudio: 'LM Studio',
+		litellm: 'LiteLLM',
+		vllm: 'vLLM',
+		openrouter: 'OpenRouter'
+	};
+	$: provider = config?.provider ?? (config?.azure ? 'azure' : '');
+
 	let showConfigModal = false;
 </script>
 
@@ -73,8 +84,14 @@
 					<span class="truncate">{url || $i18n.t('API Base URL')}</span>
 					<span
 						class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
-						>OpenAI</span
+						>{$i18n.t('settings.admin.connections.openaiApi.label')}</span
 					>
+					{#if providerLabels[provider]}
+						<span
+							class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+							>{$i18n.t(providerLabels[provider])}</span
+						>
+					{/if}
 					<span
 						class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
 						>{config?.api_type === 'responses'
