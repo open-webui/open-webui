@@ -3321,7 +3321,7 @@
 	"Select a model (optional)": "اختر نموذجًا (اختياري)",
 	"Select a model to isolate it.": "اختر نموذجًا لعرضه وحده.",
 	"Select a pipeline": "حدد مسارا",
-	"Select a pipeline url": "حدد عنوان URL لخط الأنابيب",
+	"Select a pipeline url": "حدد عنوان URL لخط المعالجة",
 	"Select a pull request": "اختر طلب سحب",
 	"Select a range to filter sessions. Partial usage is included.": "اختر نطاقًا لتصفية الجلسات. يشمل ذلك الاستخدام الجزئي.",
 	"Select a reranking model engine": "اختر محرك نموذج إعادة الترتيب",
