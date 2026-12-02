@@ -26,6 +26,7 @@
 	} from '$lib/apis/functions';
 
 	import Tooltip from '../common/Tooltip.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
@@ -41,8 +42,6 @@
 	import Search from '../icons/Search.svelte';
 	import XMark from '../icons/XMark.svelte';
 	import ImportModal from '../ImportModal.svelte';
-	import ViewSelector from '../workspace/common/ViewSelector.svelte';
-	import TagSelector from '../workspace/common/TagSelector.svelte';
 	import CommunityDiscover from '../workspace/common/CommunityDiscover.svelte';
 	import { capitalizeFirstLetter } from '$lib/utils';
 	import Spinner from '../common/Spinner.svelte';
@@ -58,7 +57,6 @@
 	let functionsImportInputElement: HTMLInputElement;
 	let importFiles;
 
-	let tagsContainerElement: HTMLDivElement;
 	let viewOption = '';
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -255,6 +253,33 @@
 		}
 	};
 
+	$: createActions = [
+		{
+			id: 'functions-new',
+			label: $i18n.t('Create'),
+			href: '/admin/functions/create'
+		},
+		{
+			id: 'functions-import-link',
+			label: $i18n.t('Import from URL'),
+			onClick: () => {
+				showImportModal = true;
+			}
+		},
+		{
+			id: 'functions-import',
+			label: $i18n.t('Import JSON'),
+			onClick: () => functionsImportInputElement?.click(),
+			visible: $user?.role === 'admin'
+		},
+		{
+			id: 'functions-export',
+			label: $i18n.t('Export JSON'),
+			onClick: downloadFunctions,
+			visible: $user?.role === 'admin' && (functions ?? []).length > 0
+		}
+	];
+
 	onMount(async () => {
 		viewOption = localStorage?.workspaceViewOption || '';
 		functions = await getFunctionList(localStorage.token).catch((error) => {
@@ -346,37 +371,6 @@
 							{filteredItems.length}
 						</div>
 					</div>
-
-					<div class="flex w-full justify-end">
-						<SplitCreateButton
-							actions={[
-								{
-									id: 'functions-new',
-									label: $i18n.t('Create'),
-									href: '/admin/functions/create'
-								},
-								{
-									id: 'functions-import-link',
-									label: $i18n.t('Import from URL'),
-									onClick: () => {
-										showImportModal = true;
-									}
-								},
-								{
-									id: 'functions-import',
-									label: $i18n.t('Import JSON'),
-									onClick: () => functionsImportInputElement?.click(),
-									visible: $user?.role === 'admin'
-								},
-								{
-									id: 'functions-export',
-									label: $i18n.t('Export JSON'),
-									onClick: downloadFunctions,
-									visible: $user?.role === 'admin' && functions.length > 0
-								}
-							]}
-						/>
-					</div>
 				</div>
 			</div>
 		</div>
@@ -412,40 +406,35 @@
 					{/if}
 				</div>
 
-				<div
-					class="flex max-w-[55%] shrink-0 overflow-x-auto scrollbar-none"
-					bind:this={tagsContainerElement}
-					on:wheel={(e) => {
-						if (e.deltaY !== 0) {
-							e.preventDefault();
-							e.currentTarget.scrollLeft += e.deltaY;
-						}
-					}}
-				>
-					<div
-						class="flex w-fit gap-0.5 text-center text-sm rounded-full bg-transparent whitespace-nowrap"
-					>
-						<ViewSelector
-							bind:value={viewOption}
-							align="end"
-							onChange={async (value) => {
-								localStorage.workspaceViewOption = value;
-
-								await tick();
-							}}
-						/>
-
-						<TagSelector
-							bind:value={selectedType}
-							align="end"
-							items={[
-								{ value: 'pipe', label: $i18n.t('Pipe') },
-								{ value: 'filter', label: $i18n.t('Filter') },
-								{ value: 'action', label: $i18n.t('Action') },
-								{ value: 'event', label: $i18n.t('Event') }
-							]}
-						/>
-					</div>
+				<div class="flex shrink-0 items-center gap-1">
+					<FilterMenu
+						sections={[
+							{
+								label: $i18n.t('Owner'),
+								value: viewOption,
+								items: [
+									{ value: 'created', label: $i18n.t('Created by you') },
+									{ value: 'shared', label: $i18n.t('Shared with you') }
+								],
+								onChange: (value) => {
+									viewOption = value;
+									localStorage.workspaceViewOption = value;
+								}
+							},
+							{
+								label: $i18n.t('Type'),
+								value: selectedType,
+								items: [
+									{ value: 'pipe', label: $i18n.t('Pipe') },
+									{ value: 'filter', label: $i18n.t('Filter') },
+									{ value: 'action', label: $i18n.t('Action') },
+									{ value: 'event', label: $i18n.t('Event') }
+								],
+								onChange: (value) => (selectedType = value)
+							}
+						]}
+					/>
+					<SplitCreateButton actions={createActions} />
 				</div>
 			</div>
 

@@ -12,7 +12,6 @@
 		showSidebar,
 		user,
 		mobile,
-		type WorkspaceAction,
 		type WorkspaceSection
 	} from '$lib/stores';
 
@@ -23,13 +22,11 @@
 	import { getToolList } from '$lib/apis/tools';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Sidebar from '$lib/components/icons/Sidebar.svelte';
-	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import { formatNumber } from '$lib/utils';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
 	import { writable } from 'svelte/store';
-	const workspaceActions = writable<WorkspaceAction[]>([]);
 	const workspaceCounts = writable<Record<WorkspaceSection, number | null>>({
 		models: null,
 		knowledge: null,
@@ -37,24 +34,16 @@
 		skills: null,
 		tools: null
 	});
-	setContext<WorkspaceContext>('workspace', { workspaceActions, workspaceCounts });
+	setContext<WorkspaceContext>('workspace', { workspaceCounts });
 
 	let loaded = false;
-	let lastPath = '';
 	let activeWorkspaceSection = '';
-	let visibleActions = [];
-
-	$: if ($pageUrl.pathname !== lastPath) {
-		lastPath = $pageUrl.pathname;
-		workspaceActions.set([]);
-	}
 
 	$: if (loaded && $pageUrl.pathname.startsWith('/workspace')) {
 		loadWorkspaceCounts();
 	}
 
 	$: activeWorkspaceSection = $pageUrl.pathname.split('/')[2] ?? '';
-	$: visibleActions = $workspaceActions.filter((action) => action.visible ?? true);
 
 	const getCount = (res: any) => res?.total ?? (Array.isArray(res) ? res.length : null);
 	const formatCount = (count: number | null) => formatNumber(count ?? 0);
@@ -257,10 +246,6 @@
 									</span>
 								</a>
 							{/if}
-						</div>
-
-						<div class="ml-auto flex shrink-0 items-center gap-1">
-							<SplitCreateButton actions={visibleActions} />
 						</div>
 					</div>
 

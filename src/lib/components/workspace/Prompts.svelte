@@ -18,7 +18,7 @@
 
 	dayjs.extend(relativeTime);
 
-	import { onMount, getContext, tick, onDestroy } from 'svelte';
+	import { onMount, getContext, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	import { WEBUI_NAME, config, user } from '$lib/stores';
@@ -44,12 +44,12 @@
 	import Search from '../icons/Search.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import XMark from '../icons/XMark.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
-	import ViewSelector from './common/ViewSelector.svelte';
-	import TagSelector from './common/TagSelector.svelte';
 	import CommunityDiscover from './common/CommunityDiscover.svelte';
 	import Badge from '$lib/components/common/Badge.svelte';
 	import Switch from '../common/Switch.svelte';
@@ -74,7 +74,7 @@
 	let shiftKey = false;
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
-	const { workspaceActions, workspaceCounts } = getContext<WorkspaceContext>('workspace');
+	const { workspaceCounts } = getContext<WorkspaceContext>('workspace');
 	let promptsImportInputElement: HTMLInputElement;
 	let loaded = false;
 
@@ -92,7 +92,6 @@
 	let createPrompt: PromptDraft | null = null;
 	let deletePrompt = null;
 
-	let tagsContainerElement: HTMLDivElement;
 	let viewOption = '';
 	let selectedTag = '';
 	let copiedId: string | null = null;
@@ -104,42 +103,40 @@
 
 	let page = 1;
 
-	$: if (loaded) {
-		workspaceActions.set([
-			{
-				id: 'prompts-new',
-				label: $i18n.t('Create'),
-				onClick: () => {
-					createPrompt = null;
-					showCreateModal = true;
-				}
-			},
-			{
-				id: 'prompts-import',
-				label: $i18n.t('Import JSON'),
-				onClick: () => promptsImportInputElement?.click(),
-				visible: $user?.role === 'admin' || $user?.permissions?.workspace?.prompts_import
-			},
-			{
-				id: 'prompts-export',
-				label: $i18n.t('Export JSON'),
-				onClick: async () => {
-					const _prompts = await getPrompts(localStorage.token).catch((error) => {
-						toast.error(`${error}`);
-						return null;
-					});
-					if (!_prompts) {
-						return;
-					}
-					let blob = new Blob([JSON.stringify(_prompts)], {
-						type: 'application/json'
-					});
-					saveAs(blob, `prompts-export-${Date.now()}.json`);
-				},
-				visible: $user?.role === 'admin' || $user?.permissions?.workspace?.prompts_export
+	$: createActions = [
+		{
+			id: 'prompts-new',
+			label: $i18n.t('Create'),
+			onClick: () => {
+				createPrompt = null;
+				showCreateModal = true;
 			}
-		]);
-	}
+		},
+		{
+			id: 'prompts-import',
+			label: $i18n.t('Import JSON'),
+			onClick: () => promptsImportInputElement?.click(),
+			visible: $user?.role === 'admin' || $user?.permissions?.workspace?.prompts_import
+		},
+		{
+			id: 'prompts-export',
+			label: $i18n.t('Export JSON'),
+			onClick: async () => {
+				const _prompts = await getPrompts(localStorage.token).catch((error) => {
+					toast.error(`${error}`);
+					return null;
+				});
+				if (!_prompts) {
+					return;
+				}
+				let blob = new Blob([JSON.stringify(_prompts)], {
+					type: 'application/json'
+				});
+				saveAs(blob, `prompts-export-${Date.now()}.json`);
+			},
+			visible: $user?.role === 'admin' || $user?.permissions?.workspace?.prompts_export
+		}
+	];
 
 	const handleSearchInput = () => {
 		searchController?.abort();
@@ -511,41 +508,38 @@
 				{/if}
 			</div>
 
-			<div
-				class="flex max-w-[55%] shrink-0 overflow-x-auto scrollbar-none"
-				bind:this={tagsContainerElement}
-				on:wheel={(e) => {
-					if (e.deltaY !== 0) {
-						e.preventDefault();
-						e.currentTarget.scrollLeft += e.deltaY;
-					}
-				}}
-			>
-				<div
-					class="flex w-fit gap-0.5 text-center text-sm rounded-full bg-transparent whitespace-nowrap"
-				>
-					<ViewSelector
-						bind:value={viewOption}
-						align="end"
-						onChange={async (value) => {
-							localStorage.workspaceViewOption = value;
-							page = 1;
-							await tick();
-						}}
-					/>
-
-					{#if (tags ?? []).length > 0}
-						<TagSelector
-							bind:value={selectedTag}
-							align="end"
-							items={tags.map((tag) => ({ value: tag, label: tag }))}
-							onChange={async () => {
+			<div class="flex shrink-0 items-center gap-1">
+				<FilterMenu
+					sections={[
+						{
+							label: $i18n.t('Owner'),
+							value: viewOption,
+							items: [
+								{ value: 'created', label: $i18n.t('Created by you') },
+								{ value: 'shared', label: $i18n.t('Shared with you') }
+							],
+							onChange: (value) => {
+								viewOption = value;
+								localStorage.workspaceViewOption = value;
 								page = 1;
-								await tick();
-							}}
-						/>
-					{/if}
-				</div>
+							}
+						},
+						...((tags ?? []).length > 0
+							? [
+									{
+										label: $i18n.t('Tags'),
+										value: selectedTag,
+										items: tags.map((tag) => ({ value: tag, label: tag })),
+										onChange: (value: string) => {
+											selectedTag = value;
+											page = 1;
+										}
+									}
+								]
+							: [])
+					]}
+				/>
+				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
 

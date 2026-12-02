@@ -14,10 +14,12 @@
 	import EditGroupModal from './Groups/EditGroupModal.svelte';
 	import GroupItem from './Groups/GroupItem.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
-	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
-	import Select from '$lib/components/common/Select.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
 	import { createNewGroup, getGroups, updateGroupById } from '$lib/apis/groups';
 	import { getUserDefaultPermissions, updateUserDefaultPermissions } from '$lib/apis/users';
 
@@ -242,39 +244,47 @@
 					{/if}
 				</div>
 
-				<Select
-					bind:value={sortBy}
-					items={sortItems}
-					placeholder={$i18n.t('Sort')}
-					triggerClass="relative h-8 shrink-0 flex items-center gap-1 px-1.5 py-1.5 bg-transparent rounded-xl text-[0.8125rem] font-normal text-base-700 transition hover:text-base-900 dark:text-base-200 dark:hover:text-base-100"
-					labelClass="inline-flex h-input outline-hidden bg-transparent truncate placeholder-base-400 focus:outline-hidden"
-					align="end"
-				>
-					<svelte:fragment slot="trigger" let:selectedLabel>
-						<span
-							class="inline-flex h-input outline-hidden bg-transparent truncate placeholder-base-400 focus:outline-hidden"
+				<div class="flex shrink-0 items-center gap-1">
+					<Dropdown align="end">
+						<button
+							type="button"
+							class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+							aria-label={$i18n.t('Sort by')}
+							title={$i18n.t('Sort by')}
 						>
-							{selectedLabel}
-						</span>
-						<ChevronDown className="size-3.5" strokeWidth="2.5" />
-					</svelte:fragment>
+							<AdjustmentsHorizontal className="size-3.75" />
+						</button>
 
-					<svelte:fragment slot="item" let:item let:selected>
-						{item.label}
-						<div class="ml-auto {selected ? '' : 'invisible'}">
-							<Check />
-						</div>
-					</svelte:fragment>
-				</Select>
+						<DropdownMenu slot="content" className="w-44">
+							<div class="px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500">
+								{$i18n.t('Sort by')}
+							</div>
+							{#each sortItems as item (item.value)}
+								<button
+									type="button"
+									role="menuitemradio"
+									aria-checked={sortBy === item.value}
+									on:click={() => (sortBy = item.value)}
+								>
+									<span class="flex-1 text-left">{item.label}</span>
+									{#if sortBy === item.value}<Check className="size-3! shrink-0" />{/if}
+								</button>
+							{/each}
+						</DropdownMenu>
+					</Dropdown>
 
-				<button
-					class="ml-1 shrink-0 rounded-lg bg-base-50 px-2.5 py-1 text-xs text-base-900 transition ring-1 ring-base-200 hover:bg-base-100 dark:bg-base-850 dark:text-base-100 dark:ring-base-800 dark:hover:bg-base-800"
-					on:click={() => {
-						showAddGroupModal = !showAddGroupModal;
-					}}
-				>
-					{$i18n.t('New Group')}
-				</button>
+					<button
+						type="button"
+						class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+						aria-label={$i18n.t('New Group')}
+						title={$i18n.t('New Group')}
+						on:click={() => {
+							showAddGroupModal = !showAddGroupModal;
+						}}
+					>
+						<Plus className="size-3.5" strokeWidth="2" />
+					</button>
+				</div>
 			</div>
 		</div>
 

@@ -132,14 +132,6 @@ export type VideoModel = {
 export const videoModels: Writable<null | VideoModel[]> = writable(null);
 
 export type WorkspaceSection = 'models' | 'knowledge' | 'prompts' | 'skills' | 'tools';
-export type WorkspaceAction = {
-	id: string;
-	label: string;
-	href?: string;
-	onClick?: () => void | Promise<void>;
-	visible?: boolean;
-};
-
 export const adminUserCount: Writable<number | null> = writable(null);
 export const adminGroupCount: Writable<number | null> = writable(null);
 export const adminLeaderboardCount: Writable<number | null> = writable(null);

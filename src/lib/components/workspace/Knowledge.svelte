@@ -20,7 +20,7 @@
 	import type { i18n as i18nType } from 'i18next';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
-	const { workspaceActions, workspaceCounts } = getContext<WorkspaceContext>('workspace');
+	const { workspaceCounts } = getContext<WorkspaceContext>('workspace');
 
 	import { WEBUI_NAME, user } from '$lib/stores';
 	import {
@@ -41,11 +41,11 @@
 	import Search from '../icons/Search.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import XMark from '../icons/XMark.svelte';
-	import ViewSelector from './common/ViewSelector.svelte';
-	import TagSelector from './common/TagSelector.svelte';
 	import Loader from '../common/Loader.svelte';
 
 	type KnowledgeListItem = {
@@ -68,7 +68,6 @@
 	let loaded = false;
 	let showDeleteConfirm = false;
 	let showCreateModal = false;
-	let tagsContainerElement: HTMLDivElement;
 
 	let selectedItem: KnowledgeListItem | null = null;
 
@@ -89,17 +88,15 @@
 	let allItemsLoaded = false;
 	let itemsLoading = false;
 
-	$: if (loaded) {
-		workspaceActions.set([
-			{
-				id: 'knowledge-new',
-				label: $i18n.t('Create'),
-				onClick: () => {
-					showCreateModal = true;
-				}
+	$: createActions = [
+		{
+			id: 'knowledge-new',
+			label: $i18n.t('Create'),
+			onClick: () => {
+				showCreateModal = true;
 			}
-		]);
-	}
+		}
+	];
 
 	const handleSearchInput = () => {
 		searchController?.abort();
@@ -364,43 +361,36 @@
 				{/if}
 			</div>
 
-			<div
-				class="flex max-w-[55%] shrink-0 overflow-x-auto scrollbar-none"
-				bind:this={tagsContainerElement}
-				on:wheel={(e) => {
-					if (e.deltaY !== 0) {
-						e.preventDefault();
-						e.currentTarget.scrollLeft += e.deltaY;
-					}
-				}}
-			>
-				<div
-					class="flex w-fit gap-0.5 text-center text-sm rounded-full bg-transparent whitespace-nowrap"
-				>
-					<ViewSelector
-						bind:value={viewOption}
-						align="end"
-						onChange={async (value) => {
-							localStorage.workspaceViewOption = value;
-
-							await tick();
-						}}
-					/>
-
-					<TagSelector
-						bind:value={sourceOption}
-						align="end"
-						placeholder={$i18n.t('All Sources')}
-						items={[
-							{ value: 'local', label: $i18n.t('Local') },
-							{ value: 'external', label: $i18n.t('Connected') }
-						]}
-						onChange={async () => {
-							localStorage.workspaceKnowledgeSourceOption = sourceOption;
-							await tick();
-						}}
-					/>
-				</div>
+			<div class="flex shrink-0 items-center gap-1">
+				<FilterMenu
+					sections={[
+						{
+							label: $i18n.t('Owner'),
+							value: viewOption,
+							items: [
+								{ value: 'created', label: $i18n.t('Created by you') },
+								{ value: 'shared', label: $i18n.t('Shared with you') }
+							],
+							onChange: (value) => {
+								viewOption = value;
+								localStorage.workspaceViewOption = value;
+							}
+						},
+						{
+							label: $i18n.t('Source'),
+							value: sourceOption,
+							items: [
+								{ value: 'local', label: $i18n.t('Local') },
+								{ value: 'external', label: $i18n.t('Connected') }
+							],
+							onChange: (value) => {
+								sourceOption = value;
+								localStorage.workspaceKnowledgeSourceOption = value;
+							}
+						}
+					]}
+				/>
+				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
 

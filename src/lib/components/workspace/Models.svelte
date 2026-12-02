@@ -21,7 +21,7 @@
 	import { onMount, getContext, tick, onDestroy } from 'svelte';
 
 	const i18n = getContext<any>('i18n');
-	const { workspaceActions, workspaceCounts } = getContext<WorkspaceContext>('workspace');
+	const { workspaceCounts } = getContext<WorkspaceContext>('workspace');
 	dayjs.extend(relativeTime);
 
 	import {
@@ -61,6 +61,8 @@
 	import ModelMenu from './Models/ModelMenu.svelte';
 	import ModelDeleteConfirmDialog from '../common/ConfirmDialog.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
@@ -75,8 +77,6 @@
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
-	import ViewSelector from './common/ViewSelector.svelte';
-	import TagSelector from './common/TagSelector.svelte';
 	import CommunityDiscover from './common/CommunityDiscover.svelte';
 	import Pagination from '../common/Pagination.svelte';
 	import Badge from '$lib/components/common/Badge.svelte';
@@ -85,7 +85,6 @@
 
 	let importFiles;
 	let modelsImportInputElement: HTMLInputElement;
-	let tagsContainerElement: HTMLDivElement;
 
 	let loaded = false;
 
@@ -116,29 +115,27 @@
 		searchController?.abort();
 	});
 
-	$: if (loaded) {
-		workspaceActions.set([
-			{
-				id: 'models-new',
-				label: $i18n.t('Create'),
-				href: '/workspace/models/create'
+	$: createActions = [
+		{
+			id: 'models-new',
+			label: $i18n.t('Create'),
+			href: '/workspace/models/create'
+		},
+		{
+			id: 'models-import',
+			label: $i18n.t('Import JSON'),
+			onClick: () => modelsImportInputElement?.click(),
+			visible: $user?.role === 'admin' || $user?.permissions?.workspace?.models_import
+		},
+		{
+			id: 'models-export',
+			label: $i18n.t('Export JSON'),
+			onClick: async () => {
+				await downloadModels();
 			},
-			{
-				id: 'models-import',
-				label: $i18n.t('Import JSON'),
-				onClick: () => modelsImportInputElement?.click(),
-				visible: $user?.role === 'admin' || $user?.permissions?.workspace?.models_import
-			},
-			{
-				id: 'models-export',
-				label: $i18n.t('Export JSON'),
-				onClick: async () => {
-					await downloadModels();
-				},
-				visible: $user?.role === 'admin' || $user?.permissions?.workspace?.models_export
-			}
-		]);
-	}
+			visible: $user?.role === 'admin' || $user?.permissions?.workspace?.models_export
+		}
+	];
 
 	$: if (
 		loaded &&
@@ -609,54 +606,46 @@
 				{/if}
 			</div>
 
-			<div
-				class="flex max-w-[60%] shrink-0 items-center gap-1 overflow-x-auto scrollbar-none"
-				bind:this={tagsContainerElement}
-				on:wheel={(e) => {
-					if (e.deltaY !== 0) {
-						e.preventDefault();
-						e.currentTarget.scrollLeft += e.deltaY;
-					}
-				}}
-			>
-				<div
-					class="flex w-fit gap-0.5 text-center text-sm rounded-full bg-transparent whitespace-nowrap"
-				>
-					<ViewSelector
-						bind:value={viewOption}
-						align="end"
-						onChange={async (value) => {
-							localStorage.workspaceViewOption = value;
-							page = 1;
-							await tick();
-						}}
-					/>
-
-					{#if (tags ?? []).length > 0}
-						<TagSelector
-							bind:value={selectedTag}
-							align="end"
-							items={tags.map((tag) => {
-								return { value: tag, label: tag };
-							})}
-							onChange={async () => {
+			<div class="flex shrink-0 items-center gap-1">
+				<FilterMenu
+					sections={[
+						{
+							label: $i18n.t('Owner'),
+							value: viewOption,
+							items: [
+								{ value: 'created', label: $i18n.t('Created by you') },
+								{ value: 'shared', label: $i18n.t('Shared with you') }
+							],
+							onChange: (value) => {
+								viewOption = value;
+								localStorage.workspaceViewOption = value;
 								page = 1;
-								await tick();
-							}}
-						/>
-					{/if}
-				</div>
-
+							}
+						},
+						...((tags ?? []).length > 0
+							? [
+									{
+										label: $i18n.t('Tags'),
+										value: selectedTag,
+										items: tags.map((tag) => ({ value: tag, label: tag })),
+										onChange: (value: string) => {
+											selectedTag = value;
+											page = 1;
+										}
+									}
+								]
+							: [])
+					]}
+				/>
 				<Dropdown align="end">
-					<Tooltip content={$i18n.t('Actions')}>
-						<button
-							class="flex h-8 min-w-0 max-w-28 items-center gap-1.5 rounded-xl bg-transparent px-1.5 text-[0.8125rem] font-normal text-base-700 transition hover:text-base-900 dark:text-base-200 dark:hover:text-base-100"
-							type="button"
-						>
-							<span class="min-w-0 truncate">{$i18n.t('Actions')}</span>
-							<ChevronDown className="size-3" strokeWidth="2.5" />
-						</button>
-					</Tooltip>
+					<button
+						type="button"
+						class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+						aria-label={$i18n.t('Actions')}
+						title={$i18n.t('Actions')}
+					>
+						<EllipsisHorizontal className="size-3.5" />
+					</button>
 
 					<div slot="content">
 						<DropdownMenu className="min-w-[10.625rem] shadow-sm">
@@ -708,6 +697,7 @@
 						</DropdownMenu>
 					</div>
 				</Dropdown>
+				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
 

@@ -44,7 +44,6 @@ export type ChatContext = {
 };
 
 export type WorkspaceContext = {
-	workspaceActions: import('svelte/store').Writable<import('$lib/stores').WorkspaceAction[]>;
 	workspaceCounts: import('svelte/store').Writable<
 		Record<import('$lib/stores').WorkspaceSection, number | null>
 	>;
