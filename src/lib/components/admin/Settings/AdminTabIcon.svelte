@@ -1,6 +1,5 @@
 <script lang="ts">
 	import AppWindow from '$lib/components/icons/AppWindow.svelte';
-	import Bolt from '$lib/components/icons/Bolt.svelte';
 	import Cpu from '$lib/components/icons/Cpu.svelte';
 	import Database from '$lib/components/icons/Database.svelte';
 	import Globe from '$lib/components/icons/Globe.svelte';
@@ -14,6 +13,7 @@
 	import Puzzle from '$lib/components/icons/Puzzle.svelte';
 	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
 	import SoundHigh from '$lib/components/icons/SoundHigh.svelte';
+	import Sparkles from '$lib/components/icons/Sparkles.svelte';
 	import StatsUpSquare from '$lib/components/icons/StatsUpSquare.svelte';
 	import Terminal from '$lib/components/icons/Terminal.svelte';
 
@@ -27,7 +27,7 @@
 {:else if id === 'features'}
 	<Grid {className} {strokeWidth} />
 {:else if id === 'tasks'}
-	<Bolt {className} {strokeWidth} />
+	<Sparkles {className} {strokeWidth} />
 {:else if id === 'authentication'}
 	<Lock {className} {strokeWidth} />
 {:else if id === 'connections'}
