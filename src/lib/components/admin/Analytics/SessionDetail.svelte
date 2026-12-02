@@ -294,7 +294,7 @@
 			{#if chart?.usage.some((bar) => bar.recorded > 0)}
 				<SessionUsageChart usage={chart.usage} onSelect={jumpToResponse} />
 			{:else if !loading && !error}
-				<p class="mb-4 text-[0.6875rem] text-base-400 dark:text-base-500">
+				<p class="mb-4 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('Token usage not recorded')}
 				</p>
 			{/if}

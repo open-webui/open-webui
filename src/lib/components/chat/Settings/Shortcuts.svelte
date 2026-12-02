@@ -132,15 +132,6 @@
 <svelte:window on:keydown|capture={handleRecordingKeydown} />
 
 <div id="tab-shortcuts" class="flex h-full flex-col overflow-y-auto text-sm">
-	<div class="mb-4 flex items-center justify-end">
-		<button
-			class="text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
-			on:click={resetBindings}
-		>
-			{$i18n.t('settings.personal.shortcuts.resetDefaults.label')}
-		</button>
-	</div>
-
 	<div class="mb-3">
 		<UserSettingRow let:labelId>
 			<span slot="label">
@@ -158,17 +149,17 @@
 				/>
 			</div>
 		</UserSettingRow>
-		<p class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+		<p class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 			{$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.description')}
 		</p>
 	</div>
 
 	<div class="flex-1 min-h-24 overflow-y-auto scrollbar-hover pr-1.5">
 		<div class="flex items-center gap-2 px-1 pb-1">
-			<span class="flex-1 text-[0.625rem] text-base-400 dark:text-base-600">
+			<span class="flex-1 text-[0.625rem] text-base-500 dark:text-base-400">
 				{$i18n.t('settings.personal.shortcuts.command.label')}
 			</span>
-			<span class="w-[9.5rem] shrink-0 text-right text-[0.625rem] text-base-400 dark:text-base-600">
+			<span class="w-[9.5rem] shrink-0 text-right text-[0.625rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Key')}
 			</span>
 		</div>
@@ -177,7 +168,7 @@
 			<div class={categoryIndex > 0 ? 'mt-3' : ''}>
 				<h3
 					id="shortcut-category-{categoryIndex}"
-					class="px-1 pb-0.5 pt-1 text-xs text-base-400 dark:text-base-600"
+					class="px-1 pb-0.5 pt-1 text-xs text-base-900 dark:text-base-100"
 				>
 					{$i18n.t(category)}
 				</h3>
@@ -245,7 +236,7 @@
 										<span
 											id="shortcut-binding-{id}"
 											tabindex="-1"
-											class="inline-flex min-h-[1.125rem] items-center rounded-full bg-base-100 px-[0.4375rem] py-0.5 text-[0.625rem] font-medium leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+											class="inline-flex min-h-[1.125rem] items-center rounded-full bg-base-100 px-[0.4375rem] py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
 										>
 											{$i18n.t('Press keys...')}
 										</span>
@@ -297,5 +288,14 @@
 				</div>
 			</div>
 		{/each}
+	</div>
+
+	<div class="flex shrink-0 justify-end px-1 pt-3">
+		<button
+			class="text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
+			on:click={resetBindings}
+		>
+			{$i18n.t('settings.personal.shortcuts.resetDefaults.label')}
+		</button>
 	</div>
 </div>

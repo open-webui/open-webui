@@ -259,7 +259,7 @@
 								className="w-fit"
 							>
 								<div
-									class="text-xs text-base-600 dark:text-base-400 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
+									class="text-xs text-base-800 dark:text-base-200 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
 								>
 									{$i18n.t('settings.admin.integrations.externalToolServers.label')}
 								</div>
@@ -296,7 +296,7 @@
 						</div>
 
 						{#if (servers ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{servers === null
 									? $i18n.t('Failed to load connections')
 									: $i18n.t('No tool server connections configured.')}
@@ -308,7 +308,7 @@
 				<AdminSettingSection title={$i18n.t('settings.admin.integrations.sections.machines.title')}>
 					<div>
 						<div class="mb-2 flex items-center justify-between">
-							<div class="flex items-center gap-1.5 text-xs text-base-600 dark:text-base-400">
+							<div class="flex items-center gap-1.5 text-xs text-base-800 dark:text-base-200">
 								<Tooltip
 									content={$i18n.t(
 										'Machines run Open Terminal. Admins and users granted access can browse files and use terminal tools on them.'
@@ -373,7 +373,7 @@
 														editMachineIdx = idx;
 														showAddMachineModal = true;
 													}}
-													class="outline-hidden w-full min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+													class="outline-hidden w-full min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 												>
 													{connection.name ||
 														(connection.local ? $i18n.t('Local') : connection.url) ||
@@ -439,7 +439,7 @@
 											<button
 												type="button"
 												on:click={() => openMachine(server, machine.id)}
-												class="flex-1 outline-hidden min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+												class="flex-1 outline-hidden min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 											>
 												{machine.name}
 											</button>
@@ -461,7 +461,7 @@
 						</div>
 
 						{#if (machineConnections ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{machineConnections === null
 									? $i18n.t('Failed to load machines')
 									: $i18n.t('No machines configured.')}
@@ -481,7 +481,7 @@
 		</div>
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

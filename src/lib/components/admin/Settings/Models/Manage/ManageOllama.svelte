@@ -614,7 +614,7 @@
 						</Tooltip>
 					</div>
 
-					<div class="mt-2 mb-1 text-xs text-base-400 dark:text-base-500">
+					<div class="mt-2 mb-1 text-xs text-base-500 dark:text-base-400">
 						{$i18n.t('To access the available model names for downloading,')}
 						<a
 							class=" text-base-500 dark:text-base-300 font-normal underline"
@@ -987,7 +987,7 @@
 							{/if}
 						</div>
 
-						<div class=" mt-1 text-xs text-base-400 dark:text-base-500">
+						<div class=" mt-1 text-xs text-base-500 dark:text-base-400">
 							{$i18n.t('To access the GGUF models available for downloading,')}
 							<a
 								class=" text-base-500 dark:text-base-300 font-normal underline"

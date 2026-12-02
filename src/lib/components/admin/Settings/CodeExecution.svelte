@@ -365,7 +365,7 @@
 			</AdminSettingSection>
 		{/if}
 	</div>
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<AdminSettingSaveButton
 			settings={config}
 			{savedConfig}

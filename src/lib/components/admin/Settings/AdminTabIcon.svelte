@@ -1,8 +1,10 @@
 <script lang="ts">
 	import AppWindow from '$lib/components/icons/AppWindow.svelte';
+	import Bolt from '$lib/components/icons/Bolt.svelte';
 	import Cpu from '$lib/components/icons/Cpu.svelte';
 	import Database from '$lib/components/icons/Database.svelte';
 	import Globe from '$lib/components/icons/Globe.svelte';
+	import Grid from '$lib/components/icons/Grid.svelte';
 	import Group from '$lib/components/icons/Group.svelte';
 	import Link from '$lib/components/icons/Link.svelte';
 	import Lock from '$lib/components/icons/Lock.svelte';
@@ -22,6 +24,10 @@
 
 {#if id === 'general'}
 	<SettingsAlt {className} {strokeWidth} />
+{:else if id === 'features'}
+	<Grid {className} {strokeWidth} />
+{:else if id === 'tasks'}
+	<Bolt {className} {strokeWidth} />
 {:else if id === 'authentication'}
 	<Lock {className} {strokeWidth} />
 {:else if id === 'connections'}

@@ -27,7 +27,7 @@
 
 <div class="space-y-1.5">
 	<div class="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-		<div class="text-xs text-base-600 dark:text-base-400">
+		<div class="text-xs text-base-800 dark:text-base-200">
 			{$i18n.t('settings.admin.general.translations.uiTranslations.label')}
 		</div>
 		<div class="ms-auto flex shrink-0 items-center gap-1">

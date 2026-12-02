@@ -199,7 +199,7 @@
 	</div>
 
 	{#if !loading}
-		<div class="flex justify-end pt-6 text-sm font-normal">
+		<div class="flex justify-end pt-3 text-sm font-normal">
 			<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} disabled={saving} />
 		</div>
 	{/if}

@@ -696,17 +696,17 @@
 />
 
 <div class="mt-5">
-	<div class="mb-2 text-xs text-base-400 dark:text-base-600">
+	<div class="mb-2 text-xs text-base-500 dark:text-base-400">
 		{$i18n.t('settings.admin.general.events.events.label')}
 	</div>
 
 	<div class="flex flex-col w-full justify-between gap-2.5">
 		<div class="flex w-full items-start justify-between gap-4">
 			<div class="min-w-0">
-				<div class="text-xs text-base-600 dark:text-base-400">
+				<div class="text-xs text-base-800 dark:text-base-200">
 					{$i18n.t('settings.admin.general.events.webhooks.label')}
 				</div>
-				<div class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+				<div class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('settings.admin.general.events.webhooks.description')}
 				</div>
 			</div>
@@ -733,7 +733,7 @@
 						<div class="outline-hidden w-full bg-transparent text-sm truncate">
 							<label
 								for={`webhook-${webhook.id}-control`}
-								class="font-normal text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+								class="font-normal text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 							>
 								{webhook.id === 'default' ? $i18n.t('Default webhook') : webhook.name}
 							</label>
@@ -770,7 +770,7 @@
 		</div>
 
 		{#if webhooks.length === 0}
-			<div class="text-xs text-base-400 dark:text-base-500">
+			<div class="text-xs text-base-500 dark:text-base-400">
 				{$i18n.t('No event webhooks configured.')}
 			</div>
 		{/if}

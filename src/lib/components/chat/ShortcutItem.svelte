@@ -124,7 +124,7 @@
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<span class="relative inline-flex max-w-full items-baseline gap-1" tabindex="0">
 						<span class="truncate whitespace-pre-line">{shortcut.name($i18n.t)}</span>
-						<span class="text-[0.625rem] text-base-400 dark:text-base-600" aria-hidden="true"
+						<span class="text-[0.625rem] text-base-500 dark:text-base-400" aria-hidden="true"
 							>*</span
 						>
 						<span class="sr-only">{$i18n.t(shortcut.tooltip)}</span>

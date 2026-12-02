@@ -138,7 +138,7 @@
 	<div
 		class="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1.5 text-xs sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
 	>
-		<span class="text-xs font-normal text-base-600 dark:text-base-400"
+		<span class="text-xs font-normal text-base-800 dark:text-base-200"
 			><ModelSettingsLabel
 				label={$i18n.t('Model controls')}
 				description={$i18n.t('Let people choose approved parameter presets in chat.')}
@@ -177,7 +177,7 @@
 				>
 					<span class="truncate">{control.label}</span>
 					<span class="flex min-w-0 items-center gap-3 text-xs">
-						<span class="truncate text-base-400 dark:text-base-600"
+						<span class="truncate text-base-500 dark:text-base-400"
 							>{$i18n.t('Default option')}: {control.options[control.default ?? '']?.label ??
 								$i18n.t('None')}</span
 						>
@@ -218,7 +218,7 @@
 		<form class="space-y-2.5" on:submit|preventDefault|stopPropagation={apply}>
 			<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] gap-4">
 				<label class="block min-w-0 text-xs leading-4">
-					<span class="text-xs font-normal text-base-600 dark:text-base-400">{$i18n.t('Name')}</span
+					<span class="text-xs font-normal text-base-800 dark:text-base-200">{$i18n.t('Name')}</span
 					>
 					<input
 						bind:this={nameInput}
@@ -230,7 +230,7 @@
 					/>
 				</label>
 				<label class="block min-w-0 text-xs leading-4">
-					<span class="text-xs font-normal text-base-600 dark:text-base-400"
+					<span class="text-xs font-normal text-base-800 dark:text-base-200"
 						>{$i18n.t('Default option')}</span
 					>
 					<NativeSelect
@@ -247,13 +247,13 @@
 				</label>
 			</div>
 			<label class="block text-xs leading-4">
-				<span class="text-xs font-normal text-base-600 dark:text-base-400"
+				<span class="text-xs font-normal text-base-800 dark:text-base-200"
 					>{$i18n.t('Description')}</span
 				>
 				<input class={inputClass} placeholder={$i18n.t('Optional')} bind:value={description} />
 			</label>
 			<div class="flex items-center justify-between">
-				<span class="text-xs font-normal text-base-600 dark:text-base-400"
+				<span class="text-xs font-normal text-base-800 dark:text-base-200"
 					>{$i18n.t('Display')}</span
 				>
 				<div class="flex gap-1">
@@ -272,7 +272,7 @@
 				</div>
 			</div>
 			<div>
-				<span class="text-xs font-normal text-base-600 dark:text-base-400"
+				<span class="text-xs font-normal text-base-800 dark:text-base-200"
 					>{$i18n.t('Options')}</span
 				>
 				<div class="divide-y divide-base-100/60 dark:divide-base-850/60" use:sortable={moveOption}>

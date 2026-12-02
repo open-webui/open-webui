@@ -1222,7 +1222,7 @@
 						<button
 							type="button"
 							on:click={() => openEditConnection(connection)}
-							class="text-left cursor-pointer text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 dark:group-hover/setting-row:text-white"
+							class="text-left cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 dark:group-hover/setting-row:text-white"
 							>{connection.name}</button
 						>
 						{' '}
@@ -1281,7 +1281,7 @@
 									type="button"
 									disabled={!connection}
 									on:click={() => openEditSource(item)}
-									class="text-left cursor-pointer disabled:cursor-default text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+									class="text-left cursor-pointer disabled:cursor-default text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 									>{item.name}</button
 								>
 								{' '}
@@ -1327,7 +1327,7 @@
 	</div>
 
 	{#if items.length === 0 && !connections.some(hasStoreIds)}
-		<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+		<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 			{$i18n.t('No external knowledge sources configured.')}
 		</div>
 	{/if}

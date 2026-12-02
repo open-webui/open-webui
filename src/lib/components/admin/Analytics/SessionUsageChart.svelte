@@ -163,7 +163,7 @@
 				{#if current.errors}<span>{current.errors} {$i18n.t('Response errors')}</span>{/if}
 			</div>
 		{/if}
-		<p class="mt-1 text-[0.625rem] text-base-400 dark:text-base-500">
+		<p class="mt-1 text-[0.625rem] text-base-500 dark:text-base-400">
 			{$i18n.t(
 				'Select a bar to jump to its saved responses. Grouped bars sum consecutive responses.'
 			)}

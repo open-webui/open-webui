@@ -90,10 +90,10 @@
 	<div class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
 		{#each changedKeys as key (key)}
 			<div class="flex flex-col gap-1">
-				<div class="flex items-baseline gap-1.5 text-xs text-base-600 dark:text-base-400">
+				<div class="flex items-baseline gap-1.5 text-xs text-base-800 dark:text-base-200">
 					{labels[key] ?? key}
 					{#if labels[key]}
-						<span class="truncate font-mono text-[0.625rem] text-base-400 dark:text-base-600">
+						<span class="truncate font-mono text-[0.625rem] text-base-500 dark:text-base-400">
 							{key}
 						</span>
 					{/if}

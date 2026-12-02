@@ -762,7 +762,7 @@
 							{/if}
 						</div>
 
-						<div class="mt-3 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-3 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('People also need access to the models this router model uses.')}
 						</div>
 					</div>

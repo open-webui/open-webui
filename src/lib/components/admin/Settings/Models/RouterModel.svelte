@@ -39,5 +39,5 @@
 	<span class="truncate text-base-900 dark:text-base-100">
 		{resolveLocalizedResource(model, $i18n.language)}
 	</span>
-	<span class="ml-auto shrink-0 truncate text-base-400 dark:text-base-600">{model.id}</span>
+	<span class="ml-auto shrink-0 truncate text-base-500 dark:text-base-400">{model.id}</span>
 </button>

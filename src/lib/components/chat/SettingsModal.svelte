@@ -13,7 +13,7 @@
 	import { config, mobile, settings, sidebarWidth, user, visibleControls } from '$lib/stores';
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
-	import { getBackendConfig, getModels as _getModels } from '$lib/apis';
+	import { getBackendConfig } from '$lib/apis';
 
 	import Modal from '../common/Modal.svelte';
 	import Search from '../icons/Search.svelte';
@@ -25,7 +25,6 @@
 	import InfoCircle from '../icons/InfoCircle.svelte';
 	import Face from '../icons/Face.svelte';
 	import AppNotification from '../icons/AppNotification.svelte';
-	import AppWindow from '../icons/AppWindow.svelte';
 	import Archive from '../icons/Archive.svelte';
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
 	import KeyCommand from '../icons/KeyCommand.svelte';
@@ -113,37 +112,35 @@
 	let adminSettingGroups: Record<string, string> = {};
 
 	$: personalSettingGroups = {
-		general: $i18n.t('Basics'),
-		interface: $i18n.t('Basics'),
-		notifications: $i18n.t('Basics'),
-		shortcuts: $i18n.t('Basics'),
-		connections: $i18n.t('Services'),
-		tools: $i18n.t('Services'),
-		personalization: $i18n.t('Preferences'),
-		audio: $i18n.t('Preferences'),
+		general: $i18n.t('Experience'),
+		audio: $i18n.t('Experience'),
+		shortcuts: $i18n.t('Experience'),
+		account: $i18n.t('Account'),
+		personalization: $i18n.t('Account'),
+		notifications: $i18n.t('Account'),
+		archived_chats: $i18n.t('Data'),
 		data_controls: $i18n.t('Data'),
 		usage: $i18n.t('Data'),
-		archived_chats: $i18n.t('Data'),
-		account: $i18n.t('Profile'),
-		about: $i18n.t('Profile')
+		about: $i18n.t('Data')
 	};
-	// $i18n.t('Experience');
 	$: adminSettingGroups = {
 		'admin:general': $i18n.t('System'),
-		'admin:authentication': $i18n.t('System'),
+		'admin:features': $i18n.t('System'),
+		'admin:tasks': $i18n.t('System'),
 		'admin:interface': $i18n.t('System'),
+		'admin:authentication': $i18n.t('System'),
+		'admin:analytics': $i18n.t('System'),
+		'admin:db': $i18n.t('System'),
 		'admin:connections': $i18n.t('AI'),
 		'admin:models': $i18n.t('AI'),
 		'admin:subagents': $i18n.t('AI'),
-		'admin:integrations': $i18n.t('Tools'),
-		'admin:documents': $i18n.t('Tools'),
-		'admin:audio': $i18n.t('Tools'),
-		'admin:images': $i18n.t('Tools'),
-		'admin:web': $i18n.t('Tools'),
-		'admin:code-execution': $i18n.t('Tools'),
-		'admin:pipelines': $i18n.t('Tools'),
-		'admin:analytics': $i18n.t('Quality'),
-		'admin:db': $i18n.t('Data')
+		'admin:web': $i18n.t('Capabilities'),
+		'admin:documents': $i18n.t('Capabilities'),
+		'admin:images': $i18n.t('Capabilities'),
+		'admin:audio': $i18n.t('Capabilities'),
+		'admin:integrations': $i18n.t('Capabilities'),
+		'admin:code-execution': $i18n.t('Capabilities'),
+		'admin:pipelines': $i18n.t('Capabilities')
 	};
 	const settingGroupTitle = (tabId: string) =>
 		(isAdminTab(tabId) ? adminSettingGroups[tabId] : personalSettingGroups[tabId]) ??
@@ -176,7 +173,7 @@
 		[]
 	);
 	const settingGroupHeadingClass = (first: boolean) =>
-		`hidden md:block shrink-0 text-[0.6875rem] text-base-600 dark:text-base-500 px-2 ${
+		`hidden md:block shrink-0 text-[0.6875rem] text-base-500 dark:text-base-400 px-2 ${
 			first ? 'mt-0.5' : 'mt-2'
 		} mb-0.5`;
 
@@ -186,19 +183,12 @@
 			id: 'general',
 			titleKey: 'settings.personal.general.title',
 			title: $i18n.t('settings.personal.general.title'),
-			searchPrefixes: ['settings.personal.general.']
-		},
-		{
-			id: 'interface',
-			titleKey: 'settings.personal.interface.title',
-			title: $i18n.t('settings.personal.interface.title'),
-			searchPrefixes: ['settings.personal.interface.']
-		},
-		{
-			id: 'notifications',
-			titleKey: 'settings.personal.notifications.title',
-			title: $i18n.t('settings.personal.notifications.title'),
-			searchPrefixes: ['settings.personal.notifications.']
+			searchPrefixes: [
+				'settings.personal.general.sections.themeAndLanguage.',
+				'settings.personal.general.theme',
+				'settings.personal.general.language.',
+				'settings.personal.interface.'
+			]
 		},
 		{
 			id: 'shortcuts',
@@ -207,16 +197,40 @@
 			searchPrefixes: ['settings.personal.shortcuts.']
 		},
 		{
+			id: 'audio',
+			titleKey: 'settings.personal.audio.title',
+			title: $i18n.t('settings.personal.audio.title'),
+			searchPrefixes: ['settings.personal.audio.']
+		},
+		{
+			id: 'account',
+			titleKey: 'settings.personal.account.title',
+			title: $i18n.t('settings.personal.account.title'),
+			searchPrefixes: [
+				'settings.personal.account.',
+				'settings.personal.general.sections.systemPrompt.',
+				'settings.personal.general.sections.advancedParameters.',
+				'settings.personal.general.modelParameters.',
+				'settings.personal.general.parameters.'
+			]
+		},
+		{
 			id: 'personalization',
 			titleKey: 'settings.personal.personalization.title',
 			title: $i18n.t('settings.personal.personalization.title'),
 			searchPrefixes: ['settings.personal.personalization.']
 		},
 		{
-			id: 'audio',
-			titleKey: 'settings.personal.audio.title',
-			title: $i18n.t('settings.personal.audio.title'),
-			searchPrefixes: ['settings.personal.audio.']
+			id: 'notifications',
+			titleKey: 'settings.personal.notifications.title',
+			title: $i18n.t('settings.personal.notifications.title'),
+			searchPrefixes: ['settings.personal.notifications.']
+		},
+		{
+			id: 'archived_chats',
+			titleKey: 'settings.personal.archivedChats.title',
+			title: $i18n.t('settings.personal.archivedChats.title'),
+			searchPrefixes: ['settings.personal.archivedChats.']
 		},
 		{
 			id: 'data_controls',
@@ -231,18 +245,6 @@
 			searchPrefixes: ['settings.personal.usage.']
 		},
 		{
-			id: 'archived_chats',
-			titleKey: 'settings.personal.archivedChats.title',
-			title: $i18n.t('settings.personal.archivedChats.title'),
-			searchPrefixes: ['settings.personal.archivedChats.']
-		},
-		{
-			id: 'account',
-			titleKey: 'settings.personal.account.title',
-			title: $i18n.t('settings.personal.account.title'),
-			searchPrefixes: ['settings.personal.account.']
-		},
-		{
 			id: 'about',
 			titleKey: 'settings.personal.about.title',
 			title: $i18n.t('settings.personal.about.title'),
@@ -255,7 +257,15 @@
 			id: 'admin:general',
 			titleKey: 'settings.admin.general.title',
 			title: $i18n.t('settings.admin.general.title'),
-			searchPrefixes: ['settings.admin.general.', 'settings.personal.interface.']
+			searchPrefixes: [
+				'settings.admin.general.version.',
+				'settings.admin.general.checkForUpdates.',
+				'settings.admin.general.seeWhatSNew.',
+				'settings.admin.general.help.',
+				'settings.admin.general.license.',
+				'settings.admin.general.webuiUrl.',
+				'settings.admin.general.events.'
+			]
 		},
 		{
 			id: 'admin:authentication',
@@ -264,10 +274,98 @@
 			searchPrefixes: ['settings.admin.authentication.']
 		},
 		{
+			id: 'admin:features',
+			titleKey: 'settings.admin.features.title',
+			title: $i18n.t('settings.admin.features.title'),
+			searchPrefixes: [
+				'settings.admin.general.sections.features.',
+				'settings.admin.general.communitySharing.',
+				'settings.admin.general.messageRating.',
+				'settings.admin.general.folders.',
+				'settings.admin.general.folderMaxFileCount.',
+				'settings.admin.general.memories.',
+				'settings.admin.general.memorySystemContext.',
+				'settings.admin.general.skillLazyLoading.',
+				'settings.admin.general.skillContentMaxChars.',
+				'settings.admin.general.skillPreviewMaxChars.',
+				'settings.admin.general.viewChatMaxChars.',
+				'settings.admin.general.toolOutputMaxChars.',
+				'settings.admin.general.notes.',
+				'settings.admin.general.comments.',
+				'settings.admin.general.notifications.',
+				'settings.admin.general.channels.',
+				'settings.admin.general.encryptedChannels.',
+				'settings.admin.general.modelResponseMode.',
+				'settings.admin.general.apps.',
+				'settings.admin.general.calendar.',
+				'settings.admin.general.automations.',
+				'settings.admin.general.automationWebhooks.',
+				'settings.admin.general.automationCodeTimeout.',
+				'settings.admin.general.userWebhooks.',
+				'settings.admin.general.userStatus.',
+				'settings.admin.general.responseWatermark.',
+				'settings.admin.interface.sections.chat.',
+				'settings.admin.interface.contextCompaction',
+				'settings.admin.interface.tokenThreshold.',
+				'settings.admin.interface.tokenCap.',
+				'settings.admin.interface.retainedMessages.',
+				'settings.admin.interface.sections.tools.',
+				'settings.admin.interface.toolCallLabels.',
+				'settings.admin.interface.toolPermissions',
+				'settings.admin.interface.toolSearch',
+				'settings.admin.interface.programmaticToolCalling',
+				'settings.admin.interface.visualizationPrompt.'
+			]
+		},
+		{
+			id: 'admin:tasks',
+			titleKey: 'settings.admin.tasks.title',
+			title: $i18n.t('settings.admin.tasks.title'),
+			searchPrefixes: [
+				'settings.admin.interface.sections.tasks.',
+				'settings.admin.interface.sections.generation.',
+				'settings.admin.interface.taskModel',
+				'settings.admin.interface.localTaskModel.',
+				'settings.admin.interface.externalTaskModel.',
+				'settings.admin.interface.titleGeneration',
+				'settings.admin.interface.followUpGeneration',
+				'settings.admin.interface.tagsGeneration',
+				'settings.admin.interface.autocompleteGeneration',
+				'settings.admin.interface.retrievalQueryGeneration.',
+				'settings.admin.interface.webSearchQueryGeneration.',
+				'settings.admin.interface.queryGenerationPrompt.',
+				'settings.admin.interface.imagePromptGenerationPrompt.',
+				'settings.admin.interface.toolsFunctionCallingPrompt.',
+				'settings.admin.interface.voiceModePrompt.',
+				'settings.admin.interface.promptTemplate.',
+				'settings.admin.interface.availableVariables.',
+				'settings.personal.general.parameters.'
+			]
+		},
+		{
 			id: 'admin:interface',
 			titleKey: 'settings.admin.interface.title',
 			title: $i18n.t('settings.admin.interface.title'),
-			searchPrefixes: ['settings.admin.interface.', 'settings.personal.general.parameters.']
+			searchPrefixes: [
+				'settings.admin.general.sections.ui.',
+				'settings.admin.general.translations.',
+				'settings.admin.general.banners.',
+				'settings.admin.general.addBanner.',
+				'settings.admin.interface.visibility',
+				'settings.personal.interface.'
+			]
+		},
+		{
+			id: 'admin:analytics',
+			titleKey: 'settings.admin.analytics.title',
+			title: $i18n.t('settings.admin.analytics.title'),
+			searchPrefixes: ['settings.admin.analytics.']
+		},
+		{
+			id: 'admin:db',
+			titleKey: 'settings.admin.db.title',
+			title: $i18n.t('settings.admin.db.title'),
+			searchPrefixes: ['settings.admin.db.']
 		},
 		{
 			id: 'admin:connections',
@@ -288,10 +386,10 @@
 			searchPrefixes: ['settings.admin.subagents.']
 		},
 		{
-			id: 'admin:integrations',
-			titleKey: 'settings.admin.integrations.title',
-			title: $i18n.t('settings.admin.integrations.title'),
-			searchPrefixes: ['settings.admin.integrations.', 'settings.admin.general.apps.']
+			id: 'admin:web',
+			titleKey: 'settings.admin.web.title',
+			title: $i18n.t('settings.admin.web.title'),
+			searchPrefixes: ['settings.admin.web.']
 		},
 		{
 			id: 'admin:documents',
@@ -300,10 +398,10 @@
 			searchPrefixes: ['settings.admin.documents.']
 		},
 		{
-			id: 'admin:web',
-			titleKey: 'settings.admin.web.title',
-			title: $i18n.t('settings.admin.web.title'),
-			searchPrefixes: ['settings.admin.web.']
+			id: 'admin:images',
+			titleKey: 'Images & Videos',
+			title: $i18n.t('Images & Videos'),
+			searchPrefixes: ['settings.admin.images.', 'settings.admin.videos.']
 		},
 		{
 			id: 'admin:audio',
@@ -312,10 +410,10 @@
 			searchPrefixes: ['settings.admin.audio.']
 		},
 		{
-			id: 'admin:images',
-			titleKey: 'Images & Videos',
-			title: $i18n.t('Images & Videos'),
-			searchPrefixes: ['settings.admin.images.', 'settings.admin.videos.']
+			id: 'admin:integrations',
+			titleKey: 'settings.admin.integrations.title',
+			title: $i18n.t('settings.admin.integrations.title'),
+			searchPrefixes: ['settings.admin.integrations.', 'settings.admin.general.apps.']
 		},
 		{
 			id: 'admin:code-execution',
@@ -328,18 +426,6 @@
 			titleKey: 'settings.admin.pipelines.title',
 			title: $i18n.t('settings.admin.pipelines.title'),
 			searchPrefixes: ['settings.admin.pipelines.']
-		},
-		{
-			id: 'admin:analytics',
-			titleKey: 'settings.admin.analytics.title',
-			title: $i18n.t('settings.admin.analytics.title'),
-			searchPrefixes: ['settings.admin.analytics.']
-		},
-		{
-			id: 'admin:db',
-			titleKey: 'settings.admin.db.title',
-			title: $i18n.t('settings.admin.db.title'),
-			searchPrefixes: ['settings.admin.db.']
 		}
 	];
 	let availableSettings: SettingsTab[] = [];
@@ -361,10 +447,6 @@
 
 	const getAvailableSettings = (personalTabs: SettingsTab[], administratorTabs: SettingsTab[]) => {
 		const personalSettings = personalTabs.filter((tab) => {
-			if (tab.id === 'interface') {
-				return $user?.role === 'admin' || ($user?.permissions?.settings?.interface ?? true);
-			}
-
 			if (tab.id === 'audio') {
 				return (
 					$user?.role === 'admin' ||
@@ -455,10 +537,6 @@
 		);
 	};
 
-	const getModels = async () => {
-		return await _getModels(localStorage.token);
-	};
-
 	const adminConfigSaveHandler = async () => {
 		toast.success($i18n.t('Settings saved successfully!'));
 		await tick();
@@ -494,11 +572,22 @@
 		localStorage.setItem('sidebarWidth', String($sidebarWidth));
 	};
 
+	// Caps a page's scrolling content at the chat's width (58rem) with padding inside the scroll
+	// area, so the scrollbar stays at the edge and footers such as Save keep the full width.
+	// The vertical padding also sits inside the scroll area, so it scrolls with the content.
+	// Data-heavy pages use the full width and sit right under the breadcrumb.
+	const fullWidthTabs = ['archived_chats', 'usage', 'admin:analytics', 'admin:models'];
+	const chatWidthClass = [
+		'[&>*>.overflow-y-auto]:pl-[max(0px,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pr-[max(0.375rem,calc((100%_-_58rem)/2))]!',
+		'[&>.overflow-y-auto>*]:pl-[max(0px,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto>*]:pr-[max(0.375rem,calc((100%_-_58rem)/2))]!',
+		'[&>*>.overflow-y-auto]:py-6 [&>.overflow-y-auto]:py-6'
+	].join(' ');
+
 	const tabButtonClass = (active: boolean) =>
 		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left transition-colors duration-75 ${
 			active
-				? 'font-medium text-base-900 dark:text-base-0 bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
-				: 'text-base-600 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300'
+				? 'text-base-900 dark:text-base-0 bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
+				: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100'
 		}`;
 
 	let selectedTab = 'general';
@@ -551,7 +640,7 @@
 	>
 		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-0 shrink-0">
 			<button
-				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-500 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
+				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-400 hover:text-base-900 dark:hover:text-base-100 transition-colors duration-75"
 				type="button"
 				on:click={close}
 			>
@@ -625,19 +714,6 @@
 							>
 								<SettingsAlt className="size-3.5" strokeWidth="2" />
 								<span>{$i18n.t('settings.personal.general.title')}</span>
-							</button>
-						{:else if tabId === 'interface'}
-							<button
-								role="tab"
-								aria-controls="tab-interface"
-								aria-selected={selectedTab === 'interface'}
-								class={tabButtonClass(selectedTab === 'interface')}
-								on:click={() => {
-									selectTab('interface');
-								}}
-							>
-								<AppWindow className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.interface.title')}</span>
 							</button>
 						{:else if tabId === 'notifications'}
 							<button
@@ -886,22 +962,17 @@
 			</ol>
 		</nav>
 		<div
-			class="flex-1 min-h-0 overflow-hidden mt-3 px-4 pb-4 md:px-5 md:pb-5"
+			class="flex-1 min-h-0 overflow-hidden {fullWidthTabs.includes(selectedTab)
+				? 'mt-1'
+				: 'mt-3'} pl-4 pr-3 pb-3 md:pl-5 {($settings?.widescreenMode ?? null) ||
+			fullWidthTabs.includes(selectedTab)
+				? ''
+				: chatWidthClass}"
 			id={isAdminTab(selectedTab) ? adminTabPanelId(selectedTab) : undefined}
 		>
 			{#if selectedTab === 'general'}
 				{#await import('./Settings/General.svelte') then { default: General }}
 					<General
-						{getModels}
-						{saveSettings}
-						on:save={() => {
-							toast.success($i18n.t('Settings saved successfully!'));
-						}}
-					/>
-				{/await}
-			{:else if selectedTab === 'interface'}
-				{#await import('./Settings/Interface.svelte') then { default: Interface }}
-					<Interface
 						{saveSettings}
 						personalSettingsValue={personalUiSettings}
 						on:save={() => {
@@ -950,6 +1021,7 @@
 			{:else if selectedTab === 'account'}
 				{#await import('./Settings/Account.svelte') then { default: Account }}
 					<Account
+						{saveSettings}
 						saveHandler={() => {
 							toast.success($i18n.t('Settings saved successfully!'));
 						}}
@@ -962,6 +1034,19 @@
 			{:else if selectedTab === 'admin:general'}
 				{#await import('$lib/components/admin/Settings/General.svelte') then { default: AdminGeneral }}
 					<AdminGeneral bind:dirty saveHandler={adminConfigSaveHandler} />
+				{/await}
+			{:else if selectedTab === 'admin:features'}
+				{#await import('$lib/components/admin/Settings/Features.svelte') then { default: AdminFeatures }}
+					<AdminFeatures bind:dirty saveHandler={adminConfigSaveHandler} />
+				{/await}
+			{:else if selectedTab === 'admin:tasks'}
+				{#await import('$lib/components/admin/Settings/Tasks.svelte') then { default: AdminTasks }}
+					<AdminTasks
+						bind:dirty
+						saveHandler={() => {
+							toast.success($i18n.t('Settings saved successfully!'));
+						}}
+					/>
 				{/await}
 			{:else if selectedTab === 'admin:authentication'}
 				{#await import('$lib/components/admin/Settings/Authentication.svelte') then { default: AdminAuthentication }}

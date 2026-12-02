@@ -273,7 +273,7 @@
 							<div slot="label" class="break-words">
 								{$i18n.t(scopeLabels[scope] ?? scope)}
 								{#if scopeLabels[scope]}<div
-										class="mt-0.5 break-all font-mono text-[0.6875rem] text-base-400 dark:text-base-600"
+										class="mt-0.5 break-all font-mono text-[0.6875rem] text-base-500 dark:text-base-400"
 									>
 										{scope}
 									</div>{/if}
@@ -296,7 +296,7 @@
 							/>
 						</AdminSettingRow>
 					{:else}
-						<p class="py-3 text-xs text-base-400 dark:text-base-600">
+						<p class="py-3 text-xs text-base-500 dark:text-base-400">
 							{scopeQuery ? $i18n.t('No matching scopes.') : $i18n.t('No scopes requested.')}
 						</p>
 					{/each}
@@ -471,7 +471,7 @@
 					<AdminSettingSection>
 						<AdminSettingRow let:labelId label={$i18n.t('Scopes')}>
 							<div class="flex items-center gap-3 text-xs">
-								<span class="text-base-400 dark:text-base-600"
+								<span class="text-base-500 dark:text-base-400"
 									>{$i18n.t('{{COUNT}} selected', {
 										COUNT: scopes.length
 									})}</span

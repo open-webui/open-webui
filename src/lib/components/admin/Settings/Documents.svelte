@@ -1424,7 +1424,7 @@
 								</button>
 							{/if}
 						</div>
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t(
 								'After changing the embedding model, reindex knowledge, knowledge search, and memory vectors for changes to take effect.'
 							)}
@@ -1750,7 +1750,7 @@
 											class="h-2 w-full cursor-pointer appearance-none rounded-lg dark:bg-base-700"
 										/>
 										<div
-											class="flex justify-between py-0.5 text-[0.6875rem] text-base-400 dark:text-base-600"
+											class="flex justify-between py-0.5 text-[0.6875rem] text-base-500 dark:text-base-400"
 										>
 											<div>{$i18n.t('semantic')}</div>
 											<div>{$i18n.t('lexical')}</div>
@@ -1793,7 +1793,7 @@
 					</Tooltip>
 
 					{#if RAGConfig.RAG_TEMPLATE && (RAGConfig.RAG_TEMPLATE.match(/\[context\]/g) || []).length + (RAGConfig.RAG_TEMPLATE.match(/\{\{CONTEXT\}\}/g) || []).length > 1}
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t(
 								'This template contains multiple context placeholders ([context] or {{CONTEXT}}). Context will be injected at each occurrence.'
 							)}
@@ -2011,7 +2011,7 @@
 			</AdminSettingSection>
 		</div>
 
-		<div class="flex justify-end pt-6 text-sm font-normal">
+		<div class="flex justify-end pt-3 text-sm font-normal">
 			<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} {sensitiveKeys} />
 		</div>
 	{:else}

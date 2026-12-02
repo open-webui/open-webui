@@ -813,14 +813,12 @@
 			{/if}
 
 			<div class="flex min-h-0 flex-1 flex-col space-y-1">
-				<div class="flex h-8 shrink-0 items-center w-full gap-2">
-					<div class="flex min-w-0 flex-1 items-center">
-						<div class=" self-center ml-1 mr-3">
-							<Search className="size-3.5" />
-						</div>
+				<div class="flex shrink-0 items-center w-full gap-2">
+					<div class="flex min-w-0 flex-1 items-center gap-1.5">
+						<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
 						<input
 							data-settings-search
-							class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent"
+							class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
 							bind:value={searchValue}
 							placeholder={$i18n.t('Search Models')}
 							aria-label={$i18n.t('Search Models')}
@@ -1019,15 +1017,15 @@
 					{#if filteredModels.length > 0}
 						{#each filteredModels as model, modelIdx (`${model.id}-${modelIdx}`)}
 							<div
-								class="group/setting-row flex cursor-pointer transition w-full px-2 py-1 rounded-xl hover:bg-base-50/70 dark:hover:bg-base-850/50 {model
+								class="group/setting-row flex cursor-pointer transition w-full py-0.5 rounded-lg hover:bg-base-50/70 dark:hover:bg-base-850/50 {model
 									?.meta?.hidden
 									? 'opacity-50 dark:opacity-50'
 									: ''}"
 								id="model-item-{model.id}"
 							>
-								<div class="self-center pr-1 -ml-1 text-base-400 dark:text-base-600">
+								<div class="self-center pr-1 text-base-400 dark:text-base-600">
 									<Tooltip content={$i18n.t('Drag to reorder')}>
-										<EllipsisVertical className="size-4 cursor-move model-item-handle" />
+										<EllipsisVertical className="size-3.5 cursor-move model-item-handle" />
 									</Tooltip>
 								</div>
 
@@ -1048,7 +1046,7 @@
 												<img
 													src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.updated_at}`}
 													alt={$i18n.t('modelfile profile')}
-													class=" rounded-xl size-7 object-cover"
+													class=" rounded-lg size-5 object-cover"
 													loading="lazy"
 													decoding="async"
 													on:error={(e) => {
@@ -1079,11 +1077,9 @@
 											className="min-w-0 flex-1"
 											placement="top-start"
 										>
-											<div
-												class="flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-normal leading-4"
-											>
+											<div class="flex min-w-0 items-center gap-1.5 text-xs font-normal leading-4">
 												<span
-													class="min-w-0 truncate text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+													class="min-w-0 truncate text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 													>{model.name}</span
 												>
 
@@ -1320,7 +1316,7 @@
 					/>
 				</div>
 
-				<div class="flex justify-end pt-6 text-sm font-normal">
+				<div class="flex justify-end pt-3 text-sm font-normal">
 					<button
 						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
 						type="button"

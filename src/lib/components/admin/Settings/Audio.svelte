@@ -215,7 +215,7 @@
 	const textareaClass =
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 	const linkedHelpClass =
-		'text-[0.6875rem] text-base-400 dark:text-base-600 [&_a]:text-base-900 [&_a]:hover:underline dark:[&_a]:text-base-300';
+		'text-[0.6875rem] text-base-500 dark:text-base-400 [&_a]:text-base-900 [&_a]:hover:underline dark:[&_a]:text-base-300';
 
 	const getModels = async () => {
 		if (TTS_ENGINE === '') {
@@ -1123,7 +1123,7 @@
 			</AdminSettingRow>
 		</AdminSettingSection>
 	</div>
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} {sensitiveKeys} />
 	</div>
 </form>

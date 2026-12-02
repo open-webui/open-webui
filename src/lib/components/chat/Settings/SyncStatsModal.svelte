@@ -400,7 +400,7 @@
 				</div>
 
 				<div class="mt-3 text-xs text-base-500">
-					<div class="mb-1 font-normal text-base-600 dark:text-base-400">
+					<div class="mb-1 font-normal text-base-800 dark:text-base-200">
 						{$i18n.t('What is shared:')}
 					</div>
 					<ul class="list-disc list-inside space-y-0.5 ml-1 mb-2">
@@ -414,7 +414,7 @@
 						<li>{$i18n.t('User ratings (thumbs up/down)')}</li>
 					</ul>
 
-					<div class="mb-1 font-normal text-base-600 dark:text-base-400">
+					<div class="mb-1 font-normal text-base-800 dark:text-base-200">
 						{$i18n.t('What is NOT shared:')}
 					</div>
 					<ul class="list-disc list-inside space-y-0.5 ml-1">

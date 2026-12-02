@@ -292,7 +292,7 @@
 				label={$i18n.t('settings.personal.audio.speechPlaybackSpeed.label')}
 				description={$i18n.t('settings.personal.audio.speechPlaybackSpeed.description')}
 			>
-				<div class="relative flex items-center gap-1.5 text-xs text-base-400 dark:text-base-600">
+				<div class="relative flex items-center gap-1.5 text-xs text-base-500 dark:text-base-400">
 					<input
 						type="number"
 						min="0"
@@ -330,7 +330,7 @@
 				</UserSettingSection>
 			{:else}
 				<UserSettingSection title={$i18n.t('settings.personal.audio.sections.voice.title')}>
-					<div class="flex items-center gap-2 text-xs text-base-600 dark:text-base-400">
+					<div class="flex items-center gap-2 text-xs text-base-800 dark:text-base-200">
 						<Spinner className="size-4" />
 
 						<div class="shimmer">
@@ -341,7 +341,7 @@
 						</div>
 					</div>
 
-					<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+					<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 						{$i18n.t('Please do not close the settings page while loading the model.')}
 					</div>
 				</UserSettingSection>
@@ -399,7 +399,7 @@
 		{/if}
 	</div>
 
-	<div class="shrink-0 flex justify-end text-sm font-normal">
+	<div class="shrink-0 flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

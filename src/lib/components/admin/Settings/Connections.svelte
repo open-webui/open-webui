@@ -244,7 +244,7 @@
 				{#if ENABLE_OPENAI_API}
 					<div>
 						<div class="mb-2 flex items-center justify-between gap-4">
-							<div class="text-xs text-base-600 dark:text-base-400">
+							<div class="text-xs text-base-800 dark:text-base-200">
 								{$i18n.t('settings.admin.connections.manageOpenaiApiConnections.label')}
 							</div>
 
@@ -304,7 +304,7 @@
 				{#if ENABLE_OLLAMA_API}
 					<div>
 						<div class="mb-2 flex items-center justify-between gap-4">
-							<div class="text-xs text-base-600 dark:text-base-400">
+							<div class="text-xs text-base-800 dark:text-base-200">
 								{$i18n.t('settings.admin.connections.manageOllamaApiConnections.label')}
 							</div>
 
@@ -345,7 +345,7 @@
 							{/each}
 						</div>
 
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
 							<a
 								class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
@@ -405,7 +405,7 @@
 		{/if}
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

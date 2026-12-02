@@ -16,7 +16,7 @@
 	import { toast } from 'svelte-sonner';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
-	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
+	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
@@ -143,10 +143,10 @@
 			{#if enableMemory}
 				<div>
 					<div class="mb-1 flex items-center">
-						<div class="text-xs text-base-600 dark:text-base-400">
+						<div class="text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('settings.personal.personalization.savedMemories.label')}
 							{#if !loadingMemories}
-								<span class="ml-1 text-base-400 dark:text-base-600">{memories.length}</span>
+								<span class="ml-1 text-base-500 dark:text-base-400">{memories.length}</span>
 							{/if}
 						</div>
 					</div>
@@ -190,11 +190,11 @@
 							<Dropdown closeOnSelect align="end">
 								<Tooltip content={$i18n.t('Actions')}>
 									<button
-										class="flex h-7 items-center gap-1.5 rounded-lg bg-transparent px-1.5 text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
+										class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
 										type="button"
+										aria-label={$i18n.t('Actions')}
 									>
-										<span>{$i18n.t('Actions')}</span>
-										<ChevronDown className="size-3" strokeWidth="2.5" />
+										<EllipsisHorizontal className="size-3.5" />
 									</button>
 								</Tooltip>
 
@@ -231,7 +231,7 @@
 						</div>
 
 						{#if sortedMemories.length === 0}
-							<div class="min-h-16 text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="min-h-16 text-[0.6875rem] text-base-500 dark:text-base-400">
 								{#if memories.length === 0}
 									{$i18n.t('settings.personal.personalization.noResultsFound.description')}
 								{:else}
@@ -253,7 +253,7 @@
 		</UserSettingSection>
 	</div>
 
-	<div class="shrink-0 flex justify-end text-sm font-normal">
+	<div class="shrink-0 flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

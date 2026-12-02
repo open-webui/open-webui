@@ -7,7 +7,7 @@
 
 <div class={className}>
 	{#if label}
-		<label class="text-xs text-base-600 dark:text-base-400" for={forId || undefined}>
+		<label class="text-xs text-base-800 dark:text-base-200" for={forId || undefined}>
 			{label}
 		</label>
 	{/if}
@@ -17,7 +17,7 @@
 	</div>
 
 	{#if description}
-		<p class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+		<p class="mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 			{description}
 		</p>
 	{/if}

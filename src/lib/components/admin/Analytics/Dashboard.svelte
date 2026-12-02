@@ -965,7 +965,7 @@
 				{/if}
 			</div>
 		</div>
-		<div class="mt-2 text-[0.6875rem] text-base-400 dark:text-base-500">
+		<div class="mt-2 text-[0.6875rem] text-base-500 dark:text-base-400">
 			{$i18n.t('Message counts are based on assistant responses.')}
 			{$i18n.t('Token counts are estimates and may not reflect actual API usage')}
 		</div>

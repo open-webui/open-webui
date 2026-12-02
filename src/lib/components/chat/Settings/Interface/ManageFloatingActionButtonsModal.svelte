@@ -65,7 +65,7 @@
 						<div class="text-xs flex items-center justify-between mb-2">
 							<div class="font-normal">{$i18n.t('Actions')}</div>
 
-							<div class="flex items-center gap-2 text-base-500 dark:text-base-500">
+							<div class="flex items-center gap-2 text-base-500 dark:text-base-400">
 								<button
 									type="button"
 									on:click={() => {

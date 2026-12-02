@@ -15,7 +15,7 @@
 	<label
 		id={labelId}
 		for={`${labelId}-control`}
-		class="min-w-0 text-xs text-base-600 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-400 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white {labelClassName}"
+		class="min-w-0 text-xs text-base-800 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-200 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white {labelClassName}"
 	>
 		<slot name="label">{label}</slot>
 	</label>
@@ -26,7 +26,7 @@
 </div>
 
 {#if description}
-	<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+	<p class="-mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 		{description}
 	</p>
 {/if}

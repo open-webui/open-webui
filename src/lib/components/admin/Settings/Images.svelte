@@ -165,7 +165,7 @@
 					{#if config.ENABLE_IMAGE_GENERATION || config.ENABLE_IMAGE_EDIT}
 						<div>
 							<div class="mb-2 flex items-center justify-between gap-4">
-								<div class="text-xs text-base-600 dark:text-base-400">
+								<div class="text-xs text-base-800 dark:text-base-200">
 									{$i18n.t('settings.admin.images.manageImageConnections.label')}
 								</div>
 
@@ -266,7 +266,7 @@
 		{/if}
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<AdminSettingSaveButton
 			settings={config && { ...config, ...videoConfig }}
 			savedConfig={savedConfig && { ...savedConfig, ...videoSavedConfig }}
