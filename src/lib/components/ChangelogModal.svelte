@@ -85,11 +85,11 @@
 <Modal
 	ariaLabel={`${$i18n.t("What's New in")} ${$WEBUI_NAME}`}
 	bind:show
-	size="lg"
+	size="xl"
 	className="bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
 	containerClassName="p-3"
 >
-	<div class="flex max-h-[58vh] flex-col">
+	<div class="flex max-h-[80vh] flex-col">
 		<div
 			class="flex shrink-0 items-start justify-between gap-4 px-4 pb-2.5 pt-3 dark:text-base-0 text-base-1000"
 		>
