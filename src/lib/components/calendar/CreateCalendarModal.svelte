@@ -5,6 +5,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
 	import { createCalendar, updateCalendar, type CalendarModel } from '$lib/apis/calendar';
 
@@ -17,6 +18,7 @@
 	let name = '';
 	let color = '#3b82f6';
 	let loading = false;
+	let showDeleteConfirm = false;
 
 	const PRESET_COLORS = [
 		'#3b82f6', // blue
@@ -131,9 +133,19 @@
 		</div>
 
 		<!-- Bottom toolbar -->
-		<div class="flex items-center justify-end px-4 pb-3.5 pt-2 gap-2">
+		<div class="flex items-center px-4 pb-3.5 pt-2 gap-2">
+			{#if calendar && !calendar.is_default && !calendar.is_system}
+				<button
+					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
+					type="button"
+					on:click={() => (showDeleteConfirm = true)}
+					disabled={loading}
+				>
+					{$i18n.t('Delete')}
+				</button>
+			{/if}
 			<button
-				class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
+				class="ml-auto flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
 				type="button"
 				on:click={() => (show = false)}
 			>
@@ -153,3 +165,17 @@
 		</div>
 	</div>
 </Modal>
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	title={$i18n.t('Delete Calendar')}
+	message={$i18n.t(
+		'This will permanently delete the calendar "{{name}}" and all its events. This action cannot be undone.',
+		{ name: calendar?.name ?? '' }
+	)}
+	confirmLabel={$i18n.t('Delete')}
+	onConfirm={() => {
+		dispatch('delete', calendar?.id);
+		show = false;
+	}}
+/>

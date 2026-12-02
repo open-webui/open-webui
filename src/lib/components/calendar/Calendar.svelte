@@ -16,15 +16,20 @@
 		type CalendarEventModel
 	} from '$lib/apis/calendar';
 	import CalendarView from '$lib/components/calendar/CalendarView.svelte';
-	import CalendarSidebar from '$lib/components/calendar/CalendarSidebar.svelte';
+	import CalendarMiniMonth from '$lib/components/calendar/CalendarMiniMonth.svelte';
 	import CalendarEventModal from '$lib/components/calendar/CalendarEventModal.svelte';
 	import CreateCalendarModal from '$lib/components/calendar/CreateCalendarModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
 	import Select from '$lib/components/common/Select.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -43,6 +48,13 @@
 	let defaultStartAt: number | null = null;
 	let showCreateCalendarModal = false;
 	let editCalendar: CalendarModel | null = null;
+	let showMiniMonth = false;
+
+	const menuLabel = 'px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500';
+	const iconButton =
+		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
+	const pillButton =
+		'flex h-6.5 shrink-0 items-center gap-1 rounded-full border border-base-100 bg-base-50/60 px-2.5 text-xs text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
 
 	const MONTH_NAMES = [
 		'January',
@@ -182,6 +194,7 @@
 	}
 
 	async function handleDateSelect(date: Date) {
+		showMiniMonth = false;
 		currentDate = date;
 		view = 'day';
 		await tick();
@@ -224,6 +237,9 @@
 		currentDate = new Date();
 		handleNavigate();
 	}
+
+	$: hiddenCalendars = calendars.some((c) => !visibleCalendarIds.has(c.id));
+	$: editableCalendars = calendars.filter((c) => !c.is_system);
 
 	$: defaultCalendarId = calendars.find((c) => c.is_default)?.id || calendars[0]?.id || '';
 
@@ -302,159 +318,221 @@
 	bind:show={showCreateCalendarModal}
 	calendar={editCalendar}
 	on:created={handleCalendarCreated}
+	on:delete={(e) => handleDeleteCalendar(e.detail)}
 />
 
 <div
-	class="@container flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
+	class="flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
 	!pageTab
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
 		: ''} max-w-full"
 >
 	{#if loaded}
-		<!-- Top Navbar — spans above sidebar and calendar -->
-		<nav class="px-1.5 pb-2 md:px-3 drag-region select-none shrink-0">
-			<div class="flex items-center gap-0.5 md:gap-1">
-				{#if $mobile && !pageTab}
-					<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center self-start">
-						<Tooltip
-							content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-							interactive={true}
-						>
-							<button
-								id="sidebar-toggle-button"
-								class="cursor-pointer flex rounded-lg hover:bg-base-100 dark:hover:bg-base-850 transition"
-								aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-								on:click={() => showSidebar.set(!$showSidebar)}
-							>
-								<div class="self-center p-1.5">
-									<SidebarIcon className="size-4" />
-								</div>
-							</button>
-						</Tooltip>
-					</div>
-				{/if}
-
-				<div class="flex w-full items-center">
-					<div class="flex items-center gap-0.5 py-1">
-						<span class="min-w-fit px-1 text-sm select-none">{headerText}</span>
+		<!-- Same row and circle buttons as the list pages (Automations, Workspace). -->
+		<nav class="flex h-8 shrink-0 items-center gap-1 px-2.5 drag-region select-none">
+			{#if $mobile && !pageTab}
+				<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
+					<Tooltip content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}>
 						<button
-							class="p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
-							on:click={() => navigateCalendar(-1)}
-							aria-label={$i18n.t('Previous')}
+							id="sidebar-toggle-button"
+							class="flex size-7 items-center justify-center text-base-400 transition"
+							aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
+							on:click={() => showSidebar.set(!$showSidebar)}
+							type="button"
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								fill="none"
-								viewBox="0 0 24 24"
-								stroke-width="1.5"
-								stroke="currentColor"
-								class="size-3.5 text-base-400"
-								><path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									d="M15.75 19.5 8.25 12l7.5-7.5"
-								/></svg
-							>
+							<SidebarIcon className="size-4" />
 						</button>
-						<button
-							class="p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
-							on:click={() => navigateCalendar(1)}
-							aria-label={$i18n.t('Next')}
-						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								fill="none"
-								viewBox="0 0 24 24"
-								stroke-width="1.5"
-								stroke="currentColor"
-								class="size-3.5 text-base-400"
-								><path
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									d="m8.25 4.5 7.5 7.5-7.5 7.5"
-								/></svg
-							>
-						</button>
-					</div>
-
-					<div class="ml-auto flex items-center gap-1">
-						<button
-							class="hidden sm:inline text-xs px-2 py-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition text-base-500 hover:text-base-700 dark:hover:text-base-0"
-							on:click={goToToday}
-						>
-							{$i18n.t('Today')}
-						</button>
-
-						<Select
-							bind:value={view}
-							items={[
-								{ value: 'day', label: $i18n.t('Day') },
-								{ value: 'week', label: $i18n.t('Week') },
-								{ value: 'month', label: $i18n.t('Month') }
-							]}
-							onChange={() => handleNavigate()}
-							triggerClass="relative flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-base-500 transition hover:bg-base-50 hover:text-base-700 dark:hover:bg-base-850 dark:hover:text-base-0"
-							contentClass="rounded-xl w-28 p-1 border border-base-100 dark:border-base-800 bg-base-0 dark:bg-base-850 dark:text-base-0 shadow-lg"
-							align="end"
-						>
-							<svelte:fragment slot="trigger" let:selectedLabel>
-								<span
-									class="inline-flex h-input px-0.5 outline-hidden bg-transparent truncate line-clamp-1"
-								>
-									{selectedLabel}
-								</span>
-								<ChevronDown className="size-3.5" strokeWidth="2.5" />
-							</svelte:fragment>
-
-							<svelte:fragment slot="item" let:item let:selected>
-								{item.label}
-								<div class="ml-auto {selected ? '' : 'invisible'}">
-									<Check />
-								</div>
-							</svelte:fragment>
-						</Select>
-
-						<button
-							class="ml-1 rounded-lg bg-base-50 px-2.5 py-1 text-xs text-base-900 transition ring-1 ring-base-200 hover:bg-base-100 dark:bg-base-850 dark:text-base-100 dark:ring-base-800 dark:hover:bg-base-800"
-							on:click={handleNewEvent}
-						>
-							{$i18n.t('Create')}
-						</button>
-					</div>
+					</Tooltip>
 				</div>
+			{/if}
+
+			<div class="flex min-w-0 flex-1 items-center gap-0.5">
+				<Dropdown bind:show={showMiniMonth} align="start" sideOffset={6}>
+					<button
+						type="button"
+						class="flex min-w-0 items-center gap-1 rounded-lg px-1 py-0.5 text-sm transition hover:bg-base-50 dark:hover:bg-base-850"
+					>
+						<span class="truncate">{headerText}</span>
+						<ChevronDown className="size-3 shrink-0 text-base-400" strokeWidth="2.5" />
+					</button>
+
+					<div
+						slot="content"
+						class="w-52 rounded-xl border border-base-100 bg-base-0 p-1.5 shadow-lg dark:border-base-800 dark:bg-base-850 dark:text-base-0"
+					>
+						<CalendarMiniMonth {currentDate} onDateSelect={handleDateSelect} />
+					</div>
+				</Dropdown>
+
+				<button
+					class="shrink-0 p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
+					on:click={() => navigateCalendar(-1)}
+					aria-label={$i18n.t('Previous')}
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						fill="none"
+						viewBox="0 0 24 24"
+						stroke-width="1.5"
+						stroke="currentColor"
+						class="size-3.5 text-base-400"
+						><path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							d="M15.75 19.5 8.25 12l7.5-7.5"
+						/></svg
+					>
+				</button>
+				<button
+					class="shrink-0 p-1 rounded-lg hover:bg-base-50 dark:hover:bg-base-850 transition"
+					on:click={() => navigateCalendar(1)}
+					aria-label={$i18n.t('Next')}
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						fill="none"
+						viewBox="0 0 24 24"
+						stroke-width="1.5"
+						stroke="currentColor"
+						class="size-3.5 text-base-400"
+						><path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							d="m8.25 4.5 7.5 7.5-7.5 7.5"
+						/></svg
+					>
+				</button>
+			</div>
+
+			<div class="flex shrink-0 items-center gap-1">
+				<button type="button" class="hidden sm:flex {pillButton}" on:click={goToToday}>
+					{$i18n.t('Today')}
+				</button>
+
+				<Select
+					bind:value={view}
+					items={[
+						{ value: 'day', label: $i18n.t('Day') },
+						{ value: 'week', label: $i18n.t('Week') },
+						{ value: 'month', label: $i18n.t('Month') }
+					]}
+					onChange={() => handleNavigate()}
+					triggerClass={pillButton}
+					contentClass="rounded-xl w-28 p-1 border border-base-100 dark:border-base-800 bg-base-0 dark:bg-base-850 dark:text-base-0 shadow-lg"
+					align="end"
+				>
+					<svelte:fragment slot="trigger" let:selectedLabel>
+						<span class="truncate">{selectedLabel}</span>
+						<ChevronDown className="size-3 shrink-0" strokeWidth="2.5" />
+					</svelte:fragment>
+
+					<svelte:fragment slot="item" let:item let:selected>
+						{item.label}
+						<div class="ml-auto {selected ? '' : 'invisible'}">
+							<Check />
+						</div>
+					</svelte:fragment>
+				</Select>
+
+				<!-- Which calendars show is a filter, so it lives behind the same filter circle. -->
+				<Dropdown align="end">
+					<button
+						type="button"
+						class="{iconButton} {hiddenCalendars ? 'text-base-800 dark:text-base-100' : ''}"
+						aria-label={$i18n.t('Calendars')}
+						title={$i18n.t('Calendars')}
+					>
+						<svg
+							class="size-3.75"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.5"
+							stroke-linecap="round"
+							aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" /></svg
+						>
+						{#if hiddenCalendars}
+							<span
+								class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
+							></span>
+						{/if}
+					</button>
+
+					<DropdownMenu slot="content" className="w-52">
+						<div class={menuLabel}>{$i18n.t('Calendars')}</div>
+						{#each calendars as cal (cal.id)}
+							<button
+								type="button"
+								role="menuitemcheckbox"
+								aria-checked={visibleCalendarIds.has(cal.id)}
+								on:click={() => toggleCalendar(cal.id)}
+							>
+								<span
+									class="size-2.5 shrink-0 rounded-full"
+									style="background-color: {cal.color || '#3b82f6'};"
+								></span>
+								<span class="min-w-0 flex-1 truncate text-left">{cal.name}</span>
+								{#if visibleCalendarIds.has(cal.id)}<Check className="size-3! shrink-0" />{/if}
+							</button>
+						{/each}
+						<hr class="border-base-50/30 dark:border-base-800/30" />
+						{#if editableCalendars.length > 0}
+							<DropdownSub
+								contentClass="select-none z-50 max-h-80 overflow-y-auto"
+								maxWidth={320}
+								sideOffset={6}
+							>
+								<button
+									slot="trigger"
+									type="button"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+								>
+									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Edit')}</span>
+									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
+								</button>
+								{#each editableCalendars as cal (cal.id)}
+									<button type="button" on:click={() => handleEditCalendar(cal)}>
+										<span
+											class="size-2.5 shrink-0 rounded-full"
+											style="background-color: {cal.color || '#3b82f6'};"
+										></span>
+										<span class="min-w-0 flex-1 truncate text-left">{cal.name}</span>
+									</button>
+								{/each}
+							</DropdownSub>
+						{/if}
+						<button type="button" on:click={handleCreateCalendar}>
+							<Plus className="size-3.5" strokeWidth="2" />
+							<span class="flex-1 text-left">{$i18n.t('New calendar')}</span>
+						</button>
+					</DropdownMenu>
+				</Dropdown>
+
+				<button
+					type="button"
+					class={iconButton}
+					aria-label={$i18n.t('Create')}
+					title={$i18n.t('Create')}
+					on:click={handleNewEvent}
+				>
+					<Plus className="size-3.5" strokeWidth="2" />
+				</button>
 			</div>
 		</nav>
 
-		<div class="flex flex-1 min-h-0">
-			<!-- Sidebar -->
-			<div class="hidden @3xl:flex flex-col w-56 shrink-0 pr-1.5 pl-3 overflow-y-auto">
-				<CalendarSidebar
-					{calendars}
-					{visibleCalendarIds}
-					{currentDate}
-					onToggle={toggleCalendar}
-					onCreateCalendar={handleCreateCalendar}
-					onEditCalendar={handleEditCalendar}
-					onDeleteCalendar={handleDeleteCalendar}
-					onDateSelect={handleDateSelect}
-				/>
-			</div>
-
-			<!-- Calendar -->
-			<div class="flex-1 flex flex-col min-h-0">
-				<CalendarView
-					bind:this={calendarView}
-					{events}
-					{calendars}
-					{visibleCalendarIds}
-					bind:view
-					bind:currentDate
-					on:createEvent={handleCreateEvent}
-					on:eventClick={handleEventClick}
-					on:moveEvent={handleMoveEvent}
-					onNavigate={handleNavigate}
-				/>
-			</div>
+		<div class="flex flex-1 flex-col min-h-0">
+			<CalendarView
+				bind:this={calendarView}
+				{events}
+				{calendars}
+				{visibleCalendarIds}
+				bind:view
+				bind:currentDate
+				on:createEvent={handleCreateEvent}
+				on:eventClick={handleEventClick}
+				on:moveEvent={handleMoveEvent}
+				onNavigate={handleNavigate}
+			/>
 		</div>
 	{:else}
 		<div class="w-full h-full flex justify-center items-center">
