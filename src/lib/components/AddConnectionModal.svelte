@@ -463,11 +463,7 @@
 							</div>
 
 							<div class="flex flex-col w-full">
-								<label
-									for="url-input"
-									class={`mb-0.5 text-xs text-base-500
-								`}>{$i18n.t('URL')}</label
-								>
+								<label for="url-input" class="sr-only">{$i18n.t('URL')}</label>
 
 								<div class="flex-1">
 									<input
@@ -478,7 +474,7 @@
 										on:input={handleUrlInput}
 										placeholder={$i18n.t('API Base URL')}
 										autocomplete="off"
-										list={ollama ? undefined : 'suggestions'}
+										list={ollama ? 'ollama-suggestions' : 'suggestions'}
 										required
 									/>
 
@@ -491,6 +487,13 @@
 											<option value="https://api.groq.com/openai/v1" />
 											<option value="https://openrouter.ai/api/v1" />
 											<option value="https://api.x.ai/v1" />
+										</datalist>
+									{:else}
+										<datalist id="ollama-suggestions">
+											<option value="http://localhost:11434" />
+											<option value="http://host.docker.internal:11434" />
+											<option value="http://ollama:11434" />
+											<option value="http://127.0.0.1:11434" />
 										</datalist>
 									{/if}
 								</div>
