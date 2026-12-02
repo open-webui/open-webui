@@ -238,6 +238,8 @@
 			if (location.pathname !== path) replaceState(path, { ...$page.state, settings: true });
 		} else {
 			pushState(path, { ...$page.state, settings: true });
+			// $page only reports this push on the next history change, so record the entry now.
+			settingsEntry = true;
 		}
 	};
 
