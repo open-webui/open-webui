@@ -570,6 +570,8 @@ app = FastAPI(
     openapi_url='/openapi.json' if ENV == 'dev' else None,
     redoc_url=None,
     lifespan=lifespan,
+    # Open WebUI already exports its own request metrics and error logs
+    telemetry={'metrics': False, 'logs': False},
 )
 
 
