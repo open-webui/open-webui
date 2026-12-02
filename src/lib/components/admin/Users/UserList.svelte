@@ -91,13 +91,15 @@
 	};
 
 	const roleClass = (role) => {
+		// Measured from the reference role pill: an indigo label (lighter in dark mode) over an 18%
+		// wash of indigo. Other roles take the same wash in grey.
 		if (role === 'admin') {
-			return 'text-[#4f6f93] dark:text-[#8ba6c6]';
+			return 'text-[#5e6ad2] bg-[#5e6ad2]/[0.18] dark:text-[#919eff]';
 		}
 		if (role === 'user') {
-			return 'text-[#4f7a5a] dark:text-[#8db395]';
+			return 'text-base-700 bg-base-500/[0.18] dark:text-base-200';
 		}
-		return 'text-base-500 dark:text-base-400';
+		return 'text-base-500 bg-base-500/[0.18] dark:text-base-400';
 	};
 
 	const getUserList = async () => {
@@ -415,7 +417,9 @@
 						</td>
 						<td class="px-3 py-1 min-w-[5rem] w-20">
 							<button
-								class="text-xs font-normal leading-4 capitalize transition {roleClass(user.role)}"
+								class="-ml-1.5 inline-flex items-center rounded-xs px-1.5 py-px text-xs font-normal leading-4 capitalize transition {roleClass(
+									user.role
+								)}"
 								on:click={() => {
 									selectedUser = user;
 									showEditUserModal = !showEditUserModal;
