@@ -911,6 +911,21 @@ async def execute_code(
         return JSONCodec.dumps({'error': str(e)})
 
 
+def _normalize_program_result(value: Any) -> Any:
+    """Convert non-JSON types returned by Monty (e.g. sets, tuples, bytes) while preserving JSONCodec types."""
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_normalize_program_result(item) for item in value]
+    if isinstance(value, dict):
+        return {(k if isinstance(k, str) else str(k)): _normalize_program_result(v) for k, v in value.items()}
+    try:
+        JSONCodec.dumps(value, ensure_ascii=False)
+        return value
+    except (TypeError, ValueError):
+        return str(value)
+
+
 async def run_program(
     code: str,
     __request__: Request = None,
@@ -987,7 +1002,7 @@ async def run_program(
             'status': 'error' if output['stderr'] else 'success',
             'stdout': ''.join(output['stdout']),
             'stderr': ''.join(output['stderr']),
-            'result': result,
+            'result': _normalize_program_result(result),
         },
         ensure_ascii=False,
     )
