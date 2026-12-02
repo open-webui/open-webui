@@ -33,8 +33,16 @@
 	import { copyToClipboard } from '$lib/utils';
 	import { updateUserSettings } from '$lib/apis/users';
 
-	import { getModels } from '$lib/apis';
-	import { getModelsConfig, setModelsConfig } from '$lib/apis/configs';
+	import { getBackendConfig, getModels } from '$lib/apis';
+	import {
+		getConnectionsConfig,
+		getModelsConfig,
+		setConnectionsConfig,
+		setModelsConfig
+	} from '$lib/apis/configs';
+	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
+	import AdminSettingRow from './AdminSettingRow.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
@@ -704,7 +712,42 @@
 		await updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
 	};
 
+	// Cached base model list, saved on its own like it was on the Connections page.
+	let connectionsConfig: any = null;
+	let modelListRefreshing = false;
+	let showAdvanced = false;
+
+	const updateConnectionsHandler = async () => {
+		const res = await setConnectionsConfig(localStorage.token, connectionsConfig).catch((error) => {
+			toast.error(`${error}`);
+		});
+
+		if (res) {
+			toast.success($i18n.t('Connections settings updated'));
+			_models.set(await getModels(localStorage.token, false, true));
+			await config.set(await getBackendConfig());
+		}
+	};
+
+	const refreshModelListHandler = async () => {
+		modelListRefreshing = true;
+
+		try {
+			_models.set(await getModels(localStorage.token, false, true));
+			toast.success($i18n.t('Model list refreshed'));
+		} catch (error) {
+			toast.error(`${error}`);
+		} finally {
+			modelListRefreshing = false;
+		}
+	};
+
 	onMount(async () => {
+		if ($user?.role === 'admin') {
+			getConnectionsConfig(localStorage.token)
+				.then((res) => (connectionsConfig = res))
+				.catch((error) => console.error(error));
+		}
 		await init();
 
 		const onKeyDown = (event) => {
@@ -1314,6 +1357,64 @@
 						bind:dirty={modelDefaultsDirty}
 						initHandler={init}
 					/>
+
+					{#if connectionsConfig}
+						<div class="shrink-0 -mx-1">
+							<button
+								class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-left text-xs font-normal text-base-600 focus-visible:outline focus-visible:outline-2 dark:text-base-400"
+								type="button"
+								aria-expanded={showAdvanced}
+								on:click={() => (showAdvanced = !showAdvanced)}
+							>
+								<span>{$i18n.t('Advanced')}</span>
+								<ChevronRight
+									className={`size-3 text-base-400 transition-transform ${showAdvanced ? 'rotate-90' : ''}`}
+								/>
+							</button>
+
+							{#if showAdvanced}
+								<div class="flex flex-col gap-2.5 pb-2 pl-4 pr-1 pt-1">
+									<AdminSettingRow
+										label={$i18n.t('settings.admin.connections.cacheBaseModelList.label')}
+										description={$i18n.t(
+											'settings.admin.connections.cacheBaseModelList.description'
+										)}
+										let:labelId
+									>
+										<div class="flex items-center gap-1.5">
+											{#if connectionsConfig.ENABLE_BASE_MODELS_CACHE}
+												<Tooltip
+													content={$i18n.t('settings.admin.connections.refreshModels.label')}
+												>
+													<button
+														class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
+														type="button"
+														disabled={modelListRefreshing}
+														on:click={refreshModelListHandler}
+														aria-label={$i18n.t('settings.admin.connections.refreshModels.label')}
+													>
+														{#if modelListRefreshing}
+															<Spinner className="size-3.5" />
+														{:else}
+															<ArrowPath className="size-4" />
+														{/if}
+													</button>
+												</Tooltip>
+											{/if}
+
+											<Switch
+												bind:state={connectionsConfig.ENABLE_BASE_MODELS_CACHE}
+												on:change={async () => {
+													updateConnectionsHandler();
+												}}
+												ariaLabelledbyId={labelId}
+											/>
+										</div>
+									</AdminSettingRow>
+								</div>
+							{/if}
+						</div>
+					{/if}
 				</div>
 
 				<div class="flex justify-end pt-3 text-sm font-normal">

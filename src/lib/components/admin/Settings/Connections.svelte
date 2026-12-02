@@ -7,14 +7,12 @@
 	import { getOllamaConfig, updateOllamaConfig } from '$lib/apis/ollama';
 	import { getOpenAIConfig, updateOpenAIConfig, getOpenAIModels } from '$lib/apis/openai';
 	import { getModels as _getModels, getBackendConfig } from '$lib/apis';
-	import { getConnectionsConfig, setConnectionsConfig } from '$lib/apis/configs';
 
 	import { config, models, settings, user } from '$lib/stores';
 
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 
 	import OpenAIConnection from './Connections/OpenAIConnection.svelte';
@@ -41,12 +39,9 @@
 	let ENABLE_OPENAI_API: null | boolean = null;
 	let ENABLE_OLLAMA_API: null | boolean = null;
 
-	let connectionsConfig: any = null;
-
 	let pipelineUrls: Record<string, boolean> = {};
 	let showAddOpenAIConnectionModal = false;
 	let showAddOllamaConnectionModal = false;
-	let modelListRefreshing = false;
 
 	const updateOpenAIHandler = async () => {
 		if (ENABLE_OPENAI_API !== null) {
@@ -105,31 +100,6 @@
 		}
 	};
 
-	const updateConnectionsHandler = async () => {
-		const res = await setConnectionsConfig(localStorage.token, connectionsConfig).catch((error) => {
-			toast.error(`${error}`);
-		});
-
-		if (res) {
-			toast.success($i18n.t('Connections settings updated'));
-			await models.set(await getModels());
-			await config.set(await getBackendConfig());
-		}
-	};
-
-	const refreshModelListHandler = async () => {
-		modelListRefreshing = true;
-
-		try {
-			await models.set(await getModels());
-			toast.success($i18n.t('Model list refreshed'));
-		} catch (error) {
-			toast.error(`${error}`);
-		} finally {
-			modelListRefreshing = false;
-		}
-	};
-
 	const addOpenAIConnectionHandler = async (connection: any) => {
 		OPENAI_API_BASE_URLS = [...OPENAI_API_BASE_URLS, connection.url];
 		OPENAI_API_KEYS = [...OPENAI_API_KEYS, connection.key];
@@ -159,9 +129,6 @@
 				})(),
 				(async () => {
 					openaiConfig = await getOpenAIConfig(localStorage.token);
-				})(),
-				(async () => {
-					connectionsConfig = await getConnectionsConfig(localStorage.token);
 				})()
 			]);
 
@@ -229,7 +196,7 @@
 
 <form class="flex h-full flex-col justify-between text-sm" on:submit|preventDefault={submitHandler}>
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null && connectionsConfig !== null}
+		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null}
 			<AdminSettingSection title={$i18n.t('settings.admin.connections.title')} first>
 				<AdminSettingRow label={$i18n.t('settings.admin.connections.openaiApi.label')} let:labelId>
 					<div class="flex items-center gap-1.5">
@@ -350,42 +317,6 @@
 						</div>
 					</div>
 				{/if}
-			</AdminSettingSection>
-
-			<AdminSettingSection title={$i18n.t('Base Models')}>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.connections.cacheBaseModelList.label')}
-					description={$i18n.t('settings.admin.connections.cacheBaseModelList.description')}
-					let:labelId
-				>
-					<div class="flex items-center gap-1.5">
-						{#if connectionsConfig.ENABLE_BASE_MODELS_CACHE}
-							<Tooltip content={$i18n.t('settings.admin.connections.refreshModels.label')}>
-								<button
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
-									type="button"
-									disabled={modelListRefreshing}
-									on:click={refreshModelListHandler}
-									aria-label={$i18n.t('settings.admin.connections.refreshModels.label')}
-								>
-									{#if modelListRefreshing}
-										<Spinner className="size-3.5" />
-									{:else}
-										<ArrowPath className="size-4" />
-									{/if}
-								</button>
-							</Tooltip>
-						{/if}
-
-						<Switch
-							bind:state={connectionsConfig.ENABLE_BASE_MODELS_CACHE}
-							on:change={async () => {
-								updateConnectionsHandler();
-							}}
-							ariaLabelledbyId={labelId}
-						/>
-					</div>
-				</AdminSettingRow>
 			</AdminSettingSection>
 		{:else}
 			<div class="flex h-full justify-center">

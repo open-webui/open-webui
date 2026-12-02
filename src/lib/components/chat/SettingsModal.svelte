@@ -371,13 +371,23 @@
 			id: 'admin:connections',
 			titleKey: 'settings.admin.connections.title',
 			title: $i18n.t('settings.admin.connections.title'),
-			searchPrefixes: ['settings.admin.connections.']
+			searchPrefixes: [
+				'settings.admin.connections.openaiApi.',
+				'settings.admin.connections.ollamaApi.',
+				'settings.admin.connections.manage',
+				'settings.admin.connections.addConnection.'
+			]
 		},
 		{
 			id: 'admin:models',
 			titleKey: 'settings.admin.models.title',
 			title: $i18n.t('settings.admin.models.title'),
-			searchPrefixes: ['settings.admin.models.', 'settings.personal.general.parameters.']
+			searchPrefixes: [
+				'settings.admin.models.',
+				'settings.admin.connections.cacheBaseModelList.',
+				'settings.admin.connections.refreshModels.',
+				'settings.personal.general.parameters.'
+			]
 		},
 		{
 			id: 'admin:subagents',
@@ -638,7 +648,7 @@
 		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-50 dark:border-base-850/30 bg-base-50 dark:bg-base-950 md:w-[var(--sidebar-width)]"
 		style="--sidebar-width: {$sidebarWidth}px"
 	>
-		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-0 shrink-0">
+		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-1 shrink-0">
 			<button
 				class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-400 hover:text-base-900 dark:hover:text-base-100 transition-colors duration-75"
 				type="button"
@@ -664,16 +674,16 @@
 
 		{#if !$mobile || showSearch || search}
 			<div
-				class="flex items-center gap-1.5 h-7 px-2 mx-1 md:mx-2 mb-0.5 shrink-0 rounded-lg text-xs"
+				class="flex items-center gap-1.5 h-7 px-2 mx-1 md:mx-2 mb-0.5 shrink-0 rounded-lg border border-base-100/50 bg-base-0 text-xs text-base-400 transition-colors focus-within:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-900 dark:text-base-600 dark:focus-within:border-blue-500"
 			>
-				<div class="self-center rounded-l-xl bg-transparent">
-					<Search className="size-3.5" strokeWidth="1.5" />
+				<div class="flex shrink-0">
+					<Search className="size-3.5" strokeWidth="2" />
 				</div>
 				<label class="sr-only" for="search-input-settings-modal">{$i18n.t('Search')}</label>
 				<input
 					bind:this={searchInput}
 					data-settings-search
-					class="w-full text-xs bg-transparent py-1 outline-hidden placeholder:text-base-600 dark:text-base-300 dark:placeholder:text-base-500"
+					class="w-full text-xs bg-transparent outline-hidden text-base-700 placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
 					bind:value={search}
 					id="search-input-settings-modal"
 					on:keydown={searchKeydown}
