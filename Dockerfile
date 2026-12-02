@@ -33,7 +33,8 @@ ARG UID
 ARG GID
 
 # Set Node.js options (heap limit Allocation failed - JavaScript heap out of memory)
-# ENV NODE_OPTIONS="--max-old-space-size=4096"
+# Set by CI as a build arg; unset leaves the Node default.
+ARG NODE_OPTIONS
 
 WORKDIR /app
 
