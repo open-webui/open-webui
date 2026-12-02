@@ -590,7 +590,7 @@
 	const chatWidthClass = [
 		'[&>*>.overflow-y-auto]:pl-[max(0px,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pr-[max(0.375rem,calc((100%_-_58rem)/2))]!',
 		'[&>.overflow-y-auto>*]:pl-[max(0px,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto>*]:pr-[max(0.375rem,calc((100%_-_58rem)/2))]!',
-		'[&>*>.overflow-y-auto]:py-6 [&>.overflow-y-auto]:py-6'
+		'md:[&>*>.overflow-y-auto]:py-6 md:[&>.overflow-y-auto]:py-6'
 	].join(' ');
 
 	const tabButtonClass = (active: boolean) =>
@@ -645,7 +645,7 @@
 >
 	<nav
 		id="settings-tabs-container"
-		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-50 dark:border-base-850/30 bg-base-50 dark:bg-base-950 md:w-[var(--sidebar-width)]"
+		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-50 dark:border-base-850/30 md:bg-base-50 md:dark:bg-base-950 md:w-[var(--sidebar-width)]"
 		style="--sidebar-width: {$sidebarWidth}px"
 	>
 		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-1 shrink-0">
