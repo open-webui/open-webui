@@ -828,7 +828,7 @@
 
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="flex items-center gap-2 py-0.5"
+		class="flex items-center gap-2 py-0.5 {layout === 'grid' ? 'max-sm:mt-2' : 'mt-2'}"
 		on:keydown={(event) => {
 			// Enter on typed text adds it; picking a suggestion is handled by on:select.
 			if (event.key === 'Enter' && newName.trim()) {
