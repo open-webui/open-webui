@@ -2726,7 +2726,7 @@
 						class="panel-tab flex cursor-pointer items-center gap-1.5 ps-2.5 pe-2 h-7 rounded-lg text-sm font-normal whitespace-nowrap shrink-0 transition {group.activeId ===
 						tab.id
 							? 'bg-base-1000/[0.03] dark:bg-base-0/[0.045] text-base-700 dark:text-base-200'
-							: 'bg-base-1000/[0.01] dark:bg-base-0/[0.012] text-base-500 dark:text-base-400 hover:bg-base-1000/[0.02] dark:hover:bg-base-0/[0.025] hover:text-base-600 dark:hover:text-base-300'}"
+							: 'text-base-500 dark:text-base-400 hover:bg-base-1000/[0.02] dark:hover:bg-base-0/[0.025] hover:text-base-600 dark:hover:text-base-300'}"
 					>
 						<button
 							role="tab"
