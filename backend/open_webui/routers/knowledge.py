@@ -1824,7 +1824,7 @@ async def delete_knowledge_by_id(
 
     # Get all models
     models = await Models.get_all_models(db=db)
-    log.info('Found %s models to check for knowledge base %s', len(models), id)
+    log.debug('Found %s models to check for knowledge base %s', len(models), id)
 
     # Update models that reference this knowledge base
     for model in models:
@@ -2187,7 +2187,7 @@ async def add_files_to_knowledge_batch(
         await _verify_directory_in_knowledge(id, directory_id, db, detail='Target directory not found.')
 
     # Batch-fetch all files to avoid N+1 queries
-    log.info('files/batch/add - %s files', len(form_data))
+    log.debug('files/batch/add - %s files', len(form_data))
     file_ids = [form.file_id for form in form_data]
     files = await Files.get_files_by_ids(file_ids, db=db)
 

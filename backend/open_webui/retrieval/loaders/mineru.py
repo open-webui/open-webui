@@ -154,7 +154,7 @@ class MinerULoader:
         Load document using Local API (synchronous).
         Posts file to /file_parse endpoint and gets immediate response.
         """
-        log.info('Using MinerU Local API at %s', self.api_url)
+        log.debug('Using MinerU Local API at %s', self.api_url)
 
         filename = os.path.basename(self.file_path)
 
@@ -178,7 +178,7 @@ class MinerULoader:
             with open(self.file_path, 'rb') as f:
                 files = {'files': (filename, f, 'application/octet-stream')}
 
-                log.info('Sending file to MinerU Local API: %s', filename)
+                log.debug('Sending file to MinerU Local API: %s', filename)
                 log.debug('Local API parameters: %s', form_data)
 
                 response = requests.post(
@@ -277,7 +277,7 @@ class MinerULoader:
         Load document using the MinerU 4.x V1 API (asynchronous).
         Uploads the file, submits a parse job, polls it and downloads the markdown.
         """
-        log.info('Using MinerU V1 API at %s', self.api_url)
+        log.debug('Using MinerU V1 API at %s', self.api_url)
 
         filename = os.path.basename(self.file_path)
 
@@ -309,7 +309,7 @@ class MinerULoader:
             },
         ).json()
 
-        log.info('Polling MinerU V1 job: %s', job['job_id'])
+        log.debug('Polling MinerU V1 job: %s', job['job_id'])
         deadline = time.monotonic() + self.timeout if self.timeout else None
         while job['status'] in ['queued', 'running']:
             if deadline and time.monotonic() > deadline:
@@ -351,7 +351,7 @@ class MinerULoader:
 
     def _load_tasks_api(self) -> List[Document]:
         """Load document using the MinerU 4.1 Tasks API (asynchronous)."""
-        log.info('Using MinerU Tasks API at %s', self.api_url)
+        log.debug('Using MinerU Tasks API at %s', self.api_url)
 
         filename = os.path.basename(self.file_path)
 
@@ -373,7 +373,7 @@ class MinerULoader:
         with open(self.file_path, 'rb') as f:
             self._request_v1_api('PUT', upload['url'], headers=upload['headers'], data=f)
 
-        log.info('Polling MinerU task: %s', task['task_id'])
+        log.debug('Polling MinerU task: %s', task['task_id'])
         deadline = time.monotonic() + self.timeout if self.timeout else None
         while True:
             task = self._request_v1_api('GET', f'/v1/tasks/{task["task_id"]}').json()
@@ -441,7 +441,7 @@ class MinerULoader:
         Load document using Cloud API (asynchronous).
         Uses batch upload endpoint to avoid need for public file URLs.
         """
-        log.info('Using MinerU Cloud API at %s', self.api_url)
+        log.debug('Using MinerU Cloud API at %s', self.api_url)
 
         filename = os.path.basename(self.file_path)
 
@@ -493,7 +493,7 @@ class MinerULoader:
         if self.page_ranges:
             request_body['files'][0]['page_ranges'] = self.page_ranges
 
-        log.info('Requesting upload URL for: %s', filename)
+        log.debug('Requesting upload URL for: %s', filename)
         log.debug('Cloud API request body: %s', request_body)
 
         try:
@@ -545,7 +545,7 @@ class MinerULoader:
             )
 
         upload_url = file_urls[0]
-        log.info('Received upload URL for batch: %s', batch_id)
+        log.debug('Received upload URL for batch: %s', batch_id)
 
         return batch_id, upload_url
 
@@ -553,7 +553,7 @@ class MinerULoader:
         """
         Upload file to presigned URL (no authentication needed).
         """
-        log.info(f'Uploading file to presigned URL')
+        log.debug('Uploading file to presigned URL')
 
         try:
             with open(self.file_path, 'rb') as f:
@@ -581,7 +581,7 @@ class MinerULoader:
                 detail=f'Error uploading file: {str(e)}',
             )
 
-        log.info('File uploaded successfully')
+        log.debug('File uploaded successfully')
 
     def _poll_batch_status(self, batch_id: str, filename: str) -> dict:
         """
@@ -595,7 +595,7 @@ class MinerULoader:
         max_iterations = 300  # 10 minutes max (2 seconds per iteration)
         poll_interval = 2  # seconds
 
-        log.info('Polling batch status: %s', batch_id)
+        log.debug('Polling batch status: %s', batch_id)
 
         for iteration in range(max_iterations):
             try:
@@ -654,7 +654,7 @@ class MinerULoader:
             state = file_result.get('state')
 
             if state == 'done':
-                log.info('Processing complete for %s', filename)
+                log.debug('Processing complete for %s', filename)
                 return file_result
             elif state == 'failed':
                 error_msg = file_result.get('err_msg', 'Unknown error')
@@ -665,7 +665,7 @@ class MinerULoader:
             elif state in ['waiting-file', 'pending', 'running', 'converting']:
                 # Still processing
                 if iteration % 10 == 0:  # Log every 20 seconds
-                    log.info('Processing status: %s (iteration %s/%s)', state, iteration + 1, max_iterations)
+                    log.debug('Processing status: %s (iteration %s/%s)', state, iteration + 1, max_iterations)
                 time.sleep(poll_interval)
             else:
                 log.warning(f'Unknown state: {state}')
@@ -682,7 +682,7 @@ class MinerULoader:
         Download ZIP file from CDN and extract markdown content.
         Returns the markdown content as a string.
         """
-        log.info('Downloading results from: %s', zip_url)
+        log.debug('Downloading results from: %s', zip_url)
 
         try:
             headers = (
@@ -718,7 +718,7 @@ class MinerULoader:
                 read_errors = []
 
                 for member in md_members:
-                    log.info('Found markdown file in ZIP: %s', member.filename)
+                    log.debug('Found markdown file in ZIP: %s', member.filename)
                     try:
                         with zip_ref.open(member, 'r') as f:
                             if self.max_markdown_bytes is None:
@@ -790,5 +790,5 @@ class MinerULoader:
                 detail='Extracted markdown content is empty',
             )
 
-        log.info('Successfully extracted markdown content (%s characters)', len(markdown_content))
+        log.debug('Successfully extracted markdown content (%s characters)', len(markdown_content))
         return markdown_content

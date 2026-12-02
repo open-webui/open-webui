@@ -1722,11 +1722,11 @@ async def upload_model(
     async def file_process_stream():
         nonlocal ollama_url
         total_size = os.path.getsize(file_path)
-        log.info('Total Model Size: %s', total_size)
+        log.debug('Total Model Size: %s', total_size)
 
         # Stage 2: hash the file and emit SSE progress
         file_hash = await asyncio.to_thread(calculate_sha256, file_path, chunk_size)
-        log.info('Model Hash: %s', file_hash)
+        log.debug('Model Hash: %s', file_hash)
 
         try:
             bytes_read = 0
@@ -1760,7 +1760,7 @@ async def upload_model(
                 if not resp.ok:
                     raise Exception('Ollama: Could not create blob, Please try again.')
 
-            log.info('Uploaded to /api/blobs')
+            log.debug('Uploaded to /api/blobs')
             await asyncio.to_thread(os.remove, file_path)
 
             # Stage 4: create the model
@@ -1772,7 +1772,7 @@ async def upload_model(
                 'files': {filename: f'sha256:{file_hash}'},
                 'stream': False,
             }
-            log.info('Model Payload: %s', create_payload)
+            log.debug('Model Payload: %s', create_payload)
 
             async with session.post(
                 f'{ollama_url}/api/create',

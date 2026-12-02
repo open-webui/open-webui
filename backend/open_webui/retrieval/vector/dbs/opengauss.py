@@ -185,7 +185,7 @@ class OpenGaussClient(VectorDBBase):
                 new_items.append(new_chunk)
             self.session.bulk_save_objects(new_items)
             self.session.commit()
-            log.info("Inserting %s items into collection '%s'.", len(new_items), collection_name)
+            log.debug("Inserting %s items into collection '%s'.", len(new_items), collection_name)
         except Exception as e:
             self.session.rollback()
             log.exception(f'Failed to insert data: {e}')
@@ -211,7 +211,7 @@ class OpenGaussClient(VectorDBBase):
                     )
                     self.session.add(new_chunk)
             self.session.commit()
-            log.info("Inserting/updating %s items in collection '%s'.", len(items), collection_name)
+            log.debug("Inserting/updating %s items in collection '%s'.", len(items), collection_name)
         except Exception as e:
             self.session.rollback()
             log.exception(f'Failed to insert or update data.: {e}')

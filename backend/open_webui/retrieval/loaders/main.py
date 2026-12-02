@@ -473,7 +473,7 @@ class Loader:
             try:
                 text = raw.decode(enc)
                 if text.strip() and self._has_cjk_characters(text):
-                    log.info(
+                    log.debug(
                         'Detected encoding %s for %s (chardet guessed %s)',
                         enc,
                         file_path,
@@ -489,7 +489,7 @@ class Loader:
         if chardet_encoding:
             try:
                 raw.decode(chardet_encoding)
-                log.info(
+                log.debug(
                     'Using chardet-detected encoding %s for %s',
                     chardet_encoding,
                     file_path,

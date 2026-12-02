@@ -2404,7 +2404,7 @@ class ChatTable:
             result = await session.execute(stmt)
             all_chats = result.mappings().all()
 
-            log.info('The number of chats: %s', len(all_chats))
+            log.debug('The number of chats: %s', len(all_chats))
 
             # Validate and return chats
             return [ChatTitleIdResponse.model_validate(chat) for chat in all_chats]
@@ -2918,17 +2918,6 @@ class ChatTable:
                 )
                 for chat in all_chats
             ]
-
-    async def count_chats_by_folder_id_and_user_id(
-        self, folder_id: str, user_id: str, db: AsyncSession | None = None
-    ) -> int:
-        async with get_async_db_context(db) as session:
-            stmt = select(func.count(Chat.id)).filter_by(user_id=user_id, folder_id=folder_id)
-            result = await session.execute(stmt.where(Chat.meta['internal'].as_boolean().is_not(True)))
-            count = result.scalar()
-
-            log.info("Count of chats for folder '%s': %s", folder_id, count)
-            return count
 
     async def count_chats_by_folder_ids_and_user_id(
         self, folder_ids: list[str], user_id: str, db: AsyncSession | None = None
