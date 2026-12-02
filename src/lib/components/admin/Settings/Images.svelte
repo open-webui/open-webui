@@ -145,7 +145,7 @@
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		{#if config}
 			<div class="flex flex-col">
-				<AdminSettingSection first>
+				<AdminSettingSection title={$i18n.t('Images')} first>
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.images.imageGeneration.label')}
 						description={$i18n.t('settings.admin.images.imageGeneration.description')}

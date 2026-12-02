@@ -2,6 +2,7 @@
 	import AdminSettingField from './AdminSettingField.svelte';
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import AdminSettingSection from './AdminSettingSection.svelte';
 	import { getChangedKeys } from '$lib/utils';
 	import { getContext, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -96,7 +97,7 @@
 		{#if loading}
 			<div class="flex justify-center py-8"><Spinner className="size-5" /></div>
 		{:else}
-			<div class="flex flex-col gap-2.5">
+			<AdminSettingSection title={$i18n.t('settings.admin.subagents.title')} first>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.subagents.enableSubAgents.label')}
 					description={$i18n.t(
@@ -194,7 +195,7 @@
 						/>
 					</AdminSettingField>
 				{/if}
-			</div>
+			</AdminSettingSection>
 		{/if}
 	</div>
 

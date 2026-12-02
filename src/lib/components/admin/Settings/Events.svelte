@@ -15,6 +15,7 @@
 		type EventWebhookTarget
 	} from '$lib/apis';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import AdminSettingSection from './AdminSettingSection.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -695,11 +696,7 @@
 	}}
 />
 
-<div class="mt-5">
-	<div class="mb-2 text-xs text-base-500 dark:text-base-400">
-		{$i18n.t('settings.admin.general.events.events.label')}
-	</div>
-
+<AdminSettingSection title={$i18n.t('settings.admin.general.events.events.label')}>
 	<div class="flex flex-col w-full justify-between gap-2.5">
 		<div class="flex w-full items-start justify-between gap-4">
 			<div class="min-w-0">
@@ -775,4 +772,4 @@
 			</div>
 		{/if}
 	</div>
-</div>
+</AdminSettingSection>

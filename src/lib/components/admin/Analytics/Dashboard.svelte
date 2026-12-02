@@ -347,7 +347,7 @@
 	}
 </script>
 
-<div class="flex flex-wrap items-center justify-between mb-3 gap-x-4 gap-y-2">
+<div class="flex flex-wrap items-center justify-between mb-1 gap-x-4 gap-y-2">
 	<h2 class="text-sm font-normal text-base-900 dark:text-base-0 shrink-0">
 		{$i18n.t('Analytics')}
 	</h2>

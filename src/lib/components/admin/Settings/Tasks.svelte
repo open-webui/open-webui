@@ -174,7 +174,7 @@
 		}}
 	>
 		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-			<AdminSettingSection first>
+			<AdminSettingSection title={$i18n.t('Model')} first>
 				<div>
 					<div class="mb-2">
 						<div class="text-xs text-base-800 dark:text-base-200">

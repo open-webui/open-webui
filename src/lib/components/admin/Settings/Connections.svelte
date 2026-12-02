@@ -230,7 +230,7 @@
 <form class="flex h-full flex-col justify-between text-sm" on:submit|preventDefault={submitHandler}>
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null && connectionsConfig !== null}
-			<AdminSettingSection first>
+			<AdminSettingSection title={$i18n.t('settings.admin.connections.title')} first>
 				<AdminSettingRow label={$i18n.t('settings.admin.connections.openaiApi.label')} let:labelId>
 					<Switch
 						bind:state={ENABLE_OPENAI_API}

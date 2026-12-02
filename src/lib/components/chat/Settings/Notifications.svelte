@@ -1,5 +1,6 @@
 <script lang="ts">
 	import UserSettingRow from './UserSettingRow.svelte';
+	import UserSettingSection from './UserSettingSection.svelte';
 	import { canUseNotificationTargets } from '$lib/utils/settings-access';
 	import { getContext, onMount } from 'svelte';
 	import {
@@ -213,7 +214,7 @@
 
 <div id="tab-notifications" class="flex h-full flex-col text-sm">
 	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pr-1.5">
-		<div class="flex flex-col gap-2.5">
+		<UserSettingSection title={$i18n.t('settings.personal.notifications.title')} first>
 			<UserSettingRow let:labelId>
 				<span slot="label">
 					{$i18n.t('settings.personal.notifications.browserNotifications.label')}
@@ -402,7 +403,7 @@
 					</div>
 				{/if}
 			{/if}
-		</div>
+		</UserSettingSection>
 	</div>
 </div>
 
