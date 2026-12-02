@@ -45,7 +45,11 @@
 
 <div class="group/setting-row flex w-full gap-2 items-center text-xs">
 	<img
-		src={config?.profile_image_url || `${WEBUI_BASE_URL}/static/favicon.png`}
+		src={config?.profile_image_url
+			? config.profile_image_url.startsWith('/')
+				? `${WEBUI_BASE_URL}${config.profile_image_url}`
+				: config.profile_image_url
+			: `${WEBUI_BASE_URL}/static/favicon.png`}
 		alt=""
 		class="size-5 shrink-0 rounded-full object-cover"
 		class:opacity-50={!(config?.enable ?? true)}
