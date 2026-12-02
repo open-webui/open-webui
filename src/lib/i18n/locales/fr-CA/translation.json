@@ -4479,7 +4479,7 @@
 	"settings.personal.personalization.memory.label": "Mémoire",
 	"settings.personal.personalization.noResultsFound.description": "Les souvenirs accessibles par les LLMs seront affichées ici.",
 	"settings.personal.personalization.savedMemories.label": "Souvenirs enregistrés",
-	"settings.personal.personalization.sections.memory.title": "Mémoire",
+	"settings.personal.personalization.sections.memory.title": "Personnalisation",
 	"settings.personal.personalization.title": "Personnalisation",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Accepter l'autocomplétion\nPasser à la variable du prompt",

@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Erinnerungen",
 	"settings.personal.personalization.noResultsFound.description": "Erinnerungen, auf die LLMs zugreifen können, werden hier angezeigt.",
 	"settings.personal.personalization.savedMemories.label": "Gespeicherte Erinnerungen",
-	"settings.personal.personalization.sections.memory.title": "Erinnerungen",
+	"settings.personal.personalization.sections.memory.title": "Personalisierung",
 	"settings.personal.personalization.title": "Personalisierung",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Autovervollständigung akzeptieren\nZur Prompt-Variable springen",

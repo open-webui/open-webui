@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Muisti",
 	"settings.personal.personalization.noResultsFound.description": "Muistitiedostot, joita LLM-ohjelmat käyttävät, näkyvät tässä.",
 	"settings.personal.personalization.savedMemories.label": "Tallennetut muistot",
-	"settings.personal.personalization.sections.memory.title": "Muisti",
+	"settings.personal.personalization.sections.memory.title": "Personointi",
 	"settings.personal.personalization.title": "Personointi",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Hyväksy automaattinen täydennys\nSiirry kehotteen muuttujaan",

@@ -4479,7 +4479,7 @@
 	"settings.personal.personalization.memory.label": "Memoria",
 	"settings.personal.personalization.noResultsFound.description": "I memori accessibili ai LLM saranno mostrati qui.",
 	"settings.personal.personalization.savedMemories.label": "Memorie salvate",
-	"settings.personal.personalization.sections.memory.title": "Memoria",
+	"settings.personal.personalization.sections.memory.title": "Personalizzazione",
 	"settings.personal.personalization.title": "Personalizzazione",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Accetta il completamento automatico\nVai alla variabile del prompt",

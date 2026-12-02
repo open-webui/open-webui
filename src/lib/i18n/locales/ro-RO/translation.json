@@ -4479,7 +4479,7 @@
 	"settings.personal.personalization.memory.label": "Memorie",
 	"settings.personal.personalization.noResultsFound.description": "Memoriile accesibile de LLM-uri vor fi afișate aici.",
 	"settings.personal.personalization.savedMemories.label": "Memorii salvate",
-	"settings.personal.personalization.sections.memory.title": "Memorie",
+	"settings.personal.personalization.sections.memory.title": "Personalizare",
 	"settings.personal.personalization.title": "Personalizare",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Acceptă completarea automată generată\nSari la variabila promptului",

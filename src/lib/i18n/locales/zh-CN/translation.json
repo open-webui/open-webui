@@ -4429,7 +4429,7 @@
 	"settings.personal.personalization.memory.label": "记忆",
 	"settings.personal.personalization.noResultsFound.description": "大语言模型可访问的记忆将在此显示",
 	"settings.personal.personalization.savedMemories.label": "已保存的记忆",
-	"settings.personal.personalization.sections.memory.title": "记忆",
+	"settings.personal.personalization.sections.memory.title": "个性化",
 	"settings.personal.personalization.title": "个性化",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "接受自动补全生成\n跳转到提示词变量",

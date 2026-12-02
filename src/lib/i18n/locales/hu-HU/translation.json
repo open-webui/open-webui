@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Memória",
 	"settings.personal.personalization.noResultsFound.description": "Az LLM-ek által elérhető emlékek itt jelennek meg.",
 	"settings.personal.personalization.savedMemories.label": "Mentett emlékek",
-	"settings.personal.personalization.sections.memory.title": "Memória",
+	"settings.personal.personalization.sections.memory.title": "Személyre szabás",
 	"settings.personal.personalization.title": "Személyre szabás",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Automatikus kiegészítés elfogadása\nUgrás a promptváltozóhoz",

@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Bellek",
 	"settings.personal.personalization.noResultsFound.description": "LLM'ler tarafından erişilebilen bellekler burada gösterilecektir.",
 	"settings.personal.personalization.savedMemories.label": "Kaydedilen Hafızalar",
-	"settings.personal.personalization.sections.memory.title": "Bellek",
+	"settings.personal.personalization.sections.memory.title": "Kişiselleştirme",
 	"settings.personal.personalization.title": "Kişiselleştirme",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Otomatik Tamamlamayı Kabul Et\nPrompt Değişkenine Git",

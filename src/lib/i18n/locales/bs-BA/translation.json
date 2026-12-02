@@ -4479,7 +4479,7 @@
 	"settings.personal.personalization.memory.label": "Memorija",
 	"settings.personal.personalization.noResultsFound.description": "Ovdje će biti prikazana memorija kojoj mogu pristupiti LLM-ovi.",
 	"settings.personal.personalization.savedMemories.label": "Spremljene memorije",
-	"settings.personal.personalization.sections.memory.title": "Memorija",
+	"settings.personal.personalization.sections.memory.title": "Prilagodba",
 	"settings.personal.personalization.title": "Prilagodba",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Prihvati automatsku dopunu\nIdi na varijablu prompta",

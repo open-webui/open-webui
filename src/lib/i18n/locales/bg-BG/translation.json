@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Памет",
 	"settings.personal.personalization.noResultsFound.description": "Мемории достъпни от LLMs ще бъдат показани тук.",
 	"settings.personal.personalization.savedMemories.label": "Запазени спомени",
-	"settings.personal.personalization.sections.memory.title": "Памет",
+	"settings.personal.personalization.sections.memory.title": "Персонализация",
 	"settings.personal.personalization.title": "Персонализация",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Приеми автоматичното допълване\nПремини към променлива на промпта",

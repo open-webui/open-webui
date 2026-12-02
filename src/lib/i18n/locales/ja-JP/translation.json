@@ -4432,7 +4432,7 @@
 	"settings.personal.personalization.memory.label": "メモリ",
 	"settings.personal.personalization.noResultsFound.description": "LLM がアクセスできるメモリはここに表示されます。",
 	"settings.personal.personalization.savedMemories.label": "保存済みメモリ",
-	"settings.personal.personalization.sections.memory.title": "メモリ",
+	"settings.personal.personalization.sections.memory.title": "パーソナライズ",
 	"settings.personal.personalization.title": "パーソナライズ",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "オートコンプリートの提案を受け入れる\nプロンプト変数へ移動",

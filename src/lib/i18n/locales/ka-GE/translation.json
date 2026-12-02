@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "მეხსიერება",
 	"settings.personal.personalization.noResultsFound.description": "LLM-ებისთვის ხელმისაწვდომი მეხსიერებები აქ გამოჩნდება.",
 	"settings.personal.personalization.savedMemories.label": "შენახული მოგონებები",
-	"settings.personal.personalization.sections.memory.title": "მეხსიერება",
+	"settings.personal.personalization.sections.memory.title": "პერსონალიზაცია",
 	"settings.personal.personalization.title": "პერსონალიზაცია",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "ავტოდასრულების გენერაციის მიღება\nმოთხოვნის ცვლადზე გადასვლა",

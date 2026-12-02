@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Much Memory",
 	"settings.personal.personalization.noResultsFound.description": "Memories accessible by LLMs will be shown here. Very quiet.",
 	"settings.personal.personalization.savedMemories.label": "Many Saved Memories",
-	"settings.personal.personalization.sections.memory.title": "Much Memory",
+	"settings.personal.personalization.sections.memory.title": "Much Personalization",
 	"settings.personal.personalization.title": "Much Personalization",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Accept Autocomplete Generation\nJump to Such Prompt Variable",

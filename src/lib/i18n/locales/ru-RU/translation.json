@@ -4510,7 +4510,7 @@
 	"settings.personal.personalization.memory.label": "Воспоминания",
 	"settings.personal.personalization.noResultsFound.description": "Воспоминания, доступные LLMs, будут отображаться здесь.",
 	"settings.personal.personalization.savedMemories.label": "Сохранённые воспоминания",
-	"settings.personal.personalization.sections.memory.title": "Воспоминания",
+	"settings.personal.personalization.sections.memory.title": "Персонализация",
 	"settings.personal.personalization.title": "Персонализация",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Принять автозаполнение\nПерейти к переменной промпта",

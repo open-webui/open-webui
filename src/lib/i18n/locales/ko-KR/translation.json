@@ -4419,7 +4419,7 @@
 	"settings.personal.personalization.memory.label": "메모리",
 	"settings.personal.personalization.noResultsFound.description": "LLM에서 접근할 수 있는 메모리는 여기에 표시됩니다.",
 	"settings.personal.personalization.savedMemories.label": "저장된 메모리",
-	"settings.personal.personalization.sections.memory.title": "메모리",
+	"settings.personal.personalization.sections.memory.title": "개인화",
 	"settings.personal.personalization.title": "개인화",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "자동완성 생성 수락\n프롬프트 변수로 이동",

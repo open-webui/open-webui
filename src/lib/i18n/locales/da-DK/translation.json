@@ -4448,7 +4448,7 @@
 	"settings.personal.personalization.memory.label": "Hukommelse",
 	"settings.personal.personalization.noResultsFound.description": "Minder, der er tilgængelige for LLM'er, vises her.",
 	"settings.personal.personalization.savedMemories.label": "Gemt hukommelse",
-	"settings.personal.personalization.sections.memory.title": "Hukommelse",
+	"settings.personal.personalization.sections.memory.title": "Personalisering",
 	"settings.personal.personalization.title": "Personalisering",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Accepter genereret autofuldførelse\nHop til promptvariabel",

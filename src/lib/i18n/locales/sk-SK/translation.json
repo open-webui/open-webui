@@ -4510,7 +4510,7 @@
 	"settings.personal.personalization.memory.label": "Pamäť",
 	"settings.personal.personalization.noResultsFound.description": "Spomienky prístupné LLM budú zobrazené tu.",
 	"settings.personal.personalization.savedMemories.label": "Uložené spomienky",
-	"settings.personal.personalization.sections.memory.title": "Pamäť",
+	"settings.personal.personalization.sections.memory.title": "Personalizácia",
 	"settings.personal.personalization.title": "Personalizácia",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Prijať vygenerované automatické dopĺňanie\nPrejsť na premennú promptu",

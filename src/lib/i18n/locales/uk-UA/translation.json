@@ -4510,7 +4510,7 @@
 	"settings.personal.personalization.memory.label": "Пам'ять",
 	"settings.personal.personalization.noResultsFound.description": "Пам'ять, яка доступна LLM, буде показана тут.",
 	"settings.personal.personalization.savedMemories.label": "Збережені записи пам'яті",
-	"settings.personal.personalization.sections.memory.title": "Пам'ять",
+	"settings.personal.personalization.sections.memory.title": "Персоналізація",
 	"settings.personal.personalization.title": "Персоналізація",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Прийняти згенероване автозаповнення\nПерейти до змінної промту",

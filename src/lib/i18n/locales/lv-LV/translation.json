@@ -4479,7 +4479,7 @@
 	"settings.personal.personalization.memory.label": "Atmiņa",
 	"settings.personal.personalization.noResultsFound.description": "Šeit tiks rādītas atmiņas, kurām var piekļūt LLM.",
 	"settings.personal.personalization.savedMemories.label": "Saglabātās atmiņas",
-	"settings.personal.personalization.sections.memory.title": "Atmiņa",
+	"settings.personal.personalization.sections.memory.title": "Personalizācija",
 	"settings.personal.personalization.title": "Personalizācija",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Pieņemt automātisko pabeigšanu\nPāriet uz uzvednes mainīgo",

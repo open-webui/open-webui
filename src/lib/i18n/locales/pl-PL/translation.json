@@ -4510,7 +4510,7 @@
 	"settings.personal.personalization.memory.label": "Pamięć",
 	"settings.personal.personalization.noResultsFound.description": "Informacje z pamięci dostępne dla LLM pojawią się tutaj.",
 	"settings.personal.personalization.savedMemories.label": "Zapisane wspomnienia",
-	"settings.personal.personalization.sections.memory.title": "Pamięć",
+	"settings.personal.personalization.sections.memory.title": "Personalizacja",
 	"settings.personal.personalization.title": "Personalizacja",
 	"settings.personal.shortcuts.acceptAutocomplete.description": "",
 	"settings.personal.shortcuts.acceptAutocomplete.label": "Zaakceptuj autouzupełnianie\nPrzejdź do zmiennej promptu",
