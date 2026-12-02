@@ -233,6 +233,7 @@
 						>
 							{#if tabs.includes('general')}
 								<button
+									aria-current={selectedTab === 'general' ? 'page' : null}
 									class="px-0.5 py-1 max-w-fit w-fit rounded-lg shrink-0 whitespace-nowrap flex text-right transition {selectedTab ===
 									'general'
 										? ''
@@ -262,6 +263,7 @@
 
 							{#if tabs.includes('permissions')}
 								<button
+									aria-current={selectedTab === 'permissions' ? 'page' : null}
 									class="px-0.5 py-1 max-w-fit w-fit rounded-lg shrink-0 whitespace-nowrap flex text-right transition {selectedTab ===
 									'permissions'
 										? ''
@@ -280,6 +282,7 @@
 
 							{#if tabs.includes('users')}
 								<button
+									aria-current={selectedTab === 'users' ? 'page' : null}
 									class="px-0.5 py-1 max-w-fit w-fit rounded-lg shrink-0 whitespace-nowrap flex text-right transition {selectedTab ===
 									'users'
 										? ''
@@ -298,6 +301,7 @@
 
 							{#if tabs.includes('preview')}
 								<button
+									aria-current={selectedTab === 'preview' ? 'page' : null}
 									class="px-0.5 py-1 max-w-fit w-fit rounded-lg shrink-0 whitespace-nowrap flex text-right transition {selectedTab ===
 									'preview'
 										? ''

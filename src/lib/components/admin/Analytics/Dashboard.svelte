@@ -982,6 +982,11 @@
 	:global(:where(html.high-contrast:not(.dark))) .analytics-tab {
 		color: var(--color-base-700);
 	}
+	:global(:where(html.high-contrast)) .tab-selected {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
+	}
 	.analytics-tab:hover,
 	.tab-selected {
 		color: var(--color-base-900);
