@@ -792,7 +792,7 @@
 							{$i18n.t('settings.admin.interface.toolSearchEmbeddings.description', {
 								model: toolSearchEmbeddingModel || $i18n.t('Not configured')
 							})}
-							<a class="underline" href="/admin/settings/documents">
+							<a class="underline" href="/settings/admin/documents">
 								{$i18n.t('settings.admin.interface.toolSearchEmbeddings.settings')}
 							</a>
 						</p>

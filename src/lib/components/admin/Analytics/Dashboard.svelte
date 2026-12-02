@@ -349,7 +349,7 @@
 
 <div class="flex flex-wrap items-center justify-between mb-1 gap-x-4 gap-y-2">
 	<h2 class="text-sm font-normal text-base-900 dark:text-base-0 shrink-0">
-		{$i18n.t('Analytics')}
+		<slot name="title">{$i18n.t('Analytics')}</slot>
 	</h2>
 	<div class="flex items-center gap-2 flex-wrap justify-end min-w-0">
 		{#if groups.length > 0}

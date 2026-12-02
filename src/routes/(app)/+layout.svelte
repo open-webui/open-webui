@@ -208,13 +208,13 @@
 			requestedSettings.startsWith('admin:') && $user?.role !== 'admin'
 				? 'general'
 				: requestedSettings;
-		const modelId = $page.url.searchParams.get('model');
+		const itemId = $page.url.searchParams.get('item');
 
 		// Strip the params before opening: opening adds the settings address to history, and
 		// this replace would otherwise overwrite it.
 		const params = new URLSearchParams($page.url.searchParams);
 		params.delete('settings');
-		params.delete('model');
+		params.delete('item');
 		const query = params.toString();
 		await goto(`${$page.url.pathname}${query ? `?${query}` : ''}${$page.url.hash}`, {
 			replaceState: true,
@@ -222,7 +222,7 @@
 			keepFocus: true
 		});
 
-		showSettings.set(tab === 'admin:models' && modelId ? { tab, state: { id: modelId } } : tab);
+		showSettings.set(itemId ? { tab, state: { id: itemId } } : tab);
 	};
 
 	// Settings has its own address. Opening it adds one history entry, switching tabs replaces

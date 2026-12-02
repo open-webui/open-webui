@@ -6,6 +6,9 @@
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { toast } from 'svelte-sonner';
 	import { onMount, getContext } from 'svelte';
+
+	// Opens this group's editor on load (settings address /settings/admin/groups/<id>).
+	export let openGroupId = '';
 	import { goto } from '$app/navigation';
 
 	import { adminGroupCount, user } from '$lib/stores';
@@ -501,6 +504,7 @@
 							<GroupItem
 								{group}
 								{groups}
+								open={group.id === openGroupId}
 								onDeleted={() => withListFocus(listElement, group.id, setGroups)}
 								{setGroups}
 								{updateGroup}

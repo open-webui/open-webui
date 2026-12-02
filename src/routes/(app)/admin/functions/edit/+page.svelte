@@ -59,7 +59,7 @@
 
 	onMount(async () => {
 		if (!$config?.features?.enable_functions) {
-			goto('/admin', { replaceState: true });
+			goto('/', { replaceState: true });
 			return;
 		}
 
@@ -69,7 +69,7 @@
 		if (id) {
 			func = await getFunctionById(localStorage.token, id).catch((error) => {
 				toast.error(`${error}`);
-				goto('/admin/functions');
+				goto('/settings/admin/functions');
 				return null;
 			});
 

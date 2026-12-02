@@ -17,6 +17,10 @@
 	import StatsUpSquare from '$lib/components/icons/StatsUpSquare.svelte';
 	import Terminal from '$lib/components/icons/Terminal.svelte';
 
+	import Users from '$lib/components/icons/Users.svelte';
+	import UserGroup from '$lib/components/icons/UserGroup.svelte';
+	import CodeBracket from '$lib/components/icons/CodeBracket.svelte';
+
 	export let id: string;
 	export let className = 'size-3.5';
 	export let strokeWidth = '2';
@@ -28,6 +32,12 @@
 	<Grid {className} {strokeWidth} />
 {:else if id === 'tasks'}
 	<Sparkles {className} {strokeWidth} />
+{:else if id === 'users'}
+	<Users {className} {strokeWidth} />
+{:else if id === 'groups'}
+	<UserGroup {className} {strokeWidth} />
+{:else if id === 'functions'}
+	<CodeBracket {className} {strokeWidth} />
 {:else if id === 'authentication'}
 	<Lock {className} {strokeWidth} />
 {:else if id === 'connections'}

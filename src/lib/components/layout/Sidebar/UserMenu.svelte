@@ -596,7 +596,7 @@
 			{#if role === 'admin'}
 				<a
 					role="menuitem"
-					href="/admin"
+					href="/settings/admin/users"
 					draggable="false"
 					class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] w-full hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none"
 					on:click={async (e) => {
@@ -605,7 +605,7 @@
 						}
 						e.preventDefault();
 						show = false;
-						goto('/admin');
+						showSettings.set('admin:users');
 						if ($mobile) {
 							await tick();
 							showSidebar.set(false);
@@ -615,7 +615,7 @@
 					<div class="self-center">
 						<UserIcon className="size-3.5" strokeWidth="1.5" />
 					</div>
-					<div class=" self-center truncate">{$i18n.t('Admin Panel')}</div>
+					<div class=" self-center truncate">{$i18n.t('User Management')}</div>
 				</a>
 			{/if}
 

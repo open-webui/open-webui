@@ -12,6 +12,9 @@ const SETTINGS_SLUGS: Record<string, string> = {
 	about: 'about',
 	'admin:general': 'admin/general',
 	'admin:authentication': 'admin/authentication',
+	'admin:users': 'admin/users',
+	'admin:groups': 'admin/groups',
+	'admin:functions': 'admin/functions',
 	'admin:features': 'admin/features',
 	'admin:tasks': 'admin/tasks',
 	'admin:interface': 'admin/interface',
@@ -41,15 +44,18 @@ const SETTINGS_ALIASES: Record<string, string> = {
 export const settingsPath = (tab: string) =>
 	`/settings/${SETTINGS_SLUGS[tab] ?? SETTINGS_SLUGS.general}`;
 
-/** The tab (and model, for /settings/admin/models/<id>) a settings address points at. */
-export const parseSettingsPath = (pathname: string): { tab: string; modelId?: string } | null => {
+/** The tab an address points at, and the model, group or Analytics view it opens. */
+export const parseSettingsPath = (pathname: string): { tab: string; itemId?: string } | null => {
 	const match = pathname.match(/^\/settings(?:\/(.*?))?\/?$/);
 	if (!match) return null;
 	const rest = match[1] ?? '';
 	if (!rest) return { tab: 'general' };
 
-	const model = rest.match(/^admin\/models\/(.+)$/);
-	if (model) return { tab: 'admin:models', modelId: decodeURIComponent(model[1]) };
+	// Evaluations now live in Analytics, which opens on the leaderboard from these addresses.
+	if (rest === 'admin/evaluations') return { tab: 'admin:analytics', itemId: 'leaderboard' };
+
+	const item = rest.match(/^admin\/(models|groups)\/(.+)$/);
+	if (item) return { tab: `admin:${item[1]}`, itemId: decodeURIComponent(item[2]) };
 
 	const tab =
 		Object.keys(SETTINGS_SLUGS).find((id) => SETTINGS_SLUGS[id] === rest) ??

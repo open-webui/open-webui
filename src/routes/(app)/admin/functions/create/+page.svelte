@@ -53,13 +53,13 @@
 			functions.set(await getFunctions(localStorage.token));
 			models.set(await getModels(localStorage.token, false, true));
 
-			await goto('/admin/functions');
+			await goto('/settings/admin/functions');
 		}
 	};
 
 	onMount(() => {
 		if (!$config?.features?.enable_functions) {
-			goto('/admin', { replaceState: true });
+			goto('/', { replaceState: true });
 			return;
 		}
 

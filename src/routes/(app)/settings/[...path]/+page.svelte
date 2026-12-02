@@ -9,7 +9,7 @@
 		const request = parseSettingsPath($page.url.pathname) ?? { tab: 'general' };
 		const params = new URLSearchParams($page.url.searchParams);
 		params.set('settings', request.tab);
-		if (request.modelId) params.set('model', request.modelId);
+		if (request.itemId) params.set('item', request.itemId);
 		goto(`/?${params.toString()}`, { replaceState: true });
 	});
 </script>

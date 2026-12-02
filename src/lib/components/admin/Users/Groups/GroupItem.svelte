@@ -11,6 +11,7 @@
 	export let groups = [];
 	/** @type {() => Promise<void>} */
 	export let onDeleted;
+	export let open = false;
 	export let draggable = false;
 	/** @type {(event: DragEvent) => void} */
 	export let onDragStart = () => {};
@@ -64,7 +65,7 @@
 
 	onMount(() => {
 		const groupId = $page.url.searchParams.get('id');
-		if (groupId && groupId === group.id) {
+		if (open || (groupId && groupId === group.id)) {
 			showEdit = true;
 		}
 	});

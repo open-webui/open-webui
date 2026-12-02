@@ -326,6 +326,7 @@ async def get_feedbacks(
     direction: Optional[str] = None,
     page: Optional[int] = 1,
     model_id: Optional[str] = None,
+    query: Optional[str] = None,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -341,6 +342,8 @@ async def get_feedbacks(
         filter['direction'] = direction
     if model_id:
         filter['model_id'] = model_id
+    if query:
+        filter['query'] = query
 
     result = await Feedbacks.get_feedback_items(filter=filter, skip=skip, limit=limit, db=db)
     return result

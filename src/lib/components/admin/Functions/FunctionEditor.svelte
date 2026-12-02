@@ -472,7 +472,7 @@ class Pipe:
 					class="flex h-6 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-md text-xs text-base-400 transition-colors duration-75 hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 					type="button"
 					on:click={() => {
-						goto('/admin/functions');
+						goto('/settings/admin/functions');
 					}}
 				>
 					<ChevronLeft className="size-3" strokeWidth="2" />

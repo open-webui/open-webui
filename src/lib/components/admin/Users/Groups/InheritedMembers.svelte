@@ -67,7 +67,7 @@
 								{#each member.via_group_ids as id}
 									<a
 										class="block truncate rounded-sm transition hover:text-base-700 hover:underline dark:hover:text-base-200"
-										href={`/admin/users/groups?id=${id}`}
+										href={`/settings/admin/groups/${encodeURIComponent(id)}`}
 										title={groups.find((group) => group.id === id)?.path || id}
 									>
 										{groups.find((group) => group.id === id)?.path || id}

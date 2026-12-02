@@ -137,6 +137,8 @@
 		'admin:tasks': $i18n.t('System'),
 		'admin:interface': $i18n.t('System'),
 		'admin:authentication': $i18n.t('System'),
+		'admin:users': $i18n.t('System'),
+		'admin:groups': $i18n.t('System'),
 		'admin:analytics': $i18n.t('System'),
 		'admin:db': $i18n.t('System'),
 		'admin:connections': $i18n.t('AI'),
@@ -147,6 +149,7 @@
 		'admin:images': $i18n.t('Capabilities'),
 		'admin:audio': $i18n.t('Capabilities'),
 		'admin:integrations': $i18n.t('Capabilities'),
+		'admin:functions': $i18n.t('Capabilities'),
 		'admin:code-execution': $i18n.t('Capabilities'),
 		'admin:pipelines': $i18n.t('Capabilities')
 	};
@@ -280,6 +283,18 @@
 			titleKey: 'settings.admin.authentication.title',
 			title: $i18n.t('settings.admin.authentication.title'),
 			searchPrefixes: ['settings.admin.authentication.']
+		},
+		{
+			id: 'admin:users',
+			titleKey: 'Users',
+			title: $i18n.t('Users'),
+			searchPrefixes: []
+		},
+		{
+			id: 'admin:groups',
+			titleKey: 'Groups',
+			title: $i18n.t('Groups'),
+			searchPrefixes: []
 		},
 		{
 			id: 'admin:features',
@@ -434,6 +449,12 @@
 			searchPrefixes: ['settings.admin.audio.']
 		},
 		{
+			id: 'admin:functions',
+			titleKey: 'Functions',
+			title: $i18n.t('Functions'),
+			searchPrefixes: []
+		},
+		{
 			id: 'admin:code-execution',
 			titleKey: 'settings.admin.codeExecution.title',
 			title: $i18n.t('settings.admin.codeExecution.title'),
@@ -490,9 +511,7 @@
 
 		return (
 			$user?.role === 'admin' ? [...personalSettings, ...administratorTabs] : personalSettings
-		).filter(
-			(tab) => tab.id !== 'admin:analytics' || ($config?.features?.enable_admin_analytics ?? true)
-		);
+		).filter((tab) => tab.id !== 'admin:functions' || !!$config?.features?.enable_functions);
 	};
 
 	$: searchIndex = buildSettingsSearchIndex(availableSettings, english, $i18n, {
@@ -600,7 +619,15 @@
 	// Caps a page's scrolling content at the chat's width (58rem), keeping at least the usual side
 	// padding. The vertical padding also sits inside the scroll area, so it scrolls with the content.
 	// Data-heavy pages use the full width and sit right under the breadcrumb.
-	const fullWidthTabs = ['archived_chats', 'usage', 'admin:analytics', 'admin:models'];
+	const fullWidthTabs = [
+		'archived_chats',
+		'usage',
+		'admin:analytics',
+		'admin:models',
+		'admin:users',
+		'admin:groups',
+		'admin:functions'
+	];
 	const chatWidthClass = [
 		'[&>*>.overflow-y-auto]:pl-[max(1rem,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pr-[max(1rem,calc((100%_-_58rem)/2))]!',
 		'md:[&>*>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>*>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
@@ -1095,9 +1122,33 @@
 				{#await import('$lib/components/admin/Settings/Subagents.svelte') then { default: AdminSubagents }}
 					<AdminSubagents bind:dirty />
 				{/await}
+			{:else if selectedTab === 'admin:users'}
+				{#await import('$lib/components/admin/Users/UserList.svelte') then { default: AdminUsers }}
+					<div class="flex h-full flex-col">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+							<AdminUsers />
+						</div>
+					</div>
+				{/await}
+			{:else if selectedTab === 'admin:groups'}
+				{#await import('$lib/components/admin/Users/Groups.svelte') then { default: AdminGroups }}
+					<div class="flex h-full flex-col">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+							<AdminGroups openGroupId={typeof tabState?.id === 'string' ? tabState.id : ''} />
+						</div>
+					</div>
+				{/await}
+			{:else if selectedTab === 'admin:functions'}
+				{#await import('$lib/components/admin/Functions.svelte') then { default: AdminFunctions }}
+					<div class="flex h-full flex-col">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+							<AdminFunctions />
+						</div>
+					</div>
+				{/await}
 			{:else if selectedTab === 'admin:analytics'}
 				{#await import('$lib/components/admin/Analytics.svelte') then { default: AdminAnalytics }}
-					<AdminAnalytics />
+					<AdminAnalytics openView={typeof tabState?.id === 'string' ? tabState.id : ''} />
 				{/await}
 			{:else if selectedTab === 'admin:integrations'}
 				{#await import('$lib/components/admin/Settings/Integrations.svelte') then { default: AdminIntegrations }}

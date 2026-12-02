@@ -101,7 +101,8 @@ export const getFeedbackItems = async (
 	orderBy,
 	direction,
 	page,
-	modelId: string = ''
+	modelId: string = '',
+	query: string = ''
 ) => {
 	let error = null;
 
@@ -110,6 +111,7 @@ export const getFeedbackItems = async (
 	if (direction) searchParams.append('direction', direction);
 	if (page) searchParams.append('page', page.toString());
 	if (modelId) searchParams.append('model_id', modelId);
+	if (query) searchParams.append('query', query);
 
 	const res = await fetch(
 		`${WEBUI_API_BASE_URL}/evaluations/feedbacks/list?${searchParams.toString()}`,
