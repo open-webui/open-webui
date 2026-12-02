@@ -930,8 +930,9 @@ async def run_program(
     any other result arrives as one string.
     Do the work in the program and print only the computed answer (counts, the matching items, the top
     entries), never whole tool results: only what the program prints or returns comes back to you.
-    asyncio, json, re, math, collections, itertools and datetime are already imported. No other modules,
-    files or network, so all data comes through tools. At most 1000 tool calls per program.
+    asyncio, json, re, math, collections, itertools and datetime are already imported. Modules such as ast are
+    missing, and nothing can read files or the network, not even os or open(), so all data comes through tools.
+    At most 1000 tool calls per program.
     If a program fails, fix it and run it again. For data analysis with packages, use execute_code instead.
 
     :param code: Python source. Top-level await and return are allowed.
