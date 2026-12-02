@@ -35,7 +35,7 @@
 ![GitHub top language](https://img.shields.io/github/languages/top/open-webui/open-webui)
 ![GitHub last commit](https://img.shields.io/github/last-commit/open-webui/open-webui?color=red)
 [![Discord](https://img.shields.io/badge/Discord-Open_WebUI-blue?logo=discord&logoColor=white)](https://discord.gg/5rJgQTnV4s)
-[![](https://img.shields.io/static/v1?label=Sponsor&message=Support&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/open-webui)
+[![Sponsor](https://img.shields.io/static/v1?label=Sponsor&message=Support&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/open-webui)
 
 [Open WebUI’ı keşfedin →](https://docs.openwebui.com/)
 
@@ -46,6 +46,10 @@
 Python 3.12 gerektirir.
 
 ```bash
+# uv ile hızlı çalıştırma (macOS/Linux)
+DATA_DIR=~/.open-webui uvx --python 3.12 open-webui@latest serve
+
+# Veya pip ile kurulum
 pip install open-webui
 open-webui serve
 ```
@@ -88,7 +92,7 @@ macOS, Windows ve Linux için [yerel masaüstü uygulamasını indirin](https://
 ### Ekosistem
 
 - [Open Terminal](https://github.com/open-webui/open-terminal) / [Terminals (Enterprise)](https://github.com/open-webui/terminals): Open WebUI’ı eksiksiz bir ajan çalışma ortamına dönüştüren yürütme katmanı; kullanıcıya özel çalışma alanları için kurumsal orkestrasyon sunar.
-- [Knowledge Base Sync (oikb)](https://github.com/open-webui/oikb): Klasörleri, depoları, nesne depolama kovalarını ve vikileri artımlı eşitleme ile Open WebUI bilgi tabanlarına yansıtın.
+- [Knowledge Base Sync (oikb)](https://github.com/open-webui/oikb): Klasörleri, depoları, nesne depolama alanlarını ve vikileri artımlı eşitleme ile Open WebUI bilgi tabanlarına yansıtın. - [mcpo](https://github.com): MCP-OpenAPI proxy aracı; herhangi bir MCP sunucusunu ek ara koda ihtiyaç duymadan Open WebUI ile kullanmanızı sağlar.
 - [Open WebUI Computer](https://github.com/open-webui/computer): Bilgisayarınız her tarayıcıda: dosyalar, düzenleyici, terminal, Git ve isteğe bağlı yapay zekâ ajanları kendi gerçek makinenizde çalışır.
 
 Ayrıntılar için [ekosistem belgelerine](https://docs.openwebui.com/ecosystem/) bakın.
