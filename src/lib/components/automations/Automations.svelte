@@ -440,7 +440,6 @@
 
 <AutomationModal
 	bind:show={showCreateModal}
-	automation={null}
 	{cloneFrom}
 	on:save={async (e) => {
 		await getAutomationList();

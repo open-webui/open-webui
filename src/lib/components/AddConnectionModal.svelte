@@ -19,6 +19,8 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Textarea from './common/Textarea.svelte';
 	import { normalizeTags } from '$lib/utils/tags';
+	import { compressImage } from '$lib/utils';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	export let onSubmit: Function = () => {};
 	export let onDelete: Function = () => {};
@@ -54,6 +56,28 @@
 	let loading = false;
 	let showDeleteConfirmDialog = false;
 	let showAdvanced = false;
+
+	// Default profile image for every model served from this connection.
+	let profileImageUrl = '';
+	let profileImageInput: HTMLInputElement;
+	const profileImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+	const profileImageHandler = async (event: Event) => {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !profileImageTypes.includes(file.type)) return;
+
+		const dataUrl = await new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(`${reader.result}`);
+			reader.onerror = reject;
+			reader.readAsDataURL(file);
+		});
+		// Resizing would drop GIF animation, so GIFs are kept as they are.
+		profileImageUrl =
+			file.type === 'image/gif' ? dataUrl : `${await compressImage(dataUrl, 250, 250)}`;
+	};
 
 	const inputClass =
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
@@ -243,7 +267,8 @@
 				...(provider ? { provider } : {}),
 				...(!ollama && azure ? { azure: true } : {}),
 				...(azure ? { api_version: apiVersion } : {}),
-				...(apiType ? { api_type: apiType } : {})
+				...(apiType ? { api_type: apiType } : {}),
+				...(profileImageUrl ? { profile_image_url: profileImageUrl } : {})
 			}
 		};
 
@@ -267,10 +292,12 @@
 		provider = '';
 		apiVersion = '';
 		apiType = '';
+		profileImageUrl = '';
 	};
 
 	const init = () => {
 		availableModelIds = [];
+		profileImageUrl = connection?.config?.profile_image_url ?? '';
 		forwardCookies = connection?.config?.forward_cookies ?? false;
 		if (connection) {
 			url = connection.url;
@@ -379,6 +406,40 @@
 						</div>
 
 						<div class="flex gap-2 mt-1.5">
+							<div class="relative shrink-0 self-end">
+								<input
+									bind:this={profileImageInput}
+									type="file"
+									hidden
+									accept={profileImageTypes.join(',')}
+									on:change={profileImageHandler}
+								/>
+								<Tooltip content={$i18n.t('Upload')}>
+									<button
+										class="block size-7 overflow-hidden rounded-full"
+										type="button"
+										aria-label={$i18n.t('Upload')}
+										on:click={() => profileImageInput.click()}
+									>
+										<img
+											src={profileImageUrl || `${WEBUI_BASE_URL}/static/favicon.png`}
+											alt=""
+											class="size-full object-cover"
+										/>
+									</button>
+								</Tooltip>
+								{#if profileImageUrl}
+									<button
+										class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
+										type="button"
+										aria-label={$i18n.t('Remove')}
+										on:click={() => (profileImageUrl = '')}
+									>
+										<XMark className="size-2.5" strokeWidth="2.5" />
+									</button>
+								{/if}
+							</div>
+
 							<div class="flex flex-col w-full">
 								<label
 									for="url-input"
@@ -447,6 +508,19 @@
 								</Tooltip>
 							</div>
 						</div>
+
+						{#if ollama}
+							<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+								{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
+								<a
+									class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
+									href="https://github.com/open-webui/open-webui#troubleshooting"
+									target="_blank"
+								>
+									{$i18n.t('Click here for help.')}
+								</a>
+							</div>
+						{/if}
 
 						<div class="flex gap-2 mt-2">
 							<div class="flex flex-col w-full">

@@ -990,6 +990,34 @@ async def set_model_version(
     return model_response(result)
 
 
+async def get_connection_profile_image(request: Request, model_id: str) -> str | None:
+    """Default image set on the connection a model is served from, if any."""
+    models = request.app.state.MODELS or {}
+    model = models.get(model_id)
+    # Workspace models are served through their base model's connection.
+    base_model_id = ((model or {}).get('info') or {}).get('base_model_id')
+    if base_model_id:
+        model = models.get(base_model_id, model)
+    if not model:
+        return None
+
+    if model.get('owned_by') == 'openai' and 'urlIdx' in model:
+        api_configs = await Config.get('openai.api_configs', {}) or {}
+        indices = [model['urlIdx']]
+    elif model.get('owned_by') == 'ollama':
+        api_configs = await Config.get('ollama.api_configs', {}) or {}
+        # The same Ollama model can be served by several connections; the first with an image wins.
+        indices = (model.get('ollama') or {}).get('urls', [])
+    else:
+        return None
+
+    for idx in indices:
+        url = (api_configs.get(str(idx)) or {}).get('profile_image_url')
+        if url:
+            return url
+    return None
+
+
 @router.get('/model/profile/image')
 async def get_model_profile_image(
     request: Request,
@@ -1033,6 +1061,11 @@ async def get_model_profile_image(
                 if read_access:
                     profile_image_url = router_meta.get('profile_image_url')
                 break
+
+    # Fallback: the connection's default image. The model editor stores the logo as the default,
+    # so a stored logo counts as no image of its own.
+    if read_access and (not profile_image_url or profile_image_url.endswith('/static/favicon.png')):
+        profile_image_url = await get_connection_profile_image(request, id) or profile_image_url
 
     if profile_image_url:
         if profile_image_url.startswith('http'):
