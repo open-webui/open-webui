@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from typing import Literal
 from uuid import uuid4
 
@@ -1131,15 +1132,53 @@ async def get_user_pinned_chats(
 # Get Chats
 
 CHAT_EXPORT_BATCH_SIZE = 100
+CHAT_EXPORT_MAX_GROUP_MESSAGES = 1000
+
+
+def chat_export_groups(chat_ids: list[str], message_counts: dict[str, int]) -> Iterator[list[str]]:
+    """Consecutive chat ids grouped up to CHAT_EXPORT_MAX_GROUP_MESSAGES messages; a larger chat goes alone."""
+    group = []
+    group_messages = 0
+    for chat_id in chat_ids:
+        message_count = message_counts.get(chat_id, 0)
+        if group and group_messages + message_count > CHAT_EXPORT_MAX_GROUP_MESSAGES:
+            yield group
+            group = []
+            group_messages = 0
+        group.append(chat_id)
+        group_messages += message_count
+    if group:
+        yield group
+
+
+async def chat_export_group_responses(chat_ids: list[str]) -> list[ChatResponse]:
+    """The group's chats loaded together, or one at a time when that fails, skipping chats that cannot load."""
+    try:
+        return await chat_responses(await Chats.get_chats_by_chat_ids(chat_ids))
+    except Exception as e:
+        log.warning('Exporting %s chats one at a time, loading them together failed: %s', len(chat_ids), e)
+
+    responses = []
+    for chat_id in chat_ids:
+        chat = await Chats.get_chat_by_id(chat_id)
+        if chat is None:
+            log.warning(f'Skipping chat {chat_id} in export: it could not be loaded')
+            continue
+        try:
+            responses.append(await chat_response(chat))
+        except Exception as e:
+            log.exception(f'Error serializing chat {chat.id}: {e}')
+    return responses
 
 
 async def generate_chat_export_ndjson(user_id: str):
     """
     Async generator that streams all user chats as NDJSON (one JSON object per line).
 
-    Pages through chat ids and loads one full chat at a time, so memory never
-    holds more than the largest chat. Uses short-lived DB sessions to avoid
-    holding locks for the entire duration, which is critical for SQLite.
+    Pages through chat ids and loads full chats in groups, so memory never holds
+    more than CHAT_EXPORT_MAX_GROUP_MESSAGES messages or the largest chat. Uses
+    short-lived DB sessions to avoid holding locks for the entire duration, which
+    is critical for SQLite.
     """
     skip = 0
 
@@ -1153,15 +1192,14 @@ async def generate_chat_export_ndjson(user_id: str):
         if not chat_list:
             break
 
-        for item in chat_list:
-            chat = await Chats.get_chat_by_id(item.id)
-            if chat is None:
-                log.warning(f'Skipping chat {item.id} in export: it could not be loaded')
-                continue
-            try:
-                yield (await chat_response(chat)).model_dump_json() + '\n'
-            except Exception as e:
-                log.exception(f'Error serializing chat {chat.id}: {e}')
+        chat_ids = [item.id for item in chat_list]
+        message_counts = await ChatMessages.get_message_counts_by_chat_ids(chat_ids)
+        for group in chat_export_groups(chat_ids, message_counts):
+            for chat in await chat_export_group_responses(group):
+                try:
+                    yield chat.model_dump_json() + '\n'
+                except Exception as e:
+                    log.exception(f'Error serializing chat {chat.id}: {e}')
 
         if len(chat_list) < CHAT_EXPORT_BATCH_SIZE:
             break
