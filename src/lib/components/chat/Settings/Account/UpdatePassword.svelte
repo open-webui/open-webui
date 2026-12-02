@@ -119,7 +119,7 @@
 						type="password"
 						bind:value={newPasswordConfirm}
 						placeholder={$i18n.t('Confirm your new password')}
-						autocomplete="off"
+						autocomplete="new-password"
 						required
 					/>
 				</div>
