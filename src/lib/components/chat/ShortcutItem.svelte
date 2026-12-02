@@ -111,7 +111,7 @@
 {:else}
 	<div
 		class={compact
-			? 'min-w-0 flex-1 text-[0.71875rem] leading-tight text-base-700 dark:text-base-300'
+			? 'min-w-0 flex-1 text-xs text-base-800 dark:text-base-200'
 			: 'flex min-h-8 w-full items-center gap-3 px-1 py-1.5'}
 	>
 		<div
