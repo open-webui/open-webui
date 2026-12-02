@@ -1065,6 +1065,10 @@ html.high-contrast.dark
 		color: var(--color-base-300);
 	}
 
+	html:where(.high-contrast) input[type='range'].dark\:bg-base-700 {
+		background-color: var(--color-base-600);
+	}
+
 	/* Hover states that land lighter than the new resting colour. */
 	html:where(.high-contrast):not(:where(.dark))
 		:is(
