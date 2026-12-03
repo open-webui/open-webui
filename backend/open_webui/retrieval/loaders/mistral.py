@@ -2,6 +2,7 @@ import base64
 import logging
 import os
 import sys
+import tempfile
 import time
 from typing import Any, Dict, List, Optional
 
@@ -48,6 +49,7 @@ class MistralLoader:
             enable_debug_logging: Enable detailed debug logs.
             use_base64: Send the document as a data URL instead of uploading it first.
             params: Extra fields merged into the OCR request, overriding the defaults (e.g. model).
+                The local-only max_pages_per_request option splits PDFs before upload.
             user: The requesting user, forwarded to Mistral via user-info headers
                 when ENABLE_FORWARD_USER_INFO_HEADERS is enabled.
         """
@@ -62,7 +64,15 @@ class MistralLoader:
         self.max_retries = max_retries
         self.debug = enable_debug_logging
         self.use_base64 = use_base64
-        self.params = params or {}
+        self.params = dict(params or {})
+        max_pages_per_request = self.params.pop('max_pages_per_request', 0)
+        self.max_pages_per_request = (
+            max_pages_per_request
+            if isinstance(max_pages_per_request, int)
+            and not isinstance(max_pages_per_request, bool)
+            and max_pages_per_request > 0
+            else 0
+        )
         self.user = user
 
         # Use separate timeouts for different operations.
@@ -358,6 +368,63 @@ class MistralLoader:
 
         return documents
 
+    def _load_pdf_chunks(self) -> Optional[List[Document]]:
+        """Split oversized PDFs into page-limited files before sending them to OCR."""
+        if not self.max_pages_per_request:
+            return None
+
+        from pypdf import PdfReader, PdfWriter
+
+        with open(self.file_path, 'rb') as pdf_file, tempfile.TemporaryDirectory() as temp_dir:
+            reader = PdfReader(pdf_file)
+            total_pages = len(reader.pages)
+            if total_pages <= self.max_pages_per_request:
+                return None
+
+            documents = []
+            for start_page in range(0, total_pages, self.max_pages_per_request):
+                end_page = min(start_page + self.max_pages_per_request, total_pages)
+                chunk_path = os.path.join(temp_dir, f'pages-{start_page + 1}-{end_page}.pdf')
+
+                writer = PdfWriter()
+                for page_index in range(start_page, end_page):
+                    writer.add_page(reader.pages[page_index])
+                with open(chunk_path, 'wb') as chunk_file:
+                    writer.write(chunk_file)
+
+                chunk_loader = MistralLoader(
+                    base_url=self.base_url,
+                    api_key=self.api_key,
+                    file_path=chunk_path,
+                    timeout=self.ocr_timeout,
+                    max_retries=self.max_retries,
+                    enable_debug_logging=self.debug,
+                    use_base64=self.use_base64,
+                    params=self.params,
+                    user=self.user,
+                )
+                chunk_documents = chunk_loader.load()
+                for document in chunk_documents:
+                    page = document.metadata.get('page')
+                    if page is not None:
+                        document.metadata['page'] = page + start_page
+                        document.metadata['page_label'] = page + start_page + 1
+                        document.metadata['total_pages'] = total_pages
+                    document.metadata['file_name'] = self.file_name
+                    document.metadata['file_size'] = self.file_size
+
+                if any(document.metadata.get('error') for document in chunk_documents):
+                    return chunk_documents
+                documents.extend(chunk_documents)
+
+            log.info(
+                'Processed %s-page PDF in %s Mistral OCR requests (limit: %s pages per request)',
+                total_pages,
+                (total_pages + self.max_pages_per_request - 1) // self.max_pages_per_request,
+                self.max_pages_per_request,
+            )
+            return documents
+
     def load(self) -> List[Document]:
         """
         Executes the full OCR workflow: upload, get URL, process OCR, delete file.
@@ -369,6 +436,16 @@ class MistralLoader:
         start_time = time.time()
 
         try:
+            chunked_documents = self._load_pdf_chunks()
+            if chunked_documents is not None:
+                total_time = time.time() - start_time
+                log.info(
+                    'Sync OCR workflow completed in %.2fs, produced %s documents',
+                    total_time,
+                    len(chunked_documents),
+                )
+                return chunked_documents
+
             if self.use_base64:
                 documents = self._process_results(self._process_ocr(self._get_file_data_url()))
                 total_time = time.time() - start_time
