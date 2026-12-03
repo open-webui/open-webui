@@ -231,7 +231,12 @@
 	}}
 />
 
-<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants accessRoles={['read']} />
+<AccessControlModal
+	bind:show={showAccessControlModal}
+	bind:accessGrants
+	allowTeams={false}
+	accessRoles={['read']}
+/>
 
 <Modal
 	ariaLabel={edit

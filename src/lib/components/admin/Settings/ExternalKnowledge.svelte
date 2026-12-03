@@ -1119,6 +1119,7 @@
 						<hr class="border-base-100/50 dark:border-base-700/10 my-2.5 w-full" />
 
 						<AccessControl
+							allowTeams={false}
 							bind:accessGrants
 							accessRoles={['read']}
 							share={true}

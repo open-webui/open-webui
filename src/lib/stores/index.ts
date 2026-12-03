@@ -7,6 +7,7 @@ import {
 import { APP_NAME } from '$lib/constants';
 import { type Writable, derived, get, writable } from 'svelte/store';
 import type { CommentTarget } from '$lib/apis/comments';
+import type { Team } from '$lib/apis/teams';
 import type { ModelConfig } from '$lib/apis';
 import type { Banner } from '$lib/types';
 import type { FolderDetails } from './folderStates';
@@ -83,6 +84,8 @@ type ChannelListItem = {
 
 export const channels = writable<ChannelListItem[]>([]);
 export const channelId = writable(null);
+
+export const teams = writable<Team[]>([]);
 
 export {
 	chats,
@@ -508,6 +511,8 @@ type Config = {
 		enable_comments?: boolean;
 		enable_notifications?: boolean;
 		enable_channels?: boolean;
+		enable_teams?: boolean;
+		enable_folders?: boolean;
 		enable_user_webhooks?: boolean;
 		enable_automations?: boolean;
 		enable_automation_webhooks?: boolean;

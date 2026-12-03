@@ -872,9 +872,11 @@ class UsersTable:
     async def delete_user_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
         from open_webui.models.chats import Chats
         from open_webui.models.groups import Groups
+        from open_webui.models.teams import Teams
 
-        # Remove User from Groups
+        # Remove User from Groups and Teams
         await Groups.remove_user_from_all_groups(id)
+        await Teams.remove_user_from_all_teams(id)
 
         # Delete User Chats
         async with get_async_db_context(db) as session:

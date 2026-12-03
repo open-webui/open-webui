@@ -1084,7 +1084,7 @@
 	</div>
 </Modal>
 
-<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants />
+<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants allowTeams={false} />
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}

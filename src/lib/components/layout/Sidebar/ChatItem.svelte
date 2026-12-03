@@ -891,7 +891,7 @@
 						</button>
 					</Tooltip>
 				</div>
-			{:else if !readonly && shiftKey && mouseOver && !chatSelection}
+			{:else if !readonly && shiftKey && mouseOver}
 				<div class=" flex items-center self-center space-x-1.5">
 					{#if $visibleControls['chat.archive']}
 						<Tooltip

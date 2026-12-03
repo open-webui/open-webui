@@ -615,6 +615,27 @@
 				</div>
 			{/if}
 		</div>
+
+		{#if $config?.features?.enable_teams}
+			<div class="flex flex-col w-full">
+				<div class="flex w-full justify-between my-1">
+					<div class=" self-center text-xs font-normal">
+						{$i18n.t('Allow Sharing With Teams')}
+					</div>
+					<Switch
+						bind:state={permissions.access_grants.allow_teams}
+						ariaLabel={$i18n.t('Allow Sharing With Teams')}
+					/>
+				</div>
+				{#if defaultPermissions?.access_grants?.allow_teams && !permissions.access_grants.allow_teams}
+					<div>
+						<div class="text-xs text-base-500">
+							{$i18n.t('This is a default user permission and will remain enabled.')}
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</div>
 
 	<hr class=" border-base-100/30 dark:border-base-850/30" />
@@ -1056,6 +1077,24 @@
 					<Switch bind:state={permissions.features.channels} ariaLabel={$i18n.t('Channels')} />
 				</div>
 				{#if defaultPermissions?.features?.channels && !permissions.features.channels}
+					<div>
+						<div class="text-xs text-base-500">
+							{$i18n.t('This is a default user permission and will remain enabled.')}
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if $config?.features?.enable_teams}
+			<div class="flex flex-col w-full">
+				<div class="flex w-full justify-between my-1">
+					<div class=" self-center text-xs font-normal">
+						{$i18n.t('Create Teams')}
+					</div>
+					<Switch bind:state={permissions.features.teams} ariaLabel={$i18n.t('Create Teams')} />
+				</div>
+				{#if defaultPermissions?.features?.teams && !permissions.features.teams}
 					<div>
 						<div class="text-xs text-base-500">
 							{$i18n.t('This is a default user permission and will remain enabled.')}

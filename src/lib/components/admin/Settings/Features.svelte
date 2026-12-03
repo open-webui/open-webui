@@ -79,6 +79,7 @@
 		ENABLE_COMMENTS: $i18n.t('settings.admin.general.comments.label'),
 		ENABLE_NOTIFICATIONS: $i18n.t('settings.admin.general.notifications.label'),
 		ENABLE_CHANNELS: $i18n.t('settings.admin.general.channels.label'),
+		ENABLE_TEAMS: $i18n.t('settings.admin.general.teams.label'),
 		ENABLE_ENCRYPTED_CHANNELS: $i18n.t('settings.admin.general.encryptedChannels.label'),
 		CHANNEL_MODEL_RESPONSE_MODE: $i18n.t('settings.admin.general.modelResponseMode.label'),
 		ENABLE_APPS: $i18n.t('settings.admin.general.apps.label'),
@@ -310,6 +311,13 @@
 						</SettingsSelect>
 					</AdminSettingRow>
 				{/if}
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.teams.label')}
+					description={$i18n.t('settings.admin.general.teams.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_TEAMS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.userStatus.label')}
 					description={$i18n.t('settings.admin.general.userStatus.description')}

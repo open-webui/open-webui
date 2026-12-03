@@ -187,6 +187,7 @@
 </script>
 
 <AccessControlModal
+	allowTeams={false}
 	bind:show={showGrants}
 	bind:accessGrants={grants}
 	accessRoles={['read']}

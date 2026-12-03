@@ -21,6 +21,7 @@
 		pinnedChats,
 		pinnedNotes,
 		channels,
+		teams,
 		socket,
 		onSocketRestored,
 		config,
@@ -109,6 +110,10 @@
 	import Folders from './Sidebar/Folders.svelte';
 	import SharedFolderItem from './Sidebar/SharedFolderItem.svelte';
 	import { getChannels, createNewChannel } from '$lib/apis/channels';
+	import { getJoinableTeams, getTeams, updateTeamById, type Team } from '$lib/apis/teams';
+	import TeamModal from '$lib/components/teams/TeamModal.svelte';
+	import AddTeamMenu from '$lib/components/teams/AddTeamMenu.svelte';
+	import TeamItem from './Sidebar/TeamItem.svelte';
 	import ChannelModal from './Sidebar/ChannelModal.svelte';
 	import ChannelItem from './Sidebar/ChannelItem.svelte';
 	import SearchModal from './SearchModal.svelte';
@@ -139,7 +144,7 @@
 	import MobileSwipePanel from '../common/MobileSwipePanel.svelte';
 
 	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
-	const SIDEBAR_SECTIONS = ['models', 'notes', 'channels', 'folders', 'chats'];
+	const SIDEBAR_SECTIONS = ['teams', 'models', 'notes', 'channels', 'folders', 'chats'];
 
 	let scrollTop = 0;
 
@@ -281,6 +286,16 @@
 	let showPinnedModels = true;
 	let showPinnedNotes = false;
 	let showChannels = false;
+	let showTeams = true;
+	let showArchivedTeams = false;
+	// Public teams the user can join, listed in the Teams section's + menu.
+	let joinableTeams: Team[] = [];
+	// Teams joined since the last load (from a team's page) drop out without another request.
+	$: browsableTeams = joinableTeams.filter((team) => !$teams.some((mine) => mine.id === team.id));
+	// Archived teams leave the tree; their sub-teams are archived first, so none are left orphaned.
+	$: activeTeams = $teams.filter((team) => !team.archived_at);
+	$: archivedTeams = $teams.filter((team) => team.archived_at);
+	let showCreateTeam = false;
 	$: channelGroups = [
 		$channels.filter((channel) => channel.type !== 'group' && channel.type !== 'dm'),
 		$channels.filter((channel) => channel.type === 'group'),
@@ -496,10 +511,12 @@
 		}
 	};
 
-	$: sectionOrder = [
-		...($settings?.sidebarSectionOrder ?? []).filter((id) => SIDEBAR_SECTIONS.includes(id)),
-		...SIDEBAR_SECTIONS.filter((id) => !($settings?.sidebarSectionOrder ?? []).includes(id))
-	];
+	// A saved order wins; a section it doesn't know yet (a new one, like Teams) takes its default place.
+	$: sectionOrder = SIDEBAR_SECTIONS.reduce(
+		(order, id, index) =>
+			order.includes(id) ? order : [...order.slice(0, index), id, ...order.slice(index)],
+		($settings?.sidebarSectionOrder ?? []).filter((id) => SIDEBAR_SECTIONS.includes(id))
+	);
 
 	$: visibleSections = sectionOrder.filter((id) => {
 		switch (id) {
@@ -516,6 +533,8 @@
 					$config?.features?.enable_channels &&
 					($user?.role === 'admin' || ($user?.permissions?.features?.channels ?? true))
 				);
+			case 'teams':
+				return canUseTeams && ($teams.length > 0 || browsableTeams.length > 0 || canCreateTeams);
 			case 'folders':
 				return (
 					$config?.features?.enable_folders &&
@@ -709,6 +728,37 @@
 		if (res) {
 			channels.set(res);
 		}
+	};
+
+	$: canUseTeams = $config?.features?.enable_teams ?? false;
+	$: canCreateTeams =
+		canUseTeams && ($user?.role === 'admin' || ($user?.permissions?.features?.teams ?? false));
+	$: if (canUseTeams) initTeams();
+
+	const initTeams = async () => {
+		if (!canUseTeams) return;
+		// The store keeps archived teams too, for the sidebar's Archived list; pickers leave them out.
+		const [active, archived, joinable] = await Promise.all([
+			getTeams(localStorage.token).catch(() => null),
+			getTeams(localStorage.token, true).catch(() => []),
+			getJoinableTeams(localStorage.token).catch(() => [])
+		]);
+		if (active) teams.set([...active, ...(archived ?? [])]);
+		joinableTeams = joinable ?? [];
+	};
+
+	const moveTeam = async (id: string, parentId: string | null) => {
+		const team = $teams.find((item) => item.id === id);
+		if (!team) return;
+		const res = await updateTeamById(localStorage.token, id, {
+			name: team.name,
+			description: team.description,
+			parent_id: parentId
+		}).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (res) await initTeams();
 	};
 
 	const initChatList = async () => {
@@ -1007,6 +1057,7 @@
 	onMount(() =>
 		onSocketRestored(() => {
 			initChannels();
+			initTeams();
 			refreshChatRows();
 		})
 	);
@@ -1291,6 +1342,15 @@
 			showChannels = true;
 			if (!openSidebarPage(`/channels/${res.id}`, res.name)) goto(`/channels/${res.id}`);
 		}
+	}}
+/>
+
+<TeamModal
+	bind:show={showCreateTeam}
+	onSaved={async (team) => {
+		await initTeams();
+		showTeams = true;
+		goto(`/teams/${team.id}`);
 	}}
 />
 
@@ -1806,6 +1866,55 @@
 												/>
 											{/each}
 										{/each}
+									</SidebarSection>
+								{:else if sectionId === 'teams'}
+									<SidebarSection
+										id="sidebar-teams"
+										bind:open={showTeams}
+										name={$i18n.t('Teams')}
+										on:drop={(e) => {
+											// A sub-team dropped on the section heading moves to the top level.
+											const { type, id } = e.detail;
+											if (type === 'team' && $teams.find((team) => team.id === id)?.parent_id) {
+												moveTeam(id, null);
+											}
+										}}
+									>
+										<!-- One +: search the teams to join, or create one. -->
+										<svelte:fragment slot="action">
+											{#if canCreateTeams || browsableTeams.length > 0}
+												<AddTeamMenu
+													teams={browsableTeams}
+													onCreate={canCreateTeams ? () => (showCreateTeam = true) : null}
+													onOpen={(team) => goto(`/teams/${team.id}`)}
+													onJoined={async () => {
+														await initTeams();
+														showTeams = true;
+													}}
+												/>
+											{/if}
+										</svelte:fragment>
+										{#each activeTeams.filter((team) => !activeTeams.some((parent) => parent.id === team.parent_id)) as team (team.id)}
+											<TeamItem {team} onMove={moveTeam} />
+										{/each}
+										{#if archivedTeams.length > 0}
+											<button
+												type="button"
+												class="flex w-full items-center gap-1 rounded-xl px-2 py-1 text-xs text-base-400 transition hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
+												aria-expanded={showArchivedTeams}
+												on:click={() => (showArchivedTeams = !showArchivedTeams)}
+											>
+												{$i18n.t('Archived')}
+												<span>{archivedTeams.length}</span>
+											</button>
+											{#if showArchivedTeams}
+												<div class="opacity-60">
+													{#each archivedTeams as team (team.id)}
+														<TeamItem {team} onMove={moveTeam} />
+													{/each}
+												</div>
+											{/if}
+										{/if}
 									</SidebarSection>
 								{:else if sectionId === 'folders'}
 									<SidebarSection

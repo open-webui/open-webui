@@ -95,6 +95,7 @@
 	import DropdownMenu from '../common/DropdownMenu.svelte';
 	import Icon from './FileNav/Icon.svelte';
 	import Emoji from '$lib/components/common/Emoji.svelte';
+	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import Annotation from '$lib/components/icons/Annotation.svelte';
 	import Map from '$lib/components/icons/Map.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
@@ -181,6 +182,12 @@
 		icon?: string | null;
 		canEdit?: boolean;
 	} | null = null;
+	/** The team whose page fills the main tab. */
+	export let mainTabTeam: {
+		id: string;
+		name: string;
+		icon?: string | null;
+	} | null = null;
 	/** Double-clicking the folder tab renames the folder inline. */
 	export let onRenameFolder: ((folderId: string, name: string) => Promise<void>) | null = null;
 	let isRenamingFolder = false;
@@ -201,7 +208,7 @@
 		if (name && name !== mainTabFolder.name) await onRenameFolder?.(mainTabFolder.id, name);
 	};
 	$: if (!mainTabFolder) isRenamingFolder = false;
-	$: mainTabTitle = mainTabFolder?.name ?? title;
+	$: mainTabTitle = mainTabFolder?.name ?? mainTabTeam?.name ?? title;
 	/** What the open tabs belong to: the folder on screen, or the chat. */
 	$: panelChatId = mainTabFolder && $user ? folderSessionId(mainTabFolder.id, $user.id) : chatId;
 	export let getEmbeddedDraft: (
@@ -2747,12 +2754,14 @@
 								if (tab.kind === 'chat') void chatViews[tab.id]?.startRename();
 								if (tab.id !== mainChatTabId) return;
 								if (mainTabFolder) void startFolderRename();
-								else onRenameMainTab?.();
+								else if (!mainTabTeam) onRenameMainTab?.();
 							}}
 						>
 							{#if (tab.id === mainChatTabId && chatStreaming) || (tab.kind === 'chat' && chatStreamingStates[tab.id])}
 								<Spinner className="size-3.5" />
 								<span class="sr-only">{$i18n.t('Generating...')}</span>
+							{:else if tab.id === mainChatTabId && mainTabTeam}
+								<TeamIcon team={{ meta: { icon: mainTabTeam.icon } }} className="size-3.5" />
 							{:else if tab.id === mainChatTabId && mainTabFolder}
 								{#if mainTabFolder.icon}
 									<Emoji shortCode={mainTabFolder.icon} className="size-3.5" />

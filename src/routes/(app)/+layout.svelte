@@ -73,9 +73,12 @@
 	// Settings (including the admin panels) mount on first open, then stay mounted.
 	let settingsRequested = false;
 	$: if ($showSettings) settingsRequested = true;
-	$: routeHasTabs = ['/(app)', '/(app)/c/[id]', '/(app)/folders/[folderId]'].includes(
-		$page.route.id ?? ''
-	);
+	$: routeHasTabs = [
+		'/(app)',
+		'/(app)/c/[id]',
+		'/(app)/folders/[folderId]',
+		'/(app)/teams/[id]'
+	].includes($page.route.id ?? '');
 	$: usePageTabs = !routeHasTabs && !!pageTabKey($page.url);
 
 	let version;

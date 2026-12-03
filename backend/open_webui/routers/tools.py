@@ -22,6 +22,7 @@ from open_webui.internal.db import get_async_session
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
+from open_webui.models.teams import Teams
 from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.models.tool_history import ToolHistories, tool_diff
 from open_webui.models.tools import (
@@ -379,6 +380,7 @@ async def get_tool_list(user=Depends(get_verified_user), db: AsyncSession = Depe
         if bypass_access_control
         else {group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)}
     )
+    user_team_ids = set() if bypass_access_control else await Teams.get_team_ids_by_member_id(user.id, db=db)
     tools = await Tools.get_tools(
         defer_content=True,
         db=db,
@@ -396,6 +398,7 @@ async def get_tool_list(user=Depends(get_verified_user), db: AsyncSession = Depe
                 and (
                     (g.principal_type == 'user' and (g.principal_id == user.id or g.principal_id == '*'))
                     or (g.principal_type == 'group' and g.principal_id in user_group_ids)
+                    or (g.principal_type == 'team' and g.principal_id in user_team_ids)
                 )
                 for g in tool.access_grants
             )

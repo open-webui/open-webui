@@ -135,6 +135,7 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_AUTOMATIONS': 'automations.enable',
     'ENABLE_AUTOMATION_WEBHOOKS': 'automations.webhooks.enable',
     'ENABLE_CHANNELS': 'channels.enable',
+    'ENABLE_TEAMS': 'teams.enable',
     'ENABLE_COMMENTS': 'comments.enable',
     'ENABLE_NOTIFICATIONS': 'notifications.enable',
     'ENABLE_ENCRYPTED_CHANNELS': 'channels.encryption.enable',
@@ -1194,6 +1195,7 @@ class AdminConfig(MfaConfigForm):
     ENABLE_AUTOMATIONS: bool
     ENABLE_AUTOMATION_WEBHOOKS: bool = True
     ENABLE_CHANNELS: bool
+    ENABLE_TEAMS: bool = False
     ENABLE_COMMENTS: bool = False
     ENABLE_NOTIFICATIONS: bool = True
     ENABLE_ENCRYPTED_CHANNELS: bool = False

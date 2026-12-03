@@ -216,6 +216,32 @@ class EventDefinitions(BaseModel):
     GROUP_MEMBER_REMOVED: EventDefinition = EventDefinition(
         name='group.member_removed', description='A user was removed from a group.', message='Group member removed'
     )
+    TEAM_CREATED: EventDefinition = EventDefinition(
+        name='team.created', description='A team was created.', message='Team created'
+    )
+    TEAM_UPDATED: EventDefinition = EventDefinition(
+        name='team.updated', description='A team was updated.', message='Team updated'
+    )
+    TEAM_DELETED: EventDefinition = EventDefinition(
+        name='team.deleted', description='A team was deleted.', message='Team deleted'
+    )
+    TEAM_ARCHIVED: EventDefinition = EventDefinition(
+        name='team.archived', description='A team was archived.', message='Team archived'
+    )
+    TEAM_RESTORED: EventDefinition = EventDefinition(
+        name='team.restored', description='An archived team was restored.', message='Team restored'
+    )
+    TEAM_MEMBER_ADDED: EventDefinition = EventDefinition(
+        name='team.member_added', description='A user was added to a team.', message='Team member added'
+    )
+    TEAM_MEMBER_REMOVED: EventDefinition = EventDefinition(
+        name='team.member_removed', description='A user was removed from a team.', message='Team member removed'
+    )
+    TEAM_MEMBER_ROLE_UPDATED: EventDefinition = EventDefinition(
+        name='team.member_role_updated',
+        description="A team member's role was changed.",
+        message='Team member role updated',
+    )
     CHAT_CREATED: EventDefinition = EventDefinition(
         name='chat.created', description='A chat was created.', message='Chat created'
     )

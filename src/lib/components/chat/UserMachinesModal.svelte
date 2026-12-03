@@ -792,6 +792,7 @@
 
 			<div class="w-full px-5 pb-4 dark:text-base-0" inert={busy} aria-busy={busy}>
 				<AccessControl
+					allowTeams={false}
 					bind:accessGrants
 					labels={{ private: $i18n.t('Restricted') }}
 					onChange={saveAccess}

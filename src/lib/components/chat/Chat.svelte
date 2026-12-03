@@ -53,6 +53,7 @@
 		machines,
 		functions,
 		selectedFolder as _selectedFolder,
+		teams,
 		folders as _folders,
 		showEmbeds as _showEmbeds,
 		selectedMachineId as _selectedMachineId,
@@ -180,6 +181,7 @@
 	import DeleteConfirmDialog from '../common/ConfirmDialog.svelte';
 	import WebSearchConfirmDialog from '../common/ConfirmDialog.svelte';
 	import Placeholder from './Placeholder.svelte';
+	import Team from '$lib/components/teams/Team.svelte';
 	import FilesOverlay from './MessageInput/FilesOverlay.svelte';
 	import NotificationToast from '../NotificationToast.svelte';
 	import Spinner from '../common/Spinner.svelte';
@@ -206,6 +208,10 @@
 	export let chatIdProp = '';
 	export let initialPage = '';
 	let mainChatHref = '/';
+	// A team's page fills the main tab, as a folder's does.
+	$: mainTeamId =
+		!embedded && $page.route.id === '/(app)/teams/[id]' ? ($page.params.id ?? null) : null;
+	$: mainTeam = $teams.find((team) => team.id === mainTeamId);
 	// Unsaved chats have no /c/ page, so they keep the new-chat address set by initNewChat.
 	$: if (isSavedChatId($chatId)) mainChatHref = `/c/${$chatId}`;
 	export let embedded = false;
@@ -2960,6 +2966,11 @@
 			if ($page.data.folder) void refreshFolder($page.data.folder.id);
 			// On a first load the input is on screen before set-up, so what was entered there stays.
 			await initNewChat({ preserveTabs, preserveInput: !preserveTabs, url: $page.url });
+		} else if (mainTeamId) {
+			selectedFolder.set(null);
+			await initNewChat({ preserveTabs });
+			mainChatHref = $page.url.pathname + $page.url.search;
+			tabs?.focusMainChat();
 		} else if (initialPage) {
 			if (!preserveTabs) await initNewChat();
 			loading = false;
@@ -6400,7 +6411,9 @@
 				aria-labelledby={fullWidthTabs ? 'chat-panel-main-chat' : undefined}
 			>
 				<!-- An empty new chat keeps its input on screen while it sets itself up. -->
-				{#if loading && (embedded || $page.url.pathname !== '/' || history.currentId)}
+				{#if mainTeamId}
+					<Team id={mainTeamId} tabbed={fullWidthTabs} />
+				{:else if loading && (embedded || $page.url.pathname !== '/' || history.currentId)}
 					{#if !fullWidthTabs && !embeddedCollapsed}
 						<div class="flex items-center justify-center h-full w-full">
 							<Spinner className="size-5" />
@@ -6918,6 +6931,13 @@
 					bind:mainChatStyle
 					bind:mainChatGroupId
 					title={$chatTitle || $i18n.t('New Chat')}
+					mainTabTeam={mainTeamId
+						? {
+								id: mainTeamId,
+								name: mainTeam?.name ?? '',
+								icon: mainTeam?.meta?.icon
+							}
+						: null}
 					mainTabFolder={!$chatId && $selectedFolder
 						? {
 								id: $selectedFolder.id,
@@ -6929,15 +6949,15 @@
 									$selectedFolder.write_access
 							}
 						: null}
-					tabTitleEditor={loading ? undefined : tabTitleEditor}
+					tabTitleEditor={loading || mainTeamId ? undefined : tabTitleEditor}
 					onRenameMainTab={startRename}
 					onRenameFolder={renameFolder}
-					tabActions={loading
+					tabActions={loading || mainTeamId
 						? undefined
 						: !$chatId && $selectedFolder
 							? folderTabActions
 							: tabActions}
-					tabBarActions={loading ? undefined : tabBarActions}
+					tabBarActions={loading || mainTeamId ? undefined : tabBarActions}
 					{machineContext}
 					bind:chatHistory={history}
 					bind:files

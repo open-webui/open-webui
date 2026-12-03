@@ -25,6 +25,7 @@ from open_webui.models.channels import (
 )
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
+from open_webui.models.teams import Teams
 from open_webui.models.messages import (
     Message,
     MessageForm,
@@ -116,18 +117,22 @@ def get_channel_permitted_group_and_user_ids(
 
     user_ids = []
     group_ids = []
+    team_ids = []
 
     for grant in channel.access_grants:
         if grant.permission != permission:
             continue
         if grant.principal_type == 'group':
             group_ids.append(grant.principal_id)
+        elif grant.principal_type == 'team':
+            team_ids.append(grant.principal_id)
         elif grant.principal_type == 'user' and grant.principal_id != '*':
             user_ids.append(grant.principal_id)
 
     return {
         'user_ids': list(dict.fromkeys(user_ids)),
         'group_ids': list(dict.fromkeys(group_ids)),
+        'team_ids': list(dict.fromkeys(team_ids)),
     }
 
 
@@ -144,6 +149,7 @@ async def get_channel_member_user_ids(
     if group_ids:
         for member_ids in (await Groups.get_group_user_ids_by_ids(group_ids, db=db, include_inherited=True)).values():
             user_ids.extend(member_ids)
+    user_ids.extend(await Teams.get_user_ids_by_team_ids(permitted_ids.get('team_ids') or [], db=db))
 
     return list(dict.fromkeys([*user_ids, channel.user_id]))
 

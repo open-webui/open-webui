@@ -2,7 +2,15 @@
 	import { getContext, onMount, setContext, tick } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
-	import { config, machines, showFileNavPath, socket, selectedFolder, user } from '$lib/stores';
+	import {
+		config,
+		machines,
+		showFileNavPath,
+		socket,
+		selectedFolder,
+		teams,
+		user
+	} from '$lib/stores';
 	import type { AppLayoutContext } from '$lib/types';
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import { machineIdOf } from '$lib/utils/machines';
@@ -85,6 +93,7 @@
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Emoji from '$lib/components/common/Emoji.svelte';
+	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import EmojiPicker from '$lib/components/common/EmojiPicker.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -94,6 +103,13 @@
 	export let readOnly = false;
 	/** Which part of the folder is showing: its files, chats, notes, automations or knowledge. */
 	export let folderSection: FolderSection = 'chats';
+
+	// The team this folder is shared with leads its breadcrumb, as a team's folders do in Linear.
+	$: folderTeam = $teams.find((team) =>
+		(folder?.access_grants ?? []).some(
+			(grant) => grant.principal_type === 'team' && grant.principal_id === team.id
+		)
+	);
 
 	// The page is saved with the folder's tabs, so it opens exactly as it was left.
 	$: folderView =
@@ -1295,7 +1311,20 @@
 			class="flex h-6.5 min-w-0 items-center gap-1 px-1 text-sm text-base-900 select-none dark:text-base-100"
 			aria-live="polite"
 		>
-			<!-- Folder first, like a breadcrumb, then the Workspace-tab style title + count. -->
+			<!-- Team (when shared with one), then the folder, like a breadcrumb, then the Workspace-tab style title + count. -->
+			{#if folderTeam}
+				<a
+					href="/teams/{folderTeam.id}"
+					class="flex min-w-0 items-center gap-1.5 rounded transition-colors hover:text-base-600 dark:hover:text-base-300"
+				>
+					<TeamIcon team={folderTeam} />
+					<span class="truncate">{folderTeam.name}</span>
+				</a>
+				<ChevronRight
+					className="mx-0.5 size-3 shrink-0 text-base-400 rtl:rotate-180 dark:text-base-500"
+					strokeWidth="2"
+				/>
+			{/if}
 			<span class="flex min-w-0 items-center gap-1.5">
 				{#if readOnly}
 					{@render folderIcon()}

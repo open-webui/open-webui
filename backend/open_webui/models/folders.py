@@ -184,7 +184,7 @@ class FolderTable:
         Returns {folder_id: highest_permission} for folders shared with or by user.
         Checks direct user grants, group grants, and public (user:*) grants.
         """
-        from open_webui.models.access_grants import AccessGrant
+        from open_webui.models.access_grants import AccessGrant, team_principal
 
         async with get_async_db_context(db) as db:
             conditions = [
@@ -196,6 +196,7 @@ class FolderTable:
                 conditions.append(
                     and_(AccessGrant.principal_type == 'group', AccessGrant.principal_id.in_(user_group_ids))
                 )
+            conditions.append(team_principal(user_id))
             result = await db.execute(
                 select(AccessGrant).filter(
                     AccessGrant.resource_type == 'folder',

@@ -256,6 +256,7 @@ class SharingPermissions(BaseModel):
 class AccessGrantsPermissions(BaseModel):
     allow_users: bool = True
     allow_groups: bool = True
+    allow_teams: bool = True
 
 
 class ChatPermissions(BaseModel):
@@ -290,6 +291,7 @@ class FeaturesPermissions(BaseModel):
     notes: bool = True
     channels: bool = True
     encrypted_channels: bool = False
+    teams: bool = False
     folders: bool = True
 
     web_search: bool = True

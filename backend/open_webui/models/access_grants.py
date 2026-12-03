@@ -5,7 +5,7 @@ from typing import Optional
 
 from open_webui.internal.db import Base, get_async_db_context
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import BigInteger, Column, Text, UniqueConstraint, and_, delete, or_, select
+from sqlalchemy import BigInteger, Column, Text, UniqueConstraint, and_, delete, false, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,7 @@ log = logging.getLogger(__name__)
 
 PRINCIPAL_TYPE_ANYONE = 'anyone'
 PRINCIPAL_TYPE_GROUP = 'group'
+PRINCIPAL_TYPE_TEAM = 'team'
 PRINCIPAL_TYPE_USER = 'user'
 WILDCARD_PRINCIPAL_ID = '*'
 
@@ -164,7 +165,12 @@ def normalize_access_grants(access_grants: Optional[list]) -> list[dict]:
         principal_id = grant.get('principal_id')
         permission = grant.get('permission')
 
-        if principal_type not in (PRINCIPAL_TYPE_USER, PRINCIPAL_TYPE_GROUP, PRINCIPAL_TYPE_ANYONE):
+        if principal_type not in (
+            PRINCIPAL_TYPE_USER,
+            PRINCIPAL_TYPE_GROUP,
+            PRINCIPAL_TYPE_TEAM,
+            PRINCIPAL_TYPE_ANYONE,
+        ):
             continue
         if permission not in ('read', 'write'):
             continue
@@ -267,6 +273,18 @@ def strip_anyone_access_grants(access_grants: Optional[list]) -> list:
         if (grant.get('principal_type') if isinstance(grant, dict) else getattr(grant, 'principal_type', None))
         != PRINCIPAL_TYPE_ANYONE
     ]
+
+
+def team_principal(user_id: Optional[str]):
+    """SQL condition matching grants to any team the user belongs to."""
+    if not user_id:
+        return false()
+    from open_webui.models.teams import JOINED, TeamMember
+
+    return and_(
+        AccessGrant.principal_type == PRINCIPAL_TYPE_TEAM,
+        AccessGrant.principal_id.in_(select(TeamMember.team_id).where(TeamMember.user_id == user_id, JOINED)),
+    )
 
 
 def grants_to_access_control(grants: list) -> Optional[dict]:
@@ -637,6 +655,7 @@ class AccessGrantsTable:
                         AccessGrant.principal_id.in_(user_group_ids),
                     )
                 )
+            conditions.append(team_principal(user_id))
 
             result = await db.execute(
                 select(AccessGrant.resource_id)
@@ -689,11 +708,13 @@ class AccessGrantsTable:
     ) -> set[str]:
         """Get user IDs with the specified permission, including public and group grants."""
         from open_webui.models.groups import Groups
+        from open_webui.models.teams import Teams
         from open_webui.models.users import Users
 
         async with get_async_db_context(db) as db:
             user_ids = set()
             group_ids = []
+            team_ids = []
             for grant in access_grants:
                 if grant.permission != permission:
                     continue
@@ -704,11 +725,14 @@ class AccessGrantsTable:
                     user_ids.add(grant.principal_id)
                 elif grant.principal_type == PRINCIPAL_TYPE_GROUP:
                     group_ids.append(grant.principal_id)
+                elif grant.principal_type == PRINCIPAL_TYPE_TEAM:
+                    team_ids.append(grant.principal_id)
 
             if group_ids:
                 group_user_ids = await Groups.get_group_user_ids_by_ids(group_ids, db=db, include_inherited=True)
                 for members in group_user_ids.values():
                     user_ids.update(members)
+            user_ids.update(await Teams.get_user_ids_by_team_ids(team_ids, db=db))
             return user_ids
 
     async def get_revoked_user_ids_by_resource(
@@ -751,6 +775,7 @@ class AccessGrantsTable:
                         AccessGrant.principal_id.in_(['*', user_id] if user_id else ['*']),
                     ),
                     and_(AccessGrant.principal_type == 'group', AccessGrant.principal_id.in_(user_group_ids or ())),
+                    team_principal(user_id),
                 ),
             )
             .correlate_except(AccessGrant)
