@@ -276,7 +276,11 @@ async def load_tool_module_by_id(tool_id, content=None):
     if engine == 'monty':
         from open_webui.utils.tool_sandbox import load_sandboxed_tool
 
-        return await load_sandboxed_tool(tool_id, content)
+        try:
+            return await load_sandboxed_tool(tool_id, content)
+        except Exception as e:
+            log.error(f'Error loading module: {tool_id}: {e}')
+            raise
     # With the sandbox on, an unknown or empty engine must not fall back to exec.
     if engine is not None:
         raise RuntimeError(f'Unknown tool sandbox engine: {engine!r}')
