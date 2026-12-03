@@ -1371,7 +1371,14 @@
 					return imageUrl;
 				};
 
-				const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+				const imageFile = isHeicImage(file)
+					? await convertHeicToJpeg(file).catch(() => null)
+					: file;
+				if (!imageFile) {
+					toast.error($i18n.t('Failed to read file'));
+					return;
+				}
+
 				let reader = new FileReader();
 
 				reader.onload = async (event) => {
