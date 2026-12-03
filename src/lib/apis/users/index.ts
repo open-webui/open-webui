@@ -148,6 +148,8 @@ export const getUsers = async (
 	query?: string,
 	orderBy?: string,
 	direction?: string,
+	role?: string,
+	groupId?: string,
 	page = 1,
 	signal?: AbortSignal
 ) => {
@@ -157,6 +159,14 @@ export const getUsers = async (
 	const searchParams = new URLSearchParams();
 
 	searchParams.set('page', `${page}`);
+
+	if (role) {
+		searchParams.set('role', role);
+	}
+
+	if (groupId) {
+		searchParams.set('group_id', groupId);
+	}
 
 	if (query) {
 		searchParams.set('query', query);

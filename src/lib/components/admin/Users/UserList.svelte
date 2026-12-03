@@ -2,7 +2,7 @@
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { adminUserCount, config, user } from '$lib/stores';
-	import { getContext, onDestroy } from 'svelte';
+	import { getContext, onDestroy, onMount } from 'svelte';
 
 	import dayjs from 'dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 
 	import { getUsers, deleteUserById } from '$lib/apis/users';
+	import { getGroups } from '$lib/apis/groups';
 
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import ChatBubbles from '$lib/components/icons/ChatBubbles.svelte';
@@ -27,7 +28,8 @@
 
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
-	import Search from '$lib/components/icons/Search.svelte';
+	import FileNavIcon from '$lib/components/chat/FileNav/Icon.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
@@ -51,6 +53,10 @@
 	let searchController: AbortController;
 	let orderBy = 'created_at'; // default sort key
 	let direction = 'asc'; // default sort order
+
+	let roleFilter = '';
+	let groupFilter = '';
+	let groups: { id: string; name: string }[] = [];
 
 	let selectedUser = null;
 
@@ -92,14 +98,14 @@
 
 	const roleClass = (role) => {
 		// Measured from the reference role pill: an indigo label (lighter in dark mode) over an 18%
-		// wash of indigo. Other roles take the same wash in grey.
+		// wash of indigo. Users get the same treatment in green; pending stays quiet.
 		if (role === 'admin') {
 			return 'text-[#5e6ad2] bg-[#5e6ad2]/[0.18] dark:text-[#919eff]';
 		}
 		if (role === 'user') {
-			return 'text-base-700 bg-base-500/[0.18] dark:text-base-200';
+			return 'text-emerald-600 bg-emerald-500/[0.18] dark:text-emerald-400';
 		}
-		return 'text-base-500 bg-base-500/[0.18] dark:text-base-400';
+		return 'text-base-400 bg-base-500/5 dark:text-base-600';
 	};
 
 	const getUserList = async () => {
@@ -107,12 +113,19 @@
 		searchController = new AbortController();
 		const { signal } = searchController;
 		try {
-			const res = await getUsers(localStorage.token, query, orderBy, direction, page, signal).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			const res = await getUsers(
+				localStorage.token,
+				query,
+				orderBy,
+				direction,
+				roleFilter,
+				groupFilter,
+				page,
+				signal
+			).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 
 			if (res && !signal.aborted) {
 				users = res.users;
@@ -136,9 +149,22 @@
 		}, 300);
 	};
 
+	// Filters restart from the first page; changing the page fetches on its own.
+	const applyFilters = () => {
+		if (page !== 1) {
+			page = 1;
+		} else {
+			getUserList();
+		}
+	};
+
 	$: if (page !== null && orderBy !== null && direction !== null) {
 		getUserList();
 	}
+
+	onMount(async () => {
+		groups = (await getGroups(localStorage.token).catch(() => null)) ?? [];
+	});
 
 	onDestroy(() => {
 		searchController?.abort();
@@ -191,48 +217,93 @@
 		<Spinner className="size-5" />
 	</div>
 {:else}
-	<div class="sticky top-0 z-10 bg-base-0 dark:bg-base-900">
-		<div class="flex h-8 flex-1 items-center w-full gap-2">
-			<div class="flex min-w-0 flex-1 items-center">
-				<div class="self-center ml-1 mr-3">
-					<Search className="size-3.5" />
-				</div>
+	<div class="sticky top-0 z-10 pb-1 bg-base-0 dark:bg-base-900">
+		<div class="flex h-8 items-center gap-1">
+			<label
+				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+			>
+				<FileNavIcon name="search" size={14} class="shrink-0" />
 				<input
-					class="w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
+					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 					bind:this={searchInput}
 					bind:value={query}
 					on:input={handleSearchInput}
 					aria-label={$i18n.t('Search')}
 					placeholder={$i18n.t('Search')}
 				/>
-
 				{#if query}
-					<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
-						<button
-							class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
-							aria-label={$i18n.t('Clear search')}
-							on:click={() => {
-								query = '';
-								handleSearchInput();
-							}}
-						>
-							<XMark className="size-3" strokeWidth="2" />
-						</button>
-					</div>
+					<button
+						type="button"
+						class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+						aria-label={$i18n.t('Clear search')}
+						on:click={() => {
+							query = '';
+							handleSearchInput();
+						}}
+					>
+						<XMark className="size-3" strokeWidth="2" />
+					</button>
 				{/if}
-			</div>
+			</label>
 
-			<button
-				type="button"
-				class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
-				aria-label={$i18n.t('Add User')}
-				title={$i18n.t('Add User')}
-				on:click={() => {
-					showAddUserModal = !showAddUserModal;
-				}}
-			>
-				<Plus className="size-3.5" strokeWidth="2" />
-			</button>
+			<div class="flex shrink-0 items-center gap-1">
+				<FilterMenu
+					sections={[
+						{
+							label: $i18n.t('Role'),
+							value: roleFilter,
+							items: [
+								{ value: 'admin', label: $i18n.t('Admin') },
+								{ value: 'user', label: $i18n.t('User') },
+								{ value: 'pending', label: $i18n.t('Pending') }
+							],
+							onChange: (value: string) => {
+								roleFilter = value;
+								applyFilters();
+							}
+						},
+						...(groups.length > 0
+							? [
+									{
+										label: $i18n.t('Group'),
+										value: groupFilter,
+										items: groups.map((group) => ({ value: group.id, label: group.name })),
+										onChange: (value: string) => {
+											groupFilter = value;
+											applyFilters();
+										}
+									}
+								]
+							: []),
+						{
+							label: $i18n.t('Sort'),
+							value: orderBy === 'created_at' ? '' : orderBy,
+							items: [
+								{ value: 'name', label: $i18n.t('Name') },
+								{ value: 'email', label: $i18n.t('Email') },
+								{ value: 'role', label: $i18n.t('Role') },
+								{ value: 'last_active_at', label: $i18n.t('Last Active') }
+							],
+							onChange: (value: string) => {
+								orderBy = value || 'created_at';
+								direction = value === 'last_active_at' ? 'desc' : 'asc';
+								page = 1;
+							}
+						}
+					]}
+				/>
+				<button
+					type="button"
+					class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+					aria-label={$i18n.t('Add User')}
+					title={$i18n.t('Add User')}
+					on:click={() => {
+						showAddUserModal = !showAddUserModal;
+					}}
+				>
+					<Plus className="size-3.5" strokeWidth="2" />
+				</button>
+			</div>
 		</div>
 	</div>
 
@@ -417,7 +488,7 @@
 						</td>
 						<td class="px-3 py-1 min-w-[5rem] w-20">
 							<button
-								class="-ml-1.5 inline-flex items-center rounded-xs px-1.5 py-px text-xs font-normal leading-4 capitalize transition {roleClass(
+								class="-ml-1.25 inline-flex items-center rounded-xs px-1.25 py-px text-xs font-normal leading-4 capitalize transition {roleClass(
 									user.role
 								)}"
 								on:click={() => {

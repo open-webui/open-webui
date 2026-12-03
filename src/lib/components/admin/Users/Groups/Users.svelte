@@ -126,7 +126,7 @@
 
 	const getUserList = async () => {
 		try {
-			const res = await getUsers(localStorage.token, query, orderBy, direction, page).catch(
+			const res = await getUsers(localStorage.token, query, orderBy, direction, '', '', page).catch(
 				(error) => {
 					toast.error(`${error}`);
 					return null;
