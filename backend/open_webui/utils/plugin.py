@@ -463,9 +463,12 @@ async def get_tool_module_from_cache(request, tool_id, load_from_db=True):
 
     try:
         tool_module, frontmatter, source_module = await load_tool_module_by_id(tool_id, content)
-    except Exception:
+    except Exception as e:
         await Tools.update_tool_by_id(tool_id, {'is_active': False})
-        raise
+        if isinstance(e, HTTPException):
+            raise
+        # The error can carry anything the tool's code put in it, so only the log gets it.
+        raise HTTPException(400, f'Tool failed to load: {tool_id}') from e
 
     set_tool_module_in_cache(request, tool_id, content, tool_module, source_module)
 
@@ -508,9 +511,12 @@ async def get_function_module_from_cache(
         function_module, function_type, frontmatter, source_module = await load_function_module_by_id(
             function_id, content
         )
-    except Exception:
+    except Exception as e:
         await Functions.update_function_by_id(function_id, {'is_active': False})
-        raise
+        if isinstance(e, HTTPException):
+            raise
+        # The error can carry anything the function's code put in it, so only the log gets it.
+        raise HTTPException(400, f'Function failed to load: {function_id}') from e
 
     set_function_module_in_cache(request, function_id, content, function_module, source_module)
 
