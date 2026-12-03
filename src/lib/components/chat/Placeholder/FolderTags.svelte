@@ -49,9 +49,9 @@
 		<button
 			type="button"
 			class="flex min-w-0 items-center gap-1 rounded-full"
-			aria-label={$i18n.t('Edit tags for {{title}}', { title: chat.title })}
 			title={assigned.length ? undefined : $i18n.t('Add tags')}
 		>
+			<span class="sr-only">{$i18n.t('Edit tags for {{title}}', { title: chat.title })}</span>
 			{@render pills()}
 			{#if !assigned.length}
 				<span
