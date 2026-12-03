@@ -21,6 +21,9 @@
 	import Eye from '$lib/components/icons/Eye.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 
 	import EditUserModal from '$lib/components/admin/Users/UserList/EditUserModal.svelte';
 	import UserChatsModal from '$lib/components/admin/Users/UserList/UserChatsModal.svelte';
@@ -523,64 +526,75 @@
 
 						<td class="px-3 py-1 text-right">
 							<div class="flex justify-end w-full">
-								{#if $config.features.enable_admin_chat_access && user.role !== 'admin'}
-									<Tooltip content={$i18n.t('Chats')}>
-										<button
-											class="self-center w-fit p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg"
-											aria-label={$i18n.t('Chats')}
-											on:click={async () => {
-												showUserChatsModal = !showUserChatsModal;
-												selectedUser = user;
-											}}
-										>
-											<ChatBubbles className="size-3.5" />
-										</button>
-									</Tooltip>
-								{/if}
-
-								{#if user.role !== 'admin'}
-									<Tooltip content={$i18n.t('Preview Access')}>
-										<button
-											class="self-center w-fit p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg"
-											aria-label={$i18n.t('Preview Access')}
-											on:click={() => {
-												selectedUser = user;
-												showUserPreviewModal = true;
-											}}
-										>
-											<Eye className="size-3.5" />
-										</button>
-									</Tooltip>
-								{/if}
-
-								<Tooltip content={$i18n.t('Edit User')}>
+								<Dropdown closeOnSelect align="end">
 									<button
-										class="self-center w-fit p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg"
-										aria-label={$i18n.t('Edit User')}
-										on:click={async () => {
-											showEditUserModal = !showEditUserModal;
-											selectedUser = user;
-										}}
+										class="flex rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+										type="button"
+										data-focus-row={user.id}
+										aria-label={$i18n.t('More')}
+										title={$i18n.t('More')}
 									>
-										<EditPencil className="size-3.5" />
+										<EllipsisHorizontal className="size-3.5" />
 									</button>
-								</Tooltip>
 
-								{#if user.role !== 'admin'}
-									<Tooltip content={$i18n.t('Delete User')}>
-										<button
-											class="self-center w-fit p-1.5 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-lg"
-											data-focus-row={user.id}
-											aria-label={$i18n.t('Delete User')}
-											on:click={async () => {
-												showDeleteConfirmDialog = true;
-												selectedUser = user;
-											}}
-										>
-											<Trash className="size-3.5" />
-										</button>
-									</Tooltip>
-								{/if}
+									<div slot="content">
+										<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+											{#if $config.features.enable_admin_chat_access && user.role !== 'admin'}
+												<button
+													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+													type="button"
+													on:click={() => {
+														selectedUser = user;
+														showUserChatsModal = true;
+													}}
+												>
+													<ChatBubbles className="size-3.5" />
+													{$i18n.t('Chats')}
+												</button>
+											{/if}
+
+											{#if user.role !== 'admin'}
+												<button
+													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+													type="button"
+													on:click={() => {
+														selectedUser = user;
+														showUserPreviewModal = true;
+													}}
+												>
+													<Eye className="size-3.5" />
+													{$i18n.t('Preview Access')}
+												</button>
+											{/if}
+
+											<button
+												class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+												type="button"
+												on:click={() => {
+													selectedUser = user;
+													showEditUserModal = true;
+												}}
+											>
+												<EditPencil className="size-3.5" />
+												{$i18n.t('Edit User')}
+											</button>
+
+											{#if user.role !== 'admin'}
+												<button
+													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+													type="button"
+													on:click={() => {
+														selectedUser = user;
+														showDeleteConfirmDialog = true;
+													}}
+												>
+													<Trash className="size-3.5" />
+													{$i18n.t('Delete User')}
+												</button>
+											{/if}
+										</DropdownMenu>
+									</div>
+								</Dropdown>
 							</div>
 						</td>
 					</tr>
