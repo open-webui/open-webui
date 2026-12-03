@@ -112,13 +112,14 @@
 					})
 				: []
 		);
-		await chatId.set(shareId);
 		chat = await getChatByShareId(token, shareId).catch(() => null);
 
 		if (chat?.write_access && chat.id !== shareId) {
 			await goto(`/c/${chat.id}${$page.url.search}`, { replaceState: true });
 			return true;
 		}
+
+		await chatId.set(shareId);
 
 		if (chat) {
 			user = token
