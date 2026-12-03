@@ -417,17 +417,17 @@
 
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<AdminSettingSection title={$i18n.t('Voice calls')} first>
-			<AdminSettingRow label={$i18n.t('Call mode')}>
-				<SettingsSelect bind:value={realtime.ENABLED} ariaLabel={$i18n.t('Call mode')}>
+			<AdminSettingRow label={$i18n.t('Call mode')} let:labelId>
+				<SettingsSelect id={`${labelId}-control`} bind:value={realtime.ENABLED}>
 					<option value={false}>{$i18n.t('Standard')}</option>
 					<option value={true}>{$i18n.t('Realtime')}</option>
 				</SettingsSelect>
 			</AdminSettingRow>
 			{#if realtime.ENABLED}
-				<AdminSettingRow label={$i18n.t('Provider')}>
+				<AdminSettingRow label={$i18n.t('Provider')} let:labelId>
 					<SettingsSelect
+						id={`${labelId}-control`}
 						bind:value={realtime.PROVIDER}
-						ariaLabel={$i18n.t('Provider')}
 						on:change={() => (realtime.AUTH_TYPE = 'api_key')}
 					>
 						<option value="openai">{$i18n.t('settings.audio.realtime.openai')}</option>
@@ -440,8 +440,9 @@
 						description={realtime.AUTH_TYPE === 'microsoft_entra_id'
 							? $i18n.t('settings.audio.realtime.entraHelp')
 							: ''}
+						let:labelId
 					>
-						<SettingsSelect bind:value={realtime.AUTH_TYPE} ariaLabel={$i18n.t('Authentication')}>
+						<SettingsSelect id={`${labelId}-control`} bind:value={realtime.AUTH_TYPE}>
 							<option value="api_key">{$i18n.t('API Key')}</option>
 							<option value="microsoft_entra_id">{$i18n.t('settings.audio.realtime.entra')}</option>
 						</SettingsSelect>
@@ -1111,11 +1112,9 @@
 			<AdminSettingRow
 				label={$i18n.t('settings.admin.audio.responseSplitting.label')}
 				description={$i18n.t('settings.admin.audio.responseSplitting.description')}
+				let:labelId
 			>
-				<SettingsSelect
-					ariaLabel={$i18n.t('Select how to split message text for TTS requests')}
-					bind:value={TTS_SPLIT_ON}
-				>
+				<SettingsSelect id={`${labelId}-control`} bind:value={TTS_SPLIT_ON}>
 					{#each [{ value: TTS_RESPONSE_SPLIT.PUNCTUATION, label: $i18n.t('Punctuation') }, { value: TTS_RESPONSE_SPLIT.PARAGRAPHS, label: $i18n.t('Paragraphs') }, { value: TTS_RESPONSE_SPLIT.NONE, label: $i18n.t('None') }] as split}
 						<option value={split.value}>{split.label}</option>
 					{/each}

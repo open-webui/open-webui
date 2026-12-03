@@ -409,8 +409,9 @@
 						<UserSettingRow
 							label={$i18n.t('Server')}
 							description={$i18n.t('Choose the server that runs this machine.')}
+							let:labelId
 						>
-							<SettingsSelect bind:value={connectionId} ariaLabel={$i18n.t('Server')}>
+							<SettingsSelect id={`${labelId}-control`} bind:value={connectionId}>
 								{#each connections as connection}
 									<option value={connection.id}>{connection.name}</option>
 								{/each}
