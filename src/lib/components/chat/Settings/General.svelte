@@ -64,10 +64,11 @@
 			<UserSettingRow
 				label={$i18n.t('settings.personal.general.theme.label')}
 				description={$i18n.t('settings.personal.general.theme.description')}
+				let:labelId
 			>
 				<SettingsSelect
+					id={`${labelId}-control`}
 					bind:value={selectedTheme}
-					ariaLabel={$i18n.t('settings.personal.general.theme.label')}
 					placeholder={$i18n.t('Select a theme')}
 					on:change={() => setTheme(selectedTheme)}
 				>
@@ -80,8 +81,9 @@
 			<UserSettingRow
 				label={$i18n.t('settings.personal.general.themeColors.label')}
 				description={$i18n.t('settings.personal.general.themeColors.description')}
+				let:labelId
 			>
-				<div class="flex items-center gap-2">
+				<div class="flex items-center gap-2" role="group" aria-labelledby={labelId}>
 					{#if themeColors[mode]}
 						<button
 							type="button"
@@ -110,10 +112,11 @@
 			<UserSettingRow
 				label={$i18n.t('settings.personal.general.language.label')}
 				description={$i18n.t('settings.personal.general.language.description')}
+				let:labelId
 			>
 				<SettingsSelect
+					id={`${labelId}-control`}
 					bind:value={lang}
-					ariaLabel={$i18n.t('settings.personal.general.language.label')}
 					placeholder={$i18n.t('Select a language')}
 					on:change={(e) => {
 						changeLanguage(lang);

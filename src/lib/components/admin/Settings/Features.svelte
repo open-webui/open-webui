@@ -303,8 +303,8 @@
 						let:labelId
 					>
 						<SettingsSelect
+							id={`${labelId}-control`}
 							bind:value={adminConfig.CHANNEL_MODEL_RESPONSE_MODE}
-							aria-labelledby={labelId}
 						>
 							<option value="thread">{$i18n.t('Thread')}</option>
 							<option value="channel">{$i18n.t('Channel')}</option>
@@ -619,7 +619,7 @@
 						labelClassName="text-base-500 dark:text-base-400"
 						let:labelId
 					>
-						<SettingsSelect bind:value={adminConfig.TOOL_SANDBOX_ENGINE} aria-labelledby={labelId}>
+						<SettingsSelect id={`${labelId}-control`} bind:value={adminConfig.TOOL_SANDBOX_ENGINE}>
 							<option value="monty">Monty</option>
 						</SettingsSelect>
 					</AdminSettingRow>
