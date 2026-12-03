@@ -568,10 +568,8 @@
 				{:else if items === null && !visitor}
 					<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
 				{:else}
-					<!-- Overview: Linear's team home at our sizes (artifacts/research/dial-in/team-overview/brief.md). -->
-					<div
-						class="mx-auto grid w-full max-w-[54.75rem] gap-7 pt-4 md:grid-cols-[minmax(0,1fr)_13rem]"
-					>
+					<!-- Overview: Linear's team home at our sizes (artifacts/research/dial-in/team-overview/brief.md), full width like the Members tab. -->
+					<div class="grid w-full gap-7 pt-1 md:grid-cols-[minmax(0,1fr)_13rem]">
 						<div class="min-w-0">
 							<div class="flex items-center gap-3">
 								{#if canManageTeam}
@@ -635,11 +633,11 @@
 							{/if}
 
 							{#if visitor}
-								<p class="mt-7 text-[0.8125rem] text-base-500 dark:text-base-400">
+								<p class="mt-5 text-[0.8125rem] text-base-500 dark:text-base-400">
 									{$i18n.t("Join the team to see what's shared with it.")}
 								</p>
 							{:else if items}
-								<div class="mt-6 flex flex-col gap-4">
+								<div class="mt-5 flex flex-col gap-4">
 									{#if items.pinned.length || canPin}
 										<section>
 											{@render groupHeader(
@@ -715,7 +713,7 @@
 								</div>
 
 								{#if overviewEmpty && !canPin}
-									<p class="mt-7 text-[0.8125rem] text-base-500 dark:text-base-400">
+									<p class="mt-5 text-[0.8125rem] text-base-500 dark:text-base-400">
 										{$i18n.t('Items shared with the team will appear here.')}
 									</p>
 								{/if}
