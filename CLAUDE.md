@@ -4,9 +4,9 @@
 
 ## 저장소 / 브랜치
 
-- 이 저장소는 `dlsgur2845/open-webui` 포크. 배포 브랜치는 `X.Y.Z-fixN` 형식 (예: `0.13.5-fix1`)이며 업스트림 버전 + 커스텀 이식 커밋으로 구성된다.
+- 이 저장소는 `dlsgur2845/open-webui` 포크. 배포 브랜치는 `X.Y.Z-fixN` 형식 (예: `0.13.5-fix1`)이며 업스트림 버전 + 커스텀 이식 커밋으로 구성된다. **이미 서버에 올린 버전을 고칠 때는 같은 태그로 다시 만들지 말고 `fixN.M`으로 올린다** (예: `0.13.5-fix1.1`) — 같은 태그를 `docker load`하면 서버의 기존 이미지를 덮어써 구분·롤백이 어렵다. 현행 브랜치는 `0.13.5-fix1.1`.
 - **브랜치 체크아웃/생성 전에 반드시 `git fetch`로 리모트에 같은 이름의 브랜치가 있는지 먼저 확인할 것.** "checkout to X"는 대부분 이미 존재하는 리모트 브랜치로 전환하라는 의미다. (같은 이름으로 새 로컬 브랜치를 만들면 기존 커스텀 커밋이 빠진 채 작업하게 됨)
-- `package.json`의 `version`은 브랜치명과 동일하게 (예: `0.13.5-fix1`).
+- `package.json`의 `version`은 브랜치명과 동일하게 (예: `0.13.5-fix1.1`).
 - 커스텀 기능 내역·차기 버전 업그레이드 절차는 **`CUSTOMIZATIONS_0.13.5-fix1.md`**(현행 기준 문서)를 따를 것. 폐쇄망 운영 서버 적용 절차(사전 조사·전환·확인·롤백)는 **`UPGRADE_GUIDE_to_0.13.5.md`**. `CUSTOMIZATIONS_0.10.2-fix1.md`·`CUSTOMIZATIONS_0.6.43-fix2.1.md`·`MIGRATION_RUNBOOK_to_0.10.2.md`는 역사적 기록(대체됨).
 - **alembic: 이미 배포된 커스텀 리비전의 `down_revision`을 바꾸지 말 것.** 운영 DB가 그 리비전으로 stamp돼 있어, 부모를 새 업스트림 head로 옮기면 신규 업스트림 마이그레이션이 전부 건너뛰어진다. 업스트림 버전을 올릴 때는 `(기존 커스텀 head, 새 업스트림 head)`를 부모로 하는 **merge 리비전을 추가**한다. (`CUSTOMIZATIONS_0.13.5-fix1.md` §1.4)
 - **업스트림 라이선스 표시를 건드리지 말 것.** 0.13.x부터 `LICENSE covers this Open WebUI ... identifier` 주석이 붙은 문자열·UI(예: `'Open WebUI: Server Connection Error'`)는 번역·치환·삭제하지 않는다.
@@ -40,7 +40,7 @@
   WHERE key IN ('ui.enable_webpage_attachment', 'ui.enable_user_personal_info');
   ```
   `Config.get_many()`는 캐시 없이 매 요청 DB를 조회하므로 재기동 없이 즉시 반영된다.
-- 반대로 **`HR_SYNC_*`, `PASSWORD_RESET_*`, `SMTP_*`는 env 전용**이다(DB `config`를 거치지 않는다). 메일 서버 주소 같은 사내 값을 배포 compose에만 두기 위한 선택이며, compose를 고치고 재기동하면 바로 반영된다.
+- 반대로 **`HR_SYNC_*`, `PASSWORD_RESET_*`, `MAIL_API_*`, `SMTP_*`는 env 전용**이다(DB `config`를 거치지 않는다). 메일 서버 주소 같은 사내 값을 배포 compose에만 두기 위한 선택이며, compose를 고치고 재기동하면 바로 반영된다.
 - 커스텀 기능 토글 3종(`ui.enable_image_capture` / `ui.enable_webpage_attachment` / `ui.enable_user_personal_info`)은 **쓰기 API가 없다** (`routers/` 전체에 쓰기 경로 0건, `main.py`의 읽기 전용 노출뿐). 관리자 UI로 되돌아갈 일이 없으므로 위 UPDATE는 사실상 영구 설정이다.
 
 ## 서버 환경 (배포 대상)

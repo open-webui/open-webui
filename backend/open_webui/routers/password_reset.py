@@ -27,13 +27,14 @@
 시간 판정은 전부 서버에서 한다. 화면은 응답의 expires_in / resend_after 를 안내용으로만 쓴다.
 
 Environment:
-    PASSWORD_RESET_ENABLED          – 기능 사용 여부 (기본 false). SMTP 설정이 없으면 켜도 꺼진 것으로 본다
+    PASSWORD_RESET_ENABLED          – 기능 사용 여부 (기본 false). 메일 발송 설정이 없으면 켜도 꺼진 것으로 본다
     PASSWORD_RESET_CODE_TTL         – 인증코드 유효 시간 초 (기본 600)
     PASSWORD_RESET_MAX_ATTEMPTS     – 코드 하나당 허용하는 입력 실패 횟수 (기본 5). 넘으면 코드 폐기
     PASSWORD_RESET_RESEND_INTERVAL  – 같은 계정에 코드를 다시 보내기까지의 최소 간격 초 (기본 60)
     PASSWORD_RESET_REQUEST_LIMIT    – 이메일 주소 하나당 15분 동안 받을 수 있는 요청 수 (기본 3)
     PASSWORD_RESET_ALLOW_ADMIN      – 관리자 계정도 재설정 허용 (기본 true)
-    메일 서버 설정(SMTP_*)은 utils/mailer.py 참조.
+    메일 발송 설정(MAIL_API_* 또는 SMTP_*)은 utils/mailer.py 참조. 메일 API 방식은 받는 사람을
+    사원번호로 지정하므로, 인사 스냅샷에서 사원번호를 찾을 수 없는 계정에는 메일이 가지 않는다.
 """
 
 import asyncio
@@ -94,7 +95,7 @@ confirm_limiter = RateLimiter(limit=10, window=LIMIT_WINDOW)
 ip_limiter = RateLimiter(limit=100, window=LIMIT_WINDOW)
 
 if PASSWORD_RESET_ENABLED and not mailer.is_configured():
-    log.warning('PASSWORD_RESET_ENABLED=true 이지만 SMTP_HOST / SMTP_FROM 이 없어 비밀번호 재설정을 끈다')
+    log.warning('PASSWORD_RESET_ENABLED=true 이지만 메일 발송 설정(MAIL_API_URL, 또는 SMTP_HOST 와 발신 주소)이 없어 비밀번호 재설정을 끈다')
 
 
 def is_enabled() -> bool:
@@ -220,16 +221,23 @@ async def _find_eligible_account(email: str, db: AsyncSession):
 async def _send_code_mail(user_id: str, email: str, code: str) -> None:
     minutes = max(1, round(PASSWORD_RESET_CODE_TTL / 60))
     subject = f'[{WEBUI_NAME}] 비밀번호 재설정 인증코드'
-    text = (
-        f'비밀번호 재설정 인증코드: {code}\n\n'
-        f'이 코드는 {minutes}분 동안 유효합니다. 비밀번호 재설정 화면에 입력해 주세요.\n\n'
-        '본인이 요청하지 않았다면 이 메일을 무시하셔도 됩니다. 코드를 입력하기 전에는 비밀번호가 바뀌지 않습니다.\n'
+    usage = f'이 코드는 {minutes}분 동안 유효합니다. 비밀번호 재설정 화면에 입력해 주세요.'
+    notice = '본인이 요청하지 않았다면 이 메일을 무시하셔도 됩니다. 코드를 입력하기 전에는 비밀번호가 바뀌지 않습니다.'
+    text = f'비밀번호 재설정 인증코드: {code}\n\n{usage}\n\n{notice}\n'
+    # 메일 API 는 HTML 본문을 받는다. 메일 프로그램마다 지원 범위가 달라 인라인 스타일만 쓴다
+    html = (
+        '<div style="font-family:\'Malgun Gothic\',\'Apple SD Gothic Neo\',sans-serif;font-size:14px;line-height:1.7;color:#222">'
+        '<p style="margin:0 0 8px">비밀번호 재설정 인증코드입니다.</p>'
+        f'<p style="margin:0 0 16px;font-size:26px;font-weight:bold;letter-spacing:6px">{code}</p>'
+        f'<p style="margin:0 0 8px">{usage}</p>'
+        f'<p style="margin:0;color:#777">{notice}</p>'
+        '</div>'
     )
     try:
-        await mailer.send_mail(email, subject, text)
-        log.info('Password reset mail sent: user=%s', user_id)
+        await mailer.send_mail(email, subject, text, html=html, redact=[code])
+        log.info('Password reset mail sent: user=%s via=%s', user_id, mailer.transport())
     except Exception as e:
-        # 코드는 로그에 남기지 않는다. 원인(접속 거부, 릴레이 거부, 인증 실패, 인증서 오류 등)을 한 줄로 남긴다
+        # 코드는 로그에 남기지 않는다. 원인(접속 거부, 릴레이 거부, 인증 실패, 인증서 오류, 사원번호 없음 등)을 한 줄로 남긴다
         log.error('Password reset mail failed: user=%s cause=%s: %s', user_id, type(e).__name__, e)
 
 

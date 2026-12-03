@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ax/open-webui:0.13.5-fix1-AppleSilicon
+    image: ax/open-webui:0.13.5-fix1.1-AppleSilicon
     container_name: open-webui
     volumes:
       - open-webui:/app/backend/data
@@ -28,17 +28,20 @@ services:
       - 'ENABLE_IMAGE_CAPTURE=true'
       - 'ENABLE_WEBPAGE_ATTACHMENT=false'
       - 'ENABLE_USER_PERSONAL_INFO=false'
-      # 비밀번호 재설정 — 메일 인증코드 (기본 비활성). 메일 서버 주소·계정은 배포 서버의 compose 에만 넣는다.
+      # 비밀번호 재설정 — 메일 인증코드 (기본 비활성). 메일 API·서버 주소는 배포 서버의 compose 에만 넣는다.
       # 설정 항목은 backend/open_webui/routers/password_reset.py, utils/mailer.py 상단 참조.
       - 'PASSWORD_RESET_ENABLED=false'
-      # - 'SMTP_HOST='                # 메일 서버 주소 (비우면 기능이 꺼진다)
+      # 메일 API 방식: 받는 사람을 사원번호로 지정한다 → 인사 동기화(HR_SYNC_*)가 만든 직원 스냅샷이 필요하다.
+      # - 'MAIL_API_URL='             # 메일 API 주소 (있으면 이 방식을 쓴다)
+      # - 'MAIL_API_FORMAT=form'      # form | json | query
+      # - 'MAIL_API_FROM='            # 보내는 사람 사원번호 (비우면 받는 사람 본인)
+      # - 'MAIL_API_SUCCESS_TEXT='    # 응답 본문에 이 문자열이 있어야 성공으로 본다 (비우면 HTTP 2xx 면 성공)
+      # SMTP 방식: 메일 API 주소가 없을 때만 쓴다.
+      # - 'SMTP_HOST='                # 메일 서버 주소
       # - 'SMTP_PORT=25'              # 비우면 SMTP_SECURITY 에 따라 25 / 587 / 465
       # - 'SMTP_SECURITY=none'        # none | starttls | ssl
-      # - 'SMTP_FROM='                # 발신 주소 (필수)
-      # - 'SMTP_FROM_NAME='           # 발신자 표시 이름
-      # - 'SMTP_USERNAME='            # 계정 인증을 쓰는 서버만 (IP 허용 방식이면 비운다)
-      # - 'SMTP_PASSWORD='
-      # - 'SMTP_TLS_CA_FILE='         # 사설 인증서를 쓰는 서버: CA 파일 경로 (또는 SMTP_TLS_VERIFY=false)
+      # - 'SMTP_FROM='                # 발신 주소 (SMTP_FROM_SELF 를 쓰지 않으면 필수)
+      # - 'SMTP_FROM_SELF=true'       # 보내는 사람 = 받는 사람 본인
       # 인사·조직 마스터 데이터 일일 동기화 (기본 비활성).
       # 이 저장소는 공개이므로 실제 API 주소·헤더 이름/값·기관 코드는 여기에 적지 않는다 —
       # 배포 서버의 compose 에만 넣을 것. 설정 항목은 backend/open_webui/utils/hr_sync.py 참조.

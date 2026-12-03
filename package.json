@@ -1,6 +1,6 @@
 {
 	"name": "open-webui",
-	"version": "0.13.5-fix1",
+	"version": "0.13.5-fix1.1",
 	"private": true,
 	"scripts": {
 		"crypto:verify": "node scripts/encryption/artifact.mjs",
