@@ -44,7 +44,7 @@ const SETTINGS_ALIASES: Record<string, string> = {
 export const settingsPath = (tab: string) =>
 	`/settings/${SETTINGS_SLUGS[tab] ?? SETTINGS_SLUGS.general}`;
 
-/** The tab an address points at, and the model, group or Analytics view it opens. */
+/** The tab an address points at, and the model, group, function or Analytics view it opens. */
 export const parseSettingsPath = (pathname: string): { tab: string; itemId?: string } | null => {
 	const match = pathname.match(/^\/settings(?:\/(.*?))?\/?$/);
 	if (!match) return null;
@@ -54,7 +54,7 @@ export const parseSettingsPath = (pathname: string): { tab: string; itemId?: str
 	// Evaluations now live in Analytics, which opens on the leaderboard from these addresses.
 	if (rest === 'admin/evaluations') return { tab: 'admin:analytics', itemId: 'leaderboard' };
 
-	const item = rest.match(/^admin\/(models|groups)\/(.+)$/);
+	const item = rest.match(/^admin\/(models|groups|functions)\/(.+)$/);
 	if (item) return { tab: `admin:${item[1]}`, itemId: decodeURIComponent(item[2]) };
 
 	const tab =

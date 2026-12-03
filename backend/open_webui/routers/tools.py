@@ -49,9 +49,9 @@ from open_webui.utils.plugin import (
     get_tool_module_from_cache,
     get_tools_cache,
     load_tool_module_by_id,
-    replace_imports,
     resolve_valves_schema_options,
     set_tool_module_in_cache,
+    upgrade_source,
 )
 from open_webui.utils.tools import connect_mcp_server, get_tool_servers
 from open_webui.utils.tools import get_tool_specs as get_local_tool_specs
@@ -584,7 +584,7 @@ async def create_new_tools(
                 resource_type='tool',
             )
 
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
             tool_module, frontmatter, source_module = await load_tool_module_by_id(
                 form_data.id, content=form_data.content
             )
@@ -721,7 +721,7 @@ async def _update_tool(request, id, form_data, user, db, version_id=None):
 
     try:
         if version_id is None:
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
         tool_module, frontmatter, source_module = await load_tool_module_by_id(id, content=form_data.content)
         form_data.meta.manifest = frontmatter
         form_data.meta.has_user_valves = hasattr(tool_module, 'UserValves')

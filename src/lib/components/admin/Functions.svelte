@@ -12,7 +12,6 @@
 	import { WEBUI_NAME, config, functions as _functions, models, settings, user } from '$lib/stores';
 	import { onMount, getContext, tick, onDestroy } from 'svelte';
 
-	import { goto } from '$app/navigation';
 	import {
 		createNewFunction,
 		deleteFunctionById,
@@ -22,7 +21,8 @@
 		getFunctions,
 		loadFunctionByUrl,
 		toggleFunctionById,
-		toggleGlobalById
+		toggleGlobalById,
+		updateFunctionById
 	} from '$lib/apis/functions';
 
 	import Tooltip from '../common/Tooltip.svelte';
@@ -43,11 +43,16 @@
 	import XMark from '../icons/XMark.svelte';
 	import ImportModal from '../ImportModal.svelte';
 	import CommunityDiscover from '../workspace/common/CommunityDiscover.svelte';
-	import { capitalizeFirstLetter } from '$lib/utils';
+	import FunctionEditor from './Functions/FunctionEditor.svelte';
+	import { capitalizeFirstLetter, compareVersion, extractFrontmatter } from '$lib/utils';
+	import { COMMUNITY_ORIGINS, WEBUI_VERSION } from '$lib/constants';
 	import Spinner from '../common/Spinner.svelte';
 	import SplitCreateButton from '../common/SplitCreateButton.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
 	import ChevronUp from '../icons/ChevronUp.svelte';
+
+	// The function an address asks for: an id, or 'create' for a new one.
+	export let openFunctionId = '';
 
 	let listElement: HTMLElement;
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -150,8 +155,75 @@
 		}
 	};
 
-	const openFunction = (func) => {
-		goto(`/admin/functions/edit?id=${encodeURIComponent(func.id)}`);
+	// The editor opens in place of the list, for a new function, a copy or an existing one.
+	let editor: { func: any; edit: boolean; clone: boolean } | null = null;
+
+	const openFunction = async (func: { id: string }) => {
+		const item = await getFunctionById(localStorage.token, func.id).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (item) editor = { func: item, edit: true, clone: false };
+	};
+
+	const refreshFunctions = async () => {
+		functions = await getFunctionList(localStorage.token).catch(() => functions);
+		_functions.set(await getFunctions(localStorage.token));
+		models.set(await getModels(localStorage.token, false, true));
+	};
+
+	const saveHandler = async (data: any) => {
+		const manifest: Record<string, string> = extractFrontmatter(data.content);
+		if (compareVersion(manifest?.required_open_webui_version ?? '0.0.0', WEBUI_VERSION)) {
+			// LICENSE covers this Open WebUI wordmark.
+			// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+			// https://docs.openwebui.com/license.
+			toast.error(
+				$i18n.t(
+					'Open WebUI version (v{{OPEN_WEBUI_VERSION}}) is lower than required version (v{{REQUIRED_VERSION}})',
+					{
+						OPEN_WEBUI_VERSION: WEBUI_VERSION,
+						REQUIRED_VERSION: manifest?.required_open_webui_version ?? '0.0.0'
+					}
+				)
+			);
+			return;
+		}
+
+		const editingId = editor?.edit ? editor.func.id : null;
+		const body = {
+			id: data.id,
+			name: data.name,
+			meta: data.meta,
+			content: data.content,
+			commit_message: data.commit_message
+		};
+		const res = await (
+			editingId
+				? updateFunctionById(localStorage.token, editingId, body)
+				: createNewFunction(localStorage.token, body)
+		).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+
+		if (res) {
+			toast.success(
+				editingId
+					? $i18n.t('Function updated successfully')
+					: $i18n.t('Function created successfully')
+			);
+			await refreshFunctions();
+			// A new function goes back to the list; an edit stays open.
+			if (!editingId) editor = null;
+		}
+		return res;
+	};
+
+	// openwebui.com opens the create address in a new window and posts the function it shares.
+	const receiveCommunityFunction = (event: MessageEvent) => {
+		if (!COMMUNITY_ORIGINS.includes(event.origin)) return;
+		editor = { func: JSON.parse(event.data), edit: false, clone: false };
 	};
 
 	const shouldIgnoreRowClick = (target: EventTarget | null) => {
@@ -194,12 +266,15 @@
 		});
 
 		if (_function) {
-			sessionStorage.function = JSON.stringify({
-				..._function,
-				id: `${_function.id}_clone`,
-				name: `${_function.name} (${$i18n.t('Clone')})`
-			});
-			goto('/admin/functions/create');
+			editor = {
+				func: {
+					..._function,
+					id: `${_function.id}_clone`,
+					name: `${_function.name} (${$i18n.t('Clone')})`
+				},
+				edit: false,
+				clone: true
+			};
 		}
 	};
 
@@ -257,7 +332,9 @@
 		{
 			id: 'functions-new',
 			label: $i18n.t('Create'),
-			href: '/admin/functions/create'
+			onClick: () => {
+				editor = { func: null, edit: false, clone: false };
+			}
 		},
 		{
 			id: 'functions-import-link',
@@ -290,6 +367,14 @@
 		await tick();
 		loaded = true;
 
+		if (openFunctionId === 'create') {
+			editor = { func: null, edit: false, clone: false };
+			window.addEventListener('message', receiveCommunityFunction);
+			window.opener?.postMessage('loaded', '*');
+		} else if (openFunctionId) {
+			openFunction({ id: openFunctionId });
+		}
+
 		const onKeyDown = (event) => {
 			if (event.key === 'Shift') {
 				shiftKey = true;
@@ -319,6 +404,7 @@
 
 	onDestroy(() => {
 		clearTimeout(searchDebounceTimer);
+		window.removeEventListener('message', receiveCommunityFunction);
 	});
 </script>
 
@@ -337,43 +423,41 @@
 		return await loadFunctionByUrl(localStorage.token, url);
 	}}
 	onImport={(func) => {
-		sessionStorage.function = JSON.stringify({
-			...func
-		});
-		goto('/admin/functions/create');
+		editor = { func, edit: false, clone: true };
 	}}
 />
 
-{#if loaded}
+{#if loaded && editor}
+	{#key editor}
+		<FunctionEditor
+			edit={editor.edit}
+			clone={editor.clone}
+			id={editor.func?.id ?? ''}
+			name={editor.func?.name ?? ''}
+			meta={editor.func?.meta ?? { description: '' }}
+			content={editor.func?.content ?? ''}
+			version_id={editor.func?.version_id ?? null}
+			onProduction={refreshFunctions}
+			onSave={saveHandler}
+			onBack={() => {
+				editor = null;
+			}}
+		/>
+	{/key}
+{:else if loaded}
 	<div class="w-full">
-		<div class="flex flex-col gap-1 px-1 mt-0.5">
-			<div class="flex justify-between items-center mb-1 w-full">
-				<input
-					id="documents-import-input"
-					bind:this={functionsImportInputElement}
-					bind:files={importFiles}
-					type="file"
-					accept=".json"
-					hidden
-					on:change={() => {
-						console.log(importFiles);
-						showConfirm = true;
-					}}
-				/>
-
-				<div class="flex justify-between items-center w-full">
-					<div class="flex items-center md:self-center text-sm font-normal px-0.5 gap-1.5 shrink-0">
-						<div>
-							{$i18n.t('Functions')}
-						</div>
-
-						<div class="text-sm font-normal text-base-500 dark:text-base-500 opacity-60">
-							{filteredItems.length}
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
+		<input
+			id="documents-import-input"
+			bind:this={functionsImportInputElement}
+			bind:files={importFiles}
+			type="file"
+			accept=".json"
+			hidden
+			on:change={() => {
+				console.log(importFiles);
+				showConfirm = true;
+			}}
+		/>
 
 		<div bind:this={listElement} class="space-y-1">
 			<div class="flex h-8 flex-1 items-center w-full gap-2">
@@ -497,10 +581,11 @@
 												</div>
 
 												<Tooltip content={func.id} className="min-w-0" placement="top-start">
-													<a
-														href={`/admin/functions/edit?id=${encodeURIComponent(func.id)}`}
-														class="focus-ring block truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
-														>{resolveLocalizedResource(func, $i18n.language)}</a
+													<button
+														type="button"
+														class="focus-ring block truncate rounded text-left text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+														on:click={() => openFunction(func)}
+														>{resolveLocalizedResource(func, $i18n.language)}</button
 													>
 												</Tooltip>
 
@@ -637,7 +722,7 @@
 											{func}
 											show={openFunctionMenuId === func.id}
 											editHandler={() => {
-												goto(`/admin/functions/edit?id=${encodeURIComponent(func.id)}`);
+												openFunction(func);
 											}}
 											shareHandler={() => {
 												shareHandler(func);

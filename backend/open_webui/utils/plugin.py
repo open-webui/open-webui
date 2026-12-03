@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import asyncio
 import inspect
 import logging
@@ -189,9 +190,12 @@ def extract_frontmatter(content):
     return frontmatter
 
 
-def replace_imports(content):
+FUNCTION_HOOKS = ('pipe', 'pipes', 'inlet', 'request', 'outlet', 'stream', 'action', 'event')
+
+
+def upgrade_source(content):
     """
-    Replace the import paths in the content.
+    Replace the import paths in the content, and write plain def tool methods and function hooks as async def.
     """
     replacements = {
         'from utils': 'from open_webui.utils',
@@ -203,7 +207,41 @@ def replace_imports(content):
     for old, new in replacements.items():
         content = content.replace(old, new)
 
-    return content
+    try:
+        tree = ast.parse(content)
+    except SyntaxError:
+        return content
+
+    lines = content.split('\n')
+    methods = []
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name in ('Tools', 'Pipe', 'Filter', 'Action', 'Event'):
+            # A method the plugin calls as self.name() would hand it a coroutine, so it stays for the load error.
+            called = {
+                n.attr
+                for n in ast.walk(node)
+                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'self'
+            }
+            methods += [
+                n
+                for n in node.body
+                if isinstance(n, ast.FunctionDef)
+                and not n.decorator_list
+                and n.name not in called
+                and (n.name in FUNCTION_HOOKS if node.name != 'Tools' else not n.name.startswith('_'))
+                and lines[n.lineno - 1][n.col_offset :].startswith('def ')
+            ]
+
+    for node in methods:
+        line = lines[node.lineno - 1]
+        lines[node.lineno - 1] = f'{line[: node.col_offset]}async {line[node.col_offset :]}'
+
+    # A generator with `yield from` or a returned value cannot be async, so it keeps plain def.
+    try:
+        compile('\n'.join(lines), '<plugin>', 'exec')
+    except SyntaxError:
+        return content
+    return '\n'.join(lines)
 
 
 def require_async_methods(methods: list[Callable]):
@@ -233,6 +271,7 @@ async def load_tool_module_by_id(tool_id, content=None):
 
         content = tool.content
 
+    content = upgrade_source(content)
     engine = await get_tool_sandbox_engine()
     if engine == 'monty':
         from open_webui.utils.tool_sandbox import load_sandboxed_tool
@@ -249,7 +288,6 @@ async def load_tool_module_by_id(tool_id, content=None):
         # offload to a thread so it doesn't block the event loop.
         await asyncio.to_thread(install_frontmatter_requirements, frontmatter.get('requirements', ''))
 
-    content = replace_imports(content)
     module_name = f'tool_{tool_id}_{uuid.uuid4().hex}'
     module = types.ModuleType(module_name)
     sys.modules[module_name] = module
@@ -301,7 +339,7 @@ async def load_function_module_by_id(function_id: str, content: str | None = Non
         # `pip install` via subprocess can block for a long time; offload it.
         await asyncio.to_thread(install_frontmatter_requirements, frontmatter.get('requirements', ''))
 
-    content = replace_imports(content)
+    content = upgrade_source(content)
     module_name = f'function_{function_id}_{uuid.uuid4().hex}'
     module = types.ModuleType(module_name)
     sys.modules[module_name] = module
@@ -332,10 +370,7 @@ async def load_function_module_by_id(function_id: str, content: str | None = Non
         else:
             raise Exception('No Function class found in the module')
 
-        hooks = [
-            getattr(function_module, name, None)
-            for name in ('pipe', 'pipes', 'inlet', 'request', 'outlet', 'stream', 'action', 'event')
-        ]
+        hooks = [getattr(function_module, name, None) for name in FUNCTION_HOOKS]
         require_async_methods([hook for hook in hooks if callable(hook)])
         return function_module, function_type, frontmatter, module
     except Exception as e:
@@ -537,13 +572,13 @@ async def install_tool_and_function_dependencies():
     all_dependencies = ''
     try:
         for function in function_list:
-            frontmatter = extract_frontmatter(replace_imports(function.content))
+            frontmatter = extract_frontmatter(upgrade_source(function.content))
             if dependencies := frontmatter.get('requirements'):
                 all_dependencies += f'{dependencies}, '
         for tool in tool_list:
             # Only install requirements for admin tools
             if tool.user and tool.user.role == 'admin':
-                frontmatter = extract_frontmatter(replace_imports(tool.content))
+                frontmatter = extract_frontmatter(upgrade_source(tool.content))
                 if dependencies := frontmatter.get('requirements'):
                     all_dependencies += f'{dependencies}, '
 

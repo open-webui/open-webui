@@ -1196,7 +1196,9 @@
 				{#await import('$lib/components/admin/Functions.svelte') then { default: AdminFunctions }}
 					<div class="flex h-full flex-col">
 						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-							<AdminFunctions />
+							<AdminFunctions
+								openFunctionId={typeof tabState?.id === 'string' ? tabState.id : ''}
+							/>
 						</div>
 					</div>
 				{/await}
