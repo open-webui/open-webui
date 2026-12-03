@@ -231,6 +231,7 @@
 	let settingsOpen = false;
 	let stepBackPending = false;
 	let leavingSettings = false;
+	let settingsPageMoved = false;
 
 	const syncSettingsUrl = (tab: string) => {
 		const path = settingsPath(tab);
@@ -260,8 +261,13 @@
 		if (open === settingsOpen) return;
 		settingsOpen = open;
 		if (!open && settingsEntry && !leavingSettings) {
-			stepBackPending = true;
-			history.back();
+			if (settingsPageMoved) {
+				settingsPageMoved = false;
+				replaceState($page.url, { ...$page.state, settings: false });
+			} else {
+				stepBackPending = true;
+				history.back();
+			}
 		}
 	};
 
@@ -269,8 +275,9 @@
 	beforeNavigate((navigation) => {
 		if (navigation.type !== 'popstate' && settingsEntry) leavingSettings = true;
 	});
-	afterNavigate(() => {
+	afterNavigate((navigation) => {
 		leavingSettings = false;
+		settingsPageMoved = navigation.type !== 'popstate' && !!$page.state.settings;
 	});
 
 	const gotoAuth = async () => {
