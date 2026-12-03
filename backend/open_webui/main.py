@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import ctypes
 import logging
 import mimetypes
 import os
+import platform
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -59,6 +61,8 @@ from open_webui.config import (
     GOOGLE_DRIVE_API_KEY,
     GOOGLE_DRIVE_CLIENT_ID,
     IFRAME_CSP,
+    MALLOC_RELEASE_THRESHOLD,
+    MALLOC_TRIM_INTERVAL,
     OAUTH_PROVIDERS,
     ONEDRIVE_CLIENT_ID_BUSINESS,
     ONEDRIVE_CLIENT_ID_PERSONAL,
@@ -305,6 +309,16 @@ if SAFE_MODE:
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
+M_TRIM_THRESHOLD = -1
+M_MMAP_THRESHOLD = -3
+
+
+async def periodic_malloc_trim(libc: ctypes.CDLL):
+    """Return freed memory that glibc still holds to the OS."""
+    while True:
+        await asyncio.sleep(MALLOC_TRIM_INTERVAL)
+        await asyncio.to_thread(libc.malloc_trim, 0)
+
 
 async def emit_chat_list_event(metadata: dict, chat_id: str):
     if not is_saved_chat_id(chat_id):
@@ -387,6 +401,15 @@ async def lifespan(app: FastAPI):
                 thread_name_prefix=THREAD_POOL_THREAD_NAME_PREFIX,
             )
         )
+
+    if platform.libc_ver()[0] == 'glibc':
+        libc = ctypes.CDLL(None)
+        if MALLOC_RELEASE_THRESHOLD > 0:
+            # glibc's own thresholds grow as it runs and keep freed memory in the process
+            libc.mallopt(M_MMAP_THRESHOLD, MALLOC_RELEASE_THRESHOLD)
+            libc.mallopt(M_TRIM_THRESHOLD, MALLOC_RELEASE_THRESHOLD)
+        if MALLOC_TRIM_INTERVAL > 0:
+            app.state.periodic_malloc_trim = asyncio.create_task(periodic_malloc_trim(libc))
 
     app.state.instance_id = INSTANCE_ID
     start_logger()
@@ -548,6 +571,9 @@ async def lifespan(app: FastAPI):
 
     if hasattr(app.state, 'prefetch_tool_servers'):
         app.state.prefetch_tool_servers.cancel()
+
+    if hasattr(app.state, 'periodic_malloc_trim'):
+        app.state.periodic_malloc_trim.cancel()
 
     app.state.periodic_socket_authentication.cancel()
     app.state.periodic_usage_pool_cleanup.cancel()
