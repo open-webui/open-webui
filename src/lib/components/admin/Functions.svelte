@@ -222,7 +222,8 @@
 
 	// openwebui.com opens the create address in a new window and posts the function it shares.
 	const receiveCommunityFunction = (event: MessageEvent) => {
-		if (!COMMUNITY_ORIGINS.includes(event.origin)) return;
+		// 'loaded' is the site answering a share, not a function.
+		if (!COMMUNITY_ORIGINS.includes(event.origin) || event.data === 'loaded') return;
 		editor = { func: JSON.parse(event.data), edit: false, clone: false };
 	};
 
