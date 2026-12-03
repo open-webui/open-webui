@@ -41,6 +41,7 @@
 		audioQueue as _audioQueue,
 		showTabs as _showTabs,
 		chatTabRequest,
+		newChatPrompt,
 		openEmbeddedChatIds,
 		voiceCall as _voiceCall,
 		temporaryChat as _temporaryChat,
@@ -3133,6 +3134,8 @@
 			? (structuredClone($selectedFolder) as FolderDetails)
 			: null;
 		const searchParams = url?.searchParams ?? new URLSearchParams();
+		const queuedPrompt = embedded ? null : $newChatPrompt;
+		if (queuedPrompt) newChatPrompt.set(null);
 		mainChatHref = '/';
 		if (url?.pathname === '/') {
 			mainChatHref += url.search + url.hash;
@@ -3444,9 +3447,7 @@
 
 		await tick();
 		if (!$mobile) messageInput?.focus({ preventScroll: true });
-		if (searchParams.get('q') && searchParams.get('submit') === 'true') {
-			submitHandler(searchParams.get('q') ?? '');
-		}
+		if (queuedPrompt) submitHandler(queuedPrompt);
 	};
 
 	// The history of a chat shown from the cache, until the server's copy replaces it.

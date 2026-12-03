@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
+	import { goto as gotoApp } from '$app/navigation';
 	const { goto, active, tab: pageTab } = getPageContext();
 
 	import { formatTrigger } from '$lib/utils/schedule';
@@ -11,7 +12,16 @@
 	import { toast } from 'svelte-sonner';
 	import { closePageTabs } from '$lib/stores/chatViewStates';
 
-	import { WEBUI_NAME, user, config, channels, folders, mobile, showSidebar } from '$lib/stores';
+	import {
+		WEBUI_NAME,
+		user,
+		config,
+		channels,
+		folders,
+		mobile,
+		showSidebar,
+		newChatPrompt
+	} from '$lib/stores';
 	import { getFolders } from '$lib/apis/folders';
 	import { getChannels } from '$lib/apis/channels';
 
@@ -610,14 +620,15 @@
 						<DropdownMenu slot="content" className="w-44">
 							<button
 								type="button"
-								on:click={() =>
-									goto(
-										`/?q=${encodeURIComponent(
-											$i18n.t(
-												'I want to set up an automation. Ask me what it should do and how often it should run, then create it for me.'
-											)
-										)}&submit=true`
-									)}
+								on:click={async () => {
+									newChatPrompt.set(
+										$i18n.t(
+											'I want to set up an automation. Ask me what it should do and how often it should run, then create it for me.'
+										)
+									);
+									if (pageTab) await goto('/');
+									await gotoApp('/');
+								}}
 							>
 								<Icon name="chat-bubble" size={14} />
 								<span class="flex-1 text-left">{$i18n.t('Create with chat')}</span>

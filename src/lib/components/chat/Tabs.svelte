@@ -844,7 +844,7 @@
 			chatId: url.pathname.startsWith('/c/')
 				? decodeURIComponent(url.pathname.slice(3))
 				: undefined,
-			initialPrompt: chat ? (url.searchParams.get('q') ?? '') : undefined,
+			initialDraft: chat ? (url.searchParams.get('q') ?? '') : undefined,
 			label: request.label || $i18n.t(chat ? 'Chat' : 'Loading...')
 		};
 	};
@@ -2438,6 +2438,7 @@
 							: modelId}
 						{systemPrompt}
 						initialPrompt={tab.initialPrompt ?? ''}
+						initialDraft={tab.initialDraft ?? ''}
 					/>
 				{:else if tab.kind === 'comments' && currentComments}
 					{#key `${$user?.id}:$chatId={chatView.chatId}:${currentComments.comment_id ?? ''}`}

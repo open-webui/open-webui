@@ -22,7 +22,10 @@ export type Tab = {
 	kind: TabKind;
 	label: string;
 	href?: string;
+	/** Sent when the chat opens; only set by in-app actions. */
 	initialPrompt?: string;
+	/** Put in the input without sending, e.g. from a link's ?q=. */
+	initialDraft?: string;
 	chatId?: string;
 	chatNumber?: number;
 	/** Set only when a new conversation explicitly inherits another chat's context. */

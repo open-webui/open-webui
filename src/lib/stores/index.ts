@@ -228,6 +228,8 @@ export const temporaryChat = writable(false);
 export const openEmbeddedChatIds = writable<Set<string>>(new Set());
 /** The saved chat whose tab is in front, when it is not the main chat. */
 export const activeChatTabId = writable<string | null>(null);
+/** A prompt the next new main chat sends. Set only by in-app actions, never from the URL. */
+export const newChatPrompt = writable<string | null>(null);
 export const chatTabRequest = writable<
 	{ parentChatId: string; prompt: string } | { folderId: string; chatId?: string } | null
 >(null);

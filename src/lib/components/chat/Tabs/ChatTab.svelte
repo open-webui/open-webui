@@ -13,6 +13,7 @@
 	export let tabBarActions: import('svelte').Snippet | undefined = undefined;
 
 	export let initialPrompt = '';
+	export let initialDraft = '';
 	export let initialView: any = null;
 	export const captureView = () => ({
 		draft,
@@ -34,7 +35,7 @@
 	const i18n = getContext<any>('i18n');
 	const draftKey = uuidv4();
 	const restored = !!initialView;
-	let draft = initialView?.draft ?? initialPrompt;
+	let draft = initialView?.draft ?? (initialPrompt || initialDraft);
 	let files: any[] = initialView?.files ?? [];
 	$: chatAllowed =
 		$user?.role === 'admin' ||
