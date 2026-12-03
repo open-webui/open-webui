@@ -48,7 +48,7 @@ from open_webui.socket.main import (
     leave_room_for_users,
     sio,
 )
-from open_webui.tasks import create_task
+from open_webui.tasks import create_task, get_response_streams_by_chat_id
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.apps import (
     check_app_channel_access,
@@ -146,6 +146,14 @@ async def get_channel_member_user_ids(
             user_ids.extend(member_ids)
 
     return list(dict.fromkeys([*user_ids, channel.user_id]))
+
+
+def overlay_response_stream(message: MessageModel, response_streams: list[dict]) -> None:
+    """Show a model reply that is still running as it is now; the saved copy lags behind."""
+    for stream in response_streams:
+        if stream.get('message_id') == message.id:
+            message.content = stream.get('content', '')
+            message.data = {**(message.data or {}), 'output': stream.get('output') or []}
 
 
 # Channels Enabled Dependency
@@ -1451,6 +1459,10 @@ async def new_message_handler(request: Request, id: str, form_data: MessageForm,
                 parent_message = await Messages.get_message_by_id(message.parent_id, db=db)
 
                 if parent_message:
+                    overlay_response_stream(
+                        parent_message,
+                        await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{channel.id}'),
+                    )
                     await sio.emit(
                         'events:channel',
                         {
@@ -1590,6 +1602,11 @@ async def get_channel_message_data(
 
     if message.channel_id != id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
+
+    if (message.meta or {}).get('model_id') and not (message.meta or {}).get('done'):
+        overlay_response_stream(
+            message, await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{id}')
+        )
 
     return message.data
 
@@ -1781,6 +1798,9 @@ async def update_message_by_id(
         message = await Messages.get_message_by_id(message_id, db=db)
 
         if message:
+            overlay_response_stream(
+                message, await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{id}')
+            )
             await sio.emit(
                 'events:channel',
                 {
@@ -1853,6 +1873,9 @@ async def add_reaction_to_message(
     try:
         await Messages.add_reaction_to_message(message_id, user.id, form_data.name, db=db)
         message = await Messages.get_message_by_id(message_id, db=db)
+        overlay_response_stream(
+            message, await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{id}')
+        )
 
         await sio.emit(
             'events:channel',
@@ -1926,6 +1949,9 @@ async def remove_reaction_by_id_and_user_id_and_name(
         await Messages.remove_reaction_by_id_and_user_id_and_name(message_id, user.id, form_data.name, db=db)
 
         message = await Messages.get_message_by_id(message_id, db=db)
+        overlay_response_stream(
+            message, await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{id}')
+        )
 
         await sio.emit(
             'events:channel',
@@ -2026,6 +2052,9 @@ async def delete_message_by_id(
             parent_message = await Messages.get_message_by_id(message.parent_id, db=db)
 
             if parent_message:
+                overlay_response_stream(
+                    parent_message, await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{id}')
+                )
                 await sio.emit(
                     'events:channel',
                     {
