@@ -459,7 +459,7 @@
 			<tbody bind:this={listElement} class="">
 				{#each users as user (user.id)}
 					<tr class="dark:border-base-850 text-xs">
-						<td class="px-3 py-1 font-normal text-base-900 dark:text-base-0 max-w-48">
+						<td class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0 max-w-48">
 							<div class="flex items-center gap-2">
 								<ProfilePreview {user} side="right" align="center" sideOffset={6}>
 									<img
@@ -489,7 +489,7 @@
 								{/if}
 							</div>
 						</td>
-						<td class="px-3 py-1 min-w-[5rem] w-20">
+						<td class="px-3 py-1.5 min-w-[5rem] w-20">
 							<button
 								class="-ml-1.25 inline-flex items-center rounded-xs px-1.25 py-px text-xs font-normal leading-4 capitalize transition {roleClass(
 									user.role
@@ -503,9 +503,9 @@
 								{$i18n.t(user.role)}
 							</button>
 						</td>
-						<td class=" px-3 py-1 max-w-48 truncate"> {user.email} </td>
+						<td class=" px-3 py-1.5 max-w-48 truncate"> {user.email} </td>
 
-						<td class=" px-3 py-1">
+						<td class=" px-3 py-1.5">
 							<Tooltip
 								content={new Date(user.last_active_at * 1000).toLocaleString($i18n.language, {
 									dateStyle: 'medium',
@@ -518,13 +518,13 @@
 							</Tooltip>
 						</td>
 
-						<td class=" px-3 py-1">
+						<td class=" px-3 py-1.5">
 							{dayjs(user.created_at * 1000)
 								.locale($i18n.language)
 								.format('LL')}
 						</td>
 
-						<td class="px-3 py-1 text-right">
+						<td class="px-3 py-1.5 text-right">
 							<div class="flex justify-end w-full">
 								<Dropdown closeOnSelect align="end">
 									<button
