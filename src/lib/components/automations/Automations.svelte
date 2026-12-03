@@ -597,15 +597,37 @@
 						</DropdownMenu>
 					</Dropdown>
 
-					<button
-						type="button"
-						class={iconButton}
-						aria-label={$i18n.t('New automation')}
-						title={$i18n.t('New automation')}
-						on:click={newAutomationHandler}
-					>
-						<Plus className="size-3.5" strokeWidth="2" />
-					</button>
+					<Dropdown align="end" closeOnSelect>
+						<button
+							type="button"
+							class={iconButton}
+							aria-label={$i18n.t('New automation')}
+							title={$i18n.t('New automation')}
+						>
+							<Plus className="size-3.5" strokeWidth="2" />
+						</button>
+
+						<DropdownMenu slot="content" className="w-44">
+							<button
+								type="button"
+								on:click={() =>
+									goto(
+										`/?q=${encodeURIComponent(
+											$i18n.t(
+												'I want to set up an automation. Ask me what it should do and how often it should run, then create it for me.'
+											)
+										)}&submit=true`
+									)}
+							>
+								<Icon name="chat-bubble" size={14} />
+								<span class="flex-1 text-left">{$i18n.t('Create with chat')}</span>
+							</button>
+							<button type="button" on:click={newAutomationHandler}>
+								<Icon name="pencil" size={14} />
+								<span class="flex-1 text-left">{$i18n.t('Create manually')}</span>
+							</button>
+						</DropdownMenu>
+					</Dropdown>
 				</div>
 			</div>
 

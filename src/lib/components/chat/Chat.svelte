@@ -3444,6 +3444,9 @@
 
 		await tick();
 		if (!$mobile) messageInput?.focus({ preventScroll: true });
+		if (searchParams.get('q') && searchParams.get('submit') === 'true') {
+			submitHandler(searchParams.get('q') ?? '');
+		}
 	};
 
 	// The history of a chat shown from the cache, until the server's copy replaces it.
