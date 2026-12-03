@@ -470,6 +470,7 @@
 	let availableSettings: SettingsTab[] = [];
 	let filteredSettings: string[] = [];
 	let filteredPersonalSettings: string[] = [];
+	let listedPersonalSettings: string[] = [];
 	let filteredAdminSettings: string[] = [];
 
 	let search = '';
@@ -520,6 +521,11 @@
 	});
 	$: filteredSettings = searchSettingsTabs(searchIndex, search);
 	$: filteredPersonalSettings = filteredSettings.filter((id) => !isAdminTab(id));
+	// On desktop About is pinned under the tab list, like the user menu under the main sidebar.
+	$: listedPersonalSettings = $mobile
+		? filteredPersonalSettings
+		: filteredPersonalSettings.filter((id) => id !== 'about');
+	$: pinnedAbout = !$mobile && filteredPersonalSettings.includes('about');
 	$: filteredAdminSettings = filteredSettings.filter(isAdminTab);
 
 	// bound to the open admin page; true while it has unsaved changes
@@ -643,6 +649,20 @@
 				: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100'
 		}`;
 
+	// The tab list fades at an edge while more tabs are scrolled past it, like the main sidebar.
+	let tabsElement: HTMLElement;
+	let tabsFadeTop = false;
+	let tabsFadeBottom = false;
+	const updateTabsFade = () => {
+		if (!tabsElement) return;
+		tabsFadeTop = tabsElement.scrollTop > 0;
+		tabsFadeBottom =
+			Math.ceil(tabsElement.scrollTop + tabsElement.clientHeight) < tabsElement.scrollHeight;
+	};
+	$: if (tabsElement && modalShow && filteredSettings && legacyTabsOpen !== undefined) {
+		tick().then(updateTabsFade);
+	}
+
 	let selectedTab = 'general';
 	const scrollToSelectedTab = async () => {
 		if (!browser || !modalShow || !selectedTab) {
@@ -678,6 +698,8 @@
 		availableSettings = getAvailableSettings(allSettings, adminSettings);
 	}
 </script>
+
+<svelte:window on:resize={updateTabsFade} />
 
 <Modal
 	size="full"
@@ -744,234 +766,266 @@
 				: ''}
 		</div>
 
-		<div
-			class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 pl-0 md:px-2 gap-px"
-		>
-			{#if filteredPersonalSettings.length > 0}
-				<div role="tablist" aria-label={$i18n.t('Personal')} class="contents">
-					{#each filteredPersonalSettings as tabId, index (tabId)}
-						{#if shouldShowSettingGroup(filteredPersonalSettings, index)}
-							<span class={settingGroupHeadingClass(index === 0)}>
-								{settingGroupTitle(tabId)}
-							</span>
-						{/if}
-
-						{#if tabId === 'general'}
-							<button
-								role="tab"
-								aria-controls="tab-general"
-								aria-selected={selectedTab === 'general'}
-								class={tabButtonClass(selectedTab === 'general')}
-								on:click={() => {
-									selectTab('general');
-								}}
-							>
-								<AdjustmentsHorizontalOutline className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.general.title')}</span>
-							</button>
-						{:else if tabId === 'notifications'}
-							<button
-								role="tab"
-								aria-controls="tab-notifications"
-								aria-selected={selectedTab === 'notifications'}
-								class={tabButtonClass(selectedTab === 'notifications')}
-								on:click={() => {
-									selectTab('notifications');
-								}}
-							>
-								<AppNotification className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.notifications.title')}</span>
-							</button>
-						{:else if tabId === 'shortcuts'}
-							<button
-								role="tab"
-								aria-controls="tab-shortcuts"
-								aria-selected={selectedTab === 'shortcuts'}
-								class={tabButtonClass(selectedTab === 'shortcuts')}
-								on:click={() => {
-									selectTab('shortcuts');
-								}}
-							>
-								<KeyCommand className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.shortcuts.title')}</span>
-							</button>
-						{:else if tabId === 'personalization'}
-							<button
-								role="tab"
-								aria-controls="tab-personalization"
-								aria-selected={selectedTab === 'personalization'}
-								class={tabButtonClass(selectedTab === 'personalization')}
-								on:click={() => {
-									selectTab('personalization');
-								}}
-							>
-								<Face className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.personalization.title')}</span>
-							</button>
-						{:else if tabId === 'audio'}
-							<button
-								role="tab"
-								aria-controls="tab-audio"
-								aria-selected={selectedTab === 'audio'}
-								class={tabButtonClass(selectedTab === 'audio')}
-								on:click={() => {
-									selectTab('audio');
-								}}
-							>
-								<SoundHigh className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.audio.title')}</span>
-							</button>
-						{:else if tabId === 'data_controls'}
-							<button
-								role="tab"
-								aria-controls="tab-data-controls"
-								aria-selected={selectedTab === 'data_controls'}
-								class={tabButtonClass(selectedTab === 'data_controls')}
-								on:click={() => {
-									selectTab('data_controls');
-								}}
-							>
-								<ShieldCheck className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.dataControls.title')}</span>
-							</button>
-						{:else if tabId === 'usage'}
-							<button
-								role="tab"
-								aria-controls="tab-usage"
-								aria-selected={selectedTab === 'usage'}
-								class={tabButtonClass(selectedTab === 'usage')}
-								on:click={() => {
-									selectTab('usage');
-								}}
-							>
-								<StatUp className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.usage.title')}</span>
-							</button>
-						{:else if tabId === 'archived_chats'}
-							<button
-								role="tab"
-								aria-controls="tab-archived-chats"
-								aria-selected={selectedTab === 'archived_chats'}
-								class={tabButtonClass(selectedTab === 'archived_chats')}
-								on:click={() => {
-									selectTab('archived_chats');
-								}}
-							>
-								<Archive className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.archivedChats.title')}</span>
-							</button>
-						{:else if tabId === 'account'}
-							<button
-								role="tab"
-								aria-controls="tab-account"
-								aria-selected={selectedTab === 'account'}
-								class={tabButtonClass(selectedTab === 'account')}
-								on:click={() => {
-									selectTab('account');
-								}}
-							>
-								<UserCircleAlt className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.account.title')}</span>
-							</button>
-						{:else if tabId === 'about'}
-							<button
-								role="tab"
-								aria-controls="tab-about"
-								aria-selected={selectedTab === 'about'}
-								class={tabButtonClass(selectedTab === 'about')}
-								on:click={() => {
-									selectTab('about');
-								}}
-							>
-								<InfoCircle className="size-3.5" strokeWidth="2" />
-								<span>{$i18n.t('settings.personal.about.title')}</span>
-							</button>
-						{/if}
-					{/each}
-				</div>
-			{/if}
-
-			{#if $user?.role === 'admin' && filteredAdminSettings.length > 0}
-				<div
-					class="hidden md:block shrink-0 self-stretch h-px mx-2 my-2 bg-base-100/40 dark:bg-base-0/[0.025]"
-				></div>
-
-				<div role="group" aria-label={$i18n.t('Admin')} class="contents">
-					{#each adminTabGroups as group, groupIndex (group.tabIds[0])}
-						{#if !group.legacy || groupIndex === 0 || settingGroupTitle(group.tabIds[0]) !== settingGroupTitle(adminTabGroups[groupIndex - 1].tabIds[0])}
-							<span
-								id="settings-admin-group-{groupIndex}"
-								class={settingGroupHeadingClass(groupIndex === 0)}
-							>
-								{settingGroupTitle(group.tabIds[0])}
-							</span>
-						{/if}
-
-						{#if group.legacy}
-							<button
-								id="settings-admin-legacy"
-								type="button"
-								aria-expanded={legacyTabsOpen}
-								class="flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition-colors duration-75"
-								on:click={() => {
-									showLegacyTabs = !showLegacyTabs;
-								}}
-							>
-								<!-- Small chevron in an icon-sized slot, so the label lines up with the tabs. -->
-								<span class="flex size-3.5 shrink-0 items-center justify-center">
-									<ChevronRight
-										className="size-2.5 transition-transform duration-75 {legacyTabsOpen
-											? 'rotate-90'
-											: ''}"
-										strokeWidth="2.5"
-									/>
+		<div class="relative flex min-w-0 flex-1 min-h-0 flex-col">
+			<div
+				bind:this={tabsElement}
+				on:scroll={updateTabsFade}
+				class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 pl-0 md:px-2 gap-px"
+			>
+				{#if listedPersonalSettings.length > 0}
+					<div role="tablist" aria-label={$i18n.t('Personal')} class="contents">
+						{#each listedPersonalSettings as tabId, index (tabId)}
+							{#if shouldShowSettingGroup(listedPersonalSettings, index)}
+								<span class={settingGroupHeadingClass(index === 0)}>
+									{settingGroupTitle(tabId)}
 								</span>
-								<span>{$i18n.t('Legacy')}</span>
-							</button>
-						{/if}
-						{#if !group.legacy || legacyTabsOpen}
-							<div
-								role="tablist"
-								aria-labelledby={group.legacy
-									? 'settings-admin-legacy'
-									: `settings-admin-group-${groupIndex}`}
-								class="contents"
-							>
-								{#each group.tabIds as tabId (tabId)}
-									{@const tab = adminSettings.find((setting) => setting.id === tabId)}
-									{#if tab}
-										<button
-											role="tab"
-											aria-controls={adminTabPanelId(tab.id)}
-											aria-selected={selectedTab === tab.id}
-											class="{tabButtonClass(selectedTab === tab.id)} {group.legacy
-												? 'md:pl-4'
-												: ''}"
-											on:click={() => {
-												selectTab(tab.id);
-											}}
-										>
-											<AdminTabIcon
-												id={adminTabSegment(tab.id)}
-												className="size-3.5"
-												strokeWidth="2"
-											/>
-											<span>{tab.title}</span>
-										</button>
-									{/if}
-								{/each}
-							</div>
-						{/if}
-					{/each}
-				</div>
-			{/if}
+							{/if}
 
-			{#if filteredSettings.length === 0}
-				<div class="px-2 py-1 text-xs text-base-600 dark:text-base-500">
-					{$i18n.t('No matches')}
-				</div>
-			{/if}
+							{#if tabId === 'general'}
+								<button
+									role="tab"
+									aria-controls="tab-general"
+									aria-selected={selectedTab === 'general'}
+									class={tabButtonClass(selectedTab === 'general')}
+									on:click={() => {
+										selectTab('general');
+									}}
+								>
+									<AdjustmentsHorizontalOutline className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.general.title')}</span>
+								</button>
+							{:else if tabId === 'notifications'}
+								<button
+									role="tab"
+									aria-controls="tab-notifications"
+									aria-selected={selectedTab === 'notifications'}
+									class={tabButtonClass(selectedTab === 'notifications')}
+									on:click={() => {
+										selectTab('notifications');
+									}}
+								>
+									<AppNotification className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.notifications.title')}</span>
+								</button>
+							{:else if tabId === 'shortcuts'}
+								<button
+									role="tab"
+									aria-controls="tab-shortcuts"
+									aria-selected={selectedTab === 'shortcuts'}
+									class={tabButtonClass(selectedTab === 'shortcuts')}
+									on:click={() => {
+										selectTab('shortcuts');
+									}}
+								>
+									<KeyCommand className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.shortcuts.title')}</span>
+								</button>
+							{:else if tabId === 'personalization'}
+								<button
+									role="tab"
+									aria-controls="tab-personalization"
+									aria-selected={selectedTab === 'personalization'}
+									class={tabButtonClass(selectedTab === 'personalization')}
+									on:click={() => {
+										selectTab('personalization');
+									}}
+								>
+									<Face className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.personalization.title')}</span>
+								</button>
+							{:else if tabId === 'audio'}
+								<button
+									role="tab"
+									aria-controls="tab-audio"
+									aria-selected={selectedTab === 'audio'}
+									class={tabButtonClass(selectedTab === 'audio')}
+									on:click={() => {
+										selectTab('audio');
+									}}
+								>
+									<SoundHigh className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.audio.title')}</span>
+								</button>
+							{:else if tabId === 'data_controls'}
+								<button
+									role="tab"
+									aria-controls="tab-data-controls"
+									aria-selected={selectedTab === 'data_controls'}
+									class={tabButtonClass(selectedTab === 'data_controls')}
+									on:click={() => {
+										selectTab('data_controls');
+									}}
+								>
+									<ShieldCheck className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.dataControls.title')}</span>
+								</button>
+							{:else if tabId === 'usage'}
+								<button
+									role="tab"
+									aria-controls="tab-usage"
+									aria-selected={selectedTab === 'usage'}
+									class={tabButtonClass(selectedTab === 'usage')}
+									on:click={() => {
+										selectTab('usage');
+									}}
+								>
+									<StatUp className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.usage.title')}</span>
+								</button>
+							{:else if tabId === 'archived_chats'}
+								<button
+									role="tab"
+									aria-controls="tab-archived-chats"
+									aria-selected={selectedTab === 'archived_chats'}
+									class={tabButtonClass(selectedTab === 'archived_chats')}
+									on:click={() => {
+										selectTab('archived_chats');
+									}}
+								>
+									<Archive className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.archivedChats.title')}</span>
+								</button>
+							{:else if tabId === 'account'}
+								<button
+									role="tab"
+									aria-controls="tab-account"
+									aria-selected={selectedTab === 'account'}
+									class={tabButtonClass(selectedTab === 'account')}
+									on:click={() => {
+										selectTab('account');
+									}}
+								>
+									<UserCircleAlt className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.account.title')}</span>
+								</button>
+							{:else if tabId === 'about'}
+								<button
+									role="tab"
+									aria-controls="tab-about"
+									aria-selected={selectedTab === 'about'}
+									class={tabButtonClass(selectedTab === 'about')}
+									on:click={() => {
+										selectTab('about');
+									}}
+								>
+									<InfoCircle className="size-3.5" strokeWidth="2" />
+									<span>{$i18n.t('settings.personal.about.title')}</span>
+								</button>
+							{/if}
+						{/each}
+					</div>
+				{/if}
+
+				{#if $user?.role === 'admin' && filteredAdminSettings.length > 0}
+					<div
+						class="hidden md:block shrink-0 self-stretch h-px mx-2 my-2 bg-base-100/40 dark:bg-base-0/[0.025]"
+					></div>
+
+					<div role="group" aria-label={$i18n.t('Admin')} class="contents">
+						{#each adminTabGroups as group, groupIndex (group.tabIds[0])}
+							{#if !group.legacy || groupIndex === 0 || settingGroupTitle(group.tabIds[0]) !== settingGroupTitle(adminTabGroups[groupIndex - 1].tabIds[0])}
+								<span
+									id="settings-admin-group-{groupIndex}"
+									class={settingGroupHeadingClass(groupIndex === 0)}
+								>
+									{settingGroupTitle(group.tabIds[0])}
+								</span>
+							{/if}
+
+							{#if group.legacy}
+								<button
+									id="settings-admin-legacy"
+									type="button"
+									aria-expanded={legacyTabsOpen}
+									class="flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition-colors duration-75"
+									on:click={() => {
+										showLegacyTabs = !showLegacyTabs;
+									}}
+								>
+									<!-- Small chevron in an icon-sized slot, so the label lines up with the tabs. -->
+									<span class="flex size-3.5 shrink-0 items-center justify-center">
+										<ChevronRight
+											className="size-2.5 transition-transform duration-75 {legacyTabsOpen
+												? 'rotate-90'
+												: ''}"
+											strokeWidth="2.5"
+										/>
+									</span>
+									<span>{$i18n.t('Legacy')}</span>
+								</button>
+							{/if}
+							{#if !group.legacy || legacyTabsOpen}
+								<div
+									role="tablist"
+									aria-labelledby={group.legacy
+										? 'settings-admin-legacy'
+										: `settings-admin-group-${groupIndex}`}
+									class="contents"
+								>
+									{#each group.tabIds as tabId (tabId)}
+										{@const tab = adminSettings.find((setting) => setting.id === tabId)}
+										{#if tab}
+											<button
+												role="tab"
+												aria-controls={adminTabPanelId(tab.id)}
+												aria-selected={selectedTab === tab.id}
+												class="{tabButtonClass(selectedTab === tab.id)} {group.legacy
+													? 'md:pl-4'
+													: ''}"
+												on:click={() => {
+													selectTab(tab.id);
+												}}
+											>
+												<AdminTabIcon
+													id={adminTabSegment(tab.id)}
+													className="size-3.5"
+													strokeWidth="2"
+												/>
+												<span>{tab.title}</span>
+											</button>
+										{/if}
+									{/each}
+								</div>
+							{/if}
+						{/each}
+					</div>
+				{/if}
+
+				{#if filteredSettings.length === 0}
+					<div class="px-2 py-1 text-xs text-base-600 dark:text-base-500">
+						{$i18n.t('No matches')}
+					</div>
+				{/if}
+			</div>
+
+			<div
+				class="{tabsFadeTop
+					? 'md:block'
+					: ''} hidden sidebar-bg-gradient-to-b bg-linear-to-b from-base-50 dark:from-base-950 to-transparent pointer-events-none absolute inset-x-0 top-0 h-6"
+			></div>
+			<div
+				class="{tabsFadeBottom
+					? 'md:block'
+					: ''} hidden sidebar-bg-gradient-to-t bg-linear-to-t from-base-50 dark:from-base-950 to-transparent pointer-events-none absolute inset-x-0 bottom-0 h-6"
+			></div>
 		</div>
+
+		{#if pinnedAbout}
+			<div role="tablist" aria-label={$i18n.t('Data')} class="shrink-0 mx-2 mb-2">
+				<button
+					role="tab"
+					aria-controls="tab-about"
+					aria-selected={selectedTab === 'about'}
+					class={tabButtonClass(selectedTab === 'about')}
+					on:click={() => {
+						selectTab('about');
+					}}
+				>
+					<InfoCircle className="size-3.5" strokeWidth="2" />
+					<span>{$i18n.t('settings.personal.about.title')}</span>
+				</button>
+			</div>
+		{/if}
 
 		{#if !$mobile}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
