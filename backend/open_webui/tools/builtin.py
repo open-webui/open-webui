@@ -4605,7 +4605,7 @@ async def create_automation(
     only when there is something to act on; it runs once now as a preview, which sets the first state.
     Example code: found = await call_tool("gmail.search_emails", {"query": "from:landlord"})\nseen = (state or {}).get("seen", [])\nnew = [m for m in found if m["id"] not in seen]\nresult = {"state": {"seen": [m["id"] for m in found]}}\nif new:\n    result["prompt"] = "New email from the landlord: " + new[0]["subject"]\nreturn result
 
-    Triggers are schedules with iCalendar RRULE strings. Omit them for manual runs only. Examples:
+    Triggers are schedules with iCalendar RRULE strings, with DTSTART in the user's local time. Omit them for manual runs only. Examples:
     - Every day at 9am: "DTSTART:20250101T090000\nRRULE:FREQ=DAILY"
     - Every Monday at 8am: "DTSTART:20250106T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO"
     - Every 30 minutes: "RRULE:FREQ=MINUTELY;INTERVAL=30"
@@ -4633,6 +4633,7 @@ async def create_automation(
             execute_automation_code,
             schedule_next_run,
             schedule_next_runs,
+            localize_rrule,
             validate_rrule,
         )
 
@@ -4658,6 +4659,7 @@ async def create_automation(
         except HTTPException as e:
             return JSONCodec.dumps({'error': e.detail})
         for trigger in triggers:
+            trigger['rrule'] = localize_rrule(trigger['rrule'], user.timezone)
             try:
                 await validate_rrule(trigger['rrule'], tz=user.timezone)
                 await check_automation_limits(__request__, user, trigger['rrule'], None)
@@ -4759,6 +4761,7 @@ async def update_automation(
             schedule_next_run,
             schedule_next_run_at,
             schedule_next_runs,
+            localize_rrule,
             validate_rrule,
         )
 
@@ -4793,6 +4796,7 @@ async def update_automation(
                 for t in triggers
             ]
             for trigger in triggers:
+                trigger['rrule'] = localize_rrule(trigger['rrule'], user.timezone)
                 try:
                     await validate_rrule(trigger['rrule'], tz=user.timezone)
                     await check_automation_limits(__request__, user, trigger['rrule'], None)

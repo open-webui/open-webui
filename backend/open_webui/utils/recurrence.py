@@ -117,6 +117,20 @@ async def evaluate_recurrence(func: Callable, *args):
         return await to_thread.run_sync(run_on_proactor_loop)
 
 
+def localize_rrule(s: str, tz: str = None) -> str:
+    """Rewrite a zoned DTSTART (UTC "Z" or TZID) in the user's local time, which is how schedules are read."""
+    try:
+        parsed = rrulestr(s)
+    except Exception:
+        return s  # validate_rrule reports it
+    start = (parsed._rrule[0] if isinstance(parsed, rruleset) else parsed)._dtstart
+    if not start.tzinfo:
+        return s
+    local = start.astimezone(_resolve_tz(tz)).replace(tzinfo=None)
+    rest = [part for part in s.split() if not part.upper().startswith('DTSTART')]
+    return '\n'.join([f'DTSTART:{local:%Y%m%dT%H%M%S}', *rest])
+
+
 async def validate_rrule(s: str, tz: str = None) -> None:
     """Raise ValueError if the RRULE is malformed or exhausted.
 

@@ -49,6 +49,7 @@ from open_webui.utils.recurrence import (
     next_n_runs_ns,
     next_run_ns,
     rrule_interval_seconds,
+    localize_rrule,
     validate_rrule,
 )
 from open_webui.utils.prompt_variables import fill_variables

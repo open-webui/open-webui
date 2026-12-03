@@ -38,6 +38,7 @@ from open_webui.utils.automations import (
     rrule_interval_seconds,
     schedule_next_run,
     schedule_next_runs,
+    localize_rrule,
     validate_rrule,
     validate_automation_machine,
 )
@@ -87,6 +88,9 @@ async def check_automation_triggers(form_data: AutomationForm, user, db, is_crea
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='An automation has at most one webhook.')
     if webhooks and not await can_use_automation_webhooks(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.UNAUTHORIZED)
+    for trigger in form_data.data.triggers:
+        if trigger.type == 'schedule':
+            trigger.rrule = localize_rrule(trigger.rrule, user.timezone)
     schedules = [t.rrule for t in form_data.data.triggers if t.type == 'schedule']
     for rrule in schedules:
         try:
@@ -433,6 +437,7 @@ async def update_automation_by_id(
         )
         owner_tz = await get_owner_timezone(automation, user)
         for schedule in schedules:
+            schedule.rrule = localize_rrule(schedule.rrule, owner_tz)
             try:
                 await validate_rrule(schedule.rrule, tz=owner_tz)
             except ValueError as e:
