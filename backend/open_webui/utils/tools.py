@@ -133,6 +133,7 @@ from open_webui.utils.plugin import (
     get_tools_cache,
     load_tool_module_by_id,
     set_tool_module_in_cache,
+    sync_tool_sandbox_engine,
 )
 from open_webui.utils.tether import RelayInterrupted, get_tether_connections
 from open_webui.utils.machines import (
@@ -409,6 +410,7 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
         return {}
 
     tools_dict = {}
+    await sync_tool_sandbox_engine(request)
 
     # Get user's group memberships for access control checks
     user_group_ids = {group.id for group in await Groups.get_groups_by_member_id(user.id, include_inherited=True)}

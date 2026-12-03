@@ -152,6 +152,9 @@ class Tools:
         pass
 
     # Add your custom tools using pure Python code here, make sure to add type hints and descriptions
+    # If the admin turned on the tool sandbox (Monty), only standard modules such as json, re, math and
+    # datetime can be imported, and http_request(method, url, params=None, headers=None, json=None, data=None)
+    # is the way to reach the network. Remove the aiohttp weather example below in that case.
 	
     async def get_user_name_and_email_and_id(self, __user__: dict = {}) -> str:
         """

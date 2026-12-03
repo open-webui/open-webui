@@ -2090,6 +2090,13 @@ TOOL_OUTPUT_MAX_CHARS = int(os.environ['TOOL_OUTPUT_MAX_CHARS']) if os.getenv('T
 if TOOL_OUTPUT_MAX_CHARS is not None and TOOL_OUTPUT_MAX_CHARS <= 0:
     raise ValueError('TOOL_OUTPUT_MAX_CHARS must be a positive integer or unset')
 
+# Run workspace tools in a sandbox instead of the server process.
+ENABLE_TOOL_SANDBOX = os.getenv('ENABLE_TOOL_SANDBOX', 'False').lower() == 'true'
+TOOL_SANDBOX_ENGINE = os.getenv('TOOL_SANDBOX_ENGINE', 'monty').lower()
+# An unknown engine must not fall back to exec and leave tools unsandboxed.
+if TOOL_SANDBOX_ENGINE not in ('monty',):
+    raise ValueError(f'Unknown TOOL_SANDBOX_ENGINE: {TOOL_SANDBOX_ENGINE}')
+
 ENABLE_CHANNELS = os.getenv('ENABLE_CHANNELS', 'False').lower() == 'true'
 
 ENABLE_ENCRYPTED_CHANNELS = os.getenv('ENABLE_ENCRYPTED_CHANNELS', 'False').lower() == 'true'
@@ -2976,6 +2983,8 @@ DEFAULT_CONFIG = {
     'skills.preview_max_chars': SKILL_PREVIEW_MAX_CHARS,
     'chats.view_max_chars': VIEW_CHAT_MAX_CHARS,
     'tools.output_max_chars': TOOL_OUTPUT_MAX_CHARS,
+    'tools.sandbox.enable': ENABLE_TOOL_SANDBOX,
+    'tools.sandbox.engine': TOOL_SANDBOX_ENGINE,
     'ollama.enable': ENABLE_OLLAMA_API,
     'ollama.base_urls': OLLAMA_BASE_URLS,
     'ollama.api_configs': OLLAMA_API_CONFIGS,

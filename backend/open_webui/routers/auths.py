@@ -148,6 +148,8 @@ ADMIN_CONFIG_KEYS = {
     'SKILL_PREVIEW_MAX_CHARS': 'skills.preview_max_chars',
     'VIEW_CHAT_MAX_CHARS': 'chats.view_max_chars',
     'TOOL_OUTPUT_MAX_CHARS': 'tools.output_max_chars',
+    'ENABLE_TOOL_SANDBOX': 'tools.sandbox.enable',
+    'TOOL_SANDBOX_ENGINE': 'tools.sandbox.engine',
     'ENABLE_NOTES': 'notes.enable',
     'ENABLE_USER_WEBHOOKS': 'ui.enable_user_webhooks',
     'ENABLE_USER_STATUS': 'users.enable_status',
@@ -1205,12 +1207,20 @@ class AdminConfig(MfaConfigForm):
     SKILL_PREVIEW_MAX_CHARS: int | None = Field(default=None, gt=0, strict=True)
     VIEW_CHAT_MAX_CHARS: int | None = Field(default=None, gt=0, strict=True)
     TOOL_OUTPUT_MAX_CHARS: int | None = Field(default=None, gt=0, strict=True)
+    ENABLE_TOOL_SANDBOX: bool = False
+    TOOL_SANDBOX_ENGINE: str = 'monty'
     ENABLE_NOTES: bool
     ENABLE_USER_WEBHOOKS: bool
     ENABLE_USER_STATUS: bool
     PENDING_USER_OVERLAY_TITLE: str | None = None
     PENDING_USER_OVERLAY_CONTENT: str | None = None
     RESPONSE_WATERMARK: str | None = None
+
+    @field_validator('AUTOMATION_MAX_CONCURRENT', mode='before')
+    @classmethod
+    def empty_is_unset(cls, value):
+        # Older saves stored no limit as '', which the settings page sends back unchanged.
+        return None if value == '' else value
 
     @field_validator('I18N')
     @classmethod
@@ -1267,6 +1277,10 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
         updates.pop('chats.view_max_chars', None)
     if 'TOOL_OUTPUT_MAX_CHARS' not in form_data.model_fields_set:
         updates.pop('tools.output_max_chars', None)
+    if 'ENABLE_TOOL_SANDBOX' not in form_data.model_fields_set:
+        updates.pop('tools.sandbox.enable', None)
+    if 'TOOL_SANDBOX_ENGINE' not in form_data.model_fields_set or form_data.TOOL_SANDBOX_ENGINE not in ['monty']:
+        updates.pop('tools.sandbox.engine', None)
     updates['ui.default_interface_settings'] = form_data.DEFAULT_INTERFACE_SETTINGS or {}
     updates['folders.max_file_count'] = int(form_data.FOLDER_MAX_FILE_COUNT) if form_data.FOLDER_MAX_FILE_COUNT else ''
     updates['automations.max_count'] = int(form_data.AUTOMATION_MAX_COUNT) if form_data.AUTOMATION_MAX_COUNT else ''
