@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
 
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 
 	import { settings } from '$lib/stores';
 
@@ -29,6 +29,8 @@
 
 	let tooltipElement: HTMLElement | null = null;
 	let tooltipInstance: TippyInstance | null = null;
+	// tippy setup is costly, so defer it; elementId content shows in the page until tippy takes it
+	let activated: boolean = !!elementId;
 
 	function destroyInstance() {
 		if (tooltipInstance) {
@@ -49,7 +51,7 @@
 
 	$: tooltipInstance?.setProps(interactiveProps);
 
-	$: if (tooltipElement && (content || elementId)) {
+	$: if (activated && tooltipElement && (content || elementId)) {
 		let tooltipContent: string | Element | DocumentFragment | null = null;
 
 		if (elementId) {
@@ -119,7 +121,20 @@
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
-<svelte:element this={as} bind:this={tooltipElement} class={className} on:click={onClick}>
+<svelte:element
+	this={as}
+	bind:this={tooltipElement}
+	class={className}
+	on:click={onClick}
+	on:pointerenter={() => (activated = true)}
+	on:focusin={async () => {
+		if (!activated) {
+			activated = true;
+			await tick();
+			tooltipInstance?.show();
+		}
+	}}
+>
 	<slot />
 </svelte:element>
 
