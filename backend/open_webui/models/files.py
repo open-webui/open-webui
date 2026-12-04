@@ -195,6 +195,24 @@ class FilesTable:
             except Exception:
                 return None
 
+    async def get_file_status_by_id(self, id: str, db: AsyncSession | None = None) -> dict | None:
+        """Read the processing status, and the error once failed, without loading the extracted content."""
+        async with get_async_db_context(db) as db:
+            try:
+                result = await db.execute(select(File.data['status'].as_string()).filter_by(id=id))
+                row = result.first()
+                if not row:
+                    return None
+                status = row[0]
+                # Each JSON field read parses the whole data column, so read the error only on failure.
+                error = None
+                if status == 'failed':
+                    result = await db.execute(select(File.data['error'].as_string()).filter_by(id=id))
+                    error = result.scalar()
+                return {'status': status, 'error': error}
+            except Exception:
+                return None
+
     async def get_files(self, db: AsyncSession | None = None) -> list[FileModel]:
         async with get_async_db_context(db) as db:
             result = await db.execute(select(File))
