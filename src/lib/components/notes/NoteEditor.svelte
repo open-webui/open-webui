@@ -783,6 +783,9 @@ ${content}
 		}
 
 		if (file['type'].startsWith('image/') || isHeicImage(file)) {
+			const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file).catch(() => null) : file;
+			if (!imageFile) throw new Error($i18n.t('Failed to read file'));
+
 			const uploadImagePromise = new Promise(async (resolve, reject) => {
 				let reader = new FileReader();
 				reader.onload = async (event) => {
@@ -802,7 +805,7 @@ ${content}
 					}
 				};
 
-				reader.readAsDataURL(isHeicImage(file) ? await convertHeicToJpeg(file) : file);
+				reader.readAsDataURL(imageFile);
 			});
 
 			return await uploadImagePromise;

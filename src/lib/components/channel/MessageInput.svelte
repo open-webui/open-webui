@@ -471,7 +471,8 @@
 			}
 			return imageUrl;
 		};
-		const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+		const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file).catch(() => null) : file;
+		if (!imageFile) throw new Error($i18n.t('Failed to read file'));
 		const imageUrl = await new Promise<string>((resolve, reject) => {
 			const reader = new FileReader();
 			reader.onload = () => resolve(reader.result as string);
