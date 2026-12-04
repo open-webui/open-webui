@@ -2196,6 +2196,9 @@ if THREAD_POOL_SIZE is not None and isinstance(THREAD_POOL_SIZE, str):
         log.warning(f'THREAD_POOL_SIZE is not a valid integer: {THREAD_POOL_SIZE}. Defaulting to None.')
         THREAD_POOL_SIZE = None
 
+MALLOC_RELEASE_THRESHOLD = int(os.getenv('MALLOC_RELEASE_THRESHOLD', str(1024 * 1024)))
+MALLOC_TRIM_INTERVAL = int(os.getenv('MALLOC_TRIM_INTERVAL', '30'))
+
 
 def validate_cors_origin(origin):
     parsed_url = urlparse(origin)
