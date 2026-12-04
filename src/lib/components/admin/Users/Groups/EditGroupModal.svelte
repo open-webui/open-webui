@@ -277,10 +277,6 @@
 						bind:name
 						bind:description
 						bind:data
-						{edit}
-						onDelete={() => {
-							showDeleteConfirmDialog = true;
-						}}
 					/>
 				{:else if selectedTab == 'permissions'}
 					{#if custom && parent_group_id}
@@ -336,7 +332,17 @@
 					class="flex shrink-0 items-center justify-between gap-1.5 px-4 pt-3 pb-4 text-sm font-normal"
 				>
 					<div>
-						{#if selectedTab === 'permissions'}
+						{#if selectedTab === 'general' && edit && custom}
+							<button
+								class="text-xs font-normal text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition hover:underline"
+								type="button"
+								on:click={() => {
+									showDeleteConfirmDialog = true;
+								}}
+							>
+								{$i18n.t('Delete group')}
+							</button>
+						{:else if selectedTab === 'permissions'}
 							<Tooltip
 								content={custom
 									? $i18n.t('Reset group permissions to match the current default user permissions')

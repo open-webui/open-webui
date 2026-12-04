@@ -31,12 +31,12 @@
 	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
 		...taskConfig,
-		TASK_MODEL_PARAMS: configuredParams(taskConfig?.TASK_MODEL_PARAMS)
+		SYSTEM_MODEL_PARAMS: configuredParams(taskConfig?.SYSTEM_MODEL_PARAMS)
 	};
 	$: settingLabels = {
-		TASK_MODEL: $i18n.t('settings.admin.interface.localTaskModel.label'),
-		TASK_MODEL_EXTERNAL: $i18n.t('settings.admin.interface.externalTaskModel.label'),
-		TASK_MODEL_PARAMS: $i18n.t('settings.admin.interface.taskModelParameters.label'),
+		SYSTEM_MODEL: $i18n.t('settings.admin.interface.localSystemModel.label'),
+		SYSTEM_MODEL_EXTERNAL: $i18n.t('settings.admin.interface.externalSystemModel.label'),
+		SYSTEM_MODEL_PARAMS: $i18n.t('settings.admin.interface.systemModelParameters.label'),
 		ENABLE_TITLE_GENERATION: $i18n.t('settings.admin.interface.titleGeneration.label'),
 		TITLE_GENERATION_PROMPT_TEMPLATE: $i18n.t(
 			'settings.admin.interface.titleGenerationPrompt.label'
@@ -119,7 +119,7 @@
 		try {
 			taskConfig = await updateTaskConfig(localStorage.token, {
 				...taskConfig,
-				TASK_MODEL_PARAMS: configuredParams(taskConfig.TASK_MODEL_PARAMS)
+				SYSTEM_MODEL_PARAMS: configuredParams(taskConfig.SYSTEM_MODEL_PARAMS)
 			});
 			await appConfig.set(await getBackendConfig());
 			await tick();
@@ -145,7 +145,7 @@
 				getBaseModels(localStorage.token),
 				getModels(localStorage.token)
 			]);
-			taskConfig.TASK_MODEL_PARAMS = taskConfig.TASK_MODEL_PARAMS ?? {};
+			taskConfig.SYSTEM_MODEL_PARAMS = taskConfig.SYSTEM_MODEL_PARAMS ?? {};
 			baseModels = baseModels.filter((model: any) => !isMachine(model.owned_by));
 			models = baseModels.map((m: any) => {
 				const workspaceModel = workspaceModels.find((wm: any) => wm.id === m.id);
@@ -178,25 +178,25 @@
 				<div>
 					<div class="mb-2">
 						<div class="text-xs text-base-800 dark:text-base-200">
-							{$i18n.t('settings.admin.interface.taskModel.label')}
+							{$i18n.t('settings.admin.interface.systemModel.label')}
 						</div>
 						<div class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
-							{$i18n.t('settings.admin.interface.taskModel.description')}
+							{$i18n.t('settings.admin.interface.systemModel.description')}
 						</div>
 					</div>
 
 					<div class="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
 						<AdminSettingField
-							label={$i18n.t('settings.admin.interface.localTaskModel.label')}
+							label={$i18n.t('settings.admin.interface.localSystemModel.label')}
 							forId="task-model"
 						>
 							<SettingsSelect
 								id="task-model"
-								bind:value={taskConfig.TASK_MODEL}
+								bind:value={taskConfig.SYSTEM_MODEL}
 								className="w-full"
 								placeholder={$i18n.t('Select a model')}
 								on:change={() => {
-									taskConfig.TASK_MODEL = normalizeModelSelection(taskConfig.TASK_MODEL);
+									taskConfig.SYSTEM_MODEL = normalizeModelSelection(taskConfig.SYSTEM_MODEL);
 								}}
 							>
 								<option value="" selected>{$i18n.t('Current Model')}</option>
@@ -210,17 +210,17 @@
 						</AdminSettingField>
 
 						<AdminSettingField
-							label={$i18n.t('settings.admin.interface.externalTaskModel.label')}
+							label={$i18n.t('settings.admin.interface.externalSystemModel.label')}
 							forId="task-model-external"
 						>
 							<SettingsSelect
 								id="task-model-external"
-								bind:value={taskConfig.TASK_MODEL_EXTERNAL}
+								bind:value={taskConfig.SYSTEM_MODEL_EXTERNAL}
 								className="w-full"
 								placeholder={$i18n.t('Select a model')}
 								on:change={() => {
-									taskConfig.TASK_MODEL_EXTERNAL = normalizeModelSelection(
-										taskConfig.TASK_MODEL_EXTERNAL
+									taskConfig.SYSTEM_MODEL_EXTERNAL = normalizeModelSelection(
+										taskConfig.SYSTEM_MODEL_EXTERNAL
 									);
 								}}
 							>
@@ -244,7 +244,7 @@
 							}}
 						>
 							<span class="text-xs text-base-800 dark:text-base-200">
-								{$i18n.t('settings.admin.interface.taskModelParameters.label')}
+								{$i18n.t('settings.admin.interface.systemModelParameters.label')}
 							</span>
 							<span class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{showTaskParameters ? $i18n.t('Close') : $i18n.t('Configure')}
@@ -256,7 +256,7 @@
 								<AdvancedParams
 									admin={true}
 									custom={true}
-									bind:params={taskConfig.TASK_MODEL_PARAMS}
+									bind:params={taskConfig.SYSTEM_MODEL_PARAMS}
 								/>
 							</div>
 						{/if}

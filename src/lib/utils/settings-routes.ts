@@ -17,7 +17,7 @@ const SETTINGS_SLUGS: Record<string, string> = {
 	'admin:teams': 'admin/teams',
 	'admin:functions': 'admin/functions',
 	'admin:features': 'admin/features',
-	'admin:tasks': 'admin/tasks',
+	'admin:system-model': 'admin/system-model',
 	'admin:interface': 'admin/interface',
 	'admin:analytics': 'admin/analytics',
 	'admin:db': 'admin/database',
@@ -39,7 +39,8 @@ const SETTINGS_ALIASES: Record<string, string> = {
 	'admin/videos': 'admin:images',
 	'admin/db': 'admin:db',
 	'admin/web': 'admin:web',
-	'admin/subagents': 'admin:subagents'
+	'admin/subagents': 'admin:subagents',
+	'admin/tasks': 'admin:system-model'
 };
 
 export const settingsPath = (tab: string) =>

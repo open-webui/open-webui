@@ -30,7 +30,7 @@
 	<SettingsAlt {className} {strokeWidth} />
 {:else if id === 'features'}
 	<Grid {className} {strokeWidth} />
-{:else if id === 'tasks'}
+{:else if id === 'system-model'}
 	<Sparkles {className} {strokeWidth} />
 {:else if id === 'users'}
 	<Users {className} {strokeWidth} />

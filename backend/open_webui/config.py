@@ -43,6 +43,7 @@ from open_webui.utils.json_codec import JSONCodec
 async def seed_registered_defaults():
     await Config.rename_prefix('rag.web', 'web')
     await Config.rename_prefix('terminal_server', 'machines')  # Terminals became Machines
+    await Config.rename_prefix('task.model', 'system_model')  # Task Model became System Model
     await Config.repair_config_rows()
     await Config.seed_defaults(DEFAULT_CONFIG)
 
@@ -2259,17 +2260,18 @@ ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', None)
 # Tasks
 
 
-TASK_MODEL = os.getenv('TASK_MODEL', '')
+# SYSTEM MODEL (formerly Task Model: stored rows are renamed on load; the TASK_MODEL* variables are fallbacks)
+SYSTEM_MODEL = os.getenv('SYSTEM_MODEL') or os.getenv('TASK_MODEL', '')
 
-TASK_MODEL_EXTERNAL = os.getenv('TASK_MODEL_EXTERNAL', '')
+SYSTEM_MODEL_EXTERNAL = os.getenv('SYSTEM_MODEL_EXTERNAL') or os.getenv('TASK_MODEL_EXTERNAL', '')
 
 try:
-    task_model_params = JSONCodec.loads(os.getenv('TASK_MODEL_PARAMS', '{}'))
+    system_model_params = JSONCodec.loads(os.getenv('SYSTEM_MODEL_PARAMS') or os.getenv('TASK_MODEL_PARAMS', '{}'))
 except Exception as e:
-    log.exception(f'Error loading TASK_MODEL_PARAMS: {e}')
-    task_model_params = {}
+    log.exception(f'Error loading SYSTEM_MODEL_PARAMS: {e}')
+    system_model_params = {}
 
-TASK_MODEL_PARAMS = task_model_params
+SYSTEM_MODEL_PARAMS = system_model_params
 
 CONTEXT_COMPACTION_MODEL = os.getenv('CONTEXT_COMPACTION_MODEL', '')
 
@@ -3330,9 +3332,9 @@ DEFAULT_CONFIG = {
     'ui.banners': WEBUI_BANNERS,
     'auth.admin.show': SHOW_ADMIN_DETAILS,
     'auth.admin.email': ADMIN_EMAIL,
-    'task.model.default': TASK_MODEL,
-    'task.model.external': TASK_MODEL_EXTERNAL,
-    'task.model.params': TASK_MODEL_PARAMS,
+    'system_model.default': SYSTEM_MODEL,
+    'system_model.external': SYSTEM_MODEL_EXTERNAL,
+    'system_model.params': SYSTEM_MODEL_PARAMS,
     'chat.context_compaction.model': CONTEXT_COMPACTION_MODEL,
     'chat.context_compaction.enable': ENABLE_CONTEXT_COMPACTION,
     'chat.context_compaction.token_threshold': CONTEXT_COMPACTION_TOKEN_THRESHOLD,

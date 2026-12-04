@@ -134,7 +134,7 @@
 	$: adminSettingGroups = {
 		'admin:general': $i18n.t('System'),
 		'admin:features': $i18n.t('System'),
-		'admin:tasks': $i18n.t('System'),
+		'admin:system-model': $i18n.t('System'),
 		'admin:interface': $i18n.t('System'),
 		'admin:authentication': $i18n.t('System'),
 		'admin:users': $i18n.t('System'),
@@ -348,15 +348,15 @@
 			]
 		},
 		{
-			id: 'admin:tasks',
-			titleKey: 'settings.admin.tasks.title',
-			title: $i18n.t('settings.admin.tasks.title'),
+			id: 'admin:system-model',
+			titleKey: 'settings.admin.systemModel.title',
+			title: $i18n.t('settings.admin.systemModel.title'),
 			searchPrefixes: [
 				'settings.admin.interface.sections.tasks.',
 				'settings.admin.interface.sections.generation.',
-				'settings.admin.interface.taskModel',
-				'settings.admin.interface.localTaskModel.',
-				'settings.admin.interface.externalTaskModel.',
+				'settings.admin.interface.systemModel',
+				'settings.admin.interface.localSystemModel.',
+				'settings.admin.interface.externalSystemModel.',
 				'settings.admin.interface.titleGeneration',
 				'settings.admin.interface.followUpGeneration',
 				'settings.admin.interface.tagsGeneration',
@@ -1159,7 +1159,7 @@
 				{#await import('$lib/components/admin/Settings/Features.svelte') then { default: AdminFeatures }}
 					<AdminFeatures bind:dirty saveHandler={adminConfigSaveHandler} />
 				{/await}
-			{:else if selectedTab === 'admin:tasks'}
+			{:else if selectedTab === 'admin:system-model'}
 				{#await import('$lib/components/admin/Settings/Tasks.svelte') then { default: AdminTasks }}
 					<AdminTasks
 						bind:dirty
