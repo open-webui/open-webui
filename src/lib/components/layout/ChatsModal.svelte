@@ -42,6 +42,7 @@
 	export let count: number | null = null;
 
 	export let query = '';
+	let searchInput: HTMLInputElement;
 
 	export let orderBy = 'updated_at';
 	export let direction = 'desc'; // 'asc' or 'desc'
@@ -155,6 +156,7 @@
 							</svg>
 						</div>
 						<input
+							bind:this={searchInput}
 							class=" w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
 							bind:value={query}
 							aria-label={$i18n.t('Search Chats')}
@@ -170,6 +172,7 @@
 									on:click={() => {
 										query = '';
 										selectedIdx = 0;
+										searchInput?.focus();
 									}}
 								>
 									<XMark className="size-3" strokeWidth="2" />

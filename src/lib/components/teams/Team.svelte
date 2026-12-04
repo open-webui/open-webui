@@ -79,6 +79,7 @@
 
 	// Members has a search; it clears when the tab changes.
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let queriedTab: Tab | null = null;
 	$: if (tab !== queriedTab) {
 		queriedTab = tab;
@@ -334,6 +335,7 @@
 		<div class="flex min-w-0 flex-1 items-center">
 			<div class="mr-3 ml-1 self-center"><Search className="size-3.5" /></div>
 			<input
+				bind:this={searchInput}
 				class="w-full rounded-r-xl bg-transparent py-1 text-sm outline-hidden"
 				bind:value={query}
 				aria-label={placeholder}
@@ -349,6 +351,7 @@
 						on:click={() => {
 							query = '';
 							onSearch();
+							searchInput?.focus();
 						}}
 					>
 						<XMark className="size-3" strokeWidth="2" />
