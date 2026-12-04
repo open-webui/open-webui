@@ -921,6 +921,13 @@
 		}
 	};
 
+	// Another tab signed out.
+	const storageEventHandler = (event) => {
+		if (event.key === 'token' && !event.newValue) {
+			location.href = '/auth?state=logout';
+		}
+	};
+
 	onMount(async () => {
 		const originalFetch = window.fetch.bind(window);
 		stopTether = await initializeTether(originalFetch);
@@ -947,6 +954,7 @@
 		};
 
 		window.addEventListener('message', windowMessageEventHandler);
+		window.addEventListener('storage', storageEventHandler);
 
 		let touchstartY = 0;
 
@@ -1212,6 +1220,7 @@
 		return () => {
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('message', windowMessageEventHandler);
+			window.removeEventListener('storage', storageEventHandler);
 			document.removeEventListener('touchstart', touchstartHandler);
 			document.removeEventListener('touchmove', touchmoveHandler);
 			document.removeEventListener('touchend', touchendHandler);
