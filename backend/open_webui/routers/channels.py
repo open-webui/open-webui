@@ -49,7 +49,7 @@ from open_webui.socket.main import (
     leave_room_for_users,
     sio,
 )
-from open_webui.tasks import create_task
+from open_webui.runs import create_run
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.apps import (
     check_app_channel_access,
@@ -1508,7 +1508,7 @@ async def post_new_message(
         # holding database connections during slow operations (e.g., LLM calls).
         async def background_handler():
             active_user_ids = await get_user_ids_from_room(f'channel:{channel.id}')
-            await create_task(None, app_channel_reply_handler(channel.id, message.id, user.id))
+            await create_run(None, app_channel_reply_handler(channel.id, message.id, user.id))
             await model_response_handler(request, channel, message, user)
             await send_notification(
                 request,

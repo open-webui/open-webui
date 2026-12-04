@@ -210,18 +210,18 @@ from open_webui.socket.main import (
 from open_webui.socket.main import (
     app as socket_app,
 )
-from open_webui.tasks import (
-    cleanup_task,
-    create_task,
+from open_webui.runs import (
+    cleanup_run,
+    create_run,
     get_response_streams_by_chat_id,
-    has_active_tasks,
-    list_task_ids_by_item_id,
-    list_tasks,
-    redis_task_command_listener,
-    redis_task_heartbeat,
-    stop_item_tasks,
-    stop_task,
-)  # Import from tasks.py
+    has_active_runs,
+    list_run_ids_by_item_id,
+    list_runs,
+    redis_run_command_listener,
+    redis_run_heartbeat,
+    stop_item_runs,
+    stop_run,
+)
 from open_webui.utils import logger
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.folders import has_folder_write_access
@@ -441,9 +441,9 @@ async def lifespan(app: FastAPI):
     await app_connections.start(app.state.redis)
 
     if app.state.redis is not None:
-        app.state.redis_task_command_listener = asyncio.create_task(redis_task_command_listener(app))
+        app.state.redis_run_command_listener = asyncio.create_task(redis_run_command_listener(app))
         if REDIS_TASK_TTL > 0:
-            app.state.redis_task_heartbeat = asyncio.create_task(redis_task_heartbeat(app))
+            app.state.redis_run_heartbeat = asyncio.create_task(redis_run_heartbeat(app))
 
     if WEBSOCKET_MANAGER == 'redis':
         # socket.io only starts listening on its first connect; event call answers need it earlier
@@ -541,11 +541,11 @@ async def lifespan(app: FastAPI):
 
     await close_session()
 
-    if hasattr(app.state, 'redis_task_command_listener'):
-        app.state.redis_task_command_listener.cancel()
+    if hasattr(app.state, 'redis_run_command_listener'):
+        app.state.redis_run_command_listener.cancel()
 
-    if hasattr(app.state, 'redis_task_heartbeat'):
-        app.state.redis_task_heartbeat.cancel()
+    if hasattr(app.state, 'redis_run_heartbeat'):
+        app.state.redis_run_heartbeat.cancel()
 
     if hasattr(app.state, 'prefetch_tool_servers'):
         app.state.prefetch_tool_servers.cancel()
@@ -1886,8 +1886,8 @@ async def chat_completion(
                 chat_id = metadata.get('chat_id')
                 run_id = metadata.get('run_id')
                 if chat_id and run_id:
-                    await cleanup_task(request.app.state.redis, run_id, chat_id)
-                    if not await has_active_tasks(request.app.state.redis, chat_id):
+                    await cleanup_run(request.app.state.redis, run_id, chat_id)
+                    if not await has_active_runs(request.app.state.redis, chat_id):
                         event_emitter = await get_event_emitter(metadata, update_db=False)
                         if event_emitter:
                             try:
@@ -1912,7 +1912,7 @@ async def chat_completion(
                 if (
                     chat_id
                     and getattr(request.state, 'internal', False) is not True
-                    and not await has_active_tasks(request.app.state.redis, chat_id)
+                    and not await has_active_runs(request.app.state.redis, chat_id)
                 ):
                     from open_webui.utils.subagents import get_pending_run, process_pending_internal_messages
 
@@ -1924,7 +1924,7 @@ async def chat_completion(
 
     # Fan out: one task per model
     if metadata.get('session_id') and metadata.get('chat_id'):
-        chat_tasks = {}
+        chat_runs = {}
         subagent_results = []
         is_internal = getattr(request.state, 'internal', False) is True
         chat_id = metadata['chat_id']
@@ -1979,13 +1979,13 @@ async def chat_completion(
                 subagent_results.append(await process)
                 continue
 
-            run_id, task = await create_task(
+            run_id, task = await create_run(
                 request.app.state.redis,
                 process,
                 id=chat_id,
-                task_id=per_model_metadata['run_id'],
+                run_id=per_model_metadata['run_id'],
             )
-            chat_tasks[run_id] = task
+            chat_runs[run_id] = task
 
         if is_internal:
             return {
@@ -1996,7 +1996,7 @@ async def chat_completion(
             }
 
         # Emit chat:active=true
-        if chat_tasks:
+        if chat_runs:
             event_emitter = await get_event_emitter(
                 {**metadata, 'message_id': message_ids[0]['message_id']},
                 update_db=False,
@@ -2007,11 +2007,11 @@ async def chat_completion(
 
         # Automation chat runs must finish before their caller records success.
         if metadata.get('automation_id'):
-            await asyncio.gather(*chat_tasks.values())
+            await asyncio.gather(*chat_runs.values())
 
         return {
             'status': True,
-            'run_ids': list(chat_tasks),
+            'run_ids': list(chat_runs),
             'chat_id': chat_id,
         }
     else:
@@ -2271,7 +2271,7 @@ async def chat_action(request: Request, action_id: str, form_data: dict, user=De
 @app.post('/api/v1/runs/{run_id}/cancel')
 async def cancel_run_endpoint(request: Request, run_id: str, user=Depends(get_admin_user)):
     try:
-        result = await stop_task(request.app.state.redis, run_id)
+        result = await stop_run(request.app.state.redis, run_id)
         return result
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
@@ -2279,7 +2279,7 @@ async def cancel_run_endpoint(request: Request, run_id: str, user=Depends(get_ad
 
 @app.get('/api/v1/runs')
 async def list_runs_endpoint(request: Request, user=Depends(get_admin_user)):
-    return {'runs': await list_tasks(request.app.state.redis)}
+    return {'runs': await list_runs(request.app.state.redis)}
 
 
 @app.get('/api/v1/chats/{chat_id:path}/runs')
@@ -2295,7 +2295,7 @@ async def list_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=Dep
         if chat is None:
             return {'run_ids': []}
 
-    run_ids = await list_task_ids_by_item_id(request.app.state.redis, chat_id)
+    run_ids = await list_run_ids_by_item_id(request.app.state.redis, chat_id)
 
     if not socket_id:
         run_ids = await Chats.filter_run_ids_by_user_id(chat, user.id, run_ids)
@@ -2317,7 +2317,7 @@ async def resume_temporary_chat(request: Request, chat_id: str, form_data: dict,
     ):
         raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')
     return {
-        'run_ids': await list_task_ids_by_item_id(request.app.state.redis, chat_id),
+        'run_ids': await list_run_ids_by_item_id(request.app.state.redis, chat_id),
         'streams': await get_response_streams_by_chat_id(request.app.state.redis, chat_id),
     }
 
@@ -2336,16 +2336,16 @@ async def cancel_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=D
         if chat is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     if socket_id:
-        result = await stop_item_tasks(request.app.state.redis, chat_id)
+        result = await stop_item_runs(request.app.state.redis, chat_id)
     else:
         run_ids = await Chats.filter_run_ids_by_user_id(
-            chat, user.id, await list_task_ids_by_item_id(request.app.state.redis, chat_id)
+            chat, user.id, await list_run_ids_by_item_id(request.app.state.redis, chat_id)
         )
-        result = {'status': True, 'message': 'No tasks found.'}
+        result = {'status': True, 'message': 'No runs found.'}
         for run_id in run_ids:
-            result = await stop_task(request.app.state.redis, run_id)
+            result = await stop_run(request.app.state.redis, run_id)
 
-    if not socket_id and str(result.get('message', '')).startswith('No tasks found'):
+    if not socket_id and str(result.get('message', '')).startswith('No runs found'):
         messages_map = await Chats.get_messages_map_by_chat_id(chat_id) or {}
         for message_id, message in messages_map.items():
             if (message.get('user_id') or chat.user_id) != user.id:

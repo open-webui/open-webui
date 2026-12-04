@@ -1,4 +1,4 @@
-# tasks.py
+# runs.py: background runs (model replies, sub-agents, saves) tracked per item, locally and in Redis.
 import asyncio
 import logging
 from contextlib import suppress
@@ -15,21 +15,22 @@ from open_webui.utils.response import get_response_delta_key, handle_responses_s
 
 log = logging.getLogger(__name__)
 
-# A dictionary to keep track of active tasks
-tasks: dict[str, asyncio.Task] = {}
-item_tasks = {}
+# Active runs on this instance, by run id
+runs: dict[str, asyncio.Task] = {}
+item_runs = {}
 response_streams: dict[str, dict] = {}
 
 
-REDIS_TASKS_KEY = f'{REDIS_KEY_PREFIX}:tasks'
-REDIS_ITEM_TASKS_KEY = f'{REDIS_KEY_PREFIX}:tasks:item'
+# The keys keep their old ':tasks' names, so runs in flight survive an upgrade.
+REDIS_RUNS_KEY = f'{REDIS_KEY_PREFIX}:tasks'
+REDIS_ITEM_RUNS_KEY = f'{REDIS_KEY_PREFIX}:tasks:item'
 REDIS_RESPONSE_STREAMS_KEY = f'{REDIS_KEY_PREFIX}:tasks:response_streams'
 REDIS_PUBSUB_CHANNEL = f'{REDIS_KEY_PREFIX}:tasks:commands'
 REDIS_PUBSUB_RECONNECT_INTERVAL = 1.0
 REDIS_PUBSUB_MAX_RECONNECT_INTERVAL = 30.0
 
 
-async def redis_task_command_listener(app):
+async def redis_run_command_listener(app):
     redis: Redis = app.state.redis
     reconnect_interval = REDIS_PUBSUB_RECONNECT_INTERVAL
 
@@ -51,16 +52,16 @@ async def redis_task_command_listener(app):
                     if command.get('action') != 'stop':
                         continue
 
-                    local_task = tasks.get(command.get('task_id'))
-                    if local_task:
-                        local_task.cancel()
+                    local_run = runs.get(command.get('run_id'))
+                    if local_run:
+                        local_run.cancel()
                 except Exception as e:
-                    log.exception(f'Error handling distributed task command: {e}')
-            log.warning('Redis task command listener stopped. Retrying.')
+                    log.exception(f'Error handling distributed run command: {e}')
+            log.warning('Redis run command listener stopped. Retrying.')
         except asyncio.CancelledError:
             raise
         except Exception as e:
-            log.exception(f'Redis task command listener failed. Retrying: {e}')
+            log.exception(f'Redis run command listener failed. Retrying: {e}')
         finally:
             if pubsub:
                 with suppress(Exception):
@@ -70,63 +71,63 @@ async def redis_task_command_listener(app):
         reconnect_interval = min(reconnect_interval * 2, REDIS_PUBSUB_MAX_RECONNECT_INTERVAL)
 
 
-async def redis_task_heartbeat(app):
+async def redis_run_heartbeat(app):
     redis: Redis = app.state.redis
     while True:
         await asyncio.sleep(REDIS_TASK_TTL / 4)
         try:
             pipe = redis.pipeline(transaction=False)
-            for task_id in list(tasks):
-                # EXPIRE cannot recreate a task already removed by cleanup.
-                pipe.expire(f'{REDIS_TASKS_KEY}:{task_id}', REDIS_TASK_TTL)
+            for run_id in list(runs):
+                # EXPIRE cannot recreate a run already removed by cleanup.
+                pipe.expire(f'{REDIS_RUNS_KEY}:{run_id}', REDIS_TASK_TTL)
             await pipe.execute()
         except Exception:
-            log.exception('Redis task heartbeat failed')
+            log.exception('Redis run heartbeat failed')
 
 
 # Redis-enabled handlers
 
 
-async def redis_save_task(redis: Redis, task_id: str, item_id: str | None):
+async def redis_save_run(redis: Redis, run_id: str, item_id: str | None):
     pipe = redis.pipeline(transaction=False)
-    pipe.set(f'{REDIS_TASKS_KEY}:{task_id}', '1', ex=REDIS_TASK_TTL or None)
-    pipe.hset(REDIS_TASKS_KEY, task_id, item_id or '')
+    pipe.set(f'{REDIS_RUNS_KEY}:{run_id}', '1', ex=REDIS_TASK_TTL or None)
+    pipe.hset(REDIS_RUNS_KEY, run_id, item_id or '')
     if item_id:
-        pipe.sadd(f'{REDIS_ITEM_TASKS_KEY}:{item_id}', task_id)
+        pipe.sadd(f'{REDIS_ITEM_RUNS_KEY}:{item_id}', run_id)
     await pipe.execute()
 
 
-async def redis_cleanup_task(redis: Redis, task_id: str, item_id: str | None):
+async def redis_cleanup_run(redis: Redis, run_id: str, item_id: str | None):
     pipe = redis.pipeline(transaction=False)
-    pipe.delete(f'{REDIS_TASKS_KEY}:{task_id}')
-    pipe.hdel(REDIS_TASKS_KEY, task_id)
-    pipe.hdel(REDIS_RESPONSE_STREAMS_KEY, task_id)
-    pipe.delete(f'{REDIS_RESPONSE_STREAMS_KEY}:{task_id}')
+    pipe.delete(f'{REDIS_RUNS_KEY}:{run_id}')
+    pipe.hdel(REDIS_RUNS_KEY, run_id)
+    pipe.hdel(REDIS_RESPONSE_STREAMS_KEY, run_id)
+    pipe.delete(f'{REDIS_RESPONSE_STREAMS_KEY}:{run_id}')
     if item_id:
-        pipe.srem(f'{REDIS_ITEM_TASKS_KEY}:{item_id}', task_id)
+        pipe.srem(f'{REDIS_ITEM_RUNS_KEY}:{item_id}', run_id)
     await pipe.execute()
 
 
-async def redis_list_tasks(redis: Redis, item_id: str | None = None) -> list[str]:
-    task_ids = list(
-        await redis.smembers(f'{REDIS_ITEM_TASKS_KEY}:{item_id}')
+async def redis_list_runs(redis: Redis, item_id: str | None = None) -> list[str]:
+    run_ids = list(
+        await redis.smembers(f'{REDIS_ITEM_RUNS_KEY}:{item_id}')
         if item_id is not None
-        else await redis.hkeys(REDIS_TASKS_KEY)
+        else await redis.hkeys(REDIS_RUNS_KEY)
     )
-    if not task_ids or REDIS_TASK_TTL == 0:
-        return task_ids
+    if not run_ids or REDIS_TASK_TTL == 0:
+        return run_ids
 
     pipe = redis.pipeline(transaction=False)
-    for task_id in task_ids:
-        pipe.exists(f'{REDIS_TASKS_KEY}:{task_id}')
+    for run_id in run_ids:
+        pipe.exists(f'{REDIS_RUNS_KEY}:{run_id}')
 
     active = []
-    for task_id, exists in zip(task_ids, await pipe.execute()):
+    for run_id, exists in zip(run_ids, await pipe.execute()):
         if exists:
-            active.append(task_id)
+            active.append(run_id)
         else:
-            task_item_id = item_id if item_id is not None else await redis.hget(REDIS_TASKS_KEY, task_id)
-            await redis_cleanup_task(redis, task_id, task_item_id or None)
+            run_item_id = item_id if item_id is not None else await redis.hget(REDIS_RUNS_KEY, run_id)
+            await redis_cleanup_run(redis, run_id, run_item_id or None)
     return active
 
 
@@ -140,74 +141,74 @@ async def redis_send_command(redis: Redis, command: dict):
         await redis.publish(REDIS_PUBSUB_CHANNEL, command_json)
 
 
-async def cleanup_task(redis, task_id: str, id=None):
+async def cleanup_run(redis, run_id: str, id=None):
     """
-    Remove a completed or canceled task from the global `tasks` dictionary.
+    Remove a completed or canceled run from the global `runs` dictionary.
     """
     if redis:
-        await redis_cleanup_task(redis, task_id, id)
+        await redis_cleanup_run(redis, run_id, id)
 
-    tasks.pop(task_id, None)  # Remove the task if it exists
-    response_streams.pop(task_id, None)
+    runs.pop(run_id, None)  # Remove the run if it exists
+    response_streams.pop(run_id, None)
 
-    # If an ID is provided, remove the task from the item_tasks dictionary
-    if id and task_id in item_tasks.get(id, []):
-        item_tasks[id].remove(task_id)
-        if not item_tasks[id]:  # If no tasks left for this ID, remove the entry
-            item_tasks.pop(id, None)
+    # If an ID is provided, remove the run from the item_runs dictionary
+    if id and run_id in item_runs.get(id, []):
+        item_runs[id].remove(run_id)
+        if not item_runs[id]:  # If no runs left for this ID, remove the entry
+            item_runs.pop(id, None)
 
 
-async def create_task(redis, coroutine, id=None, task_id=None):
+async def create_run(redis, coroutine, id=None, run_id=None):
     """
-    Create a new asyncio task and add it to the global task dictionary.
+    Start a coroutine as a run and add it to the global runs dictionary.
     """
-    task_id = task_id or str(uuid4())  # Generate a unique ID for the task
+    run_id = run_id or str(uuid4())  # Generate a unique ID for the run
     task = asyncio.create_task(coroutine)  # Create the task
 
     # Give the task a checkout routine before handing it the keys.
-    task.add_done_callback(lambda t: asyncio.create_task(cleanup_task(redis, task_id, id)))
-    tasks[task_id] = task
+    task.add_done_callback(lambda t: asyncio.create_task(cleanup_run(redis, run_id, id)))
+    runs[run_id] = task
 
-    # File this task under its item ID, if it came with a return address.
+    # File this run under its item ID, if it came with a return address.
     if id:
-        if item_tasks.get(id):
-            item_tasks[id].append(task_id)
+        if item_runs.get(id):
+            item_runs[id].append(run_id)
         else:
-            item_tasks[id] = [task_id]
+            item_runs[id] = [run_id]
 
     if redis:
-        await redis_save_task(redis, task_id, id)
+        await redis_save_run(redis, run_id, id)
 
-    return task_id, task
+    return run_id, task
 
 
-async def list_tasks(redis):
+async def list_runs(redis):
     """
-    List all currently active task IDs.
-    """
-    if redis:
-        return await redis_list_tasks(redis)
-    return list(tasks.keys())
-
-
-async def list_task_ids_by_item_id(redis, id):
-    """
-    List all tasks associated with a specific ID.
+    List all currently active run IDs.
     """
     if redis:
-        return await redis_list_tasks(redis, id)
-    return list(item_tasks.get(id, []))
+        return await redis_list_runs(redis)
+    return list(runs.keys())
+
+
+async def list_run_ids_by_item_id(redis, id):
+    """
+    List all runs associated with a specific ID.
+    """
+    if redis:
+        return await redis_list_runs(redis, id)
+    return list(item_runs.get(id, []))
 
 
 async def save_response_stream(
     redis,
-    task_id: str | None,
+    run_id: str | None,
     chat_id: str | None,
     message_id: str | None,
     output: list,
 ) -> int:
     """Save a snapshot and return its byte size; zero means it needs to be retried."""
-    if not task_id or not chat_id or not message_id:
+    if not run_id or not chat_id or not message_id:
         return 0
 
     data = {
@@ -220,7 +221,7 @@ async def save_response_stream(
         snapshot = dumps_bytes(data) + b'\n'
         try:
             await redis.set(
-                f'{REDIS_RESPONSE_STREAMS_KEY}:{task_id}',
+                f'{REDIS_RESPONSE_STREAMS_KEY}:{run_id}',
                 snapshot,
                 ex=REDIS_RESPONSE_STREAM_TTL if REDIS_RESPONSE_STREAM_TTL > 0 else None,
             )
@@ -228,11 +229,11 @@ async def save_response_stream(
             return 0
         return len(snapshot)
     else:
-        response_streams[task_id] = data
+        response_streams[run_id] = data
         return 0
 
 
-async def append_response_stream(redis: Redis, task_id: str, delta: bytes, size: int) -> bool:
+async def append_response_stream(redis: Redis, run_id: str, delta: bytes, size: int) -> bool:
     """Append only to the snapshot we last wrote, including after a Redis retry."""
     try:
         return bool(
@@ -241,7 +242,7 @@ async def append_response_stream(redis: Redis, task_id: str, delta: bytes, size:
                 "redis.call('append', KEYS[1], ARGV[2]) "
                 "if tonumber(ARGV[3]) > 0 then redis.call('expire', KEYS[1], ARGV[3]) end return 1",
                 1,
-                f'{REDIS_RESPONSE_STREAMS_KEY}:{task_id}',
+                f'{REDIS_RESPONSE_STREAMS_KEY}:{run_id}',
                 size,
                 delta,
                 REDIS_RESPONSE_STREAM_TTL,
@@ -263,18 +264,18 @@ def load_response_stream(value: str | bytes) -> dict:
 
 
 async def get_response_streams_by_chat_id(redis, chat_id: str) -> list[dict]:
-    task_ids = await list_task_ids_by_item_id(redis, chat_id)
-    if not task_ids:
+    run_ids = await list_run_ids_by_item_id(redis, chat_id)
+    if not run_ids:
         return []
 
     if redis:
         pipe = redis.pipeline(transaction=False)
-        for task_id in task_ids:
-            pipe.get(f'{REDIS_RESPONSE_STREAMS_KEY}:{task_id}')
+        for run_id in run_ids:
+            pipe.get(f'{REDIS_RESPONSE_STREAMS_KEY}:{run_id}')
         values = await pipe.execute()
         # Replies started on older instances still use the shared hash during an upgrade.
         if any(value is None for value in values):
-            legacy = await redis.hmget(REDIS_RESPONSE_STREAMS_KEY, task_ids)
+            legacy = await redis.hmget(REDIS_RESPONSE_STREAMS_KEY, run_ids)
             values = [value if value is not None else old for value, old in zip(values, legacy)]
         streams = []
         for value in values:
@@ -291,77 +292,77 @@ async def get_response_streams_by_chat_id(redis, chat_id: str) -> list[dict]:
 
     return [
         {**stream, 'content': get_output_text(stream['output'])}
-        for task_id in task_ids
-        if (stream := response_streams.get(task_id)) and stream.get('chat_id') == chat_id
+        for run_id in run_ids
+        if (stream := response_streams.get(run_id)) and stream.get('chat_id') == chat_id
     ]
 
 
-async def clear_response_stream(redis, task_id: str | None):
-    if not task_id:
+async def clear_response_stream(redis, run_id: str | None):
+    if not run_id:
         return
     if redis:
         pipe = redis.pipeline(transaction=False)
-        pipe.delete(f'{REDIS_RESPONSE_STREAMS_KEY}:{task_id}')
-        pipe.hdel(REDIS_RESPONSE_STREAMS_KEY, task_id)
+        pipe.delete(f'{REDIS_RESPONSE_STREAMS_KEY}:{run_id}')
+        pipe.hdel(REDIS_RESPONSE_STREAMS_KEY, run_id)
         await pipe.execute()
     else:
-        response_streams.pop(task_id, None)
+        response_streams.pop(run_id, None)
 
 
-async def stop_task(redis, task_id: str):
+async def stop_run(redis, run_id: str):
     """
-    Cancel a running task and remove it from the global task list.
+    Cancel a run and remove it from the global run list.
     """
     if redis:
         # Look up the item_id before cleanup so we can remove the set entry too
-        item_id = await redis.hget(REDIS_TASKS_KEY, task_id)
-        # PUBSUB: All instances check if they have this task, and stop if so.
+        item_id = await redis.hget(REDIS_RUNS_KEY, run_id)
+        # PUBSUB: All instances check if they have this run, and stop if so.
         await redis_send_command(
             redis,
             {
                 'action': 'stop',
-                'task_id': task_id,
+                'run_id': run_id,
             },
         )
         # Always clean Redis directly — hdel/srem are idempotent, safe even
         # if the done_callback on the owning process also fires cleanup.
-        await redis_cleanup_task(redis, task_id, item_id or None)
-        return {'status': True, 'message': f'Task {task_id} stopped.'}
+        await redis_cleanup_run(redis, run_id, item_id or None)
+        return {'status': True, 'message': f'Run {run_id} stopped.'}
 
-    task = tasks.pop(task_id, None)
+    task = runs.pop(run_id, None)
     if not task:
-        return {'status': False, 'message': f'Task with ID {task_id} not found.'}
+        return {'status': False, 'message': f'Run with ID {run_id} not found.'}
 
     task.cancel()  # Request task cancellation
     try:
         await task  # Wait for the task to handle the cancellation
     except asyncio.CancelledError:
-        # Task successfully canceled
-        return {'status': True, 'message': f'Task {task_id} successfully stopped.'}
+        # Run successfully canceled
+        return {'status': True, 'message': f'Run {run_id} successfully stopped.'}
 
     if task.cancelled() or task.done():
-        return {'status': True, 'message': f'Task {task_id} successfully cancelled.'}
+        return {'status': True, 'message': f'Run {run_id} successfully cancelled.'}
 
-    return {'status': True, 'message': f'Cancellation requested for {task_id}.'}
+    return {'status': True, 'message': f'Cancellation requested for {run_id}.'}
 
 
-async def stop_item_tasks(redis: Redis, item_id: str):
+async def stop_item_runs(redis: Redis, item_id: str):
     """
-    Stop all tasks associated with a specific item ID.
+    Stop all runs associated with a specific item ID.
     """
-    task_ids = await list_task_ids_by_item_id(redis, item_id)
-    if not task_ids:
-        return {'status': True, 'message': f'No tasks found for item {item_id}.'}
+    run_ids = await list_run_ids_by_item_id(redis, item_id)
+    if not run_ids:
+        return {'status': True, 'message': f'No runs found for item {item_id}.'}
 
-    # Cleanup mutates the local task list while cancellation is awaited.
-    for task_id in list(task_ids):
-        # A task that already finished needs no stopping; continue with the rest.
-        await stop_task(redis, task_id)
+    # Cleanup mutates the local run list while cancellation is awaited.
+    for run_id in list(run_ids):
+        # A run that already finished needs no stopping; continue with the rest.
+        await stop_run(redis, run_id)
 
-    return {'status': True, 'message': f'All tasks for item {item_id} stopped.'}
+    return {'status': True, 'message': f'All runs for item {item_id} stopped.'}
 
 
-async def has_active_tasks(redis, chat_id: str) -> bool:
-    """Check if a chat has any active tasks."""
-    task_ids = await list_task_ids_by_item_id(redis, chat_id)
-    return len(task_ids) > 0
+async def has_active_runs(redis, chat_id: str) -> bool:
+    """Check if a chat has any active runs."""
+    run_ids = await list_run_ids_by_item_id(redis, chat_id)
+    return len(run_ids) > 0

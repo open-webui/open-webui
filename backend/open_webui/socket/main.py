@@ -45,13 +45,13 @@ from open_webui.models.users import UserNameResponse, Users
 from open_webui.socket.encryption import Relay
 from open_webui.socket.redis_room_channels import AsyncRedisRoomChannelManager
 from open_webui.socket.utils import SOCKET_EVENT_LOCKS, CachedRedisDict, RedisDict, RedisLock, YdocManager
-from open_webui.tasks import (
+from open_webui.runs import (
     REDIS_PUBSUB_MAX_RECONNECT_INTERVAL,
     REDIS_PUBSUB_RECONNECT_INTERVAL,
-    cleanup_task,
-    create_task,
-    has_active_tasks,
-    stop_item_tasks,
+    cleanup_run,
+    create_run,
+    has_active_runs,
+    stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.files import has_access_to_note_files
@@ -1064,7 +1064,7 @@ async def close_changed_note_documents(previous, current):
             ids.append(f'note:{previous.id}')
         for document_id in ids:
             async with YDOC_MANAGER.lock(document_id):
-                await stop_item_tasks(REDIS, document_id)
+                await stop_item_runs(REDIS, document_id)
                 await sio.close_room(f'doc_{document_id}')
                 for sid in list(await YDOC_MANAGER.get_users(document_id)):
                     await YDOC_MANAGER.remove_user(document_id, sid)
@@ -1355,7 +1355,7 @@ async def yjs_document_update(sid, data):
                 return update if stored else None
 
         if data.get('flush'):
-            await stop_item_tasks(REDIS, document_id)
+            await stop_item_runs(REDIS, document_id)
             saved = await document_save_handler(document_id, data.get('data', {}), user)
             return {'ok': bool(saved)}
 
@@ -1366,7 +1366,7 @@ async def yjs_document_update(sid, data):
                     if not await YDOC_MANAGER.get_users(document_id):
                         await YDOC_MANAGER.clear_document(document_id)
                 # A waiting disconnect must see that this save has finished.
-                await cleanup_task(REDIS, task_id, document_id)
+                await cleanup_run(REDIS, run_id, document_id)
 
         if document_id.startswith('note:') and data.get('data'):
             # Only drop the pending save when a new one takes its place.
@@ -1375,11 +1375,11 @@ async def yjs_document_update(sid, data):
             # save without scheduling a replacement, so the edits made just
             # before the resync never reach the database.
             try:
-                await stop_item_tasks(REDIS, document_id)
+                await stop_item_runs(REDIS, document_id)
             except Exception:
                 pass
 
-            task_id, _ = await create_task(REDIS, debounced_save(), document_id)
+            run_id, _ = await create_run(REDIS, debounced_save(), document_id)
 
     except Exception as e:
         log.error(f'Error in yjs_document_update: {e}')
@@ -1411,7 +1411,7 @@ async def yjs_document_leave(sid, data):
             room=f'doc_{document_id}',
         )
 
-        if not await YDOC_MANAGER.get_users(document_id) and not await has_active_tasks(REDIS, document_id):
+        if not await YDOC_MANAGER.get_users(document_id) and not await has_active_runs(REDIS, document_id):
             log.debug('Cleaning up document %s as no users are left', document_id)
             await YDOC_MANAGER.clear_document(document_id)
 

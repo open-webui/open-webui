@@ -15,7 +15,7 @@ from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
 from open_webui.models.auths import Auths
 from open_webui.models.users import UserModel, Users
-from open_webui.tasks import create_task, has_active_tasks, list_task_ids_by_item_id
+from open_webui.runs import create_run, has_active_runs, list_run_ids_by_item_id
 from open_webui.utils.auth import VERIFIED_USER_ROLES, create_token
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
@@ -118,7 +118,7 @@ async def queue_user_message(
             # Checked under the lock the reply's own cleanup takes, so the message can't be left unanswered.
             if not reply or not (
                 await ChatMessages.has_queued_message(chat_id, parent_id)
-                or (reply.get('done') is False and await has_active_tasks(request.app.state.redis, chat_id))
+                or (reply.get('done') is False and await has_active_runs(request.app.state.redis, chat_id))
             ):
                 return False
             message = {
@@ -174,7 +174,7 @@ async def has_upcoming_reply(request: Request, user_id: str, chat_id: str, messa
     # Replies after its report run as other tasks.
     for child in await Chats.get_children_by_parent_id(chat_id, user_id):
         meta = child.meta or {}
-        if meta.get('type') == 'subagent' and meta.get('delegation_id') in await list_task_ids_by_item_id(
+        if meta.get('type') == 'subagent' and meta.get('delegation_id') in await list_run_ids_by_item_id(
             request.app.state.redis, child.id
         ):
             return True
@@ -261,7 +261,7 @@ async def process_pending_internal_messages(
     reply as soon as it is saved, without waiting for its follow-ups, title and other background work."""
     lock = _parent_locks.setdefault(parent_chat_id, asyncio.Lock())
     if reply_id is None:
-        while await has_active_tasks(source_request.app.state.redis, parent_chat_id):
+        while await has_active_runs(source_request.app.state.redis, parent_chat_id):
             await asyncio.sleep(0.25)
     else:
         # The turn started below asks whether its parent reply is still running, without taking this lock.
@@ -270,7 +270,7 @@ async def process_pending_internal_messages(
             return
 
     async with lock:
-        if reply_id is None and await has_active_tasks(source_request.app.state.redis, parent_chat_id):
+        if reply_id is None and await has_active_runs(source_request.app.state.redis, parent_chat_id):
             return
 
         user = await Users.get_user_by_id(user_id)
@@ -529,7 +529,7 @@ async def insert_internal_message(
                 return
             messages = await ChatMessages.get_messages_map_by_chat_id(chat_id, db=session) or {}
             parent = messages.get(parent_id)
-            is_active = await has_active_tasks(request.app.state.redis, chat_id)
+            is_active = await has_active_runs(request.app.state.redis, chat_id)
             replies = [
                 reply
                 for reply_id, reply in messages.items()
@@ -557,7 +557,7 @@ async def insert_internal_message(
             {'chat_id': chat_id, 'message_id': message['id'], 'data': {'type': 'chat:reload'}},
             room=f'user:{user.id}',
         )
-    if not await has_active_tasks(request.app.state.redis, chat_id):
+    if not await has_active_runs(request.app.state.redis, chat_id):
         await process_pending_internal_messages(request, chat_id, user.id, run)
 
 
@@ -953,11 +953,11 @@ async def delegate(
         return result
 
     try:
-        _, child_task = await create_task(
+        _, child_task = await create_run(
             request.app.state.redis,
             run_background() if background else run_reserved(),
             id=chat_id,
-            task_id=delegation_id,
+            run_id=delegation_id,
         )
     except Exception as exc:
         if background:

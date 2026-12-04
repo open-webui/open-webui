@@ -36,7 +36,7 @@ from open_webui.models.users import Users
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.notes import check_notes_access, truncate_note_data
 from open_webui.socket.main import close_note
-from open_webui.tasks import has_active_tasks, stop_item_tasks
+from open_webui.runs import has_active_runs, stop_item_runs
 from open_webui.utils.access_control import (
     has_permission,
     validate_access_grants,
@@ -200,7 +200,7 @@ async def get_active_folders(
     for chat_id, (folder_id, waiting, updated_at) in active_chats.items():
         if waiting:
             active[folder_id].waiting = True
-        elif await has_active_tasks(request.app.state.redis, chat_id):
+        elif await has_active_runs(request.app.state.redis, chat_id):
             active[folder_id].running = True
         else:
             continue
@@ -787,7 +787,7 @@ async def get_shared_folder_chats(
         chat['pending_approval'] = chat['id'] in pending_approval_ids
         if chat['user_id'] != user.id:
             chat['last_read_at'] = chat['updated_at']
-        if await has_active_tasks(request.app.state.redis, chat['id']):
+        if await has_active_runs(request.app.state.redis, chat['id']):
             chat['active'] = await ChatMessages.has_unfinished_assistant_by_chat_id(chat['id'], db=db)
 
     response = {
@@ -1132,7 +1132,7 @@ async def delete_folder_by_id(
                         # Delete first so stopped sub-agents have no chat to report back to.
                         await Chats.delete_chats_by_user_id_and_folder_id(folder_owner_id, folder_id, db=db)
                         for chat_id in chat_ids:
-                            await stop_item_tasks(request.app.state.redis, chat_id)
+                            await stop_item_runs(request.app.state.redis, chat_id)
                         for note in await Notes.get_notes_by_folder_id_and_user_id(folder_id, folder_owner_id, db=db):
                             await Notes.delete_note_by_id(note.id, db=db)
                             for chat_id in await Chats.get_internal_chat_ids_by_note_id(note.id, db=db):

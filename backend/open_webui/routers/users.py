@@ -43,7 +43,7 @@ from open_webui.models.knowledge import Knowledges
 from open_webui.models.models import Models
 from open_webui.models.tools import Tools
 from open_webui.storage.provider import Storage
-from open_webui.tasks import stop_item_tasks
+from open_webui.runs import stop_item_runs
 from open_webui.utils.access_control import fill_missing_permissions, get_permissions, has_permission
 from open_webui.utils.auth import (
     create_api_key,
@@ -1236,7 +1236,7 @@ async def delete_user_by_id(
         if result:
             # Delete first so stopped sub-agents have no chat to report back to.
             for chat_id in chat_ids:
-                await stop_item_tasks(request.app.state.redis, chat_id)
+                await stop_item_runs(request.app.state.redis, chat_id)
 
             await publish_event(
                 request,

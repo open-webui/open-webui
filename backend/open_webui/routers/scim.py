@@ -24,7 +24,7 @@ from open_webui.models.auths import Auths
 from open_webui.models.chats import Chats
 from open_webui.models.groups import GroupModel, Groups, GroupHierarchyError
 from open_webui.models.users import UserModel, Users
-from open_webui.tasks import stop_item_tasks
+from open_webui.runs import stop_item_runs
 from open_webui.utils.auth import (
     decode_token,
     get_admin_user,
@@ -889,7 +889,7 @@ async def delete_user(
 
     # Delete first so stopped sub-agents have no chat to report back to.
     for chat_id in chat_ids:
-        await stop_item_tasks(request.app.state.redis, chat_id)
+        await stop_item_runs(request.app.state.redis, chat_id)
 
     await publish_event(
         request,

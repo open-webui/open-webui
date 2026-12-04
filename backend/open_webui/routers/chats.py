@@ -47,11 +47,11 @@ from open_webui.models.shared_chats import ChatShareMode, ShareChatForm, SharedC
 from open_webui.models.tags import TagModel, Tags, get_tag_id
 from open_webui.models.users import UserModel
 from open_webui.socket.main import get_event_emitter
-from open_webui.tasks import (
+from open_webui.runs import (
     get_response_streams_by_chat_id,
-    has_active_tasks,
-    list_task_ids_by_item_id,
-    stop_item_tasks,
+    has_active_runs,
+    list_run_ids_by_item_id,
+    stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission, validate_access_grants
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
@@ -237,7 +237,7 @@ async def add_active_state_to_chat_list(
     for chat in chat_list:
         chat.pending_approval = chat.id in pending_approval_ids
         chat.active = False
-        if not await has_active_tasks(request.app.state.redis, chat.id):
+        if not await has_active_runs(request.app.state.redis, chat.id):
             continue
 
         chat.active = await ChatMessages.has_unfinished_assistant_by_chat_id(chat.id, db=db)
@@ -857,7 +857,7 @@ async def delete_all_user_chats(
     if result:
         # Delete first so stopped sub-agents have no chat to report back to.
         for chat_id in chat_ids:
-            await stop_item_tasks(request.app.state.redis, chat_id)
+            await stop_item_runs(request.app.state.redis, chat_id)
 
         await publish_event(
             request,
@@ -1434,7 +1434,7 @@ async def compact_chat_by_id(
     if not chat:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.NOT_FOUND)
 
-    if await has_active_tasks(request.app.state.redis, id):
+    if await has_active_runs(request.app.state.redis, id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before compacting.',
@@ -1493,7 +1493,7 @@ async def get_chat_children(request: Request, id: str, user=Depends(get_verified
             if child.id in waiting_ids:
                 status = 'waiting'
             # Its task goes on after its reply, to hand over the report.
-            elif await has_active_tasks(
+            elif await has_active_runs(
                 request.app.state.redis, child.id
             ) and await ChatMessages.has_unfinished_assistant_by_chat_id(child.id):
                 status = 'running'
@@ -1576,7 +1576,7 @@ async def get_chat_by_id(
         data['context_usage'] = await get_chat_context_usage(chat)
         data['run_ids'] = (
             await Chats.filter_run_ids_by_user_id(
-                chat, user.id, await list_task_ids_by_item_id(request.app.state.redis, id)
+                chat, user.id, await list_run_ids_by_item_id(request.app.state.redis, id)
             )
             if data['write_access']
             else []
@@ -1943,7 +1943,7 @@ async def delete_chat_by_id(
 
     # Cancel any in-flight LLM tasks (streaming, title/tags generation) before
     # deleting the chat to prevent orphaned requests.
-    await stop_item_tasks(request.app.state.redis, id)
+    await stop_item_runs(request.app.state.redis, id)
 
     # Delete first so stopped sub-agents have no chat to report back to.
     if user.role == 'admin':
@@ -1953,7 +1953,7 @@ async def delete_chat_by_id(
 
     # Cascade to internal child chats spawned from this one.
     for child_id in await Chats.get_internal_chat_ids_by_parent_id(id, chat.user_id):
-        await stop_item_tasks(request.app.state.redis, child_id)
+        await stop_item_runs(request.app.state.redis, child_id)
         await Chats.delete_chat_by_id_and_user_id(child_id, chat.user_id)
 
     if result:
@@ -2031,7 +2031,7 @@ async def fork_chat_by_id(
     is_snapshot = chat.id == chat.share_id
     is_owner = chat.user_id == user.id
 
-    if not is_snapshot and await has_active_tasks(request.app.state.redis, chat.id):
+    if not is_snapshot and await has_active_runs(request.app.state.redis, chat.id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before forking.',
@@ -2297,7 +2297,7 @@ async def archive_chat_by_id(
         response = await chat_response(chat, db=db)
         if chat.archived:
             # Cancel any in-flight LLM tasks before archiving
-            await stop_item_tasks(request.app.state.redis, id)
+            await stop_item_runs(request.app.state.redis, id)
         else:
             # Unarchived — ensure tag rows exist
             await Tags.ensure_tags_exist(response.meta.get('tags', []), user.id, db=db)

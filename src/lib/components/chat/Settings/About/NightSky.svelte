@@ -37,6 +37,19 @@
 			phase: Math.random() * Math.PI * 2
 		}));
 
+		// One shooting star arcs across mid-night from the upper left, curving down as it falls.
+		const meteorAngle = Math.PI * (0.04 + Math.random() * 0.06);
+		const meteor = {
+			x: width * Math.random() * 0.15,
+			y: height * (0.05 + Math.random() * 0.25),
+			dx: Math.cos(meteorAngle),
+			dy: Math.sin(meteorAngle),
+			travel: width * 0.6,
+			tail: width * 0.25,
+			// By the end of its flight it has dropped this far below its starting line.
+			drop: width * 0.12
+		};
+
 		const start = performance.now();
 		let frame = 0;
 
@@ -60,6 +73,23 @@
 						const falloff = Math.max(0, 1 - Math.hypot(x - star.x, y - star.y) / halo);
 						light[y * width + x] += brightness * falloff ** 2;
 					}
+				}
+			}
+
+			// It glides across between 25% and 75% of the night, its tail tapering behind it.
+			const flight = (progress - 0.25) / 0.5;
+			if (flight > 0 && flight < 1) {
+				const travelled = meteor.travel * (1 - (1 - flight) ** 2);
+				const fade = Math.sin(Math.PI * flight);
+				for (let step = 0; step < meteor.tail; step++) {
+					const along = travelled - step;
+					if (along < 0) break;
+					const x = Math.round(meteor.x + meteor.dx * along);
+					const y = Math.round(
+						meteor.y + meteor.dy * along + meteor.drop * (along / meteor.travel) ** 2
+					);
+					if (x < 0 || y < 0 || x >= width || y >= height) continue;
+					light[y * width + x] += fade * (1 - step / meteor.tail) ** 2 * 0.6;
 				}
 			}
 

@@ -21,7 +21,7 @@ from open_webui.models.automations import AutomationRun
 from open_webui.models.chat_messages import ChatMessage, ChatMessages
 from open_webui.models.folders import Folders
 from open_webui.models.tags import Tags, delete_resource_tags, get_tag_id, resource_tag_filter
-from open_webui.tasks import has_active_tasks
+from open_webui.runs import has_active_runs
 from open_webui.utils.misc import get_output_text, sanitize_data_for_db, sanitize_text_for_db
 from open_webui.utils.session_records import has_pending_tool_approval
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -2648,7 +2648,7 @@ class ChatTable:
                     conditions.append(Chat.id.in_(pending_ids))
                 else:
                     active_ids = {
-                        chat_id for chat_id in {row[0] for row in unfinished} if await has_active_tasks(redis, chat_id)
+                        chat_id for chat_id in {row[0] for row in unfinished} if await has_active_runs(redis, chat_id)
                     }
                     if activity == 'generating':
                         conditions.append(Chat.id.in_(active_ids - pending_ids))
