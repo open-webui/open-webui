@@ -254,14 +254,14 @@
 					<div>
 						<div class="mb-2 flex items-center justify-between">
 							<Tooltip
-								content={$i18n.t('Connect to your own OpenAPI compatible external tool servers.')}
+								content={$i18n.t('Connect MCP or OpenAPI servers that give models tools.')}
 								placement="top-start"
 								className="w-fit"
 							>
 								<div
 									class="text-xs text-base-800 dark:text-base-200 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
 								>
-									{$i18n.t('settings.admin.integrations.externalToolServers.label')}
+									{$i18n.t('settings.admin.integrations.connectors.label')}
 								</div>
 							</Tooltip>
 
@@ -299,7 +299,7 @@
 							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{servers === null
 									? $i18n.t('Failed to load connections')
-									: $i18n.t('No tool server connections configured.')}
+									: $i18n.t('No connectors configured.')}
 							</div>
 						{/if}
 					</div>

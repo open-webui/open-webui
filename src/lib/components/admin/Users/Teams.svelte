@@ -300,7 +300,7 @@
 										></span>
 									{/each}
 									<div
-										class="flex min-w-0 items-center gap-2 px-2.5"
+										class="flex min-h-6 min-w-0 items-center gap-2 px-2.5"
 										style:padding-left={`${Math.min(depth, 8) * 20 + 10}px`}
 									>
 										<span class="shrink-0 text-base-500 dark:text-base-400"
@@ -313,6 +313,10 @@
 										>
 										{#if team.identifier}
 											<span class="shrink-0">{team.identifier}</span>
+										{/if}
+										{#if team.description?.trim()}
+											<span class="hidden min-w-0 truncate sm:block">{team.description.trim()}</span
+											>
 										{/if}
 										{#if team.archived_at}
 											<span class="shrink-0">{$i18n.t('Archived')}</span>

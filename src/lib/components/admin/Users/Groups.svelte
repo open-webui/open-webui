@@ -432,7 +432,7 @@
 						>
 							<td class="py-1.5">
 								<div class="flex items-center">
-									<span class="w-6 shrink-0"></span>
+									<span class="size-6 shrink-0"></span>
 									<button
 										type="button"
 										class="group flex min-w-0 items-center gap-2 px-1.5 text-left"
@@ -510,7 +510,7 @@
 												<ChevronRight className="size-3.5" />
 											</div>
 										</button>
-									{:else}<span class="w-6 shrink-0"></span>{/if}
+									{:else}<span class="size-6 shrink-0"></span>{/if}
 									<GroupItem
 										bind:this={groupItems[group.id]}
 										{group}
