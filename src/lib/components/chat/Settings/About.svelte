@@ -80,7 +80,7 @@
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.about.title')} first>
 			<UserSettingRow>
-				<div slot="label" class="flex flex-col gap-0.5 text-xs text-base-800 dark:text-base-200">
+				<div slot="label" class="flex flex-col gap-1 text-xs text-base-800 dark:text-base-200">
 					<!-- LICENSE covers this Open WebUI About identifier.
 					Do not alter, remove, obscure, or replace it except as LICENSE permits:
 					https://docs.openwebui.com/license. -->

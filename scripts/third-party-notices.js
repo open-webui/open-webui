@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,7 +11,9 @@ const UNDECLARED_NPM_LICENSES = {
 	'xmlhttprequest-ssl': 'MIT'
 };
 
-// Third-party code shipped in Open WebUI, shown in Settings > About.
+// Third-party code shipped in Open WebUI: `notices` are shown in Settings > About, and
+// `licensesText` is THIRD_PARTY_LICENSES.txt, the license files of the npm packages whose
+// notices minification strips from the bundle.
 export async function resolveThirdPartyNotices({
 	cwd = fileURLToPath(new URL('../', import.meta.url))
 } = {}) {
@@ -32,7 +34,10 @@ export async function resolveThirdPartyNotices({
 				name,
 				version: pkg.version,
 				license: pkg.license ?? UNDECLARED_NPM_LICENSES[name] ?? '',
-				url: `https://www.npmjs.com/package/${name}`
+				url: `https://www.npmjs.com/package/${name}`,
+				files: readdirSync(join(cwd, path))
+					.filter((file) => /^(licen[cs]e|copying|notice)/i.test(file))
+					.map((file) => read(join(path, file)).trim())
 			};
 		});
 
@@ -84,12 +89,27 @@ export async function resolveThirdPartyNotices({
 	// Backend Python packages, generated from requirements.lock by backend/lock-licenses.py.
 	const python = JSON.parse(read('backend/requirements-licenses.json'));
 
-	return [
+	const licensesText = [
 		...new Map(
-			[...npm, ...pyodide, ...crates, ...python].map((notice) => [
+			npm.map(({ name, version, license, url, files }) => [
+				`${name}@${version}`,
+				[
+					`${name} ${version}`,
+					`License: ${license}`,
+					...(files.length ? files : [`The package ships no license file; see ${url}`])
+				].join('\n\n')
+			])
+		).values()
+	].join(`\n\n${'-'.repeat(80)}\n\n`);
+
+	const notices = [
+		...new Map(
+			[...npm, ...pyodide, ...crates, ...python].map(({ files, ...notice }) => [
 				`${notice.url}@${notice.version}`,
 				notice
 			])
 		).values()
 	];
+
+	return { notices, licensesText };
 }
