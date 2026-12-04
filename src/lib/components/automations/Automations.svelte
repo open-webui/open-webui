@@ -82,6 +82,7 @@
 	let openAutomationMenuId: string | null = null;
 
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let statusFilter = 'all';
 	let ownerFilter: 'all' | 'mine' | 'shared' = 'all';
 	// Sharing and deleting are the owner's or an admin's.
@@ -486,6 +487,7 @@
 				>
 					<Icon name="search" size={14} class="shrink-0" />
 					<input
+						bind:this={searchInput}
 						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 						data-focus-fallback
 						bind:value={query}
@@ -509,6 +511,7 @@
 							on:click={() => {
 								query = '';
 								handleSearchInput();
+								searchInput?.focus();
 							}}
 						>
 							<XMark className="size-3" strokeWidth="2" />

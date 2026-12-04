@@ -54,6 +54,7 @@
 
 	// Search, filter and sort over both connection types; each row keeps its index in its own list.
 	let searchValue = '';
+	let searchInput: HTMLInputElement;
 	let typeFilter = '';
 	let statusFilter = '';
 	let sortOrder = '';
@@ -243,6 +244,7 @@
 					<div class="flex min-w-0 flex-1 items-center gap-1.5">
 						<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
 						<input
+							bind:this={searchInput}
 							class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
 							bind:value={searchValue}
 							placeholder={$i18n.t('Search')}
@@ -253,7 +255,10 @@
 								class="rounded-full py-0.5 text-base-500 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100"
 								type="button"
 								aria-label={$i18n.t('Clear search')}
-								on:click={() => (searchValue = '')}
+								on:click={() => {
+									searchValue = '';
+									searchInput?.focus();
+								}}
 							>
 								<XMark className="size-3" strokeWidth="2" />
 							</button>
