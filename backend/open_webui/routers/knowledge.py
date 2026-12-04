@@ -1976,13 +1976,14 @@ async def sync_knowledge_diff(
     existing_directories = await Knowledges.get_all_directories(id, db=db)
 
     # Build directory path lookups
+    directory_by_id = {directory.id: directory for directory in existing_directories}
     directory_path_by_id: dict[str, str] = {}
     directory_id_by_path: dict[str, str] = {}
     for directory in existing_directories:
         segments = [directory.name]
         parent_id = directory.parent_id
         while parent_id:
-            parent = next((d for d in existing_directories if d.id == parent_id), None)
+            parent = directory_by_id.get(parent_id)
             if not parent:
                 break
             segments.insert(0, parent.name)
