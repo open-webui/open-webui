@@ -79,7 +79,6 @@
 	"{{count}} cores_few": "{{count}} أنوية",
 	"{{count}} cores_many": "{{count}} نواةً",
 	"{{count}} cores_other": "{{count}} نواة",
-	"{{COUNT}} direct members": "عدد الأعضاء المباشرين: {{COUNT}}",
 	"{{COUNT}} disabled": "المعطّلة: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "عدد المستندات المحددة: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "عدد الأسطر المستخرجة: {{COUNT}}",

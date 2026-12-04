@@ -67,7 +67,6 @@
 	"{{count}} cores_few": "{{count}} branduoliai",
 	"{{count}} cores_many": "{{count}} branduolio",
 	"{{count}} cores_other": "{{count}} branduolių",
-	"{{COUNT}} direct members": "Tiesioginių narių: {{COUNT}}",
 	"{{COUNT}} disabled": "Išjungta: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Pasirinkta dokumentų: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "Išgauta eilučių: {{COUNT}}",

@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "{{count}} núcleo",
 	"{{count}} cores_many": "{{count}} núcleos",
 	"{{count}} cores_other": "{{count}} núcleos",
-	"{{COUNT}} direct members": "Miembros directos: {{COUNT}}",
 	"{{COUNT}} disabled": "Deshabilitadas: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Se han seleccionado {{COUNT}} documentos.",
 	"{{COUNT}} extracted lines": "{{COUNT}} líneas extraidas",

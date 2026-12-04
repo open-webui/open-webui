@@ -80,6 +80,8 @@
 
 	/** @type {any[]} */
 	let filteredGroups = [];
+	/** @type {Record<string, any>} */
+	let groupItems = {};
 	/** @type {HTMLElement} */
 	let listElement;
 	/** @type {Map<string | null, any[]>} */
@@ -410,143 +412,162 @@
 			</div>
 		</div>
 
-		{#if !searching}
-			<div
-				class="mt-2 flex items-center rounded-xl transition hover:bg-base-50/60 dark:hover:bg-base-900"
-			>
-				<span class="w-6 shrink-0"></span>
-				<button
-					type="button"
-					class="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-1.5 py-1.5 text-left"
-					aria-haspopup="dialog"
-					on:click={() => (showDefaultPermissionsModal = true)}
+		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
+		{#if !searching || filteredGroups.length !== 0}
+			<table class="mt-2 w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
+				<thead
+					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
 				>
-					<div class="flex min-w-0 flex-1 items-center gap-3 pl-1">
-						<div
-							class="shrink-0 text-sm font-normal text-base-900 group-hover:underline dark:text-base-100"
+					<tr class="border-b-[1.5px] border-base-50 dark:border-base-850/30">
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Name')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Members')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Permissions')}</th>
+					</tr>
+				</thead>
+				<tbody aria-label={$i18n.t('Group hierarchy')}>
+					{#if !searching}
+						<tr
+							class="cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
+							on:click={() => (showDefaultPermissionsModal = true)}
 						>
-							{$i18n.t('Everyone')}
-						</div>
-						<div class="hidden min-w-0 items-center gap-1.5 text-xs text-base-500 sm:flex">
-							<div class="line-clamp-1 min-w-0">
-								{$i18n.t('applies to all users with the "user" role')}
-							</div>
-							<div class="shrink-0 text-base-300 dark:text-base-700">/</div>
-							<div class="shrink-0">{$i18n.t('Default permissions')}</div>
-						</div>
-					</div>
-					<div
-						class="shrink-0 px-1.5 text-xs text-base-500 transition group-hover:text-base-800 dark:text-base-400 dark:group-hover:text-base-200"
-					>
-						{$i18n.t('Edit')}
-					</div>
-				</button>
+							<td class="py-1.5">
+								<div class="flex items-center">
+									<span class="w-6 shrink-0"></span>
+									<button
+										type="button"
+										class="group flex min-w-0 items-center gap-2 px-1.5 text-left"
+										aria-haspopup="dialog"
+									>
+										<span class="shrink-0 text-base-900 group-hover:underline dark:text-base-0"
+											>{$i18n.t('Everyone')}</span
+										>
+										<span class="hidden min-w-0 truncate sm:block"
+											>{$i18n.t('applies to all users with the "user" role')}</span
+										>
+									</button>
+								</div>
+							</td>
+							<td class="px-2.5 py-1.5"></td>
+							<td class="px-2.5 py-1.5 whitespace-nowrap">{$i18n.t('Default permissions')}</td>
+						</tr>
+					{/if}
+					{#each filteredGroups as group (group.id)}
+						<tr
+							aria-label={group.name}
+							class="cursor-pointer text-xs transition {dropTarget === group.id
+								? 'bg-base-100/40 dark:bg-base-800/30'
+								: 'hover:bg-base-50/60 dark:hover:bg-base-900'} {draggedGroup?.id === group.id
+								? 'opacity-40'
+								: ''}"
+							on:click={() => groupItems[group.id]?.edit()}
+							on:dragover={(event) => {
+								if (canDrop(group.id)) {
+									event.preventDefault();
+									if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+									dropTarget = group.id;
+								}
+							}}
+							on:dragleave={(event) => {
+								if (
+									!(event.relatedTarget instanceof Node) ||
+									!event.currentTarget.contains(event.relatedTarget)
+								)
+									dropTarget = '';
+							}}
+							on:drop|preventDefault={() => moveGroup(group.id)}
+						>
+							<td class="relative py-1.5">
+								{#each group.ancestor_ids.slice(0, 8) as ancestorId, depth}
+									<span
+										aria-hidden="true"
+										class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
+										style:left={`${depth * 20 + 11}px`}
+									></span>
+								{/each}
+								<div
+									class="flex items-center"
+									style:padding-left={`${Math.min(group.ancestor_ids.length, 8) * 20}px`}
+								>
+									{#if children.has(group.id)}
+										<button
+											type="button"
+											class="z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-base-500 hover:text-base-900 dark:hover:text-base-100"
+											aria-label={collapsed.has(group.id)
+												? $i18n.t('Expand {{name}}', { name: group.name })
+												: $i18n.t('Collapse {{name}}', { name: group.name })}
+											aria-expanded={searching || !collapsed.has(group.id)}
+											on:click|stopPropagation={() => {
+												collapsed.has(group.id)
+													? collapsed.delete(group.id)
+													: collapsed.add(group.id);
+												collapsed = new Set(collapsed);
+											}}
+										>
+											<div
+												class="transition-transform"
+												class:rotate-90={searching || !collapsed.has(group.id)}
+											>
+												<ChevronRight className="size-3.5" />
+											</div>
+										</button>
+									{:else}<span class="w-6 shrink-0"></span>{/if}
+									<GroupItem
+										bind:this={groupItems[group.id]}
+										{group}
+										{groups}
+										open={group.id === openGroupId}
+										onDeleted={() => withListFocus(listElement, group.id, setGroups)}
+										{setGroups}
+										{updateGroup}
+										{defaultPermissions}
+										draggable={!moving}
+										onDragStart={(event) => {
+											if (!event.dataTransfer) return;
+											draggedGroup = group;
+											event.dataTransfer.effectAllowed = 'move';
+											event.dataTransfer.setData('text/plain', group.id);
+										}}
+										onDragEnd={() => {
+											draggedGroup = null;
+											dropTarget = '';
+										}}
+									/>
+								</div>
+							</td>
+							<td class="px-2.5 py-1.5 tabular-nums">{group.member_count ?? 0}</td>
+							<td class="px-2.5 py-1.5 whitespace-nowrap">
+								{Object.keys(group.permissions ?? {}).length > 0
+									? $i18n.t('Custom permissions')
+									: $i18n.t('Uses defaults')}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+		{#if draggedGroup}
+			<div
+				role="region"
+				aria-label={$i18n.t('Move to top level')}
+				class="mt-1 rounded-lg px-3 py-2 text-xs transition {dropTarget === 'root'
+					? 'bg-base-100/40 text-base-500 dark:bg-base-800/30 dark:text-base-400'
+					: 'text-base-400 dark:text-base-500'}"
+				on:dragover={(event) => {
+					if (canDrop(null)) {
+						event.preventDefault();
+						dropTarget = 'root';
+					}
+				}}
+				on:dragleave={() => {
+					dropTarget = '';
+				}}
+				on:drop|preventDefault={() => moveGroup(null)}
+			>
+				{$i18n.t('Move to top level')}
 			</div>
 		{/if}
 
-		{#if filteredGroups.length !== 0}
-			<div class={searching ? 'mt-2' : ''} aria-label={$i18n.t('Group hierarchy')}>
-				{#each filteredGroups as group (group.id)}
-					<div
-						role="group"
-						aria-label={group.name}
-						class="relative flex items-center rounded-xl transition {dropTarget === group.id
-							? 'bg-base-100/40 dark:bg-base-800/30'
-							: 'hover:bg-base-50/60 dark:hover:bg-base-900'} {draggedGroup?.id === group.id
-							? 'opacity-40'
-							: ''}"
-						style:padding-left={`${Math.min(group.ancestor_ids.length, 8) * 20}px`}
-						on:dragover={(event) => {
-							if (canDrop(group.id)) {
-								event.preventDefault();
-								if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-								dropTarget = group.id;
-							}
-						}}
-						on:dragleave={(event) => {
-							if (
-								!(event.relatedTarget instanceof Node) ||
-								!event.currentTarget.contains(event.relatedTarget)
-							)
-								dropTarget = '';
-						}}
-						on:drop|preventDefault={() => moveGroup(group.id)}
-					>
-						{#each group.ancestor_ids.slice(0, 8) as ancestorId, depth}
-							<span
-								aria-hidden="true"
-								class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
-								style:left={`${depth * 20 + 11}px`}
-							></span>
-						{/each}
-						{#if children.has(group.id)}
-							<button
-								type="button"
-								class="z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-base-500 hover:text-base-900 dark:hover:text-base-100"
-								aria-label={collapsed.has(group.id)
-									? $i18n.t('Expand {{name}}', { name: group.name })
-									: $i18n.t('Collapse {{name}}', { name: group.name })}
-								aria-expanded={searching || !collapsed.has(group.id)}
-								on:click={() => {
-									collapsed.has(group.id) ? collapsed.delete(group.id) : collapsed.add(group.id);
-									collapsed = new Set(collapsed);
-								}}
-							>
-								<div
-									class="transition-transform"
-									class:rotate-90={searching || !collapsed.has(group.id)}
-								>
-									<ChevronRight className="size-3.5" />
-								</div>
-							</button>
-						{:else}<span class="w-6 shrink-0"></span>{/if}
-						<div class="min-w-0 flex-1">
-							<GroupItem
-								{group}
-								{groups}
-								open={group.id === openGroupId}
-								onDeleted={() => withListFocus(listElement, group.id, setGroups)}
-								{setGroups}
-								{updateGroup}
-								{defaultPermissions}
-								draggable={!moving}
-								onDragStart={(event) => {
-									if (!event.dataTransfer) return;
-									draggedGroup = group;
-									event.dataTransfer.effectAllowed = 'move';
-									event.dataTransfer.setData('text/plain', group.id);
-								}}
-								onDragEnd={() => {
-									draggedGroup = null;
-									dropTarget = '';
-								}}
-							/>
-						</div>
-					</div>
-				{/each}
-				{#if draggedGroup}
-					<div
-						role="region"
-						aria-label={$i18n.t('Move to top level')}
-						class="mt-1 rounded-lg px-3 py-2 text-xs transition {dropTarget === 'root'
-							? 'bg-base-100/40 text-base-500 dark:bg-base-800/30 dark:text-base-400'
-							: 'text-base-400 dark:text-base-500'}"
-						on:dragover={(event) => {
-							if (canDrop(null)) {
-								event.preventDefault();
-								dropTarget = 'root';
-							}
-						}}
-						on:dragleave={() => {
-							dropTarget = '';
-						}}
-						on:drop|preventDefault={() => moveGroup(null)}
-					>
-						{$i18n.t('Move to top level')}
-					</div>
-				{/if}
-			</div>
-		{:else}
+		{#if filteredGroups.length === 0}
 			<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
 				<div class="max-w-sm text-center text-base-900 dark:text-base-100">
 					<div class="mb-1.5 text-sm">{$i18n.t('No groups found')}</div>

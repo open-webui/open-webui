@@ -50,7 +50,6 @@
 	"{{count}} commands_other": "{{count}} 個のコマンド",
 	"{{count}} cores": "{{count}} コア",
 	"{{count}} cores_other": "{{count}} コア",
-	"{{COUNT}} direct members": "直接のメンバー {{COUNT}} 人",
 	"{{COUNT}} disabled": "{{COUNT}} 個が無効",
 	"{{COUNT}} document(s) selected.": "{{COUNT}} 件のドキュメントを選択しました。",
 	"{{COUNT}} extracted lines": "{{COUNT}} 行を抽出",

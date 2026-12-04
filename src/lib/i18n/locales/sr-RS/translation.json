@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "{{count}} језгро",
 	"{{count}} cores_few": "{{count}} језгра",
 	"{{count}} cores_other": "{{count}} језгара",
-	"{{COUNT}} direct members": "Директни чланови: {{COUNT}}",
 	"{{COUNT}} disabled": "Онемогућено: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Изабрано докумената: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "Издвојени редови: {{COUNT}}",

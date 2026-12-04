@@ -49,7 +49,6 @@
 	"{{count}} commands_other": "명령 {{count}}개",
 	"{{count}} cores": "코어 {{count}}개",
 	"{{count}} cores_other": "코어 {{count}}개",
-	"{{COUNT}} direct members": "직접 멤버 {{COUNT}}명",
 	"{{COUNT}} disabled": "{{COUNT}}개 비활성화됨",
 	"{{COUNT}} document(s) selected.": "문서 {{COUNT}}개가 선택되었습니다.",
 	"{{COUNT}} extracted lines": "추출된 줄 {{COUNT}}개",

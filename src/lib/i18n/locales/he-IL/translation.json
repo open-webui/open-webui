@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "ליבה אחת",
 	"{{count}} cores_two": "{{count}} ליבות",
 	"{{count}} cores_other": "{{count}} ליבות",
-	"{{COUNT}} direct members": "{{COUNT}} חברים ישירים",
 	"{{COUNT}} disabled": "{{COUNT}} מושבתים",
 	"{{COUNT}} document(s) selected.": "מסמכים שנבחרו: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} שורות שחולצו",

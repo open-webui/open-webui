@@ -67,7 +67,6 @@
 	"{{count}} cores_few": "{{count}} rdzenie",
 	"{{count}} cores_many": "{{count}} rdzeni",
 	"{{count}} cores_other": "{{count}} rdzeni",
-	"{{COUNT}} direct members": "Członkowie bezpośredni: {{COUNT}}",
 	"{{COUNT}} disabled": "Wyłączone: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Wybrano dokumentów: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} wyodrębnionych linii",

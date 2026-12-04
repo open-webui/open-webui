@@ -49,7 +49,6 @@
 	"{{count}} commands_other": "{{count}} คำสั่ง",
 	"{{count}} cores": "{{count}} คอร์",
 	"{{count}} cores_other": "{{count}} คอร์",
-	"{{COUNT}} direct members": "{{COUNT}} สมาชิกโดยตรง",
 	"{{COUNT}} disabled": "ปิดใช้งาน {{COUNT}} รายการ",
 	"{{COUNT}} document(s) selected.": "เลือกเอกสารแล้ว {{COUNT}} รายการ",
 	"{{COUNT}} extracted lines": "{{COUNT}} บรรทัดที่ดึงออกมา",

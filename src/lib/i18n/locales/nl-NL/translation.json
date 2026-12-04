@@ -55,7 +55,6 @@
 	"{{count}} cores": "{{count}} kernen",
 	"{{count}} cores_one": "{{count}} kern",
 	"{{count}} cores_other": "{{count}} kernen",
-	"{{COUNT}} direct members": "Directe leden: {{COUNT}}",
 	"{{COUNT}} disabled": "{{COUNT}} uitgeschakeld",
 	"{{COUNT}} document(s) selected.": "Geselecteerde documenten: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} geextraheerde regels",

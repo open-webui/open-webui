@@ -55,7 +55,6 @@
 	"{{count}} cores": "{{count}} ydintä",
 	"{{count}} cores_one": "{{count}} ydin",
 	"{{count}} cores_other": "{{count}} ydintä",
-	"{{COUNT}} direct members": "{{COUNT}} suoraa jäsentä",
 	"{{COUNT}} disabled": "{{COUNT}} ei käytössä",
 	"{{COUNT}} document(s) selected.": "Valittuja asiakirjoja: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} poimittua riviä",

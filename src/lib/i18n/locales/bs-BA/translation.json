@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "{{count}} jezgra",
 	"{{count}} cores_few": "{{count}} jezgre",
 	"{{count}} cores_other": "{{count}} jezgri",
-	"{{COUNT}} direct members": "Direktni članovi: {{COUNT}}",
 	"{{COUNT}} disabled": "Onemogućeno: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Odabrani dokumenti: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "Izdvojeni redovi: {{COUNT}}",

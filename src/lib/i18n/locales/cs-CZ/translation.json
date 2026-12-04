@@ -67,7 +67,6 @@
 	"{{count}} cores_few": "{{count}} jádra",
 	"{{count}} cores_many": "{{count}} jádra",
 	"{{count}} cores_other": "{{count}} jader",
-	"{{COUNT}} direct members": "Počet přímých členů: {{COUNT}}",
 	"{{COUNT}} disabled": "Zakázáno: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Vybrané dokumenty: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "Extrahované řádky: {{COUNT}}",

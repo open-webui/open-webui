@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "{{count}} nucleu",
 	"{{count}} cores_few": "{{count}} nuclee",
 	"{{count}} cores_other": "{{count}} de nuclee",
-	"{{COUNT}} direct members": "Membri direcți: {{COUNT}}",
 	"{{COUNT}} disabled": "Dezactivate: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Documente selectate: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "Linii extrase: {{COUNT}}",

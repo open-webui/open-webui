@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import dayjs from 'dayjs';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 
@@ -48,7 +49,7 @@
 		localStorage.teamSortKey = sortKey;
 		localStorage.teamSortDirection = sortDirection;
 	}
-	let filters = { access: '', status: '', members: '', parent: '' };
+	let filters = { access: '', members: '', parent: '' };
 	const setFilter = (key: keyof typeof filters) => (value: string) =>
 		(filters = { ...filters, [key]: value });
 	$: searching = !!query.trim() || Object.values(filters).some(Boolean);
@@ -65,17 +66,21 @@
 	$: matches = (team: Team) =>
 		team.name.toLowerCase().includes(query.trim().toLowerCase()) &&
 		(!filters.access || (team.is_private ? 'private' : 'public') === filters.access) &&
-		(!filters.status || (team.archived_at ? 'archived' : 'active') === filters.status) &&
 		(!filters.members || ((team.member_count ?? 0) > 0 ? 'some' : 'empty') === filters.members) &&
 		(!filters.parent ||
 			(filters.parent === 'none' ? !parentOf(team) : ancestorIds(team).includes(filters.parent)));
 
-	// Parents before their sub-teams, siblings in the chosen order; a match keeps its parents, as on Groups.
-	$: rows = (() => {
-		const list = teams ?? [];
+	// Active then Archived, as Linear's team list sections them; in each, parents before their
+	// sub-teams, siblings in the chosen order, and a match keeps its parents, as on Groups.
+	$: treeRows = (list: Team[]) => {
+		const inList = new Set(list.map((team) => team.id));
+		const parentIn = (team: Team) => {
+			const parent = parentOf(team);
+			return parent && inList.has(parent) ? parent : null;
+		};
 		const children = new Map<string | null, Team[]>();
 		for (const team of list)
-			children.set(parentOf(team), [...(children.get(parentOf(team)) ?? []), team]);
+			children.set(parentIn(team), [...(children.get(parentIn(team)) ?? []), team]);
 		const direction = sortDirection === 'asc' ? 1 : -1;
 		for (const siblings of children.values())
 			siblings.sort(
@@ -88,7 +93,7 @@
 		const shown = new Set<string>();
 		for (const team of list)
 			if (!searching || matches(team))
-				for (const id of [team.id, ...ancestorIds(team)]) shown.add(id);
+				for (const id of [team.id, ...ancestorIds(team)]) if (inList.has(id)) shown.add(id);
 		const out: { team: Team; depth: number }[] = [];
 		const walk = (parentId: string | null, depth: number) => {
 			for (const team of children.get(parentId) ?? []) {
@@ -99,7 +104,14 @@
 		};
 		walk(null, 0);
 		return out;
-	})();
+	};
+	$: sections = [
+		{ label: $i18n.t('Active'), rows: treeRows((teams ?? []).filter((team) => !team.archived_at)) },
+		{
+			label: $i18n.t('Archived'),
+			rows: treeRows((teams ?? []).filter((team) => !!team.archived_at))
+		}
+	].filter((section) => section.rows.length);
 	$: parents = (teams ?? []).filter((team) =>
 		(teams ?? []).some((child) => parentOf(child) === team.id)
 	);
@@ -166,15 +178,6 @@
 									{ value: 'private', label: $i18n.t('Private') }
 								],
 								onChange: setFilter('access')
-							},
-							{
-								label: $i18n.t('Status'),
-								value: filters.status,
-								items: [
-									{ value: 'active', label: $i18n.t('Active') },
-									{ value: 'archived', label: $i18n.t('Archived') }
-								],
-								onChange: setFilter('status')
 							},
 							{
 								label: $i18n.t('Members'),
@@ -268,69 +271,77 @@
 			</div>
 		</div>
 
-		{#if rows.length}
-			<div class="mt-2">
-				{#each rows as { team, depth } (team.id)}
-					<div
-						class="relative flex items-center rounded-xl transition hover:bg-base-50/60 dark:hover:bg-base-900"
-						style:padding-left={`${Math.min(depth, 8) * 20}px`}
-					>
-						{#each Array(Math.min(depth, 8)) as _, level}
-							<span
-								aria-hidden="true"
-								class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
-								style:left={`${level * 20 + 11}px`}
-							></span>
-						{/each}
-						<!-- GroupItem's row: name and member count, then its description and access. -->
-						<button
-							type="button"
-							class="group flex w-full min-w-0 cursor-pointer px-1.5 py-1.5 text-left"
-							on:click={() => open(team)}
-						>
-							<div class="flex w-full min-w-0 items-center gap-3">
-								<div class="flex min-w-0 flex-1 items-center gap-3 pl-1">
-									<div class="flex min-w-0 items-center gap-2 sm:max-w-[55%] sm:shrink-0">
+		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
+		{#if sections.length}
+			<table class="mt-2 w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
+				<thead
+					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
+				>
+					<tr class="border-b-[1.5px] border-base-50 dark:border-base-850/30">
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Name')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Access')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Members')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Created at')}</th>
+					</tr>
+				</thead>
+				{#each sections as section (section.label)}
+					<tbody aria-label={section.label}>
+						<tr>
+							<th
+								scope="colgroup"
+								colspan="4"
+								class="px-2.5 pt-3 pb-1 text-left text-xs font-normal text-base-500 dark:text-base-400"
+							>
+								{section.label}
+								<span class="ml-1 text-base-400 tabular-nums dark:text-base-500"
+									>{section.rows.length}</span
+								>
+							</th>
+						</tr>
+						{#each section.rows as { team, depth } (team.id)}
+							<tr
+								class="group cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
+								on:click={() => open(team)}
+							>
+								<td class="relative py-1.5">
+									{#each Array(Math.min(depth, 8)) as _, level}
+										<span
+											aria-hidden="true"
+											class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
+											style:left={`${level * 20 + 11}px`}
+										></span>
+									{/each}
+									<div
+										class="flex min-w-0 items-center gap-2 px-2.5"
+										style:padding-left={`${Math.min(depth, 8) * 20 + 10}px`}
+									>
 										<span class="shrink-0 text-base-500 dark:text-base-400"
 											><TeamIcon {team} className="size-3.5" /></span
 										>
-										<div
-											class="line-clamp-1 text-sm font-normal text-base-900 group-hover:underline dark:text-base-100"
+										<button
+											type="button"
+											class="line-clamp-1 text-left text-base-900 group-hover:underline dark:text-base-0"
+											>{team.name}</button
 										>
-											{team.name}
-										</div>
-										<div
-											class="shrink-0 rounded-md bg-base-500/10 px-1.5 py-0.5 text-[0.6875rem] leading-none font-normal text-base-600 dark:text-base-300"
-										>
-											{$i18n.t('{{COUNT}} members', { COUNT: team.member_count ?? 0 })}
-										</div>
+										{#if team.identifier}
+											<span class="shrink-0">{team.identifier}</span>
+										{/if}
 									</div>
-									<div class="hidden min-w-0 items-center gap-1.5 text-xs text-base-500 sm:flex">
-										<div class="line-clamp-1 min-w-0">
-											{team.description?.trim() || $i18n.t('No description')}
-										</div>
-										<div class="shrink-0 text-base-300 dark:text-base-700">/</div>
-										<div class="shrink-0">
-											{#if team.archived_at}
-												{$i18n.t('Archived')}
-											{:else if team.is_private}
-												{$i18n.t('Private')}
-											{:else}
-												{$i18n.t('Public')}
-											{/if}
-										</div>
-									</div>
-								</div>
-								<div
-									class="shrink-0 px-1.5 text-xs text-base-500 transition group-hover:text-base-800 dark:text-base-400 dark:group-hover:text-base-200"
-								>
-									{team.archived_at ? $i18n.t('Open') : $i18n.t('Edit')}
-								</div>
-							</div>
-						</button>
-					</div>
+								</td>
+								<td class="px-2.5 py-1.5">
+									{team.is_private ? $i18n.t('Private') : $i18n.t('Public')}
+								</td>
+								<td class="px-2.5 py-1.5 tabular-nums">{team.member_count ?? 0}</td>
+								<td class="px-2.5 py-1.5 whitespace-nowrap">
+									{dayjs(team.created_at * 1000)
+										.locale($i18n.language)
+										.format('LL')}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
 				{/each}
-			</div>
+			</table>
 		{:else}
 			<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
 				<div class="max-w-sm text-center text-base-900 dark:text-base-100">

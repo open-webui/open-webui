@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "{{count}} nucli",
 	"{{count}} cores_many": "{{count}} nuclis",
 	"{{count}} cores_other": "{{count}} nuclis",
-	"{{COUNT}} direct members": "{{COUNT}} membres directes",
 	"{{COUNT}} disabled": "{{COUNT}} desactivats",
 	"{{COUNT}} document(s) selected.": "Documents seleccionats: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} línies extretes",

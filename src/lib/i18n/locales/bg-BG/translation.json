@@ -55,7 +55,6 @@
 	"{{count}} cores": "{{count}} ядра",
 	"{{count}} cores_one": "{{count}} ядро",
 	"{{count}} cores_other": "{{count}} ядра",
-	"{{COUNT}} direct members": "Директни членове: {{COUNT}}",
 	"{{COUNT}} disabled": "Деактивирани: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Избрани документи: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "Извлечени редове: {{COUNT}}",

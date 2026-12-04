@@ -49,7 +49,6 @@
 	"{{count}} commands_other": "བཀའ་བརྡ་ {{count}}",
 	"{{count}} cores": "ལྟེ་བ་ {{count}}",
 	"{{count}} cores_other": "ལྟེ་བ་ {{count}}",
-	"{{COUNT}} direct members": "ཐད་ཀའི་ཁོངས་མི་ {{COUNT}}",
 	"{{COUNT}} disabled": "ནུས་མེད་ {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "ཡིག་ཆ་ {{COUNT}} བདམས་ཡོད།",
 	"{{COUNT}} extracted lines": "ཕྱིར་བཏོན་པའི་ཕྲེང་བ་ {{COUNT}}",

@@ -67,7 +67,6 @@
 	"{{count}} cores_two": "{{count}} jedri",
 	"{{count}} cores_few": "{{count}} jedra",
 	"{{count}} cores_other": "{{count}} jeder",
-	"{{COUNT}} direct members": "Neposredni člani: {{COUNT}}",
 	"{{COUNT}} disabled": "Onemogočeno: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Izbrani dokumenti: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} extracted lines",

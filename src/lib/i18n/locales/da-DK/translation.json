@@ -55,7 +55,6 @@
 	"{{count}} cores": "{{count}} kerner",
 	"{{count}} cores_one": "{{count}} kerne",
 	"{{count}} cores_other": "{{count}} kerner",
-	"{{COUNT}} direct members": "Direkte medlemmer: {{COUNT}}",
 	"{{COUNT}} disabled": "{{COUNT}} deaktiveret",
 	"{{COUNT}} document(s) selected.": "Valgte dokumenter: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} linjer udtrukket",

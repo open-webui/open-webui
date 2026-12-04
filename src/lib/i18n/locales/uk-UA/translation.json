@@ -67,7 +67,6 @@
 	"{{count}} cores_few": "{{count}} ядра",
 	"{{count}} cores_many": "{{count}} ядер",
 	"{{count}} cores_other": "{{count}} ядер",
-	"{{COUNT}} direct members": "Прямих учасників: {{COUNT}}",
 	"{{COUNT}} disabled": "Вимкнено: {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "Вибрано документів: {{COUNT}}.",
 	"{{COUNT}} extracted lines": "{{COUNT}} вилучених рядків",

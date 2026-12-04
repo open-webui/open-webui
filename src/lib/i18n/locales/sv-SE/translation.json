@@ -55,7 +55,6 @@
 	"{{count}} cores": "Antal kärnor: {{count}}",
 	"{{count}} cores_one": "{{count}} kärna",
 	"{{count}} cores_other": "{{count}} kärnor",
-	"{{COUNT}} direct members": "Direkta medlemmar: {{COUNT}}",
 	"{{COUNT}} disabled": "{{COUNT}} inaktiverade",
 	"{{COUNT}} document(s) selected.": "{{COUNT}} dokument valda.",
 	"{{COUNT}} extracted lines": "{{COUNT}} extraherade textrader",

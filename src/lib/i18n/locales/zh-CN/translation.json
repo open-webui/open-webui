@@ -49,7 +49,6 @@
 	"{{count}} commands_other": "{{count}} 条命令",
 	"{{count}} cores": "{{count}} 个核心",
 	"{{count}} cores_other": "{{count}} 个核心",
-	"{{COUNT}} direct members": "{{COUNT}} 个直接成员",
 	"{{COUNT}} disabled": "已禁用 {{COUNT}} 个",
 	"{{COUNT}} document(s) selected.": "已选择 {{COUNT}} 个文档。",
 	"{{COUNT}} extracted lines": "已提取 {{COUNT}} 行文本",

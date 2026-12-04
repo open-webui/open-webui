@@ -61,7 +61,6 @@
 	"{{count}} cores_one": "{{count}} cœur",
 	"{{count}} cores_many": "{{count}} cœurs",
 	"{{count}} cores_other": "{{count}} cœurs",
-	"{{COUNT}} direct members": "Membres directs : {{COUNT}}",
 	"{{COUNT}} disabled": "Désactivés : {{COUNT}}",
 	"{{COUNT}} document(s) selected.": "{{COUNT}} document(s) sélectionné(s).",
 	"{{COUNT}} extracted lines": "Lignes extraites : {{COUNT}}",
