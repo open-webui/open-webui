@@ -33,6 +33,7 @@
 	let files: any[] | null = null;
 	let fileCount: number | null = null;
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let orderBy = 'created_at';
 	let direction = 'desc';
 	let page = 0;
@@ -345,6 +346,7 @@
 			{:else}
 				<Icon name="search" size={13} class="shrink-0 text-base-400" />
 				<input
+					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent py-1 text-xs outline-hidden placeholder:text-base-400"
 					bind:value={query}
 					disabled={showDeleteConfirmDialog}
@@ -359,6 +361,7 @@
 						class="flex size-5 shrink-0 items-center justify-center text-base-400 hover:text-base-600"
 						on:click={() => {
 							query = '';
+							searchInput?.focus();
 						}}><XMark className="size-3" /></button
 					>{/if}
 				{#if selectedIds.size}

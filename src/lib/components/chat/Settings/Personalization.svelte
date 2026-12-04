@@ -38,6 +38,7 @@
 	let selectedMemory: Memory | null = null;
 	let showClearConfirmDialog = false;
 	let showDeleteConfirm = false;
+	let searchInput: HTMLInputElement;
 	let query = '';
 	let memoryListElement: HTMLElement;
 
@@ -163,6 +164,7 @@
 								<div class="flex min-w-0 flex-1 items-center gap-2">
 									<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
 									<input
+										bind:this={searchInput}
 										data-settings-search
 										data-focus-fallback
 										class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
@@ -179,6 +181,7 @@
 												aria-label={$i18n.t('Clear search')}
 												on:click={() => {
 													query = '';
+													searchInput?.focus();
 												}}
 											>
 												<XMark className="size-3" strokeWidth="2" />

@@ -646,6 +646,7 @@
 							on:click={() => {
 								query = '';
 								handleSearchInput();
+								searchInputElement?.focus();
 							}}
 						>
 							<XMark className="size-3" strokeWidth="2" />

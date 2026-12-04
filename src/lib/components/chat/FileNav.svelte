@@ -2806,7 +2806,10 @@
 				{#if searchQuery}
 					<button
 						class="flex shrink-0 items-center text-base-400 transition hover:text-base-600 dark:hover:text-base-300"
-						on:click={() => (searchQuery = '')}
+						on:click={() => {
+							searchQuery = '';
+							searchInput?.focus();
+						}}
 						aria-label={$i18n.t('Clear search')}
 					>
 						<Icon name="xmark" size={11} strokeWidth={1.5} />

@@ -15,6 +15,7 @@
 
 	let rankedModels = [];
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let loading = true;
 	let debounceTimer: ReturnType<typeof setTimeout>;
 	let orderBy = 'rating';
@@ -134,6 +135,7 @@
 			>
 				<FileNavIcon name="search" size={14} class="shrink-0" />
 				<input
+					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 					bind:value={query}
 					aria-label={$i18n.t('Search')}
@@ -146,6 +148,7 @@
 						aria-label={$i18n.t('Clear search')}
 						on:click={() => {
 							query = '';
+							searchInput?.focus();
 						}}
 					>
 						<XMark className="size-3" strokeWidth="2" />

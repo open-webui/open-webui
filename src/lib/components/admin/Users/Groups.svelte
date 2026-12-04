@@ -279,7 +279,10 @@
 							type="button"
 							class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
 							aria-label={$i18n.t('Clear search')}
-							on:click={() => (query = '')}
+							on:click={() => {
+								query = '';
+								searchInputElement?.focus();
+							}}
 						>
 							<XMark className="size-3" strokeWidth="2" />
 						</button>

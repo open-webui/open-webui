@@ -538,6 +538,7 @@
 
 	let runsSortMenuOpen = false;
 	let runsQuery = '';
+	let searchInput: HTMLInputElement;
 	let runsStatus: '' | 'success' | 'error' = '';
 	let runsSearchTimer: ReturnType<typeof setTimeout>;
 	const searchRuns = () => {
@@ -1112,6 +1113,7 @@
 					>
 						<Icon name="search" size={14} class="shrink-0" />
 						<input
+							bind:this={searchInput}
 							class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 							bind:value={runsQuery}
 							on:input={searchRuns}
@@ -1134,6 +1136,7 @@
 								on:click={() => {
 									runsQuery = '';
 									searchRuns();
+									searchInput?.focus();
 								}}
 							>
 								<XMark className="size-3" strokeWidth="2" />
