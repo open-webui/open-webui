@@ -7,11 +7,14 @@
 	import { getContext } from 'svelte';
 	import { page } from '$app/stores';
 
-	import { mobile, teams } from '$lib/stores';
+	import { mobile, teams, user } from '$lib/stores';
 	import type { Team } from '$lib/apis/teams';
 
 	import DragGhost from '$lib/components/common/DragGhost.svelte';
 	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
+	import TeamMenu from '$lib/components/teams/TeamMenu.svelte';
+	import TeamModal from '$lib/components/teams/TeamModal.svelte';
+	import MoreHorizontal from './icons/MoreHorizontal.svelte';
 	import ChevronDown from './icons/ChevronDown.svelte';
 	import ChevronRight from './icons/ChevronRight.svelte';
 
@@ -46,6 +49,14 @@
 	// The team's name opens its page; its tabs (Folders, Members) stay on the page, so only sub-teams nest here.
 	$: onTeam = $page.url.pathname === `/teams/${team.id}`;
 	$: subTeams = $teams.filter((item) => item.parent_id === team.id && !item.archived_at);
+
+	// Who can edit the team, as on its page: owners and admins, or members when Edit Team → Permissions allows it.
+	$: canManageTeam =
+		!team.archived_at &&
+		(team.role === 'owner' ||
+			$user?.role === 'admin' ||
+			(!!team.role && team.permissions?.manage_team === 'member'));
+	let showEdit = false;
 
 	// Owners nest teams by dragging one onto another, as in Linear; there is no New Sub-team button.
 	$: canMove = team.role === 'owner' && !team.archived_at;
@@ -178,7 +189,31 @@
 		>
 			<div class="min-w-0 truncate">{team.name}</div>
 		</a>
+
+		{#if canManageTeam}
+			<!-- The folder row's ⋯, shown on hover. -->
+			<div
+				class="hover-reveal absolute right-2 z-10 flex items-center self-center pointer-coarse:pointer-events-auto! pointer-coarse:opacity-100! dark:text-base-300"
+			>
+				<TeamMenu align="start" onEdit={() => (showEdit = true)}>
+					<div
+						class="m-0 flex size-5 touch-auto items-center justify-center self-center transition dark:hover:text-base-0"
+					>
+						<MoreHorizontal className="size-3.5" strokeWidth="2" />
+					</div>
+				</TeamMenu>
+			</div>
+		{/if}
 	</div>
+
+	{#if canManageTeam}
+		<TeamModal
+			bind:show={showEdit}
+			{team}
+			onSaved={(next) =>
+				teams.update((list) => list.map((item) => (item.id === next.id ? next : item)))}
+		/>
+	{/if}
 
 	{#if open && subTeams.length}
 		<div

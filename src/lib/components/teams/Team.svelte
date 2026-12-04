@@ -178,6 +178,11 @@
 	// Overview shows the first members' avatars; Members lists them.
 	$: if (team && (tab === 'members' || tab === 'overview') && membersPage) loadMembers();
 
+	// An edit saved elsewhere (the sidebar's ⋯ → Edit) reaches the open page through the store.
+	$: storedTeam = $teams.find((item) => item.id === id);
+	$: if (team && storedTeam && storedTeam.updated_at > team.updated_at)
+		team = { ...team, ...storedTeam };
+
 	const setTeam = (next: Team) => {
 		team = next;
 		teams.update((list) => list.map((item) => (item.id === next.id ? next : item)));

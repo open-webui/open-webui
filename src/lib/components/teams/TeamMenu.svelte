@@ -19,13 +19,15 @@
 	export let onUnarchive: (() => void) | null = null;
 	export let onLeave: (() => void) | null = null;
 	export let onDelete: (() => void) | null = null;
+	// Beside a page title it opens leftward; in the sidebar it opens rightward, as FolderMenu does.
+	export let align: 'start' | 'end' = 'end';
 
 	const row =
 		'flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900';
 	const divider = 'border-base-50/30 dark:border-base-800/30 mx-1 my-0.5';
 </script>
 
-<Dropdown closeOnSelect align="end">
+<Dropdown closeOnSelect {align}>
 	<Tooltip content={$i18n.t('More')}>
 		<button aria-label={$i18n.t('More')}>
 			<slot />
