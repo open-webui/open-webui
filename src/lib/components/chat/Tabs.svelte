@@ -3016,4 +3016,9 @@
 	.panel-tab-strip::-webkit-scrollbar {
 		display: none;
 	}
+	:global(:where(html.high-contrast)) .panel-tab > [role='tab'][aria-selected='true'] {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 2px;
+	}
 </style>
