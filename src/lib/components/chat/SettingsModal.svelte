@@ -139,6 +139,7 @@
 		'admin:authentication': $i18n.t('System'),
 		'admin:users': $i18n.t('System'),
 		'admin:groups': $i18n.t('System'),
+		'admin:teams': $i18n.t('System'),
 		'admin:analytics': $i18n.t('System'),
 		'admin:db': $i18n.t('System'),
 		'admin:connections': $i18n.t('AI'),
@@ -294,6 +295,12 @@
 			id: 'admin:groups',
 			titleKey: 'Groups',
 			title: $i18n.t('Groups'),
+			searchPrefixes: []
+		},
+		{
+			id: 'admin:teams',
+			titleKey: 'Teams',
+			title: $i18n.t('Teams'),
 			searchPrefixes: []
 		},
 		{
@@ -512,7 +519,11 @@
 
 		return (
 			$user?.role === 'admin' ? [...personalSettings, ...administratorTabs] : personalSettings
-		).filter((tab) => tab.id !== 'admin:functions' || !!$config?.features?.enable_functions);
+		).filter(
+			(tab) =>
+				(tab.id !== 'admin:functions' || !!$config?.features?.enable_functions) &&
+				(tab.id !== 'admin:teams' || !!$config?.features?.enable_teams)
+		);
 	};
 
 	$: searchIndex = buildSettingsSearchIndex(availableSettings, english, $i18n, {
@@ -632,6 +643,7 @@
 		'admin:models',
 		'admin:users',
 		'admin:groups',
+		'admin:teams',
 		'admin:functions'
 	];
 	const chatWidthClass = [
@@ -1189,6 +1201,14 @@
 					<div class="flex h-full flex-col">
 						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 							<AdminGroups openGroupId={typeof tabState?.id === 'string' ? tabState.id : ''} />
+						</div>
+					</div>
+				{/await}
+			{:else if selectedTab === 'admin:teams'}
+				{#await import('$lib/components/admin/Users/Teams.svelte') then { default: AdminTeams }}
+					<div class="flex h-full flex-col">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+							<AdminTeams />
 						</div>
 					</div>
 				{/await}

@@ -14,6 +14,7 @@ const SETTINGS_SLUGS: Record<string, string> = {
 	'admin:authentication': 'admin/authentication',
 	'admin:users': 'admin/users',
 	'admin:groups': 'admin/groups',
+	'admin:teams': 'admin/teams',
 	'admin:functions': 'admin/functions',
 	'admin:features': 'admin/features',
 	'admin:tasks': 'admin/tasks',

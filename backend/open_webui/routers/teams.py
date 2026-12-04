@@ -24,7 +24,7 @@ from open_webui.models.teams import (
 )
 from open_webui.models.tools import Tool
 from open_webui.utils.access_control import has_permission
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils.auth import get_admin_user, get_verified_user
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -107,6 +107,11 @@ async def create_team(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     await publish_event(request, EVENTS.TEAM_CREATED, actor=user, subject_id=team.id, data={'name': team.name})
     return await Teams.get_team_response(team.id, user.id, db=db)
+
+
+@router.get('/all', response_model=list[TeamResponse], dependencies=[Depends(check_teams_enabled)])
+async def get_all_teams(user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)):
+    return await Teams.get_all_teams(db=db)
 
 
 @router.get('/joinable', response_model=list[TeamResponse], dependencies=[Depends(check_teams_enabled)])

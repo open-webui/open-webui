@@ -36,6 +36,8 @@
 	<Users {className} {strokeWidth} />
 {:else if id === 'groups'}
 	<UserGroup {className} {strokeWidth} />
+{:else if id === 'teams'}
+	<Group {className} {strokeWidth} />
 {:else if id === 'functions'}
 	<CodeBracket {className} {strokeWidth} />
 {:else if id === 'authentication'}

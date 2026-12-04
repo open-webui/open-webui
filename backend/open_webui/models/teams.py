@@ -460,6 +460,14 @@ class TeamsTable:
             member_team_ids = await self.get_team_ids_by_member_id(user_id, db=db)
             return is_visible(teams_by_id[team_id], teams_by_id, member_team_ids)
 
+    async def get_all_teams(self, db: Optional[AsyncSession] = None) -> list[TeamResponse]:
+        """Every team, archived ones too, for the admin Teams page."""
+        async with get_async_db_context(db) as db:
+            rows = (await db.execute(select(Team, member_count()).order_by(func.lower(Team.name), Team.id))).all()
+            return [
+                TeamResponse(**TeamModel.model_validate(team).model_dump(), member_count=count) for team, count in rows
+            ]
+
     async def get_joinable_teams(self, user_id: str, db: Optional[AsyncSession] = None) -> list[TeamResponse]:
         """Active teams the user can see but is not in, to browse and join."""
         async with get_async_db_context(db) as db:
@@ -485,6 +493,21 @@ class TeamsTable:
                 .scalars()
                 .all()
             )
+
+    async def get_team_ids_by_member_ids(
+        self, user_ids: list[str], db: Optional[AsyncSession] = None
+    ) -> dict[str, list[str]]:
+        """Each user's teams in one query, as Groups.get_groups_by_member_ids does for groups."""
+        team_ids = {user_id: [] for user_id in user_ids}
+        if not user_ids:
+            return team_ids
+        async with get_async_db_context(db) as db:
+            rows = await db.execute(
+                select(TeamMember.user_id, TeamMember.team_id).where(TeamMember.user_id.in_(user_ids), JOINED)
+            )
+            for user_id, team_id in rows:
+                team_ids[user_id].append(team_id)
+        return team_ids
 
     async def get_user_ids_by_team_ids(self, team_ids: list[str], db: Optional[AsyncSession] = None) -> set[str]:
         if not team_ids:

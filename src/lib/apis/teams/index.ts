@@ -79,6 +79,9 @@ async function request<T>(token: string, path: string, method = 'GET', body?: ob
 export const getTeams = (token: string, archived = false) =>
 	request<Team[]>(token, archived ? '/?archived=true' : '/');
 
+// Every team, archived ones too, for the admin Teams page.
+export const getAllTeams = (token: string) => request<Team[]>(token, '/all');
+
 // Teams the user can see but isn't in, to browse and join.
 export const getJoinableTeams = (token: string) => request<Team[]>(token, '/joinable');
 

@@ -23,6 +23,7 @@ from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
 from open_webui.models.files import Files
 from open_webui.models.groups import Groups
+from open_webui.models.teams import Teams
 from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.models.users import (
     InterfaceSettings,
@@ -123,6 +124,7 @@ async def get_users(
     # Fetch groups for all users in a single query to avoid N+1
     user_ids = [user.id for user in users]
     user_groups = await Groups.get_groups_by_member_ids(user_ids, db=db)
+    user_teams = await Teams.get_team_ids_by_member_ids(user_ids, db=db)
 
     return {
         'users': [
@@ -130,6 +132,7 @@ async def get_users(
                 **{
                     **user.model_dump(),
                     'group_ids': [group.id for group in user_groups.get(user.id, [])],
+                    'team_ids': user_teams.get(user.id, []),
                 }
             )
             for user in users

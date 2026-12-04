@@ -300,6 +300,7 @@ class UpdateProfileForm(BaseModel):
 
 class UserGroupIdsModel(UserModel):
     group_ids: list[str] = []
+    team_ids: list[str] = []
 
 
 class UserModelResponse(UserModel):

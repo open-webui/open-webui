@@ -312,7 +312,10 @@
 
 	<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
 		<table class="w-full text-sm text-left text-base-500 dark:text-base-400 table-auto max-w-full">
-			<thead class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200">
+			<!-- Buttons reset text-transform, so the sortable headers get uppercase too. -->
+			<thead
+				class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
+			>
 				<tr class=" border-b-[1.5px] border-base-50 dark:border-base-850/30">
 					<th
 						scope="col"
@@ -395,6 +398,12 @@
 							{/if}
 						</button>
 					</th>
+
+					<!-- Not sortable: counted per page from each user's memberships. -->
+					<th scope="col" class="px-2.5 py-1.5 font-normal select-none">{$i18n.t('Groups')}</th>
+					{#if $config?.features?.enable_teams}
+						<th scope="col" class="px-2.5 py-1.5 font-normal select-none">{$i18n.t('Teams')}</th>
+					{/if}
 
 					<th
 						scope="col"
@@ -504,6 +513,10 @@
 							</button>
 						</td>
 						<td class=" px-3 py-1.5 max-w-48 truncate"> {user.email} </td>
+						<td class="px-3 py-1.5 tabular-nums">{user.group_ids?.length ?? 0}</td>
+						{#if $config?.features?.enable_teams}
+							<td class="px-3 py-1.5 tabular-nums">{user.team_ids?.length ?? 0}</td>
+						{/if}
 
 						<td class=" px-3 py-1.5">
 							<Tooltip
