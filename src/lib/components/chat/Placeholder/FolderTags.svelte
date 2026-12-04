@@ -49,7 +49,6 @@
 		<button
 			type="button"
 			class="flex min-w-0 items-center gap-1 rounded-full"
-			aria-label={$i18n.t('Edit tags for {{title}}', { title: chat.title })}
 			title={assigned.length ? undefined : $i18n.t('Add tags')}
 		>
 			{@render pills()}
@@ -61,6 +60,7 @@
 					<Plus className="size-2.5" strokeWidth="2" />{$i18n.t('Tag')}
 				</span>
 			{/if}
+			<span class="sr-only">{$i18n.t('Edit tags for {{title}}', { title: chat.title })}</span>
 		</button>
 
 		<DropdownMenu slot="content" className="w-52 text-base-700 dark:text-base-200">
