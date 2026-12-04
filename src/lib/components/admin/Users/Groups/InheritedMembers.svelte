@@ -4,11 +4,12 @@
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	const i18n = getContext<import('svelte/store').Writable<import('i18next').i18n>>('i18n');
 	export let groupId: string;
 	export let groups: import('../Groups.svelte').GroupListItem[] = [];
-	export let filter: import('svelte').Snippet | undefined = undefined;
+	export let membership = 'inherited';
 	let query = '';
 	let page = 1;
 	$: members = getGroupMembers(localStorage.token, groupId, 'inherited', query, page);
@@ -29,7 +30,20 @@
 				}}
 			/>
 		</div>
-		{@render filter?.()}
+		<!-- The Users tab's FilterMenu, with only its Members section. -->
+		<FilterMenu
+			sections={[
+				{
+					label: $i18n.t('Members'),
+					value: membership,
+					items: [
+						{ value: 'members', label: $i18n.t('Members') },
+						{ value: 'inherited', label: $i18n.t('Inherited') }
+					],
+					onChange: (value) => (membership = value)
+				}
+			]}
+		/>
 	</div>
 	{#await members}
 		<div class="my-10 flex justify-center" role="status" aria-label={$i18n.t('Loading...')}>
@@ -48,9 +62,9 @@
 				<div class="w-40 shrink-0">{$i18n.t('Inherited via')}</div>
 			</div>
 			<div class="min-h-0 flex-1 overflow-y-auto">
-				<ul class="flex flex-col gap-y-0.5" aria-label={$i18n.t('Inherited')}>
+				<ul class="flex flex-col" aria-label={$i18n.t('Inherited')}>
 					{#each result.items as member (member.id)}
-						<li class="flex min-h-8 w-full items-center gap-2 rounded-xl px-2 py-[0.375rem]">
+						<li class="flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1">
 							<div class="flex min-w-0 flex-1 items-center gap-2">
 								<img
 									class="size-5 shrink-0 rounded-full object-cover"

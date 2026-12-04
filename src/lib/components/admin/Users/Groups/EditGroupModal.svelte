@@ -20,9 +20,6 @@
 	import Eye from '$lib/components/icons/Eye.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import Dropdown from '$lib/components/common/Dropdown.svelte';
-	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
-	import Check from '$lib/components/icons/Check.svelte';
 
 	export let onSubmit: Function = () => {};
 	export let onDelete: Function = () => {};
@@ -34,7 +31,7 @@
 	export let group: any = null;
 	export let groups: import('../Groups.svelte').GroupListItem[] = [];
 	let parent_group_id: string | null = null;
-	let membershipTab = 'direct';
+	let membershipTab = '';
 	let inheritedPermissions: Record<string, any> = {};
 	let loadedParent: string | null | undefined = undefined;
 	let inheritanceRequest = 0;
@@ -151,7 +148,7 @@
 	$: if (!show) {
 		loadedParent = undefined;
 		inheritanceRequest++;
-		membershipTab = 'direct';
+		membershipTab = '';
 	}
 
 	$: if (show && parent_group_id !== loadedParent) loadInheritance(parent_group_id);
@@ -291,52 +288,15 @@
 						defaultPermissions={custom ? inheritedPermissions : defaultPermissions}
 					/>
 				{:else if selectedTab == 'users'}
-					<!-- FilterMenu's circle trigger and radio items; the dot shows when it isn't Direct. -->
-					{#snippet membershipFilter()}
-						<Dropdown align="end">
-							<button
-								type="button"
-								class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 transition-colors hover:bg-base-100 hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-60 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0 {membershipTab ===
-								'inherited'
-									? 'text-base-800 dark:text-base-100'
-									: 'text-base-500 dark:text-base-400'}"
-								aria-label={$i18n.t('Filter')}
-								title={$i18n.t('Filter')}
-							>
-								<svg
-									class="size-3.75"
-									viewBox="0 0 16 16"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.5"
-									stroke-linecap="round"
-									aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" /></svg
-								>
-								{#if membershipTab === 'inherited'}
-									<span
-										class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
-									></span>
-								{/if}
-							</button>
-							<DropdownMenu slot="content" className="w-40">
-								{#each [['direct', $i18n.t('Direct')], ['inherited', $i18n.t('Inherited')]] as [value, label] (value)}
-									<button
-										type="button"
-										role="menuitemradio"
-										aria-checked={membershipTab === value}
-										on:click={() => (membershipTab = value)}
-									>
-										<span class="min-w-0 flex-1 truncate text-left">{label}</span>
-										{#if membershipTab === value}<Check className="size-3! shrink-0" />{/if}
-									</button>
-								{/each}
-							</DropdownMenu>
-						</Dropdown>
-					{/snippet}
-					{#if membershipTab === 'direct'}
-						<Users bind:userCount groupId={group?.id} {onMemberChange} filter={membershipFilter} />
+					{#if membershipTab !== 'inherited'}
+						<Users
+							bind:userCount
+							bind:membership={membershipTab}
+							groupId={group?.id}
+							{onMemberChange}
+						/>
 					{:else}
-						<InheritedMembers groupId={group?.id} {groups} filter={membershipFilter} />
+						<InheritedMembers bind:membership={membershipTab} groupId={group?.id} {groups} />
 					{/if}
 				{:else if selectedTab == 'preview'}
 					<GroupPreviewPanel groupId={group?.id} />

@@ -21,6 +21,7 @@
 	import Checkbox from '$lib/components/common/Checkbox.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import DocumentArrowUp from '$lib/components/icons/DocumentArrowUp.svelte';
@@ -88,7 +89,9 @@
 	export let groupId: string;
 	export let userCount = 0;
 	export let onMemberChange: Function = () => {};
-	export let filter: import('svelte').Snippet | undefined = undefined;
+	// '' lists every user, 'members' only this group's, 'inherited' switches to InheritedMembers.
+	export let membership = '';
+	let roleFilter = '';
 
 	let users: GroupUser[] | null = null;
 	let total: number | null = null;
@@ -130,12 +133,18 @@
 
 	const getUserList = async () => {
 		try {
-			const res = await getUsers(localStorage.token, query, orderBy, direction, '', '', page).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			const res = await getUsers(
+				localStorage.token,
+				query,
+				orderBy,
+				direction,
+				roleFilter,
+				membership === 'members' ? groupId : '',
+				page
+			).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 
 			if (res) {
 				users = res.users;
@@ -268,7 +277,13 @@
 		URL.revokeObjectURL(url);
 	};
 
-	$: if (page !== null && orderBy !== null && direction !== null) {
+	$: if (
+		page !== null &&
+		orderBy !== null &&
+		direction !== null &&
+		roleFilter !== null &&
+		membership !== null
+	) {
 		getUserList();
 	}
 
@@ -327,9 +342,52 @@
 			/>
 		</div>
 
-		<!-- Admin Models' toolbar: the filter, then the ⋯ Actions menu. -->
+		<!-- The admin user list's FilterMenu, then admin Models' ⋯ Actions menu. -->
 		<div class="flex shrink-0 items-center gap-1">
-			{@render filter?.()}
+			<FilterMenu
+				sections={[
+					{
+						label: $i18n.t('Members'),
+						value: membership,
+						items: [
+							{ value: 'members', label: $i18n.t('Members') },
+							{ value: 'inherited', label: $i18n.t('Inherited') }
+						],
+						onChange: (value) => {
+							membership = value;
+							page = 1;
+						}
+					},
+					{
+						label: $i18n.t('Role'),
+						value: roleFilter,
+						items: [
+							{ value: 'admin', label: $i18n.t('Admin') },
+							{ value: 'user', label: $i18n.t('User') },
+							{ value: 'pending', label: $i18n.t('Pending') }
+						],
+						onChange: (value) => {
+							roleFilter = value;
+							page = 1;
+						}
+					},
+					{
+						label: $i18n.t('Sort'),
+						value: orderBy === `group_id:${groupId}` ? '' : orderBy,
+						items: [
+							{ value: 'name', label: $i18n.t('Name') },
+							{ value: 'email', label: $i18n.t('Email') },
+							{ value: 'role', label: $i18n.t('Role') },
+							{ value: 'last_active_at', label: $i18n.t('Last Active') }
+						],
+						onChange: (value) => {
+							orderBy = value || `group_id:${groupId}`;
+							direction = value === 'last_active_at' || !value ? 'desc' : 'asc';
+							page = 1;
+						}
+					}
+				]}
+			/>
 
 			<Dropdown closeOnSelect align="end">
 				<button
@@ -379,16 +437,23 @@
 		<div
 			class="flex w-full shrink-0 items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
 		>
-			{@render sortLabel(`group_id:${groupId}`, $i18n.t('Member'), 'w-14 shrink-0')}
+			<div class="w-4 shrink-0"></div>
 			{@render sortLabel('name', $i18n.t('Name'), 'min-w-0 flex-1')}
 			{@render sortLabel('role', $i18n.t('Role'), 'w-14 shrink-0')}
 			{@render sortLabel('last_active_at', $i18n.t('Last Active'), 'w-20 shrink-0')}
 		</div>
 		<div class="min-h-0 flex-1 overflow-y-auto">
-			<ul class="flex flex-col gap-y-0.5" aria-label={$i18n.t('Users')}>
+			<ul class="flex flex-col" aria-label={$i18n.t('Users')}>
 				{#each users as user, userIdx (user?.id ?? userIdx)}
-					<li class="flex min-h-8 w-full items-center gap-2 rounded-xl px-2 py-[0.375rem]">
-						<div class="flex w-14 shrink-0">
+					<li class="group flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1">
+						<!-- A member's tick always shows; the empty box only on hover or focus. -->
+						<div
+							class="flex w-4 shrink-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 {(
+								user?.group_ids ?? []
+							).includes(groupId)
+								? ''
+								: 'opacity-0'}"
+						>
 							<Checkbox
 								ariaLabel={user.name}
 								state={(user?.group_ids ?? []).includes(groupId) ? 'checked' : 'unchecked'}
