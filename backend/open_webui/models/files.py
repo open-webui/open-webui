@@ -263,10 +263,11 @@ class FilesTable:
         user_id: str | None = None,
         skip: int = 0,
         limit: int = 50,
+        content: bool = True,
         db: AsyncSession | None = None,
     ) -> 'FileListResponse':
         async with get_async_db_context(db) as db:
-            stmt = select(File)
+            stmt = select(*self._file_columns(content))
             if user_id:
                 stmt = stmt.filter_by(user_id=user_id)
 
@@ -274,9 +275,14 @@ class FilesTable:
             total = count_result.scalar()
 
             result = await db.execute(stmt.order_by(File.updated_at.desc(), File.id.desc()).offset(skip).limit(limit))
-            items = [FileModelResponse.model_validate(file, from_attributes=True) for file in result.scalars().all()]
+            items = [FileModelResponse.model_validate(file, from_attributes=True) for file in result.all()]
 
             return FileListResponse(items=items, total=total)
+
+    @staticmethod
+    def _file_columns(content: bool) -> list[Column]:
+        """File columns, leaving out data unless content is wanted."""
+        return [column for column in File.__table__.columns if content or column.key != 'data']
 
     @staticmethod
     def _glob_to_like_pattern(glob: str) -> str:
@@ -307,6 +313,7 @@ class FilesTable:
         filename: str = '*',
         skip: int = 0,
         limit: int = 100,
+        content: bool = True,
         db: AsyncSession | None = None,
     ) -> list[FileModel]:
         """
@@ -317,13 +324,14 @@ class FilesTable:
             filename: Glob pattern to match filenames (e.g., "*.txt"). Default "*" matches all.
             skip: Number of results to skip for pagination.
             limit: Maximum number of results to return.
+            content: Whether to load each file's data.
             db: Optional database session.
 
         Returns:
             List of matching FileModel objects, ordered by created_at descending.
         """
         async with get_async_db_context(db) as db:
-            stmt = select(File)
+            stmt = select(*self._file_columns(content))
 
             if user_id:
                 stmt = stmt.filter_by(user_id=user_id)
@@ -333,7 +341,7 @@ class FilesTable:
                 stmt = stmt.filter(File.filename.ilike(pattern, escape='\\'))
 
             result = await db.execute(stmt.order_by(File.created_at.desc(), File.id.desc()).offset(skip).limit(limit))
-            return [FileModel.model_validate(file) for file in result.scalars().all()]
+            return [FileModel.model_validate(file) for file in result.all()]
 
     async def update_file_by_id(
         self, id: str, form_data: FileUpdateForm, db: AsyncSession | None = None
