@@ -47,6 +47,7 @@
 	aria-checked={indeterminate && _state !== 'checked' ? 'mixed' : _state === 'checked'}
 	aria-label={ariaLabel || undefined}
 	{disabled}
+	{...$$restProps}
 >
 	<div class="top-0 left-0 absolute w-full flex justify-center">
 		{#if _state === 'checked'}
