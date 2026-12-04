@@ -401,6 +401,8 @@ type Settings = {
 	sidebarSectionOrder?: string[];
 	/** Folder page tab ids ('overview', 'files', 'chats', ...) in display order. */
 	folderTabOrder?: string[];
+	/** Folder page tab ids the user has hidden. */
+	folderTabHidden?: string[];
 	/** Folder ids in display order, by parent folder id ('root' for top-level folders and folderSections). */
 	folderOrder?: Record<string, string[]>;
 	/** Whose top-level folders the sidebar lists. */
