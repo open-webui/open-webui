@@ -1411,6 +1411,27 @@ def has_duplicate_content(collection_name: str, hash: str, file_id: str | None) 
     return False
 
 
+class LinearMarkdownHeaderTextSplitter(MarkdownHeaderTextSplitter):
+    # langchain grows chunks with string +=, quadratic on large documents.
+    def aggregate_lines_to_chunks(self, lines: list[dict]) -> list[Document]:
+        chunks = []
+        for line in lines:
+            if chunks and chunks[-1]['metadata'] == line['metadata']:
+                chunks[-1]['contents'].append(line['content'])
+            elif (
+                chunks
+                and len(chunks[-1]['metadata']) < len(line['metadata'])
+                and chunks[-1]['contents'][-1].split('\n')[-1][0] == '#'
+                and not self.strip_headers
+            ):
+                chunks[-1]['contents'].append(line['content'])
+                chunks[-1]['metadata'] = line['metadata']
+            else:
+                chunks.append({'contents': [line['content']], 'metadata': line['metadata']})
+
+        return [Document(page_content='  \n'.join(chunk['contents']), metadata=chunk['metadata']) for chunk in chunks]
+
+
 def _chunk_docs(
     request: Request,
     docs: list[Document],
@@ -1447,7 +1468,7 @@ def _chunk_docs(
         if config['rag.enable_markdown_header_text_splitter']:
             log.debug('Using markdown header text splitter')
             # Define headers to split on - covering most common markdown header levels
-            markdown_splitter = MarkdownHeaderTextSplitter(
+            markdown_splitter = LinearMarkdownHeaderTextSplitter(
                 headers_to_split_on=[
                     ('#', 'Header 1'),
                     ('##', 'Header 2'),
