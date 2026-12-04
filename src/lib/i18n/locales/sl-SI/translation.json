@@ -3960,7 +3960,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Retrieval Query Generation",
 	"settings.admin.interface.sections.chat.title": "Pogovor",
 	"settings.admin.interface.sections.generation.title": "Ustvarjanje",
-	"settings.admin.interface.sections.tasks.title": "Naloge",
 	"settings.admin.interface.sections.tools.title": "Orodja",
 	"settings.admin.interface.tagsGeneration.description": "Ustvari oznake pogovorov iz vsebine pogovora.",
 	"settings.admin.interface.tagsGeneration.label": "Tags Generation",

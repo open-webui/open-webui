@@ -1677,7 +1677,7 @@ async def get_event_emitter(request_info, update_db=True):
                 'files',
                 'embeds',
                 'chat:message:error',
-                'chat:tasks:cancel',
+                'chat:runs:cancel',
                 'chat:message:follow_ups',
                 'response:completion',
             }:

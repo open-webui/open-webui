@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Генериране на заявка за извличане",
 	"settings.admin.interface.sections.chat.title": "Чат",
 	"settings.admin.interface.sections.generation.title": "Генериране",
-	"settings.admin.interface.sections.tasks.title": "Задачи",
 	"settings.admin.interface.sections.tools.title": "Инструменти",
 	"settings.admin.interface.tagsGeneration.description": "Създавайте тагове на чата от съдържанието на разговора.",
 	"settings.admin.interface.tagsGeneration.label": "Генериране на тагове",

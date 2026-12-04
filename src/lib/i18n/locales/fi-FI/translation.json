@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Hakukyselyn luominen",
 	"settings.admin.interface.sections.chat.title": "Keskustelu",
 	"settings.admin.interface.sections.generation.title": "Luonti",
-	"settings.admin.interface.sections.tasks.title": "Tehtävät",
 	"settings.admin.interface.sections.tools.title": "Työkalut",
 	"settings.admin.interface.tagsGeneration.description": "Luo keskustelutunnisteet keskustelun sisällöstä.",
 	"settings.admin.interface.tagsGeneration.label": "Tagien luonti",

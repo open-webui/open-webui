@@ -4022,7 +4022,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "توليد استعلام الاسترجاع",
 	"settings.admin.interface.sections.chat.title": "المحادثة",
 	"settings.admin.interface.sections.generation.title": "التوليد",
-	"settings.admin.interface.sections.tasks.title": "المهام",
 	"settings.admin.interface.sections.tools.title": "الأدوات",
 	"settings.admin.interface.tagsGeneration.description": "إنشاء وسوم للمحادثة من محتواها.",
 	"settings.admin.interface.tagsGeneration.label": "إنشاء الوسوم",

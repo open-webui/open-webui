@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "மீட்டெடுப்பு வினவல் உருவாக்கம்",
 	"settings.admin.interface.sections.chat.title": "அரட்டை",
 	"settings.admin.interface.sections.generation.title": "உருவாக்கம்",
-	"settings.admin.interface.sections.tasks.title": "பணிகள்",
 	"settings.admin.interface.sections.tools.title": "கருவிகள்",
 	"settings.admin.interface.tagsGeneration.description": "உரையாடல் உள்ளடக்கத்திலிருந்து அரட்டைக் குறிச்சொற்களை உருவாக்கவும்.",
 	"settings.admin.interface.tagsGeneration.label": "குறிச்சொற்கள் தலைமுறை",

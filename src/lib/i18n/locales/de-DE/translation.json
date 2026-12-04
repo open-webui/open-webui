@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Abfrage-Generierung",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Generierung",
-	"settings.admin.interface.sections.tasks.title": "Aufgaben",
 	"settings.admin.interface.sections.tools.title": "Werkzeuge",
 	"settings.admin.interface.tagsGeneration.description": "Erstellt Chat-Tags aus dem Inhalt der Unterhaltung.",
 	"settings.admin.interface.tagsGeneration.label": "Tag-Generierung",

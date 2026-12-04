@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "მოძიების მოთხოვნების გენერაცია",
 	"settings.admin.interface.sections.chat.title": "ჩატი",
 	"settings.admin.interface.sections.generation.title": "გენერაცია",
-	"settings.admin.interface.sections.tasks.title": "ამოცანები",
 	"settings.admin.interface.sections.tools.title": "ხელსაწყოები",
 	"settings.admin.interface.tagsGeneration.description": "ქმნის ჩატის ჭდეებს საუბრის შემცველობიდან.",
 	"settings.admin.interface.tagsGeneration.label": "ჭდეების გენერაცია",

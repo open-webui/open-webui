@@ -3869,7 +3869,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "검색 쿼리 생성",
 	"settings.admin.interface.sections.chat.title": "채팅",
 	"settings.admin.interface.sections.generation.title": "생성",
-	"settings.admin.interface.sections.tasks.title": "작업",
 	"settings.admin.interface.sections.tools.title": "도구",
 	"settings.admin.interface.tagsGeneration.description": "대화 내용에서 채팅 태그를 생성합니다.",
 	"settings.admin.interface.tagsGeneration.label": "태그 생성",

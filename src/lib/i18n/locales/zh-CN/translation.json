@@ -3879,7 +3879,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "检索查询生成",
 	"settings.admin.interface.sections.chat.title": "对话",
 	"settings.admin.interface.sections.generation.title": "生成",
-	"settings.admin.interface.sections.tasks.title": "任务",
 	"settings.admin.interface.sections.tools.title": "工具",
 	"settings.admin.interface.tagsGeneration.description": "根据对话内容自动创建标签。",
 	"settings.admin.interface.tagsGeneration.label": "标签生成",

@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Məlumat gətirmə sorğusunun yaradılması",
 	"settings.admin.interface.sections.chat.title": "Çat",
 	"settings.admin.interface.sections.generation.title": "Yaratma",
-	"settings.admin.interface.sections.tasks.title": "Tapşırıqlar",
 	"settings.admin.interface.sections.tools.title": "Alətlər",
 	"settings.admin.interface.tagsGeneration.description": "Söhbətin məzmunundan çat etiketləri yaradın.",
 	"settings.admin.interface.tagsGeneration.label": "Etiketlərin yaradılması",

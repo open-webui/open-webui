@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Geração de Consulta de Recuperação",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Geração",
-	"settings.admin.interface.sections.tasks.title": "Tarefas",
 	"settings.admin.interface.sections.tools.title": "Ferramentas",
 	"settings.admin.interface.tagsGeneration.description": "Crie tags de chat a partir do conteúdo da conversa.",
 	"settings.admin.interface.tagsGeneration.label": "Geração de tags",

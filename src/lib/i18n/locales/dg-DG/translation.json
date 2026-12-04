@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Much Retrieval Query Generation",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Much Generation",
-	"settings.admin.interface.sections.tasks.title": "Many Tasks",
 	"settings.admin.interface.sections.tools.title": "Many Tools",
 	"settings.admin.interface.tagsGeneration.description": "Create chat tags from conversation content. So organize.",
 	"settings.admin.interface.tagsGeneration.label": "Much Tags Generation",

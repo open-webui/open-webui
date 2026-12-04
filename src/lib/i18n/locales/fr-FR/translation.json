@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Génération de requête de RAG",
 	"settings.admin.interface.sections.chat.title": "Conversation",
 	"settings.admin.interface.sections.generation.title": "Génération",
-	"settings.admin.interface.sections.tasks.title": "Tâches",
 	"settings.admin.interface.sections.tools.title": "Outils",
 	"settings.admin.interface.tagsGeneration.description": "Activer la génération automatique d'étiquettes.",
 	"settings.admin.interface.tagsGeneration.label": "Génération d'étiquettes",

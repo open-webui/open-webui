@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "xeneración de consulta de recuperación",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Xeración",
-	"settings.admin.interface.sections.tasks.title": "Tareas",
 	"settings.admin.interface.sections.tools.title": "Ferramentas",
 	"settings.admin.interface.tagsGeneration.description": "Crea etiquetas de chat a partir do contido da conversa.",
 	"settings.admin.interface.tagsGeneration.label": "xeneración de etiquetas",

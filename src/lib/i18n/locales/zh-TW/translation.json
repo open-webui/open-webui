@@ -3867,7 +3867,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "檢索查詢生成",
 	"settings.admin.interface.sections.chat.title": "對話",
 	"settings.admin.interface.sections.generation.title": "生成",
-	"settings.admin.interface.sections.tasks.title": "任務",
 	"settings.admin.interface.sections.tools.title": "工具",
 	"settings.admin.interface.tagsGeneration.description": "從對話內容建立對話標籤。",
 	"settings.admin.interface.tagsGeneration.label": "標籤生成",

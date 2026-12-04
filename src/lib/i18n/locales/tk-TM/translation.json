@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Maglumat Alyş Soragyny Döretme",
 	"settings.admin.interface.sections.chat.title": "Çat",
 	"settings.admin.interface.sections.generation.title": "Döretme",
-	"settings.admin.interface.sections.tasks.title": "Wezipeler",
 	"settings.admin.interface.sections.tools.title": "Gurallar",
 	"settings.admin.interface.tagsGeneration.description": "Söhbetiň mazmunyndan çat taglary dörediň.",
 	"settings.admin.interface.tagsGeneration.label": "Tag Döretme",

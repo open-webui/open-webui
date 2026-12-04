@@ -3960,7 +3960,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Išgavimo užklausų generavimas",
 	"settings.admin.interface.sections.chat.title": "Pokalbis",
 	"settings.admin.interface.sections.generation.title": "Generavimas",
-	"settings.admin.interface.sections.tasks.title": "Užduotys",
 	"settings.admin.interface.sections.tools.title": "Įrankiai",
 	"settings.admin.interface.tagsGeneration.description": "Kuria pokalbių žymas pagal pokalbio turinį.",
 	"settings.admin.interface.tagsGeneration.label": "Žymų generavimas",

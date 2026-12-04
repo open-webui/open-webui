@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "পুনরুদ্ধার কোয়েরি তৈরি",
 	"settings.admin.interface.sections.chat.title": "চ্যাট",
 	"settings.admin.interface.sections.generation.title": "তৈরি করা",
-	"settings.admin.interface.sections.tasks.title": "কাজসমূহ",
 	"settings.admin.interface.sections.tools.title": "টুলসমূহ",
 	"settings.admin.interface.tagsGeneration.description": "কথোপকথনের বিষয়বস্তু থেকে চ্যাট ট্যাগ তৈরি করুন।",
 	"settings.admin.interface.tagsGeneration.label": "ট্যাগ তৈরি",

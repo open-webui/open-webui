@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "पुनर्प्राप्ति क्वेरी जनरेशन",
 	"settings.admin.interface.sections.chat.title": "चैट",
 	"settings.admin.interface.sections.generation.title": "जनरेशन",
-	"settings.admin.interface.sections.tasks.title": "कार्य",
 	"settings.admin.interface.sections.tools.title": "टूल",
 	"settings.admin.interface.tagsGeneration.description": "बातचीत की सामग्री से चैट टैग बनाएँ.",
 	"settings.admin.interface.tagsGeneration.label": "टैग जनरेशन",

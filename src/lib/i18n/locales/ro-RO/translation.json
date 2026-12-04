@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Generare interogări de regăsire",
 	"settings.admin.interface.sections.chat.title": "Conversație",
 	"settings.admin.interface.sections.generation.title": "Generare",
-	"settings.admin.interface.sections.tasks.title": "Sarcini",
 	"settings.admin.interface.sections.tools.title": "Instrumente",
 	"settings.admin.interface.tagsGeneration.description": "Creează etichete pentru conversații pe baza conținutului acestora.",
 	"settings.admin.interface.tagsGeneration.label": "Generare etichete",

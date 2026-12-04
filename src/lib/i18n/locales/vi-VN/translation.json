@@ -3867,7 +3867,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Tạo Truy vấn Truy xuất",
 	"settings.admin.interface.sections.chat.title": "Trò chuyện",
 	"settings.admin.interface.sections.generation.title": "Tạo nội dung",
-	"settings.admin.interface.sections.tasks.title": "Tác vụ",
 	"settings.admin.interface.sections.tools.title": "Tool",
 	"settings.admin.interface.tagsGeneration.description": "Tạo thẻ chat từ nội dung cuộc trò chuyện.",
 	"settings.admin.interface.tagsGeneration.label": "Tạo Thẻ",

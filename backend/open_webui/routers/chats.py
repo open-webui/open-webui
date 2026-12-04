@@ -1574,8 +1574,8 @@ async def get_chat_by_id(
             await get_response_streams_by_chat_id(request.app.state.redis, id),
         )
         data['context_usage'] = await get_chat_context_usage(chat)
-        data['task_ids'] = (
-            await Chats.filter_task_ids_by_user_id(
+        data['run_ids'] = (
+            await Chats.filter_run_ids_by_user_id(
                 chat, user.id, await list_task_ids_by_item_id(request.app.state.redis, id)
             )
             if data['write_access']

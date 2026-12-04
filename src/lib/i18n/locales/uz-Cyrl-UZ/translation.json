@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Қидирув сўровларини яратиш",
 	"settings.admin.interface.sections.chat.title": "Чат",
 	"settings.admin.interface.sections.generation.title": "Яратиш",
-	"settings.admin.interface.sections.tasks.title": "Вазифалар",
 	"settings.admin.interface.sections.tools.title": "Асбоблар",
 	"settings.admin.interface.tagsGeneration.description": "Суҳбат таркибидан чат тегларини яратиш.",
 	"settings.admin.interface.tagsGeneration.label": "Теглар яратиш",

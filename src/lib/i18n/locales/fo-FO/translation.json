@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Gerð av leitisetningi til heinting",
 	"settings.admin.interface.sections.chat.title": "Kjatt",
 	"settings.admin.interface.sections.generation.title": "Gerð",
-	"settings.admin.interface.sections.tasks.title": "Uppgávur",
 	"settings.admin.interface.sections.tools.title": "Amboð",
 	"settings.admin.interface.tagsGeneration.description": "Stovna kjattfrámerki úr innihaldinum í samrøðuni.",
 	"settings.admin.interface.tagsGeneration.label": "Gerð av merkjum",

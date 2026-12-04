@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Generació de consultes Retrieval",
 	"settings.admin.interface.sections.chat.title": "Xat",
 	"settings.admin.interface.sections.generation.title": "Generació",
-	"settings.admin.interface.sections.tasks.title": "Tasques",
 	"settings.admin.interface.sections.tools.title": "Eines",
 	"settings.admin.interface.tagsGeneration.description": "Crear etiquetes de xat a partir del contingut de la conversa.",
 	"settings.admin.interface.tagsGeneration.label": "Generació d'etiquetes",

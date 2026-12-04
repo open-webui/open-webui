@@ -44,6 +44,7 @@ async def seed_registered_defaults():
     await Config.rename_prefix('rag.web', 'web')
     await Config.rename_prefix('terminal_server', 'machines')  # Terminals became Machines
     await Config.rename_prefix('task.model', 'system_model')  # Task Model became System Model
+    await Config.rename_prefix('task', 'system_model')  # and its task.* settings moved with it
     await Config.repair_config_rows()
     await Config.seed_defaults(DEFAULT_CONFIG)
 
@@ -3365,22 +3366,22 @@ DEFAULT_CONFIG = {
     'chat.tool_search.list_tools': TOOL_SEARCH_LIST_TOOLS,
     'chat.programmatic_tool_calling.enable': ENABLE_PROGRAMMATIC_TOOL_CALLING,
     'chat.programmatic_tool_calling.timeout': PROGRAMMATIC_TOOL_CALLING_TIMEOUT,
-    'task.title.prompt_template': TITLE_GENERATION_PROMPT_TEMPLATE,
-    'task.tags.prompt_template': TAGS_GENERATION_PROMPT_TEMPLATE,
-    'task.image.prompt_template': IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE,
-    'task.follow_up.prompt_template': FOLLOW_UP_GENERATION_PROMPT_TEMPLATE,
-    'task.follow_up.enable': ENABLE_FOLLOW_UP_GENERATION,
-    'task.tags.enable': ENABLE_TAGS_GENERATION,
-    'task.title.enable': ENABLE_TITLE_GENERATION,
-    'task.query.search.enable': ENABLE_SEARCH_QUERY_GENERATION,
-    'task.query.retrieval.enable': ENABLE_RETRIEVAL_QUERY_GENERATION,
-    'task.query.prompt_template': QUERY_GENERATION_PROMPT_TEMPLATE,
-    'task.autocomplete.enable': ENABLE_AUTOCOMPLETE_GENERATION,
-    'task.autocomplete.input_max_length': AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH,
-    'task.autocomplete.prompt_template': AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE,
-    'task.voice.prompt_template': VOICE_MODE_PROMPT_TEMPLATE,
-    'task.voice.prompt.enable': ENABLE_VOICE_MODE_PROMPT,
-    'task.tools.prompt_template': TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE,
+    'system_model.title.prompt_template': TITLE_GENERATION_PROMPT_TEMPLATE,
+    'system_model.tags.prompt_template': TAGS_GENERATION_PROMPT_TEMPLATE,
+    'system_model.image.prompt_template': IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE,
+    'system_model.follow_up.prompt_template': FOLLOW_UP_GENERATION_PROMPT_TEMPLATE,
+    'system_model.follow_up.enable': ENABLE_FOLLOW_UP_GENERATION,
+    'system_model.tags.enable': ENABLE_TAGS_GENERATION,
+    'system_model.title.enable': ENABLE_TITLE_GENERATION,
+    'system_model.query.search.enable': ENABLE_SEARCH_QUERY_GENERATION,
+    'system_model.query.retrieval.enable': ENABLE_RETRIEVAL_QUERY_GENERATION,
+    'system_model.query.prompt_template': QUERY_GENERATION_PROMPT_TEMPLATE,
+    'system_model.autocomplete.enable': ENABLE_AUTOCOMPLETE_GENERATION,
+    'system_model.autocomplete.input_max_length': AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH,
+    'system_model.autocomplete.prompt_template': AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE,
+    'system_model.voice.prompt_template': VOICE_MODE_PROMPT_TEMPLATE,
+    'system_model.voice.prompt.enable': ENABLE_VOICE_MODE_PROMPT,
+    'system_model.tools.prompt_template': TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE,
     'auth.enable_api_keys': ENABLE_API_KEYS,
     'auth.api_key.endpoint_restrictions': ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS,
     'auth.api_key.allowed_endpoints': API_KEYS_ALLOWED_ENDPOINTS,

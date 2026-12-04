@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "تولید کوئری بازیابی",
 	"settings.admin.interface.sections.chat.title": "گفتگو",
 	"settings.admin.interface.sections.generation.title": "تولید",
-	"settings.admin.interface.sections.tasks.title": "وظایف",
 	"settings.admin.interface.sections.tools.title": "ابزارها",
 	"settings.admin.interface.tagsGeneration.description": "برچسب\u200cهای گفتگو را از محتوای مکالمه ایجاد کنید.",
 	"settings.admin.interface.tagsGeneration.label": "تولید برچسب\u200cها",

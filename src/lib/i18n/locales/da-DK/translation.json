@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Hentnings forespørgsel generering",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Generering",
-	"settings.admin.interface.sections.tasks.title": "Opgaver",
 	"settings.admin.interface.sections.tools.title": "Værktøjer",
 	"settings.admin.interface.tagsGeneration.description": "Opret chattags ud fra samtalens indhold.",
 	"settings.admin.interface.tagsGeneration.label": "Tag generering",

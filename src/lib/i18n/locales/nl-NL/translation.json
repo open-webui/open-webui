@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Ophaalqueriegeneratie",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Genereren",
-	"settings.admin.interface.sections.tasks.title": "Taken",
 	"settings.admin.interface.sections.tools.title": "Gereedschappen",
 	"settings.admin.interface.tagsGeneration.description": "Maak chattags aan op basis van de inhoud van het gesprek.",
 	"settings.admin.interface.tagsGeneration.label": "Taggeneratie",

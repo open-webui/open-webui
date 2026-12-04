@@ -3867,7 +3867,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "ལེན་ཚུར་སྒྲུབ་འདྲི་བ་བཟོ་སྐྲུན།",
 	"settings.admin.interface.sections.chat.title": "ཁ་བརྡ།",
 	"settings.admin.interface.sections.generation.title": "བཟོ་བ།",
-	"settings.admin.interface.sections.tasks.title": "ལས་འགན།",
 	"settings.admin.interface.sections.tools.title": "ལག་ཆ།",
 	"settings.admin.interface.tagsGeneration.description": "ཁ་བརྡའི་ནང་དོན་ནས་ཁ་བརྡའི་རྟགས་གསར་བཟོ་བྱོས།",
 	"settings.admin.interface.tagsGeneration.label": "རྟགས་བཟོ་སྐྲུན།",

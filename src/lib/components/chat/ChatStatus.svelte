@@ -2,7 +2,7 @@
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { socket } from '$lib/stores';
-	import { stopTasksByChatId } from '$lib/apis';
+	import { cancelRunsByChatId } from '$lib/apis';
 	import { deleteChatById, getChatChildren, type ChatChild } from '$lib/apis/chats';
 	import { formatElapsedShort } from '$lib/utils';
 	import type { AppLayoutContext } from '$lib/types';
@@ -74,7 +74,7 @@
 	const stop = async (child: ChatChild) => {
 		try {
 			if (child.type === 'timer') await deleteChatById(localStorage.token, child.id);
-			else await stopTasksByChatId(localStorage.token, child.id);
+			else await cancelRunsByChatId(localStorage.token, child.id);
 		} catch (error) {
 			toast.error(`${error}`);
 		}

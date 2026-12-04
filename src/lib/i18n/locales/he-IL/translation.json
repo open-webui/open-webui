@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "יצירת שאילתות אחזור",
 	"settings.admin.interface.sections.chat.title": "צ'אט",
 	"settings.admin.interface.sections.generation.title": "יצירה",
-	"settings.admin.interface.sections.tasks.title": "משימות",
 	"settings.admin.interface.sections.tools.title": "כלים",
 	"settings.admin.interface.tagsGeneration.description": "יצירת תגים לצ'אט מתוכן השיחה.",
 	"settings.admin.interface.tagsGeneration.label": "יצירת תגים",

@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { getBackendConfig, getModels, getTaskConfig, updateTaskConfig } from '$lib/apis';
+	import {
+		getBackendConfig,
+		getModels,
+		getSystemModelConfig,
+		updateSystemModelConfig
+	} from '$lib/apis';
 	import { getBaseModels } from '$lib/apis/models';
 	import { onMount, getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -21,7 +26,7 @@
 
 	const i18n: any = getContext('i18n');
 
-	let taskConfig: any = null;
+	let systemModelConfig: any = null;
 	let showTaskParameters = false;
 	let saving = false;
 
@@ -30,8 +35,8 @@
 	export let dirty = false;
 	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
-		...taskConfig,
-		SYSTEM_MODEL_PARAMS: configuredParams(taskConfig?.SYSTEM_MODEL_PARAMS)
+		...systemModelConfig,
+		SYSTEM_MODEL_PARAMS: configuredParams(systemModelConfig?.SYSTEM_MODEL_PARAMS)
 	};
 	$: settingLabels = {
 		SYSTEM_MODEL: $i18n.t('settings.admin.interface.localSystemModel.label'),
@@ -117,9 +122,9 @@
 		if (saving) return;
 		saving = true;
 		try {
-			taskConfig = await updateTaskConfig(localStorage.token, {
-				...taskConfig,
-				SYSTEM_MODEL_PARAMS: configuredParams(taskConfig.SYSTEM_MODEL_PARAMS)
+			systemModelConfig = await updateSystemModelConfig(localStorage.token, {
+				...systemModelConfig,
+				SYSTEM_MODEL_PARAMS: configuredParams(systemModelConfig.SYSTEM_MODEL_PARAMS)
 			});
 			await appConfig.set(await getBackendConfig());
 			await tick();
@@ -140,12 +145,12 @@
 
 	onMount(async () => {
 		try {
-			[taskConfig, workspaceModels, baseModels] = await Promise.all([
-				getTaskConfig(localStorage.token),
+			[systemModelConfig, workspaceModels, baseModels] = await Promise.all([
+				getSystemModelConfig(localStorage.token),
 				getBaseModels(localStorage.token),
 				getModels(localStorage.token)
 			]);
-			taskConfig.SYSTEM_MODEL_PARAMS = taskConfig.SYSTEM_MODEL_PARAMS ?? {};
+			systemModelConfig.SYSTEM_MODEL_PARAMS = systemModelConfig.SYSTEM_MODEL_PARAMS ?? {};
 			baseModels = baseModels.filter((model: any) => !isMachine(model.owned_by));
 			models = baseModels.map((m: any) => {
 				const workspaceModel = workspaceModels.find((wm: any) => wm.id === m.id);
@@ -166,7 +171,7 @@
 	});
 </script>
 
-{#if models !== null && taskConfig}
+{#if models !== null && systemModelConfig}
 	<form
 		class="flex h-full flex-col justify-between text-sm"
 		on:submit|preventDefault={() => {
@@ -192,11 +197,13 @@
 						>
 							<SettingsSelect
 								id="task-model"
-								bind:value={taskConfig.SYSTEM_MODEL}
+								bind:value={systemModelConfig.SYSTEM_MODEL}
 								className="w-full"
 								placeholder={$i18n.t('Select a model')}
 								on:change={() => {
-									taskConfig.SYSTEM_MODEL = normalizeModelSelection(taskConfig.SYSTEM_MODEL);
+									systemModelConfig.SYSTEM_MODEL = normalizeModelSelection(
+										systemModelConfig.SYSTEM_MODEL
+									);
 								}}
 							>
 								<option value="" selected>{$i18n.t('Current Model')}</option>
@@ -215,12 +222,12 @@
 						>
 							<SettingsSelect
 								id="task-model-external"
-								bind:value={taskConfig.SYSTEM_MODEL_EXTERNAL}
+								bind:value={systemModelConfig.SYSTEM_MODEL_EXTERNAL}
 								className="w-full"
 								placeholder={$i18n.t('Select a model')}
 								on:change={() => {
-									taskConfig.SYSTEM_MODEL_EXTERNAL = normalizeModelSelection(
-										taskConfig.SYSTEM_MODEL_EXTERNAL
+									systemModelConfig.SYSTEM_MODEL_EXTERNAL = normalizeModelSelection(
+										systemModelConfig.SYSTEM_MODEL_EXTERNAL
 									);
 								}}
 							>
@@ -256,7 +263,7 @@
 								<AdvancedParams
 									admin={true}
 									custom={true}
-									bind:params={taskConfig.SYSTEM_MODEL_PARAMS}
+									bind:params={systemModelConfig.SYSTEM_MODEL_PARAMS}
 								/>
 							</div>
 						{/if}
@@ -270,16 +277,19 @@
 					description={$i18n.t('settings.admin.interface.titleGeneration.description')}
 					let:labelId
 				>
-					<Switch bind:state={taskConfig.ENABLE_TITLE_GENERATION} ariaLabelledbyId={labelId} />
+					<Switch
+						bind:state={systemModelConfig.ENABLE_TITLE_GENERATION}
+						ariaLabelledbyId={labelId}
+					/>
 				</AdminSettingRow>
-				{#if taskConfig.ENABLE_TITLE_GENERATION}
+				{#if systemModelConfig.ENABLE_TITLE_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.titleGenerationPrompt.label')}
 						description={$i18n.t('settings.admin.interface.titleGenerationPrompt.description')}
 					>
 						<Textarea
 							className={textareaClass}
-							bind:value={taskConfig.TITLE_GENERATION_PROMPT_TEMPLATE}
+							bind:value={systemModelConfig.TITLE_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
 							placeholder={$i18n.t(
 								'Leave empty to use the default prompt, or enter a custom prompt'
@@ -292,16 +302,19 @@
 					description={$i18n.t('settings.admin.interface.followUpGeneration.description')}
 					let:labelId
 				>
-					<Switch bind:state={taskConfig.ENABLE_FOLLOW_UP_GENERATION} ariaLabelledbyId={labelId} />
+					<Switch
+						bind:state={systemModelConfig.ENABLE_FOLLOW_UP_GENERATION}
+						ariaLabelledbyId={labelId}
+					/>
 				</AdminSettingRow>
-				{#if taskConfig.ENABLE_FOLLOW_UP_GENERATION}
+				{#if systemModelConfig.ENABLE_FOLLOW_UP_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.followUpGenerationPrompt.label')}
 						description={$i18n.t('settings.admin.interface.followUpGenerationPrompt.description')}
 					>
 						<Textarea
 							className={textareaClass}
-							bind:value={taskConfig.FOLLOW_UP_GENERATION_PROMPT_TEMPLATE}
+							bind:value={systemModelConfig.FOLLOW_UP_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
 							placeholder={$i18n.t(
 								'Leave empty to use the default prompt, or enter a custom prompt'
@@ -314,16 +327,19 @@
 					description={$i18n.t('settings.admin.interface.tagsGeneration.description')}
 					let:labelId
 				>
-					<Switch bind:state={taskConfig.ENABLE_TAGS_GENERATION} ariaLabelledbyId={labelId} />
+					<Switch
+						bind:state={systemModelConfig.ENABLE_TAGS_GENERATION}
+						ariaLabelledbyId={labelId}
+					/>
 				</AdminSettingRow>
-				{#if taskConfig.ENABLE_TAGS_GENERATION}
+				{#if systemModelConfig.ENABLE_TAGS_GENERATION}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.tagsGenerationPrompt.label')}
 						description={$i18n.t('settings.admin.interface.tagsGenerationPrompt.description')}
 					>
 						<Textarea
 							className={textareaClass}
-							bind:value={taskConfig.TAGS_GENERATION_PROMPT_TEMPLATE}
+							bind:value={systemModelConfig.TAGS_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
 							placeholder={$i18n.t(
 								'Leave empty to use the default prompt, or enter a custom prompt'
@@ -340,7 +356,7 @@
 					let:labelId
 				>
 					<Switch
-						bind:state={taskConfig.ENABLE_RETRIEVAL_QUERY_GENERATION}
+						bind:state={systemModelConfig.ENABLE_RETRIEVAL_QUERY_GENERATION}
 						ariaLabelledbyId={labelId}
 					/>
 				</AdminSettingRow>
@@ -351,7 +367,7 @@
 						let:labelId
 					>
 						<Switch
-							bind:state={taskConfig.ENABLE_SEARCH_QUERY_GENERATION}
+							bind:state={systemModelConfig.ENABLE_SEARCH_QUERY_GENERATION}
 							ariaLabelledbyId={labelId}
 						/>
 					</AdminSettingRow>
@@ -362,7 +378,7 @@
 				>
 					<Textarea
 						className={textareaClass}
-						bind:value={taskConfig.QUERY_GENERATION_PROMPT_TEMPLATE}
+						bind:value={systemModelConfig.QUERY_GENERATION_PROMPT_TEMPLATE}
 						maxSize={300}
 						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
 					/>
@@ -376,11 +392,11 @@
 					let:labelId
 				>
 					<Switch
-						bind:state={taskConfig.ENABLE_AUTOCOMPLETE_GENERATION}
+						bind:state={systemModelConfig.ENABLE_AUTOCOMPLETE_GENERATION}
 						ariaLabelledbyId={labelId}
 					/>
 				</AdminSettingRow>
-				{#if taskConfig.ENABLE_AUTOCOMPLETE_GENERATION}
+				{#if systemModelConfig.ENABLE_AUTOCOMPLETE_GENERATION}
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.interface.autocompleteGenerationInputMaxLength.label')}
 						description={$i18n.t(
@@ -394,7 +410,7 @@
 							min="-1"
 							step="1"
 							class="{inputClass} w-28!"
-							bind:value={taskConfig.AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH}
+							bind:value={systemModelConfig.AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH}
 							placeholder={$i18n.t('-1 for no limit, or a positive integer for a specific limit')}
 						/>
 					</AdminSettingRow>
@@ -407,7 +423,7 @@
 					>
 						<Textarea
 							className={textareaClass}
-							bind:value={taskConfig.AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE}
+							bind:value={systemModelConfig.AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
 							placeholder={$i18n.t(
 								'Leave empty to use the default prompt, or enter a custom prompt'
@@ -424,7 +440,7 @@
 				>
 					<Textarea
 						className={textareaClass}
-						bind:value={taskConfig.IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE}
+						bind:value={systemModelConfig.IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE}
 						maxSize={300}
 						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
 					/>
@@ -434,16 +450,19 @@
 					description={$i18n.t('settings.admin.interface.voiceModePrompt.description')}
 					let:labelId
 				>
-					<Switch bind:state={taskConfig.ENABLE_VOICE_MODE_PROMPT} ariaLabelledbyId={labelId} />
+					<Switch
+						bind:state={systemModelConfig.ENABLE_VOICE_MODE_PROMPT}
+						ariaLabelledbyId={labelId}
+					/>
 				</AdminSettingRow>
-				{#if taskConfig.ENABLE_VOICE_MODE_PROMPT}
+				{#if systemModelConfig.ENABLE_VOICE_MODE_PROMPT}
 					<AdminSettingField
 						label={$i18n.t('settings.admin.interface.promptTemplate.label')}
 						description={$i18n.t('settings.admin.interface.promptTemplate.description')}
 					>
 						<Textarea
 							className={textareaClass}
-							bind:value={taskConfig.VOICE_MODE_PROMPT_TEMPLATE}
+							bind:value={systemModelConfig.VOICE_MODE_PROMPT_TEMPLATE}
 							maxSize={300}
 							placeholder={$i18n.t(
 								'Leave empty to use the default prompt, or enter a custom prompt'
@@ -457,7 +476,7 @@
 				>
 					<Textarea
 						className={textareaClass}
-						bind:value={taskConfig.TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE}
+						bind:value={systemModelConfig.TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE}
 						maxSize={300}
 						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
 					/>

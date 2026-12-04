@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Generiranje upita za dohvat",
 	"settings.admin.interface.sections.chat.title": "Razgovor",
 	"settings.admin.interface.sections.generation.title": "Generiranje",
-	"settings.admin.interface.sections.tasks.title": "Zadaci",
 	"settings.admin.interface.sections.tools.title": "Alati",
 	"settings.admin.interface.tagsGeneration.description": "Stvorite oznake razgovora iz sadržaja razgovora.",
 	"settings.admin.interface.tagsGeneration.label": "Generiranje oznaka",

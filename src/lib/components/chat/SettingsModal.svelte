@@ -352,7 +352,6 @@
 			titleKey: 'settings.admin.systemModel.title',
 			title: $i18n.t('settings.admin.systemModel.title'),
 			searchPrefixes: [
-				'settings.admin.interface.sections.tasks.',
 				'settings.admin.interface.sections.generation.',
 				'settings.admin.interface.systemModel',
 				'settings.admin.interface.localSystemModel.',
@@ -1160,8 +1159,8 @@
 					<AdminFeatures bind:dirty saveHandler={adminConfigSaveHandler} />
 				{/await}
 			{:else if selectedTab === 'admin:system-model'}
-				{#await import('$lib/components/admin/Settings/Tasks.svelte') then { default: AdminTasks }}
-					<AdminTasks
+				{#await import('$lib/components/admin/Settings/SystemModel.svelte') then { default: AdminSystemModel }}
+					<AdminSystemModel
 						bind:dirty
 						saveHandler={() => {
 							toast.success($i18n.t('Settings saved successfully!'));

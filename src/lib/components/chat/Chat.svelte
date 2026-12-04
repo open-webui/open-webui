@@ -158,9 +158,9 @@
 		generateQueries,
 		chatAction,
 		generateMoACompletion,
-		stopTask,
-		stopTasksByChatId,
-		getTaskIdsByChatId
+		cancelRun,
+		cancelRunsByChatId,
+		getRunIdsByChatId
 	} from '$lib/apis';
 	import { getTools } from '$lib/apis/tools';
 	import { getSkills } from '$lib/apis/skills';
@@ -672,7 +672,7 @@
 	$: contextOnly = !!branchPointMessageId && history.currentId === branchPointMessageId;
 	$: inputHistory = contextOnly ? { messages: {}, currentId: null } : history;
 
-	let taskIds = null;
+	let runIds = null;
 	let liveStatus = '';
 	export let streaming = false;
 
@@ -1010,9 +1010,9 @@
 	};
 
 	const onToolCallResolved = (res) => {
-		const newTaskIds = res?.task_ids ?? (res?.task_id ? [res.task_id] : []);
-		if (newTaskIds.length > 0) {
-			taskIds = [...(taskIds ?? []), ...newTaskIds];
+		const newRunIds = res?.run_ids ?? (res?.run_id ? [res.run_id] : []);
+		if (newRunIds.length > 0) {
+			runIds = [...(runIds ?? []), ...newRunIds];
 		}
 	};
 
@@ -1106,12 +1106,12 @@
 	};
 	onDestroy(() => chatLoadController.abort());
 	const cacheOpenChat = () => {
-		if (loading || generating || taskIds?.length || $temporaryChat || chat?.id !== $chatId) return;
+		if (loading || generating || runIds?.length || $temporaryChat || chat?.id !== $chatId) return;
 		cacheChat({
 			...chat,
 			variables: chatVariables,
 			todos: chatTodos,
-			task_ids: [],
+			run_ids: [],
 			context_usage: serverContextUsage,
 			current_message_id: history.currentId,
 			chat: {
@@ -1189,7 +1189,7 @@
 		loading = true;
 		loadedChatIdProp = '';
 		chat = null;
-		taskIds = null;
+		runIds = null;
 		chatTodos = [];
 		serverContextUsage = null;
 		history = {
@@ -1742,7 +1742,7 @@
 	) => {
 		const currentId = history.currentId;
 		const next = incoming?.messages ?? {};
-		const idleRefresh = baseline && chat?.task_ids?.length === 0 && !taskIds?.length && !generating;
+		const idleRefresh = baseline && chat?.run_ids?.length === 0 && !runIds?.length && !generating;
 		// An edited prompt adds a sibling; other viewers should keep their selected branch.
 		const hasNewBranch = Object.values(next).some(
 			(message: any) =>
@@ -1756,7 +1756,7 @@
 			!hasNewBranch &&
 			!generating &&
 			!(
-				taskIds?.length &&
+				runIds?.length &&
 				Object.values(history.messages).some(
 					(message: any) =>
 						message.role === 'assistant' &&
@@ -1770,15 +1770,15 @@
 			const ownActive =
 				local?.done === false &&
 				(local.user_id ?? chat?.user_id) === $user?.id &&
-				(taskIds?.length || generating);
+				(runIds?.length || generating);
 			if (!local || (!ownActive && (!baseline || baseline[id] === local))) {
 				history.messages[id] = { ...local, ...message };
-				const taskId = local?.meta?.task_id;
+				const runId = local?.meta?.run_id;
 				if (
 					local?.done === true &&
 					message.done === false &&
-					taskId === message.meta?.task_id &&
-					(taskId ? !taskIds?.includes(taskId) : idleRefresh && canFinish(message))
+					runId === message.meta?.run_id &&
+					(runId ? !runIds?.includes(runId) : idleRefresh && canFinish(message))
 				) {
 					history.messages[id].done = true;
 				}
@@ -1996,7 +1996,7 @@
 					autoScrollToBottom();
 				} else if (type === 'chat:active') {
 					if (!data?.active) {
-						taskIds = null;
+						runIds = null;
 						if ($chatId && !$temporaryChat && hasPendingAssistantLeaf(event?.message_id ?? null)) {
 							await loadChat();
 							// The message copy is stale after the reload.
@@ -2013,7 +2013,7 @@
 						await chatCompletionEventHandler(data, message, event.chat_id, event.shared);
 					}
 					autoScrollToBottom();
-				} else if (type === 'chat:tasks:cancel') {
+				} else if (type === 'chat:runs:cancel') {
 					for (const interaction of browserInteractions) {
 						if (interaction.messageId === event.message_id) {
 							resolveBrowserInteraction(interaction, { status: 'cancelled', answers: {} });
@@ -2025,7 +2025,7 @@
 						message.output = data.output;
 					}
 					if (!event.shared && event.message_id === history.currentId) {
-						taskIds = null;
+						runIds = null;
 						// Set all response messages to done
 						for (const messageId of history.messages[message.parentId].childrenIds) {
 							history.messages[messageId].done = true;
@@ -2307,13 +2307,13 @@
 			try {
 				const result = await resumeTemporaryChat(localStorage.token, id, $socket.id);
 				if ($chatId !== id) return;
-				taskIds = result.task_ids.length ? result.task_ids : null;
+				runIds = result.run_ids.length ? result.run_ids : null;
 				for (const stream of result.streams) {
 					const message = history.messages[stream.message_id];
 					if (message && !message.done) message.output = stream.output;
 				}
 
-				if (!taskIds) {
+				if (!runIds) {
 					for (const message of Object.values(history.messages) as any[]) {
 						if (message.role === 'assistant' && !message.done) {
 							message.done = true;
@@ -2332,10 +2332,10 @@
 		// Updates sent while disconnected were missed.
 		void refreshChat();
 		const id = $chatId;
-		const tasks = await getTaskIdsByChatId(localStorage.token, id).catch(() => null);
-		if ($chatId !== id || !tasks) return;
-		taskIds = tasks.task_ids?.length ? tasks.task_ids : null;
-		if (!taskIds && hasPendingAssistantLeaf()) {
+		const runs = await getRunIdsByChatId(localStorage.token, id).catch(() => null);
+		if ($chatId !== id || !runs) return;
+		runIds = runs.run_ids?.length ? runs.run_ids : null;
+		if (!runIds && hasPendingAssistantLeaf()) {
 			// A server restart can leave unfinished messages without a completion event.
 			const loaded = await loadChat();
 			if (loaded && $chatId === id) await processNextInQueue(id);
@@ -2442,7 +2442,7 @@
 					$socket.emit('events:chat', { chat_id: joinedChatId, data: { type: 'leave' } });
 				joinedChatId = '';
 				if (embedded && $chatId) {
-					if ($temporaryChat) stopTasksByChatId(localStorage.token, $chatId).catch(console.error);
+					if ($temporaryChat) cancelRunsByChatId(localStorage.token, $chatId).catch(console.error);
 					openEmbeddedChatIds.update((ids) => {
 						const next = new Set(ids);
 						next.delete($chatId);
@@ -3329,7 +3329,7 @@
 		chatFiles = [];
 		params = {};
 		chatVariables = {};
-		taskIds = null;
+		runIds = null;
 		chatTodos = [];
 
 		await resetInput();
@@ -3465,7 +3465,7 @@
 	let cachedHistory: typeof history | null = null;
 	const loadChat = async (signal = startChatLoad(), fresh: any = null) => {
 		const switching = chatIdProp && chatIdProp !== $chatId;
-		const activeTaskIds = taskIds;
+		const activeRunIds = runIds;
 		if (switching) {
 			tabs?.resetForChatSwitch();
 			machineContext = null;
@@ -3632,21 +3632,21 @@
 				// Reconcile active tasks with message state:
 				// If the response is already done, remaining tasks are just background
 				// work (follow-ups, title gen) that shouldn't block the input.
-				const pendingTaskIds = loadedChat.task_ids ?? [];
+				const pendingRunIds = loadedChat.run_ids ?? [];
 				const currentMessage = history.currentId ? history.messages[history.currentId] : null;
 				noteChatDebug('task reconciliation completed', {
-					pendingTaskCount: pendingTaskIds.length,
+					pendingTaskCount: pendingRunIds.length,
 					hasCurrentMessage: !!currentMessage
 				});
 				const responseComplete = currentMessage?.role === 'assistant' && currentMessage?.done;
 
-				if (taskIds === activeTaskIds) {
-					if (pendingTaskIds.length > 0 && !responseComplete) {
-						taskIds = pendingTaskIds;
+				if (runIds === activeRunIds) {
+					if (pendingRunIds.length > 0 && !responseComplete) {
+						runIds = pendingRunIds;
 					} else {
-						taskIds = null;
+						runIds = null;
 						// No active tasks and message incomplete → generation was interrupted
-						if (pendingTaskIds.length === 0) {
+						if (pendingRunIds.length === 0) {
 							for (const message of Object.values(history.messages)) {
 								if (canFinish(message)) {
 									message.done = true;
@@ -4461,7 +4461,7 @@
 		const currentMessage = history.messages?.[history.currentId];
 		if (
 			generating ||
-			taskIds?.length ||
+			runIds?.length ||
 			(currentMessage?.role === 'assistant' && !currentMessage.done)
 		) {
 			toast.warning($i18n.t('Wait for the current response to finish before compacting.'));
@@ -4557,7 +4557,7 @@
 		const forkedMessage = history.messages?.[messageId ?? history.currentId];
 		if (
 			generating ||
-			taskIds?.length ||
+			runIds?.length ||
 			(forkedMessage?.role === 'assistant' && !forkedMessage.done)
 		) {
 			toast.warning($i18n.t('Wait for the current response to finish before forking.'));
@@ -5165,7 +5165,7 @@
 		const primaryModelId = selectedModelIds[0];
 		const primaryModel = getModel(primaryModelId);
 		const primaryResponseMessageId = messageIdsList[0]?.message_id;
-		let submittedTaskIds: string[] = [];
+		let submittedRunIds: string[] = [];
 
 		if (primaryModel && primaryResponseMessageId) {
 			const chatEventEmitter = await getChatEventEmitter(primaryModel.id, _chatId);
@@ -5187,8 +5187,7 @@
 						regenerationMessageId
 					}
 				);
-				submittedTaskIds =
-					completion?.task_ids ?? (completion?.task_id ? [completion.task_id] : []);
+				submittedRunIds = completion?.run_ids ?? (completion?.run_id ? [completion.run_id] : []);
 			} finally {
 				if (chatEventEmitter) clearInterval(chatEventEmitter);
 			}
@@ -5198,7 +5197,7 @@
 			chatId: $chatId,
 			userMessageId: parentId,
 			assistantMessageId: primaryResponseMessageId,
-			taskIds: submittedTaskIds
+			runIds: submittedRunIds
 		};
 	};
 
@@ -5630,27 +5629,27 @@
 		eventTarget.dispatchEvent(new CustomEvent('voice:cancel_animation'));
 		cancelBrowserInteractions();
 		if (bridge?.connected && responseMessage) responseMessage.bridgeStopping = true;
-		const hasTaskIds = (taskIds?.length ?? 0) > 0;
+		const hasRunIds = (runIds?.length ?? 0) > 0;
 		const hasPendingAssistantResponse =
 			!!$chatId &&
-			(hasTaskIds || (responseMessage?.role === 'assistant' && responseMessage?.done !== true));
+			(hasRunIds || (responseMessage?.role === 'assistant' && responseMessage?.done !== true));
 
-		if (hasTaskIds || hasPendingAssistantResponse) {
+		if (hasRunIds || hasPendingAssistantResponse) {
 			if ($chatId) {
-				await stopTasksByChatId(localStorage.token, $chatId).catch((error) => {
+				await cancelRunsByChatId(localStorage.token, $chatId).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});
 			} else {
-				for (const taskId of taskIds) {
-					const res = await stopTask(localStorage.token, taskId).catch((error) => {
+				for (const runId of runIds) {
+					const res = await cancelRun(localStorage.token, runId).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					});
 				}
 			}
 
-			taskIds = null;
+			runIds = null;
 
 			// Set all response messages to done
 			if (responseMessage?.parentId && history.messages[responseMessage.parentId]) {
@@ -6177,7 +6176,7 @@
 		{contextUsage}
 		queuedCount={messageQueue.length}
 		todoCount={chatTodos.length}
-		onCompact={contextCompactionEnabled && !streaming && !taskIds?.length
+		onCompact={contextCompactionEnabled && !streaming && !runIds?.length
 			? handleManualCompact
 			: undefined}
 	/>
@@ -6602,7 +6601,7 @@
 										{chatActionHandler}
 										{addMessages}
 										{onToolCallResolved}
-										allowDelete={!(generating || taskIds?.length)}
+										allowDelete={!(generating || runIds?.length)}
 										forkHandler={$temporaryChat ? null : forkHandler}
 										topPadding={!embedded && !fullWidthTabs}
 										bottomPadding={files.length > 0}
@@ -6652,7 +6651,7 @@
 										callEnabled={!isShared}
 										bind:this={messageInput}
 										history={inputHistory}
-										{taskIds}
+										{runIds}
 										bind:selectedModels
 										onModelSelect={saveControls}
 										bind:chatFiles
@@ -6784,7 +6783,7 @@
 										callEnabled={!isShared}
 										bind:this={messageInput}
 										history={inputHistory}
-										{taskIds}
+										{runIds}
 										bind:selectedModels
 										onModelSelect={saveControls}
 										bind:chatFiles

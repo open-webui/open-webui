@@ -358,7 +358,7 @@ class ChatResponse(BaseModel):
 
 class ChatAccessResponse(ChatResponse):
     write_access: bool
-    task_ids: list[str] | None = None
+    run_ids: list[str] | None = None
 
 
 class ChatTitleIdResponse(BaseModel):
@@ -1187,7 +1187,7 @@ class ChatTable:
             existing_meta = existing_meta if isinstance(existing_meta, dict) else {}
             incoming_meta = message.get('meta')
             if isinstance(incoming_meta, dict):
-                if set(incoming_meta) <= {'voice', 'task_id', 'response_started_at', 'response_ended_at'}:
+                if set(incoming_meta) <= {'voice', 'run_id', 'response_started_at', 'response_ended_at'}:
                     message = {**message, 'meta': {**existing_meta, **incoming_meta}}
                 else:
                     message = {
@@ -1195,7 +1195,7 @@ class ChatTable:
                         'meta': {
                             **{
                                 key: existing_meta[key]
-                                for key in ('voice', 'task_id', 'response_started_at', 'response_ended_at')
+                                for key in ('voice', 'run_id', 'response_started_at', 'response_ended_at')
                                 if key in existing_meta
                             },
                             **incoming_meta,
@@ -2034,14 +2034,14 @@ class ChatTable:
                 return True
         return False
 
-    async def filter_task_ids_by_user_id(self, chat, user_id: str, task_ids: list[str]) -> list[str]:
-        if not task_ids:
+    async def filter_run_ids_by_user_id(self, chat, user_id: str, run_ids: list[str]) -> list[str]:
+        if not run_ids:
             return []
         actors = {
-            (m.get('meta') or {}).get('task_id'): m.get('user_id') or chat.user_id
+            (m.get('meta') or {}).get('run_id'): m.get('user_id') or chat.user_id
             for m in (chat.chat.get('history', {}).get('messages') or {}).values()
         }
-        return [task_id for task_id in task_ids if actors.get(task_id, chat.user_id) == user_id]
+        return [run_id for run_id in run_ids if actors.get(run_id, chat.user_id) == user_id]
 
     async def is_chat_owner(self, id: str, user_id: str, db: AsyncSession | None = None) -> bool:
         """

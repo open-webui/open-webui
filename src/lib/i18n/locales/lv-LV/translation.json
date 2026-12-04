@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Izgūšanas vaicājuma ģenerēšana",
 	"settings.admin.interface.sections.chat.title": "Tērzēšana",
 	"settings.admin.interface.sections.generation.title": "Ģenerēšana",
-	"settings.admin.interface.sections.tasks.title": "Uzdevumi",
 	"settings.admin.interface.sections.tools.title": "Rīki",
 	"settings.admin.interface.tagsGeneration.description": "Izveidot tērzēšanas tagus no sarunas satura.",
 	"settings.admin.interface.tagsGeneration.label": "Tagu ģenerēšana",

@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Δημιουργία Ερωτήματος Ανάκτησης",
 	"settings.admin.interface.sections.chat.title": "Συνομιλία",
 	"settings.admin.interface.sections.generation.title": "Δημιουργία",
-	"settings.admin.interface.sections.tasks.title": "Εργασίες",
 	"settings.admin.interface.sections.tools.title": "Εργαλεία",
 	"settings.admin.interface.tagsGeneration.description": "Δημιουργεί ετικέτες συνομιλίας από το περιεχόμενο της συνομιλίας.",
 	"settings.admin.interface.tagsGeneration.label": "Δημιουργία Ετικετών",

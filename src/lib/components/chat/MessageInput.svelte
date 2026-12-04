@@ -204,7 +204,7 @@
 	);
 
 	export let history;
-	export let taskIds = null;
+	export let runIds = null;
 	export let askUser: AskUserPrompt = {
 		show: false,
 		questions: [],
@@ -216,7 +216,7 @@
 
 	$: isActive =
 		!askUser?.show &&
-		((taskIds && taskIds.length > 0) ||
+		((runIds && runIds.length > 0) ||
 			(history.currentId && history.messages[history.currentId]?.done != true) ||
 			generating);
 	const isActiveStore = writable(false);

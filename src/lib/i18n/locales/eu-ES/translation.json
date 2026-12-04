@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Berreskuratze-kontsulten sorrera",
 	"settings.admin.interface.sections.chat.title": "Txata",
 	"settings.admin.interface.sections.generation.title": "Sorrera",
-	"settings.admin.interface.sections.tasks.title": "Atazak",
 	"settings.admin.interface.sections.tools.title": "Tresnak",
 	"settings.admin.interface.tagsGeneration.description": "Sortu txat-etiketak elkarrizketaren edukitik.",
 	"settings.admin.interface.tagsGeneration.label": "Etiketen sorrera",

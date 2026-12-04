@@ -3960,7 +3960,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Генерация поискового запроса",
 	"settings.admin.interface.sections.chat.title": "Чат",
 	"settings.admin.interface.sections.generation.title": "Генерация",
-	"settings.admin.interface.sections.tasks.title": "Задачи",
 	"settings.admin.interface.sections.tools.title": "Инструменты",
 	"settings.admin.interface.tagsGeneration.description": "Создавать теги чата на основе содержимого беседы.",
 	"settings.admin.interface.tagsGeneration.label": "Генерация тегов",

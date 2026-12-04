@@ -3882,7 +3882,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Pembuatan Kueri Pengambilan",
 	"settings.admin.interface.sections.chat.title": "Obrolan",
 	"settings.admin.interface.sections.generation.title": "Generasi",
-	"settings.admin.interface.sections.tasks.title": "Tugas",
 	"settings.admin.interface.sections.tools.title": "Alat",
 	"settings.admin.interface.tagsGeneration.description": "Buat tag obrolan dari konten percakapan.",
 	"settings.admin.interface.tagsGeneration.label": "Pembuatan Tag",

@@ -39,8 +39,7 @@ const SETTINGS_ALIASES: Record<string, string> = {
 	'admin/videos': 'admin:images',
 	'admin/db': 'admin:db',
 	'admin/web': 'admin:web',
-	'admin/subagents': 'admin:subagents',
-	'admin/tasks': 'admin:system-model'
+	'admin/subagents': 'admin:subagents'
 };
 
 export const settingsPath = (tab: string) =>

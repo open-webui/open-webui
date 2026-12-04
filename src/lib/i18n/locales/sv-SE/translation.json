@@ -3898,7 +3898,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Generering av hämtningsfrågor",
 	"settings.admin.interface.sections.chat.title": "Chatt",
 	"settings.admin.interface.sections.generation.title": "Generering",
-	"settings.admin.interface.sections.tasks.title": "Uppgifter",
 	"settings.admin.interface.sections.tools.title": "Verktyg",
 	"settings.admin.interface.tagsGeneration.description": "Skapa taggar för chattar utifrån konversationens innehåll.",
 	"settings.admin.interface.tagsGeneration.label": "Tagggenerering",

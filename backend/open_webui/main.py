@@ -182,7 +182,7 @@ from open_webui.routers import (
     scim,
     search,
     skills,
-    tasks,
+    system_model,
     teams,
     tools,
     users,
@@ -830,7 +830,7 @@ app.include_router(openai.router, prefix='/openai', tags=['openai'])
 
 
 app.include_router(pipelines.router, prefix='/api/v1/pipelines', tags=['pipelines'])
-app.include_router(tasks.router, prefix='/api/v1/tasks', tags=['tasks'])
+app.include_router(system_model.router, prefix='/api/v1/system_model', tags=['system_model'])
 app.include_router(images.router, prefix='/api/v1/images', tags=['images'])
 app.include_router(videos.router, prefix='/api/v1/videos', tags=['videos'])
 
@@ -1375,10 +1375,10 @@ async def chat_completion(
         if is_new_chat:
             metadata['chat_id'] = str(uuid4())
 
-        # New replies are saved with their task and start in the same write as the turn.
+        # New replies are saved with their run and start in the same write as the turn.
         for assistant_message in message_ids:
             assistant_message['meta'] = {
-                **({'task_id': str(uuid4())} if metadata.get('session_id') else {}),
+                **({'run_id': str(uuid4())} if metadata.get('session_id') else {}),
                 'response_started_at': time.time(),
             }
             # Agent models disappear with their machine.
@@ -1712,8 +1712,8 @@ async def chat_completion(
             detail=str(e),
         )
 
-    async def continue_assistant_message(message_id, task_id):
-        """Mark a continued assistant message as running under its new task, before the task starts."""
+    async def continue_assistant_message(message_id, run_id):
+        """Mark a continued assistant message as running under its new run, before the run starts."""
         if not (is_saved_chat_id(metadata.get('chat_id')) and metadata.get('assistant_message_id')):
             return
         async with Chats.edit_message_output(metadata['chat_id'], message_id) as message:
@@ -1722,8 +1722,8 @@ async def chat_completion(
                 # A historical response without a recorded start remains unknown.
                 response_meta = dict(message.get('meta') or {})
                 response_meta.pop('response_ended_at', None)
-                if task_id:
-                    response_meta['task_id'] = task_id
+                if run_id:
+                    response_meta['run_id'] = run_id
                 message['meta'] = response_meta
                 message['done'] = False
                 message['error'] = None
@@ -1817,7 +1817,7 @@ async def chat_completion(
                                     message['done'] = True
                         event_emitter = await get_event_emitter(metadata)
                         if event_emitter:
-                            await event_emitter({'type': 'chat:tasks:cancel'})
+                            await event_emitter({'type': 'chat:runs:cancel'})
 
                     await asyncio.shield(emit_cancel_event())
                 except Exception:
@@ -1884,9 +1884,9 @@ async def chat_completion(
             # Deregister this task, then emit chat:active=false if no others remain
             try:
                 chat_id = metadata.get('chat_id')
-                task_id = metadata.get('task_id')
-                if chat_id and task_id:
-                    await cleanup_task(request.app.state.redis, task_id, chat_id)
+                run_id = metadata.get('run_id')
+                if chat_id and run_id:
+                    await cleanup_task(request.app.state.redis, run_id, chat_id)
                     if not await has_active_tasks(request.app.state.redis, chat_id):
                         event_emitter = await get_event_emitter(metadata, update_db=False)
                         if event_emitter:
@@ -1944,11 +1944,11 @@ async def chat_completion(
                 'model_id': assistant_message['model_id'],
                 'chat_context': copy.deepcopy(metadata['chat_context']),
                 'message_id': assistant_message_id,
-                'task_id': assistant_message['meta']['task_id'],
+                'run_id': assistant_message['meta']['run_id'],
             }
 
-            # New replies were saved with their task; a continuation is saved before its task runs.
-            await continue_assistant_message(assistant_message_id, assistant_message['meta']['task_id'])
+            # New replies were saved with their run; a continuation is saved before its run starts.
+            await continue_assistant_message(assistant_message_id, assistant_message['meta']['run_id'])
 
             # Per-model form_data: own model
             model_form_data = {
@@ -1979,18 +1979,18 @@ async def chat_completion(
                 subagent_results.append(await process)
                 continue
 
-            task_id, task = await create_task(
+            run_id, task = await create_task(
                 request.app.state.redis,
                 process,
                 id=chat_id,
-                task_id=per_model_metadata['task_id'],
+                task_id=per_model_metadata['run_id'],
             )
-            chat_tasks[task_id] = task
+            chat_tasks[run_id] = task
 
         if is_internal:
             return {
                 'status': True,
-                'task_ids': [],
+                'run_ids': [],
                 'chat_id': chat_id,
                 'results': subagent_results,
             }
@@ -2011,7 +2011,7 @@ async def chat_completion(
 
         return {
             'status': True,
-            'task_ids': list(chat_tasks),
+            'run_ids': list(chat_tasks),
             'chat_id': chat_id,
         }
     else:
@@ -2019,7 +2019,7 @@ async def chat_completion(
         metadata['message_id'] = message_ids[0]['message_id']
         try:
             if metadata['message_id']:
-                await continue_assistant_message(metadata['message_id'], message_ids[0]['meta'].get('task_id'))
+                await continue_assistant_message(metadata['message_id'], message_ids[0]['meta'].get('run_id'))
             return await process_chat(request, form_data, user, metadata, model, tasks)
         except HTTPException:
             raise
@@ -2043,7 +2043,7 @@ async def resolve_chat_message_tool_call(
 ):
     resolution = await resolve_tool_call_output(id, message_id, form_data, user, db=db)
     if resolution['resume'] is None:
-        return {'status': True, 'chat_id': id, 'message_id': message_id, 'task_ids': []}
+        return {'status': True, 'chat_id': id, 'message_id': message_id, 'run_ids': []}
     request.state.tool_approval_resume = (id, message_id, resolution['resume'])
     try:
         payload = await build_tool_approval_resume_payload(id, message_id, chat=resolution['chat'])
@@ -2267,43 +2267,44 @@ async def chat_action(request: Request, action_id: str, form_data: dict, user=De
         )
 
 
-@app.post('/api/tasks/stop/{task_id}')
-async def stop_task_endpoint(request: Request, task_id: str, user=Depends(get_admin_user)):
+# A run is a model reply (or sub-agent run) still generating in a chat.
+@app.post('/api/v1/runs/{run_id}/cancel')
+async def cancel_run_endpoint(request: Request, run_id: str, user=Depends(get_admin_user)):
     try:
-        result = await stop_task(request.app.state.redis, task_id)
+        result = await stop_task(request.app.state.redis, run_id)
         return result
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
 
-@app.get('/api/tasks')
-async def list_tasks_endpoint(request: Request, user=Depends(get_admin_user)):
-    return {'tasks': await list_tasks(request.app.state.redis)}
+@app.get('/api/v1/runs')
+async def list_runs_endpoint(request: Request, user=Depends(get_admin_user)):
+    return {'runs': await list_tasks(request.app.state.redis)}
 
 
-@app.get('/api/tasks/chat/{chat_id:path}')
-async def list_tasks_by_chat_id_endpoint(request: Request, chat_id: str, user=Depends(get_verified_user)):
+@app.get('/api/v1/chats/{chat_id:path}/runs')
+async def list_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=Depends(get_verified_user)):
     socket_id = get_temporary_chat_session_id(chat_id)
     if socket_id:
         owner = await get_temporary_chat(request.app.state.redis, chat_id)
         owner_id = owner['user_id'] if owner else get_user_id_from_session_pool(socket_id)
         if owner_id != user.id and not (user.role == 'admin' and ENABLE_ADMIN_CHAT_ACCESS):
-            return {'task_ids': []}
+            return {'run_ids': []}
     else:
         chat = await Chats.get_accessible_chat_by_id(chat_id, user, permission='write')
         if chat is None:
-            return {'task_ids': []}
+            return {'run_ids': []}
 
-    task_ids = await list_task_ids_by_item_id(request.app.state.redis, chat_id)
+    run_ids = await list_task_ids_by_item_id(request.app.state.redis, chat_id)
 
     if not socket_id:
-        task_ids = await Chats.filter_task_ids_by_user_id(chat, user.id, task_ids)
+        run_ids = await Chats.filter_run_ids_by_user_id(chat, user.id, run_ids)
 
-    log.debug('Task IDs for chat %s: %s', chat_id, task_ids)
-    return {'task_ids': task_ids}
+    log.debug('Run IDs for chat %s: %s', chat_id, run_ids)
+    return {'run_ids': run_ids}
 
 
-@app.post('/api/tasks/chat/{chat_id:path}/resume')
+@app.post('/api/v1/chats/{chat_id:path}/runs/resume')
 async def resume_temporary_chat(request: Request, chat_id: str, form_data: dict, user=Depends(get_verified_user)):
     session_id = form_data.get('session_id')
     if not isinstance(session_id, str) or not await register_temporary_chat_session(
@@ -2316,13 +2317,13 @@ async def resume_temporary_chat(request: Request, chat_id: str, form_data: dict,
     ):
         raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')
     return {
-        'task_ids': await list_task_ids_by_item_id(request.app.state.redis, chat_id),
+        'run_ids': await list_task_ids_by_item_id(request.app.state.redis, chat_id),
         'streams': await get_response_streams_by_chat_id(request.app.state.redis, chat_id),
     }
 
 
-@app.post('/api/tasks/chat/{chat_id:path}/stop')
-async def stop_tasks_by_chat_id_endpoint(request: Request, chat_id: str, user=Depends(get_verified_user)):
+@app.post('/api/v1/chats/{chat_id:path}/runs/cancel')
+async def cancel_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=Depends(get_verified_user)):
     socket_id = get_temporary_chat_session_id(chat_id)
     chat = None
     if socket_id:
@@ -2337,12 +2338,12 @@ async def stop_tasks_by_chat_id_endpoint(request: Request, chat_id: str, user=De
     if socket_id:
         result = await stop_item_tasks(request.app.state.redis, chat_id)
     else:
-        task_ids = await Chats.filter_task_ids_by_user_id(
+        run_ids = await Chats.filter_run_ids_by_user_id(
             chat, user.id, await list_task_ids_by_item_id(request.app.state.redis, chat_id)
         )
         result = {'status': True, 'message': 'No tasks found.'}
-        for task_id in task_ids:
-            result = await stop_task(request.app.state.redis, task_id)
+        for run_id in run_ids:
+            result = await stop_task(request.app.state.redis, run_id)
 
     if not socket_id and str(result.get('message', '')).startswith('No tasks found'):
         messages_map = await Chats.get_messages_map_by_chat_id(chat_id) or {}
@@ -2384,7 +2385,7 @@ async def stop_tasks_by_chat_id_endpoint(request: Request, chat_id: str, user=De
             )
             if event_emitter:
                 await event_emitter({'type': 'chat:completion', 'data': {'done': True, 'output': output}})
-                await event_emitter({'type': 'chat:tasks:cancel'})
+                await event_emitter({'type': 'chat:runs:cancel'})
                 await event_emitter({'type': 'chat:active', 'data': {'active': False}})
 
     return result
@@ -2468,10 +2469,10 @@ async def get_app_config(request: Request):
         'code_interpreter.enable',
         'image_generation.enable',
         'video_generation.enable',
-        'task.autocomplete.enable',
-        'task.title.enable',
-        'task.follow_up.enable',
-        'task.tags.enable',
+        'system_model.autocomplete.enable',
+        'system_model.title.enable',
+        'system_model.follow_up.enable',
+        'system_model.tags.enable',
         'ui.enable_community_sharing',
         'ui.enable_message_rating',
         'ui.enable_user_webhooks',
@@ -2583,10 +2584,10 @@ async def get_app_config(request: Request):
                     'enable_code_interpreter': config.get('code_interpreter.enable'),
                     'enable_image_generation': config.get('image_generation.enable'),
                     'enable_video_generation': config.get('video_generation.enable'),
-                    'enable_autocomplete_generation': config.get('task.autocomplete.enable'),
-                    'enable_title_generation': config.get('task.title.enable'),
-                    'enable_follow_up_generation': config.get('task.follow_up.enable'),
-                    'enable_tags_generation': config.get('task.tags.enable'),
+                    'enable_autocomplete_generation': config.get('system_model.autocomplete.enable'),
+                    'enable_title_generation': config.get('system_model.title.enable'),
+                    'enable_follow_up_generation': config.get('system_model.follow_up.enable'),
+                    'enable_tags_generation': config.get('system_model.tags.enable'),
                     'enable_community_sharing': config.get('ui.enable_community_sharing'),
                     'enable_message_rating': config.get('ui.enable_message_rating'),
                     'enable_user_webhooks': config.get('ui.enable_user_webhooks'),

@@ -3900,7 +3900,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Pagbuo ng Query para sa Retrieval",
 	"settings.admin.interface.sections.chat.title": "Chat",
 	"settings.admin.interface.sections.generation.title": "Pagbuo",
-	"settings.admin.interface.sections.tasks.title": "Mga Gawain",
 	"settings.admin.interface.sections.tools.title": "Mga Tool",
 	"settings.admin.interface.tagsGeneration.description": "Gumawa ng mga tag ng chat mula sa nilalaman ng usapan.",
 	"settings.admin.interface.tagsGeneration.label": "Pagbuo ng mga Tag",

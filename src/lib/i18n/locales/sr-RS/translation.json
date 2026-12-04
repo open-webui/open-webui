@@ -3929,7 +3929,6 @@
 	"settings.admin.interface.retrievalQueryGeneration.label": "Генерисање упита за проналажење",
 	"settings.admin.interface.sections.chat.title": "Ћаскање",
 	"settings.admin.interface.sections.generation.title": "Генерисање",
-	"settings.admin.interface.sections.tasks.title": "Задаци",
 	"settings.admin.interface.sections.tools.title": "Алати",
 	"settings.admin.interface.tagsGeneration.description": "Прави ознаке ћаскања на основу садржаја разговора.",
 	"settings.admin.interface.tagsGeneration.label": "Стварање ознака",
