@@ -6,7 +6,7 @@
 
 	export let contextUsage: any = null;
 	export let queuedCount = 0;
-	export let taskCount = 0;
+	export let todoCount = 0;
 	export let chatId = '';
 	export let onCompact: (() => void) | undefined = undefined;
 
@@ -96,11 +96,11 @@
 		{/if}
 	</div>
 
-	{#if taskCount}
+	{#if todoCount}
 		<div class="flex min-h-5 items-center gap-3 text-base-600 dark:text-base-400">
-			<span class="min-w-0 flex-1 truncate">{$i18n.t('Tasks')}</span>
+			<span class="min-w-0 flex-1 truncate">{$i18n.t('To-dos')}</span>
 			<span class="font-mono text-[0.625rem] text-base-400 dark:text-base-600">
-				{taskCount}
+				{todoCount}
 			</span>
 		</div>
 	{/if}

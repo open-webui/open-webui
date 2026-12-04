@@ -17,6 +17,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import Cloud from '$lib/components/icons/Cloud.svelte';
 	import Connection from '$lib/components/chat/Settings/Tools/Connection.svelte';
@@ -51,6 +53,7 @@
 
 	let servers: ToolServerConnection[] | null = null;
 	let showConnectionModal = false;
+	let addOpenAPIConnection = false;
 
 	// Machine admin connections
 	let machineConnections: MachineConnection[] | null = null;
@@ -199,7 +202,11 @@
 	onDestroy(() => $socket?.off('events', machinesChanged));
 </script>
 
-<AddToolServerModal bind:show={showConnectionModal} onSubmit={addConnectionHandler} />
+<AddToolServerModal
+	openapi={addOpenAPIConnection}
+	bind:show={showConnectionModal}
+	onSubmit={addConnectionHandler}
+/>
 
 <AddMachineModal
 	bind:show={showAddMachineModal}
@@ -265,19 +272,42 @@
 								</div>
 							</Tooltip>
 
-							<Tooltip content={$i18n.t('settings.admin.integrations.addConnection.label')}>
+							<Dropdown closeOnSelect align="end">
 								<button
 									aria-label={$i18n.t('settings.admin.integrations.addConnection.label')}
+									title={$i18n.t('settings.admin.integrations.addConnection.label')}
 									disabled={servers === null}
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 disabled:opacity-50 disabled:pointer-events-none dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0"
-									on:click={() => {
-										showConnectionModal = true;
-									}}
+									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 aria-expanded:bg-base-1000/5 aria-expanded:text-base-900 disabled:opacity-50 disabled:pointer-events-none dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0 dark:aria-expanded:bg-base-0/5 dark:aria-expanded:text-base-0"
 									type="button"
 								>
 									<Plus />
 								</button>
-							</Tooltip>
+
+								<div slot="content">
+									<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => {
+												addOpenAPIConnection = false;
+												showConnectionModal = true;
+											}}
+										>
+											{$i18n.t('settings.admin.integrations.mcp.label')}
+										</button>
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => {
+												addOpenAPIConnection = true;
+												showConnectionModal = true;
+											}}
+										>
+											{$i18n.t('settings.admin.integrations.openApi.label')}
+										</button>
+									</DropdownMenu>
+								</div>
+							</Dropdown>
 						</div>
 
 						<div class="flex flex-col gap-1">

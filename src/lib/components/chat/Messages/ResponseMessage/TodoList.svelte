@@ -7,16 +7,16 @@
 
 	const i18n = getContext('i18n');
 
-	export let tasks: Array<{ id: string; content: string; status: string }> = [];
+	export let todos: Array<{ id: string; content: string; status: string }> = [];
 
 	let collapsed = false;
 
-	$: completedCount = tasks.filter((t) => t.status === 'completed').length;
-	$: totalCount = tasks.length;
-	$: hasActive = tasks.some((t) => t.status === 'pending' || t.status === 'in_progress');
+	$: completedCount = todos.filter((t) => t.status === 'completed').length;
+	$: totalCount = todos.length;
+	$: hasActive = todos.some((t) => t.status === 'pending' || t.status === 'in_progress');
 </script>
 
-{#if tasks.length > 0 && hasActive}
+{#if todos.length > 0 && hasActive}
 	<div
 		class="my-2 rounded-2xl border border-base-50 dark:border-base-850 bg-base-0 dark:bg-base-900"
 		transition:slide={{ duration: 200 }}
@@ -29,7 +29,7 @@
 					{completedCount}
 					{$i18n.t('out of')}
 					{totalCount}
-					{$i18n.t('tasks completed')}
+					{$i18n.t('to-dos completed')}
 				</span>
 			</div>
 
@@ -48,16 +48,16 @@
 			</button>
 		</div>
 
-		<!-- Task list -->
+		<!-- To-do list -->
 		{#if !collapsed}
 			<div
 				class="max-h-[25vh] overflow-y-auto px-3.5 pb-2.5 space-y-0.5"
 				transition:slide={{ duration: 150 }}
 			>
-				{#each tasks as task, idx (task.id)}
+				{#each todos as todo, idx (todo.id)}
 					<div class="flex items-start gap-2 py-0.5 text-xs">
 						<span class="flex-shrink-0 mt-0.5 text-base-400 dark:text-base-500">
-							{#if task.status === 'completed'}
+							{#if todo.status === 'completed'}
 								<svg
 									class="w-3.5 h-3.5"
 									viewBox="0 0 24 24"
@@ -67,7 +67,7 @@
 								>
 									<path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
 								</svg>
-							{:else if task.status === 'in_progress'}
+							{:else if todo.status === 'in_progress'}
 								<svg
 									class="w-3.5 h-3.5 animate-spin"
 									viewBox="0 0 24 24"
@@ -77,7 +77,7 @@
 								>
 									<path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round" />
 								</svg>
-							{:else if task.status === 'cancelled'}
+							{:else if todo.status === 'cancelled'}
 								<svg
 									class="w-3.5 h-3.5"
 									viewBox="0 0 24 24"
@@ -100,13 +100,13 @@
 							{/if}
 						</span>
 						<span
-							class="line-clamp-2 {task.status === 'completed'
+							class="line-clamp-2 {todo.status === 'completed'
 								? 'line-through text-base-400 dark:text-base-500'
-								: task.status === 'cancelled'
+								: todo.status === 'cancelled'
 									? 'line-through text-base-400 dark:text-base-600'
 									: 'text-base-700 dark:text-base-300'}"
 						>
-							{idx + 1}. {task.content}
+							{idx + 1}. {todo.content}
 						</span>
 					</div>
 				{/each}

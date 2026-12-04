@@ -210,7 +210,7 @@ class Chat(Base):  # database table mapping for chat entity
     variables = Column(JSON, nullable=True)
     folder_id = Column(Text, nullable=True)
 
-    tasks = Column(JSON, nullable=True)
+    todos = Column(JSON, nullable=True)
     summary = Column(Text, nullable=True)
     current_message_id = Column(Text, nullable=True)
 
@@ -262,7 +262,7 @@ class ChatModel(BaseModel):
     variables: dict = {}
     folder_id: str | None = None
 
-    tasks: list | None = None
+    todos: list | None = None
     summary: str | None = None
     current_message_id: str | None = None
 
@@ -345,7 +345,7 @@ class ChatResponse(BaseModel):
     variables: dict = {}
     folder_id: str | None = None
 
-    tasks: list | None = None
+    todos: list | None = None
     summary: str | None = None
     current_message_id: str | None = None
     context_usage: dict | None = None
@@ -3176,23 +3176,23 @@ class ChatTable:
             )
             return [row[0] for row in result.all()]
 
-    async def update_chat_tasks_by_id(self, id: str, tasks: list[dict]) -> ChatModel | None:
-        """Update the tasks list on a chat."""
+    async def update_chat_todos_by_id(self, id: str, todos: list[dict]) -> ChatModel | None:
+        """Update the to-do list on a chat."""
         try:
             async with get_async_db_context() as session:
                 chat = await session.get(Chat, id)
                 if chat is None:
                     return None
-                chat.tasks = tasks
+                chat.todos = todos
                 await session.commit()
                 return ChatModel.model_validate(chat)
         except Exception:
             return None
 
-    async def get_chat_tasks_by_id(self, id: str) -> list[dict]:
-        """Read the tasks list from a chat (lightweight column query)."""
+    async def get_chat_todos_by_id(self, id: str) -> list[dict]:
+        """Read the to-do list from a chat (lightweight column query)."""
         async with get_async_db_context() as session:
-            result = await session.execute(select(Chat.tasks).filter_by(id=id))
+            result = await session.execute(select(Chat.todos).filter_by(id=id))
             row = result.first()
             if row is None or row[0] is None:
                 return []

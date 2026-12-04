@@ -19,7 +19,7 @@
 	export let chatId: string;
 	export let contextUsage: any = null;
 	export let queuedCount = 0;
-	export let taskCount = 0;
+	export let todoCount = 0;
 	export let onCompact: (() => void) | undefined = undefined;
 
 	let show = false;
@@ -137,7 +137,7 @@
 		<StatusDetails
 			{contextUsage}
 			{queuedCount}
-			{taskCount}
+			{todoCount}
 			{chatId}
 			onCompact={onCompact &&
 				(() => {

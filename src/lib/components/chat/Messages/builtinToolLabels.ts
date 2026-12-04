@@ -141,11 +141,11 @@ const labels = (t: Translate, name: string): Labels | null => {
 		case 'notify':
 			return [t('Sending notification'), t('Sent notification'), t('Failed to send notification')];
 
-		// Tasks
-		case 'create_tasks':
-			return [t('Creating tasks'), t('Created tasks'), t('Failed to create tasks')];
-		case 'update_task':
-			return [t('Updating task'), t('Updated task'), t('Failed to update task')];
+		// To-dos
+		case 'create_todos':
+			return [t('Creating to-dos'), t('Created to-dos'), t('Failed to create to-dos')];
+		case 'update_todo':
+			return [t('Updating to-do'), t('Updated to-do'), t('Failed to update to-do')];
 
 		// Automations
 		case 'create_automation':

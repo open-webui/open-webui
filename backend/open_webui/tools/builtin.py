@@ -4370,29 +4370,29 @@ async def search_tools(
     return JSONCodec.dumps({'tools': [candidates[name] for name in matches]})
 
 
-# Task management tools
+# To-do tools
 
 from typing import Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-VALID_TASK_STATUSES = {'pending', 'in_progress', 'completed', 'cancelled'}
+VALID_TODO_STATUSES = {'pending', 'in_progress', 'completed', 'cancelled'}
 
 
-class TaskItem(BaseModel):
-    id: Optional[str] = Field(None, description='Unique identifier for the task. Auto-generated if omitted.')
-    content: str = Field(..., description='Task description.')
-    status: Literal['pending', 'in_progress', 'completed', 'cancelled'] = Field('pending', description='Task status.')
+class TodoItem(BaseModel):
+    id: Optional[str] = Field(None, description='Unique identifier for the to-do. Auto-generated if omitted.')
+    content: str = Field(..., description='To-do description.')
+    status: Literal['pending', 'in_progress', 'completed', 'cancelled'] = Field('pending', description='To-do status.')
 
 
-def _task_summary(all_tasks: list[dict]) -> dict:
-    """Build summary counts for a task list."""
-    pending = sum(1 for t in all_tasks if t['status'] == 'pending')
-    in_progress = sum(1 for t in all_tasks if t['status'] == 'in_progress')
-    completed = sum(1 for t in all_tasks if t['status'] == 'completed')
-    cancelled = sum(1 for t in all_tasks if t['status'] == 'cancelled')
+def _todo_summary(all_todos: list[dict]) -> dict:
+    """Build summary counts for a to-do list."""
+    pending = sum(1 for t in all_todos if t['status'] == 'pending')
+    in_progress = sum(1 for t in all_todos if t['status'] == 'in_progress')
+    completed = sum(1 for t in all_todos if t['status'] == 'completed')
+    cancelled = sum(1 for t in all_todos if t['status'] == 'cancelled')
     return {
-        'total': len(all_tasks),
+        'total': len(all_todos),
         'pending': pending,
         'in_progress': in_progress,
         'completed': completed,
@@ -4400,21 +4400,21 @@ def _task_summary(all_tasks: list[dict]) -> dict:
     }
 
 
-async def _emit_tasks(event_emitter, all_tasks: list[dict]):
-    """Persist task state to the UI."""
+async def _emit_todos(event_emitter, all_todos: list[dict]):
+    """Persist to-do state to the UI."""
     if event_emitter:
         await event_emitter(
             {
-                'type': 'chat:message:tasks',
+                'type': 'chat:message:todos',
                 'data': {
-                    'tasks': all_tasks,
+                    'todos': all_todos,
                 },
             }
         )
 
 
-async def create_tasks(
-    tasks: list[TaskItem],
+async def create_todos(
+    todos: list[TodoItem],
     __chat_id__: str = None,
     __message_id__: str = None,
     __event_emitter__: callable = None,
@@ -4422,23 +4422,23 @@ async def create_tasks(
     __user__: dict = None,
 ) -> str:
     """
-    Create a visible task checklist for multi-step work so progress can be shown in chat.
+    Create a visible to-do checklist for multi-step work so progress can be shown in chat.
 
-    :param tasks: List of task items. Each item: content (string, required), status (pending|in_progress|completed|cancelled, default pending), id (optional, auto-generated).
-    :return: JSON with the full task list and summary counts
+    :param todos: List of to-do items. Each item: content (string, required), status (pending|in_progress|completed|cancelled, default pending), id (optional, auto-generated).
+    :return: JSON with the full to-do list and summary counts
     """
     if not is_saved_chat_id(__chat_id__):
         return JSONCodec.dumps({'error': 'Saved chat context not available'})
 
     try:
-        all_tasks = []
-        for idx, task in enumerate(tasks):
-            if hasattr(task, 'model_dump'):
-                d = task.model_dump(exclude_none=True)
-            elif isinstance(task, dict):
-                d = task
+        all_todos = []
+        for idx, todo in enumerate(todos):
+            if hasattr(todo, 'model_dump'):
+                d = todo.model_dump(exclude_none=True)
+            elif isinstance(todo, dict):
+                d = todo
             else:
-                d = dict(task)
+                d = dict(todo)
 
             content = str(d.get('content', '')).strip()
             if not content:
@@ -4446,24 +4446,24 @@ async def create_tasks(
 
             item_id = str(d.get('id', '') or '').strip() or str(idx + 1)
             status = str(d.get('status', 'pending')).strip().lower()
-            if status not in VALID_TASK_STATUSES:
+            if status not in VALID_TODO_STATUSES:
                 status = 'pending'
 
-            all_tasks.append({'id': item_id, 'content': content, 'status': status})
+            all_todos.append({'id': item_id, 'content': content, 'status': status})
 
-        await Chats.update_chat_tasks_by_id(__chat_id__, all_tasks)
-        await _emit_tasks(__event_emitter__, all_tasks)
+        await Chats.update_chat_todos_by_id(__chat_id__, all_todos)
+        await _emit_todos(__event_emitter__, all_todos)
 
         return JSONCodec.dumps(
-            {'tasks': all_tasks, 'summary': _task_summary(all_tasks)},
+            {'todos': all_todos, 'summary': _todo_summary(all_todos)},
             ensure_ascii=False,
         )
     except Exception as e:
-        log.exception(f'tasks error: {e}')
+        log.exception(f'create_todos error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def update_task(
+async def update_todo(
     id: str,
     status: str = 'completed',
     __chat_id__: str = None,
@@ -4473,43 +4473,43 @@ async def update_task(
     __user__: dict = None,
 ) -> str:
     """
-    Mark a single visible task item as completed, in_progress, pending, or cancelled.
+    Mark a single visible to-do item as completed, in_progress, pending, or cancelled.
 
-    :param id: The task ID to update
+    :param id: The to-do ID to update
     :param status: New status: completed, in_progress, pending, or cancelled (default: completed)
-    :return: JSON with the updated task list and summary counts
+    :return: JSON with the updated to-do list and summary counts
     """
     if not is_saved_chat_id(__chat_id__):
         return JSONCodec.dumps({'error': 'Saved chat context not available'})
 
     try:
         status = status.strip().lower()
-        if status not in VALID_TASK_STATUSES:
+        if status not in VALID_TODO_STATUSES:
             return JSONCodec.dumps(
-                {'error': f'Invalid status: {status}. Must be one of: {", ".join(sorted(VALID_TASK_STATUSES))}'}
+                {'error': f'Invalid status: {status}. Must be one of: {", ".join(sorted(VALID_TODO_STATUSES))}'}
             )
 
-        all_tasks = await Chats.get_chat_tasks_by_id(__chat_id__)
+        all_todos = await Chats.get_chat_todos_by_id(__chat_id__)
 
         found = False
-        for task in all_tasks:
-            if task['id'] == id:
-                task['status'] = status
+        for todo in all_todos:
+            if todo['id'] == id:
+                todo['status'] = status
                 found = True
                 break
 
         if not found:
-            return JSONCodec.dumps({'error': f'Task with id "{id}" not found'})
+            return JSONCodec.dumps({'error': f'To-do with id "{id}" not found'})
 
-        await Chats.update_chat_tasks_by_id(__chat_id__, all_tasks)
-        await _emit_tasks(__event_emitter__, all_tasks)
+        await Chats.update_chat_todos_by_id(__chat_id__, all_todos)
+        await _emit_todos(__event_emitter__, all_todos)
 
         return JSONCodec.dumps(
-            {'tasks': all_tasks, 'summary': _task_summary(all_tasks)},
+            {'todos': all_todos, 'summary': _todo_summary(all_todos)},
             ensure_ascii=False,
         )
     except Exception as e:
-        log.exception(f'update_task_status error: {e}')
+        log.exception(f'update_todo error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -4571,7 +4571,11 @@ async def _automation_action(action, metadata: dict, user_id: str, saved_tools: 
     current_chat_id = metadata.get('chat_id') or ''
     target = None
     if current_chat_id.startswith('channel:'):
-        target = {'type': 'channel', 'channel_id': current_chat_id.removeprefix('channel:'), 'new_thread': action.new_chat}
+        target = {
+            'type': 'channel',
+            'channel_id': current_chat_id.removeprefix('channel:'),
+            'new_thread': action.new_chat,
+        }
     elif not action.new_chat:
         # Continue the chat it was asked from, when that chat is the user's own saved chat.
         chat = (
@@ -4829,7 +4833,9 @@ async def update_automation(
                 chat_id = (built['target'] or {}).get('chat_id')
 
         try:
-            expires = automation.expires_at if expires_at is None else parse_timer_at(expires_at) if expires_at else None
+            expires = (
+                automation.expires_at if expires_at is None else parse_timer_at(expires_at) if expires_at else None
+            )
         except ValueError as e:
             return JSONCodec.dumps({'error': f'Invalid expires_at: {e}'})
         tz = user.timezone

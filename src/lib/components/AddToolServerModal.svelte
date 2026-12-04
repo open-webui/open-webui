@@ -36,6 +36,7 @@
 	export let edit = false;
 
 	export let connection: any = null;
+	export let openapi = false;
 
 	let inputElement = null;
 
@@ -452,6 +453,7 @@
 	};
 
 	const init = async () => {
+		if (!connection) type = openapi ? 'openapi' : 'mcp';
 		forwardCookies = connection?.forward_cookies ?? false;
 		if (connection) {
 			type = connection?.type ?? 'openapi';

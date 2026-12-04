@@ -661,7 +661,7 @@
 		chatOwner = null;
 	}
 
-	let chatTasks = [];
+	let chatTodos = [];
 
 	let history: { currentId: string | null; messages: Record<string, any> } = {
 		messages: {},
@@ -1110,7 +1110,7 @@
 		cacheChat({
 			...chat,
 			variables: chatVariables,
-			tasks: chatTasks,
+			todos: chatTodos,
 			task_ids: [],
 			context_usage: serverContextUsage,
 			current_message_id: history.currentId,
@@ -1190,7 +1190,7 @@
 		loadedChatIdProp = '';
 		chat = null;
 		taskIds = null;
-		chatTasks = [];
+		chatTodos = [];
 		serverContextUsage = null;
 		history = {
 			messages: {},
@@ -2045,8 +2045,8 @@
 					message.files = isTemporaryChatId(event.chat_id)
 						? [...(message.files ?? []), ...data.files]
 						: data.files;
-				} else if (type === 'chat:message:tasks') {
-					chatTasks = data.tasks;
+				} else if (type === 'chat:message:todos') {
+					chatTodos = data.todos;
 				} else if (type === 'chat:message:embeds' || type === 'embeds') {
 					message.embeds = data.embeds;
 
@@ -3330,7 +3330,7 @@
 		params = {};
 		chatVariables = {};
 		taskIds = null;
-		chatTasks = [];
+		chatTodos = [];
 
 		await resetInput();
 		if (signal.aborted) return;
@@ -3608,7 +3608,7 @@
 				chatFiles = structuredClone(chatContent?.files ?? []);
 
 				// Load tasks from chat-level DB field
-				chatTasks = chat?.tasks ?? [];
+				chatTodos = chat?.todos ?? [];
 				serverContextUsage = chat?.context_usage ?? null;
 
 				if (!fresh) autoScroll = true;
@@ -6176,7 +6176,7 @@
 		chatId={$chatId}
 		{contextUsage}
 		queuedCount={messageQueue.length}
-		taskCount={chatTasks.length}
+		todoCount={chatTodos.length}
 		onCompact={contextCompactionEnabled && !streaming && !taskIds?.length
 			? handleManualCompact
 			: undefined}
@@ -6693,7 +6693,7 @@
 										{onUpload}
 										{onUpdate}
 										{messageQueue}
-										{chatTasks}
+										{chatTodos}
 										askUser={savedAskUserPrompt ?? socketAskUserPrompt}
 										onQueueSendNow={sendQueuedMessageNow}
 										onQueueEdit={editQueuedMessage}
@@ -6825,7 +6825,7 @@
 										{onUpload}
 										{onUpdate}
 										{messageQueue}
-										{chatTasks}
+										{chatTodos}
 										askUser={savedAskUserPrompt ?? socketAskUserPrompt}
 										onQueueSendNow={sendQueuedMessageNow}
 										onQueueEdit={editQueuedMessage}
