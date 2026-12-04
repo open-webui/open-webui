@@ -13,6 +13,7 @@
 	import MemoryModal from './Personalization/MemoryModal.svelte';
 	import MemoryList from './Personalization/MemoryList.svelte';
 	import { deleteMemoriesByUserId, deleteMemoryById, getMemories } from '$lib/apis/memories';
+	import { withListFocus } from '$lib/utils/listFocus';
 	import { toast } from 'svelte-sonner';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
@@ -38,6 +39,7 @@
 	let showClearConfirmDialog = false;
 	let showDeleteConfirm = false;
 	let query = '';
+	let memoryListElement: HTMLElement;
 
 	type Memory = {
 		id: string;
@@ -141,7 +143,7 @@
 			</UserSettingRow>
 
 			{#if enableMemory}
-				<div>
+				<div bind:this={memoryListElement}>
 					<div class="mb-1 flex items-center">
 						<div class="text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('settings.personal.personalization.savedMemories.label')}
@@ -162,6 +164,7 @@
 									<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
 									<input
 										data-settings-search
+										data-focus-fallback
 										class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
 										bind:value={query}
 										aria-label={$i18n.t('Search Memories')}
@@ -192,6 +195,7 @@
 									<button
 										class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
 										type="button"
+										data-focus-fallback
 										aria-label={$i18n.t('Actions')}
 									>
 										<EllipsisHorizontal className="size-3.5" />
@@ -276,19 +280,21 @@
 <ConfirmDialog
 	title={$i18n.t('Delete Memory?')}
 	show={showDeleteConfirm}
-	on:confirm={async () => {
+	on:confirm={() => {
 		if (!selectedMemory) return;
 
-		const res = await deleteMemoryById(localStorage.token, selectedMemory.id).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
+		withListFocus(memoryListElement, selectedMemory, async (memory) => {
+			const res = await deleteMemoryById(localStorage.token, memory.id).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 
-		if (res) {
-			toast.success($i18n.t('Memory deleted successfully'));
-			await loadMemories();
-		}
-		showDeleteConfirm = false;
+			if (res) {
+				toast.success($i18n.t('Memory deleted successfully'));
+				await loadMemories();
+			}
+			showDeleteConfirm = false;
+		});
 	}}
 	on:cancel={() => {
 		showDeleteConfirm = false;
