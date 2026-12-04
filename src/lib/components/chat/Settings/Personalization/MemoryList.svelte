@@ -6,6 +6,8 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 
+	import { settings } from '$lib/stores';
+
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import FileTypeIcon from '$lib/components/chat/FileNav/FileTypeIcon.svelte';
@@ -58,8 +60,7 @@
 	// Row layout from the file browser (FileNav/FileEntryRow.svelte), with the settings tabs' softer hover.
 	const rowClass =
 		'flex w-full items-center rounded-xl text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/[0.04]';
-	const actionClass =
-		'flex h-5 w-5 shrink-0 items-center justify-center rounded transition text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-400 hover:bg-base-50/40 dark:hover:bg-base-0/4';
+	$: actionClass = `flex ${($settings?.highContrastMode ?? false) ? 'h-6 w-6' : 'h-5 w-5'} shrink-0 items-center justify-center rounded transition text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-400 hover:bg-base-50/40 dark:hover:bg-base-0/4`;
 	const indent = (depth: number) => `${4 + depth * 16}px`;
 </script>
 
