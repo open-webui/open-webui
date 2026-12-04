@@ -865,7 +865,10 @@
 				on:click|stopPropagation
 			>
 				<button
-					class="text-base-600 dark:text-base-400 transition-all p-1 hover:bg-base-100 dark:hover:bg-base-900 rounded-lg"
+					class="text-base-600 dark:text-base-400 transition-all {($settings?.highContrastMode ??
+					false)
+						? 'p-[0.3125rem]'
+						: 'p-1'} hover:bg-base-100 dark:hover:bg-base-900 rounded-lg"
 					aria-label={open
 						? $i18n.t('Collapse {{name}}', { name: folders[folderId]?.name })
 						: $i18n.t('Expand {{name}}', { name: folders[folderId]?.name })}
@@ -1057,7 +1060,9 @@
 								: null}
 						>
 							<div
-								class="flex size-5 items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
+								class="flex {($settings?.highContrastMode ?? false)
+									? 'size-6'
+									: 'size-5'} items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
 							>
 								<MoreHorizontal className="size-3.5" strokeWidth="2" />
 							</div>
