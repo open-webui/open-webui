@@ -65,13 +65,13 @@ async def has_access_to_file(
     NOTE: This does NOT check direct file ownership — callers should check
     file.user_id == user.id separately before calling this.
     """
-    file = await Files.get_file_by_id(file_id, db=db)
+    file_owner_id = (await Files.get_owner_ids_by_file_ids([file_id], db=db)).get(file_id)
     log.debug('Checking if user has %s access to file', access_type)
-    if not file:
+    if not file_owner_id:
         return False
 
     # Direct ownership
-    if file.user_id == user.id:
+    if file_owner_id == user.id:
         return True
 
     # Check if the file is associated with any knowledge bases the user has access to.
@@ -94,7 +94,7 @@ async def has_access_to_file(
                 user_group_ids=user_group_ids,
                 db=db,
             )
-        ) and (access_type == 'read' or knowledge_base.user_id == file.user_id):
+        ) and (access_type == 'read' or knowledge_base.user_id == file_owner_id):
             return True
 
     # Check if the file is associated with any channels the user has access to
@@ -103,7 +103,7 @@ async def has_access_to_file(
         return True
 
     # Check if the file is associated with any chats the user has access to
-    shared_chat_ids = await Chats.get_shared_chat_ids_by_file_id(file_id, owner_id=file.user_id, db=db)
+    shared_chat_ids = await Chats.get_shared_chat_ids_by_file_id(file_id, owner_id=file_owner_id, db=db)
     if access_type == 'read' and shared_chat_ids:
         accessible_ids = await AccessGrants.get_accessible_resource_ids(
             user_id=user.id,
@@ -121,7 +121,7 @@ async def has_access_to_file(
 
     # Note attachment JSON is user-controlled, so only the file owner's notes can grant access.
     if access_type == 'read':
-        note_ids = await Notes.get_note_ids_by_file_id(file.id, owner_id=file.user_id, db=db)
+        note_ids = await Notes.get_note_ids_by_file_id(file_id, owner_id=file_owner_id, db=db)
         if note_ids and await AccessGrants.get_accessible_resource_ids(
             user_id=user.id,
             resource_type='note',
@@ -139,7 +139,7 @@ async def has_access_to_file(
     # Check if the file is directly attached to a shared workspace model (per the ownership
     # note above, model access is conferred only for files the model owner owns).
     model_owners = await Models.get_model_owner_ids_by_file_id(
-        file.id, owner_id=file.user_id, db=db, include_background=access_type == 'read'
+        file_id, owner_id=file_owner_id, db=db, include_background=access_type == 'read'
     )
     if user.id in model_owners.values():
         return True
