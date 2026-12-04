@@ -99,6 +99,7 @@
 	import Annotation from '$lib/components/icons/Annotation.svelte';
 	import Map from '$lib/components/icons/Map.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import HomeIcon from '$lib/components/icons/Home.svelte';
 	import HashtagIcon from '$lib/components/icons/Hashtag.svelte';
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
@@ -181,6 +182,8 @@
 		name: string;
 		icon?: string | null;
 		canEdit?: boolean;
+		/** The folder page's open section, when it isn't the Overview. */
+		section?: string | null;
 	} | null = null;
 	/** The team whose page fills the main tab. */
 	export let mainTabTeam: {
@@ -209,6 +212,9 @@
 	};
 	$: if (!mainTabFolder) isRenamingFolder = false;
 	$: mainTabTitle = mainTabFolder?.name ?? mainTabTeam?.name ?? title;
+	$: mainTabLabel = mainTabFolder?.section
+		? `${mainTabTitle} › ${mainTabFolder.section}`
+		: mainTabTitle;
 	/** What the open tabs belong to: the folder on screen, or the chat. */
 	$: panelChatId = mainTabFolder && $user ? folderSessionId(mainTabFolder.id, $user.id) : chatId;
 	export let getEmbeddedDraft: (
@@ -2746,9 +2752,9 @@
 							aria-selected={group.activeId === tab.id}
 							tabindex={group.activeId === tab.id ? 0 : -1}
 							title={tab.id === mainChatTabId
-								? mainTabTitle
+								? mainTabLabel
 								: (tab.directory ?? tab.path ?? tabLabel(tab))}
-							aria-label={tab.id === mainChatTabId ? mainTabTitle : undefined}
+							aria-label={tab.id === mainChatTabId ? mainTabLabel : undefined}
 							class="flex h-full items-center gap-1.5 min-w-0"
 							on:dblclick={() => {
 								if (tab.kind === 'chat') void chatViews[tab.id]?.startRename();
@@ -2793,6 +2799,13 @@
 								<span class="max-w-30 overflow-hidden text-ellipsis"
 									>{tab.id === mainChatTabId ? mainTabTitle : tabLabel(tab)}</span
 								>
+								{#if tab.id === mainChatTabId && mainTabFolder?.section}
+									<ChevronRight
+										className="size-3 shrink-0 text-base-400 rtl:rotate-180 dark:text-base-500"
+										strokeWidth="2"
+									/>
+									<span class="shrink-0">{mainTabFolder.section}</span>
+								{/if}
 							{/if}
 							{#if tab.kind === 'comments' && commentCount}<span class="text-base-400"
 									>{commentCount}</span

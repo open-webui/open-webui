@@ -2,15 +2,7 @@
 	import { getContext, onMount, setContext, tick } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
-	import {
-		config,
-		machines,
-		showFileNavPath,
-		socket,
-		selectedFolder,
-		teams,
-		user
-	} from '$lib/stores';
+	import { config, machines, showFileNavPath, socket, selectedFolder, user } from '$lib/stores';
 	import type { AppLayoutContext } from '$lib/types';
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import { machineIdOf } from '$lib/utils/machines';
@@ -78,38 +70,25 @@
 	import Check from '$lib/components/icons/Check.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
-	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import FolderAutomations from './FolderAutomations.svelte';
 	import FolderNotes from './FolderNotes.svelte';
 	import FolderKnowledge from './FolderKnowledge.svelte';
+	import FolderOverview from './FolderOverview.svelte';
 	import KnowledgeSelector from '$lib/components/workspace/Models/Knowledge/KnowledgeSelector.svelte';
-	import Database from '$lib/components/icons/Database.svelte';
-	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import { getFolderAutomations, type FolderAutomation } from '$lib/apis/automations';
 	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
 	import TagIcon from '$lib/components/icons/Tag.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
-	import { formatNumber } from '$lib/utils';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
-	import Emoji from '$lib/components/common/Emoji.svelte';
-	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
-	import EmojiPicker from '$lib/components/common/EmojiPicker.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	export let folder: FolderDetails | null = null;
 	export let readOnly = false;
-	/** Which part of the folder is showing: its files, chats, notes, automations or knowledge. */
-	export let folderSection: FolderSection = 'chats';
-
-	// The team this folder is shared with leads its breadcrumb, as a team's folders do in Linear.
-	$: folderTeam = $teams.find((team) =>
-		(folder?.access_grants ?? []).some(
-			(grant) => grant.principal_type === 'team' && grant.principal_id === team.id
-		)
-	);
+	/** Which part of the folder is showing: its overview, files, chats, notes, automations or knowledge. */
+	export let folderSection: FolderSection = 'overview';
 
 	// The page is saved with the folder's tabs, so it opens exactly as it was left.
 	$: folderView =
@@ -143,7 +122,7 @@
 					}
 				)
 			: null;
-	$: if (folderSection === 'files' && $machines && !filesTarget) folderSection = 'chats';
+	$: if (folderSection === 'files' && $machines && !filesTarget) folderSection = 'overview';
 
 	let notes: any[] = [];
 	let notesTotal = 0;
@@ -154,7 +133,7 @@
 	$: canUseNotes =
 		($config?.features?.enable_notes ?? false) &&
 		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
-	$: if (!canUseNotes && folderSection === 'notes') folderSection = 'chats';
+	$: if (!canUseNotes && folderSection === 'notes') folderSection = 'overview';
 
 	// Refreshes keep every page already loaded.
 	async function loadNotes(pages = notesPage) {
@@ -210,16 +189,26 @@
 		$config?.features?.enable_automations &&
 		($user?.role === 'admin' || $user?.permissions?.features?.automations);
 
-	$: if (!canUseAutomations && folderSection === 'automations') folderSection = 'chats';
+	$: if (!canUseAutomations && folderSection === 'automations') folderSection = 'overview';
 
 	let knowledgeView: FolderKnowledge;
 	let knowledgeItems: any[] = [];
 	let showKnowledgePicker = false;
-	// Pending uploads count while the list is open; otherwise the folder's saved entries.
-	$: knowledgeCount =
-		folderSection === 'knowledge' ? knowledgeItems.length : (folder?.data?.files ?? []).length;
 	$: canUploadKnowledge =
 		$user?.role === 'admin' || ($user?.permissions?.chat?.file_upload ?? true);
+
+	// Literal $i18n.t calls, so i18n:parse keeps the keys.
+	let sectionTabs: [FolderSection, string][];
+	$: sectionTabs = [
+		['overview', $i18n.t('Overview')],
+		...(filesTarget ? ([['files', $i18n.t('Files')]] as [FolderSection, string][]) : []),
+		['chats', $i18n.t('Chats')],
+		...(canUseNotes ? ([['notes', $i18n.t('Notes')]] as [FolderSection, string][]) : []),
+		...(canUseAutomations
+			? ([['automations', $i18n.t('Automations')]] as [FolderSection, string][])
+			: []),
+		['knowledge', $i18n.t('Knowledge')]
+	];
 
 	function showSection(section: FolderSection, save = true) {
 		folderSection = section;
@@ -384,6 +373,23 @@
 			toast.error(String(error));
 		} finally {
 			iconSaving = false;
+		}
+	}
+
+	async function saveFolderData(data: Record<string, string>) {
+		if (!folder?.id || readOnly) return;
+		const folderId = folder.id;
+		try {
+			const updated = await updateFolderById(localStorage.token, folderId, {
+				data
+			});
+			if (!updated) return;
+			updateFolderDetails(folderId, updated);
+			selectedFolder.update((current) =>
+				current?.id === folderId ? { ...current, ...updated } : current
+			);
+		} catch (error) {
+			toast.error(String(error));
 		}
 	}
 
@@ -1142,8 +1148,8 @@
 		optionsReady = !!state.tags;
 		optionsError = '';
 		clearTimeout(timer);
-		// Only someone who can reach the folder's machine lands on its files.
-		folderSection = filesTarget ? 'files' : 'chats';
+		// A folder opens on its Overview, as a Linear project does.
+		folderSection = 'overview';
 		automations = state.automations ?? [];
 		notes = state.notes?.items ?? [];
 		notesTotal = state.notes?.total ?? 0;
@@ -1153,7 +1159,7 @@
 		void loadAutomations();
 	}
 
-	// After the reset above, so the page left last wins once the folder's view is in.
+	// After the reset above, so the page left last wins once the folder's view is in; a folder never opened starts on its Overview.
 	$: if (folderViewSettled && folder?.id && restoredFolderId !== folder.id) {
 		restoredFolderId = folder.id;
 		const saved = folderView?.state.folderPage;
@@ -1222,14 +1228,6 @@
 			</button>
 		{/each}
 	</DropdownSub>
-{/snippet}
-
-{#snippet folderIcon()}
-	{#if folder?.meta?.icon}
-		<Emoji shortCode={folder.meta.icon} className="size-4 shrink-0" />
-	{:else}
-		<Icon name="folder" size={14} class="shrink-0 text-base-500 dark:text-base-400" />
-	{/if}
 {/snippet}
 
 {#snippet chip(
@@ -1306,161 +1304,30 @@
 		}}
 	/>
 
+	<!-- The sections as tabs leading the page, as on the team page and a Linear project (Overview, Issues). -->
 	<div class="flex shrink-0 items-center gap-1 px-1.5 pb-1 md:px-2.5">
-		<h2
-			class="flex h-6.5 min-w-0 items-center gap-1 px-1 text-sm text-base-900 select-none dark:text-base-100"
-			aria-live="polite"
+		<div
+			role="tablist"
+			aria-label={$i18n.t('Folder')}
+			class="flex min-w-0 items-center gap-0.5 overflow-x-auto py-1 text-sm font-normal scrollbar-none select-none md:gap-1"
 		>
-			<!-- Team (when shared with one), then the folder, like a breadcrumb, then the Workspace-tab style title + count. -->
-			{#if folderTeam}
-				<a
-					href="/teams/{folderTeam.id}"
-					class="flex min-w-0 items-center gap-1.5 rounded transition-colors hover:text-base-600 dark:hover:text-base-300"
-				>
-					<TeamIcon team={folderTeam} />
-					<span class="truncate">{folderTeam.name}</span>
-				</a>
-				<ChevronRight
-					className="mx-0.5 size-3 shrink-0 text-base-400 rtl:rotate-180 dark:text-base-500"
-					strokeWidth="2"
-				/>
-			{/if}
-			<span class="flex min-w-0 items-center gap-1.5">
-				{#if readOnly}
-					{@render folderIcon()}
-				{:else}
-					<EmojiPicker side="bottom" selected={folder?.meta?.icon || null} onSubmit={saveIcon}>
-						<button
-							type="button"
-							class="flex size-5 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-base-100 disabled:opacity-50 dark:hover:bg-base-850"
-							aria-label={$i18n.t('Change folder icon')}
-							title={$i18n.t('Change folder icon')}
-							disabled={iconSaving}
-						>
-							{@render folderIcon()}
-						</button>
-					</EmojiPicker>
-				{/if}
-				{#if readOnly}
-					<span class="truncate" title={folder?.name}>{folder?.name}</span>
-				{:else}
-					<button
-						type="button"
-						class="min-w-0 truncate rounded text-left transition-colors hover:text-base-600 dark:hover:text-base-300"
-						title={$i18n.t('Edit Folder')}
-						on:click={() => (showEditFolder = true)}>{folder?.name}</button
-					>
-				{/if}
-			</span>
-			<ChevronRight
-				className="mx-0.5 size-3 shrink-0 text-base-400 rtl:rotate-180 dark:text-base-500"
-				strokeWidth="2"
-			/>
-			<Dropdown align="start" closeOnSelect>
+			{#each sectionTabs as [key, label] (key)}
 				<button
 					type="button"
-					class="-mx-1 flex shrink-0 items-center gap-1 rounded-md px-1 transition-colors hover:bg-base-100 dark:hover:bg-base-850"
+					role="tab"
+					aria-selected={folderSection === key}
+					class="inline-flex min-w-fit items-center px-1 transition {folderSection === key
+						? 'text-base-900 dark:text-base-100'
+						: 'text-base-300 hover:text-base-700 dark:text-base-600 dark:hover:text-base-0'}"
+					on:click={() => showSection(key)}>{label}</button
 				>
-					{#if folderSection === 'files'}
-						<span>{$i18n.t('Files')}</span>
-					{:else if folderSection === 'notes'}
-						<span>{$i18n.t('Notes')}</span>
-						{#if notesTotal}<span class="text-sm opacity-60">{formatNumber(notesTotal)}</span>{/if}
-					{:else if folderSection === 'automations'}
-						<span>{$i18n.t('Automations')}</span>
-						{#if automations.length}<span class="text-sm opacity-60">{automations.length}</span
-							>{/if}
-					{:else if folderSection === 'knowledge'}
-						<span>{$i18n.t('Knowledge')}</span>
-						{#if knowledgeCount}<span class="text-sm opacity-60">{knowledgeCount}</span>{/if}
-					{:else}
-						<span>{$i18n.t('Chats')}</span>
-						{#if loading && hasData}
-							<Spinner className="size-3 opacity-60" />
-						{:else if hasData && !error}
-							<span class="text-sm opacity-60">{formatNumber(total)}</span>
-						{/if}
-					{/if}
-					<span class="sr-only">{$i18n.t('Switch section')}</span><ChevronDown
-						className="size-2.5 text-base-400 dark:text-base-500"
-						strokeWidth="2.5"
-					/>
-				</button>
-				<DropdownMenu slot="content" className="w-44">
-					{#if filesTarget}
-						<button
-							type="button"
-							role="menuitemradio"
-							aria-checked={folderSection === 'files'}
-							on:click={() => showSection('files')}
-						>
-							<Icon name="folder" size={14} />
-							<span class="flex-1 text-left">{$i18n.t('Files')}</span>
-							{#if folderSection === 'files'}<Check className="size-3! shrink-0" />{/if}
-						</button>
-					{/if}
-					<button
-						type="button"
-						role="menuitemradio"
-						aria-checked={folderSection === 'chats'}
-						on:click={() => showSection('chats')}
-					>
-						<Icon name="chat-bubble" size={14} />
-						<span class="flex-1 text-left">{$i18n.t('Chats')}</span>
-						{#if hasData}<span class="text-xs tabular-nums text-base-400"
-								>{formatNumber(total)}</span
-							>{/if}
-						{#if folderSection === 'chats'}<Check className="size-3! shrink-0" />{/if}
-					</button>
-					{#if canUseNotes}
-						<button
-							type="button"
-							role="menuitemradio"
-							aria-checked={folderSection === 'notes'}
-							on:click={() => showSection('notes')}
-						>
-							<NotesIcon className="size-3.5" strokeWidth="1.5" />
-							<span class="flex-1 text-left">{$i18n.t('Notes')}</span>
-							{#if notesTotal}<span class="text-xs tabular-nums text-base-400"
-									>{formatNumber(notesTotal)}</span
-								>{/if}
-							{#if folderSection === 'notes'}<Check className="size-3! shrink-0" />{/if}
-						</button>
-					{/if}
-					{#if canUseAutomations}
-						<button
-							type="button"
-							role="menuitemradio"
-							aria-checked={folderSection === 'automations'}
-							on:click={() => showSection('automations')}
-						>
-							<Icon name="clock" size={14} />
-							<span class="flex-1 text-left">{$i18n.t('Automations')}</span>
-							{#if automations.length}<span class="text-xs tabular-nums text-base-400"
-									>{automations.length}</span
-								>{/if}
-							{#if folderSection === 'automations'}<Check className="size-3! shrink-0" />{/if}
-						</button>
-					{/if}
-					<button
-						type="button"
-						role="menuitemradio"
-						aria-checked={folderSection === 'knowledge'}
-						on:click={() => showSection('knowledge')}
-					>
-						<Database className="size-3.5" />
-						<span class="flex-1 text-left">{$i18n.t('Knowledge')}</span>
-						{#if knowledgeCount}<span class="text-xs tabular-nums text-base-400"
-								>{knowledgeCount}</span
-							>{/if}
-						{#if folderSection === 'knowledge'}<Check className="size-3! shrink-0" />{/if}
-					</button>
-				</DropdownMenu>
-			</Dropdown>
-		</h2>
+			{/each}
+		</div>
 
 		<div class="ml-auto flex items-center gap-1">
-			{#if folderSection === 'files'}
+			{#if folderSection === 'overview'}
+				<!-- The Overview has no toolbar. -->
+			{:else if folderSection === 'files'}
 				<!-- The file browser keeps its own toolbar. -->
 			{:else if folderSection === 'notes'}
 				{#if !readOnly}
@@ -1824,16 +1691,6 @@
 		</div>
 	</div>
 
-	<!-- The folder's description sits under its name, above any filter chips. -->
-	{#if folder?.data?.description?.trim()}
-		<p
-			class="shrink-0 px-2.5 pb-1.5 text-xs leading-5 whitespace-pre-line md:px-3.5 text-base-500 line-clamp-2 dark:text-base-400"
-			title={folder.data.description}
-		>
-			{folder.data.description.trim()}
-		</p>
-	{/if}
-
 	{#if filterCount && folderSection === 'chats'}
 		<div class="flex shrink-0 flex-wrap items-center gap-1 px-2.5 pb-1.5 md:px-3.5">
 			{#if statusFilter.length}
@@ -1908,7 +1765,21 @@
 	{/if}
 
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
-		{#if folderSection === 'files' && filesTarget && folderViewSettled}
+		{#if folderSection === 'overview' && folder}
+			<FolderOverview
+				{folder}
+				{readOnly}
+				{iconSaving}
+				onIcon={saveIcon}
+				onSave={saveFolderData}
+				notes={canUseNotes ? notes : null}
+				automations={canUseAutomations ? automations : null}
+				onEdit={() => (showEditFolder = true)}
+				onChats={() => showSection('chats')}
+				onKnowledge={() => showSection('knowledge')}
+				onFiles={filesTarget ? () => showSection('files') : null}
+			/>
+		{:else if folderSection === 'files' && filesTarget && folderViewSettled}
 			<div class="h-full">
 				{#key filesTarget.selector}
 					{#await import('../FileNav.svelte') then { default: FileNav }}

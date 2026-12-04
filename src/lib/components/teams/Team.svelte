@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 
-	import { config, mobile, showSidebar, teams, user, WEBUI_NAME } from '$lib/stores';
+	import { config, mobile, showSidebar, showTabs, teams, user, WEBUI_NAME } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { createNewFolder, updateFolderAccessById } from '$lib/apis/folders';
 	import {
@@ -38,6 +38,7 @@
 	import FolderModal from '$lib/components/layout/Sidebar/Folders/FolderModal.svelte';
 	// Iconoir icons only.
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
+	import SplitPanel from '$lib/components/icons/SplitPanel.svelte';
 	import XMark from '$lib/components/layout/Sidebar/icons/XMark.svelte';
 	import MoreHorizontal from '$lib/components/layout/Sidebar/icons/MoreHorizontal.svelte';
 	import Plus from '$lib/components/layout/Sidebar/icons/Plus.svelte';
@@ -54,7 +55,7 @@
 
 	const i18n = getContext<any>('i18n');
 	export let id: string;
-	// The tab bar is showing, so the page leaves the sidebar toggle to it, as the chat Navbar does.
+	// The tab bar is showing, so the page leaves the Navbar's row to it.
 	export let tabbed = false;
 
 	// Tabs, opened by ?tab= from the sidebar's team links.
@@ -441,20 +442,38 @@
 	{:else if !team}
 		<div class="flex h-full items-center justify-center"><Spinner className="size-4" /></div>
 	{:else}
+		<!-- Without the tab bar, the chat Navbar's top row comes first, as above a folder: the sidebar toggle and Tabs. -->
+		{#if $mobile && !tabbed}
+			<div class="flex w-full shrink-0 items-center px-1.5 pt-1.5 pb-1">
+				{#if !$showSidebar}
+					<Tooltip content={$i18n.t('Open Sidebar')}>
+						<button
+							class="mr-1 flex cursor-pointer rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+							aria-label={$i18n.t('Open Sidebar')}
+							type="button"
+							on:click={() => showSidebar.set(true)}
+						>
+							<div class="self-center p-1.5"><SidebarIcon className="size-4" /></div>
+						</button>
+					</Tooltip>
+				{/if}
+				{#if $user?.role === 'admin' || ($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false))}
+					<Tooltip content={$i18n.t('Tabs')} className="ml-auto flex">
+						<button
+							class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+							type="button"
+							on:click={() => showTabs.set(!$showTabs)}
+							aria-label={$i18n.t('Tabs')}
+							aria-expanded={!!$showTabs}
+						>
+							<SplitPanel className="size-4.5" strokeWidth="1" />
+						</button>
+					</Tooltip>
+				{/if}
+			</div>
+		{/if}
 		<!-- The tabs lead the page, as on the Workspace page. -->
 		<nav class="flex shrink-0 items-center gap-0.5 px-1.5 select-none md:gap-1 md:px-2.5">
-			{#if $mobile && !tabbed}
-				<Tooltip content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}>
-					<button
-						class="flex size-7 items-center justify-center text-base-400 transition"
-						aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-						type="button"
-						on:click={() => showSidebar.set(!$showSidebar)}
-					>
-						<SidebarIcon className="size-4" />
-					</button>
-				</Tooltip>
-			{/if}
 			<div
 				role="tablist"
 				aria-label={team.name}

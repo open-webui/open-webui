@@ -107,9 +107,9 @@
 
 	// Height of the floating folder composer, so lists can scroll clear of it.
 	let composerHeight = 0;
-	// The composer belongs with the folder's chats and files, not its notes or automations.
-	let folderSection: FolderSection = 'chats';
-	$: folderComposer = folderSection === 'chats' || folderSection === 'files';
+	// The composer belongs with the folder's overview, chats and files, not its notes or automations.
+	export let folderSection: FolderSection = 'overview';
+	$: folderComposer = ['overview', 'chats', 'files'].includes(folderSection);
 
 	let models = [];
 	export let selectedModelIdx = 0;

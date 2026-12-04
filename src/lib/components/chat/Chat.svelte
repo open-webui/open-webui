@@ -4714,6 +4714,18 @@
 	};
 
 	let folderTabActions: import('svelte').Snippet | undefined;
+	// The folder page's open section; past Overview it follows the folder's name in the main tab, like a breadcrumb.
+	let folderSection: import('$lib/utils/folders').FolderSection = 'overview';
+	$: folderSectionLabel =
+		folderSection === 'overview'
+			? null
+			: {
+					files: $i18n.t('Files'),
+					chats: $i18n.t('Chats'),
+					notes: $i18n.t('Notes'),
+					automations: $i18n.t('Automations'),
+					knowledge: $i18n.t('Knowledge')
+				}[folderSection];
 
 	// Renaming the folder from its tab saves like the Edit Folder modal.
 	const renameFolder = async (folderId: string, name: string) => {
@@ -6846,6 +6858,7 @@
 								<Placeholder
 									onNewFolderChat={() => tabs?.openFeatureTab('chat')}
 									bind:folderTabActions
+									bind:folderSection
 									{selectedMachineId}
 									machineSelectionEnabled={!machineFixed}
 									autofocus={tabActive}
@@ -6943,6 +6956,7 @@
 								id: $selectedFolder.id,
 								name: $selectedFolder.name,
 								icon: $selectedFolder.meta?.icon,
+								section: folderSectionLabel,
 								canEdit:
 									$user?.role === 'admin' ||
 									$selectedFolder.user_id === $user?.id ||

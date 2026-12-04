@@ -118,7 +118,7 @@ class PanelTabs(ViewModel):
 class FolderPage(ViewModel):
     """What a folder's own page showed: its section and the directory browsed in Files."""
 
-    section: Literal['files', 'chats', 'notes', 'automations', 'knowledge']
+    section: Literal['overview', 'files', 'chats', 'notes', 'automations', 'knowledge']
     directory: str | None = None
 
 
