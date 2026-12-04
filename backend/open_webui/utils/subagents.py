@@ -699,6 +699,11 @@ async def delegate(
         prompt = f'{task}\n\n## Context\n{context}' if context else task
         prompt_files = delegated_files
         chat_context = copy.deepcopy(run.get('chat_context') or {})
+        # A sub-agent may run another model, so it gets none of the lead's settings.
+        lead_params = chat_context.get('params') or {}
+        chat_context['params'] = {
+            key: lead_params[key] for key in ('system', 'tool_approval_mode') if key in lead_params
+        }
         system_messages = add_or_update_system_message(
             f'{str(config.get("subagents.system_prompt") or "").strip() or DEFAULT_SUBAGENT_SYSTEM_PROMPT}\n\n'
             f'The lead agent is chat {parent_chat_id}. The lead gets your final reply, so put all findings there. '
