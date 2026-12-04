@@ -197,6 +197,8 @@ exclude = [
     "requirements.lock",
     "requirements-slim.lock",
     "update-locks.sh",
+    "lock-licenses.py",
+    "requirements-licenses.json",
     "start.sh",
     "start_windows.bat",
     "webui.db",

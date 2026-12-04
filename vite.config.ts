@@ -1,11 +1,14 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { resolveBuildInfo } from './scripts/build-info.js';
+import { resolveThirdPartyNotices } from './scripts/third-party-notices.js';
 
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 const backendTarget = process.env.WEBUI_BACKEND_URL || 'http://localhost:8080';
 const buildInfo = resolveBuildInfo();
+
+const licenses = await resolveThirdPartyNotices();
 
 export default defineConfig({
 	resolve: {
@@ -42,7 +45,8 @@ export default defineConfig({
 	define: {
 		APP_VERSION: JSON.stringify(process.env.npm_package_version),
 		APP_BUILD_HASH: JSON.stringify(buildInfo.hash),
-		APP_BUILD_CHANNEL: JSON.stringify(buildInfo.channel)
+		APP_BUILD_CHANNEL: JSON.stringify(buildInfo.channel),
+		APP_LICENSES: JSON.stringify(licenses)
 	},
 	build: {
 		target: 'es2022',

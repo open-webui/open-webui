@@ -30,6 +30,7 @@ declare global {
 	const APP_VERSION: string;
 	const APP_BUILD_HASH: string;
 	const APP_BUILD_CHANNEL: 'main' | 'dev' | 'unknown';
+	const APP_LICENSES: { name: string; version: string; license: string; url: string }[];
 
 	namespace App {
 		interface PageState {

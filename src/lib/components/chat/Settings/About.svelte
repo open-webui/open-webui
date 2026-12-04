@@ -1,7 +1,4 @@
 <script lang="ts">
-	// Keep keys in nested template expressions visible to i18next-parser.
-	// $i18n.t("licensed under");
-
 	import { getVersionUpdates } from '$lib/apis';
 	import { getOllamaVersion } from '$lib/apis/ollama';
 	import { WEBUI_BUILD_CHANNEL, WEBUI_VERSION } from '$lib/constants';
@@ -32,6 +29,23 @@
 		['Reddit', 'https://www.reddit.com/r/OpenWebUI/'],
 		['X', 'https://x.com/OpenWebUI']
 	];
+
+	const licenses = [
+		...APP_LICENSES,
+		{
+			name: 'Twemoji',
+			version: '',
+			license: 'CC-BY-4.0',
+			url: 'https://github.com/jdecked/twemoji'
+		},
+		{ name: 'Inter', version: '', license: 'OFL-1.1', url: 'https://github.com/rsms/inter' },
+		{
+			name: 'Vazirmatn',
+			version: '',
+			license: 'OFL-1.1',
+			url: 'https://github.com/rastikerdar/vazirmatn'
+		}
+	].sort((a, b) => a.name.replace('@', '').localeCompare(b.name.replace('@', '')));
 
 	const actionButtonClass =
 		'text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
@@ -65,8 +79,8 @@
 <div id="tab-about" class="flex flex-col h-full justify-between text-sm">
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.about.title')} first>
-			<UserSettingRow description={$i18n.t('settings.personal.about.seeWhatSNew.description')}>
-				<div slot="label" class="flex flex-col gap-1 text-xs text-base-800 dark:text-base-200">
+			<UserSettingRow>
+				<div slot="label" class="flex flex-col gap-0.5 text-xs text-base-800 dark:text-base-200">
 					<!-- LICENSE covers this Open WebUI About identifier.
 					Do not alter, remove, obscure, or replace it except as LICENSE permits:
 					https://docs.openwebui.com/license. -->
@@ -99,30 +113,39 @@
 								</a>
 							{/if}
 						{/if}
+
+						<span class="text-base-400 dark:text-base-600">
+							· {$i18n.t('Released under the')}
+							<a
+								class="hover:text-base-500"
+								href="https://github.com/open-webui/open-webui/blob/main/LICENSE"
+								target="_blank">Open WebUI License</a
+							>
+						</span>
 					</div>
+				</div>
+
+				<div class="flex items-center gap-3">
+					{#if WEBUI_BUILD_CHANNEL === 'main' && $config?.features?.enable_version_update_check}
+						<button
+							class={actionButtonClass}
+							on:click={() => {
+								checkForVersionUpdates();
+							}}
+						>
+							{$i18n.t('settings.personal.about.checkForUpdates.label')}
+						</button>
+					{/if}
 
 					<button
-						class="self-start {($settings?.highContrastMode ?? false)
-							? 'inline-flex min-h-6 items-center'
-							: ''} {actionButtonClass}"
+						class={actionButtonClass}
 						on:click={() => {
 							showChangelog.set(true);
 						}}
 					>
-						<div>{$i18n.t('settings.personal.about.seeWhatSNew.label')}</div>
+						{$i18n.t('settings.personal.about.seeWhatSNew.label')}
 					</button>
 				</div>
-
-				{#if WEBUI_BUILD_CHANNEL === 'main' && $config?.features?.enable_version_update_check}
-					<button
-						class={actionButtonClass}
-						on:click={() => {
-							checkForVersionUpdates();
-						}}
-					>
-						{$i18n.t('settings.personal.about.checkForUpdates.label')}
-					</button>
-				{/if}
 			</UserSettingRow>
 
 			{#if $config?.license_metadata}
@@ -159,14 +182,6 @@
 
 		<UserSettingSection>
 			<div class="text-xs text-base-500 dark:text-base-400">
-				{$i18n.t('Emoji graphics provided by')}
-				<a href="https://github.com/jdecked/twemoji" target="_blank">Twemoji</a>, {$i18n.t(
-					'licensed under'
-				)}
-				<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC-BY 4.0</a>.
-			</div>
-
-			<div class="text-xs text-base-500 dark:text-base-400">
 				<!-- LICENSE covers this Open WebUI copyright attribution.
 				Do not alter, remove, obscure, or replace it except as LICENSE permits:
 				https://docs.openwebui.com/license. -->
@@ -178,12 +193,25 @@
 				>
 			</div>
 
-			<div class="text-xs text-base-500 dark:text-base-400">
+			<div class="text-xs text-base-400 dark:text-base-600">
 				{$i18n.t('Created by')}
-				<a class="text-base-500 dark:text-base-400" href="https://github.com/tjbck" target="_blank"
-					>Tim J. Baek</a
-				>
+				<a href="https://github.com/tjbck" target="_blank">Tim J. Baek</a>
 			</div>
+
+			<details class="text-xs text-base-400 dark:text-base-600">
+				<summary
+					class="w-fit cursor-pointer list-none hover:text-base-500 [&::-webkit-details-marker]:hidden"
+				>
+					{$i18n.t('Third-party notices')}
+				</summary>
+				<div class="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px]">
+					{#each licenses as { name, version, license, url }}
+						<a class="hover:text-base-500" href={url} target="_blank"
+							>{name}{version ? ` ${version}` : ''}{license ? ` · ${license}` : ''}</a
+						>
+					{/each}
+				</div>
+			</details>
 		</UserSettingSection>
 	</div>
 </div>
