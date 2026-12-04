@@ -399,6 +399,8 @@ type Settings = {
 	pinnedNotesOrder?: string[];
 	/** Sidebar section ids ('models', 'notes', 'channels', 'folders', 'chats') in display order. */
 	sidebarSectionOrder?: string[];
+	/** Folder page tab ids ('overview', 'files', 'chats', ...) in display order. */
+	folderTabOrder?: string[];
 	/** Folder ids in display order, by parent folder id ('root' for top-level folders and folderSections). */
 	folderOrder?: Record<string, string[]>;
 	/** Whose top-level folders the sidebar lists. */
