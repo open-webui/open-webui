@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getVersionUpdates } from '$lib/apis';
 	import { getOllamaVersion } from '$lib/apis/ollama';
-	import { WEBUI_BUILD_CHANNEL, WEBUI_VERSION } from '$lib/constants';
+	import { WEBUI_BASE_URL, WEBUI_BUILD_CHANNEL, WEBUI_VERSION } from '$lib/constants';
 	import { WEBUI_NAME, config, settings, showChangelog } from '$lib/stores';
 	import { compareVersion } from '$lib/utils';
 	import { onMount, getContext } from 'svelte';
@@ -181,23 +181,6 @@
 		{/if}
 
 		<UserSettingSection>
-			<div class="text-xs text-base-500 dark:text-base-400">
-				<!-- LICENSE covers this Open WebUI copyright attribution.
-				Do not alter, remove, obscure, or replace it except as LICENSE permits:
-				https://docs.openwebui.com/license. -->
-				{$i18n.t('Copyright (c)')}
-				{new Date().getFullYear()}
-				<a href="https://openwebui.com" target="_blank" class="underline">Open WebUI Inc.</a>
-				<a href="https://github.com/open-webui/open-webui/blob/main/LICENSE" target="_blank"
-					>{$i18n.t('All rights reserved.')}</a
-				>
-			</div>
-
-			<div class="text-xs text-base-400 dark:text-base-600">
-				{$i18n.t('Created by')}
-				<a href="https://github.com/tjbck" target="_blank">Tim J. Baek</a>
-			</div>
-
 			<details class="text-xs text-base-400 dark:text-base-600">
 				<summary
 					class="w-fit cursor-pointer list-none hover:text-base-500 [&::-webkit-details-marker]:hidden"
@@ -212,6 +195,34 @@
 					{/each}
 				</div>
 			</details>
+
+			<div class="text-xs text-base-400 dark:text-base-600">
+				{$i18n.t('Created by')}
+				<a href="https://github.com/tjbck" target="_blank">Tim J. Baek</a>
+				<span aria-hidden="true">·</span>
+				Per aspera ad astra
+			</div>
+
+			<div class="text-xs text-base-500 dark:text-base-400">
+				<!-- LICENSE covers this Open WebUI copyright attribution.
+				Do not alter, remove, obscure, or replace it except as LICENSE permits:
+				https://docs.openwebui.com/license. -->
+				{$i18n.t('Copyright (c)')}
+				{new Date().getFullYear()}
+				<a href="https://openwebui.com" target="_blank" class="underline">Open WebUI Inc.</a>
+				<a href="https://github.com/open-webui/open-webui/blob/main/LICENSE" target="_blank"
+					>{$i18n.t('All rights reserved.')}</a
+				>
+			</div>
+
+			<!-- LICENSE covers this Open WebUI logo.
+			Do not alter, remove, obscure, or replace it except as LICENSE permits:
+			https://docs.openwebui.com/license. -->
+			<img
+				src="{WEBUI_BASE_URL}/static/splash.png"
+				alt="Open WebUI"
+				class="mt-8 -ml-1 size-10 opacity-10 dark:invert"
+			/>
 		</UserSettingSection>
 	</div>
 </div>
