@@ -1757,17 +1757,18 @@
 	};
 
 	const handleWorkspaceShortcut = (event: KeyboardEvent) => {
+		const shortcut = matchKeybinding(event);
 		if (
 			event.defaultPrevented ||
 			event.repeat ||
 			$settings?.keyboardShortcuts === false ||
+			!shortcut ||
 			document.querySelector('.modal, [role="alertdialog"]') ||
 			(event.target instanceof Element &&
 				event.target.closest('[role="dialog"], [role="menu"], [role="listbox"]'))
 		)
 			return;
 
-		const shortcut = matchKeybinding(event);
 		let action: (() => void) | undefined;
 		switch (shortcut) {
 			case Shortcut.VOICE_NOTE:
