@@ -70,7 +70,7 @@
 		(!filters.parent ||
 			(filters.parent === 'none' ? !parentOf(team) : ancestorIds(team).includes(filters.parent)));
 
-	// Active then Archived, as Linear's team list sections them; in each, parents before their
+	// Active teams first, then archived ones; in each, parents before their
 	// sub-teams, siblings in the chosen order, and a match keeps its parents, as on Groups.
 	$: treeRows = (list: Team[]) => {
 		const inList = new Set(list.map((team) => team.id));
@@ -273,7 +273,7 @@
 
 		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
 		{#if sections.length}
-			<table class="mt-2 w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
+			<table class="w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
 				<thead
 					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
 				>
@@ -286,18 +286,6 @@
 				</thead>
 				{#each sections as section (section.label)}
 					<tbody aria-label={section.label}>
-						<tr>
-							<th
-								scope="colgroup"
-								colspan="4"
-								class="px-2.5 pt-3 pb-1 text-left text-xs font-normal text-base-500 dark:text-base-400"
-							>
-								{section.label}
-								<span class="ml-1 text-base-400 tabular-nums dark:text-base-500"
-									>{section.rows.length}</span
-								>
-							</th>
-						</tr>
 						{#each section.rows as { team, depth } (team.id)}
 							<tr
 								class="group cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
@@ -325,6 +313,9 @@
 										>
 										{#if team.identifier}
 											<span class="shrink-0">{team.identifier}</span>
+										{/if}
+										{#if team.archived_at}
+											<span class="shrink-0">{$i18n.t('Archived')}</span>
 										{/if}
 									</div>
 								</td>

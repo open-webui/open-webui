@@ -220,7 +220,7 @@
 		<Spinner className="size-5" />
 	</div>
 {:else}
-	<div class="sticky top-0 z-10 pb-1 bg-base-0 dark:bg-base-900">
+	<div class="sticky top-0 z-10 bg-base-0 dark:bg-base-900">
 		<div class="flex h-8 items-center gap-1">
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"

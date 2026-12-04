@@ -414,7 +414,7 @@
 
 		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
 		{#if !searching || filteredGroups.length !== 0}
-			<table class="mt-2 w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
+			<table class="w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
 				<thead
 					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
 				>
