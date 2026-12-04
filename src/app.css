@@ -1087,7 +1087,8 @@ html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {
 			a.min-w-fit[aria-current='page'],
 			button.min-w-fit[role='tab'][aria-selected='true'],
 			#admin-settings-tabs-container > button[aria-current='page'],
-			#settings-tabs-container [role='tab'][aria-selected='true']
+			#settings-tabs-container [role='tab'][aria-selected='true'],
+			.tabs[role='tablist'] > [role='tab'][aria-selected='true']
 		) {
 		text-decoration-line: underline;
 		text-decoration-thickness: 2px;
