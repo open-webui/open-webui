@@ -215,8 +215,8 @@
 		'files',
 		'chats',
 		'notes',
-		'automations',
-		'knowledge'
+		'knowledge',
+		'automations'
 	];
 	// A saved order wins; a tab it doesn't know yet takes its default place.
 	$: tabOrder = FOLDER_TABS.reduce(
