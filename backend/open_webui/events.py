@@ -39,6 +39,8 @@ LEGACY_EVENT_NAMES = {
 }
 LEGACY_WEBHOOK_CONFIG_KEY = 'webhook_url'
 DEFAULT_WEBHOOK_ID = 'default'
+# A burst of events (a model list refresh) would otherwise take a database connection per event at once.
+_event_lookup_semaphore: asyncio.Semaphore = asyncio.Semaphore(16)
 
 
 class EventDefinition(BaseModel):
@@ -1158,7 +1160,9 @@ async def dispatch_webhook_event(app: Any, event: Event) -> None:
     if subject_id:
         message = f'{message} ({subject_id})'
 
-    for webhook in await get_event_webhooks():
+    async with _event_lookup_semaphore:
+        webhooks = await get_event_webhooks()
+    for webhook in webhooks:
         if not webhook.get('url') or not await event_webhook_matches(webhook, event):
             continue
 
@@ -1261,7 +1265,8 @@ async def dispatch_event_functions(request: Request, event: Event, extra_functio
     event_payload = event.model_dump()
 
     try:
-        event_functions = await Functions.get_functions_by_type('event', active_only=True)
+        async with _event_lookup_semaphore:
+            event_functions = await Functions.get_functions_by_type('event', active_only=True)
         if extra_function_ids:
             extra_functions = await Functions.get_functions_by_ids(extra_function_ids)
             existing_ids = {function.id for function in event_functions}
@@ -1280,7 +1285,8 @@ async def dispatch_event_functions(request: Request, event: Event, extra_functio
                 continue
 
             if hasattr(function_module, 'valves') and hasattr(function_module, 'Valves'):
-                valves = await Functions.get_function_valves_by_id(function.id)
+                async with _event_lookup_semaphore:
+                    valves = await Functions.get_function_valves_by_id(function.id)
                 function_module.valves = function_module.Valves(**(valves if valves else {}))
 
             sig = inspect.signature(handler)
