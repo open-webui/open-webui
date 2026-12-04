@@ -190,6 +190,8 @@
 		id: string;
 		name: string;
 		icon?: string | null;
+		/** The team page's open tab, when it isn't the Overview. */
+		section?: string | null;
 	} | null = null;
 	/** Double-clicking the folder tab renames the folder inline. */
 	export let onRenameFolder: ((folderId: string, name: string) => Promise<void>) | null = null;
@@ -212,9 +214,9 @@
 	};
 	$: if (!mainTabFolder) isRenamingFolder = false;
 	$: mainTabTitle = mainTabFolder?.name ?? mainTabTeam?.name ?? title;
-	$: mainTabLabel = mainTabFolder?.section
-		? `${mainTabTitle} › ${mainTabFolder.section}`
-		: mainTabTitle;
+	// A folder's section or a team's tab past Overview follows the name, like a breadcrumb.
+	$: mainTabSection = mainTabFolder?.section ?? mainTabTeam?.section ?? null;
+	$: mainTabLabel = mainTabSection ? `${mainTabTitle} › ${mainTabSection}` : mainTabTitle;
 	/** What the open tabs belong to: the folder on screen, or the chat. */
 	$: panelChatId = mainTabFolder && $user ? folderSessionId(mainTabFolder.id, $user.id) : chatId;
 	export let getEmbeddedDraft: (
@@ -2799,12 +2801,12 @@
 								<span class="max-w-30 overflow-hidden text-ellipsis"
 									>{tab.id === mainChatTabId ? mainTabTitle : tabLabel(tab)}</span
 								>
-								{#if tab.id === mainChatTabId && mainTabFolder?.section}
+								{#if tab.id === mainChatTabId && mainTabSection}
 									<ChevronRight
 										className="size-3 shrink-0 text-base-400 rtl:rotate-180 dark:text-base-500"
 										strokeWidth="2"
 									/>
-									<span class="shrink-0">{mainTabFolder.section}</span>
+									<span class="shrink-0">{mainTabSection}</span>
 								{/if}
 							{/if}
 							{#if tab.kind === 'comments' && commentCount}<span class="text-base-400"

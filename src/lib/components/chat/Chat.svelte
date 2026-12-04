@@ -6948,7 +6948,9 @@
 						? {
 								id: mainTeamId,
 								name: mainTeam?.name ?? '',
-								icon: mainTeam?.meta?.icon
+								icon: mainTeam?.meta?.icon,
+								// Past Overview, the team page's tab follows its name, as a folder's section does.
+								section: $page.url.searchParams.get('tab') === 'members' ? $i18n.t('Members') : null
 							}
 						: null}
 					mainTabFolder={!$chatId && $selectedFolder
