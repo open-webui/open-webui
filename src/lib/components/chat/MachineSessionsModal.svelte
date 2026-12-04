@@ -11,6 +11,7 @@
 	import Spinner from '../common/Spinner.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Stop from '$lib/components/icons/Stop.svelte';
 	import { terminalIconName } from '$lib/utils/terminal';
@@ -39,6 +40,7 @@
 	let loading = true;
 	let stopping: Session | 'all' | null = null;
 	let showConfirm = false;
+	let listElement: HTMLElement;
 
 	const folderIdOf = (id: string) => id.slice('folder:'.length, id.lastIndexOf(':'));
 
@@ -108,6 +110,7 @@
 	onRequestClose={onClose}
 >
 	<section
+		bind:this={listElement}
 		aria-label={$i18n.t('Sessions on {{name}}', { name: label })}
 		class="text-xs text-base-600 dark:text-base-400"
 	>
@@ -138,6 +141,7 @@
 			<button
 				type="button"
 				aria-label={$i18n.t('Refresh')}
+				data-focus-fallback
 				disabled={loading}
 				on:click={refresh}
 				class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 disabled:opacity-50"
@@ -196,6 +200,7 @@
 								type="button"
 								aria-label={$i18n.t('Stop {{name}}', { name: nameOf(session) })}
 								title={$i18n.t('Stop')}
+								data-focus-row={`${session.kind}:${session.id}`}
 								class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-base-700 dark:hover:text-base-200"
 								on:click={() => {
 									stopping = session;
@@ -223,5 +228,11 @@
 			? $i18n.t('The shell and everything running in it stop.')
 			: $i18n.t('The command and everything it started stop.')}
 	confirmLabel={stopping === 'all' ? $i18n.t('Stop all') : $i18n.t('Stop')}
-	onConfirm={() => stopping && stop(stopping === 'all' ? sessions : [stopping])}
+	onConfirm={() => {
+		if (stopping === 'all') stop(sessions);
+		else if (stopping) {
+			const session = stopping;
+			withListFocus(listElement, `${session.kind}:${session.id}`, () => stop([session]));
+		}
+	}}
 />

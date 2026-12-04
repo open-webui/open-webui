@@ -1,7 +1,12 @@
 <script context="module" lang="ts">
 	import type ScheduleTrigger from '$lib/components/automations/ScheduleTrigger.svelte';
 
-	export type TriggerCard = { fields?: ScheduleTrigger; frequency?: string; showMenu?: boolean };
+	export type TriggerCard = {
+		fields?: ScheduleTrigger;
+		frequency?: string;
+		showMenu?: boolean;
+		trigger?: HTMLButtonElement;
+	};
 </script>
 
 <script lang="ts">
@@ -10,6 +15,7 @@
 	import { toast } from 'svelte-sonner';
 
 	import { copyToClipboard } from '$lib/utils';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -43,6 +49,7 @@
 		'flex h-7 items-center gap-2 rounded-lg px-2 transition-colors hover:bg-base-50 dark:hover:bg-base-850/50';
 
 	const webhookCard: TriggerCard = {};
+	let addTriggerButton: HTMLButtonElement;
 	$: triggerCards = [...scheduleRows, ...(webhookEnabled ? [webhookCard] : [])];
 	$: triggerKinds = [
 		{ key: 'SCHEDULE', label: $i18n.t('Schedule'), icon: ClockRotateRight },
@@ -60,24 +67,31 @@
 	const setTriggerKind = async (card: TriggerCard, kind: string) => {
 		card.showMenu = false;
 		if (kind === kindOf(card)) return;
+		let next = card;
 		if (kind === 'WEBHOOK') {
 			scheduleRows = scheduleRows.filter((other) => other !== card);
 			webhookEnabled = true;
+			next = webhookCard;
 		} else if (card === webhookCard) {
 			webhookEnabled = false;
-			scheduleRows = [...scheduleRows, { frequency: kind === 'SCHEDULE' ? 'DAILY' : kind }];
+			next = { frequency: kind === 'SCHEDULE' ? 'DAILY' : kind };
+			scheduleRows = [...scheduleRows, next];
 		} else {
 			card.frequency = kind === 'SCHEDULE' ? 'DAILY' : kind;
 			scheduleRows = scheduleRows;
 		}
 		await tick();
 		onChange();
+		focusIfLost(next.trigger);
 	};
 
-	const removeTrigger = (card: TriggerCard) => {
+	const removeTrigger = async (card: TriggerCard) => {
+		const index = triggerCards.indexOf(card);
 		if (card === webhookCard) webhookEnabled = false;
 		else scheduleRows = scheduleRows.filter((other) => other !== card);
 		onChange();
+		await tick();
+		focusIfLost((triggerCards[index] ?? triggerCards[index - 1])?.trigger ?? addTriggerButton);
 	};
 </script>
 
@@ -90,6 +104,7 @@
 		<div class="flex h-7 w-[5.375rem] shrink-0 items-center">
 			<Dropdown bind:show={card.showMenu} align="start" sideOffset={4}>
 				<button
+					bind:this={card.trigger}
 					type="button"
 					aria-label={$i18n.t('Trigger')}
 					class="flex min-w-0 items-center gap-1.5 text-xs text-base-500 transition-colors hover:text-base-800 dark:text-base-400 dark:hover:text-base-200"
@@ -177,6 +192,7 @@
 
 {#if canManage}
 	<button
+		bind:this={addTriggerButton}
 		type="button"
 		class="{rowClass} w-full text-xs text-base-400 hover:text-base-800 dark:text-base-500 dark:hover:text-base-200"
 		on:click={async () => {

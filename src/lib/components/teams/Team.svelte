@@ -52,6 +52,7 @@
 	import AddTeamMembersModal from './AddTeamMembersModal.svelte';
 	import TeamItemIcon from './TeamItemIcon.svelte';
 	import TeamPinPicker from './TeamPinPicker.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext<any>('i18n');
 	export let id: string;
@@ -93,6 +94,7 @@
 	let showAddMembers = false;
 	let showDeleteConfirm = false;
 	let showPinPicker = false;
+	let listElement: HTMLElement;
 
 	$: isOwner = team?.role === 'owner' || $user?.role === 'admin';
 	// An archived team is read-only: only unarchiving and deleting are offered.
@@ -362,6 +364,7 @@
 				type="button"
 				aria-label={createLabel}
 				title={createLabel}
+				data-focus-fallback
 				on:click={onCreate}
 			>
 				<Plus className="size-3.5" strokeWidth="2" />
@@ -405,6 +408,7 @@
 				class="flex size-6 items-center justify-center rounded-lg text-base-300 transition-colors duration-100 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400"
 				aria-label={$i18n.t('Pinned')}
 				title={$i18n.t('Pinned')}
+				data-focus-fallback
 				on:click={onAdd}
 			>
 				<Plus className="size-3.5" />
@@ -497,7 +501,7 @@
 
 		<!-- Full width, like the automation page and the Workspace lists. -->
 		<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hover">
-			<div class="w-full px-2.5 pt-1 pb-12 text-sm md:px-3.5">
+			<div bind:this={listElement} class="w-full px-2.5 pt-1 pb-12 text-sm md:px-3.5">
 				{#if tab === 'members'}
 					{@render toolbar(
 						$i18n.t('Search Members'),
@@ -575,9 +579,13 @@
 											class="flex size-5 shrink-0 items-center justify-center rounded-full text-base-400 opacity-0 transition group-hover:opacity-100 hover:text-base-700 focus:opacity-100 dark:text-base-500 dark:hover:text-base-200"
 											aria-label={$i18n.t('Remove {{name}}', { name: member.name })}
 											title={$i18n.t('Remove')}
+											data-focus-row={member.id}
 											on:click={() =>
-												changeMembers(() => removeTeamMembers(localStorage.token, id, [member.id]))}
-											><XMark className="size-3.5" /></button
+												withListFocus(listElement, member.id, () =>
+													changeMembers(() =>
+														removeTeamMembers(localStorage.token, id, [member.id])
+													)
+												)}><XMark className="size-3.5" /></button
 										>
 									{:else if canManageMembers}
 										<div class="w-5 shrink-0"></div>
@@ -687,14 +695,17 @@
 																		class="flex size-5 shrink-0 items-center justify-center rounded-full text-base-400 opacity-0 transition group-hover:opacity-100 hover:text-base-700 focus:opacity-100 dark:text-base-500 dark:hover:text-base-200"
 																		aria-label={$i18n.t('Remove {{name}}', { name: pin.name })}
 																		title={$i18n.t('Remove')}
+																		data-focus-row={`${pin.type}:${pin.id}`}
 																		on:click={() =>
-																			savePins(
-																				items!.pinned
-																					.filter(
-																						(other) =>
-																							!(other.type === pin.type && other.id === pin.id)
-																					)
-																					.map(({ type, id }) => ({ type, id }))
+																			withListFocus(listElement, `${pin.type}:${pin.id}`, () =>
+																				savePins(
+																					items!.pinned
+																						.filter(
+																							(other) =>
+																								!(other.type === pin.type && other.id === pin.id)
+																						)
+																						.map(({ type, id }) => ({ type, id }))
+																				)
 																			)}><XMark className="size-3.5" /></button
 																	>
 																{/if}
