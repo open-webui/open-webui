@@ -16,6 +16,7 @@ from open_webui.models.chats import ChatForm, ChatResponse, Chats
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.notes import (
+    NOTE_PREVIEW_LENGTH,
     NoteForm,
     NoteListResponse,
     NoteModel,
@@ -64,7 +65,7 @@ async def check_notes_access(user: UserModel, db: AsyncSession):
         )
 
 
-def truncate_note_data(data: Optional[dict], max_length: int = 1000, query: str = '') -> Optional[dict]:
+def truncate_note_data(data: Optional[dict], max_length: int = NOTE_PREVIEW_LENGTH, query: str = '') -> Optional[dict]:
     if not data:
         return data
     page = matching_page(data, query)
