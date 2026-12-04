@@ -9,10 +9,19 @@
 	import BuildVersion from '$lib/components/common/BuildVersion.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
+	import NightSky from './About/NightSky.svelte';
 
 	const i18n: any = getContext('i18n');
 
 	let ollamaVersion = '';
+
+	// Easter egg: five quick clicks on the logo let night fall.
+	let night = false;
+	const launch = () => {
+		night =
+			!!$config?.features?.enable_easter_eggs &&
+			!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	};
 
 	let updateAvailable = null;
 	let version = {
@@ -76,7 +85,7 @@
 	});
 </script>
 
-<div id="tab-about" class="flex flex-col h-full justify-between text-sm">
+<div id="tab-about" class="relative flex flex-col h-full justify-between text-sm">
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.about.title')} first>
 			<UserSettingRow>
@@ -218,11 +227,31 @@
 			<!-- LICENSE covers this Open WebUI logo.
 			Do not alter, remove, obscure, or replace it except as LICENSE permits:
 			https://docs.openwebui.com/license. -->
+			<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
 			<img
 				src="{WEBUI_BASE_URL}/static/splash.png"
 				alt="Open WebUI"
-				class="mt-8 -ml-1 size-10 opacity-10 dark:invert"
+				class="relative z-[2] mt-8 -ml-1 size-10 opacity-10 dark:invert {night ? 'glow' : ''}"
+				on:click={(e) => e.detail === 5 && launch()}
 			/>
 		</UserSettingSection>
 	</div>
+
+	{#if night}
+		<NightSky onDone={() => (night = false)} />
+	{/if}
 </div>
+
+<style>
+	/* The mark glows while night falls. */
+	.glow {
+		animation: glow 4s ease-in-out;
+	}
+
+	@keyframes glow {
+		25%,
+		75% {
+			opacity: 0.9;
+		}
+	}
+</style>
