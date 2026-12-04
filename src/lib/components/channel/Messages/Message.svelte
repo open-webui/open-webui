@@ -538,7 +538,7 @@
 				{/if}
 				<div class="flex-auto w-0 {$$slots.header ? '' : 'pl-3'}">
 					{#if showUserProfile && !$$slots.header}
-						<div class="flex min-w-0 items-baseline gap-1.5 leading-5">
+						<h3 class="flex min-w-0 items-baseline gap-1.5 leading-5">
 							<div
 								class=" min-w-0 truncate text-[0.8125rem] font-medium text-base-900 dark:text-base-100"
 							>
@@ -589,7 +589,13 @@
 								</div>
 							{/if}
 							<slot name="status" />
-						</div>
+						</h3>
+					{:else if !$$slots.header}
+						<h3 class="sr-only">
+							{message?.meta?.model_id
+								? (message?.meta?.model_name ?? message?.meta?.model_id)
+								: message?.user?.name}
+						</h3>
 					{/if}
 
 					{#if message?.data === true}
