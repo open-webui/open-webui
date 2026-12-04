@@ -1038,15 +1038,17 @@
 		codeInterpreterEnabled = input.codeInterpreterEnabled ?? false;
 	};
 
-	const restoreChatInput = async (storageChatInput: string | null) => {
+	const restoreChatInput = async (storageChatInput: string | null, preservePrompt = false) => {
 		if (!storageChatInput || $temporaryChat) {
 			return false;
 		}
 
 		try {
 			const input = JSON.parse(storageChatInput);
-			prompt = input.prompt ?? '';
-			messageInput?.setText(prompt);
+			if (!preservePrompt) {
+				prompt = input.prompt ?? '';
+				messageInput?.setText(prompt);
+			}
 			files = input.files ?? [];
 			applyChatInputControls(input);
 			// Ignore approval modes in older drafts. Restoring input must not overwrite chat
@@ -3298,10 +3300,14 @@
 		autoScroll = true;
 
 		const input = preserveInput ? { prompt, files, controls: getChatInputControls() } : null;
+		const preservePrompt = !!input?.prompt;
 		// resetInput() must stay last: the selected model's defaults override the draft's selection.
-		prompt = '';
+		if (!preservePrompt) prompt = '';
 		files = [];
-		const chatInputPrompt = (await restoreChatInput(sessionStorage.getItem(getChatInputKey())))
+		const chatInputPrompt = (await restoreChatInput(
+			sessionStorage.getItem(getChatInputKey()),
+			preservePrompt
+		))
 			? prompt
 			: null;
 		if (input) files = [...input.files, ...files];
@@ -3406,8 +3412,8 @@
 		loading = false;
 		await tick();
 		if (signal.aborted) return;
-		// The new-chat input stays mounted through set-up, so set its text either way.
-		messageInput?.setText(input?.prompt || chatInputPrompt || '');
+		// Setting typed text again drops its trailing space.
+		if (!prompt) messageInput?.setText(chatInputPrompt || '');
 		if (modelSearch) await openModelSelectorWithSearch(modelSearch);
 
 		// Consume call requests or the acknowledged Tether handoff.
