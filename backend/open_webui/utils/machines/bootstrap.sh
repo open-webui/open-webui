@@ -67,7 +67,8 @@ cat > "$ROOT/start.sh" <<'EOF'
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SOCK="$ROOT/run/api.sock"
 MATCH="open-terminal run --ipc $SOCK"
-ours() { ps -ww -eo pid=,args= 2>/dev/null | awk -v m="$MATCH" 'index($0, m) && $2 !~ /(^|\/)awk$/ {print $1}'; }
+# Not every system has a full ps.
+ours() { { ps -ww -eo pid=,args= || for dir in /proc/[0-9]*; do printf '%s %s\n' "${dir#/proc/}" "$(tr '\0\n' '  ' <"$dir/cmdline")"; done; } 2>/dev/null | awk -v m="$MATCH" 'index($0, m) && $2 !~ /(^|\/)awk$/ {print $1}'; }
 ready() { [ -S "$SOCK" ] && [ -n "$(ours)" ]; }
 PID=""
 wait_ready() { i=0; while [ $i -lt 300 ]; do ready && return 0; [ -z "$PID" ] || kill -0 "$PID" 2>/dev/null || return 1; sleep 0.1; i=$((i+1)); done; return 1; }
@@ -102,7 +103,7 @@ cat > "$ROOT/stop.sh" <<'EOF'
 # never touches another install or a process that merely reused a PID).
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 MATCH="open-terminal run --ipc $ROOT/run/api.sock"
-ours() { ps -ww -eo pid=,args= 2>/dev/null | awk -v m="$MATCH" 'index($0, m) && $2 !~ /(^|\/)awk$/ {print $1}'; }
+ours() { { ps -ww -eo pid=,args= || for dir in /proc/[0-9]*; do printf '%s %s\n' "${dir#/proc/}" "$(tr '\0\n' '  ' <"$dir/cmdline")"; done; } 2>/dev/null | awk -v m="$MATCH" 'index($0, m) && $2 !~ /(^|\/)awk$/ {print $1}'; }
 pids="$(ours)"
 [ -n "$pids" ] && kill $pids 2>/dev/null
 i=0; while [ -n "$(ours)" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
