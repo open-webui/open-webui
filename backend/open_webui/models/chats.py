@@ -3117,13 +3117,13 @@ class ChatTable:
         from open_webui.utils.access_control.files import has_access_to_file
 
         user = await Users.get_user_by_id(user_id, db=db)
+        file_owner_ids = await Files.get_owner_ids_by_file_ids(file_ids, db=db)
         accessible_file_ids = []
         for file_id in file_ids:
-            file = await Files.get_file_by_id(file_id, db=db)
-            if not file:
+            if file_id not in file_owner_ids:
                 continue
             if (
-                file.user_id == user_id
+                file_owner_ids[file_id] == user_id
                 or (user and user.role == 'admin')
                 or (user and await has_access_to_file(file_id, 'read', user, db=db))
             ):
