@@ -2895,7 +2895,6 @@ dependencies = [
     { name = "pyjwt", extra = ["crypto"] },
     { name = "pymysql" },
     { name = "pyotp" },
-    { name = "pypandoc" },
     { name = "pypdf" },
     { name = "python-docx" },
     { name = "python-mimeparse" },
@@ -2936,6 +2935,7 @@ all = [
     { name = "preshed" },
     { name = "psycopg2-binary" },
     { name = "pymilvus" },
+    { name = "pypandoc" },
     { name = "qdrant-client" },
     { name = "unstructured" },
     { name = "weaviate-client" },
@@ -2949,6 +2949,7 @@ postgres = [
 ]
 unstructured = [
     { name = "preshed" },
+    { name = "pypandoc" },
     { name = "unstructured" },
 ]
 
@@ -3041,7 +3042,8 @@ requires-dist = [
     { name = "pymilvus", marker = "extra == 'all'", specifier = "==2.6.14" },
     { name = "pymysql", specifier = "==1.2.0" },
     { name = "pyotp", specifier = "==2.9.0" },
-    { name = "pypandoc", specifier = "==1.17" },
+    { name = "pypandoc", marker = "extra == 'all'", specifier = "==1.17" },
+    { name = "pypandoc", marker = "extra == 'unstructured'", specifier = "==1.17" },
     { name = "pypdf", specifier = "==6.21.2" },
     { name = "python-docx", specifier = "==1.2.0" },
     { name = "python-mimeparse", specifier = "==2.0.0" },
