@@ -244,11 +244,6 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
             return
 
         parent_chat_id = meta.get('parent_chat_id') or ''
-        parent = await Chats.get_chat_by_id_and_user_id(parent_chat_id, timer.user_id)
-        if not parent:
-            await _set_timer_state(timer_id, 'error', timer_error='parent chat no longer exists')
-            return
-
         prompt_message_id = meta.get('timer_task_message_id')
         prompt_message = await Chats.get_message_by_id_and_message_id(timer_id, prompt_message_id)
         if not prompt_message:
