@@ -1173,10 +1173,10 @@ async def patch_group(
             if path == 'members':
                 # Add members
                 if isinstance(value, list):
-                    for member in value:
-                        if isinstance(member, dict) and 'value' in member:
-                            await Groups.add_users_to_group(group_id, [member['value']], db=db)
-                            added_member_ids.append(member['value'])
+                    member_ids = [member['value'] for member in value if isinstance(member, dict) and 'value' in member]
+                    if member_ids:
+                        await Groups.add_users_to_group(group_id, member_ids, db=db)
+                        added_member_ids.extend(member_ids)
         elif op == 'remove':
             if path and path.startswith('members[value eq'):
                 # Remove specific member
