@@ -5440,7 +5440,7 @@
 	"You do not have permission to upload files.": "شما اجازه آپلود فایل ندارید.",
 	"You do not have permission to upload web content.": "شما اجازه آپلود محتوای وب ندارید.",
 	"You do not have permission to use side chat.": "شما اجازه استفاده از گفتگوی جانبی را ندارید.",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "شما بیش از 50 کاربر دارید، که اغلب به این معناست که این محیط کار برای استفاده سازمانی به کار می\u200cرود. استفاده از Open WebUI به همین شکل که هست رایگان است، بدون هیچ محدودیت یا سقف پنهانی، و ما می\u200cخواهیم همین\u200cطور بماند.",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "شما هیچ مکالمه بایگانی شده\u200cای ندارید.",
 	"You have no shared conversations.": "شما هیچ مکالمه اشتراک\u200cگذاری شده\u200cای ندارید.",
 	"You have reached the end.": "به پایان رسیده\u200cاید.",

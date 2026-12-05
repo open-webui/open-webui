@@ -5478,7 +5478,7 @@
 	"You do not have permission to upload files.": "אין לך הרשאה להעלות קבצים.",
 	"You do not have permission to upload web content.": "אין לך הרשאה להעלות תוכן מהאינטרנט.",
 	"You do not have permission to use side chat.": "אין לך הרשאה להשתמש בצ'אט צדדי.",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "יש לך יותר מ-50 משתמשים, ולרוב זה אומר שסביבת העבודה הזו נמצאת בשימוש ארגוני. Open WebUI זמין לשימוש בחינם כפי שהוא, ללא הגבלות או מגבלות נסתרות, ואנחנו רוצים שזה יישאר כך.",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "אין לך שיחות בארכיון.",
 	"You have no shared conversations.": "אין לך שיחות משותפות.",
 	"You have reached the end.": "הגעת לסוף.",

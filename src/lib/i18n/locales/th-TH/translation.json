@@ -5402,7 +5402,7 @@
 	"You do not have permission to upload files.": "คุณไม่มีสิทธิ์อัปโหลดไฟล์",
 	"You do not have permission to upload web content.": "คุณไม่มีสิทธิ์อัปโหลดเนื้อหาเว็บ",
 	"You do not have permission to use side chat.": "คุณไม่มีสิทธิ์ใช้แชทด้านข้าง",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "คุณมีผู้ใช้มากกว่า 50 คน ซึ่งมักหมายความว่าพื้นที่ทำงานนี้กำลังรองรับการใช้งานระดับองค์กร Open WebUI ใช้งานได้ฟรีตามที่เป็นอยู่ โดยไม่มีข้อจำกัดหรือขีดจำกัดแอบแฝง และเราต้องการให้เป็นเช่นนั้นต่อไป",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "คุณไม่มีการสนทนาที่เก็บถาวร",
 	"You have no shared conversations.": "คุณไม่มีการสนทนาที่แชร์",
 	"You have reached the end.": "คุณมาถึงรายการสุดท้ายแล้ว",

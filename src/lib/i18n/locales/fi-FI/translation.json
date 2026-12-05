@@ -5440,7 +5440,7 @@
 	"You do not have permission to upload files.": "Sinulla ei ole lupaa ladata tiedostoja.",
 	"You do not have permission to upload web content.": "Sinulla ei ole lupaa ladata verkkosisältöä.",
 	"You do not have permission to use side chat.": "Sinulla ei ole käyttöoikeutta sivukeskusteluun.",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "Sinulla on yli 50 käyttäjää, mikä tarkoittaa usein, että tämä työtila tukee organisaatiokäyttöä. Open WebUI:ta voi käyttää sellaisenaan maksutta, ilman rajoituksia tai piilotettuja rajoja, ja haluamme pitää sen sellaisena.",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "Sinulla ei ole arkistoituja keskusteluja.",
 	"You have no shared conversations.": "Sinulla ei ole jaettuja keskusteluja.",
 	"You have reached the end.": "Olet päässyt loppuun.",

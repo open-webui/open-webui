@@ -5478,7 +5478,7 @@
 	"You do not have permission to upload files.": "Vous n'avez pas l'autorisation de téléverser des fichiers",
 	"You do not have permission to upload web content.": "Vous n'avez pas l'autorisation de téléverser du contenu Web.",
 	"You do not have permission to use side chat.": "Vous n'avez pas l'autorisation d'utiliser une conversation secondaire.",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "Vous avez plus de 50 utilisateurs, ce qui signifie souvent que cet espace de travail sert à un usage organisationnel. Open WebUI peut être utilisé gratuitement tel quel, sans restriction ni limite cachée, et nous tenons à ce que cela reste ainsi.",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "Vous n'avez aucune conversation archivée.",
 	"You have no shared conversations.": "Vous n'avez aucune conversation partagée.",
 	"You have reached the end.": "Vous avez atteint la fin.",

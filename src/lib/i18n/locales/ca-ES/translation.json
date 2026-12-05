@@ -5478,7 +5478,7 @@
 	"You do not have permission to upload files.": "No tens permisos per pujar arxius.",
 	"You do not have permission to upload web content.": "No tens permisos per pujar contingut web",
 	"You do not have permission to use side chat.": "No tens permís per utilitzar el xat lateral.",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "Tens més de 50 usuaris, cosa que sovint significa que aquest espai de treball admet l'ús organitzatiu. L'Open WebUI és gratuït per utilitzar tal com és, sense restriccions ni límits ocults, i volem que continuï sent així.",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "No tens converses arxivades.",
 	"You have no shared conversations.": "No has compartit cap conversa.",
 	"You have reached the end.": "Has arribat al final.",

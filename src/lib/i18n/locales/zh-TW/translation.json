@@ -5402,7 +5402,7 @@
 	"You do not have permission to upload files.": "您沒有權限上傳檔案。",
 	"You do not have permission to upload web content.": "您沒有上傳網頁內容的權限。",
 	"You do not have permission to use side chat.": "您沒有使用側邊對話的權限。",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "您的使用者數量已超過 50 位，這通常代表此工作區正用於組織用途。Open WebUI 完全免費使用，沒有任何限制或隱藏門檻，我們也希望一直保持如此。",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "您沒有已封存的對話。",
 	"You have no shared conversations.": "您沒有已分享的對話。",
 	"You have reached the end.": "已經到底了。",

@@ -5440,7 +5440,7 @@
 	"You do not have permission to upload files.": "ফাইল আপলোড করার অনুমতি আপনার নেই।",
 	"You do not have permission to upload web content.": "ওয়েবের বিষয়বস্তু আপলোড করার অনুমতি আপনার নেই।",
 	"You do not have permission to use side chat.": "আপনার সাইড চ্যাট ব্যবহারের অনুমতি নেই।",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "আপনার 50 জনের বেশি ব্যবহারকারী রয়েছে, যা প্রায়ই বোঝায় এই ওয়ার্কস্পেস কোনো প্রতিষ্ঠানের কাজে ব্যবহৃত হচ্ছে। Open WebUI যেমন আছে তেমনই বিনামূল্যে ব্যবহার করা যায়, কোনো বিধিনিষেধ বা গোপন সীমা নেই, এবং আমরা এভাবেই রাখতে চাই।",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "আপনার কোনও আর্কাইভ করা কথোপকথন নেই।",
 	"You have no shared conversations.": "আপনার কোনো শেয়ার করা কথোপকথন নেই।",
 	"You have reached the end.": "আপনি শেষে পৌঁছেছেন।",

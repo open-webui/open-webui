@@ -5440,7 +5440,7 @@
 	"You do not have permission to upload files.": "Sizda fayllarni yuklash uchun ruxsat yo'q.",
 	"You do not have permission to upload web content.": "Sizda veb-kontentni yuklash uchun ruxsat yo'q.",
 	"You do not have permission to use side chat.": "Sizda yon chatdan foydalanish uchun ruxsat yo'q.",
-	"You have more than 50 users, which often means this workspace is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "Sizda 50 tadan ortiq foydalanuvchi bor, bu ko'pincha ushbu Open WebUI ekzemplyaridan tashkilot miqyosida foydalanilayotganini anglatadi. Open WebUI-dan mavjud holatida hech qanday cheklovlarsiz va yashirin limitlarsiz bepul foydalanish mumkin va biz buni shunday saqlamoqchimiz.",
+	"You have more than 50 users, which often means Open WebUI is supporting organizational use. Open WebUI is free to use as-is, with no restrictions or hidden limits, and we want to keep it that way.": "",
 	"You have no archived conversations.": "Sizda arxivlangan suhbatlar yoʻq.",
 	"You have no shared conversations.": "Sizda ulashilgan suhbatlar yo'q.",
 	"You have reached the end.": "Oxiriga yetdingiz.",
