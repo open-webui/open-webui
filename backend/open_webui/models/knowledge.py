@@ -1147,7 +1147,6 @@ class KnowledgeTable:
                     # Delete files in this directory and all subdirectories
                     await self._delete_files_in_subtree(directory_id, db=db)
 
-                # CASCADE on parent_id will handle deleting subdirectories
                 await db.execute(delete(KnowledgeDirectory).filter_by(id=directory_id))
                 await db.commit()
                 return True
@@ -1161,7 +1160,7 @@ class KnowledgeTable:
         target_directory_id: Optional[str],
         db: AsyncSession,
     ) -> None:
-        """Recursively move all files from a directory subtree to the target."""
+        """Recursively move all files from a directory subtree to the target and delete its subdirectories."""
         result = await db.execute(select(KnowledgeDirectory.id).filter_by(parent_id=directory_id))
         child_ids = [row[0] for row in result.all()]
 
@@ -1170,18 +1169,20 @@ class KnowledgeTable:
                 update(KnowledgeFile).filter_by(directory_id=child_id).values(directory_id=target_directory_id)
             )
             await self._move_files_from_subtree(child_id, target_directory_id, db=db)
+            await db.execute(delete(KnowledgeDirectory).filter_by(id=child_id))
 
     async def _delete_files_in_subtree(
         self,
         directory_id: str,
         db: AsyncSession,
     ) -> None:
-        """Recursively delete all files from a directory subtree."""
+        """Recursively delete all files and subdirectories of a directory subtree."""
         await db.execute(delete(KnowledgeFile).filter_by(directory_id=directory_id))
         result = await db.execute(select(KnowledgeDirectory.id).filter_by(parent_id=directory_id))
         child_ids = [row[0] for row in result.all()]
         for child_id in child_ids:
             await self._delete_files_in_subtree(child_id, db=db)
+            await db.execute(delete(KnowledgeDirectory).filter_by(id=child_id))
 
     async def get_files_by_id_and_directory_id(
         self,
