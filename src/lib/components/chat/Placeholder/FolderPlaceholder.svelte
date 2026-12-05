@@ -1220,30 +1220,41 @@
 			if (id == null || id === folder?.id) return Promise.all([load(), loadNotes()]);
 		});
 		const connection = $socket;
+		const patchChat = (id: string | undefined, changes: Partial<WorkspaceChat>) => {
+			const patch = (chat: WorkspaceChat) => (chat.id === id ? { ...chat, ...changes } : chat);
+			groups = Object.fromEntries(
+				Object.entries(groups).flatMap(([key, page]) =>
+					page ? [[key, { ...page, chats: page.chats.map(patch) }]] : []
+				)
+			) as typeof groups;
+			// Server-side activity groups and filters need a refetch; swimlanes re-sort on their own.
+			if (activity || activeBy() === 'activity') {
+				markFolderChatsDirty(folder?.id);
+				void load();
+			}
+		};
 		const events = (event: {
 			chat_id?: string;
-			data?: { type?: string; data?: { active?: boolean; pending_approval?: boolean } };
+			data?: {
+				type?: string;
+				data?: { active?: boolean; pending_approval?: boolean; last_read_at?: number };
+			};
 		}) => {
 			if (event.data?.type === 'chat:active') {
-				const patch = (chat: WorkspaceChat) =>
-					chat.id === event.chat_id
-						? {
-								...chat,
-								active: event.data?.data?.active ?? false,
-								pending_approval: event.data?.data?.pending_approval ?? false
-							}
-						: chat;
-				groups = Object.fromEntries(
-					Object.entries(groups).flatMap(([key, page]) =>
-						page ? [[key, { ...page, chats: page.chats.map(patch) }]] : []
-					)
-				) as typeof groups;
-				// Server-side activity groups and filters need a refetch; swimlanes re-sort on their own.
-				if (activity || activeBy() === 'activity') {
-					markFolderChatsDirty(folder?.id);
-					void load();
-				}
-			} else if (event.data?.type === 'chat:list') void changed();
+				patchChat(event.chat_id, {
+					active: event.data?.data?.active ?? false,
+					pending_approval: event.data?.data?.pending_approval ?? false
+				});
+			} else if (event.data?.type === 'chat:list') {
+				// A read only clears an unread mark, unless a load in flight may predate it.
+				const lastReadAt = event.data.data?.last_read_at;
+				const unread = Object.values(groups).some((page) =>
+					page?.chats.some((chat) => chat.id === event.chat_id && isChatUnread(chat))
+				);
+				if (typeof lastReadAt !== 'number' || loading || loadingGroup) void changed();
+				else if (unread || activity || activeBy() === 'activity')
+					patchChat(event.chat_id, { last_read_at: lastReadAt });
+			}
 		};
 		const reconnect = () => {
 			void changed();
