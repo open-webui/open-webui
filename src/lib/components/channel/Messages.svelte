@@ -156,7 +156,7 @@
 		{/if}
 
 		<div role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false">
-			<ul>
+			<div role="list">
 				{#each messageList as message, messageIdx (id ? `${id}-${message.client_id ?? message.id}` : (message.client_id ?? message.id))}
 					{@const dateSeparator =
 						messageIdx === 0
@@ -165,7 +165,7 @@
 									message.created_at / 1000000,
 									messageList[messageIdx - 1].created_at / 1000000
 								)}
-					<li>
+					<div role="listitem">
 						{#if dateSeparator}
 							<DateSeparator timestamp={message.created_at / 1000000} />
 						{/if}
@@ -350,9 +350,9 @@
 								</div>
 							</div>
 						{/each}
-					</li>
+					</div>
 				{/each}
-			</ul>
+			</div>
 		</div>
 
 		<div class="pb-4"></div>
