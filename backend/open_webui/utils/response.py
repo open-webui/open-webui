@@ -576,7 +576,8 @@ def handle_responses_streaming_event(
             item = new_output[output_index].copy()
             new_output[output_index] = item
 
-            if 'content' not in item:
+            # vLLM opens reasoning items with content null
+            if item.get('content') is None:
                 item['content'] = []
             else:
                 # Copy content list
