@@ -633,7 +633,8 @@
 		'[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pl-4 [&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pr-3 md:[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pl-5'
 	].join(' ');
 	// Caps a page's scrolling content at the chat's width (58rem), keeping at least the usual side
-	// padding. The vertical padding also sits inside the scroll area, so it scrolls with the content.
+	// padding. The vertical padding also sits inside the scroll area, so it scrolls with the content,
+	// and shrinks to nothing as the extra side room does, so a narrow page sits under the breadcrumb.
 	// Data-heavy pages use the full width and sit right under the breadcrumb.
 	const fullWidthTabs = [
 		'archived_chats',
@@ -650,7 +651,7 @@
 		'md:[&>*>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>*>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
 		'[&>.overflow-y-auto]:pl-[max(1rem,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto]:pr-[max(1rem,calc((100%_-_58rem)/2))]!',
 		'md:[&>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
-		'md:[&>*>.overflow-y-auto]:py-6 md:[&>.overflow-y-auto]:py-6'
+		'md:[&>*>.overflow-y-auto]:py-[clamp(0px,calc((100%_-_58rem)/2),1.5rem)] md:[&>.overflow-y-auto]:py-[clamp(0px,calc((100%_-_58rem)/2),1.5rem)]'
 	].join(' ');
 
 	const tabButtonClass = (active: boolean) =>
