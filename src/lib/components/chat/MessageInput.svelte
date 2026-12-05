@@ -2636,7 +2636,7 @@
 										onClose={async () => {
 											await tick();
 
-											if (!$mobile) {
+											if (!$mobile && document.activeElement === document.body) {
 												const chatInput = document.getElementById(inputId);
 												chatInput?.focus();
 											}
