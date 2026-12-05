@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '$lib/components/common/DateField.svelte';
 	import type i18nType from '$lib/i18n';
 	import { getContext } from 'svelte';
 	import dayjs from 'dayjs';
@@ -190,13 +191,12 @@
 				on:input={onChange}
 			/>
 		{:else if frequency === 'ONCE'}
-			<input
-				aria-label={$i18n.t('Date')}
-				type="date"
+			<DateField
 				bind:value={onceDate}
 				min={dayjs().format('YYYY-MM-DD')}
-				class="{fieldClass} -ml-1"
-				on:input={onChange}
+				ariaLabel={$i18n.t('Date')}
+				className="{fieldClass} -ml-1"
+				onChange={() => onChange()}
 			/>
 			<span class={wordClass}>{$i18n.t('at')}</span>
 			<input
@@ -208,15 +208,12 @@
 			/>
 		{:else}
 			<span class={wordClass}>{$i18n.t('Starting')}</span>
-			<input
-				aria-label={$i18n.t('Start date')}
-				type="date"
+			<DateField
 				value={startDate}
-				required
-				class={fieldClass}
-				on:input={(e) => {
-					if (!e.currentTarget.value) return;
-					startDate = e.currentTarget.value;
+				ariaLabel={$i18n.t('Start date')}
+				className={fieldClass}
+				onChange={(value) => {
+					startDate = value;
 					startFromFallback = false;
 					onChange();
 				}}

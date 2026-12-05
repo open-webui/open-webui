@@ -178,17 +178,21 @@
 			{/if}
 			<TaskDueDate date={dueDate} labeled onChange={(next) => (dueDate = next)} />
 			{#if target}
-				<!-- No id yet: the picker keeps the chosen tags here until the task is created. -->
-				<FolderTags
-					resourceType="tasks"
-					chat={{ id: '', title: title || $i18n.t('New task'), tags }}
-					folderId={target.id}
-					editable
-					max={4}
-					onChange={(next) => {
-						tags = next;
-					}}
-				/>
+				<!-- No id yet: the picker keeps the chosen tags here until the task is created.
+					Not a row, so its "+ Tag" chip shows without hovering. -->
+				<div class="flex" data-tags-shown>
+					<FolderTags
+						resourceType="tasks"
+						chat={{ id: '', title: title || $i18n.t('New task'), tags }}
+						folderId={target.id}
+						editable
+						labeled
+						max={4}
+						onChange={(next) => {
+							tags = next;
+						}}
+					/>
+				</div>
 			{/if}
 		</div>
 

@@ -102,7 +102,7 @@
 			<h3 class="sticky top-0 z-[1] mt-1.5 first:mt-0">
 				<button
 					type="button"
-					class="group/header flex h-8 w-full items-center gap-2 rounded-xl pr-3 pl-2 text-left backdrop-blur-md"
+					class="group-header group/header flex h-8 w-full items-center gap-2 rounded-xl pr-3 pl-2 text-left backdrop-blur-md"
 					aria-expanded={!collapsed[group.id]}
 					aria-label={collapsed[group.id]
 						? $i18n.t('Expand {{name}}', { name: group.label })
@@ -247,3 +247,13 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	/* A translucent tint, so the frosted header picks up the page background, as in chat lists. */
+	.group-header {
+		background: color-mix(in oklab, var(--color-base-50) 80%, transparent);
+	}
+	:global(.dark) .group-header {
+		background: color-mix(in oklab, var(--color-base-850) 60%, transparent);
+	}
+</style>
