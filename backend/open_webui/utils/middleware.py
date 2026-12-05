@@ -5168,9 +5168,30 @@ async def streaming_chat_response_handler(response, ctx):
                         )
                         stream_size = 0
 
+                    async def read_lines_with_idle_flush():
+                        lines = aiter(response.body_iterator)
+                        while True:
+                            try:
+                                if not last_delta_data:
+                                    line = await anext(lines)
+                                else:
+                                    line_task = asyncio.create_task(anext(lines))
+                                    try:
+                                        # a held batch must not wait for a provider that went quiet
+                                        finished, _ = await asyncio.wait({line_task}, timeout=0.5)
+                                        if not finished:
+                                            await flush_pending_delta_data()
+                                        line = await line_task
+                                    finally:
+                                        line_task.cancel()
+                                        await asyncio.gather(line_task, return_exceptions=True)
+                            except StopAsyncIteration:
+                                return
+                            yield line
+
                     filter_extra_params = {'__body__': current_form_data, **extra_params} if filter_functions else None
 
-                    async for line in response.body_iterator:
+                    async for line in read_lines_with_idle_flush():
                         line = line.decode('utf-8', 'replace') if isinstance(line, bytes) else line
                         data = line
 
