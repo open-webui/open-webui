@@ -27,7 +27,7 @@
 
 <div class="space-y-1.5">
 	<div class="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-		<div class="text-xs text-base-600 dark:text-base-400">
+		<div class="text-xs text-base-800 dark:text-base-200">
 			{$i18n.t('settings.admin.general.translations.uiTranslations.label')}
 		</div>
 		<div class="ms-auto flex shrink-0 items-center gap-1">
@@ -41,12 +41,15 @@
 					type="button"
 					aria-label={$i18n.t('settings.admin.general.translations.addTranslation.label')}
 					on:click={add}
-					class="flex size-6 items-center justify-center text-base-400 dark:text-base-600"
+					class="flex size-6 items-center justify-end text-base-400 dark:text-base-600"
 				>
 					<Plus className="size-3.5" />
 				</button>
 			</Tooltip>
 		</div>
+	</div>
+	<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
+		{$i18n.t('settings.admin.general.translations.uiTranslations.description')}
 	</div>
 	<div bind:this={list} class="flex flex-col gap-1.5">
 		{#each entries as entry (entry)}

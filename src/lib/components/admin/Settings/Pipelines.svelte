@@ -22,6 +22,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n: Writable<i18nType> = getContext('i18n');
@@ -43,6 +44,9 @@
 	let selectedPipelineIdx = 0;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, valves).length > 0;
 	$: settingLabels = Object.fromEntries(
 		Object.entries(valves_spec?.properties ?? {}).map(([property, spec]: [string, any]) => [
 			property,
@@ -239,10 +243,6 @@
 		updateHandler();
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.pipelines.title')}
-	</h2>
-
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		{#if PIPELINES_LIST !== null}
 			{#if PIPELINES_LIST.length > 0}
@@ -423,7 +423,7 @@
 													{:else if (valves_spec.properties[property]?.type ?? null) === 'boolean'}
 														<AdminSettingRow
 															label={valves[property] ? $i18n.t('Enabled') : $i18n.t('Disabled')}
-															labelClassName="text-base-400 dark:text-base-600"
+															labelClassName="text-base-500 dark:text-base-400"
 															let:labelId
 														>
 															<Switch bind:state={valves[property]} ariaLabelledbyId={labelId} />
@@ -474,14 +474,14 @@
 		{:else}
 			<div class="flex justify-center h-full">
 				<div class="my-auto">
-					<Spinner className="size-6" />
+					<Spinner className="size-5" />
 				</div>
 			</div>
 		{/if}
 	</div>
 
 	{#if PIPELINES_LIST !== null && PIPELINES_LIST.length > 0}
-		<div class="flex justify-end pt-6 text-sm font-normal">
+		<div class="flex justify-end pt-3 text-sm font-normal">
 			<AdminSettingSaveButton settings={valves} {savedConfig} labels={settingLabels} />
 		</div>
 	{/if}

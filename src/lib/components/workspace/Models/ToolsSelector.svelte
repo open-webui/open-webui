@@ -17,7 +17,7 @@
 
 <!-- Previous labels retained for i18n extraction:
 {$i18n.t('Select Tool')}
-{$i18n.t('To select toolkits here, add them to the "Tools" workspace or enable a tool server first.')}
+{$i18n.t('To select toolkits here, add them to the "Tools" workspace or add a connector first.')}
 -->
 <TypeaheadSelector
 	id="model-toolsselector"
@@ -30,7 +30,7 @@
 	{disabled}
 	placeholder={$i18n.t('Search tools')}
 	emptyLabel={$i18n.t('No tools found')}
-	emptyHint={$i18n.t('Add tools in the Tools workspace or connect a tool server.')}
+	emptyHint={$i18n.t('Add tools in the Tools workspace or add a connector.')}
 	workspaceHref={$user?.role === 'admin' || $user?.permissions?.workspace?.tools
 		? '/workspace/tools'
 		: ''}

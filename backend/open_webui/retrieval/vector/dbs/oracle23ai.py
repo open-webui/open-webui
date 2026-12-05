@@ -33,7 +33,6 @@ import json
 import logging
 import os
 import re
-import threading
 import time
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Union
@@ -184,65 +183,6 @@ class Oracle23aiClient(VectorDBBase):
                     time.sleep(wait_time)
                 else:
                     raise
-
-    def start_health_monitor(self, interval_seconds: int = 60):
-        """
-        Start a background thread to periodically check the health of the connection pool.
-
-        Args:
-            interval_seconds (int): Number of seconds between health checks
-        """
-
-        def _monitor():
-            while True:
-                try:
-                    log.info('[HealthCheck] Running periodic DB health check...')
-                    self.ensure_connection()
-                    log.info('[HealthCheck] Connection is healthy.')
-                except Exception as e:
-                    log.exception(f'[HealthCheck] Connection health check failed: {e}')
-                time.sleep(interval_seconds)
-
-        thread = threading.Thread(target=_monitor, daemon=True)
-        thread.start()
-        log.info('Started DB health monitor every %s seconds.', interval_seconds)
-
-    def _reconnect_pool(self):
-        """
-        Attempt to reinitialize the connection pool if it's been closed or broken.
-        """
-        try:
-            log.info('Attempting to reinitialize the Oracle connection pool...')
-
-            # Close existing pool if it exists
-            if self.pool:
-                try:
-                    self.pool.close()
-                except Exception as close_error:
-                    log.warning(f'Error closing existing pool: {close_error}')
-
-            # Re-create the appropriate connection pool based on DB type
-            if ORACLE_DB_USE_WALLET:
-                self._create_adb_pool()
-            else:  # DBCS
-                self._create_dbcs_pool()
-
-            log.info('Connection pool reinitialized.')
-        except Exception as e:
-            log.exception(f'Failed to reinitialize the connection pool: {e}')
-            raise
-
-    def ensure_connection(self):
-        """
-        Ensure the database connection is alive, reconnecting pool if needed.
-        """
-        try:
-            with self.get_connection() as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute('SELECT 1 FROM dual')
-        except Exception as e:
-            log.exception(f'Connection check failed: {e}, attempting to reconnect pool...')
-            self._reconnect_pool()
 
     def _output_type_handler(self, cursor, metadata):
         """
@@ -433,7 +373,7 @@ class Oracle23aiClient(VectorDBBase):
             ... ]
             >>> client.insert("my_collection", items)
         """
-        log.info("Inserting %s items into collection '%s'.", len(items), collection_name)
+        log.debug("Inserting %s items into collection '%s'.", len(items), collection_name)
 
         with self.get_connection() as connection:
             try:
@@ -458,7 +398,7 @@ class Oracle23aiClient(VectorDBBase):
                         )
 
                 connection.commit()
-                log.info("Successfully inserted %s items into collection '%s'.", len(items), collection_name)
+                log.debug("Successfully inserted %s items into collection '%s'.", len(items), collection_name)
 
             except Exception as e:
                 connection.rollback()
@@ -487,7 +427,7 @@ class Oracle23aiClient(VectorDBBase):
             ... ]
             >>> client.upsert("my_collection", items)
         """
-        log.info("Upserting %s items into collection '%s'.", len(items), collection_name)
+        log.debug("Upserting %s items into collection '%s'.", len(items), collection_name)
 
         with self.get_connection() as connection:
             try:
@@ -526,7 +466,7 @@ class Oracle23aiClient(VectorDBBase):
                         )
 
                 connection.commit()
-                log.info("Successfully upserted %s items into collection '%s'.", len(items), collection_name)
+                log.debug("Successfully upserted %s items into collection '%s'.", len(items), collection_name)
 
             except Exception as e:
                 connection.rollback()
@@ -562,7 +502,7 @@ class Oracle23aiClient(VectorDBBase):
             ...     for i, (id, dist) in enumerate(zip(results.ids[0], results.distances[0])):
             ...         log.info(f"Match {i+1}: id={id}, distance={dist}")
         """
-        log.info("Searching items from collection '%s' with limit %s.", collection_name, limit)
+        log.debug("Searching items from collection '%s' with limit %s.", collection_name, limit)
 
         try:
             if not vectors:
@@ -610,7 +550,7 @@ class Oracle23aiClient(VectorDBBase):
                             metadatas[qid].append(self._json_to_metadata(metadata_str))
                             distances[qid].append(float(row[3]))
 
-            log.info('Search completed. Found %s total results.', sum(len(ids[i]) for i in range(num_queries)))
+            log.debug('Search completed. Found %s total results.', sum(len(ids[i]) for i in range(num_queries)))
 
             return SearchResult(ids=ids, distances=distances, documents=documents, metadatas=metadatas)
 
@@ -639,7 +579,7 @@ class Oracle23aiClient(VectorDBBase):
             >>> if results:
             ...     print(f"Found {len(results.ids[0])} matching documents")
         """
-        log.info("Querying items from collection '%s' with filters.", collection_name)
+        log.debug("Querying items from collection '%s' with filters.", collection_name)
 
         try:
             limit = limit or 100
@@ -666,7 +606,7 @@ class Oracle23aiClient(VectorDBBase):
                     results = cursor.fetchall()
 
             if not results:
-                log.info('No results found for query.')
+                log.debug('No results found for query.')
                 return None
 
             ids = [[row[0] for row in results]]
@@ -679,7 +619,7 @@ class Oracle23aiClient(VectorDBBase):
                 ]
             ]
 
-            log.info('Query completed. Found %s results.', len(results))
+            log.debug('Query completed. Found %s results.', len(results))
 
             return GetResult(ids=ids, documents=documents, metadatas=metadatas)
 
@@ -725,7 +665,7 @@ class Oracle23aiClient(VectorDBBase):
                     results = cursor.fetchall()
 
             if not results:
-                log.info('No results found.')
+                log.debug('No results found.')
                 return None
 
             ids = [[row[0] for row in results]]
@@ -770,7 +710,7 @@ class Oracle23aiClient(VectorDBBase):
             >>> # Or delete by metadata filter
             >>> client.delete("my_collection", filter={"source": "deprecated_source"})
         """
-        log.info("Deleting items from collection '%s'.", collection_name)
+        log.debug("Deleting items from collection '%s'.", collection_name)
 
         try:
             query = 'DELETE FROM document_chunk WHERE collection_name = :collection_name'
@@ -898,7 +838,7 @@ class Oracle23aiClient(VectorDBBase):
             >>> client = Oracle23aiClient()
             >>> client.delete_collection("obsolete_collection")
         """
-        log.info("Deleting collection '%s'.", collection_name)
+        log.debug("Deleting collection '%s'.", collection_name)
 
         try:
             with self.get_connection() as connection:

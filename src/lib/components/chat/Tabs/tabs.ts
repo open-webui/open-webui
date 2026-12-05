@@ -1,11 +1,13 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { MachineContext } from '$lib/types';
 import type { MachineTarget } from '$lib/apis/machines';
+import type { FolderSection } from '$lib/utils/folders';
 
 export type TabKind =
 	| 'chat'
 	| 'page'
 	| 'files'
+	| 'git'
 	| 'file'
 	| 'terminal'
 	| 'browser'
@@ -20,7 +22,10 @@ export type Tab = {
 	kind: TabKind;
 	label: string;
 	href?: string;
+	/** Sent when the chat opens; only set by in-app actions. */
 	initialPrompt?: string;
+	/** Put in the input without sending, e.g. from a link's ?q=. */
+	initialDraft?: string;
 	chatId?: string;
 	chatNumber?: number;
 	/** Set only when a new conversation explicitly inherits another chat's context. */
@@ -65,6 +70,8 @@ export type ChatViewState = {
 	schemaVersion: 1;
 	selectedMachineId: string | null;
 	panels: TabsState;
+	/** A folder's own page as it was left. */
+	folderPage?: { section: FolderSection; directory?: string | null };
 };
 export type GroupRect = { left: number; top: number; width: number; height: number };
 export type SplitDivider = GroupRect & {
@@ -344,7 +351,7 @@ export const fileTabId = (machineId: string, path: string) =>
 export function pageTabKey(url: URL): string | null {
 	if (url.pathname.startsWith('/workspace/functions')) return null;
 	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$)|home(?:\/|$))/.test(
+		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$)|home(?:\/|$))/.test(
 			url.pathname
 		)
 	)

@@ -82,7 +82,7 @@ async def steer_queued_messages(request, user, output, ended):
             user,
             reply_id,
             queued,
-            {'task_id': metadata.get('task_id'), 'response_started_at': time.time()},
+            {'run_id': metadata.get('run_id'), 'response_started_at': time.time()},
         )
         if turn is None:
             continue

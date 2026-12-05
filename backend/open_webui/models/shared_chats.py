@@ -188,6 +188,8 @@ class SharedChatsTable:
             else:
                 stmt = stmt.order_by(SharedChat.updated_at.desc())
 
+            stmt = stmt.order_by(SharedChat.id)
+
             if skip:
                 stmt = stmt.offset(skip)
             if limit:

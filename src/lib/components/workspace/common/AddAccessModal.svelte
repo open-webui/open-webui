@@ -9,20 +9,23 @@
 	export let show = false;
 	export let shareUsers = true;
 	export let allowGroups = true;
+	export let allowTeams = false;
 	export let accessGrants: { principal_type: string; principal_id: string }[] = [];
-	export let onAdd = (payload: { userIds: string[]; groupIds: string[] }) => {};
+	export let onAdd = (payload: { userIds: string[]; groupIds: string[]; teamIds: string[] }) => {};
 
 	let userIds: string[] = [];
 	let groupIds: string[] = [];
+	let teamIds: string[] = [];
 	let loading = false;
 
 	const submitHandler = () => {
 		loading = true;
-		onAdd({ userIds, groupIds });
+		onAdd({ userIds, groupIds, teamIds });
 		show = false;
 
 		userIds = [];
 		groupIds = [];
+		teamIds = [];
 		loading = false;
 	};
 </script>
@@ -58,7 +61,9 @@
 						<MemberSelector
 							bind:userIds
 							bind:groupIds
+							bind:teamIds
 							includeGroups={allowGroups}
+							includeTeams={allowTeams}
 							includeUsers={shareUsers}
 							includeSessionUser={false}
 							{accessGrants}

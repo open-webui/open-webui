@@ -3,7 +3,7 @@
 	const { goto } = getPageContext();
 
 	import { createNewTool, getTools } from '$lib/apis/tools';
-	import ToolkitEditor from '$lib/components/workspace/Tools/ToolkitEditor.svelte';
+	import ToolEditor from '$lib/components/workspace/Tools/ToolEditor.svelte';
 	import { COMMUNITY_ORIGINS, WEBUI_VERSION } from '$lib/constants';
 	import { tools } from '$lib/stores';
 	import { compareVersion, extractFrontmatter } from '$lib/utils';
@@ -88,7 +88,7 @@
 {#if mounted}
 	{#key tool?.content}
 		<div class="h-full min-w-0 overflow-x-hidden">
-			<ToolkitEditor
+			<ToolEditor
 				id={tool?.id ?? ''}
 				name={tool?.name ?? ''}
 				meta={tool?.meta ?? { description: '' }}

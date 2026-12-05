@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FolderTaskCount from '$lib/components/tasks/FolderTaskCount.svelte';
 	import { getContext } from 'svelte';
 	const i18n = getContext('i18n');
 
@@ -7,7 +8,7 @@
 
 	import { toast } from 'svelte-sonner';
 
-	import { selectedFolder, user } from '$lib/stores';
+	import { folders, selectedFolder, user } from '$lib/stores';
 	import {
 		loadFolderDetails,
 		updateFolderDetails,
@@ -23,6 +24,7 @@
 	} from '$lib/apis/folders';
 	import { getChatsByFolderId } from '$lib/apis/chats';
 	import { refreshSidebar } from '$lib/stores/chatList';
+	import { hasDirectory } from '$lib/utils/folders';
 
 	import FolderModal from '$lib/components/layout/Sidebar/Folders/FolderModal.svelte';
 	import FolderShareModal from '$lib/components/layout/Sidebar/Folders/FolderShareModal.svelte';
@@ -90,6 +92,7 @@
 			const updatedFolder = { ...targetFolder, ..._folder };
 			if ($selectedFolder?.id === targetFolder.id) selectedFolder.set(updatedFolder);
 			onUpdate(updatedFolder);
+			return true;
 		}
 	};
 
@@ -158,6 +161,7 @@
 		if (res) {
 			toast.success($i18n.t('Folder created successfully'));
 			onUpdate();
+			return true;
 		}
 	};
 </script>
@@ -172,6 +176,8 @@
 					showFolderModal = true;
 				}}
 				onDelete={() => {
+					// Closing a directory is not a reason to lose its chats.
+					deleteFolderContents = !hasDirectory($folders, folder!.id);
 					showDeleteConfirm = true;
 				}}
 				onExport={() => {
@@ -228,6 +234,8 @@
 				NAME: folder.name
 			})}
 		</div>
+
+		{#if showDeleteConfirm}<FolderTaskCount folderId={folder.id} />{/if}
 
 		<div class="flex items-center gap-1.5">
 			<input

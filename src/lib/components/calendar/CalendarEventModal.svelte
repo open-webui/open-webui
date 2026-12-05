@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '$lib/components/common/DateField.svelte';
 	import { createEventDispatcher, getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -252,11 +253,10 @@
 			<div>
 				<div class="mb-1 text-xs text-base-500">{$i18n.t('When')}</div>
 				<div class="flex items-center gap-2 text-sm flex-wrap">
-					<input
-						type="date"
-						class="bg-transparent outline-hidden dark:scheme-dark"
+					<DateField
 						bind:value={startDate}
-						aria-label={$i18n.t('Start date')}
+						ariaLabel={$i18n.t('Start date')}
+						className="bg-transparent outline-hidden"
 					/>
 					{#if !allDay}
 						<input

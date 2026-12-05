@@ -1012,7 +1012,12 @@
 			chevronStrokeWidth="2"
 		>
 			<div slot="content" class="mt-2">
-				<AccessControl bind:accessGrants accessRoles={['read', 'write']} onChange={() => {}} />
+				<AccessControl
+					bind:accessGrants
+					allowTeams={false}
+					accessRoles={['read', 'write']}
+					onChange={() => {}}
+				/>
 			</div>
 		</Collapsible>
 		<div class="flex items-center justify-between pt-3">

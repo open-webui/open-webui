@@ -419,7 +419,7 @@ class GroupTable:
             result = await db.execute(
                 select(Group, member_count)
                 .where(Group.id.in_(select(stmt.subquery().c.id)))
-                .order_by(Group.updated_at.desc())
+                .order_by(Group.updated_at.desc(), Group.id)
                 .offset(skip)
                 .limit(limit)
             )

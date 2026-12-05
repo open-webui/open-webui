@@ -344,6 +344,8 @@ class SkillsTable:
                 else:
                     stmt = stmt.order_by(Skill.updated_at.desc())
 
+                stmt = stmt.order_by(Skill.id)
+
                 # Count BEFORE pagination
                 count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
                 total = count_result.scalar()

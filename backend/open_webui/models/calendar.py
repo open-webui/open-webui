@@ -628,7 +628,7 @@ class CalendarEventTable:
                     )
                 )
 
-            stmt = stmt.order_by(CalendarEvent.start_at.desc())
+            stmt = stmt.order_by(CalendarEvent.start_at.desc(), CalendarEvent.id)
 
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()

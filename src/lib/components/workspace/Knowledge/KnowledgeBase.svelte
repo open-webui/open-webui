@@ -342,10 +342,7 @@
 					});
 					init();
 				}
-			).catch((e) => {
-				toast.error(`${e}`);
-				return null;
-			});
+			);
 
 			if (uploadedFile) {
 				console.log(uploadedFile);

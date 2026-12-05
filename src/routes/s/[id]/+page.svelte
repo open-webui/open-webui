@@ -112,13 +112,14 @@
 					})
 				: []
 		);
-		await chatId.set(shareId);
 		chat = await getChatByShareId(token, shareId).catch(() => null);
 
 		if (chat?.write_access && chat.id !== shareId) {
 			await goto(`/c/${chat.id}${$page.url.search}`, { replaceState: true });
 			return true;
 		}
+
+		await chatId.set(shareId);
 
 		if (chat) {
 			user = token
@@ -163,7 +164,7 @@
 		const shareId = $page.params.id;
 		if (!canClone || !shareId || forking) return;
 		forking = true;
-		const toastId = toast.loading($i18n.t('Forking chat...'));
+		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 		try {
 			const result = await forkChatById(
 				localStorage.token,
@@ -172,12 +173,12 @@
 			);
 			if (result?.id) {
 				await goto(`/c/${result.id}`);
-				toast.success($i18n.t('Chat forked'), { id: toastId });
+				toast.success($i18n.t('Chat forked'), { id: toastId, duration: 4000 });
 			} else {
-				toast.error($i18n.t('Failed to fork chat'), { id: toastId });
+				toast.error($i18n.t('Failed to fork chat'), { id: toastId, duration: 4000 });
 			}
 		} catch (error) {
-			toast.error(`${error}`, { id: toastId });
+			toast.error(`${error}`, { id: toastId, duration: 4000 });
 		} finally {
 			forking = false;
 		}

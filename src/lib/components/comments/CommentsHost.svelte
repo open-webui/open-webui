@@ -70,6 +70,7 @@
 />
 <svelte:window
 	on:keydown={(event) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape') {
 			if (
 				($showTabs === 'comments' || typeof $showTabs === 'object') &&

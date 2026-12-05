@@ -57,7 +57,11 @@
 					</div>
 
 					<div>
-						<Switch on:change={toggleGlobalHandler} bind:state={func.is_global} />
+						<Switch
+							on:change={toggleGlobalHandler}
+							bind:state={func.is_global}
+							ariaLabel={$i18n.t('Global')}
+						/>
 					</div>
 				</div>
 

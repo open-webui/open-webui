@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Optional
@@ -100,19 +101,34 @@ def _next_occurrences(s: str, now: datetime, n: int) -> list[datetime]:
     return occurrences
 
 
-async def _get_next_occurrences(s: str, now: datetime, n: int) -> list[datetime]:
+async def evaluate_recurrence(func: Callable, *args):
+    """Run *func* in a worker process, raising RecurrenceEvaluationTimeout past the time limit."""
     # A result-count or date limit cannot bound work before the first match.
     try:
         with fail_after(RRULE_TIMEOUT_SECONDS):
-            return await to_process.run_sync(_next_occurrences, s, now, n, cancellable=True)
+            return await to_process.run_sync(func, *args, cancellable=True)
     except TimeoutError as e:
         raise RecurrenceEvaluationTimeout('Schedule took too long to evaluate; simplify its recurrence rule.') from e
     except NotImplementedError:
         # Windows' SelectorEventLoop (required by psycopg) cannot spawn subprocesses.
         run_on_proactor_loop = partial(
-            anyio.run, _get_next_occurrences, s, now, n, backend_options={'loop_factory': asyncio.ProactorEventLoop}
+            anyio.run, evaluate_recurrence, func, *args, backend_options={'loop_factory': asyncio.ProactorEventLoop}
         )
         return await to_thread.run_sync(run_on_proactor_loop)
+
+
+def localize_rrule(s: str, tz: str = None) -> str:
+    """Rewrite a zoned DTSTART (UTC "Z" or TZID) in the user's local time, which is how schedules are read."""
+    try:
+        parsed = rrulestr(s)
+    except Exception:
+        return s  # validate_rrule reports it
+    start = (parsed._rrule[0] if isinstance(parsed, rruleset) else parsed)._dtstart
+    if not start.tzinfo:
+        return s
+    local = start.astimezone(_resolve_tz(tz)).replace(tzinfo=None)
+    rest = [part for part in s.split() if not part.upper().startswith('DTSTART')]
+    return '\n'.join([f'DTSTART:{local:%Y%m%dT%H%M%S}', *rest])
 
 
 async def validate_rrule(s: str, tz: str = None) -> None:
@@ -128,7 +144,7 @@ async def validate_rrule(s: str, tz: str = None) -> None:
     zi = _resolve_tz(tz)
     now = datetime.now(zi).replace(tzinfo=None) if zi else datetime.now()
     try:
-        occurrences = await _get_next_occurrences(s, now, 1)
+        occurrences = await evaluate_recurrence(_next_occurrences, s, now, 1)
     except RecurrenceEvaluationTimeout:
         raise
     except Exception as e:
@@ -142,7 +158,7 @@ async def next_run_ns(s: str, tz: str = None) -> Optional[int]:
     zi = _resolve_tz(tz)
     now = datetime.now(zi) if zi else datetime.now()
     now_naive = now.replace(tzinfo=None)
-    occurrences = await _get_next_occurrences(s, now_naive, 1)
+    occurrences = await evaluate_recurrence(_next_occurrences, s, now_naive, 1)
     if not occurrences:
         return None
     dt = occurrences[0]
@@ -172,7 +188,7 @@ async def next_n_runs_ns(s: str, n: int = 5, tz: str = None) -> list[int]:
     zi = _resolve_tz(tz)
     result = []
     now = datetime.now(zi).replace(tzinfo=None) if zi else datetime.now()
-    for dt in await _get_next_occurrences(s, now, n):
+    for dt in await evaluate_recurrence(_next_occurrences, s, now, n):
         if zi:
             dt_tz = dt.replace(tzinfo=zi)
             result.append(int(dt_tz.timestamp() * 1_000_000_000))
@@ -189,7 +205,7 @@ async def rrule_interval_seconds(s: str) -> Optional[int]:
     """
     s = '\n'.join(part for part in s.split() if not part.upper().startswith('DTSTART')) or s
     now = datetime.now()
-    occurrences = await _get_next_occurrences(s, now, 2)
+    occurrences = await evaluate_recurrence(_next_occurrences, s, now, 2)
     if len(occurrences) < 2:
         return None
     return int((occurrences[1] - occurrences[0]).total_seconds())

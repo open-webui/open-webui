@@ -6,9 +6,10 @@ authors = [
 ]
 license = { file = "LICENSE" }
 dependencies = [
-    "fastapi==0.136.3",
+    "fastapi==0.163.2",
     "uvicorn[standard]==0.54.0",
     "pydantic==2.13.4",
+    "pydantic-monty==1.6.0",
     "python-multipart==0.0.32",
     "itsdangerous==2.2.0",
 
@@ -196,6 +197,8 @@ exclude = [
     "requirements.lock",
     "requirements-slim.lock",
     "update-locks.sh",
+    "lock-licenses.py",
+    "requirements-licenses.json",
     "start.sh",
     "start_windows.bat",
     "webui.db",

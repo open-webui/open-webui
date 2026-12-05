@@ -233,7 +233,7 @@
 		}
 
 		// Clamp index to a valid range
-		idx = Math.max(0, Math.min(idx, siblings.length - 1));
+		idx = Math.max(0, Math.min(Math.round(idx), siblings.length - 1));
 
 		let messageId = siblings[idx];
 

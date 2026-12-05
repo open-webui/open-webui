@@ -21,6 +21,11 @@
 	export let automations: FolderAutomation[] = [];
 	export let loading = false;
 	export let canCreate = false;
+	// Filters the loaded automations by name.
+	export let query = '';
+	$: shown = automations.filter(
+		(item) => !query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase())
+	);
 	export let onReload: () => Promise<void>;
 
 	let showModal = false;
@@ -83,9 +88,15 @@
 			>
 		{/if}
 	</div>
+{:else if query.trim() && !shown.length}
+	<div
+		class="flex h-full items-center justify-center px-6 pb-16 text-sm text-base-500 dark:text-base-400"
+	>
+		{$i18n.t('No results found')}
+	</div>
 {:else}
 	<ul class="scrollbar-hidden h-full overflow-y-auto px-3" aria-label={$i18n.t('Automations')}>
-		{#each automations as automation (automation.id)}
+		{#each shown as automation (automation.id)}
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 			<li
 				class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 transition-colors hover:bg-base-50 dark:hover:bg-base-850/50"

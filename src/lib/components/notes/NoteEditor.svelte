@@ -694,8 +694,8 @@ ${content}
 
 		// If user/settings want compression, pick their preferred size.
 		if (settingsCompression) {
-			width = settings?.imageCompressionSize?.width ?? null;
-			height = settings?.imageCompressionSize?.height ?? null;
+			width = settings?.imageCompressionSize?.width || null;
+			height = settings?.imageCompressionSize?.height || null;
 		}
 
 		// Apply config limits as an upper bound if any
@@ -783,6 +783,9 @@ ${content}
 		}
 
 		if (file['type'].startsWith('image/') || isHeicImage(file)) {
+			const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file).catch(() => null) : file;
+			if (!imageFile) throw new Error($i18n.t('Failed to read file'));
+
 			const uploadImagePromise = new Promise(async (resolve, reject) => {
 				let reader = new FileReader();
 				reader.onload = async (event) => {
@@ -802,7 +805,7 @@ ${content}
 					}
 				};
 
-				reader.readAsDataURL(isHeicImage(file) ? await convertHeicToJpeg(file) : file);
+				reader.readAsDataURL(imageFile);
 			});
 
 			return await uploadImagePromise;
@@ -1443,7 +1446,7 @@ ${content}
 										>
 									{:else if dayjs(note.created_at / 1000000)
 										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'week'), 'week')}
+										.isAfter(dayjs().subtract(7, 'day'), 'day')}
 										<span
 											>{dayjs(note.created_at / 1000000)
 												.locale($i18n.language)
@@ -1453,7 +1456,7 @@ ${content}
 										<span
 											>{dayjs(note.created_at / 1000000)
 												.locale($i18n.language)
-												.format($i18n.t('DD/MM/YYYY'))}</span
+												.format('L')}</span
 										>
 									{/if}
 								</div>
@@ -1660,7 +1663,6 @@ ${content}
 											<button
 												type="button"
 												class="mb-0.5 ml-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-												aria-label={$i18n.t('Expand')}
 												aria-expanded="false"
 												bind:this={noteChatExpandButtonElement}
 												on:click={async () => {
@@ -1675,7 +1677,8 @@ ${content}
 													>{noteChats.find((chat) => chat.id === noteChatId)?.title ||
 														$i18n.t('Chat')}</span
 												>
-											</button>
+												<span class="sr-only">{$i18n.t('Expand')}</span></button
+											>
 										{/if}
 										<div class="flex min-h-0 flex-1 flex-col">
 											{#if !noteChatLoading && (noteChatId || noteChatDraftKey)}

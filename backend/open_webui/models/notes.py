@@ -701,6 +701,8 @@ class NoteTable:
             else:
                 stmt = stmt.order_by(Note.updated_at.desc())
 
+            stmt = stmt.order_by(Note.id)
+
             # Count BEFORE pagination
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
@@ -747,7 +749,7 @@ class NoteTable:
             user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
             user_group_ids = [group.id for group in user_groups]
 
-            stmt = select(Note).order_by(Note.updated_at.desc())
+            stmt = select(Note).order_by(Note.updated_at.desc(), Note.id)
             stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
 
             if skip is not None:

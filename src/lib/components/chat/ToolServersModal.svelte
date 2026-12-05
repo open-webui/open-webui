@@ -180,7 +180,7 @@
 
 		{#if selectedToolServers.length > 0}
 			<div class=" flex justify-between dark:text-base-300 px-4 pb-0.5">
-				<div class="text-xs text-base-500 self-center">{$i18n.t('Tool Servers')}</div>
+				<div class="text-xs text-base-500 self-center">{$i18n.t('Connectors')}</div>
 			</div>
 
 			<div class="px-4 pb-4 w-full flex flex-col justify-center">

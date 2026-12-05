@@ -138,9 +138,10 @@
 			showDiscard = true;
 		} else action();
 	};
-	onTabLeave(() => !dirty || loading || window.confirm($i18n.t('Discard unsaved changes?')));
+	const canLeave = () => !dirty || loading || window.confirm($i18n.t('Discard unsaved changes?'));
+	onTabLeave(canLeave);
 	beforeNavigate(({ cancel }) => {
-		if (dirty && !loading && !window.confirm($i18n.t('Discard unsaved changes?'))) cancel();
+		if (!canLeave()) cancel();
 	});
 
 	const validateCommandString = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value);
@@ -335,6 +336,7 @@
 		if (debounceTimer) clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
 			metadataSave = metadataSave.then(async () => {
+				if (!name.trim()) return;
 				if (!validateCommandString(command)) {
 					toast.error(
 						$i18n.t('Only alphanumeric characters and hyphens are allowed in the command string.')
@@ -577,13 +579,12 @@
 					onClose={() => (historyDiff = null)}
 				/>
 			{:else}
-				<div class="flex shrink-0 items-center gap-1 px-2.5 py-1.5 text-xs">
-					<div class="min-w-0 flex-1">
+				<div class="flex shrink-0 flex-wrap items-center justify-end gap-1 px-2.5 py-1.5 text-xs">
+					<div class="min-w-0 flex-auto">
 						{#if edit}
 							<Dropdown bind:show={showHistory} align="start">
 								<button
 									type="button"
-									aria-label={$i18n.t('History')}
 									class="flex max-w-full items-center gap-2 py-0.5 text-base-500 hover:text-base-900 dark:hover:text-base-100"
 									disabled={loading}
 								>
@@ -591,7 +592,9 @@
 										>{historical
 											? selectedHistoryEntry.commit_message || selectedVersionId.slice(0, 7)
 											: $i18n.t('Live')}{editingHistory ? ` · ${$i18n.t('Editing')}` : ''}</span
-									><ChevronDown className="size-3 shrink-0" />
+									>{' '}<span class="sr-only">{$i18n.t('History')}</span><ChevronDown
+										className="size-3 shrink-0"
+									/>
 								</button>
 								<div slot="content">
 									<DropdownMenu className="w-72 max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto">

@@ -24,7 +24,7 @@ def search_exa(
         filter_list (list[str] | None): List of domains to filter results by
         max_content_length (int | None): Maximum characters per result; None leaves text unlimited.
     """
-    log.info('Searching with Exa')
+    log.debug('Searching with Exa')
 
     headers = {'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json'}
 
@@ -42,7 +42,7 @@ def search_exa(
         data = response.json()
 
         results = data['results']
-        log.info('Found %s results', len(results))
+        log.debug('Found %s results', len(results))
         return [
             SearchResult(
                 link=result['url'],

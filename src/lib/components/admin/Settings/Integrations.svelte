@@ -17,6 +17,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import Cloud from '$lib/components/icons/Cloud.svelte';
 	import Connection from '$lib/components/chat/Settings/Tools/Connection.svelte';
@@ -51,6 +53,7 @@
 
 	let servers: ToolServerConnection[] | null = null;
 	let showConnectionModal = false;
+	let addOpenAPIConnection = false;
 
 	// Machine admin connections
 	let machineConnections: MachineConnection[] | null = null;
@@ -199,7 +202,11 @@
 	onDestroy(() => $socket?.off('events', machinesChanged));
 </script>
 
-<AddToolServerModal bind:show={showConnectionModal} onSubmit={addConnectionHandler} />
+<AddToolServerModal
+	openapi={addOpenAPIConnection}
+	bind:show={showConnectionModal}
+	onSubmit={addConnectionHandler}
+/>
 
 <AddMachineModal
 	bind:show={showAddMachineModal}
@@ -232,15 +239,11 @@
 		updateHandler();
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.integrations.title')}
-	</h2>
-
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		{#if !loaded}
 			<div class="flex h-full justify-center">
 				<div class="my-auto">
-					<Spinner className="size-6" />
+					<Spinner className="size-5" />
 				</div>
 			</div>
 		{/if}
@@ -258,30 +261,53 @@
 					<div>
 						<div class="mb-2 flex items-center justify-between">
 							<Tooltip
-								content={$i18n.t('Connect to your own OpenAPI compatible external tool servers.')}
+								content={$i18n.t('Connect MCP or OpenAPI servers that give models tools.')}
 								placement="top-start"
 								className="w-fit"
 							>
 								<div
-									class="text-xs text-base-600 dark:text-base-400 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
+									class="text-xs text-base-800 dark:text-base-200 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
 								>
-									{$i18n.t('settings.admin.integrations.externalToolServers.label')}
+									{$i18n.t('settings.admin.integrations.connectors.label')}
 								</div>
 							</Tooltip>
 
-							<Tooltip content={$i18n.t('settings.admin.integrations.addConnection.label')}>
+							<Dropdown closeOnSelect align="end">
 								<button
 									aria-label={$i18n.t('settings.admin.integrations.addConnection.label')}
+									title={$i18n.t('settings.admin.integrations.addConnection.label')}
 									disabled={servers === null}
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 disabled:opacity-50 disabled:pointer-events-none dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0"
-									on:click={() => {
-										showConnectionModal = true;
-									}}
+									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 aria-expanded:bg-base-1000/5 aria-expanded:text-base-900 disabled:opacity-50 disabled:pointer-events-none dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0 dark:aria-expanded:bg-base-0/5 dark:aria-expanded:text-base-0"
 									type="button"
 								>
 									<Plus />
 								</button>
-							</Tooltip>
+
+								<div slot="content">
+									<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => {
+												addOpenAPIConnection = false;
+												showConnectionModal = true;
+											}}
+										>
+											{$i18n.t('settings.admin.integrations.mcp.label')}
+										</button>
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => {
+												addOpenAPIConnection = true;
+												showConnectionModal = true;
+											}}
+										>
+											{$i18n.t('settings.admin.integrations.openApi.label')}
+										</button>
+									</DropdownMenu>
+								</div>
+							</Dropdown>
 						</div>
 
 						<div class="flex flex-col gap-1">
@@ -300,10 +326,10 @@
 						</div>
 
 						{#if (servers ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{servers === null
 									? $i18n.t('Failed to load connections')
-									: $i18n.t('No tool server connections configured.')}
+									: $i18n.t('No connectors configured.')}
 							</div>
 						{/if}
 					</div>
@@ -312,7 +338,7 @@
 				<AdminSettingSection title={$i18n.t('settings.admin.integrations.sections.machines.title')}>
 					<div>
 						<div class="mb-2 flex items-center justify-between">
-							<div class="flex items-center gap-1.5 text-xs text-base-600 dark:text-base-400">
+							<div class="flex items-center gap-1.5 text-xs text-base-800 dark:text-base-200">
 								<Tooltip
 									content={$i18n.t(
 										'Machines run Open Terminal. Admins and users granted access can browse files and use terminal tools on them.'
@@ -377,7 +403,7 @@
 														editMachineIdx = idx;
 														showAddMachineModal = true;
 													}}
-													class="outline-hidden w-full min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+													class="outline-hidden w-full min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 												>
 													{connection.name ||
 														(connection.local ? $i18n.t('Local') : connection.url) ||
@@ -443,7 +469,7 @@
 											<button
 												type="button"
 												on:click={() => openMachine(server, machine.id)}
-												class="flex-1 outline-hidden min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+												class="flex-1 outline-hidden min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 											>
 												{machine.name}
 											</button>
@@ -465,7 +491,7 @@
 						</div>
 
 						{#if (machineConnections ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{machineConnections === null
 									? $i18n.t('Failed to load machines')
 									: $i18n.t('No machines configured.')}
@@ -485,7 +511,7 @@
 		</div>
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

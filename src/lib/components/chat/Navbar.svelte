@@ -33,6 +33,7 @@
 	import SplitPanel from '../icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import TaskChip from '$lib/components/tasks/TaskChip.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -154,7 +155,9 @@
 
 <nav
 	class="sticky top-0 z-30 w-full {$mobile ? 'pt-1.5' : ''} {tabbed
-		? 'pb-0.5'
+		? $selectedFolder && !history.currentId
+			? '' /* a folder's own tabs lead its page, as the Workspace's do */
+			: 'pb-0.5'
 		: $selectedFolder && !history.currentId
 			? 'shrink-0 pb-1'
 			: 'pb-1 -mb-12'} flex flex-col items-center drag-region"
@@ -204,6 +207,7 @@
 									{title || chat?.chat?.title || $i18n.t('New Chat')}
 								</h1>
 							{/if}
+							{#if chat?.task_id}<TaskChip id={chat.task_id} />{/if}
 
 							{#if !$temporaryChat && ($user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true))}
 								<button

@@ -663,7 +663,7 @@
 				<span class="size-2 shrink-0" style:background-color={modelColor(id)}></span>
 				<span class="max-w-40 truncate" title={name(id)}>{name(id)}</span>
 				<span
-					class="ml-auto w-14 shrink-0 text-right tabular-nums text-base-400 dark:text-base-500"
+					class="ml-auto w-14 shrink-0 text-right tabular-nums text-base-500 dark:text-base-400"
 					title={(hovered ? (hoveredModels?.[id] ?? 0) : (totals[id] ?? 0)).toLocaleString(
 						$i18n.language
 					)}>{number(hovered ? (hoveredModels?.[id] ?? 0) : (totals[id] ?? 0))}</span
@@ -681,7 +681,7 @@
 			>{legendExpanded ? $i18n.t('Show less') : $i18n.t('Show more')}</button
 		>
 	{/if}
-	<p class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-500">
+	<p class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 		{view === 'activity'
 			? $i18n.t('Intensity relative to each model’s peak. Blank means no recorded usage.')
 			: $i18n.t('Select a model to isolate it.')} · {$i18n.t('Server time')}
@@ -757,3 +757,11 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	:global(:where(html.high-contrast)) button[aria-pressed='true'] {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
+	}
+</style>

@@ -254,6 +254,7 @@
 										on:input={(event) =>
 											updateOther(question, (event.currentTarget as HTMLInputElement).value)}
 										on:keydown={(event) => {
+											if (event.isComposing || event.keyCode === 229) return;
 											if (event.key === 'Enter') {
 												event.preventDefault();
 												advance();

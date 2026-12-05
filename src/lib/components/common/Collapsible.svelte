@@ -97,6 +97,38 @@
 						{:else}
 							{$i18n.t('Thinking...')}
 						{/if}
+					{:else if attributes?.type === 'steps'}
+						{#if attributes.done !== 'true'}
+							{#if typeof attributes.duration !== 'number' || attributes.duration < 1}
+								{$i18n.t('Working...')}
+							{:else if attributes.duration < 60}
+								{$i18n.t('Working for {{DURATION}} seconds', {
+									DURATION: Math.round(attributes.duration)
+								})}
+							{:else}
+								{$i18n.t('Working for {{DURATION}}', {
+									DURATION: dayjs
+										.duration(attributes.duration, 'seconds')
+										.locale($i18n.language)
+										.humanize()
+								})}
+							{/if}
+						{:else if typeof attributes.duration !== 'number'}
+							{$i18n.t('Worked')}
+						{:else if attributes.duration < 1}
+							{$i18n.t('Worked for less than a second')}
+						{:else if attributes.duration < 60}
+							{$i18n.t('Worked for {{DURATION}} seconds', {
+								DURATION: Math.round(attributes.duration)
+							})}
+						{:else}
+							{$i18n.t('Worked for {{DURATION}}', {
+								DURATION: dayjs
+									.duration(attributes.duration, 'seconds')
+									.locale($i18n.language)
+									.humanize()
+							})}
+						{/if}
 					{:else if attributes?.type === 'code_interpreter'}
 						{#if attributes?.done === 'true' || messageDone}
 							{$i18n.t('Analyzed')}

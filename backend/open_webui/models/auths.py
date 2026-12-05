@@ -108,6 +108,7 @@ class SessionUserResponse(Token, UserProfileImageResponse):
 
 
 class SessionUserInfoResponse(SessionUserResponse, UserStatus):
+    profile_banner_image_url: str | None = None
     bio: str | None = None
     gender: str | None = None
     date_of_birth: dt.date | None = None
@@ -297,7 +298,7 @@ class AuthsTable:
     ) -> UserModel | None:
         """Create an Auth + User pair inside a single transaction."""
         async with get_async_db_context(db) as session:
-            log.info('insert_new_auth')
+            log.debug('insert_new_auth')
 
             new_id = str(uuid.uuid4())
 
@@ -333,7 +334,7 @@ class AuthsTable:
         db: AsyncSession | None = None,
     ) -> tuple[UserModel, AuthModel] | None:
         """Verify email + password credentials and return the matching user."""
-        log.info('authenticate_user: %s', email)
+        log.debug('authenticate_user: %s', email)
         resolved = await Users.get_user_by_email(email, db=db)
         if not resolved:
             await verify_password(PLACEHOLDER_HASH)
@@ -348,25 +349,13 @@ class AuthsTable:
                 return
             return resolved, AuthModel.model_validate(credential)
 
-    async def authenticate_user_by_api_key(
-        self,
-        api_key: str,
-        db: AsyncSession | None = None,
-    ) -> UserModel | None:
-        """Look up the user that owns the given API key."""
-        log.info('authenticate_user_by_api_key')
-        if not api_key:
-            return
-        # delegate to the Users model for the actual lookup
-        return await Users.get_user_by_api_key(api_key, db=db)
-
     async def authenticate_user_by_email(
         self,
         email: str,
         db: AsyncSession | None = None,
     ) -> UserModel | None:
         """Single-query auth via JOIN on Auth ↔ User, filtered by active flag."""
-        log.info('authenticate_user_by_email: %s', email)
+        log.debug('authenticate_user_by_email: %s', email)
         # single JOIN avoids N+1 — returns (Auth, User) tuple or None
         async with get_async_db_context(db) as session:
             joined_query = (

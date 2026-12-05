@@ -51,7 +51,7 @@ class ResourceTag(Base):
     __tablename__ = 'resource_tag'
 
     id = Column(Text, primary_key=True)
-    resource_type = Column(Text, nullable=False)  # "chat" or "note"
+    resource_type = Column(Text, nullable=False)  # "chat", "note" or "task"
     resource_id = Column(Text, nullable=False)
     tag_id = Column(Text, nullable=False)
     user_id = Column(Text, nullable=False)  # the resource's owner, whose tag this is

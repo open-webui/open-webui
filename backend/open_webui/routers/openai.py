@@ -39,6 +39,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.models import Models
 from open_webui.utils.tether import RelayClient, get_tether_connections
 from open_webui.models.users import UserModel
+from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import check_model_access, has_connection_access, has_permission
 from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url
 from open_webui.utils.audit import set_audit_model
@@ -312,7 +313,7 @@ async def clear_models_cache(request: Request):
     if redis is not None:
         await redis.delete(BASE_MODELS_CACHE_KEY)
     request.app.state.BASE_MODELS = []
-    request.app.state.OPENAI_MODELS = {}
+    request.app.state.OPENAI_MODELS.clear()
     models = getattr(request.app.state, 'MODELS', None)
     if hasattr(models, 'clear'):
         models.clear()
@@ -606,7 +607,7 @@ async def speech(request: Request, user=Depends(get_verified_user)):
                 async for chunk in r.content.iter_chunked(8192):
                     await f.write(chunk)
 
-            async with aiofiles.open(file_body_path, 'w') as f:
+            async with aiofiles.open(file_body_path, 'w', encoding='utf-8') as f:
                 await f.write(JSONCodec.dumps(JSONCodec.loads(body.decode('utf-8'))))
 
             # Return the saved file
@@ -759,11 +760,11 @@ async def get_filtered_models(models, user, db=None):
     key_builder=lambda _func, request, user=None: f'openai_all_models_{user.id}' if user else 'openai_all_models',
 )
 async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
-    log.info('get_all_models()')
+    log.debug('get_all_models()')
 
     enable_openai_api, api_base_urls, _, api_configs = await get_openai_runtime_config()
     if not enable_openai_api:
-        request.app.state.OPENAI_MODELS = {}
+        request.app.state.OPENAI_MODELS.clear()
         return {'data': []}
 
     responses = await get_all_models_responses(request, user=user)
@@ -822,7 +823,10 @@ async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
     models = get_merged_models(map(extract_data, responses))
     log.debug('models: %s', models)
 
-    request.app.state.OPENAI_MODELS = models
+    if isinstance(request.app.state.OPENAI_MODELS, RedisDict):
+        request.app.state.OPENAI_MODELS.set(models)
+    else:
+        request.app.state.OPENAI_MODELS = models
     return {'data': list(models.values())}
 
 
@@ -1113,6 +1117,8 @@ async def verify_connection(
             # ClientError covers all aiohttp requests issues
             log.exception(f'Client error: {str(e)}')
             raise HTTPException(status_code=500, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
+        except HTTPException:
+            raise
         except Exception as e:
             log.exception(f'Unexpected error: {e}')
             raise HTTPException(status_code=500, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
@@ -1366,6 +1372,14 @@ def convert_to_responses_payload(payload: dict) -> dict:
         'stop',
     ):
         responses_payload.pop(unsupported_key, None)
+
+    # Responses moved response_format to text.format, with json_schema's fields inlined.
+    response_format = responses_payload.pop('response_format', None)
+    if isinstance(response_format, dict):
+        text_format = {'type': response_format.get('type')}
+        if response_format.get('type') == 'json_schema':
+            text_format.update(response_format.get('json_schema') or {})
+        responses_payload['text'] = {**(responses_payload.get('text') or {}), 'format': text_format}
 
     # Convert Chat Completions tools format to Responses API format
     # Chat Completions: {"type": "function", "function": {"name": ..., "description": ..., "parameters": ...}}

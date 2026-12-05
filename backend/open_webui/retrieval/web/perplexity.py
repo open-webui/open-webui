@@ -68,6 +68,7 @@ def search_perplexity(
 
         # Make the API request
         response = requests.request('POST', url, json=payload, headers=headers)
+        response.raise_for_status()
 
         # Parse the JSON response
         json_response = response.json()
@@ -97,4 +98,4 @@ def search_perplexity(
 
     except Exception as e:
         log.error(f'Error searching with Perplexity API: {e}')
-        return []
+        raise

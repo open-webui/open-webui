@@ -43,6 +43,7 @@ from open_webui.env import (
 )
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
+from open_webui.models.files import Files
 from open_webui.models.groups import Groups
 from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel
@@ -52,7 +53,8 @@ from open_webui.tools.builtin import (
     calculate_timestamp,
     create_automation,
     create_calendar_event,
-    create_tasks,
+    create_task,
+    create_todos,
     create_tool,
     delegate_task,
     delete_automation,
@@ -65,6 +67,7 @@ from open_webui.tools.builtin import (
     generate_image,
     generate_video,
     get_current_timestamp,
+    get_task,
     grep_chat_files,
     grep_knowledge_files,
     kb_exec,
@@ -82,6 +85,7 @@ from open_webui.tools.builtin import (
     replace_memory_content,
     replace_note_content,
     render_visualization,
+    run_program,
     search_calendar_events,
     search_channel_messages,
     search_channels,
@@ -90,6 +94,7 @@ from open_webui.tools.builtin import (
     search_knowledge_files,
     search_memories,
     search_notes,
+    search_tasks,
     search_users,
     search_web,
     send_message,
@@ -99,6 +104,7 @@ from open_webui.tools.builtin import (
     update_calendar_event,
     update_memory,
     update_task,
+    update_todo,
     view_channel_message,
     view_channel_thread,
     view_chat,
@@ -114,6 +120,7 @@ from open_webui.tools.builtin import (
 )
 from open_webui.tools.visualizations import DEFAULT_VISUALIZATION_PROMPT_TEMPLATE
 from open_webui.utils.access_control import has_access, has_connection_access, has_permission
+from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.headers import (
     bearer_auth_header,
@@ -130,6 +137,7 @@ from open_webui.utils.plugin import (
     get_tools_cache,
     load_tool_module_by_id,
     set_tool_module_in_cache,
+    sync_tool_sandbox_engine,
 )
 from open_webui.utils.tether import RelayInterrupted, get_tether_connections
 from open_webui.utils.machines import (
@@ -406,6 +414,7 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
         return {}
 
     tools_dict = {}
+    await sync_tool_sandbox_engine(request)
 
     # Get user's group memberships for access control checks
     user_group_ids = {group.id for group in await Groups.get_groups_by_member_id(user.id, include_inherited=True)}
@@ -438,7 +447,11 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
             tool_contents_cache = get_tool_contents_cache(request)
             module = tools_cache.get(tool_id)
             if module is None or tool_contents_cache.get(tool_id) != tool.content:
-                module, _, source_module = await load_tool_module_by_id(tool_id, content=tool.content)
+                try:
+                    module, _, source_module = await load_tool_module_by_id(tool_id, content=tool.content)
+                except Exception:
+                    await Tools.update_tool_by_id(tool_id, {'is_active': False})
+                    raise
                 set_tool_module_in_cache(request, tool_id, tool.content, module, source_module)
 
             __user__ = {
@@ -628,7 +641,7 @@ def is_file_context_enabled(model: dict, metadata: dict) -> bool:
     )
 
 
-def get_attached_knowledge(model: dict, metadata: dict) -> list[dict]:
+async def get_attached_knowledge(model: dict, metadata: dict, user: UserModel) -> list[dict]:
     model_meta = model.get('info', {}).get('meta', {})
     knowledge = []
     seen = set()
@@ -662,6 +675,19 @@ def get_attached_knowledge(model: dict, metadata: dict) -> list[dict]:
                 }
             )
             seen.add(key)
+
+    if user.role != 'admin':
+        file_owner_ids = await Files.get_owner_ids_by_file_ids(
+            [item['id'] for item in knowledge if item['type'] == 'file' and item['source'] == 'model']
+        )
+        knowledge = [
+            item
+            for item in knowledge
+            if item['type'] != 'file'
+            or item['source'] != 'model'
+            or file_owner_ids.get(item['id']) == model.get('info', {}).get('user_id')
+            or await has_access_to_file(item['id'], 'read', user)
+        ]
 
     return knowledge
 
@@ -700,10 +726,13 @@ async def get_builtin_tools(
         'notes.enable',
         'channels.enable',
         'automations.enable',
+        'tasks.enable',
+        'folders.enable',
         'calendar.enable',
         'ui.enable_user_webhooks',
         'subagents.enable',
         'chat.visualizations.prompt_template',
+        'chat.programmatic_tool_calling.enable',
     )
 
     async def has_user_permission(feature_key: str) -> bool:
@@ -791,7 +820,7 @@ async def get_builtin_tools(
     # Knowledge base tools - conditional injection based on model knowledge
     # If model has attached knowledge (any type), only provide query_knowledge_files
     # Otherwise, provide all KB browsing tools
-    model_knowledge = get_attached_knowledge(model, metadata)
+    model_knowledge = await get_attached_knowledge(model, metadata, UserModel(**user))
     if is_builtin_tool_enabled('knowledge'):
         from open_webui.env import ENABLE_KB_EXEC
 
@@ -922,6 +951,10 @@ async def get_builtin_tools(
     ):
         builtin_functions.append(execute_code)
 
+    # Programmatic tool calling - a program calls the other tools; only its output returns
+    if config.get('chat.programmatic_tool_calling.enable'):
+        builtin_functions.append(run_program)
+
     # Notes tools - search, view, create, and update user's notes
     if (
         (is_note_chat or is_builtin_tool_enabled('notes'))
@@ -962,8 +995,8 @@ async def get_builtin_tools(
 
     # Task management - break down complex work into trackable steps
     # Task state is stored on the chats row; local/channel IDs do not have one.
-    if is_builtin_tool_enabled('tasks') and is_saved_chat_id(metadata.get('chat_id')):
-        builtin_functions.extend([create_tasks, update_task])
+    if is_builtin_tool_enabled('todos') and is_saved_chat_id(metadata.get('chat_id')):
+        builtin_functions.extend([create_todos, update_todo])
 
     # Automation tools - create and manage scheduled automations from chat
     if (
@@ -974,6 +1007,15 @@ async def get_builtin_tools(
         builtin_functions.extend(
             [create_automation, update_automation, list_automations, toggle_automation, delete_automation]
         )
+
+    # Task tools - find, read, create and change the tasks in folders
+    if (
+        is_builtin_tool_enabled('tasks')
+        and config.get('tasks.enable')
+        and config.get('folders.enable') is not False
+        and await has_user_permission('folders')
+    ):
+        builtin_functions.extend([search_tasks, get_task, create_task, update_task])
 
     # Calendar tools - search/create/update/delete events
     if is_builtin_tool_enabled('calendar') and config.get('calendar.enable') and await has_user_permission('calendar'):
@@ -1915,8 +1957,8 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
         if info and isinstance(openapi_data, dict):
             openapi_data['info'] = openapi_data.get('info', {})
 
-            if 'name' in info:
-                openapi_data['info']['title'] = info.get('name', 'Tool Server')
+            if info.get('name'):
+                openapi_data['info']['title'] = info['name']
 
             if 'description' in info:
                 openapi_data['info']['description'] = info.get('description', '')

@@ -453,8 +453,8 @@
 
 			// If user/settings want compression, pick their preferred size.
 			if (settingsCompression) {
-				width = settings?.imageCompressionSize?.width ?? null;
-				height = settings?.imageCompressionSize?.height ?? null;
+				width = settings?.imageCompressionSize?.width || null;
+				height = settings?.imageCompressionSize?.height || null;
 			}
 
 			// Apply config limits as an upper bound if any
@@ -471,7 +471,8 @@
 			}
 			return imageUrl;
 		};
-		const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+		const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file).catch(() => null) : file;
+		if (!imageFile) throw new Error($i18n.t('Failed to read file'));
 		const imageUrl = await new Promise<string>((resolve, reject) => {
 			const reader = new FileReader();
 			reader.onload = () => resolve(reader.result as string);
@@ -1075,6 +1076,7 @@
 														on:click={() => {
 															files.splice(fileIdx, 1);
 															files = files;
+															chatInputElement?.focus();
 														}}
 													>
 														<svg
@@ -1103,6 +1105,7 @@
 												on:dismiss={() => {
 													files.splice(fileIdx, 1);
 													files = files;
+													chatInputElement?.focus();
 												}}
 												on:click={() => {
 													console.log(file);

@@ -122,7 +122,7 @@
 		</button>
 
 		<div class="flex flex-col gap-1">
-			<span class="text-xs text-base-600 dark:text-base-400">{displayName || user?.name}</span>
+			<span class="text-xs text-base-800 dark:text-base-200">{displayName || user?.name}</span>
 			<div class="flex flex-wrap items-center gap-2">
 				<button
 					class="text-[0.6875rem] text-base-500 transition-colors duration-100 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"

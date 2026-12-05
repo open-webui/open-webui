@@ -36,13 +36,14 @@
 	export let edit = false;
 
 	export let connection: any = null;
+	export let openapi = false;
 
 	let inputElement = null;
 
 	// Earlier wording, kept so i18n:parse does not drop its translations:
 	// $i18n.t('MCP support is experimental and its specification changes often, which can lead to incompatibilities. OpenAPI specification support is directly maintained by the Open WebUI team, making it the more reliable option for compatibility.')
 	// $i18n.t('Read more →')
-	let type = 'openapi'; // 'openapi', 'mcp'
+	let type = 'mcp'; // 'openapi', 'mcp'
 
 	let url = '';
 
@@ -422,7 +423,7 @@
 		show = false;
 
 		// reset form
-		type = 'openapi';
+		type = 'mcp';
 		url = '';
 
 		spec_type = 'url';
@@ -452,6 +453,7 @@
 	};
 
 	const init = async () => {
+		if (!connection) type = openapi ? 'openapi' : 'mcp';
 		forwardCookies = connection?.forward_cookies ?? false;
 		if (connection) {
 			type = connection?.type ?? 'openapi';
@@ -696,7 +698,10 @@
 									</Tooltip>
 
 									<Tooltip content={enable ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
-										<Switch bind:state={enable} />
+										<Switch
+											bind:state={enable}
+											ariaLabel={$i18n.t('Toggle whether current connection is active.')}
+										/>
 									</Tooltip>
 								</div>
 							</div>
@@ -844,6 +849,7 @@
 							<button
 								type="button"
 								class="flex items-center gap-1 text-xs text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-200 transition mt-2"
+								aria-expanded={showAdvanced}
 								on:click={() => (showAdvanced = !showAdvanced)}
 							>
 								<svg
@@ -1080,7 +1086,7 @@
 	</div>
 </Modal>
 
-<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants />
+<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants allowTeams={false} />
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}

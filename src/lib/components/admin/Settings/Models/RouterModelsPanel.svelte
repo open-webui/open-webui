@@ -136,9 +136,9 @@
 	{#if expanded}
 		<div class="pl-3 pr-1 pb-1">
 			{#if routerModelsConfig === null}
-				<div class="py-1 text-xs text-base-400 dark:text-base-600">{$i18n.t('Loading...')}</div>
+				<div class="py-1 text-xs text-base-500 dark:text-base-400">{$i18n.t('Loading...')}</div>
 			{:else if routerModelsConfig.ROUTER_MODELS.length === 0}
-				<div class="py-1 text-xs text-base-400 dark:text-base-600">
+				<div class="py-1 text-xs text-base-500 dark:text-base-400">
 					{$i18n.t('settings.admin.models.routerModels.empty')}
 				</div>
 			{:else}

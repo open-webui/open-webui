@@ -550,6 +550,7 @@
 
 <svelte:window
 	on:keydown={(event) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (
 			$active &&
 			event.key === 'Escape' &&
@@ -748,6 +749,7 @@
 				placeholder={creating === 'file' ? $i18n.t('File name') : $i18n.t('Folder name')}
 				aria-label={creating === 'file' ? $i18n.t('File name') : $i18n.t('Folder name')}
 				on:keydown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'Enter') {
 						event.preventDefault();
 						event.stopPropagation();

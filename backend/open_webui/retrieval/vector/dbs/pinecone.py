@@ -275,7 +275,7 @@ class PineconeClient(VectorDBBase):
                 raise
         elapsed = time.time() - start_time
         log.debug('Insert of %s vectors took %.2f seconds', len(points), elapsed)
-        log.info(
+        log.debug(
             "Successfully inserted %s vectors in parallel batches into '%s'", len(points), collection_name_with_prefix
         )
 
@@ -304,7 +304,7 @@ class PineconeClient(VectorDBBase):
                 raise
         elapsed = time.time() - start_time
         log.debug('Upsert of %s vectors took %.2f seconds', len(points), elapsed)
-        log.info(
+        log.debug(
             "Successfully upserted %s vectors in parallel batches into '%s'", len(points), collection_name_with_prefix
         )
 
@@ -326,7 +326,7 @@ class PineconeClient(VectorDBBase):
             if isinstance(result, Exception):
                 log.error(f'Error in async insert batch: {result}')
                 raise result
-        log.info(
+        log.debug(
             "Successfully async inserted %s vectors in batches into '%s'", len(points), collection_name_with_prefix
         )
 
@@ -348,7 +348,7 @@ class PineconeClient(VectorDBBase):
             if isinstance(result, Exception):
                 log.error(f'Error in async upsert batch: {result}')
                 raise result
-        log.info(
+        log.debug(
             "Successfully async upserted %s vectors in batches into '%s'", len(points), collection_name_with_prefix
         )
 

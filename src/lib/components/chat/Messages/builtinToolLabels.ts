@@ -21,6 +21,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Reading web page'), t('Read web page'), t('Failed to read web page')];
 		case 'execute_code':
 			return [t('Running code'), t('Ran code'), t('Failed to run code')];
+		case 'run_program':
+			return [t('Running program'), t('Ran program'), t('Failed to run program')];
 
 		// Time
 		case 'get_current_timestamp':
@@ -139,9 +141,19 @@ const labels = (t: Translate, name: string): Labels | null => {
 		case 'notify':
 			return [t('Sending notification'), t('Sent notification'), t('Failed to send notification')];
 
+		// To-dos
+		case 'create_todos':
+			return [t('Creating to-dos'), t('Created to-dos'), t('Failed to create to-dos')];
+		case 'update_todo':
+			return [t('Updating to-do'), t('Updated to-do'), t('Failed to update to-do')];
+
 		// Tasks
-		case 'create_tasks':
-			return [t('Creating tasks'), t('Created tasks'), t('Failed to create tasks')];
+		case 'search_tasks':
+			return [t('Searching tasks'), t('Searched tasks'), t('Failed to search tasks')];
+		case 'get_task':
+			return [t('Reading task'), t('Read task'), t('Failed to read task')];
+		case 'create_task':
+			return [t('Creating task'), t('Created task'), t('Failed to create task')];
 		case 'update_task':
 			return [t('Updating task'), t('Updated task'), t('Failed to update task')];
 

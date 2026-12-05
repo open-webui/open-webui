@@ -3,6 +3,8 @@
 
 	import { onDestroy } from 'svelte';
 
+	import { settings } from '$lib/stores';
+
 	import tippy, {
 		type Instance as TippyInstance,
 		type Placement as TippyPlacement,
@@ -34,6 +36,18 @@
 			tooltipInstance = null;
 		}
 	}
+
+	$: interactiveProps = interactive
+		? { interactive: true, aria: { expanded: false } }
+		: ($settings?.highContrastMode ?? false)
+			? {
+					interactive: true,
+					appendTo: () => document.body,
+					aria: { expanded: false, content: 'describedby' }
+				}
+			: { interactive: false };
+
+	$: tooltipInstance?.setProps(interactiveProps);
 
 	$: if (tooltipElement && (content || elementId)) {
 		let tooltipContent: string | Element | DocumentFragment | null = null;
@@ -72,7 +86,7 @@
 					...(theme !== '' ? { theme } : { theme: 'dark' }),
 					arrow: false,
 					offset,
-					...(interactive ? { interactive: true, aria: { expanded: false } } : {}),
+					...interactiveProps,
 					plugins: [
 						{
 							fn: (instance) => {

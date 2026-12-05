@@ -16,8 +16,10 @@
 
 	import { getContext, tick } from 'svelte';
 	const i18n = getContext<Writable<i18nType>>('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	import { formatDate } from '$lib/utils';
+	import type { AppLayoutContext } from '$lib/types';
 
 	import { settings, user, shortCodesToEmojis, models } from '$lib/stores';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
@@ -419,7 +421,7 @@
 								src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${message.reply_to_message.meta.model_id}&v=${$models.find((model) => model.id === message.reply_to_message.meta.model_id)?.info?.updated_at}`}
 								alt={message.reply_to_message.meta.model_name ??
 									message.reply_to_message.meta.model_id}
-								class="size-4 ml-0.5 rounded-full object-cover"
+								class="size-4 ml-0.5 rounded object-cover"
 								on:error={(e) => {
 									// LICENSE covers this Open WebUI fallback logo.
 									// Do not alter, remove, obscure, or replace it except as LICENSE permits:
@@ -480,7 +482,7 @@
 								<img
 									src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${message.meta.model_id}&v=${$models.find((model) => model.id === message.meta.model_id)?.info?.updated_at}`}
 									alt={message.meta.model_name ?? message.meta.model_id}
-									class="size-6 mt-0.5 object-cover rounded-full"
+									class="size-6 mt-0.5 object-cover rounded-md"
 									on:error={(e) => {
 										// LICENSE covers this Open WebUI fallback logo.
 										// Do not alter, remove, obscure, or replace it except as LICENSE permits:
@@ -536,12 +538,20 @@
 				{/if}
 				<div class="flex-auto w-0 {$$slots.header ? '' : 'pl-3'}">
 					{#if showUserProfile && !$$slots.header}
-						<div class="flex min-w-0 items-baseline gap-1.5 leading-5">
+						<h3 class="flex min-w-0 items-baseline gap-1.5 leading-5">
 							<div
 								class=" min-w-0 truncate text-[0.8125rem] font-medium text-base-900 dark:text-base-100"
 							>
 								{#if message?.meta?.model_id}
 									{message?.meta?.model_name ?? message?.meta?.model_id}
+								{:else if message.user?.id && !message.app_id && message.user.role !== 'webhook'}
+									<button
+										type="button"
+										class="max-w-full truncate align-bottom font-medium hover:underline"
+										on:click={() => appLayout?.openProfile?.(message.user.id)}
+									>
+										{message.user.name}
+									</button>
 								{:else}
 									{message?.user?.name}
 								{/if}
@@ -579,7 +589,13 @@
 								</div>
 							{/if}
 							<slot name="status" />
-						</div>
+						</h3>
+					{:else if !$$slots.header}
+						<h3 class="sr-only">
+							{message?.meta?.model_id
+								? (message?.meta?.model_name ?? message?.meta?.model_id)
+								: message?.user?.name}
+						</h3>
 					{/if}
 
 					{#if message?.data === true}
@@ -623,6 +639,7 @@
 								bind:value={editedContent}
 								ariaLabel={$i18n.t('Message')}
 								onKeydown={(e) => {
+									if (e.isComposing || e.keyCode === 229) return;
 									if (e.key === 'Escape') {
 										cancelEditMessage();
 									}
@@ -745,7 +762,7 @@
 												{disabled}
 												class="flex min-h-6 items-center gap-1.5 text-sm leading-4 transition rounded-lg px-1.5 py-0.5 cursor-pointer {(reaction.reacted ??
 												reaction.users.map((u) => u.id).includes($user?.id))
-													? ' bg-blue-300/10 outline outline-blue-500/50 outline-1'
+													? ` bg-blue-300/10 outline outline-1 ${($settings?.highContrastMode ?? false) ? 'outline-blue-500' : 'outline-blue-500/50'}`
 													: 'bg-base-300/10 dark:bg-base-500/10 hover:outline hover:outline-base-700/30 dark:hover:outline-base-300/30 hover:outline-1'}"
 												on:click={() => {
 													if (onReaction) {

@@ -43,6 +43,8 @@ from open_webui.utils.json_codec import JSONCodec
 async def seed_registered_defaults():
     await Config.rename_prefix('rag.web', 'web')
     await Config.rename_prefix('terminal_server', 'machines')  # Terminals became Machines
+    await Config.rename_prefix('task.model', 'system_model')  # Task Model became System Model
+    await Config.rename_prefix('task', 'system_model')  # and its task.* settings moved with it
     await Config.repair_config_rows()
     await Config.seed_defaults(DEFAULT_CONFIG)
 
@@ -53,7 +55,8 @@ async def async_reset_config():
 
 class EndpointFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        return record.getMessage().find('/health') == -1
+        message = record.getMessage()
+        return '/health' not in message and '/ready' not in message
 
 
 logging.getLogger('uvicorn.access').addFilter(EndpointFilter())
@@ -277,7 +280,7 @@ def _resolve_ollama_base_url(url: str) -> str:
 
 # Auto-resolve Ollama port when no explicit URL was provided by the user.
 # The Dockerfile default is "/ollama" which the block above rewrites to :11434.
-if os.getenv('OLLAMA_BASE_URL', '') in ('', '/ollama') and not os.getenv('OLLAMA_BASE_URLS', ''):
+if ENABLE_OLLAMA_API and os.getenv('OLLAMA_BASE_URL', '') in ('', '/ollama') and not os.getenv('OLLAMA_BASE_URLS', ''):
     OLLAMA_BASE_URL = _resolve_ollama_base_url(OLLAMA_BASE_URL)
 
 
@@ -915,6 +918,8 @@ DOCLING_SERVER_URL = os.getenv('DOCLING_SERVER_URL', 'http://docling:5001')
 
 DOCLING_API_KEY = os.getenv('DOCLING_API_KEY', '')
 
+DOCLING_API_TIMEOUT = os.getenv('DOCLING_API_TIMEOUT', '300')
+
 docling_params = os.getenv('DOCLING_PARAMS', '')
 try:
     docling_params = JSONCodec.loads(docling_params)
@@ -1081,7 +1086,7 @@ CHUNK_OVERLAP = int(os.getenv('CHUNK_OVERLAP', '100'))
 
 DEFAULT_RAG_TEMPLATE = """Answer the user's message using the sources inside <context> below. They were retrieved automatically for this conversation and may be incomplete or irrelevant.
 
-Cite a source directly after each statement it supports, using its id in square brackets: "The warranty covers parts for two years [1]." For several sources, write [1][2]. Use only ids that appear in the context. A <source> tag with nothing inside it labels the material just above it.
+Cite a source where a statement rests on it, using its id in square brackets: "The warranty covers parts for two years [1]." Where its paragraphs start with markers like [1#4], cite the paragraph a statement comes from by copying its marker; for several, write them in a row: [1#4][1#5]. Use the plain id, like [1], when a statement is about the source as a whole or draws on many parts of it. For several sources, write [1][2]. Cite once per point, not after every sentence, and don't cite your own reasoning or general knowledge. Use only ids and markers that appear in the context. A <source> tag with nothing inside it labels the material just above it.
 
 If the sources don't contain the answer, say so, then answer from your own knowledge if you can. If the context is unrelated to the message, ignore it. Reply in the user's language, and don't reproduce the <context> or <source> tags.
 
@@ -1876,6 +1881,9 @@ USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_USERS = (
 USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_GROUPS = (
     os.getenv('USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_GROUPS', 'True').lower() == 'true'
 )
+USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_TEAMS = (
+    os.getenv('USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_TEAMS', 'True').lower() == 'true'
+)
 
 
 USER_PERMISSIONS_CHAT_CONTROLS = os.getenv('USER_PERMISSIONS_CHAT_CONTROLS', 'True').lower() == 'true'
@@ -1956,6 +1964,8 @@ USER_PERMISSIONS_FEATURES_NOTES = os.getenv('USER_PERMISSIONS_FEATURES_NOTES', '
 
 USER_PERMISSIONS_FEATURES_CHANNELS = os.getenv('USER_PERMISSIONS_FEATURES_CHANNELS', 'True').lower() == 'true'
 
+USER_PERMISSIONS_FEATURES_TEAMS = os.getenv('USER_PERMISSIONS_FEATURES_TEAMS', 'False').lower() == 'true'
+
 USER_PERMISSIONS_FEATURES_ENCRYPTED_CHANNELS = (
     os.getenv('USER_PERMISSIONS_FEATURES_ENCRYPTED_CHANNELS', 'False').lower() == 'true'
 )
@@ -2017,6 +2027,7 @@ DEFAULT_USER_PERMISSIONS = {
     'access_grants': {
         'allow_users': USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_USERS,
         'allow_groups': USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_GROUPS,
+        'allow_teams': USER_PERMISSIONS_ACCESS_GRANTS_ALLOW_TEAMS,
     },
     'chat': {
         'controls': USER_PERMISSIONS_CHAT_CONTROLS,
@@ -2048,6 +2059,7 @@ DEFAULT_USER_PERMISSIONS = {
         'notes': USER_PERMISSIONS_FEATURES_NOTES,
         'folders': USER_PERMISSIONS_FEATURES_FOLDERS,
         'channels': USER_PERMISSIONS_FEATURES_CHANNELS,
+        'teams': USER_PERMISSIONS_FEATURES_TEAMS,
         'encrypted_channels': USER_PERMISSIONS_FEATURES_ENCRYPTED_CHANNELS,
         # Chat features
         'web_search': USER_PERMISSIONS_FEATURES_WEB_SEARCH,
@@ -2089,7 +2101,18 @@ TOOL_OUTPUT_MAX_CHARS = int(os.environ['TOOL_OUTPUT_MAX_CHARS']) if os.getenv('T
 if TOOL_OUTPUT_MAX_CHARS is not None and TOOL_OUTPUT_MAX_CHARS <= 0:
     raise ValueError('TOOL_OUTPUT_MAX_CHARS must be a positive integer or unset')
 
+# Run workspace tools in a sandbox instead of the server process.
+ENABLE_TOOL_SANDBOX = os.getenv('ENABLE_TOOL_SANDBOX', 'False').lower() == 'true'
+TOOL_SANDBOX_ENGINE = os.getenv('TOOL_SANDBOX_ENGINE', 'monty').lower()
+# An unknown engine must not fall back to exec and leave tools unsandboxed.
+if TOOL_SANDBOX_ENGINE not in ('monty',):
+    raise ValueError(f'Unknown TOOL_SANDBOX_ENGINE: {TOOL_SANDBOX_ENGINE}')
+
 ENABLE_CHANNELS = os.getenv('ENABLE_CHANNELS', 'False').lower() == 'true'
+
+ENABLE_TEAMS = os.getenv('ENABLE_TEAMS', 'False').lower() == 'true'
+
+ENABLE_TASKS = os.getenv('ENABLE_TASKS', 'False').lower() == 'true'
 
 ENABLE_ENCRYPTED_CHANNELS = os.getenv('ENABLE_ENCRYPTED_CHANNELS', 'False').lower() == 'true'
 
@@ -2123,6 +2146,9 @@ AUTOMATION_MAX_CONCURRENT = os.getenv('AUTOMATION_MAX_CONCURRENT', '')
 AUTOMATION_MAX_CONCURRENT = int(AUTOMATION_MAX_CONCURRENT) if AUTOMATION_MAX_CONCURRENT else None
 
 AUTOMATION_AUTH_TOKEN_EXPIRES_IN = os.getenv('AUTOMATION_AUTH_TOKEN_EXPIRES_IN', '1h')
+
+# Seconds a code automation may compute per run, not counting time waiting on tools.
+AUTOMATION_CODE_TIMEOUT = int(os.getenv('AUTOMATION_CODE_TIMEOUT', '30'))
 
 ENABLE_COMMENTS = os.getenv('ENABLE_COMMENTS', 'False').lower() == 'true'
 ENABLE_NOTIFICATIONS = os.getenv('ENABLE_NOTIFICATIONS', 'True').lower() == 'true'
@@ -2173,6 +2199,9 @@ if THREAD_POOL_SIZE is not None and isinstance(THREAD_POOL_SIZE, str):
     except ValueError:
         log.warning(f'THREAD_POOL_SIZE is not a valid integer: {THREAD_POOL_SIZE}. Defaulting to None.')
         THREAD_POOL_SIZE = None
+
+MALLOC_RELEASE_THRESHOLD = int(os.getenv('MALLOC_RELEASE_THRESHOLD', str(1024 * 1024)))
+MALLOC_TRIM_INTERVAL = int(os.getenv('MALLOC_TRIM_INTERVAL', '30'))
 
 
 def validate_cors_origin(origin):
@@ -2239,17 +2268,18 @@ ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', None)
 # Tasks
 
 
-TASK_MODEL = os.getenv('TASK_MODEL', '')
+# SYSTEM MODEL (formerly Task Model: stored rows are renamed on load; the TASK_MODEL* variables are fallbacks)
+SYSTEM_MODEL = os.getenv('SYSTEM_MODEL') or os.getenv('TASK_MODEL', '')
 
-TASK_MODEL_EXTERNAL = os.getenv('TASK_MODEL_EXTERNAL', '')
+SYSTEM_MODEL_EXTERNAL = os.getenv('SYSTEM_MODEL_EXTERNAL') or os.getenv('TASK_MODEL_EXTERNAL', '')
 
 try:
-    task_model_params = JSONCodec.loads(os.getenv('TASK_MODEL_PARAMS', '{}'))
+    system_model_params = JSONCodec.loads(os.getenv('SYSTEM_MODEL_PARAMS') or os.getenv('TASK_MODEL_PARAMS', '{}'))
 except Exception as e:
-    log.exception(f'Error loading TASK_MODEL_PARAMS: {e}')
-    task_model_params = {}
+    log.exception(f'Error loading SYSTEM_MODEL_PARAMS: {e}')
+    system_model_params = {}
 
-TASK_MODEL_PARAMS = task_model_params
+SYSTEM_MODEL_PARAMS = system_model_params
 
 CONTEXT_COMPACTION_MODEL = os.getenv('CONTEXT_COMPACTION_MODEL', '')
 
@@ -2288,6 +2318,7 @@ TOOL_SEARCH_DECISIONS_API_KEY = os.getenv('TOOL_SEARCH_DECISIONS_API_KEY', '')
 TOOL_SEARCH_DECISIONS_MODEL = os.getenv('TOOL_SEARCH_DECISIONS_MODEL', 'gpt-6-luna')
 TOOL_SEARCH_DECISIONS_THRESHOLD = float(os.getenv('TOOL_SEARCH_DECISIONS_THRESHOLD', '0.5'))
 TOOL_SEARCH_DECISIONS_PROMPT = os.getenv('TOOL_SEARCH_DECISIONS_PROMPT', '')
+TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL = os.getenv('TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL', '')
 
 TOOL_SEARCH_DEFER_THRESHOLD = int(os.getenv('TOOL_SEARCH_DEFER_THRESHOLD', '400'))
 
@@ -2300,6 +2331,12 @@ TOOL_SEARCH_DEFER_BUILTIN_TOOLS = os.getenv('TOOL_SEARCH_DEFER_BUILTIN_TOOLS', '
 # Listing deferred tools in the system prompt helps models find them, but the prompt then changes
 # (and the provider prompt cache is invalidated) whenever the set of deferred tools changes.
 TOOL_SEARCH_LIST_TOOLS = os.getenv('TOOL_SEARCH_LIST_TOOLS', 'True').lower() == 'true'
+
+# Adds the run_program builtin: the model writes a Python program that calls its tools,
+# and only what the program prints returns to the conversation.
+ENABLE_PROGRAMMATIC_TOOL_CALLING = os.getenv('ENABLE_PROGRAMMATIC_TOOL_CALLING', 'False').lower() == 'true'
+# Seconds a program may compute, not counting time waiting on tools. Same sandbox and default as code automations.
+PROGRAMMATIC_TOOL_CALLING_TIMEOUT = int(os.getenv('PROGRAMMATIC_TOOL_CALLING_TIMEOUT', '30'))
 
 TITLE_GENERATION_PROMPT_TEMPLATE = os.getenv('TITLE_GENERATION_PROMPT_TEMPLATE', '')
 
@@ -2965,6 +3002,8 @@ DEFAULT_CONFIG = {
     'skills.preview_max_chars': SKILL_PREVIEW_MAX_CHARS,
     'chats.view_max_chars': VIEW_CHAT_MAX_CHARS,
     'tools.output_max_chars': TOOL_OUTPUT_MAX_CHARS,
+    'tools.sandbox.enable': ENABLE_TOOL_SANDBOX,
+    'tools.sandbox.engine': TOOL_SANDBOX_ENGINE,
     'ollama.enable': ENABLE_OLLAMA_API,
     'ollama.base_urls': OLLAMA_BASE_URLS,
     'ollama.api_configs': OLLAMA_API_CONFIGS,
@@ -3029,6 +3068,7 @@ DEFAULT_CONFIG = {
     'rag.tika_server_version': TIKA_SERVER_VERSION,
     'rag.docling_server_url': DOCLING_SERVER_URL,
     'rag.docling_api_key': DOCLING_API_KEY,
+    'rag.docling_api_timeout': DOCLING_API_TIMEOUT,
     'rag.docling_params': DOCLING_PARAMS,
     'rag.document_intelligence_endpoint': DOCUMENT_INTELLIGENCE_ENDPOINT,
     'rag.document_intelligence_key': DOCUMENT_INTELLIGENCE_KEY,
@@ -3271,6 +3311,8 @@ DEFAULT_CONFIG = {
     'folders.enable': ENABLE_FOLDERS,
     'folders.max_file_count': FOLDER_MAX_FILE_COUNT,
     'channels.enable': ENABLE_CHANNELS,
+    'teams.enable': ENABLE_TEAMS,
+    'tasks.enable': ENABLE_TASKS,
     'channels.encryption.enable': ENABLE_ENCRYPTED_CHANNELS,
     'apps.enable': ENABLE_APPS,
     'channels.model_response_mode': CHANNEL_MODEL_RESPONSE_MODE,
@@ -3287,6 +3329,7 @@ DEFAULT_CONFIG = {
     'automations.min_interval': AUTOMATION_MIN_INTERVAL,
     'automations.max_concurrent': AUTOMATION_MAX_CONCURRENT,
     'automations.auth_token_expires_in': AUTOMATION_AUTH_TOKEN_EXPIRES_IN,
+    'automations.code_timeout': AUTOMATION_CODE_TIMEOUT,
     'notes.enable': ENABLE_NOTES,
     'comments.enable': ENABLE_COMMENTS,
     'notifications.enable': ENABLE_NOTIFICATIONS,
@@ -3299,9 +3342,9 @@ DEFAULT_CONFIG = {
     'ui.banners': WEBUI_BANNERS,
     'auth.admin.show': SHOW_ADMIN_DETAILS,
     'auth.admin.email': ADMIN_EMAIL,
-    'task.model.default': TASK_MODEL,
-    'task.model.external': TASK_MODEL_EXTERNAL,
-    'task.model.params': TASK_MODEL_PARAMS,
+    'system_model.default': SYSTEM_MODEL,
+    'system_model.external': SYSTEM_MODEL_EXTERNAL,
+    'system_model.params': SYSTEM_MODEL_PARAMS,
     'chat.context_compaction.model': CONTEXT_COMPACTION_MODEL,
     'chat.context_compaction.enable': ENABLE_CONTEXT_COMPACTION,
     'chat.context_compaction.token_threshold': CONTEXT_COMPACTION_TOKEN_THRESHOLD,
@@ -3325,26 +3368,29 @@ DEFAULT_CONFIG = {
     'chat.tool_search.decisions.model': TOOL_SEARCH_DECISIONS_MODEL,
     'chat.tool_search.decisions.threshold': TOOL_SEARCH_DECISIONS_THRESHOLD,
     'chat.tool_search.decisions.prompt': TOOL_SEARCH_DECISIONS_PROMPT,
+    'chat.tool_search.structured_outputs.model': TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL,
     'chat.tool_search.defer_threshold': TOOL_SEARCH_DEFER_THRESHOLD,
     'chat.tool_search.always_loaded': TOOL_SEARCH_ALWAYS_LOADED,
     'chat.tool_search.defer_builtin_tools': TOOL_SEARCH_DEFER_BUILTIN_TOOLS,
     'chat.tool_search.list_tools': TOOL_SEARCH_LIST_TOOLS,
-    'task.title.prompt_template': TITLE_GENERATION_PROMPT_TEMPLATE,
-    'task.tags.prompt_template': TAGS_GENERATION_PROMPT_TEMPLATE,
-    'task.image.prompt_template': IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE,
-    'task.follow_up.prompt_template': FOLLOW_UP_GENERATION_PROMPT_TEMPLATE,
-    'task.follow_up.enable': ENABLE_FOLLOW_UP_GENERATION,
-    'task.tags.enable': ENABLE_TAGS_GENERATION,
-    'task.title.enable': ENABLE_TITLE_GENERATION,
-    'task.query.search.enable': ENABLE_SEARCH_QUERY_GENERATION,
-    'task.query.retrieval.enable': ENABLE_RETRIEVAL_QUERY_GENERATION,
-    'task.query.prompt_template': QUERY_GENERATION_PROMPT_TEMPLATE,
-    'task.autocomplete.enable': ENABLE_AUTOCOMPLETE_GENERATION,
-    'task.autocomplete.input_max_length': AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH,
-    'task.autocomplete.prompt_template': AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE,
-    'task.voice.prompt_template': VOICE_MODE_PROMPT_TEMPLATE,
-    'task.voice.prompt.enable': ENABLE_VOICE_MODE_PROMPT,
-    'task.tools.prompt_template': TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE,
+    'chat.programmatic_tool_calling.enable': ENABLE_PROGRAMMATIC_TOOL_CALLING,
+    'chat.programmatic_tool_calling.timeout': PROGRAMMATIC_TOOL_CALLING_TIMEOUT,
+    'system_model.title.prompt_template': TITLE_GENERATION_PROMPT_TEMPLATE,
+    'system_model.tags.prompt_template': TAGS_GENERATION_PROMPT_TEMPLATE,
+    'system_model.image.prompt_template': IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE,
+    'system_model.follow_up.prompt_template': FOLLOW_UP_GENERATION_PROMPT_TEMPLATE,
+    'system_model.follow_up.enable': ENABLE_FOLLOW_UP_GENERATION,
+    'system_model.tags.enable': ENABLE_TAGS_GENERATION,
+    'system_model.title.enable': ENABLE_TITLE_GENERATION,
+    'system_model.query.search.enable': ENABLE_SEARCH_QUERY_GENERATION,
+    'system_model.query.retrieval.enable': ENABLE_RETRIEVAL_QUERY_GENERATION,
+    'system_model.query.prompt_template': QUERY_GENERATION_PROMPT_TEMPLATE,
+    'system_model.autocomplete.enable': ENABLE_AUTOCOMPLETE_GENERATION,
+    'system_model.autocomplete.input_max_length': AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH,
+    'system_model.autocomplete.prompt_template': AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE,
+    'system_model.voice.prompt_template': VOICE_MODE_PROMPT_TEMPLATE,
+    'system_model.voice.prompt.enable': ENABLE_VOICE_MODE_PROMPT,
+    'system_model.tools.prompt_template': TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE,
     'auth.enable_api_keys': ENABLE_API_KEYS,
     'auth.api_key.endpoint_restrictions': ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS,
     'auth.api_key.allowed_endpoints': API_KEYS_ALLOWED_ENDPOINTS,

@@ -88,6 +88,11 @@ export type OutputDisplayItem =
 			id: string;
 			summary: string;
 			status?: 'in_progress' | 'failed';
+	  }
+	| {
+			type: 'steps';
+			id: string;
+			items: OutputDisplayItem[];
 	  };
 
 type ResponseStreamEvent = {
@@ -282,7 +287,11 @@ export function buildToolCallToken(
 function buildReasoningToken(item: OutputItem, isLastItem: boolean) {
 	const duration = item.duration ?? '';
 	const isDone = isDoneStatus(item.status) || item.duration !== undefined || !isLastItem;
-	const text = getReasoningText(item)
+	const reasoningText = getReasoningText(item);
+	if (isDone && !reasoningText.trim()) {
+		return null;
+	}
+	const text = reasoningText
 		.split('\n')
 		.map((line) => (line.startsWith('>') ? line : `> ${line}`))
 		.join('\n');
@@ -547,6 +556,33 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 	});
 
 	return displayItems;
+}
+
+// Folds a reply's work into one row so only the text after its last tool call stays open,
+// while streaming and after. Anything the user must still see or act on keeps the reply unfolded.
+export function foldOutputSteps(displayItems: OutputDisplayItem[]): OutputDisplayItem[] {
+	let answerStart = displayItems.length;
+	while (answerStart > 0 && displayItems[answerStart - 1].type === 'message') {
+		answerStart--;
+	}
+
+	const steps = displayItems.slice(0, answerStart);
+	const tokens = steps.flatMap((item) =>
+		item.type === 'detail_group' ? item.tokens : item.type === 'detail_single' ? [item.token] : []
+	);
+	if (
+		!steps.every((item) =>
+			['message', 'detail_single', 'detail_group', 'context_compaction'].includes(item.type)
+		) ||
+		!tokens.some((token) => token.attributes.type === 'tool_calls') ||
+		tokens.some((token) =>
+			['pending', 'queued', 'requires_approval'].includes(token.attributes.status ?? '')
+		)
+	) {
+		return displayItems;
+	}
+
+	return [{ type: 'steps', id: 'steps', items: steps }, ...displayItems.slice(answerStart)];
 }
 
 export function getOutputText(output?: OutputItem[] | null): string {

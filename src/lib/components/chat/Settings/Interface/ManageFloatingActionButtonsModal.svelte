@@ -32,7 +32,7 @@
 	ariaLabel={$i18n.t('Quick Actions')}
 	size="sm"
 	bind:show
-	className="bg-base-0 dark:bg-base-900 rounded-4xl"
+	className="bg-base-0 dark:bg-base-900 rounded-3xl"
 >
 	<div>
 		<div class=" flex justify-between text-base-900 dark:text-base-0 px-4 pt-3 pb-1">
@@ -65,7 +65,7 @@
 						<div class="text-xs flex items-center justify-between mb-2">
 							<div class="font-normal">{$i18n.t('Actions')}</div>
 
-							<div class="flex items-center gap-2 text-base-500 dark:text-base-500">
+							<div class="flex items-center gap-2 text-base-500 dark:text-base-400">
 								<button
 									type="button"
 									on:click={() => {

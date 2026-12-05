@@ -35,7 +35,7 @@ class PaddleOCRVLLoader:
         self.file_name = os.path.basename(file_path)
 
     def load(self) -> List[Document]:
-        log.info('Processing with PaddleOCR-vl: %s', self.file_path)
+        log.debug('Processing with PaddleOCR-vl: %s', self.file_path)
 
         try:
             with open(self.file_path, 'rb') as file:

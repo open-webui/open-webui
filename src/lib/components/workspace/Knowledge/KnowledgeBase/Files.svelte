@@ -401,6 +401,7 @@
 				placeholder={$i18n.t('Folder name')}
 				class="h-4 w-full min-w-0 bg-transparent p-0 text-xs leading-4 outline-none"
 				on:keydown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'Enter') {
 						event.preventDefault();
 						submitDirectory();

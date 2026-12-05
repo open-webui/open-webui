@@ -20,7 +20,7 @@ dayjs.extend(localizedFormat);
 
 import { TTS_RESPONSE_SPLIT } from '$lib/types';
 
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 
 import { marked } from 'marked';
 import markedExtension from '$lib/utils/marked/extension';
@@ -556,6 +556,17 @@ export const formatDate = (inputDate) => {
 		return `{{LOCALIZED_DATE}} at {{LOCALIZED_TIME}}`;
 	}
 };
+
+// Whether a message needs a date line above it: the first one, a new day, or an hour after
+// the previous message finished. All times are in milliseconds.
+export const needsDateSeparator = (
+	sentAt: number,
+	previousSentAt?: number | null,
+	previousEndedAt = previousSentAt
+) =>
+	!previousSentAt ||
+	!dayjs(sentAt).isSame(previousSentAt, 'day') ||
+	sentAt - (previousEndedAt ?? previousSentAt) > 60 * 60 * 1000;
 
 const messageTimestampDate = (inputDate) => {
 	const date = new Date(inputDate < 1_000_000_000_000 ? inputDate * 1000 : inputDate);
@@ -1135,6 +1146,7 @@ export const removeDetails = (content, types) => {
 };
 
 export const removeAllDetails = (content) => {
+	if (!/<details/i.test(content)) return content.trim();
 	// Strip details before splitting code fences, which can separate opening and closing tags.
 	content = content.replace(/<details[^>]*>[\s\S]*?<\/details>/gi, '');
 	// Second pass: catch any remaining blocks that live outside code fences
@@ -1966,7 +1978,7 @@ function ensureReadableStreamAsyncIterator() {
 async function ensurePDFjsLoaded() {
 	ensureReadableStreamAsyncIterator();
 	if (!window.pdfjsLib) {
-		const pdfjs = await import('pdfjs-dist');
+		const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 		pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 		if (!window.pdfjsLib) {
 			throw new Error('pdfjsLib is required for PDF extraction');
@@ -2597,6 +2609,7 @@ export function commentLink(
 	let path = '/';
 	if (comment.resource_type === 'chat') path = `/c/${encodeURIComponent(comment.resource_id)}`;
 	if (comment.resource_type === 'note') path = `/notes/${encodeURIComponent(comment.resource_id)}`;
+	if (comment.resource_type === 'task') path = `/tasks/${encodeURIComponent(comment.resource_id)}`;
 	if (['model', 'skill', 'tool'].includes(comment.resource_type)) {
 		path = `/workspace/${comment.resource_type}s/edit`;
 		query.set('id', comment.resource_id);
@@ -2611,3 +2624,17 @@ export function commentLink(
 		query.set('page', comment.target_id);
 	return `${path}?${query}`;
 }
+
+// numbers typed into text fields and cleared fields compare equal to what was loaded
+const serializeSetting = (value: any) =>
+	value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+
+export const getChangedKeys = (
+	saved: Record<string, any> | null,
+	current: Record<string, any> | null
+) =>
+	saved
+		? Object.keys({ ...saved, ...current }).filter(
+				(key) => serializeSetting(saved[key]) !== serializeSetting(current?.[key])
+			)
+		: [];

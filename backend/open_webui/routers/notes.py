@@ -69,8 +69,12 @@ def truncate_note_data(data: Optional[dict], max_length: int = 1000, query: str 
         return data
     page = matching_page(data, query)
     md = page['content'].get('md') or ''
+    text = md.lower()
+    hits = [text.find(term) for term in query.lower().split() if term in text]
+    # Start a little before the first search hit so the list can show the words around it.
+    start = max(0, min(hits) - 100) if hits else 0
     return {
-        'content': {'md': md[:max_length]},
+        'content': {'md': md[start : start + max_length]},
         'page_count': len(data.get('pages') or [None]),
         'page_id': page['id'],
         'page_title': page['title'],
@@ -432,7 +436,7 @@ async def get_note_chat_by_id(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    log.info('[note-chat] get-or-create requested note_id=%s user_id=%s', id, user.id)
+    log.debug('[note-chat] get-or-create requested note_id=%s user_id=%s', id, user.id)
     await check_notes_access(user, db=db)
 
     note = await Notes.get_note_by_id(id, db=db)
@@ -444,7 +448,7 @@ async def get_note_chat_by_id(
 
     chat = await Chats.get_internal_chat_by_note_id(note.id, user.id, db=db)
     if chat:
-        log.info('[note-chat] reusing hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
+        log.debug('[note-chat] reusing hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
         params = {**((chat.chat or {}).get('params') or {})}
         changed = False
         if 'note_id' in params:
@@ -497,7 +501,7 @@ async def get_note_chat_by_id(
         log.error('[note-chat] failed creating hidden chat note_id=%s user_id=%s', note.id, user.id)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
 
-    log.info('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
+    log.debug('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
     return chat
 
 
@@ -589,7 +593,7 @@ async def create_note_chat_by_id(
         log.error('[note-chat] failed creating hidden chat note_id=%s user_id=%s', note.id, user.id)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
 
-    log.info('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
+    log.debug('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
     return chat
 
 

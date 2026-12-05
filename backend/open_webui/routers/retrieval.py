@@ -270,6 +270,7 @@ RETRIEVAL_CONFIG_KEYS = {
     'DATALAB_MARKER_USE_LLM': 'rag.datalab_marker_use_llm',
     'DDGS_BACKEND': 'web.search.ddgs_backend',
     'DOCLING_API_KEY': 'rag.docling_api_key',
+    'DOCLING_API_TIMEOUT': 'rag.docling_api_timeout',
     'DOCLING_PARAMS': 'rag.docling_params',
     'DOCLING_SERVER_URL': 'rag.docling_server_url',
     'DOCUMENT_INTELLIGENCE_ENDPOINT': 'rag.document_intelligence_endpoint',
@@ -649,6 +650,7 @@ async def get_rag_config(request: Request, user=Depends(get_admin_user)):
         'TIKA_SERVER_VERSION': config['rag.tika_server_version'],
         'DOCLING_SERVER_URL': config['rag.docling_server_url'],
         'DOCLING_API_KEY': config['rag.docling_api_key'],
+        'DOCLING_API_TIMEOUT': config['rag.docling_api_timeout'],
         'DOCLING_PARAMS': config['rag.docling_params'],
         'DOCUMENT_INTELLIGENCE_ENDPOINT': config['rag.document_intelligence_endpoint'],
         'DOCUMENT_INTELLIGENCE_KEY': config['rag.document_intelligence_key'],
@@ -901,6 +903,7 @@ class ConfigForm(BaseModel):
     TIKA_SERVER_VERSION: str | None = None
     DOCLING_SERVER_URL: str | None = None
     DOCLING_API_KEY: str | None = None
+    DOCLING_API_TIMEOUT: int | None = None
     DOCLING_PARAMS: dict | None = None
     DOCUMENT_INTELLIGENCE_ENDPOINT: str | None = None
     DOCUMENT_INTELLIGENCE_KEY: str | None = None
@@ -1118,6 +1121,7 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
         'TIKA_SERVER_VERSION': config['rag.tika_server_version'],
         'DOCLING_SERVER_URL': config['rag.docling_server_url'],
         'DOCLING_API_KEY': config['rag.docling_api_key'],
+        'DOCLING_API_TIMEOUT': config['rag.docling_api_timeout'],
         'DOCLING_PARAMS': config['rag.docling_params'],
         'DOCUMENT_INTELLIGENCE_ENDPOINT': config['rag.document_intelligence_endpoint'],
         'DOCUMENT_INTELLIGENCE_KEY': config['rag.document_intelligence_key'],
@@ -1411,6 +1415,27 @@ def has_duplicate_content(collection_name: str, hash: str, file_id: str | None) 
     return False
 
 
+class LinearMarkdownHeaderTextSplitter(MarkdownHeaderTextSplitter):
+    # langchain grows chunks with string +=, quadratic on large documents.
+    def aggregate_lines_to_chunks(self, lines: list[dict]) -> list[Document]:
+        chunks = []
+        for line in lines:
+            if chunks and chunks[-1]['metadata'] == line['metadata']:
+                chunks[-1]['contents'].append(line['content'])
+            elif (
+                chunks
+                and len(chunks[-1]['metadata']) < len(line['metadata'])
+                and chunks[-1]['contents'][-1].split('\n')[-1][0] == '#'
+                and not self.strip_headers
+            ):
+                chunks[-1]['contents'].append(line['content'])
+                chunks[-1]['metadata'] = line['metadata']
+            else:
+                chunks.append({'contents': [line['content']], 'metadata': line['metadata']})
+
+        return [Document(page_content='  \n'.join(chunk['contents']), metadata=chunk['metadata']) for chunk in chunks]
+
+
 def _chunk_docs(
     request: Request,
     docs: list[Document],
@@ -1440,14 +1465,14 @@ def _chunk_docs(
     # Check if entries with the same hash (metadata.hash) already exist
     if metadata and 'hash' in metadata:
         if has_duplicate_content(collection_name, metadata['hash'], metadata.get('file_id')):
-            log.info('Document with hash %s already exists', metadata['hash'])
+            log.debug('Document with hash %s already exists', metadata['hash'])
             raise ValueError(ERROR_MESSAGES.DUPLICATE_CONTENT)
 
     if split:
         if config['rag.enable_markdown_header_text_splitter']:
-            log.info('Using markdown header text splitter')
+            log.debug('Using markdown header text splitter')
             # Define headers to split on - covering most common markdown header levels
-            markdown_splitter = MarkdownHeaderTextSplitter(
+            markdown_splitter = LinearMarkdownHeaderTextSplitter(
                 headers_to_split_on=[
                     ('#', 'Header 1'),
                     ('##', 'Header 2'),
@@ -1483,7 +1508,7 @@ def _chunk_docs(
             )
             docs = text_splitter.split_documents(docs)
         elif config['rag.text_splitter'] == 'token':
-            log.info('Using token text splitter: %s', config['rag.tiktoken_encoding_name'])
+            log.debug('Using token text splitter: %s', config['rag.tiktoken_encoding_name'])
 
             tiktoken.get_encoding(str(config['rag.tiktoken_encoding_name']))
             text_splitter = TokenTextSplitter(
@@ -1495,7 +1520,7 @@ def _chunk_docs(
             )
             docs = text_splitter.split_documents(docs)
         elif config['rag.text_splitter'] == 'token_transformers':
-            log.info('Using transformers token text splitter')
+            log.debug('Using transformers token text splitter')
 
             text_splitter = RecursiveCharacterTextSplitter(
                 chunk_size=config['rag.chunk_size'],
@@ -1542,16 +1567,16 @@ async def save_docs_to_vector_db(
 
     try:
         if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=collection_name):
-            log.info('collection %s already exists', collection_name)
+            log.debug('collection %s already exists', collection_name)
 
             if overwrite:
                 await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=collection_name)
                 log.info('deleting existing collection %s', collection_name)
             elif add is False:
-                log.info('collection %s already exists, overwrite is False and add is False', collection_name)
+                log.debug('collection %s already exists, overwrite is False and add is False', collection_name)
                 return True
 
-        log.info('generating embeddings for %s', collection_name)
+        log.debug('generating embeddings for %s', collection_name)
         embedding_function = get_embedding_function(
             config['rag.embedding_engine'],
             config['rag.embedding_model'],
@@ -1590,7 +1615,7 @@ async def save_docs_to_vector_db(
 
         embedding_timeout = RAG_EMBEDDING_TIMEOUT
 
-        log.info('adding to collection %s', collection_name)
+        log.debug('adding to collection %s', collection_name)
         inserted_ids = []
         try:
             for start in range(0, len(texts), buffer_size):
@@ -1606,7 +1631,7 @@ async def save_docs_to_vector_db(
                 )
                 if embedding_timeout is not None:
                     embedding_timeout = max(embedding_timeout - (time.monotonic() - started_at), 0)
-                log.info('embeddings generated %s for %s items', len(embeddings), len(buffer_texts))
+                log.debug('embeddings generated %s for %s items', len(embeddings), len(buffer_texts))
 
                 items = [
                     {
@@ -1858,7 +1883,7 @@ async def index_file(
                             add=(True if form_data.collection_name else False),
                             user=user,
                         )
-                    log.info('added %s items to collection %s', len(docs), collection_name)
+                    log.debug('added %s items to collection %s', len(docs), collection_name)
 
                     if result:
                         # Fresh session for the final update.
@@ -2737,7 +2762,7 @@ async def process_web_search(request: Request, form_data: SearchForm, user=Depen
                 if hasattr(result, 'snippet') and result.snippet is not None
             ]
         else:
-            loader = get_web_loader(urls, config)
+            loader = await asyncio.to_thread(get_web_loader, urls, config)
             docs = await loader.aload()
 
         urls = [
@@ -3025,7 +3050,7 @@ async def reset_vector_db(
     request: Request,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
-):
+) -> bool:
     await ASYNC_VECTOR_DB_CLIENT.reset()
     await Knowledges.delete_all_knowledge(db=db)
     await publish_event(
@@ -3034,6 +3059,7 @@ async def reset_vector_db(
         actor=user,
         subject_id='default',
     )
+    return True
 
 
 @router.post('/reset/uploads')

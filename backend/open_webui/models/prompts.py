@@ -382,6 +382,8 @@ class PromptsTable:
             else:
                 query = query.order_by(Prompt.updated_at.desc())
 
+            query = query.order_by(Prompt.id)
+
             # Count BEFORE pagination
             count_result = await session.execute(select(func.count()).select_from(query.subquery()))
             total = count_result.scalar()

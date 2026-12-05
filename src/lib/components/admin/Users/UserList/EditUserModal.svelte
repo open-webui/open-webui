@@ -188,9 +188,9 @@
 														class="px-1.5 py-0.5 rounded-xl bg-base-100 dark:bg-base-850 text-xs"
 													>
 														<a
-															href={'/admin/users/groups?id=' + userGroup.id}
+															href={`/settings/admin/groups/${encodeURIComponent(userGroup.id)}`}
 															on:click|preventDefault={() =>
-																goto('/admin/users/groups?id=' + userGroup.id)}
+																goto(`/settings/admin/groups/${encodeURIComponent(userGroup.id)}`)}
 														>
 															{userGroup.name}
 														</a>
@@ -242,6 +242,9 @@
 												class="w-full text-sm bg-transparent disabled:text-base-500 dark:disabled:text-base-500 outline-hidden"
 												type="text"
 												inputmode="email"
+												autocapitalize="off"
+												autocorrect="off"
+												spellcheck="false"
 												bind:value={_user.email}
 												aria-label={$i18n.t('Email')}
 												placeholder={$i18n.t('Enter Your Email')}
