@@ -236,7 +236,9 @@ def setup_metrics(app: FastAPI, resource: Resource, db_engine: Engine) -> None:
 
             # Route template e.g. "/items/{item_id}" instead of real path.
             route = request.scope.get('route')
-            route_path = getattr(route, 'path', None)
+            # FastAPI 0.137+ keeps the include_router prefix only on the selected route context.
+            route_context = request.scope.get('fastapi', {}).get('effective_route_context')
+            route_path = getattr(route_context or route, 'path', None)
 
             attrs: Dict[str, str | int] = {
                 'http.method': request.method,
