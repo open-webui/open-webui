@@ -204,6 +204,12 @@
 						>
 					{/each}
 				</div>
+				<a
+					class="mt-2 block w-fit text-[10px] hover:text-base-500"
+					href="https://github.com/open-webui/open-webui"
+					target="_blank"
+					>{$i18n.t('Full license texts ship with Open WebUI and alongside each package.')}</a
+				>
 			</details>
 
 			<div class="text-xs text-base-400 dark:text-base-600">
