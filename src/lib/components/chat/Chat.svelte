@@ -244,6 +244,7 @@
 		controls?: ReturnType<typeof getChatInputControls>;
 		machineId?: string | null;
 		machineContext?: MachineContext | null;
+		taskId?: string | null;
 		chatVariables?: Record<string, any>;
 		submit?: boolean;
 		selectedModels: string[];
@@ -1143,6 +1144,7 @@
 		const signal = startChatLoad();
 		modelDefaults = null;
 		machineContext = embeddedDraft?.machineContext ?? null;
+		draftTaskId = embeddedDraft?.taskId ?? null;
 		clearTimeout(saveControlsTimer);
 		await saveControls();
 
@@ -4325,6 +4327,7 @@
 		if ($selectedFolder && !$chatId && !bridgeRequest) {
 			if (tabs?.openFeatureTab('chat', false, inputContent, inputFiles)) {
 				atSelectedModel = undefined;
+				draftTaskId = null;
 				return { status: 'submitted' as const };
 			}
 			prompt = inputContent;
@@ -5934,6 +5937,8 @@
 			temporary: $temporaryChat,
 			machineId: $selectedMachineId,
 			machineContext,
+			// Only the message sent from the folder starts the task's chat.
+			taskId: text !== undefined ? draftTaskId : null,
 			controls: getChatInputControls(),
 			prompt: text ?? '',
 			files: inputFiles,
