@@ -7,7 +7,7 @@
 	import { getContext } from 'svelte';
 	import { page } from '$app/stores';
 
-	import { mobile, teams, user } from '$lib/stores';
+	import { mobile, showSidebar, teams, user } from '$lib/stores';
 	import type { Team } from '$lib/apis/teams';
 
 	import DragGhost from '$lib/components/common/DragGhost.svelte';
@@ -186,6 +186,9 @@
 			class="-my-1 -ms-1.5 flex min-w-0 flex-1 items-center self-stretch ps-1.5"
 			aria-label={team.name}
 			draggable="false"
+			on:click={() => {
+				if ($mobile) showSidebar.set(false);
+			}}
 		>
 			<div class="min-w-0 truncate">{team.name}</div>
 		</a>
