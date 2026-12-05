@@ -1088,6 +1088,8 @@ async def _kb_tree(args: list[str], flags: set[str], user: dict, model_knowledge
                 continue
             output.append(f'  {dir_scope}/')
 
+        entry_counts = {'dir': 0, 'file': 0}
+
         def _render_tree(parent_id, prefix='  '):
             items = []
             subdirs = _get_subdirs(tree, parent_id)
@@ -1095,6 +1097,7 @@ async def _kb_tree(args: list[str], flags: set[str], user: dict, model_knowledge
             entries = [('dir', d) for d in subdirs] + [('file', f) for f in files]
 
             for idx, (etype, entry) in enumerate(entries):
+                entry_counts[etype] += 1
                 is_last = idx == len(entries) - 1
                 connector = '└── ' if is_last else '├── '
                 child_prefix = prefix + ('    ' if is_last else '│   ')
@@ -1109,8 +1112,8 @@ async def _kb_tree(args: list[str], flags: set[str], user: dict, model_knowledge
         output.extend(_render_tree(root_dir_id))
 
         # Summary
-        total_dirs = len(tree['dirs'])
-        total_files = len(tree['files'])
+        total_dirs = entry_counts['dir']
+        total_files = entry_counts['file']
         output.append(f'\n  {total_dirs} directories, {total_files} files')
         output.append('')
 
