@@ -458,10 +458,10 @@
 
 				<div class="mt-3">
 					<div class="flex justify-between items-center gap-3">
-						<div class={`text-xs text-base-500`}>
+						<label for="event-webhook-target" class={`text-xs text-base-500`}>
 							{$i18n.t('Send events for')}
-						</div>
-						<SettingsSelect bind:value={targetMode}>
+						</label>
+						<SettingsSelect id="event-webhook-target" bind:value={targetMode}>
 							<option value="all">{$i18n.t('All users and system events')}</option>
 							<option value="system">{$i18n.t('System events only')}</option>
 							<option value="selected">{$i18n.t('Specific users or groups')}</option>
