@@ -8,7 +8,6 @@
 
 	onMount(() => {
 		document.body.appendChild(popupElement);
-		document.body.style.overflow = 'hidden';
 	});
 
 	onDestroy(() => {
@@ -19,8 +18,6 @@
 				console.warn('Failed to remove popupElement:', err);
 			}
 		}
-
-		document.body.style.overflow = 'unset';
 	});
 </script>
 
