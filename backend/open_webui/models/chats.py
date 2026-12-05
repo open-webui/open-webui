@@ -15,7 +15,7 @@ from open_webui.models.chat_views import ChatViewState
 from open_webui.models.notifications import emit_changes
 from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS
 from open_webui.models.comments import delete_resource_comments
-from open_webui.internal.db import Base, JSONField, get_async_db, get_async_db_context
+from open_webui.internal.db import Base, JSONField, get_async_db, get_async_db_context, strip_nul_from_json
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.automations import AutomationRun
 from open_webui.models.chat_messages import ChatMessage, ChatMessages
@@ -46,6 +46,7 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import case, exists
 from sqlalchemy.sql.expression import bindparam
@@ -2408,7 +2409,16 @@ class ChatTable:
 
             # Perform pagination at the SQL level
             stmt = stmt.offset(skip).limit(limit)
-            result = await session.execute(stmt)
+            try:
+                result = await session.execute(stmt)
+            except DBAPIError as e:
+                # PostgreSQL can't read \u0000 out of json; rows stored before writes stripped it get cleaned once.
+                if getattr(e.orig, 'sqlstate', None) != '22P05':
+                    raise
+                log.warning('Stripping \\u0000 from stored JSON so chat search can read it')
+                await session.rollback()
+                await strip_nul_from_json(session)
+                result = await session.execute(stmt)
             all_chats = result.mappings().all()
 
             log.debug('The number of chats: %s', len(all_chats))
