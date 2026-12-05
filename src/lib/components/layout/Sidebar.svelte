@@ -2662,6 +2662,7 @@
 								role={$user?.role}
 								profile={$config?.features?.enable_user_status ?? true}
 								className="w-[calc(var(--sidebar-width)-1rem)]"
+								style={$mobile ? `--sidebar-width: ${mobileWidth}px;` : ''}
 							>
 								<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
 								<button

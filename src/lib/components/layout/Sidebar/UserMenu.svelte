@@ -55,6 +55,7 @@
 	export let help = false;
 
 	export let className = 'w-[15rem]';
+	export let style = '';
 	export let align = 'end';
 
 	export let showActiveUsers = true;
@@ -129,7 +130,7 @@
 	<slot />
 
 	<div slot="content">
-		<DropdownMenu className="{className} font-sans text-xs">
+		<DropdownMenu className="{className} font-sans text-xs" {style}>
 			{#if $user}
 				<div>
 					<button
