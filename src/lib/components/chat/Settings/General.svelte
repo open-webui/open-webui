@@ -132,7 +132,7 @@
 					{$i18n.t("Couldn't find your language?")}
 					<a
 						class="font-normal underline text-base-500 dark:text-base-400"
-						href="https://github.com/open-webui/open-webui/blob/main/docs/CONTRIBUTING.md#-translations-and-internationalization"
+						href="https://docs.openwebui.com/contributing#translate-the-ui"
 						target="_blank"
 					>
 						<!-- LICENSE covers this Open WebUI wordmark.
