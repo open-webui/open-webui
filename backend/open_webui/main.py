@@ -1419,7 +1419,7 @@ async def chat_completion(
                 metadata['chat_id'],
                 user.id,
                 session_id,
-                get_user_id_from_session_pool(session_id),
+                await get_user_id_from_session_pool(session_id),
                 create=True,
             ):
                 raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')
@@ -2315,7 +2315,7 @@ async def list_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=Dep
     socket_id = get_temporary_chat_session_id(chat_id)
     if socket_id:
         owner = await get_temporary_chat(request.app.state.redis, chat_id)
-        owner_id = owner['user_id'] if owner else get_user_id_from_session_pool(socket_id)
+        owner_id = owner['user_id'] if owner else await get_user_id_from_session_pool(socket_id)
         if owner_id != user.id and not (user.role == 'admin' and ENABLE_ADMIN_CHAT_ACCESS):
             return {'run_ids': []}
     else:
@@ -2340,7 +2340,7 @@ async def resume_temporary_chat(request: Request, chat_id: str, form_data: dict,
         chat_id,
         user.id,
         session_id,
-        get_user_id_from_session_pool(session_id),
+        await get_user_id_from_session_pool(session_id),
         create=True,
     ):
         raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')
@@ -2356,7 +2356,7 @@ async def cancel_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=D
     chat = None
     if socket_id:
         owner = await get_temporary_chat(request.app.state.redis, chat_id)
-        owner_id = owner['user_id'] if owner else get_user_id_from_session_pool(socket_id)
+        owner_id = owner['user_id'] if owner else await get_user_id_from_session_pool(socket_id)
         if owner_id != user.id and not (user.role == 'admin' and ENABLE_ADMIN_CHAT_ACCESS):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     else:
@@ -2901,7 +2901,7 @@ async def get_current_usage(user=Depends(get_verified_user)):
             )
 
         return {
-            'model_ids': get_models_in_use(),
+            'model_ids': await get_models_in_use(),
             'user_count': await Users.get_active_user_count(),
         }
     except HTTPException:
