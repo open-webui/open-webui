@@ -32,7 +32,7 @@
 	<div
 		role="tablist"
 		aria-label={$i18n.t('My tasks')}
-		class="flex shrink-0 items-center gap-0.5 px-1.5 py-1 md:gap-1 md:px-2.5"
+		class="flex shrink-0 items-center gap-0.5 px-1.5 pt-1 pb-1.5 md:gap-1 md:px-2.5"
 	>
 		{#each [['assigned', $i18n.t('Assigned')], ['created', $i18n.t('Created')]] as const as [value, label]}
 			<button
