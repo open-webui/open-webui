@@ -504,7 +504,7 @@
 			const res = await window.electronAPI.send({
 				type: 'window:isFocused'
 			});
-			if (res) {
+			if (typeof res?.isFocused === 'boolean') {
 				isInBackground = !res.isFocused;
 			}
 		}
@@ -664,7 +664,7 @@
 			const res = await window.electronAPI.send({
 				type: 'window:isFocused'
 			});
-			if (res) {
+			if (typeof res?.isFocused === 'boolean') {
 				isInBackground = !res.isFocused;
 			}
 		}
