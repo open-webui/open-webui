@@ -309,6 +309,19 @@
 									owner={{ id: chat.user_id, name: chat.owner_name ?? null }}
 								/>
 							</div>
+							<!-- Created beside updated on wider lists, as task rows show them. -->
+							<Tooltip
+								as="span"
+								className="hidden shrink-0 @lg:flex"
+								placement="top-end"
+								content={`${$i18n.t('Created')} · ${formatDateDetails(chat.created_at, $i18n.language)}`}
+							>
+								<time
+									class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+									datetime={new Date(chat.created_at * 1000).toISOString()}
+									>{formatShortDate(chat.created_at, $i18n.language)}</time
+								>
+							</Tooltip>
 							<!-- The menu takes the date's place on hover, so nothing shifts. -->
 							<div
 								class="{$canEdit?.(chat)
@@ -320,7 +333,7 @@
 									as="span"
 									className="row-date flex shrink-0"
 									placement="top-end"
-									content={formatDateDetails(chat.updated_at, $i18n.language)}
+									content={`${$i18n.t('Updated')} · ${formatDateDetails(chat.updated_at, $i18n.language)}`}
 								>
 									<time
 										class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
