@@ -27,7 +27,7 @@ export const statusGlyphs = [
 ] as const;
 export type StatusGlyph = (typeof statusGlyphs)[number];
 export type FolderStatus = string;
-// A status shows an emoji when `icon` is set, otherwise its glyph in its color, or a dot when it has none.
+// A status shows an emoji when `icon` is set, otherwise its glyph in its color, or a muted dash when it has none.
 // For tasks the glyph is also the status's category; a status without one has no category.
 export type CustomStatus = {
 	id: string;

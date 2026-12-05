@@ -35,7 +35,7 @@
 	let dragId = '';
 
 	const glyphLabels: Record<string, string> = {
-		dot: 'Dot',
+		dot: 'No category',
 		backlog: 'Dashed',
 		todo: 'Ring',
 		in_progress: 'Half',

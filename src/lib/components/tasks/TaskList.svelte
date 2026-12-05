@@ -11,6 +11,9 @@
 	import FolderTags from '$lib/components/chat/Placeholder/FolderTags.svelte';
 	import TaskPriority from './TaskPriority.svelte';
 	import TaskAssignee from './TaskAssignee.svelte';
+	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { formatDateDetails, formatShortDate } from '$lib/utils';
 	import TaskDueDate from './TaskDueDate.svelte';
 	import TaskGroupIcon from './TaskGroupIcon.svelte';
 	import type { TaskGroup } from './groups';
@@ -191,6 +194,40 @@
 								show={pickerOpen(task, 'assignee')}
 								onChange={(person) => onUpdate(task, { assignee_id: person?.id ?? null })}
 							/>
+							<!-- After the assignee, the creator, shown as chat rows show their owner. -->
+							{#if task.user}
+								<div
+									class="hidden @sm:flex"
+									title={$i18n.t('Created by {{name}}', { name: task.user.name })}
+								>
+									<ChatParticipants owner={task.user} />
+								</div>
+							{/if}
+							<!-- Updated, as chat rows show it; created beside it on wider lists. -->
+							<Tooltip
+								as="span"
+								className="hidden shrink-0 @lg:flex"
+								placement="top-end"
+								content={`${$i18n.t('Created')} · ${formatDateDetails(task.created_at, $i18n.language)}`}
+							>
+								<time
+									class="w-14 text-right text-[0.6875rem] text-base-400 tabular-nums dark:text-base-500"
+									datetime={new Date(task.created_at * 1000).toISOString()}
+									>{formatShortDate(task.created_at, $i18n.language)}</time
+								>
+							</Tooltip>
+							<Tooltip
+								as="span"
+								className="flex shrink-0"
+								placement="top-end"
+								content={`${$i18n.t('Updated')} · ${formatDateDetails(task.updated_at, $i18n.language)}`}
+							>
+								<time
+									class="w-14 text-right text-[0.6875rem] text-base-400 tabular-nums dark:text-base-500"
+									datetime={new Date(task.updated_at * 1000).toISOString()}
+									>{formatShortDate(task.updated_at, $i18n.language)}</time
+								>
+							</Tooltip>
 						</div>
 					</li>
 				{/each}

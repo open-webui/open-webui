@@ -154,6 +154,7 @@
 	}[];
 	$: void resolveNames([...grants, { principal_type: 'user', principal_id: owner }]);
 	$: owner = folder.user_id ?? '';
+	$: people = sharedWith.filter((entry) => entry.kind === 'user');
 	$: sharedWith = ((): SharedEntry[] => {
 		const byPrincipal = new Map<string, SharedEntry>();
 		for (const grant of grants) {
@@ -224,7 +225,11 @@
 	// Models aren't links, so their rows don't darken.
 	const plainRow =
 		'flex min-h-8 items-center gap-2 py-[0.375rem] text-[0.8125rem] leading-5 text-base-800 dark:text-base-200';
-	const railLabel = 'mb-1.5 text-[0.6875rem] text-base-400 dark:text-base-500';
+	// The rail's rows sit closer than the main column's, as in the team Overview's sidebar.
+	const railRow =
+		'group -mx-2 flex h-7 items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
+	const railPlain = 'flex h-7 items-center gap-2 text-[0.8125rem] text-base-800 dark:text-base-200';
+	const railLabel = 'mb-1 text-[0.6875rem] text-base-400 dark:text-base-500';
 	const railIcon =
 		'flex size-4 shrink-0 items-center justify-center text-base-400 dark:text-base-500';
 </script>
@@ -504,23 +509,41 @@
 			</div>
 
 			<!-- Borderless rail, as on the team Overview. -->
-			<aside class="flex flex-col gap-5">
+			<aside class="flex flex-col gap-4">
 				<!-- Who can open the folder: like the team Overview's members, but a folder is shared
 					with people, groups, teams or everyone, each able to view or edit. -->
 				<div>
 					<div class={railLabel}>{$i18n.t('Shared with')}</div>
-					{#each sharedWith as entry (entry.key)}
+					<!-- People as one avatar stack with a count, as the team Overview shows members. -->
+					<div
+						class="{railPlain} -mx-2 px-2"
+						title={people.map((entry) => (entry.owner ? `${entry.name} (${$i18n.t('Owner')})` : entry.name)).join(', ')}
+					>
+						<span class="flex -space-x-1.5">
+							{#each people.slice(0, 5) as entry (entry.key)}
+								<img
+									class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
+									src={`${WEBUI_API_BASE_URL}/users/${entry.id}/profile/image`}
+									alt=""
+								/>
+							{/each}
+						</span>
+						<span class="text-base-500 dark:text-base-400"
+							>{$i18n.t('{{COUNT}} people', { COUNT: people.length })}</span
+						>
+					</div>
+					{#each sharedWith.filter((entry) => entry.kind !== 'user') as entry (entry.key)}
 						{#if entry.href}
 							<a
 								href={entry.href}
-								class={overviewRow}
+								class={railRow}
 								title={entry.edit ? $i18n.t('Can edit') : $i18n.t('Can view')}
 							>
 								{@render sharedEntry(entry)}
 							</a>
 						{:else}
 							<div
-								class="{plainRow} -mx-2 px-2"
+								class="{railPlain} -mx-2 px-2"
 								title={entry.owner
 									? $i18n.t('Owner')
 									: entry.edit
@@ -537,17 +560,12 @@
 					<div>
 						<div class={railLabel}>{$i18n.t('Working Directory')}</div>
 						{#if onFiles}
-							<button
-								type="button"
-								class="{overviewRow} w-full"
-								title={directory}
-								on:click={onFiles}
-							>
+							<button type="button" class="{railRow} w-full" title={directory} on:click={onFiles}>
 								<span class={railIcon}><Icon name="folder" size={14} /></span>
 								<span class="min-w-0 truncate">{directory}</span>
 							</button>
 						{:else}
-							<div class="{plainRow} -mx-2 px-2" title={directory}>
+							<div class="{railPlain} -mx-2 px-2" title={directory}>
 								<span class={railIcon}><Icon name="folder" size={14} /></span>
 								<span class="min-w-0 truncate">{directory}</span>
 							</div>
@@ -557,12 +575,12 @@
 
 				<div>
 					<div class={railLabel}>{$i18n.t('Go to')}</div>
-					<button type="button" class="{overviewRow} w-full" on:click={onChats}>
+					<button type="button" class="{railRow} w-full" on:click={onChats}>
 						<span class={railIcon}><Icon name="chat-bubble" size={14} /></span>
 						{$i18n.t('Chats')}
 					</button>
 					{#if !readOnly}
-						<button type="button" class="{overviewRow} w-full" on:click={onEdit}>
+						<button type="button" class="{railRow} w-full" on:click={onEdit}>
 							<span class={railIcon}><SettingsAlt className="size-3.5" /></span>
 							{$i18n.t('Edit Folder')}
 						</button>
@@ -573,7 +591,7 @@
 					<div>
 						<div class={railLabel}>{$i18n.t('Folders')}</div>
 						{#each subfolders as child (child.id)}
-							<a href="/folders/{child.id}" class={overviewRow}>
+							<a href="/folders/{child.id}" class={railRow}>
 								<span class={railIcon}
 									><TeamItemIcon
 										type="folder"

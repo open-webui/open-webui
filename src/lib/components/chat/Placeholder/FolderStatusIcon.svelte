@@ -17,7 +17,7 @@
 	export let glyph: StatusGlyph | undefined = undefined;
 	export let color: TagColor | undefined = undefined;
 	export let emoji: string | undefined = undefined;
-	/** A status without a glyph: a dot in its color. */
+	/** A status without a glyph (no category): the muted dash "No status" uses. */
 	export let dot = false;
 	export let className = 'size-3.5';
 
@@ -30,8 +30,8 @@
 
 {#if shownEmoji}
 	<Emoji shortCode={shownEmoji} className="shrink-0 {className}" />
-{:else if !shape}
-	<!-- No status -->
+{:else if !shape || shape === 'dot'}
+	<!-- No status, or a status without a category -->
 	<svg
 		class="shrink-0 text-base-300 dark:text-base-600 {className}"
 		viewBox="0 0 14 14"
@@ -42,9 +42,7 @@
 	</svg>
 {:else}
 	<svg class="shrink-0 {tone} {className}" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-		{#if shape === 'dot'}
-			<circle cx="7" cy="7" r="3" fill="currentColor" />
-		{:else if shape === 'done'}
+		{#if shape === 'done'}
 			<circle cx="7" cy="7" r="6.25" fill="currentColor" />
 			<path
 				d="M4.4 7.2 6.1 8.9 9.6 5.4"

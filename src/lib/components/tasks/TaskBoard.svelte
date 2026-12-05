@@ -6,6 +6,7 @@
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import FolderTags from '$lib/components/chat/Placeholder/FolderTags.svelte';
 	import TaskAssignee from './TaskAssignee.svelte';
+	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import TaskDueDate from './TaskDueDate.svelte';
 	import TaskGroupIcon from './TaskGroupIcon.svelte';
 	import TaskPriority from './TaskPriority.svelte';
@@ -240,6 +241,11 @@
 				disabled={!editable}
 				onChange={(person) => onUpdate(task, { assignee_id: person?.id ?? null })}
 			/>
+			{#if task.user}
+				<div class="flex" title={$i18n.t('Created by {{name}}', { name: task.user.name })}>
+					<ChatParticipants owner={task.user} />
+				</div>
+			{/if}
 			<span
 				class="max-w-24 shrink-0 truncate text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 				title={taskLabel(task, inFolder)}>{taskLabel(task, inFolder)}</span
