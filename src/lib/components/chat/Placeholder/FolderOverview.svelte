@@ -25,7 +25,7 @@
 	import TeamItemIcon from '$lib/components/teams/TeamItemIcon.svelte';
 	import { getUserInfoById } from '$lib/apis/users';
 	import { getGroupInfoById } from '$lib/apis/groups';
-	import UserGroup from '$lib/components/icons/UserGroup.svelte';
+	import Group from '$lib/components/icons/Group.svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 	const i18n = getContext<any>('i18n');
@@ -323,7 +323,7 @@
 	{:else}
 		<span class={railIcon}>
 			{#if row.kind === 'groups'}
-				<UserGroup className="size-3.5" strokeWidth="1.5" />
+				<Group className="size-3.5" strokeWidth="1.5" />
 			{:else}
 				<Icon name="globe" size={14} />
 			{/if}
@@ -335,7 +335,7 @@
 <!-- The team Overview for a folder, as a Linear project opens on its Overview. -->
 <div class="h-full overflow-y-auto scrollbar-hover">
 	<div
-		class="w-full px-2.5 pt-1 text-sm md:px-3.5"
+		class="w-full px-2.5 text-sm md:px-3.5"
 		style="padding-bottom: calc(var(--folder-composer-space, 0px) + 3rem)"
 	>
 		<div class="grid w-full gap-7 pt-1 @2xl:grid-cols-[minmax(0,1fr)_13rem]">
