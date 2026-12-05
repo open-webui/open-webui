@@ -37,6 +37,6 @@
 	</button>
 	<!-- Just wide enough for the month: seven 1.75rem days, the picker's and menu's padding, the border. -->
 	<DropdownMenu slot="content" className="w-[calc(7*1.75rem_+_1rem_+_2px)]">
-		<DatePicker {value} {min} onSelect={pick} />
+		<DatePicker {value} {min} autofocus onSelect={pick} />
 	</DropdownMenu>
 </Dropdown>
