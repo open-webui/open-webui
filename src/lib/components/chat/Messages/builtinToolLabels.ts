@@ -147,6 +147,16 @@ const labels = (t: Translate, name: string): Labels | null => {
 		case 'update_todo':
 			return [t('Updating to-do'), t('Updated to-do'), t('Failed to update to-do')];
 
+		// Tasks
+		case 'search_tasks':
+			return [t('Searching tasks'), t('Searched tasks'), t('Failed to search tasks')];
+		case 'get_task':
+			return [t('Reading task'), t('Read task'), t('Failed to read task')];
+		case 'create_task':
+			return [t('Creating task'), t('Created task'), t('Failed to create task')];
+		case 'update_task':
+			return [t('Updating task'), t('Updated task'), t('Failed to update task')];
+
 		// Automations
 		case 'create_automation':
 			return [t('Creating automation'), t('Created automation'), t('Failed to create automation')];

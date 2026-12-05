@@ -264,6 +264,7 @@
 	export let parentChatId = '';
 	export let draftTitle = '';
 	export let draftFolderId: string | null = null;
+	let draftTaskId: string | null = null;
 	export let suggestedPrompts = [];
 	export let selectedText = '';
 	export let notePageId = '';
@@ -3147,6 +3148,8 @@
 		const searchParams = url?.searchParams ?? new URLSearchParams();
 		const queuedPrompt = embedded ? null : $newChatPrompt;
 		if (queuedPrompt) newChatPrompt.set(null);
+		// A task's New chat opens its folder with ?task=, so the chat is linked to the task.
+		draftTaskId = embedded ? null : searchParams.get('task');
 		mainChatHref = '/';
 		if (url?.pathname === '/') {
 			mainChatHref += url.search + url.hash;
@@ -4722,6 +4725,7 @@
 			: {
 					files: $i18n.t('Files'),
 					chats: $i18n.t('Chats'),
+					tasks: $i18n.t('Tasks'),
 					notes: $i18n.t('Notes'),
 					automations: $i18n.t('Automations'),
 					knowledge: $i18n.t('Knowledge')
@@ -5859,8 +5863,10 @@
 					timestamp: Date.now()
 				},
 				selectedFolderId,
-				chatVariables
+				chatVariables,
+				draftTaskId
 			);
+			draftTaskId = null;
 
 			if (!createdChat?.id) throw new Error($i18n.t('Failed to create chat'));
 			if (!Object.values(_history.messages).some((message) => message.role === 'assistant')) {
@@ -6484,6 +6490,7 @@
 								id: $chatId,
 								archived: chat?.archived ?? false,
 								folder_id: chat?.folder_id,
+								task_id: chat?.task_id,
 								chat: {
 									title: $chatTitle,
 									models: selectedModels,

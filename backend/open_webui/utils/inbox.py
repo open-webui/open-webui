@@ -70,6 +70,8 @@ async def validate_source(event_type, resource_type, resource_id, object_type, o
             and obj.automation_id == resource_id
             and obj.status == 'error'
         )
+    elif event_type == 'task.assigned':
+        valid = object_type == 'task' and resource_type == 'task' and obj.id == resource_id
     elif event_type == 'calendar.alert_triggered':
         valid = (
             object_type == 'calendar_event'
@@ -92,6 +94,7 @@ async def resource_access(user_ids, db):
         'channels.enable',
         'calendar.enable',
         'automations.enable',
+        'tasks.enable',
         'user.permissions',
         db=db,
     )
@@ -185,6 +188,9 @@ def resource_queries(user, user_groups, config):
     if enabled('automations'):
         model = models['automation']
         queries['automation'] = select(model.id).where(model.user_id == user.id)
+    if config.get('tasks.enable'):
+        model = models['task']
+        queries['task'] = select(model.id).where(model.folder_id.in_(select(folders.c.id)))
     return queries
 
 
@@ -234,6 +240,7 @@ async def visible_clause(user, db):
         ('chat_message', 'chat_id', ['chat.mentioned']),
         ('automation_run', 'automation_id', ['automation.run_failed']),
         ('calendar_event', 'calendar_id', ['calendar.alert_triggered']),
+        ('task', 'id', ['task.assigned']),
     ):
         model = models[kind]
         conditions = [model.id == Notification.object_id, getattr(model, parent_column) == Notification.resource_id]

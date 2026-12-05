@@ -103,6 +103,7 @@
 	import HomeIcon from '$lib/components/icons/Home.svelte';
 	import HashtagIcon from '$lib/components/icons/Hashtag.svelte';
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
+	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import WorkspaceIcon from '$lib/components/layout/Sidebar/icons/Workspace.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
@@ -720,6 +721,7 @@
 	};
 	const pageIcons: Record<string, typeof NotesIcon> = {
 		notes: NotesIcon,
+		tasks: TaskListIcon,
 		workspace: WorkspaceIcon,
 		automations: ClockIcon,
 		calendar: CalendarIcon,

@@ -920,6 +920,18 @@ async def create_new_chat(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=ERROR_MESSAGES.NOT_FOUND,
         )
+    if form_data.task_id is not None:
+        # A chat started from a task runs in the task's folder.
+        from open_webui.models.tasks import Tasks
+        from open_webui.utils.access_control.tasks import has_task_access
+
+        task = await Tasks.get_task_by_id(form_data.task_id, db=db)
+        if (
+            task is None
+            or task.folder_id != form_data.folder_id
+            or not await has_task_access(user.id, task, 'read', db)
+        ):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     normalize_machine_id(form_data.chat)
     await require_chat_folder_machine(form_data.folder_id, machine_id_of(form_data.chat))
     directory = await get_folder_directory(form_data.folder_id)

@@ -33,6 +33,7 @@
 	import SplitPanel from '../icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import TaskChip from '$lib/components/tasks/TaskChip.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -204,6 +205,7 @@
 									{title || chat?.chat?.title || $i18n.t('New Chat')}
 								</h1>
 							{/if}
+							{#if chat?.task_id}<TaskChip id={chat.task_id} />{/if}
 
 							{#if !$temporaryChat && ($user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true))}
 								<button

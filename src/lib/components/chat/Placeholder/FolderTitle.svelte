@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FolderTaskCount from '$lib/components/tasks/FolderTaskCount.svelte';
 	import { getContext } from 'svelte';
 	const i18n = getContext('i18n');
 
@@ -233,6 +234,8 @@
 				NAME: folder.name
 			})}
 		</div>
+
+		{#if showDeleteConfirm}<FolderTaskCount folderId={folder.id} />{/if}
 
 		<div class="flex items-center gap-1.5">
 			<input

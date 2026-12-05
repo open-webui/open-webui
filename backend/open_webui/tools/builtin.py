@@ -5066,6 +5066,364 @@ async def delete_automation(
         return JSONCodec.dumps({'error': str(e)})
 
 
+# Task tools
+
+
+async def _task_context(user_id: str, chat_id: str | None, folder: str | None):
+    """The user, the folders they can read, and the chat's folder and task, for the task tools."""
+    from open_webui.utils.access_control.folders import accessible_folder_ids
+
+    user = await Users.get_user_by_id(user_id)
+    group_ids = {group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)}
+    readable = accessible_folder_ids(user_id, group_ids, 'read')
+    chat = await Chats.get_chat_by_id(chat_id) if is_saved_chat_id(chat_id) else None
+    folder_id = None
+    if folder and folder.strip():
+        from open_webui.internal.db import get_async_db_context
+        from open_webui.models.folders import Folder
+        from sqlalchemy import func, select
+
+        async with get_async_db_context() as db:
+            rows = (
+                await db.execute(
+                    select(Folder.id, Folder.name).where(
+                        Folder.id.in_(readable), func.lower(Folder.name) == folder.strip().lower()
+                    )
+                )
+            ).all()
+        if not rows:
+            raise ValueError(f'No folder named "{folder}" that you can open')
+        if len(rows) > 1:
+            raise ValueError(f'More than one folder is named "{folder}"; rename one to tell them apart')
+        folder_id = rows[0].id
+    elif chat and chat.folder_id:
+        folder_id = chat.folder_id
+    return user, readable, folder_id, chat
+
+
+async def _find_task(readable, folder_id: str | None, number, chat):
+    from open_webui.models.tasks import Tasks
+
+    if number in (None, ''):
+        if chat and chat.task_id:
+            task = await Tasks.get_task_by_id(chat.task_id)
+            if task:
+                return task
+        raise ValueError('Give the task number')
+    if not folder_id:
+        raise ValueError('Give the folder the task is in')
+    try:
+        value = int(str(number).strip().lstrip('#'))
+    except ValueError:
+        raise ValueError(f'"{number}" is not a task number')
+    task = await Tasks.get_task_by_number(folder_id, value)
+    if task is None:
+        raise ValueError(f'No task #{value} in that folder')
+    return task
+
+
+def _match_status(statuses: list[dict], value: str) -> str:
+    text = value.strip().lower()
+    for item in statuses:
+        if text in (item['id'].lower(), str(item.get('name') or '').lower()):
+            return item['id']
+    names = ', '.join(str(item.get('name') or item['id']) for item in statuses)
+    raise ValueError(f'Unknown status "{value}". This folder has: {names}')
+
+
+async def _match_assignee(folder, value: str, user) -> str | None:
+    from open_webui.utils.access_control.tasks import folder_user_ids
+
+    text = value.strip().lower()
+    if text in ('', 'none', 'nobody', 'unassigned'):
+        return None
+    if text in ('me', 'myself'):
+        return user.id
+    writers = await folder_user_ids(folder, 'write')
+    if writers is None:
+        result = await Users.get_users(filter={'query': value.strip()}, limit=10)
+        candidates = result['users']
+    else:
+        candidates = await Users.get_users_by_user_ids(list(writers))
+    matches = [u for u in candidates if text in (u.name.lower(), (u.email or '').lower())]
+    if len(matches) != 1:
+        raise ValueError(f'No single person named "{value}" can edit this folder')
+    return matches[0].id
+
+
+async def _task_summary(task, folder_name: str | None = None, statuses: list[dict] | None = None) -> dict:
+    from open_webui.models.folders import Folders
+    from open_webui.models.tasks import task_statuses
+
+    if folder_name is None or statuses is None:
+        folder = await Folders.get_folder_by_id(task.folder_id)
+        folder_name = folder.name if folder else None
+        statuses = task_statuses(folder.meta if folder else None)
+    from open_webui.models.tags import Tags
+
+    assignee = await Users.get_user_by_id(task.assignee_id) if task.assignee_id else None
+    tags = (await Tags.get_tags_by_resources('task', [task.id])).get(task.id, [])
+    return {
+        'number': task.number,
+        'folder': folder_name,
+        'title': task.title,
+        'status': next((item.get('name') for item in statuses if item['id'] == task.status), task.status),
+        'priority': task.priority,
+        'assignee': assignee.name if assignee else None,
+        'due_date': task.due_date,
+        'tags': [tag['name'] for tag in tags],
+        'url': f'/tasks/{task.id}',
+    }
+
+
+async def search_tasks(
+    query: str = '',
+    folder: str = '',
+    status: str = '',
+    assignee: str = '',
+    tag: str = '',
+    count: int = 10,
+    __user__: dict = None,
+    __chat_id__: str = None,
+) -> str:
+    """
+    Search tasks in folders the user can open. Each task has a number within its folder, like #12.
+
+    :param query: Words in the title, or a task number like "#12"; empty lists recent tasks
+    :param folder: Folder name to search in; empty searches the chat's folder, or every folder outside one
+    :param status: Status category to keep: backlog, todo, in_progress, waiting, done or canceled
+    :param assignee: "me" for tasks assigned to the user
+    :param tag: Tag name to keep, like "bug"
+    :param count: Maximum number of tasks to return (default: 10)
+    :return: JSON list of tasks with number, folder, title, status, priority, assignee, due date and tags
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    try:
+        from open_webui.models.tags import get_tag_id
+        from open_webui.models.tasks import STATUS_GLYPHS, Tasks
+
+        user, readable, folder_id, _ = await _task_context(__user__['id'], __chat_id__, folder)
+        categories = [status.strip()] if status and status.strip() in STATUS_GLYPHS else []
+        page = await Tasks.get_tasks(
+            readable,
+            folder_id=folder_id,
+            assignee_id=user.id if assignee.strip().lower() in ('me', 'myself') else None,
+            categories=categories,
+            tag_ids=[get_tag_id(tag)] if tag.strip() else None,
+            search=query,
+            limit=max(1, min(count, 50)),
+        )
+        return JSONCodec.dumps([await _task_summary(task) for task in page['tasks']])
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
+    except Exception as e:
+        log.exception(f'search_tasks error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
+
+
+async def get_task(
+    number: Optional[str] = None,
+    folder: str = '',
+    __user__: dict = None,
+    __chat_id__: str = None,
+) -> str:
+    """
+    Get one task with its description.
+
+    :param number: The task's number in its folder, like "12" or "#12"; empty means the task this chat is for
+    :param folder: The task's folder name; empty means the chat's folder
+    :return: JSON task with number, folder, title, status, priority, assignee, due date and description
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    try:
+        _, readable, folder_id, chat = await _task_context(__user__['id'], __chat_id__, folder)
+        task = await _find_task(readable, folder_id, number, chat)
+        from open_webui.utils.access_control.tasks import has_task_access
+
+        if not await has_task_access(__user__['id'], task, 'read'):
+            return JSONCodec.dumps({'error': 'Task not found'})
+        return JSONCodec.dumps({**await _task_summary(task), 'description': task.description})
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
+    except Exception as e:
+        log.exception(f'get_task error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
+
+
+async def create_task(
+    title: str,
+    folder: str = '',
+    description: str = '',
+    status: str = '',
+    priority: str = '',
+    assignee: str = '',
+    due_date: str = '',
+    tags: str = '',
+    __request__: Request = None,
+    __user__: dict = None,
+    __chat_id__: str = None,
+) -> str:
+    """
+    Create a task in a folder. Use it for follow-up work the user wants tracked.
+
+    :param title: Short title of the task
+    :param folder: Folder name to create it in; empty means the chat's folder
+    :param description: Optional details, in markdown
+    :param status: Optional status name from the folder's workflow, like "Backlog"; empty starts it in Todo
+    :param priority: Optional priority: urgent, high, medium or low
+    :param assignee: Optional person who can edit the folder, by name or email, or "me"
+    :param due_date: Optional due date as YYYY-MM-DD
+    :param tags: Optional tag names, separated by commas, like "bug, frontend"
+    :return: JSON with the created task's number, folder, title, status, tags and link
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    try:
+        from open_webui.models.folders import Folders
+        from open_webui.models.tasks import TASK_PRIORITIES, TaskForm, Tasks, task_statuses
+        from open_webui.utils.access_control.folders import has_folder_access
+
+        user, _, folder_id, _ = await _task_context(__user__['id'], __chat_id__, folder)
+        if not folder_id:
+            return JSONCodec.dumps({'error': 'Give the folder to create the task in'})
+        target = await Folders.get_folder_by_id(folder_id)
+        if not target or not await has_folder_access(user.id, target, 'write', None):
+            return JSONCodec.dumps({'error': 'You cannot add tasks to that folder'})
+        statuses = task_statuses(target.meta)
+        if priority and priority.strip().lower() not in TASK_PRIORITIES:
+            return JSONCodec.dumps({'error': 'Priority must be urgent, high, medium or low'})
+        form = TaskForm(
+            folder_id=folder_id,
+            title=title,
+            description=description or None,
+            status=_match_status(statuses, status) if status.strip() else None,
+            priority=priority.strip().lower() or None,
+            assignee_id=await _match_assignee(target, assignee, user) if assignee.strip() else None,
+            due_date=due_date.strip() or None,
+            tags=tags.split(','),
+        )
+        task = await Tasks.insert_new_task(user.id, form, statuses)
+        if form.tags:
+            from open_webui.models.tags import Tags
+
+            await Tags.set_resource_tags('task', task.id, form.tags, target.user_id)
+        from open_webui.routers.tasks import notify_assignee
+
+        if __request__ is not None:
+            await publish_event(
+                __request__,
+                EVENTS.TASK_CREATED,
+                actor=user,
+                subject_id=task.id,
+                data={'title': task.title, 'folder_id': task.folder_id, 'number': task.number},
+            )
+        await notify_assignee(task, user.id)
+        from open_webui.internal.db import get_async_db_context
+        from open_webui.routers.tasks import notify_task_change
+
+        async with get_async_db_context() as db:
+            await notify_task_change(task, user.id, db)
+        return JSONCodec.dumps(await _task_summary(task, target.name, statuses))
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
+    except Exception as e:
+        log.exception(f'create_task error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
+
+
+async def update_task(
+    number: Optional[str] = None,
+    folder: str = '',
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+    status: Optional[str] = None,
+    priority: Optional[str] = None,
+    assignee: Optional[str] = None,
+    due_date: Optional[str] = None,
+    tags: Optional[str] = None,
+    __request__: Request = None,
+    __user__: dict = None,
+    __chat_id__: str = None,
+) -> str:
+    """
+    Change a task. Leave a field out to keep it; pass an empty string to clear priority, assignee or due date.
+
+    :param number: The task's number in its folder, like "12"; empty means the task this chat is for
+    :param folder: The task's folder name; empty means the chat's folder
+    :param title: New title
+    :param description: New description, in markdown; replaces the old one
+    :param status: Status name from the folder's workflow, like "In Progress" or "Done"
+    :param priority: urgent, high, medium or low, or empty to clear
+    :param assignee: Person who can edit the folder, by name or email, "me", or empty to unassign
+    :param due_date: Due date as YYYY-MM-DD, or empty to clear
+    :param tags: Tag names separated by commas; replaces the task's tags, or empty to remove them all
+    :return: JSON with the updated task
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    try:
+        from open_webui.models.folders import Folders
+        from open_webui.models.tasks import TASK_PRIORITIES, Tasks, TaskUpdateForm, task_statuses
+        from open_webui.utils.access_control.tasks import has_task_access
+
+        user, readable, folder_id, chat = await _task_context(__user__['id'], __chat_id__, folder)
+        task = await _find_task(readable, folder_id, number, chat)
+        if not await has_task_access(user.id, task, 'write'):
+            return JSONCodec.dumps({'error': 'You cannot change that task'})
+        target = await Folders.get_folder_by_id(task.folder_id)
+        statuses = task_statuses(target.meta if target else None)
+        changes = {}
+        if title is not None:
+            changes['title'] = title
+        if description is not None:
+            changes['description'] = description or None
+        if status is not None:
+            changes['status'] = _match_status(statuses, status)
+        if priority is not None:
+            value = priority.strip().lower() or None
+            if value is not None and value not in TASK_PRIORITIES:
+                return JSONCodec.dumps({'error': 'Priority must be urgent, high, medium or low'})
+            changes['priority'] = value
+        if assignee is not None:
+            changes['assignee_id'] = await _match_assignee(target, assignee, user)
+        if due_date is not None:
+            changes['due_date'] = due_date.strip() or None
+        form = TaskUpdateForm(**changes)
+        previous_assignee = task.assignee_id
+        task = await Tasks.update_task(task.id, user.id, form.model_dump(include=set(changes)), statuses)
+        if tags is not None and target:
+            from open_webui.models.tags import Tags
+            from open_webui.models.tasks import TaskForm
+
+            # The same checks as a new task's tags; they're the folder owner's.
+            names = TaskForm(folder_id=task.folder_id, title=task.title, tags=tags.split(',')).tags
+            await Tags.set_resource_tags('task', task.id, names, target.user_id)
+        from open_webui.routers.tasks import notify_assignee, notify_task_change
+
+        if __request__ is not None:
+            await publish_event(
+                __request__,
+                EVENTS.TASK_UPDATED,
+                actor=user,
+                subject_id=task.id,
+                data={'title': task.title, 'folder_id': task.folder_id, 'number': task.number},
+            )
+        if task.assignee_id and task.assignee_id != previous_assignee:
+            await notify_assignee(task, user.id)
+        from open_webui.internal.db import get_async_db_context
+
+        async with get_async_db_context() as db:
+            await notify_task_change(task, user.id, db)
+        return JSONCodec.dumps(await _task_summary(task, target.name if target else None, statuses))
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
+    except Exception as e:
+        log.exception(f'update_task error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
+
+
 # Calendar tools
 
 

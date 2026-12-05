@@ -899,6 +899,9 @@ class UsersTable:
             from open_webui.models.access_grants import AccessGrant
 
             await session.execute(delete(AccessGrant).filter_by(principal_type='user', principal_id=id))
+            from open_webui.models.tasks import Task
+
+            await session.execute(update(Task).where(Task.assignee_id == id).values(assignee_id=None))
             await session.execute(delete(User).where(User.id == id))
             await session.commit()
             return True

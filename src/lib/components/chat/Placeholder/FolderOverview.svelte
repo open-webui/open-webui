@@ -2,9 +2,12 @@
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 
-	import { folders, models, teams } from '$lib/stores';
+	import { config, folders, models, teams } from '$lib/stores';
 	import { loadFolderChatPage, type FolderDetails } from '$lib/stores/folderStates';
 	import type { FolderAutomation } from '$lib/apis/automations';
+	import { getTasks, type Task } from '$lib/apis/tasks';
+	import { taskStatusDef } from '$lib/utils/tasks';
+	import StatusIcon from './FolderStatusIcon.svelte';
 	import type { AppLayoutContext } from '$lib/types';
 	import type { WorkspaceChat } from '$lib/utils/folders';
 	import { openFolderChat } from './folderChat';
@@ -51,6 +54,24 @@
 		loadFolderChatPage(localStorage.token, folderId)
 			.then((page) => {
 				if (folder.id === folderId) chats = (page.chats as WorkspaceChat[]).slice(0, RECENT);
+			})
+			.catch(() => {});
+	}
+
+	// Open tasks, newest first, when tasks are on.
+	let tasks: Task[] = [];
+	let tasksFor = '';
+	$: if ($config?.features?.enable_tasks && folder.id !== tasksFor) {
+		tasksFor = folder.id;
+		tasks = [];
+		const folderId = folder.id;
+		getTasks(localStorage.token, {
+			folder_id: folderId,
+			category: ['backlog', 'todo', 'in_progress', 'waiting', 'none'],
+			sort_by: 'updated_at'
+		})
+			.then((page) => {
+				if (folder.id === folderId) tasks = page.tasks.slice(0, RECENT);
 			})
 			.catch(() => {});
 	}
@@ -251,6 +272,39 @@
 												className="min-w-0 truncate"
 												onclick={(event) => openFolderChat(chat, appLayout, event)}
 											/>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</section>
+					{/if}
+
+					{#if tasks.length}
+						<section>
+							{@render groupHeader('tasks', $i18n.t('Tasks'))}
+							{#if !folded.tasks}
+								<ul class="py-0.5">
+									{#each tasks as task (task.id)}
+										<li>
+											<a
+												href="/tasks/{task.id}"
+												class={groupRow}
+												on:click={(event) =>
+													openPage(event, `/tasks/${task.id}`, `#${task.number} ${task.title}`)}
+											>
+												<span class={railIcon}
+													><StatusIcon
+														glyph={taskStatusDef(task, (key) => $i18n.t(key)).glyph}
+														color={taskStatusDef(task, (key) => $i18n.t(key)).color}
+														emoji={taskStatusDef(task, (key) => $i18n.t(key)).icon}
+														dot={!taskStatusDef(task, (key) => $i18n.t(key)).glyph}
+													/></span
+												>
+												<span class="shrink-0 text-base-400 tabular-nums dark:text-base-500"
+													>#{task.number}</span
+												>
+												<span class="min-w-0 truncate">{task.title}</span>
+											</a>
 										</li>
 									{/each}
 								</ul>

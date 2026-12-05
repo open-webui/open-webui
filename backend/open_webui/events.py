@@ -419,6 +419,18 @@ class EventDefinitions(BaseModel):
     NOTE_DELETED: EventDefinition = EventDefinition(
         name='note.deleted', description='A note was deleted.', message='Note deleted'
     )
+    TASK_CREATED: EventDefinition = EventDefinition(
+        name='task.created', description='A task was created.', message='Task created'
+    )
+    TASK_UPDATED: EventDefinition = EventDefinition(
+        name='task.updated', description='A task was updated.', message='Task updated'
+    )
+    TASK_ASSIGNED: EventDefinition = EventDefinition(
+        name='task.assigned', description='A task was assigned to someone.', message='Task assigned'
+    )
+    TASK_DELETED: EventDefinition = EventDefinition(
+        name='task.deleted', description='A task was deleted.', message='Task deleted'
+    )
     MEMORY_CREATED: EventDefinition = EventDefinition(
         name='memory.created', description='A memory was created.', message='Memory created'
     )

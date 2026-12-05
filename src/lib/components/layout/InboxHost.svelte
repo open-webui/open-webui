@@ -75,6 +75,8 @@
 			);
 		else if (current.resource_type === 'calendar')
 			await goto(`/calendar?event=${encodeURIComponent(current.object_id!)}`, { state });
+		else if (current.resource_type === 'task')
+			await goto(`/tasks/${encodeURIComponent(current.resource_id!)}`, { state });
 	};
 	onMount(() => {
 		if ($page.state.inbox && $page.state.inboxUserId !== $user?.id)

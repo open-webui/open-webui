@@ -53,6 +53,7 @@ from open_webui.tools.builtin import (
     calculate_timestamp,
     create_automation,
     create_calendar_event,
+    create_task,
     create_todos,
     create_tool,
     delegate_task,
@@ -66,6 +67,7 @@ from open_webui.tools.builtin import (
     generate_image,
     generate_video,
     get_current_timestamp,
+    get_task,
     grep_chat_files,
     grep_knowledge_files,
     kb_exec,
@@ -92,6 +94,7 @@ from open_webui.tools.builtin import (
     search_knowledge_files,
     search_memories,
     search_notes,
+    search_tasks,
     search_users,
     search_web,
     send_message,
@@ -100,6 +103,7 @@ from open_webui.tools.builtin import (
     update_automation,
     update_calendar_event,
     update_memory,
+    update_task,
     update_todo,
     view_channel_message,
     view_channel_thread,
@@ -722,6 +726,8 @@ async def get_builtin_tools(
         'notes.enable',
         'channels.enable',
         'automations.enable',
+        'tasks.enable',
+        'folders.enable',
         'calendar.enable',
         'ui.enable_user_webhooks',
         'subagents.enable',
@@ -1001,6 +1007,15 @@ async def get_builtin_tools(
         builtin_functions.extend(
             [create_automation, update_automation, list_automations, toggle_automation, delete_automation]
         )
+
+    # Task tools - find, read, create and change the tasks in folders
+    if (
+        is_builtin_tool_enabled('tasks')
+        and config.get('tasks.enable')
+        and config.get('folders.enable') is not False
+        and await has_user_permission('folders')
+    ):
+        builtin_functions.extend([search_tasks, get_task, create_task, update_task])
 
     # Calendar tools - search/create/update/delete events
     if is_builtin_tool_enabled('calendar') and config.get('calendar.enable') and await has_user_permission('calendar'):

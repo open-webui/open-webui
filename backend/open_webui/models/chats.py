@@ -209,6 +209,8 @@ class Chat(Base):  # database table mapping for chat entity
     meta = Column(JSON, server_default='{}')
     variables = Column(JSON, nullable=True)
     folder_id = Column(Text, nullable=True)
+    # The task this chat was started from, if any.
+    task_id = Column(Text, nullable=True)
 
     todos = Column(JSON, nullable=True)
     summary = Column(Text, nullable=True)
@@ -220,6 +222,7 @@ class Chat(Base):  # database table mapping for chat entity
     __table_args__ = (
         # Performance indexes for common queries
         Index('folder_id_idx', 'folder_id'),
+        Index('ix_chat_task_id', 'task_id'),
         Index('user_id_pinned_idx', 'user_id', 'pinned'),
         Index('user_id_archived_idx', 'user_id', 'archived'),
         Index('updated_at_user_id_idx', 'updated_at', 'user_id'),
@@ -261,6 +264,7 @@ class ChatModel(BaseModel):
     meta: dict = {}
     variables: dict = {}
     folder_id: str | None = None
+    task_id: str | None = None
 
     todos: list | None = None
     summary: str | None = None
@@ -312,6 +316,7 @@ class ChatForm(BaseModel):
     chat: dict
     variables: dict | None = None
     folder_id: str | None = None
+    task_id: str | None = None
 
 
 class ChatImportForm(ChatForm):
@@ -344,6 +349,7 @@ class ChatResponse(BaseModel):
     meta: dict = {}
     variables: dict = {}
     folder_id: str | None = None
+    task_id: str | None = None
 
     todos: list | None = None
     summary: str | None = None
@@ -731,6 +737,7 @@ class ChatTable:
                     ),
                     'chat': self._clean_null_bytes(form_data.chat),
                     'folder_id': form_data.folder_id,
+                    'task_id': form_data.task_id,
                     'meta': internal_meta or {},
                     'timer_at': timer_at,
                     'variables': form_data.variables or {},

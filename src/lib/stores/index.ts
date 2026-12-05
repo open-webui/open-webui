@@ -516,6 +516,7 @@ type Config = {
 		enable_notifications?: boolean;
 		enable_channels?: boolean;
 		enable_teams?: boolean;
+		enable_tasks?: boolean;
 		enable_folders?: boolean;
 		enable_user_webhooks?: boolean;
 		enable_automations?: boolean;

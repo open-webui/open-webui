@@ -69,6 +69,8 @@
 		'/notes': () => import('$lib/components/notes/NotesPage.svelte'),
 		'/notes/new': () => import('$lib/components/notes/CreateNote.svelte'),
 		'/notes/:id': () => import('$lib/components/notes/NoteEditor.svelte'),
+		'/tasks': () => import('$lib/components/tasks/MyTasks.svelte'),
+		'/tasks/:id': () => import('$lib/components/tasks/Task.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
 		'/calendar': () => import('$lib/components/calendar/Calendar.svelte'),
@@ -116,6 +118,10 @@
 		(parts[1] !== 'notes' ||
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
+		(parts[1] !== 'tasks' ||
+			($config?.features?.enable_tasks &&
+				($config?.features?.enable_folders ?? true) &&
+				($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true)))) &&
 		(parts[1] !== 'automations' ||
 			($config?.features?.enable_automations &&
 				($user?.role === 'admin' || $user?.permissions?.features?.automations))) &&

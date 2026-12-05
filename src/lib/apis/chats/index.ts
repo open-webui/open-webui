@@ -70,7 +70,9 @@ export const createNewChat = async (
 	token: string,
 	chat: object,
 	folderId: string | null,
-	variables: object | null = null
+	variables: object | null = null,
+	// The task the chat is started from; it must be in the same folder.
+	taskId: string | null = null
 ) => {
 	let error = null;
 
@@ -84,7 +86,8 @@ export const createNewChat = async (
 		body: JSON.stringify({
 			chat: chat,
 			...(variables !== null ? { variables } : {}),
-			folder_id: folderId ?? null
+			folder_id: folderId ?? null,
+			...(taskId ? { task_id: taskId } : {})
 		})
 	})
 		.then(async (res) => {

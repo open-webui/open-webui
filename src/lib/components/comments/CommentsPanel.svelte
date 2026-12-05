@@ -36,7 +36,8 @@
 		skill: 'Skill',
 		tool: 'Tool',
 		note: 'Note',
-		chat: 'Chat'
+		chat: 'Chat',
+		task: 'Task'
 	};
 	let resource: CommentResource | null = null;
 	const subscriptionId = uuidv4();
@@ -275,7 +276,7 @@
 				>
 			</div>{/if}
 		{#if resource && !loading}
-			{#if !visibleItems.length && !error}<div
+			{#if !visibleItems.length && !error && !embedded}<div
 					class="flex flex-1 items-center justify-center px-4 py-6 text-center text-xs text-base-500"
 				>
 					{$i18n.t('No comments yet')}
@@ -325,7 +326,8 @@
 		{/if}
 	</div>
 	{#if resource && !loading}
-		<div class="shrink-0 px-3 pt-1 pb-3 mt-2">
+		<!-- Embedded under a page, it lines up with the page's content instead of the panel's inset. -->
+		<div class="shrink-0 pt-1 pb-3 mt-2 {embedded ? '' : 'px-3'}">
 			{#key `${resourceQuery(resource)}:${composerVersion}`}
 				<CommentComposer
 					bind:this={composer}

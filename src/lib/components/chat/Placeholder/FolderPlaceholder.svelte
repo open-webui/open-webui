@@ -2,6 +2,7 @@
 	import { getContext, onMount, setContext, tick } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
+	import { page } from '$app/stores';
 	// @ts-expect-error The installed SortableJS package has no type declarations.
 	import Sortable from 'sortablejs';
 	import {
@@ -45,6 +46,7 @@
 		NO_STATUS,
 		NO_PRIORITY,
 		statusDefs,
+		customStatuses,
 		groupedStatusDefs,
 		priorityDefs,
 		priorityKey,
@@ -87,6 +89,7 @@
 	import FolderNotes from './FolderNotes.svelte';
 	import FolderKnowledge from './FolderKnowledge.svelte';
 	import FolderOverview from './FolderOverview.svelte';
+	import Tasks from '$lib/components/tasks/Tasks.svelte';
 	import KnowledgeSelector from '$lib/components/workspace/Models/Knowledge/KnowledgeSelector.svelte';
 	import { getFolderAutomations, type FolderAutomation } from '$lib/apis/automations';
 	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
@@ -204,6 +207,9 @@
 
 	$: if (!canUseAutomations && folderSection === 'automations') folderSection = 'overview';
 
+	$: canUseTasks = !!$config?.features?.enable_tasks;
+	$: if (!canUseTasks && folderSection === 'tasks') folderSection = 'overview';
+
 	let knowledgeView: FolderKnowledge;
 	let knowledgeItems: any[] = [];
 	let showKnowledgePicker = false;
@@ -214,6 +220,7 @@
 		'overview',
 		'files',
 		'chats',
+		'tasks',
 		'notes',
 		'knowledge',
 		'automations'
@@ -229,6 +236,7 @@
 		overview: $i18n.t('Overview'),
 		files: $i18n.t('Files'),
 		chats: $i18n.t('Chats'),
+		tasks: $i18n.t('Tasks'),
 		notes: $i18n.t('Notes'),
 		automations: $i18n.t('Automations'),
 		knowledge: $i18n.t('Knowledge')
@@ -239,6 +247,7 @@
 		(id) =>
 			(id !== 'files' || filesTarget) &&
 			(id !== 'notes' || canUseNotes) &&
+			(id !== 'tasks' || canUseTasks) &&
 			(id !== 'automations' || canUseAutomations)
 	);
 	// Overview is always shown.
@@ -419,6 +428,9 @@
 	setContext('folder-statuses', defsStore);
 	setContext('folder-statuses-manage', manageStore);
 	let showStatuses = false;
+	// The task list's statuses, when it opens the editor for a folder that has none yet.
+	let taskStatusSeed: StatusDef[] | null = null;
+	$: if (!showStatuses) taskStatusSeed = null;
 	$: defs = statusDefs(folder?.meta, (key) => $i18n.t(key));
 	$: defsStore.set(defs);
 	$: manageStore.set(readOnly ? null : () => (showStatuses = true));
@@ -510,7 +522,6 @@
 	let currentFolderId = '';
 	let section: HTMLElement;
 	let searchInput: HTMLInputElement;
-	let searchOpen = false;
 
 	let search = '';
 	let appliedSearch = '';
@@ -1043,8 +1054,6 @@
 	}
 
 	async function openSearch() {
-		searchOpen = true;
-		await tick();
 		searchInput?.focus();
 	}
 
@@ -1138,6 +1147,8 @@
 	function shortcuts(event: KeyboardEvent) {
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (!section?.offsetParent) return;
+		// The task list has its own keys.
+		if (folderSection === 'tasks') return;
 		const target = event.target as HTMLElement | null;
 		if (
 			target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') ||
@@ -1210,7 +1221,6 @@
 		const state = getFolderState(folder.id);
 		search = '';
 		appliedSearch = '';
-		searchOpen = false;
 		statusFilter = [];
 		priorityFilter = [];
 		selectedTags = [];
@@ -1239,7 +1249,11 @@
 		restoredFolderId = folder.id;
 		const saved = folderView?.state.folderPage;
 		filesDirectory = saved?.directory ?? null;
-		if (saved) showSection(saved.section, false);
+		// Arriving with a prompt (a task's New chat) keeps a page that shows the message box.
+		const prompted =
+			!!$page.url.searchParams.get('q') &&
+			!['overview', 'chats', 'files'].includes(saved?.section ?? '');
+		if (saved && !prompted) showSection(saved.section, false);
 	}
 
 	// Backstop: tag groups that appear later (e.g. a tag created while open) get their chats.
@@ -1432,6 +1446,8 @@
 				<!-- The Overview has no toolbar. -->
 			{:else if folderSection === 'files'}
 				<!-- The file browser keeps its own toolbar. -->
+			{:else if folderSection === 'tasks'}
+				<!-- The task list keeps its own toolbar. -->
 			{:else if folderSection === 'notes'}
 				{#if !readOnly}
 					<button
@@ -1505,59 +1521,52 @@
 						</svelte:fragment>
 					</KnowledgeSelector>
 				{/if}
-			{:else}
-				{#if searchOpen || search}
-					<div
-						class="flex h-6.5 w-40 items-center gap-1.5 rounded-full border border-base-100 bg-base-50/60 px-2 text-base-400 @lg:w-52 dark:border-base-850 dark:bg-base-850/50 dark:text-base-500"
-					>
-						<Icon name="search" size={13} />
-						<input
-							bind:this={searchInput}
-							class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-none placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
-							aria-label={$i18n.t('Search this folder')}
-							title={$i18n.t('Search conversation titles and messages')}
-							placeholder={$i18n.t('Search…')}
-							maxlength="256"
-							bind:value={search}
-							on:input={searchChanged}
-							on:blur={() => {
-								if (!search) searchOpen = false;
-							}}
-							on:keydown={(event) => {
-								if (event.isComposing || event.keyCode === 229) return;
-								if (event.key === 'Enter') apply();
-								if (event.key === 'Escape') {
-									search = '';
-									apply();
-									searchOpen = false;
-									searchInput.blur();
-								}
-							}}
-						/>
-						{#if search}
-							<button
-								type="button"
-								class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
-								aria-label={$i18n.t('Clear search')}
-								on:mousedown|preventDefault
-								on:click={() => {
-									search = '';
-									apply();
-									searchInput?.focus();
-								}}><XMark className="size-3" /></button
-							>
-						{/if}
-					</div>
-				{:else}
+			{/if}
+		</div>
+	</div>
+
+	{#if folderSection === 'chats'}
+		<!-- Search across the row, with filters and display beside it, as on the Tasks tab. -->
+		<div class="flex h-8 shrink-0 items-center gap-1 px-3 pb-1">
+			<label
+				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+			>
+				<Icon name="search" size={14} class="shrink-0" />
+				<input
+					bind:this={searchInput}
+					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+					aria-label={$i18n.t('Search Chats')}
+					title={$i18n.t('Search conversation titles and messages')}
+					placeholder={$i18n.t('Search Chats')}
+					maxlength="256"
+					bind:value={search}
+					on:input={searchChanged}
+					on:keydown={(event) => {
+						if (event.isComposing || event.keyCode === 229) return;
+						if (event.key === 'Enter') apply();
+						if (event.key === 'Escape') {
+							if (search) {
+								search = '';
+								apply();
+							} else searchInput.blur();
+						}
+					}}
+				/>
+				{#if search}
 					<button
 						type="button"
-						class={iconButton}
-						aria-label={$i18n.t('Search')}
-						title={`${$i18n.t('Search')}  /`}
-						on:click={openSearch}><Icon name="search" size={14} /></button
+						class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+						aria-label={$i18n.t('Clear search')}
+						on:mousedown|preventDefault
+						on:click={() => {
+							search = '';
+							apply();
+							searchInput?.focus();
+						}}><XMark className="size-3" strokeWidth="2" /></button
 					>
 				{/if}
-
+			</label>
+			<div class="flex shrink-0 items-center gap-1">
 				<Dropdown
 					bind:this={filterDropdown}
 					bind:show={filterShow}
@@ -1790,9 +1799,9 @@
 						</button>
 					</DropdownMenu>
 				</Dropdown>
-			{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	{#if filterCount && folderSection === 'chats'}
 		<div class="flex shrink-0 flex-wrap items-center gap-1 px-2.5 pb-1.5 md:px-3.5">
@@ -1912,6 +1921,30 @@
 				onReload={() => loadNotes()}
 				onMore={loadMoreNotes}
 			/>
+		{:else if folderSection === 'tasks' && folder}
+			{#key JSON.stringify(folder.meta?.statuses ?? null)}
+				<Tasks
+					folder={{
+						id: folder.id,
+						name: folder.name,
+						icon: folder.meta?.icon ?? null,
+						statuses: folder.meta?.statuses ?? []
+					}}
+					canCreate={!readOnly}
+					onManageStatuses={readOnly
+						? null
+						: (list) => {
+								// A folder without statuses starts from the ones its tasks use.
+								taskStatusSeed = customStatuses(folder?.meta).length
+									? null
+									: [
+											...list.map((item) => ({ ...item, custom: true })),
+											statusDefs(null, (key) => $i18n.t(key))[0]
+										];
+								showStatuses = true;
+							}}
+				/>
+			{/key}
 		{:else if folderSection === 'automations'}
 			<FolderAutomations
 				bind:this={automationsView}
@@ -2001,6 +2034,6 @@
 
 <FolderStatusesModal
 	bind:show={showStatuses}
-	statuses={groupedStatusDefs(folder?.meta, (key) => $i18n.t(key))}
+	statuses={taskStatusSeed ?? groupedStatusDefs(folder?.meta, (key) => $i18n.t(key))}
 	onSave={saveStatuses}
 />

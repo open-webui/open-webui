@@ -27,6 +27,8 @@ class Folder(Base):
     meta = Column(JSON, nullable=True)
     data = Column(JSON, nullable=True)
     is_expanded = Column(Boolean, default=False)
+    # The last task number given out here; tasks take the next one, so numbers are never reused.
+    task_counter = Column(BigInteger, nullable=False, server_default='0')
     created_at = Column(BigInteger)
     updated_at = Column(BigInteger)
 

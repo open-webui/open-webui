@@ -32,6 +32,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.memories import Memories
 from open_webui.models.notes import NoteListResponse, Notes, NoteUserResponse
 from open_webui.models.shared_chats import ChatShareMode
+from open_webui.models.tasks import Tasks, task_statuses
 from open_webui.models.users import Users
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.notes import check_notes_access, truncate_note_data
@@ -58,6 +59,7 @@ FolderActivity = Literal['unread', 'generating', 'waiting_for_approval', 'idle']
 
 
 from open_webui.utils.access_control.folders import has_folder_access as _has_folder_access
+from open_webui.utils.access_control.tasks import folder_user_ids
 
 
 async def get_folder_unread_counts(user_id: str, db: AsyncSession | None = None) -> dict[str, int]:
@@ -76,6 +78,14 @@ async def get_folder_unread_counts(user_id: str, db: AsyncSession | None = None)
             current_id = parent_by_id.get(current_id)
 
     return unread_counts
+
+
+async def unassign_tasks_without_access(folder_ids: list[str], db: AsyncSession) -> None:
+    """Tasks keep only assignees who can still edit their folder."""
+    for folder in await Folders.get_folders_by_ids(folder_ids, db=db):
+        writers = await folder_user_ids(folder, 'write', db)
+        if writers is not None:
+            await Tasks.unassign(folder_ids=[folder.id], keep_user_ids=writers, db=db)
 
 
 async def check_folders_permission(request: Request, user, db=None):
@@ -495,7 +505,11 @@ async def update_folder_name_by_id(
                 )
 
         try:
+            old_statuses = task_statuses(folder.meta)
             folder = await Folders.update_folder_by_id_and_user_id(id, folder.user_id, form_data, db=db)
+            if form_data.meta and 'statuses' in form_data.meta:
+                # Tasks on a removed status move to the nearest one left.
+                await Tasks.remap_statuses(id, old_statuses, task_statuses(folder.meta), db=db)
             await publish_event(
                 request,
                 EVENTS.FOLDER_UPDATED,
@@ -557,6 +571,10 @@ async def update_folder_parent_id_by_id(
 
         try:
             folder = await Folders.update_folder_parent_id_by_id_and_user_id(id, user.id, form_data.parent_id, db=db)
+            # A new parent can change who inherits access.
+            await unassign_tasks_without_access(
+                await Folders.get_folder_ids_by_id_and_user_id_in_subtree(id, user.id, db=db), db
+            )
             await publish_event(
                 request,
                 EVENTS.FOLDER_PARENT_UPDATED,
@@ -667,6 +685,9 @@ async def update_folder_access_by_id(
             id, folder.user_id, FolderUpdateForm(data={'share_mode': form_data.share_mode}), db=db
         )
 
+    await unassign_tasks_without_access(
+        await Folders.get_folder_ids_by_id_and_user_id_in_subtree(id, folder.user_id, db=db), db
+    )
     grants = await AccessGrants.get_grants_by_resource('folder', id, db=db)
     await publish_event(
         request,
@@ -1110,6 +1131,9 @@ async def delete_folder_by_id(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
             )
+
+    # Tasks live only in folders, so they go with the folder whatever happens to its chats and notes.
+    await Tasks.delete_tasks_by_folder_ids(folder_ids, db=db)
 
     folders = []
     folders.append(folder)

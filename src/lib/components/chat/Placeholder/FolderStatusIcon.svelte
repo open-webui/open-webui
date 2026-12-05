@@ -17,12 +17,14 @@
 	export let glyph: StatusGlyph | undefined = undefined;
 	export let color: TagColor | undefined = undefined;
 	export let emoji: string | undefined = undefined;
+	/** A status without a glyph: a dot in its color. */
+	export let dot = false;
 	export let className = 'size-3.5';
 
 	const defs = getContext<Readable<StatusDef[]> | undefined>('folder-statuses');
 	$: def = glyph || emoji ? undefined : $defs?.find((item) => item.id === status);
 	$: shownEmoji = emoji ?? def?.icon;
-	$: shape = glyph ?? def?.glyph ?? (status === NO_STATUS || !def ? null : 'todo');
+	$: shape = glyph ?? def?.glyph ?? (dot || def ? 'dot' : null);
 	$: tone = glyphColor[color ?? def?.color ?? 'gray'];
 </script>
 
@@ -40,7 +42,9 @@
 	</svg>
 {:else}
 	<svg class="shrink-0 {tone} {className}" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-		{#if shape === 'done'}
+		{#if shape === 'dot'}
+			<circle cx="7" cy="7" r="3" fill="currentColor" />
+		{:else if shape === 'done'}
 			<circle cx="7" cy="7" r="6.25" fill="currentColor" />
 			<path
 				d="M4.4 7.2 6.1 8.9 9.6 5.4"
@@ -48,6 +52,14 @@
 				stroke-width="1.5"
 				stroke-linecap="round"
 				stroke-linejoin="round"
+			/>
+		{:else if shape === 'canceled'}
+			<circle cx="7" cy="7" r="6.25" fill="currentColor" />
+			<path
+				d="M5 5l4 4M9 5 5 9"
+				stroke="var(--color-white)"
+				stroke-width="1.5"
+				stroke-linecap="round"
 			/>
 		{:else}
 			<circle

@@ -2609,6 +2609,7 @@ export function commentLink(
 	let path = '/';
 	if (comment.resource_type === 'chat') path = `/c/${encodeURIComponent(comment.resource_id)}`;
 	if (comment.resource_type === 'note') path = `/notes/${encodeURIComponent(comment.resource_id)}`;
+	if (comment.resource_type === 'task') path = `/tasks/${encodeURIComponent(comment.resource_id)}`;
 	if (['model', 'skill', 'tool'].includes(comment.resource_type)) {
 		path = `/workspace/${comment.resource_type}s/edit`;
 		query.set('id', comment.resource_id);

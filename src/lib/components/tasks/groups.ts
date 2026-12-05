@@ -1,0 +1,111 @@
+import type { Task, TaskPerson } from '$lib/apis/tasks';
+import {
+	NO_PRIORITY,
+	priorities,
+	priorityDefs,
+	priorityKey,
+	type CustomStatus,
+	type FolderPriority,
+	type StatusGlyph
+} from '$lib/utils/folders';
+import { categoryName, focusOrder, taskStatusDef, taskStatuses } from '$lib/utils/tasks';
+
+export type TaskGrouping = 'none' | 'status' | 'priority' | 'assignee' | 'folder';
+
+export type TaskGroup = {
+	id: string;
+	// Empty when the list isn't grouped.
+	label: string;
+	status?: CustomStatus;
+	priority?: FolderPriority;
+	person?: TaskPerson | null;
+	folder?: { icon?: string | null };
+	// What moving a task into this group sets; a category picks each folder's first status with that glyph.
+	set: {
+		status?: string;
+		category?: StatusGlyph | null;
+		priority?: FolderPriority;
+		assignee?: TaskPerson | null;
+	} | null;
+	tasks: Task[];
+};
+
+type Options = {
+	// A folder's statuses when every task is in that folder; otherwise status groups are categories.
+	statuses: CustomStatus[] | null;
+	showEmpty: boolean;
+	t: (key: string) => string;
+};
+
+export function groupTasks(tasks: Task[], by: TaskGrouping, { statuses, showEmpty, t }: Options) {
+	let groups: TaskGroup[];
+	if (by === 'status' && statuses) {
+		groups = statuses.map((status) => ({
+			id: `status:${status.id}`,
+			label: status.name,
+			status,
+			set: { status: status.id },
+			tasks: tasks.filter((task) => task.status === status.id)
+		}));
+	} else if (by === 'status') {
+		groups = focusOrder.map((glyph) => ({
+			id: `category:${glyph ?? 'none'}`,
+			label: categoryName(glyph, t),
+			status: { id: glyph ?? 'none', name: categoryName(glyph, t), glyph: glyph ?? undefined },
+			set: { category: glyph },
+			tasks: tasks.filter((task) => (taskStatusDef(task, t).glyph ?? null) === glyph)
+		}));
+	} else if (by === 'priority') {
+		const order = [...priorities, NO_PRIORITY] as FolderPriority[];
+		const names = Object.fromEntries(priorityDefs(t).map((item) => [item.id, item.name]));
+		groups = order.map((priority) => ({
+			id: `priority:${priority}`,
+			label: names[priority],
+			priority,
+			set: { priority },
+			tasks: tasks.filter((task) => priorityKey(task.priority) === priority)
+		}));
+	} else if (by === 'assignee') {
+		const people = new Map<string, TaskPerson>();
+		for (const task of tasks) if (task.assignee) people.set(task.assignee.id, task.assignee);
+		groups = [...people.values()]
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map((person) => ({
+				id: `assignee:${person.id}`,
+				label: person.name,
+				person,
+				set: { assignee: person },
+				tasks: tasks.filter((task) => task.assignee_id === person.id)
+			}));
+		groups.push({
+			id: 'assignee:none',
+			label: t('Unassigned'),
+			person: null,
+			set: { assignee: null },
+			tasks: tasks.filter((task) => !task.assignee_id)
+		});
+	} else if (by === 'folder') {
+		const folders = new Map<string, NonNullable<Task['folder']>>();
+		for (const task of tasks) if (task.folder) folders.set(task.folder.id, task.folder);
+		groups = [...folders.values()]
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map((folder) => ({
+				id: `folder:${folder.id}`,
+				label: folder.name,
+				folder,
+				set: null,
+				tasks: tasks.filter((task) => task.folder_id === folder.id)
+			}));
+	} else {
+		return [{ id: 'all', label: '', set: null, tasks }];
+	}
+	return showEmpty ? groups : groups.filter((group) => group.tasks.length);
+}
+
+/** The status a task takes when moved into a category: its folder's first status with that glyph. */
+export const statusForCategory = (
+	task: Task,
+	glyph: StatusGlyph | null,
+	t: (key: string) => string
+) =>
+	taskStatuses(task.folder?.statuses, t).find((item) => (item.glyph ?? null) === glyph)?.id ?? null;

@@ -13,10 +13,12 @@
 
 	export let chat: Pick<WorkspaceChat, 'id' | 'title' | 'tags'>;
 	export let max = 2;
-	/** A notes list passes its notes here; it has no folder to say who may edit. */
-	export let resourceType: 'chats' | 'notes' = 'chats';
+	/** A notes or tasks list passes its notes or tasks here; it says who may edit with `editable`. */
+	export let resourceType: 'chats' | 'notes' | 'tasks' = 'chats';
+	/** A task's folder, whose tasks' tags the picker offers. */
+	export let folderId: string | null = null;
 	export let editable: boolean | null = null;
-	export let onChange: () => Promise<void> = async () => {};
+	export let onChange: (tags: FolderTag[]) => Promise<void> | void = async () => {};
 
 	let show = false;
 	let assigned: FolderTag[] = [];
@@ -66,11 +68,12 @@
 		<DropdownMenu slot="content" className="w-52 text-base-700 dark:text-base-200">
 			<TagPicker
 				{resourceType}
+				{folderId}
 				id={chat.id}
 				{assigned}
 				onChange={async (next) => {
 					assigned = next;
-					await onChange();
+					await onChange(next);
 				}}
 			/>
 		</DropdownMenu>

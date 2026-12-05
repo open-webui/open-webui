@@ -125,6 +125,7 @@
 	import ClockIcon from './Sidebar/icons/Clock.svelte';
 	import CodeIcon from './Sidebar/icons/Code.svelte';
 	import EditPencilIcon from './Sidebar/icons/EditPencil.svelte';
+	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import NotesIcon from './Sidebar/icons/Notes.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
@@ -474,6 +475,8 @@
 					$config?.features?.enable_calendar &&
 					($user?.role === 'admin' || $user?.permissions?.features?.calendar)
 				);
+			case 'tasks':
+				return canUseTasks;
 			case 'playground':
 				return $user?.role === 'admin';
 			default:
@@ -487,6 +490,7 @@
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
 			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
+			tasks: { label: $i18n.t('My tasks'), href: '/tasks', iconType: 'tasks' },
 			playground: { label: $i18n.t('Playground'), href: '/playground', iconType: 'playground' }
 		};
 		return items[id];
@@ -731,6 +735,11 @@
 	};
 
 	$: canUseTeams = $config?.features?.enable_teams ?? false;
+	// Tasks live in folders, so they need folders too.
+	$: canUseTasks =
+		($config?.features?.enable_tasks ?? false) &&
+		($config?.features?.enable_folders ?? true) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true));
 	$: canCreateTeams =
 		canUseTeams && ($user?.role === 'admin' || ($user?.permissions?.features?.teams ?? false));
 	$: if (canUseTeams) initTeams();
@@ -1549,6 +1558,8 @@
 												<ClockIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'calendar'}
 												<CalendarIcon className="size-3.75" strokeWidth="1.5" />
+											{:else if itemId === 'tasks'}
+												<TaskListIcon className="size-3.75" />
 											{:else if itemId === 'playground'}
 												<CodeIcon className="size-3.75" strokeWidth="1.5" />
 											{/if}
@@ -1789,6 +1800,8 @@
 													<ClockIcon className="size-3.75" strokeWidth="1.5" />
 												{:else if itemId === 'calendar'}
 													<CalendarIcon className="size-3.75" strokeWidth="1.5" />
+												{:else if itemId === 'tasks'}
+													<TaskListIcon className="size-3.75" />
 												{:else if itemId === 'playground'}
 													<CodeIcon className="size-3.75" strokeWidth="1.5" />
 												{/if}

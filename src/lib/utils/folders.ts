@@ -4,16 +4,31 @@ import { tagColors, type FolderTag, type TagColor } from './tags';
 // Folder list and board views page through a folder's chats this many at a time.
 export const FOLDER_PAGE_SIZE = 50;
 /** The parts of a folder's own page. */
-export type FolderSection = 'overview' | 'files' | 'chats' | 'notes' | 'automations' | 'knowledge';
+export type FolderSection =
+	| 'overview'
+	| 'files'
+	| 'chats'
+	| 'tasks'
+	| 'notes'
+	| 'automations'
+	| 'knowledge';
 export type FolderActivity = 'unread' | 'generating' | 'waiting_for_approval' | 'idle';
 
 // Chats only have "No status" built in; every other status is defined per folder.
 // A chat's status is null when it has none; 'none' is only the key for that group, column and filter.
 export const NO_STATUS = 'none';
-export const statusGlyphs = ['backlog', 'todo', 'in_progress', 'waiting', 'done'] as const;
+export const statusGlyphs = [
+	'backlog',
+	'todo',
+	'in_progress',
+	'waiting',
+	'done',
+	'canceled'
+] as const;
 export type StatusGlyph = (typeof statusGlyphs)[number];
 export type FolderStatus = string;
-// A status shows an emoji when `icon` is set, otherwise its glyph in its color.
+// A status shows an emoji when `icon` is set, otherwise its glyph in its color, or a dot when it has none.
+// For tasks the glyph is also the status's category; a status without one has no category.
 export type CustomStatus = {
 	id: string;
 	name: string;
@@ -47,7 +62,7 @@ export const customStatuses = (meta?: { statuses?: unknown } | null): CustomStat
 		.map((item) => ({
 			id: item.id,
 			name: item.name,
-			glyph: statusGlyphs.includes(item.glyph) ? item.glyph : 'todo',
+			glyph: statusGlyphs.includes(item.glyph) ? item.glyph : undefined,
 			color: tagColors.includes(item.color) ? item.color : 'gray',
 			icon: typeof item.icon === 'string' && item.icon ? item.icon : undefined
 		}));

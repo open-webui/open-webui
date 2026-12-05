@@ -63,5 +63,6 @@ export const inboxLabels: Record<string, string> = {
 	'channel.replied': '{{name}} replied',
 	'calendar.alert_triggered': 'Upcoming event',
 	'automation.run_failed': 'Automation failed',
+	'task.assigned': '{{name}} assigned you a task',
 	'system.announcement': 'Announcement'
 };

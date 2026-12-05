@@ -153,22 +153,25 @@
 		{@const chats = group.page?.chats ?? []}
 		{#if group.label}
 			<!-- The header itself is frosted, so rows scrolling under it blur and a chat background image still shows around it. -->
-			<div class="sticky top-0 z-[1] mt-1.5 first:mt-0">
-				<div class="group-header flex h-8 items-center gap-2 rounded-xl pl-2 pr-3 backdrop-blur-md">
-					<button
-						type="button"
-						class="flex size-5 items-center justify-center rounded-md text-base-400 hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
-						aria-expanded={!collapsed[group.id]}
-						aria-label={collapsed[group.id]
-							? $i18n.t('Expand {{name}}', { name: group.label })
-							: $i18n.t('Collapse {{name}}', { name: group.label })}
-						on:click={() => onCollapse(group.id)}
+			<!-- The whole header toggles the group, as a heading wrapping its button (the disclosure pattern). -->
+			<h3 class="sticky top-0 z-[1] mt-1.5 first:mt-0">
+				<button
+					type="button"
+					class="group-header group/header flex h-8 w-full items-center gap-2 rounded-xl pl-2 pr-3 text-left backdrop-blur-md"
+					aria-expanded={!collapsed[group.id]}
+					aria-label={collapsed[group.id]
+						? $i18n.t('Expand {{name}}', { name: group.label })
+						: $i18n.t('Collapse {{name}}', { name: group.label })}
+					on:click={() => onCollapse(group.id)}
+				>
+					<span
+						class="flex size-5 items-center justify-center text-base-400 transition-colors group-hover/header:text-base-700 dark:text-base-500 dark:group-hover/header:text-base-200"
 					>
 						<ChevronRight
 							className="size-3 transition-transform {collapsed[group.id] ? '' : 'rotate-90'}"
 							strokeWidth="2"
 						/>
-					</button>
+					</span>
 					{#if group.status}
 						<StatusIcon status={group.status} />
 					{:else if group.priority}
@@ -182,14 +185,14 @@
 							><span class="size-2 rounded-full {group.dot}"></span></span
 						>
 					{/if}
-					<h3 class="text-xs text-base-700 dark:text-base-200">
+					<span class="text-xs text-base-700 dark:text-base-200">
 						{group.label}
-					</h3>
+					</span>
 					<span class="text-xs tabular-nums text-base-400 dark:text-base-500"
 						>{group.page?.total ?? ''}</span
 					>
-				</div>
-			</div>
+				</button>
+			</h3>
 		{/if}
 
 		{#if !collapsed[group.id]}

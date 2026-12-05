@@ -187,6 +187,7 @@ from open_webui.routers import (
     search,
     skills,
     system_model,
+    tasks,
     teams,
     tools,
     users,
@@ -893,6 +894,7 @@ app.include_router(memories.router, prefix='/api/v1/memories', tags=['memories']
 app.include_router(folders.router, prefix='/api/v1/folders', tags=['folders'])
 app.include_router(groups.router, prefix='/api/v1/groups', tags=['groups'])
 app.include_router(teams.router, prefix='/api/v1/teams', tags=['teams'])
+app.include_router(tasks.router, prefix='/api/v1/tasks', tags=['tasks'])
 app.include_router(files.router, prefix='/api/v1/files', tags=['files'])
 app.include_router(functions.router, prefix='/api/v1/functions', tags=['functions'])
 app.include_router(evaluations.router, prefix='/api/v1/evaluations', tags=['evaluations'])
@@ -2478,6 +2480,7 @@ async def get_app_config(request: Request):
         'channels.enable',
         'channels.encryption.enable',
         'teams.enable',
+        'tasks.enable',
         'apps.enable',
         'calendar.enable',
         'automations.enable',
@@ -2590,6 +2593,7 @@ async def get_app_config(request: Request):
                     'folder_max_file_count': config.get('folders.max_file_count'),
                     'enable_channels': config.get('channels.enable'),
                     'enable_teams': config.get('teams.enable'),
+                    'enable_tasks': config.get('tasks.enable'),
                     'enable_encrypted_channels': config.get('channels.encryption.enable'),
                     'enable_apps': config.get('apps.enable'),
                     'enable_calendar': config.get('calendar.enable'),

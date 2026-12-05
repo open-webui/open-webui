@@ -2110,6 +2110,8 @@ ENABLE_CHANNELS = os.getenv('ENABLE_CHANNELS', 'False').lower() == 'true'
 
 ENABLE_TEAMS = os.getenv('ENABLE_TEAMS', 'False').lower() == 'true'
 
+ENABLE_TASKS = os.getenv('ENABLE_TASKS', 'False').lower() == 'true'
+
 ENABLE_ENCRYPTED_CHANNELS = os.getenv('ENABLE_ENCRYPTED_CHANNELS', 'False').lower() == 'true'
 
 ENABLE_APPS = os.getenv('ENABLE_APPS', 'False').lower() == 'true'
@@ -3307,6 +3309,7 @@ DEFAULT_CONFIG = {
     'folders.max_file_count': FOLDER_MAX_FILE_COUNT,
     'channels.enable': ENABLE_CHANNELS,
     'teams.enable': ENABLE_TEAMS,
+    'tasks.enable': ENABLE_TASKS,
     'channels.encryption.enable': ENABLE_ENCRYPTED_CHANNELS,
     'apps.enable': ENABLE_APPS,
     'channels.model_response_mode': CHANNEL_MODEL_RESPONSE_MODE,

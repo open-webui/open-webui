@@ -82,6 +82,11 @@
 			label: $i18n.t('settings.admin.models.builtinTools.todos.label'),
 			description: $i18n.t('settings.admin.models.builtinTools.todos.description')
 		},
+		tasks: {
+			label: $i18n.t('settings.admin.models.builtinTools.tasks.label'),
+			description: $i18n.t('settings.admin.models.builtinTools.tasks.description'),
+			enabled: $config?.features?.enable_tasks
+		},
 		automations: {
 			label: $i18n.t('settings.admin.models.builtinTools.automations.label'),
 			description: $i18n.t('settings.admin.models.builtinTools.automations.description'),

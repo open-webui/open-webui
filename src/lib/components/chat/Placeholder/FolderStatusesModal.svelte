@@ -35,11 +35,13 @@
 	let dragId = '';
 
 	const glyphLabels: Record<string, string> = {
+		dot: 'Dot',
 		backlog: 'Dashed',
 		todo: 'Ring',
 		in_progress: 'Half',
 		waiting: 'Three quarters',
-		done: 'Done'
+		done: 'Done',
+		canceled: 'Canceled'
 	};
 
 	// Start a fresh draft each time the modal opens. "No status" rides along so it can be moved.
@@ -182,13 +184,32 @@
 									aria-label={$i18n.t('Change status icon')}
 									title={$i18n.t('Change status icon')}
 								>
-									<StatusIcon glyph={item.glyph} color={item.color} emoji={item.icon} />
+									<StatusIcon
+										glyph={item.glyph}
+										color={item.color}
+										emoji={item.icon}
+										dot={!item.glyph}
+									/>
 								</button>
 								<DropdownMenu slot="content" className="w-48">
 									<div class="px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500">
 										{$i18n.t('Icon')}
 									</div>
 									<div class="flex gap-0.5 px-1 pb-1">
+										<button
+											type="button"
+											role="menuitemradio"
+											aria-checked={!item.icon && !item.glyph}
+											aria-label={$i18n.t(glyphLabels.dot)}
+											title={$i18n.t(glyphLabels.dot)}
+											class="flex size-7 items-center justify-center rounded-lg transition hover:bg-base-50 dark:hover:bg-base-800 {!item.icon &&
+											!item.glyph
+												? 'bg-base-50 dark:bg-base-800'
+												: ''}"
+											on:click={() => update(item.id, { glyph: undefined, icon: undefined })}
+										>
+											<StatusIcon color={item.color} dot />
+										</button>
 										{#each statusGlyphs as glyph}
 											<button
 												type="button"
@@ -288,7 +309,7 @@
 							<span class="w-3 shrink-0"></span>
 							<span
 								class="flex size-6 items-center justify-center opacity-60 transition group-hover:opacity-100"
-								><StatusIcon glyph={item.glyph} color={item.color} /></span
+								><StatusIcon glyph={item.glyph} color={item.color} dot={!item.glyph} /></span
 							>
 							<span class="flex-1 text-left">{item.name}</span>
 							<Plus
