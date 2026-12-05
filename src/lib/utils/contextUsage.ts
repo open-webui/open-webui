@@ -1,3 +1,5 @@
+import { getUsageTokenCount } from '$lib/utils';
+
 type ContextMessage = {
 	content?: unknown;
 	output?: unknown[];
@@ -5,7 +7,12 @@ type ContextMessage = {
 	files?: unknown[];
 	usage?: Record<string, unknown>;
 	info?: { usage?: Record<string, unknown> };
+	contextSummary?: string | null;
+	context_summary?: string | null;
+	error?: unknown;
 };
+
+type CheckpointItem = { type?: string; status?: string; call_id?: string; summary?: string };
 
 export const estimateTokens = (value: unknown): number => {
 	if (value === null || value === undefined || value === '') return 0;
@@ -55,4 +62,89 @@ export const estimateUsageGrowth = (message: ContextMessage): number => {
 		captureUsageCheckpoint(message);
 	}
 	return Math.max(0, tokens - usageCheckpoints.get(usage)!);
+};
+
+const getContextSummary = (message: ContextMessage): string | null => {
+	const value = message.contextSummary ?? message.context_summary;
+	return typeof value === 'string' && value.trim() ? value : null;
+};
+
+const withoutUsage = (message: ContextMessage): ContextMessage => ({
+	...message,
+	usage: undefined,
+	info: message.info && { ...message.info, usage: undefined }
+});
+
+const applyLatestSummaryCheckpoint = (messages: ContextMessage[]): [ContextMessage[], string] => {
+	for (let idx = messages.length - 1; idx >= 0; idx -= 1) {
+		const message = messages[idx];
+		const summary = getContextSummary(message);
+		if (summary) {
+			const [[trimmedMessage]] = applyLatestSummaryCheckpoint([
+				{ ...message, contextSummary: null, context_summary: null }
+			]);
+			return [[withoutUsage(trimmedMessage), ...messages.slice(idx + 1)], summary];
+		}
+
+		const output = (message.output ?? []) as CheckpointItem[];
+		const marker = output
+			.filter((item) => item.type === 'open_webui:context_compaction' && item.summary)
+			.at(-1);
+		if (!marker?.summary) continue;
+
+		for (let cutIdx = idx; cutIdx >= 0; cutIdx -= 1) {
+			const cutOutput = (messages[cutIdx].output ?? []) as CheckpointItem[];
+			let start = cutOutput.findIndex(
+				(item) => item.type === 'function_call' && item.call_id === marker.call_id
+			);
+			if (start === -1) {
+				if (cutIdx < idx && getContextSummary(messages[cutIdx])) break;
+				continue;
+			}
+			while (start && cutOutput[start - 1].type !== 'function_call_output') start -= 1;
+
+			// No model call answered after the compaction, so the usage up to it predates it.
+			const answered =
+				!message.error &&
+				output
+					.slice(output.indexOf(marker) + 1)
+					.some((item) => item.type !== 'reasoning' && item.status === 'completed');
+			const usableMessages = answered
+				? messages
+				: messages.map((entry, position) => (position <= idx ? withoutUsage(entry) : entry));
+			return [
+				[
+					...usableMessages.slice(Math.max(0, cutIdx - 1), cutIdx),
+					{
+						...usableMessages[cutIdx],
+						output: cutOutput
+							.slice(start)
+							.filter((item) => item.type !== 'open_webui:context_compaction')
+					},
+					...usableMessages.slice(cutIdx + 1)
+				],
+				marker.summary
+			];
+		}
+	}
+	return [messages, ''];
+};
+
+export const estimateRequestTokens = (messages: ContextMessage[], system: string): number => {
+	const [sentMessages, summary] = applyLatestSummaryCheckpoint(messages);
+	// Growth is measured against the untrimmed reply.
+	const savedMessages = messages.slice(messages.length - sentMessages.length);
+	for (let idx = sentMessages.length - 1; idx >= 0; idx -= 1) {
+		const usageTokens = getUsageTokenCount(
+			sentMessages[idx].usage ?? sentMessages[idx].info?.usage
+		);
+		if (usageTokens) {
+			return (
+				usageTokens +
+				estimateUsageGrowth(savedMessages[idx]) +
+				estimateMessagesTokens(sentMessages.slice(idx + 1))
+			);
+		}
+	}
+	return estimateTokens(system) + estimateTokens(summary) + estimateMessagesTokens(sentMessages);
 };
