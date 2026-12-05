@@ -2,7 +2,7 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import { config, settings, user as _user, mobile } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
-	import { tick, getContext, onMount, onDestroy, createEventDispatcher } from 'svelte';
+	import { tick, getContext, setContext, onMount, onDestroy, createEventDispatcher } from 'svelte';
 	const dispatch = createEventDispatcher();
 
 	import { toast } from 'svelte-sonner';
@@ -67,6 +67,7 @@
 	let messagesLoading = false;
 
 	const getMessagesContainer = () => document.getElementById(messagesContainerId);
+	setContext('messages-container-id', messagesContainerId);
 
 	onDestroy(() => {
 		cancelAnimationFrame(pendingRebuild);

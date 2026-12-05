@@ -33,6 +33,7 @@
 	const markdown = getContext<{ allowRemoteContent: boolean; document?: boolean } | undefined>(
 		'markdown'
 	);
+	const messagesContainerId = getContext<string | undefined>('messages-container-id');
 
 	export let id = '';
 	export let edit = true;
@@ -59,6 +60,57 @@
 
 	let _code = '';
 	$: _code = code;
+
+	let showEditor = !messagesContainerId;
+	let showPlainCode = !showEditor;
+	let plainCodeScrollerElement: HTMLElement;
+	let editorElement: HTMLElement;
+	$: plainCodeLines = showPlainCode ? _code.split(/\r\n?|\n/) : [];
+
+	const showEditorWhenNear = (node: HTMLElement) => {
+		const root = document.getElementById(messagesContainerId!);
+		// Layout reads in skipped messages throw off scroll anchoring when older messages load.
+		if (!node.closest('.message-virtualized')) {
+			const rootRect = root?.getBoundingClientRect();
+			const rect = node.getBoundingClientRect();
+			if (!rootRect || (rect.bottom > rootRect.top && rect.top < rootRect.bottom)) {
+				showEditor = true;
+				showPlainCode = false;
+				return;
+			}
+		}
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				// A block moved out of the list, as into a modal, never intersects it.
+				if (!entry.isIntersecting && root?.contains(node)) return;
+				observer.disconnect();
+				showEditor = true;
+			},
+			{ root, rootMargin: '200% 0px' }
+		);
+		observer.observe(node);
+		return { destroy: () => observer.disconnect() };
+	};
+
+	const showEditorAndFocus = async () => {
+		showEditor = true;
+		await tick();
+		editorElement.querySelector<HTMLElement>('.cm-content')!.focus();
+	};
+
+	// An editor built off screen comes out shorter until it has measured itself on screen.
+	const hidePlainCodeOnceMeasured = (node: HTMLElement) => {
+		if (!showPlainCode) return;
+		const observer = new ResizeObserver(() => {
+			const editorScroller = node.querySelector<HTMLElement>('.cm-scroller')!;
+			if (editorScroller.offsetHeight < plainCodeScrollerElement.offsetHeight - 1) return;
+			observer.disconnect();
+			showPlainCode = false;
+		});
+		observer.observe(node);
+		return { destroy: () => observer.disconnect() };
+	};
+
 	$: isDiff = ['diff', 'patch'].includes(lang.trim().toLowerCase());
 	let editingDiff = false;
 
@@ -584,19 +636,63 @@
 					{#if isDiff && !(edit && editingDiff)}
 						<DiffBlock code={_code} />
 					{:else if edit || markdown?.allowRemoteContent === false}
-						<CodeEditor
-							value={_code}
-							readOnly={!edit}
-							{id}
-							ariaLabel={$i18n.t('Code Editor')}
-							{lang}
-							onSave={() => {
-								saveCode();
-							}}
-							onChange={(value) => {
-								_code = value;
-							}}
-						/>
+						<div class="grid grid-cols-[minmax(0,1fr)]">
+							{#if showPlainCode}
+								<div
+									class="col-start-1 row-start-1 text-sm h-full w-full min-w-0 overflow-hidden bg-base-0 dark:bg-base-1000 {showEditor
+										? 'invisible'
+										: ''}"
+									use:showEditorWhenNear
+								>
+									<div class="plain-code-scroller cm-scroller" bind:this={plainCodeScrollerElement}>
+										<div
+											class="plain-code-gutter select-none text-base-500 dark:text-base-400"
+											aria-hidden="true"
+										>
+											<div class="plain-code-line-number">
+												{plainCodeLines.map((_, idx) => idx + 1).join('\n')}
+											</div>
+										</div>
+										<div class="plain-code-gutter select-none" aria-hidden="true">
+											<span class="invisible px-px">›</span>
+										</div>
+										<div
+											class="plain-code-content"
+											role="textbox"
+											aria-multiline="true"
+											aria-readonly={!edit}
+											aria-label={$i18n.t('Code Editor')}
+											translate="no"
+											tabindex="0"
+											on:focus={showEditorAndFocus}
+										>
+											{plainCodeLines.join('\n') + '\n'}
+										</div>
+									</div>
+								</div>
+							{/if}
+							{#if showEditor}
+								<div
+									class="col-start-1 row-start-1 self-start min-w-0"
+									bind:this={editorElement}
+									use:hidePlainCodeOnceMeasured
+								>
+									<CodeEditor
+										value={_code}
+										readOnly={!edit}
+										{id}
+										ariaLabel={$i18n.t('Code Editor')}
+										{lang}
+										onSave={() => {
+											saveCode();
+										}}
+										onChange={(value) => {
+											_code = value;
+										}}
+									/>
+								</div>
+							{/if}
+						</div>
 					{:else if markdown?.document}
 						<div class="document-code">
 							{#if highlightedCode}
@@ -690,6 +786,33 @@
 </div>
 
 <style>
+	.plain-code-scroller {
+		display: flex;
+		align-items: flex-start;
+		overflow-x: auto;
+		font-family: monospace;
+		line-height: 1.4;
+	}
+	.plain-code-gutter {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+		padding-top: 4px;
+		overflow: hidden;
+	}
+	.plain-code-line-number {
+		min-width: 20px;
+		padding: 0 3px 0 5px;
+		text-align: right;
+		white-space: pre;
+	}
+	.plain-code-content {
+		flex-grow: 2;
+		flex-shrink: 0;
+		padding: 4px 2px 4px 6px;
+		white-space: pre;
+		tab-size: 4;
+	}
 	.document-code :global(pre) {
 		margin: 0;
 		padding: 0.75rem 1rem;
