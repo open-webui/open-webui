@@ -247,9 +247,10 @@ class TikaLoader:
 
 
 class DoclingLoader:
-    def __init__(self, url, api_key=None, file_path=None, mime_type=None, params=None):
+    def __init__(self, url, api_key=None, file_path=None, mime_type=None, params=None, timeout: int | None = 300):
         self.url = url.rstrip('/')
         self.api_key = api_key
+        self.timeout = timeout
         self.file_path = file_path
         self.mime_type = mime_type
 
@@ -282,12 +283,19 @@ class DoclingLoader:
                 },
                 headers=headers,
                 verify=AIOHTTP_CLIENT_SESSION_SSL,
+                timeout=self.timeout,
             )
 
+        deadline = time.monotonic() + self.timeout if self.timeout else None
         while r.ok and r.json()['task_status'] in ['pending', 'started']:
+            if deadline and time.monotonic() > deadline:
+                raise Exception(f'Error calling Docling: conversion timed out after {self.timeout} seconds')
             time.sleep(2)
             r = requests.get(
-                f'{self.url}/v1/status/poll/{r.json()["task_id"]}', headers=headers, verify=AIOHTTP_CLIENT_SESSION_SSL
+                f'{self.url}/v1/status/poll/{r.json()["task_id"]}',
+                headers=headers,
+                verify=AIOHTTP_CLIENT_SESSION_SSL,
+                timeout=self.timeout,
             )
 
         if r.ok:
@@ -295,7 +303,10 @@ class DoclingLoader:
             if task['task_status'] == 'failure':
                 raise Exception(f'Error calling Docling: conversion failed - {task.get("error_message")}')
             r = requests.get(
-                f'{self.url}/v1/result/{task["task_id"]}', headers=headers, verify=AIOHTTP_CLIENT_SESSION_SSL
+                f'{self.url}/v1/result/{task["task_id"]}',
+                headers=headers,
+                verify=AIOHTTP_CLIENT_SESSION_SSL,
+                timeout=self.timeout,
             )
 
         if r.ok:
@@ -657,12 +668,18 @@ class Loader:
                         log.error('Invalid DOCLING_PARAMS format, expected JSON object')
                         params = {}
 
+                # 0 or empty disables the limit
+                try:
+                    docling_timeout = int(self.config['rag.docling_api_timeout'] or 0) or None
+                except ValueError:
+                    docling_timeout = 300
                 loader = DoclingLoader(
                     url=self.config['rag.docling_server_url'],
                     api_key=self.config['rag.docling_api_key'],
                     file_path=file_path,
                     mime_type=file_content_type,
                     params=params,
+                    timeout=docling_timeout,
                 )
         elif (
             self.engine == 'document_intelligence'

@@ -3686,6 +3686,8 @@
 	"settings.admin.documents.disableImageExtraction.label": "Disable Image Extraction",
 	"settings.admin.documents.doclingApiKey.description": "API key sent to Docling.",
 	"settings.admin.documents.doclingApiKey.label": "API Key",
+	"settings.admin.documents.doclingApiTimeout.description": "Maximum time in seconds to wait for Docling to convert a file.",
+	"settings.admin.documents.doclingApiTimeout.label": "API Timeout",
 	"settings.admin.documents.doclingParams.description": "Additional Docling parameters in JSON format.",
 	"settings.admin.documents.doclingParams.label": "Parameters",
 	"settings.admin.documents.doclingServerUrl.description": "Docling service endpoint used for parsing.",

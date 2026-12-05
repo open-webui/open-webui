@@ -130,6 +130,7 @@
 		TIKA_SERVER_VERSION: $i18n.t('settings.admin.documents.tikaServerVersion.label'),
 		DOCLING_SERVER_URL: $i18n.t('settings.admin.documents.doclingServerUrl.label'),
 		DOCLING_API_KEY: $i18n.t('settings.admin.documents.doclingApiKey.label'),
+		DOCLING_API_TIMEOUT: $i18n.t('settings.admin.documents.doclingApiTimeout.label'),
 		DOCLING_PARAMS: $i18n.t('settings.admin.documents.doclingParams.label'),
 		DOCUMENT_INTELLIGENCE_ENDPOINT: $i18n.t('settings.admin.documents.endpoint.label'),
 		DOCUMENT_INTELLIGENCE_KEY: $i18n.t('settings.admin.documents.documentIntelligenceKey.label'),
@@ -911,6 +912,21 @@
 							/>
 						</AdminSettingField>
 					</div>
+
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.documents.doclingApiTimeout.label')}
+						description={$i18n.t('settings.admin.documents.doclingApiTimeout.description')}
+						let:labelId
+					>
+						<input
+							id={`${labelId}-control`}
+							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
+							type="number"
+							min="0"
+							bind:value={RAGConfig.DOCLING_API_TIMEOUT}
+							placeholder="300"
+						/>
+					</AdminSettingRow>
 
 					<AdminSettingField
 						label={$i18n.t('settings.admin.documents.doclingParams.label')}
