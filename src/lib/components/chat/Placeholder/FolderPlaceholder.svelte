@@ -1442,7 +1442,7 @@
 	/>
 
 	<!-- The sections as tabs leading the page, as on the team page and a Linear project (Overview, Issues). -->
-	<div class="flex shrink-0 items-center gap-1 px-1.5 pb-1 md:px-2.5">
+	<div class="flex shrink-0 items-center gap-1 px-1.5 pb-0.5 md:px-2.5">
 		<div
 			role="tablist"
 			aria-label={$i18n.t('Folder')}

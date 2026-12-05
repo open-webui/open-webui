@@ -478,7 +478,7 @@
 			</div>
 		{/if}
 		<!-- The tabs lead the page, as on the Workspace page. -->
-		<nav class="flex shrink-0 items-center gap-0.5 px-1.5 select-none md:gap-1 md:px-2.5">
+		<nav class="flex shrink-0 items-center gap-0.5 px-1.5 pb-0.5 select-none md:gap-1 md:px-2.5">
 			<div
 				role="tablist"
 				aria-label={team.name}
@@ -497,7 +497,7 @@
 
 		<!-- Full width, like the automation page and the Workspace lists. -->
 		<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hover">
-			<div class="w-full px-2.5 pt-1 pb-12 text-sm md:px-3.5">
+			<div class="w-full px-2.5 pb-12 text-sm md:px-3.5">
 				{#if tab === 'members'}
 					{@render toolbar(
 						$i18n.t('Search Members'),

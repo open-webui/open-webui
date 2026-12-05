@@ -155,7 +155,9 @@
 
 <nav
 	class="sticky top-0 z-30 w-full {$mobile ? 'pt-1.5' : ''} {tabbed
-		? 'pb-0.5'
+		? $selectedFolder && !history.currentId
+			? '' /* a folder's own tabs lead its page, as the Workspace's do */
+			: 'pb-0.5'
 		: $selectedFolder && !history.currentId
 			? 'shrink-0 pb-1'
 			: 'pb-1 -mb-12'} flex flex-col items-center drag-region"
