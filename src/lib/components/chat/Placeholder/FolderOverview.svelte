@@ -397,8 +397,10 @@
 										{description}
 									</p>
 								{:else}
+									<!-- Two lines tall before it grows: 13px text × 1.625 leading, plus its 6px padding top and bottom. -->
 									<Textarea
 										bind:value={draft}
+										minSize={2 * 13 * 1.625 + 12}
 										ariaLabel={$i18n.t('Description')}
 										placeholder={$i18n.t('Add description')}
 										className="block w-full resize-none bg-transparent py-1.5 text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
