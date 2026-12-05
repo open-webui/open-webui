@@ -645,6 +645,9 @@
 				</button>
 			{/if}
 
+			<!-- The sidebar's section checklist: the way back once every section is hidden. -->
+			<slot name="sidebar" />
+
 			<hr class="border-base-50/30 dark:border-base-800/30 my-0.5 mx-1 p-0" />
 
 			{#if role === 'admin'}

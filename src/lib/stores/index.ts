@@ -399,6 +399,8 @@ type Settings = {
 	pinnedNotesOrder?: string[];
 	/** Sidebar section ids ('models', 'notes', 'channels', 'folders', 'chats') in display order. */
 	sidebarSectionOrder?: string[];
+	/** Sidebar section ids the user has hidden. */
+	sidebarSectionHidden?: string[];
 	/** Folder page tab ids ('overview', 'files', 'chats', ...) in display order. */
 	folderTabOrder?: string[];
 	/** Folder page tab ids the user has hidden. */
