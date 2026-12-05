@@ -2235,6 +2235,7 @@
 												aria-label={$i18n.t('Remove Selected Model')}
 												on:click={() => {
 													atSelectedModel = undefined;
+													focus();
 												}}
 											>
 												<XMark />
@@ -2298,6 +2299,7 @@
 														on:click={() => {
 															files.splice(fileIdx, 1);
 															files = files;
+															focus();
 														}}
 													>
 														<svg
@@ -2335,6 +2337,7 @@
 													// Remove from UI state
 													files.splice(fileIdx, 1);
 													files = files;
+													focus();
 												}}
 												on:click={() => {
 													console.log(file);

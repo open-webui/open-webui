@@ -1076,6 +1076,7 @@
 														on:click={() => {
 															files.splice(fileIdx, 1);
 															files = files;
+															chatInputElement?.focus();
 														}}
 													>
 														<svg
@@ -1104,6 +1105,7 @@
 												on:dismiss={() => {
 													files.splice(fileIdx, 1);
 													files = files;
+													chatInputElement?.focus();
 												}}
 												on:click={() => {
 													console.log(file);
