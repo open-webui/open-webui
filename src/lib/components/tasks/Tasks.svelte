@@ -160,7 +160,7 @@
 	let loaded = false;
 	let request = 0;
 	let showCreate = false;
-	// Folded groups are remembered per folder (or My tasks tab) and grouping, as in folder chat lists.
+	// Folded groups are remembered per folder (or Tasks page tab) and grouping, as in folder chat lists.
 	const COLLAPSED = 'task-collapsed';
 	let folded: Record<string, Record<string, boolean>> = (() => {
 		try {

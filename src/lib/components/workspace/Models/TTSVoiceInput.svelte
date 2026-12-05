@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher, getContext, tick } from 'svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	type Voice = {
 		id: string;
@@ -68,8 +69,18 @@
 		const rect = inputElement.getBoundingClientRect();
 		popupElement.style.width = `${Math.max(rect.width, minWidth)}px`;
 		const width = popupElement.offsetWidth;
+		const height = popupElement.offsetHeight;
+		const spaceBelow = window.innerHeight - rect.bottom - 4;
+		const spaceAbove = rect.top - 4;
 
-		popupElement.style.top = `${rect.bottom + 4}px`;
+		// Open above when the list doesn't fit below and there is more room above.
+		if (spaceBelow < height && spaceAbove > spaceBelow) {
+			popupElement.style.top = 'auto';
+			popupElement.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+		} else {
+			popupElement.style.top = `${rect.bottom + 4}px`;
+			popupElement.style.bottom = 'auto';
+		}
 		popupElement.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
 	};
 
@@ -228,14 +239,14 @@
 				}}
 			>
 				{#if showDescription}
-					<span
-						class="flex min-w-0 flex-1 items-baseline gap-1.5"
-						title={voice.description || undefined}
-					>
+					<span class="flex min-w-0 flex-1 items-baseline gap-1.5">
 						<span class="max-w-full shrink-0 truncate">{voice.name ?? voice.id}</span>
 						{#if voice.description}
-							<span class="min-w-0 truncate text-base-500 dark:text-base-400"
-								>{voice.description}</span
+							<Tooltip
+								as="span"
+								className="min-w-0 truncate text-base-500 dark:text-base-400"
+								content={voice.description}
+								placement="top-start">{voice.description}</Tooltip
 							>
 						{/if}
 					</span>

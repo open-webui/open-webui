@@ -839,7 +839,6 @@
 	>
 		<TTSVoiceInput
 			limit={null}
-			minWidth={384}
 			showDescription
 			popupClassName="max-w-[calc(100vw-1rem)] max-h-64 rounded-xl border border-base-200 bg-base-0 p-1 shadow-lg dark:border-base-800 dark:bg-base-850"
 			id={`${pickerId}-add`}

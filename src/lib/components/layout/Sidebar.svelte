@@ -490,7 +490,7 @@
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
 			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
-			tasks: { label: $i18n.t('My tasks'), href: '/tasks', iconType: 'tasks' },
+			tasks: { label: $i18n.t('Tasks'), href: '/tasks', iconType: 'tasks' },
 			playground: { label: $i18n.t('Playground'), href: '/playground', iconType: 'playground' }
 		};
 		return items[id];

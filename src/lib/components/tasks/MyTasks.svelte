@@ -26,12 +26,12 @@
 <!-- LICENSE covers this Open WebUI browser-title identifier.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
-<PageTitle title={`${$i18n.t('My tasks')} / ${$WEBUI_NAME}`} />
+<PageTitle title={`${$i18n.t('Tasks')} / ${$WEBUI_NAME}`} />
 
 <div class="flex h-full min-h-0 flex-col">
 	<div
 		role="tablist"
-		aria-label={$i18n.t('My tasks')}
+		aria-label={$i18n.t('Tasks')}
 		class="flex shrink-0 items-center gap-0.5 px-1.5 pt-1 pb-1.5 md:gap-1 md:px-2.5"
 	>
 		{#each [['assigned', $i18n.t('Assigned')], ['created', $i18n.t('Created')]] as const as [value, label]}

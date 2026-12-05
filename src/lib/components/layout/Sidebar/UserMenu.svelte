@@ -488,7 +488,7 @@
 							e.preventDefault();
 							show = false;
 							if (appLayout?.openPageTab)
-								appLayout.openPageTab({ href: '/tasks', label: $i18n.t('My tasks') });
+								appLayout.openPageTab({ href: '/tasks', label: $i18n.t('Tasks') });
 							else goto('/tasks');
 							if ($mobile) {
 								await tick();
@@ -499,7 +499,7 @@
 						<div class="self-center">
 							<TaskListIcon className="size-3.5" />
 						</div>
-						<div class="self-center truncate">{$i18n.t('My tasks')}</div>
+						<div class="self-center truncate">{$i18n.t('Tasks')}</div>
 					</a>
 					{#if shiftKey}
 						<Tooltip
