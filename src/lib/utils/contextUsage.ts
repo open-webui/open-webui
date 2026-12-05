@@ -7,8 +7,10 @@ type ContextMessage = {
 	files?: unknown[];
 	usage?: Record<string, unknown>;
 	info?: { usage?: Record<string, unknown> };
+	id?: string;
 	contextSummary?: string | null;
 	context_summary?: string | null;
+	contextSummaryReplyId?: string | null;
 	error?: unknown;
 };
 
@@ -83,7 +85,16 @@ const applyLatestSummaryCheckpoint = (messages: ContextMessage[]): [ContextMessa
 			const [[trimmedMessage]] = applyLatestSummaryCheckpoint([
 				{ ...message, contextSummary: null, context_summary: null }
 			]);
-			return [[withoutUsage(trimmedMessage), ...messages.slice(idx + 1)], summary];
+			const replyId = message.contextSummaryReplyId;
+			const staleUsageCount = replyId
+				? messages.slice(idx + 1).findIndex((entry) => entry.id === replyId) + 1
+				: 0;
+			return [
+				[trimmedMessage, ...messages.slice(idx + 1)].map((entry, position) =>
+					position <= staleUsageCount ? withoutUsage(entry) : entry
+				),
+				summary
+			];
 		}
 
 		const output = (message.output ?? []) as CheckpointItem[];
