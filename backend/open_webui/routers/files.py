@@ -690,15 +690,14 @@ async def get_file_process_status(
 
             async def event_stream(file_id):
                 for _ in range(MAX_FILE_PROCESSING_DURATION):
-                    file_item = await Files.get_file_by_id(file_id)
-                    if file_item:
-                        data = file_item.model_dump().get('data', {})
-                        status = data.get('status')
+                    file_status = await Files.get_file_status_by_id(file_id)
+                    if file_status:
+                        status = file_status['status']
 
                         if status:
                             event = {'status': status}
                             if status == 'failed':
-                                event['error'] = data.get('error')
+                                event['error'] = file_status['error']
 
                             yield f'data: {JSONCodec.dumps(event)}\n\n'
                             if status in ('completed', 'failed'):
