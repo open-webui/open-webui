@@ -50,6 +50,7 @@ from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.audio import transcribe
 from open_webui.routers.knowledge import check_knowledge_upload_limits
 from open_webui.routers.retrieval import ProcessFileForm, index_file, process_file
+from open_webui.socket.main import emit_to_users
 from open_webui.storage.provider import Storage
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.misc import strict_match_mime_type
@@ -271,17 +272,20 @@ async def process_uploaded_file(
 
             # Completion includes the durable knowledge link, when requested.
             await Files.update_file_data_by_id(file_item.id, {'status': 'completed', 'error': None}, db=db_session)
+            await emit_to_users('file:status', {'file_id': file_item.id, 'status': 'completed'}, [user.id])
 
         except Exception as e:
             log.error(f'Error processing file: {file_item.id}')
+            error = str(e.detail) if hasattr(e, 'detail') else str(e)
             await Files.update_file_data_by_id(
                 file_item.id,
                 {
                     'status': 'failed',
-                    'error': str(e.detail) if hasattr(e, 'detail') else str(e),
+                    'error': error,
                 },
                 db=db_session,
             )
+            await emit_to_users('file:status', {'file_id': file_item.id, 'status': 'failed', 'error': error}, [user.id])
 
     try:
         if db:
@@ -713,7 +717,7 @@ async def get_file_process_status(
                 media_type='text/event-stream',
             )
         else:
-            return {'status': file.data.get('status', 'pending')}
+            return {'status': file.data.get('status', 'pending'), 'error': file.data.get('error')}
     else:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
