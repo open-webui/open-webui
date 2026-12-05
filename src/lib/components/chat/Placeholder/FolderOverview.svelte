@@ -2,7 +2,8 @@
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 
-	import { config, folders, models, teams } from '$lib/stores';
+	import { config, folders, models, teams, user } from '$lib/stores';
+	import FolderShareModal from '$lib/components/layout/Sidebar/Folders/FolderShareModal.svelte';
 	import { loadFolderChatPage, type FolderDetails } from '$lib/stores/folderStates';
 	import type { FolderAutomation } from '$lib/apis/automations';
 	import { getTasks, type Task } from '$lib/apis/tasks';
@@ -154,7 +155,51 @@
 	}[];
 	$: void resolveNames([...grants, { principal_type: 'user', principal_id: owner }]);
 	$: owner = folder.user_id ?? '';
-	$: people = sharedWith.filter((entry) => entry.kind === 'user');
+	type ShareRow = {
+		kind: 'anyone' | 'users' | 'groups';
+		label: string;
+		entries: SharedEntry[];
+		names: string;
+	};
+	const access = (entry: SharedEntry) =>
+		entry.owner ? $i18n.t('Owner') : entry.edit ? $i18n.t('Can edit') : $i18n.t('Can view');
+	$: users = sharedWith.filter((entry) => entry.kind === 'user');
+	$: groups = sharedWith.filter((entry) => entry.kind === 'group');
+	$: shareRows = [
+		...sharedWith
+			.filter((entry) => entry.kind === 'anyone')
+			.map((entry) => ({
+				kind: 'anyone' as const,
+				label: $i18n.t('Everyone'),
+				entries: [entry],
+				names: access(entry)
+			})),
+		...(users.length
+			? [
+					{
+						kind: 'users' as const,
+						label: $i18n.t('{{count}} users', { count: users.length }),
+						entries: users,
+						names: users.map((entry) => `${entry.name} · ${access(entry)}`).join('\n')
+					}
+				]
+			: []),
+		...(groups.length
+			? [
+					{
+						kind: 'groups' as const,
+						label: $i18n.t('{{count}} groups', { count: groups.length }),
+						entries: groups,
+						names: groups.map((entry) => `${entry.name} · ${access(entry)}`).join('\n')
+					}
+				]
+			: [])
+	];
+	// Teams keep a row each, linking to the team, as before.
+	$: teamEntries = sharedWith.filter((entry) => entry.kind === 'team');
+	// Sharing is the folder owner's, as in the folder menu's Share.
+	$: canShare = folder.user_id === $user?.id || $user?.role === 'admin';
+	let showShare = false;
 	$: sharedWith = ((): SharedEntry[] => {
 		const byPrincipal = new Map<string, SharedEntry>();
 		for (const grant of grants) {
@@ -264,26 +309,27 @@
 	</div>
 {/snippet}
 
-{#snippet sharedEntry(entry: SharedEntry)}
-	<span class={railIcon}>
-		{#if entry.team}
-			<TeamIcon team={entry.team} className="size-3.5" />
-		{:else if entry.kind === 'user'}
-			<img
-				class="size-3.5 rounded-full object-cover"
-				src={`${WEBUI_API_BASE_URL}/users/${entry.id}/profile/image`}
-				alt=""
-			/>
-		{:else if entry.kind === 'group'}
-			<UserGroup className="size-3.5" strokeWidth="1.5" />
-		{:else}
-			<Icon name="globe" size={14} />
-		{/if}
-	</span>
-	<span class="min-w-0 flex-1 truncate">{entry.name}</span>
-	<span class="shrink-0 text-[0.6875rem] text-base-400 dark:text-base-500"
-		>{entry.owner ? $i18n.t('Owner') : entry.edit ? $i18n.t('Can edit') : $i18n.t('Can view')}</span
-	>
+{#snippet shareRow(row: ShareRow)}
+	{#if row.kind === 'users'}
+		<span class="flex -space-x-1.5">
+			{#each row.entries.slice(0, 5) as entry (entry.key)}
+				<img
+					class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
+					src={`${WEBUI_API_BASE_URL}/users/${entry.id}/profile/image`}
+					alt=""
+				/>
+			{/each}
+		</span>
+	{:else}
+		<span class={railIcon}>
+			{#if row.kind === 'groups'}
+				<UserGroup className="size-3.5" strokeWidth="1.5" />
+			{:else}
+				<Icon name="globe" size={14} />
+			{/if}
+		</span>
+	{/if}
+	<span class="min-w-0 flex-1 truncate text-left">{row.label}</span>
 {/snippet}
 
 <!-- The team Overview for a folder, as a Linear project opens on its Overview. -->
@@ -510,49 +556,33 @@
 
 			<!-- Borderless rail, as on the team Overview. -->
 			<aside class="flex flex-col gap-4">
-				<!-- Who can open the folder: like the team Overview's members, but a folder is shared
-					with people, groups, teams or everyone, each able to view or edit. -->
+				<!-- How the folder is shared, one row per kind: everyone, users, groups, teams.
+					The folder owner (and admins) open the share dialog from any of them. -->
 				<div>
-					<div class={railLabel}>{$i18n.t('Shared with')}</div>
-					<!-- People as one avatar stack with a count, as the team Overview shows members. -->
-					<div
-						class="{railPlain} -mx-2 px-2"
-						title={people.map((entry) => (entry.owner ? `${entry.name} (${$i18n.t('Owner')})` : entry.name)).join(', ')}
-					>
-						<span class="flex -space-x-1.5">
-							{#each people.slice(0, 5) as entry (entry.key)}
-								<img
-									class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
-									src={`${WEBUI_API_BASE_URL}/users/${entry.id}/profile/image`}
-									alt=""
-								/>
-							{/each}
-						</span>
-						<span class="text-base-500 dark:text-base-400"
-							>{$i18n.t('{{COUNT}} people', { COUNT: people.length })}</span
-						>
-					</div>
-					{#each sharedWith.filter((entry) => entry.kind !== 'user') as entry (entry.key)}
-						{#if entry.href}
-							<a
-								href={entry.href}
-								class={railRow}
-								title={entry.edit ? $i18n.t('Can edit') : $i18n.t('Can view')}
+					<div class={railLabel}>{$i18n.t('Access')}</div>
+					{#each shareRows as row (row.kind)}
+						{#if canShare}
+							<button
+								type="button"
+								class="{railRow} w-full"
+								title={row.names}
+								on:click={() => (showShare = true)}
 							>
-								{@render sharedEntry(entry)}
-							</a>
+								{@render shareRow(row)}
+							</button>
 						{:else}
-							<div
-								class="{railPlain} -mx-2 px-2"
-								title={entry.owner
-									? $i18n.t('Owner')
-									: entry.edit
-										? $i18n.t('Can edit')
-										: $i18n.t('Can view')}
-							>
-								{@render sharedEntry(entry)}
+							<div class="{railPlain} -mx-2 px-2" title={row.names}>
+								{@render shareRow(row)}
 							</div>
 						{/if}
+					{/each}
+					{#each teamEntries as entry (entry.key)}
+						<a href="/teams/{entry.id}" class={railRow} title={access(entry)}>
+							<span class={railIcon}
+								>{#if entry.team}<TeamIcon team={entry.team} className="size-3.5" />{/if}</span
+							>
+							<span class="min-w-0 truncate">{entry.name}</span>
+						</a>
 					{/each}
 				</div>
 
@@ -607,3 +637,5 @@
 		</div>
 	</div>
 </div>
+
+<FolderShareModal bind:show={showShare} {folder} />
