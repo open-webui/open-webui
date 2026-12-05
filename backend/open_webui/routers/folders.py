@@ -963,6 +963,7 @@ async def get_folder_notes(
     request: Request,
     id: str,
     page: int = Query(1, ge=1),
+    query: Optional[str] = Query(None, max_length=256),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -970,7 +971,11 @@ async def get_folder_notes(
     folder = await check_folder_read_access(request, id, user, db)
     await check_notes_access(user, db=db)
     result = await Notes.search_notes(
-        user.id, {'folder_id': id}, skip=(page - 1) * FOLDER_PAGE_SIZE, limit=FOLDER_PAGE_SIZE, db=db
+        user.id,
+        {'folder_id': id, **({'query': query} if query else {})},
+        skip=(page - 1) * FOLDER_PAGE_SIZE,
+        limit=FOLDER_PAGE_SIZE,
+        db=db,
     )
     has_write = (
         user.role == 'admin' or folder.user_id == user.id or await _has_folder_access(user.id, folder, 'write', db)

@@ -24,6 +24,10 @@
 		src={`${WEBUI_API_BASE_URL}/users/${group.person.id}/profile/image`}
 		alt=""
 	/>
+{:else if group.dot}
+	<span class="flex size-3.5 shrink-0 items-center justify-center"
+		><span class="size-2 rounded-full {group.dot}"></span></span
+	>
 {:else if group.folder}
 	{#if group.folder.icon}
 		<Emoji shortCode={group.folder.icon} className="size-3.5 shrink-0" />

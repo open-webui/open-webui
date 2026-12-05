@@ -201,7 +201,7 @@
 {:else}
 	{@const editable = !!task.write_access}
 	<!-- Full width with the folder Overview's margins, so the rail sits at the right edge. -->
-	<div class="w-full px-2.5 pt-1 pb-16 @container md:px-3.5">
+	<div class="w-full px-2.5 pt-0.5 pb-16 @container md:px-3.5">
 		<!-- Columns follow the space the page has, not the window: tabs and splits can be narrow. -->
 		<div class="grid w-full gap-7 @2xl:grid-cols-[minmax(0,1fr)_13rem]">
 			<div class="min-w-0">
@@ -400,6 +400,8 @@
 						folderId={task.folder_id}
 						{editable}
 						max={6}
+						alwaysShowAdd
+						align="start"
 					/>
 				</div>
 				<div>

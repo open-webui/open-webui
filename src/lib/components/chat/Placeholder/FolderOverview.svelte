@@ -22,6 +22,10 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import TeamItemIcon from '$lib/components/teams/TeamItemIcon.svelte';
+	import { getUserInfoById } from '$lib/apis/users';
+	import { getGroupInfoById } from '$lib/apis/groups';
+	import UserGroup from '$lib/components/icons/UserGroup.svelte';
+	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 	const i18n = getContext<any>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -110,11 +114,85 @@
 	}));
 	$: knowledge = (folder.data?.files ?? []) as { id: string; name?: string; type?: string }[];
 	$: directory = folder.data?.machine_id ? (folder.data?.working_directory ?? '') : '';
-	$: folderTeams = $teams.filter((team) =>
-		(folder.access_grants ?? []).some(
-			(grant) => grant.principal_type === 'team' && grant.principal_id === team.id
-		)
-	);
+	// Everyone the folder reaches: its owner, then everyone, teams, groups and people it's shared with.
+	type SharedEntry = {
+		key: string;
+		kind: 'user' | 'group' | 'team' | 'anyone';
+		id: string;
+		name: string;
+		edit: boolean;
+		owner?: boolean;
+		href?: string;
+		team?: (typeof $teams)[number];
+	};
+	let names: Record<string, string> = {};
+	const resolving = new Set<string>();
+	const resolveNames = async (grants: { principal_type: string; principal_id: string }[]) => {
+		const pending = grants.filter(
+			(grant) =>
+				(grant.principal_type === 'user' || grant.principal_type === 'group') &&
+				grant.principal_id !== '*' &&
+				!(grant.principal_id in names) &&
+				!resolving.has(grant.principal_id)
+		);
+		pending.forEach((grant) => resolving.add(grant.principal_id));
+		const found = await Promise.all(
+			pending.map(async (grant) => {
+				const info = await (grant.principal_type === 'user' ? getUserInfoById : getGroupInfoById)(
+					localStorage.token,
+					grant.principal_id
+				).catch(() => null);
+				return [grant.principal_id, info?.name ?? ''] as const;
+			})
+		);
+		names = { ...names, ...Object.fromEntries(found) };
+	};
+	$: grants = (folder.access_grants ?? []) as {
+		principal_type: string;
+		principal_id: string;
+		permission: string;
+	}[];
+	$: void resolveNames([...grants, { principal_type: 'user', principal_id: owner }]);
+	$: owner = folder.user_id ?? '';
+	$: sharedWith = ((): SharedEntry[] => {
+		const byPrincipal = new Map<string, SharedEntry>();
+		for (const grant of grants) {
+			const kind =
+				grant.principal_type === 'user' && grant.principal_id === '*'
+					? 'anyone'
+					: (grant.principal_type as SharedEntry['kind']);
+			const key = `${kind}:${grant.principal_id}`;
+			const team =
+				kind === 'team' ? $teams.find((item) => item.id === grant.principal_id) : undefined;
+			if (kind === 'team' && !team) continue;
+			const entry = byPrincipal.get(key) ?? {
+				key,
+				kind,
+				id: grant.principal_id,
+				name:
+					kind === 'anyone' ? $i18n.t('Everyone') : (team?.name ?? names[grant.principal_id] ?? ''),
+				edit: false,
+				team,
+				href: team ? `/teams/${team.id}` : undefined
+			};
+			entry.edit ||= grant.permission === 'write';
+			byPrincipal.set(key, entry);
+		}
+		const order = { anyone: 0, team: 1, group: 2, user: 3 };
+		return [
+			{
+				key: `owner:${owner}`,
+				kind: 'user',
+				id: owner,
+				name: names[owner] ?? '',
+				edit: true,
+				owner: true
+			},
+			...[...byPrincipal.values()]
+				.filter((entry) => !(entry.kind === 'user' && entry.id === owner))
+				.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name))
+		];
+	})();
 
 	// Folded groups are remembered per folder, as the team Overview remembers its own.
 	const COLLAPSED = 'folder-overview-collapsed';
@@ -179,6 +257,28 @@
 			</button>
 		</h3>
 	</div>
+{/snippet}
+
+{#snippet sharedEntry(entry: SharedEntry)}
+	<span class={railIcon}>
+		{#if entry.team}
+			<TeamIcon team={entry.team} className="size-3.5" />
+		{:else if entry.kind === 'user'}
+			<img
+				class="size-3.5 rounded-full object-cover"
+				src={`${WEBUI_API_BASE_URL}/users/${entry.id}/profile/image`}
+				alt=""
+			/>
+		{:else if entry.kind === 'group'}
+			<UserGroup className="size-3.5" strokeWidth="1.5" />
+		{:else}
+			<Icon name="globe" size={14} />
+		{/if}
+	</span>
+	<span class="min-w-0 flex-1 truncate">{entry.name}</span>
+	<span class="shrink-0 text-[0.6875rem] text-base-400 dark:text-base-500"
+		>{entry.owner ? $i18n.t('Owner') : entry.edit ? $i18n.t('Can edit') : $i18n.t('Can view')}</span
+	>
 {/snippet}
 
 <!-- The team Overview for a folder, as a Linear project opens on its Overview. -->
@@ -359,27 +459,6 @@
 						</section>
 					{/if}
 
-					{#if subfolders.length}
-						<section>
-							{@render groupHeader('folders', $i18n.t('Folders'))}
-							{#if !folded.folders}
-								<ul class="py-0.5">
-									{#each subfolders as child (child.id)}
-										<li>
-											<a href="/folders/{child.id}" class={groupRow}>
-												<TeamItemIcon
-													type="folder"
-													item={{ id: child.id, name: child.name, icon: child.meta?.icon }}
-												/>
-												<span class="min-w-0 truncate">{child.name}</span>
-											</a>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
-
 					{#if folderModels.length}
 						<section>
 							{@render groupHeader('models', $i18n.t('Models'))}
@@ -426,17 +505,33 @@
 
 			<!-- Borderless rail, as on the team Overview. -->
 			<aside class="flex flex-col gap-5">
-				{#if folderTeams.length}
-					<div>
-						<div class={railLabel}>{$i18n.t('Teams')}</div>
-						{#each folderTeams as team (team.id)}
-							<a href="/teams/{team.id}" class={overviewRow}>
-								<span class={railIcon}><TeamIcon {team} className="size-3.5" /></span>
-								<span class="min-w-0 truncate">{team.name}</span>
+				<!-- Who can open the folder: like the team Overview's members, but a folder is shared
+					with people, groups, teams or everyone, each able to view or edit. -->
+				<div>
+					<div class={railLabel}>{$i18n.t('Shared with')}</div>
+					{#each sharedWith as entry (entry.key)}
+						{#if entry.href}
+							<a
+								href={entry.href}
+								class={overviewRow}
+								title={entry.edit ? $i18n.t('Can edit') : $i18n.t('Can view')}
+							>
+								{@render sharedEntry(entry)}
 							</a>
-						{/each}
-					</div>
-				{/if}
+						{:else}
+							<div
+								class="{plainRow} -mx-2 px-2"
+								title={entry.owner
+									? $i18n.t('Owner')
+									: entry.edit
+										? $i18n.t('Can edit')
+										: $i18n.t('Can view')}
+							>
+								{@render sharedEntry(entry)}
+							</div>
+						{/if}
+					{/each}
+				</div>
 
 				{#if directory}
 					<div>
@@ -473,6 +568,23 @@
 						</button>
 					{/if}
 				</div>
+
+				{#if subfolders.length}
+					<div>
+						<div class={railLabel}>{$i18n.t('Folders')}</div>
+						{#each subfolders as child (child.id)}
+							<a href="/folders/{child.id}" class={overviewRow}>
+								<span class={railIcon}
+									><TeamItemIcon
+										type="folder"
+										item={{ id: child.id, name: child.name, icon: child.meta?.icon }}
+									/></span
+								>
+								<span class="min-w-0 truncate">{child.name}</span>
+							</a>
+						{/each}
+					</div>
+				{/if}
 			</aside>
 		</div>
 	</div>

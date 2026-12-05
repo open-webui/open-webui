@@ -59,6 +59,8 @@ export type TaskQuery = {
 	folder?: string[];
 	// Tag ids; 'none' keeps untagged tasks.
 	tag?: string[];
+	// Seconds; tasks changed since then.
+	updated_at_gte?: number;
 	sort_by?: string;
 	sort_dir?: 'asc' | 'desc';
 	page?: number;

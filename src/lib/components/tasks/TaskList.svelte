@@ -20,6 +20,7 @@
 	export let groups: TaskGroup[];
 	// On a folder page tasks show as #12; elsewhere with their folder's name.
 	export let inFolder = false;
+	export let showPriority = true;
 	export let collapsed: Record<string, boolean> = {};
 	export let loading = false;
 	export let hasMore = false;
@@ -134,12 +135,14 @@
 						on:click={(event) => open(event, task)}
 					>
 						<div class="flex shrink-0 items-center gap-1">
-							<TaskPriority
-								{task}
-								disabled={!editable}
-								show={pickerOpen(task, 'priority')}
-								onChange={(priority) => onUpdate(task, { priority })}
-							/>
+							{#if showPriority}
+								<TaskPriority
+									{task}
+									disabled={!editable}
+									show={pickerOpen(task, 'priority')}
+									onChange={(priority) => onUpdate(task, { priority })}
+								/>
+							{/if}
 							<span
 								class="mr-1.5 shrink-0 text-xs text-base-400 tabular-nums dark:text-base-500"
 								style="min-width: {numberWidth}">#{task.number}</span

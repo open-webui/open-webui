@@ -400,6 +400,7 @@ class TasksTable:
         assignee_ids: Optional[list[str]] = None,
         folder_ids: Optional[list[str]] = None,
         tag_ids: Optional[list[str]] = None,
+        updated_at_gte: Optional[int] = None,
         search: Optional[str] = None,
         sort_by: str = 'updated_at',
         sort_dir: str = 'desc',
@@ -418,6 +419,8 @@ class TasksTable:
             conditions.append(Task.folder_id.in_(folder_ids))
         if tag_ids:
             conditions.append(resource_tag_filter('task', Task.id, tag_ids))
+        if updated_at_gte is not None:
+            conditions.append(Task.updated_at >= updated_at_gte)
         if assignee_id:
             conditions.append(Task.assignee_id == assignee_id)
         if creator_id:

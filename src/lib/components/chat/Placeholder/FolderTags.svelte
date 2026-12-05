@@ -17,6 +17,10 @@
 	export let resourceType: 'chats' | 'notes' | 'tasks' = 'chats';
 	/** A task's folder, whose tasks' tags the picker offers. */
 	export let folderId: string | null = null;
+	/** Show "+ Tag" without hovering a row, for places that aren't list rows. */
+	export let alwaysShowAdd = false;
+	/** Which edge the picker lines up with: end for list rows, start for a field. */
+	export let align: 'start' | 'end' = 'end';
 	export let editable: boolean | null = null;
 	export let onChange: (tags: FolderTag[]) => Promise<void> | void = async () => {};
 
@@ -47,7 +51,7 @@
 {/snippet}
 
 {#if editable ?? $canEdit?.(chat as WorkspaceChat)}
-	<Dropdown bind:show align="end">
+	<Dropdown bind:show {align}>
 		<button
 			type="button"
 			class="flex min-w-0 items-center gap-1 rounded-full"
@@ -57,7 +61,7 @@
 			{#if !assigned.length}
 				<span
 					class="tag-add flex h-5 items-center gap-1 rounded-full border border-dashed border-base-200 px-1.5 text-[0.6875rem] text-base-400 transition-colors hover:border-base-300 hover:text-base-600 dark:border-base-700 dark:text-base-500 dark:hover:text-base-300"
-					class:open={show}
+					class:open={show || alwaysShowAdd}
 				>
 					<Plus className="size-2.5" strokeWidth="2" />{$i18n.t('Tag')}
 				</span>
@@ -91,7 +95,9 @@
 		:global([data-folder-item]:hover) .tag-add,
 		:global([data-folder-item]:focus-within) .tag-add,
 		:global([data-note-item]:hover) .tag-add,
-		:global([data-note-item]:focus-within) .tag-add {
+		:global([data-note-item]:focus-within) .tag-add,
+		:global([data-task-row]:hover) .tag-add,
+		:global([data-task-row]:focus-within) .tag-add {
 			opacity: 1;
 		}
 	}

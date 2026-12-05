@@ -196,6 +196,8 @@ async def get_tasks(
     folder_ids: list[str] = Query(default=[], alias='folder'),
     # 'none' keeps untagged tasks.
     tag_ids: list[str] = Query(default=[], alias='tag'),
+    # Seconds; keeps tasks changed since then, as the folder chat list's Updated filter does.
+    updated_at_gte: Optional[int] = None,
     sort_by: str = 'updated_at',
     sort_dir: Literal['asc', 'desc'] = 'desc',
     page: int = Query(default=1, ge=1),
@@ -216,6 +218,7 @@ async def get_tasks(
         assignee_ids=assignee_ids,
         folder_ids=folder_ids,
         tag_ids=tag_ids,
+        updated_at_gte=updated_at_gte,
         search=search,
         sort_by=sort_by,
         sort_dir=sort_dir,

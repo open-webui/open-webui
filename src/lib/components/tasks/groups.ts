@@ -8,9 +8,13 @@ import {
 	type FolderPriority,
 	type StatusGlyph
 } from '$lib/utils/folders';
+import { tagDot } from '$lib/utils/tags';
 import { categoryName, focusOrder, taskStatusDef, taskStatuses } from '$lib/utils/tasks';
 
-export type TaskGrouping = 'none' | 'status' | 'priority' | 'assignee' | 'folder';
+export type TaskGrouping = 'none' | 'status' | 'priority' | 'tags' | 'assignee' | 'folder';
+
+// The groups' "Untagged" key, as in folder chat lists.
+export const UNTAGGED = 'none';
 
 export type TaskGroup = {
 	id: string;
@@ -20,6 +24,8 @@ export type TaskGroup = {
 	priority?: FolderPriority;
 	person?: TaskPerson | null;
 	folder?: { icon?: string | null };
+	// A tag's color dot, or the dashed one for "Untagged".
+	dot?: string;
 	// What moving a task into this group sets; a category picks each folder's first status with that glyph.
 	set: {
 		status?: string;
@@ -65,6 +71,26 @@ export function groupTasks(tasks: Task[], by: TaskGrouping, { statuses, showEmpt
 			set: { priority },
 			tasks: tasks.filter((task) => priorityKey(task.priority) === priority)
 		}));
+	} else if (by === 'tags') {
+		// A task shows under each of its tags, as chats do; tag groups set nothing on a drop.
+		const tags = new Map<string, Task['tags'][number]>();
+		for (const task of tasks) for (const tag of task.tags ?? []) tags.set(tag.id, tag);
+		groups = [...tags.values()]
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map((tag) => ({
+				id: `tag:${tag.id}`,
+				label: tag.name,
+				dot: tagDot(tag),
+				set: null,
+				tasks: tasks.filter((task) => task.tags?.some((item) => item.id === tag.id))
+			}));
+		groups.push({
+			id: `tag:${UNTAGGED}`,
+			label: t('Untagged'),
+			dot: 'border border-dashed border-base-400 dark:border-base-500',
+			set: null,
+			tasks: tasks.filter((task) => !task.tags?.length)
+		});
 	} else if (by === 'assignee') {
 		const people = new Map<string, TaskPerson>();
 		for (const task of tasks) if (task.assignee) people.set(task.assignee.id, task.assignee);

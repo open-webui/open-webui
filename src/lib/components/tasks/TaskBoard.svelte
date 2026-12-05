@@ -1,119 +1,308 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import type { Task } from '$lib/apis/tasks';
-	import { dueTone, formatDue } from '$lib/utils/tasks';
-	import { WEBUI_API_BASE_URL } from '$lib/constants';
-	import PriorityIcon from '$lib/components/chat/Placeholder/FolderPriorityIcon.svelte';
-	import Spinner from '$lib/components/common/Spinner.svelte';
-	import TaskGroupIcon from './TaskGroupIcon.svelte';
-	import TaskStatusTime from './TaskStatusTime.svelte';
+	import type { Task, TaskChanges } from '$lib/apis/tasks';
+	import { taskLabel } from '$lib/utils/tasks';
+	import Plus from '$lib/components/icons/Plus.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import FolderTags from '$lib/components/chat/Placeholder/FolderTags.svelte';
+	import TaskAssignee from './TaskAssignee.svelte';
+	import TaskDueDate from './TaskDueDate.svelte';
+	import TaskGroupIcon from './TaskGroupIcon.svelte';
+	import TaskPriority from './TaskPriority.svelte';
+	import TaskStatus from './TaskStatus.svelte';
+	import TaskStatusTime from './TaskStatusTime.svelte';
 	import type { TaskGroup } from './groups';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
-	export let groups: TaskGroup[];
+	// The folder chat board's layout: columns, optional swimlanes, and drops that set both.
+	export let columns: TaskGroup[] = [];
+	export let rows: TaskGroup[] | null = null;
 	export let inFolder = false;
+	export let showPriority = true;
 	export let loading = false;
 	export let hasMore = false;
+	/** Swimlanes the user folded. */
+	export let collapsed: Record<string, boolean> = {};
+	export let onCollapse: (id: string) => void;
 	export let onOpen: (task: Task) => void;
-	// Dropping a card into a column sets what that column stands for.
-	export let onDrop: (task: Task, group: TaskGroup) => void;
+	/** A drop sets what its column, and its row, stand for. */
+	export let onDrop: (task: Task, sets: TaskGroup['set'][]) => void;
+	export let onUpdate: (task: Task, changes: TaskChanges) => void;
 	export let onMore: () => void;
+	export let onAddStatus: (() => void) | null = null;
 
 	let dragged: Task | null = null;
-	let over: string | null = null;
+	let over = '';
 
-	const drop = (group: TaskGroup) => {
-		const task = dragged;
+	const cellKey = (column: string, row: string | null) => `${column}\u0000${row ?? ''}`;
+	const setsFor = (column: TaskGroup, row: TaskGroup | null) => [column.set, row?.set ?? null];
+	const canDrop = (column: TaskGroup, row: TaskGroup | null) =>
+		setsFor(column, row).some((set) => set);
+	$: draggableBoard = columns.some((column) => canDrop(column, rows?.[0] ?? null));
+
+	function drop(column: TaskGroup, row: TaskGroup | null) {
+		if (dragged && canDrop(column, row)) onDrop(dragged, setsFor(column, row));
 		dragged = null;
-		over = null;
-		if (task && group.set && !group.tasks.some((item) => item.id === task.id)) onDrop(task, group);
-	};
+		over = '';
+	}
+
+	const dropzone = (column: TaskGroup, row: TaskGroup | null) => ({
+		dragover: (event: DragEvent) => {
+			if (!dragged || !canDrop(column, row)) return;
+			event.preventDefault();
+			over = cellKey(column.id, row?.id ?? null);
+			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+		},
+		dragleave: (event: DragEvent) => {
+			const target = event.currentTarget as HTMLElement;
+			if (!target.contains(event.relatedTarget as Node | null)) over = '';
+		},
+		drop: (event: DragEvent) => {
+			event.preventDefault();
+			drop(column, row);
+		}
+	});
+
+	const cellTasks = (column: TaskGroup, row: TaskGroup) =>
+		column.tasks.filter((task) => row.tasks.some((item) => item.id === task.id));
+	const rowCount = (row: TaskGroup) =>
+		new Set(columns.flatMap((column) => cellTasks(column, row).map((task) => task.id))).size;
+
+	function open(event: MouseEvent, task: Task) {
+		if ((event.target as Element).closest('a, button, input, [role="menu"]')) return;
+		if (window.getSelection()?.toString()) return;
+		onOpen(task);
+	}
 </script>
 
-<div class="flex h-full min-h-0 gap-2 overflow-x-auto px-3 pb-4">
-	{#each groups as group (group.id)}
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<section
-			class="flex w-64 shrink-0 flex-col rounded-2xl transition-colors {over === group.id
-				? 'bg-base-50 dark:bg-base-850/50'
-				: ''}"
-			aria-label={group.label}
-			on:dragover={(event) => {
-				if (!dragged || !group.set) return;
-				event.preventDefault();
-				over = group.id;
-			}}
-			on:dragleave={() => (over = over === group.id ? null : over)}
-			on:drop|preventDefault={() => drop(group)}
-		>
-			<header class="flex h-8 shrink-0 items-center gap-2 px-2">
-				<TaskGroupIcon {group} />
-				<h3 class="truncate text-xs text-base-700 dark:text-base-200">{group.label}</h3>
-				<span class="text-xs text-base-400 tabular-nums dark:text-base-500"
-					>{group.tasks.length}</span
-				>
-			</header>
-			<ul class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 pb-2">
-				{#each group.tasks as task (task.id)}
-					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-					<li
-						class="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-base-100 bg-base-0 px-3 py-2 transition-colors hover:border-base-200 dark:border-base-850 dark:bg-base-900 dark:hover:border-base-800 {dragged?.id ===
-						task.id
-							? 'opacity-50'
-							: ''}"
-						draggable={!!task.write_access}
-						on:dragstart={(event) => {
-							dragged = task;
-							event.dataTransfer?.setData('text/plain', task.title);
-						}}
-						on:dragend={() => {
-							dragged = null;
-							over = null;
-						}}
-						on:click={() => onOpen(task)}
-					>
-						<div class="text-xs text-base-400 dark:text-base-500">
-							{inFolder || !task.folder ? `#${task.number}` : `${task.folder.name} #${task.number}`}
-						</div>
-						<div class="line-clamp-2 text-[0.8125rem] leading-5 text-base-800 dark:text-base-100">
-							{task.title}
-						</div>
-						<div class="flex items-center gap-2">
-							<TaskStatusTime {task} />
-							{#if task.priority}<PriorityIcon priority={task.priority} />{/if}
-							{#if task.due_date}
-								<span class="text-xs tabular-nums {dueTone(task.due_date)}"
-									>{formatDue(task.due_date)}</span
-								>
-							{/if}
-							{#if task.tags?.length}
-								<FolderTags resourceType="tasks" chat={task} editable={false} />
-							{/if}
-							{#if task.assignee}
-								<img
-									class="ml-auto size-4 shrink-0 rounded-full object-cover"
-									src={`${WEBUI_API_BASE_URL}/users/${task.assignee.id}/profile/image`}
-									alt={task.assignee.name}
-									title={task.assignee.name}
-								/>
-							{/if}
-						</div>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/each}
-</div>
-{#if loading}
-	<div class="flex justify-center py-2"><Spinner className="size-4" /></div>
-{:else if hasMore}
-	<div class="flex justify-center py-2">
+{#snippet columnHeader(column: TaskGroup)}
+	<header class="flex h-9 shrink-0 items-center gap-2 px-3">
+		<TaskGroupIcon group={column} />
+		<h3 class="min-w-0 truncate text-xs text-base-700 dark:text-base-200">
+			{column.label}
+		</h3>
+		<span class="text-xs tabular-nums text-base-400 dark:text-base-500">{column.tasks.length}</span>
+	</header>
+{/snippet}
+
+{#snippet more()}
+	{#if hasMore}
 		<button
 			type="button"
-			class="text-xs text-base-500 hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-			on:click={onMore}>{$i18n.t('Load more')}</button
+			class="flex h-7 w-full items-center justify-center rounded-lg text-xs text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-800/60 dark:hover:text-base-300"
+			disabled={loading}
+			on:click={onMore}
 		>
+			{loading ? $i18n.t('Loading…') : $i18n.t('Load more')}
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet card(task: Task)}
+	{@const editable = !!task.write_access}
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+	<article
+		data-task-row={task.id}
+		class="group cursor-pointer rounded-xl border border-base-1000/[0.06] bg-base-0 px-3 py-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-base-1000/[0.09] dark:border-base-0/[0.06] dark:bg-base-900 dark:hover:border-base-0/[0.09] {dragged?.id ===
+		task.id
+			? 'opacity-40'
+			: ''}"
+		draggable={draggableBoard && editable && !loading}
+		on:click={(event) => open(event, task)}
+		on:dragstart={(event) => {
+			dragged = task;
+			event.dataTransfer?.setData('text/plain', task.id);
+			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+		}}
+		on:dragend={() => {
+			dragged = null;
+			over = '';
+		}}
+	>
+		<div class="flex items-start gap-1.5">
+			<!-- Status, its time, then priority, on the title's first line. -->
+			<div class="-ml-0.5 flex shrink-0 items-center gap-0.5">
+				<TaskStatus
+					{task}
+					disabled={!editable || loading}
+					onChange={(status) => onUpdate(task, { status })}
+				/>
+				<span class="flex h-5 shrink-0 items-center"><TaskStatusTime {task} /></span>
+				{#if showPriority}
+					<TaskPriority
+						{task}
+						disabled={!editable || loading}
+						onChange={(priority) => onUpdate(task, { priority })}
+					/>
+				{/if}
+			</div>
+			<span
+				class="line-clamp-2 min-w-0 flex-1 text-[0.8125rem] leading-5 text-base-700 dark:text-base-200"
+				>{task.title}</span
+			>
+		</div>
+
+		<!-- Lines up with the title, past the status and priority icons. -->
+		<div class="mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'pl-11.5' : 'pl-6'}">
+			<div class="flex min-w-0 flex-1">
+				<FolderTags resourceType="tasks" chat={task} folderId={task.folder_id} {editable} />
+			</div>
+			<TaskDueDate
+				date={task.due_date}
+				disabled={!editable}
+				hideEmpty
+				onChange={(due_date) => onUpdate(task, { due_date })}
+			/>
+			<TaskAssignee
+				folderId={task.folder_id}
+				assignee={task.assignee}
+				disabled={!editable}
+				onChange={(person) => onUpdate(task, { assignee_id: person?.id ?? null })}
+			/>
+			<span
+				class="max-w-24 shrink-0 truncate text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+				title={taskLabel(task, inFolder)}>{taskLabel(task, inFolder)}</span
+			>
+		</div>
+	</article>
+{/snippet}
+
+{#snippet emptyCell(column: string, row: string | null)}
+	<div
+		class="flex h-20 items-center justify-center rounded-xl border border-dashed text-xs text-base-400 transition-colors dark:text-base-500 {over ===
+		cellKey(column, row)
+			? 'border-base-300 dark:border-base-700'
+			: 'border-base-200/70 dark:border-base-800'}"
+	>
+		{$i18n.t('No tasks')}
+	</div>
+{/snippet}
+
+{#snippet addStatus()}
+	{#if onAddStatus}
+		<button
+			type="button"
+			class="flex h-9 w-36 shrink-0 items-center gap-1.5 rounded-2xl px-3 text-xs text-base-400 transition-colors hover:bg-base-50 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-850/40 dark:hover:text-base-200"
+			on:click={onAddStatus}
+		>
+			<Plus className="size-3" strokeWidth="2" />{$i18n.t('Add status')}
+		</button>
+	{/if}
+{/snippet}
+
+{#if !rows}
+	<!-- Columns only: each column runs full height and scrolls on its own. -->
+	<div
+		class="scrollbar-hidden flex h-full min-h-0 gap-2 overflow-x-auto px-3 pt-1 pb-2"
+		aria-label={$i18n.t('Task board')}
+	>
+		{#each columns as column (column.id)}
+			{@const zone = dropzone(column, null)}
+			<section
+				class="flex min-h-0 w-72 min-w-64 flex-1 flex-col rounded-2xl transition-colors {over ===
+				cellKey(column.id, null)
+					? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
+					: 'bg-base-50/80 dark:bg-base-850/40'}"
+				aria-label={column.label}
+				on:dragover={zone.dragover}
+				on:dragleave={zone.dragleave}
+				on:drop={zone.drop}
+			>
+				{@render columnHeader(column)}
+				<div class="scrollbar-hidden min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1.5 pb-1.5">
+					{#each column.tasks as task (task.id)}
+						{@render card(task)}
+					{/each}
+					{#if !loading && !column.tasks.length}
+						{@render emptyCell(column.id, null)}
+					{/if}
+					{@render more()}
+				</div>
+			</section>
+		{/each}
+		{@render addStatus()}
+	</div>
+{:else}
+	<!-- Swimlanes: the board scrolls as one; column headers stick to the top. -->
+	<div
+		class="scrollbar-hidden h-full min-h-0 overflow-auto px-3 pt-1 pb-2"
+		aria-label={$i18n.t('Task board')}
+	>
+		<div class="inline-flex min-w-full flex-col">
+			<div
+				class="sticky top-0 z-[2] flex gap-2 bg-base-0/80 pb-1 backdrop-blur-md dark:bg-base-900/80"
+			>
+				{#each columns as column (column.id)}
+					<div
+						class="w-72 shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40"
+						role="group"
+						aria-label={column.label}
+					>
+						{@render columnHeader(column)}
+					</div>
+				{/each}
+				{@render addStatus()}
+			</div>
+
+			{#each rows as row (row.id)}
+				{@const count = rowCount(row)}
+				{#if count}
+					<!-- The whole lane header toggles it, as list group headers do. -->
+					<h3 class="sticky left-0 z-[1] w-fit">
+						<button
+							type="button"
+							class="group/header flex h-8 items-center gap-2 pr-3 text-left"
+							aria-expanded={!collapsed[row.id]}
+							aria-label={collapsed[row.id]
+								? $i18n.t('Expand {{name}}', { name: row.label })
+								: $i18n.t('Collapse {{name}}', { name: row.label })}
+							on:click={() => onCollapse(row.id)}
+						>
+							<span
+								class="flex size-5 items-center justify-center text-base-400 transition-colors group-hover/header:text-base-700 dark:text-base-500 dark:group-hover/header:text-base-200"
+							>
+								<ChevronRight
+									className="size-3 transition-transform {collapsed[row.id] ? '' : 'rotate-90'}"
+									strokeWidth="2"
+								/>
+							</span>
+							<TaskGroupIcon group={row} />
+							<span class="text-xs text-base-700 dark:text-base-200">{row.label}</span>
+							<span class="text-xs tabular-nums text-base-400 dark:text-base-500">{count}</span>
+						</button>
+					</h3>
+
+					{#if !collapsed[row.id]}
+						<div class="flex gap-2 pb-2">
+							{#each columns as column (column.id)}
+								{@const tasks = cellTasks(column, row)}
+								{@const zone = dropzone(column, row)}
+								<div
+									role="group"
+									aria-label={`${column.label} · ${row.label}`}
+									class="w-72 shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {over ===
+									cellKey(column.id, row.id)
+										? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
+										: 'bg-base-50/80 dark:bg-base-850/40'}"
+									on:dragover={zone.dragover}
+									on:dragleave={zone.dragleave}
+									on:drop={zone.drop}
+								>
+									{#each tasks as task (task.id)}
+										{@render card(task)}
+									{/each}
+									{#if !tasks.length}
+										<div class="h-10"></div>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{/if}
+				{/if}
+			{/each}
+
+			<div class="w-72">{@render more()}</div>
+		</div>
 	</div>
 {/if}

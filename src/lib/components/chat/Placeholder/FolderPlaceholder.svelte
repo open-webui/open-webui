@@ -160,10 +160,11 @@
 		try {
 			const results = await Promise.all(
 				Array.from({ length: pages }, (_, index) =>
-					getFolderNotes(localStorage.token, folderId, index + 1)
+					getFolderNotes(localStorage.token, folderId, index + 1, itemQuery.trim())
 				)
 			);
-			state.notes = results[0];
+			// Only the unsearched first page is what the folder's cache shows next time.
+			if (!itemQuery.trim()) state.notes = results[0];
 			if (folder?.id !== folderId) return;
 			notes = [
 				...new Map(results.flatMap((page) => page.items).map((note) => [note.id, note])).values()
@@ -175,6 +176,30 @@
 		} finally {
 			notesLoading = false;
 		}
+	}
+
+	// One search for the notes, automations and knowledge tabs; it starts empty on each tab.
+	let itemQuery = '';
+	let itemSearchInput: HTMLInputElement;
+	let itemQuerySection = '';
+	let itemTimer: ReturnType<typeof setTimeout>;
+	$: if (folderSection !== itemQuerySection) {
+		const hadNotesQuery = itemQuerySection === 'notes' && itemQuery;
+		itemQuerySection = folderSection;
+		itemQuery = '';
+		if (hadNotesQuery) void loadNotes(1);
+	}
+	$: itemSearchLabel =
+		folderSection === 'notes'
+			? $i18n.t('Search Notes')
+			: folderSection === 'automations'
+				? $i18n.t('Search Automations')
+				: $i18n.t('Search Knowledge');
+	// Notes are paged, so the server searches them; automations and knowledge are all loaded.
+	function itemQueryChanged() {
+		if (folderSection !== 'notes') return;
+		clearTimeout(itemTimer);
+		itemTimer = setTimeout(() => void loadNotes(1), 250);
 	}
 
 	async function loadMoreNotes() {
@@ -1221,6 +1246,7 @@
 		const state = getFolderState(folder.id);
 		search = '';
 		appliedSearch = '';
+		itemQuery = '';
 		statusFilter = [];
 		priorityFilter = [];
 		selectedTags = [];
@@ -1448,79 +1474,6 @@
 				<!-- The file browser keeps its own toolbar. -->
 			{:else if folderSection === 'tasks'}
 				<!-- The task list keeps its own toolbar. -->
-			{:else if folderSection === 'notes'}
-				{#if !readOnly}
-					<button
-						type="button"
-						class={iconButton}
-						aria-label={$i18n.t('New Note')}
-						title={$i18n.t('New Note')}
-						on:click={() => notesView?.startNew()}
-						><Plus className="size-3.5" strokeWidth="2" /></button
-					>
-				{/if}
-			{:else if folderSection === 'automations'}
-				{#if !readOnly}
-					<button
-						type="button"
-						class={iconButton}
-						aria-label={$i18n.t('New automation')}
-						title={$i18n.t('New automation')}
-						on:click={() => automationsView?.startNew()}
-						><Plus className="size-3.5" strokeWidth="2" /></button
-					>
-				{/if}
-			{:else if folderSection === 'knowledge'}
-				{#if !readOnly}
-					<KnowledgeSelector
-						bind:show={showKnowledgePicker}
-						align="end"
-						selectedItems={knowledgeItems}
-						on:select={(event) => knowledgeView?.add(event.detail)}
-					>
-						<button
-							type="button"
-							class={iconButton}
-							aria-label={$i18n.t('Add knowledge')}
-							title={$i18n.t('Add knowledge')}><Plus className="size-3.5" strokeWidth="2" /></button
-						>
-						<svelte:fragment slot="actions">
-							{#if canUploadKnowledge}
-								<button
-									type="button"
-									class="hover:text-base-900 dark:hover:text-base-100"
-									on:click={() => {
-										showKnowledgePicker = false;
-										knowledgeView?.upload();
-									}}>{$i18n.t('Upload Files')}</button
-								>
-							{/if}
-							{#if $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge}
-								<a
-									href="/workspace/knowledge"
-									target="_blank"
-									rel="noreferrer"
-									on:click={(event) => {
-										if (
-											!appLayout?.openPageTab ||
-											event.button !== 0 ||
-											event.metaKey ||
-											event.ctrlKey ||
-											event.shiftKey ||
-											event.altKey
-										)
-											return;
-										event.preventDefault();
-										showKnowledgePicker = false;
-										appLayout.openPageTab({ href: '/workspace/knowledge', label: '' });
-									}}
-									class="ml-auto hover:text-base-900 dark:hover:text-base-100"
-									>{$i18n.t('Manage')}</a
-								>
-							{/if}
-						</svelte:fragment>
-					</KnowledgeSelector>
-				{/if}
 			{/if}
 		</div>
 	</div>
@@ -1801,6 +1754,121 @@
 				</Dropdown>
 			</div>
 		</div>
+	{:else if folderSection === 'notes' || folderSection === 'automations' || folderSection === 'knowledge'}
+		<!-- The same search row as chats and tasks; notes search the server, the others what's loaded. -->
+		<div class="flex h-8 shrink-0 items-center gap-1 px-3 pb-1">
+			<label
+				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+			>
+				<Icon name="search" size={14} class="shrink-0" />
+				<input
+					bind:this={itemSearchInput}
+					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+					aria-label={itemSearchLabel}
+					placeholder={itemSearchLabel}
+					maxlength="256"
+					bind:value={itemQuery}
+					on:input={itemQueryChanged}
+					on:keydown={(event) => {
+						if (event.isComposing || event.key !== 'Escape') return;
+						if (itemQuery) {
+							itemQuery = '';
+							itemQueryChanged();
+						} else itemSearchInput.blur();
+					}}
+				/>
+				{#if itemQuery}
+					<button
+						type="button"
+						class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+						aria-label={$i18n.t('Clear search')}
+						on:mousedown|preventDefault
+						on:click={() => {
+							itemQuery = '';
+							itemQueryChanged();
+							itemSearchInput?.focus();
+						}}><XMark className="size-3" strokeWidth="2" /></button
+					>
+				{/if}
+			</label>
+			<div class="flex shrink-0 items-center gap-1">
+				{#if folderSection === 'notes'}
+					{#if !readOnly}
+						<button
+							type="button"
+							class={iconButton}
+							aria-label={$i18n.t('New Note')}
+							title={$i18n.t('New Note')}
+							on:click={() => notesView?.startNew()}
+							><Plus className="size-3.5" strokeWidth="2" /></button
+						>
+					{/if}
+				{:else if folderSection === 'automations'}
+					{#if !readOnly}
+						<button
+							type="button"
+							class={iconButton}
+							aria-label={$i18n.t('New automation')}
+							title={$i18n.t('New automation')}
+							on:click={() => automationsView?.startNew()}
+							><Plus className="size-3.5" strokeWidth="2" /></button
+						>
+					{/if}
+				{:else if folderSection === 'knowledge'}
+					{#if !readOnly}
+						<KnowledgeSelector
+							bind:show={showKnowledgePicker}
+							align="end"
+							selectedItems={knowledgeItems}
+							on:select={(event) => knowledgeView?.add(event.detail)}
+						>
+							<button
+								type="button"
+								class={iconButton}
+								aria-label={$i18n.t('Add knowledge')}
+								title={$i18n.t('Add knowledge')}
+								><Plus className="size-3.5" strokeWidth="2" /></button
+							>
+							<svelte:fragment slot="actions">
+								{#if canUploadKnowledge}
+									<button
+										type="button"
+										class="hover:text-base-900 dark:hover:text-base-100"
+										on:click={() => {
+											showKnowledgePicker = false;
+											knowledgeView?.upload();
+										}}>{$i18n.t('Upload Files')}</button
+									>
+								{/if}
+								{#if $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge}
+									<a
+										href="/workspace/knowledge"
+										target="_blank"
+										rel="noreferrer"
+										on:click={(event) => {
+											if (
+												!appLayout?.openPageTab ||
+												event.button !== 0 ||
+												event.metaKey ||
+												event.ctrlKey ||
+												event.shiftKey ||
+												event.altKey
+											)
+												return;
+											event.preventDefault();
+											showKnowledgePicker = false;
+											appLayout.openPageTab({ href: '/workspace/knowledge', label: '' });
+										}}
+										class="ml-auto hover:text-base-900 dark:hover:text-base-100"
+										>{$i18n.t('Manage')}</a
+									>
+								{/if}
+							</svelte:fragment>
+						</KnowledgeSelector>
+					{/if}
+				{/if}
+			</div>
+		</div>
 	{/if}
 
 	{#if filterCount && folderSection === 'chats'}
@@ -1913,6 +1981,7 @@
 		{:else if folderSection === 'notes'}
 			<FolderNotes
 				bind:this={notesView}
+				query={itemQuery}
 				folderId={folder?.id ?? ''}
 				{notes}
 				total={notesTotal}
@@ -1948,6 +2017,7 @@
 		{:else if folderSection === 'automations'}
 			<FolderAutomations
 				bind:this={automationsView}
+				query={itemQuery}
 				folderId={folder?.id ?? ''}
 				{automations}
 				loading={automationsLoading}
@@ -1957,6 +2027,7 @@
 		{:else if folderSection === 'knowledge'}
 			<FolderKnowledge
 				bind:this={knowledgeView}
+				query={itemQuery}
 				bind:items={knowledgeItems}
 				{folder}
 				{readOnly}
