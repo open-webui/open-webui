@@ -459,6 +459,18 @@ def convert_chat_completions_payload_to_ollama(openai_payload: dict) -> dict:
         ollama_options['num_predict'] = openai_payload['max_tokens']
         ollama_payload['options'] = ollama_options
 
+    if openai_payload.get('max_completion_tokens') is not None:
+        ollama_options = ollama_payload.get('options', {})
+        ollama_options['num_predict'] = openai_payload['max_completion_tokens']
+        ollama_payload['options'] = ollama_options
+
+    # Sent values override the model's saved params, which arrive in options.
+    for param in ('temperature', 'top_p', 'top_k', 'seed', 'frequency_penalty', 'presence_penalty'):
+        if openai_payload.get(param) is not None:
+            ollama_options = ollama_payload.get('options', {})
+            ollama_options[param] = openai_payload[param]
+            ollama_payload['options'] = ollama_options
+
     if 'metadata' in openai_payload:
         ollama_payload['metadata'] = openai_payload['metadata']
 
