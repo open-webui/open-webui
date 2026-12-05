@@ -31,9 +31,45 @@
 	export let onUpdate: (task: Task, changes: TaskChanges) => void;
 	export let onMore: () => void;
 	export let onAddStatus: (() => void) | null = null;
+	/** Columns the user folded into a strip; clicking a header folds or opens it. */
+	export let collapsedColumns: Record<string, boolean> = {};
+	export let onCollapseColumn: ((id: string) => void) | null = null;
+	/** Saves a new status order, as status ids; set only when columns are a folder's statuses. */
+	export let onReorder: ((ids: string[]) => Promise<void> | void) | null = null;
 
 	let dragged: Task | null = null;
 	let over = '';
+
+	// Status columns move by their header, live like the statuses modal.
+	let moving = '';
+	let order: string[] | null = null;
+	$: shownColumns = order
+		? order.flatMap((id) => columns.filter((column) => column.id === id))
+		: columns;
+	const movable = (column: TaskGroup) => !!onReorder && !!column.status;
+	function moveColumn(event: DragEvent, overId: string) {
+		if (!moving || !order) return false;
+		event.preventDefault();
+		const target = columns.find((column) => column.id === overId);
+		if (overId === moving || !target || !movable(target)) return true;
+		const next = order.filter((id) => id !== moving);
+		next.splice(order.indexOf(overId), 0, moving);
+		order = next;
+		return true;
+	}
+	async function endMove(event: DragEvent) {
+		const ids = order;
+		moving = '';
+		if (
+			ids &&
+			event.dataTransfer?.dropEffect !== 'none' &&
+			ids.join() !== columns.map((column) => column.id).join()
+		)
+			await onReorder?.(
+				ids.flatMap((id) => columns.find((column) => column.id === id)?.status?.id ?? [])
+			);
+		order = null;
+	}
 
 	const cellKey = (column: string, row: string | null) => `${column}\u0000${row ?? ''}`;
 	const setsFor = (column: TaskGroup, row: TaskGroup | null) => [column.set, row?.set ?? null];
@@ -49,7 +85,7 @@
 
 	const dropzone = (column: TaskGroup, row: TaskGroup | null) => ({
 		dragover: (event: DragEvent) => {
-			if (!dragged || !canDrop(column, row)) return;
+			if (moveColumn(event, column.id) || !dragged || !canDrop(column, row)) return;
 			event.preventDefault();
 			over = cellKey(column.id, row?.id ?? null);
 			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -77,13 +113,57 @@
 </script>
 
 {#snippet columnHeader(column: TaskGroup)}
-	<header class="flex h-9 shrink-0 items-center gap-2 px-3">
+	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
+	<header
+		class="flex h-9 shrink-0 items-center gap-2 px-3 {movable(column)
+			? 'cursor-grab active:cursor-grabbing'
+			: onCollapseColumn
+				? 'cursor-pointer'
+				: ''}"
+		role={onCollapseColumn ? 'button' : undefined}
+		tabindex={onCollapseColumn ? 0 : undefined}
+		aria-expanded={onCollapseColumn ? true : undefined}
+		aria-label={onCollapseColumn ? $i18n.t('Collapse {{name}}', { name: column.label }) : undefined}
+		on:click={() => onCollapseColumn?.(column.id)}
+		on:keydown={(event) => {
+			if (onCollapseColumn && (event.key === 'Enter' || event.key === ' ')) {
+				event.preventDefault();
+				onCollapseColumn(column.id);
+			}
+		}}
+		draggable={movable(column) && !loading}
+		on:dragstart={(event) => {
+			moving = column.id;
+			order = columns.map((item) => item.id);
+			event.dataTransfer?.setData('text/plain', column.id);
+			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+		}}
+		on:dragend={endMove}
+	>
 		<TaskGroupIcon group={column} />
-		<h3 class="min-w-0 truncate text-xs text-base-700 dark:text-base-200">
+		<span class="min-w-0 truncate text-xs text-base-700 dark:text-base-200">
 			{column.label}
-		</h3>
+		</span>
 		<span class="text-xs tabular-nums text-base-400 dark:text-base-500">{column.tasks.length}</span>
 	</header>
+{/snippet}
+
+{#snippet strip(column: TaskGroup)}
+	<!-- A folded column: its icon, name down the strip, and count. -->
+	<button
+		type="button"
+		class="flex w-full flex-col items-center gap-2 py-3"
+		aria-expanded="false"
+		aria-label={$i18n.t('Expand {{name}}', { name: column.label })}
+		title={column.label}
+		on:click={() => onCollapseColumn?.(column.id)}
+	>
+		<TaskGroupIcon group={column} />
+		<span class="text-xs text-base-700 [writing-mode:vertical-rl] dark:text-base-200"
+			>{column.label}</span
+		>
+		<span class="text-xs tabular-nums text-base-400 dark:text-base-500">{column.tasks.length}</span>
+	</button>
 {/snippet}
 
 {#snippet more()}
@@ -197,10 +277,13 @@
 		class="scrollbar-hidden flex h-full min-h-0 gap-2 overflow-x-auto px-3 pt-1 pb-2"
 		aria-label={$i18n.t('Task board')}
 	>
-		{#each columns as column (column.id)}
+		{#each shownColumns as column (column.id)}
 			{@const zone = dropzone(column, null)}
+			{@const folded = !!collapsedColumns[column.id]}
 			<section
-				class="flex min-h-0 w-72 min-w-64 flex-1 flex-col rounded-2xl transition-colors {over ===
+				class="flex min-h-0 flex-col rounded-2xl transition-colors {folded
+					? 'w-10 shrink-0'
+					: 'w-72 min-w-64 flex-1'} {moving === column.id ? 'opacity-40' : ''} {over ===
 				cellKey(column.id, null)
 					? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
 					: 'bg-base-50/80 dark:bg-base-850/40'}"
@@ -209,16 +292,20 @@
 				on:dragleave={zone.dragleave}
 				on:drop={zone.drop}
 			>
-				{@render columnHeader(column)}
-				<div class="scrollbar-hidden min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1.5 pb-1.5">
-					{#each column.tasks as task (task.id)}
-						{@render card(task)}
-					{/each}
-					{#if !loading && !column.tasks.length}
-						{@render emptyCell(column.id, null)}
-					{/if}
-					{@render more()}
-				</div>
+				{#if folded}
+					{@render strip(column)}
+				{:else}
+					{@render columnHeader(column)}
+					<div class="scrollbar-hidden min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1.5 pb-1.5">
+						{#each column.tasks as task (task.id)}
+							{@render card(task)}
+						{/each}
+						{#if !loading && !column.tasks.length}
+							{@render emptyCell(column.id, null)}
+						{/if}
+						{@render more()}
+					</div>
+				{/if}
 			</section>
 		{/each}
 		{@render addStatus()}
@@ -233,13 +320,23 @@
 			<div
 				class="sticky top-0 z-[2] flex gap-2 bg-base-0/80 pb-1 backdrop-blur-md dark:bg-base-900/80"
 			>
-				{#each columns as column (column.id)}
+				{#each shownColumns as column (column.id)}
 					<div
-						class="w-72 shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40"
+						class="shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40 {collapsedColumns[
+							column.id
+						]
+							? 'w-10'
+							: 'w-72'} {moving === column.id ? 'opacity-40' : ''}"
 						role="group"
 						aria-label={column.label}
+						on:dragover={(event) => moveColumn(event, column.id)}
+						on:drop|preventDefault
 					>
-						{@render columnHeader(column)}
+						{#if collapsedColumns[column.id]}
+							{@render strip(column)}
+						{:else}
+							{@render columnHeader(column)}
+						{/if}
 					</div>
 				{/each}
 				{@render addStatus()}
@@ -275,25 +372,37 @@
 
 					{#if !collapsed[row.id]}
 						<div class="flex gap-2 pb-2">
-							{#each columns as column (column.id)}
+							{#each shownColumns as column (column.id)}
 								{@const tasks = cellTasks(column, row)}
 								{@const zone = dropzone(column, row)}
 								<div
 									role="group"
 									aria-label={`${column.label} · ${row.label}`}
-									class="w-72 shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {over ===
-									cellKey(column.id, row.id)
+									class="shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {collapsedColumns[
+										column.id
+									]
+										? 'w-10 text-center'
+										: 'w-72'} {over === cellKey(column.id, row.id)
 										? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
 										: 'bg-base-50/80 dark:bg-base-850/40'}"
 									on:dragover={zone.dragover}
 									on:dragleave={zone.dragleave}
 									on:drop={zone.drop}
 								>
-									{#each tasks as task (task.id)}
-										{@render card(task)}
-									{/each}
-									{#if !tasks.length}
-										<div class="h-10"></div>
+									{#if collapsedColumns[column.id]}
+										<!-- A folded column's cell only counts its tasks. -->
+										<div
+											class="flex h-10 items-center justify-center text-xs tabular-nums text-base-400 dark:text-base-500"
+										>
+											{tasks.length || ''}
+										</div>
+									{:else}
+										{#each tasks as task (task.id)}
+											{@render card(task)}
+										{/each}
+										{#if !tasks.length}
+											<div class="h-10"></div>
+										{/if}
 									{/if}
 								</div>
 							{/each}

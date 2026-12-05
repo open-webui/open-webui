@@ -20,7 +20,7 @@
 		type CustomStatus,
 		type FolderPriority
 	} from '$lib/utils/folders';
-	import { categoryName, focusOrder, taskStatuses } from '$lib/utils/tasks';
+	import { categoryColor, categoryName, focusOrder, taskStatuses } from '$lib/utils/tasks';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
@@ -54,6 +54,8 @@
 	export let mine: 'assigned' | 'created' | null = null;
 	export let canCreate = true;
 	export let onManageStatuses: ((statuses: CustomStatus[]) => void) | null = null;
+	/** Saves the folder's statuses in a new order, as status ids; the board's column headers drag. */
+	export let onReorderStatuses: ((ids: string[]) => Promise<void>) | null = null;
 
 	const t = (key: string) => $i18n.t(key);
 
@@ -158,12 +160,32 @@
 	let loaded = false;
 	let request = 0;
 	let showCreate = false;
-	// Done and canceled start folded, as Linear's Focus does.
-	let collapsed: Record<string, boolean> = {
-		'category:done': true,
-		'category:canceled': true
+	// Folded groups are remembered per folder (or My tasks tab) and grouping, as in folder chat lists.
+	const COLLAPSED = 'task-collapsed';
+	let folded: Record<string, Record<string, boolean>> = (() => {
+		try {
+			return JSON.parse(localStorage.getItem(COLLAPSED) ?? '{}') ?? {};
+		} catch {
+			return {};
+		}
+	})();
+	// Done and canceled start folded, as Linear's Focus does, until someone unfolds them.
+	const startFolded: Record<string, boolean> = { 'category:done': true, 'category:canceled': true };
+	$: scope = folder?.id ?? mine ?? 'all';
+	$: listKey = `${scope}:${listBy}`;
+	$: rowsKey = `${scope}:rows:${rowBy}`;
+	$: collapsed = { ...startFolded, ...(folded[listKey] ?? {}) };
+	$: collapsedRows = { ...startFolded, ...(folded[rowsKey] ?? {}) };
+	$: columnsKey = `${scope}:columns:${columnBy}`;
+	$: collapsedColumns = folded[columnsKey] ?? {};
+	const toggleFolded = (key: string, id: string, current: Record<string, boolean>) => {
+		folded = { ...folded, [key]: { ...(folded[key] ?? {}), [id]: !current[id] } };
+		try {
+			localStorage.setItem(COLLAPSED, JSON.stringify(folded));
+		} catch {
+			/* Storage is optional. */
+		}
 	};
-	let collapsedRows: Record<string, boolean> = {};
 
 	$: statuses = folder ? taskStatuses(folder.statuses, t) : null;
 
@@ -375,7 +397,8 @@
 			focusOrder.map((glyph) => ({
 				id: glyph ?? 'none',
 				name: categoryName(glyph, t),
-				glyph: glyph ?? undefined
+				glyph: glyph ?? undefined,
+				color: categoryColor(glyph)
 			}))
 		).map((status) => ({
 			facet: 'status' as Facet,
@@ -990,11 +1013,14 @@
 				{loading}
 				{hasMore}
 				collapsed={collapsedRows}
-				onCollapse={(id) => (collapsedRows = { ...collapsedRows, [id]: !collapsedRows[id] })}
+				onCollapse={(id) => toggleFolded(rowsKey, id, collapsedRows)}
+				{collapsedColumns}
+				onCollapseColumn={(id) => toggleFolded(columnsKey, id, collapsedColumns)}
 				onOpen={open}
 				onDrop={drop}
 				onUpdate={(task, changes) => void update(task, changes)}
 				onMore={() => load(true)}
+				onReorder={onReorderStatuses && columnBy === 'status' && folder ? onReorderStatuses : null}
 				onAddStatus={onManageStatuses && columnBy === 'status' && statuses
 					? () => onManageStatuses?.(statuses ?? [])
 					: null}
@@ -1007,7 +1033,7 @@
 				{collapsed}
 				{loading}
 				{hasMore}
-				onCollapse={(id) => (collapsed = { ...collapsed, [id]: !collapsed[id] })}
+				onCollapse={(id) => toggleFolded(listKey, id, collapsed)}
 				onUpdate={(task, changes) => void update(task, changes)}
 				onOpen={open}
 				onMore={() => load(true)}

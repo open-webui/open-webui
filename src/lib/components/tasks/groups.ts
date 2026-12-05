@@ -9,7 +9,13 @@ import {
 	type StatusGlyph
 } from '$lib/utils/folders';
 import { tagDot } from '$lib/utils/tags';
-import { categoryName, focusOrder, taskStatusDef, taskStatuses } from '$lib/utils/tasks';
+import {
+	categoryColor,
+	categoryName,
+	focusOrder,
+	taskStatusDef,
+	taskStatuses
+} from '$lib/utils/tasks';
 
 export type TaskGrouping = 'none' | 'status' | 'priority' | 'tags' | 'assignee' | 'folder';
 
@@ -57,7 +63,12 @@ export function groupTasks(tasks: Task[], by: TaskGrouping, { statuses, showEmpt
 		groups = focusOrder.map((glyph) => ({
 			id: `category:${glyph ?? 'none'}`,
 			label: categoryName(glyph, t),
-			status: { id: glyph ?? 'none', name: categoryName(glyph, t), glyph: glyph ?? undefined },
+			status: {
+				id: glyph ?? 'none',
+				name: categoryName(glyph, t),
+				glyph: glyph ?? undefined,
+				color: categoryColor(glyph)
+			},
 			set: { category: glyph },
 			tasks: tasks.filter((task) => (taskStatusDef(task, t).glyph ?? null) === glyph)
 		}));
@@ -125,7 +136,10 @@ export function groupTasks(tasks: Task[], by: TaskGrouping, { statuses, showEmpt
 	} else {
 		return [{ id: 'all', label: '', set: null, tasks }];
 	}
-	return showEmpty ? groups : groups.filter((group) => group.tasks.length);
+	// "No category" is only for statuses a folder left without one, so it never shows empty.
+	return groups.filter(
+		(group) => group.tasks.length || (showEmpty && group.id !== 'category:none')
+	);
 }
 
 /** The status a task takes when moved into a category: its folder's first status with that glyph. */

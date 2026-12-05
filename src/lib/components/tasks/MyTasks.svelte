@@ -28,11 +28,11 @@
 	https://docs.openwebui.com/license. -->
 <PageTitle title={`${$i18n.t('My tasks')} / ${$WEBUI_NAME}`} />
 
-<div class="flex h-full min-h-0 flex-col pt-2">
+<div class="flex h-full min-h-0 flex-col">
 	<div
 		role="tablist"
 		aria-label={$i18n.t('My tasks')}
-		class="flex shrink-0 items-center gap-1 px-4 py-1"
+		class="flex shrink-0 items-center gap-0.5 px-1.5 py-1 md:gap-1 md:px-2.5"
 	>
 		{#each [['assigned', $i18n.t('Assigned')], ['created', $i18n.t('Created')]] as const as [value, label]}
 			<button

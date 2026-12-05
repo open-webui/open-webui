@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import type { Task } from '$lib/apis/tasks';
-import { customStatuses, type CustomStatus, type StatusGlyph } from './folders';
+import { customStatuses, suggestedStatuses, type CustomStatus, type StatusGlyph } from './folders';
 
 // The workflow of a folder without statuses of its own (DEFAULT_TASK_STATUSES in models/tasks.py).
 // The ids are the glyphs, so tasks keep their status when the folder later saves these.
@@ -30,17 +30,22 @@ export const taskStatusDef = (task: Task, t: (key: string) => string): CustomSta
 export const taskStatusSince = (task: Task) =>
 	task.status_at - (task.status_durations?.[task.status] ?? 0);
 
-// Views across folders group by category, in Linear's Focus order: what's moving first, closed last.
-// null is a status without a category.
+// Views across folders group by category in workflow order, as Linear's statuses run:
+// backlog to done, then canceled; null, a status without a category, comes last.
 export const focusOrder: (StatusGlyph | null)[] = [
+	'backlog',
+	'todo',
 	'in_progress',
 	'waiting',
-	'todo',
-	'backlog',
-	null,
 	'done',
-	'canceled'
+	'canceled',
+	null
 ];
+
+/** A category's color: the one its ready-made status uses (To do gray, In progress amber, …). */
+export const categoryColor = (glyph: StatusGlyph | null) =>
+	[...defaultTaskStatuses((key) => key), ...suggestedStatuses].find((item) => item.glyph === glyph)
+		?.color;
 
 export const categoryName = (glyph: StatusGlyph | null, t: (key: string) => string) =>
 	glyph

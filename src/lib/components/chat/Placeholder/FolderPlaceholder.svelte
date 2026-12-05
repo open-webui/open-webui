@@ -90,6 +90,7 @@
 	import FolderKnowledge from './FolderKnowledge.svelte';
 	import FolderOverview from './FolderOverview.svelte';
 	import Tasks from '$lib/components/tasks/Tasks.svelte';
+	import { taskStatuses } from '$lib/utils/tasks';
 	import KnowledgeSelector from '$lib/components/workspace/Models/Knowledge/KnowledgeSelector.svelte';
 	import { getFolderAutomations, type FolderAutomation } from '$lib/apis/automations';
 	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
@@ -432,7 +433,7 @@
 			return {};
 		}
 	})();
-	const toggleCollapsed = (by: GroupBy, id: string) => {
+	const toggleCollapsed = (by: string, id: string) => {
 		if (!folder?.id) return;
 		const key = `${folder.id}:${by}`;
 		const { [id]: folded, ...rest } = collapsed[key] ?? {};
@@ -539,6 +540,27 @@
 				),
 				false
 			);
+		} catch (error) {
+			toast.error(String(error));
+		}
+	}
+
+	// Task board columns dragged into a new order; a folder still on the default statuses saves them.
+	async function reorderTaskStatuses(ids: string[]) {
+		const own = customStatuses(folder?.meta);
+		const list = own.length ? own : taskStatuses(null, (key) => $i18n.t(key));
+		const byId = new Map(list.map((item) => [item.id, item]));
+		const moved = ids.filter((id) => byId.has(id));
+		let index = 0;
+		const next: StatusEntry[] = list
+			.map((item) => (moved.includes(item.id) ? byId.get(moved[index++])! : item))
+			.map(({ id, name, glyph, color, icon }) => ({ id, name, glyph, color, icon }));
+		// The chats' "No status" keeps its place.
+		const entries = Array.isArray(folder?.meta?.statuses) ? folder.meta.statuses : [];
+		const marker = entries.findIndex((item: { id?: string } | null) => item?.id === NO_STATUS);
+		if (marker >= 0) next.splice(marker, 0, { id: NO_STATUS });
+		try {
+			await saveStatuses(next, false);
 		} catch (error) {
 			toast.error(String(error));
 		}
@@ -2012,6 +2034,7 @@
 										];
 								showStatuses = true;
 							}}
+					onReorderStatuses={readOnly ? null : reorderTaskStatuses}
 				/>
 			{/key}
 		{:else if folderSection === 'automations'}
@@ -2084,6 +2107,8 @@
 				onTagsChange={changed}
 				collapsed={collapsed[`${folder?.id}:${rowsBy}`] ?? {}}
 				onCollapse={(id) => toggleCollapsed(rowsBy, id)}
+				collapsedColumns={collapsed[`${folder?.id}:columns:${columnsBy}`] ?? {}}
+				onCollapseColumn={(id) => toggleCollapsed(`columns:${columnsBy}`, id)}
 			/>
 		{:else}
 			<ChatList
