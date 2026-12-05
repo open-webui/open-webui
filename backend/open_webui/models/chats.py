@@ -1907,6 +1907,19 @@ class ChatTable:
         except Exception:
             return None
 
+    async def get_chats_by_chat_ids(self, chat_ids: list[str], db: AsyncSession | None = None) -> list[ChatModel]:
+        """Full chats newest first; includes archived chats, with histories, auto-sanitizing null bytes on read."""
+        async with get_async_db_context(db) as session:
+            result = await session.execute(
+                select(Chat).filter(Chat.id.in_(chat_ids)).order_by(Chat.updated_at.desc(), Chat.id)
+            )
+            models = await self._with_histories(result.scalars().all(), db=session)
+
+        for model in models:
+            model.chat = self._clean_null_bytes(model.chat)
+            self._repair_chat_current_id(model.chat)
+        return models
+
     async def get_chat_metadata_by_id(self, id: str) -> Row | None:
         """
         Fetch a chat's row columns without its messages, which live in chat_message rows.
