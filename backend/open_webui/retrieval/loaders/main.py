@@ -105,6 +105,16 @@ class ExcelLoader:
 
     def load(self) -> list[Document]:
         import pandas as pd
+        from msoffcrypto import OfficeFile
+
+        with open(self.file_path, 'rb') as file:
+            try:
+                is_encrypted = OfficeFile(file).is_encrypted()
+            except Exception:
+                # Not an Office file or too damaged to tell; pandas reports why.
+                is_encrypted = False
+        if is_encrypted:
+            raise ValueError('XLSX file is password protected.')
 
         text_parts = []
         xls = pd.ExcelFile(self.file_path)
