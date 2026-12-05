@@ -14,6 +14,7 @@
 	import { adminGroupCount, user } from '$lib/stores';
 
 	import EditGroupModal from './Groups/EditGroupModal.svelte';
+	import SponsorNotice from './SponsorNotice.svelte';
 	import GroupItem from './Groups/GroupItem.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
@@ -578,6 +579,8 @@
 			</div>
 		{/if}
 	</div>
+
+	<SponsorNotice />
 
 	{#if showDefaultPermissionsModal}
 		<EditGroupModal

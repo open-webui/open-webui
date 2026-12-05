@@ -1526,7 +1526,7 @@
 	"Enter your recovery token": "リカバリートークンを入力",
 	"Enter Your Role": "ロールを入力してください",
 	"Enter Your Username": "ユーザー名を入力してください",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "エンタープライズライセンスには、専任サポートやカスタマイズオプションなども含まれており、このシステムを社内で構築・維持するよりも大幅に低いコストで利用できます。",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "エンタープライズライセンス",
 	"Entra ID": "Entra ID",
 	"Environment variables": "環境変数",

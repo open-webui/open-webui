@@ -1540,7 +1540,7 @@
 	"Enter your recovery token": "Indtast dit gendannelsestoken",
 	"Enter Your Role": "Indtast din rolle",
 	"Enter Your Username": "Indtast dit brugernavn",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "Virksomhedslicenser omfatter også dedikeret support, tilpasningsmuligheder og mere til en brøkdel af prisen for selv at opbygge og vedligeholde denne teknologiske løsning.",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "Virksomhedslicenser",
 	"Entra ID": "Entra ID",
 	"Environment variables": "Miljøvariabler",

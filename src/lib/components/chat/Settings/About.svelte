@@ -10,6 +10,7 @@
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 	import NightSky from './About/NightSky.svelte';
+	import SponsorNotice from '$lib/components/admin/Users/SponsorNotice.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -235,6 +236,8 @@
 				on:click={(e) => e.detail === 5 && launch()}
 			/>
 		</UserSettingSection>
+
+		<SponsorNotice />
 	</div>
 
 	{#if night}

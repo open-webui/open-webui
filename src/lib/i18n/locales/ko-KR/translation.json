@@ -1517,7 +1517,7 @@
 	"Enter your recovery token": "복구 토큰 입력",
 	"Enter Your Role": "역할 입력",
 	"Enter Your Username": "사용자 이름 입력",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "엔터프라이즈 라이선스에는 전담 지원, 사용자 정의 옵션 등도 포함되며, 이 스택을 내부에서 직접 구축하고 유지 관리하는 비용의 일부만으로 이용할 수 있습니다.",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "엔터프라이즈 라이선스",
 	"Entra ID": "Entra ID",
 	"Environment variables": "환경 변수",

@@ -1516,7 +1516,7 @@
 	"Enter your recovery token": "ป้อนโทเค็นกู้คืนของคุณ",
 	"Enter Your Role": "ใส่บทบาทของคุณ",
 	"Enter Your Username": "กรอกชื่อผู้ใช้ของคุณ",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "ไลเซนส์องค์กรยังรวมถึงบริการสนับสนุนเฉพาะองค์กรของคุณ ตัวเลือกการปรับแต่ง และอื่นๆ อีกมากมาย ด้วยค่าใช้จ่ายเพียงเศษเสี้ยวของการสร้างและดูแลระบบทั้งชุดนี้เองภายในองค์กร",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "ไลเซนส์องค์กร",
 	"Entra ID": "Entra ID",
 	"Environment variables": "ตัวแปรสภาพแวดล้อม",

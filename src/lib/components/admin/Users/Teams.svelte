@@ -19,6 +19,7 @@
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
+	import SponsorNotice from './SponsorNotice.svelte';
 
 	const i18n = getContext<any>('i18n');
 
@@ -348,4 +349,6 @@
 			</div>
 		{/if}
 	</div>
+
+	<SponsorNotice />
 {/if}

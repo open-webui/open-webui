@@ -1540,7 +1540,7 @@
 	"Enter your recovery token": "Sisestage oma taastamistoken",
 	"Enter Your Role": "Sisestage oma roll",
 	"Enter Your Username": "Sisestage oma kasutajanimi",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "Ettevõtte litsentsid sisaldavad ka eraldi tuge, kohandamisvõimalusi ja palju muud, vaid murdosa hinnaga sellest, mida maksaks selle lahenduse ise ülesehitamine ja ülalpidamine.",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "Ettevõtte litsentsimine",
 	"Entra ID": "Entra ID",
 	"Environment variables": "Keskkonnamuutujad",

@@ -1540,7 +1540,7 @@
 	"Enter your recovery token": "Kirjoita palautustunnisteesi",
 	"Enter Your Role": "Kirjoita roolisi",
 	"Enter Your Username": "Kirjoita käyttäjätunnuksesi",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "Yrityslisensseihin sisältyy myös oma tukipalvelu, mukautusvaihtoehtoja ja muuta, murto-osalla tämän kokonaisuuden itse rakentamisen ja ylläpitämisen kustannuksista.",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "Yrityslisensointi",
 	"Entra ID": "Entra ID",
 	"Environment variables": "Ympäristömuuttujat",

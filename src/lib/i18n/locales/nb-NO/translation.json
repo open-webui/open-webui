@@ -1540,7 +1540,7 @@
 	"Enter your recovery token": "Skriv inn gjenopprettingstokenet ditt",
 	"Enter Your Role": "Skriv inn rollen din",
 	"Enter Your Username": "Skriv inn brukernavnet ditt",
-	"Enterprise licenses also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "Bedriftslisenser inkluderer også dedikert kundestøtte, tilpasningsmuligheter og mer, for en brøkdel av kostnaden ved å bygge og vedlikeholde denne løsningen internt.",
+	"Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.": "",
 	"Enterprise licensing": "Bedriftslisensiering",
 	"Entra ID": "Entra ID",
 	"Environment variables": "Miljøvariabler",
