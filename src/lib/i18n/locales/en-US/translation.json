@@ -4170,6 +4170,8 @@
 	"settings.admin.subagents.maxIterations.label": "Max iterations",
 	"settings.admin.subagents.maxOutput.description": "Longest result, in characters, a sub-agent can return. Leave empty for no limit.",
 	"settings.admin.subagents.maxOutput.label": "Max output",
+	"settings.admin.subagents.models.description": "Models sub-agents can run on. Users must have access to them. Leave empty to use the current model.",
+	"settings.admin.subagents.models.label": "Models",
 	"settings.admin.subagents.systemPrompt.description": "Leave empty for the built-in default.",
 	"settings.admin.subagents.systemPrompt.label": "System prompt",
 	"settings.admin.subagents.title": "Sub-agents",
