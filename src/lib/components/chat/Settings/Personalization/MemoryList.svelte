@@ -130,6 +130,7 @@
 						<button
 							type="button"
 							class={actionClass}
+							data-focus-row={memory.id}
 							aria-label={$i18n.t('Delete')}
 							on:click={() => onRemove(memory)}
 						>
