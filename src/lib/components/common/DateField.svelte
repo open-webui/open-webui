@@ -35,7 +35,8 @@
 	>
 		{value ? dayjs(value).locale($i18n.language).format('ll') : placeholder}
 	</button>
-	<DropdownMenu slot="content" className="w-60">
+	<!-- Just wide enough for the month: seven 1.75rem days, the picker's and menu's padding, the border. -->
+	<DropdownMenu slot="content" className="w-[calc(7*1.75rem_+_1rem_+_2px)]">
 		<DatePicker {value} {min} onSelect={pick} />
 	</DropdownMenu>
 </Dropdown>
