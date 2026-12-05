@@ -50,6 +50,7 @@
 	export let readonly = false;
 
 	let show = false;
+	let dropdown: Dropdown;
 	let pinned = false;
 
 	let chat = null;
@@ -153,6 +154,7 @@
 {/if}
 
 <Dropdown
+	bind:this={dropdown}
 	closeOnSelect
 	bind:show
 	onOpenChange={(state) => {
@@ -200,6 +202,7 @@
 						draggable="false"
 						class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
 						on:click={() => {
+							dropdown.close();
 							downloadJSONExport();
 						}}
 					>
@@ -211,6 +214,7 @@
 						draggable="false"
 						class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
 						on:click={() => {
+							dropdown.close();
 							downloadTxt();
 						}}
 					>
@@ -222,6 +226,7 @@
 						draggable="false"
 						class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 select-none w-full"
 						on:click={() => {
+							dropdown.close();
 							toast.promise(downloadPdf(), {
 								loading: $i18n.t('Preparing download...'),
 								error: $i18n.t('Download failed')
@@ -309,6 +314,7 @@
 								draggable="false"
 								class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 overflow-hidden w-full"
 								on:click={() => {
+									dropdown.close();
 									moveChatHandler(chatId, folder.id);
 								}}
 							>

@@ -311,7 +311,8 @@
 
 	export const openWithFocus = () => openDropdown(true);
 
-	function closeDropdown(restoreFocus = !!contentEl?.contains(document.activeElement)) {
+	// Submenus can be portaled outside contentEl.
+	function closeDropdown(restoreFocus = !!document.activeElement?.closest('[role="menu"]')) {
 		if (!show) return;
 		show = false;
 		onOpenChange(false);
