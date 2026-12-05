@@ -1236,7 +1236,14 @@
 		};
 	};
 	export const handleChatDragOver = (event: DragEvent) => {
-		chatDropPreview = getChatDropZone(event);
+		const zone = getChatDropZone(event);
+		// dragover fires on every pointer move; only re-render when the zone changes
+		if (
+			!zone ||
+			!chatDropPreview ||
+			(Object.keys(zone) as (keyof SplitDrop)[]).some((key) => zone[key] !== chatDropPreview![key])
+		)
+			chatDropPreview = zone;
 		if (chatDropPreview || event.dataTransfer?.types.includes('Files')) event.preventDefault();
 		if (chatDropPreview)
 			event.dataTransfer!.dropEffect =
