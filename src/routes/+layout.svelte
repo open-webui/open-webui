@@ -43,7 +43,7 @@
 	import { getFileContentById } from '$lib/apis/files';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { beforeNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { updated } from '$app/state';
 
 	import i18n, { initI18n, getLanguages, changeLanguage } from '$lib/i18n';
@@ -155,6 +155,7 @@
 	const BREAKPOINT = 768;
 	const DISCONNECT_TOAST_DELAY_MS = 2000;
 	const RECENT_RESUME_GRACE_MS = 8000;
+	const PAGE_TITLE_SETTLE_MS = 500;
 	const RESUME_DISCONNECT_REASONS = new Set(['ping timeout', 'transport close', 'transport error']);
 
 	const clearDisconnectToastTimer = () => {
@@ -928,6 +929,41 @@
 		}
 	};
 
+	// SvelteKit's own announcer, hidden in app.css, speaks before chats and tabs set their title.
+	let pageAnnouncement = '';
+	let historyEntry = `${$page.state.tab} ${$page.url.pathname}`;
+	let pageAnnouncementPending = false;
+	/** @type {ReturnType<typeof setTimeout>} */
+	let pageAnnouncementTimer;
+	const announcePage = () => {
+		if (!pageAnnouncementPending) return;
+		clearTimeout(pageAnnouncementTimer);
+		pageAnnouncementTimer = setTimeout(() => {
+			pageAnnouncement = document.title;
+			pageAnnouncementPending = false;
+		}, PAGE_TITLE_SETTLE_MS);
+	};
+	const onPageChange = () => {
+		clearTimeout(pageAnnouncementTimer);
+		pageAnnouncement = '';
+		pageAnnouncementPending = true;
+		if (!location.pathname.startsWith('/c/') || location.pathname === `/c/${$chatId}`) {
+			announcePage();
+		}
+	};
+	/** @param {string} entry */
+	const onHistoryEntryChange = (entry) => {
+		if (entry === historyEntry) return;
+		historyEntry = entry;
+		onPageChange();
+	};
+	$: onHistoryEntryChange(`${$page.state.tab} ${$page.url.pathname}`);
+	afterNavigate(({ type }) => {
+		if (type !== 'enter') onPageChange();
+	});
+	$: if ($chatId) announcePage();
+	const titleObserver = new MutationObserver(announcePage);
+
 	onMount(async () => {
 		const originalFetch = window.fetch.bind(window);
 		stopTether = await initializeTether(originalFetch);
@@ -955,6 +991,9 @@
 
 		window.addEventListener('message', windowMessageEventHandler);
 		window.addEventListener('storage', storageEventHandler);
+		titleObserver.observe(/** @type {HTMLTitleElement} */ (document.querySelector('title')), {
+			childList: true
+		});
 
 		let touchstartY = 0;
 
@@ -1221,6 +1260,7 @@
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('message', windowMessageEventHandler);
 			window.removeEventListener('storage', storageEventHandler);
+			titleObserver.disconnect();
 			document.removeEventListener('touchstart', touchstartHandler);
 			document.removeEventListener('touchmove', touchmoveHandler);
 			document.removeEventListener('touchend', touchendHandler);
@@ -1287,6 +1327,7 @@
 >
 	{$i18n.t('Skip to main content')}
 </a>
+<div class="sr-only" aria-live="assertive" aria-atomic="true">{pageAnnouncement}</div>
 
 {#if showRefresh}
 	<div class=" py-5">
