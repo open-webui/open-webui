@@ -30,6 +30,7 @@
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	type GroupUser = {
 		id: string;
@@ -94,6 +95,7 @@
 	let roleFilter = '';
 
 	let users: GroupUser[] | null = null;
+	let listElement: HTMLElement;
 	let total: number | null = null;
 
 	let query = '';
@@ -318,7 +320,7 @@
 	</button>
 {/snippet}
 
-<div class="flex h-full min-h-0 w-full flex-col">
+<div bind:this={listElement} class="flex h-full min-h-0 w-full flex-col">
 	<input
 		bind:this={fileInputElement}
 		hidden
@@ -335,6 +337,7 @@
 			<div class="mr-3 ml-1 self-center"><Search className="size-3.5" /></div>
 			<input
 				class="w-full rounded-r-xl bg-transparent py-1 text-sm outline-hidden"
+				data-focus-fallback
 				bind:value={query}
 				on:input={handleSearchInput}
 				aria-label={$i18n.t('Search')}
@@ -456,9 +459,10 @@
 						>
 							<Checkbox
 								ariaLabel={user.name}
+								data-focus-row={user.id}
 								state={(user?.group_ids ?? []).includes(groupId) ? 'checked' : 'unchecked'}
 								on:change={(e) => {
-									toggleMember(user.id, e.detail);
+									withListFocus(listElement, user.id, () => toggleMember(user.id, e.detail));
 								}}
 							/>
 						</div>
