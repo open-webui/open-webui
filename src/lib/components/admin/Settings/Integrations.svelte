@@ -10,7 +10,8 @@
 	const dispatch = createEventDispatcher();
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	import { config, models, settings, user, machines, socket } from '$lib/stores';
+	import { config, models, settings, user, machines, socket, tools } from '$lib/stores';
+	import { getTools } from '$lib/apis/tools';
 	import { getMachines, templatesApi } from '$lib/apis/machines';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
@@ -139,6 +140,7 @@
 
 		if (res) {
 			toast.success($i18n.t('Connections saved successfully'));
+			tools.set(await getTools(localStorage.token));
 		}
 	};
 
