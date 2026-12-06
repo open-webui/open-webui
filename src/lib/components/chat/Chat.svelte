@@ -290,6 +290,8 @@
 	export let onOpenArtifacts: ((code?: string) => void) | null = null;
 
 	let loading = true;
+	// The page address lags behind a new chat started in place.
+	let startingNewChat = false;
 	const instanceId = uuidv4();
 	const messagesContainerId = embedded ? `note-messages-${instanceId}` : 'messages-container';
 	const inputId = embedded ? `note-chat-input-${instanceId}` : 'chat-input';
@@ -1096,6 +1098,7 @@
 	const navigateHandler = async () => {
 		cacheOpenChat();
 		loading = true;
+		startingNewChat = false;
 		selectedFolder.set(null);
 		tabs?.resetForChatSwitch();
 		const signal = startChatLoad();
@@ -3123,6 +3126,7 @@
 		else tabs?.resetForChatSwitch();
 		cacheOpenChat();
 		loading = true;
+		startingNewChat = true;
 		if (
 			!embedded &&
 			($showTabs === 'comments' || $showTabs === 'chat' || typeof $showTabs === 'object')
@@ -6393,7 +6397,7 @@
 				<!-- An empty new chat keeps its input on screen while it sets itself up. -->
 				{#if mainTeamId}
 					<Team id={mainTeamId} tabbed={fullWidthTabs} />
-				{:else if loading && (embedded || $page.url.pathname !== '/' || history.currentId)}
+				{:else if loading && (embedded || (!startingNewChat && $page.url.pathname !== '/') || history.currentId)}
 					{#if !fullWidthTabs && !embeddedCollapsed}
 						<div class="flex items-center justify-center h-full w-full">
 							<Spinner className="size-5" />
