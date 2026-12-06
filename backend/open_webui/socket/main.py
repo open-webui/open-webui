@@ -230,6 +230,8 @@ else:
     aquire_func = release_func = renew_func = lambda: True
     session_aquire_func = session_release_func = session_renew_func = lambda: True
 
+USAGE_POOL_LOCK = asyncio.Lock()
+
 
 YDOC_MANAGER = YdocManager(
     redis=REDIS,
@@ -243,7 +245,7 @@ async def get_session_pool_batches(room: str | None = None):
         if room:
             key = f'{REDIS_KEY_PREFIX}:{room}:session_ids'
             session_ids = list(await REDIS.smembers(key))
-            batch = list(zip(session_ids, SESSION_POOL.get_many(*session_ids)))
+            batch = list(zip(session_ids, await asyncio.to_thread(SESSION_POOL.get_many, *session_ids)))
             # Disconnected sessions are dropped here rather than on every disconnect path.
             if disconnected := [sid for sid, session in batch if session is None]:
                 await REDIS.srem(key, *disconnected)
@@ -350,14 +352,14 @@ async def periodic_session_pool_cleanup():
     renew_interval = max(WEBSOCKET_REDIS_LOCK_TIMEOUT / 2, 0.5)
     while True:
         try:
-            if not session_aquire_func():
+            if not await asyncio.to_thread(session_aquire_func):
                 log.debug('Session cleanup lock held by another node. Retrying.')
                 await asyncio.sleep(retry_delay)
                 continue
 
             try:
                 while True:
-                    if not session_renew_func():
+                    if not await asyncio.to_thread(session_renew_func):
                         log.warning('Unable to renew session cleanup lock. Retrying cleanup ownership.')
                         break
 
@@ -383,7 +385,7 @@ async def periodic_session_pool_cleanup():
                                 for note_id in entry.get('note_ids', [])
                             }
                             if WEBSOCKET_MANAGER == 'redis':
-                                SESSION_POOL.delete_many(*expired)
+                                await asyncio.to_thread(SESSION_POOL.delete_many, *expired)
                             else:
                                 for sid in expired:
                                     SESSION_POOL.pop(sid, None)
@@ -407,7 +409,7 @@ async def periodic_session_pool_cleanup():
                         if sleep_for <= 0:
                             break
                         await asyncio.sleep(sleep_for)
-                        if not session_renew_func():
+                        if not await asyncio.to_thread(session_renew_func):
                             log.warning('Unable to renew session cleanup lock. Retrying cleanup ownership.')
                             lock_lost = True
                             break
@@ -415,7 +417,7 @@ async def periodic_session_pool_cleanup():
                     if lock_lost:
                         break
             finally:
-                session_release_func()
+                await asyncio.to_thread(session_release_func)
         except Exception:
             log.exception('Session pool cleanup failed. Retrying.')
             await asyncio.sleep(retry_delay)
@@ -423,44 +425,47 @@ async def periodic_session_pool_cleanup():
 
 async def periodic_usage_pool_cleanup():
     retry_delay = random.uniform(WEBSOCKET_REDIS_LOCK_TIMEOUT / 2, WEBSOCKET_REDIS_LOCK_TIMEOUT)
+
+    def clean_up_usage_pool() -> None:
+        now = int(time.time())
+        for model_id, connections in list(USAGE_POOL.items()):
+            expired_sids = [
+                sid for sid, details in connections.items() if now - details['updated_at'] > TIMEOUT_DURATION
+            ]
+
+            if connections and not expired_sids:
+                continue
+
+            for sid in expired_sids:
+                del connections[sid]
+
+            if not connections:
+                log.debug('Cleaning up model %s from usage pool', model_id)
+                try:
+                    del USAGE_POOL[model_id]
+                except KeyError:
+                    pass
+            else:
+                USAGE_POOL[model_id] = connections
+
     while True:
         try:
-            if not aquire_func():
+            if not await asyncio.to_thread(aquire_func):
                 log.debug('Usage cleanup lock held by another node. Retrying.')
                 await asyncio.sleep(retry_delay)
                 continue
 
             try:
                 while True:
-                    if not renew_func():
+                    if not await asyncio.to_thread(renew_func):
                         log.warning('Unable to renew usage cleanup lock. Retrying cleanup ownership.')
                         break
 
-                    now = int(time.time())
-                    for model_id, connections in list(USAGE_POOL.items()):
-                        expired_sids = [
-                            sid
-                            for sid, details in connections.items()
-                            if now - details['updated_at'] > TIMEOUT_DURATION
-                        ]
-
-                        if connections and not expired_sids:
-                            continue
-
-                        for sid in expired_sids:
-                            del connections[sid]
-
-                        if not connections:
-                            log.debug('Cleaning up model %s from usage pool', model_id)
-                            try:
-                                del USAGE_POOL[model_id]
-                            except KeyError:
-                                pass
-                        else:
-                            USAGE_POOL[model_id] = connections
+                    async with USAGE_POOL_LOCK:
+                        await asyncio.to_thread(clean_up_usage_pool)
                     await asyncio.sleep(TIMEOUT_DURATION)
             finally:
-                release_func()
+                await asyncio.to_thread(release_func)
         except Exception:
             log.exception('Usage pool cleanup failed. Retrying.')
             await asyncio.sleep(retry_delay)
@@ -472,14 +477,14 @@ app = socketio.ASGIApp(
 )
 
 
-def get_models_in_use():
+async def get_models_in_use():
     # List models that are currently in use
-    models_in_use = list(USAGE_POOL.keys())
+    models_in_use = list(await asyncio.to_thread(USAGE_POOL.keys))
     return models_in_use
 
 
-def get_user_id_from_session_pool(sid):
-    user = SESSION_POOL.get(sid)
+async def get_user_id_from_session_pool(sid):
+    user = await asyncio.to_thread(SESSION_POOL.get, sid)
     if user:
         return user['id']
     return None
@@ -630,6 +635,14 @@ async def disconnect_sessions_for_users(user_ids: list[str], *, refresh_access: 
     return session_ids
 
 
+def mark_session_seen(sid: str, user: dict) -> None:
+    SESSION_POOL[sid] = {
+        **(SESSION_POOL.get(sid) or {}),
+        **user,
+        'last_seen_at': int(time.time()),
+    }
+
+
 @sio.on('usage')
 async def usage(sid, data):
     if await get_socket_session_user(sid):
@@ -637,11 +650,15 @@ async def usage(sid, data):
         # Record the timestamp for the last update
         current_time = int(time.time())
 
-        # Store the new usage data and task
-        USAGE_POOL[model_id] = {
-            **(USAGE_POOL.get(model_id) or {}),
-            sid: {'updated_at': current_time},
-        }
+        def mark_model_in_use() -> None:
+            # Store the new usage data and task
+            USAGE_POOL[model_id] = {
+                **(USAGE_POOL.get(model_id) or {}),
+                sid: {'updated_at': current_time},
+            }
+
+        async with USAGE_POOL_LOCK:
+            await asyncio.to_thread(mark_model_in_use)
 
 
 @sio.event
@@ -666,7 +683,7 @@ async def connect(sid, environ, auth):
                 ),
                 'last_seen_at': int(time.time()),
             }
-            SESSION_POOL[sid] = socket_user
+            await asyncio.to_thread(SESSION_POOL.update, {sid: socket_user})
             await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
             LOCAL_AUTHENTICATED_SIDS.add(sid)
             await sio.enter_room(sid, f'user:{user.id}')
@@ -704,7 +721,8 @@ async def user_join(sid, data):
         'last_seen_at': int(time.time()),
     }
 
-    SESSION_POOL[sid] = {**(SESSION_POOL.get(sid) or {}), **socket_user}
+    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+        await asyncio.to_thread(mark_session_seen, sid, socket_user)
     await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
     LOCAL_AUTHENTICATED_SIDS.add(sid)
     await sio.enter_room(sid, f'user:{user.id}')
@@ -720,6 +738,14 @@ async def user_join(sid, data):
 
 
 async def refresh_chat_access(chat_id=None):
+    def remove_chat(sid: str, cid: str) -> None:
+        current = SESSION_POOL.get(sid)
+        if current:
+            SESSION_POOL[sid] = {
+                **current,
+                'chat_ids': [id for id in current.get('chat_ids', []) if id != cid],
+            }
+
     # The pool includes sessions on other workers; Socket.IO routes room changes via Redis.
     access = {}
     chat_ids = set()
@@ -749,12 +775,8 @@ async def refresh_chat_access(chat_id=None):
                     await sio.leave_room(sid, f'chat:{cid}')
                     chat_ids.add(cid)
                     # Preserve joins/leaves and heartbeats that happened during access checks.
-                    current = SESSION_POOL.get(sid)
-                    if current:
-                        SESSION_POOL[sid] = {
-                            **current,
-                            'chat_ids': [id for id in current.get('chat_ids', []) if id != cid],
-                        }
+                    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+                        await asyncio.to_thread(remove_chat, sid, cid)
                     if WEBSOCKET_MANAGER == 'redis':
                         await REDIS.srem(f'{REDIS_KEY_PREFIX}:chat:{cid}:session_ids', sid)
                 await sio.emit(
@@ -791,11 +813,8 @@ async def refresh_note_access(note_id=None):
 async def heartbeat(sid, data):
     user = await get_socket_session_user(sid)
     if user:
-        SESSION_POOL[sid] = {
-            **(SESSION_POOL.get(sid) or {}),
-            **user,
-            'last_seen_at': int(time.time()),
-        }
+        async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+            await asyncio.to_thread(mark_session_seen, sid, user)
         await Users.update_last_active_by_id(user['id'])
 
 
@@ -855,9 +874,17 @@ async def join_note(sid, data):
 
     log.debug('Joining note %s for user %s', note.id, user.id)
     await sio.enter_room(sid, f'note:{note.id}')
-    session = SESSION_POOL.get(sid)
-    if session:
+
+    def add_note() -> bool:
+        session = SESSION_POOL.get(sid)
+        if not session:
+            return False
         SESSION_POOL[sid] = {**session, 'note_ids': list(set(session.get('note_ids', [])) | {note.id})}
+        return True
+
+    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+        has_session = await asyncio.to_thread(add_note)
+    if has_session:
         if WEBSOCKET_MANAGER == 'redis':
             await REDIS.sadd(f'{REDIS_KEY_PREFIX}:note:{note.id}:session_ids', sid)
         current = await Notes.get_note_by_id(note.id)
@@ -873,8 +900,11 @@ async def leave_note(sid, data):
     note_id = data.get('note_id')
     if isinstance(note_id, str):
         await sio.leave_room(sid, f'note:{note_id}')
-        session = SESSION_POOL.get(sid)
-        if session:
+
+        def remove_note() -> bool:
+            session = SESSION_POOL.get(sid)
+            if not session:
+                return False
             locations = dict(session.get('note_locations', {}))
             locations.pop(note_id, None)
             SESSION_POOL[sid] = {
@@ -882,6 +912,11 @@ async def leave_note(sid, data):
                 'note_ids': [id for id in session.get('note_ids', []) if id != note_id],
                 'note_locations': locations,
             }
+            return True
+
+        async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+            has_session = await asyncio.to_thread(remove_note)
+        if has_session:
             if WEBSOCKET_MANAGER == 'redis':
                 await REDIS.srem(f'{REDIS_KEY_PREFIX}:note:{note_id}:session_ids', sid)
             await publish_note_presence(note_id)
@@ -973,6 +1008,19 @@ async def chat_events(sid, data):
         chat_id = data.get('chat_id')
         if not isinstance(chat_id, str) or not is_saved_chat_id(chat_id):
             return False
+
+        def set_chat_ids() -> bool:
+            session = SESSION_POOL.get(sid)
+            if not session:
+                return False
+            chat_ids = set(session.get('chat_ids') or [])
+            if event_type == 'leave':
+                chat_ids.discard(chat_id)
+            else:
+                chat_ids.add(chat_id)
+            SESSION_POOL[sid] = {**session, 'chat_ids': list(chat_ids)}
+            return True
+
         async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
             if event_type == 'leave':
                 await sio.leave_room(sid, f'chat:{chat_id}')
@@ -981,16 +1029,9 @@ async def chat_events(sid, data):
                 if not reader or not await Chats.has_chat_access(chat_id, reader):
                     return False
                 await sio.enter_room(sid, f'chat:{chat_id}')
-            session = SESSION_POOL.get(sid)
-            if not session:
+            if not await asyncio.to_thread(set_chat_ids):
                 await sio.leave_room(sid, f'chat:{chat_id}')
                 return False
-            chat_ids = set(session.get('chat_ids') or [])
-            if event_type == 'leave':
-                chat_ids.discard(chat_id)
-            else:
-                chat_ids.add(chat_id)
-            SESSION_POOL[sid] = {**session, 'chat_ids': list(chat_ids)}
             if WEBSOCKET_MANAGER == 'redis':
                 key = f'{REDIS_KEY_PREFIX}:chat:{chat_id}:session_ids'
                 if event_type == 'leave':
@@ -1141,8 +1182,11 @@ async def ydoc_document_join(sid, data):
         # Join Socket.IO room
         await sio.enter_room(sid, f'doc_{document_id}')
         if document_id.startswith('note:'):
-            session = SESSION_POOL.get(sid)
-            if session:
+
+            def set_location() -> bool:
+                session = SESSION_POOL.get(sid)
+                if not session:
+                    return False
                 SESSION_POOL[sid] = {
                     **session,
                     'note_locations': {
@@ -1150,6 +1194,11 @@ async def ydoc_document_join(sid, data):
                         note_id: {'page_id': page['id'], 'document_id': document_id, 'updated_at': time.time()},
                     },
                 }
+                return True
+
+            async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+                has_session = await asyncio.to_thread(set_location)
+            if has_session:
                 await publish_note_presence(note_id)
 
         # Get the Yjs document state
@@ -1442,26 +1491,39 @@ async def yjs_awareness_update(sid, data):
         update = data['update']
         if document_id.startswith('note:'):
             note_id = document_id.split(':')[1]
-            session = SESSION_POOL.get(sid)
-            location = (session or {}).get('note_locations', {}).get(note_id)
             cursor = data.get('cursor')
             position = data.get('cursor_position')
-            if (
-                location
-                and location.get('document_id') == document_id
-                and isinstance(cursor, dict)
-                and isinstance(cursor.get('head'), dict)
-                and len(dumps_bytes(cursor)) <= 1024
-                and isinstance(position, int)
-                and 0 <= position <= 100_000_000
-            ):
-                SESSION_POOL[sid] = {
-                    **session,
-                    'note_locations': {
-                        **session.get('note_locations', {}),
-                        note_id: {**location, 'cursor': cursor, 'cursor_position': position, 'updated_at': time.time()},
-                    },
-                }
+
+            def move_cursor() -> bool:
+                session = SESSION_POOL.get(sid)
+                location = (session or {}).get('note_locations', {}).get(note_id)
+                if (
+                    location
+                    and location.get('document_id') == document_id
+                    and isinstance(cursor, dict)
+                    and isinstance(cursor.get('head'), dict)
+                    and len(dumps_bytes(cursor)) <= 1024
+                    and isinstance(position, int)
+                    and 0 <= position <= 100_000_000
+                ):
+                    SESSION_POOL[sid] = {
+                        **session,
+                        'note_locations': {
+                            **session.get('note_locations', {}),
+                            note_id: {
+                                **location,
+                                'cursor': cursor,
+                                'cursor_position': position,
+                                'updated_at': time.time(),
+                            },
+                        },
+                    }
+                    return True
+                return False
+
+            async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+                is_updated = await asyncio.to_thread(move_cursor)
+            if is_updated:
                 await publish_note_presence(note_id)
 
         # Broadcast to the room; user_id is the authenticated identity, not client-supplied
@@ -1480,18 +1542,15 @@ async def yjs_awareness_update(sid, data):
 async def disconnect(sid, reason=None):
     await encryption.disconnect(sid)
     LOCAL_AUTHENTICATED_SIDS.discard(sid)
-    if sid in SESSION_POOL:
-        chat_ids = (SESSION_POOL.get(sid) or {}).get('chat_ids', [])
-        note_ids = (SESSION_POOL.get(sid) or {}).get('note_ids', [])
-        del SESSION_POOL[sid]
-        for note_id in note_ids:
-            await sio.leave_room(sid, f'note:{note_id}')
-            await publish_note_presence(note_id)
-        for chat_id in chat_ids:
-            await sio.leave_room(sid, f'chat:{chat_id}')
-            await publish_chat_presence(chat_id)
 
-        # Clean up USAGE_POOL entries for this session
+    def remove_session() -> dict | None:
+        if sid in SESSION_POOL:
+            session = SESSION_POOL.get(sid) or {}
+            del SESSION_POOL[sid]
+            return session
+        return None
+
+    def remove_usage() -> None:
         for model_id, connections in list(USAGE_POOL.items()):
             if sid in connections:
                 del connections[sid]
@@ -1499,6 +1558,20 @@ async def disconnect(sid, reason=None):
                     del USAGE_POOL[model_id]
                 else:
                     USAGE_POOL[model_id] = connections
+
+    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+        session = await asyncio.to_thread(remove_session)
+    if session is not None:
+        for note_id in session.get('note_ids', []):
+            await sio.leave_room(sid, f'note:{note_id}')
+            await publish_note_presence(note_id)
+        for chat_id in session.get('chat_ids', []):
+            await sio.leave_room(sid, f'chat:{chat_id}')
+            await publish_chat_presence(chat_id)
+
+        # Clean up USAGE_POOL entries for this session
+        async with USAGE_POOL_LOCK:
+            await asyncio.to_thread(remove_usage)
 
     await remove_document_session(sid)
 
@@ -1659,7 +1732,7 @@ async def get_event_emitter(request_info, update_db=True):
         if is_temporary_chat_id(chat_id):
             owner = await get_temporary_chat(redis, chat_id)
             room = owner['session_id'] if owner and owner['user_id'] == user_id else request_info.get('session_id')
-            if not room or get_user_id_from_session_pool(room) != user_id:
+            if not room or await get_user_id_from_session_pool(room) != user_id:
                 return
         if event_data.get('type') != 'chat:messages':
             await sio.emit(
@@ -1840,11 +1913,11 @@ async def get_event_call(request_info):
             if not metas:
                 return {'error': 'Client session disconnected.'}
             chat_id, message_id = metas[0]['parent_chat_id'], metas[0]['parent_message_id']
-            if chat_id not in ((SESSION_POOL.get(session_id) or {}).get('chat_ids') or []):
+            if chat_id not in ((await asyncio.to_thread(SESSION_POOL.get, session_id) or {}).get('chat_ids') or []):
                 session_id = await get_user_chat_session_id(request_info['user_id'], chat_id)
 
         # session_id is client-supplied; only the requesting user's own live session may be targeted.
-        session = SESSION_POOL.get(session_id)
+        session = await asyncio.to_thread(SESSION_POOL.get, session_id)
         if session is None or session.get('id') != request_info.get('user_id'):
             log.warning(f'Event caller: session {session_id} not owned by requesting user or disconnected')
             return {'error': 'Client session disconnected.'}
@@ -1893,7 +1966,7 @@ async def get_event_call(request_info):
                     try:
                         while (
                             not call_task.done()
-                            and get_user_id_from_session_pool(session_id) == request_info['user_id']
+                            and await get_user_id_from_session_pool(session_id) == request_info['user_id']
                         ):
                             await asyncio.wait({call_task}, timeout=1)
                         if call_task.done():
@@ -1915,7 +1988,7 @@ async def get_event_call(request_info):
                                         if owner and owner['user_id'] == request_info['user_id']
                                         else None
                                     )
-                                    if get_user_id_from_session_pool(next_session_id) != request_info['user_id']:
+                                    if await get_user_id_from_session_pool(next_session_id) != request_info['user_id']:
                                         next_session_id = None
                                 else:
                                     next_session_id = await get_user_chat_session_id(request_info['user_id'], chat_id)
