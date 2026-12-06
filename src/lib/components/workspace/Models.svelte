@@ -7,6 +7,7 @@
 	import CommentsDropdown from '$lib/components/comments/CommentsDropdown.svelte';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	let listElement: HTMLElement;
+	let searchInput: HTMLInputElement;
 	let comments: CommentsRequest | null = null;
 	import WorkspaceAccessModal from './common/WorkspaceAccessModal.svelte';
 	let accessModal: WorkspaceAccessModal;
@@ -574,6 +575,7 @@
 			>
 				<Icon name="search" size={14} class="shrink-0" />
 				<input
+					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 					data-focus-fallback
 					bind:value={query}
@@ -599,6 +601,7 @@
 							query = '';
 							page = 1;
 							getModelList();
+							searchInput?.focus();
 						}}
 					>
 						<XMark className="size-3" strokeWidth="2" />

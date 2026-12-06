@@ -68,6 +68,7 @@
 	let openFunctionMenuId: string | null = null;
 
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let selectedTag = '';
 	let selectedType = '';
@@ -467,6 +468,7 @@
 						<Search className="size-3.5" />
 					</div>
 					<input
+						bind:this={searchInput}
 						class=" w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
 						data-focus-fallback
 						bind:value={query}
@@ -483,6 +485,7 @@
 								on:click={() => {
 									query = '';
 									handleSearchInput();
+									searchInput?.focus();
 								}}
 							>
 								<XMark className="size-3" strokeWidth="2" />
