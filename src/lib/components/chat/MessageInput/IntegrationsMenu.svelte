@@ -51,6 +51,8 @@
 
 	const i18n = getContext('i18n') as any;
 	export let selectedMachineId: Readable<string | null>;
+	/** Off when Machine sits directly above, in the same group. */
+	export let divider = true;
 	export let machineSkills: Writable<any[]>;
 
 	type IntegrationItem = {
@@ -349,7 +351,9 @@
 </script>
 
 {#if tab === ''}
-	<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+	{#if divider}
+		<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+	{/if}
 	<div in:fly={{ x: -20, duration: 150 }}>
 		{#if tools}
 			{#if Object.keys(tools).length > 0}

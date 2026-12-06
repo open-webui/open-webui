@@ -1228,7 +1228,10 @@
 				{/await}
 			{:else if selectedTab === 'admin:integrations'}
 				{#await import('$lib/components/admin/Settings/Integrations.svelte') then { default: AdminIntegrations }}
-					<AdminIntegrations {saveSettings} />
+					<AdminIntegrations
+						{saveSettings}
+						addMachine={typeof tabState?.addMachine === 'string' ? tabState.addMachine : ''}
+					/>
 				{/await}
 			{:else if selectedTab === 'admin:documents'}
 				{#await import('$lib/components/admin/Settings/Documents.svelte') then { default: AdminDocuments }}

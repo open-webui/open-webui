@@ -48,6 +48,8 @@
 	} from '$lib/apis/configs';
 
 	export let saveSettings: Function;
+	/** Opened from the chat's machine menu: start Add Machine on this type ('local' or 'url'). */
+	export let addMachine = '';
 
 	type ToolServerConnection = any;
 	type MachineConnection = {
@@ -97,6 +99,8 @@
 	let machineConnections: MachineConnection[] | null = null;
 	let showAddMachineModal = false;
 	let editMachineIdx: number | null = null;
+	let addMachineTarget: 'url' | 'local' = 'url';
+	$: if (!showAddMachineModal) addMachineTarget = 'url';
 
 	// Terminals connections and their machines: the same dialog the machine menu opens.
 	let writable: { id: string; name: string }[] = [];
@@ -227,6 +231,10 @@
 			toast.error($i18n.t('Failed to load machines'));
 		}
 		connectionsLoaded = true;
+		if (machineConnections && (addMachine === 'local' || addMachine === 'url')) {
+			addMachineTarget = addMachine;
+			showAddMachineModal = true;
+		}
 	});
 
 	// An SSH install or upgrade finished (here or in another tab): show the machine's new state.
@@ -263,6 +271,7 @@
 	edit={editMachineIdx !== null}
 	connection={editMachineIdx !== null ? (machineConnections?.[editMachineIdx] ?? null) : null}
 	allowLocal={!(machineConnections ?? []).some((c) => c.local)}
+	initialTarget={addMachineTarget}
 	onSubmit={(c: MachineConnection) => {
 		if (editMachineIdx !== null) {
 			updateMachineConnection(editMachineIdx, c);

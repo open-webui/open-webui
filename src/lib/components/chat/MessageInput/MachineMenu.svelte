@@ -229,11 +229,28 @@
 	<!-- Machines, then the user's own devices -->
 	{#each systemSections as section}
 		<div class="flex items-center justify-between pl-2 pr-1 py-1">
-			<span
-				class="text-[0.625rem] font-normal text-base-400 dark:text-base-500 uppercase tracking-wider"
-			>
-				{section.devices ? $i18n.t('Your devices') : $i18n.t('Machines')}
-			</span>
+			{#if section.devices || systemMachines.length > 0}
+				<span
+					class="text-[0.625rem] font-normal text-base-400 dark:text-base-500 uppercase tracking-wider"
+				>
+					{section.devices ? $i18n.t('Your devices') : $i18n.t('Machines')}
+				</span>
+			{:else}
+				<!-- Nothing set up yet: the header explains machines and links to the docs. -->
+				<Tooltip
+					content={$i18n.t('Let the AI run commands and edit files on a computer.')}
+					placement="top-start"
+				>
+					<a
+						href="https://docs.openwebui.com/features/open-terminal"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="text-[0.625rem] font-normal text-base-400 transition hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 uppercase tracking-wider underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500"
+					>
+						{$i18n.t('Machines')}
+					</a>
+				</Tooltip>
+			{/if}
 			{#if !section.devices}
 				<div class="flex items-center gap-0.5">
 					{#if writable.length && !locked}
@@ -316,6 +333,22 @@
 			</div>
 		{/each}
 	{/each}
+	{#if systemMachines.length === 0 && $user?.role === 'admin'}
+		{#each [{ target: 'local', label: $i18n.t('This machine'), icon: Server }, { target: 'url', label: $i18n.t('Another machine'), icon: Cloud }] as option}
+			<button
+				type="button"
+				role="menuitem"
+				class="{rowClass} pr-2"
+				on:click={() => {
+					closeMenu();
+					showSettings.set({ tab: 'admin:integrations', state: { addMachine: option.target } });
+				}}
+			>
+				<svelte:component this={option.icon} className="size-3.5 shrink-0" strokeWidth="2" />
+				<span class="flex-1 truncate text-left">{option.label}</span>
+			</button>
+		{/each}
+	{/if}
 {/snippet}
 
 {#if inMenu}

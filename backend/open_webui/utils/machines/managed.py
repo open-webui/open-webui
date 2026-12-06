@@ -511,7 +511,7 @@ async def provision(
 
         entry = existing or {
             'id': machine_id,
-            'name': name or ('Local' if is_local else target['host']),
+            'name': name or ('My Machine' if is_local else target['host']),
             'url': f'{"local" if is_local else "ssh"}://{machine_id}',
             'auth_type': 'bearer',
             'enabled': True,

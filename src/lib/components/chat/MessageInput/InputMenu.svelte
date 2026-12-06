@@ -241,8 +241,6 @@
 				</div>
 			{/if}
 
-			<slot name="terminal" />
-
 			{#if tab === ''}
 				<div in:fly={{ x: -20, duration: 150 }}>
 					<Tooltip
@@ -894,6 +892,7 @@
 					{/if}
 				</div>
 			{/if}
+			<slot name="terminal" />
 			<slot name="integrations" />
 		</DropdownMenu>
 	</div>

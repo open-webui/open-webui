@@ -882,6 +882,10 @@
 	$: showMachineSelector =
 		$config?.features?.enable_tool_servers &&
 		(($machines ?? []).some((t) => t.id) || canCreateMachine || !!$selectedMachineId);
+	// Otherwise admins still find Machine in the + menu, which explains how to set one up.
+	$: showMachineMenuItem = showMachineSelector
+		? machineControlsInMenu
+		: $config?.features?.enable_tool_servers && $_user?.role === 'admin';
 
 	let canCreateSkill: boolean = false;
 	$: canCreateSkill = selectedModelIds.every(
@@ -2654,7 +2658,10 @@
 										</button>
 
 										<svelte:fragment slot="terminal">
-											{#if showMachineSelector && machineControlsInMenu}
+											{#if showMachineMenuItem}
+												{#if inputMenuTab === ''}
+													<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+												{/if}
 												<MachineMenu
 													{selectedMachineId}
 													modelId={selectedModels[0] ?? null}
@@ -2664,9 +2671,6 @@
 													bind:machineContext
 													locked={isActive || !machineSelectionEnabled}
 												/>
-												{#if inputMenuTab === ''}
-													<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
-												{/if}
 											{/if}
 										</svelte:fragment>
 
@@ -2674,6 +2678,7 @@
 										<svelte:fragment slot="integrations">
 											{#if showWebSearchButton || showImageGenerationButton || showVideoGenerationButton || showCodeInterpreterButton || showToolsButton || showSkillsButton || (toggleFilters && toggleFilters.length > 0)}
 												<IntegrationsMenu
+													divider={!showMachineMenuItem}
 													{selectedMachineId}
 													{machineSkills}
 													bind:show={showInputMenu}
