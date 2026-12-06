@@ -367,6 +367,17 @@ class ChatMessageTable:
             )
             return {chat_id for chat_id, output in result.all() if has_pending_tool_approval(output)}
 
+    async def get_message_counts_by_chat_ids(
+        self, chat_ids: list[str], db: AsyncSession | None = None
+    ) -> dict[str, int]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(ChatMessage.chat_id, func.count(ChatMessage.id))
+                .where(ChatMessage.chat_id.in_(chat_ids))
+                .group_by(ChatMessage.chat_id)
+            )
+            return dict(result.all())
+
     async def has_unfinished_assistant_by_chat_id(
         self,
         chat_id: str,
