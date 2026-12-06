@@ -1,6 +1,6 @@
 <script lang="ts">
 	export let className = 'size-4';
-	export let strokeWidth = '1.5';
+	export let strokeWidth = '2';
 </script>
 
 <svg
@@ -17,16 +17,6 @@
 	<path
 		stroke-linecap="round"
 		stroke-linejoin="round"
-		d="M10 18V15C10 13.8954 10.8954 13 12 13C13.1046 13 14 13.8954 14 15V18"
-	/>
-	<path
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		d="M2 8L11.7317 3.13416C11.9006 3.04971 12.0994 3.0497 12.2683 3.13416L22 8"
-	/>
-	<path
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		d="M20 11V19C20 20.1046 19.1046 21 18 21H6C4.89543 21 4 20.1046 4 19V11"
+		d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"
 	/>
 </svg>
