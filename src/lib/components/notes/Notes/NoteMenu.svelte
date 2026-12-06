@@ -43,9 +43,12 @@
 	export let onCopyToClipboard = null;
 
 	export let onChange = () => {};
+
+	let dropdown: Dropdown;
 </script>
 
 <Dropdown
+	bind:this={dropdown}
 	closeOnSelect
 	bind:show
 	align="end"
@@ -93,7 +96,10 @@
 					{#if folderId}
 						<button
 							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-							on:click={() => onMove?.(null)}
+							on:click={() => {
+								dropdown.close();
+								onMove?.(null);
+							}}
 						>
 							<div class="flex items-center">{$i18n.t('No folder')}</div>
 						</button>
@@ -102,7 +108,10 @@
 						<button
 							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 							disabled={folder.id === folderId}
-							on:click={() => onMove?.(folder.id)}
+							on:click={() => {
+								dropdown.close();
+								onMove?.(folder.id);
+							}}
 						>
 							<div class="shrink-0"><FolderIcon className="size-3.5" /></div>
 							<div class="min-w-0 flex-1 truncate text-left">{folder?.name ?? 'Folder'}</div>
@@ -143,6 +152,7 @@
 				<button
 					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 					on:click={() => {
+						dropdown.close();
 						onDownload('txt');
 					}}
 				>
@@ -152,6 +162,7 @@
 				<button
 					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 					on:click={() => {
+						dropdown.close();
 						onDownload('md');
 					}}
 				>
@@ -161,6 +172,7 @@
 				<button
 					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 					on:click={() => {
+						dropdown.close();
 						onDownload('pdf');
 					}}
 				>
@@ -194,6 +206,7 @@
 						<button
 							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 							on:click={() => {
+								dropdown.close();
 								onCopyLink();
 							}}
 						>
@@ -206,6 +219,7 @@
 						<button
 							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 							on:click={() => {
+								dropdown.close();
 								onCopyToClipboard();
 							}}
 						>
