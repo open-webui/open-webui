@@ -57,6 +57,7 @@
 	import ContentRenderer from './ContentRenderer.svelte';
 	import ContextCompactionLabel from './ContextCompactionLabel.svelte';
 	import SubagentResultRow from './SubagentResultRow.svelte';
+	import ProcessResultRow from './ProcessResultRow.svelte';
 	import ChatMessageRow from './ChatMessageRow.svelte';
 	import TimerRow from './TimerRow.svelte';
 	import { KokoroWorker } from '$lib/workers/KokoroWorker';
@@ -784,6 +785,8 @@
 					<TimerRow content={parentMessage.content} />
 				{:else if parentMessage.meta.type === 'message'}
 					<ChatMessageRow content={parentMessage.content} />
+				{:else if parentMessage.meta.type === 'process'}
+					<ProcessResultRow content={parentMessage.content} />
 				{:else}
 					<SubagentResultRow content={parentMessage.content} />
 				{/if}

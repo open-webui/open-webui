@@ -2,14 +2,19 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import logging
 import time
 import weakref
 from datetime import timedelta
+from urllib.parse import quote, urlencode
 from uuid import uuid4
 
+import aiohttp
 from fastapi import Request
 from fastapi.security import HTTPAuthorizationCredentials
-from open_webui.utils.machines import machine_id_of
+from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
+from open_webui.utils.headers import normalize_bearer_token
+from open_webui.utils.machines import get_machine_client, get_machine_url, machine_headers, machine_id_of
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
@@ -48,6 +53,8 @@ MUTATING_MEMORY_TOOLS = {
     'replace_memory_content',
     'update_memory',
 }
+
+log = logging.getLogger(__name__)
 
 _background_active: set[str] = set()
 _background_lock = asyncio.Lock()
@@ -559,6 +566,66 @@ async def insert_internal_message(
         )
     if not await has_active_runs(request.app.state.redis, chat_id):
         await process_pending_internal_messages(request, chat_id, user.id, run)
+
+
+async def insert_process_message(request, user, metadata: dict, connection: dict, process: dict) -> None:
+    """Post a command that outlasted its call to the chat once it exits, which starts the chat's next reply."""
+    base_url = get_machine_url(connection)
+    user_id = connection.get('instance_user_id', user.id)
+    query = urlencode({'user_id': user_id, 'offset': process.get('next_offset', 0)})
+    max_chars = await Config.get('tools.output_max_chars')
+    frame, output, truncated = {}, '', False
+    try:
+        # The same upstream connection the browser's command stream goes through (routers/machines.py).
+        async with get_machine_client(base_url, user_id, service=connection.get('service', 'open_terminal')) as session:
+            async with session.ws_connect(
+                f'{base_url.replace("https://", "wss://").replace("http://", "ws://")}'
+                f'/execute/{quote(process["id"], safe="")}/status?{query}',
+                headers={'X-User-Id': user.id, 'X-Session-Id': metadata['chat_id'], **machine_headers(connection)},
+                ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            ) as upstream:
+                key = connection.get('key', '') if connection.get('auth_type', 'bearer') == 'bearer' else ''
+                await upstream.send_str(JSONCodec.dumps({'type': 'auth', 'token': normalize_bearer_token(key)}))
+                # Open Terminal sends the output as it arrives and closes after the frame with the final status.
+                async for message in upstream:
+                    if message.type != aiohttp.WSMsgType.TEXT:
+                        break
+                    frame = JSONCodec.loads(message.data)
+                    output += ''.join(entry.get('data', '') for entry in frame.get('output') or [])
+                    truncated = truncated or bool(frame.get('truncated'))
+                    if max_chars and len(output) > max_chars:
+                        output, truncated = output[-max_chars:], True
+    except Exception as error:
+        log.warning('Lost the stream of process %s (%s)', process['id'], type(error).__name__)
+
+    status = frame.get('status')
+    # Whoever stopped it already knows.
+    if status == 'killed':
+        return
+    finished = status not in (None, 'running')
+    lines = [
+        f'[BACKGROUND PROCESS COMPLETE - {process["id"]}]',
+        'A command you started earlier has finished.'
+        if finished
+        else 'The connection to the machine was lost before this command finished. It may still be running; '
+        'check it with get_process_status.',
+        f'Command: {process.get("command", "")}',
+        f'Status: {status}   Exit code: {frame.get("exit_code")}' if finished else 'Status: unknown',
+        f'Log: {process.get("log_path", "")}',
+        '--- OUTPUT ---',
+        output,
+    ]
+    if truncated:
+        lines.append('[Truncated: only the end of the output is shown; read the log for the rest]')
+    await insert_internal_message(
+        request,
+        user,
+        metadata['chat_id'],
+        metadata.get('message_id'),
+        '\n'.join(lines),
+        {'type': 'process', 'process_id': process['id']},
+        get_pending_run(metadata, (metadata.get('model') or {}).get('id')),
+    )
 
 
 async def delegate(

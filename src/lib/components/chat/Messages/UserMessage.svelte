@@ -29,6 +29,7 @@
 	import Image from '$lib/components/common/Image.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import SubagentResultRow from './SubagentResultRow.svelte';
+	import ProcessResultRow from './ProcessResultRow.svelte';
 	import ChatMessageRow from './ChatMessageRow.svelte';
 	import TimerRow from './TimerRow.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -382,6 +383,8 @@
 				<TimerRow content={message.content} />
 			{:else if isInternalMessage(message) && message.meta.type === 'message'}
 				<ChatMessageRow content={message.content} />
+			{:else if isInternalMessage(message) && message.meta.type === 'process'}
+				<ProcessResultRow content={message.content} />
 			{:else if isInternalMessage(message)}
 				<SubagentResultRow content={message.content} />
 			{:else if message.content !== ''}
