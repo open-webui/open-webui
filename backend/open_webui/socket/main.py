@@ -860,6 +860,11 @@ async def join_note(sid, data):
         SESSION_POOL[sid] = {**session, 'note_ids': list(set(session.get('note_ids', [])) | {note.id})}
         if WEBSOCKET_MANAGER == 'redis':
             await REDIS.sadd(f'{REDIS_KEY_PREFIX}:note:{note.id}:session_ids', sid)
+        current = await Notes.get_note_by_id(note.id)
+        if user.role != 'admin' and (not current or not await has_note_access(user.id, current, 'read')):
+            for room in note_rooms(current or note):
+                await leave_room_for_users(room, [user.id])
+            return
         await publish_note_presence(note.id)
 
 
@@ -992,6 +997,10 @@ async def chat_events(sid, data):
                     await REDIS.srem(key, sid)
                 else:
                     await REDIS.sadd(key, sid)
+        # A revoke during the join misses the session pool scan.
+        if event_type == 'join' and not await Chats.has_chat_access(chat_id, reader):
+            await chat_events(sid, {'chat_id': chat_id, 'data': {'type': 'leave'}})
+            return False
         await publish_chat_presence(chat_id)
         return True
 
