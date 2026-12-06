@@ -95,6 +95,7 @@ async def task_responses(tasks: list[TaskModel], db: AsyncSession, user=None) ->
                 folder=(
                     {
                         'id': folder.id,
+                        'user_id': folder.user_id,
                         'name': folder.name,
                         'icon': (folder.meta or {}).get('icon'),
                         'statuses': (folder.meta or {}).get('statuses') or [],

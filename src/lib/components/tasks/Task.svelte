@@ -232,7 +232,7 @@
 								>
 									<FileNavIcon name="copy" size={14} />{$i18n.t('Copy link')}
 								</button>
-								{#if $user?.role === 'admin' || task.user_id === $user?.id}
+								{#if $user?.role === 'admin' || task.user_id === $user?.id || task.folder?.user_id === $user?.id}
 									<button type="button" on:click={() => (showDelete = true)}>
 										<FileNavIcon name="trash" size={14} />{$i18n.t('Delete')}
 									</button>
