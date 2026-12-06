@@ -35,6 +35,7 @@ httpx[socks,http2,zstd,cli,brotli]==0.28.1
 httpx2==2.16.0
 starsessions[redis]==2.2.1
 python-mimeparse==2.0.0
+icalendar==7.3.0
 
 sqlalchemy[asyncio]==2.0.50
 aiosqlite==0.22.1

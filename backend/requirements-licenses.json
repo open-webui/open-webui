@@ -582,6 +582,12 @@
   "url": "https://pypi.org/project/hyperframe/"
  },
  {
+  "name": "icalendar",
+  "version": "7.3.0",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/icalendar/"
+ },
+ {
   "name": "idna",
   "version": "3.20",
   "license": "BSD-3-Clause",
