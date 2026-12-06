@@ -178,8 +178,8 @@
 	$: collapsedRows = { ...startFolded, ...(folded[rowsKey] ?? {}) };
 	$: columnsKey = `${scope}:columns:${columnBy}`;
 	$: collapsedColumns = folded[columnsKey] ?? {};
-	const toggleFolded = (key: string, id: string, current: Record<string, boolean>) => {
-		folded = { ...folded, [key]: { ...(folded[key] ?? {}), [id]: !current[id] } };
+	const toggleFolded = (key: string, id: string, isFolded: boolean) => {
+		folded = { ...folded, [key]: { ...(folded[key] ?? {}), [id]: !isFolded } };
 		try {
 			localStorage.setItem(COLLAPSED, JSON.stringify(folded));
 		} catch {
@@ -1013,9 +1013,9 @@
 				{loading}
 				{hasMore}
 				collapsed={collapsedRows}
-				onCollapse={(id) => toggleFolded(rowsKey, id, collapsedRows)}
+				onCollapse={(id) => toggleFolded(rowsKey, id, !!collapsedRows[id])}
 				{collapsedColumns}
-				onCollapseColumn={(id) => toggleFolded(columnsKey, id, collapsedColumns)}
+				onCollapseColumn={(id, isFolded) => toggleFolded(columnsKey, id, isFolded)}
 				onOpen={open}
 				onDrop={drop}
 				onUpdate={(task, changes) => void update(task, changes)}
@@ -1033,7 +1033,7 @@
 				{collapsed}
 				{loading}
 				{hasMore}
-				onCollapse={(id) => toggleFolded(listKey, id, collapsed)}
+				onCollapse={(id) => toggleFolded(listKey, id, !!collapsed[id])}
 				onUpdate={(task, changes) => void update(task, changes)}
 				onOpen={open}
 				onMore={() => load(true)}
