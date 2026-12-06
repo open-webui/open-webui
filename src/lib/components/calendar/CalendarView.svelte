@@ -220,8 +220,16 @@
 	// How far below the event's top it was grabbed, so it lands where it is drawn.
 	let grabOffsetPx = 0;
 
+	// Events in a subscribed calendar come from its link alone.
+	$: subscribedCalendarIds = new Set(calendars.filter((c) => c.data?.source).map((c) => c.id));
+
 	function canMove(e: CalendarEventModel): boolean {
-		return !e.rrule && !e.instance_id && !e.meta?.automation_id;
+		return (
+			!e.rrule &&
+			!e.instance_id &&
+			!e.meta?.automation_id &&
+			!subscribedCalendarIds.has(e.calendar_id)
+		);
 	}
 
 	function startDrag(e: DragEvent, event: CalendarEventModel) {

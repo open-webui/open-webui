@@ -5640,6 +5640,8 @@ async def create_calendar_event(
                 user_group_ids=set(user_group_ids),
             ):
                 return JSONCodec.dumps({'error': 'Access denied to this calendar'})
+        if (cal.data or {}).get('source'):
+            return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
         # Coerce boolean from LLM
         if isinstance(all_day, str):
@@ -5760,6 +5762,8 @@ async def update_calendar_event(
                 user_group_ids=set(user_group_ids),
             ):
                 return JSONCodec.dumps({'error': 'Access denied'})
+        if (cal.data or {}).get('source'):
+            return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
         # Coerce boolean strings from LLM
         if isinstance(all_day, str):
@@ -5864,6 +5868,8 @@ async def delete_calendar_event(
                 user_group_ids=set(user_group_ids),
             ):
                 return JSONCodec.dumps({'error': 'Access denied'})
+        if (cal.data or {}).get('source'):
+            return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
         title = event.title
         result = await CalendarEvents.delete_event_by_id(event_id)

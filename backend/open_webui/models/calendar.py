@@ -357,6 +357,43 @@ class CalendarTable:
             await db.commit()
             return await self._to_calendar_model(cal, db=db)
 
+    async def update_calendar_data(
+        self, id: str, key: str, value: Optional[dict], db: Optional[AsyncSession] = None
+    ) -> Optional[CalendarModel]:
+        """Set or (with None) remove one server-managed key of a calendar's data, such as source or publish."""
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Calendar).filter(Calendar.id == id))
+            cal = result.scalars().first()
+            if not cal:
+                return None
+            data = {**(cal.data or {}), key: value}
+            if value is None:
+                data.pop(key)
+            cal.data = data
+            cal.updated_at = int(time.time_ns())
+            await db.commit()
+            return await self._to_calendar_model(cal, db=db)
+
+    async def claim_due_subscriptions(
+        self, now_ns: int, step_ns: int, limit: int = 10, db: Optional[AsyncSession] = None
+    ) -> list[str]:
+        """Claim subscribed calendars due a refresh.
+
+        Moves source.next_sync_at forward by *step_ns* at once, so another
+        instance cannot claim the same calendar. On PostgreSQL, uses
+        FOR UPDATE SKIP LOCKED.
+        """
+        async with get_async_db_context(db) as db:
+            stmt = select(Calendar).where(Calendar.data[('source', 'url')].as_string().isnot(None))
+            if db.bind.dialect.name == 'postgresql':
+                stmt = stmt.with_for_update(skip_locked=True)
+            result = await db.execute(stmt)
+            due = [c for c in result.scalars().all() if (c.data['source'].get('next_sync_at') or 0) <= now_ns][:limit]
+            for cal in due:
+                cal.data = {**cal.data, 'source': {**cal.data['source'], 'next_sync_at': now_ns + step_ns}}
+            await db.commit()
+            return [c.id for c in due]
+
     async def set_default_calendar(
         self, user_id: str, calendar_id: str, db: Optional[AsyncSession] = None
     ) -> Optional[CalendarModel]:
@@ -468,6 +505,71 @@ class CalendarEventTable:
                 await CalendarEventAttendees.set_attendees(event.id, form_data.attendees, db=db)
 
             return await self._to_event_model(event, db=db)
+
+    async def get_events_by_calendar(
+        self, calendar_id: str, db: Optional[AsyncSession] = None
+    ) -> list[CalendarEventModel]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(CalendarEvent)
+                .filter(CalendarEvent.calendar_id == calendar_id, CalendarEvent.is_cancelled == False)
+                .order_by(CalendarEvent.start_at.asc())
+            )
+            return [CalendarEventModel.model_validate(e) for e in result.scalars().all()]
+
+    async def sync_calendar_events(
+        self,
+        calendar_id: str,
+        user_id: str,
+        events: list[dict],
+        delete_missing: bool = False,
+        db: Optional[AsyncSession] = None,
+    ) -> None:
+        """Insert or update events by id in one transaction.
+
+        With *delete_missing*, the calendar's other events are deleted, so it
+        matches *events* exactly. An existing event keeps the rest of its
+        meta, such as alerted_at.
+        """
+        fields = ('title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'rrule', 'data')
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(CalendarEvent).filter(CalendarEvent.calendar_id == calendar_id))
+            existing = {e.id: e for e in result.scalars().all()}
+            now = int(time.time_ns())
+            for item in events:
+                row = existing.pop(item['id'], None)
+                if row is None:
+                    db.add(
+                        CalendarEvent(
+                            id=item['id'],
+                            calendar_id=calendar_id,
+                            user_id=user_id,
+                            meta=item['meta'],
+                            is_cancelled=False,
+                            created_at=now,
+                            updated_at=now,
+                            **{field: item[field] for field in fields},
+                        )
+                    )
+                    continue
+                meta = {**(row.meta or {}), **item['meta']}
+                if meta != (row.meta or {}) or any(getattr(row, field) != item[field] for field in fields):
+                    for field in fields:
+                        setattr(row, field, item[field])
+                    row.meta = meta
+                    row.updated_at = now
+
+            recipients = []
+            if delete_missing and existing:
+                from open_webui.models.notifications import delete_notifications
+
+                ids = list(existing)
+                await db.execute(delete(CalendarEventAttendee).filter(CalendarEventAttendee.event_id.in_(ids)))
+                recipients = await delete_notifications(object_type='calendar_event', object_ids=ids, db=db)
+                await db.execute(delete(CalendarEvent).filter(CalendarEvent.id.in_(ids)))
+            await db.commit()
+            if recipients:
+                await emit_changes(recipients)
 
     async def get_event_by_id(self, id: str, db: Optional[AsyncSession] = None) -> Optional[CalendarEventModel]:
         async with get_async_db_context(db) as db:

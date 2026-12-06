@@ -85,6 +85,8 @@
 		CHANNEL_MODEL_RESPONSE_MODE: $i18n.t('settings.admin.general.modelResponseMode.label'),
 		ENABLE_APPS: $i18n.t('settings.admin.general.apps.label'),
 		ENABLE_CALENDAR: $i18n.t('settings.admin.general.calendar.label'),
+		ENABLE_CALENDAR_SUBSCRIPTIONS: $i18n.t('settings.admin.general.calendarSubscriptions.label'),
+		ENABLE_CALENDAR_PUBLISHING: $i18n.t('settings.admin.general.calendarPublishing.label'),
 		ENABLE_AUTOMATIONS: $i18n.t('settings.admin.general.automations.label'),
 		ENABLE_AUTOMATION_WEBHOOKS: $i18n.t('settings.admin.general.automationWebhooks.label'),
 		AUTOMATION_CODE_TIMEOUT: $i18n.t('settings.admin.general.automationCodeTimeout.label'),
@@ -340,6 +342,28 @@
 				>
 					<Switch bind:state={adminConfig.ENABLE_CALENDAR} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
+				{#if adminConfig.ENABLE_CALENDAR}
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.calendarSubscriptions.label')}
+						description={$i18n.t('settings.admin.general.calendarSubscriptions.description')}
+						let:labelId
+					>
+						<Switch
+							bind:state={adminConfig.ENABLE_CALENDAR_SUBSCRIPTIONS}
+							ariaLabelledbyId={labelId}
+						/>
+					</AdminSettingRow>
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.calendarPublishing.label')}
+						description={$i18n.t('settings.admin.general.calendarPublishing.description')}
+						let:labelId
+					>
+						<Switch
+							bind:state={adminConfig.ENABLE_CALENDAR_PUBLISHING}
+							ariaLabelledbyId={labelId}
+						/>
+					</AdminSettingRow>
+				{/if}
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.automations.label')}
 					description={$i18n.t('settings.admin.general.automations.description')}

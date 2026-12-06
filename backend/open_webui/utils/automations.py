@@ -114,6 +114,7 @@ async def scheduler_worker_loop(app) -> None:
     Handles:
       1. Automation execution  (ENABLE_AUTOMATIONS)
       2. Calendar event alerts (ENABLE_CALENDAR)
+      3. Subscribed calendar refresh (ENABLE_CALENDAR_SUBSCRIPTIONS)
 
     Runs on every instance. Poll interval is configurable via
     SCHEDULER_POLL_INTERVAL env var (default: 10 seconds).
@@ -161,6 +162,15 @@ async def scheduler_worker_loop(app) -> None:
                     await _check_calendar_alerts(app)
                 except Exception:
                     log.exception('Scheduler: calendar alert error')
+
+                # Subscribed calendars
+                if await Config.get('calendar.subscriptions.enable'):
+                    try:
+                        from open_webui.utils.calendar import refresh_due_subscribed_calendars
+
+                        await refresh_due_subscribed_calendars()
+                    except Exception:
+                        log.exception('Scheduler: calendar subscription error')
 
         except Exception:
             log.exception('Scheduler worker error')

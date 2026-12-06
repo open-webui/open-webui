@@ -6,19 +6,42 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import Switch from '$lib/components/common/Switch.svelte';
 
-	import { createCalendar, updateCalendar, type CalendarModel } from '$lib/apis/calendar';
+	import { config, user } from '$lib/stores';
+	import { copyToClipboard } from '$lib/utils';
+	import {
+		createCalendar,
+		updateCalendar,
+		subscribeCalendar,
+		refreshCalendar,
+		importCalendarFile,
+		publishCalendar,
+		unpublishCalendar,
+		getPublishedCalendarUrl,
+		type CalendarModel
+	} from '$lib/apis/calendar';
 
 	const i18n = getContext('i18n');
 	const dispatch = createEventDispatcher();
 
 	export let show = false;
 	export let calendar: CalendarModel | null = null;
+	// A new calendar from an iCal link instead of an empty one.
+	export let subscribe = false;
 
 	let name = '';
 	let color = '#3b82f6';
+	let url = '';
 	let loading = false;
 	let showDeleteConfirm = false;
+	let importInput: HTMLInputElement;
+
+	$: isOwner = !!calendar && calendar.user_id === $user?.id;
+	$: source = calendar?.data?.source ?? null;
+	$: publishToken = calendar?.data?.publish?.token ?? null;
+	$: publishedUrl =
+		calendar && publishToken ? getPublishedCalendarUrl(calendar.id, publishToken) : '';
 
 	const PRESET_COLORS = [
 		'#3b82f6', // blue
@@ -34,23 +57,60 @@
 	function reset() {
 		name = calendar?.name ?? '';
 		color = calendar?.color || '#3b82f6';
+		url = '';
 		loading = false;
+	}
+
+	// Actions on the calendar itself apply at once, like delete, and the list reloads.
+	async function run(action: (id: string) => Promise<CalendarModel | null>) {
+		if (!calendar) return;
+		loading = true;
+		try {
+			const result = await action(calendar.id);
+			if (result) {
+				calendar = result;
+				dispatch('created', result);
+			}
+		} catch (err) {
+			toast.error(`${err}`);
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function handleImport(e: Event) {
+		const file = (e.target as HTMLInputElement).files?.[0];
+		importInput.value = '';
+		if (!file || !calendar) return;
+		loading = true;
+		try {
+			const result = await importCalendarFile(localStorage.token, calendar.id, file);
+			toast.success($i18n.t('Imported {{count}} events', { count: result.count }));
+			dispatch('created', calendar);
+		} catch (err) {
+			toast.error(`${err}`);
+		} finally {
+			loading = false;
+		}
 	}
 
 	$: if (show) reset();
 
 	const submitHandler = async () => {
-		if (!name.trim()) {
-			toast.error($i18n.t('Name is required'));
+		const subscribing = subscribe && !calendar;
+		if (subscribing ? !url.trim() : !name.trim()) {
+			toast.error(subscribing ? $i18n.t('Link is required') : $i18n.t('Name is required'));
 			return;
 		}
 
 		loading = true;
 		try {
 			const form = { name: name.trim(), color };
-			const result = calendar
-				? await updateCalendar(localStorage.token, calendar.id, form)
-				: await createCalendar(localStorage.token, form);
+			const result = subscribing
+				? await subscribeCalendar(localStorage.token, { ...form, url: url.trim() })
+				: calendar
+					? await updateCalendar(localStorage.token, calendar.id, form)
+					: await createCalendar(localStorage.token, form);
 			if (result) {
 				toast.success(calendar ? $i18n.t('Saved') : $i18n.t('Calendar created'));
 				dispatch('created', result);
@@ -64,11 +124,25 @@
 	};
 </script>
 
-<Modal ariaLabel={calendar ? $i18n.t('Edit') : $i18n.t('New Calendar')} size="sm" bind:show>
+<Modal
+	ariaLabel={calendar
+		? $i18n.t('Edit')
+		: subscribe
+			? $i18n.t('Subscribe to calendar')
+			: $i18n.t('New Calendar')}
+	size="sm"
+	bind:show
+>
 	<div>
 		<!-- Header -->
 		<div class="flex justify-between items-center dark:text-base-100 px-4 pt-3 pb-1">
-			<h3 class="text-sm font-medium">{calendar ? $i18n.t('Edit') : $i18n.t('New Calendar')}</h3>
+			<h3 class="text-sm font-medium">
+				{calendar
+					? $i18n.t('Edit')
+					: subscribe
+						? $i18n.t('Subscribe to calendar')
+						: $i18n.t('New Calendar')}
+			</h3>
 			<button
 				class="self-center shrink-0 ml-2"
 				aria-label={$i18n.t('Close')}
@@ -80,6 +154,25 @@
 
 		<!-- Form -->
 		<div class="px-4 pb-2 flex flex-col gap-3">
+			{#if subscribe && !calendar}
+				<div>
+					<label for="calendar-url" class="block mb-1 text-xs text-base-500"
+						>{$i18n.t('iCal link')}</label
+					>
+					<input
+						id="calendar-url"
+						class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+						type="url"
+						bind:value={url}
+						placeholder="https://… .ics"
+						on:keydown={(e) => {
+							if (e.isComposing || e.keyCode === 229) return;
+							if (e.key === 'Enter') submitHandler();
+						}}
+					/>
+				</div>
+			{/if}
+
 			<!-- Name -->
 			<div>
 				<label for="calendar-name" class="block mb-1 text-xs text-base-500">{$i18n.t('Name')}</label
@@ -89,7 +182,9 @@
 					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 					type="text"
 					bind:value={name}
-					placeholder={$i18n.t('Calendar name')}
+					placeholder={subscribe && !calendar
+						? $i18n.t('Name from the calendar')
+						: $i18n.t('Calendar name')}
 					on:keydown={(e) => {
 						if (e.isComposing || e.keyCode === 229) return;
 						if (e.key === 'Enter') submitHandler();
@@ -130,6 +225,121 @@
 					</label>
 				</div>
 			</div>
+
+			{#if source}
+				<!-- Subscription -->
+				<div>
+					<div class="mb-1 text-xs text-base-500">{$i18n.t('Subscribed from')}</div>
+					{#if source.url}
+						<div class="text-sm truncate" title={source.url}>{source.url}</div>
+					{/if}
+					<div class="flex items-center gap-2 mt-2">
+						<div class="min-w-0 flex-1 text-xs {source.error ? 'text-red-500' : 'text-base-500'}">
+							{#if source.error}
+								{source.error}
+							{:else if source.synced_at}
+								{$i18n.t('Updated {{time}}', {
+									time: new Date(source.synced_at / 1e6).toLocaleString($i18n.language)
+								})}
+							{/if}
+						</div>
+						{#if isOwner && $config?.features?.enable_calendar_subscriptions}
+							<button
+								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
+								type="button"
+								disabled={loading}
+								on:click={() => run((id) => refreshCalendar(localStorage.token, id))}
+							>
+								{$i18n.t('Refresh now')}
+							</button>
+						{/if}
+					</div>
+				</div>
+			{:else if calendar && !calendar.is_system}
+				<!-- Import -->
+				<div class="flex items-center gap-2">
+					<div class="min-w-0 flex-1 text-xs text-base-500">
+						{$i18n.t('Copy the events of an .ics file into this calendar.')}
+					</div>
+					<input
+						bind:this={importInput}
+						type="file"
+						accept=".ics,text/calendar"
+						class="hidden"
+						on:change={handleImport}
+					/>
+					<button
+						class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
+						type="button"
+						disabled={loading}
+						on:click={() => importInput.click()}
+					>
+						{$i18n.t('Import .ics')}
+					</button>
+				</div>
+			{/if}
+
+			{#if calendar && isOwner && !calendar.is_system && !source && (publishToken || $config?.features?.enable_calendar_publishing)}
+				<!-- Publish -->
+				<div>
+					<div class="flex items-center gap-2">
+						<div class="min-w-0 flex-1">
+							<div id="calendar-publish-label" class="text-xs text-base-500">
+								{$i18n.t('Publish calendar')}
+							</div>
+							<div class="text-xs text-base-400 dark:text-base-500">
+								{$i18n.t('Anyone with the link can see this calendar’s events.')}
+							</div>
+						</div>
+						<Switch
+							state={!!publishToken}
+							disabled={loading}
+							ariaLabelledbyId="calendar-publish-label"
+							on:change={(e) =>
+								run((id) =>
+									e.detail
+										? publishCalendar(localStorage.token, id)
+										: unpublishCalendar(localStorage.token, id)
+								)}
+						/>
+					</div>
+					{#if publishToken}
+						<input
+							class="mt-1.5 w-full text-xs text-base-600 dark:text-base-400 bg-transparent outline-hidden truncate"
+							type="text"
+							readonly
+							value={publishedUrl}
+							aria-label={$i18n.t('iCal link')}
+							on:focus={(e) => e.currentTarget.select()}
+						/>
+						<div class="flex items-center gap-3 mt-1">
+							<button
+								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
+								type="button"
+								on:click={async () => {
+									if (await copyToClipboard(publishedUrl)) toast.success($i18n.t('Copied'));
+								}}
+							>
+								{$i18n.t('Copy')}
+							</button>
+							<a
+								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
+								href={publishedUrl.replace(/^https?:/, 'webcal:')}
+							>
+								{$i18n.t('Open in Calendar')}
+							</a>
+							<button
+								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
+								type="button"
+								disabled={loading}
+								on:click={() => run((id) => publishCalendar(localStorage.token, id))}
+							>
+								{$i18n.t('Reset link')}
+							</button>
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</div>
 
 		<!-- Bottom toolbar -->
@@ -157,7 +367,7 @@
 				type="button"
 				disabled={loading}
 			>
-				{calendar ? $i18n.t('Save') : $i18n.t('Create')}
+				{calendar ? $i18n.t('Save') : subscribe ? $i18n.t('Subscribe') : $i18n.t('Create')}
 				{#if loading}
 					<span class="shrink-0"><Spinner className="size-3" /></span>
 				{/if}

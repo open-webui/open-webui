@@ -2121,6 +2121,8 @@ ENABLE_APPS = os.getenv('ENABLE_APPS', 'False').lower() == 'true'
 CHANNEL_MODEL_RESPONSE_MODE = os.getenv('CHANNEL_MODEL_RESPONSE_MODE', 'thread')
 
 ENABLE_CALENDAR = os.getenv('ENABLE_CALENDAR', 'True').lower() == 'true'
+ENABLE_CALENDAR_SUBSCRIPTIONS = os.getenv('ENABLE_CALENDAR_SUBSCRIPTIONS', 'True').lower() == 'true'
+ENABLE_CALENDAR_PUBLISHING = os.getenv('ENABLE_CALENDAR_PUBLISHING', 'True').lower() == 'true'
 
 ENABLE_AUTOMATIONS = os.getenv('ENABLE_AUTOMATIONS', 'True').lower() == 'true'
 ENABLE_AUTOMATION_WEBHOOKS = os.getenv('ENABLE_AUTOMATION_WEBHOOKS', 'True').lower() == 'true'
@@ -3317,6 +3319,8 @@ DEFAULT_CONFIG = {
     'apps.enable': ENABLE_APPS,
     'channels.model_response_mode': CHANNEL_MODEL_RESPONSE_MODE,
     'calendar.enable': ENABLE_CALENDAR,
+    'calendar.subscriptions.enable': ENABLE_CALENDAR_SUBSCRIPTIONS,
+    'calendar.publishing.enable': ENABLE_CALENDAR_PUBLISHING,
     'automations.enable': ENABLE_AUTOMATIONS,
     'automations.webhooks.enable': ENABLE_AUTOMATION_WEBHOOKS,
     'subagents.enable': ENABLE_SUBAGENTS,
