@@ -17,6 +17,7 @@ from open_webui.utils.misc import (
     get_content_from_message,
     get_last_user_message,
     get_message_list,
+    get_system_message,
     is_empty_reply,
 )
 from open_webui.utils.payload import apply_params_to_form_data
@@ -300,6 +301,19 @@ def _build_context_usage(tokens: int, threshold: int) -> dict:
         'threshold': threshold,
         'percent': round((tokens / threshold) * 100) if threshold > 0 else 0,
         'source': 'estimated',
+    }
+
+
+def estimate_context_breakdown(form_data: dict, summary: str | None) -> dict:
+    """Estimated tokens of the request parts that are not conversation."""
+    system_message = get_system_message(form_data.get('messages', []))
+    system_tokens = _estimate_tokens(get_content_from_message(system_message) or '') if system_message else 0
+    # The summary rides in the system message as its last block.
+    summary_tokens = _estimate_tokens(f'[CONVERSATION SUMMARY]\n{summary}') if summary else 0
+    return {
+        'system': max(0, system_tokens - summary_tokens),
+        'summary': summary_tokens,
+        'tools': _estimate_tokens(form_data.get('tools')),
     }
 
 

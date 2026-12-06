@@ -1,5 +1,7 @@
 import { getUsageTokenCount } from '$lib/utils';
 
+export type ContextBreakdown = { system: number; tools: number; summary: number };
+
 type ContextMessage = {
 	content?: unknown;
 	output?: unknown[];
@@ -10,6 +12,7 @@ type ContextMessage = {
 	contextSummary?: string | null;
 	context_summary?: string | null;
 	error?: unknown;
+	contextBreakdown?: ContextBreakdown;
 };
 
 type CheckpointItem = { type?: string; status?: string; call_id?: string; summary?: string };
@@ -147,4 +150,13 @@ export const estimateRequestTokens = (messages: ContextMessage[], system: string
 		}
 	}
 	return estimateTokens(system) + estimateTokens(summary) + estimateMessagesTokens(sentMessages);
+};
+
+export const getContextBreakdown = (messages: ContextMessage[], total: number) => {
+	const parts = messages.findLast((message) => message.contextBreakdown)?.contextBreakdown;
+	if (!parts) return null;
+	return {
+		...parts,
+		conversation: Math.max(0, total - parts.system - parts.tools - parts.summary)
+	};
 };

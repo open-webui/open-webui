@@ -2778,6 +2778,8 @@
 							{#if (tab.id === mainChatTabId && chatStreaming) || (tab.kind === 'chat' && chatStreamingStates[tab.id])}
 								<Spinner className="size-3.5" />
 								<span class="sr-only">{$i18n.t('Generating...')}</span>
+							{:else if tab.id === mainChatTabId && !chatId && !mainTabFolder && !mainTabTeam}
+								<HomeIcon className="size-3.5 shrink-0" />
 							{:else if tab.id === mainChatTabId && mainTabTeam}
 								<TeamIcon team={{ meta: { icon: mainTabTeam.icon } }} className="size-3.5" />
 							{:else if tab.id === mainChatTabId && mainTabFolder}

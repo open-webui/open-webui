@@ -12,12 +12,21 @@
 	fill="none"
 	width="24"
 	height="24"
-	viewBox="0 0 22 22"
+	viewBox="0 0 24 24"
 >
 	<path
-		stroke="currentColor"
 		stroke-linecap="round"
 		stroke-linejoin="round"
-		d="m4 12 8-8 8 8M6 10.5V19a1 1 0 0 0 1 1h3v-3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3h3a1 1 0 0 0 1-1v-8.5"
+		d="M10 18V15C10 13.8954 10.8954 13 12 13C13.1046 13 14 13.8954 14 15V18"
+	/>
+	<path
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		d="M2 8L11.7317 3.13416C11.9006 3.04971 12.0994 3.0497 12.2683 3.13416L22 8"
+	/>
+	<path
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		d="M20 11V19C20 20.1046 19.1046 21 18 21H6C4.89543 21 4 20.1046 4 19V11"
 	/>
 </svg>

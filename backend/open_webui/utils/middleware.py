@@ -90,7 +90,12 @@ from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.chat import generate_chat_completion
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.code_interpreter import execute_code_jupyter
-from open_webui.utils.context_compaction import apply_summary_checkpoint, compact_messages, split_messages
+from open_webui.utils.context_compaction import (
+    apply_summary_checkpoint,
+    compact_messages,
+    estimate_context_breakdown,
+    split_messages,
+)
 from open_webui.utils.files import (
     convert_markdown_base64_images,
     get_file_url_from_base64,
@@ -3282,6 +3287,15 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             convert_output_to_messages(initial_output, raw=True, reasoning_format=get_reasoning_format(model))
         )
     metadata['initial_output'] = initial_output
+
+    message_id = metadata.get('message_id')
+    if message_id and (is_saved_chat_id(chat_id) or is_temporary_chat_id(chat_id)):
+        context_breakdown = estimate_context_breakdown(form_data, context_summary)
+        await event_emitter({'type': 'chat:completion', 'data': {'context_breakdown': context_breakdown}})
+        if is_saved_chat_id(chat_id):
+            await Chats.upsert_message_to_chat_by_id_and_message_id(
+                chat_id, message_id, {'contextBreakdown': context_breakdown}, touch=False
+            )
 
     return form_data, metadata, events, False
 

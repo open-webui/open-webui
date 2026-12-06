@@ -57,6 +57,18 @@
 	let showProviderCatalogModal = false;
 	// A provider picked in Search providers, opened in Add Connection with its URL and API type filled in.
 	let catalogConnection: any = null;
+
+	// The provider's logo, embedded once so model avatars never load it from the catalog. The logos are black,
+	// so they sit on a white rounded square to show in both themes. Undefined if the logo can't be fetched.
+	const logoImage = async (url: string) => {
+		const svg = await fetch(url)
+			.then((res) => (res.ok ? res.text() : null))
+			.catch(() => null);
+		if (!svg) return undefined;
+		const toBase64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+		const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#fff"/><image x="6" y="6" width="20" height="20" href="data:image/svg+xml;base64,${toBase64(svg)}"/></svg>`;
+		return `data:image/svg+xml;base64,${toBase64(tile)}`;
+	};
 	// The two global switches sit under a collapsed Advanced row; each connection has its own switch.
 	let showAdvanced = false;
 
@@ -241,11 +253,14 @@
 
 <ProviderCatalogModal
 	bind:show={showProviderCatalogModal}
-	onSelect={(provider: any) => {
+	onSelect={async (provider: any) => {
 		catalogConnection = {
 			url: provider.base_url,
 			key: '',
-			config: provider.protocol === 'responses' ? { api_type: 'responses' } : {}
+			config: {
+				...(provider.protocol === 'responses' ? { api_type: 'responses' } : {}),
+				...(provider.logo_url ? { profile_image_url: await logoImage(provider.logo_url) } : {})
+			}
 		};
 		showAddOpenAIConnectionModal = true;
 	}}

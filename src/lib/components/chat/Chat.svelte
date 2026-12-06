@@ -3,7 +3,11 @@
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
 	import { setChatContext } from './context';
-	import { estimateRequestTokens, captureUsageCheckpoint } from '$lib/utils/contextUsage';
+	import {
+		estimateRequestTokens,
+		captureUsageCheckpoint,
+		getContextBreakdown
+	} from '$lib/utils/contextUsage';
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
 
@@ -439,10 +443,19 @@
 		return Number.isFinite(threshold) && threshold > 0 ? threshold : null;
 	};
 
+	// Same source as ProviderDetails.svelte.
+	const getContextWindow = (modelId: string | undefined, models: Model[]) => {
+		// Provider fields are not on the Model type.
+		const model: any = models.find((item) => item.id === modelId);
+		const value = (model?.openai ?? model)?.context_length;
+		return Number.isSafeInteger(value) && value > 0 ? value : null;
+	};
+
 	const getContextUsage = (
 		chatHistory: typeof history,
 		system: string,
-		threshold: number | null
+		threshold: number | null,
+		contextWindow: number | null
 	) => {
 		if (!chatHistory?.currentId) {
 			return null;
@@ -456,6 +469,8 @@
 			estimated_tokens: estimatedTokens,
 			threshold,
 			percent: threshold > 0 ? Math.max(0, Math.round((estimatedTokens / threshold) * 100)) : null,
+			breakdown: getContextBreakdown(messages, estimatedTokens),
+			context_window: contextWindow,
 			source: 'estimated'
 		};
 	};
@@ -469,8 +484,12 @@
 			serverContextUsage?.threshold ??
 			null)
 		: null;
+	$: contextWindow = getContextWindow(
+		atSelectedModel?.id ?? selectedModels.find((id) => id),
+		$models ?? []
+	);
 	$: contextUsage =
-		getContextUsage(history, $settings?.system ?? '', contextThreshold) ??
+		getContextUsage(history, $settings?.system ?? '', contextThreshold, contextWindow) ??
 		(contextCompactionEnabled ? serverContextUsage : null);
 	$: embeddedHeaderTitle = embeddedTitle || $chatTitle || $i18n.t('Chat');
 
@@ -4187,7 +4206,8 @@
 			selected_model_id,
 			strategy,
 			error,
-			usage
+			usage,
+			context_breakdown
 		} = data;
 
 		if (error) {
@@ -4253,6 +4273,10 @@
 		if (usage) {
 			message.usage = usage;
 			captureUsageCheckpoint(message);
+		}
+
+		if (context_breakdown) {
+			message.contextBreakdown = context_breakdown;
 		}
 
 		history.messages[message.id] = message;
@@ -6912,7 +6936,7 @@
 					bind:mainChatActive
 					bind:mainChatStyle
 					bind:mainChatGroupId
-					title={$chatTitle || $i18n.t('New Chat')}
+					title={$chatTitle || ($chatId ? $i18n.t('New Chat') : $i18n.t('Home'))}
 					mainTabTeam={mainTeamId
 						? {
 								id: mainTeamId,
