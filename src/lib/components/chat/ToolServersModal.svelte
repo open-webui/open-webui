@@ -3,6 +3,7 @@
 	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
 	import { getContext } from 'svelte';
 	import { tools } from '$lib/stores';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	import Modal from '../common/Modal.svelte';
 	import Collapsible from '../common/Collapsible.svelte';
@@ -105,6 +106,15 @@
 						>
 							<button type="button" class="min-w-0 flex-1 text-left" aria-expanded={open}>
 								<div class="flex items-center gap-2 min-w-0">
+									{#if tool.meta?.profile_image_url}
+										<img
+											src={tool.meta.profile_image_url.startsWith('/')
+												? `${WEBUI_BASE_URL}${tool.meta.profile_image_url}`
+												: tool.meta.profile_image_url}
+											alt=""
+											class="size-4 shrink-0 rounded object-cover"
+										/>
+									{/if}
 									<div class="text-sm font-normal dark:text-base-100 text-base-800 truncate">
 										{resolveLocalizedResource(tool, $i18n.language)}
 									</div>

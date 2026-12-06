@@ -5495,5 +5495,7 @@
 	"Zoom in": "",
 	"Zoom out": "",
 	"settings.admin.connections.searchProviders.label": "Search providers",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "Search connectors",
+	"No connectors found": ""
 }

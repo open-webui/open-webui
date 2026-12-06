@@ -3,6 +3,7 @@
 	import { createEventDispatcher, onDestroy, onMount, getContext, tick } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
 	import { getBackendConfig, getModels as _getModels } from '$lib/apis';
+	import { catalogLogoImage } from '$lib/utils';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 
@@ -25,6 +26,10 @@
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 
 	import AddToolServerModal from '$lib/components/AddToolServerModal.svelte';
+	import CatalogModal from '$lib/components/common/CatalogModal.svelte';
+	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
+	import Server from '$lib/components/icons/Server.svelte';
+	import CodeBracket from '$lib/components/icons/CodeBracket.svelte';
 	import AddMachineModal from '$lib/components/AddMachineModal.svelte';
 	import UserMachinesModal from '$lib/components/chat/UserMachinesModal.svelte';
 	import ExternalKnowledge from './ExternalKnowledge.svelte';
@@ -36,7 +41,9 @@
 		getToolServerConnections,
 		setToolServerConnections,
 		getMachineConnections,
-		setMachineConnections
+		setMachineConnections,
+		getConnectorsCatalog,
+		getConnectorAuth
 	} from '$lib/apis/configs';
 
 	export let saveSettings: Function;
@@ -54,6 +61,36 @@
 	let servers: ToolServerConnection[] | null = null;
 	let showConnectionModal = false;
 	let addOpenAPIConnection = false;
+	let showConnectorCatalogModal = false;
+	// A connector picked in Search connectors, opened in Add Connection with its URL, name and auth type filled in.
+	let catalogConnector: any = null;
+
+	// GitHub-style servers declare the Authorization header they want; for the rest, ask the server itself.
+	const selectConnector = async (connector: any) => {
+		const wantsKey = (connector.headers ?? []).some(
+			(header: string) => header.toLowerCase() === 'authorization'
+		);
+		const detected = wantsKey
+			? null
+			: await getConnectorAuth(localStorage.token, connector.url).catch(() => null);
+		catalogConnector = {
+			type: connector.type,
+			url: connector.url,
+			auth_type: detected?.auth_type ?? 'bearer',
+			key: '',
+			info: {
+				id: connector.id,
+				name: connector.name,
+				description: connector.description,
+				...(connector.logo_url
+					? { profile_image_url: await catalogLogoImage(connector.logo_url) }
+					: {})
+			},
+			config: { enable: true }
+		};
+		addOpenAPIConnection = false;
+		showConnectionModal = true;
+	};
 
 	// Machine admin connections
 	let machineConnections: MachineConnection[] | null = null;
@@ -204,8 +241,19 @@
 
 <AddToolServerModal
 	openapi={addOpenAPIConnection}
+	connection={catalogConnector}
 	bind:show={showConnectionModal}
 	onSubmit={addConnectionHandler}
+/>
+
+<CatalogModal
+	bind:show={showConnectorCatalogModal}
+	title={$i18n.t('settings.admin.integrations.searchConnectors.label')}
+	emptyText={$i18n.t('No connectors found')}
+	load={async () => (await getConnectorsCatalog(localStorage.token)).connectors}
+	subtitle={(connector) => connector.description}
+	tooltip={(connector) => connector.url}
+	onSelect={selectConnector}
 />
 
 <AddMachineModal
@@ -285,24 +333,39 @@
 
 								<div slot="content">
 									<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+										{#if !$config?.features?.offline_mode}
+											<button
+												class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+												type="button"
+												on:click={() => (showConnectorCatalogModal = true)}
+											>
+												<GlobeAlt className="size-3.5 shrink-0" />
+												{$i18n.t('settings.admin.integrations.searchConnectors.label')}
+											</button>
+											<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
+										{/if}
 										<button
 											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 											type="button"
 											on:click={() => {
+												catalogConnector = null;
 												addOpenAPIConnection = false;
 												showConnectionModal = true;
 											}}
 										>
+											<Server className="size-3.5 shrink-0" />
 											{$i18n.t('settings.admin.integrations.mcp.label')}
 										</button>
 										<button
 											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 											type="button"
 											on:click={() => {
+												catalogConnector = null;
 												addOpenAPIConnection = true;
 												showConnectionModal = true;
 											}}
 										>
+											<CodeBracket className="size-3.5 shrink-0" />
 											{$i18n.t('settings.admin.integrations.openApi.label')}
 										</button>
 									</DropdownMenu>

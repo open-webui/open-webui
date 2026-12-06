@@ -5493,5 +5493,7 @@
 	"Zoom in": "பெரிதாக்கவும்",
 	"Zoom out": "சிறிதாக்கவும்",
 	"settings.admin.connections.searchProviders.label": "",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "",
+	"No connectors found": ""
 }

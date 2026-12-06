@@ -5493,5 +5493,7 @@
 	"Zoom in": "জুম বাড়ান",
 	"Zoom out": "জুম কমান",
 	"settings.admin.connections.searchProviders.label": "",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "",
+	"No connectors found": ""
 }

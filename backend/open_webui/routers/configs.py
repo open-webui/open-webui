@@ -27,12 +27,14 @@ from open_webui.utils.mcp.client import MCPClient
 from open_webui.utils.oauth import (
     OAUTH_MAX_FIELD_SIZE,
     OAuthClientInformationFull,
+    _get_oauth_server_metadata,
     apply_connection_oauth_options,
     decrypt_data,
     encrypt_data,
     get_discovery_urls,
     get_oauth_client_info_with_dynamic_client_registration,
     get_oauth_client_info_with_static_credentials,
+    get_protected_resource_metadata,
     recover_oauth_client_metadata,
     resolve_oauth_client_info,
 )
@@ -188,24 +190,66 @@ async def set_connections_config(
     return values
 
 
-@router.get('/connections/catalog')
-async def get_connections_catalog(user=Depends(get_admin_user)):
-    """The providers an admin can add as a connection. Fetched only when an admin opens Search providers."""
+async def get_catalog(path: str):
+    """A catalog.openwebui.com feed, fetched only when an admin opens one of the Search dialogs."""
     if OFFLINE_MODE:
-        raise HTTPException(status_code=404, detail='The provider catalog is unavailable in offline mode')
+        raise HTTPException(status_code=404, detail='The catalog is unavailable in offline mode')
     try:
         timeout = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
             async with session.get(
-                'https://catalog.openwebui.com/v1/providers',
+                f'https://catalog.openwebui.com/{path}',
                 headers={'User-Agent': f'open-webui/{VERSION}'},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
             ) as response:
                 response.raise_for_status()
                 return await response.json()
     except Exception as e:
-        log.warning(f'Provider catalog fetch failed: {e}')
-        raise HTTPException(status_code=502, detail=f'Could not load the provider catalog: {e}')
+        log.warning(f'Catalog fetch failed for {path}: {e}')
+        raise HTTPException(status_code=502, detail=f'Could not load the catalog: {e}')
+
+
+@router.get('/connections/catalog')
+async def get_connections_catalog(user=Depends(get_admin_user)):
+    """The providers an admin can add as a connection."""
+    return await get_catalog('v1/providers')
+
+
+@router.get('/connectors/catalog')
+async def get_connectors_catalog(user=Depends(get_admin_user)):
+    """The MCP servers an admin can add as a connector."""
+    return await get_catalog('v1/connectors')
+
+
+class ConnectorAuthForm(BaseModel):
+    url: str
+
+
+@router.post('/connectors/auth')
+async def get_connector_auth(form_data: ConnectorAuthForm, user=Depends(get_admin_user)):
+    """How an MCP server wants to be signed in to, read from the server itself.
+
+    OAuth when it points to an authorization server (MCP authorization spec): `oauth_2.1` if that server takes dynamic
+    client registration, else `oauth_2.1_static`. Otherwise `bearer` if an anonymous request is refused, else `none`.
+    """
+    try:
+        resource_metadata = await get_protected_resource_metadata(form_data.url)
+        if resource_metadata.authorization_servers:
+            oauth_metadata, _ = await _get_oauth_server_metadata(form_data.url, resource_metadata)
+            return {'auth_type': 'oauth_2.1' if oauth_metadata.registration_endpoint else 'oauth_2.1_static'}
+
+        timeout = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+            async with session.post(
+                form_data.url,
+                json={'jsonrpc': '2.0', 'method': 'initialize', 'params': {}, 'id': 1},
+                headers={'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'},
+                ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            ) as response:
+                return {'auth_type': 'bearer' if response.status in (401, 403) else 'none'}
+    except Exception as e:
+        log.warning(f'Connector auth detection failed for {form_data.url}: {e}')
+        raise HTTPException(status_code=502, detail=f'Could not reach the server: {e}')
 
 
 class OAuthClientRegistrationForm(BaseModel):

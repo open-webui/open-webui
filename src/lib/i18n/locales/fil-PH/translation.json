@@ -5496,5 +5496,7 @@
 	"Zoom in": "Palakihin",
 	"Zoom out": "Paliitin",
 	"settings.admin.connections.searchProviders.label": "",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "",
+	"No connectors found": ""
 }

@@ -10,6 +10,7 @@
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import AddToolServerModal from '$lib/components/AddToolServerModal.svelte';
 	import WrenchAlt from '$lib/components/icons/WrenchAlt.svelte';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	export let onDelete = () => {};
 	export let onSubmit = () => {};
@@ -48,7 +49,17 @@
 						? $i18n.t('settings.admin.integrations.mcp.label')
 						: $i18n.t('settings.admin.integrations.openApi.label')}
 				>
-					<WrenchAlt />
+					{#if connection?.info?.profile_image_url}
+						<img
+							src={connection.info.profile_image_url.startsWith('/')
+								? `${WEBUI_BASE_URL}${connection.info.profile_image_url}`
+								: connection.info.profile_image_url}
+							alt=""
+							class="size-4 shrink-0 rounded object-cover"
+						/>
+					{:else}
+						<WrenchAlt />
+					{/if}
 				</Tooltip>
 
 				{#if connection?.info?.name}

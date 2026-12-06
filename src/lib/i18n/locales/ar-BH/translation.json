@@ -5653,5 +5653,7 @@
 	"Zoom in": "تكبير",
 	"Zoom out": "تصغير",
 	"settings.admin.connections.searchProviders.label": "",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "",
+	"No connectors found": ""
 }

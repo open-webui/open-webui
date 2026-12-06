@@ -5493,5 +5493,7 @@
 	"Zoom in": "ਜ਼ੂਮ ਇਨ ਕਰੋ",
 	"Zoom out": "ਜ਼ੂਮ ਆਊਟ ਕਰੋ",
 	"settings.admin.connections.searchProviders.label": "",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "",
+	"No connectors found": ""
 }

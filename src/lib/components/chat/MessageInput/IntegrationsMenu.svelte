@@ -32,6 +32,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import SearchInput from './InputMenu/SearchInput.svelte';
 	import Wrench from '$lib/components/icons/Wrench.svelte';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Cube from '$lib/components/icons/Cube.svelte';
 	import Sparkles from '$lib/components/icons/Sparkles.svelte';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
@@ -56,7 +57,7 @@
 		id: string;
 		name: string;
 		description?: string;
-		meta?: { description?: string };
+		meta?: { description?: string; profile_image_url?: string };
 		is_active?: boolean;
 		authenticated?: boolean;
 		has_user_valves?: boolean;
@@ -742,7 +743,17 @@
 											placement="top"
 										>
 											<div class="shrink-0">
-												<Wrench />
+												{#if tools?.[toolId]?.meta?.profile_image_url}
+													<img
+														src={tools[toolId].meta.profile_image_url.startsWith('/')
+															? `${WEBUI_BASE_URL}${tools[toolId].meta.profile_image_url}`
+															: tools[toolId].meta.profile_image_url}
+														alt=""
+														class="size-4 rounded object-cover"
+													/>
+												{:else}
+													<Wrench />
+												{/if}
 											</div>
 										</Tooltip>
 										<Tooltip

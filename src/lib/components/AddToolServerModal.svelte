@@ -16,7 +16,9 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tags from './common/Tags.svelte';
-	import { slugify } from '$lib/utils';
+	import { compressImage, slugify } from '$lib/utils';
+	import { uploadFile } from '$lib/apis/files';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 	import {
 		verifyToolServerConnection,
 		registerOAuthClient,
@@ -62,6 +64,34 @@
 	let id = '';
 	let name = '';
 	let description = '';
+
+	// The connector's image, shown in connector lists and the chat tool picker.
+	let profileImageUrl = '';
+	let profileImageInput: HTMLInputElement;
+	const profileImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+	// Stored as a link to the uploaded file, like model profile images.
+	$: profileImageSrc = profileImageUrl
+		? profileImageUrl.startsWith('/')
+			? `${WEBUI_BASE_URL}${profileImageUrl}`
+			: profileImageUrl
+		: `${WEBUI_BASE_URL}/static/favicon.png`;
+
+	const profileImageHandler = async (event: Event) => {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !profileImageTypes.includes(file.type)) return;
+
+		const dataUrl = await new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(`${reader.result}`);
+			reader.onerror = reject;
+			reader.readAsDataURL(file);
+		});
+		// Resizing would drop GIF animation, so GIFs are kept as they are.
+		profileImageUrl =
+			file.type === 'image/gif' ? dataUrl : `${await compressImage(dataUrl, 250, 250)}`;
+	};
 
 	let oauthClientInfo = null;
 
@@ -213,6 +243,7 @@
 				id,
 				name,
 				description,
+				...(profileImageUrl ? { profile_image_url: profileImageUrl } : {}),
 				...(oauthAuthTypes.includes(auth_type)
 					? {
 							...(oauthServerUrl ? { oauth_server_url: oauthServerUrl } : {}),
@@ -267,6 +298,7 @@
 					id = data.info.id ?? '';
 					name = data.info.name ?? '';
 					description = data.info.description ?? '';
+					profileImageUrl = data.info.profile_image_url ?? '';
 					oauthScope = data.info.oauth_scope ?? '';
 					oauthResourceParameter = data.info.oauth_resource_parameter ?? 'auto';
 				}
@@ -309,6 +341,7 @@
 					id: id,
 					name: name,
 					description: description,
+					...(profileImageUrl ? { profile_image_url: profileImageUrl } : {}),
 					...(type === 'mcp' && ['oauth_2.1', 'oauth_2.1_static'].includes(auth_type)
 						? {
 								...(oauthScope ? { oauth_scope: oauthScope } : {}),
@@ -378,6 +411,25 @@
 			}
 		}
 
+		if (profileImageUrl.startsWith('data:')) {
+			const blob = await (await fetch(profileImageUrl)).blob();
+			const uploaded = await uploadFile(
+				localStorage.token,
+				new File([blob], `profile.${blob.type.split('/')[1].split('+')[0]}`, { type: blob.type }),
+				null,
+				false,
+				false
+			).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
+			if (!uploaded?.id) {
+				loading = false;
+				return;
+			}
+			profileImageUrl = `/api/v1/files/${uploaded.id}/content`;
+		}
+
 		const connection = {
 			type,
 			url,
@@ -400,6 +452,7 @@
 				id: id,
 				name: name,
 				description: description,
+				...(profileImageUrl ? { profile_image_url: profileImageUrl } : {}),
 				...(type === 'mcp' && oauthAuthTypes.includes(auth_type)
 					? {
 							...(oauthScope ? { oauth_scope: oauthScope } : {}),
@@ -437,6 +490,7 @@
 		id = '';
 		name = '';
 		description = '';
+		profileImageUrl = '';
 
 		oauthClientInfo = null;
 		oauthClientId = '';
@@ -471,6 +525,7 @@
 			id = connection.info?.id ?? '';
 			name = connection.info?.name ?? '';
 			description = connection.info?.description ?? '';
+			profileImageUrl = connection.info?.profile_image_url ?? '';
 			oauthClientInfo = connection.info?.oauth_client_info ?? null;
 			oauthClientId = connection.info?.oauth_client_id ?? '';
 			oauthClientSecret = connection.info?.oauth_client_secret ?? '';
@@ -529,6 +584,11 @@
 						{$i18n.t('Export')}
 					</button>
 				</div>
+				<AccessButton
+					on:click={() => {
+						showAccessControlModal = true;
+					}}
+				/>
 				<button
 					class="self-center"
 					aria-label={$i18n.t('Close Configure Connection Modal')}
@@ -585,6 +645,35 @@
 						</div>
 
 						<div class="flex gap-2">
+							<div class="relative shrink-0 self-end mb-0.5">
+								<input
+									bind:this={profileImageInput}
+									type="file"
+									hidden
+									accept={profileImageTypes.join(',')}
+									on:change={profileImageHandler}
+								/>
+								<Tooltip content={$i18n.t('Upload')}>
+									<button
+										class="block size-7 overflow-hidden rounded-lg"
+										type="button"
+										aria-label={$i18n.t('Upload')}
+										on:click={() => profileImageInput.click()}
+									>
+										<img src={profileImageSrc} alt="" class="size-full object-cover" />
+									</button>
+								</Tooltip>
+								{#if profileImageUrl}
+									<button
+										class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
+										type="button"
+										aria-label={$i18n.t('Remove')}
+										on:click={() => (profileImageUrl = '')}
+									>
+										<XMark className="size-2.5" strokeWidth="2.5" />
+									</button>
+								{/if}
+							</div>
 							<div class="flex flex-col flex-1">
 								<div class="flex justify-between mb-0.5">
 									<label for="enter-name" class={`text-xs text-base-500`}>{$i18n.t('Name')}</label>
@@ -639,9 +728,7 @@
 						</div>
 
 						<div class="flex flex-col w-full mt-1 mb-1.5">
-							<label for="description" class={`mb-0.5 text-xs text-base-500`}
-								>{$i18n.t('Description')}</label
-							>
+							<label for="description" class="sr-only">{$i18n.t('Description')}</label>
 
 							<div class="flex-1">
 								<input
@@ -866,13 +953,6 @@
 								</svg>
 								{$i18n.t('Advanced')}
 							</button>
-
-							<AccessButton
-								className="mt-2"
-								on:click={() => {
-									showAccessControlModal = true;
-								}}
-							/>
 						</div>
 
 						{#if showAdvanced}
@@ -1029,26 +1109,24 @@
 									</div>
 								</div>
 							</div>
-						{/if}
 
-						<hr class=" border-base-100/50 dark:border-base-700/10 my-2.5 w-full" />
+							<div class="flex flex-col w-full mt-2">
+								<label for="function-name-filter-list" class={`mb-0.5 text-xs text-base-500`}
+									>{$i18n.t('Function Name Filter List')}</label
+								>
 
-						<div class="flex flex-col w-full mt-2">
-							<label for="function-name-filter-list" class={`mb-1 text-xs text-base-500`}
-								>{$i18n.t('Function Name Filter List')}</label
-							>
-
-							<div class="flex-1">
-								<input
-									id="function-name-filter-list"
-									class={`w-full text-sm ${inputClass}`}
-									type="text"
-									bind:value={functionNameFilterList}
-									placeholder={$i18n.t('Enter function name filter list (e.g. func1, !func2)')}
-									autocomplete="off"
-								/>
+								<div class="flex-1">
+									<input
+										id="function-name-filter-list"
+										class={`w-full text-sm ${inputClass}`}
+										type="text"
+										bind:value={functionNameFilterList}
+										placeholder={$i18n.t('Enter function name filter list (e.g. func1, !func2)')}
+										autocomplete="off"
+									/>
+								</div>
 							</div>
-						</div>
+						{/if}
 					</div>
 
 					<div class="flex justify-between items-center pt-3 text-xs">

@@ -5456,5 +5456,7 @@
 	"Zoom in": "확대",
 	"Zoom out": "축소",
 	"settings.admin.connections.searchProviders.label": "",
-	"No providers found": ""
+	"No providers found": "",
+	"settings.admin.integrations.searchConnectors.label": "",
+	"No connectors found": ""
 }

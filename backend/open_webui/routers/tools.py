@@ -162,6 +162,11 @@ async def get_tools(
                     'name': server.get('openapi', {}).get('info', {}).get('title', 'Tool Server'),
                     'meta': {
                         'description': server.get('openapi', {}).get('info', {}).get('description', ''),
+                        **(
+                            {'profile_image_url': url}
+                            if (url := (connection.get('info') or {}).get('profile_image_url'))
+                            else {}
+                        ),
                     },
                     'specs': [
                         spec
@@ -202,6 +207,7 @@ async def get_tools(
                         'name': info.get('name') or 'MCP Tool Server',
                         'meta': {
                             'description': info.get('description', ''),
+                            **({'profile_image_url': url} if (url := info.get('profile_image_url')) else {}),
                         },
                         'updated_at': int(time.time()),
                         'created_at': int(time.time()),
