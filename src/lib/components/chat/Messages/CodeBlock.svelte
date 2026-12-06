@@ -509,6 +509,7 @@
 					{/if}
 					<button
 						class="flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-normal text-base-600 transition-colors duration-100 hover:bg-base-100/40 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-0/5"
+						aria-expanded={!collapsed}
 						on:click={collapseCodeBlock}
 					>
 						<div class=" -translate-y-[0.5px]">

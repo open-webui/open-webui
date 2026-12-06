@@ -47,7 +47,7 @@
 		<div>
 			<div class="text-xs text-base-500">{label}</div>
 			{#if description}
-				<div class="text-xs text-base-400 dark:text-base-600">{description}</div>
+				<div class="text-xs text-base-500 dark:text-base-400">{description}</div>
 			{/if}
 		</div>
 
@@ -96,7 +96,7 @@
 				<div class="flex w-full items-center">
 					<label
 						for={`${id}-node-${node.type}-key`}
-						class="capitalize line-clamp-1 w-20 shrink-0 text-base-400 dark:text-base-500"
+						class="capitalize line-clamp-1 w-20 shrink-0 text-base-500 dark:text-base-400"
 					>
 						{node.type}{requiredTypes.includes(node.type) ? '*' : ''}
 					</label>
@@ -111,7 +111,7 @@
 						/>
 					</Tooltip>
 
-					<div class="px-2 text-base-400 dark:text-base-500">:</div>
+					<div class="px-2 text-base-500 dark:text-base-400">:</div>
 
 					<Tooltip
 						className="w-full"
@@ -129,7 +129,7 @@
 			{/each}
 		</div>
 
-		<div class="mt-1 text-xs text-base-400 dark:text-base-500">
+		<div class="mt-1 text-xs text-base-500 dark:text-base-400">
 			{requiredNote || $i18n.t('*Prompt node ID(s) are required for image generation')}
 		</div>
 	{/if}

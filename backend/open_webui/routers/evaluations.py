@@ -268,7 +268,7 @@ async def delete_all_feedbacks(
     if success:
         await publish_event(
             request,
-            EVENTS.FEEDBACK_DELETED_ALL,
+            EVENTS.FEEDBACK_ALL_DELETED,
             actor=user,
             subject_id='all',
         )
@@ -312,7 +312,7 @@ async def delete_feedbacks(
     if success:
         await publish_event(
             request,
-            EVENTS.FEEDBACK_DELETED_ALL,
+            EVENTS.FEEDBACK_ALL_DELETED,
             actor=user,
             subject_id=user.id,
             subject_type='user',
@@ -326,6 +326,7 @@ async def get_feedbacks(
     direction: Optional[str] = None,
     page: Optional[int] = 1,
     model_id: Optional[str] = None,
+    query: Optional[str] = None,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -341,6 +342,8 @@ async def get_feedbacks(
         filter['direction'] = direction
     if model_id:
         filter['model_id'] = model_id
+    if query:
+        filter['query'] = query
 
     result = await Feedbacks.get_feedback_items(filter=filter, skip=skip, limit=limit, db=db)
     return result

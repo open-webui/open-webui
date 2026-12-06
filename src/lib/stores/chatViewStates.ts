@@ -55,7 +55,8 @@ type Entry = {
 };
 
 const entries = new Map<string, Entry>();
-const key = (userId: string, chatId: string) => JSON.stringify([userId, chatId]);
+// Home (no chat yet) is one entry per user, kept in memory until a chat takes it over.
+const key = (userId: string, chatId: string | null) => JSON.stringify([userId, chatId]);
 export const chatViewChanges = writable(0);
 const notify = () => chatViewChanges.update((n) => n + 1);
 let captureActive: (() => void) | undefined;
@@ -73,6 +74,7 @@ export function serializeChatView(state: ChatViewState): ChatViewState {
 	return {
 		schemaVersion: 1,
 		selectedMachineId: state.selectedMachineId,
+		...(state.folderPage ? { folderPage: state.folderPage } : {}),
 		panels: {
 			...panels,
 			tabs: panels.tabs.map((tab) => ({
@@ -96,7 +98,7 @@ export function serializeChatView(state: ChatViewState): ChatViewState {
 
 export function chatViewEntry(userId: string, chatId: string | null, temporary = false): Entry {
 	if (!browser) throw new Error('Chat views are browser-local');
-	const existing = chatId && entries.get(key(userId, chatId));
+	const existing = entries.get(key(userId, chatId));
 	if (existing) return existing;
 	const entry: Entry = {
 		instanceId: uuidv4(),
@@ -115,7 +117,7 @@ export function chatViewEntry(userId: string, chatId: string | null, temporary =
 		error: '',
 		sessionErrors: {}
 	};
-	entries.set(key(userId, chatId || entry.instanceId), entry);
+	entries.set(key(userId, chatId), entry);
 	return entry;
 }
 
@@ -312,7 +314,7 @@ export async function promoteChatView(
 	await Promise.all(entry.pending.values());
 	try {
 		await bind();
-		entries.delete(key(entry.userId, entry.chatId || entry.instanceId));
+		entries.delete(key(entry.userId, entry.chatId));
 		entry.chatId = chatId;
 		for (const tab of entry.state.panels.tabs) {
 			if (tab.target) tab.target.context.chatId = chatId;

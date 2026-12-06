@@ -80,7 +80,7 @@
 					: 'mb-1 grid grid-cols-[1fr_auto] items-center gap-y-0.5 py-0.5'}
 			>
 				<label class="min-w-0">
-					{#if compact}<span class="block text-xs font-normal text-base-600 dark:text-base-400"
+					{#if compact}<span class="block text-xs font-normal text-base-800 dark:text-base-200"
 							>{$i18n.t('Parameter')}</span
 						>{/if}
 					<input
@@ -109,7 +109,7 @@
 					/>
 				</label>
 				<label class={compact ? 'min-w-0' : 'order-last col-span-2'}>
-					{#if compact}<span class="block text-xs font-normal text-base-600 dark:text-base-400"
+					{#if compact}<span class="block text-xs font-normal text-base-800 dark:text-base-200"
 							>{$i18n.t('Value')}</span
 						>{/if}
 					<input

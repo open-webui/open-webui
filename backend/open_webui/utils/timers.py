@@ -17,7 +17,7 @@ from open_webui.internal.db import get_async_db
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chat, ChatForm, Chats
 from open_webui.models.users import UserModel, Users
-from open_webui.tasks import has_active_tasks
+from open_webui.runs import has_active_runs
 from open_webui.utils.auth import VERIFIED_USER_ROLES
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_message_list
@@ -293,7 +293,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                 if not parent:
                     await _set_timer_state(timer_id, 'error', timer_error='parent chat no longer exists')
                     return
-                if await has_active_tasks(app.state.redis, parent_chat_id):
+                if await has_active_runs(app.state.redis, parent_chat_id):
                     timer_row = await db.get(Chat, timer_id)
                     if timer_row:
                         timer_meta = timer_row.meta or {}

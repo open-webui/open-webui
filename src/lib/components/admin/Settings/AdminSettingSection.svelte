@@ -4,14 +4,14 @@
 	export let className = '';
 </script>
 
-<section class="{first ? '' : 'mt-5'} {className}">
+<section class="w-full {first ? '' : 'mt-8'} {className}">
 	{#if title}
-		<h3 class="mb-2 text-xs text-base-400 dark:text-base-600">
+		<h3 class="mb-3 text-[0.8125rem] font-[450] text-base-900 dark:text-base-100">
 			{title}
 		</h3>
 	{/if}
 
-	<div class="flex flex-col gap-2.5">
+	<div class="flex flex-col gap-2">
 		<slot />
 	</div>
 </section>

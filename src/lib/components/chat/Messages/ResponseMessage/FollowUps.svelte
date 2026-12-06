@@ -28,7 +28,7 @@
 			</Tooltip>
 
 			{#if idx < followUps.length - 1}
-				<hr class="border-base-50 dark:border-base-850/30" />
+				<hr class="border-base-100/30 dark:border-base-850/30" />
 			{/if}
 		{/each}
 	</div>

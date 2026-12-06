@@ -79,7 +79,7 @@
 						>{range.label.replace('–<', '–')}</span
 					>{/each}
 			</div>
-			<p class="mt-3 text-[0.625rem] text-base-400 dark:text-base-500">
+			<p class="mt-3 text-[0.625rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Select a range to filter sessions. Partial usage is included.')}
 				{#if overview.unrecorded_sessions}
 					{number.format(overview.unrecorded_sessions)}

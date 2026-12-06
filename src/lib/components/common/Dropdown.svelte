@@ -48,6 +48,7 @@
 	let settleTimers: number[] = [];
 	let resolvedMaxHeight = maxHeight ?? DEFAULT_MAX_HEIGHT;
 	let lastContentHeight = 0;
+	let heightConstrained = false;
 
 	/** Svelte action: moves the node to document.body and keeps it positioned as it resizes */
 	function portal(node: HTMLElement) {
@@ -65,10 +66,22 @@
 		const mutationObserver = new MutationObserver(markMenuItems);
 		mutationObserver.observe(node, { childList: true, subtree: true });
 
+		// Only an open menu listens on the window; long lists hold many closed ones.
+		window.addEventListener('click', handleOutsideInteraction, true);
+		window.addEventListener('dragstart', handleOutsideInteraction, true);
+		window.addEventListener('keydown', handleKeydown);
+		window.addEventListener('scroll', positionContent, true);
+		window.addEventListener('resize', positionContent);
+
 		return {
 			destroy() {
 				resizeObserver.disconnect();
 				mutationObserver.disconnect();
+				window.removeEventListener('click', handleOutsideInteraction, true);
+				window.removeEventListener('dragstart', handleOutsideInteraction, true);
+				window.removeEventListener('keydown', handleKeydown);
+				window.removeEventListener('scroll', positionContent, true);
+				window.removeEventListener('resize', positionContent);
 				lastContentHeight = 0;
 				if (node.parentNode) {
 					node.parentNode.removeChild(node);
@@ -158,6 +171,12 @@
 			contentEl.style.bottom = 'auto';
 		}
 
+		const availableHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
+		heightConstrained = contentHeight > availableHeight;
+		if (heightConstrained) {
+			resolvedMaxHeight = `min(${effectiveMaxHeight}, ${availableHeight}px)`;
+		}
+
 		if (align === 'end') {
 			let right = window.innerWidth - rect.right;
 			// Shift if overflowing left edge
@@ -226,10 +245,10 @@
 		}
 		contentEl.style.left = `${Math.max(viewport.left + pad, Math.min(preferredLeft, maxLeft))}px`;
 		contentEl.style.right = 'auto';
-		resolvedMaxHeight =
-			contentHeight > availableHeight
-				? `min(${effectiveMaxHeight}, ${availableHeight}px)`
-				: effectiveMaxHeight;
+		heightConstrained = contentHeight > availableHeight;
+		resolvedMaxHeight = heightConstrained
+			? `min(${effectiveMaxHeight}, ${availableHeight}px)`
+			: effectiveMaxHeight;
 		contentEl.style.maxHeight = resolvedMaxHeight;
 	}
 
@@ -304,7 +323,8 @@
 
 	export const openWithFocus = () => openDropdown(true);
 
-	function closeDropdown(restoreFocus = !!contentEl?.contains(document.activeElement)) {
+	// Submenus can be portaled outside contentEl.
+	function closeDropdown(restoreFocus = !!document.activeElement?.closest('[role="menu"]')) {
 		if (!show) return;
 		show = false;
 		onOpenChange(false);
@@ -358,6 +378,7 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape' && show) {
 			closeDropdown();
 		}
@@ -407,14 +428,6 @@
 	});
 </script>
 
-<svelte:window
-	on:click|capture={handleOutsideInteraction}
-	on:dragstart|capture={handleOutsideInteraction}
-	on:keydown={handleKeydown}
-	on:scroll|capture={positionContent}
-	on:resize={positionContent}
-/>
-
 <span
 	use:trigger={show}
 	style="display: contents; cursor: pointer;"
@@ -430,7 +443,7 @@
 	<div
 		use:portal
 		bind:this={contentEl}
-		class="no-drag-region {contentClass}"
+		class="no-drag-region {heightConstrained ? 'overflow-y-auto' : ''} {contentClass}"
 		role="menu"
 		tabindex="-1"
 		style:max-height={resolvedMaxHeight}

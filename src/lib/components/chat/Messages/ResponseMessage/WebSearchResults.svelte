@@ -25,7 +25,7 @@
 	</button>
 
 	<div
-		class="pointer-events-auto text-sm border border-base-50 dark:border-base-850/30 rounded-xl my-1.5 p-2 w-full"
+		class="pointer-events-auto text-sm border border-base-100/30 dark:border-base-850/30 rounded-xl my-1.5 p-2 w-full"
 		slot="content"
 	>
 		{#if status?.query}

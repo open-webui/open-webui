@@ -198,7 +198,7 @@
 					</AccessControl>
 				</div>
 
-				<div class="flex justify-end gap-1 mt-3">
+				<div class="flex flex-wrap justify-end gap-1 mt-3">
 					{#if $config?.features.enable_community_sharing}
 						<button
 							class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal transition disabled:opacity-60 bg-base-100 hover:bg-base-200 text-base-800 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-800"

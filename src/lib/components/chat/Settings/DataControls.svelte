@@ -38,7 +38,13 @@
 
 		let reader = new FileReader();
 		reader.onload = (event) => {
-			let chats = JSON.parse(event.target.result);
+			let chats;
+			try {
+				chats = JSON.parse(event.target.result);
+			} catch {
+				toast.error($i18n.t('Invalid file format.'));
+				return;
+			}
 			console.log(chats);
 			if (getImportOrigin(chats) == 'openai') {
 				try {
@@ -82,7 +88,9 @@
 					};
 				}
 			})
-		);
+		).catch((error) => {
+			toast.error(`${error}`);
+		});
 		if (res) {
 			toast.success(`Successfully imported ${res.length} chats.`);
 		}
@@ -142,10 +150,6 @@
 />
 
 <div id="tab-data-controls" class="flex flex-col h-full text-sm">
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.personal.dataControls.title')}
-	</h2>
-
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<input
 			id="chat-import-input"

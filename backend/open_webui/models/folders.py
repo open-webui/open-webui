@@ -27,6 +27,8 @@ class Folder(Base):
     meta = Column(JSON, nullable=True)
     data = Column(JSON, nullable=True)
     is_expanded = Column(Boolean, default=False)
+    # The last task number given out here; tasks take the next one, so numbers are never reused.
+    task_counter = Column(BigInteger, nullable=False, server_default='0')
     created_at = Column(BigInteger)
     updated_at = Column(BigInteger)
 
@@ -56,6 +58,8 @@ class FolderNameIdResponse(BaseModel):
     name: str
     meta: Optional[FolderMetadataResponse] = None
     parent_id: Optional[str] = None
+    machine_id: Optional[str] = None
+    directory: Optional[str] = None
     is_expanded: bool = False
     unread_count: int = 0
     created_at: int
@@ -182,7 +186,7 @@ class FolderTable:
         Returns {folder_id: highest_permission} for folders shared with or by user.
         Checks direct user grants, group grants, and public (user:*) grants.
         """
-        from open_webui.models.access_grants import AccessGrant
+        from open_webui.models.access_grants import AccessGrant, team_principal
 
         async with get_async_db_context(db) as db:
             conditions = [
@@ -194,6 +198,7 @@ class FolderTable:
                 conditions.append(
                     and_(AccessGrant.principal_type == 'group', AccessGrant.principal_id.in_(user_group_ids))
                 )
+            conditions.append(team_principal(user_id))
             result = await db.execute(
                 select(AccessGrant).filter(
                     AccessGrant.resource_type == 'folder',

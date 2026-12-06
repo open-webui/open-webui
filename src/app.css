@@ -399,7 +399,7 @@ input[type='number'] {
 .codespan {
 	padding: 0.15rem 0.3rem;
 	font-size: 0.85em;
-	@apply font-mono rounded-md text-base-800 bg-base-100 dark:text-base-200 dark:bg-base-800 mx-0.5;
+	@apply font-mono rounded-md text-base-800 bg-base-100/60 dark:text-base-200 dark:bg-base-800/60 mx-0.5;
 }
 
 .svelte-flow {
@@ -672,6 +672,15 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 }
 
 :where(html.dark) .tiptap {
+	@import 'highlight.js/styles/github-dark.css';
+}
+
+/* run_program code in tool cards. Two classes outrank CodeBlock's global github-dark theme. */
+:where(html:not(.dark)) .program-code {
+	@import 'highlight.js/styles/github.css';
+}
+
+:where(html.dark) .program-code {
 	@import 'highlight.js/styles/github-dark.css';
 }
 
@@ -1054,6 +1063,10 @@ html.high-contrast.dark
 	background-color: var(--color-base-800) !important;
 }
 
+html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {
+	border-color: var(--color-base-600);
+}
+
 /* Accessibility Mode: the lightest muted pair, 1.58:1 in light and 2.14:1 in dark.
    text-base-400/70 is an icon colour, so 1.4.11 governs it, and 2.07:1 misses that too. */
 @layer utilities {
@@ -1063,6 +1076,21 @@ html.high-contrast.dark
 
 	html:where(.high-contrast).dark :is(.dark\:text-base-700, .dark\:text-base-800) {
 		color: var(--color-base-300);
+	}
+
+	html:where(.high-contrast) input[type='range'].dark\:bg-base-700 {
+		background-color: var(--color-base-600);
+	}
+
+	html:where(.high-contrast)
+		:is(
+			a.min-w-fit[aria-current='page'],
+			button.min-w-fit[role='tab'][aria-selected='true'],
+			#admin-settings-tabs-container > button[aria-current='page']
+		) {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
 	}
 
 	/* Hover states that land lighter than the new resting colour. */

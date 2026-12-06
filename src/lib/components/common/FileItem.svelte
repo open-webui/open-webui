@@ -167,9 +167,11 @@
 								? $i18n.t('Note')
 								: type === 'chat'
 									? $i18n.t('Chat')
-									: type === 'file' || type === 'filesystem'
-										? $i18n.t('File')
-										: $i18n.t('Document')}
+									: type === 'folder'
+										? $i18n.t('Folder')
+										: type === 'file' || type === 'filesystem'
+											? $i18n.t('File')
+											: $i18n.t('Document')}
 						placement="top"
 					>
 						{#if type === 'collection'}
@@ -205,6 +207,10 @@
 						{$i18n.t('File')}
 					{:else if type === 'note'}
 						{$i18n.t('Note')}
+					{:else if type === 'chat'}
+						{$i18n.t('Chat')}
+					{:else if type === 'folder'}
+						{$i18n.t('Folder')}
 					{:else if type === 'doc'}
 						{$i18n.t('Document')}
 					{:else if type === 'collection'}
@@ -234,6 +240,12 @@
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{#if type === 'collection'}
 									{$i18n.t('Knowledge')}
+								{:else if type === 'note'}
+									{$i18n.t('Note')}
+								{:else if type === 'chat'}
+									{$i18n.t('Chat')}
+								{:else if type === 'folder'}
+									{$i18n.t('Folder')}
 								{:else}
 									{type}
 								{/if}

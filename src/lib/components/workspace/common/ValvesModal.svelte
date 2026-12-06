@@ -149,7 +149,7 @@
 
 			loading = false;
 		} catch (e) {
-			toast.error(`Error fetching valves`);
+			toast.error(`${e}`);
 			show = false;
 		}
 	};

@@ -45,13 +45,13 @@ from open_webui.models.users import UserNameResponse, Users
 from open_webui.socket.encryption import Relay
 from open_webui.socket.redis_room_channels import AsyncRedisRoomChannelManager
 from open_webui.socket.utils import SOCKET_EVENT_LOCKS, CachedRedisDict, RedisDict, RedisLock, YdocManager
-from open_webui.tasks import (
+from open_webui.runs import (
     REDIS_PUBSUB_MAX_RECONNECT_INTERVAL,
     REDIS_PUBSUB_RECONNECT_INTERVAL,
-    cleanup_task,
-    create_task,
-    has_active_tasks,
-    stop_item_tasks,
+    cleanup_run,
+    create_run,
+    has_active_runs,
+    stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.files import has_access_to_note_files
@@ -172,6 +172,18 @@ if WEBSOCKET_MANAGER == 'redis':
         redis_sentinels=ws_sentinels,
         redis_cluster=WEBSOCKET_REDIS_CLUSTER,
     )
+    OPENAI_MODELS = CachedRedisDict(
+        f'{REDIS_KEY_PREFIX}:openai_models',
+        redis_url=WEBSOCKET_REDIS_URL,
+        redis_sentinels=ws_sentinels,
+        redis_cluster=WEBSOCKET_REDIS_CLUSTER,
+    )
+    OLLAMA_MODELS = CachedRedisDict(
+        f'{REDIS_KEY_PREFIX}:ollama_models',
+        redis_url=WEBSOCKET_REDIS_URL,
+        redis_sentinels=ws_sentinels,
+        redis_cluster=WEBSOCKET_REDIS_CLUSTER,
+    )
 
     SESSION_POOL = RedisDict(
         f'{REDIS_KEY_PREFIX}:session_pool',
@@ -209,6 +221,8 @@ if WEBSOCKET_MANAGER == 'redis':
     session_release_func = session_cleanup_lock.release_lock
 else:
     MODELS = {}
+    OPENAI_MODELS = {}
+    OLLAMA_MODELS = {}
 
     SESSION_POOL = {}
     USAGE_POOL = {}
@@ -223,11 +237,25 @@ YDOC_MANAGER = YdocManager(
 )
 
 
-def get_session_pool_batches():
-    """All session pool entries, in bounded batches for the Redis backing."""
+async def get_session_pool_batches(room: str | None = None):
+    """All session pool entries, in bounded batches for the Redis backing; a room narrows Redis to its own sessions."""
     if WEBSOCKET_MANAGER == 'redis':
-        return SESSION_POOL.scan_batches()
-    return [list(SESSION_POOL.items())]
+        if room:
+            key = f'{REDIS_KEY_PREFIX}:{room}:session_ids'
+            session_ids = list(await REDIS.smembers(key))
+            batch = list(zip(session_ids, SESSION_POOL.get_many(*session_ids)))
+            # Disconnected sessions are dropped here rather than on every disconnect path.
+            if disconnected := [sid for sid, session in batch if session is None]:
+                await REDIS.srem(key, *disconnected)
+            yield batch
+            return
+        batches = SESSION_POOL.scan_batches()
+        while True:
+            batch = await asyncio.to_thread(next, batches, None)
+            if batch is None:
+                return
+            yield batch
+    yield list(SESSION_POOL.items())
 
 
 async def publish_chat_presence(chat_id: str):
@@ -245,7 +273,7 @@ async def publish_chat_presence(chat_id: str):
         async with lock, asyncio.timeout(WEBSOCKET_REDIS_LOCK_TIMEOUT / 2):
             now = time.time()
             people = {}
-            for batch in get_session_pool_batches():
+            async for batch in get_session_pool_batches(f'chat:{chat_id}'):
                 for _, session in batch:
                     if (
                         session
@@ -284,7 +312,7 @@ async def publish_note_presence(note_id: str):
     async with lock, asyncio.timeout(WEBSOCKET_REDIS_LOCK_TIMEOUT / 2):
         now = time.time()
         people = {}
-        for batch in get_session_pool_batches():
+        async for batch in get_session_pool_batches(f'note:{note_id}'):
             for _, session in batch:
                 if (
                     not session
@@ -334,7 +362,7 @@ async def periodic_session_pool_cleanup():
                         break
 
                     now = int(time.time())
-                    for batch in get_session_pool_batches():
+                    async for batch in get_session_pool_batches():
                         expired = [
                             sid
                             for sid, entry in batch
@@ -501,7 +529,7 @@ def get_session_ids_from_room(room):
     return list(members) if members else []
 
 
-def get_session_ids_by_user_ids(user_ids: list[str]) -> list[str]:
+async def get_session_ids_by_user_ids(user_ids: list[str]) -> list[str]:
     """Get known session IDs for users across the local rooms and shared session pool."""
     if not user_ids:
         return []
@@ -510,7 +538,7 @@ def get_session_ids_by_user_ids(user_ids: list[str]) -> list[str]:
     session_ids = set()
     for user_id in user_ids:
         session_ids.update(get_session_ids_from_room(f'user:{user_id}'))
-    for batch in get_session_pool_batches():
+    async for batch in get_session_pool_batches():
         session_ids.update(sid for sid, user in batch if user and user.get('id') in user_ids)
     return list(session_ids)
 
@@ -558,7 +586,7 @@ async def enter_room_for_users(room: str, user_ids: list[str]):
 
 async def leave_room_for_users(room: str, user_ids: list[str]):
     """Make all sessions of each user leave a room, including sessions on other workers."""
-    for sid in get_session_ids_by_user_ids(user_ids):
+    for sid in await get_session_ids_by_user_ids(user_ids):
         try:
             if room.startswith('doc_'):
                 document_id = room.removeprefix('doc_')
@@ -588,7 +616,7 @@ async def disconnect_user_sessions(user_id: str, *, refresh_access: bool = False
 
 async def disconnect_sessions_for_users(user_ids: list[str], *, refresh_access: bool = False) -> list[str]:
     """Disconnect all Socket.IO sessions belonging to these users and return their session IDs."""
-    session_ids = get_session_ids_by_user_ids(user_ids)
+    session_ids = await get_session_ids_by_user_ids(user_ids)
     for sid in session_ids:
         if refresh_access:
             try:
@@ -695,7 +723,7 @@ async def refresh_chat_access(chat_id=None):
     # The pool includes sessions on other workers; Socket.IO routes room changes via Redis.
     access = {}
     chat_ids = set()
-    for batch in get_session_pool_batches():
+    async for batch in get_session_pool_batches():
         chat_owner_ids: dict[str, str] = {}
         if not chat_id:
             # Owners keep access; role changes and deletion disconnect them separately.
@@ -727,6 +755,8 @@ async def refresh_chat_access(chat_id=None):
                             **current,
                             'chat_ids': [id for id in current.get('chat_ids', []) if id != cid],
                         }
+                    if WEBSOCKET_MANAGER == 'redis':
+                        await REDIS.srem(f'{REDIS_KEY_PREFIX}:chat:{cid}:session_ids', sid)
                 await sio.emit(
                     'events', {'chat_id': cid, 'shared': True, 'data': {'type': 'chat:access', 'data': {}}}, to=sid
                 )
@@ -737,7 +767,7 @@ async def refresh_chat_access(chat_id=None):
 async def refresh_note_access(note_id=None):
     """Make users who lost access to notes they have open, e.g. through a folder, leave their rooms."""
     user_ids_by_note: dict[str, set[str]] = {}
-    for batch in get_session_pool_batches():
+    async for batch in get_session_pool_batches():
         for _, session in batch:
             for id in (session or {}).get('note_ids') or []:
                 if not note_id or id == note_id:
@@ -828,6 +858,8 @@ async def join_note(sid, data):
     session = SESSION_POOL.get(sid)
     if session:
         SESSION_POOL[sid] = {**session, 'note_ids': list(set(session.get('note_ids', [])) | {note.id})}
+        if WEBSOCKET_MANAGER == 'redis':
+            await REDIS.sadd(f'{REDIS_KEY_PREFIX}:note:{note.id}:session_ids', sid)
         await publish_note_presence(note.id)
 
 
@@ -845,6 +877,8 @@ async def leave_note(sid, data):
                 'note_ids': [id for id in session.get('note_ids', []) if id != note_id],
                 'note_locations': locations,
             }
+            if WEBSOCKET_MANAGER == 'redis':
+                await REDIS.srem(f'{REDIS_KEY_PREFIX}:note:{note_id}:session_ids', sid)
             await publish_note_presence(note_id)
 
 
@@ -952,6 +986,12 @@ async def chat_events(sid, data):
             else:
                 chat_ids.add(chat_id)
             SESSION_POOL[sid] = {**session, 'chat_ids': list(chat_ids)}
+            if WEBSOCKET_MANAGER == 'redis':
+                key = f'{REDIS_KEY_PREFIX}:chat:{chat_id}:session_ids'
+                if event_type == 'leave':
+                    await REDIS.srem(key, sid)
+                else:
+                    await REDIS.sadd(key, sid)
         await publish_chat_presence(chat_id)
         return True
 
@@ -1024,7 +1064,7 @@ async def close_changed_note_documents(previous, current):
             ids.append(f'note:{previous.id}')
         for document_id in ids:
             async with YDOC_MANAGER.lock(document_id):
-                await stop_item_tasks(REDIS, document_id)
+                await stop_item_runs(REDIS, document_id)
                 await sio.close_room(f'doc_{document_id}')
                 for sid in list(await YDOC_MANAGER.get_users(document_id)):
                     await YDOC_MANAGER.remove_user(document_id, sid)
@@ -1078,7 +1118,7 @@ async def ydoc_document_join(sid, data):
 
         # Serialise per user so parallel joins cannot exceed the limit
         async with SOCKET_EVENT_LOCKS.setdefault(('user', user_id), asyncio.Lock()):
-            user_sids = get_session_ids_by_user_ids([user_id])
+            user_sids = await get_session_ids_by_user_ids([user_id])
             if sid not in await YDOC_MANAGER.get_users(document_id) and (
                 sum([await YDOC_MANAGER.count_documents_for_user(user_sid) for user_sid in user_sids])
                 >= YDOC_MANAGER.MAX_DOCUMENTS_PER_USER
@@ -1086,7 +1126,7 @@ async def ydoc_document_join(sid, data):
                 log.warning('User %s is at the open-document limit. Rejecting join.', user_id)
                 return
 
-            log.info('User %s joining document %s', user_id, document_id)
+            log.debug('User %s joining document %s', user_id, document_id)
             await YDOC_MANAGER.add_user(document_id=document_id, user_id=sid)
 
         # Join Socket.IO room
@@ -1134,7 +1174,7 @@ async def ydoc_document_join(sid, data):
             skip_sid=sid,
         )
 
-        log.info('User %s successfully joined document %s', user_id, document_id)
+        log.debug('User %s successfully joined document %s', user_id, document_id)
 
     except Exception as e:
         log.error(f'Error in yjs_document_join: {e}')
@@ -1315,7 +1355,7 @@ async def yjs_document_update(sid, data):
                 return update if stored else None
 
         if data.get('flush'):
-            await stop_item_tasks(REDIS, document_id)
+            await stop_item_runs(REDIS, document_id)
             saved = await document_save_handler(document_id, data.get('data', {}), user)
             return {'ok': bool(saved)}
 
@@ -1326,7 +1366,7 @@ async def yjs_document_update(sid, data):
                     if not await YDOC_MANAGER.get_users(document_id):
                         await YDOC_MANAGER.clear_document(document_id)
                 # A waiting disconnect must see that this save has finished.
-                await cleanup_task(REDIS, task_id, document_id)
+                await cleanup_run(REDIS, run_id, document_id)
 
         if document_id.startswith('note:') and data.get('data'):
             # Only drop the pending save when a new one takes its place.
@@ -1335,11 +1375,11 @@ async def yjs_document_update(sid, data):
             # save without scheduling a replacement, so the edits made just
             # before the resync never reach the database.
             try:
-                await stop_item_tasks(REDIS, document_id)
+                await stop_item_runs(REDIS, document_id)
             except Exception:
                 pass
 
-            task_id, _ = await create_task(REDIS, debounced_save(), document_id)
+            run_id, _ = await create_run(REDIS, debounced_save(), document_id)
 
     except Exception as e:
         log.error(f'Error in yjs_document_update: {e}')
@@ -1356,7 +1396,7 @@ async def yjs_document_leave(sid, data):
     try:
         document_id = normalize_document_id(data['document_id'])
 
-        log.info('User %s leaving document %s', user['id'], document_id)
+        log.debug('User %s leaving document %s', user['id'], document_id)
 
         # Remove user from the document
         await YDOC_MANAGER.remove_user(document_id=document_id, user_id=sid)
@@ -1371,8 +1411,8 @@ async def yjs_document_leave(sid, data):
             room=f'doc_{document_id}',
         )
 
-        if not await YDOC_MANAGER.get_users(document_id) and not await has_active_tasks(REDIS, document_id):
-            log.info('Cleaning up document %s as no users are left', document_id)
+        if not await YDOC_MANAGER.get_users(document_id) and not await has_active_runs(REDIS, document_id):
+            log.debug('Cleaning up document %s as no users are left', document_id)
             await YDOC_MANAGER.clear_document(document_id)
 
     except Exception as e:
@@ -1514,6 +1554,13 @@ async def _make_channel_emitter(request_info):
             content = data.get('content') or get_output_text(output)
             done = data.get('done', False)
 
+            if data.get('error'):
+                from open_webui.models.messages import Messages
+
+                msg = await Messages.get_message_by_id(message_id)
+                if msg:
+                    await _emit_channel_update(msg.content, data={'error': {'content': data['error']}})
+
             if not content and not output and not done:
                 return
 
@@ -1564,7 +1611,7 @@ async def _make_channel_emitter(request_info):
         elif event_type == 'chat:message:error':
             error = event_data.get('data', {}).get('error', {})
             error_content = error.get('content', 'An error occurred') if isinstance(error, dict) else str(error)
-            await _emit_channel_update(f'Error: {error_content}', done=True)
+            await _emit_channel_update(f'Error: {error_content}', done=True, data={'error': {'content': error_content}})
 
     return __channel_emitter__
 
@@ -1578,11 +1625,7 @@ async def get_event_emitter(request_info, update_db=True):
     if (request_info.get('chat_id') or '').startswith('channel:'):
         return await _make_channel_emitter(request_info)
 
-    last_shared_emit = 0.0
-    output = None
-
     async def __event_emitter__(event_data):
-        nonlocal last_shared_emit, output
         user_id = request_info['user_id']
         chat_id = request_info['chat_id']
         message_id = request_info['message_id']
@@ -1634,29 +1677,15 @@ async def get_event_emitter(request_info, update_db=True):
                 'files',
                 'embeds',
                 'chat:message:error',
-                'chat:tasks:cancel',
+                'chat:runs:cancel',
                 'chat:message:follow_ups',
+                'response:completion',
             }:
                 shared_event = event_data
-            elif event_type in {'chat:completion', 'response:completion'}:
+            elif event_type == 'chat:completion':
                 data = event_data.get('data') or {}
-                if isinstance(data.get('output'), list):
-                    output = copy.deepcopy(data['output'])
-                elif event_type == 'response:completion':
-                    from open_webui.utils.response import handle_responses_streaming_event
-
-                    output, _ = handle_responses_streaming_event(data, output or [])
-                now = time.monotonic()
-                if not (data.get('type') or '').endswith('.delta') or now - last_shared_emit >= 0.15:
-                    last_shared_emit = now
-                    payload = {
-                        key: value
-                        for key, value in data.items()
-                        if key in {'done', 'error', 'usage', 'finish_reason', 'content', 'selected_model_id', 'sources'}
-                    }
-                    if output is not None:
-                        payload['output'] = output
-                    shared_event = {'type': 'chat:completion', 'data': payload}
+                keys = {'done', 'error', 'usage', 'finish_reason', 'content', 'selected_model_id', 'sources', 'output'}
+                shared_event = {'type': event_type, 'data': {key: value for key, value in data.items() if key in keys}}
             if shared_event:
                 await sio.emit(
                     'events',
@@ -1766,9 +1795,9 @@ async def get_event_emitter(request_info, update_db=True):
         return None
 
 
-def get_user_chat_session_id(user_id: str, chat_id: str) -> str | None:
+async def get_user_chat_session_id(user_id: str, chat_id: str) -> str | None:
     now = time.time()
-    for batch in get_session_pool_batches():
+    async for batch in get_session_pool_batches():
         for session_id, session in batch:
             if (
                 session
@@ -1803,7 +1832,7 @@ async def get_event_call(request_info):
                 return {'error': 'Client session disconnected.'}
             chat_id, message_id = metas[0]['parent_chat_id'], metas[0]['parent_message_id']
             if chat_id not in ((SESSION_POOL.get(session_id) or {}).get('chat_ids') or []):
-                session_id = await asyncio.to_thread(get_user_chat_session_id, request_info['user_id'], chat_id)
+                session_id = await get_user_chat_session_id(request_info['user_id'], chat_id)
 
         # session_id is client-supplied; only the requesting user's own live session may be targeted.
         session = SESSION_POOL.get(session_id)
@@ -1880,9 +1909,7 @@ async def get_event_call(request_info):
                                     if get_user_id_from_session_pool(next_session_id) != request_info['user_id']:
                                         next_session_id = None
                                 else:
-                                    next_session_id = await asyncio.to_thread(
-                                        get_user_chat_session_id, request_info['user_id'], chat_id
-                                    )
+                                    next_session_id = await get_user_chat_session_id(request_info['user_id'], chat_id)
                                 if next_session_id is not None:
                                     session_id = request_info['session_id'] = next_session_id
                                     break

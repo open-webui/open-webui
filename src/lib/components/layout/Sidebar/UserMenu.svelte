@@ -20,6 +20,7 @@
 	import UserStatusModal from './UserStatusModal.svelte';
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import CalendarIcon from './icons/Calendar.svelte';
+	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import ClockIcon from './icons/Clock.svelte';
 	import CodeIcon from './icons/Code.svelte';
 	import EmojiFaceIcon from './icons/EmojiFace.svelte';
@@ -54,6 +55,7 @@
 	export let help = false;
 
 	export let className = 'w-[15rem]';
+	export let style = '';
 	export let align = 'end';
 
 	export let showActiveUsers = true;
@@ -128,7 +130,7 @@
 	<slot />
 
 	<div slot="content">
-		<DropdownMenu className="{className} font-sans text-xs">
+		<DropdownMenu className="{className} font-sans text-xs" {style}>
 			{#if $user}
 				<div>
 					<button
@@ -473,6 +475,59 @@
 				</div>
 			{/if}
 
+			{#if $config?.features?.enable_tasks && ($config?.features?.enable_folders ?? true) && ($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))}
+				<div
+					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
+				>
+					<a
+						role="menuitem"
+						href="/tasks"
+						draggable="false"
+						class="flex flex-1 min-w-0 h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none"
+						on:click={async (e) => {
+							if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+							e.preventDefault();
+							show = false;
+							if (appLayout?.openPageTab)
+								appLayout.openPageTab({ href: '/tasks', label: $i18n.t('Tasks') });
+							else goto('/tasks');
+							if ($mobile) {
+								await tick();
+								showSidebar.set(false);
+							}
+						}}
+					>
+						<div class="self-center">
+							<TaskListIcon className="size-3.5" />
+						</div>
+						<div class="self-center truncate">{$i18n.t('Tasks')}</div>
+					</a>
+					{#if shiftKey}
+						<Tooltip
+							content={pinnedItems.includes('tasks')
+								? $i18n.t('Unpin from Sidebar')
+								: $i18n.t('Pin to Sidebar')}
+						>
+							<button
+								aria-label={pinnedItems.includes('tasks')
+									? $i18n.t('Unpin from Sidebar')
+									: $i18n.t('Pin to Sidebar')}
+								role="menuitem"
+								type="button"
+								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								on:click|preventDefault|stopPropagation={() => togglePin('tasks')}
+							>
+								{#if pinnedItems.includes('tasks')}
+									<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
+								{:else}
+									<PinIcon className="size-3.5" strokeWidth="1.5" />
+								{/if}
+							</button>
+						</Tooltip>
+					{/if}
+				</div>
+			{/if}
+
 			{#if role === 'admin'}
 				<div
 					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
@@ -591,12 +646,15 @@
 				</button>
 			{/if}
 
+			<!-- The sidebar's section checklist: the way back once every section is hidden. -->
+			<slot name="sidebar" />
+
 			<hr class="border-base-50/30 dark:border-base-800/30 my-0.5 mx-1 p-0" />
 
 			{#if role === 'admin'}
 				<a
 					role="menuitem"
-					href="/admin"
+					href="/settings/admin/users"
 					draggable="false"
 					class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] w-full hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none"
 					on:click={async (e) => {
@@ -605,7 +663,7 @@
 						}
 						e.preventDefault();
 						show = false;
-						goto('/admin');
+						showSettings.set('admin:users');
 						if ($mobile) {
 							await tick();
 							showSidebar.set(false);
@@ -615,7 +673,7 @@
 					<div class="self-center">
 						<UserIcon className="size-3.5" strokeWidth="1.5" />
 					</div>
-					<div class=" self-center truncate">{$i18n.t('Admin Panel')}</div>
+					<div class=" self-center truncate">{$i18n.t('User Management')}</div>
 				</a>
 			{/if}
 

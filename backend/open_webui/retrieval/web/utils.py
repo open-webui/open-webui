@@ -310,23 +310,15 @@ _DROPPED_RESPONSE_HEADERS = {'connection', 'content-encoding', 'content-length',
 # The Playwright loader only reads the page HTML, which none of these feed.
 _DROPPED_RESOURCE_TYPES = {'font', 'image', 'media'}
 
-# unstructured keeps only the first <main>, so text in any others would be dropped.
-_UNWRAP_EXTRA_MAINS = (
-    '() => { const mains = document.querySelectorAll("main"); '
-    'if (mains.length > 1) mains.forEach(main => main.replaceWith(...main.childNodes)); }'
-)
-
-# unstructured drops definition lists, figures and figure captions, text included.
-_UNWRAP_DEFINITION_LISTS_AND_FIGURES = (
-    '() => document.querySelectorAll("dl, dt, dd, figure, figcaption").forEach(element => { '
-    'const div = document.createElement("div"); div.append(...element.childNodes); element.replaceWith(div); })'
-)
-
-# unstructured drops <details> and <summary> as boilerplate, text included.
-_UNWRAP_DETAILS = (
-    '() => document.querySelectorAll("details, summary").forEach(element => { '
-    'const div = document.createElement("div"); div.append(...element.childNodes); element.replaceWith(div); })'
-)
+# Include collapsed disclosures, even when a named group permits only one to be open.
+_RENDERED_PAGE_TEXT = """() => {
+    for (const details of document.querySelectorAll('details')) {
+        details.removeAttribute('name');
+        details.open = true;
+    }
+    const mains = document.querySelectorAll('main');
+    return (mains.length === 1 ? mains[0] : document.body).innerText;
+}"""
 
 
 def _forwardable_request_headers(headers: Dict[str, str]) -> Dict[str, str]:
@@ -817,8 +809,7 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
                 503, 'Playwright is unavailable in slim. Use basic HTTP fetching or an external web loader.'
             )
 
-        for package in ('playwright', 'unstructured'):
-            import_module(package)
+        import_module('playwright')
 
         proxy_server = proxy.get('server') if proxy else None
         if trust_env and not proxy_server:
@@ -841,12 +832,6 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
         self.playwright_ws_url = playwright_ws_url
         self.trust_env = trust_env
         self.playwright_timeout = playwright_timeout
-
-    @staticmethod
-    def _extract_html(html):
-        from unstructured.partition.html import partition_html
-
-        return '\n\n'.join(str(element) for element in partition_html(text=html))
 
     def _request_timeout(self) -> float:
         # per-hop budget, since page.goto's timeout cannot reach into our own fetch and 0 disables
@@ -1012,10 +997,7 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
                                 for element in page.locator(selector).all():
                                     if element.is_visible():
                                         element.evaluate('element => element.remove()')
-                            page.evaluate(_UNWRAP_EXTRA_MAINS)
-                            page.evaluate(_UNWRAP_DEFINITION_LISTS_AND_FIGURES)
-                            page.evaluate(_UNWRAP_DETAILS)
-                            text = self._extract_html(page.content())
+                            text = page.evaluate(_RENDERED_PAGE_TEXT)
                             page.unroute_all(behavior='ignoreErrors')
                             metadata = {'source': url}
                             yield Document(page_content=text, metadata=metadata)
@@ -1055,10 +1037,7 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
                                 for element in await page.locator(selector).all():
                                     if await element.is_visible():
                                         await element.evaluate('element => element.remove()')
-                            await page.evaluate(_UNWRAP_EXTRA_MAINS)
-                            await page.evaluate(_UNWRAP_DEFINITION_LISTS_AND_FIGURES)
-                            await page.evaluate(_UNWRAP_DETAILS)
-                            text = await asyncio.to_thread(self._extract_html, await page.content())
+                            text = await page.evaluate(_RENDERED_PAGE_TEXT)
                             await page.unroute_all(behavior='ignoreErrors')
                             metadata = {'source': url}
                             yield Document(page_content=text, metadata=metadata)

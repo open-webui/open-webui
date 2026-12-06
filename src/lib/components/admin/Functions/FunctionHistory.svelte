@@ -145,7 +145,6 @@
 	<Dropdown bind:show align="start">
 		<button
 			type="button"
-			aria-label={$i18n.t('Select version')}
 			class="flex min-w-0 items-center gap-1.5 text-xs text-base-500 hover:text-base-900 dark:hover:text-base-100"
 			disabled={disabled || promoting || deleting}
 			on:click={() => {
@@ -154,7 +153,7 @@
 			}}
 		>
 			<span>{selected ? selected.id.slice(0, 7) : $i18n.t('Production')}</span>
-			<ChevronDown className="size-3" />
+			<span class="sr-only">{$i18n.t('Select version')}</span><ChevronDown className="size-3" />
 		</button>
 		<div slot="content">
 			<DropdownMenu className="w-72 max-w-[calc(100vw-2rem)]">

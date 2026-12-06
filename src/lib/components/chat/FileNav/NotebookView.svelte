@@ -290,6 +290,7 @@
 						on:input={autoResize}
 						on:blur={() => cancelEditing(i)}
 						on:keydown={(e) => {
+							if (e.isComposing || e.keyCode === 229) return;
 							if (e.key === 'Escape') cancelEditing(i);
 						}}
 						autofocus

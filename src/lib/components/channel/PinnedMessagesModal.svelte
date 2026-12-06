@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { getContext, onMount } from 'svelte';
+	import { getContext } from 'svelte';
 	const i18n = getContext('i18n');
 
 	import { getChannelPinnedMessages, pinMessage } from '$lib/apis/channels';
@@ -60,10 +60,6 @@
 	$: if (show) {
 		init();
 	}
-
-	onMount(() => {
-		init();
-	});
 </script>
 
 {#if channel}

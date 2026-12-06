@@ -6,7 +6,7 @@ from typing import Optional
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.models.users import User, UserModel
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, select
+from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -220,6 +220,18 @@ class FeedbackTable:
             count_stmt = select(func.count(Feedback.id)).select_from(Feedback).join(User, Feedback.user_id == User.id)
 
             if filter:
+                query_key = filter.get('query')
+                if query_key:
+                    query_filter = or_(
+                        User.name.ilike(f'%{query_key}%'),
+                        User.email.ilike(f'%{query_key}%'),
+                        Feedback.data['model_id'].as_string().ilike(f'%{query_key}%'),
+                        Feedback.data['reason'].as_string().ilike(f'%{query_key}%'),
+                        Feedback.data['comment'].as_string().ilike(f'%{query_key}%'),
+                    )
+                    stmt = stmt.filter(query_filter)
+                    count_stmt = count_stmt.filter(query_filter)
+
                 # Apply model_id filter (exact match)
                 model_id = filter.get('model_id')
                 if model_id:
@@ -253,6 +265,8 @@ class FeedbackTable:
 
             else:
                 stmt = stmt.order_by(Feedback.created_at.desc())
+
+            stmt = stmt.order_by(Feedback.id)
 
             # Count before pagination without wrapping the ordered item query.
             count_result = await db.execute(count_stmt)
@@ -435,7 +449,7 @@ class FeedbackTable:
                 select(Feedback, User)
                 .join(User, Feedback.user_id == User.id)
                 .filter(Feedback.user_id == user_id)
-                .order_by(Feedback.updated_at.desc())
+                .order_by(Feedback.updated_at.desc(), Feedback.id)
             )
 
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))

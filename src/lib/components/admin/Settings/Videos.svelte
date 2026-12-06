@@ -116,7 +116,7 @@
 			{#if config.ENABLE_VIDEO_GENERATION}
 				<div>
 					<div class="mb-2 flex items-center justify-between gap-4">
-						<div class="text-xs text-base-600 dark:text-base-400">
+						<div class="text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('settings.admin.videos.manageVideoConnections.label')}
 						</div>
 

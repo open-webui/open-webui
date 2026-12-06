@@ -17,19 +17,21 @@
 	export let glyph: StatusGlyph | undefined = undefined;
 	export let color: TagColor | undefined = undefined;
 	export let emoji: string | undefined = undefined;
+	/** A status without a glyph (no category): the muted dash "No status" uses. */
+	export let dot = false;
 	export let className = 'size-3.5';
 
 	const defs = getContext<Readable<StatusDef[]> | undefined>('folder-statuses');
 	$: def = glyph || emoji ? undefined : $defs?.find((item) => item.id === status);
 	$: shownEmoji = emoji ?? def?.icon;
-	$: shape = glyph ?? def?.glyph ?? (status === NO_STATUS || !def ? null : 'todo');
+	$: shape = glyph ?? def?.glyph ?? (dot || def ? 'dot' : null);
 	$: tone = glyphColor[color ?? def?.color ?? 'gray'];
 </script>
 
 {#if shownEmoji}
 	<Emoji shortCode={shownEmoji} className="shrink-0 {className}" />
-{:else if !shape}
-	<!-- No status -->
+{:else if !shape || shape === 'dot'}
+	<!-- No status, or a status without a category -->
 	<svg
 		class="shrink-0 text-base-300 dark:text-base-600 {className}"
 		viewBox="0 0 14 14"
@@ -48,6 +50,14 @@
 				stroke-width="1.5"
 				stroke-linecap="round"
 				stroke-linejoin="round"
+			/>
+		{:else if shape === 'canceled'}
+			<circle cx="7" cy="7" r="6.25" fill="currentColor" />
+			<path
+				d="M5 5l4 4M9 5 5 9"
+				stroke="var(--color-white)"
+				stroke-width="1.5"
+				stroke-linecap="round"
 			/>
 		{:else}
 			<circle

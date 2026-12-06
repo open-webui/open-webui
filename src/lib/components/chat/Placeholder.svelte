@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { MachineContext } from '$lib/types';
+	import type { FolderSection } from '$lib/utils/folders';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
 	import { marked } from 'marked';
@@ -64,6 +65,7 @@
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 	export let machineSkills: Writable<any[]>;
 	export let messageInput = null;
+	export let autofocus = true;
 
 	export let selectedToolIds = [];
 	export let selectedSkillIds = [];
@@ -105,8 +107,9 @@
 
 	// Height of the floating folder composer, so lists can scroll clear of it.
 	let composerHeight = 0;
-	// The composer only belongs with the folder's chats, not its notes or automations.
-	let folderSection: 'chats' | 'notes' | 'automations' | 'knowledge' = 'chats';
+	// The composer belongs with the folder's overview, chats and files, not its notes or automations.
+	export let folderSection: FolderSection = 'overview';
+	$: folderComposer = ['overview', 'chats', 'files'].includes(folderSection);
 
 	let models = [];
 	export let selectedModelIdx = 0;
@@ -157,6 +160,7 @@
 {#snippet composer(defaultPlaceholder = '')}
 	<MessageInput
 		{selectedMachineId}
+		{autofocus}
 		{machineSelectionEnabled}
 		{disabled}
 		{machineSkills}
@@ -231,9 +235,7 @@
 	{#if $selectedFolder}
 		<div
 			class="relative min-h-0 w-full flex-1"
-			style="--folder-composer-space: {folderReadOnly || folderSection !== 'chats'
-				? 0
-				: composerHeight}px"
+			style="--folder-composer-space: {folderReadOnly || !folderComposer ? 0 : composerHeight}px"
 		>
 			<FolderPlaceholder
 				folder={$selectedFolder}
@@ -246,10 +248,10 @@
 			{#if !folderReadOnly}
 				<!-- Same mount as the in-chat composer, floating over the list and board. -->
 				<div
-					class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-2 text-left dark:from-base-900 {dragged
+					class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] text-left dark:from-base-900 {dragged
 						? 'z-0'
 						: 'z-10'}"
-					class:hidden={folderSection !== 'chats'}
+					class:hidden={!folderComposer}
 					bind:clientHeight={composerHeight}
 				>
 					<div class="pointer-events-auto">
@@ -290,7 +292,7 @@
 										>
 											<img
 												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-												class=" size-9 @sm:size-10 rounded-2xl"
+												class=" size-9 @sm:size-10 rounded-[25%]"
 												aria-hidden="true"
 												draggable="false"
 												on:error={(e) => {
@@ -382,7 +384,7 @@
 			<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
 			<div
 				aria-hidden="true"
-				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:bg-base-900/40"
+				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:hidden"
 			></div>
 			<div class="relative">
 				{@render composer($i18n.t('How can I help you today?'))}

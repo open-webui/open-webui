@@ -465,6 +465,7 @@
 						class="min-w-0 flex-1 bg-transparent py-0.5 text-xs outline-hidden"
 						placeholder={$i18n.t('Folder name')}
 						on:keydown={(e) => {
+							if (e.isComposing || e.keyCode === 229) return;
 							if (e.key === 'Enter') submitNewFolder();
 							if (e.key === 'Escape') {
 								creatingFolder = false;
@@ -484,6 +485,7 @@
 						class="min-w-0 flex-1 bg-transparent py-0.5 text-xs outline-hidden"
 						placeholder={$i18n.t('File name')}
 						on:keydown={(e) => {
+							if (e.isComposing || e.keyCode === 229) return;
 							if (e.key === 'Enter') submitNewFile();
 							if (e.key === 'Escape') {
 								creatingFile = false;

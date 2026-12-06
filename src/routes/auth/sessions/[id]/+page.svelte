@@ -77,14 +77,16 @@
 			{/if}
 
 			{#if error}
-				<h1 class="text-xl font-normal">{$i18n.t('Could not complete sign-in')}</h1>
+				<h1 class="text-base font-medium tracking-tight">
+					{$i18n.t('Could not complete sign-in')}
+				</h1>
 				<p role="alert" class="mt-4 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
 				<p class="mt-2 text-xs leading-5 text-base-500 dark:text-base-400">
 					{$i18n.t('Return to the app and sign in again.')}
 				</p>
 			{:else}
 				<div role="status">
-					<h1 class="text-xl font-normal">{$i18n.t('Completing sign-in…')}</h1>
+					<h1 class="text-base font-medium tracking-tight">{$i18n.t('Completing sign-in…')}</h1>
 					<div class="mt-5 flex justify-center text-base-500 dark:text-base-400">
 						<Spinner className="size-5" />
 					</div>

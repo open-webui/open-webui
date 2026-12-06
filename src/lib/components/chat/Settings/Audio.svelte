@@ -177,10 +177,6 @@
 		dispatch('save');
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.personal.audio.title')}
-	</h2>
-
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.audio.sections.sttSettings.title')} first>
 			{#if $config.audio.stt.engine !== 'web'}
@@ -188,10 +184,11 @@
 					<UserSettingRow
 						label={$i18n.t('settings.personal.audio.speechToTextEngine.label')}
 						description={$i18n.t('settings.personal.audio.speechToTextEngine.description')}
+						let:labelId
 					>
 						<SettingsSelect
+							id={`${labelId}-control`}
 							bind:value={STTEngine}
-							ariaLabel={$i18n.t('settings.personal.audio.speechToTextEngine.label')}
 							placeholder={$i18n.t('Select an engine')}
 						>
 							<option value="">{$i18n.t('Default')}</option>
@@ -203,6 +200,7 @@
 				<UserSettingRow
 					label={$i18n.t('settings.personal.audio.language.label')}
 					description={$i18n.t('settings.personal.audio.language.description')}
+					let:labelId
 				>
 					<Tooltip
 						content={$i18n.t(
@@ -211,6 +209,7 @@
 						placement="top"
 					>
 						<input
+							id={`${labelId}-control`}
 							type="text"
 							bind:value={STTLanguage}
 							aria-label={$i18n.t('Speech-to-Text Language')}
@@ -246,10 +245,11 @@
 				<UserSettingRow
 					label={$i18n.t('settings.personal.audio.textToSpeechEngine.label')}
 					description={$i18n.t('settings.personal.audio.textToSpeechEngine.description')}
+					let:labelId
 				>
 					<SettingsSelect
+						id={`${labelId}-control`}
 						bind:value={TTSEngine}
-						ariaLabel={$i18n.t('settings.personal.audio.textToSpeechEngine.label')}
 						placeholder={$i18n.t('Select an engine')}
 					>
 						<option value="">{$i18n.t('Default')}</option>
@@ -262,10 +262,11 @@
 				<UserSettingRow
 					label={$i18n.t('settings.personal.audio.kokoroJsDtype.label')}
 					description={$i18n.t('settings.personal.audio.kokoroJsDtype.description')}
+					let:labelId
 				>
 					<SettingsSelect
+						id={`${labelId}-control`}
 						bind:value={TTSEngineConfig.dtype}
-						ariaLabel={$i18n.t('settings.personal.audio.kokoroJsDtype.label')}
 						placeholder={$i18n.t('Select dtype')}
 					>
 						<option value="" disabled selected>{$i18n.t('Select dtype')}</option>
@@ -295,14 +296,15 @@
 			<UserSettingRow
 				label={$i18n.t('settings.personal.audio.speechPlaybackSpeed.label')}
 				description={$i18n.t('settings.personal.audio.speechPlaybackSpeed.description')}
+				let:labelId
 			>
-				<div class="relative flex items-center gap-1.5 text-xs text-base-400 dark:text-base-600">
+				<div class="relative flex items-center gap-1.5 text-xs text-base-500 dark:text-base-400">
 					<input
+						id={`${labelId}-control`}
 						type="number"
 						min="0"
 						step="0.01"
 						bind:value={playbackRate}
-						aria-label={$i18n.t('settings.personal.audio.speechPlaybackSpeed.label')}
 						class="h-7 w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
 					/>
 					x
@@ -334,7 +336,7 @@
 				</UserSettingSection>
 			{:else}
 				<UserSettingSection title={$i18n.t('settings.personal.audio.sections.voice.title')}>
-					<div class="flex items-center gap-2 text-xs text-base-600 dark:text-base-400">
+					<div class="flex items-center gap-2 text-xs text-base-800 dark:text-base-200">
 						<Spinner className="size-4" />
 
 						<div class="shimmer">
@@ -345,7 +347,7 @@
 						</div>
 					</div>
 
-					<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+					<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 						{$i18n.t('Please do not close the settings page while loading the model.')}
 					</div>
 				</UserSettingSection>
@@ -403,7 +405,7 @@
 		{/if}
 	</div>
 
-	<div class="shrink-0 flex justify-end text-sm font-normal">
+	<div class="shrink-0 flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

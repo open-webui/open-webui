@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 
 import pycrdt as Y
 from open_webui.env import REDIS_KEY_PREFIX, WEBSOCKET_REDIS_LOCK_TIMEOUT
-from open_webui.tasks import has_active_tasks
+from open_webui.runs import has_active_runs
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.redis import get_redis_connection
 from redis.exceptions import RedisClusterException, RedisError
@@ -135,6 +135,12 @@ class RedisDict:
                 yield [(k, JSONCodec.loads(v)) for k, v in batch.items()]
             if cursor == 0:
                 break
+
+    def get_many(self, *keys):
+        """Values of fields in one HMGET, None where missing; no keys returns [] (HMGET rejects an empty field list)."""
+        if not keys:
+            return []
+        return [JSONCodec.loads(v) if v is not None else None for v in self.redis.hmget(self.name, keys)]
 
     def delete_many(self, *keys):
         """Delete fields in one HDEL; no keys is a no-op (HDEL rejects an empty field list)."""
@@ -410,7 +416,7 @@ class YdocManager:
         for document_id in document_ids:
             async with self.lock(document_id):
                 await self.remove_user(document_id, user_id)
-                if not await self.get_users(document_id) and not await has_active_tasks(self._redis, document_id):
+                if not await self.get_users(document_id) and not await has_active_runs(self._redis, document_id):
                     await self.clear_document(document_id)
         return list(document_ids)
 

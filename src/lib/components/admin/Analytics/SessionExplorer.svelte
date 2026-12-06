@@ -212,9 +212,9 @@
 						<button
 							type="button"
 							aria-label={$i18n.t('Session options')}
-							class="flex items-center justify-center p-1.5 text-base-500 hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
+							class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
 						>
-							<EllipsisHorizontal className="size-4" />
+							<EllipsisHorizontal className="size-3.5" />
 						</button>
 						<div slot="content">
 							<DropdownMenu className="min-w-48">
@@ -308,7 +308,7 @@
 												title={session.title}>{session.title || $i18n.t('Untitled chat')}</span
 											>
 											<span
-												class="flex items-center gap-2 text-[0.6875rem] text-base-400 dark:text-base-500 mt-0.5"
+												class="flex items-center gap-2 text-[0.6875rem] text-base-500 dark:text-base-400 mt-0.5"
 												><span class="truncate max-w-40"
 													>{session.folder_name ||
 														(session.model_id
@@ -398,7 +398,7 @@
 			{/if}
 		</div>
 		<div
-			class="mt-3 flex items-center justify-between gap-3 text-[0.6875rem] text-base-400 dark:text-base-500"
+			class="mt-3 flex items-center justify-between gap-3 text-[0.6875rem] text-base-500 dark:text-base-400"
 		>
 			<span
 				title={$i18n.t(

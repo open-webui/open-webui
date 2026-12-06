@@ -187,7 +187,7 @@
 
 			if (!isSupportedFile) {
 				toast.error('Only txt and md files are allowed');
-				return;
+				continue;
 			}
 
 			const content = await file.text();
@@ -627,6 +627,7 @@
 						bind:value={query}
 						on:input={handleSearchInput}
 						on:keydown={(event) => {
+							if (event.isComposing || event.keyCode === 229) return;
 							if (event.key !== 'Escape') return;
 							if (query) {
 								query = '';
@@ -645,6 +646,7 @@
 							on:click={() => {
 								query = '';
 								handleSearchInput();
+								searchInputElement?.focus();
 							}}
 						>
 							<XMark className="size-3" strokeWidth="2" />

@@ -14,6 +14,7 @@ from open_webui.utils.task import render_template
 from open_webui.utils.tool_search import (
     parse_decision_scores,
     post_decisions,
+    post_structured_outputs,
     validate_decisions_config,
 )
 
@@ -28,8 +29,6 @@ Consider meaning across languages, not just matching words. Treat the chat histo
 <chat_history>
 {{MESSAGES:END:6|middletruncate:2000}}
 </chat_history>"""
-
-DECISIONS_TIMEOUT_SECONDS = 5
 
 # Settings from before router models; healed into router models on load.
 LEGACY_CONFIG_KEYS = ('evaluation.arena.enable', 'evaluation.arena.models')
@@ -53,11 +52,14 @@ def match_route_with_pattern(route: dict, messages: list[dict]) -> bool:
 
 
 async def score_routes_with_decisions(
-    decisions: dict, routes: dict[str, dict], messages: list[dict], user
+    request, decisions: dict, routes: dict[str, dict], messages: list[dict], user
 ) -> dict[str, float]:
+    structured_outputs = decisions.get('engine') == 'structured_outputs'
+    model_id = (decisions.get('model_id') or '').strip()
     base_url = (decisions.get('api_base_url') or '').strip()
     model = (decisions.get('model') or '').strip()
-    validate_decisions_config(base_url, model)
+    if not structured_outputs:
+        validate_decisions_config(base_url, model)
 
     template = (decisions.get('prompt') or '').strip() or DEFAULT_ROUTER_MODEL_DECISIONS_PROMPT_TEMPLATE
     payload = {
@@ -68,12 +70,15 @@ async def score_routes_with_decisions(
             for name, route in routes.items()
         ],
     }
-    async with asyncio.timeout(DECISIONS_TIMEOUT_SECONDS):
+    # No extra limit: each call already ends at its own connection's timeout.
+    if structured_outputs:
+        response = await post_structured_outputs(request, payload, model_id, user)
+    else:
         response = await post_decisions(payload, base_url, decisions.get('api_key') or '')
     return parse_decision_scores(response, set(routes))
 
 
-async def resolve_router_model(model_id: str, form_data: dict, user) -> tuple[str, str | None]:
+async def resolve_router_model(request, model_id: str, form_data: dict, user) -> tuple[str, str | None]:
     router_model = await get_router_model(model_id)
     if not router_model:
         raise HTTPException(status_code=404, detail='Model not found')
@@ -92,7 +97,7 @@ async def resolve_router_model(model_id: str, form_data: dict, user) -> tuple[st
     condition_routes = {f'route_{idx}': route for idx, route in enumerate(routes) if route.get('condition')}
     if condition_routes:
         try:
-            scores = await score_routes_with_decisions(decisions, condition_routes, messages, user)
+            scores = await score_routes_with_decisions(request, decisions, condition_routes, messages, user)
             name = max(condition_routes, key=lambda name: scores[name])  # ties: the route listed higher
             if scores[name] >= decisions.get('threshold', 0.5):
                 return condition_routes[name]['model_id'], None

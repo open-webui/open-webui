@@ -156,7 +156,7 @@
 											showAddMembersModal = true;
 										}
 									: null}
-								onRemove={channel?.type === 'group' && channel?.is_manager
+								onRemove={channel?.type === 'group' && canManage
 									? (userId) => {
 											removeMemberHandler(userId);
 										}

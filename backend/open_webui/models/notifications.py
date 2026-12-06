@@ -59,6 +59,10 @@ class ChatMentionData(NotificationData):
     model_name: str
 
 
+class TaskAssignedData(NotificationData):
+    number: int
+
+
 class SystemData(NotificationData):
     message: str = Field(min_length=1, max_length=2000)
 
@@ -70,8 +74,9 @@ DATA_TYPES = {
     'channel.mentioned': NotificationData,
     'chat.mentioned': ChatMentionData,
     'channel.replied': NotificationData,
-    'calendar.alert': ReminderData,
+    'calendar.alert_triggered': ReminderData,
     'automation.run_failed': NotificationData,
+    'task.assigned': TaskAssignedData,
     'system.announcement': SystemData,
 }
 

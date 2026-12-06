@@ -19,6 +19,7 @@ def resource_models():
     from open_webui.models.notes import Note
     from open_webui.models.prompts import Prompt
     from open_webui.models.skills import Skill
+    from open_webui.models.tasks import Task
     from open_webui.models.tools import Tool
 
     return dict(
@@ -29,6 +30,7 @@ def resource_models():
         tool=Tool,
         note=Note,
         chat=Chat,
+        task=Task,
     )
 
 
@@ -65,6 +67,13 @@ async def comment_resource(resource_type, resource_id, user, db, *, lock=False, 
         from open_webui.models.chats import Chats
 
         allowed = await Chats.has_chat_access(resource_id, user, db=db, chat=resource)
+    elif resource_type == 'task':
+        from open_webui.models.tasks import TaskModel
+        from open_webui.utils.access_control.tasks import has_task_access
+
+        allowed = await Config.get('tasks.enable') and await has_task_access(
+            user.id, TaskModel.model_validate(resource), 'read', db
+        )
     else:
         if resource_type == 'note':
             if not await Config.get('notes.enable') or (

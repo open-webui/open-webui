@@ -123,7 +123,7 @@
 				</div>
 			{/each}
 		</div>
-		<p class="mt-2 text-[0.625rem] text-base-400 dark:text-base-500">
+		<p class="mt-2 text-[0.625rem] text-base-500 dark:text-base-400">
 			{sequence
 				? $i18n.t('Saved order only; spacing does not represent elapsed time.')
 				: waterfall
@@ -135,7 +135,7 @@
 					: $i18n.t('items without recorded durations')}{/if}
 		</p>
 	{:else}
-		<p class="text-[0.6875rem] text-base-400 dark:text-base-500">
+		<p class="text-[0.6875rem] text-base-500 dark:text-base-400">
 			{$i18n.t('No saved items match this filter.')}
 		</p>
 	{/if}

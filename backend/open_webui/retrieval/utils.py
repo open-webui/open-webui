@@ -192,6 +192,7 @@ async def get_content_from_url(request, url: str, *, config: dict | None = None)
             'rag.datalab_marker_strip_existing_ocr',
             'rag.datalab_marker_use_llm',
             'rag.docling_api_key',
+            'rag.docling_api_timeout',
             'rag.docling_params',
             'rag.docling_server_url',
             'rag.document_intelligence_endpoint',
@@ -833,7 +834,7 @@ async def query_collection_with_hybrid_search(
 
     collection_results = dict(await asyncio.gather(*(_fetch_collection(name) for name in collection_names)))
 
-    log.info('Starting hybrid search for %s queries in %s collections...', len(queries), len(collection_names))
+    log.debug('Starting hybrid search for %s queries in %s collections...', len(queries), len(collection_names))
 
     async def process_query(collection_name, query):
         try:

@@ -178,7 +178,7 @@ class MistralLoader:
         Although streaming is not enabled for this endpoint, the file is opened
         in a context manager to minimize memory usage duration.
         """
-        log.info('Uploading file to Mistral API')
+        log.debug('Uploading file to Mistral API')
         url = f'{self.base_url}/files'
 
         def upload_request():
@@ -206,7 +206,7 @@ class MistralLoader:
             file_id = response_data.get('id')
             if not file_id:
                 raise ValueError('File ID not found in upload response.')
-            log.info('File uploaded successfully. File ID: %s', file_id)
+            log.debug('File uploaded successfully. File ID: %s', file_id)
             return file_id
         except Exception as e:
             log.error(f'Failed to upload file: {e}')
@@ -214,7 +214,7 @@ class MistralLoader:
 
     def _get_signed_url(self, file_id: str) -> str:
         """Retrieves a temporary signed URL for the uploaded file."""
-        log.info('Getting signed URL for file ID: %s', file_id)
+        log.debug('Getting signed URL for file ID: %s', file_id)
         url = f'{self.base_url}/files/{file_id}/url'
         params = {'expiry': 1}
         signed_url_headers = {**self.headers, 'Accept': 'application/json'}
@@ -228,7 +228,7 @@ class MistralLoader:
             signed_url = response_data.get('url')
             if not signed_url:
                 raise ValueError('Signed URL not found in response.')
-            log.info('Signed URL received.')
+            log.debug('Signed URL received.')
             return signed_url
         except Exception as e:
             log.error(f'Failed to get signed URL: {e}')
@@ -236,7 +236,7 @@ class MistralLoader:
 
     def _process_ocr(self, signed_url: str) -> Dict[str, Any]:
         """Sends the signed URL to the OCR endpoint for processing."""
-        log.info('Processing OCR via Mistral API')
+        log.debug('Processing OCR via Mistral API')
         url = f'{self.base_url}/ocr'
         ocr_headers = {
             **self.headers,
@@ -259,7 +259,7 @@ class MistralLoader:
 
         try:
             ocr_response = self._retry_request_sync(ocr_request)
-            log.info('OCR processing done.')
+            log.debug('OCR processing done.')
             self._debug_log('OCR response: %s', ocr_response)
             return ocr_response
         except Exception as e:
@@ -273,13 +273,13 @@ class MistralLoader:
 
     def _delete_file(self, file_id: str) -> None:
         """Deletes the file from Mistral storage."""
-        log.info('Deleting uploaded file ID: %s', file_id)
+        log.debug('Deleting uploaded file ID: %s', file_id)
         url = f'{self.base_url}/files/{file_id}'
 
         try:
             response = requests.delete(url, headers=self.headers, timeout=self.cleanup_timeout)
             delete_response = self._handle_response(response)
-            log.info('File deleted successfully: %s', delete_response)
+            log.debug('File deleted successfully: %s', delete_response)
         except Exception as e:
             # Log error but don't necessarily halt execution if deletion fails
             log.error(f'Failed to delete file ID {file_id}: {e}')

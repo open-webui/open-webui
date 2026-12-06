@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import type { MachineContext } from '$lib/types';
-	import {
-		estimateTokens,
-		estimateMessagesTokens,
-		estimateUsageGrowth
-	} from '$lib/utils/contextUsage';
+	import { estimateRequestTokens, getContextBreakdown } from '$lib/utils/contextUsage';
 	import { resolveLocalizedFunction } from '$lib/utils/localizedContent';
 	import { functions as localizedFunctions } from '$lib/stores';
 	import DOMPurify from 'dompurify';
@@ -66,7 +62,6 @@
 		getCurrentDateTime,
 		getFormattedDate,
 		getFormattedTime,
-		getUsageTokenCount,
 		getUserPosition,
 		getUserTimezone,
 		getWeekday,
@@ -94,7 +89,7 @@
 	import ModelSelector from './ModelSelector.svelte';
 	import ModelControls from './MessageInput/ModelControls.svelte';
 
-	import ToolServersModal from './ToolServersModal.svelte';
+	import ConnectorsModal from './ConnectorsModal.svelte';
 	import SkillsModal from './SkillsModal.svelte';
 
 	import RichTextInput from '../common/RichTextInput.svelte';
@@ -132,7 +127,7 @@
 	import Skeleton from './Messages/Skeleton.svelte';
 	import Expand from '../icons/Expand.svelte';
 	import QueuedMessageItem from './MessageInput/QueuedMessageItem.svelte';
-	import TaskList from './Messages/ResponseMessage/TaskList.svelte';
+	import TodoList from './Messages/ResponseMessage/TodoList.svelte';
 	import StatusDetails from './StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
@@ -167,7 +162,7 @@
 	export let stopResponse: Function;
 	export let compactHandler: Function = () => {};
 	export let statusHandler: Function = () => {};
-	export let forkHandler: Function = () => {};
+	export let forkHandler: Function | null = null;
 	export let chatId = '';
 	export let inputId = 'chat-input';
 	export let messagesContainerId = 'messages-container';
@@ -204,7 +199,7 @@
 	);
 
 	export let history;
-	export let taskIds = null;
+	export let runIds = null;
 	export let askUser: AskUserPrompt = {
 		show: false,
 		questions: [],
@@ -216,7 +211,7 @@
 
 	$: isActive =
 		!askUser?.show &&
-		((taskIds && taskIds.length > 0) ||
+		((runIds && runIds.length > 0) ||
 			(history.currentId && history.messages[history.currentId]?.done != true) ||
 			generating);
 	const isActiveStore = writable(false);
@@ -325,7 +320,7 @@
 	export let onQueueEdit: (id: string) => void = () => {};
 	export let onQueueDelete: (id: string) => void = () => {};
 	export let onUpdate: (data?: { file?: any }) => void = () => {};
-	export let chatTasks = [];
+	export let chatTodos = [];
 
 	let inputContent = null;
 
@@ -546,7 +541,7 @@
 
 	export const setText = (text: string = '') => {
 		chatInputElement?.setText(text);
-		if (!$mobile && !$voiceCall) {
+		if (autofocus && !$mobile && !$voiceCall) {
 			focus();
 		}
 	};
@@ -586,42 +581,14 @@
 			return null;
 		}
 
-		let summary = '';
-		let startIdx = 0;
-		for (let idx = 0; idx < messages.length; idx += 1) {
-			const value = messages[idx]?.contextSummary ?? messages[idx]?.context_summary;
-			if (typeof value === 'string' && value.trim()) {
-				summary = value;
-				startIdx = idx;
-			}
-		}
-
-		const activeMessages = messages.slice(startIdx);
-		let estimatedTokens = estimateTokens(system);
-		let hasUsageCheckpoint = false;
-
-		for (let idx = activeMessages.length - 1; idx >= 0; idx -= 1) {
-			const usage = activeMessages[idx]?.usage ?? activeMessages[idx]?.info?.usage;
-			const usageTokens = getUsageTokenCount(usage);
-			if (usageTokens) {
-				hasUsageCheckpoint = true;
-				estimatedTokens =
-					usageTokens +
-					estimateUsageGrowth(activeMessages[idx]) +
-					estimateMessagesTokens(activeMessages.slice(idx + 1));
-				break;
-			}
-		}
-
-		if (!hasUsageCheckpoint) {
-			estimatedTokens += estimateTokens(summary) + estimateMessagesTokens(activeMessages);
-		}
+		const estimatedTokens = estimateRequestTokens(messages, system);
 
 		return {
 			tokens: estimatedTokens,
 			estimated_tokens: estimatedTokens,
 			threshold: null,
 			percent: null,
+			breakdown: getContextBreakdown(messages, estimatedTokens),
 			source: 'estimated'
 		};
 	};
@@ -1268,7 +1235,6 @@
 			if (content === null) {
 				fileItem.status = 'error';
 				fileItem.error = $i18n.t('Failed to extract content from the file.');
-				toast.error($i18n.t('Failed to extract content from the file.'));
 				files = files.filter((item) => item?.itemId !== tempItemId);
 				onUpdate({ file: fileItem });
 				return null;
@@ -1353,8 +1319,8 @@
 
 					// If user/settings want compression, pick their preferred size.
 					if (settingsCompression) {
-						width = settings?.imageCompressionSize?.width ?? null;
-						height = settings?.imageCompressionSize?.height ?? null;
+						width = settings?.imageCompressionSize?.width || null;
+						height = settings?.imageCompressionSize?.height || null;
 					}
 
 					// Apply config limits as an upper bound if any
@@ -1372,7 +1338,14 @@
 					return imageUrl;
 				};
 
-				const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+				const imageFile = isHeicImage(file)
+					? await convertHeicToJpeg(file).catch(() => null)
+					: file;
+				if (!imageFile) {
+					toast.error($i18n.t('Failed to read file'));
+					return;
+				}
+
 				let reader = new FileReader();
 
 				reader.onload = async (event) => {
@@ -1493,12 +1466,7 @@
 				);
 				const existing = files.filter((file) => file.type === 'filesystem');
 				const machineId = machineIdOf(existing[0]) ?? machineIdOf(attachments[0]);
-				if (
-					attachments.some(
-						(file) =>
-							machineIdOf(file) !== machineId || (file.session_id && file.session_id !== chatId)
-					)
-				)
+				if (attachments.some((file) => machineIdOf(file) !== machineId))
 					throw new Error($i18n.t('Attached files must belong to this chat and the same machine.'));
 				const additions = attachments.filter(
 					(file, index) =>
@@ -1770,6 +1738,7 @@
 					canComments: () => canComments,
 					canSide: () => canSide,
 					canFork: () =>
+						!!forkHandler &&
 						!!history?.currentId &&
 						!$temporary &&
 						($_user?.role === 'admin' || ($_user?.permissions?.chat?.import ?? true)),
@@ -1788,7 +1757,7 @@
 						chatTabRequest.set({ parentChatId: chatId, prompt: '' });
 						showTabs.set('chat');
 					},
-					onFork: forkHandler,
+					onFork: () => forkHandler?.(),
 					onModel: () => modelSelector?.open(),
 					onCompare: openComparison,
 					onSettings: () => showSettings.set(true),
@@ -1974,7 +1943,7 @@
 	/>
 {/if}
 
-<ToolServersModal
+<ConnectorsModal
 	bind:show={showTools}
 	{selectedToolIds}
 	onConnect={(id) =>
@@ -2007,7 +1976,6 @@
 	bind:value={prompt}
 	bind:inputContent
 	onChange={(content) => {
-		console.log(content);
 		chatInputElement?.setContent(content?.json ?? null);
 	}}
 	onClose={async () => {
@@ -2181,9 +2149,9 @@
 						{/if}
 
 						<!-- Task list display -->
-						{#if isActive && chatTasks.length > 0}
+						{#if isActive && chatTodos.length > 0}
 							<div class="mx-1">
-								<TaskList tasks={chatTasks} />
+								<TodoList todos={chatTodos} />
 							</div>
 						{/if}
 
@@ -2228,8 +2196,9 @@
 									<StatusDetails
 										contextUsage={$statusContextUsage}
 										queuedCount={messageQueue.length}
-										taskCount={chatTasks.length}
+										todoCount={chatTodos.length}
 										{chatId}
+										showContextDetails={false}
 									/>
 								</div>
 							</div>
@@ -2255,7 +2224,7 @@
 										<div class="pl-[0.0625rem] flex items-center gap-2 text-sm dark:text-base-500">
 											<img
 												alt={$i18n.t('model profile')}
-												class="size-3.5 max-w-[1.75rem] object-cover rounded-full"
+												class="size-3.5 max-w-[1.75rem] object-cover rounded"
 												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${($models ?? []).find((model) => model.id === atSelectedModel.id).id}&lang=${$i18n.language}&v=${($models ?? []).find((model) => model.id === atSelectedModel.id)?.info?.updated_at}`}
 											/>
 											<div class="translate-y-[0.5px]">
@@ -2268,6 +2237,7 @@
 												aria-label={$i18n.t('Remove Selected Model')}
 												on:click={() => {
 													atSelectedModel = undefined;
+													focus();
 												}}
 											>
 												<XMark />
@@ -2331,6 +2301,7 @@
 														on:click={() => {
 															files.splice(fileIdx, 1);
 															files = files;
+															focus();
 														}}
 													>
 														<svg
@@ -2368,6 +2339,7 @@
 													// Remove from UI state
 													files.splice(fileIdx, 1);
 													files = files;
+													focus();
 												}}
 												on:click={() => {
 													console.log(file);
@@ -2467,6 +2439,7 @@
 													}}
 													on:keydown={async (e) => {
 														e = e.detail.event;
+														if (e.isComposing || e.keyCode === 229) return;
 
 														const isCtrlPressed = e.ctrlKey || e.metaKey; // metaKey is for Cmd key on Mac
 														const suggestionsContainerElement =
@@ -2665,7 +2638,7 @@
 										onClose={async () => {
 											await tick();
 
-											if (!$mobile) {
+											if (!$mobile && document.activeElement === document.body) {
 												const chatInput = document.getElementById(inputId);
 												chatInput?.focus();
 											}
@@ -2689,7 +2662,7 @@
 													bind:tab={inputMenuTab}
 													{chatId}
 													bind:machineContext
-													disabled={isActive || !machineSelectionEnabled}
+													locked={isActive || !machineSelectionEnabled}
 												/>
 												{#if inputMenuTab === ''}
 													<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
@@ -2992,7 +2965,7 @@
 													bind:show={showMachineMenu}
 													{chatId}
 													bind:machineContext
-													disabled={isActive || !machineSelectionEnabled}
+													locked={isActive || !machineSelectionEnabled}
 												/>
 											</div>
 										{/if}

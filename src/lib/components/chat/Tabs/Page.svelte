@@ -2,7 +2,6 @@
 	import { getContext, setContext, type ComponentType, type SvelteComponent } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { goto } from '$app/navigation';
-	import { updated } from '$app/state';
 	import { config, user, WEBUI_NAME } from '$lib/stores';
 	import { type PageContext } from '$lib/utils/page';
 	import { pageTabKey } from './tabs';
@@ -16,7 +15,7 @@
 	export let active = false;
 	const visible = writable(active);
 	$: visible.set(active);
-	export let onNavigate: (href: string) => Promise<void>;
+	export let onNavigate: (href: string, replace: boolean) => Promise<void>;
 	export let onTitleChange: (title: string) => void;
 	const i18n = getContext<any>('i18n');
 	const url = writable(new URL(href, location.origin));
@@ -30,7 +29,7 @@
 		const next = new URL(target, $url);
 		if (next.origin !== location.origin || !pageTabKey(next)) return goto(next, options);
 		if (next.href === $url.href) return;
-		return onNavigate(next.pathname + next.search + next.hash);
+		return onNavigate(next.pathname + next.search + next.hash, !!options?.replaceState);
 	}
 	setContext<PageContext>('page', {
 		url,
@@ -70,6 +69,8 @@
 		'/notes': () => import('$lib/components/notes/NotesPage.svelte'),
 		'/notes/new': () => import('$lib/components/notes/CreateNote.svelte'),
 		'/notes/:id': () => import('$lib/components/notes/NoteEditor.svelte'),
+		'/tasks': () => import('$lib/components/tasks/MyTasks.svelte'),
+		'/tasks/:id': () => import('$lib/components/tasks/Task.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
 		'/calendar': () => import('$lib/components/calendar/Calendar.svelte'),
@@ -112,16 +113,15 @@
 			  ['knowledge', 'prompts'].includes(parts[2])
 			? { showCreateOnMount: true, createModalCloseHref: `/workspace/${parts[2]}` }
 			: {};
-	$: component =
-		key &&
-		pages[route as keyof typeof pages]?.().catch(async (error) => {
-			if (await updated.check()) location.reload();
-			throw error;
-		});
+	$: component = key && pages[route as keyof typeof pages]?.();
 	$: allowed =
 		(parts[1] !== 'notes' ||
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
+		(parts[1] !== 'tasks' ||
+			($config?.features?.enable_tasks &&
+				($config?.features?.enable_folders ?? true) &&
+				($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true)))) &&
 		(parts[1] !== 'automations' ||
 			($config?.features?.enable_automations &&
 				($user?.role === 'admin' || $user?.permissions?.features?.automations))) &&

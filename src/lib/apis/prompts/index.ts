@@ -7,6 +7,7 @@ type PromptItem = {
 	content: string;
 	data?: object | null;
 	meta?: object | null;
+	tags?: string[];
 	access_grants?: object[];
 	version_id?: string | null; // Active version
 	commit_message?: string | null; // For history tracking

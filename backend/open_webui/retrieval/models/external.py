@@ -35,7 +35,7 @@ class ExternalReranker(BaseReranker):
         }
 
         try:
-            log.info('ExternalReranker:predict:model %s', self.model)
+            log.debug('ExternalReranker:predict:model %s', self.model)
 
             headers = {
                 'Content-Type': 'application/json',

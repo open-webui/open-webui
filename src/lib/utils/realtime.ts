@@ -6,7 +6,7 @@ export type BridgeSubmission = {
 	chatId?: string;
 	userMessageId?: string;
 	assistantMessageId?: string;
-	taskIds?: string[];
+	runIds?: string[];
 };
 
 type CallContext = {
@@ -22,7 +22,7 @@ type VoiceTurn = {
 	inputId: string;
 	userId: string;
 	assistantId?: string;
-	taskIds?: string[];
+	runIds?: string[];
 	modelId: string;
 	finished: boolean;
 	approval: boolean;
@@ -555,7 +555,7 @@ export class RealtimeCall {
 						return;
 					}
 					turn.assistantId = result.assistantMessageId;
-					turn.taskIds = result.taskIds;
+					turn.runIds = result.runIds;
 					this.saveSpeech(response);
 					this.update();
 				})
@@ -654,7 +654,7 @@ export class RealtimeCall {
 			call_id: this.callId,
 			input_item_id: inputId ?? turn?.inputId,
 			function_call_id: turn?.callId,
-			task_ids: turn?.taskIds,
+			run_ids: turn?.runIds,
 			model: this.model,
 			speech
 		};
