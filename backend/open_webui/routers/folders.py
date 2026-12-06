@@ -42,7 +42,11 @@ from open_webui.utils.access_control import (
     has_permission,
     validate_access_grants,
 )
-from open_webui.utils.access_control.files import can_read_all_folder_files, get_accessible_folder_files
+from open_webui.utils.access_control.files import (
+    can_read_all_folder_files,
+    get_accessible_folder_files,
+    get_owner_accessible_folder_files,
+)
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.machines import machine_id_of
 from pydantic import BaseModel, Field
@@ -413,6 +417,9 @@ async def get_folder_by_id(
     await check_folders_permission(request, user, db=db)
     folder = await Folders.get_folder_by_id_and_user_id(id, user.id, db=db)
     if folder:
+        # List only the knowledge the folder's chats still use.
+        if folder.data and 'files' in folder.data:
+            folder.data['files'] = await get_owner_accessible_folder_files(folder, db=db)
         grants = await AccessGrants.get_grants_by_resource('folder', id, db=db)
         return FolderResponse(
             **folder.model_dump(),
@@ -423,6 +430,8 @@ async def get_folder_by_id(
     # Check shared access
     folder = await Folders.get_folder_by_id(id, db=db)
     if folder and (user.role == 'admin' or await _has_folder_access(user.id, folder, 'read', db)):
+        if folder.data and 'files' in folder.data:
+            folder.data['files'] = await get_owner_accessible_folder_files(folder, db=db)
         grants = await AccessGrants.get_grants_by_resource('folder', id, db=db)
         return FolderResponse(
             **folder.model_dump(),

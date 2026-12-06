@@ -174,10 +174,8 @@ async def get_accessible_folder_files(
         for entry in entries
         if isinstance(entry, dict) and entry.get('type') in FOLDER_FILE_TYPES and entry.get('id')
     ]
-    if user.role == 'admin':
-        return entries
-
-    if user_group_ids is None:
+    is_admin = user.role == 'admin'
+    if not is_admin and user_group_ids is None:
         user_group_ids = {
             group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
         }
@@ -193,16 +191,24 @@ async def get_accessible_folder_files(
         entry_id = entry.get('id')
         if entry_type == 'file':
             is_own_file = isinstance(entry_id, str) and file_owner_ids.get(entry_id) == user.id
-            if is_own_file or await has_access_to_file(entry_id, 'read', user, db=db, user_group_ids=user_group_ids):
+            is_existing_file = isinstance(entry_id, str) and entry_id in file_owner_ids
+            if (
+                is_own_file
+                or (is_admin and is_existing_file)
+                or await has_access_to_file(entry_id, 'read', user, db=db, user_group_ids=user_group_ids)
+            ):
                 accessible.append(entry)
         elif entry_type == 'collection':
-            if await Knowledges.check_access_by_user_id(
+            if is_admin:
+                if await Knowledges.get_knowledge_by_id(entry_id, db=db):
+                    accessible.append(entry)
+            elif await Knowledges.check_access_by_user_id(
                 entry_id, user.id, 'read', db=db, user_group_ids=user_group_ids
             ):
                 accessible.append(entry)
         elif entry_type == 'note':
             note = await Notes.get_note_by_id(entry_id, db=db)
-            if note and await has_note_access(user.id, note, 'read', db):
+            if note and (is_admin or await has_note_access(user.id, note, 'read', db)):
                 accessible.append(entry)
     return accessible
 
