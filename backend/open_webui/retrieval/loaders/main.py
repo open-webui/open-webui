@@ -850,6 +850,12 @@ class Loader:
                 try:
                     loader = UnstructuredLoader(file_path, 'ppt' if file_ext == 'ppt' else 'pptx')
                 except ImportError:
+                    # python-pptx reads only zipped .pptx files
+                    if not zipfile.is_zipfile(file_path):
+                        raise ValueError(
+                            "Processing .ppt files requires the 'unstructured' package. "
+                            'Install it with: pip install unstructured'
+                        )
                     log.warning(
                         "The 'unstructured' package is not installed. "
                         'Falling back to python-pptx for PowerPoint file loading. '
