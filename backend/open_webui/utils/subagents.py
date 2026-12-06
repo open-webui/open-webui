@@ -720,7 +720,7 @@ async def delegate(
             *(
                 file
                 for message in chat_messages.values()
-                if message.get('role') == 'user'
+                if message.get('role') == 'user' and message.get('user_id') == user_data['id']
                 for file in message.get('files') or []
                 if file.get('type') == 'image' or is_raster_image_content_type(file.get('content_type'))
             ),
