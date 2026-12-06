@@ -92,7 +92,9 @@
 							fn: (instance) => {
 								const onKeyDown = (e: KeyboardEvent) => {
 									if (e.key === 'Escape') {
-										e.stopPropagation();
+										if (!tooltipElement?.querySelector('[aria-haspopup][aria-expanded="true"]')) {
+											e.stopPropagation();
+										}
 										instance.hide();
 									}
 								};
@@ -119,7 +121,16 @@
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
-<svelte:element this={as} bind:this={tooltipElement} class={className} on:click={onClick}>
+<svelte:element
+	this={as}
+	bind:this={tooltipElement}
+	class={className}
+	on:click={(e) => {
+		// A tap leaves the tooltip up beside the menu it opened.
+		if ((e.target as Element).closest('[aria-haspopup]')) tooltipInstance?.hide();
+		onClick();
+	}}
+>
 	<slot />
 </svelte:element>
 
