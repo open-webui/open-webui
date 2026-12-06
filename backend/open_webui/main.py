@@ -2878,7 +2878,12 @@ async def get_app_latest_release_version(user=Depends(get_verified_user)):
                 data = await response.json()
 
                 # Include the changelog so admins can tell when an update fixes a vulnerability.
-                return {'current': VERSION, 'latest': data['latest'], 'notes': data.get('notes', '')}
+                return {
+                    'current': VERSION,
+                    'latest': data['latest'],
+                    'released_at': data.get('released_at'),
+                    'notes': data.get('notes', ''),
+                }
     except Exception as e:
         log.warning(f'Version update check failed: {e}')
         return {'current': VERSION, 'latest': None}
