@@ -28,6 +28,7 @@ from fastapi import (
 from joserfc.errors import BadSignatureError
 from joserfc.jwk import OctKey
 from joserfc.jws import JWSRegistry
+from mcp.client.auth.utils import issuers_match
 from mcp.shared.auth import (
     OAuthClientMetadata as MCPOAuthClientMetadata,
 )
@@ -1361,6 +1362,20 @@ class OAuthClientManager(OAuthSessionRefresher):
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail='OAuth callback user does not match authenticated session',
+                )
+
+            server_metadata = client_info.server_metadata
+            response_issuer = request.query_params.get('iss')
+            # No discovery URL means the metadata was guessed from the server origin
+            if (
+                client_info.issuer
+                and server_metadata
+                and (response_issuer is not None or server_metadata.authorization_response_iss_parameter_supported)
+                and not issuers_match(response_issuer or '', str(server_metadata.issuer))
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail='OAuth callback issuer is missing or does not match the authorization server',
                 )
 
             # Note: Do NOT pass client_id/client_secret explicitly here.
