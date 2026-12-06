@@ -89,7 +89,7 @@
 	import ModelSelector from './ModelSelector.svelte';
 	import ModelControls from './MessageInput/ModelControls.svelte';
 
-	import ToolServersModal from './ToolServersModal.svelte';
+	import ConnectorsModal from './ConnectorsModal.svelte';
 	import SkillsModal from './SkillsModal.svelte';
 
 	import RichTextInput from '../common/RichTextInput.svelte';
@@ -1943,7 +1943,7 @@
 	/>
 {/if}
 
-<ToolServersModal
+<ConnectorsModal
 	bind:show={showTools}
 	{selectedToolIds}
 	onConnect={(id) =>
