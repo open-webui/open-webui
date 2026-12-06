@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import fileSaver from 'file-saver';
+	import { toast } from 'svelte-sonner';
+	import { getContext, onMount, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 
 	import {
@@ -12,9 +14,12 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { formatNumber } from '$lib/utils';
 
+	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
+	import UsageExportCard from './UsageExportCard.svelte';
 
+	const { saveAs } = fileSaver;
 	const i18n: Writable<any> = getContext('i18n');
 
 	type HeatmapMode = 'daily' | 'weekly' | 'cumulative';
@@ -25,6 +30,11 @@
 	let loading = true;
 	let heatmapMode: HeatmapMode = 'daily';
 	let heatmapContainerWidth = 0;
+
+	let exportYear = new Date().getFullYear();
+	let exportUsage: UserUsageResponse | null = null;
+	let exportCard: UsageExportCard;
+	let exporting = false;
 
 	const HEATMAP_MIN_CELL_PX = 8;
 	const HEATMAP_MAX_CELL_PX = 10;
@@ -55,6 +65,11 @@
 	$: heatmapGridWidth = `${heatmapColumns * HEATMAP_MAX_CELL_PX + (heatmapColumns - 1) * HEATMAP_GAP_PX}px`;
 	$: monthLabels = buildMonthLabels(heatmapCells, heatmapColumns);
 	$: hasUsage = (usage?.totals.messages ?? 0) > 0 || (usage?.totals.lifetime_tokens ?? 0) > 0;
+	$: firstYear = new Date((usage?.first_message_at ?? Date.now() / 1000) * 1000).getFullYear();
+	$: exportYears = Array.from(
+		{ length: new Date().getFullYear() - firstYear + 1 },
+		(_, i) => new Date().getFullYear() - i
+	);
 
 	const palettes = [
 		[
@@ -139,6 +154,25 @@
 			usage = null;
 		}
 		loading = false;
+	};
+
+	const exportImage = async () => {
+		if (exporting) return;
+		exporting = true;
+		const year = exportYear;
+		try {
+			exportUsage = await getUserUsage(localStorage.token, {
+				startDate: new Date(year, 0, 1).getTime() / 1000,
+				endDate: new Date(year + 1, 0, 1).getTime() / 1000 - 1
+			});
+			await tick();
+			saveAs(await exportCard.render(), `usage-${year}.png`);
+		} catch (error) {
+			console.error('Usage image export failed:', error);
+			toast.error($i18n.t('Failed to export image'));
+		}
+		exportUsage = null;
+		exporting = false;
 	};
 
 	const weekStart = (dateString: string) => {
@@ -284,7 +318,31 @@
 		</div>
 	{:else}
 		<div class="scrollbar-hover min-h-0 flex-1 overflow-y-auto pr-1.5">
-			<UserSettingSection title={$i18n.t('settings.personal.usage.sections.overview.title')} first>
+			<section class="w-full">
+				<div class="mb-3 flex items-center justify-between gap-3">
+					<h3 class="text-[0.8125rem] font-[450] text-base-900 dark:text-base-100">
+						{$i18n.t('settings.personal.usage.sections.overview.title')}
+					</h3>
+					<div class="flex shrink-0 items-center gap-3">
+						<SettingsSelect
+							bind:value={exportYear}
+							ariaLabel={$i18n.t('Year')}
+							disabled={exporting}
+						>
+							{#each exportYears as year}
+								<option value={year}>{year}</option>
+							{/each}
+						</SettingsSelect>
+						<button
+							type="button"
+							class="text-xs text-base-500 transition-colors hover:text-base-900 disabled:opacity-50 dark:text-base-500 dark:hover:text-base-0"
+							disabled={exporting}
+							on:click={exportImage}
+						>
+							{$i18n.t('Download image')}
+						</button>
+					</div>
+				</div>
 				<div class="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-5">
 					<div>
 						<div class="text-sm text-base-900 dark:text-base-0">
@@ -327,7 +385,7 @@
 						</div>
 					</div>
 				</div>
-			</UserSettingSection>
+			</section>
 
 			<section class="mt-8 w-full">
 				<div class="mb-3 flex min-w-0 items-center justify-between gap-3">
@@ -490,3 +548,7 @@
 		</div>
 	{/if}
 </div>
+
+{#if exportUsage}
+	<UsageExportCard bind:this={exportCard} usage={exportUsage} year={exportYear} {modelName} />
+{/if}

@@ -869,20 +869,26 @@ class ChatMessageTable:
                 ChatMessage.role == 'assistant',
                 ChatMessage.model_id.isnot(None),
             )
+            chats_stmt = select(func.count(distinct(ChatMessage.chat_id)).label('chats')).filter(
+                ChatMessage.user_id == user_id,
+            )
             if start_date:
                 messages_stmt = messages_stmt.filter(ChatMessage.created_at >= start_date)
                 token_stmt = token_stmt.filter(ChatMessage.created_at >= start_date)
                 models_stmt = models_stmt.filter(ChatMessage.created_at >= start_date)
+                chats_stmt = chats_stmt.filter(ChatMessage.created_at >= start_date)
             if end_date:
                 messages_stmt = messages_stmt.filter(ChatMessage.created_at <= end_date)
                 token_stmt = token_stmt.filter(ChatMessage.created_at <= end_date)
                 models_stmt = models_stmt.filter(ChatMessage.created_at <= end_date)
+                chats_stmt = chats_stmt.filter(ChatMessage.created_at <= end_date)
 
             messages_result = await db.execute(messages_stmt.group_by(ChatMessage.role))
             message_counts = {row.role: row.count for row in messages_result.all()}
 
             token_result = (await db.execute(token_stmt)).one()
             models_used = (await db.execute(models_stmt)).scalar() or 0
+            chats = (await db.execute(chats_stmt)).scalar() or 0
 
             active_days = set()
             if include_active_days:
@@ -906,6 +912,7 @@ class ChatMessageTable:
                 'output_tokens': output_total,
                 'total_tokens': input_total + output_total,
                 'models_used': int(models_used),
+                'chats': int(chats),
                 'active_days': len(active_days),
             }
 
@@ -922,7 +929,7 @@ class ChatMessageTable:
                 )
             )
             value = result.scalar()
-            return int(value) if value else None
+            return int(_normalize_timestamp(value)) if value else None
 
     async def get_user_daily_usage(
         self,

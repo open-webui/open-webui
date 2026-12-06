@@ -714,6 +714,7 @@ export type UserUsageResponse = {
 		current_streak: number;
 		longest_streak: number;
 		total_chats: number;
+		period_chats: number;
 		active_days: number;
 		models_used: number;
 		messages: number;
@@ -743,6 +744,7 @@ export type UserUsageResponse = {
 		end_date: number;
 		days: number;
 	};
+	first_message_at: number | null;
 };
 
 export const getUserUsage = async (

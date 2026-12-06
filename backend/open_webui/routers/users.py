@@ -330,6 +330,7 @@ class UserUsageTotals(BaseModel):
     current_streak: int = 0
     longest_streak: int = 0
     total_chats: int = 0
+    period_chats: int = 0
     active_days: int = 0
     models_used: int = 0
     messages: int = 0
@@ -381,6 +382,7 @@ class UserUsageResponse(BaseModel):
     top_models: list[UserUsageModelEntry]
     top_tools: list[UserUsageToolEntry] = []
     period: UserUsagePeriod
+    first_message_at: Optional[int] = None
 
 
 def _week_start(date: datetime) -> datetime:
@@ -813,6 +815,7 @@ async def get_user_usage_by_session_user(
     heatmap = await ChatMessages.get_user_daily_usage(user.id, period_start, period_end, timezone=user.timezone, db=db)
     top_models = await ChatMessages.get_user_top_models(user.id, period_start, period_end, db=db)
     top_tools = await ChatMessages.get_user_top_tools(user.id, period_start, period_end, db=db)
+    first_message_at = await ChatMessages.get_user_first_message_created_at(user.id, db=db)
 
     streaks = _calculate_streaks(heatmap)
     total_messages = period_summary.get('messages', 0)
@@ -831,6 +834,7 @@ async def get_user_usage_by_session_user(
             current_streak=streaks['current'],
             longest_streak=streaks['longest'],
             total_chats=total_chats,
+            period_chats=period_summary.get('chats', 0),
             active_days=active_days,
             models_used=lifetime_summary.get('models_used', 0),
             messages=total_messages,
@@ -852,6 +856,7 @@ async def get_user_usage_by_session_user(
         top_models=top_models,
         top_tools=top_tools,
         period=UserUsagePeriod(start_date=period_start, end_date=period_end, days=period_days),
+        first_message_at=first_message_at,
     )
 
 
