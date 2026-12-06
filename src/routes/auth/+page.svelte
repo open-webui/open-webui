@@ -311,7 +311,7 @@
 					</div>
 				{:else}
 					<div class="my-auto flex flex-col justify-center items-center">
-						<div id="auth-login-card" class="my-auto w-full sm:max-w-xs sm:pb-10">
+						<div id="auth-login-card" class="my-auto w-full sm:max-w-xs">
 							{#if $config?.metadata?.auth_logo_position === 'center'}
 								<div class="flex justify-center mb-6">
 									<!-- LICENSE covers this Open WebUI sign-in logo.

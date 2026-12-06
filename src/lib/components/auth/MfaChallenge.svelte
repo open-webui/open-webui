@@ -159,7 +159,7 @@
 				on:click={verify}
 			>
 				{busy ? $i18n.t('Verifying…') : $i18n.t('Continue')}
-				{#if busy}<Spinner />{/if}
+				{#if busy}<Spinner className="size-3" />{/if}
 			</button>
 		</div>
 		<div
