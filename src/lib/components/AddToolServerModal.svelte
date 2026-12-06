@@ -24,6 +24,7 @@
 		registerOAuthClient,
 		initiateOAuthRedirect
 	} from '$lib/apis/configs';
+	import { settings } from '$lib/stores';
 	import AccessControlModal from '$lib/components/workspace/common/AccessControlModal.svelte';
 	import AccessButton from '$lib/components/common/AccessButton.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -707,7 +708,9 @@
 											{$i18n.t('Connection ID')}
 										{:else}
 											{$i18n.t('ID')}
-											<span class="opacity-50">({$i18n.t('optional')})</span>
+											<span class={($settings?.highContrastMode ?? false) ? '' : 'opacity-50'}
+												>({$i18n.t('optional')})</span
+											>
 										{/if}</label
 									>
 								</div>

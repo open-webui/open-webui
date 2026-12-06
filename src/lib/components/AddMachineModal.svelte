@@ -16,6 +16,7 @@
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import ExperimentalBadge from '$lib/components/common/ExperimentalBadge.svelte';
 	import { getMachineConnections, verifyMachineConnection } from '$lib/apis/configs';
+	import { settings } from '$lib/stores';
 	import {
 		configureMachine,
 		createSSHKeypair,
@@ -560,7 +561,10 @@
 			{#if !installing && !managed}
 				<div class="min-w-0 flex-1">
 					<label for="terminal-id" class="mb-0.5 block text-xs text-base-500">
-						{$i18n.t('ID')} <span class="opacity-50">({$i18n.t('optional')})</span>
+						{$i18n.t('ID')}
+						<span class={($settings?.highContrastMode ?? false) ? '' : 'opacity-50'}
+							>({$i18n.t('optional')})</span
+						>
 					</label>
 					<input
 						id="terminal-id"
