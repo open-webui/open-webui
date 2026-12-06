@@ -65,6 +65,8 @@
 
 	export let messagesCount: number | null = 8;
 	let messagesLoading = false;
+	// Older messages are not new, so the log stays quiet until the next history change.
+	let moreMessagesLoaded = false;
 
 	const getMessagesContainer = () => document.getElementById(messagesContainerId);
 
@@ -78,6 +80,7 @@
 		const previousTop = firstMessage?.getBoundingClientRect().top ?? 0;
 
 		messagesLoading = true;
+		moreMessagesLoaded = true;
 		messagesCount += 8;
 
 		buildMessages();
@@ -118,6 +121,7 @@
 	// Throttle message list rebuilds to once per animation frame during streaming.
 	// Structural changes (currentId change) always rebuild immediately.
 	const handleHistoryChange = (currentId, _messages) => {
+		moreMessagesLoaded = false;
 		if (!currentId) {
 			messages = [];
 			return;
@@ -170,6 +174,7 @@
 
 	export const scrollToMessage = async (id: string) => {
 		messagesCount = null;
+		moreMessagesLoaded = true;
 		buildMessages();
 		await tick();
 		const element = getMessagesContainer()?.querySelector<HTMLElement>(
@@ -183,6 +188,7 @@
 
 	export const scrollToTop = async () => {
 		messagesCount = null;
+		moreMessagesLoaded = true;
 		buildMessages();
 		await tick();
 
@@ -539,7 +545,12 @@
 							</div>
 						</Loader>
 					{/if}
-					<div role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false">
+					<div
+						role="log"
+						aria-live={moreMessagesLoaded ? 'off' : 'polite'}
+						aria-relevant="additions"
+						aria-atomic="false"
+					>
 						<ul>
 							{#each messages as message, messageIdx (message.id)}
 								<Message
