@@ -30,7 +30,12 @@ from open_webui.models.users import UserModel, UserResponse, Users
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.calendar import (
+    CALDAV_EVENT_KEYS,
     build_ics,
+    caldav_delete_event,
+    caldav_discover,
+    caldav_save_event,
+    encrypt_password,
     expand_recurring_event,
     fetch_ics,
     ical_events,
@@ -100,10 +105,16 @@ async def _check_calendar_access(calendar_id: str, user: UserModel, permission: 
     raise HTTPException(status_code=403, detail='Access denied')
 
 
+def _is_subscription(cal: CalendarModel) -> bool:
+    """A calendar read from an iCal link. A CalDAV calendar has a source too, but is written back."""
+    source = (cal.data or {}).get('source')
+    return bool(source) and source.get('type') != 'caldav'
+
+
 async def _check_event_write_access(calendar_id: str, user: UserModel) -> CalendarModel:
     """Write access to a calendar's events. A subscribed calendar's events come from its link alone."""
     cal = await _check_calendar_access(calendar_id, user, 'write')
-    if (cal.data or {}).get('source'):
+    if _is_subscription(cal):
         raise HTTPException(status_code=403, detail='Events in a subscribed calendar are read-only')
     return cal
 
@@ -130,12 +141,19 @@ def _client_data(data: Optional[dict]) -> Optional[dict]:
     return None if data is None else {k: v for k, v in data.items() if k not in SERVER_DATA_KEYS}
 
 
+def _client_event_data(data: Optional[dict]) -> Optional[dict]:
+    return None if data is None else {k: v for k, v in data.items() if k not in CALDAV_EVENT_KEYS}
+
+
 def _hide_calendar_secrets(cal: CalendarModel, user: UserModel) -> CalendarModel:
-    if cal.user_id == user.id or not cal.data:
+    """A CalDAV password is never sent back, not even to its owner."""
+    if not cal.data:
         return cal
-    data = {k: v for k, v in cal.data.items() if k != 'publish'}
+    owner = cal.user_id == user.id
+    data = {k: v for k, v in cal.data.items() if owner or k != 'publish'}
     if 'source' in data:
-        data['source'] = {k: v for k, v in data['source'].items() if k != 'url'}
+        hidden = ('password',) if owner else ('url', 'username', 'password')
+        data['source'] = {k: v for k, v in data['source'].items() if k not in hidden}
     return cal.model_copy(update={'data': data})
 
 
@@ -260,6 +278,75 @@ async def subscribe_calendar(
 
 
 # Event CRUD (before /{calendar_id} to avoid route conflicts)
+
+
+class CalDAVAccountForm(BaseModel):
+    url: str
+    username: str
+    password: str
+
+
+class CalDAVCalendarForm(BaseModel):
+    url: str
+    name: str
+    color: Optional[str] = None
+
+
+class CalDAVConnectForm(CalDAVAccountForm):
+    calendars: list[CalDAVCalendarForm]
+
+
+@router.post('/caldav/discover')
+async def discover_caldav_calendars(
+    request: Request, form_data: CalDAVAccountForm, user: UserModel = Depends(get_verified_user)
+):
+    """List a CalDAV account's calendars, marking the ones already connected. Saves nothing."""
+    await check_calendar_permission(request, user)
+    await _check_calendar_feature('calendar.caldav.enable')
+    try:
+        found = await caldav_discover(form_data.url, form_data.username, form_data.password)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e) or ERROR_MESSAGES.INVALID_URL) from e
+    connected = {
+        (c.data or {})['source'].get('url')
+        for c in await Calendars.get_calendars_by_user(user.id)
+        if c.user_id == user.id and ((c.data or {}).get('source') or {}).get('type') == 'caldav'
+    }
+    return [{**calendar, 'connected': calendar['url'] in connected} for calendar in found]
+
+
+@router.post('/caldav/connect', response_model=list[CalendarModel])
+async def connect_caldav_calendars(
+    request: Request, form_data: CalDAVConnectForm, user: UserModel = Depends(get_verified_user)
+):
+    """Add the chosen calendars of a CalDAV account. Each is synced once now, then in the background."""
+    await check_calendar_permission(request, user)
+    await _check_calendar_feature('calendar.caldav.enable')
+    password = encrypt_password(form_data.password)
+    calendars = []
+    for chosen in form_data.calendars:
+        calendar = await Calendars.insert_new_calendar(
+            user.id,
+            CalendarForm(
+                name=chosen.name.strip() or chosen.url,
+                color=chosen.color,
+                data={
+                    'source': {
+                        'type': 'caldav',
+                        'url': chosen.url,
+                        'username': form_data.username,
+                        'password': password,
+                        'next_sync_at': time.time_ns(),
+                    }
+                },
+            ),
+        )
+        calendar = await refresh_subscribed_calendar(calendar.id)
+        await publish_event(
+            request, EVENTS.CALENDAR_CREATED, actor=user, subject_id=calendar.id, data={'name': calendar.name}
+        )
+        calendars.append(_hide_calendar_secrets(calendar, user))
+    return calendars
 
 
 @router.get('/events')
@@ -431,6 +518,10 @@ async def create_event(request: Request, form_data: CalendarEventForm, user: Use
     await check_calendar_permission(request, user)
     await _check_event_write_access(form_data.calendar_id, user)
     try:
+        form_data.data = _client_event_data(form_data.data)
+        # A CalDAV calendar's server gets the event first.
+        if (data := await caldav_save_event(None, form_data.model_dump())) is not None:
+            form_data.data = data
         event = await CalendarEvents.insert_new_event(user.id, form_data)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
@@ -486,6 +577,10 @@ async def update_event(
         await _check_event_write_access(form_data.calendar_id, user)
 
     try:
+        changes = form_data.model_dump(exclude_unset=True)
+        form_data.data = _client_event_data(form_data.data)
+        if (data := await caldav_save_event(event, {**changes, 'data': form_data.data})) is not None:
+            form_data.data = data
         updated = await CalendarEvents.update_event_by_id(event_id, form_data)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
@@ -510,6 +605,10 @@ async def delete_event(request: Request, event_id: str, user: UserModel = Depend
 
     await _check_event_write_access(event.calendar_id, user)
 
+    try:
+        await caldav_delete_event(event)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     result = await CalendarEvents.delete_event_by_id(event_id)
     if not result:
         raise HTTPException(status_code=500, detail='Failed to delete')
@@ -562,7 +661,8 @@ async def update_calendar(
     await check_calendar_permission(request, user)
     await _check_calendar_access(calendar_id, user, 'write')
 
-    form_data.data = _client_data(form_data.data)
+    if form_data.data is not None:
+        form_data.data = _client_data(form_data.data)
     updated = await Calendars.update_calendar_by_id(calendar_id, form_data)
     if not updated:
         raise HTTPException(status_code=500, detail='Failed to update')
@@ -602,15 +702,40 @@ async def update_calendar_access_by_id(
 
 @router.post('/{calendar_id}/refresh', response_model=CalendarModel)
 async def refresh_calendar(request: Request, calendar_id: str, user: UserModel = Depends(get_verified_user)):
-    """Fetch a subscribed calendar's link now. A failure is returned in data.source.error."""
+    """Fetch a subscribed or CalDAV calendar's events now. A failure is returned in data.source.error."""
     await check_calendar_permission(request, user)
-    await _check_calendar_feature('calendar.subscriptions.enable')
     cal = await _check_calendar_owner(calendar_id, user)
     if not (cal.data or {}).get('source'):
         raise HTTPException(status_code=400, detail='Only a subscribed calendar can be refreshed')
+    await _check_calendar_feature(
+        'calendar.subscriptions.enable' if _is_subscription(cal) else 'calendar.caldav.enable'
+    )
     cal = await refresh_subscribed_calendar(calendar_id)
     await publish_event(request, EVENTS.CALENDAR_UPDATED, actor=user, subject_id=cal.id, data={'name': cal.name})
-    return cal
+    return _hide_calendar_secrets(cal, user)
+
+
+class CalDAVPasswordForm(BaseModel):
+    password: str
+
+
+@router.post('/{calendar_id}/password', response_model=CalendarModel)
+async def update_caldav_password(
+    request: Request, calendar_id: str, form_data: CalDAVPasswordForm, user: UserModel = Depends(get_verified_user)
+):
+    """Replace a CalDAV calendar's password, then sync it."""
+    await check_calendar_permission(request, user)
+    await _check_calendar_feature('calendar.caldav.enable')
+    cal = await _check_calendar_owner(calendar_id, user)
+    source = (cal.data or {}).get('source') or {}
+    if source.get('type') != 'caldav':
+        raise HTTPException(status_code=400, detail='Only a CalDAV calendar has a password')
+    await Calendars.update_calendar_data(
+        calendar_id, 'source', {**source, 'password': encrypt_password(form_data.password), 'error': None}
+    )
+    cal = await refresh_subscribed_calendar(calendar_id)
+    await publish_event(request, EVENTS.CALENDAR_UPDATED, actor=user, subject_id=cal.id, data={'name': cal.name})
+    return _hide_calendar_secrets(cal, user)
 
 
 @router.post('/{calendar_id}/import')
@@ -622,7 +747,9 @@ async def import_calendar_file(
 ):
     """Copy an .ics file's events into a calendar. Importing the same file again updates them."""
     await check_calendar_permission(request, user)
-    await _check_event_write_access(calendar_id, user)
+    cal = await _check_event_write_access(calendar_id, user)
+    if (cal.data or {}).get('source'):
+        raise HTTPException(status_code=400, detail='Import into a calendar of your own, not one kept on a server')
     max_bytes = await ics_max_bytes()
     content = await file.read(max_bytes + 1 if max_bytes else -1)
     if max_bytes is not None and len(content) > max_bytes:
@@ -646,7 +773,7 @@ async def publish_calendar(request: Request, calendar_id: str, user: UserModel =
         raise HTTPException(status_code=400, detail='A subscribed calendar cannot be published')
     cal = await Calendars.update_calendar_data(calendar_id, 'publish', {'token': secrets.token_urlsafe(32)})
     await publish_event(request, EVENTS.CALENDAR_UPDATED, actor=user, subject_id=cal.id, data={'name': cal.name})
-    return cal
+    return _hide_calendar_secrets(cal, user)
 
 
 @router.delete('/{calendar_id}/publish', response_model=CalendarModel)
@@ -655,7 +782,7 @@ async def unpublish_calendar(request: Request, calendar_id: str, user: UserModel
     await _check_calendar_owner(calendar_id, user)
     cal = await Calendars.update_calendar_data(calendar_id, 'publish', None)
     await publish_event(request, EVENTS.CALENDAR_UPDATED, actor=user, subject_id=cal.id, data={'name': cal.name})
-    return cal
+    return _hide_calendar_secrets(cal, user)
 
 
 @router.api_route('/{calendar_id}/publish/{token}.ics', methods=['GET', 'HEAD'])

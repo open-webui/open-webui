@@ -5524,7 +5524,7 @@ async def list_calendars(
                         'color': c.color,
                         'is_default': c.is_default,
                         'writable': (c.user_id == user_id or __user__.get('role') == 'admin' or c.id in writable_ids)
-                        and not (c.data or {}).get('source'),
+                        and ((c.data or {}).get('source') or {}).get('type', 'caldav') == 'caldav',
                     }
                     for c in calendars
                 ]
@@ -5683,6 +5683,7 @@ async def create_calendar_event(
 
     try:
         from open_webui.models.calendar import CalendarEventForm, CalendarEvents, Calendars
+        from open_webui.utils.calendar import caldav_save_event
 
         user_id = __user__.get('id')
 
@@ -5714,7 +5715,8 @@ async def create_calendar_event(
                 user_group_ids=set(user_group_ids),
             ):
                 return JSONCodec.dumps({'error': 'Access denied to this calendar'})
-        if (cal.data or {}).get('source'):
+        source = (cal.data or {}).get('source')
+        if source and source.get('type') != 'caldav':
             return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
         # Coerce boolean from LLM
@@ -5761,6 +5763,9 @@ async def create_calendar_event(
             rrule=rrule or None,
             meta=meta,
         )
+        # A CalDAV calendar's server gets the event first.
+        if (data := await caldav_save_event(None, form.model_dump())) is not None:
+            form.data = data
 
         event = await CalendarEvents.insert_new_event(user_id, form)
         if not event:
@@ -5818,6 +5823,7 @@ async def update_calendar_event(
         from open_webui.models.access_grants import AccessGrants
         from open_webui.models.calendar import CalendarEvents, CalendarEventUpdateForm, Calendars
         from open_webui.models.groups import Groups
+        from open_webui.utils.calendar import caldav_save_event
 
         user_id = __user__.get('id')
 
@@ -5839,7 +5845,8 @@ async def update_calendar_event(
                 user_group_ids=set(user_group_ids),
             ):
                 return JSONCodec.dumps({'error': 'Access denied'})
-        if (cal.data or {}).get('source'):
+        source = (cal.data or {}).get('source')
+        if source and source.get('type') != 'caldav':
             return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
         # Coerce boolean strings from LLM
@@ -5890,6 +5897,8 @@ async def update_calendar_event(
         if rrule == '':
             update_fields['rrule'] = None
         form = CalendarEventUpdateForm(**update_fields)
+        if (data := await caldav_save_event(event, form.model_dump(exclude_unset=True))) is not None:
+            form.data = data
 
         updated = await CalendarEvents.update_event_by_id(event_id, form)
         if not updated:
@@ -5928,6 +5937,7 @@ async def delete_calendar_event(
         from open_webui.models.access_grants import AccessGrants
         from open_webui.models.calendar import CalendarEvents, Calendars
         from open_webui.models.groups import Groups
+        from open_webui.utils.calendar import caldav_delete_event
 
         user_id = __user__.get('id')
 
@@ -5949,10 +5959,12 @@ async def delete_calendar_event(
                 user_group_ids=set(user_group_ids),
             ):
                 return JSONCodec.dumps({'error': 'Access denied'})
-        if (cal.data or {}).get('source'):
+        source = (cal.data or {}).get('source')
+        if source and source.get('type') != 'caldav':
             return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
         title = event.title
+        await caldav_delete_event(event)
         result = await CalendarEvents.delete_event_by_id(event_id)
         if not result:
             return JSONCodec.dumps({'error': 'Failed to delete event'})

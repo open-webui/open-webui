@@ -22,6 +22,7 @@
 		unpublishCalendar,
 		getPublishedCalendarUrl,
 		updateCalendarAccessGrants,
+		updateCalDAVPassword,
 		type CalendarModel
 	} from '$lib/apis/calendar';
 
@@ -41,9 +42,12 @@
 	let showAccessControlModal = false;
 	let accessGrants: any[] = [];
 	let importInput: HTMLInputElement;
+	let password = '';
+	let changingPassword = false;
 
 	$: isOwner = !!calendar && calendar.user_id === $user?.id;
 	$: source = calendar?.data?.source ?? null;
+	$: caldav = source?.type === 'caldav';
 	$: publishToken = calendar?.data?.publish?.token ?? null;
 	$: publishedUrl =
 		calendar && publishToken ? getPublishedCalendarUrl(calendar.id, publishToken) : '';
@@ -63,6 +67,8 @@
 		name = calendar?.name ?? '';
 		color = calendar?.color || '#3b82f6';
 		url = '';
+		password = '';
+		changingPassword = false;
 		loading = false;
 	}
 
@@ -241,11 +247,16 @@
 			</div>
 
 			{#if source}
-				<!-- Subscription -->
+				<!-- Subscription or CalDAV account -->
 				<div>
-					<div class="mb-1 text-xs text-base-500">{$i18n.t('Subscribed from')}</div>
+					<div class="mb-1 text-xs text-base-500">
+						{caldav ? $i18n.t('CalDAV calendar') : $i18n.t('Subscribed from')}
+					</div>
 					{#if source.url}
 						<div class="text-sm truncate" title={source.url}>{source.url}</div>
+					{/if}
+					{#if source.username}
+						<div class="text-xs text-base-500 truncate">{source.username}</div>
 					{/if}
 					<div class="flex items-center gap-2 mt-2">
 						<div class="min-w-0 flex-1 text-xs {source.error ? 'text-red-500' : 'text-base-500'}">
@@ -257,7 +268,17 @@
 								})}
 							{/if}
 						</div>
-						{#if isOwner && $config?.features?.enable_calendar_subscriptions}
+						{#if isOwner && caldav && $config?.features?.enable_calendar_caldav}
+							<button
+								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
+								type="button"
+								disabled={loading}
+								on:click={() => (changingPassword = !changingPassword)}
+							>
+								{$i18n.t('Change password')}
+							</button>
+						{/if}
+						{#if isOwner && $config?.features?.[caldav ? 'enable_calendar_caldav' : 'enable_calendar_subscriptions']}
 							<button
 								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
 								type="button"
@@ -268,6 +289,25 @@
 							</button>
 						{/if}
 					</div>
+					{#if changingPassword}
+						<input
+							class="mt-2 w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+							type="password"
+							autocomplete="new-password"
+							bind:value={password}
+							aria-label={$i18n.t('Password')}
+							placeholder={$i18n.t('New password, then Enter')}
+							on:keydown={(e) => {
+								if (e.isComposing || e.keyCode === 229) return;
+								if (e.key === 'Enter' && password) {
+									run((id) => updateCalDAVPassword(localStorage.token, id, password)).then(() => {
+										password = '';
+										changingPassword = false;
+									});
+								}
+							}}
+						/>
+					{/if}
 				</div>
 			{:else if calendar && !calendar.is_system}
 				<!-- Import -->
@@ -395,7 +435,7 @@
 	<AccessControlModal
 		bind:show={showAccessControlModal}
 		bind:accessGrants
-		accessRoles={source ? ['read'] : ['read', 'write']}
+		accessRoles={source && !caldav ? ['read'] : ['read', 'write']}
 		sharePublic={$user?.permissions?.sharing?.public_calendars || $user?.role === 'admin'}
 		shareUsers={($user?.permissions?.access_grants?.allow_users ?? true) || $user?.role === 'admin'}
 		allowGroups={($user?.permissions?.access_grants?.allow_groups ?? true) ||
@@ -407,10 +447,15 @@
 <ConfirmDialog
 	bind:show={showDeleteConfirm}
 	title={$i18n.t('Delete Calendar')}
-	message={$i18n.t(
-		'This will permanently delete the calendar "{{name}}" and all its events. This action cannot be undone.',
-		{ name: calendar?.name ?? '' }
-	)}
+	message={caldav
+		? $i18n.t(
+				'This removes "{{name}}" from Open WebUI. The calendar and its events stay on the server.',
+				{ name: calendar?.name ?? '' }
+			)
+		: $i18n.t(
+				'This will permanently delete the calendar "{{name}}" and all its events. This action cannot be undone.',
+				{ name: calendar?.name ?? '' }
+			)}
 	confirmLabel={$i18n.t('Delete')}
 	onConfirm={() => {
 		dispatch('delete', calendar?.id);

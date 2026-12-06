@@ -163,8 +163,8 @@ async def scheduler_worker_loop(app) -> None:
                 except Exception:
                     log.exception('Scheduler: calendar alert error')
 
-                # Subscribed calendars
-                if await Config.get('calendar.subscriptions.enable'):
+                # Subscribed and CalDAV calendars
+                if await Config.get('calendar.subscriptions.enable') or await Config.get('calendar.caldav.enable'):
                     try:
                         from open_webui.utils.calendar import refresh_due_subscribed_calendars
 

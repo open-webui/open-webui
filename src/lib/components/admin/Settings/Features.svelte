@@ -87,6 +87,7 @@
 		ENABLE_CALENDAR: $i18n.t('settings.admin.general.calendar.label'),
 		ENABLE_CALENDAR_SUBSCRIPTIONS: $i18n.t('settings.admin.general.calendarSubscriptions.label'),
 		ENABLE_CALENDAR_PUBLISHING: $i18n.t('settings.admin.general.calendarPublishing.label'),
+		ENABLE_CALENDAR_CALDAV: $i18n.t('settings.admin.general.calendarCaldav.label'),
 		ENABLE_AUTOMATIONS: $i18n.t('settings.admin.general.automations.label'),
 		ENABLE_AUTOMATION_WEBHOOKS: $i18n.t('settings.admin.general.automationWebhooks.label'),
 		AUTOMATION_CODE_TIMEOUT: $i18n.t('settings.admin.general.automationCodeTimeout.label'),
@@ -362,6 +363,13 @@
 							bind:state={adminConfig.ENABLE_CALENDAR_PUBLISHING}
 							ariaLabelledbyId={labelId}
 						/>
+					</AdminSettingRow>
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.calendarCaldav.label')}
+						description={$i18n.t('settings.admin.general.calendarCaldav.description')}
+						let:labelId
+					>
+						<Switch bind:state={adminConfig.ENABLE_CALENDAR_CALDAV} ariaLabelledbyId={labelId} />
 					</AdminSettingRow>
 				{/if}
 				<AdminSettingRow

@@ -382,14 +382,19 @@ class CalendarTable:
             return await self._to_calendar_model(cal, db=db)
 
     async def update_calendar_data(
-        self, id: str, key: str, value: Optional[dict], db: Optional[AsyncSession] = None
+        self, id: str, key: str, value: Optional[dict], merge: bool = False, db: Optional[AsyncSession] = None
     ) -> Optional[CalendarModel]:
-        """Set or (with None) remove one server-managed key of a calendar's data, such as source or publish."""
+        """Set or (with None) remove one server-managed key of a calendar's data, such as source or publish.
+
+        With *merge*, only the given fields change, so fields written meanwhile, such as a new password, are kept.
+        """
         async with get_async_db_context(db) as db:
             result = await db.execute(select(Calendar).filter(Calendar.id == id))
             cal = result.scalars().first()
             if not cal:
                 return None
+            if merge and value is not None:
+                value = {**((cal.data or {}).get(key) or {}), **value}
             data = {**(cal.data or {}), key: value}
             if value is None:
                 data.pop(key)
@@ -548,13 +553,14 @@ class CalendarEventTable:
         user_id: str,
         events: list[dict],
         delete_missing: bool = False,
+        delete_ids: Optional[list[str]] = None,
         db: Optional[AsyncSession] = None,
     ) -> None:
         """Insert or update events by id in one transaction.
 
         With *delete_missing*, the calendar's other events are deleted, so it
-        matches *events* exactly. An existing event keeps the rest of its
-        meta, such as alerted_at.
+        matches *events* exactly; *delete_ids* deletes only those. An existing
+        event keeps the rest of its meta, such as alerted_at.
         """
         fields = ('title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'rrule', 'data')
         async with get_async_db_context(db) as db:
@@ -587,10 +593,10 @@ class CalendarEventTable:
                     row.updated_at = now
 
             recipients = []
-            if delete_missing and existing:
+            ids = list(existing) if delete_missing else [id for id in delete_ids or [] if id in existing]
+            if ids:
                 from open_webui.models.notifications import delete_notifications
 
-                ids = list(existing)
                 await db.execute(delete(CalendarEventAttendee).filter(CalendarEventAttendee.event_id.in_(ids)))
                 recipients = await delete_notifications(object_type='calendar_event', object_ids=ids, db=db)
                 await db.execute(delete(CalendarEvent).filter(CalendarEvent.id.in_(ids)))

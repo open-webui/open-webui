@@ -19,6 +19,7 @@
 	import CalendarMiniMonth from '$lib/components/calendar/CalendarMiniMonth.svelte';
 	import CalendarEventModal from '$lib/components/calendar/CalendarEventModal.svelte';
 	import CreateCalendarModal from '$lib/components/calendar/CreateCalendarModal.svelte';
+	import ConnectCalDAVModal from '$lib/components/calendar/ConnectCalDAVModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
@@ -48,6 +49,7 @@
 	let editEvent: CalendarEventModel | null = null;
 	let defaultStartAt: number | null = null;
 	let showCreateCalendarModal = false;
+	let showConnectCalDAVModal = false;
 	let editCalendar: CalendarModel | null = null;
 	let subscribeCalendar = false;
 	let showMiniMonth = false;
@@ -328,6 +330,8 @@
 	on:delete={(e) => handleDeleteCalendar(e.detail)}
 />
 
+<ConnectCalDAVModal bind:show={showConnectCalDAVModal} on:created={handleCalendarCreated} />
+
 <div
 	class="flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
 	!pageTab
@@ -483,7 +487,12 @@
 									<span class="max-w-[40%] shrink-0 truncate text-base-400">{cal.user.name}</span>
 								{/if}
 								{#if cal.data?.source}
-									<span class="shrink-0 text-base-400" title={$i18n.t('Subscribed calendar')}>
+									<span
+										class="shrink-0 text-base-400"
+										title={cal.data.source.type === 'caldav'
+											? $i18n.t('CalDAV calendar')
+											: $i18n.t('Subscribed calendar')}
+									>
 										<Link className="size-3" />
 									</span>
 								{/if}
@@ -524,6 +533,12 @@
 							<button type="button" on:click={() => handleCreateCalendar(true)}>
 								<Link className="size-3.5" />
 								<span class="flex-1 text-left">{$i18n.t('Subscribe to calendar…')}</span>
+							</button>
+						{/if}
+						{#if $config?.features?.enable_calendar_caldav}
+							<button type="button" on:click={() => (showConnectCalDAVModal = true)}>
+								<Link className="size-3.5" />
+								<span class="flex-1 text-left">{$i18n.t('Add CalDAV account…')}</span>
 							</button>
 						{/if}
 					</DropdownMenu>

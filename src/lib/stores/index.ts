@@ -525,6 +525,7 @@ type Config = {
 		enable_automation_webhooks?: boolean;
 		enable_calendar?: boolean;
 		enable_calendar_subscriptions?: boolean;
+		enable_calendar_caldav?: boolean;
 		enable_calendar_publishing?: boolean;
 		enable_subagents?: boolean;
 		enable_plugins?: boolean;

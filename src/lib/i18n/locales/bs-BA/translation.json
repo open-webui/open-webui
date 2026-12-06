@@ -5543,6 +5543,8 @@
 	"This server doesn't allow automatic registration. Enter your own Client ID and Client Secret.": "",
 	"settings.admin.general.calendarPublishing.description": "",
 	"settings.admin.general.calendarPublishing.label": "",
+	"settings.admin.general.calendarCaldav.label": "",
+	"settings.admin.general.calendarCaldav.description": "",
 	"settings.admin.general.calendarSubscriptions.description": "",
 	"settings.admin.general.calendarSubscriptions.label": "",
 	"Subscribe to calendar": "",
@@ -5562,5 +5564,15 @@
 	"Anyone with the link can see this calendar’s events.": "",
 	"Open in Calendar": "",
 	"Reset link": "",
-	"From a subscribed calendar": ""
+	"From a subscribed calendar": "",
+	"Add CalDAV account…": "",
+	"Add CalDAV account": "",
+	"CalDAV calendar": "",
+	"Change password": "",
+	"New password, then Enter": "",
+	"Server, username and password are required": "",
+	"Choose at least one calendar": "",
+	"iCloud and Fastmail need an app password, made in your account settings.": "",
+	"This removes \"{{name}}\" from Open WebUI. The calendar and its events stay on the server.": "",
+	"Password or app password": ""
 }

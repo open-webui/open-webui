@@ -145,6 +145,7 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_CALENDAR': 'calendar.enable',
     'ENABLE_CALENDAR_SUBSCRIPTIONS': 'calendar.subscriptions.enable',
     'ENABLE_CALENDAR_PUBLISHING': 'calendar.publishing.enable',
+    'ENABLE_CALENDAR_CALDAV': 'calendar.caldav.enable',
     'ENABLE_MEMORIES': 'memories.enable',
     'ENABLE_MEMORY_SYSTEM_CONTEXT': 'memories.system_context.enable',
     'ENABLE_SKILL_LAZY_LOADING': 'skills.lazy_loading.enable',
@@ -1208,6 +1209,7 @@ class AdminConfig(MfaConfigForm):
     ENABLE_CALENDAR: bool
     ENABLE_CALENDAR_SUBSCRIPTIONS: bool = True
     ENABLE_CALENDAR_PUBLISHING: bool = True
+    ENABLE_CALENDAR_CALDAV: bool = True
     ENABLE_MEMORIES: bool
     ENABLE_MEMORY_SYSTEM_CONTEXT: bool
     ENABLE_SKILL_LAZY_LOADING: bool = False

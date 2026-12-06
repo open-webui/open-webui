@@ -221,8 +221,11 @@
 	let grabOffsetPx = 0;
 
 	// Events in a subscribed calendar come from its link alone; a calendar shared to view can't be changed.
+	// A CalDAV calendar is written back to its server.
 	$: readOnlyCalendarIds = new Set(
-		calendars.filter((c) => c.data?.source || !c.write_access).map((c) => c.id)
+		calendars
+			.filter((c) => (c.data?.source && c.data.source.type !== 'caldav') || !c.write_access)
+			.map((c) => c.id)
 	);
 
 	function canMove(e: CalendarEventModel): boolean {

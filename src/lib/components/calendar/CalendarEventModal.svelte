@@ -30,7 +30,8 @@
 
 	// Events in a subscribed calendar come from its link alone; a calendar shared to view can't be changed.
 	$: eventCalendar = event ? calendars.find((c) => c.id === event?.calendar_id) : undefined;
-	$: readOnly = !!eventCalendar && (!!eventCalendar.data?.source || !eventCalendar.write_access);
+	$: subscribed = !!eventCalendar?.data?.source && eventCalendar.data.source.type !== 'caldav';
+	$: readOnly = !!eventCalendar && (subscribed || !eventCalendar.write_access);
 
 	let title = '';
 	let description = '';
@@ -270,7 +271,7 @@
 						class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
 						bind:value={calendarId}
 					>
-						{#each calendars.filter((c) => c.id !== '__scheduled_tasks__' && ((c.write_access && !c.data?.source) || c.id === calendarId)) as cal (cal.id)}
+						{#each calendars.filter((c) => c.id !== '__scheduled_tasks__' && ((c.write_access && (!c.data?.source || c.data.source.type === 'caldav')) || c.id === calendarId)) as cal (cal.id)}
 							<option value={cal.id}>{cal.name}</option>
 						{/each}
 					</select>
@@ -384,7 +385,7 @@
 			<div class="flex items-center gap-0.5 flex-1 min-w-0">
 				{#if readOnly}
 					<div class="text-xs text-base-500 truncate">
-						{eventCalendar?.data?.source
+						{subscribed
 							? $i18n.t('From a subscribed calendar')
 							: $i18n.t('Shared with you to view')}
 					</div>
