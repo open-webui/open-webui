@@ -291,7 +291,7 @@
 			<section
 				class="flex min-h-0 flex-col rounded-2xl transition-colors {folded
 					? 'w-10 shrink-0'
-					: 'w-72 min-w-64 flex-1'} {moving === column.id ? 'opacity-40' : ''} {over ===
+					: 'w-72 shrink-0'} {moving === column.id ? 'opacity-40' : ''} {over ===
 				cellKey(column.id, null)
 					? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
 					: 'bg-base-50/80 dark:bg-base-850/40'}"
