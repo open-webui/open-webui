@@ -10,6 +10,7 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.calendar import (
+    CalendarAccessResponse,
     CalendarEventAttendees,
     CalendarEventForm,
     CalendarEventListResponse,
@@ -25,7 +26,7 @@ from open_webui.models.calendar import (
 )
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
-from open_webui.models.users import UserModel, Users
+from open_webui.models.users import UserModel, UserResponse, Users
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.calendar import (
@@ -141,23 +142,40 @@ def _hide_calendar_secrets(cal: CalendarModel, user: UserModel) -> CalendarModel
 # Calendar CRUD (static paths first)
 
 
-@router.get('/', response_model=list[CalendarModel])
+@router.get('/', response_model=list[CalendarAccessResponse])
 async def get_calendars(request: Request, user: UserModel = Depends(get_verified_user)):
-    """List user's calendars (owned + shared), plus a virtual Scheduled Tasks calendar
-    when automations are available."""
+    """List user's calendars (owned + shared), each with its owner and whether the user
+    can change it, plus a virtual Scheduled Tasks calendar when automations are available."""
     await check_calendar_permission(request, user)
-    calendars = [_hide_calendar_secrets(c, user) for c in await Calendars.get_calendars_by_user(user.id)]
+    owned_and_shared = await Calendars.get_calendars_by_user(user.id)
+    writable_ids = await AccessGrants.get_accessible_resource_ids(
+        user_id=user.id,
+        resource_type='calendar',
+        resource_ids=[c.id for c in owned_and_shared if c.user_id != user.id],
+        permission='write',
+    )
+    owners = {u.id: u for u in await Users.get_users_by_user_ids(list({c.user_id for c in owned_and_shared}))}
+
+    calendars = [
+        CalendarAccessResponse(
+            **_hide_calendar_secrets(c, user).model_dump(),
+            user=UserResponse(**owners[c.user_id].model_dump()) if c.user_id in owners else None,
+            write_access=c.user_id == user.id or user.role == 'admin' or c.id in writable_ids,
+        )
+        for c in owned_and_shared
+    ]
 
     if await _user_has_automations(request, user):
         now = int(time.time_ns())
         calendars.append(
-            CalendarModel(
+            CalendarAccessResponse(
                 id=SCHEDULED_TASKS_CALENDAR_ID,
                 user_id=user.id,
                 name='Scheduled Tasks',
                 color='#8b5cf6',
                 is_default=False,
                 is_system=True,
+                write_access=True,
                 created_at=now,
                 updated_at=now,
             )

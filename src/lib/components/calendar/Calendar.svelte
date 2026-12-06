@@ -243,9 +243,11 @@
 	}
 
 	$: hiddenCalendars = calendars.some((c) => !visibleCalendarIds.has(c.id));
-	$: editableCalendars = calendars.filter((c) => !c.is_system);
+	// Only the owner renames, recolors or shares a calendar; one shared with the user is listed with its owner.
+	$: ownCalendars = calendars.filter((c) => c.user_id === $user?.id);
+	$: editableCalendars = ownCalendars.filter((c) => !c.is_system);
 
-	$: defaultCalendarId = calendars.find((c) => c.is_default)?.id || calendars[0]?.id || '';
+	$: defaultCalendarId = ownCalendars.find((c) => c.is_default)?.id || ownCalendars[0]?.id || '';
 
 	$: headerText =
 		view === 'day'
@@ -477,6 +479,9 @@
 									style="background-color: {cal.color || '#3b82f6'};"
 								></span>
 								<span class="min-w-0 flex-1 truncate text-left">{cal.name}</span>
+								{#if cal.user_id !== $user?.id && cal.user}
+									<span class="max-w-[40%] shrink-0 truncate text-base-400">{cal.user.name}</span>
+								{/if}
 								{#if cal.data?.source}
 									<span class="shrink-0 text-base-400" title={$i18n.t('Subscribed calendar')}>
 										<Link className="size-3" />

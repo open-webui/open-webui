@@ -10,6 +10,9 @@ export type CalendarModel = {
 	data: Record<string, any> | null;
 	meta: Record<string, any> | null;
 	access_grants: any[];
+	// Set when listed: the owner, and whether the current user can change the calendar.
+	user?: { id: string; name: string } | null;
+	write_access?: boolean;
 	created_at: number;
 	updated_at: number;
 };

@@ -244,6 +244,11 @@ class RSVPForm(BaseModel):
 # Response Models
 
 
+class CalendarAccessResponse(CalendarModel):
+    user: Optional[UserResponse] = None
+    write_access: bool = False
+
+
 class CalendarEventUserResponse(CalendarEventModel):
     user: Optional[UserResponse] = None
 

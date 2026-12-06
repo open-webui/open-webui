@@ -7,6 +7,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
+	import AccessButton from '$lib/components/common/AccessButton.svelte';
+	import AccessControlModal from '$lib/components/workspace/common/AccessControlModal.svelte';
 
 	import { config, user } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
@@ -19,6 +21,7 @@
 		publishCalendar,
 		unpublishCalendar,
 		getPublishedCalendarUrl,
+		updateCalendarAccessGrants,
 		type CalendarModel
 	} from '$lib/apis/calendar';
 
@@ -35,6 +38,8 @@
 	let url = '';
 	let loading = false;
 	let showDeleteConfirm = false;
+	let showAccessControlModal = false;
+	let accessGrants: any[] = [];
 	let importInput: HTMLInputElement;
 
 	$: isOwner = !!calendar && calendar.user_id === $user?.id;
@@ -143,6 +148,15 @@
 						? $i18n.t('Subscribe to calendar')
 						: $i18n.t('New Calendar')}
 			</h3>
+			{#if calendar && isOwner && !calendar.is_system}
+				<AccessButton
+					className="ml-auto"
+					on:click={() => {
+						accessGrants = structuredClone(calendar?.access_grants ?? []);
+						showAccessControlModal = true;
+					}}
+				/>
+			{/if}
 			<button
 				class="self-center shrink-0 ml-2"
 				aria-label={$i18n.t('Close')}
@@ -375,6 +389,20 @@
 		</div>
 	</div>
 </Modal>
+
+{#if calendar}
+	<!-- A subscribed calendar's events come from its link, so it can only be shared to read. -->
+	<AccessControlModal
+		bind:show={showAccessControlModal}
+		bind:accessGrants
+		accessRoles={source ? ['read'] : ['read', 'write']}
+		sharePublic={$user?.permissions?.sharing?.public_calendars || $user?.role === 'admin'}
+		shareUsers={($user?.permissions?.access_grants?.allow_users ?? true) || $user?.role === 'admin'}
+		allowGroups={($user?.permissions?.access_grants?.allow_groups ?? true) ||
+			$user?.role === 'admin'}
+		onChange={() => run((id) => updateCalendarAccessGrants(localStorage.token, id, accessGrants))}
+	/>
+{/if}
 
 <ConfirmDialog
 	bind:show={showDeleteConfirm}

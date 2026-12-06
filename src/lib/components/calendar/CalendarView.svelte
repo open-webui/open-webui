@@ -220,15 +220,17 @@
 	// How far below the event's top it was grabbed, so it lands where it is drawn.
 	let grabOffsetPx = 0;
 
-	// Events in a subscribed calendar come from its link alone.
-	$: subscribedCalendarIds = new Set(calendars.filter((c) => c.data?.source).map((c) => c.id));
+	// Events in a subscribed calendar come from its link alone; a calendar shared to view can't be changed.
+	$: readOnlyCalendarIds = new Set(
+		calendars.filter((c) => c.data?.source || !c.write_access).map((c) => c.id)
+	);
 
 	function canMove(e: CalendarEventModel): boolean {
 		return (
 			!e.rrule &&
 			!e.instance_id &&
 			!e.meta?.automation_id &&
-			!subscribedCalendarIds.has(e.calendar_id)
+			!readOnlyCalendarIds.has(e.calendar_id)
 		);
 	}
 
