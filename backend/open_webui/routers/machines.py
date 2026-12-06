@@ -943,6 +943,8 @@ async def _proxy_terminal_websocket(
             if key in ws.query_params:
                 upstream_params[key] = ws.query_params[key]
     upstream_headers = {'X-User-Id': user.id, 'X-Session-Id': chat_id, **machine_headers(connection)}
+    if connection.get('auth_type', 'bearer') == 'bearer':
+        upstream_headers.update(bearer_auth_header(connection.get('key', '')))
     import urllib.parse
 
     # Encode session_id as an opaque path segment so it cannot smuggle '?'/'#'/'&' (at any
