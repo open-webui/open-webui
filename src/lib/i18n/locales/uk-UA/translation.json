@@ -5575,5 +5575,6 @@
 	"settings.admin.connections.searchProviders.label": "",
 	"No providers found": "",
 	"settings.admin.integrations.searchConnectors.label": "",
-	"No connectors found": ""
+	"No connectors found": "",
+	"This server doesn't allow automatic registration. Enter your own Client ID and Client Secret.": ""
 }

@@ -180,7 +180,17 @@
 		};
 
 		const res = await registerOAuthClient(localStorage.token, formData, 'mcp').catch((err) => {
-			toast.error($i18n.t('Registration failed'));
+			// Some servers advertise registration but only accept their partners (Dropbox, Figma).
+			if (auth_type === 'oauth_2.1') {
+				auth_type = 'oauth_2.1_static';
+				toast.error(
+					$i18n.t(
+						"This server doesn't allow automatic registration. Enter your own Client ID and Client Secret."
+					)
+				);
+			} else {
+				toast.error($i18n.t('Registration failed'));
+			}
 			return null;
 		});
 
