@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 
 	import { config, user, tools as _tools, mobile, knowledge, visibleControls } from '$lib/stores';
@@ -140,6 +140,28 @@
 		}
 	};
 
+	let menuElement: HTMLElement;
+	let previousTab = '';
+	let triggerIndex = 0;
+	const tabTriggers: Record<string, { parentTab: string; index: number }> = {};
+
+	const getMenuItems = () =>
+		[...menuElement.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])')].filter(
+			(item) => item.getClientRects().length > 0
+		);
+
+	const focusTabItem = async (fromTab: string) => {
+		const isBack = tabTriggers[fromTab]?.parentTab === tab;
+		if (!isBack) tabTriggers[tab] = { parentTab: fromTab, index: triggerIndex };
+		await tick();
+		getMenuItems()[isBack ? tabTriggers[fromTab].index : 0]?.focus();
+	};
+
+	$: if (tab !== previousTab) {
+		if (show && menuElement.contains(document.activeElement)) focusTabItem(previousTab);
+		previousTab = tab;
+	}
+
 	const onSelect = (item) => {
 		if (files.find((f) => f.id === item.id)) {
 			return;
@@ -189,7 +211,22 @@
 		<slot />
 	</Tooltip>
 
-	<div slot="content" class="flex min-h-0 flex-col">
+	<!-- svelte-ignore a11y-no-static-element-interactions -->
+	<div
+		slot="content"
+		bind:this={menuElement}
+		class="flex min-h-0 flex-col"
+		on:click|capture={(event) => {
+			// Safari does not focus a clicked button.
+			triggerIndex = getMenuItems().findIndex((item) => item.contains(event.target as Node));
+		}}
+		on:keydown={(event) => {
+			if (event.key === 'Escape' && tab !== '') {
+				event.stopPropagation();
+				getMenuItems()[0]?.click();
+			}
+		}}
+	>
 		<DropdownMenu
 			className="w-70 min-h-0 transition {hasInternalList
 				? 'flex flex-col overflow-hidden'
