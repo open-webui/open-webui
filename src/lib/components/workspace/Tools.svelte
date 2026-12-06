@@ -37,6 +37,7 @@
 		toggleToolById
 	} from '$lib/apis/tools';
 	import { capitalizeFirstLetter } from '$lib/utils';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	import Tooltip from '../common/Tooltip.svelte';
 	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
@@ -482,7 +483,20 @@
 								openTool(tool);
 							}}
 						>
-							<div class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+							<div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+								<img
+									src={tool.meta?.profile_image_url
+										? tool.meta.profile_image_url.startsWith('/')
+											? `${WEBUI_BASE_URL}${tool.meta.profile_image_url}`
+											: tool.meta.profile_image_url
+										: `${WEBUI_BASE_URL}/static/favicon.png`}
+									alt=""
+									class="size-7 shrink-0 rounded-lg object-cover {tool.is_active
+										? ''
+										: 'opacity-50'}"
+									loading="lazy"
+									decoding="async"
+								/>
 								<div class="flex min-w-0 flex-1 flex-col overflow-hidden">
 									<div class="flex min-w-0 items-center gap-2 overflow-hidden">
 										<div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
