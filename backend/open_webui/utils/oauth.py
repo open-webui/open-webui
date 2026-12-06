@@ -28,6 +28,7 @@ from fastapi import (
 from joserfc.errors import BadSignatureError
 from joserfc.jwk import OctKey
 from joserfc.jws import JWSRegistry
+from mcp.client.auth.utils import validate_authorization_response_iss
 from mcp.shared.auth import (
     OAuthClientMetadata as MCPOAuthClientMetadata,
 )
@@ -1362,6 +1363,10 @@ class OAuthClientManager(OAuthSessionRefresher):
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail='OAuth callback user does not match authenticated session',
                 )
+
+            # A client with no discovery URL got its metadata from the server origin, so there is no issuer to check
+            if client_info.issuer:
+                validate_authorization_response_iss(request.query_params.get('iss'), client_info.server_metadata)
 
             # Note: Do NOT pass client_id/client_secret explicitly here.
             # The Authlib client already has these configured during add_client().
