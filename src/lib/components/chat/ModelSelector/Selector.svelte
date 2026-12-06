@@ -148,7 +148,7 @@
 			$settings?.highContrastMode &&
 			(document.activeElement === document.body || contentElement?.contains(document.activeElement))
 		) {
-			document.getElementById(`model-selector-${id}-button`)?.focus();
+			triggerElement?.focus();
 		}
 	};
 
@@ -167,7 +167,7 @@
 				window.setTimeout(focusSearchInput, delay);
 			}
 		} else {
-			document.getElementById(`model-selector-${id}-button`)?.blur();
+			triggerElement?.blur();
 		}
 	};
 
@@ -190,7 +190,7 @@
 		e.preventDefault();
 		e.stopPropagation();
 		show = false;
-		document.getElementById(`model-selector-${id}-button`)?.blur();
+		triggerElement?.blur();
 	};
 
 	const handleKeydown = (e: KeyboardEvent) => {
@@ -201,9 +201,9 @@
 			e.stopPropagation();
 			show = false;
 			if ($settings?.highContrastMode) {
-				document.getElementById(`model-selector-${id}-button`)?.focus();
+				triggerElement?.focus();
 			} else {
-				document.getElementById(`model-selector-${id}-button`)?.blur();
+				triggerElement?.blur();
 			}
 		}
 	};
