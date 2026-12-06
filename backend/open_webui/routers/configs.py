@@ -325,12 +325,15 @@ class ToolServersConfigForm(BaseModel):
     TOOL_SERVER_CONNECTIONS: list[ToolServerConnection]
 
 
-@router.get('/tool_servers', response_model=ToolServersConfigForm)
+@router.get('/connectors', response_model=ToolServersConfigForm)
+# The old path, kept so existing API clients still work.
+@router.get('/tool_servers', response_model=ToolServersConfigForm, include_in_schema=False)
 async def get_tool_servers_config(request: Request, user=Depends(get_admin_user)):
     return {'TOOL_SERVER_CONNECTIONS': await Config.get('tool_server.connections')}
 
 
-@router.post('/tool_servers', response_model=ToolServersConfigForm)
+@router.post('/connectors', response_model=ToolServersConfigForm)
+@router.post('/tool_servers', response_model=ToolServersConfigForm, include_in_schema=False)
 async def set_tool_servers_config(
     request: Request,
     form_data: ToolServersConfigForm,
@@ -521,7 +524,8 @@ async def verify_machine_connection(request: Request, form_data: MachineConnecti
     raise HTTPException(status_code=400, detail='Failed to connect to the machine')
 
 
-@router.post('/tool_servers/verify')
+@router.post('/connectors/verify')
+@router.post('/tool_servers/verify', include_in_schema=False)
 async def verify_tool_servers_config(request: Request, form_data: ToolServerConnection, user=Depends(get_admin_user)):
     """
     Verify the connection to the tool server.

@@ -217,7 +217,7 @@ export const setConnectionsConfig = async (token: string, config: object) => {
 export const getToolServerConnections = async (token: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/configs/tool_servers`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/configs/connectors`, {
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
@@ -244,7 +244,7 @@ export const getToolServerConnections = async (token: string) => {
 export const setToolServerConnections = async (token: string, connections: object) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/configs/tool_servers`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/configs/connectors`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
@@ -365,7 +365,7 @@ export const verifyMachineConnection = async (token: string, connection: object)
 export const verifyToolServerConnection = async (token: string, connection: object) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/configs/tool_servers/verify`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/configs/connectors/verify`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
