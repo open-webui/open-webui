@@ -193,16 +193,40 @@ class PptxLoader:
     def __init__(self, file_path):
         self.file_path = file_path
 
+    @staticmethod
+    def _extract_table_text(table) -> str:
+        rows = []
+        for row in table.rows:
+            cells = [
+                cell.text.strip() for cell in row.cells if not getattr(cell, 'is_spanned', False) and cell.text.strip()
+            ]
+            if cells:
+                rows.append(' | '.join(cells))
+        return '\n'.join(rows)
+
+    @classmethod
+    def _extract_shape_texts(cls, shapes) -> list[str]:
+        from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+        texts = []
+        for shape in shapes:
+            if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+                texts.extend(cls._extract_shape_texts(shape.shapes))
+            elif shape.has_table:
+                table_text = cls._extract_table_text(shape.table)
+                if table_text:
+                    texts.append(table_text)
+            elif shape.has_text_frame and shape.text_frame.text:
+                texts.append(shape.text_frame.text)
+        return texts
+
     def load(self) -> list[Document]:
         from pptx import Presentation
 
         prs = Presentation(self.file_path)
         text_parts = []
         for i, slide in enumerate(prs.slides, 1):
-            slide_texts = []
-            for shape in slide.shapes:
-                if shape.has_text_frame:
-                    slide_texts.append(shape.text_frame.text)
+            slide_texts = self._extract_shape_texts(slide.shapes)
             if slide_texts:
                 text_parts.append(f'Slide {i}:\n' + '\n'.join(slide_texts))
         return [
