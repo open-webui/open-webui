@@ -433,11 +433,17 @@
 			return {};
 		}
 	})();
-	const toggleCollapsed = (by: string, id: string) => {
+	// Columns also remember being opened, since empty ones start folded.
+	const toggleCollapsed = (by: string, id: string, isFolded?: boolean) => {
 		if (!folder?.id) return;
 		const key = `${folder.id}:${by}`;
 		const { [id]: folded, ...rest } = collapsed[key] ?? {};
-		const next = folded ? rest : { ...rest, [id]: true };
+		const next =
+			isFolded === undefined
+				? folded
+					? rest
+					: { ...rest, [id]: true }
+				: { ...rest, [id]: !isFolded };
 		const { [key]: _, ...others } = collapsed;
 		collapsed = Object.keys(next).length ? { ...others, [key]: next } : others;
 		try {
@@ -2108,7 +2114,7 @@
 				collapsed={collapsed[`${folder?.id}:${rowsBy}`] ?? {}}
 				onCollapse={(id) => toggleCollapsed(rowsBy, id)}
 				collapsedColumns={collapsed[`${folder?.id}:columns:${columnsBy}`] ?? {}}
-				onCollapseColumn={(id) => toggleCollapsed(`columns:${columnsBy}`, id)}
+				onCollapseColumn={(id, isFolded) => toggleCollapsed(`columns:${columnsBy}`, id, isFolded)}
 			/>
 		{:else}
 			<ChatList

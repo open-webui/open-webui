@@ -67,9 +67,11 @@
 	/** Swimlanes the user folded. */
 	export let collapsed: Record<string, boolean> = {};
 	export let onCollapse: (id: string) => void;
-	/** Columns the user folded into a strip; clicking a header folds or opens it. */
+	/** Columns the user folded (true) or opened (false); clicking a header folds or opens it. */
 	export let collapsedColumns: Record<string, boolean> = {};
-	export let onCollapseColumn: ((id: string) => void) | null = null;
+	export let onCollapseColumn: ((id: string, folded: boolean) => void) | null = null;
+	// Empty columns start folded until someone opens them.
+	$: isFolded = (column: BoardGroup) => collapsedColumns[column.id] ?? column.page?.total === 0;
 	export let saving = '';
 	export let loading = false;
 	export let loadingGroup = '';
@@ -211,11 +213,11 @@
 		tabindex={onCollapseColumn ? 0 : undefined}
 		aria-expanded={onCollapseColumn ? true : undefined}
 		aria-label={onCollapseColumn ? $i18n.t('Collapse {{name}}', { name: column.label }) : undefined}
-		on:click={() => onCollapseColumn?.(column.id)}
+		on:click={() => onCollapseColumn?.(column.id, false)}
 		on:keydown={(event) => {
 			if (onCollapseColumn && (event.key === 'Enter' || event.key === ' ')) {
 				event.preventDefault();
-				onCollapseColumn(column.id);
+				onCollapseColumn(column.id, false);
 			}
 		}}
 		draggable={movable(column) && !saving && !loading}
@@ -245,7 +247,7 @@
 		aria-expanded="false"
 		aria-label={$i18n.t('Expand {{name}}', { name: column.label })}
 		title={column.label}
-		on:click={() => onCollapseColumn?.(column.id)}
+		on:click={() => onCollapseColumn?.(column.id, true)}
 	>
 		{@render groupIcon(column)}
 		<span class="text-xs text-base-700 [writing-mode:vertical-rl] dark:text-base-200"
@@ -439,7 +441,7 @@
 		{#each shownColumns as column (column.id)}
 			{@const chats = column.page?.chats ?? []}
 			{@const zone = dropzone(column.id, null)}
-			{@const folded = !!collapsedColumns[column.id]}
+			{@const folded = isFolded(column)}
 			<section
 				class="flex min-h-0 flex-col rounded-2xl transition-colors {folded
 					? 'w-10 shrink-0'
@@ -486,9 +488,7 @@
 			>
 				{#each shownColumns as column (column.id)}
 					<div
-						class="shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40 {collapsedColumns[
-							column.id
-						]
+						class="shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40 {isFolded(column)
 							? 'w-10'
 							: 'w-72'} {moving === column.id ? 'opacity-40' : ''}"
 						role="group"
@@ -496,7 +496,7 @@
 						on:dragover={(event) => moveColumn(event, column.id)}
 						on:drop|preventDefault
 					>
-						{#if collapsedColumns[column.id]}
+						{#if isFolded(column)}
 							{@render strip(column)}
 						{:else}
 							{@render columnHeader(column)}
@@ -537,9 +537,7 @@
 								<div
 									role="group"
 									aria-label={`${column.label} · ${row.label}`}
-									class="shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {collapsedColumns[
-										column.id
-									]
+									class="shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {isFolded(column)
 										? 'w-10 text-center'
 										: 'w-72'} {over === cellKey(column.id, row.id)
 										? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
@@ -548,7 +546,7 @@
 									on:dragleave={zone.dragleave}
 									on:drop={zone.drop}
 								>
-									{#if collapsedColumns[column.id]}
+									{#if isFolded(column)}
 										<!-- A folded column's cell only counts its chats. -->
 										<div
 											class="flex h-10 items-center justify-center text-xs tabular-nums text-base-400 dark:text-base-500"
@@ -572,8 +570,8 @@
 
 			<div class="flex gap-2">
 				{#each shownColumns as column (column.id)}
-					<div class="shrink-0 {collapsedColumns[column.id] ? 'w-10' : 'w-72'}">
-						{#if !collapsedColumns[column.id]}{@render more(column)}{/if}
+					<div class="shrink-0 {isFolded(column) ? 'w-10' : 'w-72'}">
+						{#if !isFolded(column)}{@render more(column)}{/if}
 					</div>
 				{/each}
 			</div>
