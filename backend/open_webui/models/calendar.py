@@ -68,6 +68,8 @@ class CalendarEvent(Base):
     data = Column(JSON, nullable=True)
     meta = Column(JSON, nullable=True)
     is_cancelled = Column(Boolean, nullable=False, default=False)
+    # When the reminder is due; null once it is sent or when there is none. See event_alert_at.
+    alert_at = Column(BigInteger, nullable=True)
 
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
@@ -75,6 +77,7 @@ class CalendarEvent(Base):
     __table_args__ = (
         Index('ix_calendar_event_calendar', 'calendar_id', 'start_at'),
         Index('ix_calendar_event_user_date', 'user_id', 'start_at'),
+        Index('ix_calendar_event_alert_at', 'alert_at'),
     )
 
 
@@ -185,6 +188,22 @@ async def validate_calendar_rrule(value: Optional[str]) -> None:
             raise ValueError(ERROR_MESSAGES.AUTOMATION_INVALID_RRULE(e)) from e
         if interval is not None and interval < MIN_CALENDAR_RRULE_INTERVAL_SECONDS:
             raise ValueError(ERROR_MESSAGES.CALENDAR_RRULE_TOO_FREQUENT)
+
+
+def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
+    """When an event's reminder is due: meta.alert_minutes before it starts, or the default.
+
+    None when the reminder is off (a negative alert_minutes) or was already sent for this start.
+    """
+    from open_webui.utils.automations import CALENDAR_ALERT_LOOKAHEAD_MINUTES
+
+    meta = meta or {}
+    minutes = meta.get('alert_minutes')
+    if not isinstance(minutes, (int, float)):
+        minutes = CALENDAR_ALERT_LOOKAHEAD_MINUTES
+    if minutes < 0 or meta.get('alerted_at') == start_at:
+        return None
+    return start_at - int(minutes * 60 * 1_000_000_000)
 
 
 class CalendarEventForm(BaseModel):
@@ -494,6 +513,7 @@ class CalendarEventTable:
                 data=form_data.data,
                 meta=form_data.meta,
                 is_cancelled=False,
+                alert_at=event_alert_at(form_data.start_at, form_data.meta),
                 created_at=now,
                 updated_at=now,
             )
@@ -546,6 +566,7 @@ class CalendarEventTable:
                             user_id=user_id,
                             meta=item['meta'],
                             is_cancelled=False,
+                            alert_at=event_alert_at(item['start_at'], item['meta']),
                             created_at=now,
                             updated_at=now,
                             **{field: item[field] for field in fields},
@@ -557,6 +578,7 @@ class CalendarEventTable:
                     for field in fields:
                         setattr(row, field, item[field])
                     row.meta = meta
+                    row.alert_at = event_alert_at(row.start_at, meta)
                     row.updated_at = now
 
             recipients = []
@@ -803,6 +825,7 @@ class CalendarEventTable:
             if 'attendees' in update_data and update_data['attendees'] is not None:
                 await CalendarEventAttendees.set_attendees(id, update_data['attendees'], db=db)
 
+            event.alert_at = event_alert_at(event.start_at, event.meta)
             event.updated_at = int(time.time_ns())
             await db.commit()
             return await self._to_event_model(event, db=db)
@@ -810,60 +833,30 @@ class CalendarEventTable:
     async def get_upcoming_events(
         self,
         now_ns: int,
-        default_lookahead_ns: int,
         grace_ns: int = 0,
         db: Optional[AsyncSession] = None,
     ) -> list[tuple[CalendarEventModel, Optional[str]]]:
-        """Events starting between now and now + lookahead, for alert processing.
+        """Events whose reminder is due, for alert processing. Returns (event, user_timezone) pairs.
 
-        Per-event lookahead is read from meta.alert_minutes (falls back to
-        default_lookahead_ns).  Returns (event, user_timezone) pairs.
-
-        *grace_ns* widens the SQL lower bound so that events whose start_at
-        is up to *grace_ns* nanoseconds in the past are still fetched.  This
-        ensures "At time of event" alerts (alert_minutes=0) are not missed
-        when the scheduler polls a few seconds after the event's exact start
-        time.
+        An event that started more than *grace_ns* ago missed its reminder, which is
+        dropped rather than sent late. The grace covers a poll that lands a few seconds
+        after an "At time of event" reminder (alert_minutes=0) is due.
         """
         from open_webui.models.users import User as UserRow
 
-        # Use the maximum possible lookahead (60 min) to cast a wide net;
-        # per-event filtering happens in Python after fetching.
-        max_lookahead_ns = max(default_lookahead_ns, 60 * 60 * 1_000_000_000)
-        upper = now_ns + max_lookahead_ns
-
         async with get_async_db_context(db) as db:
+            await db.execute(
+                update(CalendarEvent)
+                .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.start_at < now_ns - grace_ns)
+                .values(alert_at=None)
+            )
+            await db.commit()
             result = await db.execute(
                 select(CalendarEvent, UserRow.timezone)
                 .outerjoin(UserRow, UserRow.id == CalendarEvent.user_id)
-                .filter(
-                    CalendarEvent.is_cancelled == False,
-                    CalendarEvent.start_at >= now_ns - grace_ns,
-                    CalendarEvent.start_at <= upper,
-                )
+                .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.is_cancelled == False)
             )
-            rows = result.all()
-
-        events = []
-        for event, tz in rows:
-            model = CalendarEventModel.model_validate(event)
-            # meta is user-writable and this poll is shared by every user.
-            alert_minutes = (model.meta or {}).get('alert_minutes')
-            if not isinstance(alert_minutes, (int, float)):
-                alert_minutes = None
-
-            if alert_minutes is not None:
-                if alert_minutes < 0:
-                    # alert_minutes < 0 means "no alert"
-                    continue
-                event_lookahead_ns = alert_minutes * 60 * 1_000_000_000
-            else:
-                event_lookahead_ns = default_lookahead_ns
-
-            if model.start_at <= now_ns + event_lookahead_ns:
-                events.append((model, tz))
-
-        return events
+            return [(CalendarEventModel.model_validate(event), tz) for event, tz in result.all()]
 
     async def delete_event_by_id(self, id: str, db: Optional[AsyncSession] = None) -> bool:
         try:

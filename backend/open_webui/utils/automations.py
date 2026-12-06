@@ -1057,13 +1057,12 @@ async def _check_calendar_alerts(app) -> None:
     from open_webui.socket.main import sio
 
     now_ns = int(time.time_ns())
-    default_lookahead_ns = CALENDAR_ALERT_LOOKAHEAD_MINUTES * 60 * 1_000_000_000
     # Grace window covers one poll cycle + jitter so "At time of event"
     # alerts (alert_minutes=0) are not missed.
     grace_ns = (SCHEDULER_POLL_INTERVAL + 5) * 1_000_000_000
 
     async with get_async_db() as db:
-        upcoming = await CalendarEvents.get_upcoming_events(now_ns, default_lookahead_ns, grace_ns=grace_ns, db=db)
+        upcoming = await CalendarEvents.get_upcoming_events(now_ns, grace_ns=grace_ns, db=db)
 
     if not upcoming:
         return
@@ -1120,6 +1119,7 @@ async def _check_calendar_alerts(app) -> None:
                 },
             )
             current.meta = {**(current.meta or {}), 'alerted_at': event.start_at}
+            current.alert_at = None
             current.updated_at = time.time_ns()
             recipients = await consume_event(alert_event, db=db)
             await db.commit()

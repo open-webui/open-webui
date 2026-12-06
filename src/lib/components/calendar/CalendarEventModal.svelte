@@ -55,6 +55,28 @@
 		yearly: 'FREQ=YEARLY'
 	};
 
+	// The reminder choices, in minutes before the event. Any other value, such as one a model
+	// set, is listed too.
+	const REMINDER_MINUTES = [-1, 0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+
+	function formatReminder(minutes: number): string {
+		const [unit, size] =
+			minutes % 10080 === 0
+				? ['week', 10080]
+				: minutes % 1440 === 0
+					? ['day', 1440]
+					: minutes % 60 === 0
+						? ['hour', 60]
+						: ['minute', 1];
+		return $i18n.t('{{time}} before', {
+			time: new Intl.NumberFormat($i18n.language, {
+				style: 'unit',
+				unit,
+				unitDisplay: 'long'
+			}).format(minutes / size)
+		});
+	}
+
 	function getRepeatRrule(): string | undefined {
 		return REPEAT_RRULE_MAP[repeatFrequency] || undefined;
 	}
@@ -314,6 +336,13 @@
 						<option value={15}>{$i18n.t('15 minutes before')}</option>
 						<option value={30}>{$i18n.t('30 minutes before')}</option>
 						<option value={60}>{$i18n.t('1 hour before')}</option>
+						<option value={120}>{$i18n.t('2 hours before')}</option>
+						<option value={1440}>{$i18n.t('1 day before')}</option>
+						<option value={2880}>{$i18n.t('2 days before')}</option>
+						<option value={10080}>{$i18n.t('1 week before')}</option>
+						{#if alertMinutes > 0 && !REMINDER_MINUTES.includes(alertMinutes)}
+							<option value={alertMinutes}>{formatReminder(alertMinutes)}</option>
+						{/if}
 					</select>
 				</div>
 
