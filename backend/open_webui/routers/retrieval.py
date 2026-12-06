@@ -1919,7 +1919,7 @@ async def index_file(
 
         except Exception as e:
             log.exception(e)
-            error = ERROR_MESSAGES.PANDOC_NOT_INSTALLED if 'No pandoc was found' in str(e) else str(e)
+            error = str(e)
             # Fresh session for error status update.
             async with get_async_db() as session:
                 await Files.update_file_data_by_id(
