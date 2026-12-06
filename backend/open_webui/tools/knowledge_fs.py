@@ -249,7 +249,7 @@ def _extract_numeric_flag(tokens: list[str]) -> tuple[Optional[int], list[str]]:
 
 
 async def _build_directory_tree(knowledge_id: str) -> dict:
-    """Build an in-memory directory tree for a KB. Returns {dirs, files, path_to_dir_id, dir_id_to_path}."""
+    """Build an in-memory directory tree for a KB. Returns {dirs, files, subdirs_by_parent, files_by_dir, path_to_dir_id, dir_id_to_path}."""
     from open_webui.models.knowledge import Knowledges
 
     all_dirs = await Knowledges.get_all_directories(knowledge_id)
@@ -257,8 +257,11 @@ async def _build_directory_tree(knowledge_id: str) -> dict:
 
     # Build dir_id -> dir info map
     dir_map = {}
-    for d in all_dirs:
-        dir_map[d.id] = {'name': d.name, 'parent_id': d.parent_id, 'id': d.id}
+    subdirs_by_parent = {}
+    for directory in all_dirs:
+        dir_info = {'name': directory.name, 'parent_id': directory.parent_id, 'id': directory.id}
+        dir_map[directory.id] = dir_info
+        subdirs_by_parent.setdefault(directory.parent_id, []).append(dir_info)
 
     # Compute full path for each directory
     dir_id_to_path = {}
@@ -301,9 +304,15 @@ async def _build_directory_tree(knowledge_id: str) -> dict:
             }
         )
 
+    files_by_dir = {}
+    for file_info in files:
+        files_by_dir.setdefault(file_info['directory_id'], []).append(file_info)
+
     return {
         'dirs': dir_map,
         'files': files,
+        'subdirs_by_parent': subdirs_by_parent,
+        'files_by_dir': files_by_dir,
         'path_to_dir_id': path_to_dir_id,
         'dir_id_to_path': dir_id_to_path,
     }
@@ -317,12 +326,12 @@ def _resolve_path(path: str, tree: dict) -> str | None:
 
 def _get_files_in_dir(tree: dict, dir_id: str | None) -> list[dict]:
     """Get files directly in a directory (None = root)."""
-    return [f for f in tree['files'] if f['directory_id'] == dir_id]
+    return tree['files_by_dir'].get(dir_id, [])
 
 
 def _get_subdirs(tree: dict, parent_id: str | None) -> list[dict]:
     """Get immediate child directories."""
-    return sorted([d for d in tree['dirs'].values() if d['parent_id'] == parent_id], key=lambda d: d['name'])
+    return sorted(tree['subdirs_by_parent'].get(parent_id, []), key=lambda directory: directory['name'])
 
 
 def _get_files_under_dir(tree: dict, dir_id: str) -> list[dict]:
