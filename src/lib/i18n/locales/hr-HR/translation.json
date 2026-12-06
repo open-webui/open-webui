@@ -5529,5 +5529,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube video reproduktor",
 	"Zoom in": "Povećaj",
-	"Zoom out": "Smanji"
+	"Zoom out": "Smanji",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5529,5 +5529,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Reprodutor de vídeo do YouTube",
 	"Zoom in": "Aumentar zoom",
-	"Zoom out": "Diminuir zoom"
+	"Zoom out": "Diminuir zoom",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

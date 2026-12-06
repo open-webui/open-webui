@@ -5529,5 +5529,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Reproductor de vídeo de YouTube",
 	"Zoom in": "Apropa",
-	"Zoom out": "Allunya"
+	"Zoom out": "Allunya",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

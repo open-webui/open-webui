@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube video oynatıcı",
 	"Zoom in": "Yakınlaştır",
-	"Zoom out": "Uzaklaştır"
+	"Zoom out": "Uzaklaştır",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

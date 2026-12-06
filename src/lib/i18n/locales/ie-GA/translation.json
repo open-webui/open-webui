@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Seinnteoir físe YouTube",
 	"Zoom in": "Zúmáil isteach",
-	"Zoom out": "Zúmáil amach"
+	"Zoom out": "Zúmáil amach",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

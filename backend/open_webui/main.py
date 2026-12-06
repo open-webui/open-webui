@@ -112,6 +112,7 @@ from open_webui.env import (
     LICENSE_KEY,
     LOG_FORMAT,
     MAX_BODY_LOG_SIZE,
+    OFFLINE_MODE,
     # Redis
     REDIS_KEY_PREFIX,
     REDIS_TASK_TTL,
@@ -2580,6 +2581,7 @@ async def get_app_config(request: Request):
                     'enable_api_keys': config.get('auth.enable_api_keys'),
                     'enable_password_change_form': config.get('ui.enable_password_change_form'),
                     'enable_version_update_check': ENABLE_VERSION_UPDATE_CHECK,
+                    'offline_mode': OFFLINE_MODE,
                     'enable_pyodide_file_persistence': ENABLE_PYODIDE_FILE_PERSISTENCE,
                     'enable_public_active_users_count': ENABLE_PUBLIC_ACTIVE_USERS_COUNT,
                     'enable_easter_eggs': ENABLE_EASTER_EGGS,
@@ -2868,14 +2870,15 @@ async def get_app_latest_release_version(user=Depends(get_verified_user)):
         timeout = aiohttp.ClientTimeout(total=1)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
             async with session.get(
-                'https://api.github.com/repos/open-webui/open-webui/releases/latest',
+                'https://update.openwebui.com/v1/latest',
+                headers={'User-Agent': f'open-webui/{VERSION}'},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
-                latest_version = data['tag_name']
 
-                return {'current': VERSION, 'latest': latest_version[1:]}
+                # Include the changelog so admins can tell when an update fixes a vulnerability.
+                return {'current': VERSION, 'latest': data['latest'], 'notes': data.get('notes', '')}
     except Exception as e:
         log.warning(f'Version update check failed: {e}')
         return {'current': VERSION, 'latest': None}

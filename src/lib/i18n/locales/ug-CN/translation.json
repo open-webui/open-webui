@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube سىن قويغۇچ",
 	"Zoom in": "چوڭايتىش",
-	"Zoom out": "كىچىكلىتىش"
+	"Zoom out": "كىچىكلىتىش",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

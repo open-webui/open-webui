@@ -5529,5 +5529,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Player video YouTube",
 	"Zoom in": "Mărește",
-	"Zoom out": "Micșorează"
+	"Zoom out": "Micșorează",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

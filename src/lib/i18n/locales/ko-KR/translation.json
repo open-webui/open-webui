@@ -5452,5 +5452,7 @@
 	"YouTube": "유튜브",
 	"YouTube video player": "YouTube 비디오 플레이어",
 	"Zoom in": "확대",
-	"Zoom out": "축소"
+	"Zoom out": "축소",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

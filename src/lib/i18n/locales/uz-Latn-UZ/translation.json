@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube video pleyeri",
 	"Zoom in": "Kattalashtirish",
-	"Zoom out": "Kichiklashtirish"
+	"Zoom out": "Kichiklashtirish",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

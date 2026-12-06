@@ -5462,5 +5462,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube 视频播放器",
 	"Zoom in": "放大",
-	"Zoom out": "缩小"
+	"Zoom out": "缩小",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5489,5 +5489,7 @@
 	"YouTube": "یوتیوب",
 	"YouTube video player": "پخش\u200cکننده ویدیوی YouTube",
 	"Zoom in": "بزرگ\u200cنمایی",
-	"Zoom out": "کوچک\u200cنمایی"
+	"Zoom out": "کوچک\u200cنمایی",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

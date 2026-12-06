@@ -5489,5 +5489,7 @@
 	"YouTube": "ਯੂਟਿਊਬ",
 	"YouTube video player": "YouTube ਵੀਡੀਓ ਪਲੇਅਰ",
 	"Zoom in": "ਜ਼ੂਮ ਇਨ ਕਰੋ",
-	"Zoom out": "ਜ਼ੂਮ ਆਊਟ ਕਰੋ"
+	"Zoom out": "ਜ਼ੂਮ ਆਊਟ ਕਰੋ",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

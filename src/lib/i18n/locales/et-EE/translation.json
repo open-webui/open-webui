@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube'i videomängija",
 	"Zoom in": "Suurenda",
-	"Zoom out": "Vähenda"
+	"Zoom out": "Vähenda",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

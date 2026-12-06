@@ -8,7 +8,14 @@ import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request
 from mcp.shared.auth import OAuthMetadata
 from open_webui.config import BannerModel
-from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, AIOHTTP_CLIENT_TIMEOUT, ENABLE_TOOL_SERVERS
+from open_webui.env import (
+    AIOHTTP_CLIENT_SESSION_SSL,
+    AIOHTTP_CLIENT_TIMEOUT,
+    AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST,
+    ENABLE_TOOL_SERVERS,
+    OFFLINE_MODE,
+    VERSION,
+)
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.config import Config
 from open_webui.models.models import Models
@@ -179,6 +186,26 @@ async def set_connections_config(
         data=values,
     )
     return values
+
+
+@router.get('/connections/catalog')
+async def get_connections_catalog(user=Depends(get_admin_user)):
+    """The providers an admin can add as a connection. Fetched only when an admin opens Search providers."""
+    if OFFLINE_MODE:
+        raise HTTPException(status_code=404, detail='The provider catalog is unavailable in offline mode')
+    try:
+        timeout = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+            async with session.get(
+                'https://catalog.openwebui.com/v1/providers',
+                headers={'User-Agent': f'open-webui/{VERSION}'},
+                ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            ) as response:
+                response.raise_for_status()
+                return await response.json()
+    except Exception as e:
+        log.warning(f'Provider catalog fetch failed: {e}')
+        raise HTTPException(status_code=502, detail=f'Could not load the provider catalog: {e}')
 
 
 class OAuthClientRegistrationForm(BaseModel):

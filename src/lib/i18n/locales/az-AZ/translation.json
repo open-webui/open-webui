@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube video pleyeri",
 	"Zoom in": "Böyüt",
-	"Zoom out": "Kiçilt"
+	"Zoom out": "Kiçilt",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

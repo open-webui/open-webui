@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube bideo-erreproduzitzailea",
 	"Zoom in": "Handitu zooma",
-	"Zoom out": "Txikitu zooma"
+	"Zoom out": "Txikitu zooma",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

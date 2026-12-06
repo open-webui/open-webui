@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube வீடியோ பிளேயர்",
 	"Zoom in": "பெரிதாக்கவும்",
-	"Zoom out": "சிறிதாக்கவும்"
+	"Zoom out": "சிறிதாக்கவும்",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5569,5 +5569,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube vaizdo grotuvas",
 	"Zoom in": "Padidinti",
-	"Zoom out": "Sumažinti"
+	"Zoom out": "Sumažinti",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

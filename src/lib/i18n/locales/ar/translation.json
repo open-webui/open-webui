@@ -5649,5 +5649,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "مشغّل فيديو YouTube",
 	"Zoom in": "تكبير",
-	"Zoom out": "تصغير"
+	"Zoom out": "تصغير",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

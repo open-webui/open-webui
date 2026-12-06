@@ -5449,5 +5449,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "เครื่องเล่นวิดีโอ YouTube",
 	"Zoom in": "ซูมเข้า",
-	"Zoom out": "ซูมออก"
+	"Zoom out": "ซูมออก",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

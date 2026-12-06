@@ -5529,5 +5529,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube video atskaņotājs",
 	"Zoom in": "Tuvināt",
-	"Zoom out": "Tālināt"
+	"Zoom out": "Tālināt",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

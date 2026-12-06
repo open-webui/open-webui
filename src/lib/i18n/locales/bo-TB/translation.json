@@ -5449,5 +5449,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube བརྙན་ཟློས་ཆས།",
 	"Zoom in": "ཆེ་རུ་གཏོང་བ།",
-	"Zoom out": "ཆུང་དུ་གཏོང་བ།"
+	"Zoom out": "ཆུང་དུ་གཏོང་བ།",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

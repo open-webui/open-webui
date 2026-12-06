@@ -5492,5 +5492,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Video player ng YouTube",
 	"Zoom in": "Palakihin",
-	"Zoom out": "Paliitin"
+	"Zoom out": "Paliitin",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

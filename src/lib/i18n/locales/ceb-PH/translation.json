@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Tigpatukar sa video sa YouTube",
 	"Zoom in": "Padak-a",
-	"Zoom out": "Pagamya"
+	"Zoom out": "Pagamya",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

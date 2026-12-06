@@ -5491,5 +5491,7 @@
 	"YouTube": "",
 	"YouTube video player": "",
 	"Zoom in": "",
-	"Zoom out": ""
+	"Zoom out": "",
+	"settings.admin.connections.searchProviders.label": "Search providers",
+	"No providers found": ""
 }

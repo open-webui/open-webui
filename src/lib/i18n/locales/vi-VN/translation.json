@@ -5449,5 +5449,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "Trình phát video YouTube",
 	"Zoom in": "Phóng to",
-	"Zoom out": "Thu nhỏ"
+	"Zoom out": "Thu nhỏ",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5569,5 +5569,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Odtwarzacz wideo YouTube",
 	"Zoom in": "Powiększ",
-	"Zoom out": "Pomniejsz"
+	"Zoom out": "Pomniejsz",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5465,5 +5465,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Pemain video YouTube",
 	"Zoom in": "Zum masuk",
-	"Zoom out": "Zum keluar"
+	"Zoom out": "Zum keluar",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube-videólejátszó",
 	"Zoom in": "Nagyítás",
-	"Zoom out": "Kicsinyítés"
+	"Zoom out": "Kicsinyítés",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

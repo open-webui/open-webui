@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "Видео плейър на YouTube",
 	"Zoom in": "Увеличаване",
-	"Zoom out": "Намаляване"
+	"Zoom out": "Намаляване",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

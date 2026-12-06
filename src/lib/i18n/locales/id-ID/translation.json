@@ -5465,5 +5465,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Pemutar video YouTube",
 	"Zoom in": "Perbesar",
-	"Zoom out": "Perkecil"
+	"Zoom out": "Perkecil",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

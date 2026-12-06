@@ -13,6 +13,10 @@
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
+	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
+	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
+	import ChatLines from '$lib/components/icons/ChatLines.svelte';
+	import Server from '$lib/components/icons/Server.svelte';
 
 	import OpenAIConnection from './Connections/OpenAIConnection.svelte';
 	import AddConnectionModal from '$lib/components/AddConnectionModal.svelte';
@@ -25,6 +29,7 @@
 	import Search from '$lib/components/icons/Search.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import ProviderCatalogModal from './Connections/ProviderCatalogModal.svelte';
 
 	const i18n: any = getContext('i18n');
 
@@ -49,6 +54,9 @@
 	let showAddOllamaConnectionModal = false;
 	// The add menu offers Open Responses-Compatible as its own choice, preselecting the Responses API.
 	let addResponsesConnection = false;
+	let showProviderCatalogModal = false;
+	// A provider picked in Search providers, opened in Add Connection with its URL and API type filled in.
+	let catalogConnection: any = null;
 	// The two global switches sit under a collapsed Advanced row; each connection has its own switch.
 	let showAdvanced = false;
 
@@ -226,8 +234,21 @@
 
 <AddConnectionModal
 	responses={addResponsesConnection}
+	connection={catalogConnection}
 	bind:show={showAddOpenAIConnectionModal}
 	onSubmit={addOpenAIConnectionHandler}
+/>
+
+<ProviderCatalogModal
+	bind:show={showProviderCatalogModal}
+	onSelect={(provider: any) => {
+		catalogConnection = {
+			url: provider.base_url,
+			key: '',
+			config: provider.protocol === 'responses' ? { api_type: 'responses' } : {}
+		};
+		showAddOpenAIConnectionModal = true;
+	}}
 />
 
 <AddConnectionModal
@@ -314,14 +335,29 @@
 
 							<div slot="content">
 								<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+									{#if !$config?.features?.offline_mode}
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => (showProviderCatalogModal = true)}
+										>
+											<GlobeAlt className="size-3.5 shrink-0" />
+											{$i18n.t('settings.admin.connections.searchProviders.label')}
+										</button>
+									{/if}
+									{#if !$config?.features?.offline_mode}
+										<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
+									{/if}
 									<button
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
+											catalogConnection = null;
 											addResponsesConnection = false;
 											showAddOpenAIConnectionModal = true;
 										}}
 									>
+										<ChatBubble className="size-3.5 shrink-0" />
 										{$i18n.t('settings.admin.connections.openaiApi.label')} ({$i18n.t(
 											'Chat Completions'
 										)})
@@ -330,10 +366,12 @@
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
+											catalogConnection = null;
 											addResponsesConnection = true;
 											showAddOpenAIConnectionModal = true;
 										}}
 									>
+										<ChatLines className="size-3.5 shrink-0" />
 										{$i18n.t('settings.admin.connections.openaiApi.label')} ({$i18n.t('Responses')})
 									</button>
 									<button
@@ -341,6 +379,7 @@
 										type="button"
 										on:click={() => (showAddOllamaConnectionModal = true)}
 									>
+										<Server className="size-3.5 shrink-0" />
 										{$i18n.t('settings.admin.connections.ollamaApi.label')}
 									</button>
 								</DropdownMenu>

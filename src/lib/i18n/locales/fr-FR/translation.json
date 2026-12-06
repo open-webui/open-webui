@@ -5529,5 +5529,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Lecteur vidéo YouTube",
 	"Zoom in": "Zoom avant",
-	"Zoom out": "Zoom arrière"
+	"Zoom out": "Zoom arrière",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

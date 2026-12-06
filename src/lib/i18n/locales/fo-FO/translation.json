@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube-videospælari",
 	"Zoom in": "Zooma inn",
-	"Zoom out": "Zooma út"
+	"Zoom out": "Zooma út",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube видео плеери",
 	"Zoom in": "Катталаштириш",
-	"Zoom out": "Кичиклаштириш"
+	"Zoom out": "Кичиклаштириш",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

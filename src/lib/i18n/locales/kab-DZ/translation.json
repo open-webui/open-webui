@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Ameɣri n uvidyu YouTube",
 	"Zoom in": "Semɣer",
-	"Zoom out": "Semẓi"
+	"Zoom out": "Semẓi",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

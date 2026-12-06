@@ -5529,5 +5529,7 @@
 	"YouTube": "Јутјуб",
 	"YouTube video player": "YouTube видео плејер",
 	"Zoom in": "Увећај",
-	"Zoom out": "Умањи"
+	"Zoom out": "Умањи",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

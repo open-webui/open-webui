@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "Πρόγραμμα αναπαραγωγής βίντεο YouTube",
 	"Zoom in": "Μεγέθυνση",
-	"Zoom out": "Σμίκρυνση"
+	"Zoom out": "Σμίκρυνση",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

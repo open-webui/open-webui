@@ -5489,5 +5489,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "YouTube-videosoitin",
 	"Zoom in": "Lähennä",
-	"Zoom out": "Loitonna"
+	"Zoom out": "Loitonna",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

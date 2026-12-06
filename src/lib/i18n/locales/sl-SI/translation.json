@@ -5569,5 +5569,7 @@
 	"YouTube": "YouTube",
 	"YouTube video player": "Predvajalnik videoposnetkov YouTube",
 	"Zoom in": "Povečaj",
-	"Zoom out": "Pomanjšaj"
+	"Zoom out": "Pomanjšaj",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }

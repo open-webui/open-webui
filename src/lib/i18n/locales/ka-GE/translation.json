@@ -5489,5 +5489,7 @@
 	"YouTube": "Youtube",
 	"YouTube video player": "YouTube-ის ვიდეოპლეერი",
 	"Zoom in": "გადიდება",
-	"Zoom out": "დაპატარავება"
+	"Zoom out": "დაპატარავება",
+	"settings.admin.connections.searchProviders.label": "",
+	"No providers found": ""
 }
