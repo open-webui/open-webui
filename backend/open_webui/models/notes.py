@@ -25,14 +25,18 @@ from sqlalchemy import (
     Index,
     Text,
     and_,
+    case,
     cast,
     delete,
     func,
     or_,
     select,
+    type_coerce,
     update,
 )
+from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by, array
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Bundle
 
 
 class NotePageConflict(ValueError):
@@ -421,6 +425,51 @@ class Note(Base):
     __table_args__ = (Index('ix_note_folder_id', 'folder_id'),)
 
 
+NOTE_PREVIEW_LENGTH = 1000
+
+
+def note_list_row(db: AsyncSession, max_length: int | None) -> Bundle:
+    """A note row for lists, whose pages leave out the editor JSON, HTML and saved versions."""
+    if db.bind.dialect.name == 'sqlite':
+        pages = func.json_each(Note.data, '$.pages').table_valued('value')
+        page = func.json_remove(pages.c.value, '$.content.json', '$.content.html', '$.versions')
+        if max_length:
+            md = func.substr(func.json_extract(pages.c.value, '$.content.md'), 1, max_length)
+            page = func.json_set(page, '$.content.md', md)
+        list_data = select(func.json_object('pages', func.json_group_array(page))).select_from(pages)
+        has_pages = func.json_array_length(Note.data, '$.pages') > 0
+    else:
+        pages = (
+            func.json_array_elements(Note.data['pages'])
+            .table_valued('value', with_ordinality='ordinality')
+            .render_derived()
+        )
+        page = cast(pages.c.value, JSONB).delete_path(['content', 'json']).delete_path(['content', 'html'])
+        page = page.op('-')('versions')
+        if max_length:
+            md = func.substr(func.json_extract_path_text(pages.c.value, 'content', 'md'), 1, max_length)
+            page = func.jsonb_set(page, array(['content', 'md']), func.to_jsonb(func.coalesce(md, '')))
+        list_data = select(
+            func.json_build_object('pages', func.json_agg(aggregate_order_by(page, pages.c.ordinality)))
+        ).select_from(pages)
+        has_pages = (
+            case((func.json_typeof(Note.data['pages']) == 'array', func.json_array_length(Note.data['pages'])), else_=0)
+            > 0
+        )
+    data = case((has_pages, list_data.scalar_subquery()), else_=Note.data)
+    return Bundle(
+        'note',
+        Note.id,
+        Note.user_id,
+        Note.title,
+        type_coerce(data, JSON).label('data'),
+        Note.meta,
+        Note.folder_id,
+        Note.created_at,
+        Note.updated_at,
+    )
+
+
 def sanitize_note_data(data: Optional[dict]) -> Optional[dict]:
     """Sanitize malformed note.data so content.md is always markdown text."""
     if data is None:
@@ -624,7 +673,9 @@ class NoteTable:
         db: Optional[AsyncSession] = None,
     ) -> NoteListResponse:
         async with get_async_db_context(db) as db:
-            stmt = select(Note, User).outerjoin(User, User.id == Note.user_id)
+            # A search preview starts at the first match, so it needs the whole page.
+            max_length = None if filter.get('query') else NOTE_PREVIEW_LENGTH
+            stmt = select(note_list_row(db, max_length), User).outerjoin(User, User.id == Note.user_id)
             if filter:
                 query_key = filter.get('query')
                 if query_key:
@@ -749,7 +800,7 @@ class NoteTable:
             user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
             user_group_ids = [group.id for group in user_groups]
 
-            stmt = select(Note).order_by(Note.updated_at.desc(), Note.id)
+            stmt = select(note_list_row(db, NOTE_PREVIEW_LENGTH)).order_by(Note.updated_at.desc(), Note.id)
             stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
 
             if skip is not None:
@@ -874,7 +925,7 @@ class NoteTable:
             user_group_ids = [group.id for group in user_groups]
 
             stmt = (
-                select(Note)
+                select(note_list_row(db, NOTE_PREVIEW_LENGTH))
                 .join(PinnedNote, PinnedNote.note_id == Note.id)
                 .filter(PinnedNote.user_id == user_id)
                 .order_by(PinnedNote.created_at.desc())
