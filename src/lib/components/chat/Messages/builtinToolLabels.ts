@@ -174,6 +174,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Deleting automation'), t('Deleted automation'), t('Failed to delete automation')];
 
 		// Calendar
+		case 'list_calendars':
+			return [t('Listing calendars'), t('Listed calendars'), t('Failed to list calendars')];
 		case 'search_calendar_events':
 			return [t('Searching calendar'), t('Searched calendar'), t('Failed to search calendar')];
 		case 'create_calendar_event':

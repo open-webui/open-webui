@@ -72,6 +72,7 @@ from open_webui.tools.builtin import (
     grep_knowledge_files,
     kb_exec,
     list_automations,
+    list_calendars,
     list_chat_files,
     list_knowledge,
     list_knowledge_bases,
@@ -1017,10 +1018,16 @@ async def get_builtin_tools(
     ):
         builtin_functions.extend([search_tasks, get_task, create_task, update_task])
 
-    # Calendar tools - search/create/update/delete events
+    # Calendar tools - list calendars, search/create/update/delete events
     if is_builtin_tool_enabled('calendar') and config.get('calendar.enable') and await has_user_permission('calendar'):
         builtin_functions.extend(
-            [search_calendar_events, create_calendar_event, update_calendar_event, delete_calendar_event]
+            [
+                list_calendars,
+                search_calendar_events,
+                create_calendar_event,
+                update_calendar_event,
+                delete_calendar_event,
+            ]
         )
 
     if (

@@ -5478,11 +5478,62 @@ def _event_to_dict(event, tz) -> dict:
         'start': _ns_to_dt(event.start_at, tz),
         'end': _ns_to_dt(event.end_at, tz) if event.end_at else None,
         'all_day': event.all_day,
+        'rrule': event.rrule,
         'location': event.location or '',
         'reminder_minutes': alert_minutes if alert_minutes is not None else 10,
         'color': event.color,
         'is_cancelled': event.is_cancelled,
     }
+
+
+async def list_calendars(
+    __request__: Request = None,
+    __user__: dict = None,
+) -> str:
+    """
+    List the calendars the user can see, including ones shared with them.
+    Pass a calendar's id as calendar_id to create an event outside the default calendar.
+
+    :return: JSON list of calendars with id, name, color, is_default, and writable (whether events can be added)
+    """
+    if __request__ is None:
+        return JSONCodec.dumps({'error': 'Request context not available'})
+
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+
+    try:
+        from open_webui.models.access_grants import AccessGrants
+        from open_webui.models.calendar import Calendars
+
+        user_id = __user__.get('id')
+        calendars = await Calendars.get_calendars_by_user(user_id)
+        writable_ids = await AccessGrants.get_accessible_resource_ids(
+            user_id=user_id,
+            resource_type='calendar',
+            resource_ids=[c.id for c in calendars if c.user_id != user_id],
+            permission='write',
+        )
+
+        return JSONCodec.dumps(
+            {
+                'calendars': [
+                    {
+                        'id': c.id,
+                        'name': c.name,
+                        'color': c.color,
+                        'is_default': c.is_default,
+                        'writable': (c.user_id == user_id or __user__.get('role') == 'admin' or c.id in writable_ids)
+                        and not (c.data or {}).get('source'),
+                    }
+                    for c in calendars
+                ]
+            },
+            ensure_ascii=False,
+        )
+    except Exception as e:
+        log.exception(f'list_calendars error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
 
 
 async def search_calendar_events(
@@ -5501,7 +5552,7 @@ async def search_calendar_events(
     :param start: Only return events starting at or after this datetime, e.g. "2026-04-20 00:00" (optional)
     :param end: Only return events starting before this datetime, e.g. "2026-04-27 00:00" (optional)
     :param count: Maximum number of events to return (default: 10)
-    :return: JSON list of matching events with id, title, description, start, end, calendar_id, location
+    :return: JSON list of matching events with id, title, description, start, end, rrule, calendar_id, location. With start or end, a repeating event is listed once per occurrence in the range.
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -5510,7 +5561,9 @@ async def search_calendar_events(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
-        from open_webui.models.calendar import CalendarEvents
+        from open_webui.models.calendar import CalendarEvents, CalendarEventUserResponse
+        from open_webui.utils.calendar import expand_recurring_event
+        from open_webui.utils.recurrence import RecurrenceEvaluationTimeout, evaluate_recurrence
 
         user_id = __user__.get('id')
         tz = _get_user_tz(__user__)
@@ -5533,11 +5586,29 @@ async def search_calendar_events(
             except (ValueError, TypeError) as e:
                 return JSONCodec.dumps({'error': f'Invalid end datetime: {e}'})
 
-            items = await CalendarEvents.get_events_by_range(
+            items = []
+            for event in await CalendarEvents.get_events_by_range(
                 user_id=user_id,
                 start=start_ns,
                 end=end_ns,
-            )
+            ):
+                if not event.rrule:
+                    items.append(event)
+                    continue
+                try:
+                    # An imported event repeats in its own timezone.
+                    instances = await evaluate_recurrence(
+                        expand_recurring_event,
+                        event.model_dump(),
+                        start_ns,
+                        end_ns,
+                        (event.data or {}).get('tzid') or __user__.get('timezone'),
+                    )
+                except RecurrenceEvaluationTimeout:
+                    log.warning(f'Timed out expanding RRULE for event {event.id}: {event.rrule}')
+                    instances = [event.model_dump()]
+                items.extend(CalendarEventUserResponse(**{**inst, 'user': event.user}) for inst in instances)
+            items.sort(key=lambda e: e.start_at)
 
             # Apply text filter if query is also provided
             if query:
@@ -5583,6 +5654,7 @@ async def create_calendar_event(
     all_day: bool = False,
     location: Optional[str] = None,
     reminder_minutes: Optional[int] = None,
+    rrule: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
@@ -5600,6 +5672,7 @@ async def create_calendar_event(
     :param all_day: Whether this is an all-day event (default: false)
     :param location: Event location (optional)
     :param reminder_minutes: Minutes before the event to send a notification (optional, default: 10). Use 0 for "at time of event", -1 for no notification.
+    :param rrule: Repeat rule in RFC 5545 RRULE form without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO,WE" or "FREQ=YEARLY" (optional, omit for a one-time event). Occurrences start from start.
     :return: JSON with the created event details including id
     """
     if __request__ is None:
@@ -5685,6 +5758,7 @@ async def create_calendar_event(
             end_at=end_ns,
             all_day=all_day,
             location=location,
+            rrule=rrule or None,
             meta=meta,
         )
 
@@ -5714,12 +5788,13 @@ async def update_calendar_event(
     location: Optional[str] = None,
     is_cancelled: Optional[bool] = None,
     reminder_minutes: Optional[int] = None,
+    rrule: Optional[str] = None,
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
     """
     Update an existing calendar event. Only provided fields are changed;
-    omitted fields stay the same.
+    omitted fields stay the same. For a repeating event, changes apply to every occurrence.
 
     :param event_id: The ID of the event to update
     :param title: New event title (optional)
@@ -5730,6 +5805,7 @@ async def update_calendar_event(
     :param location: New event location (optional)
     :param is_cancelled: Set to true to cancel the event (optional)
     :param reminder_minutes: Minutes before the event to send a reminder notification (optional). Use 0 for "at time of event", -1 for no reminder. Accepts any positive integer for custom timing (e.g. 120 for 2 hours before).
+    :param rrule: New repeat rule in RFC 5545 RRULE form without DTSTART, e.g. "FREQ=MONTHLY" (optional). Use an empty string to stop repeating.
     :return: JSON with the updated event details
     """
     if __request__ is None:
@@ -5807,9 +5883,13 @@ async def update_calendar_event(
             'all_day': all_day,
             'location': location,
             'is_cancelled': is_cancelled,
+            'rrule': rrule,
             'meta': meta,
         }
-        form = CalendarEventUpdateForm(**{k: v for k, v in update_fields.items() if v is not None})
+        update_fields = {k: v for k, v in update_fields.items() if v is not None}
+        if rrule == '':
+            update_fields['rrule'] = None
+        form = CalendarEventUpdateForm(**update_fields)
 
         updated = await CalendarEvents.update_event_by_id(event_id, form)
         if not updated:
