@@ -626,6 +626,11 @@ class TasksTable:
         async with get_async_db_context(db) as db:
             return await db.scalar(select(func.count(Task.id)).where(Task.folder_id.in_(folder_ids))) or 0
 
+    async def get_folder_ids_by_assignee_ids(self, user_ids: list[str], db: Optional[AsyncSession] = None) -> list[str]:
+        async with get_async_db_context(db) as db:
+            rows = await db.scalars(select(Task.folder_id).where(Task.assignee_id.in_(user_ids)).distinct())
+            return list(rows.all())
+
     async def get_history(self, task_id: str, db: Optional[AsyncSession] = None) -> list[TaskHistoryModel]:
         async with get_async_db_context(db) as db:
             rows = await db.scalars(
