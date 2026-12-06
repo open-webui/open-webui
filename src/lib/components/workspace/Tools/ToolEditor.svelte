@@ -29,6 +29,10 @@
 	import LocalizedField from '$lib/components/common/LocalizedField.svelte';
 	import PluginTranslations from '$lib/components/workspace/common/PluginTranslations.svelte';
 	import { pruneEmptyLocaleEntries } from '$lib/utils/localizedContent';
+	import { compressImage } from '$lib/utils';
+	import { uploadFile } from '$lib/apis/files';
+	import { WEBUI_BASE_URL } from '$lib/constants';
+	import XMark from '$lib/components/icons/XMark.svelte';
 	let locale = '';
 	$: warning = [
 		$i18n.t('Warning:'),
@@ -111,6 +115,39 @@
 	export let accessGrants: any[] = [];
 
 	let _content = '';
+
+	// The tool's image, shown in the chat tool picker like a connector's.
+	let profileImageInput: HTMLInputElement;
+	const profileImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+	$: profileImageUrl =
+		(selected ? selected.snapshot.meta?.profile_image_url : meta.profile_image_url) ?? '';
+	// Stored as a link to the uploaded file, like model profile images.
+	$: profileImageSrc = profileImageUrl
+		? profileImageUrl.startsWith('/')
+			? `${WEBUI_BASE_URL}${profileImageUrl}`
+			: profileImageUrl
+		: `${WEBUI_BASE_URL}/static/favicon.png`;
+
+	const profileImageHandler = async (event: Event) => {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !profileImageTypes.includes(file.type)) return;
+
+		const dataUrl = await new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(`${reader.result}`);
+			reader.onerror = reject;
+			reader.readAsDataURL(file);
+		});
+		// Resizing would drop GIF animation, so GIFs are kept as they are.
+		meta = {
+			...meta,
+			profile_image_url:
+				file.type === 'image/gif' ? dataUrl : `${await compressImage(dataUrl, 250, 250)}`
+		};
+	};
+
 	/** @param {string} id @param {string} name @param {Record<string, any>} meta @param {string} content */
 	const draftSnapshot = (id: string, name: string, meta: Record<string, any>, content: string) =>
 		JSON.stringify({
@@ -262,6 +299,24 @@ class Tools:
 		}
 		loading = true;
 		try {
+			if (meta.profile_image_url?.startsWith('data:')) {
+				const blob = await (await fetch(meta.profile_image_url)).blob();
+				const uploaded = await uploadFile(
+					localStorage.token,
+					new File([blob], `profile.${blob.type.split('/')[1].split('+')[0]}`, {
+						type: blob.type
+					}),
+					null,
+					false,
+					false
+				).catch((error) => {
+					toast.error(`${error}`);
+					return null;
+				});
+				if (!uploaded?.id) return;
+				meta = { ...meta, profile_image_url: `/api/v1/files/${uploaded.id}/content` };
+			}
+
 			const submittedDraft = draftSnapshot(id, name, meta, content);
 			const saved = await onSave({
 				commit_message: commitMessage || null,
@@ -392,7 +447,37 @@ class Tools:
 			</div>
 		</div>
 
-		<div class="flex shrink-0 flex-col gap-2 pb-2 px-1 sm:flex-row sm:items-start">
+		<div class="flex shrink-0 items-center gap-2.5 pb-2 px-1">
+			<div class="relative shrink-0">
+				<input
+					bind:this={profileImageInput}
+					type="file"
+					hidden
+					accept={profileImageTypes.join(',')}
+					on:change={profileImageHandler}
+				/>
+				<Tooltip content={$i18n.t('Upload')}>
+					<button
+						class="block size-9 overflow-hidden rounded-lg"
+						type="button"
+						aria-label={$i18n.t('Upload')}
+						disabled={!!selected}
+						on:click={() => profileImageInput.click()}
+					>
+						<img src={profileImageSrc} alt="" class="size-full object-cover" />
+					</button>
+				</Tooltip>
+				{#if profileImageUrl && !selected}
+					<button
+						class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
+						type="button"
+						aria-label={$i18n.t('Remove')}
+						on:click={() => (meta = { ...meta, profile_image_url: undefined })}
+					>
+						<XMark className="size-2.5" strokeWidth="2.5" />
+					</button>
+				{/if}
+			</div>
 			<div class="min-w-0 w-full flex-1">
 				<Tooltip content={$i18n.t('e.g. My Tools')} placement="top-start">
 					{#if selected}
@@ -417,7 +502,7 @@ class Tools:
 					{/if}
 				</Tooltip>
 
-				<div class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-base-500">
+				<div class="flex min-w-0 items-center gap-2 text-xs text-base-500">
 					{#if edit}
 						<div class="shrink-0 truncate font-mono" title={id}>
 							{id}
