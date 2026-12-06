@@ -155,8 +155,12 @@ export const estimateRequestTokens = (messages: ContextMessage[], system: string
 export const getContextBreakdown = (messages: ContextMessage[], total: number) => {
 	const parts = messages.findLast((message) => message.contextBreakdown)?.contextBreakdown;
 	if (!parts) return null;
-	return {
-		...parts,
-		conversation: Math.max(0, total - parts.system - parts.tools - parts.summary)
-	};
+	// The parts are chars/4 estimates while the total is usually measured, so split the total by
+	// each part's estimated share instead of subtracting estimates from it.
+	const conversation = estimateMessagesTokens(applyLatestSummaryCheckpoint(messages)[0]);
+	const scale = total / (parts.system + parts.tools + parts.summary + conversation || 1);
+	const system = Math.round(parts.system * scale);
+	const tools = Math.round(parts.tools * scale);
+	const summary = Math.round(parts.summary * scale);
+	return { system, tools, summary, conversation: Math.max(0, total - system - tools - summary) };
 };
