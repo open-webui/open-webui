@@ -1271,6 +1271,22 @@ async def get_accessible_message_files(
     ]
 
 
+async def has_access_to_message_files(
+    message: Optional[MessageModel],
+    entries: Optional[list[dict]],
+    user: UserModel,
+    db: Optional[AsyncSession] = None,
+) -> bool:
+    """Check the user's read access to newly attached files."""
+    if not isinstance(entries, list):
+        return entries is None
+
+    # The author may have lost access since posting; only additions need permission.
+    existing_entries = ((message.data or {}).get('files') or []) if message else []
+    added_entries = [entry for entry in entries if entry not in existing_entries]
+    return len(await get_accessible_message_files(added_entries, user, db=db)) == len(added_entries)
+
+
 async def model_response_handler(request, channel, message, user, db=None):
     if not await get_verified_user_by_id(user.id):
         return
@@ -1459,6 +1475,9 @@ async def new_message_handler(request: Request, id: str, form_data: MessageForm,
             ref = await Messages.get_message_by_id(ref_id, include_thread_replies=False, db=db)
             if not ref or ref.channel_id != channel.id:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
+
+    if not await has_access_to_message_files(None, (form_data.data or {}).get('files'), user, db=db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
 
     try:
         message = await Messages.insert_new_message(
@@ -1819,6 +1838,10 @@ async def update_message_by_id(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
 
     form_data.meta = None
+
+    if not await has_access_to_message_files(message, (form_data.data or {}).get('files'), user, db=db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+
     try:
         await Messages.update_message_by_id(message_id, form_data, db=db)
         message = await Messages.get_message_by_id(message_id, db=db)
