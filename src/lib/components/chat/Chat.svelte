@@ -3138,8 +3138,7 @@
 		}
 		if (destinationFolder?.id) mainChatHref = `/folders/${destinationFolder.id}`;
 
-		if (preserveTabs) tabs?.carryPagesToNewChat();
-		else tabs?.resetForChatSwitch();
+		tabs?.resetForChatSwitch();
 		cacheOpenChat();
 		loading = true;
 		if (

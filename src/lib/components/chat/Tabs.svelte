@@ -293,7 +293,6 @@
 	 * - idle: nothing is shown (before the first load, after a chat switch or sign-out)
 	 * - loading / loadFailed: the layout saved for `chatId` is being read, or could not be
 	 * - ready: the layout of `chatId` is shown; `error` reports a failed save
-	 * - carrying: a new chat kept the open pages and waits for `chatId` to move off `fromChatId`
 	 * - attaching / attachFailed: an unsaved layout is being moved to the chat `chatId`
 	 */
 	type ViewState =
@@ -301,7 +300,6 @@
 		| { status: 'loading'; entry: ChatViewEntry; chatId: string | null }
 		| { status: 'loadFailed'; entry: ChatViewEntry; chatId: string | null; error: string }
 		| { status: 'ready'; entry: ChatViewEntry; chatId: string | null; error: string }
-		| { status: 'carrying'; entry: ChatViewEntry; fromChatId: string | null }
 		| { status: 'attaching'; entry: ChatViewEntry; chatId: string; done: Promise<void> }
 		| { status: 'attachFailed'; entry: ChatViewEntry; chatId: string; error: string };
 	let viewState: ViewState = { status: 'idle' };
@@ -312,7 +310,7 @@
 	const setView = (next: ViewState) => {
 		viewState = next;
 		viewEntry = next.status === 'idle' ? null : next.entry;
-		viewReady = ['ready', 'carrying', 'attaching', 'attachFailed'].includes(next.status);
+		viewReady = ['ready', 'attaching', 'attachFailed'].includes(next.status);
 		viewError = 'error' in next ? next.error : '';
 	};
 	let sessionFailures: Record<string, { message: string; status?: number }> = {};
@@ -360,41 +358,9 @@
 		chatTabBarActions = {};
 		queuedArtifactCode = null;
 	}
-	/** Starts a new chat that keeps the open pages; everything else stays with the chat being left. */
-	export function carryPagesToNewChat() {
-		if (!viewReady || !$user?.id) return resetForChatSwitch();
-		leaveChatView();
-		let carried = tabs;
-		for (const tab of tabs.tabs) {
-			if (tab.id !== mainChatTabId && tab.kind !== 'page') carried = removeTab(carried, tab.id);
-		}
-		const kept = new Set(carried.tabs.map((tab) => tab.id));
-		const keep = <T,>(record: Record<string, T>) =>
-			Object.fromEntries(Object.entries(record).filter(([id]) => kept.has(id)));
-		dirtyFiles = keep(dirtyFiles);
-		fileContexts = keep(fileContexts);
-		chatStreamingStates = {};
-		chatTitleEditors = {};
-		chatTabActions = {};
-		chatTabBarActions = {};
-		queuedArtifactCode = null;
-		const entry = chatViewEntry($user.id, null, $temporaryChat);
-		entry.state = {
-			...entry.state,
-			panels: carried,
-			selectedMachineId: $selectedMachineId
-		};
-		setView({ status: 'carrying', entry, fromChatId: panelChatId });
-		tabs = carried;
-		hasExtraTabs = carried.tabs.some((tab) => tab.id !== mainChatTabId);
-	}
 	export function attachChatViewTo(id: string): Promise<void> {
 		if (viewState.status === 'attaching') return viewState.done;
-		if (
-			viewState.status !== 'ready' &&
-			viewState.status !== 'carrying' &&
-			viewState.status !== 'attachFailed'
-		)
+		if (viewState.status !== 'ready' && viewState.status !== 'attachFailed')
 			return Promise.resolve();
 		const entry = viewState.entry;
 		if (entry.chatId === id) return Promise.resolve();
@@ -492,19 +458,13 @@
 				setView({ status: 'loadFailed', entry, chatId: id, error: String(error) });
 		}
 	}
-	/** Keeps the layout in step with the chat: carry it over, attach it to the new chat id, or load. */
+	/** Keeps the layout in step with the chat: attach it to the new chat id, or load. */
 	function followChat(current: ViewState, id: string | null) {
 		// Leaving a folder for anything else, even without a restore, means returning to it is not opening it again from inside.
 		if (!isFolderSessionId(id)) lastFolderView = null;
 		if (current.status === 'idle') return void restoreChatView(id);
-		// A folder keeps its own tabs; nothing is carried into it.
+		// A folder keeps its own tabs.
 		if (isFolderSessionId(id) && current.entry.chatId !== id) return void restoreChatView(id);
-		if (current.status === 'carrying') {
-			if (id === current.fromChatId) return;
-			if (id) void attachChatViewTo(id).catch(() => {});
-			else setView({ status: 'ready', entry: current.entry, chatId: id, error: '' });
-			return;
-		}
 		if (current.chatId === id) return;
 		const unsaved = !current.entry.chatId;
 		if (unsaved && id && (current.status === 'ready' || current.status === 'attachFailed'))
