@@ -31,6 +31,18 @@ from open_webui.utils.task import (
 log = logging.getLogger(__name__)
 
 BASE64_DATA_URI_RE = re.compile(r'data:[\w/+.;=%-]*;base64,[A-Za-z0-9+/=]*')
+# Not counted: our own bookkeeping, plus reasoning ciphertext whose length says nothing about its tokens.
+OUTPUT_METADATA_KEYS = {
+    'encrypted_content',
+    'id',
+    'original_arguments',
+    'display_labels',
+    'tool_id',
+    'tool_type',
+    'started_at',
+    'ended_at',
+    'duration',
+}
 
 DEFAULT_CONTEXT_COMPACTION_PROMPT = """### Task:
 Summarize the conversation history that will be compacted out of the active chat context.
@@ -400,7 +412,7 @@ def _reported_tokens(message: dict) -> int:
         return 0
     # Tool results that end the reply came back after the report, e.g. ones too long for the model to answer.
     outputs = takewhile(lambda item: item.get('type') == 'function_call_output', reversed(message.get('output') or []))
-    return tokens + sum(_estimate_tokens(item) for item in outputs)
+    return tokens + _estimate_output_tokens(list(outputs))
 
 
 def _find_compaction_boundary(messages: list[dict], retention_percentage: int = 40) -> int:
@@ -604,13 +616,25 @@ def _estimate_messages_tokens(messages: list[dict]) -> int:
         else:
             total += _estimate_tokens(content)
 
-        total += _estimate_tokens(message.get('output'))
+        total += _estimate_output_tokens(message.get('output'))
         total += _estimate_tokens(message.get('tool_calls'))
         files = message.get('files')
         if files:
             # Inline data is not part of the file tags sent to the model.
             total += _estimate_tokens(BASE64_DATA_URI_RE.sub('', JSONCodec.dumps(files, ensure_ascii=False)))
     return total
+
+
+def _estimate_output_tokens(output: list | None) -> int:
+    return _estimate_tokens(
+        [
+            {key: value for key, value in item.items() if key not in OUTPUT_METADATA_KEYS}
+            if isinstance(item, dict)
+            else item
+            for item in output or []
+        ]
+        or None
+    )
 
 
 def _estimate_tokens(value: Any) -> int:

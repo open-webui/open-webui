@@ -29,12 +29,34 @@ export const estimateTokens = (value: unknown): number => {
 	return Math.max(1, Math.floor(String(value).length / 4));
 };
 
+// Not counted: our own bookkeeping, plus reasoning ciphertext whose length says nothing about its tokens.
+const OUTPUT_METADATA_KEYS = new Set([
+	'encrypted_content',
+	'id',
+	'original_arguments',
+	'display_labels',
+	'tool_id',
+	'tool_type',
+	'started_at',
+	'ended_at',
+	'duration'
+]);
+
+const estimateOutputTokens = (output: unknown[]): number =>
+	estimateTokens(
+		output.map((item) =>
+			item && typeof item === 'object'
+				? Object.fromEntries(Object.entries(item).filter(([key]) => !OUTPUT_METADATA_KEYS.has(key)))
+				: item
+		)
+	);
+
 export const estimateMessagesTokens = (messages: ContextMessage[]): number =>
 	messages.reduce((total, message) => {
 		// Structured output already includes the assistant text and tool calls.
 		let next = total + 4;
 		next += message.output?.length
-			? estimateTokens(message.output)
+			? estimateOutputTokens(message.output)
 			: estimateTokens(message.content) + estimateTokens(message.tool_calls);
 		if (message.files?.length) {
 			next += estimateTokens(
