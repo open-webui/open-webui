@@ -402,6 +402,17 @@ async def get_current_user(
     auth_token: HTTPAuthorizationCredentials = Depends(bearer_security),
     # Use short-lived auth sessions so streaming requests do not retain DB connections.
 ):
+    # A request from a machine through its tunnel (utils/machines/tunnel.py) acts as the machine's user.
+    tunnel = getattr(request.state, 'tunnel', None)
+    if tunnel:
+        auth = await Auths.get_auth_by_id(tunnel['user_id'])
+        user = await Users.get_user_by_id(tunnel['user_id']) if auth and auth.active else None
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.INVALID_TOKEN)
+        request.state.user = user
+        request.state.auth_type = 'tunnel'
+        return user
+
     token = None
 
     if auth_token is not None:
