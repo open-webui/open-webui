@@ -3284,13 +3284,13 @@
 		autoScroll = true;
 
 		const input = preserveInput ? { prompt, files, controls: getChatInputControls() } : null;
-		// Text typed during set-up is the draft; setting it again would undo keystrokes made meanwhile.
-		const typed = !!input?.prompt;
 		// resetInput() must stay last: the selected model's defaults override the draft's selection.
-		if (!typed) prompt = '';
+		if (!preserveInput) prompt = '';
 		files = [];
 		const chatInputPrompt =
-			!typed && (await restoreChatInput(sessionStorage.getItem(getChatInputKey()))) ? prompt : null;
+			!prompt && (await restoreChatInput(sessionStorage.getItem(getChatInputKey())))
+				? prompt
+				: null;
 		if (input) files = [...input.files, ...files];
 		if (signal.aborted) return;
 		// Clear the previous chat first, so its id and history don't affect the new chat's defaults.
@@ -3393,8 +3393,8 @@
 		loading = false;
 		await tick();
 		if (signal.aborted) return;
-		// The input may have mounted during set-up, so give it the restored draft now.
-		if (!typed) messageInput?.setText(chatInputPrompt ?? '');
+		// Fill the input only while it is empty, so text typed during set-up stays.
+		if (!prompt) messageInput?.setText(chatInputPrompt ?? '');
 		if (modelSearch) await openModelSelectorWithSearch(modelSearch);
 
 		// Consume call requests or the acknowledged Tether handoff.
