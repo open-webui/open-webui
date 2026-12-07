@@ -958,7 +958,13 @@ async def run_program(
             return f'Error: No tool named "{name}". Use the exact name from your tool list.'
         if name not in callable_names:
             return f'Error: Tool "{name}" cannot be called from a program.'
-        tool_call = {'call_id': f'call_{uuid4().hex[:24]}', 'name': name, 'arguments': JSONCodec.dumps(arguments or {})}
+        # Approving the program approves the tools it calls.
+        tool_call = {
+            'call_id': f'call_{uuid4().hex[:24]}',
+            'name': name,
+            'arguments': JSONCodec.dumps(arguments or {}),
+            'approved': True,
+        }
         try:
             _, result, _, tool_type = await execute_tool_call(
                 {'messages': __messages__ or []}, __metadata__, __event_call__, tool_call
