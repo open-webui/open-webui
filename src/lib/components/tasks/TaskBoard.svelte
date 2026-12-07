@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
 	import type { Task, TaskChanges } from '$lib/apis/tasks';
-	import { taskLabel } from '$lib/utils/tasks';
+	import { isOverdue, taskLabel } from '$lib/utils/tasks';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import FolderTags from '$lib/components/chat/Placeholder/FolderTags.svelte';
@@ -228,11 +228,13 @@
 
 		<!-- Lines up with the title, past the status and priority icons. -->
 		<div class="mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'ps-11.5' : 'ps-6'}">
-			<div class="flex min-w-0 flex-1">
+			<!-- Tags truncate; the empty "+ Tag" chip keeps its width and the task label gives way. -->
+			<div class="flex flex-1 {task.tags?.length ? 'min-w-0' : ''}">
 				<FolderTags resourceType="tasks" chat={task} folderId={task.folder_id} {editable} />
 			</div>
 			<TaskDueDate
 				date={task.due_date}
+				overdue={isOverdue(task)}
 				disabled={!editable}
 				hideEmpty
 				onChange={(due_date) => onUpdate(task, { due_date })}
@@ -249,7 +251,7 @@
 				</div>
 			{/if}
 			<span
-				class="max-w-24 shrink-0 truncate text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+				class="min-w-0 max-w-24 truncate text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 				title={taskLabel(task, inFolder)}>{taskLabel(task, inFolder)}</span
 			>
 		</div>

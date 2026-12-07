@@ -63,13 +63,13 @@
 			{@render pills()}
 			{#if !assigned.length && labeled}
 				<span
-					class="flex h-6 items-center gap-1.5 rounded-md px-1 text-xs text-base-400 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
+					class="flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1 text-xs text-base-400 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
 				>
 					<TagIcon className="size-3.5" strokeWidth="1.75" />{$i18n.t('Tags')}
 				</span>
 			{:else if !assigned.length}
 				<span
-					class="tag-add flex h-5 items-center gap-1 rounded-full border border-dashed border-base-200 px-1.5 text-[0.6875rem] text-base-400 transition-colors hover:border-base-300 hover:text-base-600 dark:border-base-700 dark:text-base-500 dark:hover:text-base-300"
+					class="tag-add flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-base-200 px-1.5 text-[0.6875rem] text-base-400 transition-colors hover:border-base-300 hover:text-base-600 dark:border-base-700 dark:text-base-500 dark:hover:text-base-300"
 					class:open={show || alwaysShowAdd}
 				>
 					<Plus className="size-2.5" strokeWidth="2" />{$i18n.t('Tag')}

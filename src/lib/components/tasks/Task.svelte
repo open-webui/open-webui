@@ -16,7 +16,7 @@
 		type TaskHistoryEntry
 	} from '$lib/apis/tasks';
 	import { priorityDefs, priorityKey } from '$lib/utils/folders';
-	import { formatDue, taskStatuses } from '$lib/utils/tasks';
+	import { formatDue, isOverdue, taskStatuses } from '$lib/utils/tasks';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import TaskStatusesModal from './TaskStatusesModal.svelte';
@@ -387,6 +387,7 @@
 					<div class={railLabel}>{$i18n.t('Due date')}</div>
 					<TaskDueDate
 						date={task.due_date}
+						overdue={isOverdue(task)}
 						labeled
 						disabled={!editable}
 						onChange={(due_date) => void update({ due_date })}

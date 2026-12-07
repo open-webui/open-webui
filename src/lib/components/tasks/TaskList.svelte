@@ -3,7 +3,7 @@
 	import { user } from '$lib/stores';
 	import type { Task, TaskChanges } from '$lib/apis/tasks';
 	import type { CustomStatus } from '$lib/utils/folders';
-	import { taskLabel } from '$lib/utils/tasks';
+	import { isOverdue, taskLabel } from '$lib/utils/tasks';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import TaskStatus from './TaskStatus.svelte';
@@ -183,6 +183,7 @@
 							</div>
 							<TaskDueDate
 								date={task.due_date}
+								overdue={isOverdue(task)}
 								disabled={!editable}
 								hideEmpty
 								onChange={(due_date) => onUpdate(task, { due_date })}

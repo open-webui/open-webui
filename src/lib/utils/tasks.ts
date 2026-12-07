@@ -63,14 +63,11 @@ export const categoryName = (glyph: StatusGlyph | null, t: (key: string) => stri
 export const taskLabel = (task: Pick<Task, 'number' | 'folder'>, inFolder = false) =>
 	inFolder || !task.folder ? `#${task.number}` : `${task.folder.name} #${task.number}`;
 
-/** Due dates turn red on the day and after, amber within the week. */
-export const dueTone = (date: string | null) => {
-	if (!date) return '';
-	const days = dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day');
-	if (days <= 0) return 'text-red-500';
-	if (days < 7) return 'text-amber-500';
-	return 'text-base-500 dark:text-base-400';
-};
+/** Past its due date (before today) and not yet done or canceled. */
+export const isOverdue = (task: Task) =>
+	!!task.due_date &&
+	dayjs(task.due_date).isBefore(dayjs(), 'day') &&
+	!['done', 'canceled'].includes(taskStatusDef(task, (key) => key).glyph ?? '');
 
 export const formatDue = (date: string) =>
 	dayjs(date).format(dayjs(date).year() === dayjs().year() ? 'MMM D' : 'MMM D, YYYY');
