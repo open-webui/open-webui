@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import logging
 import os
+import time
 import uuid
 from datetime import datetime, timedelta
 from threading import Lock
@@ -35,12 +36,15 @@ from open_webui.env import (
 )
 from open_webui.models.auths import Auths
 from open_webui.models.config import Config
-from open_webui.models.users import Users
+from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import parse_duration
+from pydantic import ValidationError
 from pytz import UTC
+from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 
 log = logging.getLogger(__name__)
 
@@ -266,31 +270,41 @@ revocation_log = logging.getLogger(f'{__name__}.revocation')
 revocation_log.addFilter(RateLimitFilter())
 
 
-async def is_valid_token(decoded, redis=None) -> bool:
-    """Check persistent account revocation, then optional Redis per-token revocation.
+async def get_token_user(
+    decoded: dict,
+    redis: Redis | None = None,
+) -> UserModel | None:
+    """Validate token claims and return the user; DB failures fail closed, Redis failures preserve availability."""
+    from open_webui.utils.mfa import get_mfa_config, is_mfa_required
 
-    Database failures fail closed. Redis failures retain the existing availability policy.
-    """
-    from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
+    user_id = decoded.get('id') or ''
+    session_id = decoded.get('sid')
+    try:
+        auth, user, session = await Auths.get_auth_user_session(user_id, session_id)
+    except (SQLAlchemyError, ValidationError):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail='Authentication is temporarily unavailable.',
+        ) from None
+    if auth is None or not auth.active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail='Invalid authentication request.',
+        )
 
-    auth = await get_auth(decoded.get('id', ''))
     if decoded.get('session_stamp') != auth.session_stamp:
-        return False
+        return None
     token_type = decoded.get('typ', 'session')
     if token_type not in {'session', 'automation', 'subagent'}:
-        return False
-    if decoded.get('sid'):
-        from open_webui.models.auth_sessions import AuthSessions
-        import time
-
-        session = await AuthSessions.get(decoded['sid'])
+        return None
+    if session_id:
         if (
             not session
-            or session.user_id != decoded.get('id')
+            or session.user_id != user_id
             or session.refresh_token_id is None
             or session.expires_at <= int(time.time())
         ):
-            return False
+            return None
     if token_type == 'session':
         config = await get_mfa_config()
         if is_mfa_required(decoded.get('auth_method', ''), config):
@@ -300,9 +314,9 @@ async def is_valid_token(decoded, redis=None) -> bool:
                 or not auth.mfa.secret
                 or auth.mfa.reset_required
             ):
-                return False
+                return None
     if not redis:
-        return True
+        return user
 
     try:
         # Per-token revocation
@@ -310,10 +324,9 @@ async def is_valid_token(decoded, redis=None) -> bool:
         if jti:
             revoked = await redis.get(f'{REDIS_KEY_PREFIX}:auth:token:{jti}:revoked')
             if revoked:
-                return False
+                return None
 
         # Per-user revocation (password change, OIDC back-channel logout)
-        user_id = decoded.get('id')
         if user_id:
             revoked_at = await redis.get(f'{REDIS_KEY_PREFIX}:auth:user:{user_id}:revoked_at')
             if revoked_at:
@@ -322,13 +335,18 @@ async def is_valid_token(decoded, redis=None) -> bool:
                     token_iat = decoded.get('iat')
                     # No iat means legacy token — reject since we can't verify issue time
                     if token_iat is None or token_iat <= revoked_at_ts:
-                        return False
+                        return None
                 except (ValueError, TypeError):
                     pass
     except RedisError as e:
         revocation_log.warning('Revocation check failed; accepting token: %s', e)
 
-    return True
+    return user
+
+
+async def is_valid_token(decoded, redis=None) -> bool:
+    """Check persistent account revocation, then optional Redis per-token revocation."""
+    return await get_token_user(decoded, redis) is not None
 
 
 async def invalidate_token(request, token):
@@ -405,9 +423,8 @@ async def get_current_user(
     # A request from a machine through its tunnel (utils/machines/tunnel.py) acts as the machine's user.
     tunnel = getattr(request.state, 'tunnel', None)
     if tunnel:
-        auth = await Auths.get_auth_by_id(tunnel['user_id'])
-        user = await Users.get_user_by_id(tunnel['user_id']) if auth and auth.active else None
-        if user is None:
+        auth, user, _ = await Auths.get_auth_user_session(tunnel['user_id'])
+        if not auth or not auth.active or user is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.INVALID_TOKEN)
         # A machine reaches what its user's API key could, within the same endpoint limits admins set for keys.
         check_api_key_endpoint(
@@ -464,17 +481,11 @@ async def get_current_user(
             )
 
         if data is not None and 'id' in data:
-            if not await is_valid_token(data, getattr(request.app.state, 'redis', None)):
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail='Invalid token',
-                )
-
-            user = await Users.get_user_by_id(data['id'])
+            user = await get_token_user(data, getattr(request.app.state, 'redis', None))
             if user is None:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail=ERROR_MESSAGES.INVALID_TOKEN,
+                    detail='Invalid token',
                 )
             else:
                 if WEBUI_AUTH_TRUSTED_EMAIL_HEADER:
@@ -603,10 +614,10 @@ def get_verified_user(user=Depends(get_current_user)):
 async def get_verified_user_by_token(token: str, redis=None):
     """Resolve a verified user from a raw token, for WebSocket handshakes that run outside the HTTP dependency chain."""
     decoded = decode_token(token)
-    if decoded is None or 'id' not in decoded or not await is_valid_token(decoded, redis):
+    if decoded is None or 'id' not in decoded:
         return None
 
-    user = await Users.get_user_by_id(decoded['id'])
+    user = await get_token_user(decoded, redis)
     if user is None or user.role not in VERIFIED_USER_ROLES:
         return None
 
