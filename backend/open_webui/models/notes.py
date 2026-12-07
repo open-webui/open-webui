@@ -197,20 +197,19 @@ def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
     legacy_files = data.pop('files', None) or []
     for page in data['pages']:
         files = page.pop('files', None)
-        if files is None:
+        if files is None and legacy_files:
             # Old whole-note files belong to main; subpages only retain referenced images.
-            references = json.dumps(page.get('content'))
-            files = (
-                legacy_files
-                if page['id'] == 'main'
-                else [
+            if page['id'] == 'main':
+                files = legacy_files
+            else:
+                references = json.dumps(page.get('content'))
+                files = [
                     file
                     for file in legacy_files
                     if isinstance(file, dict)
                     and file.get('type') == 'image'
                     and f'data://{file.get("id")}' in references
                 ]
-            )
         if files:
             migrate_page_files(page, files)
     data.setdefault('pages_revision', 0)
