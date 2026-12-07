@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
+	import type { AppLayoutContext } from '$lib/types';
 	const { goto, tab: pageTab, active } = getPageContext();
 
 	import WorkspaceAccessModal from '$lib/components/workspace/common/WorkspaceAccessModal.svelte';
@@ -22,6 +23,7 @@
 	import { onMount, getContext } from 'svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	import { WEBUI_NAME, config, user, pinnedNotes, mobile, showSidebar } from '$lib/stores';
 	import {
@@ -260,6 +262,9 @@
 	) {
 		init();
 	}
+
+	const open = (href: string) =>
+		appLayout?.openPageTab ? appLayout.openPageTab({ href, label: '' }) : goto(href);
 
 	const noteUrl = (note) =>
 		query && note.data?.page_id
@@ -991,7 +996,7 @@
 												{shiftKey}
 												showFolder
 												editable={permission !== 'read_only'}
-												onOpen={goto}
+												onOpen={open}
 												onChange={tagsChanged}
 												onDelete={(confirm) => {
 													if (!confirm) return deleteNoteHandler(note.id);
@@ -1016,6 +1021,11 @@
 											<div class="group relative min-w-0 self-start rounded-xl">
 												<a
 													href={noteUrl(note)}
+													on:click={(event) => {
+														if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+														event.preventDefault();
+														open(noteUrl(note));
+													}}
 													on:dragstart={(e) => setNoteDragData(e, note, noteUrl(note))}
 													class="focus-ring flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 pt-2 pb-1.5 text-center transition-colors duration-75 hover:bg-base-50/60 dark:hover:bg-base-0/4"
 													aria-label={note.title}
