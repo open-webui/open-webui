@@ -55,6 +55,7 @@
 	let editCalendar: CalendarModel | null = null;
 	let subscribeCalendar = false;
 	let showMiniMonth = false;
+	let calendarsDropdown: Dropdown;
 
 	const menuLabel = 'px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500';
 	const iconButton =
@@ -208,12 +209,14 @@
 	}
 
 	function handleCreateCalendar(subscribe = false) {
+		calendarsDropdown.close();
 		editCalendar = null;
 		subscribeCalendar = subscribe;
 		showCreateCalendarModal = true;
 	}
 
 	function handleEditCalendar(cal: CalendarModel) {
+		calendarsDropdown.close();
 		editCalendar = cal;
 		subscribeCalendar = false;
 		showCreateCalendarModal = true;
@@ -448,7 +451,7 @@
 				</Select>
 
 				<!-- Which calendars show is a filter, so it lives behind the same filter circle. -->
-				<Dropdown align="end">
+				<Dropdown bind:this={calendarsDropdown} align="end">
 					<button
 						type="button"
 						class="{iconButton} {hiddenCalendars ? 'text-base-800 dark:text-base-100' : ''}"
@@ -538,7 +541,13 @@
 							</button>
 						{/if}
 						{#if $config?.features?.enable_calendar_caldav}
-							<button type="button" on:click={() => (showConnectCalDAVModal = true)}>
+							<button
+								type="button"
+								on:click={() => {
+									calendarsDropdown.close();
+									showConnectCalDAVModal = true;
+								}}
+							>
 								<Link className="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Add CalDAV account…')}</span>
 							</button>
