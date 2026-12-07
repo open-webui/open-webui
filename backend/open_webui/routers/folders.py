@@ -152,7 +152,16 @@ async def get_folders(
 
         folder_list.append(folder)
 
-    unread_counts = await get_folder_unread_counts(user.id, db=db)
+    unread_counts = dict.fromkeys(parent_by_id.keys(), 0)
+    direct_unread_counts = await Chats.count_unread_by_folder_ids(user.id, list(parent_by_id.keys()), db=db)
+    for unread_folder_id, unread_count in direct_unread_counts.items():
+        current_id = unread_folder_id
+        seen = set()
+        while current_id and current_id not in seen:
+            seen.add(current_id)
+            if current_id in unread_counts:
+                unread_counts[current_id] += unread_count
+            current_id = parent_by_id.get(current_id)
 
     return [
         FolderNameIdResponse(
