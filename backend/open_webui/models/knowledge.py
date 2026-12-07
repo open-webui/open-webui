@@ -465,6 +465,9 @@ class KnowledgeTable:
                 result = await db.execute(stmt)
                 rows = result.all()
 
+                knowledge_ids = list({knowledge.id for _, _, knowledge in rows})
+                grants_map = await AccessGrants.get_grants_by_resources('knowledge', knowledge_ids, db=db)
+
                 items = []
                 for file, user, knowledge in rows:
                     items.append(
@@ -477,7 +480,13 @@ class KnowledgeTable:
                             created_at=file.created_at,
                             updated_at=file.updated_at,
                             user=(UserResponse(**UserModel.model_validate(user).model_dump()) if user else None),
-                            collection=(await self._to_knowledge_model(knowledge, db=db)).model_dump(),
+                            collection=(
+                                await self._to_knowledge_model(
+                                    knowledge,
+                                    access_grants=grants_map.get(knowledge.id, []),
+                                    db=db,
+                                )
+                            ).model_dump(),
                         )
                     )
 
