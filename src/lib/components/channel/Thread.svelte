@@ -257,7 +257,7 @@
 		const unfocused =
 			$active &&
 			event.target === document.body &&
-			!document.querySelector('.modal, [role="menu"], [role="listbox"]');
+			!document.querySelector('.modal, [role="menu"], [role="listbox"], [data-dropdown]');
 		if (!inThread && !unfocused) return;
 
 		// Suggestions, voice recording, message editing and open menus handle Escape themselves.
