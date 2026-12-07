@@ -313,9 +313,10 @@ class MessageTable:
 
             reactions = await self.get_reactions_by_message_id(id, db=db)
 
-            thread_replies = []
+            reply_counts = {}
             if include_thread_replies:
-                thread_replies = await self.get_thread_replies_by_message_id(id, db=db)
+                reply_counts = await self.get_thread_reply_counts_by_message_ids([id], db=db)
+            reply_count, latest_reply_at = reply_counts.get(id, (0, None))
 
             # Check if message was sent by webhook (webhook info in meta takes precedence)
             webhook_info = message.meta.get('webhook') if message.meta else None
@@ -346,8 +347,8 @@ class MessageTable:
                     **MessageModel.model_validate(message).model_dump(),
                     'user': user_info,
                     'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
-                    'latest_reply_at': (thread_replies[0].created_at if thread_replies else None),
-                    'reply_count': len(thread_replies),
+                    'latest_reply_at': latest_reply_at,
+                    'reply_count': reply_count,
                     'reactions': reactions,
                 }
             )
