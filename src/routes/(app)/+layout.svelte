@@ -238,7 +238,9 @@
 	const syncSettingsUrl = (tab: string) => {
 		const path = settingsPath(tab);
 		if (settingsEntry) {
-			if (location.pathname !== path) replaceState(path, { ...$page.state, settings: true });
+			// Keep the home page's address if a removed chat moved the page here (see below).
+			if (parseSettingsPath(location.pathname) && location.pathname !== path)
+				replaceState(path, { ...$page.state, settings: true });
 		} else {
 			pushState(path, { ...$page.state, settings: true });
 			// $page only reports this push on the next history change, so record the entry now.
@@ -265,8 +267,14 @@
 		if (open === settingsOpen) return;
 		settingsOpen = open;
 		if (!open && settingsEntry && !leavingSettings) {
-			stepBackPending = true;
-			history.back();
+			// Removing the open chat moves the page under settings onto this entry, and the
+			// entry behind it is that removed chat: stay here and only drop the settings state.
+			if (parseSettingsPath(location.pathname)) {
+				stepBackPending = true;
+				history.back();
+			} else {
+				replaceState('', { ...$page.state, settings: false });
+			}
 		}
 	};
 

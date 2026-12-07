@@ -3,7 +3,7 @@
 	import fileSaver from 'file-saver';
 	const { saveAs } = fileSaver;
 
-	import { user, visibleControls } from '$lib/stores';
+	import { chatId, user, visibleControls } from '$lib/stores';
 	import { refreshSidebar } from '$lib/stores/chatList';
 
 	import { archiveAllChats, deleteAllChats, getAllChats, importChats } from '$lib/apis/chats';
@@ -106,7 +106,8 @@
 	};
 
 	const archiveAllChatsHandler = async () => {
-		await goto('/');
+		// Move the page under settings off the removed chat, keeping settings open.
+		if ($chatId) await goto('/', { replaceState: true, state: { settings: true } });
 		const success = await archiveAllChats(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 		});
@@ -116,7 +117,7 @@
 	};
 
 	const deleteAllChatsHandler = async () => {
-		await goto('/');
+		if ($chatId) await goto('/', { replaceState: true, state: { settings: true } });
 		const success = await deleteAllChats(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 		});
