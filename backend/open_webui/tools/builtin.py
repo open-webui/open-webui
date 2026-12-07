@@ -2111,66 +2111,8 @@ async def view_channel_message(
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def list_knowledge_bases(
-    count: int = 10,
-    skip: int = 0,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    List the user's accessible knowledge bases so a relevant internal source
-    can be chosen.
-
-    :param count: Maximum number of KBs to return (default: 10)
-    :param skip: Number of results to skip for pagination (default: 0)
-    :return: JSON with KBs containing id, name, description, and file_count
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.knowledge import Knowledges
-
-        user_id = __user__.get('id')
-        user_group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
-
-        result = await Knowledges.search_knowledge_bases(
-            user_id,
-            filter={
-                'query': '',
-                'user_id': user_id,
-                'group_ids': user_group_ids,
-            },
-            skip=skip,
-            limit=count,
-        )
-
-        knowledge_bases = []
-        for knowledge_base in result.items:
-            files = await Knowledges.get_files_by_id(knowledge_base.id)
-            file_count = len(files) if files else 0
-
-            knowledge_bases.append(
-                {
-                    'id': knowledge_base.id,
-                    'name': knowledge_base.name,
-                    'description': knowledge_base.description or '',
-                    'file_count': file_count,
-                    'updated_at': knowledge_base.updated_at,
-                }
-            )
-
-        return JSONCodec.dumps(knowledge_bases, ensure_ascii=False)
-    except Exception as e:
-        log.exception(f'list_knowledge_bases error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
 async def search_knowledge_bases(
-    query: str,
+    query: str = '',
     count: int = 5,
     skip: int = 0,
     __request__: Request = None,
@@ -2178,9 +2120,9 @@ async def search_knowledge_bases(
 ) -> str:
     """
     Search the user's accessible knowledge bases by name and description to find
-    a relevant internal source.
+    a relevant internal source. An empty query lists them all.
 
-    :param query: The search query to find matching knowledge bases
+    :param query: The search query to find matching knowledge bases; empty lists all
     :param count: Maximum number of results to return (default: 5)
     :param skip: Number of results to skip for pagination (default: 0)
     :return: JSON with matching KBs containing id, name, description, and file_count
@@ -2776,7 +2718,7 @@ async def grep_knowledge_files(
                                 files_to_search.append(f)
                                 seen_ids.add(f.id)
         else:
-            # All accessible knowledge bases — use the same search pattern as list_knowledge_bases
+            # All accessible knowledge bases — search_knowledge_bases with an empty query
             result = await Knowledges.search_knowledge_bases(
                 user_id,
                 filter={
@@ -2947,7 +2889,7 @@ async def view_file(
     __model_knowledge__: Optional[list[dict]] = None,
 ) -> str:
     """
-    Get the content of a file by its ID. Supports pagination for large files.
+    Get the content of a file by its ID, from this chat or a knowledge base. Supports pagination for large files.
 
     :param file_id: The ID of the file to retrieve
     :param offset: Character offset to start reading from (default: 0)
@@ -2989,98 +2931,30 @@ async def view_file(
         if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
             return JSONCodec.dumps({'error': 'File not found'})
 
-        return await _view_file_content(file, offset, max_chars, line_numbers, start_line, end_line)
-    except Exception as e:
-        log.exception(f'view_file error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def view_knowledge_file(
-    file_id: str,
-    offset: int = 0,
-    max_chars: int = VIEW_FILE_DEFAULT_MAX_CHARS,
-    line_numbers: bool = False,
-    start_line: Optional[int] = None,
-    end_line: Optional[int] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Get the content of a file from a knowledge base. Supports pagination for large files.
-
-    :param file_id: The ID of the file to retrieve
-    :param offset: Character offset to start reading from (default: 0)
-    :param max_chars: Maximum characters to return (a server-side hard cap applies)
-    :param line_numbers: If true, prefix each line with its 1-indexed line number
-    :param start_line: Optional 1-indexed start line (overrides offset/max_chars when set)
-    :param end_line: Optional 1-indexed end line (inclusive; reads from line 1 if no start line is given)
-    :return: JSON with the file's id, filename, content, and pagination metadata if truncated
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    # Coerce parameters from LLM tool calls (may come as strings)
-    if isinstance(offset, str):
-        try:
-            offset = int(offset)
-        except ValueError:
-            offset = 0
-    if isinstance(max_chars, str):
-        try:
-            max_chars = int(max_chars)
-        except ValueError:
-            max_chars = VIEW_FILE_DEFAULT_MAX_CHARS
-
-    # Enforce hard cap
-    max_chars = min(max(max_chars, 1), VIEW_FILE_MAX_CHARS)
-    offset = max(offset, 0)
-
-    try:
+        # Citations name the knowledge base a file was read from, when the user can read one holding it.
         from open_webui.models.access_grants import AccessGrants
-        from open_webui.models.files import Files
         from open_webui.models.knowledge import Knowledges
 
-        user_id = __user__.get('id')
-        user_role = __user__.get('role', 'user')
-        user_group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
-
-        file = await Files.get_file_by_id(file_id)
-        if not file:
-            return JSONCodec.dumps({'error': 'File not found'})
-
-        # Check access via any KB containing this file
-        knowledges = await Knowledges.get_knowledges_by_file_id(file_id)
-        has_knowledge_access = False
         knowledge_info = None
-
-        for knowledge_base in knowledges:
+        for knowledge_base in await Knowledges.get_knowledges_by_file_id(file.id):
             if (
-                user_role == 'admin'
-                or knowledge_base.user_id == user_id
+                __user__.get('role') == 'admin'
+                or knowledge_base.user_id == __user__.get('id')
                 or await AccessGrants.has_access(
-                    user_id=user_id,
+                    user_id=__user__.get('id'),
                     resource_type='knowledge',
                     resource_id=knowledge_base.id,
                     permission='read',
-                    user_group_ids=set(user_group_ids),
                 )
             ):
-                has_knowledge_access = True
                 knowledge_info = {'id': knowledge_base.id, 'name': knowledge_base.name}
                 break
-
-        if not has_knowledge_access:
-            if file.user_id != user_id and user_role != 'admin':
-                return JSONCodec.dumps({'error': 'Access denied'})
 
         return await _view_file_content(
             file, offset, max_chars, line_numbers, start_line, end_line, knowledge_info=knowledge_info
         )
     except Exception as e:
-        log.exception(f'view_knowledge_file error: {e}')
+        log.exception(f'view_file error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 

@@ -65,12 +65,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 		// Knowledge
 		case 'list_knowledge':
 			return [t('Listing knowledge'), t('Listed knowledge'), t('Failed to list knowledge')];
-		case 'list_knowledge_bases':
-			return [
-				t('Listing knowledge bases'),
-				t('Listed knowledge bases'),
-				t('Failed to list knowledge bases')
-			];
 		case 'search_knowledge_bases':
 			return [
 				t('Searching knowledge bases'),
@@ -86,12 +80,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 				t('Searching knowledge files'),
 				t('Searched knowledge files'),
 				t('Failed to search knowledge files')
-			];
-		case 'view_knowledge_file':
-			return [
-				t('Reading knowledge file'),
-				t('Read knowledge file'),
-				t('Failed to read knowledge file')
 			];
 		case 'kb_exec':
 			return [t('Browsing knowledge'), t('Browsed knowledge'), t('Failed to browse knowledge')];

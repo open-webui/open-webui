@@ -64,7 +64,6 @@ from open_webui.tools.builtin import (
     list_calendars,
     list_chat_files,
     list_knowledge,
-    list_knowledge_bases,
     list_memories,
     list_memory_paths,
     manage_automation,
@@ -95,7 +94,6 @@ from open_webui.tools.builtin import (
     view_channel_message,
     view_chat,
     view_file,
-    view_knowledge_file,
     view_note,
     view_skill,
     read_skill_file,
@@ -833,19 +831,18 @@ async def get_builtin_tools(
 
             knowledge_types = {item.get('type') for item in model_knowledge}
             if 'file' in knowledge_types or 'collection' in knowledge_types:
-                builtin_functions.extend([view_file, view_knowledge_file, display_file])
+                builtin_functions.extend([view_file, display_file])
             if 'note' in knowledge_types:
                 builtin_functions.append(view_note)
         else:
             builtin_functions.extend(
                 [
-                    list_knowledge_bases,
                     search_knowledge_bases,
                     query_knowledge_bases,
                     grep_knowledge_files,
                     search_knowledge_files,
                     query_knowledge_files,
-                    view_knowledge_file,
+                    view_file,
                     display_file,
                 ]
             )
