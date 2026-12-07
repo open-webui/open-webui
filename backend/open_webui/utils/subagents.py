@@ -64,7 +64,7 @@ _parent_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValu
 
 async def get_subagent_models(request: Request, user: UserModel, model: dict) -> list[dict]:
     subagents = (model.get('info', {}).get('meta') or {}).get('subagents') or {}
-    model_ids = subagents.get('model_ids') or []
+    model_ids = subagents.get('model_ids') or await Config.get('subagents.model_ids') or []
     if not model_ids:
         return []
     candidates = [model for model_id, model in request.app.state.MODELS.items() if model_id in model_ids]

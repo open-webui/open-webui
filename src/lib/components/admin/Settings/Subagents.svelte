@@ -7,12 +7,13 @@
 	import { getContext, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
-	import { config as appConfig } from '$lib/stores';
+	import { config as appConfig, baseModels } from '$lib/stores';
 	import { getBackendConfig } from '$lib/apis';
 	import { getSubagentsConfig, setSubagentsConfig } from '$lib/apis/configs';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Textarea from '$lib/components/common/Textarea.svelte';
+	import ModelSelector from '$lib/components/chat/ModelSelector/Selector.svelte';
 
 	const i18n = getContext('i18n');
 
@@ -29,6 +30,7 @@
 	let maxIterations: number | null = null;
 	let maxOutput: number | null = null;
 	let systemPrompt = '';
+	let modelIds: string[] = [];
 
 	let savedConfig: Record<string, any> | null = null;
 
@@ -40,7 +42,8 @@
 		SUBAGENTS_MAX_ASYNC: maxAsync,
 		SUBAGENTS_MAX_ITERATIONS: maxIterations,
 		SUBAGENTS_MAX_OUTPUT: maxOutput,
-		SUBAGENTS_SYSTEM_PROMPT: systemPrompt
+		SUBAGENTS_SYSTEM_PROMPT: systemPrompt,
+		SUBAGENTS_MODEL_IDS: modelIds
 	};
 	$: settingLabels = {
 		ENABLE_SUBAGENTS: $i18n.t('settings.admin.subagents.enableSubAgents.label'),
@@ -48,8 +51,21 @@
 		SUBAGENTS_MAX_ASYNC: $i18n.t('settings.admin.subagents.maxBackground.label'),
 		SUBAGENTS_MAX_ITERATIONS: $i18n.t('settings.admin.subagents.maxIterations.label'),
 		SUBAGENTS_MAX_OUTPUT: $i18n.t('settings.admin.subagents.maxOutput.label'),
-		SUBAGENTS_SYSTEM_PROMPT: $i18n.t('settings.admin.subagents.systemPrompt.label')
+		SUBAGENTS_SYSTEM_PROMPT: $i18n.t('settings.admin.subagents.systemPrompt.label'),
+		SUBAGENTS_MODEL_IDS: $i18n.t('settings.admin.subagents.models.label')
 	};
+	$: modelItems = [
+		...$baseModels
+			.filter((model) => !('owner_id' in model && model.owner_id))
+			.map((model) => ({ value: model.id, label: model.name || model.id, model })),
+		...modelIds
+			.filter((id) => !$baseModels.some((model) => model.id === id))
+			.map((id) => ({
+				value: id,
+				label: id,
+				model: { id, name: id, owned_by: 'openai' as const, external: false }
+			}))
+	];
 
 	onMount(async () => {
 		try {
@@ -60,6 +76,7 @@
 			maxIterations = config?.SUBAGENTS_MAX_ITERATIONS ?? null;
 			maxOutput = config?.SUBAGENTS_MAX_OUTPUT ?? null;
 			systemPrompt = config?.SUBAGENTS_SYSTEM_PROMPT ?? '';
+			modelIds = config?.SUBAGENTS_MODEL_IDS ?? [];
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {
@@ -79,7 +96,8 @@
 				SUBAGENTS_MAX_ASYNC: maxAsync ?? null,
 				SUBAGENTS_MAX_ITERATIONS: maxIterations ?? null,
 				SUBAGENTS_MAX_OUTPUT: maxOutput ?? null,
-				SUBAGENTS_SYSTEM_PROMPT: systemPrompt
+				SUBAGENTS_SYSTEM_PROMPT: systemPrompt,
+				SUBAGENTS_MODEL_IDS: modelIds
 			});
 			savedConfig = structuredClone(settings);
 			await appConfig.set(await getBackendConfig());
@@ -109,6 +127,39 @@
 				</AdminSettingRow>
 
 				{#if enabled}
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.subagents.models.label')}
+						description={$i18n.t('settings.admin.subagents.models.description')}
+					>
+						<div class="flex min-w-0 max-w-64 items-center justify-end gap-2">
+							{#if modelIds.length}
+								<button
+									type="button"
+									class="shrink-0 whitespace-nowrap text-xs text-base-500 hover:text-base-700 dark:hover:text-base-300"
+									on:click={() => {
+										modelIds = [];
+									}}
+								>
+									{$i18n.t('Clear')}
+								</button>
+							{/if}
+							<div class="min-w-0">
+								<ModelSelector
+									id="subagents-models"
+									items={modelItems}
+									bind:values={modelIds}
+									multipleEnabled={true}
+									compareEnabled={true}
+									selectionOnly={true}
+									includeHidden={true}
+									placeholder={$i18n.t('Current Model')}
+									triggerClassName="text-xs"
+									align="end"
+								/>
+							</div>
+						</div>
+					</AdminSettingRow>
+
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.subagents.maxConcurrent.label')}
 						description={$i18n.t('settings.admin.subagents.maxConcurrent.description')}
