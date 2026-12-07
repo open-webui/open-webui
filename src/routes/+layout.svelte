@@ -497,19 +497,6 @@
 			return;
 		}
 
-		let isInBackground = document.visibilityState !== 'visible';
-		if (window.tether?.isFocused) {
-			isInBackground = !(await window.tether.isFocused().catch(() => false));
-		} else if (window.electronAPI) {
-			const res = await window.electronAPI.send({
-				type: 'window:isFocused'
-			});
-			if (typeof res?.isFocused === 'boolean') {
-				isInBackground = !res.isFocused;
-			}
-		}
-
-		await tick();
 		const type = event?.data?.type ?? null;
 		const data = event?.data?.data ?? null;
 
@@ -563,10 +550,32 @@
 			}
 		}
 
+		// Only these events act below. Stream chunks return here, before the
+		// focus check and checkVisibility(), which forces a style recalculation.
+		if (
+			event?.internal ||
+			!((type === 'chat:completion' && data?.done) || type === 'chat:title' || type === 'chat:tags')
+		) {
+			return;
+		}
+
+		let isInBackground = document.visibilityState !== 'visible';
+		if (window.tether?.isFocused) {
+			isInBackground = !(await window.tether.isFocused().catch(() => false));
+		} else if (window.electronAPI) {
+			const res = await window.electronAPI.send({
+				type: 'window:isFocused'
+			});
+			if (typeof res?.isFocused === 'boolean') {
+				isInBackground = !res.isFocused;
+			}
+		}
+
+		await tick();
 		const isVisible = !!document
 			.querySelector(`[data-chat-id="${CSS.escape(event.chat_id)}"]`)
 			?.checkVisibility();
-		if (!event?.internal && ((!isVisible && !$temporaryChat) || isInBackground)) {
+		if ((!isVisible && !$temporaryChat) || isInBackground) {
 			if (type === 'chat:completion') {
 				const { done, content, output, title, has_upcoming_reply } = data;
 				const displayTitle = title || $i18n.t('New Chat');
