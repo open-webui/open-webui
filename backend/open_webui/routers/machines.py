@@ -644,6 +644,11 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     session_id = context.get('chat_id')
     if session_id:
         headers['X-Session-Id'] = session_id
+    if safe_path == 'api/terminals' and request.method == 'POST':
+        # The terminal tab's shell reaches Open WebUI back through the machine's tunnel, with `owui`.
+        from open_webui.utils.machines.tunnel import get_tunnel
+
+        await get_tunnel(request, user, {**context, 'machine_id': server_id})
     cookies = getattr(request, 'cookies', {}) if connection.get('forward_cookies', False) else {}
     auth_type = connection.get('auth_type', 'bearer')
 

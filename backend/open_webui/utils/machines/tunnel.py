@@ -20,8 +20,6 @@ from open_webui.utils.machines import get_machine_client, get_machine_url, machi
 
 log = logging.getLogger(__name__)
 
-# The only routes a machine reaches through its tunnel: each prefix and everything under it.
-ROUTES = ('/api/v1/mcp/',)
 # Tether's packet limits.
 CHUNK = 65536
 # A stream buffers up to Tether's 4 MiB window before its reader waits.
@@ -121,13 +119,9 @@ class Tunnel:
     async def answer(self, header, queue):
         """Answer one request from the machine with Open WebUI's own app."""
         stream = header['stream']
-        # Checked as the app will route it: decoded, as ASGI's `path` is.
+        # Decoded, as ASGI's `path` is.
         path = unquote(header.get('path', ''))
         try:
-            if not (path + '/').startswith(ROUTES):
-                await self.send(stream, 'http-response', status=403, headers=[['content-length', '0']])
-                await self.send(stream, 'end')
-                return
             from open_webui.main import app
 
             async def receive():
@@ -183,7 +177,12 @@ class Tunnel:
 
 async def get_tunnel(request, user, metadata):
     """The open tunnel to the chat's machine, opening one if needed; None when the machine has none."""
-    resolved = await resolve_machine_connection(request, user, metadata)
+    try:
+        resolved = await resolve_machine_connection(request, user, metadata)
+    except Exception:
+        # Callers go on without the tunnel; their own request reports why the machine is unusable.
+        log.warning('Could not resolve the machine for its tunnel', exc_info=True)
+        return None
     if not resolved:
         return None
     connection, headers, cookies = resolved
@@ -192,7 +191,13 @@ async def get_tunnel(request, user, metadata):
         # Someone else's instance, as in a shared chat: requests through it would act as its owner.
         return None
     url = get_machine_url(connection)
-    key = (url, user_id, tuple(sorted(machine_headers(connection).items())))
+    # One tunnel per instance: which chat or folder is asking doesn't change where the machine is.
+    instance = {
+        k: v
+        for k, v in machine_headers(connection).items()
+        if k not in ('X-Chat-Id', 'X-Folder-Id', 'X-Workspace-Id', 'X-Workspace-Directory')
+    }
+    key = (url, user_id, tuple(sorted(instance.items())))
     tunnel = tunnels.get(key)
     if tunnel is None or tunnel.task.done():
         tunnel = tunnels[key] = Tunnel(user_id)

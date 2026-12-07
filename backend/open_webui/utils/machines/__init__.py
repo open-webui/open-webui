@@ -395,6 +395,10 @@ def machine_headers(connection):
     headers = {}
     if connection.get('workspace'):
         headers['X-Workspace-Id'] = connection['workspace']['id']
+        # The folder itself, for what runs on the machine (`owui`); the workspace id above encodes it with the user.
+        headers['X-Folder-Id'] = connection['workspace']['folder_id']
+    if connection.get('chat_id'):
+        headers['X-Chat-Id'] = connection['chat_id']
         if connection['workspace'].get('directory'):
             headers['X-Workspace-Directory'] = quote(connection['workspace']['directory'])
     if not connection.get('template_id'):
@@ -485,6 +489,7 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
         folder_machine = await get_folder_machine(folder_id)
         workspace = {
             'id': folder_session_id(folder_id, user.id),
+            'folder_id': folder_id,
             'directory': folder_machine['working_directory']
             if folder_machine and folder_machine['machine_id'] == machine_id
             else None,
@@ -493,6 +498,9 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
     def authorized_connection(connection):
         if workspace:
             connection = {**connection, 'workspace': workspace}
+        if chat:
+            # The saved chat this request belongs to, for what runs on the machine (`owui`).
+            connection = {**connection, 'chat_id': chat.id}
         if shared_session:
             connection = {**connection, 'instance_user_id': instance_user.id}
         return connection

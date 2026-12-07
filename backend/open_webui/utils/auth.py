@@ -409,6 +409,11 @@ async def get_current_user(
         user = await Users.get_user_by_id(tunnel['user_id']) if auth and auth.active else None
         if user is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.INVALID_TOKEN)
+        # A machine reaches what its user's API key could, within the same endpoint limits admins set for keys.
+        check_api_key_endpoint(
+            request,
+            await Config.get_many('auth.api_key.endpoint_restrictions', 'auth.api_key.allowed_endpoints'),
+        )
         request.state.user = user
         request.state.auth_type = 'tunnel'
         return user
@@ -520,6 +525,20 @@ async def get_current_user(
         raise e
 
 
+def check_api_key_endpoint(request, config_values):
+    """Refuse a path outside the endpoints admins allow API keys, when they limit them."""
+    if config_values.get('auth.api_key.endpoint_restrictions'):
+        allowed_endpoints = config_values.get('auth.api_key.allowed_endpoints', '')
+        allowed_paths = [path.strip() for path in str(allowed_endpoints).split(',') if path.strip()]
+        request_path = request.scope['path']  # Use raw ASGI path — not spoofable via Host header (CVE-2026-48710)
+        is_allowed = any(request_path == allowed or request_path.startswith(allowed + '/') for allowed in allowed_paths)
+        if not is_allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+            )
+
+
 async def get_current_user_by_api_key(request, api_key: str):
     # Each function call manages its own short-lived session internally
     user = await Users.get_user_by_api_key(api_key)
@@ -552,16 +571,7 @@ async def get_current_user_by_api_key(request, api_key: str):
     # Enforce endpoint restrictions — checked here (not in middleware)
     # so it applies regardless of how the API key was transported
     # (Authorization header, cookie, x-api-key header, etc.).
-    if config_values.get('auth.api_key.endpoint_restrictions'):
-        allowed_endpoints = config_values.get('auth.api_key.allowed_endpoints', '')
-        allowed_paths = [path.strip() for path in str(allowed_endpoints).split(',') if path.strip()]
-        request_path = request.scope['path']  # Use raw ASGI path — not spoofable via Host header (CVE-2026-48710)
-        is_allowed = any(request_path == allowed or request_path.startswith(allowed + '/') for allowed in allowed_paths)
-        if not is_allowed:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
-            )
+    check_api_key_endpoint(request, config_values)
 
     # Add user info to current span
     if ENABLE_OTEL:
