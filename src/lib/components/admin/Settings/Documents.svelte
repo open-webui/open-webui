@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { config } from '$lib/stores';
+	import { config, socket } from '$lib/stores';
 	import { getBackendConfig } from '$lib/apis';
 	import { toast } from 'svelte-sonner';
 
@@ -16,11 +16,12 @@
 		getRerankingConfig,
 		updateRerankingConfig,
 		getRAGConfig,
-		updateRAGConfig
+		updateRAGConfig,
+		getReindexStatus,
+		startReindex,
+		stopReindex
 	} from '$lib/apis/retrieval';
 
-	import { reindexKnowledgeFiles, reindexKnowledgeMetadata } from '$lib/apis/knowledge';
-	import { reindexMemoryVectors } from '$lib/apis/memories';
 	import { deleteAllFiles } from '$lib/apis/files';
 
 	import ResetUploadDirConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -47,6 +48,8 @@
 	let showResetConfirm = false;
 	let showResetUploadDirConfirm = false;
 	let showReindexConfirm = false;
+	// The running reindex, as its last progress event reported it.
+	let reindex: { stage: string | null; done: number; total: number; failed: number } | null = null;
 	let showEmbeddingAdvanced = false;
 	let showExternalDocumentLoaderHeadersHint = false;
 
@@ -527,6 +530,71 @@
 		await tick();
 		savedConfig = structuredClone(settings);
 	});
+
+	const reindexStageLabel = (stage: string | null) =>
+		({
+			memories: $i18n.t('memories'),
+			knowledge_metadata: $i18n.t('knowledge search'),
+			knowledge_files: $i18n.t('knowledge files'),
+			unlinked_files: $i18n.t('other files')
+		})[stage ?? ''] ?? '';
+
+	$: reindexProgress = !reindex
+		? ''
+		: !reindex.total
+			? $i18n.t('Reindexing {{stage}}…', { stage: reindexStageLabel(reindex.stage) })
+			: [
+					$i18n.t('Reindexing {{stage}}: {{done}} of {{total}}', {
+						stage: reindexStageLabel(reindex.stage),
+						done: reindex.done,
+						total: reindex.total
+					}),
+					reindex.failed ? $i18n.t('{{count}} failed', { count: reindex.failed }) : ''
+				]
+					.filter(Boolean)
+					.join(' · ');
+
+	onMount(() => {
+		getReindexStatus(localStorage.token)
+			.then((res) => {
+				if (res?.running) reindex ??= { stage: null, done: 0, total: 0, failed: 0 };
+			})
+			.catch(() => {});
+
+		const onReindexProgress = ({
+			status,
+			...progress
+		}: {
+			status: string;
+			stage: string | null;
+			done: number;
+			total: number;
+			failed: number;
+		}) => {
+			if (status === 'running') {
+				reindex = progress;
+				return;
+			}
+
+			reindex = null;
+			if (status === 'done' && progress.failed) {
+				toast.warning(
+					$i18n.t('Reindex finished with {{count}} failures. Check the server logs.', {
+						count: progress.failed
+					})
+				);
+			} else if (status === 'done') {
+				toast.success($i18n.t('Reindex complete'));
+			} else if (status === 'stopped') {
+				toast.info($i18n.t('Reindex stopped. Run it again to rebuild the remaining vectors.'));
+			} else {
+				toast.error($i18n.t('Reindex failed. Check the server logs.'));
+			}
+		};
+
+		$socket?.on('reindex:progress', onReindexProgress);
+		return () => $socket?.off('reindex:progress', onReindexProgress);
+	});
 </script>
 
 <ResetUploadDirConfirmDialog
@@ -561,34 +629,15 @@
 	bind:show={showReindexConfirm}
 	title={$i18n.t('Reindex Embedding Data')}
 	message={$i18n.t(
-		'Rebuild knowledge file, knowledge search, and memory vectors using the current embedding model.'
+		'Rebuild memory, knowledge search, and file vectors with the current embedding model. It runs in the background; search may return partial results until it finishes.'
 	)}
 	on:confirm={async () => {
-		const knowledgeRes = await reindexKnowledgeFiles(localStorage.token).catch((error) => {
+		const res = await startReindex(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
-		if (!knowledgeRes) {
-			return;
-		}
-
-		const knowledgeMetadataRes = await reindexKnowledgeMetadata(localStorage.token).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
-		if (!knowledgeMetadataRes) {
-			return;
-		}
-
-		const memoryRes = await reindexMemoryVectors(localStorage.token).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
-
-		if (memoryRes) {
-			toast.success($i18n.t('Success'));
+		if (res) {
+			reindex ??= { stage: null, done: 0, total: 0, failed: 0 };
 		}
 	}}
 />
@@ -2008,20 +2057,28 @@
 				</AdminSettingRow>
 				<AdminSettingRow
 					let:labelId
-					label={$i18n.t('settings.admin.documents.reindexKnowledgeAndMemoryVectors.label')}
-					description={$i18n.t(
-						'settings.admin.documents.reindexKnowledgeAndMemoryVectors.description'
-					)}
+					label={$i18n.t('settings.admin.documents.reindexVectors.label')}
+					description={reindexProgress ||
+						$i18n.t('settings.admin.documents.reindexVectors.description')}
 				>
 					<button
 						id={`${labelId}-control`}
 						class={actionButtonClass}
 						type="button"
-						on:click={() => {
-							showReindexConfirm = true;
+						on:click={async () => {
+							if (!reindex) {
+								showReindexConfirm = true;
+								return;
+							}
+
+							const res = await stopReindex(localStorage.token).catch((error) => {
+								toast.error(`${error}`);
+								return null;
+							});
+							if (res) reindex = null;
 						}}
 					>
-						{$i18n.t('settings.admin.documents.reindex.label')}
+						{reindex ? $i18n.t('Stop') : $i18n.t('settings.admin.documents.reindex.label')}
 					</button>
 				</AdminSettingRow>
 			</AdminSettingSection>

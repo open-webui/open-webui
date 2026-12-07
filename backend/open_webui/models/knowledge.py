@@ -679,6 +679,11 @@ class KnowledgeTable:
             log.exception(e)
             return KnowledgeFileListResponse(items=[], total=0)
 
+    async def get_file_ids_by_id(self, knowledge_id: str, db: Optional[AsyncSession] = None) -> list[str]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(KnowledgeFile.file_id).filter_by(knowledge_id=knowledge_id))
+            return list(result.scalars().all())
+
     async def get_files_by_id(self, knowledge_id: str, db: Optional[AsyncSession] = None) -> list[FileModel]:
         try:
             async with get_async_db_context(db) as db:

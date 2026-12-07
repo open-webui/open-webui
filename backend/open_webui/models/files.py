@@ -239,6 +239,20 @@ class FilesTable:
         # Implement additional access control logic here as needed
         return False
 
+    async def get_unlinked_file_ids_with_collection(self, db: AsyncSession | None = None) -> list[str]:
+        """IDs of indexed files (meta.collection_name is set) not linked to any knowledge base."""
+        async with get_async_db_context(db) as db:
+            # Lazy import to avoid circular dependency
+            from open_webui.models.knowledge import KnowledgeFile
+
+            result = await db.execute(
+                select(File.id).filter(
+                    File.meta['collection_name'].as_string().isnot(None),
+                    File.id.notin_(select(KnowledgeFile.file_id)),
+                )
+            )
+            return list(result.scalars().all())
+
     async def get_files_by_ids(self, ids: list[str], db: AsyncSession | None = None) -> list[FileModel]:
         async with get_async_db_context(db) as db:
             result = await db.execute(select(File).filter(File.id.in_(ids)).order_by(File.updated_at.desc()))

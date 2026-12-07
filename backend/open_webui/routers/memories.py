@@ -450,12 +450,8 @@ async def read_memory_path(
     }
 
 
-# Reindex Memory Vector DB
-@router.post('/reindex')
-async def reindex_memories_from_vector_db(
-    request: Request,
-    user=Depends(get_admin_user),
-):
+async def reindex_memory_vectors(request: Request, user, progress=None) -> dict:
+    """Rebuild every user's memory vectors; progress(done, total, failed) counts memories."""
     memories = await Memories.get_memories()
     memories = memories or []
     memories_by_user_id = {}
@@ -465,14 +461,22 @@ async def reindex_memories_from_vector_db(
     users_result = await Users.get_users()
     users = users_result.get('users', []) if users_result else []
     total_memories = 0
+    failed = 0
 
     for memory_user in users:
-        total_memories += await reindex_memory_vectors_for_user(
-            request,
-            memory_user.id,
-            memories=memories_by_user_id.get(memory_user.id, []),
-            user=memory_user,
-        )
+        user_memories = memories_by_user_id.get(memory_user.id, [])
+        try:
+            total_memories += await reindex_memory_vectors_for_user(
+                request,
+                memory_user.id,
+                memories=user_memories,
+                user=memory_user,
+            )
+        except Exception as e:
+            log.error(f'Error reindexing memories for user {memory_user.id}: {e}')
+            failed += len(user_memories)
+        if progress and user_memories:
+            await progress(total_memories + failed, len(memories), failed)
 
     await publish_event(
         request,
@@ -483,6 +487,15 @@ async def reindex_memories_from_vector_db(
         data={'count': total_memories, 'user_count': len(users), 'reindex': True},
     )
     return {'status': True, 'total_users': len(users), 'total_memories': total_memories}
+
+
+# Reindex Memory Vector DB
+@router.post('/reindex')
+async def reindex_memories_from_vector_db(
+    request: Request,
+    user=Depends(get_admin_user),
+):
+    return await reindex_memory_vectors(request, user)
 
 
 @router.post('/reset', response_model=bool)

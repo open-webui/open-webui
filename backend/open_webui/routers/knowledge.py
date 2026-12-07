@@ -17,7 +17,7 @@ from open_webui.config import (
 )
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, publish_event
-from open_webui.internal.db import get_async_session
+from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
 from open_webui.models.files import FileMetadataResponse, FileModel, FileModelResponse, Files
@@ -40,14 +40,13 @@ from open_webui.retrieval.external import (
     retrieve_external_knowledge,
     retrieve_external_knowledge_for_connection,
 )
-from open_webui.retrieval.utils import is_media_content_type
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.retrieval import (
     BatchProcessFilesForm,
     ProcessFileForm,
-    index_file,
     process_file,
     process_files_batch,
+    reindex_file,
 )
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
@@ -369,97 +368,72 @@ async def create_new_knowledge(
 # Reindex Knowledge Files
 
 
-@router.post('/reindex', response_model=bool)
-async def reindex_knowledge_files(
-    request: Request,
-    user=Depends(get_verified_user),
-    db: AsyncSession = Depends(get_async_session),
-):
-    if user.role != 'admin':
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=ERROR_MESSAGES.UNAUTHORIZED,
-        )
+async def reindex_knowledge_file_vectors(request: Request, user, progress=None) -> None:
+    """Rebuild every knowledge collection and its files' file-{id} collections.
 
-    knowledge_bases = await Knowledges.get_knowledge_bases(db=db)
-    knowledge_base_files = [
-        (knowledge_base, await Knowledges.get_files_by_id(knowledge_base.id, db=db))
-        for knowledge_base in knowledge_bases
+    progress(done, total, failed) counts files. Files load one at a time with a
+    short session each, so large instances neither fill memory nor hold a connection.
+    """
+    knowledge_bases = await Knowledges.get_knowledge_bases()
+    knowledge_base_file_ids = [
+        (knowledge_base, await Knowledges.get_file_ids_by_id(knowledge_base.id)) for knowledge_base in knowledge_bases
     ]
-    total_files = sum(len(files) for _, files in knowledge_base_files)
+    total_files = sum(len(file_ids) for _, file_ids in knowledge_base_file_ids)
     processed_files = 0
     failed_files = []
-    extracted_file_ids = set()
+    reindexed_file_ids = set()
     start_time = time.monotonic()
 
     log.info('Starting reindexing for %s knowledge bases (%s files)', len(knowledge_bases), total_files)
 
-    for kb_idx, (knowledge_base, files) in enumerate(knowledge_base_files, start=1):
+    for kb_idx, (knowledge_base, file_ids) in enumerate(knowledge_base_file_ids, start=1):
         try:
-            try:
-                if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=knowledge_base.id):
-                    await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=knowledge_base.id)
-            except Exception as e:
-                log.error(f'Error deleting collection {knowledge_base.id}: {str(e)}')
-                continue  # Skip, don't raise
-
-            for file in files:
-                processed_files += 1
-                eta = ''
-                if processed_files > 1:
-                    elapsed = time.monotonic() - start_time
-                    remaining_files = total_files - processed_files + 1
-                    eta = f', ETA: {round(elapsed / (processed_files - 1) * remaining_files)}s'
-
-                log.info(
-                    'Reindexing knowledge base %s/%s file %s/%s%s: %s',
-                    kb_idx,
-                    len(knowledge_bases),
-                    processed_files,
-                    total_files,
-                    eta,
-                    file.filename,
-                )
-
-                try:
-                    if file.id not in extracted_file_ids:
-                        extracted_file_ids.add(file.id)
-                        file_collection = f'file-{file.id}'
-                        if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=file_collection):
-                            await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=file_collection)
-
-                        # PDF page numbers only come from extraction; media keeps its stored content.
-                        if file.path and not await is_media_content_type(file.meta.get('content_type')):
-                            try:
-                                await index_file(request, ProcessFileForm(file_id=file.id), user, db)
-                            except Exception as e:
-                                log.warning(
-                                    'Error re-extracting file %s (ID: %s), using stored content: %s',
-                                    file.filename,
-                                    file.id,
-                                    e,
-                                )
-                                await Files.update_file_data_by_id(
-                                    file.id, {'content': file.data.get('content')}, db=db
-                                )
-                                if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=file_collection):
-                                    await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=file_collection)
-
-                    await process_file(
-                        request,
-                        ProcessFileForm(file_id=file.id, collection_name=knowledge_base.id),
-                        user=user,
-                        db=db,
-                    )
-                except Exception as e:
-                    log.error(f'Error processing file {file.filename} (ID: {file.id}): {str(e)}')
-                    failed_files.append({'file_id': file.id, 'error': str(e)})
-                    continue
-
+            if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=knowledge_base.id):
+                await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=knowledge_base.id)
         except Exception as e:
-            log.error(f'Error processing knowledge base {knowledge_base.id}: {str(e)}')
-            # Don't raise, just continue
+            log.error(f'Error deleting collection {knowledge_base.id}: {str(e)}')
+            processed_files += len(file_ids)
+            failed_files.extend({'file_id': file_id, 'error': str(e)} for file_id in file_ids)
             continue
+
+        for file_id in file_ids:
+            processed_files += 1
+            eta = ''
+            if processed_files > 1:
+                elapsed = time.monotonic() - start_time
+                remaining_files = total_files - processed_files + 1
+                eta = f', ETA: {round(elapsed / (processed_files - 1) * remaining_files)}s'
+
+            log.info(
+                'Reindexing knowledge base %s/%s file %s/%s%s: %s',
+                kb_idx,
+                len(knowledge_bases),
+                processed_files,
+                total_files,
+                eta,
+                file_id,
+            )
+
+            try:
+                async with get_async_db() as db:
+                    file = await Files.get_file_by_id(file_id, db=db)
+                    if file:
+                        if file.id not in reindexed_file_ids:
+                            reindexed_file_ids.add(file.id)
+                            await reindex_file(request, file, user, db)
+
+                        await process_file(
+                            request,
+                            ProcessFileForm(file_id=file.id, collection_name=knowledge_base.id),
+                            user=user,
+                            db=db,
+                        )
+            except Exception as e:
+                log.error(f'Error processing file {file_id}: {str(e)}')
+                failed_files.append({'file_id': file_id, 'error': str(e)})
+
+            if progress:
+                await progress(processed_files, total_files, len(failed_files))
 
     if failed_files:
         log.warning(f'Failed to process {len(failed_files)} files')
@@ -474,23 +448,22 @@ async def reindex_knowledge_files(
         subject_id='all',
         data={'count': len(knowledge_bases)},
     )
+
+
+@router.post('/reindex', response_model=bool)
+async def reindex_knowledge_files(request: Request, user=Depends(get_admin_user)):
+    await reindex_knowledge_file_vectors(request, user)
     return True
 
 
 # Reindex Knowledge Bases
 
 
-@router.post('/metadata/reindex', response_model=dict)
-async def reindex_knowledge_base_metadata_embeddings(
-    request: Request,
-    user=Depends(get_admin_user),
-):
-    """Batch embed all existing knowledge bases. Admin only.
+async def reindex_knowledge_metadata_vectors(request: Request, user, progress=None) -> dict:
+    """Rebuild the knowledge search collection; progress(done, total, failed) counts knowledge bases.
 
-    NOTE: We intentionally do NOT use Depends(get_async_session) here.
-    This endpoint loops through ALL knowledge bases and calls embed_knowledge_base_metadata()
-    for each one, making N external embedding API calls. Holding a session during
-    this entire operation would exhaust the connection pool.
+    NOTE: No session is held here. This makes one external embedding call per
+    knowledge base, and holding a session that long would exhaust the connection pool.
     """
     knowledge_bases = await Knowledges.get_knowledge_bases()
     log.info('Reindexing embeddings for %s knowledge bases', len(knowledge_bases))
@@ -500,12 +473,20 @@ async def reindex_knowledge_base_metadata_embeddings(
         log.debug(e)
 
     success_count = 0
-    for kb in knowledge_bases:
+    for idx, kb in enumerate(knowledge_bases, start=1):
         if await embed_knowledge_base_metadata(request, kb.id, kb.name, kb.description):
             success_count += 1
+        if progress:
+            await progress(idx, len(knowledge_bases), idx - success_count)
 
     log.info('Embedding reindex complete: %s/%s', success_count, len(knowledge_bases))
     return {'total': len(knowledge_bases), 'success': success_count}
+
+
+@router.post('/metadata/reindex', response_model=dict)
+async def reindex_knowledge_base_metadata_embeddings(request: Request, user=Depends(get_admin_user)):
+    """Batch embed all existing knowledge bases. Admin only."""
+    return await reindex_knowledge_metadata_vectors(request, user)
 
 
 # External Knowledge Sources

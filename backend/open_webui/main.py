@@ -200,7 +200,7 @@ from open_webui.routers import (
 from open_webui.routers.retrieval import (
     get_reranking_function,
     get_rf,
-    get_stored_embedding_function,
+    get_app_embedding_function,
     load_embedding_model,
 )
 from open_webui.socket.main import (
@@ -743,7 +743,7 @@ async def initialize_runtime_config(app: FastAPI):
         app.state.rf = None
 
     await load_embedding_model(app)
-    app.state.EMBEDDING_FUNCTION = get_stored_embedding_function(app)
+    app.state.EMBEDDING_FUNCTION = get_app_embedding_function(app)
 
     rag_config = await Config.get_many(
         'rag.reranking_engine',

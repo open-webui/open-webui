@@ -10,6 +10,7 @@ import shutil
 import time
 import uuid
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Callable, Iterator, Optional, Sequence, Union
 from urllib.parse import unquote, urlparse
@@ -52,6 +53,7 @@ from open_webui.env import (
     DOCKER,
     RAG_EMBEDDING_BUFFER_SIZE,
     RAG_EMBEDDING_TIMEOUT,
+    REDIS_TASK_TTL,
     SENTENCE_TRANSFORMERS_BACKEND,
     SENTENCE_TRANSFORMERS_CROSS_ENCODER_BACKEND,
     SENTENCE_TRANSFORMERS_CROSS_ENCODER_MODEL_KWARGS,
@@ -76,6 +78,7 @@ from open_webui.retrieval.utils import (
     get_embedding_function,
     get_model_path,
     get_reranking_function,
+    is_media_content_type,
     is_youtube_url,
     query_collection,
     query_collection_with_hybrid_search,
@@ -122,6 +125,8 @@ from open_webui.retrieval.web.yacy import search_yacy
 from open_webui.retrieval.web.yandex import search_yandex
 from open_webui.retrieval.web.ydc import search_youcom
 from open_webui.retrieval.web.linkup import search_linkup
+from open_webui.runs import REDIS_RUNS_KEY, create_run, list_runs, runs, stop_run
+from open_webui.socket.main import emit_to_users
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.files import has_access_to_file
@@ -511,7 +516,7 @@ EMBEDDING_CONFIG_KEYS = (
 )
 
 
-def build_embedding_function(config: dict, ef):
+def get_embedding_function_by_config(config: dict, ef):
     """The embedding function for these settings; ef is this instance's local model, if any."""
     engine = config['rag.embedding_engine']
     return get_embedding_function(
@@ -535,12 +540,12 @@ def build_embedding_function(config: dict, ef):
     )
 
 
-def get_stored_embedding_function(app):
+def get_app_embedding_function(app):
     """Embeds with the stored settings at call time, so every instance follows config changes."""
 
     async def embedding_function(query, prefix=None, user=None):
         config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
-        return await build_embedding_function(config, app.state.ef)(query, prefix, user)
+        return await get_embedding_function_by_config(config, app.state.ef)(query, prefix, user)
 
     return embedding_function
 
@@ -1596,7 +1601,7 @@ async def save_docs_to_vector_db(
                 return True
 
         log.debug('generating embeddings for %s', collection_name)
-        embedding_function = build_embedding_function(config, request.app.state.ef)
+        embedding_function = get_embedding_function_by_config(config, request.app.state.ef)
 
         batch_size = config['rag.embedding_batch_size']
         buffer_size = RAG_EMBEDDING_BUFFER_SIZE
@@ -1687,6 +1692,29 @@ async def process_file(
     async with get_async_db() as session:
         await Files.update_file_data_by_id(form_data.file_id, {'status': 'completed', 'error': None}, db=session)
     return result
+
+
+async def reindex_file(request: Request, file: FileModel, user, db: AsyncSession):
+    """Rebuild file-{id} with the current embedding model.
+
+    Re-extracts from storage when the file has one, since PDF page numbers only
+    come from extraction; media and failed extractions reuse the stored text.
+    """
+    file_collection = f'file-{file.id}'
+    if await ASYNC_VECTOR_DB_CLIENT.has_collection(collection_name=file_collection):
+        await ASYNC_VECTOR_DB_CLIENT.delete_collection(collection_name=file_collection)
+
+    if file.path and not await is_media_content_type(file.meta.get('content_type')):
+        try:
+            await index_file(request, ProcessFileForm(file_id=file.id), user, db)
+            return
+        except Exception as e:
+            log.warning('Error re-extracting file %s (ID: %s), using stored content: %s', file.filename, file.id, e)
+
+    content = (file.data or {}).get('content')
+    if not content:
+        raise ValueError(ERROR_MESSAGES.EMPTY_CONTENT)
+    await index_file(request, ProcessFileForm(file_id=file.id, content=content), user, db)
 
 
 async def index_file(
@@ -3034,6 +3062,96 @@ async def delete_entries_from_collection(
     except Exception as e:
         log.exception(e)
         return {'status': False}
+
+
+# Reindex All Vectors
+
+REINDEX_RUN_ID = 'reindex'
+
+
+async def reindex_unlinked_file_vectors(request: Request, user, progress=None) -> None:
+    """Rebuild file-{id} for indexed files not linked to any knowledge base, such as chat uploads."""
+    file_ids = await Files.get_unlinked_file_ids_with_collection()
+    failed = 0
+    for idx, file_id in enumerate(file_ids, start=1):
+        try:
+            async with get_async_db() as db:
+                file = await Files.get_file_by_id(file_id, db=db)
+                if file:
+                    await reindex_file(request, file, user, db)
+        except Exception as e:
+            log.error(f'Error reindexing file {file_id}: {e}')
+            failed += 1
+        if progress:
+            await progress(idx, len(file_ids), failed)
+
+
+async def reindex_all_vectors(request: Request, user) -> None:
+    """Rebuild every stored vector with the current embedding model.
+
+    Progress goes to the starting admin's socket room, which reaches them on any instance.
+    """
+    # Lazy import: these routers import this one.
+    from open_webui.routers.knowledge import reindex_knowledge_file_vectors, reindex_knowledge_metadata_vectors
+    from open_webui.routers.memories import reindex_memory_vectors
+
+    failed_by_stage = {}
+
+    async def report(stage, done=0, total=0, failed=0, status='running'):
+        if status == 'running':
+            failed_by_stage[stage] = failed
+        await emit_to_users(
+            'reindex:progress',
+            {'stage': stage, 'done': done, 'total': total, 'failed': failed, 'status': status},
+            [user.id],
+        )
+
+    stage = None
+    status = 'failed'
+    try:
+        for stage, reindex in (
+            ('memories', reindex_memory_vectors),
+            ('knowledge_metadata', reindex_knowledge_metadata_vectors),
+            ('knowledge_files', reindex_knowledge_file_vectors),
+            ('unlinked_files', reindex_unlinked_file_vectors),
+        ):
+            await report(stage)
+            await reindex(request, user, progress=partial(report, stage))
+        status = 'done'
+    except asyncio.CancelledError:
+        status = 'stopped'
+        raise
+    except Exception as e:
+        log.exception(f'Reindex failed during {stage}: {e}')
+    finally:
+        log.info('Reindex %s', status)
+        await report(stage, failed=sum(failed_by_stage.values()), status=status)
+
+
+@router.get('/reindex')
+async def get_reindex_status(request: Request, user=Depends(get_admin_user)):
+    return {'running': REINDEX_RUN_ID in await list_runs(request.app.state.redis)}
+
+
+@router.post('/reindex')
+async def start_reindex(request: Request, user=Depends(get_admin_user)):
+    redis = request.app.state.redis
+    # Claim the run atomically so two instances can't both start one. The run
+    # heartbeat keeps this key alive, and it expires if the instance dies.
+    if redis:
+        claimed = await redis.set(f'{REDIS_RUNS_KEY}:{REINDEX_RUN_ID}', '1', nx=True, ex=REDIS_TASK_TTL or None)
+    else:
+        claimed = REINDEX_RUN_ID not in runs
+    if not claimed:
+        raise HTTPException(status.HTTP_409_CONFLICT, 'A reindex is already running.')
+
+    await create_run(redis, reindex_all_vectors(request, user), run_id=REINDEX_RUN_ID)
+    return {'status': True}
+
+
+@router.post('/reindex/stop')
+async def stop_reindex(request: Request, user=Depends(get_admin_user)):
+    return await stop_run(request.app.state.redis, REINDEX_RUN_ID)
 
 
 @router.post('/reset/db')
