@@ -170,12 +170,12 @@ async def create_timer(
 
 
 async def claim_due_timers(now_ns: int, limit: int = 10) -> list[tuple[str, str]]:
-    """Claim due timers by moving them from pending to running."""
+    """Claim due timers, and running ones a restart or crash left behind."""
     async with get_async_db() as db:
         stmt = (
             select(Chat)
             .where(Chat.timer_at <= now_ns)
-            .where(Chat.meta['status'].as_string() == 'pending')
+            .where(Chat.meta['status'].as_string().in_(['pending', 'running']))
             .order_by(Chat.timer_at)
             .limit(limit)
         )
@@ -193,7 +193,8 @@ async def claim_due_timers(now_ns: int, limit: int = 10) -> list[tuple[str, str]
                 'timer_started_at': now_ns,
                 'timer_claim_id': claim_id,
             }
-            row.timer_at = None
+            # Still running a minute later means a restart or crash dropped it, so it is claimed again.
+            row.timer_at = now_ns + _TIME_UNITS_NS['m']
             row.updated_at = int(time.time())
             claimed.append((row.id, claim_id))
         await db.commit()
@@ -357,6 +358,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                         'status': 'completed',
                         'timer_completed_at': int(time.time_ns()),
                     }
+                    timer_row.timer_at = None
                     timer_row.updated_at = int(time.time())
                 await db.commit()
 
@@ -446,5 +448,6 @@ async def _set_timer_state(timer_id: str, status: str, **fields) -> None:
         if not row:
             return
         row.meta = {**(row.meta or {}), 'status': status, **fields}
+        row.timer_at = None
         row.updated_at = int(time.time())
         await db.commit()
