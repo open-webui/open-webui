@@ -12,7 +12,6 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.models.config import Config
-from open_webui.models.users import Users
 from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.auth import (
     ALGORITHM,
@@ -20,7 +19,7 @@ from open_webui.utils.auth import (
     create_token,
     decode_token,
     get_human_user,
-    is_valid_token,
+    get_token_user,
 )
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.rate_limit import RateLimiter
@@ -101,12 +100,13 @@ async def verify_proof(claims, request):
     user_id = claims.get('id')
     if not user_id or not isinstance(proof['auth_time'], int) or not proof['auth_method']:
         raise HTTPException(401, 'Sign in again.')
-    if not await is_valid_token(
-        {'id': user_id, 'typ': 'session', 'iat': claims.get('iat'), **proof}, getattr(request.app.state, 'redis', None)
-    ):
+    user = await get_token_user(
+        {'id': user_id, 'typ': 'session', 'iat': claims.get('iat'), **proof},
+        getattr(request.app.state, 'redis', None),
+    )
+    if not user:
         raise HTTPException(401, 'Sign in again.')
-    user = await Users.get_user_by_id(user_id)
-    if not user or user.role not in ('user', 'admin'):
+    if user.role not in ('user', 'admin'):
         raise HTTPException(403, 'Account approval is required.')
     return proof
 

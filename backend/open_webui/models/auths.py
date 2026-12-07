@@ -9,6 +9,7 @@ from typing import Literal
 
 import bcrypt
 from open_webui.internal.db import Base, get_async_db, get_async_db_context
+from open_webui.models.auth_sessions import AuthSession, AuthSessionModel
 from open_webui.models.users import User, UserModel, UserProfileImageResponse, Users, UserStatus
 from open_webui.utils.validate import validate_image_url
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
@@ -220,6 +221,26 @@ class AuthsTable:
                 return await self.get_auth_by_id(user_id, db=session)
         row = await db.get(Auth, user_id, populate_existing=True)
         return AuthModel.model_validate(row) if row else None
+
+    async def get_auth_user_session(
+        self,
+        user_id: str,
+        session_id: str | None = None,
+    ) -> tuple[AuthModel | None, UserModel | None, AuthSessionModel | None]:
+        """Fetch auth, user and optional session rows in one query."""
+        query = select(Auth, User).outerjoin(User, User.id == Auth.id).where(Auth.id == user_id)
+        if session_id:
+            query = query.add_columns(AuthSession).outerjoin(
+                AuthSession, (AuthSession.id == session_id) & (AuthSession.user_id == Auth.id)
+            )
+        async with get_async_db() as db:
+            row = (await db.execute(query)).first()
+            if row is None:
+                return None, None, None
+            auth = AuthModel.model_validate(row[0])
+            user = UserModel.model_validate(row[1]) if row[1] is not None else None
+            auth_session = AuthSessionModel.model_validate(row[2]) if session_id and row[2] is not None else None
+            return auth, user, auth_session
 
     @staticmethod
     def clear_mfa_challenges(value: dict | None) -> dict | None:

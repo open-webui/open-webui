@@ -242,7 +242,7 @@ from open_webui.utils.auth import (
     get_http_authorization_cred,
     get_license_data,
     get_verified_user,
-    is_valid_token,
+    get_token_user,
 )
 from open_webui.utils.chat import (
     register_temporary_chat_session,
@@ -2379,8 +2379,7 @@ async def get_app_config(request: Request):
             )
         if data is not None and 'id' in data:
             try:
-                if await is_valid_token(data, request.app.state.redis):
-                    user = await Users.get_user_by_id(data['id'])
+                user = await get_token_user(data, request.app.state.redis)
             except HTTPException as e:
                 # A deleted or deactivated account gets the public config
                 if e.status_code != status.HTTP_401_UNAUTHORIZED:
