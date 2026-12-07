@@ -86,21 +86,40 @@
 		let positionMap = new Map<string, PositionMapEntry>();
 
 		// Create nodes and map children to ensure alignment in width
-		let layerWidths: Record<number, number> = {}; // Track widths of each layer
+		const childrenMap = new Map<string, string[]>();
+		const rootIds: string[] = [];
 
 		Object.keys(history.messages).forEach((id) => {
 			const message = history.messages[id];
 			if (!message) return;
 
-			const level = message.parentId ? (positionMap.get(message.parentId)?.level ?? -1) + 1 : 0;
-			if (!layerWidths[level]) layerWidths[level] = 0;
-
-			positionMap.set(id, {
-				id: message.id,
-				level,
-				position: layerWidths[level]++
-			});
+			if (message.parentId && history.messages[message.parentId]) {
+				const children = childrenMap.get(message.parentId) ?? [];
+				children.push(id);
+				childrenMap.set(message.parentId, children);
+			} else {
+				rootIds.push(id);
+			}
 		});
+
+		let nextPosition = 0;
+
+		const placeNode = (id: string, level: number): number => {
+			const message = history.messages[id];
+			const childrenIds = [
+				...new Set<string>([...(message.childrenIds ?? []), ...(childrenMap.get(id) ?? [])])
+			].filter((childId) => history.messages[childId]?.parentId === id);
+			const childPositions = childrenIds.map((childId) => placeNode(childId, level + 1));
+			const position =
+				childPositions.length === 0
+					? nextPosition++
+					: (childPositions[0] + childPositions[childPositions.length - 1]) / 2;
+
+			positionMap.set(id, { id: message.id, level, position });
+			return position;
+		};
+
+		rootIds.forEach((rootId) => placeNode(rootId, 0));
 
 		// Adjust positions based on siblings count to centralize vertical spacing
 		Object.keys(history.messages).forEach((id) => {
