@@ -1,21 +1,12 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext } from 'svelte';
 
-	import { config, user } from '$lib/stores';
-	import { getUsers } from '$lib/apis/users';
+	import { config } from '$lib/stores';
 
 	const i18n: any = getContext('i18n');
-
-	let total = 0;
-
-	onMount(async () => {
-		if ($user?.role !== 'admin' || $config?.license_metadata) return;
-		const res = await getUsers(localStorage.token).catch(() => null);
-		total = res?.total ?? 0;
-	});
 </script>
 
-{#if !$config?.license_metadata && total > 50}
+{#if !$config?.license_metadata && ($config?.user_count ?? 0) > 50}
 	<!-- LICENSE covers the Open WebUI branding narrative here.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
@@ -41,10 +32,13 @@
 					Do not alter, remove, obscure, or replace it except as LICENSE permits:
 					https://docs.openwebui.com/license. -->
 					{$i18n.t(
-						'By supporting the project through sponsorship or an enterprise license, you help us stay independent, ship new features faster, improve stability, and grow Open WebUI for the long haul.'
+						'If Open WebUI matters to your organization, please consider sponsoring the project or getting an enterprise license. It keeps us independent and funds new features, stability, and long-term development.'
 					)}
 				</p>
 				<p class="text-base-500 dark:text-base-400">
+					<!-- LICENSE covers this Open WebUI branding copy.
+					Do not alter, remove, obscure, or replace it except as LICENSE permits:
+					https://docs.openwebui.com/license. -->
 					{$i18n.t(
 						'Enterprise licenses can also include dedicated support, customization options, and more, at a fraction of the cost of building and maintaining this stack internally.'
 					)}
@@ -52,6 +46,9 @@
 			</div>
 
 			<div class="mt-2 flex items-center gap-3">
+				<!-- LICENSE covers these Open WebUI branding links.
+				Do not alter, remove, obscure, or replace them except as LICENSE permits:
+				https://docs.openwebui.com/license. -->
 				<a
 					class="text-xs text-base-700 underline transition hover:text-base-900 dark:text-base-300 dark:hover:text-base-100"
 					href="https://docs.openwebui.com/enterprise"

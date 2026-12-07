@@ -479,6 +479,7 @@ type Config = {
 		tts: { engine: string; voice: string; split_on: string };
 	};
 	license_metadata: any;
+	user_count?: number;
 	status: boolean;
 	name: string;
 	version: string;

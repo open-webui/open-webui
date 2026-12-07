@@ -2469,7 +2469,7 @@ async def get_app_config(request: Request):
         onboarding = not await Users.has_users()
 
     license_metadata = getattr(app.state, 'LICENSE_METADATA', None)
-    user_count = await Users.get_num_users() if license_metadata else None
+    user_count = await Users.get_num_users() if user is not None else None
     config = await Config.get_many(
         'oauth.enable',
         'oauth.auto_redirect',
@@ -2718,7 +2718,7 @@ async def get_app_config(request: Request):
                     {
                         'active_entries': user_count,
                     }
-                    if user.role == 'admin' and user_count is not None
+                    if user.role == 'admin' and license_metadata
                     else {}
                 ),
             }
