@@ -288,9 +288,22 @@ class FeedbackTable:
 
             return FeedbackListResponse(items=feedbacks, total=total)
 
-    async def get_all_feedbacks(self, db: Optional[AsyncSession] = None) -> list[FeedbackModel]:
+    async def get_all_feedbacks(
+        self,
+        model_id: Optional[str] = None,
+        start_date: Optional[int] = None,
+        end_date: Optional[int] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> list[FeedbackModel]:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(Feedback).order_by(Feedback.updated_at.desc()))
+            stmt = select(Feedback)
+            if model_id:
+                stmt = stmt.filter(Feedback.data['model_id'].as_string() == model_id)
+            if start_date:
+                stmt = stmt.filter(Feedback.created_at >= start_date)
+            if end_date:
+                stmt = stmt.filter(Feedback.created_at <= end_date)
+            result = await db.execute(stmt.order_by(Feedback.updated_at.desc()))
             return [FeedbackModel.model_validate(feedback) for feedback in result.scalars().all()]
 
     async def get_all_feedback_ids(self, db: Optional[AsyncSession] = None) -> list[FeedbackIdResponse]:

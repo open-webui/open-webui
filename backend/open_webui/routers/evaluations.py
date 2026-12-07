@@ -1,7 +1,7 @@
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import MPS_INFERENCE_LOCK
@@ -278,13 +278,12 @@ async def delete_all_feedbacks(
 @router.get('/feedbacks/all/export', response_model=list[FeedbackModel])
 async def export_all_feedbacks(
     model_id: Optional[str] = None,
+    start_date: Optional[int] = Query(None, description='Start timestamp (epoch)'),
+    end_date: Optional[int] = Query(None, description='End timestamp (epoch)'),
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    feedbacks = await Feedbacks.get_all_feedbacks(db=db)
-    if model_id:
-        feedbacks = [f for f in feedbacks if f.data and f.data.get('model_id') == model_id]
-    return feedbacks
+    return await Feedbacks.get_all_feedbacks(model_id=model_id, start_date=start_date, end_date=end_date, db=db)
 
 
 PAGE_ITEM_COUNT = 30
