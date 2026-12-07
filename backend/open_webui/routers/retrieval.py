@@ -1443,7 +1443,7 @@ class LinearMarkdownHeaderTextSplitter(MarkdownHeaderTextSplitter):
             else:
                 chunks.append({'contents': [line['content']], 'metadata': line['metadata']})
 
-        return [Document(page_content='  \n'.join(chunk['contents']), metadata=chunk['metadata']) for chunk in chunks]
+        return [Document(page_content='\n\n'.join(chunk['contents']), metadata=chunk['metadata']) for chunk in chunks]
 
 
 def _chunk_docs(
