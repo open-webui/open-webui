@@ -3350,7 +3350,14 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
     message_id = metadata.get('message_id')
     if message_id and (is_saved_chat_id(chat_id) or is_temporary_chat_id(chat_id)):
-        context_breakdown = estimate_context_breakdown(form_data, context_summary)
+        breakdown_form_data = form_data
+        model_info = await Models.get_model_by_id(form_data['model'])
+        if model_info and (system := model_info.params.model_dump().get('system')):
+            # Provider routes apply the model's system prompt after process_chat_payload returns.
+            breakdown_form_data = await apply_system_prompt_to_body(
+                system, {**form_data, 'messages': [dict(message) for message in form_data['messages']]}, metadata, user
+            )
+        context_breakdown = estimate_context_breakdown(breakdown_form_data, context_summary)
         await event_emitter({'type': 'chat:completion', 'data': {'context_breakdown': context_breakdown}})
         if is_saved_chat_id(chat_id):
             await Chats.upsert_message_to_chat_by_id_and_message_id(
