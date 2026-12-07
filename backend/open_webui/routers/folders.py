@@ -63,7 +63,7 @@ FolderActivity = Literal['unread', 'generating', 'waiting_for_approval', 'idle']
 
 
 from open_webui.utils.access_control.folders import has_folder_access as _has_folder_access
-from open_webui.utils.access_control.tasks import folder_user_ids
+from open_webui.utils.access_control.tasks import unassign_tasks_without_access
 
 
 async def get_folder_unread_counts(user_id: str, db: AsyncSession | None = None) -> dict[str, int]:
@@ -82,14 +82,6 @@ async def get_folder_unread_counts(user_id: str, db: AsyncSession | None = None)
             current_id = parent_by_id.get(current_id)
 
     return unread_counts
-
-
-async def unassign_tasks_without_access(folder_ids: list[str], db: AsyncSession) -> None:
-    """Tasks keep only assignees who can still edit their folder."""
-    for folder in await Folders.get_folders_by_ids(folder_ids, db=db):
-        writers = await folder_user_ids(folder, 'write', db)
-        if writers is not None:
-            await Tasks.unassign(folder_ids=[folder.id], keep_user_ids=writers, db=db)
 
 
 async def check_folders_permission(request: Request, user, db=None):

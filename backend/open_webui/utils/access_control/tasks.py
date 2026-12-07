@@ -1,7 +1,7 @@
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.folders import FolderModel, Folders
 from open_webui.models.groups import Groups
-from open_webui.models.tasks import TaskModel
+from open_webui.models.tasks import TaskModel, Tasks
 from open_webui.models.teams import Teams
 from open_webui.utils.access_control.folders import has_folder_access
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,3 +42,11 @@ async def folder_user_ids(folder: FolderModel, permission: str, db: AsyncSession
     if team_ids:
         user_ids.update(await Teams.get_user_ids_by_team_ids(list(team_ids), db=db))
     return user_ids
+
+
+async def unassign_tasks_without_access(folder_ids: list[str], db: AsyncSession | None = None) -> None:
+    """Tasks keep only assignees who can still edit their folder."""
+    for folder in await Folders.get_folders_by_ids(folder_ids, db=db):
+        writers = await folder_user_ids(folder, 'write', db)
+        if writers is not None:
+            await Tasks.unassign(folder_ids=[folder.id], keep_user_ids=writers, db=db)
