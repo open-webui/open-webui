@@ -49,7 +49,7 @@ from open_webui.socket.main import (
     leave_room_for_users,
     sio,
 )
-from open_webui.runs import create_run
+from open_webui.runs import create_run, get_response_streams_by_chat_id
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.files import get_accessible_folder_files
 from open_webui.utils.apps import (
@@ -153,6 +153,21 @@ async def get_channel_member_user_ids(
     user_ids.extend(await Teams.get_user_ids_by_team_ids(permitted_ids.get('team_ids') or [], db=db))
 
     return list(dict.fromkeys([*user_ids, channel.user_id]))
+
+
+async def get_current_message(
+    request: Request, message_id: str, db: Optional[AsyncSession] = None
+) -> Optional[MessageModel]:
+    """A model reply still being written is read from its response stream; the saved copy lags behind."""
+    message = await Messages.get_message_by_id(message_id, db=db)
+    if not message or not (message.meta or {}).get('model_id') or (message.meta or {}).get('done'):
+        return message
+
+    for stream in await get_response_streams_by_chat_id(request.app.state.redis, f'channel:{message.channel_id}'):
+        if stream.get('message_id') == message.id:
+            message.content = stream.get('content', '')
+            message.data = {**(message.data or {}), 'output': stream.get('output') or []}
+    return message
 
 
 # Channels Enabled Dependency
@@ -1510,7 +1525,7 @@ async def new_message_handler(request: Request, id: str, form_data: MessageForm,
 
             if message.parent_id:
                 # If this message is a reply, emit to the parent message as well
-                parent_message = await Messages.get_message_by_id(message.parent_id, db=db)
+                parent_message = await get_current_message(request, message.parent_id, db=db)
 
                 if parent_message:
                     await sio.emit(
@@ -1646,7 +1661,7 @@ async def get_channel_message_data(
         if user.role != 'admin' and not await channel_has_access(user.id, channel, permission='read', db=db):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
 
-    message = await Messages.get_message_by_id(message_id, db=db)
+    message = await get_current_message(request, message_id, db=db)
     if not message:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
@@ -1844,7 +1859,7 @@ async def update_message_by_id(
 
     try:
         await Messages.update_message_by_id(message_id, form_data, db=db)
-        message = await Messages.get_message_by_id(message_id, db=db)
+        message = await get_current_message(request, message_id, db=db)
 
         if message:
             await sio.emit(
@@ -1918,7 +1933,7 @@ async def add_reaction_to_message(
 
     try:
         await Messages.add_reaction_to_message(message_id, user.id, form_data.name, db=db)
-        message = await Messages.get_message_by_id(message_id, db=db)
+        message = await get_current_message(request, message_id, db=db)
 
         await sio.emit(
             'events:channel',
@@ -1991,7 +2006,7 @@ async def remove_reaction_by_id_and_user_id_and_name(
     try:
         await Messages.remove_reaction_by_id_and_user_id_and_name(message_id, user.id, form_data.name, db=db)
 
-        message = await Messages.get_message_by_id(message_id, db=db)
+        message = await get_current_message(request, message_id, db=db)
 
         await sio.emit(
             'events:channel',
@@ -2089,7 +2104,7 @@ async def delete_message_by_id(
 
         if message.parent_id:
             # If this message is a reply, emit to the parent message as well
-            parent_message = await Messages.get_message_by_id(message.parent_id, db=db)
+            parent_message = await get_current_message(request, message.parent_id, db=db)
 
             if parent_message:
                 await sio.emit(

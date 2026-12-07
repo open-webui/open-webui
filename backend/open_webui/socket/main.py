@@ -1579,39 +1579,49 @@ async def disconnect(sid, reason=None):
 async def _make_channel_emitter(request_info):
     """Event emitter that routes pipeline output to a channel message.
 
-    Translates chat:completion events into channel message:update socket
-    emissions, throttled to avoid flooding with per-token updates.
+    Relays response:completion events to members as message:response:completion
+    emissions and saves the message about once a second and as steps complete.
     """
     channel_id = request_info['chat_id'].removeprefix('channel:')
     message_id = request_info['message_id']
 
-    state = {'last_emit_at': 0.0, 'output': []}
-    THROTTLE_INTERVAL = 0.15  # ~6 updates/sec
+    state = {'last_emit_at': 0.0, 'last_save_at': 0.0, 'output': []}
+    EMIT_INTERVAL = 0.15  # ~6 updates/sec
+    SAVE_INTERVAL = 1.0
 
-    async def _emit_channel_update(
+    async def _save_message(
+        content: str,
+        done: bool = False,
+        output: list | None = None,
+        data: dict | None = None,
+    ) -> bool:
+        from open_webui.models.messages import MessageForm, Messages
+
+        msg = await Messages.get_message_by_id(message_id, include_thread_replies=False)
+        if not msg or msg.channel_id != channel_id:
+            return False
+
+        await Messages.update_message_by_id(
+            message_id,
+            MessageForm(
+                content=content,
+                data={'output': output, **(data or {})} if output else data,
+                meta={'done': True} if done else None,
+            ),
+        )
+        return True
+
+    async def _save_and_emit_message(
         content: str,
         done: bool = False,
         output: list | None = None,
         data: dict | None = None,
     ):
-        from open_webui.models.messages import MessageForm, Messages
+        from open_webui.models.messages import Messages
 
-        msg = await Messages.get_message_by_id(message_id)
-        if not msg or msg.channel_id != channel_id:
+        if not await _save_message(content, done, output, data):
             return
 
-        update_data = data or ({'output': output} if output else None)
-        update_form = MessageForm(content=content, data=update_data)
-        if done:
-            # Merge done flag into existing meta (preserve model_id etc.)
-            existing_meta = msg.meta or {}
-            update_form = MessageForm(
-                content=content,
-                data=update_data,
-                meta={**existing_meta, 'done': True},
-            )
-
-        await Messages.update_message_by_id(message_id, update_form)
         message = await Messages.get_message_by_id(message_id)
         if message:
             await sio.emit(
@@ -1641,7 +1651,11 @@ async def _make_channel_emitter(request_info):
 
                 msg = await Messages.get_message_by_id(message_id)
                 if msg:
-                    await _emit_channel_update(msg.content, data={'error': {'content': data['error']}})
+                    await _save_and_emit_message(
+                        get_output_text(state['output']) or msg.content,
+                        output=state['output'],
+                        data={'error': {'content': data['error']}},
+                    )
 
             if not content and not output and not done:
                 return
@@ -1650,22 +1664,38 @@ async def _make_channel_emitter(request_info):
                 state['output'] = copy.deepcopy(output)
 
             now = time.time()
-            # Tool boundaries must publish all results before waiting on the next model response.
-            if done or data.get('flush') or (now - state['last_emit_at']) >= THROTTLE_INTERVAL:
+            # Snapshots are never throttled; members apply later deltas on top of them.
+            if done or isinstance(output, list) or (now - state['last_emit_at']) >= EMIT_INTERVAL:
                 state['last_emit_at'] = now
-                await _emit_channel_update(content, done, output if isinstance(output, list) else None)
+                await _save_and_emit_message(content, done, state['output'])
 
         elif event_type == 'response:completion':
             from open_webui.utils.response import handle_responses_streaming_event
 
             data = event_data.get('data', {})
             state['output'], _ = handle_responses_streaming_event(data, state['output'])
-            content = get_output_text(state['output'])
+            await sio.emit(
+                'events:channel',
+                {
+                    'channel_id': channel_id,
+                    'message_id': message_id,
+                    'data': {
+                        'type': 'message:response:completion',
+                        'data': {'id': message_id, 'event': data},
+                    },
+                },
+                to=f'channel:{channel_id}',
+            )
 
+            # Tools publish the saved message with their own emitter, so it must be current while they run.
             now = time.time()
-            if content and (now - state['last_emit_at']) >= THROTTLE_INTERVAL:
-                state['last_emit_at'] = now
-                await _emit_channel_update(content, False, state['output'])
+            if data.get('type') == 'response.output_item.done' or now - state['last_save_at'] >= SAVE_INTERVAL:
+                state['last_save_at'] = now
+                await _save_message(get_output_text(state['output']), output=state['output'])
+
+        elif event_type == 'chat:runs:cancel' and event_data.get('data', {}).get('output'):
+            output = event_data['data']['output']
+            await _save_and_emit_message(get_output_text(output), True, output)
 
         elif event_type in ('files', 'chat:message:files'):
             from open_webui.models.messages import Messages
@@ -1688,12 +1718,16 @@ async def _make_channel_emitter(request_info):
             if isinstance(existing_files, list):
                 files.extend(existing_files)
 
-            await _emit_channel_update(msg.content, data={'files': files})
+            await _save_and_emit_message(
+                get_output_text(state['output']) or msg.content, output=state['output'], data={'files': files}
+            )
 
         elif event_type == 'chat:message:error':
             error = event_data.get('data', {}).get('error', {})
             error_content = error.get('content', 'An error occurred') if isinstance(error, dict) else str(error)
-            await _emit_channel_update(f'Error: {error_content}', done=True, data={'error': {'content': error_content}})
+            await _save_and_emit_message(
+                f'Error: {error_content}', done=True, data={'error': {'content': error_content}}
+            )
 
     return __channel_emitter__
 

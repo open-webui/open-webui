@@ -6169,11 +6169,9 @@ async def streaming_chat_response_handler(response, ctx):
 
                 async def emit_output():
                     await save_current_response_stream()
-                    # Channels publish whole messages.
-                    snapshot = (metadata.get('chat_id') or '').startswith('channel:')
                     start = output_start - 1 if is_message_continuation() else output_start
                     frontend_output = []
-                    for item in full_output() if snapshot else full_output()[start:]:
+                    for item in full_output()[start:]:
                         if item.get('type') == 'function_call_output':
                             # input_image parts are for the LLM only, via convert_output_to_messages
                             item = {
@@ -6183,15 +6181,6 @@ async def streaming_chat_response_handler(response, ctx):
                                 ],
                             }
                         frontend_output.append(item)
-
-                    if snapshot:
-                        await event_emitter(
-                            {
-                                'type': 'chat:completion',
-                                'data': {'output': frontend_output, 'flush': True},
-                            }
-                        )
-                        return
 
                     for output_index, item in enumerate(frontend_output, start=start):
                         await event_emitter(
@@ -6986,6 +6975,8 @@ async def streaming_chat_response_handler(response, ctx):
                         metadata['message_id'],
                         {'output': failed_output},
                     )
+                elif chat_id.startswith('channel:'):
+                    await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
                 await clear_response_stream(request.app.state.redis, response_stream_run_id)
                 raise
 

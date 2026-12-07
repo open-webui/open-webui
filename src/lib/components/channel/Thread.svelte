@@ -5,6 +5,10 @@
 	import { socket, user } from '$lib/stores';
 
 	import { getChannelThreadMessages, sendMessage } from '$lib/apis/channels';
+	import {
+		applyResponseStreamEvent,
+		getOutputText
+	} from '$lib/components/chat/Messages/structuredOutput';
 
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import MessageInput from './MessageInput.svelte';
@@ -116,6 +120,18 @@
 					if (idx !== -1) {
 						messages[idx] = data;
 					}
+				}
+			} else if (type === 'message:response:completion') {
+				const idx = (messages ?? []).findIndex((message) => message.id === data.id);
+
+				// data is true until Message fetches it, and that fetch includes the response stream.
+				if (idx !== -1 && messages[idx].data !== true) {
+					const output = applyResponseStreamEvent(messages[idx].data?.output ?? [], data.event);
+					messages[idx] = {
+						...messages[idx],
+						content: getOutputText(output),
+						data: { ...messages[idx].data, output }
+					};
 				}
 			} else if (type === 'message:delete') {
 				if (data.id === threadId) {

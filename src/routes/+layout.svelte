@@ -632,7 +632,7 @@
 			);
 			return;
 		}
-		if (event.data?.type === 'typing') {
+		if (event.data?.type === 'typing' || event.data?.type === 'message:response:completion') {
 			return;
 		}
 

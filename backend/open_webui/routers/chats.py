@@ -105,7 +105,7 @@ CHAT_CONFIG_KEYS = {
 }
 
 
-def overlay_response_streams(chat_data: dict, response_streams: list[dict]) -> dict:
+def apply_response_streams(chat_data: dict, response_streams: list[dict]) -> dict:
     if not response_streams:
         return chat_data
 
@@ -1588,7 +1588,7 @@ async def get_chat_by_id(
         chat = await ensure_chat_selections(chat)
         data = await shared_chat_response(chat, user, db=db)
         data['write_access'] = await Chats.has_chat_access(id, user, db=db, permission='write', chat=chat)
-        data = overlay_response_streams(
+        data = apply_response_streams(
             data,
             await get_response_streams_by_chat_id(request.app.state.redis, id),
         )
