@@ -423,9 +423,9 @@
 					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
 				>
 					<tr class="border-b-[1.5px] border-base-50 dark:border-base-850/30">
-						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Name')}</th>
-						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Members')}</th>
-						<th scope="col" class="px-2.5 py-1.5 font-normal">{$i18n.t('Permissions')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Name')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Members')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Permissions')}</th>
 					</tr>
 				</thead>
 				<tbody aria-label={$i18n.t('Group hierarchy')}>

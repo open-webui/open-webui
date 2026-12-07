@@ -406,9 +406,9 @@
 					</th>
 
 					<!-- Not sortable: counted per page from each user's memberships. -->
-					<th scope="col" class="px-2.5 py-1.5 font-normal select-none">{$i18n.t('Groups')}</th>
+					<th scope="col" class="px-2.5 py-1.5 font-normal text-start select-none">{$i18n.t('Groups')}</th>
 					{#if $config?.features?.enable_teams}
-						<th scope="col" class="px-2.5 py-1.5 font-normal select-none">{$i18n.t('Teams')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal text-start select-none">{$i18n.t('Teams')}</th>
 					{/if}
 
 					<th
