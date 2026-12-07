@@ -206,7 +206,7 @@
 				if (current !== generation) return;
 				detectionError = '';
 				if (status?.root && status.root !== next.root) resetSelection();
-				status = next.is_repo ? next : null;
+				status = next;
 				if (next.root && next.root !== githubRoot) {
 					githubRoot = next.root;
 					github = null;
