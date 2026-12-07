@@ -119,6 +119,10 @@
 	let personalSettingGroups: Record<string, string> = {};
 	let adminSettingGroups: Record<string, string> = {};
 
+	// $i18n.t('Basics')
+	// $i18n.t('Experience')
+	// $i18n.t('Account')
+	// $i18n.t('Preferences')
 	$: personalSettingGroups = {
 		general: $i18n.t('Personal'),
 		audio: $i18n.t('Personal'),
@@ -131,6 +135,8 @@
 		usage: $i18n.t('Data'),
 		about: $i18n.t('Data')
 	};
+	// $i18n.t('Quality')
+	// $i18n.t('Services')
 	$: adminSettingGroups = {
 		'admin:general': $i18n.t('System'),
 		'admin:features': $i18n.t('System'),
@@ -199,6 +205,7 @@
 				'settings.personal.general.sections.themeAndLanguage.',
 				'settings.personal.general.theme',
 				'settings.personal.general.language.',
+				// $i18n.t('settings.personal.interface.title')
 				'settings.personal.interface.'
 			]
 		},
@@ -334,6 +341,7 @@
 				'settings.admin.general.userWebhooks.',
 				'settings.admin.general.userStatus.',
 				'settings.admin.general.responseWatermark.',
+				// $i18n.t('settings.admin.interface.sections.chat.title')
 				'settings.admin.interface.sections.chat.',
 				'settings.admin.interface.contextCompaction',
 				'settings.admin.interface.tokenThreshold.',
@@ -352,6 +360,7 @@
 			titleKey: 'settings.admin.systemModel.title',
 			title: $i18n.t('settings.admin.systemModel.title'),
 			searchPrefixes: [
+				// $i18n.t('settings.admin.interface.sections.generation.title')
 				'settings.admin.interface.sections.generation.',
 				'settings.admin.interface.systemModel',
 				'settings.admin.interface.localSystemModel.',
@@ -403,6 +412,8 @@
 			searchPrefixes: [
 				'settings.admin.connections.openaiApi.',
 				'settings.admin.connections.ollamaApi.',
+				// $i18n.t('settings.admin.connections.manageOpenaiApiConnections.label')
+				// $i18n.t('settings.admin.connections.manageOllamaApiConnections.label')
 				'settings.admin.connections.manage',
 				'settings.admin.connections.addConnection.'
 			]

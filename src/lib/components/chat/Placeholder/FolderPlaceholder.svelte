@@ -1523,6 +1523,8 @@
 	</div>
 
 	{#if folderSection === 'chats'}
+		<!-- $i18n.t('Search this folder') -->
+		<!-- $i18n.t('Search…') -->
 		<!-- Search across the row, with filters and display beside it, as on the Tasks tab. -->
 		<div class="flex h-8 shrink-0 items-center gap-1 px-3 pb-1">
 			<label
@@ -1692,7 +1694,7 @@
 						<div class="px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500">
 							{$i18n.t('Layout')}
 						</div>
-						{#each [['list', 'List', 'list'], ['board', 'Board', 'grid']] as const as [value, label, icon]}
+						{#each [['list', $i18n.t('List'), 'list'], ['board', $i18n.t('Board'), 'grid']] as const as [value, label, icon]}
 							<button
 								type="button"
 								role="menuitemradio"
@@ -1700,7 +1702,7 @@
 								on:click={() => setView(value)}
 							>
 								<Icon name={icon} size={14} />
-								<span class="flex-1 text-left">{$i18n.t(label)}</span>
+								<span class="flex-1 text-left">{label}</span>
 								{#if view === value}<Check className="size-3! shrink-0" />{/if}
 							</button>
 						{/each}

@@ -1815,6 +1815,7 @@
 										bind:builtinTools
 										disabled={readOnly}
 									/>
+									<!-- $i18n.t('Models this model can delegate to. Users must have access to them. Leave empty to use the current model.') -->
 									{#if $config?.features?.enable_subagents && capabilities.builtin_tools && builtinTools.subagents !== false && $visibleControls['model_editor.tools.subagents']}
 										<ModelSettingsSection
 											label={$i18n.t('settings.admin.models.builtinTools.subagents.label')}

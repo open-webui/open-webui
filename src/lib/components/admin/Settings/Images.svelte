@@ -49,6 +49,7 @@
 			config && { ...config, ...videoConfig }
 		).length > 0;
 
+	// $i18n.t('settings.admin.images.sections.defaultModels.title')
 	// Settings search reads these keys from the locale file, which i18n:parse cannot see: $i18n.t('settings.admin.images.title')
 	$: settingLabels = {
 		ENABLE_VIDEO_GENERATION: $i18n.t('settings.admin.videos.videoGeneration.label'),

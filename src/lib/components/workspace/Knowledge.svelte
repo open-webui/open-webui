@@ -77,6 +77,7 @@
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let searchController: AbortController;
 	let viewOption = '';
+	// $i18n.t('All Sources')
 	let sourceOption = '';
 	$: hasFilters = Boolean(query || viewOption || sourceOption);
 

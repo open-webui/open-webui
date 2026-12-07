@@ -44,6 +44,7 @@
 	/** Folder a new automation starts in. */
 	export let folderId: string | null = null;
 
+	// $i18n.t('Automation title')
 	let name = '';
 	let prompt = '';
 	let code = '';
@@ -120,6 +121,7 @@
 			toast.error($i18n.t('Channel is required'));
 			return;
 		}
+		// $i18n.t('Scheduled time must be in the future')
 		const rrules = scheduleRows.map((row) => row.fields?.buildRrule() ?? '');
 		if (scheduleRows.some((row, i) => row.frequency === 'CUSTOM' && !rrules[i].trim())) {
 			toast.error($i18n.t('Invalid value') + ': ' + $i18n.t('Custom schedule'));

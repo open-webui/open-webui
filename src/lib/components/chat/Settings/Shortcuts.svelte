@@ -156,6 +156,7 @@
 			</UserSettingRow>
 		</UserSettingSection>
 
+		<!-- $i18n.t('settings.personal.shortcuts.command.label') -->
 		{#each Object.entries(categorizedShortcuts) as [category, items], categoryIndex}
 			<UserSettingSection title={$i18n.t(category)}>
 				<div role="list" aria-label={$i18n.t(category)} class="flex flex-col gap-2">

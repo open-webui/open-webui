@@ -53,6 +53,7 @@ export async function inboxRequest<T>(path: string, method = 'GET'): Promise<T> 
 // t('{{modelName}} mentioned you')
 // t('Upcoming event')
 // t('Automation failed')
+// t('{{name}} assigned you a task')
 // t('Announcement')
 export const inboxLabels: Record<string, string> = {
 	'comment.created': '{{name}} commented',

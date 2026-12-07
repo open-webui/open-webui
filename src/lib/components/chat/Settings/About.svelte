@@ -40,6 +40,8 @@
 		['X', 'https://x.com/OpenWebUI']
 	];
 
+	// $i18n.t('Emoji graphics provided by')
+	// $i18n.t('licensed under')
 	const licenses = [
 		...APP_LICENSES,
 		{
@@ -153,6 +155,7 @@
 							showChangelog.set(true);
 						}}
 					>
+						<!-- $i18n.t('settings.personal.about.seeWhatSNew.description') -->
 						{$i18n.t('settings.personal.about.seeWhatSNew.label')}
 					</button>
 				</div>

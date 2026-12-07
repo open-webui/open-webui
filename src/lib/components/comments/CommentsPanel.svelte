@@ -37,6 +37,7 @@
 		tool: 'Tool',
 		note: 'Note',
 		chat: 'Chat',
+		// $i18n.t('Task')
 		task: 'Task'
 	};
 	let resource: CommentResource | null = null;

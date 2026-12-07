@@ -146,6 +146,7 @@
 
 	// The options the filter offers: this view's tags, the people tasks can go to, the folders seen.
 	let tagOptions: FolderTag[] = [];
+	// $i18n.t('Me')
 	let assigneeOptions: TaskPerson[] = [];
 	let knownFolders = new Map<string, string>();
 
@@ -579,6 +580,7 @@
 						: value === 'folder'
 							? $i18n.t('Folder')
 							: $i18n.t('None');
+	// $i18n.t('No grouping')
 	$: groupChoices = (
 		['none', 'status', 'priority', 'tags', 'assignee', 'folder'] as TaskGrouping[]
 	).filter((value) => value !== 'folder' || !folder);
@@ -856,7 +858,7 @@
 					<div class="px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500">
 						{$i18n.t('Layout')}
 					</div>
-					{#each [['list', 'List', 'list'], ['board', 'Board', 'grid']] as const as [value, label, icon]}
+					{#each [['list', $i18n.t('List'), 'list'], ['board', $i18n.t('Board'), 'grid']] as const as [value, label, icon]}
 						<button
 							type="button"
 							role="menuitemradio"
@@ -864,7 +866,7 @@
 							on:click={() => setView(value)}
 						>
 							<Icon name={icon} size={14} />
-							<span class="flex-1 text-left">{$i18n.t(label)}</span>
+							<span class="flex-1 text-left">{label}</span>
 							{#if view === value}<Check className="size-3! shrink-0" />{/if}
 						</button>
 					{/each}

@@ -31,6 +31,7 @@
 	export let group: any = null;
 	export let groups: import('../Groups.svelte').GroupListItem[] = [];
 	let parent_group_id: string | null = null;
+	// $i18n.t('Direct')
 	let membershipTab = '';
 	let inheritedPermissions: Record<string, any> = {};
 	let loadedParent: string | null | undefined = undefined;

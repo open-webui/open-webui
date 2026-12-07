@@ -102,6 +102,7 @@
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let inputFiles: FileList | null = null;
 	let fileInputElement: HTMLInputElement;
+	// $i18n.t('Importing...')
 	let importing = false;
 	let orderBy = groupId ? `group_id:${groupId}` : 'last_active_at'; // default sort key
 	let direction = 'desc'; // default sort order
@@ -436,6 +437,7 @@
 	{#if users === null || total === null}
 		<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
 	{:else if users.length > 0}
+		<!-- $i18n.t('MBR') -->
 		<!-- The team Members tab's column labels and rows. -->
 		<div
 			class="flex w-full shrink-0 items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"

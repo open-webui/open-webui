@@ -96,6 +96,7 @@
 		loading = true;
 		try {
 			const result = await importCalendarFile(localStorage.token, calendar.id, file);
+			// $i18n.t('Imported {{count}} events')
 			toast.success($i18n.t('Imported {{count}} events', { count: result.count }));
 			dispatch('created', calendar);
 		} catch (err) {
@@ -444,6 +445,7 @@
 	/>
 {/if}
 
+<!-- $i18n.t('Delete calendar') -->
 <ConfirmDialog
 	bind:show={showDeleteConfirm}
 	title={$i18n.t('Delete Calendar')}

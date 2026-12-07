@@ -23,6 +23,7 @@
 		[$i18n.t('Today'), day(0)],
 		[$i18n.t('Tomorrow'), day(1)],
 		[$i18n.t('End of this week'), day((7 - dayjs().day()) % 7)],
+		// $i18n.t('Next week')
 		[$i18n.t('In one week'), day(7)]
 	];
 	const pick = (value: string | null) => {

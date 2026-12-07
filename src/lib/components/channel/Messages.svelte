@@ -45,6 +45,7 @@
 	export let onPin: Function = () => {};
 
 	let messagesLoading = false;
+	$: privateReplyLabel = $i18n.t('Only visible to you');
 	let appReplies: Record<string, any> = {};
 	let replyLocation = '';
 	$: if (replyLocation !== `${channel?.id}:${id}`) {
@@ -343,7 +344,7 @@
 									<div
 										class="mt-1.5 flex items-center gap-1.5 text-xs text-base-500 dark:text-base-400"
 									>
-										<span>{$i18n.t('Only visible to you')}</span>
+										<span>{privateReplyLabel}</span>
 										<span aria-hidden="true">·</span>
 										<button
 											type="button"

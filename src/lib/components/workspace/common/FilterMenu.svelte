@@ -16,6 +16,7 @@
 		onChange: (value: string) => void;
 	};
 
+	// $i18n.t('Select view')
 	// Each section is a submenu of radio items that starts with "All" (value '').
 	export let sections: Section[] = [];
 

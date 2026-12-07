@@ -274,6 +274,7 @@
 <form class="flex h-full flex-col justify-between text-sm" on:submit|preventDefault={submitHandler}>
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
 		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null}
+			<!-- $i18n.t('settings.admin.connections.sections.userConnections.title') -->
 			<AdminSettingSection title={$i18n.t('settings.admin.connections.title')} first>
 				<div class="flex shrink-0 items-center w-full gap-2">
 					<div class="flex min-w-0 flex-1 items-center gap-1.5">

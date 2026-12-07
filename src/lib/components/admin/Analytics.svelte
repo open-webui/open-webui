@@ -14,6 +14,7 @@
 
 	let loaded = false;
 
+	// $i18n.t('Evaluations')
 	// The view an address asks for, such as the leaderboard from the old Evaluations address.
 	export let openView = '';
 

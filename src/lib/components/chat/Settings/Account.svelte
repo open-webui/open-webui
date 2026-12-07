@@ -495,6 +495,7 @@
 						</ModelSettingsSection>
 					{/if}
 
+					<!-- $i18n.t('settings.personal.general.modelParameters.label') -->
 					{#if canEditParams}
 						<ModelSettingsSection
 							label={$i18n.t('settings.personal.general.sections.advancedParameters.title')}

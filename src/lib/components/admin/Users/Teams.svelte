@@ -330,6 +330,7 @@
 								<td class="px-2.5 py-1.5">
 									{team.is_private ? $i18n.t('Private') : $i18n.t('Public')}
 								</td>
+								<!-- $i18n.t('{{COUNT}} members') -->
 								<td class="px-2.5 py-1.5 tabular-nums">{team.member_count ?? 0}</td>
 								<td class="px-2.5 py-1.5 whitespace-nowrap">
 									{dayjs(team.created_at * 1000)

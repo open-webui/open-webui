@@ -184,6 +184,7 @@
 		AUDIO_TTS_OPENAI_PARAMS: $i18n.t('settings.admin.audio.additionalParameters.label'),
 		REALTIME_TTS_PROMPT_TEMPLATE: $i18n.t('Prompt Template'),
 		AUDIO_TTS_AZURE_SPEECH_OUTPUT_FORMAT: $i18n.t('settings.admin.audio.outputFormat.label'),
+		// $i18n.t('Select how to split message text for TTS requests')
 		AUDIO_TTS_SPLIT_ON: $i18n.t('settings.admin.audio.responseSplitting.label')
 	};
 	const sensitiveKeys = [
