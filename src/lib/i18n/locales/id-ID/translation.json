@@ -5063,7 +5063,7 @@
 	"This is an experimental feature, it may not function as expected and is subject to change at any time.": "Ini adalah fitur eksperimental, mungkin tidak berfungsi seperti yang diharapkan dan dapat berubah sewaktu-waktu.",
 	"This knowledge base retrieves from a connected source. Open WebUI can query it, but cannot upload, sync, edit, delete, reset, or reindex its source data.": "Basis pengetahuan ini mengambil data dari sumber yang terhubung. Open WebUI dapat membuat kueri ke dalamnya, tetapi tidak dapat mengunggah, menyinkronkan, mengedit, menghapus, mengatur ulang, atau mengindeks ulang data sumbernya.",
 	"This machine": "",
-	"This machine is deleted.": "Mesin ini telah dihapus.",
+	"This machine is deleted.": "Mesin ini akan dihapus.",
 	"This machine is offline or not shared with you": "Mesin ini sedang offline atau tidak dibagikan kepada Anda",
 	"This model is not publicly available. Please select another model.": "Model ini tidak tersedia untuk publik. Silakan pilih model lain.",
 	"This option controls how long the model will stay loaded into memory following the request (default: 5m)": "Opsi ini mengontrol berapa lama model akan tetap dimuat ke dalam memori setelah permintaan (default: 5m)",
