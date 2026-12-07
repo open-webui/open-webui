@@ -661,6 +661,16 @@ async def usage(sid, data):
             await asyncio.to_thread(mark_model_in_use)
 
 
+async def join_user_channels(sid: str, user_id: str, role: str) -> None:
+    if not await Config.get('channels.enable'):
+        return
+    if role == 'admin' or await has_permission(user_id, 'features.channels', await Config.get('user.permissions')):
+        channels = await Channels.get_channels_by_user_id(user_id)
+        log.debug('channels=%r', channels)
+        for channel in channels:
+            await sio.enter_room(sid, f'channel:{channel.id}')
+
+
 @sio.event
 async def connect(sid, environ, auth):
     user = None
@@ -687,6 +697,7 @@ async def connect(sid, environ, auth):
             await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
             LOCAL_AUTHENTICATED_SIDS.add(sid)
             await sio.enter_room(sid, f'user:{user.id}')
+            await join_user_channels(sid, user.id, user.role)
 
 
 @sio.on('user-join')
@@ -727,12 +738,8 @@ async def user_join(sid, data):
     LOCAL_AUTHENTICATED_SIDS.add(sid)
     await sio.enter_room(sid, f'user:{user.id}')
 
-    # Join all the channels only if user has channels permission
-    if user.role == 'admin' or await has_permission(user.id, 'features.channels', await Config.get('user.permissions')):
-        channels = await Channels.get_channels_by_user_id(user.id)
-        log.debug('channels=%r', channels)
-        for channel in channels:
-            await sio.enter_room(sid, f'channel:{channel.id}')
+    if not previous.get('user'):
+        await join_user_channels(sid, user.id, user.role)
 
     return {'id': user.id, 'name': user.name}
 
@@ -832,12 +839,7 @@ async def join_channel(sid, data):
     if not user:
         return
 
-    # Join all the channels only if user has channels permission
-    if user.role == 'admin' or await has_permission(user.id, 'features.channels', await Config.get('user.permissions')):
-        channels = await Channels.get_channels_by_user_id(user.id)
-        log.debug('channels=%r', channels)
-        for channel in channels:
-            await sio.enter_room(sid, f'channel:{channel.id}')
+    await join_user_channels(sid, user.id, user.role)
 
 
 async def has_notes_access(user_id: str, role: str) -> bool:
