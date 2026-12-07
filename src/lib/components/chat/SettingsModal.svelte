@@ -160,7 +160,8 @@
 		'admin:code-execution': $i18n.t('Capabilities'),
 		'admin:pipelines': $i18n.t('Capabilities')
 	};
-	const settingGroupTitle = (tabId: string) =>
+	// Reactive so headings re-render on language change: the template calls it untracked.
+	$: settingGroupTitle = (tabId: string) =>
 		(isAdminTab(tabId) ? adminSettingGroups[tabId] : personalSettingGroups[tabId]) ??
 		$i18n.t('General');
 	const shouldShowSettingGroup = (tabIds: string[], index: number) =>
