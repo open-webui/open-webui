@@ -22,7 +22,7 @@
 		getArchivedChatList,
 		unarchiveAllChats
 	} from '$lib/apis/chats';
-	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
+	import { chatId, settings, showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList, refreshSidebar } from '$lib/stores/chatList';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -413,7 +413,9 @@
 									{#if $visibleControls['chat.archive']}
 										<Tooltip content={$i18n.t('Unarchive Chat')}>
 											<button
-												class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+												class="rounded-lg {($settings?.highContrastMode ?? false)
+													? 'p-[0.3125rem]'
+													: 'p-1'} text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 												type="button"
 												data-focus-row={chat.id}
 												aria-label={$i18n.t('Unarchive Chat')}
@@ -428,7 +430,9 @@
 									{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
 										<Tooltip content={$i18n.t('Delete Chat')}>
 											<button
-												class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+												class="rounded-lg {($settings?.highContrastMode ?? false)
+													? 'p-[0.3125rem]'
+													: 'p-1'} text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 												type="button"
 												data-focus-row={$visibleControls['chat.archive'] ? undefined : chat.id}
 												aria-label={$i18n.t('Delete Chat')}
