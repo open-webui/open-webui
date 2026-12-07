@@ -109,6 +109,7 @@ def apply_response_streams(chat_data: dict, response_streams: list[dict]) -> dic
     if not response_streams:
         return chat_data
 
+    stream_sequences: dict[str, int] = {}
     messages = chat_data.get('chat', {}).get('history', {}).get('messages')
     if isinstance(messages, dict):
         for stream in response_streams:
@@ -118,6 +119,8 @@ def apply_response_streams(chat_data: dict, response_streams: list[dict]) -> dic
                 message['content'] = stream.get('content', '')
                 message['output'] = stream.get('output') or []
                 message['done'] = False
+                if type(stream.get('sequence')) is int:
+                    stream_sequences[message_id] = stream['sequence']
 
     legacy_messages = chat_data.get('chat', {}).get('messages')
     if isinstance(legacy_messages, list):
@@ -127,6 +130,11 @@ def apply_response_streams(chat_data: dict, response_streams: list[dict]) -> dic
                 message['content'] = stream.get('content', '')
                 message['output'] = stream.get('output') or []
                 message['done'] = False
+                if type(stream.get('sequence')) is int:
+                    stream_sequences[message['id']] = stream['sequence']
+
+    if stream_sequences:
+        chat_data['stream_sequences'] = stream_sequences
 
     return chat_data
 

@@ -1097,6 +1097,7 @@
 			variables: chatVariables,
 			todos: chatTodos,
 			run_ids: [],
+			stream_sequences: undefined,
 			context_usage: serverContextUsage,
 			current_message_id: history.currentId,
 			chat: {
@@ -1182,6 +1183,8 @@
 			messages: {},
 			currentId: null
 		};
+		streamSequences = {};
+		pendingStreamEvents = {};
 		params = {};
 		chatVariables = {};
 		chatFiles = [];
@@ -1689,6 +1692,80 @@
 	};
 
 	let joinedChatId = '';
+	let roomJoined = false;
+	let streamSequences: Record<string, number> = {};
+	let pendingStreamEvents: Record<string, any[]> = {};
+
+	const queuePendingStreamEvent = (event: any) => {
+		const key = `${event.chat_id}:${event.message_id}`;
+		(pendingStreamEvents[key] ??= []).push(event);
+	};
+
+	const applySequencedCompletionEvent = async (
+		event: any,
+		message: any,
+		allowRefresh = true
+	): Promise<'applied' | 'skipped' | 'gap'> => {
+		const type = event?.data?.type;
+		const data = event?.data?.data ?? null;
+		const messageId = event.message_id;
+		const sequence = typeof data?.sequence === 'number' ? data.sequence : null;
+		const lastSequence = streamSequences[messageId];
+
+		if (type === 'response:completion') {
+			if (sequence !== null) {
+				if (lastSequence !== undefined && sequence <= lastSequence) return 'skipped';
+				if (sequence > (lastSequence ?? 0) + 1 && allowRefresh) {
+					void refreshChat();
+					return 'gap';
+				}
+				streamSequences[messageId] = sequence;
+			}
+			responseCompletionEventHandler(data, message);
+			return 'applied';
+		}
+
+		if (data?.done) {
+			delete streamSequences[messageId];
+			delete pendingStreamEvents[`${event.chat_id}:${messageId}`];
+			if (message.done) return 'skipped';
+		} else if (data?.output) {
+			if (sequence !== null) {
+				if (lastSequence !== undefined && sequence <= lastSequence) return 'skipped';
+				streamSequences[messageId] = sequence;
+			} else {
+				delete streamSequences[messageId];
+			}
+		}
+		await chatCompletionEventHandler(data, message, event.chat_id, event.shared);
+		return 'applied';
+	};
+
+	const drainPendingStreamEvents = async (targetChatId: string, allowRefresh = true) => {
+		const prefix = `${targetChatId}:`;
+		for (const key of Object.keys(pendingStreamEvents)) {
+			if (!key.startsWith(prefix)) continue;
+			const messageId = key.slice(prefix.length);
+			const queue = pendingStreamEvents[key];
+			if (!queue?.length) {
+				delete pendingStreamEvents[key];
+				continue;
+			}
+			if (!history.messages[messageId]) continue;
+			let applied = false;
+			while (queue.length) {
+				const message = history.messages[messageId];
+				if (!message) break;
+				const event = queue[0];
+				const result = await applySequencedCompletionEvent(event, { ...message }, allowRefresh);
+				if (result === 'gap') break;
+				queue.shift();
+				if (result === 'applied') applied = true;
+			}
+			if (!queue.length) delete pendingStreamEvents[key];
+			if (applied) autoScrollToBottom();
+		}
+	};
 	let liveParticipants: { id: string; name: string }[] = [];
 	const clearPresence = () => (liveParticipants = []);
 	let chatRefresh: { id: string; promise: Promise<void> } | null = null;
@@ -1726,6 +1803,7 @@
 		incoming: typeof history,
 		baseline: Record<string, any> | null = null
 	) => {
+		const incomingSequences = baseline ? chat?.stream_sequences : null;
 		const currentId = history.currentId;
 		const next = incoming?.messages ?? {};
 		const idleRefresh = baseline && chat?.run_ids?.length === 0 && !runIds?.length && !generating;
@@ -1753,12 +1831,39 @@
 			Object.keys(next).some((id) => !history.messages[id]);
 		for (const [id, message] of Object.entries(next) as [string, any][]) {
 			const local = history.messages[id];
+			const incomingSequence = incomingSequences?.[id];
+			const localSequence = streamSequences[id];
 			const ownActive =
 				local?.done === false &&
 				(local.user_id ?? chat?.user_id) === $user?.id &&
 				(runIds?.length || generating);
-			if (!local || (!ownActive && (!baseline || baseline[id] === local))) {
+			const hasPending = Boolean(pendingStreamEvents[`${$chatId}:${id}`]?.length);
+			const streamAdvanced =
+				(typeof incomingSequence === 'number' &&
+					!local?.done &&
+					(localSequence === undefined
+						? !ownActive || hasPending
+						: incomingSequence > localSequence)) ||
+				(local?.done === false &&
+					message.done === true &&
+					(localSequence !== undefined || hasPending));
+			const staleStream =
+				typeof incomingSequence === 'number' &&
+				localSequence !== undefined &&
+				incomingSequence <= localSequence &&
+				!message.done;
+			if (
+				!local ||
+				streamAdvanced ||
+				(!staleStream && !ownActive && (!baseline || baseline[id] === local))
+			) {
 				history.messages[id] = { ...local, ...message };
+				if (typeof incomingSequence === 'number' && !message.done) {
+					streamSequences[id] = incomingSequence;
+				} else if (message.done) {
+					delete streamSequences[id];
+					delete pendingStreamEvents[`${$chatId}:${id}`];
+				}
 				const runId = local?.meta?.run_id;
 				if (
 					local?.done === true &&
@@ -1801,6 +1906,7 @@
 				chat = fresh;
 				serverContextUsage = fresh.context_usage ?? null;
 				mergeChatMessages(fresh.chat.history, baseline);
+				await drainPendingStreamEvents(id, false);
 			} catch (error) {
 				if ($chatId === id && joinedChatId === id && !signal.aborted) {
 					clearPresence();
@@ -1821,16 +1927,24 @@
 		if (next === joinedChatId) return;
 		clearTyping();
 		clearPresence();
+		roomJoined = false;
 		if (joinedChatId && socket?.connected)
 			socket.emit('events:chat', { chat_id: joinedChatId, data: { type: 'leave' } });
 		joinedChatId = next;
 		const connectionId = socket?.id;
 		if (next && socket)
 			socket.emit('events:chat', { chat_id: next, data: { type: 'join' } }, (accepted: boolean) => {
-				if (accepted || !socket.connected || socket.id !== connectionId || $chatId !== next) return;
-				clearPresence();
-				// A refused join can mean access was lost; the refresh then sends the reader home.
-				void refreshChat();
+				if (!socket.connected || socket.id !== connectionId || $chatId !== next) return;
+				if (!accepted) {
+					clearPresence();
+					// A refused join can mean access was lost; the refresh then sends the reader home.
+					void refreshChat();
+					return;
+				}
+				roomJoined = true;
+				if (Object.keys(streamSequences).length > 0 || hasPendingAssistantLeaf()) {
+					void refreshChat();
+				}
 			});
 	};
 	$: syncChatRoom($socket, $chatId, $temporaryChat);
@@ -1917,6 +2031,32 @@
 			return;
 		}
 
+		if (
+			(interactionType === 'response:completion' || interactionType === 'chat:completion') &&
+			event.message_id &&
+			(event.chat_id === $chatId ||
+				event.chat_id === chatIdProp ||
+				event.chat_id === $pendingChatRequest?.id) &&
+			(event.chat_id !== $chatId ||
+				!history.messages[event.message_id] ||
+				(pendingStreamEvents[`${event.chat_id}:${event.message_id}`]?.length ?? 0) > 0)
+		) {
+			if (interactionType === 'chat:completion' && interactionData?.done) {
+				delete pendingStreamEvents[`${event.chat_id}:${event.message_id}`];
+			}
+			if (
+				event.chat_id !== $chatId ||
+				!history.messages[event.message_id] ||
+				(pendingStreamEvents[`${event.chat_id}:${event.message_id}`]?.length ?? 0) > 0
+			) {
+				queuePendingStreamEvent(event);
+				if (event.chat_id === $chatId && !history.messages[event.message_id] && !loading) {
+					void refreshChat();
+				}
+				return;
+			}
+		}
+
 		if (event.chat_id === $chatId) {
 			await tick();
 			const type = event?.data?.type ?? null;
@@ -1937,6 +2077,7 @@
 				if (type === 'chat:messages') {
 					removeTypingUser(event.user_id);
 					mergeChatMessages(event.data.data);
+					void drainPendingStreamEvents(event.chat_id, true);
 					return;
 				}
 				if (type === 'chat:access' || type === 'chat:active') {
@@ -1995,13 +2136,20 @@
 						}
 					}
 				} else if (type === 'response:completion' || type === 'chat:completion') {
-					if (type === 'response:completion') {
-						responseCompletionEventHandler(data, message);
-					} else {
-						await chatCompletionEventHandler(data, message, event.chat_id, event.shared);
+					const result = await applySequencedCompletionEvent(event, message);
+					if (result === 'gap') {
+						queuePendingStreamEvent(event);
+						return;
 					}
+					if (result !== 'applied') return;
 					autoScrollToBottom();
+					if (type === 'chat:completion' && data?.output && typeof data?.sequence === 'number') {
+						await drainPendingStreamEvents(event.chat_id, false);
+					}
+					return;
 				} else if (type === 'chat:runs:cancel') {
+					delete streamSequences[event.message_id];
+					delete pendingStreamEvents[`${event.chat_id}:${event.message_id}`];
 					for (const interaction of browserInteractions) {
 						if (interaction.messageId === event.message_id) {
 							resolveBrowserInteraction(interaction, { status: 'cancelled', answers: {} });
@@ -2298,8 +2446,21 @@
 				runIds = result.run_ids.length ? result.run_ids : null;
 				for (const stream of result.streams) {
 					const message = history.messages[stream.message_id];
-					if (message && !message.done) message.output = stream.output;
+					const localSequence = streamSequences[stream.message_id];
+					if (
+						message &&
+						!message.done &&
+						(typeof stream.sequence !== 'number' ||
+							localSequence === undefined ||
+							stream.sequence > localSequence)
+					) {
+						message.output = stream.output;
+						if (typeof stream.sequence === 'number') {
+							streamSequences[stream.message_id] = stream.sequence;
+						}
+					}
 				}
+				await drainPendingStreamEvents(id, false);
 
 				if (!runIds) {
 					for (const message of Object.values(history.messages) as any[]) {
@@ -2316,6 +2477,7 @@
 			return;
 		}
 		joinedChatId = '';
+		roomJoined = false;
 		syncChatRoom($socket, $chatId, $temporaryChat);
 		// Updates sent while disconnected were missed.
 		void refreshChat();
@@ -2429,6 +2591,9 @@
 				if (joinedChatId && $socket?.connected)
 					$socket.emit('events:chat', { chat_id: joinedChatId, data: { type: 'leave' } });
 				joinedChatId = '';
+				roomJoined = false;
+				streamSequences = {};
+				pendingStreamEvents = {};
 				if (embedded && $chatId) {
 					if ($temporaryChat) cancelRunsByChatId(localStorage.token, $chatId).catch(console.error);
 					openEmbeddedChatIds.update((ids) => {
@@ -3321,6 +3486,8 @@
 			messages: {},
 			currentId: null
 		};
+		streamSequences = {};
+		pendingStreamEvents = {};
 
 		chatFiles = [];
 		params = {};
@@ -3462,10 +3629,15 @@
 	const loadChat = async (signal = startChatLoad(), fresh: any = null) => {
 		const switching = chatIdProp && chatIdProp !== $chatId;
 		const activeRunIds = runIds;
+		const targetId = chatIdProp || $chatId;
 		if (switching) {
 			tabs?.resetForChatSwitch();
 			machineContext = null;
 			history = { messages: {}, currentId: null };
+			streamSequences = {};
+			for (const key of Object.keys(pendingStreamEvents)) {
+				if (!key.startsWith(`${targetId}:`)) delete pendingStreamEvents[key];
+			}
 		}
 		const initialHistory = { ...history, messages: { ...history.messages } };
 		noteChatDebug('loadChat start');
@@ -3574,16 +3746,40 @@
 				}
 
 				chatContent.history ??= convertMessagesToHistory(chatContent.messages);
+				const loadedSequences: Record<string, number> = loadedChat.stream_sequences ?? {};
 				// Keep live updates received while the chat was loading.
-				for (const [id, message] of Object.entries(history.messages)) {
-					if (initialHistory.messages[id] !== message)
-						chatContent.history.messages[id] = { ...chatContent.history.messages[id], ...message };
+				for (const [messageId, message] of Object.entries(history.messages)) {
+					const loadedSequence = loadedSequences[messageId];
+					const localSequence = streamSequences[messageId];
+					const loadedNewer =
+						!message.done &&
+						typeof loadedSequence === 'number' &&
+						(localSequence === undefined || loadedSequence > localSequence);
+					if (initialHistory.messages[messageId] !== message && !loadedNewer)
+						chatContent.history.messages[messageId] = {
+							...chatContent.history.messages[messageId],
+							...message
+						};
 				}
 				if (history.currentId !== initialHistory.currentId)
 					chat.current_message_id = history.currentId;
 				history = chatContent.history;
 				if (chat?.current_message_id && history?.messages?.[chat.current_message_id]) {
 					history.currentId = chat.current_message_id;
+				}
+				for (const [messageId, sequence] of Object.entries(loadedSequences)) {
+					const localSequence = streamSequences[messageId];
+					if (
+						!history.messages[messageId]?.done &&
+						(localSequence === undefined || sequence > localSequence)
+					) {
+						streamSequences[messageId] = sequence;
+					}
+				}
+				await drainPendingStreamEvents(id, true);
+				if (signal.aborted) return;
+				if (switching && roomJoined && Object.keys(streamSequences).length > 0) {
+					void refreshChat();
 				}
 
 				// Sanitize history: repair orphaned references and structurally-malformed

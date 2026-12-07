@@ -366,6 +366,7 @@ class ChatResponse(BaseModel):
 class ChatAccessResponse(ChatResponse):
     write_access: bool
     run_ids: list[str] | None = None
+    stream_sequences: dict[str, int] | None = None
 
 
 class ChatTitleIdResponse(BaseModel):

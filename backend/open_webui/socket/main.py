@@ -1800,7 +1800,17 @@ async def get_event_emitter(request_info, update_db=True):
                 shared_event = event_data
             elif event_type == 'chat:completion':
                 data = event_data.get('data') or {}
-                keys = {'done', 'error', 'usage', 'finish_reason', 'content', 'selected_model_id', 'sources', 'output'}
+                keys = {
+                    'done',
+                    'error',
+                    'usage',
+                    'finish_reason',
+                    'content',
+                    'selected_model_id',
+                    'sources',
+                    'output',
+                    'sequence',
+                }
                 shared_event = {'type': event_type, 'data': {key: value for key, value in data.items() if key in keys}}
             if shared_event:
                 await sio.emit(
