@@ -1,5 +1,6 @@
 # runs.py: background runs (model replies, sub-agents, saves) tracked per item, locally and in Redis.
 import asyncio
+import copy
 import logging
 from contextlib import suppress
 from itertools import groupby
@@ -206,6 +207,7 @@ async def save_response_stream(
     chat_id: str | None,
     message_id: str | None,
     output: list,
+    sequence: int | None = None,
 ) -> int:
     """Save a snapshot and return its byte size; zero means it needs to be retried."""
     if not run_id or not chat_id or not message_id:
@@ -215,6 +217,7 @@ async def save_response_stream(
         'chat_id': chat_id,
         'message_id': message_id,
         'output': output,
+        **({'sequence': sequence} if sequence is not None else {}),
     }
 
     if redis:
@@ -229,15 +232,24 @@ async def save_response_stream(
             return 0
         return len(snapshot)
     else:
-        response_streams[run_id] = data
-        return 0
+        response_streams[run_id] = {
+            **data,
+            'output': copy.deepcopy(output),
+        }
+        return 1
 
 
-async def append_response_stream(redis: Redis, run_id: str, delta: bytes, size: int) -> bool:
+async def append_response_stream(
+    redis: Redis | None,
+    run_id: str,
+    events: list[dict] | tuple[dict, ...],
+    size: int = 0,
+) -> int:
     """Append only to the snapshot we last wrote, including after a Redis retry."""
-    try:
-        return bool(
-            await redis.eval(
+    if redis:
+        delta = b''.join(dumps_bytes(event) + b'\n' for event in events)
+        try:
+            appended = await redis.eval(
                 "if redis.call('strlen', KEYS[1]) ~= tonumber(ARGV[1]) then return 0 end "
                 "redis.call('append', KEYS[1], ARGV[2]) "
                 "if tonumber(ARGV[3]) > 0 then redis.call('expire', KEYS[1], ARGV[3]) end return 1",
@@ -247,22 +259,42 @@ async def append_response_stream(redis: Redis, run_id: str, delta: bytes, size: 
                 delta,
                 REDIS_RESPONSE_STREAM_TTL,
             )
-        )
-    except (RedisClusterException, RedisError):
-        return False
+        except (RedisClusterException, RedisError):
+            return 0
+        return size + len(delta) if appended else 0
+
+    stream = response_streams.get(run_id)
+    if not stream:
+        return 0
+    response_streams[run_id] = apply_response_stream_events(stream, [copy.deepcopy(event) for event in events])
+    return 1
+
+
+def apply_response_stream_events(snapshot: dict, events: list[dict]) -> dict:
+    output = snapshot['output']
+    sequence = snapshot.get('sequence')
+    # Join adjacent text deltas before applying them, avoiding a full text copy per token.
+    for delta_key, group in groupby(events, key=get_response_delta_key):
+        items = list(group)
+        for event in reversed(items):
+            if type(event.get('sequence')) is int:
+                sequence = event['sequence']
+                break
+        if delta_key:
+            first, *rest = items
+            items = [{**first, 'delta': first['delta'] + ''.join(event['delta'] for event in rest)}]
+        for event in items:
+            output, _ = handle_responses_streaming_event(event, output)
+    result = {**snapshot, 'output': output}
+    if type(sequence) is int:
+        result['sequence'] = sequence
+    return result
 
 
 def load_response_stream(value: str | bytes) -> dict:
     lines = value.split(b'\n' if isinstance(value, bytes) else '\n')
     snapshot, *events = (JSONCodec.loads(line) for line in lines if line)
-    # Join adjacent text deltas before applying them, avoiding a full text copy per token.
-    for delta_key, group in groupby(events, key=get_response_delta_key):
-        if delta_key:
-            first, *rest = group
-            group = [{**first, 'delta': first['delta'] + ''.join(event['delta'] for event in rest)}]
-        for event in group:
-            snapshot['output'], _ = handle_responses_streaming_event(event, snapshot['output'])
-    return snapshot
+    return apply_response_stream_events(snapshot, events)
 
 
 async def get_response_streams_by_chat_id(redis, chat_id: str) -> list[dict]:

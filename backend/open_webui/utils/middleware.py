@@ -109,7 +109,7 @@ from open_webui.utils.filter import (
     process_filter_functions,
 )
 from open_webui.utils.images.connections import get_requested_image_model
-from open_webui.utils.json_codec import JSONCodec, dumps_bytes
+from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mcp.apps import MCPAppResult
 from open_webui.utils.memory import (
     add_memory_context,
@@ -5045,6 +5045,7 @@ async def streaming_chat_response_handler(response, ctx):
                     ]
                 return prior_output + output if prior_output else output
 
+            stream_sequence = 0
             stream_size = 0
             snapshot_size = 0
 
@@ -5056,32 +5057,57 @@ async def streaming_chat_response_handler(response, ctx):
                     chat_id,
                     metadata.get('message_id'),
                     full_output(),
+                    sequence=stream_sequence,
                 )
 
-            async def save_response_events(*events):
+            async def emit_output_snapshot(**extra: Any):
+                nonlocal stream_sequence
+                stream_sequence += 1
+                await save_current_response_stream()
+                await event_emitter(
+                    {
+                        'type': 'chat:completion',
+                        'data': {'output': full_output(), 'sequence': stream_sequence, **extra},
+                    }
+                )
+
+            async def save_response_events(*events: dict, allow_snapshot: bool = True):
                 nonlocal stream_size
-                if not stream_size or not events or not request.app.state.redis:
+                if not events:
                     return
                 # Code blocks write to `code`, not the event's text field.
-                if any(
-                    get_response_delta_key(event) and not isinstance(event.get('delta'), str) for event in events
-                ) or any(item.get('type') == 'open_webui:code_interpreter' for item in output):
-                    stream_size = 0
-                    return
-                lines = b''.join(dumps_bytes(event) + b'\n' for event in events)
-                if stream_size + len(lines) <= snapshot_size * 2 and await append_response_stream(
-                    request.app.state.redis, response_stream_run_id, lines, stream_size
-                ):
-                    stream_size += len(lines)
-                else:
-                    # Snapshot after the whole provider chunk, which may update several items.
-                    stream_size = 0
+                can_append = (
+                    bool(stream_size)
+                    and not any(
+                        get_response_delta_key(event) and not isinstance(event.get('delta'), str) for event in events
+                    )
+                    and not any(item.get('type') == 'open_webui:code_interpreter' for item in output)
+                )
+                if can_append:
+                    next_size = await append_response_stream(
+                        request.app.state.redis, response_stream_run_id, events, stream_size
+                    )
+                    if next_size:
+                        if not request.app.state.redis or next_size <= max(snapshot_size * 2, 4096):
+                            stream_size = next_size
+                        else:
+                            # Snapshot after the whole provider chunk, which may update several items.
+                            stream_size = 0
+                        return
+                stream_size = 0
+                if allow_snapshot:
+                    await save_current_response_stream()
 
             async def save_response_output(start: int):
                 # Rewrite this round's items, not the whole reply.
                 await save_response_events(
                     *(
-                        {'type': 'response.output_item.done', 'output_index': index, 'item': item}
+                        {
+                            'type': 'response.output_item.done',
+                            'output_index': index,
+                            'item': item,
+                            'sequence': stream_sequence,
+                        }
                         for index, item in enumerate(full_output()[start:], start=start)
                     )
                 )
@@ -5146,7 +5172,9 @@ async def streaming_chat_response_handler(response, ctx):
             try:
                 # deltas of a continued reply assume the client already holds the prior output
                 if prior_output:
-                    await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                    await emit_output_snapshot()
+                else:
+                    await save_current_response_stream()
 
                 for event in events:
                     await event_emitter(
@@ -5174,6 +5202,7 @@ async def streaming_chat_response_handler(response, ctx):
                     nonlocal prior_output
                     nonlocal last_response_id
                     nonlocal stream_size
+                    nonlocal stream_sequence
 
                     response_tool_calls = []
                     finish_reason = None
@@ -5214,18 +5243,22 @@ async def streaming_chat_response_handler(response, ctx):
                             }
                         return response_data
 
-                    async def flush_pending_delta_data(threshold: int = 0):
+                    async def flush_pending_delta_data(threshold: int = 0, allow_snapshot: bool = True):
                         nonlocal delta_count
                         nonlocal last_delta_data
                         nonlocal last_delta_type
                         nonlocal last_delta_key
+                        nonlocal stream_sequence
 
                         if delta_count >= threshold and last_delta_data:
-                            await event_emitter({'type': 'response:completion', 'data': last_delta_data})
+                            stream_sequence += 1
+                            event_data = {**last_delta_data, 'sequence': stream_sequence}
                             delta_count = 0
                             last_delta_data = None
                             last_delta_type = None
                             last_delta_key = None
+                            await save_response_events(event_data, allow_snapshot=allow_snapshot)
+                            await event_emitter({'type': 'response:completion', 'data': event_data})
 
                     async def queue_pending_delta_data(delta_data: dict, delta_type: str):
                         nonlocal delta_count
@@ -5234,7 +5267,6 @@ async def streaming_chat_response_handler(response, ctx):
                         nonlocal last_delta_key
 
                         delta_data = get_response_data_with_full_output_index(delta_data)
-                        await save_response_events(delta_data)
                         delta_key = get_response_delta_key(delta_data)
                         if (
                             last_delta_data
@@ -5246,7 +5278,7 @@ async def streaming_chat_response_handler(response, ctx):
                             delta_count += 1
                         else:
                             if last_delta_data and (last_delta_type != delta_type or last_delta_key != delta_key):
-                                await flush_pending_delta_data()
+                                await flush_pending_delta_data(allow_snapshot=False)
 
                             delta_count += 1
                             last_delta_data = delta_data
@@ -5258,6 +5290,7 @@ async def streaming_chat_response_handler(response, ctx):
 
                     async def emit_response_completion_event(response_data: dict):
                         nonlocal stream_size
+                        nonlocal stream_sequence
                         for item in [
                             response_data.get('item') or {},
                             *((response_data.get('response') or {}).get('output') or []),
@@ -5279,18 +5312,21 @@ async def streaming_chat_response_handler(response, ctx):
                         )
                         response_data = get_response_data_with_full_output_index(response_data)
                         await flush_pending_delta_data()
-                        await event_emitter(
-                            {
-                                'type': 'chat:completion' if snapshot else 'response:completion',
-                                'data': {'output': full_output()}
-                                if snapshot
-                                else get_response_completion_event_data(response_data),
-                            }
-                        )
                         if snapshot:
-                            stream_size = 0
+                            await emit_output_snapshot()
                         else:
-                            await save_response_events(get_response_completion_event_data(response_data))
+                            stream_sequence += 1
+                            event_data = {
+                                **get_response_completion_event_data(response_data),
+                                'sequence': stream_sequence,
+                            }
+                            await save_response_events(event_data)
+                            await event_emitter(
+                                {
+                                    'type': 'response:completion',
+                                    'data': event_data,
+                                }
+                            )
 
                     async def read_lines():
                         lines = aiter(response.body_iterator)
@@ -5303,6 +5339,8 @@ async def streaming_chat_response_handler(response, ctx):
                                     await asyncio.wait({next_line}, timeout=0.5)
                                     if not next_line.done():
                                         await flush_pending_delta_data()
+                                        if not stream_size:
+                                            await save_current_response_stream()
                                     yield await next_line
                                 else:
                                     yield await anext(lines)
@@ -5700,12 +5738,7 @@ async def streaming_chat_response_handler(response, ctx):
                                                 # A late tool name can select a native renderer. Flush deltas
                                                 # before the full snapshot so arguments are not appended twice.
                                                 await flush_pending_delta_data()
-                                                await event_emitter(
-                                                    {
-                                                        'type': 'chat:completion',
-                                                        'data': {'output': full_output(), 'flush': True},
-                                                    }
-                                                )
+                                                await emit_output_snapshot(flush=True)
 
                                             data = None
                                             delta_type = 'tool_call'
@@ -6024,10 +6057,7 @@ async def streaming_chat_response_handler(response, ctx):
                                             # Channels publish whole messages; Continue would send one whole reply per item.
                                             if continuing or (metadata.get('chat_id') or '').startswith('channel:'):
                                                 await flush_pending_delta_data()
-                                                await event_emitter(
-                                                    {'type': 'chat:completion', 'data': {'output': full_output()}}
-                                                )
-                                                stream_size = 0
+                                                await emit_output_snapshot()
                                             else:
                                                 for output_index in range(tag_output_index, len(output)):
                                                     await emit_response_completion_event(
@@ -6059,7 +6089,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 stream_size = 0
                                 continue
                         finally:
-                            if not stream_size or not request.app.state.redis:
+                            if not stream_size and last_delta_data is None:
                                 await save_current_response_stream()
                     await flush_pending_delta_data()
 
@@ -6132,12 +6162,7 @@ async def streaming_chat_response_handler(response, ctx):
                                         'recovered_from_text': True,
                                     }
                                 )
-                            await event_emitter(
-                                {
-                                    'type': 'chat:completion',
-                                    'data': {'output': full_output(), 'flush': True},
-                                }
-                            )
+                            await emit_output_snapshot(flush=True)
 
                     if response_tool_calls:
                         for tc in response_tool_calls:
@@ -6234,8 +6259,8 @@ async def streaming_chat_response_handler(response, ctx):
                 messages = list(form_data['messages'])
 
                 async def emit_output():
+                    nonlocal stream_sequence
                     start = output_start - 1 if is_message_continuation() else output_start
-                    await save_response_output(start)
                     frontend_output = []
                     for item in full_output()[start:]:
                         if item.get('type') == 'function_call_output':
@@ -6248,15 +6273,23 @@ async def streaming_chat_response_handler(response, ctx):
                             }
                         frontend_output.append(item)
 
+                    events_to_emit = []
                     for output_index, item in enumerate(frontend_output, start=start):
+                        stream_sequence += 1
+                        events_to_emit.append(
+                            {
+                                'type': 'response.output_item.done',
+                                'output_index': output_index,
+                                'item': item,
+                                'sequence': stream_sequence,
+                            }
+                        )
+                    await save_response_output(start)
+                    for event_data in events_to_emit:
                         await event_emitter(
                             {
                                 'type': 'response:completion',
-                                'data': {
-                                    'type': 'response.output_item.done',
-                                    'output_index': output_index,
-                                    'item': item,
-                                },
+                                'data': event_data,
                             }
                         )
 
@@ -6513,7 +6546,7 @@ async def streaming_chat_response_handler(response, ctx):
                         await pause_for_tool_approval(
                             metadata['chat_id'], metadata['message_id'], full_output(), form_data, metadata
                         )
-                        await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                        await emit_output_snapshot()
                         return
 
                     await emit_output()
@@ -6718,6 +6751,8 @@ async def streaming_chat_response_handler(response, ctx):
                                     stream_size = 0
                             output = []
                             output_start = len(prior_output)
+                            if not stream_size:
+                                await save_current_response_stream()
                             try:
                                 current_usage = await stream_body_handler(res, new_form_data)
                             finally:
@@ -6738,14 +6773,7 @@ async def streaming_chat_response_handler(response, ctx):
                     retries = 0
 
                     while output and output[-1].get('type') == 'open_webui:code_interpreter' and retries < MAX_RETRIES:
-                        await event_emitter(
-                            {
-                                'type': 'chat:completion',
-                                'data': {
-                                    'output': full_output(),
-                                },
-                            }
-                        )
+                        await emit_output_snapshot()
 
                         retries += 1
                         log.debug('Attempt count: %s', retries)
@@ -6865,14 +6893,7 @@ async def streaming_chat_response_handler(response, ctx):
                             }
                         )
 
-                        await event_emitter(
-                            {
-                                'type': 'chat:completion',
-                                'data': {
-                                    'output': full_output(),
-                                },
-                            }
-                        )
+                        await emit_output_snapshot()
 
                         try:
                             new_form_data = {
