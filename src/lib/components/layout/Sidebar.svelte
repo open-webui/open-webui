@@ -1314,6 +1314,8 @@
 		event.dataTransfer.effectAllowed = 'copyMove';
 	};
 
+	let liveTitle = '';
+
 	const newChatHandler = async (event?: MouseEvent) => {
 		if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
 		event?.preventDefault();
@@ -1323,6 +1325,10 @@
 
 		if (appLayout?.initNewChat) await appLayout.initNewChat({ preserveTabs: true });
 		else await goto('/');
+
+		liveTitle = '';
+		await tick();
+		liveTitle = document.title;
 	};
 
 	const itemClickHandler = async () => {
@@ -1524,6 +1530,8 @@
 			}
 		}}
 	/>
+
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{liveTitle}</div>
 
 	<button
 		id="sidebar-new-chat-button"
