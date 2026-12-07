@@ -891,10 +891,10 @@ class EditImageForm(BaseModel):
 
 @router.post('/edit')
 async def edit_images(request: Request, form_data: EditImageForm, user=Depends(get_verified_user)):
-    # Authorize the direct route like /generations and the edit_image tool: enforce the
+    # Authorize the direct route like /generations and the generate_image tool: enforce the
     # global image-edit switch and the per-user image-generation permission. The internal
-    # callers (edit_image tool, chat middleware) gate themselves and call image_edits()
-    # directly, so they are unaffected by this wrapper.
+    # callers (generate_image tool with image_urls, chat middleware) gate themselves and call
+    # image_edits() directly, so they are unaffected by this wrapper.
     image_config = await get_image_config()
     if not image_config.ENABLE_IMAGE_EDIT:
         raise HTTPException(

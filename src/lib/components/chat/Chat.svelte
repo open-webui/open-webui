@@ -1048,7 +1048,7 @@
 			text +
 			(notePageId ? `\n\nActive note page_id: ${notePageId}` : '') +
 			(selectedText?.trim()
-				? `\n\nSelected note text for replace_note_content operations:\n${selectedText.trim()}`
+				? `\n\nSelected note text for manage_note updates:\n${selectedText.trim()}`
 				: '')
 		);
 	};

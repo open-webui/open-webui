@@ -355,9 +355,10 @@ class ChatMessageTable:
             message = await db.get(ChatMessage, id)
             return ChatMessageModel.model_validate(message) if message else None
 
-    async def get_chat_ids_with_pending_approval(self, chat_ids: list[str], db: AsyncSession | None = None) -> set[str]:
+    async def get_active_chats(self, chat_ids: list[str], db: AsyncSession | None = None) -> dict[str, bool]:
+        """Chats with a reply still running, and whether it waits for an approval or answer."""
         if not chat_ids:
-            return set()
+            return {}
         async with get_async_db_context(db) as db:
             result = await db.execute(
                 select(ChatMessage.chat_id, ChatMessage.output)
@@ -365,22 +366,13 @@ class ChatMessageTable:
                 .where(ChatMessage.role == 'assistant')
                 .where(ChatMessage.done.is_(False))
             )
-            return {chat_id for chat_id, output in result.all() if has_pending_tool_approval(output)}
+            active_chats: dict[str, bool] = {}
+            for chat_id, output in result.all():
+                active_chats[chat_id] = active_chats.get(chat_id) or has_pending_tool_approval(output)
+            return active_chats
 
-    async def has_unfinished_assistant_by_chat_id(
-        self,
-        chat_id: str,
-        db: Optional[AsyncSession] = None,
-    ) -> bool:
-        async with get_async_db_context(db) as db:
-            result = await db.execute(
-                select(ChatMessage.id)
-                .where(ChatMessage.chat_id == chat_id)
-                .where(ChatMessage.role == 'assistant')
-                .where(ChatMessage.done.is_(False))
-                .limit(1)
-            )
-            return result.scalar_one_or_none() is not None
+    async def get_chat_ids_with_pending_approval(self, chat_ids: list[str], db: AsyncSession | None = None) -> set[str]:
+        return {chat_id for chat_id, waiting in (await self.get_active_chats(chat_ids, db=db)).items() if waiting}
 
     async def get_pending_message_metas(
         self, chat_id: str, message_id: str, db: Optional[AsyncSession] = None
