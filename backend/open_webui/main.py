@@ -198,10 +198,9 @@ from open_webui.routers import (
     videos,
 )
 from open_webui.routers.retrieval import (
-    get_reranking_function,
-    get_rf,
     get_app_embedding_function,
     load_embedding_model,
+    load_reranking_model,
 )
 from open_webui.socket.main import (
     MODELS,
@@ -713,49 +712,17 @@ async def initialize_runtime_config(app: FastAPI):
                     )
 
     app.state.EMBEDDING_FUNCTION = None
-    app.state.RERANKING_FUNCTION = None
     app.state.ef = None
     app.state.rf = None
     app.state.YOUTUBE_LOADER_TRANSLATION = None
 
     try:
-        rag_config = await Config.get_many(
-            'rag.enable_hybrid_search',
-            'rag.bypass_embedding_and_retrieval',
-            'rag.reranking_engine',
-            'rag.reranking_model',
-            'rag.external_reranker_url',
-            'rag.external_reranker_api_key',
-            'rag.external_reranker_timeout',
-        )
-        if rag_config.get('rag.enable_hybrid_search') and not rag_config.get('rag.bypass_embedding_and_retrieval'):
-            app.state.rf = get_rf(
-                rag_config.get('rag.reranking_engine'),
-                rag_config.get('rag.reranking_model'),
-                rag_config.get('rag.external_reranker_url'),
-                rag_config.get('rag.external_reranker_api_key'),
-                rag_config.get('rag.external_reranker_timeout'),
-            )
-        else:
-            app.state.rf = None
+        await load_reranking_model(app)
     except Exception as e:
         log.error(f'Error updating models: {e}')
-        app.state.rf = None
 
     await load_embedding_model(app)
     app.state.EMBEDDING_FUNCTION = get_app_embedding_function(app)
-
-    rag_config = await Config.get_many(
-        'rag.reranking_engine',
-        'rag.reranking_model',
-        'rag.reranking_batch_size',
-    )
-    app.state.RERANKING_FUNCTION = get_reranking_function(
-        rag_config.get('rag.reranking_engine'),
-        rag_config.get('rag.reranking_model'),
-        reranking_function=app.state.rf,
-        reranking_batch_size=rag_config.get('rag.reranking_batch_size'),
-    )
 
 
 # Audio

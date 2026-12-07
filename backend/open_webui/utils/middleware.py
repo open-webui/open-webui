@@ -53,7 +53,7 @@ from open_webui.models.config import Config
 from open_webui.models.folders import Folders
 from open_webui.models.models import Models
 from open_webui.models.users import UserModel, Users
-from open_webui.retrieval.utils import filter_source_metadata, get_sources_from_items
+from open_webui.retrieval.utils import filter_source_metadata, get_app_reranking_function, get_sources_from_items
 from open_webui.routers.images import (
     CreateImageForm,
     EditImageForm,
@@ -2019,11 +2019,7 @@ async def chat_completion_files_handler(
                     query, prefix=prefix, user=user
                 ),
                 k=rag_config.get('rag.top_k'),
-                reranking_function=(
-                    (lambda query, documents: request.app.state.RERANKING_FUNCTION(query, documents, user=user))
-                    if request.app.state.RERANKING_FUNCTION
-                    else None
-                ),
+                reranking_function=await get_app_reranking_function(request.app, user),
                 k_reranker=rag_config.get('rag.top_k_reranker'),
                 r=rag_config.get('rag.relevance_threshold'),
                 hybrid_bm25_weight=rag_config.get('rag.hybrid_bm25_weight'),

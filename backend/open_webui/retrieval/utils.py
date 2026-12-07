@@ -708,11 +708,7 @@ async def query_collection(
     # When request is provided, try hybrid search + reranking if enabled
     if request and config.get('rag.enable_hybrid_search'):
         try:
-            reranking_function = (
-                (lambda query, documents: request.app.state.RERANKING_FUNCTION(query, documents, user=user))
-                if request.app.state.RERANKING_FUNCTION
-                else None
-            )
+            reranking_function = await get_app_reranking_function(request.app, user)
             return await query_collection_with_hybrid_search(
                 collection_names=collection_names,
                 queries=queries,
@@ -1276,6 +1272,52 @@ def get_reranking_function(reranking_engine, reranking_model, reranking_function
                 )
 
         return predict
+
+
+RERANKING_CONFIG_KEYS = (
+    'rag.enable_hybrid_search',
+    'rag.bypass_embedding_and_retrieval',
+    'rag.reranking_engine',
+    'rag.reranking_model',
+    'rag.external_reranker_url',
+    'rag.external_reranker_api_key',
+    'rag.external_reranker_timeout',
+    'rag.reranking_batch_size',
+)
+
+
+async def get_app_reranking_function(app, user=None):
+    """The reranker for the stored settings, bound to user; None scores by embeddings instead.
+
+    An external reranker is built per call, so every instance follows config changes.
+    A local model is this instance's app.state.rf.
+    """
+    config = await Config.get_many(*RERANKING_CONFIG_KEYS)
+    if not config['rag.enable_hybrid_search'] or config['rag.bypass_embedding_and_retrieval']:
+        return None
+
+    engine = config['rag.reranking_engine']
+    model = config['rag.reranking_model']
+    rf = app.state.rf
+    if engine == 'external':
+        from open_webui.retrieval.models.external import ExternalReranker
+
+        timeout = config['rag.external_reranker_timeout']
+        rf = (
+            ExternalReranker(
+                url=config['rag.external_reranker_url'],
+                api_key=config['rag.external_reranker_api_key'],
+                model=model,
+                timeout=int(timeout) if timeout else None,
+            )
+            if model
+            else None
+        )
+
+    reranking_function = get_reranking_function(engine, model, rf, config['rag.reranking_batch_size'])
+    if reranking_function is None:
+        return None
+    return lambda query, documents: reranking_function(query, documents, user=user)
 
 
 # UUIDs, SHA-256 digests, and prefixed variants thereof all fit [A-Za-z0-9_-].

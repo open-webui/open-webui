@@ -77,7 +77,8 @@ from open_webui.retrieval.utils import (
     get_content_from_url,
     get_embedding_function,
     get_model_path,
-    get_reranking_function,
+    RERANKING_CONFIG_KEYS,
+    get_app_reranking_function,
     is_media_content_type,
     is_youtube_url,
     query_collection,
@@ -169,25 +170,11 @@ def get_ef(
 
 
 def get_rf(
-    engine: str = '',
     reranking_model: str | None = None,
-    external_reranker_url: str = '',
-    external_reranker_api_key: str = '',
-    external_reranker_timeout: str = '',
     auto_update: bool = RAG_RERANKING_MODEL_AUTO_UPDATE,
 ):
+    """Load a local reranking model; external rerankers come from get_app_reranking_function."""
     rf = None
-    # Convert timeout string to int or None (system default)
-    timeout_value = int(external_reranker_timeout) if external_reranker_timeout else None
-    if reranking_model and engine == 'external':
-        from open_webui.retrieval.models.external import ExternalReranker
-
-        return ExternalReranker(
-            url=external_reranker_url,
-            api_key=external_reranker_api_key,
-            model=reranking_model,
-            timeout=timeout_value,
-        )
     if USE_SLIM:
         return None
     if reranking_model:
@@ -239,6 +226,31 @@ def get_rf(
                 log.warning(f'Failed to adjust pad_token_id on CrossEncoder: {e2}')
 
     return rf
+
+
+async def load_reranking_model(app, config: dict | None = None):
+    """Load this instance's local reranking model; external rerankers need none."""
+    if config is None:
+        config = await Config.get_many(*RERANKING_CONFIG_KEYS)
+
+    if app.state.rf is not None:
+        # unloads current internal reranking model and clears VRAM cache
+        app.state.rf = None
+        import gc
+
+        gc.collect()
+        if DEVICE_TYPE == 'cuda':
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+    if (
+        config['rag.reranking_engine'] != 'external'
+        and config['rag.enable_hybrid_search']
+        and not config['rag.bypass_embedding_and_retrieval']
+    ):
+        app.state.rf = await asyncio.to_thread(get_rf, config['rag.reranking_model'])
 
 
 # API routes
@@ -1061,37 +1073,11 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
                 raise HTTPException(400, f'{label} must be a positive integer.')
             updates[RETRIEVAL_CONFIG_KEYS[field]] = value
 
-    # Unload the previous internal reranker before applying its new settings.
-    if config['rag.reranking_engine'] == '':
-        request.app.state.rf = None
-        request.app.state.RERANKING_FUNCTION = None
-        import gc
-
-        gc.collect()
-        if DEVICE_TYPE == 'cuda':
-            import torch
-
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-
     if form_data.RAG_RERANKING_MODEL is not None:
         log.info('Updating reranking model: %s to %s', config['rag.reranking_model'], form_data.RAG_RERANKING_MODEL)
     config.update(updates)
     try:
-        if config['rag.enable_hybrid_search'] and not config['rag.bypass_embedding_and_retrieval']:
-            request.app.state.rf = get_rf(
-                config['rag.reranking_engine'],
-                config['rag.reranking_model'],
-                config['rag.external_reranker_url'],
-                config['rag.external_reranker_api_key'],
-                config['rag.external_reranker_timeout'],
-            )
-            request.app.state.RERANKING_FUNCTION = get_reranking_function(
-                config['rag.reranking_engine'],
-                config['rag.reranking_model'],
-                request.app.state.rf,
-                reranking_batch_size=config['rag.reranking_batch_size'],
-            )
+        await load_reranking_model(request.app, config)
     except Exception as e:
         log.error(f'Error loading reranking model: {e}')
         updates['rag.enable_hybrid_search'] = False
@@ -2897,11 +2883,7 @@ async def query_doc_handler(
                     query, prefix=prefix, user=user
                 ),
                 k=form_data.k if form_data.k else config['rag.top_k'],
-                reranking_function=(
-                    (lambda query, documents: request.app.state.RERANKING_FUNCTION(query, documents, user=user))
-                    if request.app.state.RERANKING_FUNCTION
-                    else None
-                ),
+                reranking_function=await get_app_reranking_function(request.app, user),
                 k_reranker=form_data.k_reranker or config['rag.top_k_reranker'],
                 r=(form_data.r if form_data.r else config['rag.relevance_threshold']),
                 hybrid_bm25_weight=(
@@ -2962,11 +2944,7 @@ async def query_collection_handler(
                     query, prefix=prefix, user=user
                 ),
                 k=form_data.k if form_data.k else config['rag.top_k'],
-                reranking_function=(
-                    (lambda query, documents: request.app.state.RERANKING_FUNCTION(query, documents, user=user))
-                    if request.app.state.RERANKING_FUNCTION
-                    else None
-                ),
+                reranking_function=await get_app_reranking_function(request.app, user),
                 k_reranker=form_data.k_reranker or config['rag.top_k_reranker'],
                 r=(form_data.r if form_data.r else config['rag.relevance_threshold']),
                 hybrid_bm25_weight=(

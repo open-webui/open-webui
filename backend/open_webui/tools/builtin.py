@@ -32,7 +32,7 @@ from open_webui.models.memories import Memories
 from open_webui.models.messages import Message, Messages
 from open_webui.models.notes import NotePageConflict, Notes, get_content_files, get_page, matching_page
 from open_webui.models.users import UserModel, Users, UserSettings
-from open_webui.retrieval.utils import filter_source_metadata, get_content_from_url
+from open_webui.retrieval.utils import filter_source_metadata, get_app_reranking_function, get_content_from_url
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.images import (
     CreateImageForm,
@@ -2996,11 +2996,7 @@ async def query_chat_files(
                 )
             ),
             k=count,
-            reranking_function=(
-                (lambda q, docs: __request__.app.state.RERANKING_FUNCTION(q, docs, user=user_model))
-                if getattr(__request__.app.state, 'RERANKING_FUNCTION', None)
-                else None
-            ),
+            reranking_function=await get_app_reranking_function(__request__.app, user_model),
             k_reranker=rag_config.get('rag.top_k_reranker'),
             r=rag_config.get('rag.relevance_threshold'),
             hybrid_bm25_weight=rag_config.get('rag.hybrid_bm25_weight'),

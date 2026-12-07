@@ -586,19 +586,16 @@ async def list_virtual_knowledge(user_id: Optional[str] = None, query: Optional[
 async def _rerank(request, query: str, chunks: list[dict], embedding_function, user=None) -> list[dict]:
     """Rescore chunks with the configured reranker, keeping the top TOP_K_RERANKER above RELEVANCE_THRESHOLD."""
     from langchain_core.documents import Document
-    from open_webui.retrieval.utils import RerankCompressor
+    from open_webui.retrieval.utils import RerankCompressor, get_app_reranking_function
 
     if not chunks:
         return []
 
     config = await Config.get_many('rag.top_k_reranker', 'rag.relevance_threshold')
-    reranking_function = getattr(request.app.state, 'RERANKING_FUNCTION', None)
     compressor = RerankCompressor(
         embedding_function=embedding_function,
         top_n=config.get('rag.top_k_reranker'),
-        reranking_function=(
-            (lambda query, documents: reranking_function(query, documents, user=user)) if reranking_function else None
-        ),
+        reranking_function=await get_app_reranking_function(request.app, user),
         r_score=config.get('rag.relevance_threshold'),
     )
     documents = await compressor.acompress_documents(
