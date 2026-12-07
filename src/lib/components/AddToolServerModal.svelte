@@ -892,9 +892,7 @@
 											{#if type === 'mcp'}
 												<option value="oauth_2.1">{$i18n.t('OAuth 2.1')}</option>
 												<option value="oauth_2.1_static">{$i18n.t('OAuth 2.1 (Static)')}</option>
-												<option value="oauth_2.1_cimd"
-													>{$i18n.t('OAuth 2.1 (Client ID Metadata)')}</option
-												>
+												<option value="oauth_2.1_cimd">{$i18n.t('OAuth 2.1 (CIMD)')}</option>
 											{/if}
 										</select>
 									</div>
