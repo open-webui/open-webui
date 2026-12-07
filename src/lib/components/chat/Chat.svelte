@@ -1701,6 +1701,12 @@
 		(pendingStreamEvents[key] ??= []).push(event);
 	};
 
+	// The next run of this message starts counting again, with nothing queued.
+	const resetStream = (chatId: string, messageId: string) => {
+		delete streamSequences[messageId];
+		delete pendingStreamEvents[`${chatId}:${messageId}`];
+	};
+
 	const applySequencedCompletionEvent = async (
 		event: any,
 		message: any,
@@ -1735,8 +1741,7 @@
 		}
 
 		if (data?.done) {
-			delete streamSequences[messageId];
-			delete pendingStreamEvents[`${event.chat_id}:${messageId}`];
+			resetStream(event.chat_id, messageId);
 			if (message.done) return 'skipped';
 		} else if (data?.output) {
 			if (sequence !== null) {
@@ -1867,8 +1872,7 @@
 				if (typeof incomingSequence === 'number' && !message.done) {
 					streamSequences[id] = incomingSequence;
 				} else if (message.done) {
-					delete streamSequences[id];
-					delete pendingStreamEvents[`${$chatId}:${id}`];
+					resetStream($chatId, id);
 				}
 				const runId = local?.meta?.run_id;
 				if (
@@ -2154,8 +2158,7 @@
 					}
 					return;
 				} else if (type === 'chat:runs:cancel') {
-					delete streamSequences[event.message_id];
-					delete pendingStreamEvents[`${event.chat_id}:${event.message_id}`];
+					resetStream(event.chat_id, event.message_id);
 					for (const interaction of browserInteractions) {
 						if (interaction.messageId === event.message_id) {
 							resolveBrowserInteraction(interaction, { status: 'cancelled', answers: {} });
@@ -2201,8 +2204,7 @@
 						}
 					}, 100);
 				} else if (type === 'chat:message:error') {
-					delete streamSequences[event.message_id];
-					delete pendingStreamEvents[`${event.chat_id}:${event.message_id}`];
+					resetStream(event.chat_id, event.message_id);
 					const responseCompleted = message.done;
 					if (event.shared) {
 						message.error = data.error;
@@ -5861,8 +5863,7 @@
 			// Set all response messages to done
 			if (responseMessage?.parentId && history.messages[responseMessage.parentId]) {
 				for (const messageId of history.messages[responseMessage.parentId].childrenIds) {
-					delete streamSequences[messageId];
-					delete pendingStreamEvents[`${$chatId}:${messageId}`];
+					resetStream($chatId, messageId);
 					history.messages[messageId].done = true;
 				}
 			}
