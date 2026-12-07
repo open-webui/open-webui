@@ -251,6 +251,7 @@ class ChatMessageTable:
     @staticmethod
     def _apply_message_data(message: ChatMessage, data: dict, now: int) -> None:
         """Overwrite only the columns the payload carries, keeping the message's author."""
+        existing_position = (message.data or {}).get(ChatMessageTable.ROOT_POSITION_KEY)
         replacement = ChatMessageTable._build_message(message.id, message.chat_id, message.user_id, data, now)
         kept = {'id', 'chat_id', 'user_id'}
         if 'timestamp' not in data:
@@ -263,6 +264,8 @@ class ChatMessageTable:
             )
             if column.key not in kept and (is_sent or column.key in ('data', 'updated_at')):
                 setattr(message, column.key, getattr(replacement, column.key))
+        if message.parent_id is None and existing_position is not None:
+            message.data = {**message.data, ChatMessageTable.ROOT_POSITION_KEY: existing_position}
 
     @staticmethod
     def _build_message(composite_id: str, chat_id: str, user_id: str, data: dict, now: int) -> ChatMessage:
@@ -296,7 +299,8 @@ class ChatMessageTable:
         message.data = {
             key: value
             for key, value in data.items()
-            if key not in ('id', 'user_id', 'output') and (key not in from_columns or from_columns[key] != value)
+            if key not in ('id', 'user_id', 'output', ChatMessageTable.ROOT_POSITION_KEY)
+            and (key not in from_columns or from_columns[key] != value)
         }
         return message
 
@@ -331,11 +335,23 @@ class ChatMessageTable:
             composite_id = f'{chat_id}-{message_id}'
 
             message = await session.get(ChatMessage, composite_id)
+            was_root = message is not None and message.parent_id is None
             if message:
                 self._apply_message_data(message, data, now)
             else:
                 message = self._build_message(composite_id, chat_id, user_id, data, now)
                 session.add(message)
+
+            if not was_root and message.parent_id is None:
+                root_data = await session.execute(
+                    select(ChatMessage.data).where(
+                        ChatMessage.chat_id == chat_id,
+                        ChatMessage.parent_id.is_(None),
+                        ChatMessage.id != composite_id,
+                    )
+                )
+                positions = [(row_data or {}).get(self.ROOT_POSITION_KEY) or 0 for row_data in root_data.scalars()]
+                message.data = {**message.data, self.ROOT_POSITION_KEY: max(positions, default=-1) + 1}
 
             if db is None:
                 await session.commit()
@@ -345,10 +361,15 @@ class ChatMessageTable:
     def insert_messages(self, chat_id: str, messages: dict[str, dict], db: AsyncSession) -> None:
         """Add a new chat's messages in the caller's transaction."""
         now = int(time.time())
-        db.add_all(
-            self._build_message(f'{chat_id}-{message_id}', chat_id, message['user_id'], message, now)
-            for message_id, message in messages.items()
-        )
+        root_position = 0
+        rows = []
+        for message_id, message in messages.items():
+            row = self._build_message(f'{chat_id}-{message_id}', chat_id, message['user_id'], message, now)
+            if row.parent_id is None:
+                row.data[self.ROOT_POSITION_KEY] = root_position
+                root_position += 1
+            rows.append(row)
+        db.add_all(rows)
 
     async def get_message_by_id(self, id: str, db: Optional[AsyncSession] = None) -> Optional[ChatMessageModel]:
         async with get_async_db_context(db) as db:
@@ -413,6 +434,8 @@ class ChatMessageTable:
     # DB-internal columns excluded from the reconstructed message dict.
     EXCLUDED_COLUMNS = frozenset({'id', 'chat_id', 'updated_at', 'data'})
 
+    ROOT_POSITION_KEY: str = '_root_position'
+
     @staticmethod
     def _child_ids(message: dict) -> list[str]:
         """The message's saved childrenIds, strings only."""
@@ -422,7 +445,9 @@ class ChatMessageTable:
     def to_message(self, row: Row) -> dict:
         """The message dict a row was saved from, in the shape of chat.history.messages."""
         # Read by key: attribute reads on a Row are several times slower, which long chats feel.
-        return {**self._message_to_dict(row._mapping), **(row.data or {})}
+        message = {**self._message_to_dict(row._mapping), **(row.data or {})}
+        message.pop(self.ROOT_POSITION_KEY, None)
+        return message
 
     async def get_messages_map_by_chat_id(self, chat_id: str, db: Optional[AsyncSession] = None) -> Optional[dict]:
         """Build a {message_id: message_dict} map from chat_message rows.
@@ -476,9 +501,21 @@ class ChatMessageTable:
         position = {
             child_id: index for msg in messages_map.values() for index, child_id in enumerate(msg['childrenIds'])
         }
+        root_position = {
+            row.id.removeprefix(f'{chat_id}-'): (row.data or {}).get(self.ROOT_POSITION_KEY) or 0
+            for row in rows
+            if row.parent_id is None
+        }
         return {
             msg_id: messages_map[msg_id]
-            for msg_id in sorted(messages_map, key=lambda msg_id: (created_at[msg_id], position.get(msg_id, 0)))
+            for msg_id in sorted(
+                messages_map,
+                key=lambda msg_id: (
+                    (0, root_position[msg_id], created_at[msg_id])
+                    if msg_id in root_position
+                    else (1, created_at[msg_id], position.get(msg_id, 0))
+                ),
+            )
         }
 
     async def get_messages_map_by_message_ids(
