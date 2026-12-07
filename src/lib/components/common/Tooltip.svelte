@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
 
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 
 	import { settings } from '$lib/stores';
 
@@ -29,6 +29,9 @@
 
 	let tooltipElement: HTMLElement | null = null;
 	let tooltipInstance: TippyInstance | null = null;
+	// tippy is costly to set up, so it waits for the first hover or focus.
+	// elementId content would show in the page until tippy takes it.
+	let activated = !!elementId;
 
 	function destroyInstance() {
 		if (tooltipInstance) {
@@ -49,7 +52,7 @@
 
 	$: tooltipInstance?.setProps(interactiveProps);
 
-	$: if (tooltipElement && (content || elementId)) {
+	$: if (activated && tooltipElement && (content || elementId)) {
 		let tooltipContent: string | Element | DocumentFragment | null = null;
 
 		if (elementId) {
@@ -129,6 +132,13 @@
 		// A tap leaves the tooltip up beside the menu it opened.
 		if ((e.target as Element).closest('[aria-haspopup]')) tooltipInstance?.hide();
 		onClick();
+	}}
+	on:pointerenter={() => (activated = true)}
+	on:focusin={async () => {
+		if (activated) return;
+		activated = true;
+		await tick();
+		tooltipInstance?.show();
 	}}
 >
 	<slot />
