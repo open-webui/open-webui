@@ -355,8 +355,8 @@ class ChatMessageTable:
             message = await db.get(ChatMessage, id)
             return ChatMessageModel.model_validate(message) if message else None
 
-    async def get_active_chats(self, chat_ids: list[str], db: AsyncSession | None = None) -> dict[str, bool]:
-        """Chats with a reply still running, and whether it waits for an approval or answer."""
+    async def get_in_progress_chats(self, chat_ids: list[str], db: AsyncSession | None = None) -> dict[str, bool]:
+        """Chats with a reply in progress, and whether it waits for an approval or answer."""
         if not chat_ids:
             return {}
         async with get_async_db_context(db) as db:
@@ -366,13 +366,13 @@ class ChatMessageTable:
                 .where(ChatMessage.role == 'assistant')
                 .where(ChatMessage.done.is_(False))
             )
-            active_chats: dict[str, bool] = {}
+            in_progress_chats: dict[str, bool] = {}
             for chat_id, output in result.all():
-                active_chats[chat_id] = active_chats.get(chat_id) or has_pending_tool_approval(output)
-            return active_chats
+                in_progress_chats[chat_id] = in_progress_chats.get(chat_id) or has_pending_tool_approval(output)
+            return in_progress_chats
 
     async def get_chat_ids_with_pending_approval(self, chat_ids: list[str], db: AsyncSession | None = None) -> set[str]:
-        return {chat_id for chat_id, waiting in (await self.get_active_chats(chat_ids, db=db)).items() if waiting}
+        return {chat_id for chat_id, waiting in (await self.get_in_progress_chats(chat_ids, db=db)).items() if waiting}
 
     async def get_pending_message_metas(
         self, chat_id: str, message_id: str, db: Optional[AsyncSession] = None

@@ -200,7 +200,7 @@ async def get_active_folders(
     for folder in await get_shared_folders(request, user, db):
         folders.setdefault(folder['id'], FolderModel.model_validate(folder))
     folder_ids = list(folders)
-    active_chats = await Chats.get_active_chats(user.id, folder_ids, db=db)
+    in_progress_chats = await Chats.get_in_progress_chats(user.id, folder_ids, db=db)
     views = await FolderViewStates.get_by_folder_ids(user.id, folder_ids, db)
 
     active = {
@@ -212,7 +212,7 @@ async def get_active_folders(
         )
         for folder in folders.values()
     }
-    for chat_id, (folder_id, waiting, updated_at) in active_chats.items():
+    for chat_id, (folder_id, waiting, updated_at) in in_progress_chats.items():
         if waiting:
             active[folder_id].waiting = True
         elif await has_active_runs(request.app.state.redis, chat_id):
@@ -801,7 +801,7 @@ async def get_shared_folder_chats(
     user_ids.update(uid for ids in participant_ids.values() for uid in ids)
     users = await Users.get_users_by_user_ids(list(user_ids), db=db) if user_ids else []
     names = {u.id: u.name for u in users}
-    active_chats = await ChatMessages.get_active_chats([chat['id'] for chat in chats], db=db)
+    in_progress_chats = await ChatMessages.get_in_progress_chats([chat['id'] for chat in chats], db=db)
     for chat in chats:
         uid = chat['user_id']
         chat['owner_name'] = names.get(uid, 'Unknown')
@@ -814,10 +814,10 @@ async def get_shared_folder_chats(
                 author['id'],
             ),
         )
-        chat['pending_approval'] = active_chats.get(chat['id'], False)
+        chat['pending_approval'] = in_progress_chats.get(chat['id'], False)
         if chat['user_id'] != user.id:
             chat['last_read_at'] = chat['updated_at']
-        chat['active'] = chat['id'] in active_chats and await has_active_runs(request.app.state.redis, chat['id'])
+        chat['active'] = chat['id'] in in_progress_chats and await has_active_runs(request.app.state.redis, chat['id'])
 
     response = {
         'chats': [{**chat, 'readonly': chat['user_id'] != user.id} for chat in chats],

@@ -241,10 +241,10 @@ def set_message_authors(chat: dict, user: UserModel) -> None:
 async def add_active_state_to_chat_list(
     request: Request, chat_list: list[ChatTitleIdResponse], db: AsyncSession | None = None
 ) -> list[ChatTitleIdResponse]:
-    active_chats = await ChatMessages.get_active_chats([chat.id for chat in chat_list], db=db)
+    in_progress_chats = await ChatMessages.get_in_progress_chats([chat.id for chat in chat_list], db=db)
     for chat in chat_list:
-        chat.pending_approval = active_chats.get(chat.id, False)
-        chat.active = chat.id in active_chats and await has_active_runs(request.app.state.redis, chat.id)
+        chat.pending_approval = in_progress_chats.get(chat.id, False)
+        chat.active = chat.id in in_progress_chats and await has_active_runs(request.app.state.redis, chat.id)
 
     return chat_list
 
@@ -1502,15 +1502,15 @@ class ChatChildResponse(BaseModel):
 async def get_chat_children(request: Request, id: str, user=Depends(get_verified_user)):
     """The user's sub-agents and scheduled timers of a chat."""
     children = await Chats.get_children_by_parent_id(id, user.id)
-    active_chats = await ChatMessages.get_active_chats([child.id for child in children])
+    in_progress_chats = await ChatMessages.get_in_progress_chats([child.id for child in children])
     results = []
     for child in children:
         meta = child.meta or {}
         if meta.get('type') == 'subagent':
-            if active_chats.get(child.id):
+            if in_progress_chats.get(child.id):
                 status = 'waiting'
             # Its task goes on after its reply, to hand over the report.
-            elif child.id in active_chats and await has_active_runs(request.app.state.redis, child.id):
+            elif child.id in in_progress_chats and await has_active_runs(request.app.state.redis, child.id):
                 status = 'running'
             else:
                 status = 'done'
