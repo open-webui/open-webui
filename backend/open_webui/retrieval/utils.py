@@ -1249,7 +1249,7 @@ async def generate_embeddings(
 
 
 def get_reranking_function(reranking_engine, reranking_model, reranking_function, reranking_batch_size=32):
-    if USE_SLIM and reranking_model and reranking_engine != 'external':
+    if USE_SLIM and reranking_model and reranking_engine not in ('external', 'decisions'):
 
         def unavailable(query, documents, user=None):
             raise HTTPException(
@@ -1259,7 +1259,7 @@ def get_reranking_function(reranking_engine, reranking_model, reranking_function
         return unavailable
     if reranking_function is None:
         return None
-    if reranking_engine == 'external':
+    if reranking_engine in ('external', 'decisions'):
         return lambda query, documents, user=None: reranking_function.predict(
             [(query, doc.page_content) for doc in documents], user=user
         )
@@ -1289,7 +1289,7 @@ RERANKING_CONFIG_KEYS = (
 async def get_app_reranking_function(app, user=None):
     """The reranker for the stored settings, bound to user; None scores by embeddings instead.
 
-    An external reranker is built per call, so every instance follows config changes.
+    An external or Decisions reranker is built per call, so every instance follows config changes.
     A local model is this instance's app.state.rf.
     """
     config = await Config.get_many(*RERANKING_CONFIG_KEYS)
@@ -1307,6 +1307,20 @@ async def get_app_reranking_function(app, user=None):
             ExternalReranker(
                 url=config['rag.external_reranker_url'],
                 api_key=config['rag.external_reranker_api_key'],
+                model=model,
+                timeout=int(timeout) if timeout else None,
+            )
+            if model
+            else None
+        )
+    elif engine == 'decisions':
+        from open_webui.retrieval.models.decisions import DecisionsReranker
+
+        timeout = config['rag.external_reranker_timeout']
+        rf = (
+            DecisionsReranker(
+                api_key=config['rag.external_reranker_api_key'],
+                url=config['rag.external_reranker_url'],
                 model=model,
                 timeout=int(timeout) if timeout else None,
             )

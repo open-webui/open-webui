@@ -100,6 +100,7 @@
 		displayFileHandler,
 		isRasterImageContentType
 	} from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import { AudioQueue } from '$lib/utils/audio';
 	import { RealtimeCall, getBridgeTurnState, type BridgeSubmission } from '$lib/utils/realtime';
 	import { acquireWakeLock } from '$lib/utils/wakeLock';
@@ -2332,7 +2333,7 @@
 	onMount(() => {
 		loading = true;
 		console.log('mounted');
-		if (!embedded && appLayout) appLayout.initNewChat = initNewChat;
+		if (!embedded && appLayout) appLayout.initNewChat = startNewChat;
 		window.addEventListener('message', onMessageHandler);
 		$socket?.on('events', chatEventHandler);
 		$socket?.on('connect', handleSocketConnect);
@@ -2416,7 +2417,7 @@
 				if (chatIdProp && !$temporaryChat) {
 					updateLastReadAt(chatIdProp);
 				}
-				if (appLayout?.initNewChat === initNewChat) delete appLayout.initNewChat;
+				if (appLayout?.initNewChat === startNewChat) delete appLayout.initNewChat;
 				selectedFolderSubscribe();
 				if (!embedded) selectedFolder.set(null);
 
@@ -3119,6 +3120,12 @@
 
 		voiceCall.set(true);
 		showTabs.set(true);
+	};
+
+	// New Chat buttons swap the page without navigating, so the router doesn't announce it.
+	const startNewChat: typeof initNewChat = async (options) => {
+		await initNewChat(options);
+		if (!embedded) announce(document.title);
 	};
 
 	const initNewChat: NonNullable<AppLayoutContext['initNewChat']> = async ({
@@ -6496,7 +6503,7 @@
 							}}
 							{history}
 							title={$chatTitle}
-							{initNewChat}
+							initNewChat={startNewChat}
 							{onTemporaryChange}
 							{deleteChatHandler}
 							onSaveTempChat={async () => {

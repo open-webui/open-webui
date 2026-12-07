@@ -136,6 +136,7 @@ from open_webui.utils.misc import (
     calculate_sha256_string,
     sanitize_text_for_db,
 )
+from open_webui.utils.tool_search import ToolSearchError, validate_decisions_config
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -246,7 +247,7 @@ async def load_reranking_model(app, config: dict | None = None):
                 torch.cuda.empty_cache()
 
     if (
-        config['rag.reranking_engine'] != 'external'
+        config['rag.reranking_engine'] not in ('external', 'decisions')
         and config['rag.enable_hybrid_search']
         and not config['rag.bypass_embedding_and_retrieval']
     ):
@@ -1032,7 +1033,7 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             else config['rag.reranking_model']
         )
         if (
-            reranker_engine != 'external'
+            reranker_engine not in ('external', 'decisions')
             and reranker_model
             and (reranker_engine != config['rag.reranking_engine'] or reranker_model != config['rag.reranking_model'])
         ):
@@ -1078,6 +1079,13 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
     if form_data.RAG_RERANKING_MODEL is not None:
         log.info('Updating reranking model: %s to %s', config['rag.reranking_model'], form_data.RAG_RERANKING_MODEL)
     config.update(updates)
+    if config['rag.enable_hybrid_search'] and config['rag.reranking_engine'] == 'decisions':
+        try:
+            validate_decisions_config(
+                (config['rag.external_reranker_url'] or '').strip(), (config['rag.reranking_model'] or '').strip()
+            )
+        except ToolSearchError as e:
+            raise HTTPException(400, str(e))
     try:
         await load_reranking_model(request.app, config)
     except Exception as e:

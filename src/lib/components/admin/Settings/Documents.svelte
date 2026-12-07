@@ -1655,6 +1655,9 @@
 											RAGConfig.RAG_RERANKING_MODEL = '';
 										} else if (e.target.value === '') {
 											RAGConfig.RAG_RERANKING_MODEL = 'BAAI/bge-reranker-v2-m3';
+										} else if (e.target.value === 'decisions') {
+											RAGConfig.RAG_RERANKING_MODEL = 'gpt-6-luna';
+											RAGConfig.RAG_EXTERNAL_RERANKER_URL ||= 'https://api.openai.com/v1';
 										}
 									}}
 								>
@@ -1662,10 +1665,11 @@
 										>{$i18n.t('Default (SentenceTransformers)')}</option
 									>
 									<option value="external">{$i18n.t('External')}</option>
+									<option value="decisions">Decisions API</option>
 								</SettingsSelect>
 							</AdminSettingRow>
 
-							{#if RAGConfig.RAG_RERANKING_ENGINE === 'external'}
+							{#if RAGConfig.RAG_RERANKING_ENGINE === 'external' || RAGConfig.RAG_RERANKING_ENGINE === 'decisions'}
 								<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 									<AdminSettingField
 										label={$i18n.t('settings.admin.documents.ragExternalRerankerUrl.label')}
