@@ -45,7 +45,7 @@
 		chatId,
 		chats,
 		folders,
-		refreshRecentChats,
+		refreshActivity,
 		refreshActiveFolders
 	} from '$lib/stores';
 
@@ -333,7 +333,7 @@
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
 		// The new-chat page lists these under the composer; started now so they're in before it draws.
-		void refreshRecentChats(localStorage.token);
+		void refreshActivity(localStorage.token);
 		void refreshActiveFolders(localStorage.token);
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),

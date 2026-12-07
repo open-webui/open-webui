@@ -13,7 +13,14 @@
 
 	import { updateFolderById } from '$lib/apis/folders';
 
-	import { config, user, selectedFolder, recentChats, refreshRecentChats } from '$lib/stores';
+	import {
+		config,
+		user,
+		selectedFolder,
+		activity,
+		activityView,
+		refreshActivity
+	} from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
@@ -26,7 +33,7 @@
 
 	import Suggestions from './Suggestions.svelte';
 	import ContinueFolders from './ContinueFolders.svelte';
-	import RecentChats from './RecentChats.svelte';
+	import Activity from './Activity.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
@@ -129,13 +136,16 @@
 	$: firstName = firstNameOf($user?.name);
 	$: showGreeting = !!firstName && !selectedModelDescription;
 	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
-	// The model's own suggestions come first, then recent chats, then the default suggestions.
+	// The model's own suggestions come first, then activity, then the default suggestions.
 	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
 		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
-	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
-	// Until recent chats first load, show neither rather than flash the defaults.
-	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
+	// A filtered list stays even when empty, so its menu can clear the filter.
+	$: showActivity =
+		!modelSuggestionPrompts?.length &&
+		(($activity?.length ?? 0) > 0 || !!($activityView.show || $activityView.actor));
+	// Until activity first loads, show neither rather than flash the defaults.
+	$: waitingForActivity = !modelSuggestionPrompts?.length && $activity === null;
 	$: selectedSuggestionPrompts =
 		modelSuggestionPrompts ??
 		resolveLocalizedPromptSuggestions(
@@ -146,7 +156,7 @@
 		);
 
 	onMount(() => {
-		refreshRecentChats(localStorage.token);
+		refreshActivity(localStorage.token);
 	});
 
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
@@ -397,11 +407,11 @@
 				{#if !$temporary}
 					<ContinueFolders />
 				{/if}
-				{#if showRecentChats}
+				{#if showActivity}
 					<div in:fade={{ duration: 150 }}>
-						<RecentChats chats={$recentChats} showIdentifier={!selectedSuggestionPrompts?.length} />
+						<Activity items={$activity ?? []} showIdentifier={!selectedSuggestionPrompts?.length} />
 					</div>
-				{:else if !waitingForRecentChats}
+				{:else if !waitingForActivity}
 					<div in:fade={{ duration: 150 }}>
 						<Suggestions
 							suggestionPrompts={selectedSuggestionPrompts}

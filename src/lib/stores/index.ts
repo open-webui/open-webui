@@ -90,8 +90,11 @@ export const teams = writable<Team[]>([]);
 export {
 	chats,
 	pinnedChats,
-	recentChats,
-	refreshRecentChats,
+	activity,
+	activityMoreWaiting,
+	refreshActivity,
+	activityView,
+	setActivityView,
 	activeFolders,
 	refreshActiveFolders
 } from './chatList';

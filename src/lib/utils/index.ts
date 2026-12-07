@@ -2607,23 +2607,26 @@ export function commentLink(
 	>
 ) {
 	const query = new URLSearchParams({ comment: comment.id });
-	let path = '/';
-	if (comment.resource_type === 'chat') path = `/c/${encodeURIComponent(comment.resource_id)}`;
-	if (comment.resource_type === 'note') path = `/notes/${encodeURIComponent(comment.resource_id)}`;
-	if (comment.resource_type === 'task') path = `/tasks/${encodeURIComponent(comment.resource_id)}`;
-	if (['model', 'skill', 'tool'].includes(comment.resource_type)) {
-		path = `/workspace/${comment.resource_type}s/edit`;
-		query.set('id', comment.resource_id);
-	}
-	if (comment.resource_type === 'prompt')
-		path = `/workspace/prompts/${encodeURIComponent(comment.resource_id)}`;
-	if (comment.resource_type === 'knowledge')
-		path = `/workspace/knowledge/${encodeURIComponent(comment.resource_id)}`;
 	if (comment.target_type === 'chat_message' && comment.target_id)
 		query.set('message', comment.target_id);
 	if (comment.target_type === 'note_page' && comment.target_id)
 		query.set('page', comment.target_id);
-	return `${path}?${query}`;
+	return resourceLink(comment.resource_type, comment.resource_id, query);
+}
+
+// The page of a chat, note, task or workspace item, with any extra query.
+export function resourceLink(type: string, id: string, query = new URLSearchParams()) {
+	let path = '/';
+	if (type === 'chat') path = `/c/${encodeURIComponent(id)}`;
+	if (type === 'note') path = `/notes/${encodeURIComponent(id)}`;
+	if (type === 'task') path = `/tasks/${encodeURIComponent(id)}`;
+	if (['model', 'skill', 'tool'].includes(type)) {
+		path = `/workspace/${type}s/edit`;
+		query.set('id', id);
+	}
+	if (type === 'prompt') path = `/workspace/prompts/${encodeURIComponent(id)}`;
+	if (type === 'knowledge') path = `/workspace/knowledge/${encodeURIComponent(id)}`;
+	return query.size ? `${path}?${query}` : path;
 }
 
 // numbers typed into text fields and cleared fields compare equal to what was loaded
