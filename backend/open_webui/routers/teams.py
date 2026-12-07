@@ -244,7 +244,7 @@ async def add_team_members(
     db: AsyncSession = Depends(get_async_session),
 ):
     await require_team(id, user, db, permission='manage_members', writable=True)
-    added = await Teams.add_members(id, form_data.user_ids, db=db)
+    added = await Teams.add_members(id, form_data.user_ids, invited_by=user.id, db=db)
     if added:
         await publish_event(request, EVENTS.TEAM_MEMBER_ADDED, actor=user, subject_id=id, data={'user_ids': added})
     return await Teams.get_team_response(id, user.id, db=db)
