@@ -1977,6 +1977,8 @@
 				} else if (type === 'context_compaction') {
 					if (data?.checkpoint_message_id && history.messages[data.checkpoint_message_id]) {
 						history.messages[data.checkpoint_message_id].contextSummary = data.context_summary;
+						history.messages[data.checkpoint_message_id].contextSummaryReplyId =
+							data.context_summary_reply_id;
 					}
 					autoScrollToBottom();
 				} else if (type === 'chat:active') {

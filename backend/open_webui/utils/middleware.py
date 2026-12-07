@@ -2162,6 +2162,7 @@ MESSAGE_REPLAY_KEYS = (
     'output',
     'files',
     'contextSummary',
+    'contextSummaryReplyId',
     'usage',
     'model',
     'meta',
@@ -2307,7 +2308,16 @@ def process_messages_with_output(
                 continue
 
         clean_message = dict(message)
-        for key in ('id', 'output', 'model', 'contextSummary', 'context_summary', 'usage', 'meta'):
+        for key in (
+            'id',
+            'output',
+            'model',
+            'contextSummary',
+            'context_summary',
+            'contextSummaryReplyId',
+            'usage',
+            'meta',
+        ):
             clean_message.pop(key, None)
         processed.append(clean_message)
         processed.extend(speech)

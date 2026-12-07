@@ -127,12 +127,14 @@ async def compact_messages(
     chat_id = metadata.get('chat_id')
     checkpoint = split.messages[0]
     checkpoint_message_id = checkpoint.get('id') or metadata.get('user_message_id') or metadata.get('message_id')
+    # Usage reported up to this reply was counted before the summary.
+    reply_id = metadata.get('assistant_message_id') or (metadata.get('user_message') or {}).get('parentId')
     # Only whole-turn user boundaries correspond to persisted chat checkpoints.
     if checkpoint.get('role') == 'user' and is_saved_chat_id(chat_id) and checkpoint_message_id:
         await Chats.upsert_message_to_chat_by_id_and_message_id(
             chat_id,
             checkpoint_message_id,
-            {'contextSummary': new_summary},
+            {'contextSummary': new_summary, 'contextSummaryReplyId': reply_id},
             touch=False,
         )
 
@@ -153,7 +155,11 @@ async def compact_messages(
         await event_emitter(
             {
                 'type': 'context_compaction',
-                'data': {'checkpoint_message_id': checkpoint.get('id'), 'context_summary': new_summary},
+                'data': {
+                    'checkpoint_message_id': checkpoint.get('id'),
+                    'context_summary': new_summary,
+                    'context_summary_reply_id': reply_id,
+                },
             }
         )
 
@@ -213,7 +219,7 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
         config['prompt_template'],
     )
     await Chats.upsert_message_to_chat_by_id_and_message_id(
-        chat.id, current_id, {'contextSummary': new_summary}, touch=False
+        chat.id, current_id, {'contextSummary': new_summary, 'contextSummaryReplyId': None}, touch=False
     )
 
     return {
@@ -344,9 +350,20 @@ def _apply_latest_summary_checkpoint(messages: list[dict]) -> tuple[list[dict], 
                     [{**message, 'contextSummary': None, 'context_summary': None}]
                 )
                 message = {**message, 'output': trimmed_message['output']}
-            # A reply compacted on demand still carries the usage of the history its summary replaced.
-            message = {key: item for key, item in message.items() if key != 'usage'}
-            return [message, *messages[idx + 1 :]], value
+            # A reply compacted on demand, and replies counted before the summary, carry the replaced history's usage.
+            messages = [message, *messages[idx + 1 :]]
+            idx = next(
+                (
+                    position
+                    for position, earlier_message in enumerate(messages)
+                    if earlier_message.get('id') == message.get('contextSummaryReplyId')
+                ),
+                0,
+            )
+            return [
+                {key: item for key, item in earlier_message.items() if key != 'usage'}
+                for earlier_message in messages[: idx + 1]
+            ] + messages[idx + 1 :], value
 
         marker = next(
             (

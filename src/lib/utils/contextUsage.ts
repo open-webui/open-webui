@@ -9,8 +9,10 @@ type ContextMessage = {
 	files?: unknown[];
 	usage?: Record<string, unknown>;
 	info?: { usage?: Record<string, unknown> };
+	id?: string;
 	contextSummary?: string | null;
 	context_summary?: string | null;
+	contextSummaryReplyId?: string | null;
 	error?: unknown;
 	contextBreakdown?: ContextBreakdown;
 };
@@ -108,7 +110,16 @@ const applyLatestSummaryCheckpoint = (messages: ContextMessage[]): [ContextMessa
 			const [[trimmedMessage]] = applyLatestSummaryCheckpoint([
 				{ ...message, contextSummary: null, context_summary: null }
 			]);
-			return [[withoutUsage(trimmedMessage), ...messages.slice(idx + 1)], summary];
+			// Replies counted before the summary still carry the replaced history's usage.
+			messages = [trimmedMessage, ...messages.slice(idx + 1)];
+			idx = Math.max(
+				0,
+				messages.findIndex((entry) => entry.id === message.contextSummaryReplyId)
+			);
+			return [
+				messages.map((entry, position) => (position <= idx ? withoutUsage(entry) : entry)),
+				summary
+			];
 		}
 
 		const output = (message.output ?? []) as CheckpointItem[];
