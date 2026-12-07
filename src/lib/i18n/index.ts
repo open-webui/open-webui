@@ -43,6 +43,15 @@ export const updateI18n = async (value: I18nOverrides = {}) => {
 	i18n.set(i18next);
 };
 
+// RTL languages follow the language unless a direction is saved with the locale.
+export const applyDirection = (lang: string = i18next.language) => {
+	const dir = i18next.dir(lang);
+	document.documentElement.setAttribute(
+		'dir',
+		dir === 'rtl' ? (localStorage.getItem('layoutDirection') ?? dir) : dir
+	);
+};
+
 const createI18nStore = (i18n: i18nType) => {
 	const i18nWritable = writable(i18n);
 
@@ -63,7 +72,7 @@ const createI18nStore = (i18n: i18nType) => {
 		i18nWritable.set(i18n);
 		if (typeof document !== 'undefined') {
 			document.documentElement.setAttribute('lang', lang);
-			document.documentElement.setAttribute('dir', i18n.dir(lang));
+			applyDirection(lang);
 		}
 	});
 	return i18nWritable;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { canEditInterface as allowInterface } from '$lib/utils/settings-access';
 	import { createEventDispatcher, onMount, getContext } from 'svelte';
-	import { getLanguages, changeLanguage } from '$lib/i18n';
+	import { getLanguages, changeLanguage, applyDirection } from '$lib/i18n';
 	const dispatch = createEventDispatcher();
 
 	import { config, theme, user } from '$lib/stores';
@@ -34,6 +34,7 @@
 
 	let languages: Awaited<ReturnType<typeof getLanguages>> = [];
 	let lang = $i18n.language;
+	let layoutDirection = localStorage.getItem('layoutDirection') ?? '';
 
 	let interfaceSettings: any;
 	$: canEditInterface = allowInterface({ user: $user, config: $config });
@@ -127,6 +128,27 @@
 					{/each}
 				</SettingsSelect>
 			</UserSettingRow>
+			{#if $i18n.dir($i18n.language) === 'rtl'}
+				<UserSettingRow
+					label={$i18n.t('Layout direction')}
+					description={$i18n.t('Follow the language, or choose a direction.')}
+					let:labelId
+				>
+					<SettingsSelect
+						id={`${labelId}-control`}
+						bind:value={layoutDirection}
+						on:change={() => {
+							if (layoutDirection) localStorage.setItem('layoutDirection', layoutDirection);
+							else localStorage.removeItem('layoutDirection');
+							applyDirection();
+						}}
+					>
+						<option value="">{$i18n.t('Auto')}</option>
+						<option value="rtl">{$i18n.t('Right to left')}</option>
+						<option value="ltr">{$i18n.t('Left to right')}</option>
+					</SettingsSelect>
+				</UserSettingRow>
+			{/if}
 			{#if $i18n.language === 'en-US' && !($config?.license_metadata ?? false)}
 				<div class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t("Couldn't find your language?")}
