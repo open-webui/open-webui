@@ -322,14 +322,17 @@ def _build_context_usage(tokens: int, threshold: int) -> dict:
     }
 
 
-def estimate_context_breakdown(form_data: dict, summary: str | None) -> dict:
-    """Estimated tokens of the request parts that are not conversation."""
+def estimate_context_breakdown(form_data: dict, summary: str | None, model_system: str | None = None) -> dict:
+    """Estimated tokens of the request parts that are not conversation.
+
+    model_system is the model's own system prompt, which provider routes add after this runs.
+    """
     system_message = get_system_message(form_data.get('messages', []))
     system_tokens = _estimate_tokens(get_content_from_message(system_message) or '') if system_message else 0
     # The summary rides in the system message as its last block.
     summary_tokens = _estimate_tokens(f'[CONVERSATION SUMMARY]\n{summary}') if summary else 0
     return {
-        'system': max(0, system_tokens - summary_tokens),
+        'system': max(0, system_tokens - summary_tokens) + _estimate_tokens(model_system or ''),
         'summary': summary_tokens,
         'tools': _estimate_tokens(form_data.get('tools')),
     }

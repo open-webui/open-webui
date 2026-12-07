@@ -3350,7 +3350,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
     message_id = metadata.get('message_id')
     if message_id and (is_saved_chat_id(chat_id) or is_temporary_chat_id(chat_id)):
-        context_breakdown = estimate_context_breakdown(form_data, context_summary)
+        context_breakdown = estimate_context_breakdown(
+            form_data, context_summary, ((model.get('info') or {}).get('params') or {}).get('system')
+        )
         await event_emitter({'type': 'chat:completion', 'data': {'context_breakdown': context_breakdown}})
         if is_saved_chat_id(chat_id):
             await Chats.upsert_message_to_chat_by_id_and_message_id(
