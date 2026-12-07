@@ -172,9 +172,10 @@ async def can_read_shared_chat(user, shared, db: AsyncSession) -> bool:
     )
 
 
-async def chat_responses(chats, db=None) -> list[ChatResponse]:
+async def chat_responses(chats, tags=None, db=None) -> list[ChatResponse]:
     """Full chats as the API returns them, with their tag ids in meta.tags."""
-    tags = await Tags.get_tags_by_resources('chat', [chat.id for chat in chats], db=db)
+    if tags is None:
+        tags = await Tags.get_tags_by_resources('chat', [chat.id for chat in chats], db=db)
     responses = []
     for chat in chats:
         response = ChatResponse.model_validate(chat, from_attributes=True)
@@ -184,8 +185,8 @@ async def chat_responses(chats, db=None) -> list[ChatResponse]:
     return responses
 
 
-async def chat_response(chat, db=None) -> ChatResponse:
-    return (await chat_responses([chat], db=db))[0]
+async def chat_response(chat, tags=None, db=None) -> ChatResponse:
+    return (await chat_responses([chat], tags=tags, db=db))[0]
 
 
 async def shared_chat_response(chat, user=None, db=None):
@@ -1172,13 +1173,14 @@ async def generate_chat_export_ndjson(user_id: str):
         if not chat_list:
             break
 
+        tags = await Tags.get_tags_by_resources('chat', [item.id for item in chat_list])
         for item in chat_list:
             chat = await Chats.get_chat_by_id(item.id)
             if chat is None:
                 log.warning(f'Skipping chat {item.id} in export: it could not be loaded')
                 continue
             try:
-                yield (await chat_response(chat)).model_dump_json() + '\n'
+                yield (await chat_response(chat, tags=tags)).model_dump_json() + '\n'
             except Exception as e:
                 log.exception(f'Error serializing chat {chat.id}: {e}')
 
