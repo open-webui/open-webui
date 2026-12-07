@@ -540,9 +540,7 @@ async def get_activity(
 
     def shown(entry):
         is_user = entry['actor']['type'] == 'user'
-        if actor == 'me' and not (
-            (is_user and entry['actor'].get('id') == user.id) or entry['object']['id'] in own
-        ):
+        if actor == 'me' and not ((is_user and entry['actor'].get('id') == user.id) or entry['object']['id'] in own):
             return False
         if actor in ('people', 'agents') and is_user != (actor == 'people'):
             return False
