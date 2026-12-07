@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { createEventDispatcher, onMount, getContext, tick } from 'svelte';
+	import { createEventDispatcher, onMount, onDestroy, getContext, tick } from 'svelte';
 	const dispatch = createEventDispatcher();
 
 	import { getBackendConfig } from '$lib/apis';
@@ -209,6 +209,7 @@
 
 	// eslint-disable-next-line no-undef
 	let voices: SpeechSynthesisVoice[] = [];
+	let getVoicesLoop: ReturnType<typeof setInterval> | undefined;
 	let providerVoices: Voice[] = [];
 	let models: Awaited<ReturnType<typeof _getModels>>['models'] = [];
 	const inputClass =
@@ -234,10 +235,11 @@
 	};
 
 	const getVoices = async () => {
+		clearInterval(getVoicesLoop);
 		if (TTS_ENGINE === '') {
 			providerVoices = [];
 
-			const getVoicesLoop = setInterval(() => {
+			getVoicesLoop = setInterval(() => {
 				voices = speechSynthesis.getVoices();
 
 				// do your loop
@@ -399,6 +401,8 @@
 		await getVoices();
 		await getModels();
 	});
+
+	onDestroy(() => clearInterval(getVoicesLoop));
 </script>
 
 <form

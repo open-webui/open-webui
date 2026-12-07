@@ -251,6 +251,7 @@
 
 	let loadingSpeech = false;
 	let speakAbort: AbortController | null = null;
+	let getVoicesLoop: ReturnType<typeof setInterval> | undefined;
 
 	let showRateComment = false;
 
@@ -270,6 +271,7 @@
 	const stopAudio = () => {
 		speakAbort?.abort();
 		speakAbort = null;
+		clearInterval(getVoicesLoop);
 
 		try {
 			speechSynthesis.cancel();
@@ -303,7 +305,7 @@
 
 		if ($config.audio.tts.engine === '' && $settings.audio?.tts?.engine !== 'browser-kokoro') {
 			let voices = [];
-			const getVoicesLoop = setInterval(() => {
+			getVoicesLoop = setInterval(() => {
 				voices = speechSynthesis.getVoices();
 				if (voices.length > 0) {
 					clearInterval(getVoicesLoop);
@@ -731,6 +733,8 @@
 	});
 
 	onDestroy(() => {
+		clearInterval(getVoicesLoop);
+
 		if (buttonsContainerElement) {
 			buttonsContainerElement.removeEventListener('wheel', buttonsWheelHandler);
 		}

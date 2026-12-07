@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { createEventDispatcher, onMount, getContext } from 'svelte';
+	import { createEventDispatcher, onMount, onDestroy, getContext } from 'svelte';
 
 	import { user, settings, config, visibleControls } from '$lib/stores';
 	import { getVoices as _getVoices } from '$lib/apis/audio';
@@ -36,6 +36,7 @@
 
 	let voices = [];
 	let voice = '';
+	let getVoicesLoop: ReturnType<typeof setInterval> | undefined;
 
 	// Audio speed control
 	let playbackRate = 1;
@@ -43,6 +44,7 @@
 		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 
 	const getVoices = async () => {
+		clearInterval(getVoicesLoop);
 		if (TTSEngine === 'browser-kokoro') {
 			if (!TTSModel) {
 				await loadKokoro();
@@ -57,7 +59,7 @@
 			});
 		} else {
 			if ($config.audio.tts.engine === '') {
-				const getVoicesLoop = setInterval(async () => {
+				getVoicesLoop = setInterval(async () => {
 					voices = await speechSynthesis.getVoices();
 
 					// do your loop
@@ -110,6 +112,8 @@
 
 		await getVoices();
 	});
+
+	onDestroy(() => clearInterval(getVoicesLoop));
 
 	$: if (TTSEngine && TTSEngineConfig) {
 		onTTSEngineChange();

@@ -474,7 +474,7 @@ export const getFolderNotes = async (
 			return res.json();
 		})
 		.catch((err) => {
-			error = err.detail;
+			error = err?.detail ?? err;
 			console.error(err);
 			return null;
 		});

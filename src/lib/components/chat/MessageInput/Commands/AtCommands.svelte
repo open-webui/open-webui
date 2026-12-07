@@ -367,7 +367,8 @@
 							// LICENSE covers this Open WebUI fallback logo.
 							// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 							// https://docs.openwebui.com/license.
-							(e.currentTarget as HTMLImageElement).src = '/favicon.png';
+							if (!(e.currentTarget as HTMLImageElement).src.endsWith('/favicon.png'))
+								(e.currentTarget as HTMLImageElement).src = '/favicon.png';
 						}}
 					/>
 					<div class="min-w-0 truncate">

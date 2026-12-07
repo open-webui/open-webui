@@ -406,9 +406,13 @@
 					</th>
 
 					<!-- Not sortable: counted per page from each user's memberships. -->
-					<th scope="col" class="px-2.5 py-1.5 font-normal text-start select-none">{$i18n.t('Groups')}</th>
+					<th scope="col" class="px-2.5 py-1.5 font-normal text-start select-none"
+						>{$i18n.t('Groups')}</th
+					>
 					{#if $config?.features?.enable_teams}
-						<th scope="col" class="px-2.5 py-1.5 font-normal text-start select-none">{$i18n.t('Teams')}</th>
+						<th scope="col" class="px-2.5 py-1.5 font-normal text-start select-none"
+							>{$i18n.t('Teams')}</th
+						>
 					{/if}
 
 					<th
@@ -485,7 +489,8 @@
 											// LICENSE covers this Open WebUI fallback logo.
 											// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 											// https://docs.openwebui.com/license.
-											e.currentTarget.src = '/favicon.png';
+											if (!e.currentTarget.src.endsWith('/favicon.png'))
+												e.currentTarget.src = '/favicon.png';
 										}}
 									/>
 								</ProfilePreview>
