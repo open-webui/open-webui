@@ -106,7 +106,7 @@ from open_webui.tools.builtin import (
     write_todos,
 )
 from open_webui.tools.visualizations import DEFAULT_VISUALIZATION_PROMPT_TEMPLATE
-from open_webui.utils.access_control import has_access, has_connection_access, has_permission
+from open_webui.utils.access_control import get_permissions, has_access, has_connection_access
 from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.headers import (
@@ -726,25 +726,22 @@ async def get_builtin_tools(
         'subagents.enable',
         'chat.visualizations.prompt_template',
         'chat.programmatic_tool_calling.enable',
+        'user.permissions',
     )
 
-    async def has_user_permission(feature_key: str) -> bool:
+    user_permissions: dict | None = None
+
+    async def has_user_permission(permission_key: str) -> bool:
+        nonlocal user_permissions
         if user.get('role') == 'admin':
             return True
-        return await has_permission(
-            user.get('id', ''),
-            f'features.{feature_key}',
-            await Config.get('user.permissions'),
-        )
+        if user_permissions is None:
+            user_permissions = await get_permissions(user.get('id', ''), config.get('user.permissions'))
+        section, key = permission_key.split('.', 1) if '.' in permission_key else ('features', permission_key)
+        return bool(user_permissions.get(section, {}).get(key))
 
     async def has_user_chat_permission(permission_key: str) -> bool:
-        if user.get('role') == 'admin':
-            return True
-        return await has_permission(
-            user.get('id', ''),
-            f'chat.{permission_key}',
-            await Config.get('user.permissions'),
-        )
+        return await has_user_permission(f'chat.{permission_key}')
 
     gestures = (model.get('info', {}).get('meta', {}).get('voice_avatar') or {}).get('gestures', [])
     event_call = extra_params.get('__event_call__')
@@ -964,15 +961,11 @@ async def get_builtin_tools(
             builtin_functions.extend([view_skill, read_skill_file, grep_skill_files])
         if workspace_skill_ids:
             builtin_functions.append(update_skill_files)
-        if user.get('role') == 'admin' or await has_permission(
-            user.get('id', ''), 'workspace.skills', await Config.get('user.permissions')
-        ):
+        if await has_user_permission('workspace.skills'):
             builtin_functions.append(create_skill)
 
     if ENABLE_TOOLS and is_builtin_tool_enabled('tools'):
-        if user.get('role') == 'admin' or await has_permission(
-            user.get('id', ''), 'workspace.tools', await Config.get('user.permissions')
-        ):
+        if await has_user_permission('workspace.tools'):
             builtin_functions.append(create_tool)
 
     # Model tool - view, create and update workspace models
