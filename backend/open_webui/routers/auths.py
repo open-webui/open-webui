@@ -775,7 +775,20 @@ async def signin(
             )
             user, auth = authenticated if authenticated else (None, None)
     else:
-        if await signin_rate_limiter.is_limited(request.app.state.redis, form_data.email.lower()):
+        # Repeated wrong passwords from elsewhere must not lock out browsers that already signed in
+        device_claims = decode_token(request.cookies.get('device_cookie', '')) or {}
+        device_auth = (
+            await Auths.get_auth_by_id(device_claims['id'], db=db)
+            if device_claims.get('typ') == 'device_cookie'
+            else None
+        )
+        is_known_device = (
+            device_auth is not None
+            and device_auth.email == form_data.email.lower()
+            and device_auth.session_stamp == device_claims.get('session_stamp')
+        )
+        rate_limit_key = 'device_cookie:' + device_claims['jti'] if is_known_device else form_data.email.lower()
+        if await signin_rate_limiter.is_limited(request.app.state.redis, rate_limit_key):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED,
@@ -784,7 +797,7 @@ async def signin(
         if (await get_mfa_config()).ENABLE_MFA:
             existing = await Users.get_user_by_email(form_data.email.lower(), db=db)
             if existing:
-                await limit_account(existing.id, 'password')
+                await limit_account(existing.id, rate_limit_key if is_known_device else 'password')
 
         authenticated = await Auths.authenticate_user(
             form_data.email.lower(),
