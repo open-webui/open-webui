@@ -251,7 +251,7 @@ async def load_reranking_model(app, config: dict | None = None):
         and config['rag.enable_hybrid_search']
         and not config['rag.bypass_embedding_and_retrieval']
     ):
-        app.state.rf = await asyncio.to_thread(get_rf, config['rag.reranking_model'])
+        app.state.rf = await asyncio.to_thread(get_rf, (config['rag.reranking_model'] or '').strip())
 
 
 # API routes
@@ -1027,15 +1027,16 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             if form_data.RAG_RERANKING_ENGINE is not None
             else config['rag.reranking_engine']
         )
+        current_reranker_model = (config['rag.reranking_model'] or '').strip()
         reranker_model = (
-            form_data.RAG_RERANKING_MODEL
+            form_data.RAG_RERANKING_MODEL.strip()
             if form_data.RAG_RERANKING_MODEL is not None
-            else config['rag.reranking_model']
+            else current_reranker_model
         )
         if (
             reranker_engine not in ('external', 'decisions')
             and reranker_model
-            and (reranker_engine != config['rag.reranking_engine'] or reranker_model != config['rag.reranking_model'])
+            and (reranker_engine != config['rag.reranking_engine'] or reranker_model != current_reranker_model)
         ):
             raise HTTPException(
                 400, 'Slim requires an external reranker, or an empty reranking model for cosine scoring.'
@@ -1047,6 +1048,10 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
     }
     if form_data.RAG_TOKENIZER_MODEL is not None:
         updates['rag.tokenizer_model'] = form_data.RAG_TOKENIZER_MODEL.strip()
+    if form_data.RAG_RERANKING_MODEL is not None:
+        updates['rag.reranking_model'] = form_data.RAG_RERANKING_MODEL.strip()
+    if form_data.RAG_EXTERNAL_RERANKER_URL is not None:
+        updates['rag.external_reranker_url'] = form_data.RAG_EXTERNAL_RERANKER_URL.strip()
     for field in (
         'FILE_MAX_SIZE',
         'FILE_MAX_COUNT',
@@ -1077,7 +1082,7 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             updates[RETRIEVAL_CONFIG_KEYS[field]] = value
 
     if form_data.RAG_RERANKING_MODEL is not None:
-        log.info('Updating reranking model: %s to %s', config['rag.reranking_model'], form_data.RAG_RERANKING_MODEL)
+        log.info('Updating reranking model: %s to %s', config['rag.reranking_model'], updates['rag.reranking_model'])
     config.update(updates)
     if config['rag.enable_hybrid_search'] and config['rag.reranking_engine'] == 'decisions':
         try:
