@@ -340,6 +340,17 @@ class ToolsTable:
             log.exception(f'Error getting tool valves by id {id}')
             return None
 
+    async def get_tool_valves_by_ids(self, ids: list[str], db: AsyncSession | None = None) -> dict[str, dict]:
+        if not ids:
+            return {}
+        try:
+            async with get_async_db_context(db) as db:
+                result = await db.execute(select(Tool.id, Tool.valves).where(Tool.id.in_(ids)))
+                return {tool_id: decrypt_valves(valves) for tool_id, valves in result.all()}
+        except Exception:
+            log.exception('Error getting tool valves by ids')
+            return {}
+
     async def update_tool_valves_by_id(
         self, id: str, valves: dict, db: AsyncSession | None = None
     ) -> ToolValves | None:
