@@ -3456,6 +3456,7 @@ python-dateutil==2.9.0.post0 \
     # via
     #   -r requirements-slim.txt
     #   botocore
+    #   icalendar
 python-dotenv==1.2.4 \
     --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc \
     --hash=sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0
@@ -4128,6 +4129,7 @@ typing-extensions==4.16.0 \
     #   fastapi
     #   grpcio
     #   httpx2
+    #   icalendar
     #   langchain-core
     #   langchain-protocol
     #   langsmith
@@ -4157,7 +4159,9 @@ typing-inspection==0.4.5 \
 tzdata==2026.6 \
     --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec \
     --hash=sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d
-    # via psycopg
+    # via
+    #   icalendar
+    #   psycopg
 urllib3==2.8.0 \
     --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3 \
     --hash=sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63

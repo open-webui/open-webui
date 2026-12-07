@@ -4775,6 +4775,7 @@ python-dateutil==2.9.0.post0 \
     # via
     #   botocore
     #   elasticsearch
+    #   icalendar
     #   kubernetes
     #   opensearch-py
     #   pandas
@@ -5850,6 +5851,7 @@ typing-extensions==4.16.0 \
     #   grpcio
     #   httpx2
     #   huggingface-hub
+    #   icalendar
     #   langchain-core
     #   langchain-protocol
     #   langsmith
