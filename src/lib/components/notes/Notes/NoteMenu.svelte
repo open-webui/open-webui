@@ -16,6 +16,7 @@
 	import PinSlash from '$lib/components/icons/PinSlash.svelte';
 	import CloudArrowUp from '$lib/components/icons/CloudArrowUp.svelte';
 	import Bold from '$lib/components/icons/Bold.svelte';
+	import Hashtag from '$lib/components/icons/Hashtag.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import { folders } from '$lib/stores';
@@ -38,6 +39,8 @@
 	export let onUploadFiles = null;
 	export let showAutoFormat = false;
 	export let autoFormat = true;
+	export let showSourceToggle = false;
+	export let source = false;
 
 	export let onCopyLink = null;
 	export let onCopyToClipboard = null;
@@ -138,6 +141,19 @@
 						<Switch bind:state={autoFormat} ariaLabel={$i18n.t('Formatting')} />
 					</div>
 				</Tooltip>
+			{/if}
+			{#if showSourceToggle}
+				<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+				<div
+					class="select-none flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/60 dark:hover:bg-base-800/60"
+					on:click={(e) => e.preventDefault()}
+				>
+					<Hashtag className="size-3.5 shrink-0" strokeWidth="2" />
+					<span class="flex-1">{$i18n.t('Markdown')}</span>
+					<Switch bind:state={source} ariaLabel={$i18n.t('Markdown')} />
+				</div>
+			{/if}
+			{#if showAutoFormat || showSourceToggle}
 				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
 			<DropdownSub contentClass="select-none z-50">

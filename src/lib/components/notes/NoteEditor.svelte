@@ -145,6 +145,16 @@
 	}
 	const pendingFileUploads = new Set<Promise<any>>();
 	let previousPage: NotePage | null = null;
+
+	// Source mode edits the page's Markdown; the hidden editor follows it.
+	let showSource = false;
+	let sourceText = '';
+	let sourceShown = false;
+	$: (id, activePageId, (showSource = false));
+	$: if (showSource !== sourceShown) {
+		sourceShown = showSource;
+		if (showSource) sourceText = activePage?.content?.md ?? '';
+	}
 	let loadGeneration = 0;
 	let pageScroll: Record<string, number> = {};
 	$: activePage = note?.data?.pages?.find((p) => p.id === activePageId);
@@ -1171,7 +1181,7 @@ ${content}
 
 							<div class="flex items-center gap-0.5 shrink-0">
 								{#if note?.write_access}
-									{#if editor}
+									{#if editor && !showSource}
 										<div>
 											<div class="flex items-center gap-0.5 self-center min-w-fit" dir="ltr">
 												<button
@@ -1235,6 +1245,8 @@ ${content}
 								<NoteMenu
 									bind:autoFormat
 									showAutoFormat={note?.write_access ?? false}
+									bind:source={showSource}
+									showSourceToggle={!!editor}
 									onUploadFiles={note?.write_access ? uploadNoteFilesHandler : null}
 									folderId={note?.folder_id}
 									onMove={note?.user_id === $user?.id ? moveHandler : null}
@@ -1475,7 +1487,18 @@ ${content}
 									? note.title || $i18n.t('Untitled')
 									: activePage?.title}
 							>
+								{#if showSource}
+									<textarea
+										class="pt-2 flex-1 min-h-[12rem] w-full resize-none bg-transparent text-sm outline-hidden [field-sizing:content]"
+										aria-label={$i18n.t('Markdown')}
+										placeholder={$i18n.t('Write something...')}
+										readonly={!note?.write_access}
+										bind:value={sourceText}
+										on:input={() => editor?.commands.setContent(marked.parse(sourceText))}
+									/>
+								{/if}
 								<div
+									class:hidden={showSource}
 									use:commentSurface={{
 										resource_type: 'note',
 										resource_id: note.id,
