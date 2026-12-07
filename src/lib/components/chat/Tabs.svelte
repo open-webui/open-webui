@@ -2070,7 +2070,8 @@
 							? `/c/${active.chatId}`
 							: active.href
 						: null;
-		if (href) {
+		// Settings keeps its own address while it is open over the page.
+		if (href && !get(page).state.settings) {
 			const url = new URL(href, location.origin);
 			if (active?.id === mainChatTabId && !isSavedChatId(chatId)) {
 				// delete() re-encodes the other parameters even when it removes nothing.
