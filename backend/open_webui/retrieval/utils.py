@@ -57,6 +57,7 @@ from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.headers import get_json_bearer_headers, include_user_info_headers
 from open_webui.utils.misc import get_content_from_message, get_message_list, strict_match_mime_type
+from open_webui.utils.session_pool import get_session
 
 log = logging.getLogger(__name__)
 
@@ -940,21 +941,20 @@ async def agenerate_openai_batch_embeddings(
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
         headers = include_user_info_headers(headers, user)
 
-    async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
-    ) as session:
-        async with session.post(
-            f'{url}/embeddings',
-            headers=headers,
-            json=form_data,
-            ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        ) as r:
-            r.raise_for_status()
-            data = await r.json()
-            if 'data' in data:
-                return [item['embedding'] for item in data['data']]
-            else:
-                raise ValueError("Unexpected OpenAI embeddings response: missing 'data' key")
+    session = await get_session()
+    async with session.post(
+        f'{url}/embeddings',
+        headers=headers,
+        json=form_data,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING),
+    ) as r:
+        r.raise_for_status()
+        data = await r.json()
+        if 'data' in data:
+            return [item['embedding'] for item in data['data']]
+        else:
+            raise ValueError("Unexpected OpenAI embeddings response: missing 'data' key")
 
 
 def generate_azure_openai_batch_embeddings(
@@ -1022,21 +1022,20 @@ async def agenerate_azure_openai_batch_embeddings(
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
         headers = include_user_info_headers(headers, user)
 
-    async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
-    ) as session:
-        async with session.post(
-            full_url,
-            headers=headers,
-            json=form_data,
-            ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        ) as r:
-            r.raise_for_status()
-            data = await r.json()
-            if 'data' in data:
-                return [item['embedding'] for item in data['data']]
-            else:
-                raise ValueError("Unexpected Azure OpenAI embeddings response: missing 'data' key")
+    session = await get_session()
+    async with session.post(
+        full_url,
+        headers=headers,
+        json=form_data,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING),
+    ) as r:
+        r.raise_for_status()
+        data = await r.json()
+        if 'data' in data:
+            return [item['embedding'] for item in data['data']]
+        else:
+            raise ValueError("Unexpected Azure OpenAI embeddings response: missing 'data' key")
 
 
 def generate_ollama_batch_embeddings(
@@ -1089,33 +1088,32 @@ async def agenerate_ollama_batch_embeddings(
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
         headers = include_user_info_headers(headers, user)
 
-    async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
-    ) as session:
-        async with session.post(
-            f'{url}/api/embed',
-            headers=headers,
-            json=form_data,
-            ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        ) as r:
-            if r.status != 200:
-                try:
-                    error_data = await r.json(content_type=None)
-                    error_detail = error_data.get('error', str(error_data))
-                except ValueError:
-                    error_detail = await r.text()
-                raise aiohttp.ClientResponseError(
-                    r.request_info,
-                    r.history,
-                    status=r.status,
-                    message=f'Ollama embed error ({r.status}): {error_detail}',
-                    headers=r.headers,
-                )
-            data = await r.json()
-            if 'embeddings' in data:
-                return data['embeddings']
-            else:
-                raise ValueError("Unexpected Ollama embeddings response: missing 'embeddings' key")
+    session = await get_session()
+    async with session.post(
+        f'{url}/api/embed',
+        headers=headers,
+        json=form_data,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING),
+    ) as r:
+        if r.status != 200:
+            try:
+                error_data = await r.json(content_type=None)
+                error_detail = error_data.get('error', str(error_data))
+            except ValueError:
+                error_detail = await r.text()
+            raise aiohttp.ClientResponseError(
+                r.request_info,
+                r.history,
+                status=r.status,
+                message=f'Ollama embed error ({r.status}): {error_detail}',
+                headers=r.headers,
+            )
+        data = await r.json()
+        if 'embeddings' in data:
+            return data['embeddings']
+        else:
+            raise ValueError("Unexpected Ollama embeddings response: missing 'embeddings' key")
 
 
 def get_embedding_function(
