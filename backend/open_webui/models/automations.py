@@ -541,7 +541,9 @@ class AutomationTable:
                     log.warning('Skipping automation %s: recurrence evaluation timed out', row.id)
                     continue
                 row.last_run_at = now_ns
-                row.next_run_at = None if row.expires_at and next_run_at and next_run_at > row.expires_at else next_run_at
+                row.next_run_at = (
+                    None if row.expires_at and next_run_at and next_run_at > row.expires_at else next_run_at
+                )
                 claimed.append(row)
 
             await db.commit()
@@ -665,7 +667,10 @@ class AutomationRunTable:
                 stmt = stmt.filter(AutomationRun.status == status)
             if query:
                 stmt = stmt.filter(
-                    or_(AutomationRun.error.icontains(query, autoescape=True), AutomationRun.output.icontains(query, autoescape=True))
+                    or_(
+                        AutomationRun.error.icontains(query, autoescape=True),
+                        AutomationRun.output.icontains(query, autoescape=True),
+                    )
                 )
             result = await db.execute(stmt.order_by(order).offset(skip).limit(limit))
             rows = result.scalars().all()

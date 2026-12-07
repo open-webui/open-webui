@@ -1670,10 +1670,7 @@
 				<div>
 					<div class=" flex justify-center items-center">
 						{#if $user !== undefined && $user !== null}
-							<UserMenu
-								role={$user?.role}
-								profile={$config?.features?.enable_user_status ?? true}
-							>
+							<UserMenu role={$user?.role} profile={$config?.features?.enable_user_status ?? true}>
 								<svelte:fragment slot="sidebar">{@render sectionChecklist()}</svelte:fragment>
 								<button
 									type="button"

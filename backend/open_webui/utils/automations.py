@@ -94,7 +94,10 @@ async def schedule_next_run_at(value: str, user) -> int:
 
 async def schedule_next_runs(data: dict, tz: str = None) -> list[int]:
     runs = [
-        run for t in data.get('triggers', []) if t['type'] == 'schedule' for run in await next_n_runs_ns(t['rrule'], tz=tz)
+        run
+        for t in data.get('triggers', [])
+        if t['type'] == 'schedule'
+        for run in await next_n_runs_ns(t['rrule'], tz=tz)
     ]
     return sorted(runs)[:5]
 
@@ -668,14 +671,14 @@ async def _execute_automation(
                     message['output'].append(
                         {
                             'type': 'function_call_output',
-                            'id': f"fco_{call.get('call_id')}",
+                            'id': f'fco_{call.get("call_id")}',
                             'call_id': call.get('call_id'),
                             'output': [{'type': 'input_text', 'text': f'Error: tool call {reason}.'}],
                             'status': 'rejected',
                         }
                     )
                 message['done'] = True
-                message['error'] = {'content': f"{', '.join(names)} {reason}."}
+                message['error'] = {'content': f'{", ".join(names)} {reason}.'}
             emitter = await get_event_emitter(
                 {'user_id': user.id, 'chat_id': chat.id, 'message_id': assistant_msg_id}, update_db=False
             )
@@ -743,13 +746,17 @@ async def get_automation_tools(
         if name == 'call_tool' and id(node) not in direct:
             raise ValueError('call_tool can only be called directly, as call_tool("namespace.name", {...}).')
 
-    available = {f"{t['namespace']}.{t['name']}": t for t in saved}
+    available = {f'{t["namespace"]}.{t["name"]}': t for t in saved}
     for key, tool in (chat_tools or {}).items():
         if tool.get('type') == 'mcp':
             # The chat's key flattens server and tool; the client still has both.
             client = tool['client']
             name = next(
-                (n for n in client.tool_definitions if re.sub(r'[^a-zA-Z0-9_-]', '_', f'{client.server_name}_{n}') == key),
+                (
+                    n
+                    for n in client.tool_definitions
+                    if re.sub(r'[^a-zA-Z0-9_-]', '_', f'{client.server_name}_{n}') == key
+                ),
                 None,
             )
             if name is None:
@@ -831,7 +838,7 @@ async def execute_automation_code(
     from open_webui.utils.tools import connect_mcp_server, get_machine_tools, get_tools
 
     action = automation.data['action']
-    approved = {f"{t['namespace']}.{t['name']}": t['source'] for t in action.get('tools', [])}
+    approved = {f'{t["namespace"]}.{t["name"]}': t['source'] for t in action.get('tools', [])}
     machine = automation_machine_of(action)
     extra_params = {
         '__user__': user.model_dump(),

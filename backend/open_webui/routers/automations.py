@@ -108,7 +108,9 @@ def check_automation_expiry(expires_at: Optional[int], next_run_at: Optional[int
     if expires_at <= time.time_ns():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='The expiry time is in the past.')
     if next_run_at and next_run_at > expires_at:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='The automation expires before it first runs.')
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail='The automation expires before it first runs.'
+        )
 
 
 def check_automation_access(automation, user):
