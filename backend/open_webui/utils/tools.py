@@ -46,7 +46,7 @@ from open_webui.models.config import Config
 from open_webui.models.files import Files
 from open_webui.models.groups import Groups
 from open_webui.models.tools import Tools
-from open_webui.models.users import UserModel
+from open_webui.models.users import UserModel, Users
 from open_webui.tools.builtin import (
     ask_user,
     create_tool,
@@ -129,6 +129,7 @@ from open_webui.utils.machines import (
     get_machine_client,
     get_machine_url,
 )
+from open_webui.utils.valves import decrypt_valves
 from open_webui.utils.voice_avatar import avatar_animation_tools
 from pydantic import BaseModel, Field, create_model
 from pydantic.fields import FieldInfo
@@ -407,12 +408,38 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
     tools_dict = {}
     await sync_tool_sandbox_engine(request)
 
+    bypass_access_control = user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL
+
     # Get user's group memberships for access control checks
-    user_group_ids = {group.id for group in await Groups.get_groups_by_member_id(user.id, include_inherited=True)}
+    user_group_ids = (
+        set()
+        if bypass_access_control
+        else {group.id for group in await Groups.get_groups_by_member_id(user.id, include_inherited=True)}
+    )
 
     # Batch-fetch all DB tools in one query instead of one per tool_id
     local_tool_ids = [tool_id for tool_id in tool_ids if not tool_id.startswith('server:')]
     tool_models = await Tools.get_tools_by_ids(local_tool_ids) if local_tool_ids else {}
+    granted_tool_ids = (
+        set()
+        if bypass_access_control
+        else await AccessGrants.get_accessible_resource_ids(
+            user_id=user.id,
+            resource_type='tool',
+            resource_ids=[tool.id for tool in tool_models.values() if tool.is_active and tool.user_id != user.id],
+            permission='read',
+            user_group_ids=user_group_ids,
+        )
+    )
+    accessible_tool_ids = {
+        tool.id
+        for tool in tool_models.values()
+        if tool.is_active and (bypass_access_control or tool.user_id == user.id or tool.id in granted_tool_ids)
+    }
+    valves_by_id: dict[str, dict] | None = None
+    user_valves_by_id: dict | None = None
+    tool_servers: list[dict] | None = None
+    connections: list[dict] | None = None
 
     for tool_id in tool_ids:
         tool = tool_models.get(tool_id)
@@ -420,17 +447,7 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
             if not tool.is_active:
                 continue
             # Check access control for local tools
-            if (
-                not (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
-                and tool.user_id != user.id
-                and not await AccessGrants.has_access(
-                    user_id=user.id,
-                    resource_type='tool',
-                    resource_id=tool.id,
-                    permission='read',
-                    user_group_ids=user_group_ids,
-                )
-            ):
+            if tool.id not in accessible_tool_ids:
                 log.warning(f'Access denied to tool {tool_id} for user {user.id}')
                 continue
 
@@ -451,11 +468,17 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
 
             # Set valves for the tool
             if hasattr(module, 'valves') and hasattr(module, 'Valves'):
-                valves = await Tools.get_tool_valves_by_id(tool_id) or {}
+                if valves_by_id is None:
+                    valves_by_id = await Tools.get_tool_valves_by_ids(list(accessible_tool_ids))
+                valves = valves_by_id.get(tool_id) or {}
                 module.valves = module.Valves(**valves)
             if hasattr(module, 'UserValves'):
+                if user_valves_by_id is None:
+                    current = await Users.get_user_by_id(user.id)
+                    user_settings = current.settings.model_dump() if current and current.settings else {}
+                    user_valves_by_id = (user_settings.get('tools') or {}).get('valves') or {}
                 __user__['valves'] = module.UserValves(  # type: ignore
-                    **await Tools.get_user_valves_by_id_and_user_id(tool_id, user.id)
+                    **decrypt_valves(user_valves_by_id.get(tool_id))
                 )
 
             for spec in tool.specs:
@@ -533,8 +556,10 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
                         continue
                     tool_server_data, tool_server_connection = loaded
                 elif type == 'openapi':
+                    if tool_servers is None:
+                        tool_servers = await get_tool_servers(request)
                     tool_server_data = None
-                    for server in await get_tool_servers(request):
+                    for server in tool_servers:
                         if server['id'] == server_id:
                             tool_server_data = server
                             break
@@ -544,7 +569,8 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
                         continue
 
                     tool_server_idx = tool_server_data.get('idx', 0)
-                    connections = await Config.get('tool_server.connections', [])
+                    if connections is None:
+                        connections = await Config.get('tool_server.connections', []) or []
                     if tool_server_idx >= len(connections):
                         log.warning(
                             f'Tool server index {tool_server_idx} out of range '
