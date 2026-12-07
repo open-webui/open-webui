@@ -992,10 +992,7 @@ async def get_builtin_tools(
             builtin_functions.append(create_tool)
 
     # Model tool - view, create and update workspace models
-    if is_builtin_tool_enabled('models') and (
-        user.get('role') == 'admin'
-        or await has_permission(user.get('id', ''), 'workspace.models', await Config.get('user.permissions'))
-    ):
+    if is_builtin_tool_enabled('models') and await has_user_permission('workspace.models'):
         builtin_functions.append(manage_model)
 
     # Task management - break down complex work into trackable steps
