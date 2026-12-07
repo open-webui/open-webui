@@ -584,6 +584,8 @@ async def load_embedding_model(app, config: dict | None = None):
 
 @router.post('/embedding/update')
 async def update_embedding_config(request: Request, form_data: EmbeddingModelUpdateForm, user=Depends(get_admin_user)):
+    if form_data.RAG_EMBEDDING_ENGINE not in ('', 'ollama', 'openai', 'azure_openai'):
+        raise HTTPException(400, 'Unknown embedding engine.')
     if USE_SLIM and form_data.RAG_EMBEDDING_ENGINE == '':
         raise HTTPException(400, 'Slim requires an external embedding engine (openai, ollama, azure_openai).')
     config = await Config.get_many(*RETRIEVAL_CONFIG_KEYS.values())
