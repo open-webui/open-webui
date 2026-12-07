@@ -555,7 +555,7 @@
 			$active &&
 			event.key === 'Escape' &&
 			!event.defaultPrevented &&
-			!document.querySelector('.modal, [role="menu"]')
+			!document.querySelector('.modal, [role="menu"], [data-dropdown]')
 		)
 			selectedPaths = new Set();
 	}}

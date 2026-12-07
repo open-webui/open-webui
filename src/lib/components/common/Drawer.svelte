@@ -72,7 +72,9 @@
 					!modalElement.contains(e.target) &&
 					(e.type === 'pointerdown' ||
 						(e.target instanceof Element &&
-							e.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')))
+							e.target.closest(
+								'[role="menu"], [role="listbox"], [role="combobox"], [data-dropdown]'
+							)))
 				) {
 					focusTrap.pause();
 				} else if (

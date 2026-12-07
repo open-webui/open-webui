@@ -39,6 +39,9 @@
 	/** Position against the visual viewport, e.g. when the mobile keyboard is open */
 	export let visualViewportAware = false;
 
+	export let role: 'menu' | 'dialog' = 'menu';
+	export let ariaLabel: string | undefined = undefined;
+
 	let triggerEl: HTMLElement | null = null;
 	let triggerControl: HTMLElement | null = null;
 	let contentEl: HTMLElement | null = null;
@@ -63,8 +66,8 @@
 		resizeObserver.observe(node);
 
 		// Items can render after the menu opens, e.g. an async list.
-		const mutationObserver = new MutationObserver(markMenuItems);
-		mutationObserver.observe(node, { childList: true, subtree: true });
+		const mutationObserver = role === 'menu' ? new MutationObserver(markMenuItems) : null;
+		mutationObserver?.observe(node, { childList: true, subtree: true });
 
 		// Only an open menu listens on the window; long lists hold many closed ones.
 		window.addEventListener('click', handleOutsideInteraction, true);
@@ -76,7 +79,7 @@
 		return {
 			destroy() {
 				resizeObserver.disconnect();
-				mutationObserver.disconnect();
+				mutationObserver?.disconnect();
 				window.removeEventListener('click', handleOutsideInteraction, true);
 				window.removeEventListener('dragstart', handleOutsideInteraction, true);
 				window.removeEventListener('keydown', handleKeydown);
@@ -96,7 +99,7 @@
 		triggerControl = node.querySelector<HTMLElement>(
 			'button, a[href], [tabindex]:not([tabindex="-1"])'
 		);
-		triggerControl?.setAttribute('aria-haspopup', 'true');
+		triggerControl?.setAttribute('aria-haspopup', role === 'dialog' ? 'dialog' : 'true');
 		triggerControl?.setAttribute('aria-expanded', String(expanded));
 		function handleClick(e: MouseEvent) {
 			e.preventDefault();
@@ -287,7 +290,7 @@
 
 	async function afterOpen() {
 		await tick();
-		markMenuItems();
+		if (role === 'menu') markMenuItems();
 		positionContent();
 
 		// Re-check after transition renders real dimensions
@@ -302,13 +305,11 @@
 			const firstControl = contentEl?.querySelector<HTMLElement>(
 				'button:not([disabled]), a[href], input'
 			);
-			(
-				(firstControl?.matches('input')
-					? firstControl
-					: contentEl?.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')) ??
-				firstControl ??
-				contentEl
-			)?.focus();
+			const firstMenuItem =
+				role === 'menu' && !firstControl?.matches('input')
+					? contentEl?.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')
+					: null;
+			(firstMenuItem ?? firstControl ?? contentEl)?.focus();
 		}
 	}
 
@@ -326,7 +327,9 @@
 	export const openWithFocus = () => openDropdown(true);
 
 	// Submenus can be portaled outside contentEl.
-	function closeDropdown(restoreFocus = !!document.activeElement?.closest('[role="menu"]')) {
+	function closeDropdown(
+		restoreFocus = !!document.activeElement?.closest('[role="menu"], [data-dropdown]')
+	) {
 		if (!show) return;
 		show = false;
 		onOpenChange(false);
@@ -369,7 +372,9 @@
 		// Submenus, listboxes and modals can be portaled outside contentEl.
 		const portaled =
 			event.target instanceof Element
-				? event.target.closest('[role="menu"], [role="listbox"], [aria-modal="true"]')
+				? event.target.closest(
+						'[role="menu"], [role="listbox"], [aria-modal="true"], [data-dropdown]'
+					)
 				: null;
 		if (portaled && !portaled.contains(triggerEl)) return;
 		if (isClick) {
@@ -434,7 +439,7 @@
 	use:trigger={show}
 	style="display: contents; cursor: pointer;"
 	role={triggerControl ? undefined : 'button'}
-	aria-haspopup={triggerControl ? undefined : 'true'}
+	aria-haspopup={triggerControl ? undefined : role === 'dialog' ? 'dialog' : 'true'}
 	aria-expanded={triggerControl ? undefined : show}
 >
 	<slot />
@@ -445,8 +450,10 @@
 	<div
 		use:portal
 		bind:this={contentEl}
+		data-dropdown
 		class="no-drag-region {heightConstrained ? 'overflow-y-auto' : ''} {contentClass}"
-		role="menu"
+		{role}
+		aria-label={ariaLabel}
 		tabindex="-1"
 		style:max-height={resolvedMaxHeight}
 		style:overflow-y="auto"

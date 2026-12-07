@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { getPageContext } from '$lib/utils/page';
 	import { config, user } from '$lib/stores';
@@ -9,6 +9,7 @@
 	import CommentsPanel, { type CommentsRequest } from './CommentsPanel.svelte';
 
 	const { url: pageUrl } = getPageContext();
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	export let resource: CommentResource;
 	/** Shared across a page so a menu item can open the popover anchored to its row's button. */
@@ -55,6 +56,8 @@
 {#if enabled}
 	<Dropdown
 		show={open}
+		role="dialog"
+		ariaLabel={$i18n.t('Comments')}
 		align="end"
 		maxHeight="min(36rem, calc(100dvh - 6rem))"
 		contentClass="w-[min(24rem,calc(100vw-2rem))] h-[min(36rem,calc(100dvh-6rem))] rounded-3xl border border-base-100/50 dark:border-base-800/50 bg-base-0 dark:bg-base-900 shadow-lg overflow-hidden! z-50"

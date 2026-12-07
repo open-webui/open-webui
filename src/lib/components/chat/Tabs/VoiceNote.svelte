@@ -313,7 +313,11 @@
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.defaultPrevented || event.repeat || event.isComposing) return;
-		if (document.querySelector('.modal, [role="alertdialog"], [role="menu"], [role="listbox"]'))
+		if (
+			document.querySelector(
+				'.modal, [role="alertdialog"], [role="menu"], [role="listbox"], [data-dropdown]'
+			)
+		)
 			return;
 		if (event.key === 'Escape') {
 			event.preventDefault();

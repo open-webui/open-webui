@@ -558,7 +558,12 @@
 			return;
 		if (!root?.offsetParent || document.querySelector('[aria-modal="true"]')) return;
 		const target = event.target as HTMLElement;
-		if (target.closest('input, textarea, select, [contenteditable="true"], [role="menu"]')) return;
+		if (
+			target.closest(
+				'input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]'
+			)
+		)
+			return;
 		if (event.key === 'c' && canCreate) {
 			event.preventDefault();
 			showCreate = true;
