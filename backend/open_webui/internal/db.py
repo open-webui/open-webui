@@ -504,6 +504,18 @@ if sys.platform == 'win32' and _is_postgres_url(DATABASE_URL):
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 if 'sqlite' in ASYNC_SQLALCHEMY_DATABASE_URL:
+    # A full pool keeps the database and WAL files open per connection, past the common soft limit of 1024 files.
+    # Raise the soft limit to the hard limit, as the Go runtime does at startup.
+    if sys.platform != 'win32':
+        import resource
+
+        _soft_limit, _hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if _soft_limit < _hard_limit:
+            try:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (_hard_limit, _hard_limit))
+            except (ValueError, OSError):
+                log.warning('Open file limit stays at %s', _soft_limit)
+
     # Generous default — async coroutines + no session sharing = high connection demand.
     # No pool_pre_ping: a local SQLite file cannot drop connections, and the
     # ping costs a worker-thread hop plus a SELECT 1 on every checkout.
