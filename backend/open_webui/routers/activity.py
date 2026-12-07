@@ -1,5 +1,6 @@
 """What happened in the places a user can open, read from the rows each feature already keeps."""
 
+from copy import deepcopy
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -57,6 +58,9 @@ async def get_activity(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_USER_PERMISSIONS
+    from open_webui.env import ENABLE_TOOLS
+    from open_webui.models.access_grants import AccessGrants
     from open_webui.models.apps import App
     from open_webui.models.automations import Automation, AutomationRun
     from open_webui.models.calendar import CalendarEvent, CalendarEventAttendee
@@ -81,9 +85,36 @@ async def get_activity(
     from open_webui.models.tool_history import ToolHistory
     from open_webui.models.tools import Tool
     from open_webui.models.users import User
+    from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
 
     config, groups = await resource_access([user.id], db)
-    queries = resource_queries(user, groups[user.id], config, admin_access=False)
+    user_groups = groups[user.id]
+    queries = resource_queries(user, user_groups, config, admin_access=False)
+    if not ENABLE_TOOLS:
+        queries.pop('tool', None)
+    if user.role != 'admin':
+        permissions = fill_missing_permissions(deepcopy(config.get('user.permissions') or {}), DEFAULT_USER_PERMISSIONS)
+        for group in user_groups:
+            combine_permissions(permissions, group.permissions or {})
+        workspace = permissions.get('workspace') or {}
+        for kind, permission in (
+            ('model', 'models'),
+            ('knowledge', 'knowledge'),
+            ('prompt', 'prompts'),
+            ('tool', 'tools'),
+            ('skill', 'skills'),
+        ):
+            if not workspace.get(permission):
+                queries.pop(kind, None)
+    if not (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL):
+        group_ids = [group.id for group in user_groups]
+        # Model and tool links open their editors, which require write access.
+        for kind, parent in (('model', Model), ('tool', Tool)):
+            if kind in queries:
+                write_grant = AccessGrants.has_grant_expression(
+                    user.id, kind, parent.id, permission='write', user_group_ids=group_ids
+                )
+                queries[kind] = queries[kind].where(or_(parent.user_id == user.id, write_grant))
     items, waiting = [], []
     more_waiting = False
 
