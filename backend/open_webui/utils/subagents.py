@@ -298,7 +298,7 @@ async def process_pending_internal_messages(
                 and (
                     (
                         meta.get('internal') is True
-                        and meta.get('type') in ('subagent', 'message')
+                        and meta.get('type') in ('subagent', 'process', 'message')
                         and meta.get('status') in (None, 'pending')
                     )
                     or (meta.get('internal') is True and meta.get('type') == 'timer')
@@ -359,6 +359,15 @@ async def process_pending_internal_messages(
             elif kind == 'queued':
                 # The user's own words, answered as an ordinary message.
                 combined_meta = {}
+            elif kind == 'process':
+                process_ids = [
+                    message['meta']['process_id'] for message in batch if (message.get('meta') or {}).get('process_id')
+                ]
+                combined_meta = {'internal': True, 'type': 'process'}
+                if len(process_ids) == 1:
+                    combined_meta['process_id'] = process_ids[0]
+                elif process_ids:
+                    combined_meta['process_ids'] = process_ids
             else:
                 delegation_ids = [
                     message['meta']['delegation_id']
