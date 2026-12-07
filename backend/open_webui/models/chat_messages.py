@@ -250,11 +250,9 @@ class ChatMessageModel(BaseModel):
 class ChatMessageTable:
     @staticmethod
     def _apply_message_data(message: ChatMessage, data: dict, now: int) -> None:
-        """Overwrite only the columns the payload carries, keeping the message's author."""
+        """Overwrite only the columns the payload carries, keeping the message's author and creation time."""
         replacement = ChatMessageTable._build_message(message.id, message.chat_id, message.user_id, data, now)
-        kept = {'id', 'chat_id', 'user_id'}
-        if 'timestamp' not in data:
-            kept.add('created_at')
+        kept = {'id', 'chat_id', 'user_id', 'created_at'}
         for column in ChatMessage.__table__.columns:
             json_key = ChatMessageTable.DB_TO_JSON_KEY_MAP.get(column.key, column.key)
             # Usage may come under the legacy `info` key.
