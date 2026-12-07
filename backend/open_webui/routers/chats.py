@@ -54,6 +54,7 @@ from open_webui.runs import (
     stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission, validate_access_grants
+from open_webui.utils.access_control.files import get_accessible_folder_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.auth import bearer_security, get_admin_user, get_current_user, get_verified_user
 from open_webui.utils.chat_fork import build_fork_history
@@ -195,6 +196,12 @@ async def shared_chat_response(chat, user=None, db=None):
         data['variables'] = {}
         for key in ('params', 'tool_servers', 'tool_ids', 'filter_ids', 'variables'):
             data['chat'].pop(key, None)
+        if data['chat'].get('files'):
+            # The owner set these, but replies open them with the replier's access.
+            owner = await Users.get_user_by_id(chat.user_id, db=db)
+            data['chat']['files'] = (
+                await get_accessible_folder_files(data['chat']['files'], owner, db=db) if owner else []
+            )
     messages = list((data['chat'].get('history', {}).get('messages') or {}).values())
     messages.extend(data['chat'].get('messages') or [])
     authors = {}
