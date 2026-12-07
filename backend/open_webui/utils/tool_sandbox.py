@@ -336,7 +336,9 @@ async def load_sandboxed_tool(tool_id: str, content: str):
     """The same (tool, frontmatter, module) as `load_tool_module_by_id`, without running the source here."""
     frontmatter = extract_frontmatter(content)
     if frontmatter.get('requirements'):
-        raise ValueError('The tool sandbox cannot install packages; remove `requirements` from the frontmatter.')
+        raise HTTPException(
+            400, 'The tool sandbox cannot install packages; remove `requirements` from the frontmatter.'
+        )
 
     tree = ast.parse(content)
     tools = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Tools'), None)
