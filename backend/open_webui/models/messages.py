@@ -388,14 +388,11 @@ class MessageTable:
             result = await db.execute(select(Message).filter_by(parent_id=id).order_by(Message.created_at.desc()))
             all_messages = result.scalars().all()
 
+            reply_to_messages = await self._get_reply_to_messages(all_messages, db)
+
             messages = []
             for message in all_messages:
-                reply_to_message = (
-                    await self.get_message_by_id(message.reply_to_id, include_thread_replies=False, db=db)
-                    if message.reply_to_id
-                    else None
-                )
-
+                reply_to_message = reply_to_messages.get(message.reply_to_id)
                 user_info = await self._resolve_user_info(message, db)
 
                 messages.append(
@@ -403,7 +400,7 @@ class MessageTable:
                         {
                             **MessageModel.model_validate(message).model_dump(),
                             'user': user_info,
-                            'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
+                            'reply_to_message': reply_to_message,
                         }
                     )
                 )
@@ -529,14 +526,11 @@ class MessageTable:
             if len(all_messages) < limit:
                 all_messages.append(message)
 
+            reply_to_messages = await self._get_reply_to_messages(all_messages, db)
+
             messages = []
             for message in all_messages:
-                reply_to_message = (
-                    await self.get_message_by_id(message.reply_to_id, include_thread_replies=False, db=db)
-                    if message.reply_to_id
-                    else None
-                )
-
+                reply_to_message = reply_to_messages.get(message.reply_to_id)
                 user_info = await self._resolve_user_info(message, db)
 
                 messages.append(
@@ -544,7 +538,7 @@ class MessageTable:
                         {
                             **MessageModel.model_validate(message).model_dump(),
                             'user': user_info,
-                            'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
+                            'reply_to_message': reply_to_message,
                         }
                     )
                 )
