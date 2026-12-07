@@ -81,6 +81,8 @@
 		await onLoad();
 
 		await tick();
+		// Stay quiet until a frame has rendered, so screen readers skip the older messages
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 		messagesLoading = false;
 	};
 	let listElement: HTMLElement;
@@ -155,7 +157,12 @@
 			</div>
 		{/if}
 
-		<div role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false">
+		<div
+			role="log"
+			aria-live={messagesLoading ? 'off' : 'polite'}
+			aria-relevant="additions"
+			aria-atomic="false"
+		>
 			<div role="list">
 				{#each messageList as message, messageIdx (id ? `${id}-${message.client_id ?? message.id}` : (message.client_id ?? message.id))}
 					{@const dateSeparator =
