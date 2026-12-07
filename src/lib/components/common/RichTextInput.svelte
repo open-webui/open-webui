@@ -681,7 +681,8 @@
 				})
 				.join('');
 
-			editor.commands.setContent(htmlContent);
+			// Keep leading and trailing spaces, which the HTML parser would otherwise collapse.
+			editor.commands.setContent(htmlContent, { parseOptions: { preserveWhitespace: 'full' } });
 		}
 
 		selectNextTemplate(editor.view.state, editor.view.dispatch);
