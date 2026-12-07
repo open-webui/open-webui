@@ -15,7 +15,7 @@
 		getChatPinnedStatusById,
 		toggleChatPinnedStatusById
 	} from '$lib/apis/chats';
-	import { chats, folders, settings, theme, user, visibleControls } from '$lib/stores';
+	import { chats, config, folders, settings, theme, user, visibleControls } from '$lib/stores';
 	import { createMessagesList, removeAllDetails } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
@@ -343,20 +343,24 @@
 						</div>
 					</button>
 				{/if}
+			{/if}
 
-				{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
-					<button
-						role="menuitem"
-						draggable="false"
-						class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
-						on:click={() => {
-							deleteHandler();
-						}}
-					>
-						<TrashIcon className="size-3.5" strokeWidth="1.5" />
-						<div class="flex items-center">{$i18n.t('Delete')}</div>
-					</button>
+			{#if $user?.role === 'admin' ? !readonly || $config?.features?.enable_admin_chat_access : !readonly && ($user?.permissions?.chat?.delete ?? true)}
+				{#if readonly}
+					<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 				{/if}
+
+				<button
+					role="menuitem"
+					draggable="false"
+					class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+					on:click={() => {
+						deleteHandler();
+					}}
+				>
+					<TrashIcon className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Delete')}</div>
+				</button>
 			{/if}
 		</DropdownMenu>
 	</div>

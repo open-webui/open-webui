@@ -31,7 +31,7 @@ export type ActivityView = {
 		| 'knowledge'
 		| 'workspace'
 		| 'teams';
-	actor: '' | 'people' | 'agents';
+	actor: '' | 'me' | 'people' | 'agents';
 	sort: '' | 'last_activity';
 };
 

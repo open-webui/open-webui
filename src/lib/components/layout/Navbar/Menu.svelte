@@ -14,6 +14,7 @@
 		temporaryChat,
 		theme,
 		user,
+		config,
 		settings,
 		folders,
 		visibleControls
@@ -360,20 +361,26 @@
 						</div>
 					</button>
 				{/if}
+			{/if}
 
-				{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
-					<button
-						draggable="false"
-						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => {
-							deleteChatHandler();
-						}}
-					>
-						<GarbageBin className="size-3.5" strokeWidth="1.5" />
-						<div class="flex items-center">{$i18n.t('Delete')}</div>
-					</button>
+			{#if !isTemporary && chat?.id && ($user?.role === 'admin' ? !readOnly || $config?.features?.enable_admin_chat_access : !readOnly && ($user?.permissions?.chat?.delete ?? true))}
+				{#if readOnly}
+					<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 				{/if}
 
+				<button
+					draggable="false"
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
+					on:click={() => {
+						deleteChatHandler();
+					}}
+				>
+					<GarbageBin className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Delete')}</div>
+				</button>
+			{/if}
+
+			{#if !readOnly && !isTemporary && chat?.id}
 				{#if $visibleControls['chat.tags']}
 					<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 

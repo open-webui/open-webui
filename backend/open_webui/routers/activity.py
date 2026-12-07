@@ -53,7 +53,7 @@ async def get_activity(
     request: Request,
     limit: int = Query(5, ge=1, le=50),
     show: Literal[tuple(KINDS)] | None = None,
-    actor: Literal['people', 'agents'] | None = None,
+    actor: Literal['me', 'people', 'agents'] | None = None,
     sort: Literal['last_activity'] | None = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
@@ -529,10 +529,24 @@ async def get_activity(
         team = {'type': 'team', 'id': row.team_id, 'title': row.name}
         items.append(item('team.added', row.invited_at, person(row.invited_by), team, member=person(row.user_id)))
 
+    # Your own chats and automations count as yours, though the model or the automation acts in them.
+    own = set()
+    if actor == 'me':
+        for kind, parent in (('chat', Chat), ('automation', Automation)):
+            ids = {entry['object']['id'] for entry in items + waiting if entry['object']['type'] == kind}
+            own |= set(
+                (await db.execute(select(parent.id).where(parent.id.in_(ids), parent.user_id == user.id))).scalars()
+            )
+
     def shown(entry):
-        return (show is None or entry['type'].split('.')[0] in KINDS[show]) and (
-            actor is None or (entry['actor']['type'] == 'user') == (actor == 'people')
-        )
+        is_user = entry['actor']['type'] == 'user'
+        if actor == 'me' and not (
+            (is_user and entry['actor'].get('id') == user.id) or entry['object']['id'] in own
+        ):
+            return False
+        if actor in ('people', 'agents') and is_user != (actor == 'people'):
+            return False
+        return show is None or entry['type'].split('.')[0] in KINDS[show]
 
     waiting = [entry for entry in waiting if shown(entry)]
     more_waiting = more_waiting and bool(waiting)

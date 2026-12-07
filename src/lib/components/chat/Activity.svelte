@@ -51,6 +51,7 @@
 			key: 'actor',
 			choices: [
 				{ value: '', label: $i18n.t('Everyone') },
+				{ value: 'me', label: $i18n.t('You') },
 				{ value: 'people', label: $i18n.t('People') },
 				{ value: 'agents', label: $i18n.t('Agents') }
 			]
