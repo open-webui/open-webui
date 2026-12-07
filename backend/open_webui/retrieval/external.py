@@ -665,7 +665,9 @@ async def retrieve_external_knowledge_for_connection(
         )
         # Reranker scores share one scale, so merge by score like internal knowledge.
         merged = sorted(
-            (chunk for result in query_chunks for chunk in result), key=lambda c: c['distance'], reverse=True
+            (chunk for result in query_chunks for chunk in result),
+            key=lambda chunk: float('-inf') if chunk['distance'] is None else chunk['distance'],
+            reverse=True,
         )
     else:
         # Score direction differs per provider and metric, so merge by rank

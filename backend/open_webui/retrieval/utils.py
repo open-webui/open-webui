@@ -420,6 +420,10 @@ def _supports_native_hybrid_search() -> bool:
     return callable(getattr(ASYNC_VECTOR_DB_CLIENT, 'hybrid_search', None))
 
 
+def _distance_sort_key(item: tuple[float | None, Any, Any]) -> float:
+    return float('-inf') if item[0] is None else item[0]
+
+
 async def query_doc_with_native_hybrid_search(
     collection_name: str,
     query: str,
@@ -465,7 +469,7 @@ async def query_doc_with_native_hybrid_search(
         metadatas = [d.metadata for d in compressed]
 
         if k < k_reranker:
-            sorted_items = sorted(zip(distances, documents, metadatas), key=lambda x: x[0], reverse=True)
+            sorted_items = sorted(zip(distances, documents, metadatas), key=_distance_sort_key, reverse=True)
             sorted_items = sorted_items[:k]
 
             if sorted_items:
@@ -590,7 +594,7 @@ async def query_doc_with_hybrid_search(
 
     # retrieve only min(k, k_reranker) items, sort and cut by distance if k < k_reranker
     if k < k_reranker:
-        sorted_items = sorted(zip(distances, documents, metadatas), key=lambda x: x[0], reverse=True)
+        sorted_items = sorted(zip(distances, documents, metadatas), key=_distance_sort_key, reverse=True)
         sorted_items = sorted_items[:k]
 
         if sorted_items:
@@ -654,12 +658,13 @@ def merge_and_sort_query_results(query_results: list[dict], k: int) -> dict:
                     continue  # if doc is new, no further comparison is needed
 
                 # if doc is alredy in, but new distance is better, update
-                if distance > combined[doc_hash][0]:
+                existing_distance = combined[doc_hash][0]
+                if distance is not None and (existing_distance is None or distance > existing_distance):
                     combined[doc_hash] = (distance, document, metadata)
 
     combined = list(combined.values())
     # Sort the list based on distances
-    combined.sort(key=lambda x: x[0], reverse=True)
+    combined.sort(key=_distance_sort_key, reverse=True)
 
     # Slice to keep only the top k elements
     sorted_distances, sorted_documents, sorted_metadatas = zip(*combined[:k]) if combined else ([], [], [])
@@ -1956,4 +1961,10 @@ class RerankCompressor(BaseDocumentCompressor):
             return final_results
         else:
             log.warning('No valid scores found, check your reranking function. Returning original documents.')
-            return documents
+            return [
+                Document(
+                    page_content=doc.page_content,
+                    metadata={key: value for key, value in doc.metadata.items() if key != 'score'},
+                )
+                for doc in documents[: self.top_n]
+            ]
