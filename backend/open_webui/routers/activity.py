@@ -8,7 +8,7 @@ from open_webui.internal.db import get_async_session
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.inbox import resource_access, resource_queries, source_models
 from open_webui.utils.session_records import has_pending_tool_approval
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -65,7 +65,7 @@ async def get_activity(
     from open_webui.models.automations import Automation, AutomationRun
     from open_webui.models.calendar import CalendarEvent, CalendarEventAttendee
     from open_webui.models.channels import Channel, ChannelMember, ChannelWebhook
-    from open_webui.models.chat_messages import ChatMessage, ChatMessages
+    from open_webui.models.chat_messages import ChatMessage
     from open_webui.models.chats import Chat
     from open_webui.models.comments import Comment
     from open_webui.models.files import File
@@ -148,10 +148,24 @@ async def get_activity(
             .order_by(Chat.updated_at.desc())
         )
         ids = [row.id for row in chats]
-        pending = await ChatMessages.get_chat_ids_with_pending_approval(ids, db=db)
+        pending = {}
+        for row in (
+            await db.execute(
+                select(ChatMessage.id, ChatMessage.chat_id, ChatMessage.model_id, ChatMessage.output)
+                .where(ChatMessage.chat_id.in_(ids), ChatMessage.role == 'assistant', ChatMessage.done.is_(False))
+                .order_by(ChatMessage.updated_at.desc())
+            )
+        ).all():
+            if row.chat_id not in pending and has_pending_tool_approval(row.output):
+                pending[row.chat_id] = row
         # A reply starts in the same second as the message it answers, then finishes later.
         rank = func.row_number().over(
-            partition_by=ChatMessage.chat_id, order_by=(ChatMessage.updated_at.desc(), ChatMessage.created_at.desc())
+            partition_by=ChatMessage.chat_id,
+            order_by=(
+                ChatMessage.updated_at.desc(),
+                ChatMessage.created_at.desc(),
+                case((ChatMessage.role == 'assistant', 0), else_=1),
+            ),
         )
         ranked = select(ChatMessage.id, rank.label('rank')).where(ChatMessage.chat_id.in_(ids)).subquery()
         last = {
@@ -171,10 +185,10 @@ async def get_activity(
             ).all()
         }
         for row in chats:
-            message = last.get(row.id)
+            message = pending.get(row.id) or last.get(row.id)
             active = row.id not in pending and await has_active_runs(request.app.state.redis, row.id)
             if row.id in pending:
-                verb, by = 'chat.waiting', model(message.model_id if message else None)
+                verb, by = 'chat.waiting', model(message.model_id)
             elif message is None:
                 verb, by = 'chat.created', person(row.user_id)
             elif message.role == 'user':
