@@ -118,7 +118,7 @@ export const refreshChatList = async (
 	return { accepted: true, allLoaded };
 };
 
-// Retained data is updated even when no folder component is mounted.
+// Folder states are updated even when no folder component is mounted.
 type FolderRefreshHandler = (folderId?: string | null, chat?: ChatListItem | null) => unknown;
 const folderRefreshHandlers = new Set<FolderRefreshHandler>();
 

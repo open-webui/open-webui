@@ -4,7 +4,12 @@
 
 	import { config, folders, models, teams, user } from '$lib/stores';
 	import FolderShareModal from '$lib/components/layout/Sidebar/Folders/FolderShareModal.svelte';
-	import { loadFolderChatPage, type FolderDetails } from '$lib/stores/folderStates';
+	import {
+		folderStates,
+		folderChatPageKey,
+		loadFolderChatPage,
+		type FolderDetails
+	} from '$lib/stores/folderStates';
 	import type { FolderAutomation } from '$lib/apis/automations';
 	import { getTasks, type Task } from '$lib/apis/tasks';
 	import { taskStatusDef } from '$lib/utils/tasks';
@@ -50,18 +55,12 @@
 	const RECENT = 10;
 
 	// The sidebar's order: unread first, then most recently updated. Its cached page is reused.
-	let chats: WorkspaceChat[] = [];
-	let chatsFor = '';
-	$: if (folder.id !== chatsFor) {
-		chatsFor = folder.id;
-		chats = [];
-		const folderId = folder.id;
-		loadFolderChatPage(localStorage.token, folderId)
-			.then((page) => {
-				if (folder.id === folderId) chats = (page.chats as WorkspaceChat[]).slice(0, RECENT);
-			})
-			.catch(() => {});
-	}
+	$: folderState = $folderStates[folder.id];
+	$: chatPage = folderState?.chatPages[folderChatPageKey()];
+	$: chats = ((chatPage?.chats ?? []) as WorkspaceChat[]).slice(0, RECENT);
+	// Without the guard a 403/404 folder would reload forever.
+	$: if (folderState && (!chatPage || chatPage.dirty))
+		loadFolderChatPage(localStorage.token, folder.id).catch(() => {});
 
 	// Open tasks, newest first, when tasks are on.
 	let tasks: Task[] = [];

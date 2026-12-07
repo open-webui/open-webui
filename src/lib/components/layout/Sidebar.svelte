@@ -415,12 +415,12 @@
 
 	let sharedFolders: any[] = [];
 
-	let retainedFolderId: string | null = null;
+	let loadedFolderId: string | null = null;
 	$: if ($selectedFolder?.id) {
 		const id = $selectedFolder.id;
 		const details = $folderStates[id]?.details;
 		if (details) {
-			retainedFolderId = id;
+			loadedFolderId = id;
 			const display = {
 				name: details.name,
 				meta: details.meta,
@@ -434,11 +434,11 @@
 				access_grants: $selectedFolder.access_grants
 			};
 			if (!equal(display, current)) selectedFolder.set({ ...$selectedFolder, ...display });
-		} else if (!$folderStates[id] && retainedFolderId === id) {
+		} else if (!$folderStates[id] && loadedFolderId === id) {
 			selectedFolder.set(null);
 			if ($page.url.pathname.startsWith('/folders/')) void goto('/');
 		}
-	} else retainedFolderId = null;
+	} else loadedFolderId = null;
 
 	const initSelectedFolderChats = (folder: SelectedSidebarFolder) => {
 		if (!folder?.id) {

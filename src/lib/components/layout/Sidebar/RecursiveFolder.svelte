@@ -633,11 +633,11 @@
 	let wasOpen = false;
 
 	$: {
-		const retained = $folderStates[folderId];
-		chatsPage = retained?.sidebarPage ?? 1;
+		const folderState = $folderStates[folderId];
+		chatsPage = folderState?.sidebarPage ?? 1;
 		const pages = Array.from(
 			{ length: chatsPage },
-			(_, index) => retained?.chatPages[folderChatPageKey({ page: index + 1 })]
+			(_, index) => folderState?.chatPages[folderChatPageKey({ page: index + 1 })]
 		);
 		chats = pages.some(Boolean)
 			? mergeFolderChats(

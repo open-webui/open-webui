@@ -1337,19 +1337,19 @@
 		const machineId = $selectedMachineId;
 		const environment = folder ? null : getAgentEnvironment();
 		loadedAgentEnvironment = null;
-		const retained = folder ? getFolderAgentModels(folder) : null;
+		const folderModels = folder ? getFolderAgentModels(folder) : null;
 		models.update((available) => [
 			...(available ?? []).filter(
 				(model) =>
 					!isMachine(model.owned_by) || (!folder && machineIdOf(model.agent) === $selectedMachineId)
 			),
-			...(retained ?? [])
+			...(folderModels ?? [])
 		]);
 
 		const refresh = async () => {
 			try {
 				const discovered = folder
-					? await loadFolderAgentModels(localStorage.token, folder, !!retained)
+					? await loadFolderAgentModels(localStorage.token, folder, !!folderModels)
 					: await getModels(localStorage.token, false, false, {
 							machineId,
 							chatId: $chatId,
@@ -1388,7 +1388,7 @@
 				if (!isCancelledFolderRequest(error)) console.error('Agent model discovery failed', error);
 			}
 		};
-		if (retained) void refresh();
+		if (folderModels) void refresh();
 		else await refresh();
 	};
 
