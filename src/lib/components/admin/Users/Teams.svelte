@@ -300,7 +300,7 @@
 										<span
 											aria-hidden="true"
 											class="pointer-events-none absolute top-0 bottom-0 border-s border-base-100 dark:border-base-900"
-											style:left={`${level * 20 + 11}px`}
+											style:inset-inline-start={`${level * 20 + 11}px`}
 										></span>
 									{/each}
 									<div

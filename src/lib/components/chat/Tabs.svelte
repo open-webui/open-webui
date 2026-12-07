@@ -1317,7 +1317,10 @@
 		const split = resizingSplit;
 		const ratio =
 			split.direction === 'horizontal'
-				? ((document.documentElement.dir === 'rtl' ? rect.right - event.clientX : event.clientX - rect.left) / rect.width -
+				? ((document.documentElement.dir === 'rtl'
+						? rect.right - event.clientX
+						: event.clientX - rect.left) /
+						rect.width -
 						split.left) /
 					split.width
 				: ((event.clientY - rect.top) / rect.height - split.top) / split.height;

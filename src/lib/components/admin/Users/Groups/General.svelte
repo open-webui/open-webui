@@ -167,7 +167,7 @@
 							{#if candidate.ancestor_ids.length}<span
 									aria-hidden="true"
 									class="absolute top-0 h-1/2 w-2 border-b border-s border-base-200 dark:border-base-700"
-									style:left={`${Math.min(candidate.ancestor_ids.length, 6) * 16 - 4}px`}
+									style:inset-inline-start={`${Math.min(candidate.ancestor_ids.length, 6) * 16 - 4}px`}
 								></span>{/if}
 							<span
 								class="flex-1 truncate"
