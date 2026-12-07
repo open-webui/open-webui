@@ -127,8 +127,8 @@ async def compact_messages(
     chat_id = metadata.get('chat_id')
     checkpoint = split.messages[0]
     checkpoint_message_id = checkpoint.get('id') or metadata.get('user_message_id') or metadata.get('message_id')
-    # Usage reported up to this reply was counted before the summary.
-    reply_id = metadata.get('assistant_message_id') or (metadata.get('user_message') or {}).get('parentId')
+    # Usage reported up to the reply before this turn was counted before the summary.
+    reply_id = (metadata.get('user_message') or {}).get('parentId')
     # Only whole-turn user boundaries correspond to persisted chat checkpoints.
     if checkpoint.get('role') == 'user' and is_saved_chat_id(chat_id) and checkpoint_message_id:
         await Chats.upsert_message_to_chat_by_id_and_message_id(
