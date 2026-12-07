@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from open_webui.models.chats import Chat, Chats
 from open_webui.models.config import Config
 from open_webui.models.folders import Folder, FolderModel, Folders
@@ -270,8 +270,7 @@ async def get_chat_search_condition(user, metadata: dict | None):
     folder = await get_memory_folder(user, metadata)
     if is_folder_only(folder):
         return Chat.folder_id == folder.id
-    folder_only_ids = select(Folder.id).where(Folder.user_id == user.id, Folder.data['memory'].as_string() == 'folder')
-    return or_(Chat.folder_id.is_(None), Chat.folder_id.notin_(folder_only_ids))
+    return ~select(Folder.id).where(Folder.id == Chat.folder_id, Folder.data['memory'].as_string() == 'folder').exists()
 
 
 def is_folder_only(folder: FolderModel | None) -> bool:
