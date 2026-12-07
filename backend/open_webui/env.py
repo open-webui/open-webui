@@ -374,6 +374,8 @@ RETRIEVAL_SOURCE_METADATA_KEYS = [
 
 REDIS_URL = os.getenv('REDIS_URL', '')
 REDIS_CLUSTER = os.getenv('REDIS_CLUSTER', 'False').lower() == 'true'
+# refresh cluster topology from REDIS_URL, not from node IPs that managed clusters replace during maintenance
+REDIS_CLUSTER_DYNAMIC_STARTUP_NODES = os.getenv('REDIS_CLUSTER_DYNAMIC_STARTUP_NODES', 'False').lower() == 'true'
 
 REDIS_KEY_PREFIX = os.getenv('REDIS_KEY_PREFIX', 'open-webui')
 

@@ -6,7 +6,7 @@ from itertools import groupby
 from uuid import uuid4
 
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from redis.exceptions import RedisClusterException, RedisError
 
 from open_webui.env import REDIS_KEY_PREFIX, REDIS_RESPONSE_STREAM_TTL, REDIS_TASK_TTL
 from open_webui.utils.json_codec import JSONCodec, dumps_bytes
@@ -225,7 +225,7 @@ async def save_response_stream(
                 snapshot,
                 ex=REDIS_RESPONSE_STREAM_TTL if REDIS_RESPONSE_STREAM_TTL > 0 else None,
             )
-        except RedisError:
+        except (RedisClusterException, RedisError):
             return 0
         return len(snapshot)
     else:
@@ -248,7 +248,7 @@ async def append_response_stream(redis: Redis, run_id: str, delta: bytes, size: 
                 REDIS_RESPONSE_STREAM_TTL,
             )
         )
-    except RedisError:
+    except (RedisClusterException, RedisError):
         return False
 
 

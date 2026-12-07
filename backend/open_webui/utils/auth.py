@@ -43,7 +43,7 @@ from open_webui.utils.misc import parse_duration
 from pydantic import ValidationError
 from pytz import UTC
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from redis.exceptions import RedisClusterException, RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 log = logging.getLogger(__name__)
@@ -338,7 +338,7 @@ async def get_token_user(
                         return None
                 except (ValueError, TypeError):
                     pass
-    except RedisError as e:
+    except (RedisClusterException, RedisError) as e:
         revocation_log.warning('Revocation check failed; accepting token: %s', e)
 
     return user
