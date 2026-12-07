@@ -28,7 +28,11 @@ from fastapi import (
 from joserfc.errors import BadSignatureError
 from joserfc.jwk import OctKey
 from joserfc.jws import JWSRegistry
-from mcp.client.auth.utils import validate_authorization_response_iss
+from mcp.client.auth.utils import (
+    is_valid_client_metadata_url,
+    should_use_client_metadata_url,
+    validate_authorization_response_iss,
+)
 from mcp.shared.auth import (
     OAuthClientMetadata as MCPOAuthClientMetadata,
 )
@@ -763,6 +767,81 @@ async def get_oauth_client_info_with_static_credentials(
         raise e
 
 
+async def get_oauth_client_info_with_client_id_metadata_document(
+    request,
+    client_id: str,
+    oauth_server_url: str,
+    oauth_scope: str | None = None,
+) -> OAuthClientInformationFull:
+    """
+    Build an OAuthClientInformationFull whose client_id is the URL of a Client ID Metadata
+    Document served by Open WebUI (MCP authorization spec). The authorization server fetches
+    that URL itself, so nothing is registered and there is no client secret.
+    """
+    try:
+        webui_url = await Config.get('webui.url')
+        base_url = (str(webui_url or request.base_url)).rstrip('/')
+        client_metadata_url = f'{base_url}/oauth/clients/{client_id}/metadata'
+        if not is_valid_client_metadata_url(client_metadata_url):
+            raise ValueError(
+                f'Client ID Metadata Documents need Open WebUI at a public HTTPS address (WEBUI_URL), not {base_url}'
+            )
+
+        resource_metadata = await get_protected_resource_metadata(oauth_server_url)
+        oauth_server_metadata, oauth_server_metadata_url = await _get_oauth_server_metadata(
+            oauth_server_url, resource_metadata
+        )
+        if not should_use_client_metadata_url(oauth_server_metadata, client_metadata_url):
+            raise ValueError("This server doesn't accept Client ID Metadata Documents")
+
+        # Same least-privilege scope choice as the static-credentials flow.
+        scope = (' '.join(oauth_scope.replace(',', ' ').split()) if oauth_scope else None) or (
+            ' '.join(resource_metadata.scopes_supported) if resource_metadata.scopes_supported else None
+        )
+
+        oauth_client_info = OAuthClientInformationFull(
+            # LICENSE covers this Open WebUI OAuth client identifier.
+            # Do not alter, remove, obscure, or replace it except as LICENSE permits:
+            # https://docs.openwebui.com/license.
+            client_name='Open WebUI',
+            client_id=client_metadata_url,
+            redirect_uris=[f'{base_url}/oauth/clients/{client_id}/callback'],
+            grant_types=['authorization_code', 'refresh_token'],
+            response_types=['code'],
+            scope=scope,
+            token_endpoint_auth_method='none',
+            issuer=oauth_server_metadata_url,
+            server_metadata=oauth_server_metadata,
+            resource=resource_metadata.resource,
+        )
+
+        log.info('Client ID Metadata Document client info built at %s', client_metadata_url)
+        return oauth_client_info
+    except Exception as e:
+        log.error(f'Exception building Client ID Metadata Document client info: {e}')
+        raise e
+
+
+def get_client_id_metadata_document(oauth_client_info: OAuthClientInformationFull) -> dict | None:
+    """The Client ID Metadata Document for a client whose client_id is its own URL, else None."""
+    if not is_valid_client_metadata_url(oauth_client_info.client_id):
+        return None
+
+    return oauth_client_info.model_dump(
+        mode='json',
+        exclude_none=True,
+        include={
+            'client_id',
+            'client_name',
+            'redirect_uris',
+            'grant_types',
+            'response_types',
+            'scope',
+            'token_endpoint_auth_method',
+        },
+    )
+
+
 def resolve_oauth_client_info(connection: dict) -> dict:
     """
     Decrypt OAuth client info from a tool server connection config.
@@ -1004,7 +1083,7 @@ class OAuthClientManager(OAuthSessionRefresher):
         for connection in connections or []:
             if connection.get('type', 'openapi') != 'mcp':
                 continue
-            if connection.get('auth_type', 'none') not in ('oauth_2.1', 'oauth_2.1_static'):
+            if connection.get('auth_type', 'none') not in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
                 continue
 
             server_id = (connection.get('info') or {}).get('id')

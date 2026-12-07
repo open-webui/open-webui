@@ -290,6 +290,8 @@ from open_webui.utils.oauth import (
     apply_connection_oauth_options,
     decrypt_data,
     encrypt_data,
+    get_client_id_metadata_document,
+    get_oauth_client_info_with_client_id_metadata_document,
     get_oauth_client_info_with_dynamic_client_registration,
     get_oauth_client_info_with_static_credentials,
     recover_oauth_client_metadata,
@@ -689,7 +691,7 @@ async def initialize_runtime_config(app: FastAPI):
             auth_type = tool_server_connection.get('auth_type', 'none')
             oauth_client_info = (tool_server_connection.get('info') or {}).get('oauth_client_info', '')
 
-            if server_id and auth_type in ('oauth_2.1', 'oauth_2.1_static') and oauth_client_info:
+            if server_id and auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd') and oauth_client_info:
                 try:
                     oauth_client_info = resolve_oauth_client_info(tool_server_connection)
                     oauth_client_info = await recover_oauth_client_metadata(tool_server_connection, oauth_client_info)
@@ -2937,6 +2939,10 @@ async def register_client(request, client_id: str) -> bool:
                 oauth_client_secret=oauth_client_secret,
                 oauth_scope=oauth_scope,
             )
+        elif auth_type == 'oauth_2.1_cimd':
+            oauth_client_info = await get_oauth_client_info_with_client_id_metadata_document(
+                request, client_id, server_url, oauth_scope=oauth_scope
+            )
         else:
             oauth_client_info = await get_oauth_client_info_with_dynamic_client_registration(
                 request,
@@ -3027,6 +3033,20 @@ async def oauth_client_authorize(
             )
 
     return await oauth_client_manager.handle_authorize(request, client_id=client_id, user_id=user.id)
+
+
+@app.get('/oauth/clients/{client_id}/metadata')
+async def oauth_client_metadata(client_id: str):
+    """The Client ID Metadata Document an authorization server fetches for a CIMD connector."""
+    if not ENABLE_TOOL_SERVERS:
+        raise HTTPException(status_code=403, detail='Tool servers are disabled')
+
+    client_info = await oauth_client_manager.get_client_info(client_id)
+    document = get_client_id_metadata_document(client_info) if client_info else None
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+
+    return document
 
 
 @app.get('/oauth/clients/{client_id}/callback')

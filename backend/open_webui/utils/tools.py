@@ -182,7 +182,7 @@ async def build_tool_server_headers(
         oauth_token = await get_system_oauth_token(request, user)
         if oauth_token:
             headers.update(bearer_auth_header(oauth_token.get('access_token', '')))
-    elif auth_type in ('oauth_2.1', 'oauth_2.1_static'):
+    elif auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
         try:
             splits = server_id.split(':')
             oauth_server_id = splits[-1] if len(splits) > 1 else server_id
@@ -271,10 +271,16 @@ async def connect_mcp_server(
         return headers
 
     auth_type = mcp_server_connection.get('auth_type')
-    if auth_type in ('oauth_2.1', 'oauth_2.1_static') and not (await get_headers()).get('Authorization'):
+    if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd') and not (await get_headers()).get(
+        'Authorization'
+    ):
         raise HTTPException(status_code=401, detail='Auth required')
 
-    auth = OAuthTokenAuth(get_headers) if auth_type in ('system_oauth', 'oauth_2.1', 'oauth_2.1_static') else None
+    auth = (
+        OAuthTokenAuth(get_headers)
+        if auth_type in ('system_oauth', 'oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd')
+        else None
+    )
     headers = {} if auth else await get_headers()
 
     client = MCPClient(

@@ -189,7 +189,7 @@ async def get_tools(
             auth_type = server.get('auth_type', 'none')
 
             session_token = None
-            if auth_type in ('oauth_2.1', 'oauth_2.1_static') and server_id:
+            if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd') and server_id:
                 splits = server_id.split(':')
                 server_id = splits[-1] if len(splits) > 1 else server_id
 
@@ -216,7 +216,7 @@ async def get_tools(
                             {
                                 'authenticated': session_token is not None,
                             }
-                            if auth_type in ('oauth_2.1', 'oauth_2.1_static')
+                            if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd')
                             else {}
                         ),
                         **get_system_oauth_status(auth_type),

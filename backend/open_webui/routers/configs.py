@@ -32,6 +32,7 @@ from open_webui.utils.oauth import (
     decrypt_data,
     encrypt_data,
     get_discovery_urls,
+    get_oauth_client_info_with_client_id_metadata_document,
     get_oauth_client_info_with_dynamic_client_registration,
     get_oauth_client_info_with_static_credentials,
     get_protected_resource_metadata,
@@ -227,16 +228,22 @@ class ConnectorAuthForm(BaseModel):
 
 
 @router.post('/connectors/auth')
-async def get_connector_auth(form_data: ConnectorAuthForm, user=Depends(get_admin_user)):
+async def get_connector_auth(request: Request, form_data: ConnectorAuthForm, user=Depends(get_admin_user)):
     """How an MCP server wants to be signed in to, read from the server itself.
 
-    OAuth when it points to an authorization server (MCP authorization spec): `oauth_2.1` if that server takes dynamic
+    OAuth when it points to an authorization server, in the MCP authorization spec's order: `oauth_2.1_cimd` if that
+    server takes Client ID Metadata Documents and Open WebUI is served over HTTPS, `oauth_2.1` if it takes dynamic
     client registration, else `oauth_2.1_static`. Otherwise `bearer` if an anonymous request is refused, else `none`.
     """
     try:
         resource_metadata = await get_protected_resource_metadata(form_data.url)
         if resource_metadata.authorization_servers:
             oauth_metadata, _ = await _get_oauth_server_metadata(form_data.url, resource_metadata)
+            webui_url = await Config.get('webui.url')
+            if oauth_metadata.client_id_metadata_document_supported and str(webui_url or request.base_url).startswith(
+                'https://'
+            ):
+                return {'auth_type': 'oauth_2.1_cimd'}
             return {'auth_type': 'oauth_2.1' if oauth_metadata.registration_endpoint else 'oauth_2.1_static'}
 
         timeout = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
@@ -258,6 +265,7 @@ class OAuthClientRegistrationForm(BaseModel):
     client_id: str
     client_name: str | None = None
     client_secret: str | None = None
+    auth_type: str | None = None
     oauth_server_url: str | None = None
     oauth_scope: str | None = None
 
@@ -288,6 +296,10 @@ async def register_oauth_client(
                 oauth_client_id=form_data.client_id,
                 oauth_client_secret=form_data.client_secret,
                 oauth_scope=form_data.oauth_scope,
+            )
+        elif form_data.auth_type == 'oauth_2.1_cimd':
+            oauth_client_info = await get_oauth_client_info_with_client_id_metadata_document(
+                request, oauth_client_id, oauth_server_url, oauth_scope=form_data.oauth_scope
             )
         else:
             oauth_client_info = await get_oauth_client_info_with_dynamic_client_registration(
@@ -345,7 +357,7 @@ async def set_tool_servers_config(
         server_type = connection.get('type', 'openapi')
         auth_type = connection.get('auth_type', 'none')
 
-        if auth_type in ('oauth_2.1', 'oauth_2.1_static'):
+        if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
             # Remove existing OAuth clients for tool servers
             server_id = (connection.get('info') or {}).get('id')
             client_key = f'{server_type}:{server_id}'
@@ -367,7 +379,7 @@ async def set_tool_servers_config(
             server_id = (connection.get('info') or {}).get('id')
             auth_type = connection.get('auth_type', 'none')
 
-            if auth_type in ('oauth_2.1', 'oauth_2.1_static') and server_id:
+            if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd') and server_id:
                 try:
                     oauth_client_info = resolve_oauth_client_info(connection)
                     oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
@@ -536,7 +548,7 @@ async def verify_tool_servers_config(request: Request, form_data: ToolServerConn
 
     try:
         if form_data.type == 'mcp':
-            if form_data.auth_type in ('oauth_2.1', 'oauth_2.1_static'):
+            if form_data.auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
                 oauth_server_url = (
                     form_data.info.get('oauth_server_url')
                     if form_data.info and form_data.info.get('oauth_server_url')

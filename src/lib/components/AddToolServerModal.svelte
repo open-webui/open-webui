@@ -112,7 +112,7 @@
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const selectClass =
 		'bg-transparent pe-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
-	const oauthAuthTypes = ['oauth_2.1', 'oauth_2.1_static'];
+	const oauthAuthTypes = ['oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'];
 	$: verifyLabel = oauthAuthTypes.includes(auth_type)
 		? $i18n.t('Check OAuth Discovery')
 		: $i18n.t('Verify Connection');
@@ -171,9 +171,11 @@
 			client_secret?: string;
 			oauth_server_url?: string;
 			oauth_scope?: string;
+			auth_type?: string;
 		} = {
 			url: url,
 			client_id: id,
+			auth_type,
 			...(oauthScope ? { oauth_scope: oauthScope } : {}),
 			...(auth_type === 'oauth_2.1_static'
 				? { client_secret: oauthClientSecret, oauth_server_url: oauthServerUrl }
@@ -189,6 +191,8 @@
 						"This server doesn't allow automatic registration. Enter your own Client ID and Client Secret."
 					)
 				);
+			} else if (auth_type === 'oauth_2.1_cimd') {
+				toast.error(`${err}`);
 			} else {
 				toast.error($i18n.t('Registration failed'));
 			}
@@ -353,7 +357,7 @@
 					name: name,
 					description: description,
 					...(profileImageUrl ? { profile_image_url: profileImageUrl } : {}),
-					...(type === 'mcp' && ['oauth_2.1', 'oauth_2.1_static'].includes(auth_type)
+					...(type === 'mcp' && oauthAuthTypes.includes(auth_type)
 						? {
 								...(oauthScope ? { oauth_scope: oauthScope } : {}),
 								oauth_resource_parameter: oauthResourceParameter
@@ -888,6 +892,9 @@
 											{#if type === 'mcp'}
 												<option value="oauth_2.1">{$i18n.t('OAuth 2.1')}</option>
 												<option value="oauth_2.1_static">{$i18n.t('OAuth 2.1 (Static)')}</option>
+												<option value="oauth_2.1_cimd"
+													>{$i18n.t('OAuth 2.1 (Client ID Metadata)')}</option
+												>
 											{/if}
 										</select>
 									</div>
@@ -916,6 +923,14 @@
 												class={`flex items-center text-xs self-center translate-y-[1px] text-base-500`}
 											>
 												{$i18n.t('Uses OAuth 2.1 Dynamic Client Registration')}
+											</div>
+										{:else if auth_type === 'oauth_2.1_cimd'}
+											<div
+												class={`flex items-center text-xs self-center translate-y-[1px] text-base-500`}
+											>
+												{$i18n.t(
+													'Uses OAuth 2.1 Client ID Metadata Documents (needs a public HTTPS WEBUI_URL)'
+												)}
 											</div>
 										{:else if auth_type === 'oauth_2.1_static'}
 											<div class="flex flex-col gap-1.5 w-full mt-0.5">
