@@ -1786,11 +1786,14 @@
 										tools={$tools ?? []}
 										disabled={readOnly}
 									/>
-									<SkillsSelector
-										bind:selectedSkillIds={skillIds}
-										skills={skillsList}
-										disabled={readOnly}
-									/>
+									<!-- Lazy loading lists every skill to native models, so attached skills change nothing. -->
+									{#if !($config?.features?.enable_skill_lazy_loading && capabilities.builtin_tools && builtinTools.skills !== false && (params.function_calling ?? defaultFunctionCalling) !== 'legacy')}
+										<SkillsSelector
+											bind:selectedSkillIds={skillIds}
+											skills={skillsList}
+											disabled={readOnly}
+										/>
+									{/if}
 									{#if ($functions ?? []).some((func) => func.type === 'filter')}
 										<FiltersSelector
 											bind:selectedFilterIds={filterIds}

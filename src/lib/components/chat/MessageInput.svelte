@@ -904,10 +904,22 @@
 	let showToolsButton = false;
 	$: showToolsButton = ($tools ?? []).length > 0;
 
+	// Lazy loading lists every skill to native models, so picking skills changes nothing.
 	let showSkillsButton = false;
 	$: showSkillsButton =
-		($skills ?? []).some((skill) => skill.is_active) ||
-		($machineSkills ?? []).some((skill) => skill.is_active);
+		(($skills ?? []).some((skill) => skill.is_active) ||
+			($machineSkills ?? []).some((skill) => skill.is_active)) &&
+		!(
+			$config?.features?.enable_skill_lazy_loading &&
+			canCreateSkill &&
+			selectedModelIds.every(
+				(id) =>
+					(params?.function_calling ||
+						$settings?.params?.function_calling ||
+						($models ?? []).find((model) => model.id === id)?.info?.params?.function_calling) !==
+					'legacy'
+			)
+		);
 
 	let showWebSearchButton = false;
 	$: showWebSearchButton =
@@ -2686,6 +2698,7 @@
 													{showImageGenerationButton}
 													{showVideoGenerationButton}
 													{showCodeInterpreterButton}
+													{showSkillsButton}
 													bind:selectedToolIds
 													bind:selectedSkillIds
 													bind:selectedFilterIds
@@ -2783,7 +2796,7 @@
 											</Tooltip>
 										{/if}
 
-										{#if showInputSelections && (selectedSkillIds ?? []).length > 0 && $visibleControls['chat.selected_skills']}
+										{#if showInputSelections && showSkillsButton && (selectedSkillIds ?? []).length > 0 && $visibleControls['chat.selected_skills']}
 											<Tooltip
 												content={$i18n.t('{{COUNT}} Available Skills', {
 													COUNT: (selectedSkillIds ?? []).length

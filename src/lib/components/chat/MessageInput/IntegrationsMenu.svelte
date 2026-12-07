@@ -92,6 +92,7 @@
 	export let selectedVideoModelId = '';
 	export let showCodeInterpreterButton = false;
 	export let codeInterpreterEnabled = false;
+	export let showSkillsButton = true;
 
 	export let onShowValves: Function;
 	export let onWebSearchToggle: Function = () => {};
@@ -384,7 +385,7 @@
 				</button>
 			{/if}
 
-			{#if skills && Object.keys(skills).length > 0}
+			{#if showSkillsButton && skills && Object.keys(skills).length > 0}
 				<button
 					role="menuitem"
 					class="flex w-full justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"

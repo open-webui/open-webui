@@ -532,6 +532,7 @@ type Config = {
 		enable_calendar_caldav?: boolean;
 		enable_calendar_publishing?: boolean;
 		enable_subagents?: boolean;
+		enable_skill_lazy_loading?: boolean;
 		enable_plugins?: boolean;
 		enable_tools?: boolean;
 		enable_functions?: boolean;
