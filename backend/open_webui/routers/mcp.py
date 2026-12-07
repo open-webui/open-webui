@@ -33,7 +33,18 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 # Agents already have these, or they only work inside a chat's own turn loop.
-AGENT_TOOLS = {'ask_user', 'execute_code', 'run_program', 'display_file', 'create_todos', 'update_todo', 'timer'}
+AGENT_TOOLS = {
+    'ask_user',
+    'execute_code',
+    'run_program',
+    'display_file',
+    'create_todos',
+    'update_todo',
+    'timer',
+    'view_skill',
+    'read_skill_file',
+    'grep_skill_files',
+}
 
 # Turn id -> what a running agent turn shares with its tools (utils/agents/runner.py).
 turns = {}
