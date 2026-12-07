@@ -6,6 +6,7 @@ Each call runs the source plus that one method call in a Monty worker, with JSON
 
 import ast
 import asyncio
+import copy
 import inspect
 import logging
 import types
@@ -353,6 +354,8 @@ async def load_sandboxed_tool(tool_id: str, content: str):
     models = {name: _model(node) for name, node in nested.items()}
     Valves, UserValves = models.get('Valves'), models.get('UserValves')
     tool = types.SimpleNamespace(**_attributes(tools), **models)
+    # Keep original Field defaults before rewriting them for Monty.
+    public = copy.deepcopy(public)
 
     # The source Monty runs: no pydantic, no nested Valves classes, plain defaults.
     tree.body = [
