@@ -177,6 +177,11 @@
 		{:else}
 			<MentionToken {token} />
 		{/if}
+	{:else if token.type === 'ruby'}
+		<ruby
+			>{#each token.pairs as pair}{unescapeHtml(pair.base)}<rt>{unescapeHtml(pair.rt)}</rt
+				>{/each}</ruby
+		>
 	{:else if token.type === 'footnote'}
 		{@html DOMPurify.sanitize(
 			`<sup class="footnote-ref footnote-ref-text">${token.escapedText}</sup>`
