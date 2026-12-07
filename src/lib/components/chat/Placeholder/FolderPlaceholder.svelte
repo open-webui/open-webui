@@ -1228,28 +1228,44 @@
 		const connection = $socket;
 		const events = (event: {
 			chat_id?: string;
-			data?: { type?: string; data?: { active?: boolean; pending_approval?: boolean } };
+			data?: {
+				type?: string;
+				data?: { active?: boolean; pending_approval?: boolean; last_read_at?: number };
+			};
 		}) => {
-			if (event.data?.type === 'chat:active') {
-				const patch = (chat: WorkspaceChat) =>
-					chat.id === event.chat_id
-						? {
-								...chat,
-								active: event.data?.data?.active ?? false,
-								pending_approval: event.data?.data?.pending_approval ?? false
-							}
-						: chat;
-				groups = Object.fromEntries(
-					Object.entries(groups).flatMap(([key, page]) =>
-						page ? [[key, { ...page, chats: page.chats.map(patch) }]] : []
-					)
-				) as typeof groups;
-				// Server-side activity groups and filters need a refetch; swimlanes re-sort on their own.
-				if (activity || activeBy() === 'activity') {
-					markFolderChatsDirty(folder?.id);
-					void load();
+			const type = event.data?.type;
+			const data = event.data?.data;
+			let changes: Partial<WorkspaceChat> | undefined;
+			if (type === 'chat:active')
+				changes = {
+					active: data?.active ?? false,
+					pending_approval: data?.pending_approval ?? false
+				};
+			else if (type === 'chat:list') {
+				// A read only clears an unread mark, unless a load in flight may predate it.
+				if (typeof data?.last_read_at !== 'number' || loading || loadingGroup) {
+					void changed();
+					return;
 				}
-			} else if (event.data?.type === 'chat:list') void changed();
+				const unread = Object.values(groups).some((page) =>
+					page?.chats.some((chat) => chat.id === event.chat_id && isChatUnread(chat))
+				);
+				if (unread || activity || activeBy() === 'activity')
+					changes = { last_read_at: data.last_read_at };
+			}
+			if (!changes) return;
+			const patch = (chat: WorkspaceChat) =>
+				chat.id === event.chat_id ? { ...chat, ...changes } : chat;
+			groups = Object.fromEntries(
+				Object.entries(groups).flatMap(([key, page]) =>
+					page ? [[key, { ...page, chats: page.chats.map(patch) }]] : []
+				)
+			) as typeof groups;
+			// Server-side activity groups and filters need a refetch; swimlanes re-sort on their own.
+			if (activity || activeBy() === 'activity') {
+				markFolderChatsDirty(folder?.id);
+				void load();
+			}
 		};
 		const reconnect = () => {
 			void changed();
