@@ -1297,7 +1297,8 @@ async def get_app_reranking_function(app, user=None):
         return None
 
     engine = config['rag.reranking_engine']
-    model = config['rag.reranking_model']
+    model = (config['rag.reranking_model'] or '').strip()
+    url = (config['rag.external_reranker_url'] or '').strip()
     rf = app.state.rf
     if engine == 'external':
         from open_webui.retrieval.models.external import ExternalReranker
@@ -1305,7 +1306,7 @@ async def get_app_reranking_function(app, user=None):
         timeout = config['rag.external_reranker_timeout']
         rf = (
             ExternalReranker(
-                url=config['rag.external_reranker_url'],
+                url=url,
                 api_key=config['rag.external_reranker_api_key'],
                 model=model,
                 timeout=int(timeout) if timeout else None,
@@ -1320,7 +1321,7 @@ async def get_app_reranking_function(app, user=None):
         rf = (
             DecisionsReranker(
                 api_key=config['rag.external_reranker_api_key'],
-                url=config['rag.external_reranker_url'],
+                url=url,
                 model=model,
                 timeout=int(timeout) if timeout else None,
             )
