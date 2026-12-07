@@ -63,6 +63,7 @@ const createI18nStore = (i18n: i18nType) => {
 		i18nWritable.set(i18n);
 		if (typeof document !== 'undefined') {
 			document.documentElement.setAttribute('lang', lang);
+			document.documentElement.setAttribute('dir', i18n.dir(lang));
 		}
 	});
 	return i18nWritable;

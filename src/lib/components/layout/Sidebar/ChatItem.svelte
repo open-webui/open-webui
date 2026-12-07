@@ -121,7 +121,8 @@
 
 	export let onDragEnd = () => {};
 
-	function formatTimeAgo(timestamp: number): string {
+	// Reactive so the label re-renders on language change: the template calls it untracked.
+	$: formatTimeAgo = (timestamp: number): string => {
 		const now = Date.now();
 		const diff = now - timestamp * 1000; // timestamp is in seconds
 
@@ -138,7 +139,7 @@
 		if (hours > 0) return $i18n.t('{{COUNT}}h', { COUNT: hours, context: 'time_ago' });
 		if (minutes > 0) return $i18n.t('{{COUNT}}m', { COUNT: minutes, context: 'time_ago' });
 		return $i18n.t('1m', { context: 'time_ago' });
-	}
+	};
 
 	let chat = null;
 

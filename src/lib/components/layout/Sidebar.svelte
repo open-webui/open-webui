@@ -490,7 +490,8 @@
 		}
 	};
 
-	const getMenuItemMeta = (id) => {
+	// Reactive so labels re-render on language change: the template calls it untracked.
+	$: getMenuItemMeta = (id) => {
 		const items = {
 			notes: { label: $i18n.t('Notes'), href: '/notes', iconType: 'note' },
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
@@ -1068,7 +1069,8 @@
 	};
 
 	const resizeSidebarHandler = (endClientX: number) => {
-		const dx = endClientX - startClientX;
+		// In RTL the sidebar sits on the right, so dragging left widens it.
+		const dx = (endClientX - startClientX) * ($i18n.dir() === 'rtl' ? -1 : 1);
 		const newSidebarWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth + dx));
 
 		sidebarWidth.set(newSidebarWidth);
@@ -1079,7 +1081,7 @@
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 
 		e.preventDefault();
-		const delta = e.key === 'ArrowLeft' ? -10 : 10;
+		const delta = (e.key === 'ArrowLeft' ? -10 : 10) * ($i18n.dir() === 'rtl' ? -1 : 1);
 		sidebarWidth.set(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, ($sidebarWidth ?? 245) + delta)));
 		localStorage.setItem('sidebarWidth', String($sidebarWidth));
 	};
@@ -1723,7 +1725,7 @@
 				? visible
 					? 'bg-base-50 dark:bg-base-950 z-50'
 					: 'bg-transparent z-0 pointer-events-none'
-				: `bg-base-50 dark:bg-base-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} shrink-0 text-base-700 dark:text-base-300 text-[0.8125rem] leading-5 fixed top-0 left-0 overflow-x-hidden
+				: `bg-base-50 dark:bg-base-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} shrink-0 text-base-700 dark:text-base-300 text-[0.8125rem] leading-5 fixed top-0 start-0 overflow-x-hidden
         "
 			style={$mobile
 				? `${panelStyle} --sidebar-width: ${mobileWidth}px;`
@@ -2697,7 +2699,7 @@
 
 		{#if !$mobile && visible}
 			<div
-				class="relative flex items-center justify-center group border-r border-base-50 dark:border-base-850/30 hover:border-base-200 dark:hover:border-base-800 transition z-20 bg-transparent p-0 appearance-none"
+				class="relative flex items-center justify-center group border-e border-base-50 dark:border-base-850/30 hover:border-base-200 dark:hover:border-base-800 transition z-20 bg-transparent p-0 appearance-none"
 				id="sidebar-resizer"
 				on:pointerdown={resizeStartHandler}
 				on:keydown={resizeKeyHandler}
