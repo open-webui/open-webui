@@ -37,6 +37,8 @@ def rename(renames: dict[str, str]) -> None:
     for old, new in renames.items():
         conn.execute(sa.update(notification).where(notification.c.event_type == old).values(event_type=new))
     for row in conn.execute(sa.select(user.c.id, user.c.settings)).all():
+        if not isinstance(row.settings, dict):
+            continue
         targets = ((row.settings or {}).get('notifications') or {}).get('targets')
         if not isinstance(targets, list):
             continue
