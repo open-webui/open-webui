@@ -12,7 +12,7 @@ import ntpath
 import time
 from collections.abc import Callable
 from typing import Any, Literal, Optional, Union
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from fastapi import HTTPException, Request
 
@@ -4513,6 +4513,142 @@ async def update_todo(
     except Exception as e:
         log.exception(f'update_todo error: {e}')
         return JSONCodec.dumps({'error': str(e)})
+
+
+# Model tools
+
+
+class ModelFields(BaseModel):
+    name: str | None = Field(None, description='Display name.')
+    system: str | None = Field(
+        None, description='Complete system prompt: role, task, audience, tone, output format and limits.'
+    )
+    description: str | None = Field(None, description='One sentence on what the model is for.')
+    suggestions: list[str] | None = Field(None, description='A few short starter prompts a user could send first.')
+    base_model_id: str | None = Field(None, description="Model to build on. Omit on create to use this chat's model.")
+    tool_ids: list[str] | None = Field(None, description='Workspace tool IDs to attach.')
+    skill_ids: list[str] | None = Field(None, description='Workspace skill IDs to attach.')
+    knowledge: list[dict] | None = Field(
+        None, description='Items to attach, each {id, name, type}, type collection (knowledge base) or file.'
+    )
+
+
+async def manage_model(
+    method: Literal['view', 'create', 'update'],
+    id: str = None,
+    model: ModelFields = None,
+    commit_message: str = None,
+    __request__: Request = None,
+    __user__: dict = None,
+    __metadata__: dict = None,
+) -> str:
+    """View, create or update a workspace model: a base model plus system prompt, suggestions, tools, skills, knowledge.
+    view: read the model, including its raw system prompt. Do this before update and edit from its text.
+    create: a private model from id and model (name and system at least). To save this chat, base the prompt on it.
+    update: save the fields given as a new version; lists replace old ones. If it changed since view, view it again.
+
+    :param method: view, create or update.
+    :param id: Model ID; for create a unique lowercase slug, e.g. leftover-recipe-maker. Omit to use this chat's model.
+    :param model: Fields to set on create or update. Only the fields given change.
+    :param commit_message: Optional description of an update.
+    """
+    try:
+        from types import SimpleNamespace
+
+        from open_webui.models.models import ModelForm, ModelMeta, ModelParams
+        from open_webui.routers.models import create_new_model, get_model_by_id, update_model_by_id
+
+        if __request__ is None or not __user__:
+            raise ValueError('Request and user context required')
+        user = SimpleNamespace(**__user__)
+        metadata = __metadata__ if __metadata__ is not None else {}
+        versions = metadata.setdefault('chat_context', {}).setdefault('model_versions', {})
+        model = ModelFields.model_validate(model or {})
+        meta = {
+            'description': model.description,
+            'suggestion_prompts': (
+                [{'content': s} for s in model.suggestions] if model.suggestions is not None else None
+            ),
+            'toolIds': model.tool_ids,
+            'skillIds': model.skill_ids,
+            'knowledge': model.knowledge,
+        }
+        meta = {key: value for key, value in meta.items() if value is not None}
+
+        if method == 'create':
+            base_model_id = model.base_model_id
+            if not base_model_id:
+                # Build on the model under this chat's model, or on it when it is a base model.
+                current = __request__.app.state.MODELS.get(metadata.get('model_id')) or {}
+                base_model_id = (current.get('info') or {}).get('base_model_id') or current.get('id')
+            result = await create_new_model(
+                __request__,
+                ModelForm(
+                    id=id,
+                    base_model_id=base_model_id,
+                    name=model.name,
+                    meta=ModelMeta(**meta),
+                    params=ModelParams(system=model.system),
+                    access_grants=[],
+                ),
+                user,
+                None,
+            )
+            return JSONCodec.dumps(
+                {
+                    'id': result['id'],
+                    'url': '/workspace/models/edit?id=' + quote(result['id']),
+                    'chat_url': '/?models=' + quote(result['id']),
+                }
+            )
+
+        saved = await get_model_by_id(id or metadata.get('model_id'), user, None)
+        if not saved.write_access:
+            raise ValueError('Write access to this model required')
+
+        if method == 'view':
+            versions[saved.id] = saved.version_id
+            current = saved.meta.model_dump()
+            return JSONCodec.dumps(
+                {
+                    'id': saved.id,
+                    'model': {
+                        'name': saved.name,
+                        'system': saved.params.model_dump().get('system'),
+                        'description': current.get('description'),
+                        'suggestions': [s.get('content') for s in current.get('suggestion_prompts') or []],
+                        'base_model_id': saved.base_model_id,
+                        'tool_ids': current.get('toolIds') or [],
+                        'skill_ids': current.get('skillIds') or [],
+                        'knowledge': current.get('knowledge') or [],
+                    },
+                },
+                ensure_ascii=False,
+            )
+
+        if versions.get(saved.id, saved.version_id) != saved.version_id:
+            raise ValueError('Model changed. View it again and reapply the edit.')
+        params = saved.params.model_dump()
+        if model.system is not None:
+            params['system'] = model.system
+        # The router checks write access and newly attached files.
+        result = await update_model_by_id(
+            __request__,
+            ModelForm(
+                id=saved.id,
+                base_model_id=model.base_model_id or saved.base_model_id,
+                name=model.name or saved.name,
+                meta=ModelMeta(**{**saved.meta.model_dump(exclude_none=True), **meta}),
+                params=ModelParams(**params),
+                commit_message=commit_message,
+            ),
+            user,
+            None,
+        )
+        versions[saved.id] = result['version_id']
+        return JSONCodec.dumps({'id': saved.id, 'url': '/workspace/models/edit?id=' + quote(saved.id)})
+    except Exception as error:
+        return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
 
 
 # Automation tools

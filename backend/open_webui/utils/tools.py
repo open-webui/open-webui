@@ -78,6 +78,7 @@ from open_webui.tools.builtin import (
     list_knowledge_bases,
     list_memories,
     list_memory_paths,
+    manage_model,
     notify,
     query_chat_files,
     query_knowledge_bases,
@@ -1000,6 +1001,13 @@ async def get_builtin_tools(
             user.get('id', ''), 'workspace.tools', await Config.get('user.permissions')
         ):
             builtin_functions.append(create_tool)
+
+    # Model tool - view, create and update workspace models
+    if is_builtin_tool_enabled('models') and (
+        user.get('role') == 'admin'
+        or await has_permission(user.get('id', ''), 'workspace.models', await Config.get('user.permissions'))
+    ):
+        builtin_functions.append(manage_model)
 
     # Task management - break down complex work into trackable steps
     # Task state is stored on the chats row; local/channel IDs do not have one.

@@ -197,6 +197,10 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Creating skill'), t('Created skill'), t('Failed to create skill')];
 		case 'create_tool':
 			return [t('Creating tool'), t('Created tool'), t('Failed to create tool')];
+
+		// Models
+		case 'manage_model':
+			return [t('Managing model'), t('Managed model'), t('Failed to manage model')];
 	}
 	return null;
 };

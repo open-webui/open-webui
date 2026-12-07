@@ -110,6 +110,10 @@
 			label: $i18n.t('settings.admin.models.builtinTools.tools.label'),
 			description: $i18n.t('settings.admin.models.builtinTools.tools.description'),
 			enabled: $config?.features?.enable_tools
+		},
+		models: {
+			label: $i18n.t('settings.admin.models.builtinTools.models.label'),
+			description: $i18n.t('settings.admin.models.builtinTools.models.description')
 		}
 	};
 
