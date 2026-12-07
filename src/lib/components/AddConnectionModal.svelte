@@ -91,7 +91,7 @@
 	const inputClass =
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pe-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 
 	const parsePassthroughParams = (value: string) =>
 		value
@@ -455,7 +455,7 @@
 								</Tooltip>
 								{#if profileImageUrl}
 									<button
-										class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
+										class="absolute -end-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
 										type="button"
 										aria-label={$i18n.t('Remove')}
 										on:click={() => (profileImageUrl = '')}
@@ -620,7 +620,7 @@
 									<select
 										id="api-type-select"
 										bind:value={apiType}
-										class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+										class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 									>
 										<option value="">{$i18n.t('Chat Completions')}</option>
 										<option value="responses">{$i18n.t('Responses')}</option>
@@ -765,7 +765,7 @@
 										<select
 											id="provider-select"
 											bind:value={provider}
-											class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+											class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 										>
 											<option value="">{$i18n.t('Default')}</option>
 											<option value="azure">{$i18n.t('Azure OpenAI')}</option>

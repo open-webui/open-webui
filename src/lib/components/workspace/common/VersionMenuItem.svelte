@@ -38,7 +38,7 @@
 <div
 	class="group flex h-[1.6875rem] w-full items-center rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60"
 >
-	<div class="ml-2 mr-2 flex shrink-0">
+	<div class="ms-2 me-2 flex shrink-0">
 		<ProfilePreview user={{ id: authorId, name: author }}>
 			<ProfileImage
 				src={authorId ? `/api/v1/users/${authorId}/profile/image` : '/user.png'}
@@ -51,7 +51,7 @@
 		role="menuitemradio"
 		aria-label={status || message}
 		aria-checked={selected}
-		class="flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl pr-2 text-left"
+		class="flex h-full min-w-0 flex-1 items-center gap-2 rounded-xl pe-2 text-start"
 		title={entry
 			? `${entry.id}${date ? ` · ${date.toLocaleString($i18n.language)}` : ''}`
 			: undefined}
@@ -80,7 +80,7 @@
 			<button
 				type="button"
 				aria-label={$i18n.t('More Options')}
-				class="mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 hover:text-base-900 dark:hover:text-base-100"
+				class="me-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 hover:text-base-900 dark:hover:text-base-100"
 				><EllipsisHorizontal className="size-3.5" /></button
 			>
 			<div slot="content">

@@ -135,7 +135,7 @@
 				<div>
 					<button
 						role="menuitem"
-						class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-xs w-full hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none text-left"
+						class="flex h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-xs w-full hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none text-start"
 						type="button"
 						on:click={async () => {
 							show = false;
@@ -163,7 +163,7 @@
 									: $i18n.t('Active Users')}
 							>
 								<div
-									class="ml-auto flex shrink-0 items-center justify-end gap-1 rounded-full px-1.5 py-0.5 text-[0.6875rem] leading-none text-base-500 dark:text-base-400"
+									class="ms-auto flex shrink-0 items-center justify-end gap-1 rounded-full px-1.5 py-0.5 text-[0.6875rem] leading-none text-base-500 dark:text-base-400"
 									on:mouseenter={() => {
 										if ($config?.features?.enable_public_active_users_count || role === 'admin') {
 											getUsageInfo();
@@ -187,7 +187,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex flex-1 min-w-0 h-[1.6875rem] gap-2 rounded-xl px-2 cursor-pointer select-none text-xs items-center text-left"
+								class="flex flex-1 min-w-0 h-[1.6875rem] gap-2 rounded-xl px-2 cursor-pointer select-none text-xs items-center text-start"
 								type="button"
 								on:click={() => {
 									show = false;
@@ -202,13 +202,13 @@
 
 								<Tooltip
 									content={$user?.status_message}
-									className="self-center line-clamp-2 flex-1 text-left"
+									className="self-center line-clamp-2 flex-1 text-start"
 								>
 									{$user?.status_message}
 								</Tooltip>
 							</button>
 
-							<div class="self-center mr-2">
+							<div class="self-center me-2">
 								<Tooltip content={$i18n.t('Clear status')}>
 									<button
 										role="menuitem"
@@ -243,7 +243,7 @@
 					<div class="user-menu-status">
 						<button
 							role="menuitem"
-							class="w-full h-[1.6875rem] gap-2 rounded-xl px-2 hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none text-xs flex items-center text-left"
+							class="w-full h-[1.6875rem] gap-2 rounded-xl px-2 hover:bg-base-50/60 dark:hover:bg-base-800/60 transition cursor-pointer select-none text-xs flex items-center text-start"
 							type="button"
 							on:click={() => {
 								show = false;
@@ -302,7 +302,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('workspace')}
 							>
 								{#if pinnedItems.includes('workspace')}
@@ -355,7 +355,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('notes')}
 							>
 								{#if pinnedItems.includes('notes')}
@@ -408,7 +408,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('calendar')}
 							>
 								{#if pinnedItems.includes('calendar')}
@@ -461,7 +461,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('automations')}
 							>
 								{#if pinnedItems.includes('automations')}
@@ -514,7 +514,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('tasks')}
 							>
 								{#if pinnedItems.includes('tasks')}
@@ -567,7 +567,7 @@
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
-								class="p-1 mr-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
 								on:click|preventDefault|stopPropagation={() => togglePin('playground')}
 							>
 								{#if pinnedItems.includes('playground')}

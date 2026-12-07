@@ -76,7 +76,7 @@
 		<div class="flex justify-between items-center dark:text-base-100 px-4 pt-3 pb-1">
 			<h3 class="text-sm font-medium">{$i18n.t('Add CalDAV account')}</h3>
 			<button
-				class="self-center shrink-0 ml-2"
+				class="self-center shrink-0 ms-2"
 				aria-label={$i18n.t('Close')}
 				on:click={() => (show = false)}
 			>
@@ -163,7 +163,7 @@
 		<!-- Bottom toolbar -->
 		<div class="flex items-center px-4 pb-3.5 pt-2 gap-2">
 			<button
-				class="ml-auto flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
+				class="ms-auto flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
 				type="button"
 				on:click={() => (show = false)}
 			>

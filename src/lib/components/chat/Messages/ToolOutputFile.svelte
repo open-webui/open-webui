@@ -230,7 +230,7 @@
 	>
 		<button
 			type="button"
-			class="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5 text-left"
+			class="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5 text-start"
 			on:click={() => (expanded = !expanded)}
 			aria-expanded={expanded}
 		>
@@ -246,7 +246,7 @@
 
 		<button
 			type="button"
-			class="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-base-400 transition-colors hover:text-base-700 disabled:opacity-40 disabled:hover:text-base-400 dark:text-base-500 dark:hover:text-base-200 dark:disabled:hover:text-base-500"
+			class="me-1 flex size-6 shrink-0 items-center justify-center rounded text-base-400 transition-colors hover:text-base-700 disabled:opacity-40 disabled:hover:text-base-400 dark:text-base-500 dark:hover:text-base-200 dark:disabled:hover:text-base-500"
 			disabled={unavailable}
 			on:click|stopPropagation={downloadFile}
 			aria-label={t('Download')}
@@ -256,7 +256,7 @@
 		{#if !fileId}
 			<button
 				type="button"
-				class="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-base-400 transition-colors hover:text-base-700 disabled:opacity-40 disabled:hover:text-base-400 dark:text-base-500 dark:hover:text-base-200 dark:disabled:hover:text-base-500"
+				class="me-1 flex size-6 shrink-0 items-center justify-center rounded text-base-400 transition-colors hover:text-base-700 disabled:opacity-40 disabled:hover:text-base-400 dark:text-base-500 dark:hover:text-base-200 dark:disabled:hover:text-base-500"
 				disabled={unavailable}
 				on:click|stopPropagation={openInFiles}
 				aria-label={t('Open')}

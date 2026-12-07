@@ -223,9 +223,9 @@
 								<button
 									slot="trigger"
 									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden select-none"
+									class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden select-none"
 								>
-									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Ordering')}</span>
+									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Ordering')}</span>
 									<span class="truncate text-base-500 dark:text-base-400"
 										>{sortKey === 'members' ? $i18n.t('Members') : $i18n.t('Name')}</span
 									>
@@ -242,7 +242,7 @@
 											sortDirection = value === 'members' ? 'desc' : 'asc';
 										}}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if sortKey === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -254,7 +254,7 @@
 										aria-checked={sortDirection === value}
 										on:click={() => (sortDirection = value)}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if sortDirection === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -277,7 +277,7 @@
 
 		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
 		{#if sections.length}
-			<table class="w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
+			<table class="w-full table-auto text-start text-sm text-base-500 dark:text-base-400">
 				<thead
 					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
 				>
@@ -299,7 +299,7 @@
 									{#each Array(Math.min(depth, 8)) as _, level}
 										<span
 											aria-hidden="true"
-											class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
+											class="pointer-events-none absolute top-0 bottom-0 border-s border-base-100 dark:border-base-900"
 											style:left={`${level * 20 + 11}px`}
 										></span>
 									{/each}
@@ -312,7 +312,7 @@
 										>
 										<button
 											type="button"
-											class="line-clamp-1 text-left text-base-900 group-hover:underline dark:text-base-0"
+											class="line-clamp-1 text-start text-base-900 group-hover:underline dark:text-base-0"
 											>{team.name}</button
 										>
 										{#if team.identifier}

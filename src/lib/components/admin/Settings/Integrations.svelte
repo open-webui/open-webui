@@ -298,7 +298,7 @@
 		updateHandler();
 	}}
 >
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if !loaded}
 			<div class="flex h-full justify-center">
 				<div class="my-auto">
@@ -477,7 +477,7 @@
 														editMachineIdx = idx;
 														showAddMachineModal = true;
 													}}
-													class="outline-hidden w-full min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+													class="outline-hidden w-full min-w-0 truncate text-start cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 												>
 													{connection.name ||
 														(connection.local ? $i18n.t('Local') : connection.url) ||
@@ -538,12 +538,12 @@
 									{#each machinesOf($machines, server.id) as machine (machine.id)}
 										<!-- The name lines up with the connection's name, the gear with its gear. -->
 										<div
-											class="group/setting-row flex w-full gap-2 items-center pl-[1.375rem] pr-[2.125rem]"
+											class="group/setting-row flex w-full gap-2 items-center ps-[1.375rem] pe-[2.125rem]"
 										>
 											<button
 												type="button"
 												on:click={() => openMachine(server, machine.id)}
-												class="flex-1 outline-hidden min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+												class="flex-1 outline-hidden min-w-0 truncate text-start cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 											>
 												{machine.name}
 											</button>

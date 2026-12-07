@@ -56,7 +56,7 @@
 		dispatch('save');
 	}}
 >
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		<UserSettingSection
 			title={$i18n.t('settings.personal.general.sections.themeAndLanguage.title')}
 			first

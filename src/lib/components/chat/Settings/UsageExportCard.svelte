@@ -343,7 +343,7 @@
 	};
 </script>
 
-<div use:portal aria-hidden="true" class="pointer-events-none fixed top-0 left-[-9999px]">
+<div use:portal aria-hidden="true" class="pointer-events-none fixed top-0 start-[-9999px]">
 	<div
 		bind:this={container}
 		data-usage-export

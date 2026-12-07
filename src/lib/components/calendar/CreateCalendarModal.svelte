@@ -157,7 +157,7 @@
 			</h3>
 			{#if calendar && isOwner && !calendar.is_system}
 				<AccessButton
-					className="ml-auto"
+					className="ms-auto"
 					on:click={() => {
 						accessGrants = structuredClone(calendar?.access_grants ?? []);
 						showAccessControlModal = true;
@@ -165,7 +165,7 @@
 				/>
 			{/if}
 			<button
-				class="self-center shrink-0 ml-2"
+				class="self-center shrink-0 ms-2"
 				aria-label={$i18n.t('Close')}
 				on:click={() => (show = false)}
 			>
@@ -410,7 +410,7 @@
 				</button>
 			{/if}
 			<button
-				class="ml-auto flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
+				class="ms-auto flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
 				type="button"
 				on:click={() => (show = false)}
 			>

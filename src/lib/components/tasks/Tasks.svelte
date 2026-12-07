@@ -599,7 +599,7 @@
 
 	// Same row and panel styles as the folder chat list's menus.
 	const subRow =
-		'flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden';
+		'flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden';
 	const subMenu = 'select-none z-50 max-h-80 overflow-y-auto';
 	const iconButton =
 		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
@@ -641,7 +641,7 @@
 )}
 	<DropdownSub contentClass={subMenu} maxWidth={320} sideOffset={6}>
 		<button slot="trigger" type="button" class={subRow}>
-			<span class="min-w-0 flex-1 truncate text-left">{label}</span>
+			<span class="min-w-0 flex-1 truncate text-start">{label}</span>
 			<span class="truncate text-base-500 dark:text-base-400">{groupByLabel(value)}</span>
 			<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 		</button>
@@ -652,7 +652,7 @@
 				aria-checked={value === choice}
 				on:click={() => onSelect(choice)}
 			>
-				<span class="flex-1 text-left">{groupByLabel(choice)}</span>
+				<span class="flex-1 text-start">{groupByLabel(choice)}</span>
 				{#if value === choice}<Check className="size-3! shrink-0" />{/if}
 			</button>
 		{/each}
@@ -664,7 +664,7 @@
 	<div
 		class="inline-flex h-6 max-w-full items-center overflow-hidden rounded-full border border-base-100 bg-base-50/60 text-xs dark:border-base-850 dark:bg-base-850/50"
 	>
-		<span class="flex h-full items-center gap-1.5 pr-1.5 pl-2 text-base-500 dark:text-base-400">
+		<span class="flex h-full items-center gap-1.5 pe-1.5 ps-2 text-base-500 dark:text-base-400">
 			{@render facetIcon(id)}{$i18n.t(facets.find((item) => item.id === id)?.label ?? '')}
 		</span>
 		<span class="flex h-full items-center px-1 text-base-400 dark:text-base-500">
@@ -696,7 +696,7 @@
 		</button>
 		<button
 			type="button"
-			class="flex h-full w-6 shrink-0 items-center justify-center border-l border-base-100 text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:border-base-850 dark:hover:bg-base-800 dark:hover:text-base-200"
+			class="flex h-full w-6 shrink-0 items-center justify-center border-s border-base-100 text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:border-base-850 dark:hover:bg-base-800 dark:hover:text-base-200"
 			aria-label={$i18n.t('Remove filter')}
 			on:click={() => clearFacet(id)}><XMark className="size-3" /></button
 		>
@@ -780,7 +780,7 @@
 						>
 							<button slot="trigger" type="button" class={subRow}>
 								<span class="text-base-500 dark:text-base-400">{@render facetIcon(item.id)}</span>
-								<span class="min-w-0 flex-1 truncate text-left">{$i18n.t(item.label)}</span>
+								<span class="min-w-0 flex-1 truncate text-start">{$i18n.t(item.label)}</span>
 								{#if facetCount(item.id, filterOptions)}<span
 										class="text-xs tabular-nums text-base-400"
 										>{facetCount(item.id, filterOptions)}</span
@@ -825,7 +825,7 @@
 											><span class="size-2 rounded-full {option.dot}"></span></span
 										>
 									{/if}
-									<span class="min-w-0 flex-1 truncate text-left" title={option.label}
+									<span class="min-w-0 flex-1 truncate text-start" title={option.label}
 										>{option.label}</span
 									>
 									{#if option.count != null}<span
@@ -871,7 +871,7 @@
 							on:click={() => setView(value)}
 						>
 							<Icon name={icon} size={14} />
-							<span class="flex-1 text-left">{label}</span>
+							<span class="flex-1 text-start">{label}</span>
 							{#if view === value}<Check className="size-3! shrink-0" />{/if}
 						</button>
 					{/each}
@@ -897,7 +897,7 @@
 
 					<DropdownSub contentClass={subMenu} maxWidth={320} sideOffset={6}>
 						<button slot="trigger" type="button" class={subRow}>
-							<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Ordering')}</span>
+							<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Ordering')}</span>
 							<span class="truncate text-base-500 dark:text-base-400"
 								>{$i18n.t(orderings.find(([value]) => value === sortBy)?.[1] ?? '')}</span
 							>
@@ -910,7 +910,7 @@
 								aria-checked={sortBy === value}
 								on:click={() => setSort(value)}
 							>
-								<span class="flex-1 text-left">{$i18n.t(label)}</span>
+								<span class="flex-1 text-start">{$i18n.t(label)}</span>
 								{#if sortBy === value}<Check className="size-3! shrink-0" />{/if}
 							</button>
 						{/each}
@@ -922,7 +922,7 @@
 								aria-checked={sortDir === value}
 								on:click={() => setSort(sortBy, value)}
 							>
-								<span class="flex-1 text-left">{$i18n.t(label)}</span>
+								<span class="flex-1 text-start">{$i18n.t(label)}</span>
 								{#if sortDir === value}<Check className="size-3! shrink-0" />{/if}
 							</button>
 						{/each}
@@ -938,7 +938,7 @@
 								savePrefs();
 							}}
 						>
-							<span class="flex-1 text-left">{$i18n.t('Show empty groups')}</span>
+							<span class="flex-1 text-start">{$i18n.t('Show empty groups')}</span>
 							{#if showEmptyGroups}<Check className="size-3! shrink-0" />{/if}
 						</button>
 					{/if}
@@ -951,7 +951,7 @@
 							savePrefs();
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Show priority')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Show priority')}</span>
 						{#if showPriority}<Check className="size-3! shrink-0" />{/if}
 					</button>
 				</DropdownMenu>

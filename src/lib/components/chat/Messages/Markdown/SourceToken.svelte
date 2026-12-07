@@ -181,7 +181,7 @@
 						>
 							<ArrowRight className="size-3" strokeWidth="2" />
 						</button>
-						<div class="ml-auto px-0.5 tabular-nums" aria-live="polite">
+						<div class="ms-auto px-0.5 tabular-nums" aria-live="polite">
 							{sourceIdx + 1}/{sources.length}
 						</div>
 					</div>

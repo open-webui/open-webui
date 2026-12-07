@@ -51,7 +51,7 @@
 						}}
 					>
 						<StatusIcon status={status.id} />
-						<span class="min-w-0 flex-1 truncate text-left">{status.name}</span>
+						<span class="min-w-0 flex-1 truncate text-start">{status.name}</span>
 						{#if current === status.id}<Check className="size-3! shrink-0" />{/if}
 					</button>
 				{/each}

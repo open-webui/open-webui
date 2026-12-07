@@ -82,7 +82,7 @@
 						<!-- Picking a team joins it and opens it. -->
 						<button
 							type="button"
-							class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] hover:bg-base-50/60 disabled:opacity-60 dark:hover:bg-base-800/60"
+							class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] hover:bg-base-50/60 disabled:opacity-60 dark:hover:bg-base-800/60"
 							disabled={joining !== null}
 							on:click={() => join(team)}
 						>

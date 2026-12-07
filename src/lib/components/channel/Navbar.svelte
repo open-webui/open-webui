@@ -77,7 +77,7 @@
 				<div
 					class="{$showSidebar
 						? 'md:hidden'
-						: ''} col-start-1 row-start-1 mr-1.5 self-start flex flex-none items-center text-base-600 dark:text-base-400"
+						: ''} col-start-1 row-start-1 me-1.5 self-start flex flex-none items-center text-base-600 dark:text-base-400"
 				>
 					<Tooltip
 						content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
@@ -101,7 +101,7 @@
 
 			<div
 				class="col-start-2 row-start-1 min-w-0 overflow-hidden max-w-full flex items-center
-			{$showSidebar ? 'ml-1' : ''}
+			{$showSidebar ? 'ms-1' : ''}
 			"
 			>
 				{#if channel}
@@ -116,13 +116,13 @@
 											alt={u.name}
 											class=" size-5.5 rounded-full object-cover border border-base-0 dark:border-base-900 {index ===
 											1
-												? '-ml-2'
+												? '-ms-2'
 												: ''}"
 										/>
 									{/each}
 
 									{#if channelMembers.length === 1}
-										<div class="absolute bottom-0 right-0">
+										<div class="absolute bottom-0 end-0">
 											<span class="relative flex size-2">
 												<span
 													class="relative inline-flex size-2 rounded-full {channelMembers[0]
@@ -148,7 +148,7 @@
 						{/if}
 
 						<div
-							class="min-w-0 truncate text-left text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
+							class="min-w-0 truncate text-start text-[0.9375rem] font-normal text-base-700 dark:text-base-300"
 						>
 							{#if channel?.name}
 								{channel.name}
@@ -222,7 +222,7 @@
 				</slot>
 			</div>
 			{#if $$slots.subtitle}
-				<div class="col-start-2 row-start-2 min-w-0 {$showSidebar ? 'ml-1' : ''}">
+				<div class="col-start-2 row-start-2 min-w-0 {$showSidebar ? 'ms-1' : ''}">
 					<slot name="subtitle" />
 				</div>
 			{/if}

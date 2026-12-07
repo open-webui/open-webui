@@ -89,7 +89,7 @@
 </script>
 
 <div id="tab-about" class="relative flex flex-col h-full justify-between text-sm">
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.about.title')} first>
 			<UserSettingRow>
 				<div slot="label" class="flex flex-col gap-1 text-xs text-base-800 dark:text-base-200">
@@ -241,7 +241,7 @@
 			<img
 				src="{WEBUI_BASE_URL}/static/splash.png"
 				alt="Open WebUI"
-				class="relative z-[2] mt-8 -ml-1 size-10 opacity-10 dark:invert {night ? 'glow' : ''}"
+				class="relative z-[2] mt-8 -ms-1 size-10 opacity-10 dark:invert {night ? 'glow' : ''}"
 				on:click={(e) => e.detail === 5 && launch()}
 			/>
 		</UserSettingSection>

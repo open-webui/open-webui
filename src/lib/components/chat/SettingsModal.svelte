@@ -633,7 +633,10 @@
 	const resizeKeyHandler = (e: KeyboardEvent) => {
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 		e.preventDefault();
-		setSidebarWidth($sidebarWidth + (e.key === 'ArrowLeft' ? -10 : 10));
+		setSidebarWidth(
+			$sidebarWidth +
+				(e.key === 'ArrowLeft' ? -10 : 10) * (document.documentElement.dir === 'rtl' ? -1 : 1)
+		);
 		localStorage.setItem('sidebarWidth', String($sidebarWidth));
 	};
 
@@ -642,7 +645,7 @@
 	const pagePaddingClass = [
 		'[&>*>.overflow-y-auto]:px-4 md:[&>*>.overflow-y-auto]:px-5',
 		'[&>.overflow-y-auto]:px-4 md:[&>.overflow-y-auto]:px-5',
-		'[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pl-4 [&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pr-3 md:[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pl-5'
+		'[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:ps-4 [&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:pe-3 md:[&>*:not(.overflow-y-auto)>*:not(.overflow-y-auto)]:ps-5'
 	].join(' ');
 	// Caps a page's scrolling content at the chat's width (58rem), keeping at least the usual side
 	// padding. The vertical padding also sits inside the scroll area, so it scrolls with the content,
@@ -659,15 +662,15 @@
 		'admin:functions'
 	];
 	const chatWidthClass = [
-		'[&>*>.overflow-y-auto]:pl-[max(1rem,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pr-[max(1rem,calc((100%_-_58rem)/2))]!',
-		'md:[&>*>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>*>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
-		'[&>.overflow-y-auto]:pl-[max(1rem,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto]:pr-[max(1rem,calc((100%_-_58rem)/2))]!',
-		'md:[&>.overflow-y-auto]:pl-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>.overflow-y-auto]:pr-[max(1.25rem,calc((100%_-_58rem)/2))]!',
+		'[&>*>.overflow-y-auto]:ps-[max(1rem,calc((100%_-_58rem)/2))]! [&>*>.overflow-y-auto]:pe-[max(1rem,calc((100%_-_58rem)/2))]!',
+		'md:[&>*>.overflow-y-auto]:ps-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>*>.overflow-y-auto]:pe-[max(1.25rem,calc((100%_-_58rem)/2))]!',
+		'[&>.overflow-y-auto]:ps-[max(1rem,calc((100%_-_58rem)/2))]! [&>.overflow-y-auto]:pe-[max(1rem,calc((100%_-_58rem)/2))]!',
+		'md:[&>.overflow-y-auto]:ps-[max(1.25rem,calc((100%_-_58rem)/2))]! md:[&>.overflow-y-auto]:pe-[max(1.25rem,calc((100%_-_58rem)/2))]!',
 		'md:[&>*>.overflow-y-auto]:py-[clamp(0px,calc((100%_-_58rem)/2),1.5rem)] md:[&>.overflow-y-auto]:py-[clamp(0px,calc((100%_-_58rem)/2),1.5rem)]'
 	].join(' ');
 
 	const tabButtonClass = (active: boolean) =>
-		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left transition-colors duration-75 ${
+		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-start transition-colors duration-75 ${
 			active
 				? 'text-base-900 dark:text-base-0 bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
 				: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100'
@@ -735,7 +738,7 @@
 >
 	<nav
 		id="settings-tabs-container"
-		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-50 dark:border-base-850/30 md:bg-base-50 md:dark:bg-base-950 md:w-[var(--sidebar-width)]"
+		class="relative shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-e border-base-50 dark:border-base-850/30 md:bg-base-50 md:dark:bg-base-950 md:w-[var(--sidebar-width)]"
 		style="--sidebar-width: {$sidebarWidth}px"
 	>
 		<div class="flex items-center gap-1 m-1 md:mt-2 md:mb-1 shrink-0">
@@ -794,7 +797,7 @@
 			<div
 				bind:this={tabsElement}
 				on:scroll={updateTabsFade}
-				class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 pl-0 md:px-2 gap-px"
+				class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 ps-0 md:px-2 gap-px"
 			>
 				{#if listedPersonalSettings.length > 0}
 					<div role="tablist" aria-label={$i18n.t('Personal')} class="contents">
@@ -961,7 +964,7 @@
 									id="settings-admin-legacy"
 									type="button"
 									aria-expanded={legacyTabsOpen}
-									class="flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition-colors duration-75"
+									class="flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-start text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition-colors duration-75"
 									on:click={() => {
 										showLegacyTabs = !showLegacyTabs;
 									}}
@@ -994,7 +997,7 @@
 												aria-controls={adminTabPanelId(tab.id)}
 												aria-selected={selectedTab === tab.id}
 												class="{tabButtonClass(selectedTab === tab.id)} {group.legacy
-													? 'md:pl-4'
+													? 'md:ps-4'
 													: ''}"
 												on:click={() => {
 													selectTab(tab.id);
@@ -1054,7 +1057,7 @@
 		{#if !$mobile}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
 			<div
-				class="group absolute inset-y-0 -right-1.5 z-10 hidden md:flex w-3 justify-center cursor-col-resize"
+				class="group absolute inset-y-0 -end-1.5 z-10 hidden md:flex w-3 justify-center cursor-col-resize"
 				style="touch-action: none;"
 				role="separator"
 				tabindex="0"
@@ -1065,7 +1068,11 @@
 				aria-valuemax={MAX_SIDEBAR_WIDTH}
 				on:pointerdown={resizeStartHandler}
 				on:pointermove={(e) => {
-					if (resizeStart) setSidebarWidth(resizeStart.width + e.clientX - resizeStart.x);
+					if (resizeStart)
+						setSidebarWidth(
+							resizeStart.width +
+								(e.clientX - resizeStart.x) * (document.documentElement.dir === 'rtl' ? -1 : 1)
+						);
 				}}
 				on:pointerup={resizeEndHandler}
 				on:pointercancel={resizeEndHandler}
@@ -1203,7 +1210,7 @@
 			{:else if selectedTab === 'admin:users'}
 				{#await import('$lib/components/admin/Users/UserList.svelte') then { default: AdminUsers }}
 					<div class="flex h-full flex-col">
-						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 							<AdminUsers />
 						</div>
 					</div>
@@ -1211,7 +1218,7 @@
 			{:else if selectedTab === 'admin:groups'}
 				{#await import('$lib/components/admin/Users/Groups.svelte') then { default: AdminGroups }}
 					<div class="flex h-full flex-col">
-						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 							<AdminGroups openGroupId={typeof tabState?.id === 'string' ? tabState.id : ''} />
 						</div>
 					</div>
@@ -1219,7 +1226,7 @@
 			{:else if selectedTab === 'admin:teams'}
 				{#await import('$lib/components/admin/Users/Teams.svelte') then { default: AdminTeams }}
 					<div class="flex h-full flex-col">
-						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 							<AdminTeams />
 						</div>
 					</div>
@@ -1227,7 +1234,7 @@
 			{:else if selectedTab === 'admin:functions'}
 				{#await import('$lib/components/admin/Functions.svelte') then { default: AdminFunctions }}
 					<div class="flex h-full flex-col">
-						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+						<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 							<AdminFunctions
 								openFunctionId={typeof tabState?.id === 'string' ? tabState.id : ''}
 							/>

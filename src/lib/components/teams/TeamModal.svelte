@@ -81,7 +81,7 @@
 
 	// FolderModal's tab buttons.
 	const tabButtonClass = (active: boolean) =>
-		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left transition-colors duration-75 ${
+		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-start transition-colors duration-75 ${
 			active
 				? 'font-medium text-base-900 dark:text-base-0 bg-base-50 dark:bg-base-0/[0.04]'
 				: 'text-base-600 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300'
@@ -124,7 +124,7 @@
 	{#if canSetPermissions}
 		<!-- Edit Folder's side nav: Back, then the tabs. -->
 		<nav
-			class="flex min-w-0 shrink-0 flex-col border-b border-base-100/30 md:min-h-0 md:w-[12rem] md:border-r md:border-b-0 dark:border-base-0/[0.02]"
+			class="flex min-w-0 shrink-0 flex-col border-b border-base-100/30 md:min-h-0 md:w-[12rem] md:border-e md:border-b-0 dark:border-base-0/[0.02]"
 		>
 			<div class="m-1 flex shrink-0 items-center gap-1 md:mb-0">
 				<button

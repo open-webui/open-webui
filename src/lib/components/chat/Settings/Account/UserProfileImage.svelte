@@ -188,7 +188,7 @@
 				/>
 
 				<div
-					class="absolute bottom-0 right-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition"
+					class="absolute bottom-0 end-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition"
 				>
 					<div class="p-1 rounded-full bg-base-0 text-base-1000 border-base-100 shadow">
 						<svg

@@ -317,7 +317,7 @@
 			{$i18n.t('Failed to load usage')}
 		</div>
 	{:else}
-		<div class="scrollbar-hover min-h-0 flex-1 overflow-y-auto pr-1.5">
+		<div class="scrollbar-hover min-h-0 flex-1 overflow-y-auto pe-1.5">
 			<section class="w-full">
 				<div class="mb-3 flex items-center justify-between gap-3">
 					<h3 class="text-[0.8125rem] font-[450] text-base-900 dark:text-base-100">
@@ -542,7 +542,7 @@
 				{/if}
 			{/if}
 
-			<div class="mt-4 text-right text-[0.6875rem] text-base-500 dark:text-base-400">
+			<div class="mt-4 text-end text-[0.6875rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Token counts are estimates and may not reflect actual API usage')}
 			</div>
 		</div>

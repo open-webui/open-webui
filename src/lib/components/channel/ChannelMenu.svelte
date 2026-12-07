@@ -104,7 +104,7 @@
 					on:click={() => setMuted(false)}
 				>
 					<AppNotification className="size-3.5 shrink-0" />
-					<span class="flex-1 text-left">{$i18n.t('All messages')}</span>
+					<span class="flex-1 text-start">{$i18n.t('All messages')}</span>
 					<span class="size-3.5"
 						>{#if !isMuted}<Check className="size-3.5" />{/if}</span
 					>
@@ -118,7 +118,7 @@
 					on:click={() => setMuted(true)}
 				>
 					<BellSlash className="size-3.5 shrink-0" />
-					<span class="flex-1 text-left">{$i18n.t('Mentions only')}</span>
+					<span class="flex-1 text-start">{$i18n.t('Mentions only')}</span>
 					<span class="size-3.5"
 						>{#if isMuted}<Check className="size-3.5" />{/if}</span
 					>

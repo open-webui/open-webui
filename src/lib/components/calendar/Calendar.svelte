@@ -441,7 +441,7 @@
 
 					<svelte:fragment slot="item" let:item let:selected>
 						{item.label}
-						<div class="ml-auto {selected ? '' : 'invisible'}">
+						<div class="ms-auto {selected ? '' : 'invisible'}">
 							<Check />
 						</div>
 					</svelte:fragment>
@@ -466,7 +466,7 @@
 						>
 						{#if hiddenCalendars}
 							<span
-								class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
+								class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
 							></span>
 						{/if}
 					</button>
@@ -484,7 +484,7 @@
 									class="size-2.5 shrink-0 rounded-full"
 									style="background-color: {cal.color || '#3b82f6'};"
 								></span>
-								<span class="min-w-0 flex-1 truncate text-left">{cal.name}</span>
+								<span class="min-w-0 flex-1 truncate text-start">{cal.name}</span>
 								{#if cal.user_id !== $user?.id && cal.user}
 									<span class="max-w-[40%] shrink-0 truncate text-base-400">{cal.user.name}</span>
 								{/if}
@@ -511,9 +511,9 @@
 								<button
 									slot="trigger"
 									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
 								>
-									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Edit')}</span>
+									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Edit')}</span>
 									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 								</button>
 								{#each editableCalendars as cal (cal.id)}
@@ -522,25 +522,25 @@
 											class="size-2.5 shrink-0 rounded-full"
 											style="background-color: {cal.color || '#3b82f6'};"
 										></span>
-										<span class="min-w-0 flex-1 truncate text-left">{cal.name}</span>
+										<span class="min-w-0 flex-1 truncate text-start">{cal.name}</span>
 									</button>
 								{/each}
 							</DropdownSub>
 						{/if}
 						<button type="button" on:click={() => handleCreateCalendar()}>
 							<Plus className="size-3.5" strokeWidth="2" />
-							<span class="flex-1 text-left">{$i18n.t('New calendar')}</span>
+							<span class="flex-1 text-start">{$i18n.t('New calendar')}</span>
 						</button>
 						{#if $config?.features?.enable_calendar_subscriptions}
 							<button type="button" on:click={() => handleCreateCalendar(true)}>
 								<Link className="size-3.5" />
-								<span class="flex-1 text-left">{$i18n.t('Subscribe to calendar…')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Subscribe to calendar…')}</span>
 							</button>
 						{/if}
 						{#if $config?.features?.enable_calendar_caldav}
 							<button type="button" on:click={() => (showConnectCalDAVModal = true)}>
 								<Link className="size-3.5" />
-								<span class="flex-1 text-left">{$i18n.t('Add CalDAV account…')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Add CalDAV account…')}</span>
 							</button>
 						{/if}
 					</DropdownMenu>

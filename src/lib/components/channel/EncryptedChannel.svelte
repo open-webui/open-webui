@@ -121,7 +121,7 @@
 		: ''}"
 >
 	<Navbar channel={channelInfo} readOnly>
-		<span slot="status" class="ml-2 shrink-0 text-[0.6875rem] text-base-500 dark:text-base-400"
+		<span slot="status" class="ms-2 shrink-0 text-[0.6875rem] text-base-500 dark:text-base-400"
 			>{$i18n.t('Encrypted')}</span
 		>
 		<svelte:fragment slot="actions">
@@ -256,7 +256,7 @@
 					? 'rtl'
 					: $settings?.chatDirection === 'LTR'
 						? 'ltr'
-						: 'auto'}
+						: undefined}
 			>
 				<div class="px-2" spellcheck="false">
 					<div
@@ -294,7 +294,7 @@
 					</div>
 				</div>
 				<div class="flex items-center justify-end gap-2 px-2 pb-2 pt-1">
-					{#if oversized}<span class="mr-auto text-xs text-base-500" role="status"
+					{#if oversized}<span class="me-auto text-xs text-base-500" role="status"
 							>{$i18n.t('Message exceeds the 16 KiB limit.')}</span
 						>{/if}
 					<Tooltip content={$i18n.t('Send message')}>

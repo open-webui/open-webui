@@ -31,7 +31,7 @@
 		!chat.active && (chat.last_read_at == null || (chat.updated_at ?? 0) > chat.last_read_at);
 </script>
 
-<div class="w-full px-1 text-left">
+<div class="w-full px-1 text-start">
 	<h3 id="recent-chats-heading" class="mb-1 -mx-1 text-xs text-base-400 dark:text-base-500">
 		{$i18n.t('chat.placeholder.recentChats')}
 	</h3>
@@ -58,7 +58,7 @@
 					{/if}
 					<span
 						dir="auto"
-						class="flex-1 min-w-0 truncate transition-colors duration-75 group-hover:text-base-900 dark:group-hover:text-base-100 {unread
+						class="[text-align:match-parent] flex-1 min-w-0 truncate transition-colors duration-75 group-hover:text-base-900 dark:group-hover:text-base-100 {unread
 							? 'text-base-800 dark:text-base-200'
 							: 'text-base-500 dark:text-base-400'}"
 					>

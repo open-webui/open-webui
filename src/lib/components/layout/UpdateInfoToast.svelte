@@ -81,7 +81,7 @@
 
 	<button
 		aria-label={$i18n.t('Close')}
-		class="-mr-0.5 flex size-5 shrink-0 items-center justify-center rounded-md text-base-400 transition hover:bg-base-100 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-800 dark:hover:text-base-200"
+		class="-me-0.5 flex size-5 shrink-0 items-center justify-center rounded-md text-base-400 transition hover:bg-base-100 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-800 dark:hover:text-base-200"
 		on:click={() => {
 			dispatch('close');
 		}}
@@ -130,7 +130,7 @@
 			<div
 				class="min-h-0 flex-1 overflow-y-auto px-4 py-2 text-base-700 scrollbar-hidden dark:text-base-100"
 			>
-				<section class="pr-1">
+				<section class="pe-1">
 					<div class="mb-2">
 						<h3 class="m-0 text-sm font-normal text-base-950 dark:text-base-0">
 							v{version.latest}

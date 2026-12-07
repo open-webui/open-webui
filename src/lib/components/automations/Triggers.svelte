@@ -121,7 +121,7 @@
 								on:click={() => setTriggerKind(card, option.key)}
 							>
 								<svelte:component this={option.icon} className="size-3 shrink-0" />
-								<span class="flex-1 text-left">{option.label}</span>
+								<span class="flex-1 text-start">{option.label}</span>
 								{#if option.key === kind?.key}
 									<Check className="size-3 text-base-500 dark:text-base-400" />
 								{/if}
@@ -138,7 +138,7 @@
 					{#if hookUrl}
 						<button
 							type="button"
-							class="min-w-0 truncate text-left font-mono text-[0.6875rem] text-base-700 transition-colors hover:text-base-900 dark:text-base-300 dark:hover:text-base-0"
+							class="min-w-0 truncate text-start font-mono text-[0.6875rem] text-base-700 transition-colors hover:text-base-900 dark:text-base-300 dark:hover:text-base-0"
 							title={$i18n.t('Copy')}
 							on:click={async () => {
 								if (await copyToClipboard(hookUrl)) toast.success($i18n.t('Copied'));
@@ -156,7 +156,7 @@
 					{/if}
 				</div>
 				<div class="flex min-h-7 items-center gap-x-1">
-					<span class="mr-1 text-xs text-base-400 dark:text-base-500">{$i18n.t('Allow GET')}</span>
+					<span class="me-1 text-xs text-base-400 dark:text-base-500">{$i18n.t('Allow GET')}</span>
 					<Switch bind:state={webhookAllowGet} ariaLabel={$i18n.t('Allow GET')} />
 				</div>
 			{:else}

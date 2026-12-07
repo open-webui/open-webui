@@ -97,7 +97,8 @@
 
 		const contentWidth = contentEl.offsetWidth || 0;
 
-		if (align === 'end') {
+		// `align` is logical: in RTL, start is the trigger's right edge.
+		if ((align === 'end') !== (document.documentElement.dir === 'rtl')) {
 			let right = window.innerWidth - rect.right;
 			if (right + contentWidth > window.innerWidth) {
 				right = window.innerWidth - contentWidth - 16;

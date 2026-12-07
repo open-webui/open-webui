@@ -173,7 +173,7 @@
 
 {#if show}
 	<section
-		dir={$settings?.chatDirection ?? 'auto'}
+		dir={$settings?.chatDirection === 'auto' ? undefined : $settings?.chatDirection}
 		class="my-1 rounded-2xl bg-base-50/70 px-3.5 py-3 dark:bg-base-0/[0.035]"
 	>
 		<div class="space-y-2">
@@ -186,9 +186,7 @@
 									{question.header}
 								</div>
 								{#if questions.length > 1}
-									<div
-										class="shrink-0 text-right text-[0.6875rem] text-base-500 dark:text-base-400"
-									>
+									<div class="shrink-0 text-end text-[0.6875rem] text-base-500 dark:text-base-400">
 										{questionIndex + 1}/{questions.length}
 									</div>
 								{/if}

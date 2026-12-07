@@ -608,7 +608,7 @@
 	{/if}
 
 	{#if RAGConfig}
-		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 			<AdminSettingSection
 				title={$i18n.t('settings.admin.documents.sections.contentExtraction.title')}
 				first
@@ -920,7 +920,7 @@
 					>
 						<input
 							id={`${labelId}-control`}
-							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
+							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-end text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
 							type="number"
 							min="0"
 							bind:value={RAGConfig.DOCLING_API_TIMEOUT}
@@ -1116,7 +1116,7 @@
 					>
 						<input
 							id={`${labelId}-control`}
-							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
+							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-end text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
 							type="number"
 							min="1"
 							bind:value={RAGConfig.MINERU_API_TIMEOUT}

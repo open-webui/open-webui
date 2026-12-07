@@ -13,7 +13,7 @@
 </script>
 
 <div
-	class="font-normal {classNames[type] ?? classNames['info']} w-fit px-[0.3125rem] mr-0.5 {type ===
+	class="font-normal {classNames[type] ?? classNames['info']} w-fit px-[0.3125rem] me-0.5 {type ===
 	'subtle'
 		? 'shrink-0 whitespace-nowrap rounded-md text-[0.6875rem] leading-4 normal-case'
 		: 'rounded-lg text-xs uppercase line-clamp-1'}"

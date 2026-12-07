@@ -19,9 +19,9 @@
 	<!-- The Users tab's toolbar. -->
 	<div class="flex h-8 w-full shrink-0 items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
-			<div class="mr-3 ml-1 self-center"><Search className="size-3.5" /></div>
+			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
 			<input
-				class="w-full rounded-r-xl bg-transparent py-1 text-sm outline-hidden"
+				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
 				aria-label={$i18n.t('Search inherited members')}
 				placeholder={$i18n.t('Search')}
 				bind:value={query}

@@ -210,7 +210,7 @@
 />
 
 <div bind:this={chatListElement} id="tab-archived-chats" class="flex flex-col h-full text-sm">
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		<div
 			class="sticky top-0 z-10 flex shrink-0 items-center w-full gap-2 pb-2 bg-base-0 dark:bg-base-900"
 		>
@@ -271,7 +271,7 @@
 								{:else}
 									<UndoAction className="size-3.5 shrink-0" strokeWidth="1.5" />
 								{/if}
-								<div class="min-w-0 flex-1 truncate text-left">
+								<div class="min-w-0 flex-1 truncate text-start">
 									{$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
 								</div>
 							</button>
@@ -285,7 +285,7 @@
 								on:click={exportChatsHandler}
 							>
 								<Download className="size-3.5 shrink-0" strokeWidth="1.5" />
-								<div class="min-w-0 flex-1 truncate text-left">
+								<div class="min-w-0 flex-1 truncate text-start">
 									{$i18n.t('settings.personal.archivedChats.exportArchivedChats.label')}
 								</div>
 							</button>
@@ -331,7 +331,7 @@
 								: undefined}
 						>
 							<button
-								class="flex flex-1 items-center gap-1 py-0.5 text-left"
+								class="flex flex-1 items-center gap-1 py-0.5 text-start"
 								type="button"
 								on:click={() => setSortKey('title')}
 							>
@@ -355,7 +355,7 @@
 								: undefined}
 						>
 							<button
-								class="flex w-full items-center justify-end gap-1 py-0.5 text-right"
+								class="flex w-full items-center justify-end gap-1 py-0.5 text-end"
 								type="button"
 								on:click={() => setSortKey('updated_at')}
 							>
@@ -375,7 +375,7 @@
 					<div role="rowgroup">
 						{#each chatList as chat (chat.id)}
 							<div class="flex w-full justify-between gap-2 py-1 text-xs" role="row">
-								<div class="mr-auto min-w-0 max-w-xl flex-1 self-center" role="cell">
+								<div class="me-auto min-w-0 max-w-xl flex-1 self-center" role="cell">
 									<a
 										class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
 										href={`/c/${chat.id}`}

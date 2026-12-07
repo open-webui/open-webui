@@ -913,13 +913,13 @@
 	<div bind:this={inputRoot} data-composer-id={inputId} class="bg-transparent">
 		<div class="max-w-full mx-auto inset-x-0 relative">
 			<div
-				class="absolute top-0 left-0 right-0 mx-auto inset-x-0 bg-transparent flex justify-center"
+				class="absolute top-0 start-0 end-0 mx-auto inset-x-0 bg-transparent flex justify-center"
 			>
 				<div class="flex flex-col px-3 w-full">
 					<div class="relative">
 						{#if scrollEnd === false}
 							<div
-								class=" absolute -top-12 left-0 right-0 flex justify-center z-30 pointer-events-none"
+								class=" absolute -top-12 start-0 end-0 flex justify-center z-30 pointer-events-none"
 							>
 								<button
 									aria-label={$i18n.t('Scroll to bottom')}
@@ -1023,7 +1023,7 @@
 						{/if}
 						<MessageComposerShell id="message-input-container">
 							{#if replyToMessage !== null}
-								<div class="px-3 pt-2 text-left w-full flex flex-col z-10">
+								<div class="px-3 pt-2 text-start w-full flex flex-col z-10">
 									<div class="flex items-center justify-between w-full">
 										<div
 											class="min-w-0 flex items-center gap-2 text-xs text-base-500 dark:text-base-400"
@@ -1068,7 +1068,7 @@
 														imageClassName=" size-10 rounded-xl object-cover"
 													/>
 												</div>
-												<div class=" absolute -top-1 -right-1">
+												<div class=" absolute -top-1 -end-1">
 													<button
 														class=" bg-base-0 text-base-1000 border border-base-0 rounded-full hover-reveal transition"
 														type="button"
@@ -1250,7 +1250,7 @@
 							</div>
 
 							<div class="flex items-center justify-between gap-2 mt-0.5 mb-2 mx-0.5 max-w-full">
-								<div class="ml-1 flex items-center flex-1 min-w-0">
+								<div class="ms-1 flex items-center flex-1 min-w-0">
 									<slot name="menu">
 										{#if acceptFiles}
 											<InputMenu
@@ -1272,12 +1272,12 @@
 									</slot>
 								</div>
 
-								<div class="mr-1 flex items-center gap-1 shrink-0">
+								<div class="me-1 flex items-center gap-1 shrink-0">
 									{#if content === ''}
 										<Tooltip content={$i18n.t('Record voice')}>
 											<button
 												id="voice-input-button"
-												class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center mr-0.5"
+												class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center me-0.5"
 												type="button"
 												on:click={async () => {
 													try {

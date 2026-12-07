@@ -469,7 +469,7 @@
 					<ChevronLeft className="size-3" strokeWidth="2" />{$i18n.t('Back')}
 				</button>
 			{/if}
-			<div class="flex shrink-0 items-center gap-1 pr-0.5">
+			<div class="flex shrink-0 items-center gap-1 pe-0.5">
 				{#if edit && prompt?.id}<CommentsDropdown
 						bind:view={comments}
 						deepLink={!modal}
@@ -696,13 +696,13 @@
 						selectedHistoryEntry.created_at
 					)}</span
 				>
-				{#if !editingHistory}<div class="ml-auto flex flex-wrap justify-end gap-2">
+				{#if !editingHistory}<div class="ms-auto flex flex-wrap justify-end gap-2">
 						<button
 							type="button"
 							class="flex h-7 items-center rounded-lg bg-base-100 px-2.5 text-xs text-base-700 disabled:opacity-60 dark:bg-base-850 dark:text-base-200"
 							disabled={comparing || !!historyDiff}
 							on:click={compareToCurrent}
-							>{#if comparing}<Spinner className="mr-1.5 size-3" />{/if}{$i18n.t(
+							>{#if comparing}<Spinner className="me-1.5 size-3" />{/if}{$i18n.t(
 								'Compare to current'
 							)}</button
 						>
@@ -730,7 +730,7 @@
 						aria-label={$i18n.t('Commit Message')}
 						bind:value={commitMessage}
 					/>{:else}<div class="flex-1"></div>{/if}
-				<div class="ml-auto flex shrink-0 items-center gap-3">
+				<div class="ms-auto flex shrink-0 items-center gap-3">
 					{#if historical}<label
 							class="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-base-500"
 							><input

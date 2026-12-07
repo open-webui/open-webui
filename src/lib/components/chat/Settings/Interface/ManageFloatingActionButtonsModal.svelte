@@ -134,7 +134,7 @@
 						{:else}
 							{#each floatingActionButtons as button, buttonIdx}
 								<div class=" py-1 flex w-full justify-between items-start">
-									<div class="flex flex-col items-start pr-2">
+									<div class="flex flex-col items-start pe-2">
 										<input
 											class=" self-center text-xs outline-none w-20"
 											placeholder={$i18n.t('Button Label')}
@@ -160,7 +160,7 @@
 										/>
 									</div>
 									<button
-										class="pl-3 text-xs flex rounded-sm transition"
+										class="ps-3 text-xs flex rounded-sm transition"
 										aria-label={$i18n.t('Remove action')}
 										on:click={() => {
 											floatingActionButtons = floatingActionButtons.filter(

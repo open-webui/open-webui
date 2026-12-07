@@ -702,7 +702,7 @@
 									{#if textSearch}
 										<Tooltip
 											content={$i18n.t('Verify Connection')}
-											className="shrink-0 flex items-center mr-1"
+											className="shrink-0 flex items-center me-1"
 										>
 											<button
 												class="self-center p-1 bg-transparent hover:bg-base-50/70 dark:hover:bg-base-850/50 rounded-lg transition"
@@ -1025,7 +1025,7 @@
 
 										<Tooltip
 											content={textSearch ? $i18n.t('Test') : $i18n.t('Verify Connection')}
-											className="shrink-0 flex items-center mr-1"
+											className="shrink-0 flex items-center me-1"
 										>
 											<button
 												class="self-center p-1 bg-transparent hover:bg-base-50/70 dark:hover:bg-base-850/50 rounded-lg transition"
@@ -1223,7 +1223,7 @@
 						<button
 							type="button"
 							on:click={() => openEditConnection(connection)}
-							class="text-left cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 dark:group-hover/setting-row:text-white"
+							class="text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 dark:group-hover/setting-row:text-white"
 							>{connection.name}</button
 						>
 						{' '}
@@ -1282,7 +1282,7 @@
 									type="button"
 									disabled={!connection}
 									on:click={() => openEditSource(item)}
-									class="text-left cursor-pointer disabled:cursor-default text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+									class="text-start cursor-pointer disabled:cursor-default text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 									>{item.name}</button
 								>
 								{' '}

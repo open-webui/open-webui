@@ -352,7 +352,7 @@
 					grow={true}
 				>
 					<div class="flex gap-2 justify-between items-center">
-						<div class=" shrink-0 font-normal ml-1.5">
+						<div class=" shrink-0 font-normal ms-1.5">
 							{$i18n.t('System Instructions')}
 						</div>
 

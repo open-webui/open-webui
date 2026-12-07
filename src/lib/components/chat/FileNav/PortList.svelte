@@ -116,11 +116,11 @@
 						on:click={() => previewPort(port.port)}
 					>
 						<span
-							class="w-14 font-mono text-base-700 dark:text-base-200 shrink-0 text-left group-hover:text-blue-500 group-focus-within:text-blue-500 transition-colors"
+							class="w-14 font-mono text-base-700 dark:text-base-200 shrink-0 text-start group-hover:text-blue-500 group-focus-within:text-blue-500 transition-colors"
 						>
 							:{port.port}
 						</span>
-						<span class="text-base-500 dark:text-base-400 truncate flex-1 text-left">
+						<span class="text-base-500 dark:text-base-400 truncate flex-1 text-start">
 							{port.process ?? ''}
 						</span>
 					</button>

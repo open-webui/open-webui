@@ -34,7 +34,7 @@
 			aria-label={machineLabel}
 			title={machineLabel}
 			class={plain
-				? 'flex w-full min-w-0 items-center text-left text-xs font-normal leading-6 text-base-700 dark:text-base-300'
+				? 'flex w-full min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300'
 				: `flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs transition ${machineServerId ? 'text-base-1000 dark:text-base-100' : 'text-base-600 dark:text-base-400'} hover:text-base-900 dark:hover:text-base-100`}
 		>
 			{#if plain}

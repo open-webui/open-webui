@@ -200,7 +200,7 @@
 			type="button"
 			{disabled}
 			aria-expanded={showPicker}
-			class="grid w-full grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 text-left text-xs font-normal disabled:cursor-default sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
+			class="grid w-full grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 text-start text-xs font-normal disabled:cursor-default sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
 		>
 			<span class="text-base-600 dark:text-base-400"
 				><slot name="label"
@@ -243,7 +243,7 @@
 									<button
 										{disabled}
 										type="button"
-										class="flex min-w-0 flex-1 items-center gap-2 text-left"
+										class="flex min-w-0 flex-1 items-center gap-2 text-start"
 										aria-label={$i18n.t('Edit')}
 										on:click={() => {
 											selectedItemIdx = fileIdx;
@@ -303,7 +303,7 @@
 				<button
 					type="button"
 					{disabled}
-					class="text-left hover:text-base-900 dark:hover:text-base-100"
+					class="text-start hover:text-base-900 dark:hover:text-base-100"
 					on:click={() => (selectedItems = [])}>{$i18n.t('Clear')}</button
 				>
 			{/if}
@@ -315,7 +315,7 @@
 					on:click={() => filesInputElement.click()}>{$i18n.t('Upload Files')}</button
 				>
 			{/if}
-			<div class="ml-auto flex items-center gap-3">
+			<div class="ms-auto flex items-center gap-3">
 				{#if $user?.role === 'admin' || $user?.permissions?.workspace?.knowledge}
 					<a
 						href="/workspace/knowledge"

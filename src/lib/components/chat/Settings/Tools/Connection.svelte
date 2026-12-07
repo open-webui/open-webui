@@ -66,7 +66,7 @@
 					<button
 						type="button"
 						on:click={() => (showConfigModal = true)}
-						class="w-full min-w-0 truncate text-left cursor-pointer bg-transparent capitalize outline-hidden text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+						class="w-full min-w-0 truncate text-start cursor-pointer bg-transparent capitalize outline-hidden text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 					>
 						{connection?.info?.name ?? connection?.url}
 						<span class="text-base-500">{connection?.info?.id ?? ''}</span>
@@ -75,7 +75,7 @@
 					<button
 						type="button"
 						on:click={() => (showConfigModal = true)}
-						class="w-full min-w-0 truncate text-left cursor-pointer outline-hidden text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+						class="w-full min-w-0 truncate text-start cursor-pointer outline-hidden text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 					>
 						{connection?.url}
 					</button>

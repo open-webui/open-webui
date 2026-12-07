@@ -111,7 +111,7 @@
 	const inputClass =
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pe-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const oauthAuthTypes = ['oauth_2.1', 'oauth_2.1_static'];
 	$: verifyLabel = oauthAuthTypes.includes(auth_type)
 		? $i18n.t('Check OAuth Discovery')
@@ -676,7 +676,7 @@
 								</Tooltip>
 								{#if profileImageUrl}
 									<button
-										class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
+										class="absolute -end-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
 										type="button"
 										aria-label={$i18n.t('Remove')}
 										on:click={() => (profileImageUrl = '')}
@@ -772,7 +772,7 @@
 										required
 									/>
 
-									<Tooltip content={verifyLabel} className="shrink-0 flex items-center mr-1">
+									<Tooltip content={verifyLabel} className="shrink-0 flex items-center me-1">
 										<button
 											class="self-center p-1 bg-transparent hover:bg-base-100 dark:hover:bg-base-850 rounded-lg transition"
 											on:click={() => {

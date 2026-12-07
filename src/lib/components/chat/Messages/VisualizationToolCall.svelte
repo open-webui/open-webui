@@ -88,7 +88,7 @@
 				getComputedStyle(document.documentElement).getPropertyValue('--app-text-scale').trim() ||
 				'1',
 			language: language || document.documentElement.lang || navigator.language,
-			direction: $i18n.dir?.() ?? document.documentElement.dir ?? 'ltr',
+			direction: document.documentElement.dir || 'ltr',
 			reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches
 		};
 	}

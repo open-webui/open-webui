@@ -127,13 +127,13 @@
 			updateHandler();
 		}}
 	>
-		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 			<VisibilitySettings bind:visibility />
 
 			<AdminSettingSection title={$i18n.t('settings.admin.general.sections.ui.title')}>
 				<div>
 					<button
-						class="group/setting-row flex min-h-7 w-full items-center justify-between gap-2.5 text-left"
+						class="group/setting-row flex min-h-7 w-full items-center justify-between gap-2.5 text-start"
 						type="button"
 						aria-expanded={showUserUiDefaults}
 						on:click={() => (showUserUiDefaults = !showUserUiDefaults)}
@@ -161,7 +161,7 @@
 					</p>
 
 					{#if showUserUiDefaults}
-						<div class="mt-2 pl-3">
+						<div class="mt-2 ps-3">
 							<InterfaceSettings
 								settingsValue={defaultInterfaceSettings}
 								saveSettings={saveDefaultInterfaceSettings}

@@ -72,7 +72,7 @@
 </script>
 
 <div class="px-1.5 pb-1.5">
-	<div class="flex h-7 items-center justify-between pl-1">
+	<div class="flex h-7 items-center justify-between ps-1">
 		<span class="text-xs text-base-700 dark:text-base-200">{title}</span>
 		<div class="flex items-center">
 			<button

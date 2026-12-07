@@ -416,7 +416,7 @@
 		</p>
 	{/if}
 
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		<AdminSettingSection title={$i18n.t('Voice calls')} first>
 			<AdminSettingRow label={$i18n.t('Call mode')} let:labelId>
 				<SettingsSelect id={`${labelId}-control`} bind:value={realtime.ENABLED}>

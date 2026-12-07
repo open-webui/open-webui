@@ -301,7 +301,7 @@
 								aria-label={$i18n.t('End time')}
 							/>
 						{/if}
-						<label class="flex items-center gap-1.5 cursor-pointer text-xs text-base-400 ml-auto">
+						<label class="flex items-center gap-1.5 cursor-pointer text-xs text-base-400 ms-auto">
 							<input type="checkbox" class="accent-blue-500" bind:checked={allDay} />
 							{$i18n.t('All day')}
 						</label>

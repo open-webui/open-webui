@@ -363,7 +363,7 @@
 	{#if recording || initializing}
 		<div class="group relative">
 			<button
-				class="absolute -left-9 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-base-500 opacity-0 transition-opacity hover:bg-base-50/60 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 dark:text-base-400 dark:hover:bg-base-800/60 max-sm:opacity-100"
+				class="absolute -start-9 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-base-500 opacity-0 transition-opacity hover:bg-base-50/60 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 dark:text-base-400 dark:hover:bg-base-800/60 max-sm:opacity-100"
 				aria-label={$i18n.t('Cancel')}
 				title={`${$i18n.t('Cancel')} (Esc)`}
 				aria-disabled={busy}

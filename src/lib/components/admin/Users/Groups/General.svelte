@@ -143,7 +143,7 @@
 						type="button"
 						role="menuitemradio"
 						aria-checked={!parent_group_id}
-						class="my-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-base-100 dark:hover:bg-base-800"
+						class="my-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-base-100 dark:hover:bg-base-800"
 						on:click={() => {
 							parent_group_id = null;
 							showParents = false;
@@ -157,7 +157,7 @@
 							type="button"
 							role="menuitemradio"
 							aria-checked={candidate.id === parent_group_id}
-							class="relative flex w-full items-center gap-2 rounded-lg py-2 pr-2 text-left text-sm hover:bg-base-100 dark:hover:bg-base-800"
+							class="relative flex w-full items-center gap-2 rounded-lg py-2 pe-2 text-start text-sm hover:bg-base-100 dark:hover:bg-base-800"
 							title={candidate.path}
 							on:click={() => {
 								parent_group_id = candidate.id;
@@ -166,7 +166,7 @@
 						>
 							{#if candidate.ancestor_ids.length}<span
 									aria-hidden="true"
-									class="absolute top-0 h-1/2 w-2 border-b border-l border-base-200 dark:border-base-700"
+									class="absolute top-0 h-1/2 w-2 border-b border-s border-base-200 dark:border-base-700"
 									style:left={`${Math.min(candidate.ancestor_ids.length, 6) * 16 - 4}px`}
 								></span>{/if}
 							<span

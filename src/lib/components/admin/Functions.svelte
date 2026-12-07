@@ -464,12 +464,12 @@
 		<div bind:this={listElement} class="space-y-1">
 			<div class="flex h-8 flex-1 items-center w-full gap-2">
 				<div class="flex min-w-0 flex-1">
-					<div class=" self-center ml-1 mr-3">
+					<div class=" self-center ms-1 me-3">
 						<Search className="size-3.5" />
 					</div>
 					<input
 						bind:this={searchInput}
-						class=" w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
+						class=" w-full text-sm pe-4 py-1 rounded-e-xl outline-hidden bg-transparent"
 						data-focus-fallback
 						bind:value={query}
 						on:input={handleSearchInput}
@@ -478,7 +478,7 @@
 					/>
 
 					{#if query}
-						<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
+						<div class="self-center ps-1.5 translate-y-[0.5px] rounded-s-xl bg-transparent">
 							<button
 								class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 								aria-label={$i18n.t('Clear search')}
@@ -532,7 +532,7 @@
 						class="flex w-full items-center gap-2 px-1.5 pb-0.5 text-xs text-base-400 dark:text-base-600"
 					>
 						<button
-							class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-left"
+							class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
 							type="button"
 							on:click={() => setSortKey('name')}
 						>
@@ -549,7 +549,7 @@
 						<div class="hidden w-44 shrink-0 md:block"></div>
 
 						<button
-							class="flex w-36 shrink-0 items-center justify-end gap-1 py-0.5 text-right"
+							class="flex w-36 shrink-0 items-center justify-end gap-1 py-0.5 text-end"
 							type="button"
 							on:click={() => setSortKey('updated_at')}
 						>
@@ -567,7 +567,7 @@
 					<div class="grid gap-y-0.5">
 						{#each filteredItems as func (func.id)}
 							<div
-								class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-left"
+								class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-start"
 								role="presentation"
 								on:click={(e) => {
 									if (shouldIgnoreRowClick(e.target)) return;
@@ -587,7 +587,7 @@
 												<Tooltip content={func.id} className="min-w-0" placement="top-start">
 													<button
 														type="button"
-														class="focus-ring block truncate rounded text-left text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+														class="focus-ring block truncate rounded text-start text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
 														on:click={() => openFunction(func)}
 														>{resolveLocalizedResource(func, $i18n.language)}</button
 													>
@@ -634,7 +634,7 @@
 								</div>
 
 								<div
-									class="hidden max-w-44 shrink-0 self-center truncate text-right text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
+									class="hidden max-w-44 shrink-0 self-center truncate text-end text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
 								>
 									<ProfilePreview user={func?.user ?? null} side="left">
 										<span class="flex max-w-44 items-center gap-1.75">
@@ -653,7 +653,7 @@
 									</ProfilePreview>
 								</div>
 
-								<div class="ml-2 flex shrink-0 flex-row items-center gap-1.5 self-center">
+								<div class="ms-2 flex shrink-0 flex-row items-center gap-1.5 self-center">
 									{#if shiftKey}
 										<Tooltip content={$i18n.t('Delete')}>
 											<button
@@ -878,7 +878,7 @@
 			<div class=" bg-yellow-500/20 text-yellow-700 dark:text-yellow-200 rounded-lg px-4 py-3">
 				<div>{$i18n.t('Please carefully review the following warnings:')}</div>
 
-				<ul class=" mt-1 list-disc pl-4 text-xs">
+				<ul class=" mt-1 list-disc ps-4 text-xs">
 					<li>{$i18n.t('Functions allow arbitrary code execution.')}</li>
 					<li>{$i18n.t('Do not install functions from sources you do not fully trust.')}</li>
 				</ul>

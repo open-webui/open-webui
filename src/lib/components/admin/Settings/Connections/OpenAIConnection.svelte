@@ -76,8 +76,8 @@
 			<div class="flex-1 relative">
 				<button
 					type="button"
-					class="flex min-w-0 items-center gap-1.5 text-left cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white outline-hidden w-full bg-transparent {pipeline
-						? 'pr-8'
+					class="flex min-w-0 items-center gap-1.5 text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white outline-hidden w-full bg-transparent {pipeline
+						? 'pe-8'
 						: ''}"
 					on:click={() => (showConfigModal = true)}
 				>
@@ -101,7 +101,7 @@
 				</button>
 
 				{#if pipeline}
-					<div class=" absolute top-0.5 right-2.5">
+					<div class=" absolute top-0.5 end-2.5">
 						<Tooltip content="Pipelines">
 							<svg
 								xmlns="http://www.w3.org/2000/svg"

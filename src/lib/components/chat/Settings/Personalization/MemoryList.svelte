@@ -59,7 +59,7 @@
 
 	// Row layout from the file browser (FileNav/FileEntryRow.svelte), with the settings tabs' softer hover.
 	const rowClass =
-		'flex w-full items-center rounded-xl text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/[0.04]';
+		'flex w-full items-center rounded-xl text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/[0.04]';
 	$: actionClass = `flex ${($settings?.highContrastMode ?? false) ? 'h-6 w-6' : 'h-5 w-5'} shrink-0 items-center justify-center rounded transition text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-400 hover:bg-base-50/40 dark:hover:bg-base-0/4`;
 	const indent = (depth: number) => `${4 + depth * 16}px`;
 </script>
@@ -75,12 +75,12 @@
 				on:click={() => toggle(child.key)}
 			>
 				<span
-					class="mr-1.5 flex w-3 shrink-0 justify-center text-base-400 dark:text-base-600"
-					style="margin-left: {indent(depth)};"
+					class="me-1.5 flex w-3 shrink-0 justify-center text-base-400 dark:text-base-600"
+					style="margin-inline-start: {indent(depth)};"
 				>
 					<Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} strokeWidth={1.5} />
 				</span>
-				<span class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-2">
+				<span class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pe-2">
 					<FileTypeIcon name={child.name} type="directory" size={14} />
 					<span class="flex-1 truncate text-xs text-base-800 dark:text-base-200">{child.name}</span>
 					<span class="shrink-0 text-xs text-base-400">{child.count}</span>
@@ -97,10 +97,10 @@
 	{#each node.memories as memory (memory.id)}
 		<li class="group min-w-0">
 			<div class={rowClass}>
-				<span class="mr-1.5 w-3 shrink-0" style="margin-left: {indent(depth)};"></span>
+				<span class="me-1.5 w-3 shrink-0" style="margin-inline-start: {indent(depth)};"></span>
 				<button
 					type="button"
-					class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-2 text-left"
+					class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pe-2 text-start"
 					title={memory.content}
 					on:click={() => onEdit(memory)}
 				>
@@ -115,7 +115,7 @@
 					{/if}
 				</button>
 				<div
-					class="mr-1 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
+					class="me-1 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
 				>
 					<Tooltip content={$i18n.t('Edit')}>
 						<button

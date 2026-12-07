@@ -104,7 +104,7 @@
 							}}
 							let:open
 						>
-							<button type="button" class="min-w-0 flex-1 text-left" aria-expanded={open}>
+							<button type="button" class="min-w-0 flex-1 text-start" aria-expanded={open}>
 								<div class="flex items-center gap-2 min-w-0">
 									{#if tool.meta?.profile_image_url}
 										<img
@@ -207,7 +207,7 @@
 				<div class=" text-sm dark:text-base-300 mb-1">
 					{#each selectedToolServers as toolServer}
 						<Collapsible buttonClassName="w-full" chevron let:open>
-							<button type="button" class="text-left" aria-expanded={open}>
+							<button type="button" class="text-start" aria-expanded={open}>
 								<div class="text-sm font-normal dark:text-base-100 text-base-800">
 									{toolServer?.openapi?.info?.title} - v{toolServer?.openapi?.info?.version}
 								</div>

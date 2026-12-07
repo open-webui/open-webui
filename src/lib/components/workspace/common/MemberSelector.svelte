@@ -284,7 +284,7 @@
 
 		{#if (includeUsers && filteredUsers.length > 0) || (includeGroups && filteredGroups.length > 0) || filteredTeams.length > 0 || filteredApps.length > 0}
 			<div class="scrollbar-hidden relative whitespace-nowrap w-full max-w-full">
-				<div class=" text-sm text-left text-base-500 dark:text-base-400 w-full max-w-full">
+				<div class=" text-sm text-start text-base-500 dark:text-base-400 w-full max-w-full">
 					<div class="w-full max-h-96 overflow-y-auto rounded-lg">
 						{#if filteredTeams.length > 0}
 							<div class="text-xs text-base-500 mb-1 mx-1">
@@ -380,7 +380,7 @@
 												</ProfilePreview>
 												<button
 													type="button"
-													class="min-w-0 truncate text-left font-normal"
+													class="min-w-0 truncate text-start font-normal"
 													aria-pressed={userIds.includes(user.id)}
 													on:click={() => toggleUser(user)}>{user.name}</button
 												>

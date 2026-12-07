@@ -28,7 +28,7 @@
 <Dropdown bind:show align="start">
 	<button
 		type="button"
-		class="{className} cursor-pointer text-left tabular-nums"
+		class="{className} cursor-pointer text-start tabular-nums"
 		aria-label={value
 			? `${ariaLabel}: ${dayjs(value).locale($i18n.language).format('LL')}`
 			: ariaLabel}

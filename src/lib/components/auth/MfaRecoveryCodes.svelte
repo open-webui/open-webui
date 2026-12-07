@@ -31,7 +31,7 @@
 	};
 </script>
 
-<div class="space-y-3 text-left text-xs">
+<div class="space-y-3 text-start text-xs">
 	<div>
 		<h2 class="text-base font-medium tracking-tight text-base-900 dark:text-base-100">
 			{$i18n.t('Save your recovery codes')}

@@ -155,7 +155,7 @@
 				>
 					<div class=" px-5 pt-3 pb-5 w-full">
 						<div class="flex self-center w-full">
-							<div class=" self-start h-full mr-6">
+							<div class=" self-start h-full me-6">
 								<UserProfileImage
 									imageClassName="size-14"
 									bind:profileImageUrl={_user.profile_image_url}

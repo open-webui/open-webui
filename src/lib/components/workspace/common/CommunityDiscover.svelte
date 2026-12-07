@@ -19,7 +19,7 @@
 	</div>
 
 	<a
-		class="flex w-full cursor-pointer items-center justify-between gap-3 px-0 py-1 text-left transition"
+		class="flex w-full cursor-pointer items-center justify-between gap-3 px-0 py-1 text-start transition"
 		{href}
 		target="_blank"
 	>

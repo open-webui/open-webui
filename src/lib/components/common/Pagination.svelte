@@ -32,7 +32,7 @@
 			<div class="my-1.5 flex items-center">
 				<Pagination.PrevButton
 					aria-label={$i18n.t('Previous page')}
-					class="mr-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
+					class="me-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
 				>
 					<ChevronLeft className="size-3.5" strokeWidth="2" />
 				</Pagination.PrevButton>
@@ -53,7 +53,7 @@
 				</div>
 				<Pagination.NextButton
 					aria-label={$i18n.t('Next page')}
-					class="ml-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
+					class="ms-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
 				>
 					<ChevronRight className="size-3.5" strokeWidth="2" />
 				</Pagination.NextButton>

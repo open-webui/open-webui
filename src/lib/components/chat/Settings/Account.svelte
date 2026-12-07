@@ -386,7 +386,7 @@
 		}
 	}}
 >
-	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pe-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.account.sections.profile.title')} first>
 			<UserProfileBanner bind:src={bannerUrl} bind:file={bannerFile}>
 				<UserProfileImage
@@ -597,7 +597,7 @@
 
 									<button
 										type="button"
-										class="ml-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+										class="ms-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 										aria-label={$i18n.t('Copy Token')}
 										on:click={() => {
 											copyToClipboard(localStorage.token);
@@ -660,7 +660,7 @@
 
 										<button
 											type="button"
-											class="ml-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+											class="ms-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 											aria-label={$i18n.t('Copy API Key')}
 											on:click={() => {
 												copyToClipboard(APIKey);

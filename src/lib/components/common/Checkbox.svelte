@@ -49,7 +49,7 @@
 	{disabled}
 	{...$$restProps}
 >
-	<div class="top-0 left-0 absolute w-full flex justify-center">
+	<div class="top-0 start-0 absolute w-full flex justify-center">
 		{#if _state === 'checked'}
 			<svg
 				class="w-3.5 h-3.5"

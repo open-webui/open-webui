@@ -275,7 +275,7 @@
 			updateHandler();
 		}}
 	>
-		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 			<AdminSettingSection title={$i18n.t('settings.admin.general.sections.features.title')} first>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.notes.label')}

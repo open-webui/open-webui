@@ -89,7 +89,7 @@
 <button
 	type="button"
 	data-focus-row={group.id}
-	class="group flex min-w-0 cursor-pointer items-center gap-2 px-1.5 text-left"
+	class="group flex min-w-0 cursor-pointer items-center gap-2 px-1.5 text-start"
 	{draggable}
 	on:dragstart={onDragStart}
 	on:dragend={onDragEnd}

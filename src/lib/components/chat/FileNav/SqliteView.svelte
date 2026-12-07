@@ -185,7 +185,7 @@
 					class="flex items-center justify-between px-2 py-1 bg-base-50 dark:bg-base-900 border-b border-base-100 dark:border-base-800"
 				>
 					{#if queryError}
-						<span class="text-[0.65rem] text-base-500 dark:text-base-400 truncate mr-2"
+						<span class="text-[0.65rem] text-base-500 dark:text-base-400 truncate me-2"
 							>{queryError}</span
 						>
 					{:else}

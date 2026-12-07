@@ -202,7 +202,7 @@
 			<Plus className="size-3" strokeWidth="1.5" />
 			{$i18n.t('Add prompt')}
 		</button>
-		<div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3 px-2 py-1">
+		<div class="ms-auto flex max-w-full flex-wrap items-center justify-end gap-3 px-2 py-1">
 			<!-- Previous labels retained for i18n extraction: {$i18n.t('Default Prompt Suggestions')} -->
 			<slot name="label" />
 			<!-- Previous labels retained for i18n extraction: {$i18n.t('Prompt actions')} -->

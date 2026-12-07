@@ -55,7 +55,7 @@
 
 		<div class="flex flex-col md:flex-row w-full px-6 pb-5 md:space-x-4">
 			<div
-				class="flex flex-col w-full dark:text-base-200 overflow-y-scroll max-h-[22rem] scrollbar-hidden text-left text-sm gap-2"
+				class="flex flex-col w-full dark:text-base-200 overflow-y-scroll max-h-[22rem] scrollbar-hidden text-start text-sm gap-2"
 			>
 				{#each citations as citation, idx}
 					<button
@@ -70,7 +70,7 @@
 							{idx + 1}.
 						</div>
 						<div
-							class="flex-1 truncate text-base-1000/60 hover:text-base-1000 dark:text-base-0/60 dark:hover:text-base-0 transition text-left"
+							class="flex-1 truncate text-base-1000/60 hover:text-base-1000 dark:text-base-0/60 dark:hover:text-base-0 transition text-start"
 						>
 							{decodeString(citation.source.name)}
 						</div>

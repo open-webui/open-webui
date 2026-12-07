@@ -2973,14 +2973,14 @@
 							</div>
 							{#each filenameMatches as match (match.path)}
 								<button
-									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 									on:click={() => openFileMatch(match)}
 								>
 									<FileTypeIcon name={match.name} type={match.type} />
 									<span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200">
 										{match.name}
 										{#if relativeParentPath(match.relative_path)}
-											<span class="ml-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+											<span class="ms-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
 												{relativeParentPath(match.relative_path)}
 											</span>
 										{/if}
@@ -2989,11 +2989,11 @@
 								{#if match.content_matches.length > 0}
 									{@const preview = match.content_matches[0]}
 									<button
-										class="flex h-6 w-full items-center gap-2 rounded-lg pl-8 pr-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+										class="flex h-6 w-full items-center gap-2 rounded-lg ps-8 pe-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 										on:click={() => openContentMatch(match, preview)}
 									>
 										<span
-											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+											class="w-6 shrink-0 text-end font-mono text-[0.625rem] text-base-400 dark:text-base-600"
 											>{preview.line}</span
 										>
 										<span
@@ -3018,14 +3018,14 @@
 							</div>
 							{#each contentOnlyMatches as match (match.path)}
 								<button
-									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 									on:click={() => openFileMatch(match)}
 								>
 									<FileTypeIcon name={match.name} type={match.type} />
 									<span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200">
 										{match.name}
 										{#if relativeParentPath(match.relative_path)}
-											<span class="ml-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+											<span class="ms-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
 												{relativeParentPath(match.relative_path)}
 											</span>
 										{/if}
@@ -3034,11 +3034,11 @@
 								{#if match.content_matches.length > 0}
 									{@const preview = match.content_matches[0]}
 									<button
-										class="flex h-6 w-full items-center gap-2 rounded-lg pl-8 pr-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+										class="flex h-6 w-full items-center gap-2 rounded-lg ps-8 pe-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 										on:click={() => openContentMatch(match, preview)}
 									>
 										<span
-											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+											class="w-6 shrink-0 text-end font-mono text-[0.625rem] text-base-400 dark:text-base-600"
 											>{preview.line}</span
 										>
 										<span
@@ -3104,7 +3104,7 @@
 								<li
 									class={viewMode === 'grid'
 										? 'order-last flex h-24 min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2'
-										: 'flex h-7 items-center gap-1.5 pl-[26px] pr-2'}
+										: 'flex h-7 items-center gap-1.5 ps-[26px] pe-2'}
 								>
 									{#if viewMode === 'grid'}
 										<FileGridIcon
@@ -3138,7 +3138,7 @@
 								<li
 									class={viewMode === 'grid'
 										? 'order-last flex h-24 min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2'
-										: 'flex h-7 items-center gap-1.5 pl-[26px] pr-2'}
+										: 'flex h-7 items-center gap-1.5 ps-[26px] pe-2'}
 								>
 									{#if viewMode === 'list'}
 										<FileTypeIcon name={newFileName} type="file" />
@@ -3282,7 +3282,7 @@
 						{#if gitAvailable}
 							<button
 								type="button"
-								class="mr-auto flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-base-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-base-850"
+								class="me-auto flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-base-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-base-850"
 								disabled={loading ||
 									!!error ||
 									!savedPathLoaded ||
@@ -3449,13 +3449,13 @@
 		<form
 			use:positionFileAsk={fileAsk.anchor}
 			data-file-ask
-			class="fixed z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-base-0 pt-3 pl-3 pr-2 pb-2 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.55)] ring-1 ring-base-1000/5 dark:bg-base-850 dark:text-base-0 dark:ring-base-0/10"
+			class="fixed z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-base-0 pt-3 ps-3 pe-2 pb-2 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.55)] ring-1 ring-base-1000/5 dark:bg-base-850 dark:text-base-0 dark:ring-base-0/10"
 			aria-label={$i18n.t('Ask about this file')}
 			on:submit|preventDefault={submitFileAsk}
 		>
 			{#if fileAsk.text}
 				<blockquote
-					class="mb-2 border-l-2 border-base-200 pl-2 text-xs leading-4 text-base-500 dark:border-base-700 dark:text-base-400"
+					class="mb-2 border-s-2 border-base-200 ps-2 text-xs leading-4 text-base-500 dark:border-base-700 dark:text-base-400"
 				>
 					<span class="line-clamp-3 whitespace-pre-wrap break-words">{fileAsk.text}</span>
 				</blockquote>

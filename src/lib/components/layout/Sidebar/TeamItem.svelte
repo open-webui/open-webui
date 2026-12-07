@@ -196,7 +196,7 @@
 		{#if canManageTeam}
 			<!-- The folder row's ⋯, shown on hover. -->
 			<div
-				class="hover-reveal absolute right-2 z-10 flex items-center self-center pointer-coarse:pointer-events-auto! pointer-coarse:opacity-100! dark:text-base-300"
+				class="hover-reveal absolute end-2 z-10 flex items-center self-center pointer-coarse:pointer-events-auto! pointer-coarse:opacity-100! dark:text-base-300"
 			>
 				<TeamMenu align="start" onEdit={() => (showEdit = true)}>
 					<div
@@ -220,7 +220,7 @@
 
 	{#if open && subTeams.length}
 		<div
-			class="mt-[0.0625rem] ml-3 flex flex-col border-s border-base-100 pl-1 dark:border-base-900"
+			class="mt-[0.0625rem] ms-3 flex flex-col border-s border-base-100 ps-1 dark:border-base-900"
 		>
 			{#each subTeams as subTeam (subTeam.id)}
 				<svelte:self team={subTeam} {onMove} />

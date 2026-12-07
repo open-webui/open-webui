@@ -362,9 +362,9 @@
 								<button
 									slot="trigger"
 									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
 								>
-									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Ordering')}</span>
+									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Ordering')}</span>
 									<span class="truncate text-base-500 dark:text-base-400"
 										>{sortKey === 'members' ? $i18n.t('Members') : $i18n.t('Name')}</span
 									>
@@ -381,7 +381,7 @@
 											sortDirection = value === 'members' ? 'desc' : 'asc';
 										}}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if sortKey === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -393,7 +393,7 @@
 										aria-checked={sortDirection === value}
 										on:click={() => (sortDirection = value)}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if sortDirection === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -418,7 +418,7 @@
 
 		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
 		{#if !searching || filteredGroups.length !== 0}
-			<table class="w-full table-auto text-left text-sm text-base-500 dark:text-base-400">
+			<table class="w-full table-auto text-start text-sm text-base-500 dark:text-base-400">
 				<thead
 					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
 				>
@@ -439,7 +439,7 @@
 									<span class="size-6 shrink-0"></span>
 									<button
 										type="button"
-										class="group flex min-w-0 items-center gap-2 px-1.5 text-left"
+										class="group flex min-w-0 items-center gap-2 px-1.5 text-start"
 										aria-haspopup="dialog"
 									>
 										<span class="shrink-0 text-base-900 group-hover:underline dark:text-base-0"
@@ -484,7 +484,7 @@
 								{#each group.ancestor_ids.slice(0, 8) as ancestorId, depth}
 									<span
 										aria-hidden="true"
-										class="pointer-events-none absolute top-0 bottom-0 border-l border-base-100 dark:border-base-900"
+										class="pointer-events-none absolute top-0 bottom-0 border-s border-base-100 dark:border-base-900"
 										style:left={`${depth * 20 + 11}px`}
 									></span>
 								{/each}

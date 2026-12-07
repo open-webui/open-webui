@@ -54,7 +54,7 @@
 			</div>
 
 			{#if permissions.workspace.models}
-				<div class="ml-2 flex flex-col gap-2 py-1">
+				<div class="ms-2 flex flex-col gap-2 py-1">
 					<div class="flex min-h-7 w-full items-center justify-between gap-2.5">
 						<div class="min-w-0 text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('Import Models')}
@@ -122,7 +122,7 @@
 			</div>
 
 			{#if permissions.workspace.prompts}
-				<div class="ml-2 flex flex-col gap-2 py-1">
+				<div class="ms-2 flex flex-col gap-2 py-1">
 					<div class="flex min-h-7 w-full items-center justify-between gap-2.5">
 						<div class="min-w-0 text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('Import Prompts')}
@@ -167,7 +167,7 @@
 				</Tooltip>
 
 				{#if permissions.workspace.tools}
-					<div class="ml-2 flex flex-col gap-2 py-1">
+					<div class="ms-2 flex flex-col gap-2 py-1">
 						<div class="flex min-h-7 w-full items-center justify-between gap-2.5">
 							<div class="min-w-0 text-xs text-base-800 dark:text-base-200">
 								{$i18n.t('Import Tools')}
@@ -212,7 +212,7 @@
 			</Tooltip>
 
 			{#if permissions.workspace.skills}
-				<div class="ml-2 flex flex-col gap-2 py-1">
+				<div class="ms-2 flex flex-col gap-2 py-1">
 					<div class="flex min-h-7 w-full items-center justify-between gap-2.5">
 						<div class="min-w-0 text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('Import Skills')}

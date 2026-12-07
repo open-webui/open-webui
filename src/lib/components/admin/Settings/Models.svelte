@@ -869,7 +869,7 @@
 							aria-label={$i18n.t('Search Models')}
 						/>
 						{#if searchValue}
-							<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
+							<div class="self-center ps-1.5 translate-y-[0.5px] rounded-s-xl bg-transparent">
 								<button
 									class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 									aria-label={$i18n.t('Clear search')}
@@ -1055,7 +1055,7 @@
 
 				<div
 					class="my-0.5 min-h-0 flex-1 space-y-px {filteredModels.length > 0
-						? 'overflow-y-auto scrollbar-hover pr-1.5'
+						? 'overflow-y-auto scrollbar-hover pe-1.5'
 						: 'overflow-hidden'}"
 					id="model-list"
 					bind:this={modelListElement}
@@ -1069,14 +1069,14 @@
 									: ''}"
 								id="model-item-{model.id}"
 							>
-								<div class="self-center pr-1 text-base-400 dark:text-base-600">
+								<div class="self-center pe-1 text-base-400 dark:text-base-600">
 									<Tooltip content={$i18n.t('Drag to reorder')}>
 										<EllipsisVertical className="size-3.5 cursor-move model-item-handle" />
 									</Tooltip>
 								</div>
 
 								<button
-									class="flex group/item gap-2.5 w-full min-w-0 flex-1 text-left cursor-pointer"
+									class="flex group/item gap-2.5 w-full min-w-0 flex-1 text-start cursor-pointer"
 									type="button"
 									on:click={() => {
 										openModelHandler(model);
@@ -1107,7 +1107,7 @@
 									</div>
 
 									<div
-										class="flex min-w-0 flex-1 pr-1 self-center {(model?.is_active ?? true)
+										class="flex min-w-0 flex-1 pe-1 self-center {(model?.is_active ?? true)
 											? ''
 											: 'text-base-500'}"
 									>
@@ -1319,7 +1319,7 @@
 										</button>
 									</ModelMenu>
 
-									<div class="ml-1">
+									<div class="ms-1">
 										<Tooltip
 											content={(model?.is_active ?? true)
 												? $i18n.t('Enabled')
@@ -1364,7 +1364,7 @@
 					{#if connectionsConfig}
 						<div class="shrink-0 -mx-1">
 							<button
-								class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-left text-xs font-normal text-base-600 focus-visible:outline focus-visible:outline-2 dark:text-base-400"
+								class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-start text-xs font-normal text-base-600 focus-visible:outline focus-visible:outline-2 dark:text-base-400"
 								type="button"
 								aria-expanded={showAdvanced}
 								on:click={() => (showAdvanced = !showAdvanced)}
@@ -1376,7 +1376,7 @@
 							</button>
 
 							{#if showAdvanced}
-								<div class="flex flex-col gap-2 pb-2 pl-4 pr-1 pt-1">
+								<div class="flex flex-col gap-2 pb-2 ps-4 pe-1 pt-1">
 									<AdminSettingRow
 										label={$i18n.t('settings.admin.connections.cacheBaseModelList.label')}
 										description={$i18n.t(

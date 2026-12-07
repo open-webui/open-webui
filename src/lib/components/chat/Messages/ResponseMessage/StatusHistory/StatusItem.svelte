@@ -11,7 +11,7 @@
 </script>
 
 {#if !status?.hidden}
-	<div class="status-description flex items-center gap-2 py-0.5 w-full text-left">
+	<div class="status-description flex items-center gap-2 py-0.5 w-full text-start">
 		{#if status?.action === 'web_search' && (status?.urls || status?.items)}
 			<WebSearchResults {status}>
 				<div class="flex flex-col justify-center -space-y-0.5">

@@ -226,7 +226,7 @@
 	{#if fullscreenEnabled}
 		<button
 			type="button"
-			class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md text-base-400/70 hover:bg-base-0/80 hover:text-base-700 focus-visible:bg-base-0/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-base-900/80 dark:hover:text-base-200 dark:focus-visible:bg-base-900/80"
+			class="absolute end-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md text-base-400/70 hover:bg-base-0/80 hover:text-base-700 focus-visible:bg-base-0/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-base-900/80 dark:hover:text-base-200 dark:focus-visible:bg-base-900/80"
 			aria-label={fullscreen ? $i18n.t('Exit full screen') : $i18n.t('Open in full screen')}
 			title={fullscreen ? $i18n.t('Exit full screen') : $i18n.t('Open in full screen')}
 			on:click={toggleFullscreen}

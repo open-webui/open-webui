@@ -533,7 +533,7 @@
 		<UserSettingRow let:labelId className="w-full py-0.5" labelClassName={rowLabelClass}>
 			<span slot="label">{label}</span>
 			<button id={`${labelId}-control`} class={buttonClass} type="button" on:click={onClick}>
-				<span class="ml-2 self-center">{value}</span>
+				<span class="ms-2 self-center">{value}</span>
 			</button>
 		</UserSettingRow>
 	</Tooltip>
@@ -705,7 +705,7 @@
 					<span slot="label">
 						{params[param.key] ? $i18n.t('Enabled') : $i18n.t('Disabled')}
 					</span>
-					<div class=" pr-2">
+					<div class=" pe-2">
 						<Switch
 							ariaLabelledbyId={labelId}
 							state={!!params[param.key]}
@@ -777,7 +777,7 @@
 					<span slot="label">
 						{`${params.custom_params[name]}` === 'true' ? $i18n.t('Enabled') : $i18n.t('Disabled')}
 					</span>
-					<div class=" pr-2">
+					<div class=" pe-2">
 						<Switch
 							ariaLabelledbyId={labelId}
 							state={`${params.custom_params[name]}` === 'true'}

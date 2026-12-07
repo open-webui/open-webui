@@ -52,7 +52,7 @@
 			{#if canCreateNew && !loading}
 				<button
 					type="button"
-					class="text-left"
+					class="text-start"
 					on:click={async () => {
 						show = false;
 						await onNewChat?.();

@@ -84,7 +84,7 @@
 	>
 		<svelte:fragment slot="header">
 			<div class="mb-1.5 flex min-w-0 items-center gap-2">
-				<div class="-ml-1 size-6 shrink-0">
+				<div class="-ms-1 size-6 shrink-0">
 					<ProfilePreview user={comment.user}>
 						<ProfileImage
 							src={comment.user?.id
@@ -182,7 +182,7 @@
 				{#if comment.meta?.anchor}
 					<button
 						type="button"
-						class="my-1 w-full border-l-2 border-base-200 dark:border-base-700 ps-2 text-left text-xs text-base-500 dark:text-base-400 break-words"
+						class="my-1 w-full border-s-2 border-base-200 dark:border-base-700 ps-2 text-start text-xs text-base-500 dark:text-base-400 break-words"
 						title={comment.meta.anchor.quote}
 						on:click={() =>
 							(unavailable = !highlightAnchor(

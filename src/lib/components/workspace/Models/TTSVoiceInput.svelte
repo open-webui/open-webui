@@ -201,7 +201,7 @@
 				<button
 					type="button"
 					id="{listboxId}-0"
-					class="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-[0.3125rem] text-left text-xs text-base-700 transition-colors hover:bg-base-50 dark:text-base-200 dark:hover:bg-base-800 {suggestionIndex ===
+					class="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-[0.3125rem] text-start text-xs text-base-700 transition-colors hover:bg-base-50 dark:text-base-200 dark:hover:bg-base-800 {suggestionIndex ===
 					0
 						? 'bg-base-50 dark:bg-base-800'
 						: ''}"
@@ -224,7 +224,7 @@
 			<button
 				type="button"
 				id="{listboxId}-{index + optionOffset}"
-				class="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-[0.3125rem] text-left text-xs text-base-700 transition-colors hover:bg-base-50 dark:text-base-200 dark:hover:bg-base-800 {suggestionIndex ===
+				class="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-[0.3125rem] text-start text-xs text-base-700 transition-colors hover:bg-base-50 dark:text-base-200 dark:hover:bg-base-800 {suggestionIndex ===
 				index + optionOffset
 					? 'bg-base-50 dark:bg-base-800'
 					: ''}"

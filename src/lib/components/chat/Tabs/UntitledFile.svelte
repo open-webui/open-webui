@@ -224,7 +224,7 @@
 					<button
 						type="button"
 						disabled={saving}
-						class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-base-100/40 dark:hover:bg-base-800/25"
+						class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-start text-xs hover:bg-base-100/40 dark:hover:bg-base-800/25"
 						on:click={() => browse(joinMachinePath(directory, entry.name))}
 						><FileTypeIcon name={entry.name} type="directory" /><span class="truncate"
 							>{entry.name}</span

@@ -95,7 +95,7 @@
 					<div class="flex w-full items-center justify-between text-xs">
 						<button
 							type="button"
-							class="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left font-normal text-base-900 dark:text-base-0"
+							class="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-start font-normal text-base-900 dark:text-base-0"
 							on:click={() => toggle(kind, item.id)}
 						>
 							<TeamItemIcon type={kind} {item} />

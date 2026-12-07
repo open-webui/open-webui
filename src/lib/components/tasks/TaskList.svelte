@@ -102,7 +102,7 @@
 			<h3 class="sticky top-0 z-[1] mt-1.5 first:mt-0">
 				<button
 					type="button"
-					class="group-header group/header flex h-8 w-full items-center gap-2 rounded-xl pr-3 pl-2 text-left backdrop-blur-md"
+					class="group-header group/header flex h-8 w-full items-center gap-2 rounded-xl pe-3 ps-2 text-start backdrop-blur-md"
 					aria-expanded={!collapsed[group.id]}
 					aria-label={collapsed[group.id]
 						? $i18n.t('Expand {{name}}', { name: group.label })
@@ -147,7 +147,7 @@
 								/>
 							{/if}
 							<span
-								class="mr-1.5 shrink-0 text-xs text-base-400 tabular-nums dark:text-base-500"
+								class="me-1.5 shrink-0 text-xs text-base-400 tabular-nums dark:text-base-500"
 								style="min-width: {numberWidth}">#{task.number}</span
 							>
 							<!-- Status and its time sit as close as in chat lists. -->
@@ -211,7 +211,7 @@
 								content={`${$i18n.t('Created')} · ${formatDateDetails(task.created_at, $i18n.language)}`}
 							>
 								<time
-									class="w-14 text-right text-[0.6875rem] text-base-400 tabular-nums dark:text-base-500"
+									class="w-14 text-end text-[0.6875rem] text-base-400 tabular-nums dark:text-base-500"
 									datetime={new Date(task.created_at * 1000).toISOString()}
 									>{formatShortDate(task.created_at, $i18n.language)}</time
 								>
@@ -223,7 +223,7 @@
 								content={`${$i18n.t('Updated')} · ${formatDateDetails(task.updated_at, $i18n.language)}`}
 							>
 								<time
-									class="w-14 text-right text-[0.6875rem] text-base-400 tabular-nums dark:text-base-500"
+									class="w-14 text-end text-[0.6875rem] text-base-400 tabular-nums dark:text-base-500"
 									datetime={new Date(task.updated_at * 1000).toISOString()}
 									>{formatShortDate(task.updated_at, $i18n.language)}</time
 								>

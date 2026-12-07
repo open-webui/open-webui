@@ -213,7 +213,7 @@
 		{#if mobile}<button
 				type="button"
 				aria-label={$i18n.t('Back to files')}
-				class="flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-base-500"
+				class="flex shrink-0 items-center gap-1 whitespace-nowrap pe-1 text-base-500"
 				on:click={onClose}><ChevronLeft className="size-3.5" />{$i18n.t('Back')}</button
 			>{/if}
 		<span class="min-w-0 flex-1 truncate text-base-500" title={name}>{name}</span>

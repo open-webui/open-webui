@@ -309,14 +309,14 @@
 		}`;
 	// Overview, per the dial-in brief: Linear's team home at our sizes.
 	const overviewRow =
-		'group -mx-2 flex min-h-8 items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
+		'group -mx-2 flex min-h-8 items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
 	// Rows under an Overview group start at the description's edge.
 	const groupRow =
-		'group flex min-h-8 items-center gap-2 py-[0.375rem] text-left text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
+		'group flex min-h-8 items-center gap-2 py-[0.375rem] text-start text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
 	const railLabel = 'mb-1.5 text-[0.6875rem] text-base-400 dark:text-base-500';
 	// Members is a full-width list page: the Notes rows and the Workspace lists' toolbar.
 	const listRow =
-		'group flex min-h-8 w-full items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left transition hover:bg-base-50 dark:hover:bg-base-900';
+		'group flex min-h-8 w-full items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start transition hover:bg-base-50 dark:hover:bg-base-900';
 	const listName = 'min-w-0 truncate text-[0.8125rem] leading-5 text-base-800 dark:text-base-200';
 	const listMeta = 'shrink-0 text-[0.6875rem] leading-5 text-base-400 dark:text-base-500';
 	// The round + from SplitCreateButton, drawn with the Iconoir plus.
@@ -335,10 +335,10 @@
 )}
 	<div class="flex h-8 w-full items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
-			<div class="mr-3 ml-1 self-center"><Search className="size-3.5" /></div>
+			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
 			<input
 				bind:this={searchInput}
-				class="w-full rounded-r-xl bg-transparent py-1 text-sm outline-hidden"
+				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
 				bind:value={query}
 				aria-label={placeholder}
 				{placeholder}
@@ -346,7 +346,7 @@
 				on:input={onSearch}
 			/>
 			{#if query}
-				<div class="translate-y-[0.5px] self-center rounded-l-xl bg-transparent pl-1.5">
+				<div class="translate-y-[0.5px] self-center rounded-s-xl bg-transparent ps-1.5">
 					<button
 						class="rounded-full px-0 py-0.5 text-base-500 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100"
 						aria-label={$i18n.t('Clear search')}
@@ -460,7 +460,7 @@
 				{#if !$showSidebar}
 					<Tooltip content={$i18n.t('Open Sidebar')}>
 						<button
-							class="mr-1 flex cursor-pointer rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+							class="me-1 flex cursor-pointer rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 							aria-label={$i18n.t('Open Sidebar')}
 							type="button"
 							on:click={() => showSidebar.set(true)}
@@ -470,7 +470,7 @@
 					</Tooltip>
 				{/if}
 				{#if $user?.role === 'admin' || ($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false))}
-					<Tooltip content={$i18n.t('Tabs')} className="ml-auto flex">
+					<Tooltip content={$i18n.t('Tabs')} className="ms-auto flex">
 						<button
 							class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 							type="button"
@@ -640,7 +640,7 @@
 								{#if visitor && !archived}
 									<button
 										type="button"
-										class="ml-auto flex h-7 shrink-0 items-center rounded-lg bg-base-900 px-2.5 text-xs text-base-0 transition hover:bg-base-1000 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
+										class="ms-auto flex h-7 shrink-0 items-center rounded-lg bg-base-900 px-2.5 text-xs text-base-0 transition hover:bg-base-1000 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 										on:click={joinHandler}>{$i18n.t('Join')}</button
 									>
 								{/if}

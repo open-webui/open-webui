@@ -124,7 +124,7 @@
 										alt=""
 										class="size-10 rounded-full object-cover border-2 border-base-0 dark:border-base-900 {index ===
 										1
-											? '-ml-3'
+											? '-ms-3'
 											: ''}"
 									/>
 								{/each}
@@ -317,7 +317,7 @@
 							<div
 								class="flex gap-3 px-4 pt-3 pb-2"
 								data-app-reply={event.app_id}
-								dir={$settings.chatDirection}
+								dir={$settings?.chatDirection === 'auto' ? undefined : $settings?.chatDirection}
 							>
 								<span
 									class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-base-100 dark:bg-base-800"

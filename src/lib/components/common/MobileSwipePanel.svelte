@@ -34,11 +34,13 @@
 	let lastEnabled: boolean | null = null;
 
 	$: panelWidth = width || 245;
-	$: openingSign = side === 'left' ? 1 : -1;
+	// `side` is the logical side (left = start); RTL layouts put it on the other screen edge.
+	const openingSign = () =>
+		(side === 'left') === (document.documentElement.dir !== 'rtl') ? 1 : -1;
 	$: progress = enabled ? Math.max(0, Math.min(1, swipeProgress)) : 1;
 	$: visible = open || (enabled && mounted);
 	$: panelStyle = enabled
-		? `transform: translateX(${(progress - 1) * 100 * openingSign}%); transition: ${
+		? `transform: translateX(${(progress - 1) * 100 * openingSign()}%); transition: ${
 				settling ? `transform ${SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)` : 'none'
 			};`
 		: '';
@@ -198,7 +200,7 @@
 
 		if (!open) {
 			if (
-				(side === 'left' ? x < UNSAFE_EDGE : x > window.innerWidth - UNSAFE_EDGE) ||
+				(openingSign() === 1 ? x < UNSAFE_EDGE : x > window.innerWidth - UNSAFE_EDGE) ||
 				(startTarget && !(e.target instanceof Element && e.target.closest(startTarget)))
 			) {
 				return;
@@ -235,7 +237,7 @@
 
 		const touch = e.touches[0];
 		const dx = touch.clientX - startX;
-		const openingDelta = dx * openingSign;
+		const openingDelta = dx * openingSign();
 		const dy = touch.clientY - startY;
 		const absX = Math.abs(dx);
 		const absY = Math.abs(dy);
@@ -273,7 +275,7 @@
 
 		const now = e.timeStamp;
 		const elapsed = Math.max(1, now - lastTime);
-		velocity = ((touch.clientX - lastX) * openingSign) / elapsed;
+		velocity = ((touch.clientX - lastX) * openingSign()) / elapsed;
 		lastX = touch.clientX;
 		lastTime = now;
 

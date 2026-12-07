@@ -192,7 +192,7 @@
 		init();
 	}
 	const tabButtonClass = (active: boolean) =>
-		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-left transition-colors duration-75 ${
+		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-start transition-colors duration-75 ${
 			active
 				? 'font-medium text-base-900 dark:text-base-0 bg-base-50 dark:bg-base-0/[0.04]'
 				: 'text-base-600 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300'
@@ -238,7 +238,7 @@
 >
 	{#if showPersonalization}
 		<nav
-			class="shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-r border-base-100/30 dark:border-base-0/[0.02] md:w-[12rem]"
+			class="shrink-0 min-w-0 md:min-h-0 flex flex-col border-b md:border-b-0 md:border-e border-base-100/30 dark:border-base-0/[0.02] md:w-[12rem]"
 		>
 			<div class="flex items-center gap-1 m-1 md:mb-0 shrink-0">
 				<button
@@ -452,7 +452,7 @@
 								}}
 								type="button"
 							>
-								<span class="ml-2 self-center" id="folder-background-image-state"
+								<span class="ms-2 self-center" id="folder-background-image-state"
 									>{(meta?.background_image_url ?? null) === null
 										? $i18n.t('Upload')
 										: $i18n.t('Reset')}</span
@@ -487,7 +487,7 @@
 										{#snippet trigger(selected: string | null, label: string)}
 											<button
 												type="button"
-												class="flex w-fit max-w-full min-w-0 items-center gap-1 bg-transparent px-0.5 text-left text-xs font-normal text-base-900 dark:text-base-100"
+												class="flex w-fit max-w-full min-w-0 items-center gap-1 bg-transparent px-0.5 text-start text-xs font-normal text-base-900 dark:text-base-100"
 											>
 												<span class="sr-only">{$i18n.t('Machine')}: </span>
 												<span class="truncate">{selected ? label : $i18n.t('None')}</span>

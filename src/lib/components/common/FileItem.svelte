@@ -96,7 +96,7 @@
 	<button
 		class="flex w-full items-center {colorClassName} {small
 			? 'h-8 gap-1.5 rounded-xl px-2.5 text-[0.8125rem] leading-5'
-			: 'gap-1 rounded-2xl p-1.5'} text-left"
+			: 'gap-1 rounded-2xl p-1.5'} text-start"
 		type="button"
 		on:click={async () => {
 			const filesystemPath =
@@ -231,7 +231,7 @@
 			>
 				<div class="flex min-w-0 flex-1 items-center overflow-hidden">
 					<div class="flex min-w-0 flex-1 items-center justify-between dark:text-base-100">
-						<div class="min-w-0 flex-1 truncate pr-1 font-normal">{decodeString(name)}</div>
+						<div class="min-w-0 flex-1 truncate pe-1 font-normal">{decodeString(name)}</div>
 						{#if size}
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{formatFileSize(size)}
@@ -258,7 +258,7 @@
 	</button>
 
 	{#if dismissible}
-		<div class=" absolute -top-[3px] -right-[3px] flex">
+		<div class=" absolute -top-[3px] -end-[3px] flex">
 			<button
 				aria-label={$i18n.t('Remove File')}
 				class=" bg-base-0 text-base-1000 border border-base-50 rounded-full {($settings?.highContrastMode ??

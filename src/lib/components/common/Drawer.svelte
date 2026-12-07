@@ -130,7 +130,7 @@
 		role="dialog"
 		tabindex="-1"
 		data-swipe-panel={swipeSide}
-		class="modal fixed right-0 bottom-0 left-0 {zIndexClass} flex h-screen max-h-[100dvh] w-full justify-center overflow-hidden overscroll-contain {swipeSide
+		class="modal fixed end-0 bottom-0 start-0 {zIndexClass} flex h-screen max-h-[100dvh] w-full justify-center overflow-hidden overscroll-contain {swipeSide
 			? ''
 			: 'bg-base-1000/60'}"
 		in:fly={{ y: swipeSide ? 0 : 100, duration: swipeSide ? 0 : 100 }}

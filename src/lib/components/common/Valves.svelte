@@ -61,7 +61,7 @@
 					}}
 				>
 					{#if (valves[property] ?? null) === null}
-						<span class="ml-2 self-center">
+						<span class="ms-2 self-center">
 							{#if (displaySpec?.required ?? []).includes(property)}
 								{$i18n.t('None')}
 							{:else}
@@ -69,7 +69,7 @@
 							{/if}
 						</span>
 					{:else}
-						<span class="ml-2 self-center"> {$i18n.t('Custom')} </span>
+						<span class="ms-2 self-center"> {$i18n.t('Custom')} </span>
 					{/if}
 				</button>
 			</div>
@@ -104,7 +104,7 @@
 									{valves[property] ? $i18n.t('Enabled') : $i18n.t('Disabled')}
 								</div>
 
-								<div class=" pr-2">
+								<div class=" pe-2">
 									<Switch
 										ariaLabel={displaySpec.properties[property].title}
 										bind:state={valves[property]}
@@ -235,7 +235,7 @@
 									{#if valves[property]}
 										<input
 											type="text"
-											class=" w-full rounded-lg py-1 text-left text-sm dark:text-base-300 dark:bg-base-850 outline-hidden border border-base-100/30 dark:border-base-850/30"
+											class=" w-full rounded-lg py-1 text-start text-sm dark:text-base-300 dark:bg-base-850 outline-hidden border border-base-100/30 dark:border-base-850/30"
 											aria-label={displaySpec.properties[property].title}
 											placeholder={$i18n.t('Enter coordinates (e.g. 51.505, -0.09)')}
 											bind:value={valves[property]}

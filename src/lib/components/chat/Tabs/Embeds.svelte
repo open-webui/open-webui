@@ -296,7 +296,7 @@
 			<div
 				class="pointer-events-auto z-20 flex justify-between items-center pb-3 px-2 font-primar text-base-900 dark:text-base-0 flex-shrink-0"
 			>
-				<div class="flex-1 flex items-center justify-between pl-2">
+				<div class="flex-1 flex items-center justify-between ps-2">
 					<a
 						class="flex items-center space-x-2 hover:underline"
 						href={embed?.url}
@@ -311,7 +311,7 @@
 
 		<div class="w-full flex-1 min-h-0 relative">
 			{#if overlay}
-				<div class=" absolute top-0 left-0 right-0 bottom-0 z-10"></div>
+				<div class=" absolute top-0 start-0 end-0 bottom-0 z-10"></div>
 			{/if}
 
 			{#if embed?.file}

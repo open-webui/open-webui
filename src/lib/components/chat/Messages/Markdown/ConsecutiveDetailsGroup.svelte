@@ -331,7 +331,7 @@
 		<div
 			role="button"
 			tabindex="0"
-			class="flex-1 min-w-0 py-0.5 text-left {compactPreview
+			class="flex-1 min-w-0 py-0.5 text-start {compactPreview
 				? 'text-xs'
 				: 'text-[0.90625rem]'} text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition cursor-pointer"
 			aria-label={$i18n.t('Toggle details')}

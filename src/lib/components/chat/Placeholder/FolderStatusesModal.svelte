@@ -260,7 +260,7 @@
 											type="button"
 											class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/60 dark:hover:bg-base-800/60"
 										>
-											<span class="flex-1 text-left">{$i18n.t('Use emoji…')}</span>
+											<span class="flex-1 text-start">{$i18n.t('Use emoji…')}</span>
 											{#if item.icon}<Check className="size-3! shrink-0" />{/if}
 										</button>
 									</EmojiPicker>
@@ -311,7 +311,7 @@
 								class="flex size-6 items-center justify-center opacity-60 transition group-hover:opacity-100"
 								><StatusIcon glyph={item.glyph} color={item.color} dot={!item.glyph} /></span
 							>
-							<span class="flex-1 text-left">{item.name}</span>
+							<span class="flex-1 text-start">{item.name}</span>
 							<Plus
 								className="size-3.5 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100"
 							/>

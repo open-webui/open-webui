@@ -43,7 +43,7 @@
 			aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" /></svg
 		>
 		{#if active}
-			<span class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
+			<span class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
 			></span>
 		{/if}
 	</button>
@@ -59,9 +59,9 @@
 				<button
 					slot="trigger"
 					type="button"
-					class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+					class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
 				>
-					<span class="min-w-0 flex-1 truncate text-left">{section.label}</span>
+					<span class="min-w-0 flex-1 truncate text-start">{section.label}</span>
 					<span class="max-w-24 truncate text-base-500 dark:text-base-400"
 						>{items.find((item) => item.value === section.value)?.label ?? ''}</span
 					>
@@ -74,7 +74,7 @@
 						aria-checked={section.value === item.value}
 						on:click={() => section.onChange(item.value)}
 					>
-						<span class="min-w-0 flex-1 truncate text-left">{item.label}</span>
+						<span class="min-w-0 flex-1 truncate text-start">{item.label}</span>
 						{#if section.value === item.value}<Check className="size-3! shrink-0" />{/if}
 					</button>
 				{/each}

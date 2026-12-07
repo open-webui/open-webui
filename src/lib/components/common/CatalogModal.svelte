@@ -107,7 +107,7 @@
 			{:else}
 				{#each filtered as item (item.id)}
 					<button
-						class="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:text-base-900 disabled:opacity-60 dark:hover:text-base-100"
+						class="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-start text-xs hover:text-base-900 disabled:opacity-60 dark:hover:text-base-100"
 						type="button"
 						title={tooltip(item)}
 						disabled={selecting !== null}

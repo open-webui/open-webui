@@ -347,7 +347,7 @@
 		<div class="flex-1 flex flex-col min-h-0 px-3 pb-3">
 			<div class="grid grid-cols-7">
 				{#each DAY_NAMES as day}
-					<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500 text-left truncate">
+					<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500 text-start truncate">
 						{day}
 					</div>
 				{/each}
@@ -362,12 +362,12 @@
 					{@const col = i % 7}
 					{@const row = Math.floor(i / 7)}
 					<div
-						class="relative p-1 min-h-0 text-left overflow-hidden transition cursor-pointer flex flex-col
+						class="relative p-1 min-h-0 text-start overflow-hidden transition cursor-pointer flex flex-col
 							{isCurrentMonth(day) ? '' : ($settings?.highContrastMode ?? false) ? 'opacity-80' : 'opacity-40'}
 							{dropTarget === key
 							? 'bg-base-100/60 dark:bg-base-800/40'
 							: 'hover:bg-base-50/80 dark:hover:bg-base-850/30'}
-							{col > 0 ? 'border-l border-base-100/20 dark:border-base-850/20' : ''}
+							{col > 0 ? 'border-s border-base-100/20 dark:border-base-850/20' : ''}
 							{row > 0 ? 'border-t border-base-100/20 dark:border-base-850/20' : ''}"
 						role="presentation"
 						on:dragover={(e) => allowDrop(e, key)}
@@ -406,7 +406,7 @@
 							{#if dayEvents.length > 3}
 								<button
 									type="button"
-									class="pointer-events-auto text-[0.625rem] text-base-400 dark:text-base-500 px-1 mt-auto hover:text-base-700 dark:hover:text-base-200 text-left w-full truncate z-10"
+									class="pointer-events-auto text-[0.625rem] text-base-400 dark:text-base-500 px-1 mt-auto hover:text-base-700 dark:hover:text-base-200 text-start w-full truncate z-10"
 									on:click={() => goToDayView(day, dayEvents[3])}
 								>
 									{$i18n.t('and {{COUNT}} more', { COUNT: dayEvents.length - 3 })}
@@ -432,14 +432,14 @@
 					>
 						<div class="grid" style="grid-template-columns: {gridCols};">
 							<div
-								class="self-center pr-2 text-right text-[0.625rem] text-base-400 dark:text-base-500 truncate"
+								class="self-center pe-2 text-end text-[0.625rem] text-base-400 dark:text-base-500 truncate"
 							>
 								{tzLabel}
 							</div>
 							{#each timeColumns as day}
 								<button
 									type="button"
-									class="flex items-center justify-center gap-1.5 py-2 text-xs border-l border-base-100/20 dark:border-base-850/20 hover:bg-base-50/50 dark:hover:bg-base-850/20 transition"
+									class="flex items-center justify-center gap-1.5 py-2 text-xs border-s border-base-100/20 dark:border-base-850/20 hover:bg-base-50/50 dark:hover:bg-base-850/20 transition"
 									aria-label={formatDay(day)}
 									on:click={() => handleDayClick(day)}
 								>
@@ -463,7 +463,7 @@
 								{#each timeColumns as day}
 									{@const key = dayKey(day)}
 									<div
-										class="min-w-0 px-0.5 pb-1 border-l border-base-100/20 dark:border-base-850/20 {dropTarget ===
+										class="min-w-0 px-0.5 pb-1 border-s border-base-100/20 dark:border-base-850/20 {dropTarget ===
 										key
 											? 'bg-base-100/60 dark:bg-base-800/40'
 											: ''}"
@@ -492,7 +492,7 @@
 							{#each hours.slice(1) as hour}
 								{#if !showNow || (Math.abs(hour * 60 - nowMinute) / 60) * HOUR_REM >= MIN_EVENT_REM}
 									<div
-										class="absolute right-2 -translate-y-1/2 text-[0.625rem] text-base-400 dark:text-base-500"
+										class="absolute end-2 -translate-y-1/2 text-[0.625rem] text-base-400 dark:text-base-500"
 										style="top: {hour * HOUR_REM}rem;"
 									>
 										{formatHour(hour)}
@@ -501,7 +501,7 @@
 							{/each}
 							{#if showNow}
 								<div
-									class="absolute right-2 -translate-y-1/2 text-[0.625rem] font-medium text-blue-500"
+									class="absolute end-2 -translate-y-1/2 text-[0.625rem] font-medium text-blue-500"
 									style="top: {(nowMinute / 60) * HOUR_REM}rem;"
 								>
 									{formatTime(now.getTime())}
@@ -512,7 +512,7 @@
 						{#each timeColumns as day}
 							{@const key = dayKey(day)}
 							<div
-								class="relative border-l border-base-100/20 dark:border-base-850/20"
+								class="relative border-s border-base-100/20 dark:border-base-850/20"
 								role="presentation"
 								on:dragover={(e) => allowTimeDrop(e, key)}
 								on:drop|preventDefault={(e) => dropOn(day, minuteAt(e))}
@@ -548,13 +548,14 @@
 									{@const oneLine = p.height < 2 * MIN_EVENT_REM}
 									<button
 										type="button"
-										class="absolute flex overflow-hidden rounded-md pl-3 pr-1.5 text-left {oneLine
+										class="absolute flex overflow-hidden rounded-md ps-3 pe-1.5 text-start {oneLine
 											? 'items-center gap-1.5'
 											: 'flex-col justify-start gap-0.5 py-1'} text-[0.6875rem] leading-tight text-base-800 dark:text-base-100 bg-base-0 dark:bg-base-900 hover:brightness-95 dark:hover:brightness-125 transition {dragged ===
 										p.event
 											? 'opacity-50'
 											: ''}"
-										style="top: {p.top}rem; height: {p.height}rem; left: calc({(p.col / p.cols) *
+										style="top: {p.top}rem; height: {p.height}rem; inset-inline-start: calc({(p.col /
+											p.cols) *
 											100}% + 2px); width: calc({100 /
 											p.cols}% - 4px); background-image: linear-gradient({tint}, {tint});"
 										draggable={canMove(p.event)}
@@ -563,7 +564,7 @@
 										on:click={() => handleEventClick(p.event)}
 									>
 										<span
-											class="absolute left-1 top-1 bottom-1 w-[3px] rounded-full"
+											class="absolute start-1 top-1 bottom-1 w-[3px] rounded-full"
 											style="background-color: {color};"
 										></span>
 										<div class="{oneLine ? 'truncate' : 'line-clamp-3 break-words'} font-medium">

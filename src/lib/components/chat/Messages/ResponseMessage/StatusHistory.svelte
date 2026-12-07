@@ -60,7 +60,7 @@
 										</div>
 										{#if idx !== history.length - 1}
 											<div
-												class="w-[0.03125rem] ml-[0.40625rem] h-[calc(100%-14px)] bg-base-300 dark:bg-base-700"
+												class="w-[0.03125rem] ms-[0.40625rem] h-[calc(100%-14px)] bg-base-300 dark:bg-base-700"
 											/>
 										{/if}
 									</div>

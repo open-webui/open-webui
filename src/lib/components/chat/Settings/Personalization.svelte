@@ -115,7 +115,7 @@
 		dispatch('save');
 	}}
 >
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		<UserSettingSection
 			title={$i18n.t('settings.personal.personalization.sections.memory.title')}
 			first
@@ -149,7 +149,7 @@
 						<div class="text-xs text-base-800 dark:text-base-200">
 							{$i18n.t('settings.personal.personalization.savedMemories.label')}
 							{#if !loadingMemories}
-								<span class="ml-1 text-base-500 dark:text-base-400">{memories.length}</span>
+								<span class="ms-1 text-base-500 dark:text-base-400">{memories.length}</span>
 							{/if}
 						</div>
 					</div>
@@ -216,7 +216,7 @@
 											}}
 										>
 											<Plus className="size-3.5 shrink-0" strokeWidth="1.5" />
-											<div class="min-w-0 flex-1 truncate text-left">{$i18n.t('Add Memory')}</div>
+											<div class="min-w-0 flex-1 truncate text-start">{$i18n.t('Add Memory')}</div>
 										</button>
 
 										<button
@@ -228,7 +228,7 @@
 											}}
 										>
 											<Trash className="size-3.5 shrink-0" strokeWidth="1.5" />
-											<div class="min-w-0 flex-1 truncate text-left">
+											<div class="min-w-0 flex-1 truncate text-start">
 												{$i18n.t('settings.personal.personalization.clearMemory.label')}
 											</div>
 										</button>

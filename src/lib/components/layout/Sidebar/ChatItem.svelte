@@ -658,13 +658,18 @@
 		</div>
 	{/if}
 
-	<div class="flex self-center flex-1 w-full min-w-0">
+	<!-- Room for the actions sits outside the dir="auto" title, so it stays on the UI's end side. -->
+	<div
+		class="flex self-center flex-1 w-full min-w-0 {($mobile || showInlineActions) &&
+		(!readonly || canRename) &&
+		!selecting
+			? 'pe-12'
+			: ''}"
+	>
 		<div
 			dir="auto"
 			class="[text-align:match-parent] self-center overflow-hidden w-full h-5 truncate {unread
 				? 'font-normal text-base-800 dark:text-base-200'
-				: ''} {($mobile || showInlineActions) && (!readonly || canRename) && !selecting
-				? 'pe-12'
 				: ''}"
 		>
 			{title}
@@ -871,7 +876,7 @@
 				? 'selected'
 				: showInlineActions
 					? 'selected'
-					: 'hover-reveal'} absolute {className === 'pr-2'
+					: 'hover-reveal'} absolute {className === 'pe-2'
 				? 'end-[0.5rem]'
 				: 'end-1'} inset-y-0 me-1.5 flex items-center"
 		>

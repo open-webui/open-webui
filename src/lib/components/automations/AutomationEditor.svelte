@@ -652,7 +652,7 @@
 		<div>
 			<div class="flex h-7 items-center gap-1">
 				{#if $mobile && !pageTab}
-					<div class="{$showSidebar ? 'md:hidden' : ''} -ml-1 flex flex-none items-center">
+					<div class="{$showSidebar ? 'md:hidden' : ''} -ms-1 flex flex-none items-center">
 						<Tooltip content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}>
 							<button
 								id="sidebar-toggle-button"
@@ -669,7 +669,7 @@
 					</div>
 				{/if}
 				<div class="w-full min-w-0 flex items-center">
-					<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ml-px md:-ml-1">
+					<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ms-px md:-ms-1">
 						<button
 							class="flex h-6 w-4 items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 							aria-label={$i18n.t('Back')}
@@ -680,7 +680,7 @@
 						</button>
 					</Tooltip>
 					<input
-						class="w-full min-w-0 ml-0.5 text-sm font-normal bg-transparent outline-hidden"
+						class="w-full min-w-0 ms-0.5 text-sm font-normal bg-transparent outline-hidden"
 						bind:value={name}
 						readonly={!canManage}
 						aria-label={$i18n.t('Name')}
@@ -787,7 +787,7 @@
 									<button
 										type="button"
 										aria-label={$i18n.t('Action')}
-										class="flex w-fit min-w-0 items-center text-left text-xs font-normal leading-6 text-base-700 dark:text-base-300"
+										class="flex w-fit min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300"
 									>
 										{action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}
 									</button>
@@ -802,7 +802,7 @@
 														showActionTypeMenu = false;
 													}}
 												>
-													<span class="flex-1 text-left"
+													<span class="flex-1 text-start"
 														>{value === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}</span
 													>
 													{#if action_type === value}
@@ -1161,7 +1161,7 @@
 							>
 							{#if runsStatus}
 								<span
-									class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
+									class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
 								></span>
 							{/if}
 						</button>
@@ -1178,7 +1178,7 @@
 										void loadRuns();
 									}}
 								>
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if runsStatus === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -1199,7 +1199,7 @@
 										class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 										on:click={() => setRunsDirection(option.value)}
 									>
-										<span class="flex-1 text-left">{option.label}</span>
+										<span class="flex-1 text-start">{option.label}</span>
 										{#if runsDirection === option.value}
 											<Check className="size-3 text-base-500 dark:text-base-400" />
 										{/if}
@@ -1230,7 +1230,7 @@
 						<button
 							id={run.id === linkedRun?.id ? 'inbox-automation-run' : undefined}
 							type="button"
-							class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-left text-xs transition-colors enabled:hover:bg-base-50 dark:enabled:hover:bg-base-850/50 {run.id ===
+							class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-start text-xs transition-colors enabled:hover:bg-base-50 dark:enabled:hover:bg-base-850/50 {run.id ===
 							linkedRun?.id
 								? 'bg-base-50 dark:bg-base-850/50'
 								: ''}"
@@ -1267,7 +1267,7 @@
 							>
 							{#if !run.chat_id && run.output}
 								<ChevronRight
-									className="ml-auto size-3 shrink-0 text-base-400 transition-transform duration-200 dark:text-base-500 {expandedRunId ===
+									className="ms-auto size-3 shrink-0 text-base-400 transition-transform duration-200 dark:text-base-500 {expandedRunId ===
 									run.id
 										? 'rotate-90'
 										: ''}"
@@ -1278,7 +1278,7 @@
 							<!-- What the code printed and returned, under the run's text. -->
 							<pre
 								transition:slide={{ duration: 300, easing: quintOut, axis: 'y' }}
-								class="pl-7 pr-2 pt-1 pb-1.5 text-xs text-base-700 dark:text-base-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{run.output}</pre>
+								class="ps-7 pe-2 pt-1 pb-1.5 text-xs text-base-700 dark:text-base-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{run.output}</pre>
 						{/if}
 					{/each}
 					{#if runsLoading && runs.length > 0}
@@ -1286,7 +1286,7 @@
 					{:else if hasMoreRuns && runs.length > 0}
 						<button
 							type="button"
-							class="flex h-7 w-full items-center rounded-lg px-2 text-left text-xs text-base-500 transition-colors hover:bg-base-50 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-850/50 dark:hover:text-base-300"
+							class="flex h-7 w-full items-center rounded-lg px-2 text-start text-xs text-base-500 transition-colors hover:bg-base-50 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-850/50 dark:hover:text-base-300"
 							on:click={() => loadRuns(true)}
 						>
 							{$i18n.t('Show more')}

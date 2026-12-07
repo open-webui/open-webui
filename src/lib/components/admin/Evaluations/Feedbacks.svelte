@@ -357,7 +357,7 @@
 				</div>
 			{:else}
 				<table
-					class="w-full text-xs text-left text-base-500 dark:text-base-400 table-auto max-w-full"
+					class="w-full text-xs text-start text-base-500 dark:text-base-400 table-auto max-w-full"
 				>
 					<thead class="text-xs text-base-500 dark:text-base-400">
 						<tr>
@@ -425,7 +425,7 @@
 
 							<th
 								scope="col"
-								class="font-normal text-right select-none w-fit"
+								class="font-normal text-end select-none w-fit"
 								aria-sort={orderBy === 'rating'
 									? direction === 'asc'
 										? 'ascending'
@@ -456,7 +456,7 @@
 
 							<th
 								scope="col"
-								class="font-normal text-right select-none w-0"
+								class="font-normal text-end select-none w-0"
 								aria-sort={orderBy === 'updated_at'
 									? direction === 'asc'
 										? 'ascending'
@@ -493,7 +493,7 @@
 					<tbody class="">
 						{#each items as feedback (feedback.id)}
 							<tr
-								class="cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+								class="cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-s-lg [&>td:last-child]:rounded-e-lg"
 								on:click={() => openFeedbackModal(feedback)}
 							>
 								<td class="px-1.5 py-1">
@@ -521,7 +521,7 @@
 												>
 													<button
 														type="button"
-														class="cursor-pointer text-left text-base-800 dark:text-base-200 flex-1 truncate"
+														class="cursor-pointer text-start text-base-800 dark:text-base-200 flex-1 truncate"
 														on:click={() => openFeedbackModal(feedback)}
 													>
 														{feedback.data?.model_id}
@@ -552,7 +552,7 @@
 												>
 													<button
 														type="button"
-														class="cursor-pointer text-left text-base-800 dark:text-base-200 flex-1 truncate"
+														class="cursor-pointer text-start text-base-800 dark:text-base-200 flex-1 truncate"
 														on:click={() => openFeedbackModal(feedback)}
 													>
 														{feedback.data?.model_id}
@@ -564,7 +564,7 @@
 								</td>
 
 								{#if feedback?.data?.rating}
-									<td class="px-1.5 py-1 text-right w-max">
+									<td class="px-1.5 py-1 text-end w-max">
 										<div class=" flex justify-end">
 											{#if feedback?.data?.rating.toString() === '1'}
 												<Badge type="info" content={$i18n.t('Won')} />
@@ -577,13 +577,13 @@
 									</td>
 								{/if}
 
-								<td class="px-1.5 py-1 text-right">
+								<td class="px-1.5 py-1 text-end">
 									{dayjs(feedback.updated_at * 1000)
 										.locale($i18n.language)
 										.fromNow()}
 								</td>
 
-								<td class="px-1.5 py-1 text-right" on:click={(e) => e.stopPropagation()}>
+								<td class="px-1.5 py-1 text-end" on:click={(e) => e.stopPropagation()}>
 									<FeedbackMenu
 										on:delete={(e) => {
 											withListFocus(listElement, feedback.id, deleteFeedbackHandler);

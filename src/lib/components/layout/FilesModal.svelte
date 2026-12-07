@@ -425,7 +425,7 @@
 					</div>
 					<button
 						disabled={busy}
-						class="flex items-center gap-1 text-left hover:text-base-700 dark:hover:text-base-200"
+						class="flex items-center gap-1 text-start hover:text-base-700 dark:hover:text-base-200"
 						on:click={() => {
 							direction = orderBy === 'filename' && direction === 'asc' ? 'desc' : 'asc';
 							orderBy = 'filename';
@@ -436,7 +436,7 @@
 								size={10}
 							/>{/if}
 					</button>
-					<span class="text-right">{$i18n.t('Size')}</span>
+					<span class="text-end">{$i18n.t('Size')}</span>
 					<button
 						disabled={busy}
 						class="hidden items-center justify-end gap-1 hover:text-base-700 dark:hover:text-base-200 sm:flex"
@@ -471,7 +471,7 @@
 							/>
 						</div>
 						<button
-							class="flex h-full min-w-0 items-center gap-1.5 text-left"
+							class="flex h-full min-w-0 items-center gap-1.5 text-start"
 							title={file.filename}
 							disabled={!!operation}
 							on:click={() => {
@@ -489,11 +489,11 @@
 								>{file.filename}</span
 							>
 						</button>
-						<span class="truncate text-right text-[0.6875rem] tabular-nums text-base-400"
+						<span class="truncate text-end text-[0.6875rem] tabular-nums text-base-400"
 							>{formatFileSize(file.meta?.size ?? 0)}</span
 						>
 						<span
-							class="hidden text-right text-[0.6875rem] tabular-nums text-base-400 sm:block"
+							class="hidden text-end text-[0.6875rem] tabular-nums text-base-400 sm:block"
 							title={dayjs(file.created_at * 1000)
 								.locale($i18n.language)
 								.format('MMM D, YYYY h:mm A')}

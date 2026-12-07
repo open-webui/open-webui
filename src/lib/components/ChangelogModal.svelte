@@ -123,7 +123,7 @@
 			{#if changelog}
 				<div class="space-y-4">
 					{#each Object.keys(changelog) as version}
-						<section class="pr-1">
+						<section class="pe-1">
 							<div class="mb-2">
 								<h3 class="m-0 text-sm font-normal text-base-950 dark:text-base-0">v{version}</h3>
 								<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-500">

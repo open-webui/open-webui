@@ -62,7 +62,7 @@
 	};
 </script>
 
-<div class="space-y-3 text-left text-xs text-base-700 dark:text-base-300">
+<div class="space-y-3 text-start text-xs text-base-700 dark:text-base-300">
 	{#if result}
 		<MfaRecoveryCodes
 			codes={result.recovery_codes}

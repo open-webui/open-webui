@@ -540,7 +540,7 @@
 							>
 							{#if statusFilter !== 'all' || ownerFilter !== 'all'}
 								<span
-									class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
+									class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
 								></span>
 							{/if}
 						</button>
@@ -557,7 +557,7 @@
 										page = 1;
 									}}
 								>
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if statusFilter === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -572,7 +572,7 @@
 										page = 1;
 									}}
 								>
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if ownerFilter === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -592,20 +592,20 @@
 						<DropdownMenu slot="content" className="w-44">
 							<button type="button" on:click={() => bulkToggleHandler(true)}>
 								<CheckCircle className="size-3.5" />
-								<span class="flex-1 text-left">{$i18n.t('Enable All')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Enable All')}</span>
 							</button>
 							<button type="button" on:click={() => bulkToggleHandler(false)}>
 								<Minus className="size-3.5" />
-								<span class="flex-1 text-left">{$i18n.t('Disable All')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Disable All')}</span>
 							</button>
 							<hr class="border-base-50/30 dark:border-base-800/30" />
 							<button type="button" on:click={() => automationsImportInputElement?.click()}>
 								<Icon name="upload" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Import JSON')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Import JSON')}</span>
 							</button>
 							<button type="button" on:click={exportAutomations}>
 								<Icon name="download" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Export JSON')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Export JSON')}</span>
 							</button>
 						</DropdownMenu>
 					</Dropdown>
@@ -634,11 +634,11 @@
 								}}
 							>
 								<Icon name="chat-bubble" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Create with chat')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Create with chat')}</span>
 							</button>
 							<button type="button" on:click={newAutomationHandler}>
 								<Icon name="pencil" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Create manually')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Create manually')}</span>
 							</button>
 						</DropdownMenu>
 					</Dropdown>
@@ -668,7 +668,7 @@
 					{#each automations as automation (automation.id)}
 						<div
 							role="presentation"
-							class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-left"
+							class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-start"
 							on:click={(e) => {
 								if (e.target instanceof Element && e.target.closest('a')) return;
 								goto(`/automations/${automation.id}`);

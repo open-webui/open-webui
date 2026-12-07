@@ -175,13 +175,13 @@
 			</div>
 		{:else if rankedModels.length}
 			<table
-				class="w-full text-xs text-left text-base-500 dark:text-base-400 {loading
+				class="w-full text-xs text-start text-base-500 dark:text-base-400 {loading
 					? 'opacity-20'
 					: ''}"
 			>
 				<thead class="text-xs text-base-500 dark:text-base-400">
 					<tr>
-						{#each [{ key: 'rating', label: '#', class: 'w-3' }, { key: 'name', label: $i18n.t('Model'), class: '' }, { key: 'rating', label: $i18n.t('Rating'), class: 'text-right w-fit' }, { key: 'won', label: $i18n.t('Won'), class: 'text-right w-5' }, { key: 'lost', label: $i18n.t('Lost'), class: 'text-right w-5' }] as col}
+						{#each [{ key: 'rating', label: '#', class: 'w-3' }, { key: 'name', label: $i18n.t('Model'), class: '' }, { key: 'rating', label: $i18n.t('Rating'), class: 'text-end w-fit' }, { key: 'won', label: $i18n.t('Won'), class: 'text-end w-5' }, { key: 'lost', label: $i18n.t('Lost'), class: 'text-end w-5' }] as col}
 							<th
 								scope="col"
 								class="font-normal select-none {col.class}"
@@ -216,7 +216,7 @@
 				<tbody>
 					{#each sortedModels as model, idx (model.id)}
 						<tr
-							class="group cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+							class="group cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-s-lg [&>td:last-child]:rounded-e-lg"
 							on:click={() => openModal(model)}
 						>
 							<td class="px-1.5 py-1 text-base-500 dark:text-base-400 tabular-nums">
@@ -244,18 +244,16 @@
 									>
 										<button
 											type="button"
-											class="cursor-pointer text-left text-base-800 dark:text-base-200 truncate"
+											class="cursor-pointer text-start text-base-800 dark:text-base-200 truncate"
 											on:click={() => openModal(model)}>{model.name}</button
 										>
 									</Tooltip>
 								</div>
 							</td>
-							<td class="px-1.5 py-1 text-right text-base-800 dark:text-base-200 tabular-nums">
+							<td class="px-1.5 py-1 text-end text-base-800 dark:text-base-200 tabular-nums">
 								{model.rating}
 							</td>
-							<td
-								class="px-1.5 py-1 text-right text-green-600 dark:text-green-500 w-10 tabular-nums"
-							>
+							<td class="px-1.5 py-1 text-end text-green-600 dark:text-green-500 w-10 tabular-nums">
 								{#if model.stats.won === '-'}-{:else}
 									<span class="hidden group-hover:inline"
 										>{((Number(model.stats.won) / model.stats.count) * 100).toFixed(1)}%</span
@@ -263,7 +261,7 @@
 									<span class="group-hover:hidden">{model.stats.won}</span>
 								{/if}
 							</td>
-							<td class="px-1.5 py-1 text-right text-red-600 dark:text-red-500 w-10 tabular-nums">
+							<td class="px-1.5 py-1 text-end text-red-600 dark:text-red-500 w-10 tabular-nums">
 								{#if model.stats.lost === '-'}-{:else}
 									<span class="hidden group-hover:inline"
 										>{((Number(model.stats.lost) / model.stats.count) * 100).toFixed(1)}%</span
@@ -280,7 +278,7 @@
 </div>
 
 <div class="text-base-500 text-xs mt-1.5 w-full flex justify-end">
-	<div class="text-right">
+	<div class="text-end">
 		<div class="line-clamp-1">
 			ⓘ {$i18n.t(
 				'The evaluation leaderboard is based on the Elo rating system and is updated in real-time.'

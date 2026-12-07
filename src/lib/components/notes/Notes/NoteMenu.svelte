@@ -114,7 +114,7 @@
 							}}
 						>
 							<div class="shrink-0"><FolderIcon className="size-3.5" /></div>
-							<div class="min-w-0 flex-1 truncate text-left">{folder?.name ?? 'Folder'}</div>
+							<div class="min-w-0 flex-1 truncate text-start">{folder?.name ?? 'Folder'}</div>
 							{#if folder.id === folderId}<Check className="size-3! shrink-0" />{/if}
 						</button>
 					{/each}

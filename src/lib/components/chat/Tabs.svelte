@@ -2219,7 +2219,7 @@
 			>
 				{viewError}
 				<button
-					class="underline ml-2"
+					class="underline ms-2"
 					on:click={() => {
 						if (viewState.status === 'attachFailed')
 							void attachChatViewTo(viewState.chatId).catch(() => {});
@@ -2240,7 +2240,7 @@
 		{#if fullWidth && viewReady && !chatLoading}
 			<button
 				type="button"
-				class="absolute right-2 top-1 z-20 flex size-7 items-center justify-center rounded-lg text-base-500 hover:bg-base-50/40 dark:text-base-400 dark:hover:bg-base-800/40 disabled:opacity-30 pointer-events-auto"
+				class="absolute end-2 top-1 z-20 flex size-7 items-center justify-center rounded-lg text-base-500 hover:bg-base-50/40 dark:text-base-400 dark:hover:bg-base-800/40 disabled:opacity-30 pointer-events-auto"
 				aria-label={$i18n.t('Split screen')}
 				title={[
 					$i18n.t('Split screen'),
@@ -2674,7 +2674,7 @@
 		class="flex h-9 items-center px-1.5 {fullWidth &&
 		layoutRects.groups[group.id]?.top === 0 &&
 		layoutRects.groups[group.id].left + layoutRects.groups[group.id].width > 0.999
-			? 'pr-10'
+			? 'pe-10'
 			: ''} gap-1 shrink-0 pointer-events-auto select-none col-start-1 row-start-1 min-w-0 z-10"
 	>
 		<div class="flex items-center gap-0.5 flex-1 min-w-0 py-0.5">

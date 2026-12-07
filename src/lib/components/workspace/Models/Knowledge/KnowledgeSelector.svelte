@@ -174,7 +174,7 @@
 					<button
 						type="button"
 						{disabled}
-						class="flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1 text-left text-xs hover:bg-base-50 dark:hover:bg-base-800"
+						class="flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1 text-start text-xs hover:bg-base-50 dark:hover:bg-base-800"
 						on:click={() => {
 							if (!disabled) dispatch('select', item);
 							inputElement?.focus();

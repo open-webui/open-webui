@@ -335,9 +335,9 @@
 	<!-- The team Members tab's toolbar: search on the left, Import and the Direct/Inherited filter on the right. -->
 	<div class="flex h-8 w-full shrink-0 items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
-			<div class="mr-3 ml-1 self-center"><Search className="size-3.5" /></div>
+			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
 			<input
-				class="w-full rounded-r-xl bg-transparent py-1 text-sm outline-hidden"
+				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
 				data-focus-fallback
 				bind:value={query}
 				on:input={handleSearchInput}
@@ -485,7 +485,7 @@
 						</div>
 						<div class="w-14 shrink-0">
 							<span
-								class="-ml-1.25 inline-flex items-center rounded-xs px-1.25 py-px text-xs leading-4 font-normal capitalize {roleClass(
+								class="-ms-1.25 inline-flex items-center rounded-xs px-1.25 py-px text-xs leading-4 font-normal capitalize {roleClass(
 									user.role
 								)}">{$i18n.t(user.role)}</span
 							>

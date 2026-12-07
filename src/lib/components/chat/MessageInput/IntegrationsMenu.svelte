@@ -369,7 +369,7 @@
 					<div class="flex items-center w-full justify-between">
 						<div class=" line-clamp-1">
 							{$i18n.t('Tools')}
-							<span class="ml-0.5 text-base-500">{Object.keys(tools).length}</span>
+							<span class="ms-0.5 text-base-500">{Object.keys(tools).length}</span>
 						</div>
 
 						<div class="flex shrink-0 items-center gap-2 text-base-500">
@@ -397,7 +397,7 @@
 					<div class="flex items-center w-full justify-between">
 						<div class=" line-clamp-1">
 							{$i18n.t('Skills')}
-							<span class="ml-0.5 text-base-500">{Object.keys(skills).length}</span>
+							<span class="ms-0.5 text-base-500">{Object.keys(skills).length}</span>
 						</div>
 
 						<div class="flex shrink-0 items-center gap-2 text-base-500">
@@ -441,7 +441,7 @@
 					>
 						<button
 							type="button"
-							class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+							class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 							role="menuitemcheckbox"
 							aria-checked={selectedFilterIds.includes(filter.id)}
 						>
@@ -510,7 +510,7 @@
 				>
 					<button
 						type="button"
-						class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+						class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 						role="menuitemcheckbox"
 						aria-checked={imageGenerationEnabled}
 					>
@@ -522,7 +522,7 @@
 							<div class=" truncate">
 								{$i18n.t('Image')}
 								{#if imageModelOptions.length > 1}
-									<span class="ml-0.5 text-xs text-base-500">
+									<span class="ms-0.5 text-xs text-base-500">
 										{selectedImageModel?.name ?? $i18n.t('Default')}
 									</span>
 								{/if}
@@ -565,7 +565,7 @@
 				>
 					<button
 						type="button"
-						class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+						class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 						role="menuitemcheckbox"
 						aria-checked={videoGenerationEnabled}
 					>
@@ -577,7 +577,7 @@
 							<div class=" truncate">
 								{$i18n.t('Video')}
 								{#if videoModelOptions.length > 1}
-									<span class="ml-0.5 text-xs text-base-500">
+									<span class="ms-0.5 text-xs text-base-500">
 										{selectedVideoModel?.name ?? $i18n.t('Default')}
 									</span>
 								{/if}
@@ -686,7 +686,7 @@
 				<div class="flex items-center w-full justify-between">
 					<div>
 						{$i18n.t('Tools')}
-						<span class="ml-0.5 text-base-500">{toolIds.length}</span>
+						<span class="ms-0.5 text-base-500">{toolIds.length}</span>
 					</div>
 				</div>
 			</button>
@@ -696,7 +696,7 @@
 					<button
 						type="button"
 						aria-label={$i18n.t('Settings')}
-						class="mr-1.5 p-0.5 rounded-md text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 transition"
+						class="me-1.5 p-0.5 rounded-md text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 transition"
 						on:click|stopPropagation={() => {
 							show = false;
 							showSettings.set('admin:integrations');
@@ -735,7 +735,7 @@
 								{/if}
 								<button
 									type="button"
-									class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+									class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 									role={(tools?.[toolId]?.authenticated ?? true) ? 'menuitemcheckbox' : 'menuitem'}
 									aria-checked={(tools?.[toolId]?.authenticated ?? true)
 										? selectedToolIds.includes(toolId)
@@ -856,7 +856,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Skills')}
-					<span class="ml-0.5 text-base-500">{skillIds.length}</span>
+					<span class="ms-0.5 text-base-500">{skillIds.length}</span>
 				</div>
 			</div>
 		</button>
@@ -933,7 +933,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Image model')}
-					<span class="ml-0.5 text-base-500">{imageModelOptions.length}</span>
+					<span class="ms-0.5 text-base-500">{imageModelOptions.length}</span>
 				</div>
 			</div>
 		</button>
@@ -1022,7 +1022,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Video model')}
-					<span class="ml-0.5 text-base-500">{videoModelOptions.length}</span>
+					<span class="ms-0.5 text-base-500">{videoModelOptions.length}</span>
 				</div>
 			</div>
 		</button>

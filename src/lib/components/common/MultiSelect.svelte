@@ -110,7 +110,7 @@
 	on:keydown={handleTriggerKeydown}
 >
 	<div class="flex w-full items-center justify-between gap-2">
-		<span class="truncate text-left {selectedLabels.length ? '' : 'text-base-500'}">
+		<span class="truncate text-start {selectedLabels.length ? '' : 'text-base-500'}">
 			{selectedLabels.length ? selectedLabels.join(', ') : placeholder}
 		</span>
 

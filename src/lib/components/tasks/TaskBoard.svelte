@@ -205,7 +205,7 @@
 	>
 		<div class="flex items-start gap-1.5">
 			<!-- Status, its time, then priority, on the title's first line. -->
-			<div class="-ml-0.5 flex shrink-0 items-center gap-0.5">
+			<div class="-ms-0.5 flex shrink-0 items-center gap-0.5">
 				<TaskStatus
 					{task}
 					disabled={!editable || loading}
@@ -227,7 +227,7 @@
 		</div>
 
 		<!-- Lines up with the title, past the status and priority icons. -->
-		<div class="mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'pl-11.5' : 'pl-6'}">
+		<div class="mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'ps-11.5' : 'ps-6'}">
 			<div class="flex min-w-0 flex-1">
 				<FolderTags resourceType="tasks" chat={task} folderId={task.folder_id} {editable} />
 			</div>
@@ -249,7 +249,7 @@
 				</div>
 			{/if}
 			<span
-				class="max-w-24 shrink-0 truncate text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+				class="max-w-24 shrink-0 truncate text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 				title={taskLabel(task, inFolder)}>{taskLabel(task, inFolder)}</span
 			>
 		</div>
@@ -352,10 +352,10 @@
 				{@const count = rowCount(row)}
 				{#if count}
 					<!-- The whole lane header toggles it, as list group headers do. -->
-					<h3 class="sticky left-0 z-[1] w-fit">
+					<h3 class="sticky start-0 z-[1] w-fit">
 						<button
 							type="button"
-							class="group/header flex h-8 items-center gap-2 pr-3 text-left"
+							class="group/header flex h-8 items-center gap-2 pe-3 text-start"
 							aria-expanded={!collapsed[row.id]}
 							aria-label={collapsed[row.id]
 								? $i18n.t('Expand {{name}}', { name: row.label })

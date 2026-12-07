@@ -78,7 +78,7 @@
 				{$i18n.t(edit ? 'Settings' : 'Create a knowledge base')}
 			</h3>
 			<button
-				class="self-center shrink-0 ml-2"
+				class="self-center shrink-0 ms-2"
 				aria-label={$i18n.t('Close')}
 				type="button"
 				on:click={() => {

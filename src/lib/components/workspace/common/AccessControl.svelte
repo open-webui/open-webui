@@ -594,7 +594,7 @@
 							>
 								{#if option.value === 'private'}<LockClosed className="size-3.5" />
 								{:else}<GlobeAlt className="size-3.5" />{/if}
-								<span class="flex-1 text-left">{option.label}</span>
+								<span class="flex-1 text-start">{option.label}</span>
 								{#if visibility === option.value}<Check className="size-3.5 text-blue-500" />{/if}
 							</button>
 						{/each}
@@ -684,7 +684,7 @@
 						{#if accessRoles.includes('write')}
 							<select
 								aria-label={$i18n.t('Access level')}
-								class="bg-transparent text-sm outline-none pr-5"
+								class="bg-transparent text-sm outline-none pe-5"
 								value={(group.principalType === 'team' ? writeTeamIds : writeGroupIds).includes(
 									group.id
 								)
@@ -743,7 +743,7 @@
 							{#if accessRoles.includes('write')}
 								<select
 									aria-label={$i18n.t('Access level')}
-									class="bg-transparent text-sm outline-none pr-5"
+									class="bg-transparent text-sm outline-none pe-5"
 									value={writeUserIds.includes(user.id) ? 'write' : 'read'}
 									on:change={(e) => {
 										if (

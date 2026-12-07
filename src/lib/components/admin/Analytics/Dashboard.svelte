@@ -356,7 +356,7 @@
 			<select
 				bind:value={selectedGroupId}
 				aria-label={$i18n.t('User group')}
-				class="w-fit pr-8 rounded-sm px-2 text-xs bg-transparent outline-none text-right"
+				class="w-fit pe-8 rounded-sm px-2 text-xs bg-transparent outline-none text-end"
 			>
 				<option value={null}>{$i18n.t('All Users')}</option>
 				{#each groups as group}
@@ -384,7 +384,7 @@
 		<select
 			bind:value={selectedPeriod}
 			aria-label={$i18n.t('Date range')}
-			class="w-fit pr-8 rounded-sm px-2 text-xs bg-transparent outline-none text-right"
+			class="w-fit pe-8 rounded-sm px-2 text-xs bg-transparent outline-none text-end"
 		>
 			{#each periods as period}
 				<option value={period.value}>{period.label}</option>
@@ -490,7 +490,7 @@
 					<select
 						bind:value={granularity}
 						aria-label={$i18n.t('Chart interval')}
-						class="w-fit pr-5 py-1 text-xs bg-transparent outline-none text-base-500 dark:text-base-400"
+						class="w-fit pe-5 py-1 text-xs bg-transparent outline-none text-base-500 dark:text-base-400"
 					>
 						{#if selectedPeriod === '24h'}<option value="10m">{$i18n.t('10 min')}</option>{/if}
 						{#if ['24h', '7d', '30d'].includes(selectedPeriod)}<option value="hourly"
@@ -529,7 +529,7 @@
 	{:else if loadError}
 		<div role="alert" class="my-10 text-center text-xs text-base-500 dark:text-base-400">
 			{$i18n.t('Unable to load analytics. Please try again.')}
-			<button class="ml-2 underline underline-offset-2" on:click={loadDashboard}
+			<button class="ms-2 underline underline-offset-2" on:click={loadDashboard}
 				>{$i18n.t('Retry')}</button
 			>
 		</div>
@@ -559,7 +559,7 @@
 					<div>
 						<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
 							<table
-								class="w-full text-xs tabular-nums text-left text-base-500 dark:text-base-400 table-auto"
+								class="w-full text-xs tabular-nums text-start text-base-500 dark:text-base-400 table-auto"
 							>
 								<thead
 									class="text-[0.6875rem] font-normal text-base-500 bg-transparent dark:text-base-400"
@@ -590,7 +590,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('count', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -612,7 +612,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('users', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -634,7 +634,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('chats', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -659,7 +659,7 @@
 											<th
 												scope="col"
 												title={`${column.label} ${$i18n.t('tokens')}`}
-												class="font-normal select-none text-right"
+												class="font-normal select-none text-end"
 												aria-sort={sortState(column.key, modelOrderBy, modelDirection)}
 											>
 												<button
@@ -682,7 +682,7 @@
 										{/each}
 										<th
 											scope="col"
-											class="font-normal select-none text-right w-16"
+											class="font-normal select-none text-end w-16"
 											aria-sort={sortState('percentage', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -738,7 +738,7 @@
 													/>
 													<button
 														type="button"
-														class="truncate max-w-[9.375rem] text-left"
+														class="truncate max-w-[9.375rem] text-start"
 														on:click={() => {
 															selectedModel = { id: model.model_id, name: model.name };
 															showModelModal = true;
@@ -746,21 +746,21 @@
 													>
 												</div>
 											</td>
-											<td class="font-normal px-3 py-1.5 text-right"
+											<td class="font-normal px-3 py-1.5 text-end"
 												>{model.count.toLocaleString()}</td
 											>
-											<td class="font-normal px-3 py-1.5 text-right"
+											<td class="font-normal px-3 py-1.5 text-end"
 												>{(model.unique_users ?? 0).toLocaleString()}</td
 											>
-											<td class="font-normal px-3 py-1.5 text-right"
+											<td class="font-normal px-3 py-1.5 text-end"
 												>{(model.unique_chats ?? 0).toLocaleString()}</td
 											>
 											{#each tokenColumns as column}
-												<td class="font-normal px-3 py-1.5 text-right"
+												<td class="font-normal px-3 py-1.5 text-end"
 													>{formatNumber(tokenStats[model.model_id]?.[column.key] ?? 0)}</td
 												>
 											{/each}
-											<td class="font-normal px-3 py-1.5 text-right text-base-400">
+											<td class="font-normal px-3 py-1.5 text-end text-base-400">
 												<div class="flex items-center justify-end gap-2 tabular-nums">
 													<div
 														class="h-1 w-16 bg-base-100 dark:bg-base-800 overflow-hidden"
@@ -794,7 +794,7 @@
 					<div>
 						<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
 							<table
-								class="w-full text-xs tabular-nums text-left text-base-500 dark:text-base-400 table-auto"
+								class="w-full text-xs tabular-nums text-start text-base-500 dark:text-base-400 table-auto"
 							>
 								<thead
 									class="text-[0.6875rem] font-normal text-base-500 bg-transparent dark:text-base-400"
@@ -825,7 +825,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('count', userOrderBy, userDirection)}
 										>
 											<button
@@ -850,7 +850,7 @@
 											<th
 												scope="col"
 												title={`${column.label} ${$i18n.t('tokens')}`}
-												class="font-normal select-none text-right"
+												class="font-normal select-none text-end"
 												aria-sort={sortState(column.key, userOrderBy, userDirection)}
 											>
 												<button
@@ -873,7 +873,7 @@
 										{/each}
 										<th
 											scope="col"
-											class="font-normal select-none text-right w-16"
+											class="font-normal select-none text-end w-16"
 											aria-sort={sortState('percentage', userOrderBy, userDirection)}
 										>
 											<button
@@ -926,16 +926,15 @@
 													>
 												</div>
 											</td>
-											<td class="font-normal px-3 py-1.5 text-right"
-												>{user.count.toLocaleString()}</td
+											<td class="font-normal px-3 py-1.5 text-end">{user.count.toLocaleString()}</td
 											>
 											{#each tokenColumns as column}
-												<td class="font-normal px-3 py-1.5 text-right"
+												<td class="font-normal px-3 py-1.5 text-end"
 													>{formatNumber(user[column.key] ?? 0)}</td
 												>
 											{/each}
 
-											<td class="font-normal px-3 py-1.5 text-right text-base-400">
+											<td class="font-normal px-3 py-1.5 text-end text-base-400">
 												<div class="flex items-center justify-end gap-2 tabular-nums">
 													<div
 														class="h-1 w-16 bg-base-100 dark:bg-base-800 overflow-hidden"

@@ -187,7 +187,7 @@
 				type="text"
 				bind:value={customRrule}
 				placeholder="RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0"
-				class="{fieldClass} -ml-1 min-w-0 flex-1 font-mono text-[0.6875rem] placeholder:text-base-400 dark:placeholder:text-base-600"
+				class="{fieldClass} -ms-1 min-w-0 flex-1 font-mono text-[0.6875rem] placeholder:text-base-400 dark:placeholder:text-base-600"
 				on:input={onChange}
 			/>
 		{:else if frequency === 'ONCE'}
@@ -195,7 +195,7 @@
 				bind:value={onceDate}
 				min={dayjs().format('YYYY-MM-DD')}
 				ariaLabel={$i18n.t('Date')}
-				className="{fieldClass} -ml-1"
+				className="{fieldClass} -ms-1"
 				onChange={() => onChange()}
 			/>
 			<span class={wordClass}>{$i18n.t('at')}</span>
@@ -257,7 +257,7 @@
 				/>
 			{:else}
 				<Dropdown bind:show={showDays} align="start" sideOffset={4}>
-					<button type="button" aria-label={$i18n.t('Days')} class="{fieldClass} text-left"
+					<button type="button" aria-label={$i18n.t('Days')} class="{fieldClass} text-start"
 						>{daysLabel}</button
 					>
 					<div slot="content">
@@ -268,7 +268,7 @@
 									class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 									on:click={() => toggleDay(day.key)}
 								>
-									<span class="flex-1 text-left"
+									<span class="flex-1 text-start"
 										>{dayjs()
 											.day((i + 1) % 7)
 											.format('dddd')}</span

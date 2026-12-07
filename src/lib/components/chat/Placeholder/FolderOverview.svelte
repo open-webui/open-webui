@@ -263,15 +263,15 @@
 
 	// The team Overview's rows and rail.
 	const overviewRow =
-		'group -mx-2 flex min-h-8 items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
+		'group -mx-2 flex min-h-8 items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
 	const groupRow =
-		'group flex min-h-8 items-center gap-2 py-[0.375rem] text-left text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
+		'group flex min-h-8 items-center gap-2 py-[0.375rem] text-start text-[0.8125rem] leading-5 text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
 	// Models aren't links, so their rows don't darken.
 	const plainRow =
 		'flex min-h-8 items-center gap-2 py-[0.375rem] text-[0.8125rem] leading-5 text-base-800 dark:text-base-200';
 	// The rail's rows sit closer than the main column's, as in the team Overview's sidebar.
 	const railRow =
-		'group -mx-2 flex h-7 items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
+		'group -mx-2 flex h-7 items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] text-base-800 transition-colors hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0';
 	const railPlain = 'flex h-7 items-center gap-2 text-[0.8125rem] text-base-800 dark:text-base-200';
 	const railLabel = 'mb-1 text-[0.6875rem] text-base-400 dark:text-base-500';
 	const railIcon =
@@ -328,7 +328,7 @@
 			{/if}
 		</span>
 	{/if}
-	<span class="min-w-0 flex-1 truncate text-left">{row.label}</span>
+	<span class="min-w-0 flex-1 truncate text-start">{row.label}</span>
 {/snippet}
 
 <!-- The team Overview for a folder, as a Linear project opens on its Overview. -->

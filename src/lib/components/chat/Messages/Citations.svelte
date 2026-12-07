@@ -253,7 +253,7 @@
 						{idx + 1}
 					</div>
 					<div
-						class="flex-1 truncate hover:text-base-1000 dark:text-base-0/60 dark:hover:text-base-0 transition text-left"
+						class="flex-1 truncate hover:text-base-1000 dark:text-base-0/60 dark:hover:text-base-0 transition text-start"
 					>
 						{decodeString(citation.source.name)}
 					</div>

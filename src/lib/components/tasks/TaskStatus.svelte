@@ -71,7 +71,7 @@
 					}}
 				>
 					{@render icon(item)}
-					<span class="min-w-0 flex-1 truncate text-left">{item.name}</span>
+					<span class="min-w-0 flex-1 truncate text-start">{item.name}</span>
 					{#if task.status === item.id}<Check className="size-3! shrink-0" />{/if}
 				</button>
 			{/each}

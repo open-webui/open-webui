@@ -41,7 +41,7 @@
 </script>
 
 {#if loaded}
-	<div class="w-full h-full overflow-y-auto scrollbar-hover pr-1.5 pb-2">
+	<div class="w-full h-full overflow-y-auto scrollbar-hover pe-1.5 pb-2">
 		<!-- The page title picks the view. -->
 		<svelte:component
 			this={view === 'usage' ? Dashboard : view === 'leaderboard' ? Leaderboard : Feedbacks}
@@ -60,7 +60,7 @@
 
 					<svelte:fragment slot="item" let:item let:selected>
 						{item.label}
-						<div class="ml-auto {selected ? '' : 'invisible'}">
+						<div class="ms-auto {selected ? '' : 'invisible'}">
 							<Check className="size-3" />
 						</div>
 					</svelte:fragment>

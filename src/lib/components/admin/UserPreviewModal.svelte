@@ -38,7 +38,7 @@
 			<div class=" text-sm font-medium self-center min-w-0 truncate">
 				{$i18n.t('User Preview')}
 				{#if userName}
-					<span class="text-sm font-normal text-base-500 ml-1">{userName}</span>
+					<span class="text-sm font-normal text-base-500 ms-1">{userName}</span>
 				{/if}
 			</div>
 			<button

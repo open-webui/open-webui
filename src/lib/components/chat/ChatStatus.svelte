@@ -86,7 +86,7 @@
 	<li class="flex min-h-6 items-center gap-2">
 		<button
 			type="button"
-			class="flex min-w-0 flex-1 items-center gap-2 text-left enabled:hover:text-base-900 dark:enabled:hover:text-base-100"
+			class="flex min-w-0 flex-1 items-center gap-2 text-start enabled:hover:text-base-900 dark:enabled:hover:text-base-100"
 			disabled={child.type === 'timer' || !appLayout?.openPageTab}
 			on:click={() => open(child)}
 		>
@@ -160,7 +160,7 @@
 					<li>
 						<button
 							type="button"
-							class="flex min-h-6 w-full items-center gap-1 text-left text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
+							class="flex min-h-6 w-full items-center gap-1 text-start text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
 							aria-expanded={showDone}
 							on:click={() => (showDone = !showDone)}
 						>

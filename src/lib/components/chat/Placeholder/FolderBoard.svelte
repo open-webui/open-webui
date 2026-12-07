@@ -299,7 +299,7 @@
 	>
 		<div class="flex items-start gap-1.5">
 			<!-- Status, its time, then priority, on the title's first line. -->
-			<div class="-ml-0.5 flex shrink-0 items-center gap-0.5">
+			<div class="-ms-0.5 flex shrink-0 items-center gap-0.5">
 				<FolderStatusControl {chat} disabled={!!saving || loading} onChange={onMove} />
 				{#if chat.status_since && chat.status}
 					<span class="flex h-5 shrink-0 items-center"><FolderStatusTime {chat} /></span>
@@ -310,7 +310,7 @@
 			</div>
 			{#if chat.pending_approval || chat.active || unread}
 				<!-- Centered on the title's first line; same distance from the icons as in the list. -->
-				<span class="-ml-0.5 flex h-5 w-3 shrink-0 items-center justify-center">
+				<span class="-ms-0.5 flex h-5 w-3 shrink-0 items-center justify-center">
 					{#if chat.pending_approval}
 						<span
 							class="size-1.5 rounded-full bg-yellow-500"
@@ -369,15 +369,15 @@
 		{#if chat.search_snippet}
 			<p
 				class="mt-1 line-clamp-2 text-xs leading-4 text-base-500 dark:text-base-400 {showPriority
-					? 'pl-11.5'
-					: 'pl-6'}"
+					? 'ps-11.5'
+					: 'ps-6'}"
 			>
 				{chat.search_snippet}
 			</p>
 		{/if}
 
 		<!-- Lines up with the title, past the status and priority icons. -->
-		<div class="relative mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'pl-11.5' : 'pl-6'}">
+		<div class="relative mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'ps-11.5' : 'ps-6'}">
 			<div class="flex min-w-0 flex-1">
 				<FolderTags {chat} onChange={onTagsChange} />
 			</div>
@@ -392,7 +392,7 @@
 				content={formatDateDetails(chat.updated_at, $i18n.language)}
 			>
 				<time
-					class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+					class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 					datetime={new Date(chat.updated_at * 1000).toISOString()}
 					>{formatShortDate(chat.updated_at, $i18n.language)}</time
 				>
@@ -400,7 +400,7 @@
 			{#if $canEdit?.(chat)}
 				<!-- Covers the date on hover, focus, or while open; touch always shows the menu. -->
 				<div
-					class="absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-base-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 dark:bg-base-900 [@media(hover:hover)]:opacity-0"
+					class="absolute inset-y-0 end-0 flex w-14 items-center justify-end bg-base-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 dark:bg-base-900 [@media(hover:hover)]:opacity-0"
 				>
 					<FolderChatMenu {chat} onRename={() => startRename(chat)} onChange={onTagsChange} />
 				</div>
@@ -509,7 +509,7 @@
 			{#each rows as row (row.id)}
 				{@const count = rowCount(row)}
 				{#if count}
-					<div class="sticky left-0 z-[1] flex h-8 w-fit items-center gap-2 pr-3">
+					<div class="sticky start-0 z-[1] flex h-8 w-fit items-center gap-2 pe-3">
 						<button
 							type="button"
 							class="flex size-5 items-center justify-center rounded-md text-base-400 hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"

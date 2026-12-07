@@ -321,7 +321,7 @@
 		style:--git-list-width={`${listWidth}px`}
 	>
 		<div
-			class="flex min-w-0 items-center gap-1.5 h-7 pl-2.5 pr-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
+			class="flex min-w-0 items-center gap-1.5 h-7 ps-2.5 pe-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
 			<Icon name="search" size={12} class="shrink-0 text-base-300 dark:text-base-600" /><input
 				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
@@ -346,7 +346,7 @@
 									prs = [];
 									void load();
 								}}
-								><span class="flex-1 text-left">{option.label}</span
+								><span class="flex-1 text-start">{option.label}</span
 								>{#if state === option.value}<Icon name="check" size={11} />{/if}</button
 							>{/each}
 					</DropdownMenu>
@@ -369,7 +369,7 @@
 		<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden">
 			{#each filtered as pr (pr.number)}{@const checks =
 					pr.state === 'OPEN' ? checksSummary(pr.statusCheckRollup) : null}<button
-					class="flex w-full min-w-0 flex-col px-2.5 py-1.5 text-left border-b border-base-50/50 dark:border-base-0/2 transition-colors duration-75 {selected?.number ===
+					class="flex w-full min-w-0 flex-col px-2.5 py-1.5 text-start border-b border-base-50/50 dark:border-base-0/2 transition-colors duration-75 {selected?.number ===
 					pr.number
 						? 'bg-base-100/40 dark:bg-base-800/25'
 						: 'hover:bg-base-100/30 dark:hover:bg-base-800/20'}"
@@ -654,7 +654,7 @@
 										<DropdownMenu className="w-48">
 											{#each mergeMethods as method}<button
 													on:click={() => (mergeMethod = method.value)}
-													><span class="flex-1 text-left">{method.label}</span
+													><span class="flex-1 text-start">{method.label}</span
 													>{#if mergeMethod === method.value}<Icon
 															name="check"
 															size={11}

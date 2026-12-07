@@ -35,7 +35,7 @@
 	type="button"
 	{disabled}
 	on:click={open}
-	class="grid min-h-8 w-full grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1 text-left text-xs font-normal disabled:opacity-50 sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
+	class="grid min-h-8 w-full grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1 text-start text-xs font-normal disabled:opacity-50 sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
 >
 	<span class="text-base-600 dark:text-base-400">{$i18n.t('Voice avatar')}</span>
 	<span class="truncate text-base-900 dark:text-base-100"

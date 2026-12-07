@@ -37,7 +37,7 @@
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 
 	const rowClass =
-		'flex w-full min-w-0 gap-2 items-center h-[1.6875rem] pl-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed';
+		'flex w-full min-w-0 gap-2 items-center h-[1.6875rem] ps-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed';
 	const headerButtonClass =
 		'p-0.5 rounded-md text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 transition';
 	const moreClass =
@@ -217,18 +217,18 @@
 			type="button"
 			role="menuitemradio"
 			aria-checked="true"
-			class="{rowClass} pr-2 bg-base-50/40 dark:bg-base-800/40"
+			class="{rowClass} pe-2 bg-base-50/40 dark:bg-base-800/40"
 			disabled={locked}
 			on:click={() => toggleMachine($selectedMachineId)}
 		>
 			<Cloud className="size-3.5 shrink-0" strokeWidth="2" />
-			<span class="flex-1 truncate text-left">{selectedLabel}</span>
+			<span class="flex-1 truncate text-start">{selectedLabel}</span>
 			<Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 		</button>
 	{/if}
 	<!-- Machines, then the user's own devices -->
 	{#each systemSections as section}
-		<div class="flex items-center justify-between pl-2 pr-1 py-1">
+		<div class="flex items-center justify-between ps-2 pe-1 py-1">
 			{#if section.devices || systemMachines.length > 0}
 				<span
 					class="text-[0.625rem] font-normal text-base-400 dark:text-base-500 uppercase tracking-wider"
@@ -295,8 +295,8 @@
 					aria-checked={$selectedMachineId === machine.id}
 					disabled={locked}
 					class="{rowClass} {$selectedMachineId === machine.id
-						? 'pr-14 bg-base-50/40 dark:bg-base-800/40'
-						: 'pr-8'}"
+						? 'pe-14 bg-base-50/40 dark:bg-base-800/40'
+						: 'pe-8'}"
 					on:click={() => toggleMachine(machine.id)}
 				>
 					<div class="flex flex-1 gap-2 items-center truncate">
@@ -308,15 +308,15 @@
 						<span class="truncate">{label}</span>
 					</div>
 					{#if $selectedMachineId === machine.id}
-						<div class="absolute right-2 text-emerald-600 dark:text-emerald-400">
+						<div class="absolute end-2 text-emerald-600 dark:text-emerald-400">
 							<Check className="size-3.5" />
 						</div>
 					{/if}
 				</button>
 				<div
 					class="absolute inset-y-0 {$selectedMachineId === machine.id
-						? 'right-6'
-						: 'right-1'} {moreClass}"
+						? 'end-6'
+						: 'end-1'} {moreClass}"
 				>
 					<MachineItemMenu
 						{label}
@@ -338,14 +338,14 @@
 			<button
 				type="button"
 				role="menuitem"
-				class="{rowClass} pr-2"
+				class="{rowClass} pe-2"
 				on:click={() => {
 					closeMenu();
 					showSettings.set({ tab: 'admin:integrations', state: { addMachine: option.target } });
 				}}
 			>
 				<svelte:component this={option.icon} className="size-3.5 shrink-0" strokeWidth="2" />
-				<span class="flex-1 truncate text-left">{option.label}</span>
+				<span class="flex-1 truncate text-start">{option.label}</span>
 			</button>
 		{/each}
 	{/if}
@@ -358,7 +358,7 @@
 				type="button"
 				role="menuitem"
 				{disabled}
-				class="flex w-full min-w-0 gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl text-left hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed disabled:opacity-40"
+				class="flex w-full min-w-0 gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl text-start hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed disabled:opacity-40"
 				on:click={() => {
 					tab = 'terminal';
 				}}

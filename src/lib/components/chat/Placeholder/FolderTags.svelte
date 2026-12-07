@@ -35,7 +35,7 @@
 {#snippet pills()}
 	{#each assigned.slice(0, max) as tag (tag.id)}
 		<span
-			class="inline-flex h-5 min-w-0 max-w-28 items-center gap-1.5 rounded-full border border-base-100/60 pl-2 pr-1.25 text-[0.6875rem] text-base-600 dark:border-base-800/60 dark:text-base-300"
+			class="inline-flex h-5 min-w-0 max-w-28 items-center gap-1.5 rounded-full border border-base-100/60 ps-2 pe-1.25 text-[0.6875rem] text-base-600 dark:border-base-800/60 dark:text-base-300"
 			title={tag.name}
 		>
 			<span class="size-1.5 shrink-0 rounded-full {tagDot(tag)}"></span>

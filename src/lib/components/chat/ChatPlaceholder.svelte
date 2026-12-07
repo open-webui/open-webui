@@ -130,7 +130,7 @@
 		{/if}
 
 		<div
-			class=" mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
+			class=" mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-start flex items-center gap-4"
 		>
 			<div>
 				<h2 class="line-clamp-1" class:capitalize={!showGreeting} in:fade={{ duration: 200 }}>

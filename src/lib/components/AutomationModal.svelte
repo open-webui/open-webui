@@ -333,7 +333,7 @@
 							<button
 								type="button"
 								aria-label={$i18n.t('Action')}
-								class="flex w-fit min-w-0 items-center text-left text-xs font-normal leading-6 text-base-700 dark:text-base-300"
+								class="flex w-fit min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300"
 							>
 								{action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}
 							</button>
@@ -348,7 +348,7 @@
 												showActionTypeMenu = false;
 											}}
 										>
-											<span class="flex-1 text-left"
+											<span class="flex-1 text-start"
 												>{value === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}</span
 											>
 											{#if action_type === value}

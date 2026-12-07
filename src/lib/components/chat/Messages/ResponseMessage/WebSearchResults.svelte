@@ -43,7 +43,7 @@
 				</div>
 
 				<div
-					class=" ml-1 text-white dark:text-base-900 group-hover/item:text-base-600 dark:group-hover/item:text-white transition"
+					class=" ms-1 text-white dark:text-base-900 group-hover/item:text-base-600 dark:group-hover/item:text-white transition"
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -83,7 +83,7 @@
 					</div>
 
 					<div
-						class=" ml-1 text-white dark:text-base-900 group-hover/item:text-base-600 dark:group-hover/item:text-white transition"
+						class=" ms-1 text-white dark:text-base-900 group-hover/item:text-base-600 dark:group-hover/item:text-white transition"
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -122,7 +122,7 @@
 					</div>
 
 					<div
-						class=" ml-1 text-white dark:text-base-900 group-hover/item:text-base-600 dark:group-hover/item:text-white transition"
+						class=" ms-1 text-white dark:text-base-900 group-hover/item:text-base-600 dark:group-hover/item:text-white transition"
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"

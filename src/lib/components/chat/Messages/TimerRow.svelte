@@ -12,7 +12,7 @@
 <div class="w-full min-w-0 text-[0.90625rem]">
 	<button
 		type="button"
-		class="group flex max-w-full min-w-0 items-center gap-1.5 py-0.5 text-left text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+		class="group flex max-w-full min-w-0 items-center gap-1.5 py-0.5 text-start text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 		aria-expanded={expanded}
 		on:click={() => (expanded = !expanded)}
 	>
@@ -26,10 +26,9 @@
 	</button>
 	{#if expanded}
 		<div
-			dir="auto"
-			class="my-1 whitespace-pre-wrap break-words border-l border-base-100 pl-2.5 text-base-500 dark:border-base-800 dark:text-base-400"
+			class="my-1 border-s border-base-100 ps-2.5 text-base-500 dark:border-base-800 dark:text-base-400"
 		>
-			{content}
+			<div dir="auto" class="whitespace-pre-wrap break-words">{content}</div>
 		</div>
 	{/if}
 </div>

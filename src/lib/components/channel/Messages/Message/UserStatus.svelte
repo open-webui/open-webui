@@ -127,7 +127,7 @@
 								</div>
 							{/if}
 							{#if user.status_message}
-								<div class="min-w-0 line-clamp-2 text-left leading-4">{user.status_message}</div>
+								<div class="min-w-0 line-clamp-2 text-start leading-4">{user.status_message}</div>
 							{/if}
 						</div>
 					</Tooltip>
@@ -137,7 +137,9 @@
 			{#if user.bio}
 				<div class="mt-2">
 					<Tooltip content={user.bio}>
-						<div class="line-clamp-3 text-left leading-[1.125rem] text-base-500 dark:text-base-400">
+						<div
+							class="line-clamp-3 text-start leading-[1.125rem] text-base-500 dark:text-base-400"
+						>
 							{user.bio}
 						</div>
 					</Tooltip>
@@ -194,7 +196,7 @@
 						<div class="-mx-1.5 my-1 border-t border-base-50/60 dark:border-base-800/30"></div>
 					{/if}
 					<button
-						class="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs text-base-700 transition-colors hover:bg-base-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-400 dark:text-base-300 dark:hover:bg-base-800/60"
+						class="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-start text-xs text-base-700 transition-colors hover:bg-base-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-base-400 dark:text-base-300 dark:hover:bg-base-800/60"
 						type="button"
 						on:click={directMessageHandler}
 					>

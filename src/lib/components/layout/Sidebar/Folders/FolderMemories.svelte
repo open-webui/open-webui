@@ -99,7 +99,7 @@
 		<div class="text-xs text-base-600 dark:text-base-400">
 			{$i18n.t('settings.personal.personalization.savedMemories.label')}
 			{#if !loading}
-				<span class="ml-1 text-base-400 dark:text-base-600">{memories.length}</span>
+				<span class="ms-1 text-base-400 dark:text-base-600">{memories.length}</span>
 			{/if}
 		</div>
 		<button

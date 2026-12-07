@@ -272,7 +272,7 @@
 />
 
 <form class="flex h-full flex-col justify-between text-sm" on:submit|preventDefault={submitHandler}>
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null}
 			<!-- $i18n.t('settings.admin.connections.sections.userConnections.title') -->
 			<AdminSettingSection title={$i18n.t('settings.admin.connections.title')} first>
@@ -465,7 +465,7 @@
 
 				<div class="-mx-1">
 					<button
-						class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-left text-xs font-normal text-base-600 focus-visible:outline focus-visible:outline-2 dark:text-base-400"
+						class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-start text-xs font-normal text-base-600 focus-visible:outline focus-visible:outline-2 dark:text-base-400"
 						type="button"
 						aria-expanded={showAdvanced}
 						on:click={() => (showAdvanced = !showAdvanced)}
@@ -477,7 +477,7 @@
 					</button>
 
 					{#if showAdvanced}
-						<div class="flex flex-col gap-2 pb-2 pl-4 pr-1 pt-1">
+						<div class="flex flex-col gap-2 pb-2 ps-4 pe-1 pt-1">
 							<AdminSettingRow
 								label={$i18n.t('settings.admin.connections.openaiApi.label')}
 								description={$i18n.t('settings.admin.connections.openaiApi.description')}

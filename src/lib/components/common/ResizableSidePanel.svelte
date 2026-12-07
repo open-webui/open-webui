@@ -93,7 +93,8 @@
 	};
 
 	const resizeHandler = (endClientX: number) => {
-		const dx = endClientX - startClientX;
+		// In RTL the panels swap screen edges, so screen X runs against the width.
+		const dx = (endClientX - startClientX) * (document.documentElement.dir === 'rtl' ? -1 : 1);
 		const nextWidth = side === 'right' ? startWidth - dx : startWidth + dx;
 		if (closeOnDragBelowMinWidth && nextWidth < minWidth) {
 			close();
@@ -107,7 +108,8 @@
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 
 		e.preventDefault();
-		const delta = e.key === 'ArrowLeft' ? -10 : 10;
+		const delta =
+			(e.key === 'ArrowLeft' ? -10 : 10) * (document.documentElement.dir === 'rtl' ? -1 : 1);
 		width = clamp(width + (side === 'right' ? -delta : delta));
 		persistWidth();
 	};
@@ -153,7 +155,7 @@
 	{#if side === 'right' && !fill}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 		<div
-			class="relative flex items-center justify-center group border-l border-base-50 dark:border-base-850/30 hover:border-base-200 dark:hover:border-base-800 transition z-20 bg-transparent p-0 appearance-none {subtleDivider
+			class="relative flex items-center justify-center group border-s border-base-50 dark:border-base-850/30 hover:border-base-200 dark:hover:border-base-800 transition z-20 bg-transparent p-0 appearance-none {subtleDivider
 				? 'border-transparent! outline-none!'
 				: ''}"
 			id={resizerId}
@@ -177,7 +179,7 @@
 				></span>
 			{/if}
 			<span
-				class="absolute -left-1.5 -right-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
+				class="absolute -start-1.5 -end-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
 				style="touch-action: none;"
 			></span>
 		</div>
@@ -195,7 +197,7 @@
 	{#if side === 'left' && !fill}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 		<div
-			class="relative flex items-center justify-center group border-r border-base-50 dark:border-base-850/30 hover:border-base-200 dark:hover:border-base-800 transition z-20 bg-transparent p-0 appearance-none {subtleDivider
+			class="relative flex items-center justify-center group border-e border-base-50 dark:border-base-850/30 hover:border-base-200 dark:hover:border-base-800 transition z-20 bg-transparent p-0 appearance-none {subtleDivider
 				? 'border-transparent! outline-none!'
 				: ''}"
 			id={resizerId}
@@ -219,7 +221,7 @@
 				></span>
 			{/if}
 			<span
-				class="absolute -left-1.5 -right-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
+				class="absolute -start-1.5 -end-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
 				style="touch-action: none;"
 			></span>
 		</div>

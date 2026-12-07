@@ -532,7 +532,7 @@
 	<div
 		class="inline-flex h-6 max-w-full items-center overflow-hidden rounded-full border border-base-100 bg-base-50/60 text-xs dark:border-base-850 dark:bg-base-850/50"
 	>
-		<span class="flex h-full items-center pl-2 pr-1.5 text-base-500 dark:text-base-400"
+		<span class="flex h-full items-center ps-2 pe-1.5 text-base-500 dark:text-base-400"
 			>{label}</span
 		>
 		<span class="flex h-full items-center px-1 text-base-400 dark:text-base-500"
@@ -543,12 +543,12 @@
 			class="flex h-full min-w-0 items-center px-1.5 text-base-700 transition-colors hover:bg-base-100 dark:text-base-200 dark:hover:bg-base-800"
 			on:click={() => filterDropdown?.openWithFocus()}
 		>
-			{#each dots as dot}<span class="mr-1.5 size-1.5 shrink-0 rounded-full {dot}"></span>{/each}
+			{#each dots as dot}<span class="me-1.5 size-1.5 shrink-0 rounded-full {dot}"></span>{/each}
 			<span class="truncate">{value}</span>
 		</button>
 		<button
 			type="button"
-			class="flex h-full w-6 shrink-0 items-center justify-center border-l border-base-100 text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:border-base-850 dark:hover:bg-base-800 dark:hover:text-base-200"
+			class="flex h-full w-6 shrink-0 items-center justify-center border-s border-base-100 text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:border-base-850 dark:hover:bg-base-800 dark:hover:text-base-200"
 			aria-label={$i18n.t('Remove filter')}
 			on:click={onClear}><XMark className="size-3" /></button
 		>
@@ -687,7 +687,7 @@
 									aria-checked={viewOption === value}
 									on:click={() => setViewOption(value)}
 								>
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if viewOption === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -702,7 +702,7 @@
 										aria-checked={permission === value}
 										on:click={() => (permission = value)}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if permission === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -717,12 +717,12 @@
 								<button
 									slot="trigger"
 									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
 								>
 									<span class="text-base-500 dark:text-base-400"
 										><TagIcon className="size-3.5" strokeWidth="1.5" /></span
 									>
-									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Tags')}</span>
+									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Tags')}</span>
 									{#if selectedTags.length}<span class="text-xs tabular-nums text-base-400"
 											>{selectedTags.length}</span
 										>{/if}
@@ -758,7 +758,7 @@
 													: tagDot(tag)}"
 											></span></span
 										>
-										<span class="min-w-0 flex-1 truncate text-left" title={tag.name}
+										<span class="min-w-0 flex-1 truncate text-start" title={tag.name}
 											>{tag.name}</span
 										>
 										{#if tag.count != null}<span class="shrink-0 text-xs tabular-nums text-base-400"
@@ -803,7 +803,7 @@
 									on:click={() => setDisplayOption(value)}
 								>
 									<FileNavIcon name={icon} size={14} />
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if displayOption === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -814,9 +814,9 @@
 								<button
 									slot="trigger"
 									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] outline-hidden"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
 								>
-									<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Ordering')}</span>
+									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Ordering')}</span>
 									<span class="truncate text-base-500 dark:text-base-400"
 										>{sortKey === 'name' ? $i18n.t('Title') : $i18n.t('Updated')}</span
 									>
@@ -831,7 +831,7 @@
 											if (sortKey !== value) setSortKey(value);
 										}}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if sortKey === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -843,7 +843,7 @@
 										aria-checked={sortDirection === value}
 										on:click={() => (sortDirection = value)}
 									>
-										<span class="flex-1 text-left">{$i18n.t(label)}</span>
+										<span class="flex-1 text-start">{$i18n.t(label)}</span>
 										{#if sortDirection === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
@@ -864,11 +864,11 @@
 						<DropdownMenu slot="content" className="w-44">
 							<button type="button" on:click={newNoteHandler}>
 								<FileNavIcon name="file-plus" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('New Note')}</span>
+								<span class="flex-1 text-start">{$i18n.t('New Note')}</span>
 							</button>
 							<button type="button" on:click={() => notesImportInputElement?.click()}>
 								<FileNavIcon name="upload" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Import txt/md')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Import txt/md')}</span>
 							</button>
 						</DropdownMenu>
 					</Dropdown>
@@ -944,7 +944,7 @@
 								>
 									<div class="flex min-w-0 flex-1 items-center">
 										<button
-											class="flex min-w-0 items-center gap-1 py-0.5 text-left"
+											class="flex min-w-0 items-center gap-1 py-0.5 text-start"
 											type="button"
 											on:click={() => setSortKey('name')}
 										>
@@ -960,7 +960,7 @@
 									</div>
 
 									<button
-										class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-right"
+										class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-end"
 										type="button"
 										on:click={() => setSortKey('updated_at')}
 									>
@@ -1022,7 +1022,8 @@
 												<a
 													href={noteUrl(note)}
 													on:click={(event) => {
-														if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+														if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+															return;
 														event.preventDefault();
 														open(noteUrl(note));
 													}}
@@ -1041,7 +1042,7 @@
 															{#if note.data?.content?.md?.trim()}
 																<span
 																	dir="auto"
-																	class="absolute left-0 top-0 block w-full whitespace-pre-line break-words p-1.5 text-left text-[10px] leading-[13px] text-base-500 dark:text-base-400"
+																	class="absolute start-0 top-0 block w-full whitespace-pre-line break-words p-1.5 [text-align:match-parent] text-[10px] leading-[13px] text-base-500 dark:text-base-400"
 																	><span class="block text-base-800 dark:text-base-200"
 																		>{note.title}</span
 																	>{note.data.content.md.slice(0, 600)}</span

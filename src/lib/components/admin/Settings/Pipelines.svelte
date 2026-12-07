@@ -243,7 +243,7 @@
 		updateHandler();
 	}}
 >
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if PIPELINES_LIST !== null}
 			{#if PIPELINES_LIST.length > 0}
 				<input
@@ -291,7 +291,7 @@
 					>
 						<div class="flex gap-2">
 							<button
-								class="h-7 flex-1 rounded-lg border border-dashed border-base-100/50 bg-transparent px-2 text-left text-xs text-base-500 transition-colors hover:bg-base-1000/5 hover:text-base-900 dark:border-base-0/[0.04] dark:text-base-500 dark:hover:bg-base-0/5 dark:hover:text-base-0"
+								class="h-7 flex-1 rounded-lg border border-dashed border-base-100/50 bg-transparent px-2 text-start text-xs text-base-500 transition-colors hover:bg-base-1000/5 hover:text-base-900 dark:border-base-0/[0.04] dark:text-base-500 dark:hover:bg-base-0/5 dark:hover:text-base-0"
 								type="button"
 								on:click={() => {
 									document.getElementById('pipelines-upload-input')?.click();

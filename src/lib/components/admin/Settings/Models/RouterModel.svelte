@@ -25,7 +25,7 @@
 />
 
 <button
-	class="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-normal transition hover:bg-base-1000/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-base-0/5"
+	class="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs font-normal transition hover:bg-base-1000/5 focus-visible:outline focus-visible:outline-2 dark:hover:bg-base-0/5"
 	type="button"
 	on:click={() => {
 		showModel = true;
@@ -39,5 +39,5 @@
 	<span class="truncate text-base-900 dark:text-base-100">
 		{resolveLocalizedResource(model, $i18n.language)}
 	</span>
-	<span class="ml-auto shrink-0 truncate text-base-500 dark:text-base-400">{model.id}</span>
+	<span class="ms-auto shrink-0 truncate text-base-500 dark:text-base-400">{model.id}</span>
 </button>

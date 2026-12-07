@@ -26,10 +26,10 @@
 
 <div
 	bind:this={popupElement}
-	class="fixed top-0 left-0 w-screen h-[100dvh] z-[99999] touch-none pointer-events-none"
+	class="fixed top-0 start-0 w-screen h-[100dvh] z-[99999] touch-none pointer-events-none"
 >
 	<div
-		class=" absolute top-0 left-0 text-white z-99999 will-change-transform"
+		class=" absolute top-0 start-0 text-white z-99999 will-change-transform"
 		style="transform: translate3d({x + 10}px, {y + 10}px, 0);"
 	>
 		<slot></slot>

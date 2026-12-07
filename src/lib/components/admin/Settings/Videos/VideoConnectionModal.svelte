@@ -74,7 +74,7 @@
 	const inputClass =
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pe-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 
 	$: typeLabel = {
 		openai: $i18n.t('OpenAI compatible'),
@@ -328,7 +328,7 @@
 									on:change={() => {
 										availableModelIds = [];
 									}}
-									class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+									class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 								>
 									<option value="openai">{$i18n.t('OpenAI compatible')}</option>
 									<option value="comfyui">{$i18n.t('ComfyUI')}</option>
@@ -655,7 +655,7 @@
 										<select
 											id="video-connection-provider"
 											bind:value={provider}
-											class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+											class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 										>
 											<option value="">{$i18n.t('Default')}</option>
 											<option value="openrouter">{$i18n.t('OpenRouter')}</option>

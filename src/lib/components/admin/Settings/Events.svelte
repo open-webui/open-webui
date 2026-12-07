@@ -538,7 +538,7 @@
 										{#each targetGroupResults as group}
 											<button
 												type="button"
-												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left hover:bg-base-50/70 dark:hover:bg-base-850/50"
+												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-start hover:bg-base-50/70 dark:hover:bg-base-850/50"
 												on:click={() => addTargetGroup(group)}
 											>
 												<span class="truncate">{group.name}</span>
@@ -549,7 +549,7 @@
 										{#each targetUserResults as user}
 											<button
 												type="button"
-												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left hover:bg-base-50/70 dark:hover:bg-base-850/50"
+												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-start hover:bg-base-50/70 dark:hover:bg-base-850/50"
 												on:click={() => addTargetUser(user)}
 											>
 												<span class="truncate">
@@ -642,7 +642,7 @@
 										/>
 										<span class="min-w-0">
 											<span class="font-mono break-all">{event}</span>
-											<span class="ml-1 text-base-500">{eventDetails[event]?.message}</span>
+											<span class="ms-1 text-base-500">{eventDetails[event]?.message}</span>
 										</span>
 									</label>
 								{/each}

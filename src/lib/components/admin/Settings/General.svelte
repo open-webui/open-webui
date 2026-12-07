@@ -97,7 +97,7 @@
 		updateHandler();
 	}}
 >
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if adminConfig !== null}
 			<AdminSettingSection title={$i18n.t('settings.admin.general.title')} first>
 				<div class="flex items-start justify-between gap-4">

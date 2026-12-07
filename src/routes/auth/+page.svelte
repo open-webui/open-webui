@@ -276,10 +276,10 @@
 />
 
 <div class="w-full h-dvh text-white relative" id="auth-page">
-	<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
-	<div class="w-full h-full absolute top-0 left-0 bg-base-0 dark:bg-base-1000"></div>
+	<div id="main-content" tabindex="-1" class="sr-only start-0 top-0"></div>
+	<div class="w-full h-full absolute top-0 start-0 bg-base-0 dark:bg-base-1000"></div>
 
-	<div class="w-full absolute top-0 left-0 right-0 h-8 drag-region" />
+	<div class="w-full absolute top-0 start-0 end-0 h-8 drag-region" />
 
 	{#if loaded && !onboarding}
 		<div
@@ -654,8 +654,8 @@
 		{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
 			<div
 				class="fixed top-0 m-10 z-50"
-				class:left-0={!$config?.metadata?.auth_logo_position}
-				class:right-0={$config?.metadata?.auth_logo_position === 'top-right'}
+				class:start-0={!$config?.metadata?.auth_logo_position}
+				class:end-0={$config?.metadata?.auth_logo_position === 'top-right'}
 			>
 				<div class="flex space-x-2">
 					<div class=" self-center">

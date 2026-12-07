@@ -373,7 +373,7 @@
 
 				{#if isImage}
 					<div class="relative w-full max-h-[70vh] overflow-hidden">
-						<div class="absolute top-2 right-2 z-10">
+						<div class="absolute top-2 end-2 z-10">
 							<Tooltip content={$i18n.t('Reset view')}>
 								<button
 									aria-label={$i18n.t('Reset view')}

@@ -18,7 +18,7 @@
 	export let onClear: () => void = () => {};
 </script>
 
-<div class="flex h-6 shrink-0 items-center gap-1 pl-3 pr-2">
+<div class="flex h-6 shrink-0 items-center gap-1 ps-3 pe-2">
 	<span class="text-[0.6875rem] font-normal text-base-600 dark:text-base-400 flex-1 truncate">
 		{$i18n.t('{{count}} selected', { count })}
 	</span>

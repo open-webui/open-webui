@@ -65,7 +65,7 @@
 	let deleteModelTag = '';
 
 	const inputClass =
-		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-left text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-start text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
 	const textareaClass =
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 py-2 text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
 	const iconButtonClass =
@@ -546,7 +546,7 @@
 						</div>
 					</div>
 					<div class="flex w-full">
-						<div class="flex-1 mr-2">
+						<div class="flex-1 me-2">
 							<input
 								id="pull-model-tag"
 								class={inputClass}
@@ -666,7 +666,7 @@
 								<div class="flex flex-col">
 									<div class="font-normal mb-1">{model}</div>
 									<div class="">
-										<div class="flex flex-row justify-between space-x-4 pr-2">
+										<div class="flex flex-row justify-between space-x-4 pe-2">
 											<div class=" flex-1">
 												<div
 													class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
@@ -722,7 +722,7 @@
 				<div>
 					<div class=" mb-2 text-sm font-normal">{$i18n.t('Delete a model')}</div>
 					<div class="flex w-full">
-						<div class="flex-1 mr-2">
+						<div class="flex-1 me-2">
 							<SettingsSelect
 								bind:value={deleteModelTag}
 								className="w-full"
@@ -768,7 +768,7 @@
 						>{$i18n.t('Create a model')}</label
 					>
 					<div class="flex w-full">
-						<div class="flex-1 mr-2 flex flex-col gap-2">
+						<div class="flex-1 me-2 flex flex-col gap-2">
 							<input
 								id="create-model-tag"
 								class={inputClass}
@@ -823,7 +823,7 @@
 						<div class="flex flex-col mt-1">
 							<div class="font-normal mb-1">{createModelName}</div>
 							<div class="">
-								<div class="flex flex-row justify-between space-x-4 pr-2">
+								<div class="flex flex-row justify-between space-x-4 pe-2">
 									<div class=" flex-1">
 										<div
 											class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
@@ -877,9 +877,9 @@
 								type="button"
 							>
 								{#if modelUploadMode === 'file'}
-									<span class="ml-2 self-center">{$i18n.t('File Mode')}</span>
+									<span class="ms-2 self-center">{$i18n.t('File Mode')}</span>
 								{:else}
-									<span class="ml-2 self-center">{$i18n.t('URL Mode')}</span>
+									<span class="ms-2 self-center">{$i18n.t('URL Mode')}</span>
 								{/if}
 							</button>
 						</div>
@@ -887,7 +887,7 @@
 						<div class="flex w-full mb-1.5">
 							<div class="flex flex-col w-full">
 								{#if modelUploadMode === 'file'}
-									<div class="flex-1 {modelInputFile && modelInputFile.length > 0 ? 'mr-2' : ''}">
+									<div class="flex-1 {modelInputFile && modelInputFile.length > 0 ? 'me-2' : ''}">
 										<input
 											id="model-upload-input"
 											bind:this={modelUploadInputElement}
@@ -916,7 +916,7 @@
 										</button>
 									</div>
 								{:else}
-									<div class="flex-1 {modelFileUrl !== '' ? 'mr-2' : ''}">
+									<div class="flex-1 {modelFileUrl !== '' ? 'me-2' : ''}">
 										<input
 											class={inputClass}
 											type="url"

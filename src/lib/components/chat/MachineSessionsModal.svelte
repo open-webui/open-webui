@@ -171,12 +171,12 @@
 					{#each sessions as session (`${session.kind}:${session.id}`)}
 						{@const place = places[session.chat_id]}
 						<li
-							class="group flex h-[1.6875rem] items-center gap-2 rounded-lg pl-2.5 pr-1 hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							class="group flex h-[1.6875rem] items-center gap-2 rounded-lg ps-2.5 pe-1 hover:bg-base-50/40 dark:hover:bg-base-800/40"
 						>
 							<button
 								type="button"
 								disabled={!place?.href}
-								class="flex h-full min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
+								class="flex h-full min-w-0 flex-1 items-center gap-2 text-start disabled:cursor-default"
 								title={`${nameOf(session)} · PID ${session.pid} · ${new Date(session.created_at).toLocaleString()}`}
 								on:click={() => place?.href && open(place.href)}
 							>
@@ -192,7 +192,7 @@
 										? 'font-mono'
 										: ''}">{nameOf(session)}</span
 								>
-								<span class="ml-auto max-w-[50%] shrink-0 truncate text-base-500"
+								<span class="ms-auto max-w-[50%] shrink-0 truncate text-base-500"
 									>{place?.name ?? '…'} · {dayjs(session.created_at).fromNow(true)}</span
 								>
 							</button>

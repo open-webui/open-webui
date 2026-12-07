@@ -46,7 +46,7 @@
 					}}
 				/>
 
-				<div class="ml-2 self-center flex items-center">
+				<div class="ms-2 self-center flex items-center">
 					<button
 						aria-label={$i18n.t('Submit suggestion')}
 						class="{inputValue !== ''

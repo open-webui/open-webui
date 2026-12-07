@@ -106,7 +106,7 @@
 				<div class="text-sm font-medium self-center">
 					<div class="flex items-center gap-0.5 shrink-0">
 						{#if channel?.type === 'dm'}
-							<div class=" text-left self-center overflow-hidden w-full line-clamp-1 flex-1">
+							<div class=" text-start self-center overflow-hidden w-full line-clamp-1 flex-1">
 								{$i18n.t('Direct Message')}
 							</div>
 						{:else}
@@ -118,7 +118,7 @@
 								{/if}
 							</div>
 
-							<div class=" text-left self-center overflow-hidden w-full line-clamp-1 flex-1">
+							<div class=" text-start self-center overflow-hidden w-full line-clamp-1 flex-1">
 								{channel.name}
 							</div>
 						{/if}

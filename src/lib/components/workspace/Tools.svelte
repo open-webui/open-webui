@@ -438,7 +438,7 @@
 					class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
 				>
 					<button
-						class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-left"
+						class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
 						type="button"
 						on:click={() => setSortKey('name')}
 					>
@@ -455,7 +455,7 @@
 					<div class="@max-[48rem]:hidden">{$i18n.t('Owner')}</div>
 
 					<button
-						class="@max-[36rem]:hidden flex min-w-0 items-center gap-1 py-0.5 text-left"
+						class="@max-[36rem]:hidden flex min-w-0 items-center gap-1 py-0.5 text-start"
 						type="button"
 						on:click={() => setSortKey('updated_at')}
 					>
@@ -474,7 +474,7 @@
 				<div class="grid gap-y-0.5">
 					{#each filteredItems as tool}
 						<div
-							class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group text-left {tool.write_access
+							class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group text-start {tool.write_access
 								? 'cursor-pointer'
 								: ''}"
 							role="presentation"
@@ -810,7 +810,7 @@
 			<div class=" bg-yellow-500/20 text-yellow-700 dark:text-yellow-200 rounded-lg px-4 py-3">
 				<div>{$i18n.t('Please carefully review the following warnings:')}</div>
 
-				<ul class=" mt-1 list-disc pl-4 text-xs">
+				<ul class=" mt-1 list-disc ps-4 text-xs">
 					<li>
 						{$i18n.t('Tools have a function calling system that allows arbitrary code execution.')}.
 					</li>

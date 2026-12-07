@@ -100,7 +100,7 @@
 				on:click={() => pick(null)}
 			>
 				{@render avatar(null)}
-				<span class="min-w-0 flex-1 truncate text-left">{$i18n.t('Unassigned')}</span>
+				<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Unassigned')}</span>
 				{#if !assignee}<Check className="size-3! shrink-0" />{/if}
 			</button>
 			{#each people as person (person.id)}
@@ -111,9 +111,9 @@
 					on:click={() => pick(person)}
 				>
 					{@render avatar(person)}
-					<span class="min-w-0 flex-1 truncate text-left"
+					<span class="min-w-0 flex-1 truncate text-start"
 						>{person.name}{#if person.id === $user?.id}<span
-								class="ml-1 text-base-400 dark:text-base-500">{$i18n.t('You')}</span
+								class="ms-1 text-base-400 dark:text-base-500">{$i18n.t('You')}</span
 							>{/if}</span
 					>
 					{#if assignee?.id === person.id}<Check className="size-3! shrink-0" />{/if}

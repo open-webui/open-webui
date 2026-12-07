@@ -380,7 +380,7 @@
 				>
 					<button
 						type="button"
-						class="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
+						class="flex min-w-0 flex-1 items-center gap-2.5 text-start disabled:cursor-default"
 						disabled={!canOpen(item)}
 						title={item.description || item.name || item.id || ''}
 						on:click={() => open(item)}

@@ -338,7 +338,7 @@ class Event:
 					/>
 				{/if}
 			</div>
-			<div class="flex shrink-0 items-center gap-1 pr-0.5">
+			<div class="flex shrink-0 items-center gap-1 pe-0.5">
 				<LanguageModeSelect
 					bind:value={locale}
 					translatedLocales={Object.keys(
@@ -539,7 +539,7 @@ class Event:
 					<div class="truncate">{warning}</div>
 				</Tooltip>
 
-				<div class="ml-auto flex min-w-0 max-w-full shrink-0 items-center gap-3">
+				<div class="ms-auto flex min-w-0 max-w-full shrink-0 items-center gap-3">
 					{#if selected}
 						{#if !comparison}
 							<button
@@ -594,7 +594,7 @@ class Event:
 		<div class=" bg-yellow-500/20 text-yellow-700 dark:text-yellow-200 rounded-lg px-4 py-3">
 			<div>{$i18n.t('Please carefully review the following warnings:')}</div>
 
-			<ul class=" mt-1 list-disc pl-4 text-xs">
+			<ul class=" mt-1 list-disc ps-4 text-xs">
 				<li>{$i18n.t('Functions allow arbitrary code execution.')}</li>
 				<li>{$i18n.t('Do not install functions from sources you do not fully trust.')}</li>
 			</ul>

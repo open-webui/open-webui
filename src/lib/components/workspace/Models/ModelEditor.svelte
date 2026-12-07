@@ -1022,7 +1022,7 @@
 					onProduction={productionHandler}
 				/>
 			{/if}
-			<div class="ms-auto flex shrink-0 items-center gap-1 pr-0.5">
+			<div class="ms-auto flex shrink-0 items-center gap-1 pe-0.5">
 				{#if edit && model?.id}<CommentsDropdown
 						bind:view={comments}
 						deepLink={!admin && !readOnly}
@@ -1222,7 +1222,7 @@
 												{/if}
 
 												<div
-													class="absolute bottom-0 right-0 z-10 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
+													class="absolute bottom-0 end-0 z-10 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
 												>
 													<div class="m-1">
 														<div
@@ -1291,7 +1291,7 @@
 												{/if}
 												{#if !readOnly}
 													<div
-														class="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/header:opacity-100 [@media(hover:hover)]:group-focus-within/header:opacity-100 absolute bottom-full right-3 mb-1 md:static md:mb-0 flex shrink-0 items-center gap-1 text-xs"
+														class="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/header:opacity-100 [@media(hover:hover)]:group-focus-within/header:opacity-100 absolute bottom-full end-3 mb-1 md:static md:mb-0 flex shrink-0 items-center gap-1 text-xs"
 													>
 														{#if loading}<Spinner />{/if}
 														<!-- Previous labels retained for i18n extraction: {$i18n.t('Background Image')} -->
@@ -1656,7 +1656,7 @@
 									</button>
 
 									{#if showAdvanced}
-										<fieldset disabled={readOnly} class="min-w-0 my-2 pl-3">
+										<fieldset disabled={readOnly} class="min-w-0 my-2 ps-3">
 											<AdvancedParams admin={true} custom={true} layout="grid" bind:params />
 										</fieldset>
 									{/if}

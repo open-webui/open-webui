@@ -12,7 +12,7 @@
 {#if show}
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<div
-		class="absolute z-20 top-0 right-0 left-0 bottom-0 bg-base-0/20 dark:bg-base-1000/5 w-full min-h-full h-full flex justify-center overflow-hidden overscroll-contain"
+		class="absolute z-20 top-0 end-0 start-0 bottom-0 bg-base-0/20 dark:bg-base-1000/5 w-full min-h-full h-full flex justify-center overflow-hidden overscroll-contain"
 		on:mousedown={() => {
 			show = false;
 		}}
@@ -20,7 +20,7 @@
 	/>
 
 	<div
-		class="absolute z-30 shadow-xl {side === 'right' ? 'right-0' : 'left-0'} top-0 bottom-0"
+		class="absolute z-30 shadow-xl {side === 'right' ? 'end-0' : 'start-0'} top-0 bottom-0"
 		transition:slide={{ duration: duration, axis: side === 'right' ? 'x' : 'y' }}
 	>
 		<div class="{className} h-full" style="width: {show ? width : '0px'}">

@@ -178,7 +178,7 @@
 			updateHandler();
 		}}
 	>
-		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 			<AdminSettingSection title={$i18n.t('Model')} first>
 				<div>
 					<div class="mb-2">
@@ -244,7 +244,7 @@
 
 					<div class="mt-2.5">
 						<button
-							class="flex w-full items-center justify-between gap-4 py-0.5 text-left"
+							class="flex w-full items-center justify-between gap-4 py-0.5 text-start"
 							type="button"
 							on:click={() => {
 								showTaskParameters = !showTaskParameters;
@@ -259,7 +259,7 @@
 						</button>
 
 						{#if showTaskParameters}
-							<div class="max-h-[24rem] overflow-y-auto pb-2 pr-1 scrollbar-hover">
+							<div class="max-h-[24rem] overflow-y-auto pb-2 pe-1 scrollbar-hover">
 								<AdvancedParams
 									admin={true}
 									custom={true}

@@ -99,7 +99,7 @@
 						<button
 							type="button"
 							on:click={() => configure(app)}
-							class="min-w-0 truncate text-left cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+							class="min-w-0 truncate text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 							>{app.name}
 							<span class="text-base-500 dark:text-base-400">{app.slug}</span></button
 						>

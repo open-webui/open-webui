@@ -9,7 +9,7 @@
 	export let placeholder: string | undefined = undefined;
 </script>
 
-<div class="my-0.5 flex ml-2 mr-0.5 h-[1.6875rem] shrink-0 items-center gap-2">
+<div class="my-0.5 flex ms-2 me-0.5 h-[1.6875rem] shrink-0 items-center gap-2">
 	<Search className="size-3.5 shrink-0" strokeWidth="2" />
 
 	<input

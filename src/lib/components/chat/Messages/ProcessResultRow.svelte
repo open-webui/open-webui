@@ -37,7 +37,7 @@
 	{#each reports as report, index}
 		<button
 			type="button"
-			class="group flex max-w-full min-w-0 items-center gap-1.5 py-0.5 text-left text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+			class="group flex max-w-full min-w-0 items-center gap-1.5 py-0.5 text-start text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 			aria-expanded={!!expanded[index]}
 			on:click={() => (expanded[index] = !expanded[index])}
 		>
@@ -54,7 +54,7 @@
 		</button>
 		{#if expanded[index]}
 			<pre
-				class="my-1 whitespace-pre-wrap break-words border-l border-base-100 pl-2.5 font-mono text-xs text-base-500 dark:border-base-800 dark:text-base-400">{report.output ||
+				class="my-1 whitespace-pre-wrap break-words border-s border-base-100 ps-2.5 font-mono text-xs text-base-500 dark:border-base-800 dark:text-base-400">{report.output ||
 					$i18n.t('No output')}</pre>
 		{/if}
 	{/each}

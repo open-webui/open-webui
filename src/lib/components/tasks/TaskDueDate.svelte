@@ -56,7 +56,7 @@
 			{#each quick as [label, value]}
 				<button type="button" on:click={() => pick(value)}>
 					<CalendarIcon className="size-3.5 shrink-0 text-base-400" strokeWidth="1.75" />
-					<span class="flex-1 text-left">{label}</span>
+					<span class="flex-1 text-start">{label}</span>
 					<span class="text-xs text-base-400 tabular-nums dark:text-base-500"
 						>{dayjs(value).locale($i18n.language).format('ddd, MMM D')}</span
 					>

@@ -160,7 +160,7 @@
 				{/each}
 			</div>
 
-			<div class="sticky top-0 bottom-0 left-0 right-0 flex justify-between text-xs">
+			<div class="sticky top-0 bottom-0 start-0 end-0 flex justify-between text-xs">
 				<div>
 					1 - {$i18n.t('Awful')}
 				</div>

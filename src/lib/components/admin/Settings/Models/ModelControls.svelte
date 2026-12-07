@@ -171,7 +171,7 @@
 				>
 				<button
 					type="button"
-					class="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-left text-[0.8125rem] font-normal text-base-900 dark:text-base-100"
+					class="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-start text-[0.8125rem] font-normal text-base-900 dark:text-base-100"
 					aria-label={`${$i18n.t('Edit')} ${control.label}`}
 					on:click={() => edit(key)}
 				>
@@ -186,7 +186,7 @@
 				</button>
 				<button
 					type="button"
-					class="ml-2 flex shrink-0 items-center justify-center rounded text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
+					class="ms-2 flex shrink-0 items-center justify-center rounded text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
 					aria-label={`${$i18n.t('Remove')} ${control.label}`}
 					on:click={() => {
 						delete controls?.[key];
@@ -305,7 +305,7 @@
 									}}><XMark className="size-3" /></button
 								>
 							</div>
-							<div class="pl-8"><CustomParams compact bind:value={option.params} /></div>
+							<div class="ps-8"><CustomParams compact bind:value={option.params} /></div>
 						</div>
 					{/each}
 				</div>

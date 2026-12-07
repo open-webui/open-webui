@@ -403,7 +403,7 @@
 					<div class="mb-1 font-normal text-base-800 dark:text-base-200">
 						{$i18n.t('What is shared:')}
 					</div>
-					<ul class="list-disc list-inside space-y-0.5 ml-1 mb-2">
+					<ul class="list-disc list-inside space-y-0.5 ms-1 mb-2">
 						<!-- LICENSE covers this Open WebUI wordmark.
 						Do not alter, remove, obscure, or replace it except as LICENSE permits:
 						https://docs.openwebui.com/license. -->
@@ -417,7 +417,7 @@
 					<div class="mb-1 font-normal text-base-800 dark:text-base-200">
 						{$i18n.t('What is NOT shared:')}
 					</div>
-					<ul class="list-disc list-inside space-y-0.5 ml-1">
+					<ul class="list-disc list-inside space-y-0.5 ms-1">
 						<li>{$i18n.t('Your message text or inputs')}</li>
 						<li>{$i18n.t('Model responses or outputs')}</li>
 						<li>{$i18n.t('Uploaded files or images')}</li>
@@ -476,7 +476,7 @@
 				{/if}
 
 				<div class="mt-4 flex items-center justify-between gap-2">
-					<div class="text-xs text-base-400 text-center mr-auto">
+					<div class="text-xs text-base-400 text-center me-auto">
 						<button
 							class="hover:underline px-2"
 							type="button"

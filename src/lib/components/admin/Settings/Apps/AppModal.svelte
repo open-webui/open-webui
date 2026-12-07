@@ -263,7 +263,7 @@
 			{/if}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex (The scrollable scope list must support keyboard scrolling.) -->
 			<div
-				class="max-h-[45dvh] overflow-y-auto overscroll-contain scrollbar-hover pr-1.5"
+				class="max-h-[45dvh] overflow-y-auto overscroll-contain scrollbar-hover pe-1.5"
 				role="region"
 				aria-label={$i18n.t('App scopes')}
 				tabindex="0"

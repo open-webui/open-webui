@@ -140,7 +140,7 @@
 	{#each options as tag (tag.id)}
 		{@const checked = isAssigned(tag)}
 		<div
-			class="group/tag flex h-[1.6875rem] items-center rounded-xl pr-1 hover:bg-base-50/60 dark:hover:bg-base-800/60"
+			class="group/tag flex h-[1.6875rem] items-center rounded-xl pe-1 hover:bg-base-50/60 dark:hover:bg-base-800/60"
 		>
 			<button
 				type="button"
@@ -151,14 +151,14 @@
 				on:click={() => toggle(tag)}
 			>
 				<span
-					class="mr-1 flex size-3 shrink-0 items-center justify-center rounded-[0.25rem] border transition-colors {checked
+					class="me-1 flex size-3 shrink-0 items-center justify-center rounded-[0.25rem] border transition-colors {checked
 						? 'border-base-800 bg-base-800 text-base-0 dark:border-base-100 dark:bg-base-100 dark:text-base-900'
 						: 'border-base-300 dark:border-base-600'}"
 				>
 					{#if checked}<Check className="size-2" strokeWidth="3.5" />{/if}
 				</span>
 				<span class="size-1.5 shrink-0 rounded-full {tagDot(tag)}"></span>
-				<span class="min-w-0 flex-1 truncate text-left">{tag.name}</span>
+				<span class="min-w-0 flex-1 truncate text-start">{tag.name}</span>
 			</button>
 			{#if checked && id}
 				<button
@@ -181,7 +181,7 @@
 		<!-- Colors open inline, so the picker also works inside hover submenus. -->
 		{#if checked && coloring === tag.id}
 			<div
-				class="flex items-center gap-0.5 pb-1 pl-6"
+				class="flex items-center gap-0.5 pb-1 ps-6"
 				role="radiogroup"
 				aria-label={$i18n.t('Color for {{tag}}', { tag: tag.name })}
 			>
@@ -211,7 +211,7 @@
 	{#if canCreate}
 		<button
 			type="button"
-			class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] hover:bg-base-50/60 dark:hover:bg-base-800/60"
+			class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] hover:bg-base-50/60 dark:hover:bg-base-800/60"
 			disabled={busy}
 			on:click={() => mutate(() => add(query.trim()), true)}
 		>

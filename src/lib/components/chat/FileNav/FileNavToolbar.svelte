@@ -322,7 +322,7 @@
 							sortMenuOpen = false;
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Name')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Name')}</span>
 						{#if sortBy === 'name'}
 							<Icon
 								name="chevron-up"
@@ -342,7 +342,7 @@
 							sortMenuOpen = false;
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Size')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Size')}</span>
 						{#if sortBy === 'size'}
 							<Icon
 								name="chevron-up"
@@ -362,7 +362,7 @@
 							sortMenuOpen = false;
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Date Modified')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Date Modified')}</span>
 						{#if sortBy === 'date'}
 							<Icon
 								name="chevron-up"
@@ -383,7 +383,7 @@
 								sortMenuOpen = false;
 							}}
 						>
-							<span class="flex-1 text-left">{$i18n.t('Date Added')}</span>
+							<span class="flex-1 text-start">{$i18n.t('Date Added')}</span>
 							{#if sortBy === 'created'}
 								<Icon
 									name="chevron-up"
@@ -511,7 +511,7 @@
 								}}
 							>
 								<Icon name={mode} size={12} strokeWidth={1.4} />
-								<span class="flex-1 text-left"
+								<span class="flex-1 text-start"
 									>{mode === 'grid' ? $i18n.t('Grid view') : $i18n.t('List view')}</span
 								>
 								{#if viewMode === mode}

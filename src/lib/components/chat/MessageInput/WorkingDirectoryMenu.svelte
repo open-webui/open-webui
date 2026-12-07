@@ -187,9 +187,9 @@
 						aria-checked={selected}
 						disabled={saving || disabled}
 						title={path}
-						class="flex h-[1.6875rem] w-full items-center justify-between gap-2 rounded-xl pl-2 {selected
-							? 'pr-14'
-							: 'pr-8'} text-[0.8125rem] font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 {selected
+						class="flex h-[1.6875rem] w-full items-center justify-between gap-2 rounded-xl ps-2 {selected
+							? 'pe-14'
+							: 'pe-8'} text-[0.8125rem] font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 {selected
 							? 'bg-base-50/40 dark:bg-base-800/40'
 							: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
 						on:click={() => selectDirectory(path)}
@@ -200,15 +200,15 @@
 						</div>
 						{#if selected}
 							<Check
-								className="absolute right-2 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+								className="absolute end-2 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
 								strokeWidth="2"
 							/>
 						{/if}
 					</button>
 					<div
 						class="absolute inset-y-0 {selected
-							? 'right-6'
-							: 'right-1'} flex items-center opacity-0 pointer-events-none transition-opacity group-hover/directory:opacity-100 group-hover/directory:pointer-events-auto group-focus-within/directory:opacity-100 group-focus-within/directory:pointer-events-auto"
+							? 'end-6'
+							: 'end-1'} flex items-center opacity-0 pointer-events-none transition-opacity group-hover/directory:opacity-100 group-hover/directory:pointer-events-auto group-focus-within/directory:opacity-100 group-focus-within/directory:pointer-events-auto"
 					>
 						<Tooltip content={$i18n.t('Open folder')} placement="top">
 							<button
@@ -253,7 +253,7 @@
 				type="button"
 				role="menuitem"
 				disabled={disabled || saving}
-				class="flex w-full min-w-0 gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl text-left hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed disabled:opacity-40"
+				class="flex w-full min-w-0 gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl text-start hover:bg-base-50/40 dark:hover:bg-base-800/40 disabled:cursor-not-allowed disabled:opacity-40"
 				on:click={() => {
 					tab = 'directory';
 					search = '';
