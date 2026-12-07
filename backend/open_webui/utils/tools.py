@@ -51,14 +51,9 @@ from open_webui.tools.builtin import (
     add_memory,
     ask_user,
     calculate_timestamp,
-    create_automation,
-    create_calendar_event,
-    create_task,
     create_todos,
     create_tool,
     delegate_task,
-    delete_automation,
-    delete_calendar_event,
     delete_memory,
     display_file,
     edit_image,
@@ -67,7 +62,6 @@ from open_webui.tools.builtin import (
     generate_image,
     generate_video,
     get_current_timestamp,
-    get_task,
     grep_chat_files,
     grep_knowledge_files,
     kb_exec,
@@ -78,7 +72,10 @@ from open_webui.tools.builtin import (
     list_knowledge_bases,
     list_memories,
     list_memory_paths,
+    manage_automation,
+    manage_calendar_event,
     manage_model,
+    manage_task,
     notify,
     query_chat_files,
     query_knowledge_bases,
@@ -101,11 +98,7 @@ from open_webui.tools.builtin import (
     search_web,
     send_message,
     timer,
-    toggle_automation,
-    update_automation,
-    update_calendar_event,
     update_memory,
-    update_task,
     update_todo,
     view_channel_message,
     view_channel_thread,
@@ -1020,9 +1013,7 @@ async def get_builtin_tools(
         and config.get('automations.enable')
         and await has_user_permission('automations')
     ):
-        builtin_functions.extend(
-            [create_automation, update_automation, list_automations, toggle_automation, delete_automation]
-        )
+        builtin_functions.extend([manage_automation, list_automations])
 
     # Task tools - find, read, create and change the tasks in folders
     if (
@@ -1031,7 +1022,7 @@ async def get_builtin_tools(
         and config.get('folders.enable') is not False
         and await has_user_permission('folders')
     ):
-        builtin_functions.extend([search_tasks, get_task, create_task, update_task])
+        builtin_functions.extend([search_tasks, manage_task])
 
     # Calendar tools - list calendars, search/create/update/delete events
     if is_builtin_tool_enabled('calendar') and config.get('calendar.enable') and await has_user_permission('calendar'):
@@ -1039,9 +1030,7 @@ async def get_builtin_tools(
             [
                 list_calendars,
                 search_calendar_events,
-                create_calendar_event,
-                update_calendar_event,
-                delete_calendar_event,
+                manage_calendar_event,
             ]
         )
 

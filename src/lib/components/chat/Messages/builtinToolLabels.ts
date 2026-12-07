@@ -150,40 +150,22 @@ const labels = (t: Translate, name: string): Labels | null => {
 		// Tasks
 		case 'search_tasks':
 			return [t('Searching tasks'), t('Searched tasks'), t('Failed to search tasks')];
-		case 'get_task':
-			return [t('Reading task'), t('Read task'), t('Failed to read task')];
-		case 'create_task':
-			return [t('Creating task'), t('Created task'), t('Failed to create task')];
-		case 'update_task':
-			return [t('Updating task'), t('Updated task'), t('Failed to update task')];
+		case 'manage_task':
+			return [t('Managing task'), t('Managed task'), t('Failed to manage task')];
 
 		// Automations
-		case 'create_automation':
-			return [t('Creating automation'), t('Created automation'), t('Failed to create automation')];
-		case 'update_automation':
-			return [t('Updating automation'), t('Updated automation'), t('Failed to update automation')];
+		case 'manage_automation':
+			return [t('Managing automation'), t('Managed automation'), t('Failed to manage automation')];
 		case 'list_automations':
 			return [t('Listing automations'), t('Listed automations'), t('Failed to list automations')];
-		case 'toggle_automation':
-			return [
-				t('Pausing or resuming automation'),
-				t('Paused or resumed automation'),
-				t('Failed to pause or resume automation')
-			];
-		case 'delete_automation':
-			return [t('Deleting automation'), t('Deleted automation'), t('Failed to delete automation')];
 
 		// Calendar
 		case 'list_calendars':
 			return [t('Listing calendars'), t('Listed calendars'), t('Failed to list calendars')];
 		case 'search_calendar_events':
 			return [t('Searching calendar'), t('Searched calendar'), t('Failed to search calendar')];
-		case 'create_calendar_event':
-			return [t('Creating event'), t('Created event'), t('Failed to create event')];
-		case 'update_calendar_event':
-			return [t('Updating event'), t('Updated event'), t('Failed to update event')];
-		case 'delete_calendar_event':
-			return [t('Deleting event'), t('Deleted event'), t('Failed to delete event')];
+		case 'manage_calendar_event':
+			return [t('Managing event'), t('Managed event'), t('Failed to manage event')];
 
 		// Skills and tools
 		case 'view_skill':

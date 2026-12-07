@@ -4729,36 +4729,67 @@ async def _automation_action(action, metadata: dict, user_id: str, saved_tools: 
     return data
 
 
-async def create_automation(
-    name: str,
-    action: AutomationActionForm,
-    triggers: Optional[list[AutomationSchedule]] = None,
-    folder_id: Optional[str] = None,
-    expires_at: Optional[str] = None,
+class AutomationFields(BaseModel):
+    name: str | None = Field(None, description='A short descriptive name.')
+    action: AutomationActionForm | None = Field(
+        None,
+        description=(
+            'What it does: a prompt or code. On update the model, machine and destination stay unless new_chat '
+            "is given; code is re-checked against this chat's tools."
+        ),
+    )
+    triggers: list[AutomationSchedule] | None = Field(
+        None,
+        description=(
+            'When it runs. Omit on create for manual runs only. On update a webhook set in the editor is kept; '
+            '[] removes the schedules.'
+        ),
+    )
+    folder_id: str | None = Field(
+        None, description='Owner-owned folder ID for generated chats. On update, null clears it.'
+    )
+    expires_at: str | None = Field(
+        None,
+        description=(
+            'When it stops for good, whatever its triggers: "8h", "in 2 hours", or an RFC 3339 time with a timezone. '
+            'On update, an empty string removes it.'
+        ),
+    )
+    next_run_at: str | None = Field(
+        None,
+        description='Update only: when it runs next, once, instead of at its next scheduled time, in the same forms.',
+    )
+    is_active: bool | None = Field(None, description='Update only: false pauses it, true resumes it.')
+
+
+async def manage_automation(
+    method: Literal['create', 'update', 'delete'],
+    id: str = None,
+    automation: AutomationFields = None,
     __request__: Request = None,
     __user__: dict = None,
     __metadata__: dict = None,
 ) -> str:
     """
-    Create an automation: what it does (action) and when it runs (triggers).
-    Use this when the user asks to schedule, remind, repeat, watch or check back on something, instead of waiting or polling.
+    Create, update or delete an automation: what it does (action) and when it runs (triggers).
+    Use create when the user asks to schedule, remind, repeat, watch or check back on something, instead of waiting or polling.
+    update changes only the fields given; is_active pauses or resumes it. In a run of an automation, omit id to update that automation, and use next_run_at to decide when it runs next.
+    delete removes it and all its run history.
 
     A prompt action asks the current model on every run. A code action checks something without a model and sends a prompt
     only when there is something to act on; it runs once now as a preview, which sets the first state.
     Example code: found = await call_tool("gmail.search_emails", {"query": "from:landlord"})\nseen = (state or {}).get("seen", [])\nnew = [m for m in found if m["id"] not in seen]\nresult = {"state": {"seen": [m["id"] for m in found]}}\nif new:\n    result["prompt"] = "New email from the landlord: " + new[0]["subject"]\nreturn result
 
-    Triggers are schedules with iCalendar RRULE strings, with DTSTART in the user's local time. Omit them for manual runs only. Examples:
+    Triggers are schedules with iCalendar RRULE strings, with DTSTART in the user's local time. Examples:
     - Every day at 9am: "DTSTART:20250101T090000\nRRULE:FREQ=DAILY"
     - Every Monday at 8am: "DTSTART:20250106T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO"
     - Every 30 minutes: "RRULE:FREQ=MINUTELY;INTERVAL=30"
     - Once at a specific time: "DTSTART:20250415T140000\nRRULE:FREQ=DAILY;COUNT=1"
 
-    :param name: A short descriptive name for the automation
-    :param action: What it does: a prompt or code
-    :param triggers: When it runs
-    :param folder_id: Optional owner-owned folder ID for generated chats
-    :param expires_at: When it stops for good, whatever its triggers: "8h", "in 2 hours", or an RFC 3339 time with a timezone (optional)
-    :return: JSON with the created automation, its next runs, and for code its preview result
+    :param method: create, update or delete
+    :param id: The automation's ID, for update and delete
+    :param automation: Fields to set on create or update; create needs name and action
+    :return: JSON with the automation, its next runs, and for new code its preview result
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -4767,139 +4798,13 @@ async def create_automation(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
-        from open_webui.models.automations import AutomationData, AutomationForm, Automations
+        from open_webui.models.automations import AutomationData, AutomationForm, AutomationRuns, Automations
         from open_webui.models.users import Users
         from open_webui.routers.automations import check_automation_expiry, check_automation_limits
+        from open_webui.utils.access_control.automations import has_automation_access
         from open_webui.utils.timers import parse_timer_at
         from open_webui.utils.automations import (
             execute_automation_code,
-            schedule_next_run,
-            schedule_next_runs,
-            localize_rrule,
-            validate_rrule,
-        )
-
-        user_id = __user__.get('id')
-        user = await Users.get_user_by_id(user_id)
-        if not user:
-            return JSONCodec.dumps({'error': 'User not found'})
-
-        metadata = __metadata__ or {}
-
-        try:
-            folder_id = await _validate_owned_automation_folder(user_id, folder_id)
-        except ValueError as e:
-            return JSONCodec.dumps({'error': str(e)})
-
-        # Tool calls may pass plain JSON; read both shapes as the forms above.
-        triggers = [
-            (t.model_dump() if isinstance(t, BaseModel) else AutomationSchedule.model_validate(t).model_dump())
-            for t in triggers or []
-        ]
-        try:
-            await check_automation_limits(__request__, user, None, None, is_create=True)
-        except HTTPException as e:
-            return JSONCodec.dumps({'error': e.detail})
-        for trigger in triggers:
-            trigger['rrule'] = localize_rrule(trigger['rrule'], user.timezone)
-            try:
-                await validate_rrule(trigger['rrule'], tz=user.timezone)
-                await check_automation_limits(__request__, user, trigger['rrule'], None)
-            except ValueError as e:
-                return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})
-            except HTTPException as e:
-                return JSONCodec.dumps({'error': e.detail})
-
-        action = await _automation_action(action, metadata, user_id, [])
-
-        try:
-            expires = parse_timer_at(expires_at) if expires_at else None
-        except ValueError as e:
-            return JSONCodec.dumps({'error': f'Invalid expires_at: {e}'})
-        form = AutomationForm(
-            name=name,
-            folder_id=folder_id,
-            data=AutomationData(triggers=triggers, action=action),
-            is_active=True,
-            expires_at=expires,
-        )
-        tz = user.timezone
-        next_run = await schedule_next_run(form.data.model_dump(), tz=tz)
-        try:
-            check_automation_expiry(expires, next_run)
-        except HTTPException as e:
-            return JSONCodec.dumps({'error': e.detail})
-        automation = await Automations.insert(user_id, form, next_run)
-
-        preview = None
-        if action['type'] == 'code':
-            try:
-                preview = await execute_automation_code(__request__, user, automation, 'manual')
-            except Exception as e:
-                await Automations.delete(automation.id)
-                return JSONCodec.dumps({'error': f'The code failed its first run, so nothing was saved: {e}'})
-            await Automations.update_state_by_id(automation.id, preview.state if preview else None)
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                'id': automation.id,
-                'name': automation.name,
-                'folder_id': automation.folder_id,
-                'triggers': automation.data['triggers'],
-                'action': {k: v for k, v in automation.data['action'].items() if k != 'tools'},
-                'is_active': automation.is_active,
-                'next_runs': [
-                    run
-                    for run in await schedule_next_runs(automation.data, tz=tz)
-                    if not automation.expires_at or run < automation.expires_at
-                ],
-                **({'preview': preview.model_dump() if preview else None} if action['type'] == 'code' else {}),
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'create_automation error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def update_automation(
-    automation_id: Optional[str] = None,
-    name: Optional[str] = None,
-    action: Optional[AutomationActionForm] = None,
-    triggers: Optional[list[AutomationSchedule]] = None,
-    folder_id: Optional[str] = '',
-    next_run_at: Optional[str] = None,
-    expires_at: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-    __metadata__: dict = None,
-) -> str:
-    """
-    Update an existing automation. Only the provided fields are changed; omitted fields stay the same.
-    In a run of an automation, omit automation_id to update that automation, and use next_run_at to decide when it runs next.
-
-    :param automation_id: The ID of the automation to update; defaults to the automation this run belongs to
-    :param name: New name for the automation (optional)
-    :param action: New prompt or code (optional). The model, machine and destination stay unless new_chat is given; code is re-checked against this chat's tools.
-    :param triggers: New schedules (optional); a webhook set in the editor is kept. Pass [] to remove the schedules.
-    :param folder_id: New owner-owned folder ID (optional); omit or pass blank to keep unchanged, pass null to clear
-    :param next_run_at: When it runs next, once, instead of at its next scheduled time: "20m", "in 2 hours", or an RFC 3339 time with a timezone (optional)
-    :param expires_at: When it stops for good, in the same forms (optional); pass an empty string to remove the expiry
-    :return: JSON with the updated automation details
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.automations import AutomationData, AutomationForm, Automations
-        from open_webui.models.users import Users
-        from open_webui.routers.automations import check_automation_expiry, check_automation_limits
-        from open_webui.utils.timers import parse_timer_at
-        from open_webui.utils.automations import (
             schedule_next_run,
             schedule_next_run_at,
             schedule_next_runs,
@@ -4911,98 +4816,146 @@ async def update_automation(
         user = await Users.get_user_by_id(user_id)
         if not user:
             return JSONCodec.dumps({'error': 'User not found'})
+        metadata = __metadata__ or {}
+        automation = AutomationFields.model_validate(automation or {})
 
-        automation_id = automation_id or (__metadata__ or {}).get('automation_id')
-        if not automation_id:
-            return JSONCodec.dumps({'error': 'automation_id is required outside a run of an automation'})
-        automation = await Automations.get_by_id(automation_id)
-        if not automation:
-            return JSONCodec.dumps({'error': 'Automation not found'})
-        if automation.user_id != user_id:
-            return JSONCodec.dumps({'error': 'Access denied'})
+        saved = None
+        if method != 'create':
+            if method == 'update':
+                id = id or metadata.get('automation_id')
+            if not id:
+                return JSONCodec.dumps({'error': 'id is required outside a run of an automation'})
+            saved = await Automations.get_by_id(id)
+            if not saved:
+                return JSONCodec.dumps({'error': 'Automation not found'})
+            # Anyone it's shared with for editing may pause or resume it; everything else is the owner's.
+            if saved.user_id != user_id and (
+                method == 'delete'
+                or automation.model_fields_set - {'is_active'}
+                or not await has_automation_access(user, saved, 'write')
+            ):
+                return JSONCodec.dumps({'error': 'Access denied'})
 
-        if folder_id is None:
-            new_folder_id = None
-        elif not folder_id.strip():
-            new_folder_id = automation.folder_id
-        else:
-            try:
-                new_folder_id = await _validate_owned_automation_folder(user_id, folder_id.strip())
-            except ValueError as e:
-                return JSONCodec.dumps({'error': str(e)})
+        if method == 'delete':
+            await AutomationRuns.delete_by_automation(id)
+            await Automations.delete(id)
+            return JSONCodec.dumps(
+                {'status': 'success', 'message': f'Automation "{saved.name}" deleted'}, ensure_ascii=False
+            )
 
-        new_triggers = automation.data['triggers']
-        if triggers is not None:
-            triggers = [
-                (t.model_dump() if isinstance(t, BaseModel) else AutomationSchedule.model_validate(t).model_dump())
-                for t in triggers
-            ]
-            for trigger in triggers:
+        if method == 'create':
+            if not automation.name or automation.action is None:
+                return JSONCodec.dumps({'error': 'create needs name and action'})
+            await check_automation_limits(__request__, user, None, None, is_create=True)
+
+        folder_id = saved.folder_id if saved else None
+        if 'folder_id' in automation.model_fields_set:
+            folder_id = await _validate_owned_automation_folder(user_id, (automation.folder_id or '').strip())
+
+        triggers = saved.data['triggers'] if saved else []
+        if automation.triggers is not None:
+            new_triggers = [t.model_dump() for t in automation.triggers]
+            for trigger in new_triggers:
                 trigger['rrule'] = localize_rrule(trigger['rrule'], user.timezone)
                 try:
                     await validate_rrule(trigger['rrule'], tz=user.timezone)
-                    await check_automation_limits(__request__, user, trigger['rrule'], None)
                 except ValueError as e:
                     return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})
-                except HTTPException as e:
-                    return JSONCodec.dumps({'error': e.detail})
-            new_triggers = triggers + [t for t in new_triggers if t['type'] == 'webhook']
+                await check_automation_limits(__request__, user, trigger['rrule'], None)
+            triggers = new_triggers + [t for t in triggers if t['type'] == 'webhook']
 
-        new_action = automation.data['action']
         chat_id = None
-        if action is not None:
-            action = TypeAdapter(AutomationActionForm).validate_python(
-                action.model_dump(exclude_unset=True) if isinstance(action, BaseModel) else action
-            )
-            built = await _automation_action(
-                action, __metadata__ or {}, user_id, automation.data['action'].get('tools', [])
-            )
-            # Only what was given changes: the prompt or code, and where prompts go only when new_chat is set.
-            old = automation.data['action']
-            new_action = {
-                **{key: built[key] for key in ('type', 'prompt', 'code', 'args', 'tools') if key in built},
-                'model_id': old['model_id'],
-                'machine': old.get('machine') or built.get('machine'),
-                'target': built['target'] if 'new_chat' in action.model_fields_set else old.get('target'),
-            }
-            if action.type == 'code' and 'args' not in action.model_fields_set:
-                new_action['args'] = old.get('args')
-            if 'new_chat' in action.model_fields_set:
-                chat_id = (built['target'] or {}).get('chat_id')
+        if method == 'create':
+            action = await _automation_action(automation.action, metadata, user_id, [])
+        else:
+            action = saved.data['action']
+            if automation.action is not None:
+                given = automation.action
+                built = await _automation_action(given, metadata, user_id, action.get('tools', []))
+                # Only what was given changes: the prompt or code, and where prompts go only when new_chat is set.
+                action = {
+                    **{key: built[key] for key in ('type', 'prompt', 'code', 'args', 'tools') if key in built},
+                    'model_id': saved.data['action']['model_id'],
+                    'machine': saved.data['action'].get('machine') or built.get('machine'),
+                    'target': (
+                        built['target'] if 'new_chat' in given.model_fields_set else saved.data['action'].get('target')
+                    ),
+                }
+                if given.type == 'code' and 'args' not in given.model_fields_set:
+                    action['args'] = saved.data['action'].get('args')
+                if 'new_chat' in given.model_fields_set:
+                    chat_id = (built['target'] or {}).get('chat_id')
 
         try:
-            expires = (
-                automation.expires_at if expires_at is None else parse_timer_at(expires_at) if expires_at else None
-            )
+            if saved and automation.expires_at is None:
+                expires = saved.expires_at
+            else:
+                expires = parse_timer_at(automation.expires_at) if automation.expires_at else None
         except ValueError as e:
             return JSONCodec.dumps({'error': f'Invalid expires_at: {e}'})
-        tz = user.timezone
         form = AutomationForm(
-            name=name if name is not None else automation.name,
-            folder_id=new_folder_id,
-            data=AutomationData(triggers=new_triggers, action=new_action),
-            is_active=automation.is_active,
+            name=automation.name if automation.name is not None else saved.name,
+            folder_id=folder_id,
+            data=AutomationData(triggers=triggers, action=action),
+            is_active=saved.is_active if saved else True,
             expires_at=expires,
         )
+        tz = user.timezone
         next_run = await schedule_next_run(form.data.model_dump(), tz=tz)
-        if expires != automation.expires_at:
-            try:
-                check_automation_expiry(expires, next_run)
-            except HTTPException as e:
-                return JSONCodec.dumps({'error': e.detail})
-        updated = await Automations.update_by_id(automation_id, form, next_run)
-        if chat_id:
-            # A save keeps the chat the runner last used; point it at the one this was asked from.
-            await Automations.set_target_ref(automation_id, 'chat_id', chat_id)
-            updated = await Automations.get_by_id(automation_id)
-        if next_run_at:
-            try:
-                await Automations.update_state_by_id(
-                    automation_id, updated.state, await schedule_next_run_at(next_run_at, user)
-                )
-            except ValueError as e:
-                return JSONCodec.dumps({'error': f'Invalid next_run_at: {e}'})
-            updated = await Automations.get_by_id(automation_id)
+        if not saved or expires != saved.expires_at:
+            check_automation_expiry(expires, next_run)
+
+        if method == 'create':
+            created = await Automations.insert(user_id, form, next_run)
+            preview = None
+            if action['type'] == 'code':
+                try:
+                    preview = await execute_automation_code(__request__, user, created, 'manual')
+                except Exception as e:
+                    await Automations.delete(created.id)
+                    return JSONCodec.dumps({'error': f'The code failed its first run, so nothing was saved: {e}'})
+                await Automations.update_state_by_id(created.id, preview.state if preview else None)
+
+            return JSONCodec.dumps(
+                {
+                    'status': 'success',
+                    'id': created.id,
+                    'name': created.name,
+                    'folder_id': created.folder_id,
+                    'triggers': created.data['triggers'],
+                    'action': {k: v for k, v in created.data['action'].items() if k != 'tools'},
+                    'is_active': created.is_active,
+                    'next_runs': [
+                        run
+                        for run in await schedule_next_runs(created.data, tz=tz)
+                        if not created.expires_at or run < created.expires_at
+                    ],
+                    **({'preview': preview.model_dump() if preview else None} if action['type'] == 'code' else {}),
+                },
+                ensure_ascii=False,
+            )
+
+        updated = saved
+        if automation.model_fields_set - {'is_active'}:
+            updated = await Automations.update_by_id(id, form, next_run)
+            if chat_id:
+                # A save keeps the chat the runner last used; point it at the one this was asked from.
+                await Automations.set_target_ref(id, 'chat_id', chat_id)
+                updated = await Automations.get_by_id(id)
+            if automation.next_run_at:
+                try:
+                    await Automations.update_state_by_id(
+                        id, updated.state, await schedule_next_run_at(automation.next_run_at, user)
+                    )
+                except ValueError as e:
+                    return JSONCodec.dumps({'error': f'Invalid next_run_at: {e}'})
+                updated = await Automations.get_by_id(id)
+        if automation.is_active is not None and automation.is_active != updated.is_active:
+            # Pausing keeps the owner's schedule timezone.
+            owner = user if updated.user_id == user_id else await Users.get_user_by_id(updated.user_id)
+            updated = await Automations.toggle(
+                id, await schedule_next_run(updated.data, tz=owner.timezone if owner else None)
+            )
 
         return JSONCodec.dumps(
             {
@@ -5023,8 +4976,12 @@ async def update_automation(
             },
             ensure_ascii=False,
         )
+    except HTTPException as e:
+        return JSONCodec.dumps({'error': e.detail})
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
     except Exception as e:
-        log.exception(f'update_automation error: {e}')
+        log.exception(f'manage_automation error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -5103,104 +5060,6 @@ async def list_automations(
         )
     except Exception as e:
         log.exception(f'list_automations error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def toggle_automation(
-    automation_id: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Pause or resume a scheduled automation. If active, it will be paused. If paused, it will be resumed.
-
-    :param automation_id: The ID of the automation to toggle
-    :return: JSON with the updated automation status
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.automations import Automations
-        from open_webui.models.users import Users
-        from open_webui.utils.automations import schedule_next_run
-
-        user_id = __user__.get('id')
-        user = await Users.get_user_by_id(user_id)
-
-        from open_webui.utils.access_control.automations import has_automation_access
-
-        automation = await Automations.get_by_id(automation_id)
-        if not automation:
-            return JSONCodec.dumps({'error': 'Automation not found'})
-        # Anyone it's shared with for editing may pause it; it keeps the owner's schedule timezone.
-        if not await has_automation_access(user, automation, 'write'):
-            return JSONCodec.dumps({'error': 'Access denied'})
-        owner = user if automation.user_id == user_id else await Users.get_user_by_id(automation.user_id)
-
-        toggled = await Automations.toggle(
-            automation_id,
-            await schedule_next_run(automation.data, tz=owner.timezone if owner else None),
-        )
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                'id': toggled.id,
-                'name': toggled.name,
-                'is_active': toggled.is_active,
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'toggle_automation error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def delete_automation(
-    automation_id: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Delete a scheduled automation and all its run history.
-
-    :param automation_id: The ID of the automation to delete
-    :return: JSON confirming the automation was deleted
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.automations import AutomationRuns, Automations
-
-        user_id = __user__.get('id')
-
-        automation = await Automations.get_by_id(automation_id)
-        if not automation:
-            return JSONCodec.dumps({'error': 'Automation not found'})
-        if automation.user_id != user_id:
-            return JSONCodec.dumps({'error': 'Access denied'})
-
-        name = automation.name
-        await AutomationRuns.delete_by_automation(automation_id)
-        await Automations.delete(automation_id)
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                'message': f'Automation "{name}" deleted',
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'delete_automation error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -5360,205 +5219,147 @@ async def search_tasks(
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def get_task(
+class TaskFields(BaseModel):
+    title: str | None = Field(None, description='Short title.')
+    description: str | None = Field(None, description='Details, in markdown; on update replaces the old ones.')
+    status: str | None = Field(
+        None,
+        description='Status name from the folder\'s workflow, like "Backlog" or "Done"; a new task starts in Todo.',
+    )
+    priority: str | None = Field(None, description='urgent, high, medium or low; empty clears it.')
+    assignee: str | None = Field(
+        None, description='Person who can edit the folder, by name or email, or "me"; empty unassigns.'
+    )
+    due_date: str | None = Field(None, description='Due date as YYYY-MM-DD; empty clears it.')
+    tags: str | None = Field(
+        None, description='Tag names separated by commas, like "bug, frontend"; replaces the tags, empty removes them.'
+    )
+
+
+async def manage_task(
+    method: Literal['view', 'create', 'update'],
     number: Optional[str] = None,
     folder: str = '',
-    __user__: dict = None,
-    __chat_id__: str = None,
-) -> str:
-    """
-    Get one task with its description.
-
-    :param number: The task's number in its folder, like "12" or "#12"; empty means the task this chat is for
-    :param folder: The task's folder name; empty means the chat's folder
-    :return: JSON task with number, folder, title, status, priority, assignee, due date and description
-    """
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-    try:
-        _, readable, folder_id, chat = await _task_context(__user__['id'], __chat_id__, folder)
-        task = await _find_task(readable, folder_id, number, chat)
-        from open_webui.utils.access_control.tasks import has_task_access
-
-        if not await has_task_access(__user__['id'], task, 'read'):
-            return JSONCodec.dumps({'error': 'Task not found'})
-        return JSONCodec.dumps({**await _task_summary(task), 'description': task.description})
-    except ValueError as e:
-        return JSONCodec.dumps({'error': str(e)})
-    except Exception as e:
-        log.exception(f'get_task error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def create_task(
-    title: str,
-    folder: str = '',
-    description: str = '',
-    status: str = '',
-    priority: str = '',
-    assignee: str = '',
-    due_date: str = '',
-    tags: str = '',
+    task: TaskFields = None,
     __request__: Request = None,
     __user__: dict = None,
     __chat_id__: str = None,
 ) -> str:
     """
-    Create a task in a folder. Use it for follow-up work the user wants tracked.
+    View, create or change a task. Each task has a number within its folder, like #12.
+    view: the task with its description. create: follow-up work the user wants tracked; needs a title.
+    update: only the fields given change.
 
-    :param title: Short title of the task
-    :param folder: Folder name to create it in; empty means the chat's folder
-    :param description: Optional details, in markdown
-    :param status: Optional status name from the folder's workflow, like "Backlog"; empty starts it in Todo
-    :param priority: Optional priority: urgent, high, medium or low
-    :param assignee: Optional person who can edit the folder, by name or email, or "me"
-    :param due_date: Optional due date as YYYY-MM-DD
-    :param tags: Optional tag names, separated by commas, like "bug, frontend"
-    :return: JSON with the created task's number, folder, title, status, tags and link
+    :param method: view, create or update
+    :param number: The task's number in its folder, like "12" or "#12"; empty means the task this chat is for. Not for create.
+    :param folder: The task's folder name; empty means the chat's folder
+    :param task: Fields to set on create or update
+    :return: JSON task with number, folder, title, status, priority, assignee, due date, tags and link; view adds the description
     """
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
     try:
-        from open_webui.models.folders import Folders
-        from open_webui.models.tasks import TASK_PRIORITIES, TaskForm, Tasks, task_statuses
-        from open_webui.utils.access_control.folders import has_folder_access
-
-        user, _, folder_id, _ = await _task_context(__user__['id'], __chat_id__, folder)
-        if not folder_id:
-            return JSONCodec.dumps({'error': 'Give the folder to create the task in'})
-        target = await Folders.get_folder_by_id(folder_id)
-        if not target or not await has_folder_access(user.id, target, 'write', None):
-            return JSONCodec.dumps({'error': 'You cannot add tasks to that folder'})
-        statuses = task_statuses(target.meta)
-        if priority and priority.strip().lower() not in TASK_PRIORITIES:
-            return JSONCodec.dumps({'error': 'Priority must be urgent, high, medium or low'})
-        form = TaskForm(
-            folder_id=folder_id,
-            title=title,
-            description=description or None,
-            status=_match_status(statuses, status) if status.strip() else None,
-            priority=priority.strip().lower() or None,
-            assignee_id=await _match_assignee(target, assignee, user) if assignee.strip() else None,
-            due_date=due_date.strip() or None,
-            tags=tags.split(','),
-        )
-        task = await Tasks.insert_new_task(user.id, form, statuses)
-        if form.tags:
-            from open_webui.models.tags import Tags
-
-            await Tags.set_resource_tags('task', task.id, form.tags, target.user_id)
-        from open_webui.routers.tasks import notify_assignee
-
-        if __request__ is not None:
-            await publish_event(
-                __request__,
-                EVENTS.TASK_CREATED,
-                actor=user,
-                subject_id=task.id,
-                data={'title': task.title, 'folder_id': task.folder_id, 'number': task.number},
-            )
-        await notify_assignee(task, user.id)
         from open_webui.internal.db import get_async_db_context
-        from open_webui.routers.tasks import notify_task_change
-
-        async with get_async_db_context() as db:
-            await notify_task_change(task, user.id, db)
-        return JSONCodec.dumps(await _task_summary(task, target.name, statuses))
-    except ValueError as e:
-        return JSONCodec.dumps({'error': str(e)})
-    except Exception as e:
-        log.exception(f'create_task error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def update_task(
-    number: Optional[str] = None,
-    folder: str = '',
-    title: Optional[str] = None,
-    description: Optional[str] = None,
-    status: Optional[str] = None,
-    priority: Optional[str] = None,
-    assignee: Optional[str] = None,
-    due_date: Optional[str] = None,
-    tags: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-    __chat_id__: str = None,
-) -> str:
-    """
-    Change a task. Leave a field out to keep it; pass an empty string to clear priority, assignee or due date.
-
-    :param number: The task's number in its folder, like "12"; empty means the task this chat is for
-    :param folder: The task's folder name; empty means the chat's folder
-    :param title: New title
-    :param description: New description, in markdown; replaces the old one
-    :param status: Status name from the folder's workflow, like "In Progress" or "Done"
-    :param priority: urgent, high, medium or low, or empty to clear
-    :param assignee: Person who can edit the folder, by name or email, "me", or empty to unassign
-    :param due_date: Due date as YYYY-MM-DD, or empty to clear
-    :param tags: Tag names separated by commas; replaces the task's tags, or empty to remove them all
-    :return: JSON with the updated task
-    """
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-    try:
         from open_webui.models.folders import Folders
-        from open_webui.models.tasks import TASK_PRIORITIES, Tasks, TaskUpdateForm, task_statuses
+        from open_webui.models.tags import Tags
+        from open_webui.models.tasks import TASK_PRIORITIES, TaskForm, Tasks, TaskUpdateForm, task_statuses
+        from open_webui.routers.tasks import notify_assignee, notify_task_change
+        from open_webui.utils.access_control.folders import has_folder_access
         from open_webui.utils.access_control.tasks import has_task_access
 
+        task = TaskFields.model_validate(task or {})
         user, readable, folder_id, chat = await _task_context(__user__['id'], __chat_id__, folder)
-        task = await _find_task(readable, folder_id, number, chat)
-        if not await has_task_access(user.id, task, 'write'):
+
+        if method == 'create':
+            if not task.title:
+                return JSONCodec.dumps({'error': 'Give the task a title'})
+            if not folder_id:
+                return JSONCodec.dumps({'error': 'Give the folder to create the task in'})
+            target = await Folders.get_folder_by_id(folder_id)
+            if not target or not await has_folder_access(user.id, target, 'write', None):
+                return JSONCodec.dumps({'error': 'You cannot add tasks to that folder'})
+            statuses = task_statuses(target.meta)
+            priority = (task.priority or '').strip().lower()
+            if priority and priority not in TASK_PRIORITIES:
+                return JSONCodec.dumps({'error': 'Priority must be urgent, high, medium or low'})
+            form = TaskForm(
+                folder_id=folder_id,
+                title=task.title,
+                description=task.description or None,
+                status=_match_status(statuses, task.status) if (task.status or '').strip() else None,
+                priority=priority or None,
+                assignee_id=await _match_assignee(target, task.assignee, user)
+                if (task.assignee or '').strip()
+                else None,
+                due_date=(task.due_date or '').strip() or None,
+                tags=(task.tags or '').split(','),
+            )
+            saved = await Tasks.insert_new_task(user.id, form, statuses)
+            if form.tags:
+                await Tags.set_resource_tags('task', saved.id, form.tags, target.user_id)
+            if __request__ is not None:
+                await publish_event(
+                    __request__,
+                    EVENTS.TASK_CREATED,
+                    actor=user,
+                    subject_id=saved.id,
+                    data={'title': saved.title, 'folder_id': saved.folder_id, 'number': saved.number},
+                )
+            await notify_assignee(saved, user.id)
+            async with get_async_db_context() as db:
+                await notify_task_change(saved, user.id, db)
+            return JSONCodec.dumps(await _task_summary(saved, target.name, statuses))
+
+        saved = await _find_task(readable, folder_id, number, chat)
+        if method == 'view':
+            if not await has_task_access(user.id, saved, 'read'):
+                return JSONCodec.dumps({'error': 'Task not found'})
+            return JSONCodec.dumps({**await _task_summary(saved), 'description': saved.description})
+
+        if not await has_task_access(user.id, saved, 'write'):
             return JSONCodec.dumps({'error': 'You cannot change that task'})
-        target = await Folders.get_folder_by_id(task.folder_id)
+        target = await Folders.get_folder_by_id(saved.folder_id)
         statuses = task_statuses(target.meta if target else None)
         changes = {}
-        if title is not None:
-            changes['title'] = title
-        if description is not None:
-            changes['description'] = description or None
-        if status is not None:
-            changes['status'] = _match_status(statuses, status)
-        if priority is not None:
-            value = priority.strip().lower() or None
+        if task.title is not None:
+            changes['title'] = task.title
+        if task.description is not None:
+            changes['description'] = task.description or None
+        if task.status is not None:
+            changes['status'] = _match_status(statuses, task.status)
+        if task.priority is not None:
+            value = task.priority.strip().lower() or None
             if value is not None and value not in TASK_PRIORITIES:
                 return JSONCodec.dumps({'error': 'Priority must be urgent, high, medium or low'})
             changes['priority'] = value
-        if assignee is not None:
-            changes['assignee_id'] = await _match_assignee(target, assignee, user)
-        if due_date is not None:
-            changes['due_date'] = due_date.strip() or None
+        if task.assignee is not None:
+            changes['assignee_id'] = await _match_assignee(target, task.assignee, user)
+        if task.due_date is not None:
+            changes['due_date'] = task.due_date.strip() or None
         form = TaskUpdateForm(**changes)
-        previous_assignee = task.assignee_id
-        task = await Tasks.update_task(task.id, user.id, form.model_dump(include=set(changes)), statuses)
-        if tags is not None and target:
-            from open_webui.models.tags import Tags
-            from open_webui.models.tasks import TaskForm
-
+        previous_assignee = saved.assignee_id
+        saved = await Tasks.update_task(saved.id, user.id, form.model_dump(include=set(changes)), statuses)
+        if task.tags is not None and target:
             # The same checks as a new task's tags; they're the folder owner's.
-            names = TaskForm(folder_id=task.folder_id, title=task.title, tags=tags.split(',')).tags
-            await Tags.set_resource_tags('task', task.id, names, target.user_id)
-        from open_webui.routers.tasks import notify_assignee, notify_task_change
-
+            names = TaskForm(folder_id=saved.folder_id, title=saved.title, tags=task.tags.split(',')).tags
+            await Tags.set_resource_tags('task', saved.id, names, target.user_id)
         if __request__ is not None:
             await publish_event(
                 __request__,
                 EVENTS.TASK_UPDATED,
                 actor=user,
-                subject_id=task.id,
-                data={'title': task.title, 'folder_id': task.folder_id, 'number': task.number},
+                subject_id=saved.id,
+                data={'title': saved.title, 'folder_id': saved.folder_id, 'number': saved.number},
             )
-        if task.assignee_id and task.assignee_id != previous_assignee:
-            await notify_assignee(task, user.id)
-        from open_webui.internal.db import get_async_db_context
-
+        if saved.assignee_id and saved.assignee_id != previous_assignee:
+            await notify_assignee(saved, user.id)
         async with get_async_db_context() as db:
-            await notify_task_change(task, user.id, db)
-        return JSONCodec.dumps(await _task_summary(task, target.name if target else None, statuses))
+            await notify_task_change(saved, user.id, db)
+        return JSONCodec.dumps(await _task_summary(saved, target.name if target else None, statuses))
     except ValueError as e:
         return JSONCodec.dumps({'error': str(e)})
     except Exception as e:
-        log.exception(f'update_task error: {e}')
+        log.exception(f'manage_task error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -5783,35 +5584,47 @@ async def search_calendar_events(
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def create_calendar_event(
-    title: str,
-    start: str,
-    end: Optional[str] = None,
-    description: Optional[str] = None,
-    calendar_id: Optional[str] = None,
-    all_day: bool = False,
-    location: Optional[str] = None,
-    reminder_minutes: Optional[int] = None,
-    rrule: Optional[str] = None,
+class CalendarEventFields(BaseModel):
+    title: str | None = Field(None, description='Event or reminder title, e.g. "Team standup", "Take medicine".')
+    start: str | None = Field(None, description='Start in the user\'s local time, e.g. "2026-04-20 09:00".')
+    end: str | None = Field(
+        None, description="End in the user's local time; omit for reminders or point-in-time events."
+    )
+    description: str | None = Field(None, description='Description or notes.')
+    calendar_id: str | None = Field(None, description='Create only: the calendar to add it to; omit for the default.')
+    all_day: bool | None = Field(None, description='Whether it lasts all day.')
+    location: str | None = Field(None, description='Location.')
+    reminder_minutes: int | None = Field(
+        None, description='Minutes before to notify (default 10); 0 for "at time of event", -1 for no notification.'
+    )
+    rrule: str | None = Field(
+        None,
+        description=(
+            'Repeat rule in RFC 5545 RRULE form without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO,WE" or "FREQ=YEARLY"; '
+            'occurrences start from start. On update, an empty string stops repeating.'
+        ),
+    )
+    is_cancelled: bool | None = Field(None, description='Update only: true cancels the event.')
+
+
+async def manage_calendar_event(
+    method: Literal['create', 'update', 'delete'],
+    id: str = None,
+    event: CalendarEventFields = None,
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
     """
-    Create a calendar event, reminder, or alarm. Use this when the user wants to
-    schedule an event, set a reminder, create an alarm, or says things like
+    Create, update or delete a calendar event, reminder, or alarm.
+    Use create when the user wants to schedule an event, set a reminder, create an alarm, or says things like
     "remind me", "don't let me forget", "notify me at", or "add to my calendar".
-    For simple reminders, omit end/location/all_day and set reminder_minutes to 0.
+    For simple reminders, give only title and start and set reminder_minutes to 0.
+    update changes only the fields given; for a repeating event, changes apply to every occurrence. delete is permanent.
 
-    :param title: Event or reminder title (e.g. "Team standup", "Take medicine", "Call mom")
-    :param start: Start datetime in the user's local time (e.g. "2026-04-20 09:00")
-    :param end: End datetime in the user's local time (optional — omit for reminders or point-in-time events)
-    :param description: Event description or notes (optional)
-    :param calendar_id: Target calendar ID (optional, uses default calendar if omitted)
-    :param all_day: Whether this is an all-day event (default: false)
-    :param location: Event location (optional)
-    :param reminder_minutes: Minutes before the event to send a notification (optional, default: 10). Use 0 for "at time of event", -1 for no notification.
-    :param rrule: Repeat rule in RFC 5545 RRULE form without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO,WE" or "FREQ=YEARLY" (optional, omit for a one-time event). Occurrences start from start.
-    :return: JSON with the created event details including id
+    :param method: create, update or delete
+    :param id: The event's ID, for update and delete
+    :param event: Fields to set on create or update; create needs title and start
+    :return: JSON with the event details including id
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -5820,30 +5633,39 @@ async def create_calendar_event(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
-        from open_webui.models.calendar import CalendarEventForm, CalendarEvents, Calendars
-        from open_webui.utils.calendar import caldav_save_event
+        from open_webui.models.access_grants import AccessGrants
+        from open_webui.models.calendar import CalendarEventForm, CalendarEvents, CalendarEventUpdateForm, Calendars
+        from open_webui.models.groups import Groups
+        from open_webui.utils.calendar import caldav_delete_event, caldav_save_event
 
         user_id = __user__.get('id')
+        tz = _get_user_tz(__user__)
+        event = CalendarEventFields.model_validate(event or {})
 
-        # Resolve calendar_id: use provided, or fall back to default
-        if not calendar_id:
-            # Calendars shared with the user are listed too; the default is one the user owns.
-            calendars = [c for c in await Calendars.get_calendars_by_user(user_id) if c.user_id == user_id]
-            default_cal = next((c for c in calendars if c.is_default), None)
-            if not default_cal and calendars:
-                default_cal = calendars[0]
-            if not default_cal:
-                return JSONCodec.dumps({'error': 'No calendars found. Cannot create event.'})
-            calendar_id = default_cal.id
+        saved = None
+        if method == 'create':
+            if not event.title or not event.start:
+                return JSONCodec.dumps({'error': 'create needs title and start'})
+            calendar_id = event.calendar_id
+            if not calendar_id:
+                # Calendars shared with the user are listed too; the default is one the user owns.
+                calendars = [c for c in await Calendars.get_calendars_by_user(user_id) if c.user_id == user_id]
+                default_cal = next((c for c in calendars if c.is_default), None) or next(iter(calendars), None)
+                if not default_cal:
+                    return JSONCodec.dumps({'error': 'No calendars found. Cannot create event.'})
+                calendar_id = default_cal.id
+            cal = await Calendars.get_calendar_by_id(calendar_id)
+            if not cal:
+                return JSONCodec.dumps({'error': 'Calendar not found'})
+        else:
+            saved = await CalendarEvents.get_event_by_id(id) if id else None
+            if not saved:
+                return JSONCodec.dumps({'error': 'Event not found'})
+            cal = await Calendars.get_calendar_by_id(saved.calendar_id)
+            if not cal:
+                return JSONCodec.dumps({'error': 'Access denied'})
 
-        # Verify access
-        cal = await Calendars.get_calendar_by_id(calendar_id)
-        if not cal:
-            return JSONCodec.dumps({'error': 'Calendar not found'})
         if cal.user_id != user_id and __user__.get('role') != 'admin':
-            from open_webui.models.access_grants import AccessGrants
-            from open_webui.models.groups import Groups
-
             user_group_ids = [g.id for g in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
             if not await AccessGrants.has_access(
                 user_id=user_id,
@@ -5857,263 +5679,68 @@ async def create_calendar_event(
         if source and source.get('type') != 'caldav':
             return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
 
-        # Coerce boolean from LLM
-        if isinstance(all_day, str):
-            all_day = all_day.lower() in ('true', '1', 'yes')
+        if method == 'delete':
+            await caldav_delete_event(saved)
+            if not await CalendarEvents.delete_event_by_id(saved.id):
+                return JSONCodec.dumps({'error': 'Failed to delete event'})
+            return JSONCodec.dumps(
+                {'status': 'success', 'message': f'Event "{saved.title}" deleted'}, ensure_ascii=False
+            )
 
-        # Convert datetime strings to nanoseconds using user's timezone
-        tz = _get_user_tz(__user__)
+        # Datetimes are in the user's timezone.
         try:
-            start_ns = _dt_to_ns(start, tz)
+            start_ns = _dt_to_ns(event.start, tz) if event.start else None
         except (ValueError, TypeError) as e:
             return JSONCodec.dumps({'error': f'Invalid start datetime: {e}. Use format like "2026-04-20 09:00"'})
+        try:
+            end_ns = _dt_to_ns(event.end, tz) if event.end else None
+        except (ValueError, TypeError) as e:
+            return JSONCodec.dumps({'error': f'Invalid end datetime: {e}. Use format like "2026-04-20 10:00"'})
 
-        end_ns = None
-        if end:
-            try:
-                end_ns = _dt_to_ns(end, tz)
-            except (ValueError, TypeError) as e:
-                return JSONCodec.dumps({'error': f'Invalid end datetime: {e}. Use format like "2026-04-20 10:00"'})
-        elif not all_day:
-            # Default to 1 hour duration
-            end_ns = start_ns + 3_600_000_000_000
-
-        # Build meta with reminder setting
-        meta = {}
-        if reminder_minutes is not None:
-            if isinstance(reminder_minutes, str):
-                try:
-                    reminder_minutes = int(reminder_minutes)
-                except ValueError:
-                    reminder_minutes = 10
-            meta['alert_minutes'] = reminder_minutes
+        if method == 'create':
+            if end_ns is None and not event.all_day:
+                # Default to 1 hour duration
+                end_ns = start_ns + 3_600_000_000_000
+            form = CalendarEventForm(
+                calendar_id=cal.id,
+                title=event.title,
+                description=event.description,
+                start_at=start_ns,
+                end_at=end_ns,
+                all_day=bool(event.all_day),
+                location=event.location,
+                rrule=event.rrule or None,
+                meta={'alert_minutes': event.reminder_minutes if event.reminder_minutes is not None else 10},
+            )
+            # A CalDAV calendar's server gets the event first.
+            if (data := await caldav_save_event(None, form.model_dump())) is not None:
+                form.data = data
+            result = await CalendarEvents.insert_new_event(user_id, form)
         else:
-            meta['alert_minutes'] = 10
-
-        form = CalendarEventForm(
-            calendar_id=calendar_id,
-            title=title,
-            description=description,
-            start_at=start_ns,
-            end_at=end_ns,
-            all_day=all_day,
-            location=location,
-            rrule=rrule or None,
-            meta=meta,
-        )
-        # A CalDAV calendar's server gets the event first.
-        if (data := await caldav_save_event(None, form.model_dump())) is not None:
-            form.data = data
-
-        event = await CalendarEvents.insert_new_event(user_id, form)
-        if not event:
-            return JSONCodec.dumps({'error': 'Failed to create event'})
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                **_event_to_dict(event, tz),
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'create_calendar_event error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def update_calendar_event(
-    event_id: str,
-    title: Optional[str] = None,
-    description: Optional[str] = None,
-    start: Optional[str] = None,
-    end: Optional[str] = None,
-    all_day: Optional[bool] = None,
-    location: Optional[str] = None,
-    is_cancelled: Optional[bool] = None,
-    reminder_minutes: Optional[int] = None,
-    rrule: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Update an existing calendar event. Only provided fields are changed;
-    omitted fields stay the same. For a repeating event, changes apply to every occurrence.
-
-    :param event_id: The ID of the event to update
-    :param title: New event title (optional)
-    :param description: New event description (optional)
-    :param start: New start datetime string in your local time, e.g. "2026-04-20 09:00" (optional)
-    :param end: New end datetime string in your local time (optional)
-    :param all_day: Whether this is an all-day event (optional)
-    :param location: New event location (optional)
-    :param is_cancelled: Set to true to cancel the event (optional)
-    :param reminder_minutes: Minutes before the event to send a reminder notification (optional). Use 0 for "at time of event", -1 for no reminder. Accepts any positive integer for custom timing (e.g. 120 for 2 hours before).
-    :param rrule: New repeat rule in RFC 5545 RRULE form without DTSTART, e.g. "FREQ=MONTHLY" (optional). Use an empty string to stop repeating.
-    :return: JSON with the updated event details
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.access_grants import AccessGrants
-        from open_webui.models.calendar import CalendarEvents, CalendarEventUpdateForm, Calendars
-        from open_webui.models.groups import Groups
-        from open_webui.utils.calendar import caldav_save_event
-
-        user_id = __user__.get('id')
-
-        event = await CalendarEvents.get_event_by_id(event_id)
-        if not event:
-            return JSONCodec.dumps({'error': 'Event not found'})
-
-        # Check write access to the event's calendar
-        cal = await Calendars.get_calendar_by_id(event.calendar_id)
-        if not cal:
-            return JSONCodec.dumps({'error': 'Access denied'})
-        if cal.user_id != user_id and __user__.get('role') != 'admin':
-            user_group_ids = [g.id for g in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
-            if not await AccessGrants.has_access(
-                user_id=user_id,
-                resource_type='calendar',
-                resource_id=cal.id,
-                permission='write',
-                user_group_ids=set(user_group_ids),
-            ):
-                return JSONCodec.dumps({'error': 'Access denied'})
-        source = (cal.data or {}).get('source')
-        if source and source.get('type') != 'caldav':
-            return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
-
-        # Coerce boolean strings from LLM
-        if isinstance(all_day, str):
-            all_day = all_day.lower() in ('true', '1', 'yes')
-        if isinstance(is_cancelled, str):
-            is_cancelled = is_cancelled.lower() in ('true', '1', 'yes')
-
-        # Convert datetime strings to nanoseconds using user's timezone
-        tz = _get_user_tz(__user__)
-        start_ns = None
-        if start is not None:
-            try:
-                start_ns = _dt_to_ns(start, tz)
-            except (ValueError, TypeError) as e:
-                return JSONCodec.dumps({'error': f'Invalid start datetime: {e}'})
-
-        end_ns = None
-        if end is not None:
-            try:
-                end_ns = _dt_to_ns(end, tz)
-            except (ValueError, TypeError) as e:
-                return JSONCodec.dumps({'error': f'Invalid end datetime: {e}'})
-
-        # Build meta update with reminder setting if provided
-        meta = None
-        if reminder_minutes is not None:
-            if isinstance(reminder_minutes, str):
-                try:
-                    reminder_minutes = int(reminder_minutes)
-                except ValueError:
-                    reminder_minutes = None
-            if reminder_minutes is not None:
-                meta = {'alert_minutes': reminder_minutes}
-
-        update_fields = {
-            'title': title,
-            'description': description,
-            'start_at': start_ns,
-            'end_at': end_ns,
-            'all_day': all_day,
-            'location': location,
-            'is_cancelled': is_cancelled,
-            'rrule': rrule,
-            'meta': meta,
-        }
-        update_fields = {k: v for k, v in update_fields.items() if v is not None}
-        if rrule == '':
-            update_fields['rrule'] = None
-        form = CalendarEventUpdateForm(**update_fields)
-        if (data := await caldav_save_event(event, form.model_dump(exclude_unset=True))) is not None:
-            form.data = data
-
-        updated = await CalendarEvents.update_event_by_id(event_id, form)
-        if not updated:
-            return JSONCodec.dumps({'error': 'Failed to update event'})
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                **_event_to_dict(updated, tz),
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'update_calendar_event error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def delete_calendar_event(
-    event_id: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Delete a calendar event permanently.
-
-    :param event_id: The ID of the event to delete
-    :return: JSON confirming the event was deleted
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.access_grants import AccessGrants
-        from open_webui.models.calendar import CalendarEvents, Calendars
-        from open_webui.models.groups import Groups
-        from open_webui.utils.calendar import caldav_delete_event
-
-        user_id = __user__.get('id')
-
-        event = await CalendarEvents.get_event_by_id(event_id)
-        if not event:
-            return JSONCodec.dumps({'error': 'Event not found'})
-
-        # Check write access
-        cal = await Calendars.get_calendar_by_id(event.calendar_id)
-        if not cal:
-            return JSONCodec.dumps({'error': 'Access denied'})
-        if cal.user_id != user_id and __user__.get('role') != 'admin':
-            user_group_ids = [g.id for g in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
-            if not await AccessGrants.has_access(
-                user_id=user_id,
-                resource_type='calendar',
-                resource_id=cal.id,
-                permission='write',
-                user_group_ids=set(user_group_ids),
-            ):
-                return JSONCodec.dumps({'error': 'Access denied'})
-        source = (cal.data or {}).get('source')
-        if source and source.get('type') != 'caldav':
-            return JSONCodec.dumps({'error': 'This calendar is a read-only subscription'})
-
-        title = event.title
-        await caldav_delete_event(event)
-        result = await CalendarEvents.delete_event_by_id(event_id)
+            update_fields = {
+                'title': event.title,
+                'description': event.description,
+                'start_at': start_ns,
+                'end_at': end_ns,
+                'all_day': event.all_day,
+                'location': event.location,
+                'is_cancelled': event.is_cancelled,
+                'rrule': event.rrule,
+                'meta': {'alert_minutes': event.reminder_minutes} if event.reminder_minutes is not None else None,
+            }
+            update_fields = {k: v for k, v in update_fields.items() if v is not None}
+            if event.rrule == '':
+                update_fields['rrule'] = None
+            form = CalendarEventUpdateForm(**update_fields)
+            if (data := await caldav_save_event(saved, form.model_dump(exclude_unset=True))) is not None:
+                form.data = data
+            result = await CalendarEvents.update_event_by_id(saved.id, form)
         if not result:
-            return JSONCodec.dumps({'error': 'Failed to delete event'})
+            return JSONCodec.dumps({'error': f'Failed to {method} event'})
 
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                'message': f'Event "{title}" deleted',
-            },
-            ensure_ascii=False,
-        )
+        return JSONCodec.dumps({'status': 'success', **_event_to_dict(result, tz)}, ensure_ascii=False)
+    except ValueError as e:
+        return JSONCodec.dumps({'error': str(e)})
     except Exception as e:
-        log.exception(f'delete_calendar_event error: {e}')
+        log.exception(f'manage_calendar_event error: {e}')
         return JSONCodec.dumps({'error': str(e)})
