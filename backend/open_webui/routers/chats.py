@@ -241,14 +241,12 @@ def set_message_authors(chat: dict, user: UserModel) -> None:
 async def add_active_state_to_chat_list(
     request: Request, chat_list: list[ChatTitleIdResponse], db: AsyncSession | None = None
 ) -> list[ChatTitleIdResponse]:
-    pending_approval_ids = await ChatMessages.get_chat_ids_with_pending_approval([chat.id for chat in chat_list], db=db)
+    unfinished_ids, pending_approval_ids = await ChatMessages.get_chat_ids_with_unfinished_assistant(
+        [chat.id for chat in chat_list], db=db
+    )
     for chat in chat_list:
         chat.pending_approval = chat.id in pending_approval_ids
-        chat.active = False
-        if not await has_active_runs(request.app.state.redis, chat.id):
-            continue
-
-        chat.active = await ChatMessages.has_unfinished_assistant_by_chat_id(chat.id, db=db)
+        chat.active = chat.id in unfinished_ids and await has_active_runs(request.app.state.redis, chat.id)
 
     return chat_list
 
@@ -1506,7 +1504,9 @@ class ChatChildResponse(BaseModel):
 async def get_chat_children(request: Request, id: str, user=Depends(get_verified_user)):
     """The user's sub-agents and scheduled timers of a chat."""
     children = await Chats.get_children_by_parent_id(id, user.id)
-    waiting_ids = await ChatMessages.get_chat_ids_with_pending_approval([child.id for child in children])
+    unfinished_ids, waiting_ids = await ChatMessages.get_chat_ids_with_unfinished_assistant(
+        [child.id for child in children]
+    )
     results = []
     for child in children:
         meta = child.meta or {}
@@ -1514,9 +1514,7 @@ async def get_chat_children(request: Request, id: str, user=Depends(get_verified
             if child.id in waiting_ids:
                 status = 'waiting'
             # Its task goes on after its reply, to hand over the report.
-            elif await has_active_runs(
-                request.app.state.redis, child.id
-            ) and await ChatMessages.has_unfinished_assistant_by_chat_id(child.id):
+            elif child.id in unfinished_ids and await has_active_runs(request.app.state.redis, child.id):
                 status = 'running'
             else:
                 status = 'done'

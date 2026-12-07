@@ -792,7 +792,9 @@ async def get_shared_folder_chats(
     user_ids.update(uid for ids in participant_ids.values() for uid in ids)
     users = await Users.get_users_by_user_ids(list(user_ids), db=db) if user_ids else []
     names = {u.id: u.name for u in users}
-    pending_approval_ids = await ChatMessages.get_chat_ids_with_pending_approval([chat['id'] for chat in chats], db=db)
+    unfinished_ids, pending_approval_ids = await ChatMessages.get_chat_ids_with_unfinished_assistant(
+        [chat['id'] for chat in chats], db=db
+    )
     for chat in chats:
         uid = chat['user_id']
         chat['owner_name'] = names.get(uid, 'Unknown')
@@ -805,12 +807,10 @@ async def get_shared_folder_chats(
                 author['id'],
             ),
         )
-        chat['active'] = False
         chat['pending_approval'] = chat['id'] in pending_approval_ids
         if chat['user_id'] != user.id:
             chat['last_read_at'] = chat['updated_at']
-        if await has_active_runs(request.app.state.redis, chat['id']):
-            chat['active'] = await ChatMessages.has_unfinished_assistant_by_chat_id(chat['id'], db=db)
+        chat['active'] = chat['id'] in unfinished_ids and await has_active_runs(request.app.state.redis, chat['id'])
 
     response = {
         'chats': [{**chat, 'readonly': chat['user_id'] != user.id} for chat in chats],

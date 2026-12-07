@@ -355,9 +355,12 @@ class ChatMessageTable:
             message = await db.get(ChatMessage, id)
             return ChatMessageModel.model_validate(message) if message else None
 
-    async def get_chat_ids_with_pending_approval(self, chat_ids: list[str], db: AsyncSession | None = None) -> set[str]:
+    async def get_chat_ids_with_unfinished_assistant(
+        self, chat_ids: list[str], db: AsyncSession | None = None
+    ) -> tuple[set[str], set[str]]:
+        """Return `(unfinished_chat_ids, pending_approval_chat_ids)` for the given chats."""
         if not chat_ids:
-            return set()
+            return set(), set()
         async with get_async_db_context(db) as db:
             result = await db.execute(
                 select(ChatMessage.chat_id, ChatMessage.output)
@@ -365,22 +368,17 @@ class ChatMessageTable:
                 .where(ChatMessage.role == 'assistant')
                 .where(ChatMessage.done.is_(False))
             )
-            return {chat_id for chat_id, output in result.all() if has_pending_tool_approval(output)}
+            unfinished_ids: set[str] = set()
+            pending_approval_ids: set[str] = set()
+            for chat_id, output in result.all():
+                unfinished_ids.add(chat_id)
+                if chat_id not in pending_approval_ids and has_pending_tool_approval(output):
+                    pending_approval_ids.add(chat_id)
+            return unfinished_ids, pending_approval_ids
 
-    async def has_unfinished_assistant_by_chat_id(
-        self,
-        chat_id: str,
-        db: Optional[AsyncSession] = None,
-    ) -> bool:
-        async with get_async_db_context(db) as db:
-            result = await db.execute(
-                select(ChatMessage.id)
-                .where(ChatMessage.chat_id == chat_id)
-                .where(ChatMessage.role == 'assistant')
-                .where(ChatMessage.done.is_(False))
-                .limit(1)
-            )
-            return result.scalar_one_or_none() is not None
+    async def get_chat_ids_with_pending_approval(self, chat_ids: list[str], db: AsyncSession | None = None) -> set[str]:
+        _, pending_approval_ids = await self.get_chat_ids_with_unfinished_assistant(chat_ids, db=db)
+        return pending_approval_ids
 
     async def get_pending_message_metas(
         self, chat_id: str, message_id: str, db: Optional[AsyncSession] = None
