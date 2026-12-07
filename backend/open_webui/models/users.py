@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import time
 from typing import Literal, Optional
 from open_webui.env import DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL
@@ -95,6 +96,7 @@ class InterfaceSettings(BaseModel):
     renderMarkdownInUserMessages: bool | None = None
     renderMarkdownInAssistantMessages: bool | None = None
     expandDetails: bool | None = None
+    collapseIntermediateSteps: bool | None = None
     chatHoverPreview: bool | None = None
     renderMarkdownInPreviews: bool | None = None
     chatBubble: bool | None = None
@@ -299,6 +301,7 @@ class UpdateProfileForm(BaseModel):
 
 class UserGroupIdsModel(UserModel):
     group_ids: list[str] = []
+    team_ids: list[str] = []
 
 
 class UserModelResponse(UserModel):
@@ -326,6 +329,7 @@ class UserInfoResponse(UserStatus):
     name: str
     email: str
     role: str
+    profile_banner_image_url: str | None = None
     bio: str | None = None
     last_active_at: int | None = None
     timezone: str | None = None
@@ -447,7 +451,9 @@ class UsersTable:
         """Resolve a user from their API key via a JOIN on the api_key table."""
         async with get_async_db_context(db) as session:
             result = await session.execute(
-                select(User).join(ApiKey, User.id == ApiKey.user_id).where(ApiKey.key == api_key),
+                select(User)
+                .join(ApiKey, User.id == ApiKey.user_id)
+                .where(ApiKey.key == hashlib.sha256(api_key.encode()).hexdigest()),
             )
             user = result.scalars().first()
             return UserModel.model_validate(user) if user else None
@@ -527,6 +533,8 @@ class UsersTable:
 
             if order_by == 'created_at':
                 stmt = stmt.order_by(User.created_at.asc() if direction == 'asc' else User.created_at.desc())
+
+            stmt = stmt.order_by(User.id)
 
             count_result = await session.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
@@ -677,6 +685,8 @@ class UsersTable:
                     stmt = stmt.order_by(User.role.desc())
             elif not filter:
                 stmt = stmt.order_by(User.created_at.desc())
+
+            stmt = stmt.order_by(User.id)
 
             # Count BEFORE pagination
             count_result = await session.execute(select(func.count()).select_from(stmt.subquery()))
@@ -866,9 +876,11 @@ class UsersTable:
     async def delete_user_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
         from open_webui.models.chats import Chats
         from open_webui.models.groups import Groups
+        from open_webui.models.teams import Teams
 
-        # Remove User from Groups
+        # Remove User from Groups and Teams
         await Groups.remove_user_from_all_groups(id)
+        await Teams.remove_user_from_all_teams(id)
 
         # Delete User Chats
         async with get_async_db_context(db) as session:
@@ -884,17 +896,23 @@ class UsersTable:
             from open_webui.models.chat_views import ChatViewState
 
             await session.execute(delete(ChatViewState).where(ChatViewState.user_id == id))
+            from open_webui.models.folder_views import FolderViewState
+
+            await session.execute(delete(FolderViewState).where(FolderViewState.user_id == id))
             from open_webui.models.access_grants import AccessGrant
 
             await session.execute(delete(AccessGrant).filter_by(principal_type='user', principal_id=id))
+            from open_webui.models.tasks import Task
+
+            await session.execute(update(Task).where(Task.assignee_id == id).values(assignee_id=None))
             await session.execute(delete(User).where(User.id == id))
             await session.commit()
             return True
 
-    async def get_user_api_key_by_id(self, id: str, db: AsyncSession | None = None) -> str | None:
+    async def get_user_api_key_hint_by_id(self, id: str, db: AsyncSession | None = None) -> str | None:
         async with get_async_db_context(db) as session:
             api_key = (await session.execute(select(ApiKey).where(ApiKey.user_id == id))).scalars().first()
-            return api_key.key if api_key else None
+            return (api_key.data or {}).get('hint') if api_key else None
 
     async def update_user_api_key_by_id(self, id: str, api_key: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as session:
@@ -903,7 +921,8 @@ class UsersTable:
             new_key = ApiKey(
                 id=f'key_{id}',
                 user_id=id,
-                key=api_key,
+                key=hashlib.sha256(api_key.encode()).hexdigest(),
+                data={'hint': f'{api_key[:3]}…{api_key[-4:]}'},
                 created_at=now_ts,
                 updated_at=now_ts,
             )

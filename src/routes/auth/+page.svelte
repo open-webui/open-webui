@@ -50,6 +50,16 @@
 
 	let submitting = false;
 
+	const labelClass = 'mb-1 block text-xs text-base-800 dark:text-base-200';
+	const inputClass =
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+	const primaryButtonClass =
+		'flex h-7 w-full items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 aria-disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0';
+	const secondaryButtonClass =
+		'flex h-7 w-full items-center justify-center gap-2 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60';
+	const linkClass =
+		'text-base-800 transition-colors hover:text-base-900 dark:text-base-200 dark:hover:text-base-0';
+
 	const setSessionUser = async (sessionUser, redirectPath: string | null = null) => {
 		if (sessionUser) {
 			if (sessionUser.next_step === 'pending') {
@@ -266,19 +276,19 @@
 />
 
 <div class="w-full h-dvh text-white relative" id="auth-page">
-	<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
-	<div class="w-full h-full absolute top-0 left-0 bg-base-0 dark:bg-base-1000"></div>
+	<div id="main-content" tabindex="-1" class="sr-only start-0 top-0"></div>
+	<div class="w-full h-full absolute top-0 start-0 bg-base-0 dark:bg-base-1000"></div>
 
-	<div class="w-full absolute top-0 left-0 right-0 h-8 drag-region" />
+	<div class="w-full absolute top-0 start-0 end-0 h-8 drag-region" />
 
 	{#if loaded && !onboarding}
 		<div
-			class="fixed inset-0 h-dvh overflow-y-auto bg-transparent w-full z-50 text-base-1000 dark:text-base-0"
+			class="fixed inset-0 h-dvh overflow-y-auto bg-transparent w-full z-50 text-base-900 dark:text-base-100"
 			id="auth-container"
 		>
-			<div class="w-full p-6 min-h-full flex flex-col text-center">
+			<div class="w-full p-6 min-h-full flex flex-col">
 				{#if mfaChallenge}
-					<div class="my-auto mx-auto w-full sm:max-w-md shrink-0">
+					<div class="my-auto mx-auto w-full sm:max-w-xs shrink-0">
 						<MfaChallengeForm
 							challenge={mfaChallenge}
 							onComplete={setSessionUser}
@@ -289,29 +299,19 @@
 						/>
 					</div>
 				{:else if pendingApproval}
-					<p class="my-auto text-sm text-base-500 dark:text-base-400">
+					<p class="my-auto text-center text-xs text-base-500 dark:text-base-400">
 						{$i18n.t('Your account is awaiting administrator approval.')}
 					</p>
 				{:else if ($config?.features.auth_trusted_header ?? false) || $config?.features.auth === false}
-					<div class=" my-auto pb-10 w-full sm:max-w-md">
-						<div
-							class="flex items-center justify-center gap-3 text-xl sm:text-2xl text-center font-normal dark:text-base-200"
-						>
-							<div>
-								{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
-							</div>
-
-							<div>
-								<Spinner className="size-5" />
-							</div>
-						</div>
+					<div
+						class="my-auto flex items-center justify-center gap-2 text-xs text-base-500 dark:text-base-400"
+					>
+						{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
+						<Spinner className="size-3" />
 					</div>
 				{:else}
 					<div class="my-auto flex flex-col justify-center items-center">
-						<div
-							id="auth-login-card"
-							class=" sm:max-w-md my-auto sm:pb-10 w-full dark:text-base-100"
-						>
+						<div id="auth-login-card" class="my-auto w-full sm:max-w-xs">
 							{#if $config?.metadata?.auth_logo_position === 'center'}
 								<div class="flex justify-center mb-6">
 									<!-- LICENSE covers this Open WebUI sign-in logo.
@@ -327,14 +327,14 @@
 								</div>
 							{/if}
 							<form
-								class=" flex flex-col justify-center"
+								class="flex flex-col"
 								on:submit={(e) => {
 									e.preventDefault();
 									submitHandler();
 								}}
 							>
-								<div class="mb-1">
-									<div class=" text-2xl font-normal">
+								<div>
+									<h1 class="text-base font-medium tracking-tight">
 										{#if $config?.onboarding ?? false}
 											{$i18n.t(`Get started with {{WEBUI_NAME}}`, { WEBUI_NAME: $WEBUI_NAME })}
 										{:else if mode === 'ldap'}
@@ -344,32 +344,28 @@
 										{:else}
 											{$i18n.t(`Sign up to {{WEBUI_NAME}}`, { WEBUI_NAME: $WEBUI_NAME })}
 										{/if}
-									</div>
+									</h1>
 
 									{#if $config?.onboarding ?? false}
-										<div class="mt-1 text-xs font-normal text-base-600 dark:text-base-500">
-											ⓘ {$WEBUI_NAME}
+										<p class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+											{$WEBUI_NAME}
 											{$i18n.t(
 												'does not make any external connections, and your data stays securely on your locally hosted server.'
 											)}
-										</div>
+										</p>
 									{/if}
 								</div>
 
 								{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
-									<div class="flex flex-col mt-4">
+									<div class="mt-5 flex flex-col gap-2.5">
 										{#if mode === 'signup'}
-											<div class="mb-2">
-												<label
-													for="name"
-													class="text-[0.8125rem] leading-5 font-normal text-left mb-1 block"
-													>{$i18n.t('Name')}</label
-												>
+											<div>
+												<label for="name" class={labelClass}>{$i18n.t('Name')}</label>
 												<input
 													bind:value={name}
 													type="text"
 													id="name"
-													class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-300 dark:placeholder:text-base-600"
+													class={inputClass}
 													autocomplete="name"
 													placeholder={$i18n.t('Enter Your Full Name')}
 													required
@@ -378,16 +374,12 @@
 										{/if}
 
 										{#if mode === 'ldap'}
-											<div class="mb-2">
-												<label
-													for="username"
-													class="text-[0.8125rem] leading-5 font-normal text-left mb-1 block"
-													>{$i18n.t('Username')}</label
-												>
+											<div>
+												<label for="username" class={labelClass}>{$i18n.t('Username')}</label>
 												<input
 													bind:value={ldapUsername}
 													type="text"
-													class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-300 dark:placeholder:text-base-600"
+													class={inputClass}
 													autocomplete="username"
 													name="username"
 													id="username"
@@ -396,18 +388,17 @@
 												/>
 											</div>
 										{:else}
-											<div class="mb-2">
-												<label
-													for="email"
-													class="text-[0.8125rem] leading-5 font-normal text-left mb-1 block"
-													>{$i18n.t('Email')}</label
-												>
+											<div>
+												<label for="email" class={labelClass}>{$i18n.t('Email')}</label>
 												<input
 													bind:value={email}
 													type="text"
 													inputmode="email"
+													autocapitalize="off"
+													autocorrect="off"
+													spellcheck="false"
 													id="email"
-													class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-300 dark:placeholder:text-base-600"
+													class={inputClass}
 													autocomplete="email"
 													name="email"
 													placeholder={$i18n.t('Enter Your Email')}
@@ -417,125 +408,78 @@
 										{/if}
 
 										<div>
-											<label
-												for="password"
-												class="text-[0.8125rem] leading-5 font-normal text-left mb-1 block"
-												>{$i18n.t('Password')}</label
-											>
+											<label for="password" class={labelClass}>{$i18n.t('Password')}</label>
 											<SensitiveInput
+												variant="settings"
 												bind:value={password}
 												type="password"
 												id="password"
-												class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-300 dark:placeholder:text-base-600"
 												placeholder={$i18n.t('Enter Your Password')}
 												autocomplete={mode === 'signup' ? 'new-password' : 'current-password'}
 												name="password"
-												screenReader={true}
+												screenReader={false}
 												required
-												aria-required="true"
 											/>
 										</div>
 
 										{#if mode === 'signup' && $config?.features?.enable_signup_password_confirmation}
-											<div class="mt-2">
-												<label
-													for="confirm-password"
-													class="text-[0.8125rem] leading-5 font-normal text-left mb-1 block"
+											<div>
+												<label for="confirm-password" class={labelClass}
 													>{$i18n.t('Confirm Password')}</label
 												>
 												<SensitiveInput
+													variant="settings"
 													bind:value={confirmPassword}
 													type="password"
 													id="confirm-password"
-													class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent"
 													placeholder={$i18n.t('Confirm Your Password')}
 													autocomplete="new-password"
 													name="confirm-password"
+													screenReader={false}
 													required
 												/>
 											</div>
 										{/if}
 									</div>
-								{/if}
-								<div class="mt-5">
-									{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
+
+									<button
+										class="mt-5 {primaryButtonClass}"
+										type="submit"
+										aria-disabled={submitting}
+									>
 										{#if mode === 'ldap'}
-											<button
-												class="bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 aria-disabled:opacity-50 flex justify-center"
-												type="submit"
-												aria-disabled={submitting}
-											>
-												<div class="self-center">{$i18n.t('Authenticate')}</div>
-
-												{#if submitting}
-													<div class="ml-1.5 self-center">
-														<Spinner />
-													</div>
-												{/if}
-											</button>
+											{$i18n.t('Authenticate')}
+										{:else if mode === 'signin'}
+											{$i18n.t('Sign in')}
+										{:else if $config?.onboarding ?? false}
+											{$i18n.t('Create Admin Account')}
 										{:else}
-											<button
-												class="bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 aria-disabled:opacity-50 flex justify-center"
-												type="submit"
-												aria-disabled={submitting}
-											>
-												<div class="self-center">
-													{mode === 'signin'
-														? $i18n.t('Sign in')
-														: ($config?.onboarding ?? false)
-															? $i18n.t('Create Admin Account')
-															: $i18n.t('Create Account')}
-												</div>
-
-												{#if submitting}
-													<div class="ml-1.5 self-center">
-														<Spinner />
-													</div>
-												{/if}
-											</button>
-
-											{#if $config?.features.enable_signup && !($config?.onboarding ?? false)}
-												<div class=" mt-4 text-[0.8125rem] leading-5 text-center">
-													{mode === 'signin'
-														? $i18n.t("Don't have an account?")
-														: $i18n.t('Already have an account?')}
-
-													<button
-														class=" font-normal underline"
-														type="button"
-														on:click={() => {
-															if (mode === 'signin') {
-																mode = 'signup';
-															} else {
-																mode = 'signin';
-															}
-														}}
-													>
-														{mode === 'signin' ? $i18n.t('Sign up') : $i18n.t('Sign in')}
-													</button>
-												</div>
-											{/if}
+											{$i18n.t('Create Account')}
 										{/if}
-									{/if}
-								</div>
+
+										{#if submitting}
+											<Spinner className="size-3" />
+										{/if}
+									</button>
+								{/if}
 							</form>
 
 							{#if Object.keys($config?.oauth?.providers ?? {}).length > 0}
-								<div class="inline-flex items-center justify-center w-full">
-									<hr class="w-32 h-px my-4 border-0 dark:bg-base-100/10 bg-base-700/10" />
-									{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
-										<span
-											class="px-3 text-sm font-normal text-base-900 dark:text-base-0 bg-transparent"
-											>{$i18n.t('or')}</span
-										>
-									{/if}
-
-									<hr class="w-32 h-px my-4 border-0 dark:bg-base-100/10 bg-base-700/10" />
-								</div>
-								<div class="flex flex-col space-y-2">
+								{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
+									<div
+										class="my-4 flex items-center gap-3 text-[0.6875rem] text-base-400 dark:text-base-500"
+									>
+										<hr class="flex-1 h-px border-0 bg-base-100/50 dark:bg-base-0/[0.04]" />
+										{$i18n.t('or')}
+										<hr class="flex-1 h-px border-0 bg-base-100/50 dark:bg-base-0/[0.04]" />
+									</div>
+								{:else}
+									<div class="mt-5" />
+								{/if}
+								<div class="flex flex-col gap-1.5">
 									{#if $config?.oauth?.providers?.google}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class={secondaryButtonClass}
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/google/login`;
 											}}
@@ -543,7 +487,7 @@
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
 												viewBox="0 0 48 48"
-												class="size-6 mr-3"
+												class="size-3.5 shrink-0"
 												aria-hidden="true"
 											>
 												<path
@@ -565,7 +509,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.microsoft}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class={secondaryButtonClass}
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/microsoft/login`;
 											}}
@@ -573,7 +517,7 @@
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
 												viewBox="0 0 21 21"
-												class="size-6 mr-3"
+												class="size-3.5 shrink-0"
 												aria-hidden="true"
 											>
 												<rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect
@@ -596,7 +540,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.github}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class={secondaryButtonClass}
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/github/login`;
 											}}
@@ -604,7 +548,7 @@
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
 												viewBox="0 0 24 24"
-												class="size-6 mr-3"
+												class="size-3.5 shrink-0"
 												aria-hidden="true"
 											>
 												<path
@@ -617,7 +561,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.oidc}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class={secondaryButtonClass}
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/oidc/login`;
 											}}
@@ -628,7 +572,7 @@
 												viewBox="0 0 24 24"
 												stroke-width="1.5"
 												stroke="currentColor"
-												class="size-6 mr-3"
+												class="size-3.5 shrink-0"
 												aria-hidden="true"
 											>
 												<path
@@ -647,7 +591,7 @@
 									{/if}
 									{#if $config?.oauth?.providers?.feishu}
 										<button
-											class="flex justify-center items-center bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-0 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5"
+											class={secondaryButtonClass}
 											on:click={() => {
 												window.location.href = `${WEBUI_BASE_URL}/oauth/feishu/login`;
 											}}
@@ -658,10 +602,29 @@
 								</div>
 							{/if}
 
-							{#if $config?.features.enable_ldap && $config?.features.enable_login_form}
-								<div class="mt-2">
+							<div
+								class="mt-4 flex flex-col items-center gap-1.5 text-[0.6875rem] text-base-500 dark:text-base-400"
+							>
+								{#if ($config?.features.enable_login_form || $config?.features.enable_ldap || form) && mode !== 'ldap' && $config?.features.enable_signup && !($config?.onboarding ?? false)}
+									<div>
+										{mode === 'signin'
+											? $i18n.t("Don't have an account?")
+											: $i18n.t('Already have an account?')}
+										<button
+											class={linkClass}
+											type="button"
+											on:click={() => {
+												mode = mode === 'signin' ? 'signup' : 'signin';
+											}}
+										>
+											{mode === 'signin' ? $i18n.t('Sign up') : $i18n.t('Sign in')}
+										</button>
+									</div>
+								{/if}
+
+								{#if $config?.features.enable_ldap && $config?.features.enable_login_form}
 									<button
-										class="flex justify-center items-center text-xs w-full text-center underline"
+										class={linkClass}
 										type="button"
 										on:click={() => {
 											if (mode === 'ldap')
@@ -669,18 +632,16 @@
 											else mode = 'ldap';
 										}}
 									>
-										<span
-											>{mode === 'ldap'
-												? $i18n.t('Continue with Email')
-												: $i18n.t('Continue with LDAP')}</span
-										>
+										{mode === 'ldap'
+											? $i18n.t('Continue with Email')
+											: $i18n.t('Continue with LDAP')}
 									</button>
-								</div>
-							{/if}
+								{/if}
+							</div>
 						</div>
 						{#if $config?.metadata?.login_footer}
-							<div class="max-w-3xl mx-auto">
-								<div class="mt-2 text-[0.7rem] text-base-500 dark:text-base-400 marked">
+							<div class="max-w-3xl mx-auto text-center">
+								<div class="mt-2 text-[0.6875rem] text-base-500 dark:text-base-400 marked">
 									{@html DOMPurify.sanitize(marked($config?.metadata?.login_footer))}
 								</div>
 							</div>
@@ -693,8 +654,8 @@
 		{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
 			<div
 				class="fixed top-0 m-10 z-50"
-				class:left-0={!$config?.metadata?.auth_logo_position}
-				class:right-0={$config?.metadata?.auth_logo_position === 'top-right'}
+				class:start-0={!$config?.metadata?.auth_logo_position}
+				class:end-0={$config?.metadata?.auth_logo_position === 'top-right'}
 			>
 				<div class="flex space-x-2">
 					<div class=" self-center">

@@ -33,7 +33,8 @@ ARG UID
 ARG GID
 
 # Set Node.js options (heap limit Allocation failed - JavaScript heap out of memory)
-# ENV NODE_OPTIONS="--max-old-space-size=4096"
+# Set by CI as a build arg; unset leaves the Node default.
+ARG NODE_OPTIONS
 
 WORKDIR /app
 
@@ -102,7 +103,9 @@ ENV OPENAI_API_KEY="" \
 ENV WHISPER_MODEL="base" \
     WHISPER_MODEL_DIR="/app/backend/data/cache/whisper/models"
 
-## RAG Embedding model settings ##
+## Embedding model settings ##
+# Deprecated names on purpose: an image default under EMBEDDING_MODEL or RERANKING_MODEL
+# would override a RAG_EMBEDDING_MODEL or RAG_RERANKING_MODEL set at run time.
 ENV RAG_EMBEDDING_MODEL="$USE_EMBEDDING_MODEL_DOCKER" \
     RAG_RERANKING_MODEL="$USE_RERANKING_MODEL_DOCKER" \
     AUXILIARY_EMBEDDING_MODEL="$USE_AUXILIARY_EMBEDDING_MODEL_DOCKER" \
@@ -148,7 +151,7 @@ RUN apt-get update && \
     curl jq ca-certificates \
     && if [ "$USE_SLIM" != "true" ]; then \
     apt-get install -y --no-install-recommends \
-    git build-essential pandoc gcc libmariadb-dev ffmpeg libsm6 libxext6; \
+    git build-essential gcc libmariadb-dev ffmpeg libsm6 libxext6; \
     fi && if [ "$USE_OLLAMA" = "true" ]; then \
     apt-get install -y --no-install-recommends zstd; \
     fi && rm -rf /var/lib/apt/lists/*
@@ -185,11 +188,6 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.12.10,source=/uv,target=/bin/uv \
     mkdir -p /app/backend/data; chown -R $UID:$GID /app/backend/data/; \
     if [ -d /app/backend/data/cache ]; then chmod -R a+rX /app/backend/data/cache; fi; \
     rm -rf /var/lib/apt/lists/*;
-
-# Optional: PPTX parsing through unstructured may need spaCy's English model.
-# Keep this out of the default image to avoid the extra image bloat; deployments
-# with read-only site-packages can uncomment it and bake the model in.
-# RUN python -m spacy download en_core_web_sm
 
 # Install Ollama if requested
 RUN if [ "$USE_OLLAMA" = "true" ]; then \

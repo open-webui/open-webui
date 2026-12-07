@@ -16,6 +16,7 @@ from urllib.parse import ParseResult, urlparse
 import redis as _redis_sync
 from open_webui.env import (
     REDIS_CLUSTER,
+    REDIS_CLUSTER_DYNAMIC_STARTUP_NODES,
     REDIS_HEALTH_CHECK_INTERVAL,
     REDIS_RECONNECT_DELAY,
     REDIS_SENTINEL_HOSTS,
@@ -337,6 +338,7 @@ def get_redis_connection(
         connection = redis_mod.cluster.RedisCluster.from_url(
             redis_url,
             decode_responses=decode_responses,
+            dynamic_startup_nodes=REDIS_CLUSTER_DYNAMIC_STARTUP_NODES,
             **extra,
         )
     elif redis_url:

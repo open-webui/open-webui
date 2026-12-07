@@ -6,7 +6,7 @@ import time
 from typing import Any
 from urllib.parse import urlparse, quote
 
-from open_webui.events import EVENT_DEFINITIONS_BY_NAME, NOTIFICATION_EVENTS
+from open_webui.events import EVENT_DEFINITIONS_BY_NAME, LEGACY_EVENT_NAMES, NOTIFICATION_EVENTS
 from open_webui.models.config import Config
 from open_webui.models.users import Users
 from open_webui.retrieval.web.utils import validate_url
@@ -14,12 +14,12 @@ from open_webui.utils.webhook import post_webhook
 
 
 VALID_EVENTS = set(NOTIFICATION_EVENTS)
-LEGACY_EVENTS = {'chat.finished', 'chat.failed'}
+LEGACY_EVENTS = {'chat.response_completed', 'chat.response_failed'}
 VALID_DELIVERY = {'away', 'always'}
-CHAT_FINISHED_EVENT = 'chat.finished'
-CHAT_FAILED_EVENT = 'chat.failed'
-CHANNEL_MESSAGE_EVENT = 'channel.message'
-CALENDAR_ALERT_EVENT = 'calendar.alert'
+CHAT_FINISHED_EVENT = 'chat.response_completed'
+CHAT_FAILED_EVENT = 'chat.response_failed'
+CHANNEL_MESSAGE_EVENT = 'channel.message_posted'
+CALENDAR_ALERT_EVENT = 'calendar.alert_triggered'
 
 DEFAULT_TARGET_ID = 'webhook'
 DESCRIPTION_DEFAULT = object()
@@ -56,7 +56,7 @@ def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = 
         raise ValueError('events must be a list')
     cleaned_events = []
     for event in events:
-        event = str(event)
+        event = LEGACY_EVENT_NAMES.get(str(event), str(event))
         if event not in VALID_EVENTS:
             raise ValueError(f'unsupported notification event: {event}')
         if event not in cleaned_events:

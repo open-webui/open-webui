@@ -173,7 +173,7 @@
 
 {#if show}
 	<section
-		dir={$settings?.chatDirection ?? 'auto'}
+		dir={$settings?.chatDirection === 'auto' ? undefined : $settings?.chatDirection}
 		class="my-1 rounded-2xl bg-base-50/70 px-3.5 py-3 dark:bg-base-0/[0.035]"
 	>
 		<div class="space-y-2">
@@ -181,19 +181,23 @@
 				{#key question.id}
 					<div class="space-y-2">
 						<div>
-							<div class="flex items-center justify-between gap-3">
+							<div
+								dir={$settings?.chatDirection ?? 'auto'}
+								class="flex items-center justify-between gap-3"
+							>
 								<div class="text-sm font-medium text-base-900 dark:text-base-100">
 									{question.header}
 								</div>
 								{#if questions.length > 1}
-									<div
-										class="shrink-0 text-right text-[0.6875rem] text-base-500 dark:text-base-400"
-									>
+									<div class="shrink-0 text-end text-[0.6875rem] text-base-500 dark:text-base-400">
 										{questionIndex + 1}/{questions.length}
 									</div>
 								{/if}
 							</div>
-							<div class="mt-0.5 text-xs leading-relaxed text-base-600 dark:text-base-300">
+							<div
+								dir={$settings?.chatDirection ?? 'auto'}
+								class="mt-0.5 text-xs leading-relaxed text-base-600 dark:text-base-300"
+							>
 								{question.question}
 							</div>
 						</div>
@@ -203,6 +207,7 @@
 								{#each question.options || [] as option, optionIndex}
 									<button
 										type="button"
+										dir={$settings?.chatDirection ?? 'auto'}
 										class="group flex w-full min-w-0 items-baseline gap-2 rounded-lg py-1.5 text-start transition-colors {isSelectedOption(
 											question,
 											optionIndex
@@ -254,6 +259,7 @@
 										on:input={(event) =>
 											updateOther(question, (event.currentTarget as HTMLInputElement).value)}
 										on:keydown={(event) => {
+											if (event.isComposing || event.keyCode === 229) return;
 											if (event.key === 'Enter') {
 												event.preventDefault();
 												advance();

@@ -44,7 +44,7 @@
 		{disabled}
 		type="button"
 		class={plain
-			? 'flex w-full min-w-0 items-center text-left text-xs font-normal leading-6 text-base-700 dark:text-base-300'
+			? 'flex w-full min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300'
 			: 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs transition text-base-600 hover:text-base-900 dark:text-base-400 dark:hover:text-base-100'}
 	>
 		{#if !plain}<svg
@@ -99,7 +99,7 @@
 
 			{#each filteredModels as model (model.id)}
 				<button
-					class="h-[1.6875rem] px-2 rounded-xl w-full text-left text-[0.8125rem] {model_id ===
+					class="h-[1.6875rem] px-2 rounded-xl w-full text-start text-[0.8125rem] {model_id ===
 					model.id
 						? 'text-base-900 dark:text-base-100'
 						: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100'}"
@@ -115,13 +115,14 @@
 						<img
 							src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${encodeURIComponent(model.id)}&v=${model.info?.updated_at}`}
 							alt={model?.name ?? model.id}
-							class="rounded-full size-5 items-center mr-2"
+							class="rounded-md size-5 items-center me-2"
 							loading="lazy"
 							on:error={(e) => {
 								// LICENSE covers this Open WebUI fallback logo.
 								// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 								// https://docs.openwebui.com/license.
-								e.currentTarget.src = '/favicon.png';
+								if (!e.currentTarget.src.endsWith('/favicon.png'))
+									e.currentTarget.src = '/favicon.png';
 							}}
 						/>
 						<div class="truncate">

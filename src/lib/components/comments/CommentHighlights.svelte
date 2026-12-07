@@ -305,6 +305,7 @@
 			hide();
 	};
 	const keydown = (event: KeyboardEvent) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if ($commentSelectionDraft) {
 			if (event.key === 'Escape' && !document.getElementById('suggestions-container')) {
 				event.stopPropagation();
@@ -412,7 +413,7 @@
 				<div class="mb-2.5 flex min-w-0 items-center gap-2">
 					<ProfileImage
 						src={$user?.id ? `${WEBUI_API_BASE_URL}/users/${$user.id}/profile/image` : undefined}
-						className="-ml-1 size-6 shrink-0 rounded-full!"
+						className="-ms-1 size-6 shrink-0 rounded-full!"
 					/>
 					<span class="min-w-0 truncate text-[0.8125rem] text-base-900 dark:text-base-100"
 						>{$user?.name ?? $i18n.t('Unknown User')}</span
@@ -425,12 +426,12 @@
 					>
 				</div>
 				<div
-					class="my-1 border-l-2 border-base-200 dark:border-base-700 ps-2 text-xs text-base-500 dark:text-base-400 break-words"
+					class="my-1 border-s-2 border-base-200 dark:border-base-700 ps-2 text-xs text-base-500 dark:text-base-400 break-words"
 					title={draft.anchor.quote}
 				>
 					{middleTruncate(draft.anchor.quote)}
 				</div>
-				<div class="-mr-1 mt-2">
+				<div class="-me-1 mt-2">
 					{#key `${resourceQuery(draft.options)}:${draft.options.target_id}:${draft.anchor.surface_id}:${draft.anchor.start}:${draft.anchor.end}`}
 						<CommentComposer
 							bind:this={composer}
@@ -473,7 +474,7 @@
 						src={comment.user?.id
 							? `${WEBUI_API_BASE_URL}/users/${comment.user.id}/profile/image`
 							: undefined}
-						className="-ml-1 size-6 shrink-0 rounded-full!"
+						className="-ms-1 size-6 shrink-0 rounded-full!"
 					/>
 					<span class="min-w-0 truncate text-[0.8125rem] text-base-900 dark:text-base-100"
 						>{comment.user?.name ?? $i18n.t('Deleted user')}</span
@@ -484,7 +485,7 @@
 				</div>
 				{#if comment.meta?.anchor}
 					<div
-						class="my-1 border-l-2 border-base-200 dark:border-base-700 ps-2 text-xs text-base-500 dark:text-base-400 break-words"
+						class="my-1 border-s-2 border-base-200 dark:border-base-700 ps-2 text-xs text-base-500 dark:text-base-400 break-words"
 						title={comment.meta.anchor.quote}
 					>
 						{middleTruncate(comment.meta.anchor.quote)}

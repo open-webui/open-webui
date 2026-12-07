@@ -69,8 +69,12 @@ def truncate_note_data(data: Optional[dict], max_length: int = 1000, query: str 
         return data
     page = matching_page(data, query)
     md = page['content'].get('md') or ''
+    text = md.lower()
+    hits = [text.find(term) for term in query.lower().split() if term in text]
+    # Start a little before the first search hit so the list can show the words around it.
+    start = max(0, min(hits) - 100) if hits else 0
     return {
-        'content': {'md': md[:max_length]},
+        'content': {'md': md[start : start + max_length]},
         'page_count': len(data.get('pages') or [None]),
         'page_id': page['id'],
         'page_title': page['title'],
@@ -276,7 +280,7 @@ async def get_note_with_tag_access(id: str, user, db: AsyncSession):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'write', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
     return note
 
 
@@ -293,7 +297,7 @@ async def get_note_tags_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     return await Tags.get_tags_by_resource('note', id, db=db)
 
@@ -372,7 +376,7 @@ async def create_new_note(
     )
 
     if not await has_access_to_note_files(None, get_note_files(form_data.data), user, db=db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     try:
         note = await Notes.insert_new_note(user.id, form_data, db=db)
@@ -410,7 +414,7 @@ async def get_note_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     write_access = (
         user.role == 'admin'
@@ -432,7 +436,7 @@ async def get_note_chat_by_id(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    log.info('[note-chat] get-or-create requested note_id=%s user_id=%s', id, user.id)
+    log.debug('[note-chat] get-or-create requested note_id=%s user_id=%s', id, user.id)
     await check_notes_access(user, db=db)
 
     note = await Notes.get_note_by_id(id, db=db)
@@ -440,11 +444,11 @@ async def get_note_chat_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     chat = await Chats.get_internal_chat_by_note_id(note.id, user.id, db=db)
     if chat:
-        log.info('[note-chat] reusing hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
+        log.debug('[note-chat] reusing hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
         params = {**((chat.chat or {}).get('params') or {})}
         changed = False
         if 'note_id' in params:
@@ -454,8 +458,8 @@ async def get_note_chat_by_id(
         system = (
             f'CONTEXT:\nCurrent note id: {note.id}\n'
             'This chat is attached to the current note.\n'
-            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then replace_note_content.\n'
-            'Do not say an edit is done unless replace_note_content succeeds.'
+            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+            'Do not say an edit is done unless manage_note succeeds.'
         )
         if params.get('system') != system:
             params['system'] = system
@@ -481,8 +485,8 @@ async def get_note_chat_by_id(
                     'system': (
                         f'CONTEXT:\nCurrent note id: {note.id}\n'
                         'This chat is attached to the current note.\n'
-                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then replace_note_content.\n'
-                        'Do not say an edit is done unless replace_note_content succeeds.'
+                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+                        'Do not say an edit is done unless manage_note succeeds.'
                     )
                 },
                 'history': {'messages': {}, 'currentId': None},
@@ -497,7 +501,7 @@ async def get_note_chat_by_id(
         log.error('[note-chat] failed creating hidden chat note_id=%s user_id=%s', note.id, user.id)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
 
-    log.info('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
+    log.debug('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
     return chat
 
 
@@ -515,7 +519,7 @@ async def get_note_chats_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     chats = await Chats.get_internal_chats_by_note_id(note.id, user.id, db=db)
     normalized_chats = []
@@ -529,8 +533,8 @@ async def get_note_chats_by_id(
         system = (
             f'CONTEXT:\nCurrent note id: {note.id}\n'
             'This chat is attached to the current note.\n'
-            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then replace_note_content.\n'
-            'Do not say an edit is done unless replace_note_content succeeds.'
+            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+            'Do not say an edit is done unless manage_note succeeds.'
         )
         if params.get('system') != system:
             params['system'] = system
@@ -558,7 +562,7 @@ async def create_note_chat_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     chat_id = str(uuid4())
     chat = await Chats.insert_new_chat(
@@ -573,8 +577,8 @@ async def create_note_chat_by_id(
                     'system': (
                         f'CONTEXT:\nCurrent note id: {note.id}\n'
                         'This chat is attached to the current note.\n'
-                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then replace_note_content.\n'
-                        'Do not say an edit is done unless replace_note_content succeeds.'
+                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+                        'Do not say an edit is done unless manage_note succeeds.'
                     )
                 },
                 'history': {'messages': {}, 'currentId': None},
@@ -589,7 +593,7 @@ async def create_note_chat_by_id(
         log.error('[note-chat] failed creating hidden chat note_id=%s user_id=%s', note.id, user.id)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
 
-    log.info('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
+    log.debug('[note-chat] created hidden chat note_id=%s chat_id=%s user_id=%s', note.id, chat.id, user.id)
     return chat
 
 
@@ -611,12 +615,12 @@ async def update_note_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'write', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     if form_data.data and not await has_access_to_note_files(
         note, get_content_files(form_data.data.get('content')), user, db=db
     ):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     try:
         if form_data.page_generation is not None:
@@ -701,7 +705,7 @@ async def update_note_access_by_id(
             db=db,
         )
     ):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     form_data.access_grants = await validate_access_grants(
         await Config.get('user.permissions'),
@@ -750,7 +754,7 @@ async def update_note_folder_id_by_id(
     if note.user_id != user.id and not await has_folder_move_access(
         user.id, note.folder_id, form_data.folder_id, db=db
     ):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     # None is allowed: it moves the note out of any folder.
     if form_data.folder_id is not None and not await has_folder_write_access(user.id, form_data.folder_id, db=db):
@@ -786,7 +790,7 @@ async def pin_note_by_id(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     note = await Notes.toggle_note_pinned_by_id(id, user.id, db=db)
     pinned_note_ids = await Notes.get_pinned_note_ids(user.id, db=db)
@@ -827,7 +831,7 @@ async def delete_note_by_id(
             db=db,
         )
     ):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
     try:
         await Notes.delete_note_by_id(id, db=db)

@@ -45,7 +45,7 @@ TOKENS = {
 BOOTSTRAP = Path(__file__).with_name('bootstrap.sh').read_text()
 
 # Local ends of SSH tunnels. Unix socket paths max out around 104 characters on macOS, so keep this short.
-RUN_DIR = Path(tempfile.mkdtemp(prefix='open-webui-', dir='/tmp'))
+RUN_DIR = Path(tempfile.mkdtemp(prefix='open-webui-', dir='/tmp' if Path('/tmp').is_dir() else None))
 
 
 def describe(error: BaseException) -> str:
@@ -511,7 +511,7 @@ async def provision(
 
         entry = existing or {
             'id': machine_id,
-            'name': name or ('Local' if is_local else target['host']),
+            'name': name or ('My Machine' if is_local else target['host']),
             'url': f'{"local" if is_local else "ssh"}://{machine_id}',
             'auth_type': 'bearer',
             'enabled': True,

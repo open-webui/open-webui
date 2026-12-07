@@ -127,7 +127,7 @@
 				const bytes = await blob.arrayBuffer();
 				if (signal.aborted || key !== request) return;
 				const workbook = await readExcelWorkbook(bytes);
-				if (!workbook.SheetNames.length) throw new Error('This workbook has no sheets.');
+				if (!workbook.SheetNames.length) throw new Error($i18n.t('This workbook has no sheets.'));
 				selectedExcelSheet = workbook.SheetNames[0];
 				data = { excelWorkbook: workbook };
 			} else if (ext === 'pptx' || mime.includes('presentationml')) {
@@ -150,7 +150,7 @@
 				sourceToggle = /\.(md|markdown|mdx|csv|tsv|json|jsonc|jsonl|json5|html?|svg|ipynb)$/i.test(
 					previewName
 				);
-			} else throw new Error('Preview is not available for this file type.');
+			} else throw new Error($i18n.t('Preview is not available for this file type.'));
 			if (signal.aborted || key !== request) return;
 			previewData = data;
 			originalLoaded = true;
@@ -213,7 +213,7 @@
 		{#if mobile}<button
 				type="button"
 				aria-label={$i18n.t('Back to files')}
-				class="flex shrink-0 items-center gap-1 whitespace-nowrap pr-1 text-base-500"
+				class="flex shrink-0 items-center gap-1 whitespace-nowrap pe-1 text-base-500"
 				on:click={onClose}><ChevronLeft className="size-3.5" />{$i18n.t('Back')}</button
 			>{/if}
 		<span class="min-w-0 flex-1 truncate text-base-500" title={name}>{name}</span>

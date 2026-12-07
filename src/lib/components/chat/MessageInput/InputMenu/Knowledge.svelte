@@ -200,7 +200,7 @@
 			{:else}
 				{#each items as item, idx (item.id)}
 					<div
-						class=" h-[1.6875rem] px-2 rounded-xl w-full text-left flex justify-between items-center text-[0.8125rem] font-normal hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {idx ===
+						class=" h-[1.6875rem] px-2 rounded-xl w-full text-start flex justify-between items-center text-[0.8125rem] font-normal hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {idx ===
 						selectedIdx
 							? ' bg-base-50/40 dark:bg-base-800/40 dark:text-base-100 selected-command-option-button'
 							: ''}"
@@ -225,7 +225,7 @@
 							data-selected={idx === selectedIdx}
 						>
 							<div
-								class="w-full text-left text-base-1000 dark:text-base-100 flex items-center gap-1"
+								class="w-full text-start text-base-1000 dark:text-base-100 flex items-center gap-1"
 							>
 								<Tooltip content={$i18n.t('Knowledge Base')} placement="top">
 									<Database className="size-3.5" />
@@ -247,7 +247,7 @@
 							<button
 								aria-label={$i18n.t('Show Files')}
 								type="button"
-								class=" ml-2 opacity-50 hover:opacity-100 transition"
+								class=" ms-2 opacity-50 hover:opacity-100 transition"
 								on:click={() => {
 									if (selectedItem && selectedItem.id === item.id) {
 										selectedItem = null;
@@ -266,7 +266,7 @@
 					</div>
 
 					{#if selectedItem && selectedItem.id === item.id}
-						<div class="pl-3 mb-1 flex flex-col gap-0.5">
+						<div class="ps-3 mb-1 flex flex-col gap-0.5">
 							{#if selectedFileItems === null && selectedFileItemsTotal === null}
 								<div class=" py-1 flex justify-center">
 									<Spinner className="size-3" />
@@ -278,7 +278,7 @@
 							{:else}
 								{#each selectedFileItems as file, fileIdx (file.id)}
 									<button
-										class=" h-[1.6875rem] px-2 rounded-xl w-full text-left flex justify-between items-center text-[0.8125rem] font-normal hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100"
+										class=" h-[1.6875rem] px-2 rounded-xl w-full text-start flex justify-between items-center text-[0.8125rem] font-normal hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
 											console.log(file);

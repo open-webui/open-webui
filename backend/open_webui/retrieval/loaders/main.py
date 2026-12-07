@@ -23,9 +23,11 @@ from open_webui.retrieval.loaders.external_document import ExternalDocumentLoade
 from open_webui.retrieval.loaders.local import (
     DocumentIntelligenceLoader,
     DocxLoader,
+    EpubLoader,
     HTMLLoader,
+    MsgLoader,
+    OdtLoader,
     TextLoader,
-    UnstructuredLoader,
 )
 from open_webui.retrieval.loaders.mineru import MinerULoader
 from open_webui.retrieval.loaders.mistral import MistralLoader
@@ -98,13 +100,21 @@ known_source_ext = [
 
 
 class ExcelLoader:
-    """Fallback Excel loader using pandas when unstructured is not installed."""
-
     def __init__(self, file_path):
         self.file_path = file_path
 
     def load(self) -> list[Document]:
         import pandas as pd
+        from msoffcrypto import OfficeFile
+
+        with open(self.file_path, 'rb') as file:
+            try:
+                is_encrypted = OfficeFile(file).is_encrypted()
+            except Exception:
+                # Not an Office file or too damaged to tell; pandas reports why.
+                is_encrypted = False
+        if is_encrypted:
+            raise ValueError('XLSX file is password protected.')
 
         text_parts = []
         xls = pd.ExcelFile(self.file_path)
@@ -172,7 +182,7 @@ class CSVLoaderWithSummary:
                     docs.append(Document(page_content=content, metadata={'source': self.file_path, 'row': index}))
         except Exception as e:
             raise RuntimeError(f'Error loading {self.file_path}') from e
-        if os.getenv('ENABLE_RAG_CSV_SUMMARY', 'False').lower() == 'true':
+        if os.getenv('ENABLE_CSV_SUMMARY', os.getenv('ENABLE_RAG_CSV_SUMMARY', 'False')).lower() == 'true':
             summary = get_csv_summary(self.filename, self.file_path, self.encoding)
             if summary:
                 docs.insert(0, Document(page_content=summary, metadata={'source': self.file_path, 'row': -1}))
@@ -180,8 +190,6 @@ class CSVLoaderWithSummary:
 
 
 class PptxLoader:
-    """Fallback PowerPoint loader using python-pptx when unstructured is not installed."""
-
     def __init__(self, file_path):
         self.file_path = file_path
 
@@ -247,9 +255,10 @@ class TikaLoader:
 
 
 class DoclingLoader:
-    def __init__(self, url, api_key=None, file_path=None, mime_type=None, params=None):
+    def __init__(self, url, api_key=None, file_path=None, mime_type=None, params=None, timeout: int | None = 300):
         self.url = url.rstrip('/')
         self.api_key = api_key
+        self.timeout = timeout
         self.file_path = file_path
         self.mime_type = mime_type
 
@@ -282,12 +291,19 @@ class DoclingLoader:
                 },
                 headers=headers,
                 verify=AIOHTTP_CLIENT_SESSION_SSL,
+                timeout=self.timeout,
             )
 
+        deadline = time.monotonic() + self.timeout if self.timeout else None
         while r.ok and r.json()['task_status'] in ['pending', 'started']:
+            if deadline and time.monotonic() > deadline:
+                raise Exception(f'Error calling Docling: conversion timed out after {self.timeout} seconds')
             time.sleep(2)
             r = requests.get(
-                f'{self.url}/v1/status/poll/{r.json()["task_id"]}', headers=headers, verify=AIOHTTP_CLIENT_SESSION_SSL
+                f'{self.url}/v1/status/poll/{r.json()["task_id"]}',
+                headers=headers,
+                verify=AIOHTTP_CLIENT_SESSION_SSL,
+                timeout=self.timeout,
             )
 
         if r.ok:
@@ -295,7 +311,10 @@ class DoclingLoader:
             if task['task_status'] == 'failure':
                 raise Exception(f'Error calling Docling: conversion failed - {task.get("error_message")}')
             r = requests.get(
-                f'{self.url}/v1/result/{task["task_id"]}', headers=headers, verify=AIOHTTP_CLIENT_SESSION_SSL
+                f'{self.url}/v1/result/{task["task_id"]}',
+                headers=headers,
+                verify=AIOHTTP_CLIENT_SESSION_SSL,
+                timeout=self.timeout,
             )
 
         if r.ok:
@@ -377,8 +396,7 @@ class Loader:
         """
         Async wrapper around `load`.
 
-        Document loaders dispatched by `_get_loader` (PyMuPDF, Unstructured,
-        python-docx, Tika, etc.) are uniformly synchronous and CPU/IO-bound.
+        Document loaders dispatched by `_get_loader` are synchronous and CPU/IO-bound.
         Calling `load` directly from an async handler would block the event
         loop for the entire parse — minutes for large PDFs. This offloads
         the work to a worker thread so the loop stays responsive.
@@ -473,7 +491,7 @@ class Loader:
             try:
                 text = raw.decode(enc)
                 if text.strip() and self._has_cjk_characters(text):
-                    log.info(
+                    log.debug(
                         'Detected encoding %s for %s (chardet guessed %s)',
                         enc,
                         file_path,
@@ -489,7 +507,7 @@ class Loader:
         if chardet_encoding:
             try:
                 raw.decode(chardet_encoding)
-                log.info(
+                log.debug(
                     'Using chardet-detected encoding %s for %s',
                     chardet_encoding,
                     file_path,
@@ -546,7 +564,8 @@ class Loader:
     def _get_loader(self, filename: str, file_content_type: str, file_path: str):
         file_ext = filename.split('.')[-1].lower()
 
-        if zipfile.is_zipfile(file_path):
+        is_zip = zipfile.is_zipfile(file_path)
+        if is_zip:
             max_file_size = self.config['rag.file.max_size']
             try:
                 max_file_size_bytes = int(max_file_size) * 1024 * 1024 if max_file_size else 100 * 1024 * 1024
@@ -657,12 +676,18 @@ class Loader:
                         log.error('Invalid DOCLING_PARAMS format, expected JSON object')
                         params = {}
 
+                # 0 or empty disables the limit
+                try:
+                    docling_timeout = int(self.config['rag.docling_api_timeout'] or 0) or None
+                except ValueError:
+                    docling_timeout = 300
                 loader = DoclingLoader(
                     url=self.config['rag.docling_server_url'],
                     api_key=self.config['rag.docling_api_key'],
                     file_path=file_path,
                     mime_type=file_content_type,
                     params=params,
+                    timeout=docling_timeout,
                 )
         elif (
             self.engine == 'document_intelligence'
@@ -757,97 +782,39 @@ class Loader:
                     filename,
                     self._detect_text_encoding(file_path),
                 )
-            elif file_ext == 'rst':
-                try:
-                    loader = UnstructuredLoader(file_path, 'rst', mode='elements')
-                except ImportError:
-                    log.warning(
-                        "The 'unstructured' package is not installed. "
-                        'Falling back to plain text loading for .rst file. '
-                        'Install it with: pip install unstructured'
-                    )
-                    loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
-            elif file_ext == 'xml':
-                try:
-                    loader = UnstructuredLoader(file_path, 'xml')
-                except ImportError:
-                    log.warning(
-                        "The 'unstructured' package is not installed. "
-                        'Falling back to plain text loading for .xml file. '
-                        'Install it with: pip install unstructured'
-                    )
-                    loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+            elif file_ext in ['md', 'rst', 'xml']:
+                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
             elif file_ext in ['htm', 'html']:
                 loader = HTMLLoader(file_path, encoding=self._detect_text_encoding(file_path))
-            elif file_ext == 'md':
-                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
-            elif file_content_type == 'application/epub+zip':
-                try:
-                    loader = UnstructuredLoader(file_path, 'epub')
-                except ImportError:
+            elif file_ext == 'epub' or file_content_type == 'application/epub+zip':
+                loader = EpubLoader(file_path)
+            elif file_ext == 'odt' or file_content_type == 'application/vnd.oasis.opendocument.text':
+                loader = OdtLoader(file_path)
+            elif file_ext == 'msg' or file_content_type == 'application/vnd.ms-outlook':
+                loader = MsgLoader(file_path)
+            elif file_ext in ['doc', 'docx'] or file_content_type in [
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ]:
+                if not is_zip and (file_ext == 'doc' or file_content_type == 'application/msword'):
                     raise ValueError(
-                        "Processing .epub files requires the 'unstructured' package. "
-                        'Install it with: pip install unstructured'
+                        'Save the .doc file as .docx, or configure a document extractor that supports .doc.'
                     )
-            elif (
-                file_content_type == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-                or file_ext == 'docx'
-            ):
                 loader = DocxLoader(file_path)
-            elif file_ext == 'doc' or file_content_type == 'application/msword':
-                try:
-                    loader = UnstructuredLoader(file_path, 'doc')
-                except ImportError:
-                    raise ValueError(
-                        "Processing .doc files requires the 'unstructured' package. "
-                        'Install it with: pip install unstructured'
-                    )
             elif file_content_type in [
                 'application/vnd.ms-excel',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ] or file_ext in ['xls', 'xlsx', 'xlsm']:
-                try:
-                    # Subtable detection is very slow on large sparse sheets.
-                    loader = UnstructuredLoader(file_path, 'xlsx', find_subtable=False)
-                except ImportError:
-                    log.warning(
-                        "The 'unstructured' package is not installed. "
-                        'Falling back to pandas for Excel file loading. '
-                        'Install unstructured for better results: pip install unstructured'
-                    )
-                    loader = ExcelLoader(file_path)
-            elif file_content_type in [
+                loader = ExcelLoader(file_path)
+            elif file_ext in ['ppt', 'pptx'] or file_content_type in [
                 'application/vnd.ms-powerpoint',
                 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-            ] or file_ext in ['ppt', 'pptx']:
-                try:
-                    loader = UnstructuredLoader(file_path, 'ppt' if file_ext == 'ppt' else 'pptx')
-                except ImportError:
-                    log.warning(
-                        "The 'unstructured' package is not installed. "
-                        'Falling back to python-pptx for PowerPoint file loading. '
-                        'Install unstructured for better results: pip install unstructured'
-                    )
-                    loader = PptxLoader(file_path)
-            elif file_ext == 'msg':
-                try:
-                    # unstructured parses .msg via python-oxmsg; avoids extract_msg's beautifulsoup4<4.14 conflict
-                    loader = UnstructuredLoader(file_path, 'msg', process_attachments=False)
-                except ImportError:
+            ]:
+                if not is_zip and (file_ext == 'ppt' or file_content_type == 'application/vnd.ms-powerpoint'):
                     raise ValueError(
-                        "Processing .msg files requires the 'unstructured' package. "
-                        'Install it with: pip install unstructured'
+                        'Save the .ppt file as .pptx, or configure a document extractor that supports .ppt.'
                     )
-            elif file_ext == 'odt':
-                try:
-                    loader = UnstructuredLoader(file_path, 'odt')
-                except ImportError:
-                    raise ValueError(
-                        "Processing .odt files requires the 'unstructured' package. "
-                        'Install it with: pip install unstructured'
-                    )
-            elif self._is_text_file(file_ext, file_content_type):
-                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                loader = PptxLoader(file_path)
             else:
                 loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
 

@@ -232,7 +232,7 @@
 
 <div class="w-full relative">
 	<!-- Mode toggle -->
-	<div class="absolute -top-0.5 right-0.5 z-10">
+	<div class="absolute -top-0.5 end-0.5 z-10">
 		<Tooltip
 			content={viewMode === 'visual'
 				? $i18n.t('Switch to JSON editor')

@@ -1,1077 +1,233 @@
 <script lang="ts">
-	import { getModels, getTaskConfig, updateTaskConfig } from '$lib/apis';
-	import { getChatConfig, updateChatConfig } from '$lib/apis/chats';
-	import { onMount, getContext, tick } from 'svelte';
-	import { toast } from 'svelte-sonner';
+	import { v4 as uuidv4 } from 'uuid';
 
-	import { getBaseModels } from '$lib/apis/models';
-
-	import Switch from '$lib/components/common/Switch.svelte';
-	import Textarea from '$lib/components/common/Textarea.svelte';
+	import { getBackendConfig } from '$lib/apis';
+	import { getAdminConfig, updateAdminConfig } from '$lib/apis/auths';
+	import { setBanners, setInterfaceVisibility } from '$lib/apis/configs';
+	import InterfaceSettings from '$lib/components/common/InterfaceSettings.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
+	import LanguageModeSelect from '$lib/components/common/LanguageModeSelect.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
-	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
-	import ExperimentalBadge from '$lib/components/common/ExperimentalBadge.svelte';
-	import AdvancedParams from '$lib/components/chat/Settings/Advanced/AdvancedParams.svelte';
-	import AdminSettingField from './AdminSettingField.svelte';
-	import AdminSettingRow from './AdminSettingRow.svelte';
-	import AdminSettingSection from './AdminSettingSection.svelte';
-	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
-	import { config as appConfig } from '$lib/stores';
-	import { setInterfaceVisibility } from '$lib/apis/configs';
+	import Plus from '$lib/components/icons/Plus.svelte';
+	import { banners as _banners, config } from '$lib/stores';
+	import type { Banner } from '$lib/types';
+	import { getChangedKeys } from '$lib/utils';
 	import type { Visibility } from '$lib/utils/ui-visibility';
 	import { CONTROL_LABELS, type ControlId } from '$lib/utils/ui-visibility';
+	import { loadBundledResource, updateI18n } from '$lib/i18n';
+	import { entriesToI18n, i18nToEntries, type I18nEntry } from '$lib/utils/translationDictionary';
+	import { onMount, getContext, tick } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import Banners from './Interface/Banners.svelte';
 	import VisibilitySettings from './Interface/Visibility.svelte';
-	import { isMachine } from '$lib/utils/machines';
+	import I18nSettings from './I18nSettings.svelte';
+	import AdminSettingSection from './AdminSettingSection.svelte';
+	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
 
 	export let saveHandler: () => void;
 
 	const i18n: any = getContext('i18n');
 
-	let taskConfig = {
-		TASK_MODEL: '',
-		TASK_MODEL_EXTERNAL: '',
-		TASK_MODEL_PARAMS: {},
-		ENABLE_TITLE_GENERATION: true,
-		TITLE_GENERATION_PROMPT_TEMPLATE: '',
-		ENABLE_FOLLOW_UP_GENERATION: true,
-		FOLLOW_UP_GENERATION_PROMPT_TEMPLATE: '',
-		IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE: '',
-		ENABLE_AUTOCOMPLETE_GENERATION: true,
-		AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH: -1,
-		AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE: '',
-		TAGS_GENERATION_PROMPT_TEMPLATE: '',
-		ENABLE_TAGS_GENERATION: true,
-		ENABLE_SEARCH_QUERY_GENERATION: true,
-		ENABLE_RETRIEVAL_QUERY_GENERATION: true,
-		QUERY_GENERATION_PROMPT_TEMPLATE: '',
-		TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE: '',
-		ENABLE_VOICE_MODE_PROMPT: true,
-		VOICE_MODE_PROMPT_TEMPLATE: ''
-	};
+	let adminConfig: any = null;
+	let defaultInterfaceSettings: Record<string, any> = {};
+	let showUserUiDefaults = false;
+	$: configuredDefaults = Object.keys(defaultInterfaceSettings).length;
+	let uiI18nEntries: I18nEntry[] = [];
+	let saving = false;
 
-	let chatConfig = {
-		CONTEXT_COMPACTION_MODEL: '',
-		ENABLE_CONTEXT_COMPACTION: false,
-		CONTEXT_COMPACTION_TOKEN_THRESHOLD: 80000,
-		CONTEXT_COMPACTION_TOKEN_CAP: 80000,
-		CONTEXT_COMPACTION_RETENTION_PERCENTAGE: 40,
-		CONTEXT_COMPACTION_PROMPT_TEMPLATE: '',
-		VISUALIZATION_PROMPT_TEMPLATE: '',
-		ENABLE_TOOL_PERMISSIONS: false,
-		ENABLE_TOOL_CALL_LABELS: false,
-		ENABLE_TOOL_PERMISSIONS_AUTO: false,
-		TOOL_PERMISSIONS_AUTO_DECISIONS_API_BASE_URL: 'https://api.openai.com/v1',
-		TOOL_PERMISSIONS_AUTO_DECISIONS_API_KEY: '',
-		TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL: 'gpt-6-luna',
-		TOOL_PERMISSIONS_AUTO_DECISIONS_THRESHOLD: 0.5,
-		TOOL_PERMISSIONS_AUTO_ENGINE: '',
-		TOOL_PERMISSIONS_AUTO_PROMPT: '',
-		ENABLE_TOOL_SEARCH: false,
-		TOOL_SEARCH_ENGINE: 'bm25',
-		TOOL_SEARCH_DECISIONS_API_BASE_URL: 'https://api.openai.com/v1',
-		TOOL_SEARCH_DECISIONS_API_KEY: '',
-		TOOL_SEARCH_DECISIONS_MODEL: 'gpt-6-luna',
-		TOOL_SEARCH_DECISIONS_THRESHOLD: 0.5,
-		TOOL_SEARCH_DECISIONS_PROMPT: '',
-		TOOL_SEARCH_DEFER_THRESHOLD: 400,
-		TOOL_SEARCH_ALWAYS_LOADED: [] as string[],
-		TOOL_SEARCH_DEFER_BUILTIN_TOOLS: true,
-		TOOL_SEARCH_LIST_TOOLS: true
-	};
-	let toolSearchAlwaysLoaded = '';
-	let defaultDecisionsPrompt = '';
-	let defaultPermissionsPrompt = '';
-	let toolSearchEmbeddingModel = '';
-	const readChatConfigMetadata = () => {
-		const {
-			DEFAULT_TOOL_SEARCH_DECISIONS_PROMPT = '',
-			DEFAULT_TOOL_PERMISSIONS_AUTO_PROMPT = '',
-			TOOL_SEARCH_EMBEDDING_MODEL = '',
-			...settings
-		} = chatConfig as typeof chatConfig & {
-			DEFAULT_TOOL_SEARCH_DECISIONS_PROMPT?: string;
-			DEFAULT_TOOL_PERMISSIONS_AUTO_PROMPT?: string;
-			TOOL_SEARCH_EMBEDDING_MODEL?: string;
-		};
-		defaultDecisionsPrompt = DEFAULT_TOOL_SEARCH_DECISIONS_PROMPT;
-		defaultPermissionsPrompt = DEFAULT_TOOL_PERMISSIONS_AUTO_PROMPT;
-		toolSearchEmbeddingModel = TOOL_SEARCH_EMBEDDING_MODEL;
-		chatConfig = settings;
-	};
-	let showTaskParameters = false;
-	let visibility: Visibility = { ...($appConfig?.ui?.visibility ?? {}) };
+	let banners: Banner[] = [];
+	let bannerLocale = '';
+	let visibility: Visibility = { ...($config?.ui?.visibility ?? {}) };
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = {
 		...Object.fromEntries(
 			(Object.keys(CONTROL_LABELS) as ControlId[]).map((id) => [id, visibility[id] !== false])
 		),
-		...taskConfig,
-		TASK_MODEL_PARAMS: configuredParams(taskConfig.TASK_MODEL_PARAMS),
-		...chatConfig,
-		TOOL_SEARCH_ALWAYS_LOADED: toolSearchAlwaysLoaded
+		DEFAULT_INTERFACE_SETTINGS: defaultInterfaceSettings,
+		I18N: uiI18nEntries,
+		BANNERS: banners
 	};
 	$: settingLabels = {
 		...Object.fromEntries(
 			Object.entries(CONTROL_LABELS).map(([id, label]) => [id, $i18n.t(label)])
 		),
-		TASK_MODEL: $i18n.t('settings.admin.interface.localTaskModel.label'),
-		TASK_MODEL_EXTERNAL: $i18n.t('settings.admin.interface.externalTaskModel.label'),
-		TASK_MODEL_PARAMS: $i18n.t('settings.admin.interface.taskModelParameters.label'),
-		ENABLE_CONTEXT_COMPACTION: $i18n.t('settings.admin.interface.contextCompaction.label'),
-		CONTEXT_COMPACTION_MODEL: $i18n.t('settings.admin.interface.contextCompactionModel.label'),
-		CONTEXT_COMPACTION_TOKEN_THRESHOLD: $i18n.t('settings.admin.interface.tokenThreshold.label'),
-		CONTEXT_COMPACTION_TOKEN_CAP: $i18n.t('settings.admin.interface.tokenCap.label'),
-		CONTEXT_COMPACTION_RETENTION_PERCENTAGE: $i18n.t(
-			'settings.admin.interface.retainedMessages.label'
-		),
-		CONTEXT_COMPACTION_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.contextCompactionPrompt.label'
-		),
-		ENABLE_TOOL_CALL_LABELS: $i18n.t('settings.admin.interface.toolCallLabels.label'),
-		ENABLE_TOOL_PERMISSIONS: $i18n.t('settings.admin.interface.toolPermissions.label'),
-		ENABLE_TOOL_PERMISSIONS_AUTO: $i18n.t('settings.admin.interface.toolPermissionsAuto.label'),
-		TOOL_PERMISSIONS_AUTO_ENGINE: $i18n.t(
-			'settings.admin.interface.toolPermissionsAutoEngine.label'
-		),
-		TOOL_PERMISSIONS_AUTO_DECISIONS_API_BASE_URL: $i18n.t(
-			'settings.admin.interface.toolPermissionsDecisionsUrl.label'
-		),
-		TOOL_PERMISSIONS_AUTO_DECISIONS_API_KEY: $i18n.t(
-			'settings.admin.interface.toolPermissionsDecisionsKey.label'
-		),
-		TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL: $i18n.t(
-			'settings.admin.interface.toolPermissionsDecisionsModel.label'
-		),
-		TOOL_PERMISSIONS_AUTO_DECISIONS_THRESHOLD: $i18n.t(
-			'settings.admin.interface.toolPermissionsDecisionsThreshold.label'
-		),
-		TOOL_PERMISSIONS_AUTO_PROMPT: $i18n.t(
-			'settings.admin.interface.toolPermissionsAutoPrompt.label'
-		),
-		ENABLE_TOOL_SEARCH: $i18n.t('settings.admin.interface.toolSearch.label'),
-		TOOL_SEARCH_ENGINE: $i18n.t('settings.admin.interface.toolSearchEngine.label'),
-		TOOL_SEARCH_DECISIONS_API_BASE_URL: $i18n.t(
-			'settings.admin.interface.toolSearchDecisionsUrl.label'
-		),
-		TOOL_SEARCH_DECISIONS_API_KEY: $i18n.t('settings.admin.interface.toolSearchDecisionsKey.label'),
-		TOOL_SEARCH_DECISIONS_MODEL: $i18n.t('settings.admin.interface.toolSearchDecisionsModel.label'),
-		TOOL_SEARCH_DECISIONS_THRESHOLD: $i18n.t(
-			'settings.admin.interface.toolSearchDecisionsThreshold.label'
-		),
-		TOOL_SEARCH_DECISIONS_PROMPT: $i18n.t(
-			'settings.admin.interface.toolSearchDecisionsPrompt.label'
-		),
-		TOOL_SEARCH_DEFER_BUILTIN_TOOLS: $i18n.t(
-			'settings.admin.interface.toolSearchDeferBuiltinTools.label'
-		),
-		TOOL_SEARCH_LIST_TOOLS: $i18n.t('settings.admin.interface.toolSearchListTools.label'),
-		TOOL_SEARCH_DEFER_THRESHOLD: $i18n.t('settings.admin.interface.toolSearchThreshold.label'),
-		TOOL_SEARCH_ALWAYS_LOADED: $i18n.t('settings.admin.interface.toolSearchAlwaysLoaded.label'),
-		VISUALIZATION_PROMPT_TEMPLATE: $i18n.t('settings.admin.interface.visualizationPrompt.label'),
-		ENABLE_TITLE_GENERATION: $i18n.t('settings.admin.interface.titleGeneration.label'),
-		TITLE_GENERATION_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.titleGenerationPrompt.label'
-		),
-		ENABLE_VOICE_MODE_PROMPT: $i18n.t('settings.admin.interface.voiceModePrompt.label'),
-		VOICE_MODE_PROMPT_TEMPLATE: $i18n.t('settings.admin.interface.promptTemplate.label'),
-		ENABLE_FOLLOW_UP_GENERATION: $i18n.t('settings.admin.interface.followUpGeneration.label'),
-		FOLLOW_UP_GENERATION_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.followUpGenerationPrompt.label'
-		),
-		ENABLE_TAGS_GENERATION: $i18n.t('settings.admin.interface.tagsGeneration.label'),
-		TAGS_GENERATION_PROMPT_TEMPLATE: $i18n.t('settings.admin.interface.tagsGenerationPrompt.label'),
-		ENABLE_RETRIEVAL_QUERY_GENERATION: $i18n.t(
-			'settings.admin.interface.retrievalQueryGeneration.label'
-		),
-		ENABLE_SEARCH_QUERY_GENERATION: $i18n.t(
-			'settings.admin.interface.webSearchQueryGeneration.label'
-		),
-		QUERY_GENERATION_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.queryGenerationPrompt.label'
-		),
-		ENABLE_AUTOCOMPLETE_GENERATION: $i18n.t(
-			'settings.admin.interface.autocompleteGeneration.label'
-		),
-		AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH: $i18n.t(
-			'settings.admin.interface.autocompleteGenerationInputMaxLength.label'
-		),
-		AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.autocompleteGenerationPrompt.label'
-		),
-		IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.imagePromptGenerationPrompt.label'
-		),
-		TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE: $i18n.t(
-			'settings.admin.interface.toolsFunctionCallingPrompt.label'
-		)
+		I18N: $i18n.t('settings.admin.general.translations.uiTranslations.label'),
+		DEFAULT_INTERFACE_SETTINGS: $i18n.t('Default Interface Settings'),
+		BANNERS: $i18n.t('settings.admin.general.banners.label')
 	};
-	const sensitiveKeys = [
-		'TOOL_PERMISSIONS_AUTO_DECISIONS_API_KEY',
-		'TOOL_SEARCH_DECISIONS_API_KEY'
-	];
 
-	const configuredParams = (params: Record<string, any> = {}) =>
-		Object.fromEntries(
-			Object.entries(params).filter(
-				([_, value]) => value !== null && value !== '' && value !== undefined
-			)
-		);
+	const saveDefaultInterfaceSettings = (updated: Record<string, any>) => {
+		defaultInterfaceSettings = { ...defaultInterfaceSettings, ...updated };
+	};
 
-	const updateInterfaceHandler = async () => {
-		const taskConfigPayload = {
-			...taskConfig,
-			TASK_MODEL_PARAMS: configuredParams(taskConfig.TASK_MODEL_PARAMS)
-		};
+	const getDefaultInterfaceSettings = () => {
+		const value = adminConfig?.DEFAULT_INTERFACE_SETTINGS;
+		return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+	};
 
+	const updateHandler = async () => {
+		if (saving) return;
+		saving = true;
 		try {
-			[taskConfig, chatConfig, visibility] = await Promise.all([
-				updateTaskConfig(localStorage.token, taskConfigPayload),
-				updateChatConfig(localStorage.token, {
-					...chatConfig,
-					TOOL_SEARCH_ALWAYS_LOADED: toolSearchAlwaysLoaded
-						.split(',')
-						.map((item) => item.trim())
-						.filter((item) => item !== '')
+			const cleaned = entriesToI18n(uiI18nEntries, await loadBundledResource('en-US'));
+			const [res, savedVisibility] = await Promise.all([
+				updateAdminConfig(localStorage.token, {
+					...adminConfig,
+					DEFAULT_INTERFACE_SETTINGS: defaultInterfaceSettings,
+					I18N: cleaned
 				}),
 				setInterfaceVisibility(localStorage.token, visibility)
 			]);
+			if (!res) throw new Error($i18n.t('Failed to update settings'));
+			if (res.sessions_revoked) {
+				localStorage.removeItem('token');
+				window.location.href = '/auth?state=logout&form=signin';
+				return;
+			}
+			visibility = savedVisibility;
+			await updateI18n(res.I18N ?? cleaned);
+			_banners.set(await setBanners(localStorage.token, banners));
+			await config.set(await getBackendConfig());
+			await tick();
+			savedConfig = structuredClone(settings);
+			saveHandler();
 		} catch (error) {
 			toast.error(
-				Array.isArray(error) ? error.map((entry) => entry.msg).join('\n') : String(error)
+				error instanceof Error
+					? error.message
+					: Array.isArray(error)
+						? error.map((entry) => entry.msg).join('\n')
+						: String(error)
 			);
-			return;
-		}
-		toolSearchAlwaysLoaded = (chatConfig.TOOL_SEARCH_ALWAYS_LOADED ?? []).join(', ');
-		readChatConfigMetadata();
-		appConfig.update((current) =>
-			current
-				? {
-						...current,
-						ui: { ...current.ui, visibility },
-						features: {
-							...current.features,
-							enable_context_compaction: chatConfig.ENABLE_CONTEXT_COMPACTION,
-							enable_tool_permissions: chatConfig.ENABLE_TOOL_PERMISSIONS,
-							enable_tool_permissions_auto:
-								chatConfig.ENABLE_TOOL_PERMISSIONS && chatConfig.ENABLE_TOOL_PERMISSIONS_AUTO,
-							enable_title_generation: taskConfig.ENABLE_TITLE_GENERATION,
-							enable_follow_up_generation: taskConfig.ENABLE_FOLLOW_UP_GENERATION,
-							enable_tags_generation: taskConfig.ENABLE_TAGS_GENERATION,
-							enable_autocomplete_generation: taskConfig.ENABLE_AUTOCOMPLETE_GENERATION
-						}
-					}
-				: current
-		);
-		await tick();
-		savedConfig = structuredClone(settings);
-		saveHandler();
-	};
-
-	let workspaceModels: any[] = [];
-	let baseModels: any[] = [];
-
-	let models: any[] | null = null;
-	$: modelOptions = models ?? [];
-	const normalizeModelSelection = (modelId: string | null | undefined) => {
-		if (!modelId) {
-			return '';
-		}
-
-		const model = modelOptions.find((m: any) => m.id === modelId);
-		if (!model) {
-			return '';
-		}
-
-		if (
-			model?.access_grants &&
-			!model.access_grants.some(
-				(g: any) => g.principal_type === 'user' && g.principal_id === '*' && g.permission === 'read'
-			)
-		) {
-			toast.error($i18n.t('This model is not publicly available. Please select another model.'));
-		}
-
-		return model.id;
-	};
-	const inputClass =
-		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
-	const textareaClass =
-		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
-
-	const init = async () => {
-		try {
-			[taskConfig, chatConfig, workspaceModels, baseModels] = await Promise.all([
-				getTaskConfig(localStorage.token),
-				getChatConfig(localStorage.token),
-				getBaseModels(localStorage.token),
-				getModels(localStorage.token)
-			]);
-			taskConfig.TASK_MODEL_PARAMS = taskConfig.TASK_MODEL_PARAMS ?? {};
-			toolSearchAlwaysLoaded = (chatConfig.TOOL_SEARCH_ALWAYS_LOADED ?? []).join(', ');
-			readChatConfigMetadata();
-
-			baseModels = baseModels.filter((model: any) => !isMachine(model.owned_by));
-
-			models = baseModels.map((m: any) => {
-				const workspaceModel = workspaceModels.find((wm: any) => wm.id === m.id);
-
-				if (workspaceModel) {
-					return {
-						...m,
-						...workspaceModel
-					};
-				} else {
-					return {
-						...m,
-						id: m.id,
-						name: m.name,
-
-						is_active: true
-					};
-				}
-			});
-
-			console.debug('models', models);
-		} catch (err) {
-			const error = err as { detail?: string; message?: string };
-			console.error('Failed to initialize Interface settings:', err);
-			toast.error(error?.detail ?? error?.message ?? $i18n.t('Failed to load Interface settings'));
-			models = [];
+		} finally {
+			saving = false;
 		}
 	};
 
 	onMount(async () => {
-		await init();
+		adminConfig = await getAdminConfig(localStorage.token);
+		defaultInterfaceSettings = getDefaultInterfaceSettings();
+		uiI18nEntries = i18nToEntries(adminConfig.I18N ?? {});
+
+		banners = [...$_banners];
+
 		await tick();
 		savedConfig = structuredClone(settings);
 	});
 </script>
 
-{#if models !== null && taskConfig && chatConfig}
+{#if adminConfig !== null}
 	<form
 		class="flex h-full flex-col justify-between text-sm"
 		on:submit|preventDefault={() => {
-			updateInterfaceHandler();
+			updateHandler();
 		}}
 	>
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-			{$i18n.t('settings.admin.interface.title')}
-		</h2>
-
-		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 			<VisibilitySettings bind:visibility />
-			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.tasks.title')}>
+
+			<AdminSettingSection title={$i18n.t('settings.admin.general.sections.ui.title')}>
 				<div>
-					<div class="mb-2">
-						<div class="text-xs text-base-600 dark:text-base-400">
-							{$i18n.t('settings.admin.interface.taskModel.label')}
+					<button
+						class="group/setting-row flex min-h-7 w-full items-center justify-between gap-2.5 text-start"
+						type="button"
+						aria-expanded={showUserUiDefaults}
+						on:click={() => (showUserUiDefaults = !showUserUiDefaults)}
+					>
+						<span
+							class="min-w-0 text-xs text-base-800 transition-colors duration-150 group-hover/setting-row:text-base-900 dark:text-base-200 dark:group-hover/setting-row:text-white"
+						>
+							{$i18n.t('Default Interface Settings')}
+						</span>
+						<span class="flex shrink-0 items-center gap-2 text-xs text-base-500 dark:text-base-400">
+							{#if configuredDefaults}
+								<span>{configuredDefaults} {$i18n.t('settings configured')}</span>
+							{/if}
+							<ChevronRight
+								className="size-3 text-base-400 transition-transform {showUserUiDefaults
+									? 'rotate-90'
+									: ''}"
+							/>
+						</span>
+					</button>
+					<p class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+						{$i18n.t(
+							'Set system-wide interface defaults for every account. Personal settings override these defaults.'
+						)}
+					</p>
+
+					{#if showUserUiDefaults}
+						<div class="mt-2 ps-3">
+							<InterfaceSettings
+								settingsValue={defaultInterfaceSettings}
+								saveSettings={saveDefaultInterfaceSettings}
+							/>
+							{#if configuredDefaults > 0}
+								<div class="mt-2 flex justify-end">
+									<button
+										class="text-[0.6875rem] text-base-500 transition-colors hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
+										type="button"
+										on:click={() => (defaultInterfaceSettings = {})}
+									>
+										{$i18n.t('Clear')}
+									</button>
+								</div>
+							{/if}
 						</div>
-						<div class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
-							{$i18n.t('settings.admin.interface.taskModel.description')}
-						</div>
-					</div>
-
-					<div class="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
-						<AdminSettingField
-							label={$i18n.t('settings.admin.interface.localTaskModel.label')}
-							forId="task-model"
-						>
-							<SettingsSelect
-								id="task-model"
-								bind:value={taskConfig.TASK_MODEL}
-								className="w-full"
-								placeholder={$i18n.t('Select a model')}
-								on:change={() => {
-									taskConfig.TASK_MODEL = normalizeModelSelection(taskConfig.TASK_MODEL);
-								}}
-							>
-								<option value="" selected>{$i18n.t('Current Model')}</option>
-								{#each modelOptions as model}
-									<option value={model.id} class="bg-base-100 dark:bg-base-700">
-										{model.name}
-										{model?.connection_type === 'local' ? `(${$i18n.t('Local')})` : ''}
-									</option>
-								{/each}
-							</SettingsSelect>
-						</AdminSettingField>
-
-						<AdminSettingField
-							label={$i18n.t('settings.admin.interface.externalTaskModel.label')}
-							forId="task-model-external"
-						>
-							<SettingsSelect
-								id="task-model-external"
-								bind:value={taskConfig.TASK_MODEL_EXTERNAL}
-								className="w-full"
-								placeholder={$i18n.t('Select a model')}
-								on:change={() => {
-									taskConfig.TASK_MODEL_EXTERNAL = normalizeModelSelection(
-										taskConfig.TASK_MODEL_EXTERNAL
-									);
-								}}
-							>
-								<option value="" selected>{$i18n.t('Current Model')}</option>
-								{#each modelOptions as model}
-									<option value={model.id} class="bg-base-100 dark:bg-base-700">
-										{model.name}
-										{model?.connection_type === 'local' ? `(${$i18n.t('Local')})` : ''}
-									</option>
-								{/each}
-							</SettingsSelect>
-						</AdminSettingField>
-					</div>
-
-					<div class="mt-2.5">
-						<button
-							class="flex w-full items-center justify-between gap-4 py-0.5 text-left"
-							type="button"
-							on:click={() => {
-								showTaskParameters = !showTaskParameters;
-							}}
-						>
-							<span class="text-xs text-base-600 dark:text-base-400">
-								{$i18n.t('settings.admin.interface.taskModelParameters.label')}
-							</span>
-							<span class="text-[0.6875rem] text-base-400 dark:text-base-600">
-								{showTaskParameters ? $i18n.t('Close') : $i18n.t('Configure')}
-							</span>
-						</button>
-
-						{#if showTaskParameters}
-							<div class="max-h-[24rem] overflow-y-auto pb-2 pr-1 scrollbar-hover">
-								<AdvancedParams
-									admin={true}
-									custom={true}
-									bind:params={taskConfig.TASK_MODEL_PARAMS}
-								/>
-							</div>
-						{/if}
-					</div>
+					{/if}
 				</div>
-			</AdminSettingSection>
 
-			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.chat.title')}>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.contextCompaction.label')}
-					description={$i18n.t('settings.admin.interface.contextCompaction.description')}
-					let:labelId
-				>
-					<Switch bind:state={chatConfig.ENABLE_CONTEXT_COMPACTION} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if chatConfig.ENABLE_CONTEXT_COMPACTION}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.contextCompactionModel.label')}
-						description={$i18n.t('settings.admin.interface.contextCompactionModel.description')}
-						forId="context-compaction-model"
-					>
-						<SettingsSelect
-							id="context-compaction-model"
-							bind:value={chatConfig.CONTEXT_COMPACTION_MODEL}
-							className="w-full"
-							placeholder={$i18n.t('Select a model')}
-							on:change={() => {
-								chatConfig.CONTEXT_COMPACTION_MODEL = normalizeModelSelection(
-									chatConfig.CONTEXT_COMPACTION_MODEL
-								);
-							}}
-						>
-							<option value="" selected>{$i18n.t('Current Model')}</option>
-							{#each modelOptions as model}
-								<option value={model.id} class="bg-base-100 dark:bg-base-700">
-									{model.name}
-									{model?.connection_type === 'local' ? `(${$i18n.t('Local')})` : ''}
-								</option>
-							{/each}
-						</SettingsSelect>
-					</AdminSettingField>
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.tokenThreshold.label')}
-						description={$i18n.t('settings.admin.interface.tokenThreshold.description')}
-						forId="context-compaction-token-threshold"
-					>
-						<input
-							id="context-compaction-token-threshold"
-							type="number"
-							min="1"
-							step="1"
-							class={inputClass}
-							bind:value={chatConfig.CONTEXT_COMPACTION_TOKEN_THRESHOLD}
-						/>
-					</AdminSettingField>
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.tokenCap.label')}
-						description={$i18n.t('settings.admin.interface.tokenCap.description')}
-						forId="context-compaction-token-cap"
-					>
-						<input
-							id="context-compaction-token-cap"
-							type="number"
-							min="1"
-							step="1"
-							class={inputClass}
-							bind:value={chatConfig.CONTEXT_COMPACTION_TOKEN_CAP}
-						/>
-					</AdminSettingField>
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.retainedMessages.label')}
-						description={$i18n.t('settings.admin.interface.retainedMessages.description')}
-						forId="context-compaction-retained-messages"
-					>
-						<input
-							id="context-compaction-retained-messages"
-							type="number"
-							min="10"
-							max="50"
-							step="1"
-							class={inputClass}
-							bind:value={chatConfig.CONTEXT_COMPACTION_RETENTION_PERCENTAGE}
-						/>
-					</AdminSettingField>
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.contextCompactionPrompt.label')}
-						description={$i18n.t('settings.admin.interface.contextCompactionPrompt.description')}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={chatConfig.CONTEXT_COMPACTION_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
-							{$i18n.t('settings.admin.interface.availableVariables.label')}:
-							<code>{'{{PREVIOUS_SUMMARY}}'}</code>,
-							<code>{'{{COMPACTED_MESSAGES}}'}</code>,
-							<code>{'{{RECENT_MESSAGES}}'}</code>,
-							<code>{'{{MESSAGES}}'}</code>,
-							<code>{'{{CURRENT_DATE}}'}</code>
+				<div>
+					<div class="mb-1 flex min-h-7 w-full items-center justify-between gap-2">
+						<div class="min-w-0 text-xs text-base-800 dark:text-base-200">
+							{$i18n.t('settings.admin.general.banners.label')}
 						</div>
-					</AdminSettingField>
-				{/if}
-			</AdminSettingSection>
-
-			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.tools.title')}>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.toolCallLabels.label')}
-					description={$i18n.t('settings.admin.interface.toolCallLabels.description')}
-					let:labelId
-				>
-					<Switch bind:state={chatConfig.ENABLE_TOOL_CALL_LABELS} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.toolPermissions.label')}
-					description={$i18n.t('settings.admin.interface.toolPermissions.description')}
-					let:labelId
-				>
-					<div slot="label" class="flex items-center gap-2">
-						<span>{$i18n.t('settings.admin.interface.toolPermissions.label')}</span>
-						<ExperimentalBadge />
+						<div class="flex shrink-0 items-center gap-1">
+							{#if banners.length > 0}
+								<LanguageModeSelect bind:value={bannerLocale} className="w-fit" />
+							{/if}
+							<button
+								class="flex size-6 items-center justify-end text-base-400 dark:text-base-600"
+								type="button"
+								aria-label={$i18n.t('settings.admin.general.addBanner.label')}
+								on:click={() => {
+									if (banners.length === 0 || banners[banners.length - 1]?.content !== '') {
+										banners = [
+											...banners,
+											{
+												id: uuidv4(),
+												type: '',
+												title: '',
+												content: '',
+												dismissible: true,
+												timestamp: Math.floor(Date.now() / 1000)
+											}
+										];
+									}
+								}}
+							>
+								<Plus className="size-3.5" />
+							</button>
+						</div>
 					</div>
-					<Switch bind:state={chatConfig.ENABLE_TOOL_PERMISSIONS} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if chatConfig.ENABLE_TOOL_PERMISSIONS}
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.toolPermissionsAuto.label')}
-						description={$i18n.t('settings.admin.interface.toolPermissionsAuto.description')}
-						let:labelId
-					>
-						<Switch
-							bind:state={chatConfig.ENABLE_TOOL_PERMISSIONS_AUTO}
-							ariaLabelledbyId={labelId}
-						/>
-					</AdminSettingRow>
-					{#if chatConfig.ENABLE_TOOL_PERMISSIONS_AUTO}
-						<AdminSettingRow
-							label={$i18n.t('settings.admin.interface.toolPermissionsAutoEngine.label')}
-							let:labelId
-						>
-							<SettingsSelect
-								id={`${labelId}-control`}
-								bind:value={chatConfig.TOOL_PERMISSIONS_AUTO_ENGINE}
-							>
-								<option value="">{$i18n.t('Default')}</option>
-								<option value="decisions">Decisions API</option>
-							</SettingsSelect>
-						</AdminSettingRow>
-						{#if chatConfig.TOOL_PERMISSIONS_AUTO_ENGINE === 'decisions'}
-							<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-								<AdminSettingField
-									label={$i18n.t('settings.admin.interface.toolPermissionsDecisionsUrl.label')}
-									description={$i18n.t(
-										'settings.admin.interface.toolPermissionsDecisionsUrl.description'
-									)}
-									forId="tool-permissions-decisions-url"
-								>
-									<input
-										id="tool-permissions-decisions-url"
-										type="url"
-										class={inputClass}
-										bind:value={chatConfig.TOOL_PERMISSIONS_AUTO_DECISIONS_API_BASE_URL}
-										required
-									/>
-								</AdminSettingField>
-								<AdminSettingField
-									label={$i18n.t('settings.admin.interface.toolPermissionsDecisionsKey.label')}
-									forId="tool-permissions-decisions-key"
-								>
-									<SensitiveInput
-										id="tool-permissions-decisions-key"
-										type="password"
-										variant="settings"
-										bind:value={chatConfig.TOOL_PERMISSIONS_AUTO_DECISIONS_API_KEY}
-										required={false}
-										screenReader={false}
-									/>
-								</AdminSettingField>
-								<AdminSettingField
-									label={$i18n.t('settings.admin.interface.toolPermissionsDecisionsModel.label')}
-									forId="tool-permissions-decisions-model"
-								>
-									<input
-										id="tool-permissions-decisions-model"
-										class={inputClass}
-										bind:value={chatConfig.TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL}
-										required
-									/>
-								</AdminSettingField>
-								<AdminSettingField
-									label={$i18n.t(
-										'settings.admin.interface.toolPermissionsDecisionsThreshold.label'
-									)}
-									description={$i18n.t(
-										'settings.admin.interface.toolPermissionsDecisionsThreshold.description'
-									)}
-									forId="tool-permissions-decisions-threshold"
-								>
-									<input
-										id="tool-permissions-decisions-threshold"
-										type="number"
-										min="0"
-										max="1"
-										step="0.01"
-										class={inputClass}
-										bind:value={chatConfig.TOOL_PERMISSIONS_AUTO_DECISIONS_THRESHOLD}
-										required
-									/>
-								</AdminSettingField>
-							</div>
-						{/if}
-						<AdminSettingField
-							label={$i18n.t('settings.admin.interface.toolPermissionsAutoPrompt.label')}
-							description={$i18n.t(
-								'settings.admin.interface.toolPermissionsAutoPrompt.description'
-							)}
-							forId="tool-permissions-auto-prompt"
-						>
-							<Textarea
-								id="tool-permissions-auto-prompt"
-								className={textareaClass}
-								bind:value={chatConfig.TOOL_PERMISSIONS_AUTO_PROMPT}
-								maxSize={300}
-								placeholder={defaultPermissionsPrompt}
-							/>
-						</AdminSettingField>
-					{/if}
-				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.toolSearch.label')}
-					description={$i18n.t('settings.admin.interface.toolSearch.description')}
-					let:labelId
-				>
-					<div slot="label" class="flex items-center gap-2">
-						<span>{$i18n.t('settings.admin.interface.toolSearch.label')}</span>
-						<ExperimentalBadge />
+					<div class="mb-2 text-[0.6875rem] text-base-500 dark:text-base-400">
+						{$i18n.t('Create announcements shown to users in the app.')}
 					</div>
-					<Switch bind:state={chatConfig.ENABLE_TOOL_SEARCH} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
+					<Banners bind:banners locale={bannerLocale} />
+				</div>
 
-				{#if chatConfig.ENABLE_TOOL_SEARCH}
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.toolSearchEngine.label')}
-						description={$i18n.t('settings.admin.interface.toolSearchEngine.description')}
-						let:labelId
-					>
-						<SettingsSelect id={`${labelId}-control`} bind:value={chatConfig.TOOL_SEARCH_ENGINE}>
-							<option value="bm25">BM25</option>
-							<option value="embeddings"
-								>{$i18n.t('settings.admin.interface.toolSearchEmbeddings.label')}</option
-							>
-							<option value="decisions">Decisions API</option>
-						</SettingsSelect>
-					</AdminSettingRow>
-
-					{#if chatConfig.TOOL_SEARCH_ENGINE === 'embeddings'}
-						<p class="text-xs text-base-500 dark:text-base-400">
-							{$i18n.t('settings.admin.interface.toolSearchEmbeddings.description', {
-								model: toolSearchEmbeddingModel || $i18n.t('Not configured')
-							})}
-							<a class="underline" href="/admin/settings/documents">
-								{$i18n.t('settings.admin.interface.toolSearchEmbeddings.settings')}
-							</a>
-						</p>
-					{:else if chatConfig.TOOL_SEARCH_ENGINE === 'decisions'}
-						<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsUrl.label')}
-								description={$i18n.t('settings.admin.interface.toolSearchDecisionsUrl.description')}
-								forId="tool-search-decisions-url"
-							>
-								<input
-									id="tool-search-decisions-url"
-									type="url"
-									class={inputClass}
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_API_BASE_URL}
-									required
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsKey.label')}
-								forId="tool-search-decisions-key"
-							>
-								<SensitiveInput
-									id="tool-search-decisions-key"
-									type="password"
-									variant="settings"
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_API_KEY}
-									required={false}
-									screenReader={false}
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsModel.label')}
-								forId="tool-search-decisions-model"
-							>
-								<input
-									id="tool-search-decisions-model"
-									class={inputClass}
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_MODEL}
-									required
-								/>
-							</AdminSettingField>
-							<AdminSettingField
-								label={$i18n.t('settings.admin.interface.toolSearchDecisionsThreshold.label')}
-								description={$i18n.t(
-									'settings.admin.interface.toolSearchDecisionsThreshold.description'
-								)}
-								forId="tool-search-decisions-threshold"
-							>
-								<input
-									id="tool-search-decisions-threshold"
-									type="number"
-									min="0"
-									max="1"
-									step="0.01"
-									class={inputClass}
-									bind:value={chatConfig.TOOL_SEARCH_DECISIONS_THRESHOLD}
-									required
-								/>
-							</AdminSettingField>
-						</div>
-						<AdminSettingField
-							label={$i18n.t('settings.admin.interface.toolSearchDecisionsPrompt.label')}
-							description={$i18n.t(
-								'settings.admin.interface.toolSearchDecisionsPrompt.description'
-							)}
-							forId="tool-search-decisions-prompt"
-						>
-							<Textarea
-								id="tool-search-decisions-prompt"
-								className={textareaClass}
-								bind:value={chatConfig.TOOL_SEARCH_DECISIONS_PROMPT}
-								maxSize={300}
-								placeholder={defaultDecisionsPrompt}
-							/>
-						</AdminSettingField>
-					{/if}
-
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.toolSearchDeferBuiltinTools.label')}
-						description={$i18n.t(
-							'settings.admin.interface.toolSearchDeferBuiltinTools.description'
-						)}
-						let:labelId
-					>
-						<Switch
-							bind:state={chatConfig.TOOL_SEARCH_DEFER_BUILTIN_TOOLS}
-							ariaLabelledbyId={labelId}
-						/>
-					</AdminSettingRow>
-
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.toolSearchListTools.label')}
-						description={$i18n.t('settings.admin.interface.toolSearchListTools.description')}
-						let:labelId
-					>
-						<Switch bind:state={chatConfig.TOOL_SEARCH_LIST_TOOLS} ariaLabelledbyId={labelId} />
-					</AdminSettingRow>
-
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.toolSearchThreshold.label')}
-						description={$i18n.t('settings.admin.interface.toolSearchThreshold.description')}
-						let:labelId
-					>
-						<div class="w-24">
-							<input
-								id={`${labelId}-control`}
-								type="number"
-								min="0"
-								step="1"
-								class={inputClass}
-								bind:value={chatConfig.TOOL_SEARCH_DEFER_THRESHOLD}
-							/>
-						</div>
-					</AdminSettingRow>
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.toolSearchAlwaysLoaded.label')}
-						description={$i18n.t('settings.admin.interface.toolSearchAlwaysLoaded.description')}
-						forId="tool-search-always-loaded"
-					>
-						<input
-							id="tool-search-always-loaded"
-							class={inputClass}
-							type="text"
-							placeholder={$i18n.t('settings.admin.interface.toolSearchAlwaysLoaded.placeholder')}
-							bind:value={toolSearchAlwaysLoaded}
-							autocomplete="off"
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.interface.visualizationPrompt.label')}
-					description={$i18n.t('settings.admin.interface.visualizationPrompt.description')}
-					forId="visualization-prompt"
-				>
-					<Textarea
-						id="visualization-prompt"
-						className={textareaClass}
-						bind:value={chatConfig.VISUALIZATION_PROMPT_TEMPLATE}
-						maxSize={300}
-						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
-					/>
-				</AdminSettingField>
-			</AdminSettingSection>
-
-			<AdminSettingSection title={$i18n.t('settings.admin.interface.sections.generation.title')}>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.titleGeneration.label')}
-					description={$i18n.t('settings.admin.interface.titleGeneration.description')}
-					let:labelId
-				>
-					<Switch bind:state={taskConfig.ENABLE_TITLE_GENERATION} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if taskConfig.ENABLE_TITLE_GENERATION}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.titleGenerationPrompt.label')}
-						description={$i18n.t('settings.admin.interface.titleGenerationPrompt.description')}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={taskConfig.TITLE_GENERATION_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.voiceModePrompt.label')}
-					description={$i18n.t('settings.admin.interface.voiceModePrompt.description')}
-					let:labelId
-				>
-					<Switch bind:state={taskConfig.ENABLE_VOICE_MODE_PROMPT} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if taskConfig.ENABLE_VOICE_MODE_PROMPT}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.promptTemplate.label')}
-						description={$i18n.t('settings.admin.interface.promptTemplate.description')}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={taskConfig.VOICE_MODE_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.followUpGeneration.label')}
-					description={$i18n.t('settings.admin.interface.followUpGeneration.description')}
-					let:labelId
-				>
-					<Switch bind:state={taskConfig.ENABLE_FOLLOW_UP_GENERATION} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if taskConfig.ENABLE_FOLLOW_UP_GENERATION}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.followUpGenerationPrompt.label')}
-						description={$i18n.t('settings.admin.interface.followUpGenerationPrompt.description')}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={taskConfig.FOLLOW_UP_GENERATION_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.tagsGeneration.label')}
-					description={$i18n.t('settings.admin.interface.tagsGeneration.description')}
-					let:labelId
-				>
-					<Switch bind:state={taskConfig.ENABLE_TAGS_GENERATION} ariaLabelledbyId={labelId} />
-				</AdminSettingRow>
-
-				{#if taskConfig.ENABLE_TAGS_GENERATION}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.tagsGenerationPrompt.label')}
-						description={$i18n.t('settings.admin.interface.tagsGenerationPrompt.description')}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={taskConfig.TAGS_GENERATION_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.retrievalQueryGeneration.label')}
-					description={$i18n.t('settings.admin.interface.retrievalQueryGeneration.description')}
-					let:labelId
-				>
-					<Switch
-						bind:state={taskConfig.ENABLE_RETRIEVAL_QUERY_GENERATION}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if $appConfig?.features?.enable_web_search}
-					<AdminSettingRow
-						label={$i18n.t('settings.admin.interface.webSearchQueryGeneration.label')}
-						description={$i18n.t('settings.admin.interface.webSearchQueryGeneration.description')}
-						let:labelId
-					>
-						<Switch
-							bind:state={taskConfig.ENABLE_SEARCH_QUERY_GENERATION}
-							ariaLabelledbyId={labelId}
-						/>
-					</AdminSettingRow>
-				{/if}
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.interface.queryGenerationPrompt.label')}
-					description={$i18n.t('settings.admin.interface.queryGenerationPrompt.description')}
-				>
-					<Textarea
-						className={textareaClass}
-						bind:value={taskConfig.QUERY_GENERATION_PROMPT_TEMPLATE}
-						maxSize={300}
-						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
-					/>
-				</AdminSettingField>
-
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.interface.autocompleteGeneration.label')}
-					description={$i18n.t('settings.admin.interface.autocompleteGeneration.description')}
-					let:labelId
-				>
-					<Switch
-						bind:state={taskConfig.ENABLE_AUTOCOMPLETE_GENERATION}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if taskConfig.ENABLE_AUTOCOMPLETE_GENERATION}
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.autocompleteGenerationInputMaxLength.label')}
-						description={$i18n.t(
-							'settings.admin.interface.autocompleteGenerationInputMaxLength.description'
-						)}
-						forId="autocomplete-generation-input-max-length"
-					>
-						<input
-							id="autocomplete-generation-input-max-length"
-							type="number"
-							min="-1"
-							step="1"
-							class={inputClass}
-							bind:value={taskConfig.AUTOCOMPLETE_GENERATION_INPUT_MAX_LENGTH}
-							placeholder={$i18n.t('-1 for no limit, or a positive integer for a specific limit')}
-						/>
-					</AdminSettingField>
-
-					<AdminSettingField
-						label={$i18n.t('settings.admin.interface.autocompleteGenerationPrompt.label')}
-						description={$i18n.t(
-							'settings.admin.interface.autocompleteGenerationPrompt.description'
-						)}
-					>
-						<Textarea
-							className={textareaClass}
-							bind:value={taskConfig.AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE}
-							maxSize={300}
-							placeholder={$i18n.t(
-								'Leave empty to use the default prompt, or enter a custom prompt'
-							)}
-						/>
-					</AdminSettingField>
-				{/if}
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.interface.imagePromptGenerationPrompt.label')}
-					description={$i18n.t('settings.admin.interface.imagePromptGenerationPrompt.description')}
-				>
-					<Textarea
-						className={textareaClass}
-						bind:value={taskConfig.IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE}
-						maxSize={300}
-						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
-					/>
-				</AdminSettingField>
-
-				<AdminSettingField
-					label={$i18n.t('settings.admin.interface.toolsFunctionCallingPrompt.label')}
-					description={$i18n.t('settings.admin.interface.toolsFunctionCallingPrompt.description')}
-				>
-					<Textarea
-						className={textareaClass}
-						bind:value={taskConfig.TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE}
-						maxSize={300}
-						placeholder={$i18n.t('Leave empty to use the default prompt, or enter a custom prompt')}
-					/>
-				</AdminSettingField>
+				<fieldset id="ui-i18n-settings" disabled={saving} class="min-w-0">
+					<I18nSettings bind:entries={uiI18nEntries} />
+				</fieldset>
 			</AdminSettingSection>
 		</div>
 
-		<div class="flex justify-end pt-6 text-sm font-normal">
-			<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} {sensitiveKeys} />
+		<div class="flex justify-end pt-3 text-sm font-normal">
+			<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} disabled={saving} />
 		</div>
 	</form>
 {:else}

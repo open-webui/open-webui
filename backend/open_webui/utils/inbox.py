@@ -1,9 +1,10 @@
 """Resource-aware producers and reads for the general inbox."""
 
 from collections import defaultdict
+from copy import deepcopy
 
 from open_webui.models.notifications import Notification, insert_notifications
-from sqlalchemy import and_, false, or_, select, true
+from sqlalchemy import and_, case, false, or_, select, true, union
 from sqlalchemy.orm import load_only
 
 
@@ -69,7 +70,9 @@ async def validate_source(event_type, resource_type, resource_id, object_type, o
             and obj.automation_id == resource_id
             and obj.status == 'error'
         )
-    elif event_type == 'calendar.alert':
+    elif event_type == 'task.assigned':
+        valid = object_type == 'task' and resource_type == 'task' and obj.id == resource_id
+    elif event_type == 'calendar.alert_triggered':
         valid = (
             object_type == 'calendar_event'
             and resource_type == 'calendar'
@@ -80,38 +83,51 @@ async def validate_source(event_type, resource_type, resource_id, object_type, o
         raise ValueError('Notification object does not belong to resource')
 
 
-async def resource_queries(user, db):
-    """One set of indexed permission subqueries, shared by listing, counts and writes."""
-    from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
-    from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS
-    from open_webui.models.access_grants import AccessGrants
-    from open_webui.models.channels import ChannelMember
+async def resource_access(user_ids, db):
+    """Config and groups behind resource_queries, loaded once for any number of users."""
     from open_webui.models.config import Config
-    from open_webui.models.folders import Folder
     from open_webui.models.groups import Groups
-    from open_webui.models.shared_chats import SharedChat
-    from open_webui.utils.access_control import has_permission
 
-    if user.role not in {'user', 'admin'}:
-        return {}
-    groups = [g.id for g in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)]
     config = await Config.get_many(
         'comments.enable',
         'notes.enable',
         'channels.enable',
         'calendar.enable',
         'automations.enable',
+        'tasks.enable',
         'user.permissions',
         db=db,
     )
-    admin = user.role == 'admin'
+    return config, await Groups.get_groups_by_member_ids(list(user_ids), db=db, include_inherited=True)
+
+
+def resource_queries(user, user_groups, config, admin_access=True):
+    """One set of indexed permission subqueries, shared by listing, counts and writes.
+
+    Without admin_access, an admin sees only what they own or were given, as the activity feed needs.
+    """
+    from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_USER_PERMISSIONS
+    from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS
+    from open_webui.models.access_grants import AccessGrants
+    from open_webui.models.channels import ChannelMember
+    from open_webui.models.folders import Folder
+    from open_webui.models.shared_chats import SharedChat
+    from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
+
+    if user.role not in {'user', 'admin'}:
+        return {}
+    groups = [group.id for group in user_groups]
+    admin = user.role == 'admin' and admin_access
+    permissions = fill_missing_permissions(deepcopy(config.get('user.permissions') or {}), DEFAULT_USER_PERMISSIONS)
+    for group in user_groups:
+        combine_permissions(permissions, group.permissions or {})
 
     def grant(kind, column):
         return AccessGrants.has_grant_expression(user.id, kind, column, user_group_ids=groups)
 
-    async def enabled(feature):
+    def enabled(feature):
         return config.get(f'{feature}.enable') and (
-            admin or await has_permission(user.id, f'features.{feature}', config.get('user.permissions'), db=db)
+            user.role == 'admin' or permissions.get('features', {}).get(feature)
         )
 
     models = source_models()
@@ -123,8 +139,9 @@ async def resource_queries(user, db):
     )
     folders = folders.union(select(Folder.id).join(folders, Folder.parent_id == folders.c.id))
     queries = {}
+    # Comment rows check comments.enable themselves, so these also serve the activity feed.
     for kind in ('model', 'knowledge', 'prompt', 'skill', 'tool', 'note'):
-        if not config.get('comments.enable') or (kind == 'note' and not await enabled('notes')):
+        if kind == 'note' and not enabled('notes'):
             continue
         model = models[kind]
         allowed = (
@@ -136,19 +153,19 @@ async def resource_queries(user, db):
             allowed = or_(allowed, model.folder_id.in_(select(folders.c.id)))
         queries[kind] = select(model.id).where(allowed)
     chat = models['chat']
-    shared = select(SharedChat.chat_id).where(
-        SharedChat.chat['share_mode'].as_string() == 'continue', grant('shared_chat', SharedChat.chat_id)
-    )
-    queries['chat'] = select(chat.id).where(
-        or_(
-            chat.user_id == user.id,
-            true() if admin and ENABLE_ADMIN_CHAT_ACCESS else false(),
-            and_(true() if admin else false(), chat.meta['internal'].as_boolean().is_(True)),
-            chat.id.in_(shared),
-            chat.folder_id.in_(select(folders.c.id)),
-        )
-    )
-    if await enabled('channels'):
+    if admin and ENABLE_ADMIN_CHAT_ACCESS:
+        queries['chat'] = select(chat.id)
+    else:
+        # Check the grant first so only snapshots shared with this user get parsed.
+        share_mode = case((grant('shared_chat', SharedChat.chat_id), SharedChat.chat['share_mode'].as_string()))
+        chats = union(
+            select(chat.id).where(chat.user_id == user.id),
+            select(chat.id).where(true() if admin else false(), chat.meta['internal'].as_boolean().is_(True)),
+            select(SharedChat.chat_id).where(share_mode == 'continue'),
+            select(chat.id).where(chat.folder_id.in_(select(folders.c.id))),
+        ).subquery()
+        queries['chat'] = select(chats.c.id)
+    if enabled('channels'):
         channel = models['channel']
         member = (
             select(ChannelMember.id)
@@ -169,28 +186,31 @@ async def resource_queries(user, db):
                 ),
             ),
         )
-    if await enabled('calendar'):
+    if enabled('calendar'):
         model = models['calendar']
         queries['calendar'] = select(model.id).where(
             true() if admin else or_(model.user_id == user.id, grant('calendar', model.id))
         )
-    if await enabled('automations'):
+    if enabled('automations'):
         model = models['automation']
         queries['automation'] = select(model.id).where(model.user_id == user.id)
+    if config.get('tasks.enable'):
+        model = models['task']
+        queries['task'] = select(model.id).where(model.folder_id.in_(select(folders.c.id)))
     return queries
 
 
 async def eligible_recipients(recipients, resource_type, resource_id, actor_id, db):
     from open_webui.models.chats import Chats
-    from open_webui.models.config import Config
     from open_webui.models.users import User, UserModel
 
-    if not await Config.get('comments.enable'):
-        recipients = {id: kind for id, kind in recipients.items() if not kind.startswith('comment.')}
     users = (await db.scalars(select(User).where(User.id.in_(recipients), User.role.in_(['user', 'admin'])))).all()
+    config, groups = await resource_access([row.id for row in users], db)
     eligible = {}
     for row in users:
         kind = recipients[row.id]
+        if kind.startswith('comment.') and not config.get('comments.enable'):
+            continue
         if row.id == actor_id and kind.startswith(('comment.', 'channel.')):
             continue
         if kind == 'chat.mentioned':
@@ -198,10 +218,10 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
                 eligible[row.id] = kind
             continue
         if resource_type is not None:
-            queries = await resource_queries(UserModel.model_validate(row), db=db)
+            queries = resource_queries(row, groups[row.id], config)
             query = queries.get(resource_type)
             if query is None or not await db.scalar(
-                select(query.where(source_models()[resource_type].id == resource_id).exists())
+                select(query.where(query.selected_columns.id == resource_id).exists())
             ):
                 continue
         eligible[row.id] = kind
@@ -209,10 +229,9 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
 
 
 async def visible_clause(user, db):
-    from open_webui.models.config import Config
-
-    queries = await resource_queries(user, db=db)
-    comments_enabled = await Config.get('comments.enable', db=db)
+    config, groups = await resource_access([user.id], db)
+    queries = resource_queries(user, groups[user.id], config)
+    comments_enabled = config.get('comments.enable')
     models = source_models()
     resources = or_(
         *[
@@ -226,7 +245,8 @@ async def visible_clause(user, db):
         ('message', 'channel_id', ['channel.mentioned', 'channel.replied']),
         ('chat_message', 'chat_id', ['chat.mentioned']),
         ('automation_run', 'automation_id', ['automation.run_failed']),
-        ('calendar_event', 'calendar_id', ['calendar.alert']),
+        ('calendar_event', 'calendar_id', ['calendar.alert_triggered']),
+        ('task', 'id', ['task.assigned']),
     ):
         model = models[kind]
         conditions = [model.id == Notification.object_id, getattr(model, parent_column) == Notification.resource_id]
@@ -432,7 +452,7 @@ async def consume_event(event, db):
 
     subject_id = (event.subject or {}).get('id')
     models = source_models()
-    if event.event == EVENTS.CHAT_FINISHED.name:
+    if event.event == EVENTS.CHAT_RESPONSE_COMPLETED.name:
         from open_webui.utils.chat_id import is_saved_chat_id
 
         message_id = event.data.get('message_id')
@@ -504,7 +524,7 @@ async def consume_event(event, db):
             object_id=run.id,
             db=db,
         )
-    elif event.event == EVENTS.CALENDAR_ALERT.name:
+    elif event.event == EVENTS.CALENDAR_ALERT_TRIGGERED.name:
         calendar_event = await db.get(models['calendar_event'], subject_id)
         if not calendar_event or event.data.get('start_at') != calendar_event.start_at:
             raise ValueError('Calendar alert must reference the current occurrence')

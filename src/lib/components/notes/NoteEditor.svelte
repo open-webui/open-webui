@@ -38,7 +38,6 @@
 
 	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
-	import { equalEditorJSON } from '$lib/utils/editorJson';
 
 	import { onNavigate } from '$app/navigation';
 
@@ -146,6 +145,16 @@
 	}
 	const pendingFileUploads = new Set<Promise<any>>();
 	let previousPage: NotePage | null = null;
+
+	// Source mode edits the page's Markdown; the hidden editor follows it.
+	let showSource = false;
+	let sourceText = '';
+	let sourceShown = false;
+	$: (id, activePageId, (showSource = false));
+	$: if (showSource !== sourceShown) {
+		sourceShown = showSource;
+		if (showSource) sourceText = activePage?.content?.md ?? '';
+	}
 	let loadGeneration = 0;
 	let pageScroll: Record<string, number> = {};
 	$: activePage = note?.data?.pages?.find((p) => p.id === activePageId);
@@ -198,7 +207,6 @@
 		cursorTarget = null;
 		activePageId = target.id;
 		selectedContent = null;
-		versionIdx = null;
 		revealedSearch = '';
 		localStorage.setItem(`note-page:${$user?.id}:${id}`, target.id);
 		tick().then(() => {
@@ -212,7 +220,7 @@
 
 	async function flushActivePage() {
 		while (pendingFileUploads.size) await Promise.all([...pendingFileUploads]);
-		if (note?.write_access && versionIdx === null && inputElement) await inputElement.flush();
+		if (note?.write_access && inputElement) await inputElement.flush();
 		if (debounceTimeout || titleInputFocused) {
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
@@ -315,7 +323,7 @@
 						parent_id: remote.parent_id
 					};
 				if (remote.id === activePageId && note.write_access)
-					return { ...remote, content: local.content, versions: local.versions };
+					return { ...remote, content: local.content };
 			}
 			return remote;
 		});
@@ -345,7 +353,6 @@
 		charCount = editor.storage.characterCount.characters();
 	}
 
-	let versionIdx = null;
 	let selectedModelId = null;
 
 	$: commentsEnabled = !!($config?.features?.enable_comments && $user && note?.id);
@@ -360,7 +367,7 @@
 	$: if (currentNoteComments && (!commentsEnabled || currentNoteComments.resource_id !== note?.id))
 		currentNoteComments = null;
 	// Editable notes comment from the formatting toolbar instead of the floating selection button.
-	$: selectionCommentsEnabled = commentsEnabled && versionIdx === null && !!note?.write_access;
+	$: selectionCommentsEnabled = commentsEnabled && !!note?.write_access;
 	const commentOnSelection = async () => {
 		const selected = selectedComment();
 		if (!selected) {
@@ -528,25 +535,6 @@
 		init();
 	}
 
-	function areContentsEqual(a, b) {
-		return equalEditorJSON(a, b);
-	}
-
-	function insertNoteVersion(note) {
-		const current = {
-			json: activePage.content.json,
-			html: activePage.content.html,
-			md: activePage.content.md
-		};
-		const lastVersion = activePage.versions?.at(-1);
-
-		if (!lastVersion || !areContentsEqual(lastVersion, current)) {
-			activePage.versions = (activePage.versions ?? []).concat(current);
-			return true;
-		}
-		return false;
-	}
-
 	const generateTitleHandler = async () => {
 		const content = note.data.pages.map((p) => `${p.title}\n${p.content.md}`).join('\n\n');
 		const DEFAULT_TITLE_GENERATION_PROMPT_TEMPLATE = `### Task:
@@ -622,61 +610,6 @@ ${content}
 		changeDebounceHandler();
 	};
 
-	function setContentByVersion(versionIdx) {
-		if (!activePage.versions?.length) return;
-		let idx = versionIdx;
-
-		if (idx === null) idx = activePage.versions.length - 1; // latest
-		const v = activePage.versions[idx];
-
-		activePage.content.json = v.json;
-		activePage.content.html = v.html;
-		activePage.content.md = v.md;
-
-		if (versionIdx === null) {
-			const lastVersion = activePage.versions.at(-1);
-			const currentContent = activePage.content;
-
-			if (areContentsEqual(lastVersion, currentContent)) {
-				// remove the last version
-				activePage.versions = activePage.versions.slice(0, -1);
-			}
-		}
-	}
-
-	// Navigation
-	function versionNavigateHandler(direction) {
-		if (!activePage.versions || activePage.versions.length === 0) return;
-
-		if (versionIdx === null) {
-			// Get latest snapshots
-			const lastVersion = activePage.versions.at(-1);
-			const currentContent = activePage.content;
-
-			if (!areContentsEqual(lastVersion, currentContent)) {
-				// If the current content is different from the last version, insert a new version
-				insertNoteVersion(note);
-				versionIdx = activePage.versions.length - 1;
-			} else {
-				versionIdx = activePage.versions.length;
-			}
-		}
-
-		if (direction === 'prev') {
-			if (versionIdx > 0) versionIdx -= 1;
-		} else if (direction === 'next') {
-			if (versionIdx < activePage.versions.length - 1) versionIdx += 1;
-			else versionIdx = null; // Reset to latest
-
-			if (versionIdx === activePage.versions.length - 1) {
-				// If we reach the latest version, reset to null
-				versionIdx = null;
-			}
-		}
-
-		setContentByVersion(versionIdx);
-	}
-
 	const compressImageHandler = async (imageUrl, settings = {}, config = {}) => {
 		// Quick shortcut so we don’t do unnecessary work.
 		const settingsCompression = settings?.imageCompression ?? false;
@@ -694,8 +627,8 @@ ${content}
 
 		// If user/settings want compression, pick their preferred size.
 		if (settingsCompression) {
-			width = settings?.imageCompressionSize?.width ?? null;
-			height = settings?.imageCompressionSize?.height ?? null;
+			width = settings?.imageCompressionSize?.width || null;
+			height = settings?.imageCompressionSize?.height || null;
 		}
 
 		// Apply config limits as an upper bound if any
@@ -783,6 +716,9 @@ ${content}
 		}
 
 		if (file['type'].startsWith('image/') || isHeicImage(file)) {
+			const imageFile = isHeicImage(file) ? await convertHeicToJpeg(file).catch(() => null) : file;
+			if (!imageFile) throw new Error($i18n.t('Failed to read file'));
+
 			const uploadImagePromise = new Promise(async (resolve, reject) => {
 				let reader = new FileReader();
 				reader.onload = async (event) => {
@@ -802,7 +738,7 @@ ${content}
 					}
 				};
 
-				reader.readAsDataURL(isHeicImage(file) ? await convertHeicToJpeg(file) : file);
+				reader.readAsDataURL(imageFile);
 			});
 
 			return await uploadImagePromise;
@@ -1002,11 +938,6 @@ ${content}
 		dragged = false;
 	};
 
-	const insertHandler = (content) => {
-		insertNoteVersion(note);
-		inputElement?.insertContent(content);
-	};
-
 	const noteEventHandler = async (event) => {
 		const { type, data } = event?.data ?? {};
 		if (!data) return;
@@ -1141,7 +1072,7 @@ ${content}
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
 		<div class="relative flex-1 w-full h-full flex justify-center" id="note-editor">
 			{#if loading}
-				<div class=" absolute top-0 bottom-0 left-0 right-0 flex">
+				<div class=" absolute top-0 bottom-0 start-0 end-0 flex">
 					<div class="m-auto">
 						<Spinner className="size-5" />
 					</div>
@@ -1170,9 +1101,11 @@ ${content}
 								</Tooltip>
 							{/if}
 
-							<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ml-px md:-ml-1">
+							<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ms-px md:-ms-1">
 								<button
-									class="flex h-6 w-4 items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+									class="flex h-6 {($settings?.highContrastMode ?? false)
+										? 'w-6'
+										: 'w-4'} items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 									aria-label={$i18n.t('Back')}
 									type="button"
 									on:click={() => goto('/notes')}
@@ -1182,7 +1115,7 @@ ${content}
 							</Tooltip>
 
 							<input
-								class="w-full min-w-0 ml-0.5 text-sm font-normal bg-transparent outline-hidden"
+								class="w-full min-w-0 ms-0.5 text-sm font-normal bg-transparent outline-hidden"
 								type="text"
 								bind:this={titleInputElement}
 								bind:value={note.title}
@@ -1215,7 +1148,7 @@ ${content}
 
 							{#if titleInputFocused && !titleGenerating}
 								<div
-									class="flex self-center items-center space-x-1.5 z-10 translate-y-[0.5px] -translate-x-[0.5px] pl-2 pr-0.5"
+									class="flex self-center items-center space-x-1.5 z-10 translate-y-[0.5px] -translate-x-[0.5px] ps-2 pe-0.5"
 								>
 									<Tooltip content={$i18n.t('Generate')}>
 										<button
@@ -1248,7 +1181,7 @@ ${content}
 
 							<div class="flex items-center gap-0.5 shrink-0">
 								{#if note?.write_access}
-									{#if editor}
+									{#if editor && !showSource}
 										<div>
 											<div class="flex items-center gap-0.5 self-center min-w-fit" dir="ltr">
 												<button
@@ -1256,7 +1189,6 @@ ${content}
 													aria-label={$i18n.t('Undo')}
 													on:click={() => {
 														editor.chain().focus().undo().run();
-														// versionNavigateHandler('prev');
 													}}
 													disabled={!editor.can().undo()}
 												>
@@ -1268,7 +1200,6 @@ ${content}
 													aria-label={$i18n.t('Redo')}
 													on:click={() => {
 														editor.chain().focus().redo().run();
-														// versionNavigateHandler('next');
 													}}
 													disabled={!editor.can().redo()}
 												>
@@ -1282,6 +1213,8 @@ ${content}
 								{#if commentsEnabled}
 									<Dropdown
 										show={!!currentNoteComments}
+										role="dialog"
+										ariaLabel={$i18n.t('Comments')}
 										align="end"
 										maxHeight="min(36rem, calc(100dvh - 6rem))"
 										contentClass="w-[min(24rem,calc(100vw-2rem))] h-[min(36rem,calc(100dvh-6rem))] rounded-3xl border border-base-100/50 dark:border-base-800/50 bg-base-0 dark:bg-base-900 shadow-lg overflow-hidden! z-50"
@@ -1312,6 +1245,8 @@ ${content}
 								<NoteMenu
 									bind:autoFormat
 									showAutoFormat={note?.write_access ?? false}
+									bind:source={showSource}
+									showSourceToggle={!!editor}
 									onUploadFiles={note?.write_access ? uploadNoteFilesHandler : null}
 									folderId={note?.folder_id}
 									onMove={note?.user_id === $user?.id ? moveHandler : null}
@@ -1374,7 +1309,7 @@ ${content}
 
 								{#if note?.write_access}
 									{#if $user?.permissions?.sharing?.notes || $user?.role === 'admin'}
-										<div class="ml-1.5">
+										<div class="ms-1.5">
 											<AccessButton
 												on:click={() => {
 													savedAccessGrants = structuredClone(note.access_grants ?? []);
@@ -1406,7 +1341,7 @@ ${content}
 							<div
 								class="flex gap-0.5 items-center text-xs font-normal text-base-500 dark:text-base-500 w-full"
 							>
-								<div class="min-w-0 max-w-40 pl-2 pr-1">
+								<div class="min-w-0 max-w-40 ps-2 pe-1">
 									<button
 										class="flex max-w-full items-center gap-1 bg-transparent text-xs text-base-500 hover:text-base-900 dark:hover:text-base-100 transition"
 										aria-expanded={showNoteTabs}
@@ -1443,7 +1378,7 @@ ${content}
 										>
 									{:else if dayjs(note.created_at / 1000000)
 										.locale($i18n.language)
-										.isSame(dayjs().locale($i18n.language).subtract(1, 'week'), 'week')}
+										.isAfter(dayjs().subtract(7, 'day'), 'day')}
 										<span
 											>{dayjs(note.created_at / 1000000)
 												.locale($i18n.language)
@@ -1453,7 +1388,7 @@ ${content}
 										<span
 											>{dayjs(note.created_at / 1000000)
 												.locale($i18n.language)
-												.format($i18n.t('DD/MM/YYYY'))}</span
+												.format('L')}</span
 										>
 									{/if}
 								</div>
@@ -1552,17 +1487,28 @@ ${content}
 									? note.title || $i18n.t('Untitled')
 									: activePage?.title}
 							>
+								{#if showSource}
+									<textarea
+										class="pt-2 flex-1 min-h-[12rem] w-full resize-none bg-transparent text-sm outline-hidden [field-sizing:content]"
+										aria-label={$i18n.t('Markdown')}
+										placeholder={$i18n.t('Write something...')}
+										readonly={!note?.write_access}
+										bind:value={sourceText}
+										on:input={() => editor?.commands.setContent(marked.parse(sourceText))}
+									/>
+								{/if}
 								<div
+									class:hidden={showSource}
 									use:commentSurface={{
 										resource_type: 'note',
 										resource_id: note.id,
 										target_type: 'note_page',
 										target_id: activePageId,
 										surface_id: activePageId,
-										content_hash: note.write_access
-											? contentHash(noteCommentText(activePage.content))
-											: savedCommentHashes[activePageId],
-										enabled: versionIdx === null,
+										content_hash: () =>
+											note.write_access
+												? contentHash(noteCommentText(activePage.content))
+												: savedCommentHashes[activePageId],
 										toolbar_id: selectionCommentsEnabled ? `note-${note.id}-formatting` : undefined,
 										prepare: flushActivePage,
 										onComment: (target) =>
@@ -1596,7 +1542,7 @@ ${content}
 											image={true}
 											attachments={true}
 											placeholder={$i18n.t('Write something...')}
-											editable={versionIdx === null && note?.write_access}
+											editable={note?.write_access}
 											onComment={selectionCommentsEnabled ? commentOnSelection : null}
 											onSelectionUpdate={({ editor }) => {
 												const { from, to } = editor.state.selection;
@@ -1659,8 +1605,7 @@ ${content}
 										{#if !noteChatExpanded}
 											<button
 												type="button"
-												class="mb-0.5 ml-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-												aria-label={$i18n.t('Expand')}
+												class="mb-0.5 ms-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
 												aria-expanded="false"
 												bind:this={noteChatExpandButtonElement}
 												on:click={async () => {
@@ -1675,7 +1620,8 @@ ${content}
 													>{noteChats.find((chat) => chat.id === noteChatId)?.title ||
 														$i18n.t('Chat')}</span
 												>
-											</button>
+												<span class="sr-only">{$i18n.t('Expand')}</span></button
+											>
 										{/if}
 										<div class="flex min-h-0 flex-1 flex-col">
 											{#if !noteChatLoading && (noteChatId || noteChatDraftKey)}
@@ -1703,7 +1649,9 @@ ${content}
 															noteChatExpanded = true;
 															await flushActivePage();
 														}}
-														onInsertToNote={note?.write_access ? insertHandler : null}
+														onInsertToNote={note?.write_access
+															? (content) => inputElement?.insertContent(content)
+															: null}
 														onNewEmbeddedChat={createNoteChat}
 														onCreateEmbeddedChat={createNoteChatOnFirstMessage}
 														onSelectEmbeddedChat={(chatId) => {

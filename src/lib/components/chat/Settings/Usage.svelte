@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import fileSaver from 'file-saver';
+	import { toast } from 'svelte-sonner';
+	import { getContext, onMount, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 
 	import {
@@ -12,9 +14,12 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { formatNumber } from '$lib/utils';
 
+	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
+	import UsageExportCard from './UsageExportCard.svelte';
 
+	const { saveAs } = fileSaver;
 	const i18n: Writable<any> = getContext('i18n');
 
 	type HeatmapMode = 'daily' | 'weekly' | 'cumulative';
@@ -25,6 +30,11 @@
 	let loading = true;
 	let heatmapMode: HeatmapMode = 'daily';
 	let heatmapContainerWidth = 0;
+
+	let exportYear = new Date().getFullYear();
+	let exportUsage: UserUsageResponse | null = null;
+	let exportCard: UsageExportCard;
+	let exporting = false;
 
 	const HEATMAP_MIN_CELL_PX = 8;
 	const HEATMAP_MAX_CELL_PX = 10;
@@ -55,6 +65,11 @@
 	$: heatmapGridWidth = `${heatmapColumns * HEATMAP_MAX_CELL_PX + (heatmapColumns - 1) * HEATMAP_GAP_PX}px`;
 	$: monthLabels = buildMonthLabels(heatmapCells, heatmapColumns);
 	$: hasUsage = (usage?.totals.messages ?? 0) > 0 || (usage?.totals.lifetime_tokens ?? 0) > 0;
+	$: firstYear = new Date((usage?.first_message_at ?? Date.now() / 1000) * 1000).getFullYear();
+	$: exportYears = Array.from(
+		{ length: new Date().getFullYear() - firstYear + 1 },
+		(_, i) => new Date().getFullYear() - i
+	);
 
 	const palettes = [
 		[
@@ -139,6 +154,25 @@
 			usage = null;
 		}
 		loading = false;
+	};
+
+	const exportImage = async () => {
+		if (exporting) return;
+		exporting = true;
+		const year = exportYear;
+		try {
+			exportUsage = await getUserUsage(localStorage.token, {
+				startDate: new Date(year, 0, 1).getTime() / 1000,
+				endDate: new Date(year + 1, 0, 1).getTime() / 1000 - 1
+			});
+			await tick();
+			saveAs(await exportCard.render(), `usage-${year}.png`);
+		} catch (error) {
+			console.error('Usage image export failed:', error);
+			toast.error($i18n.t('Failed to export image'));
+		}
+		exportUsage = null;
+		exporting = false;
 	};
 
 	const weekStart = (dateString: string) => {
@@ -274,12 +308,6 @@
 </script>
 
 <div id="tab-usage" class="flex h-full min-h-0 flex-col">
-	<div class="mb-4">
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.usage.title')}
-		</h2>
-	</div>
-
 	{#if loading}
 		<div class="flex flex-1 items-center justify-center">
 			<Spinner className="size-5" />
@@ -289,55 +317,81 @@
 			{$i18n.t('Failed to load usage')}
 		</div>
 	{:else}
-		<div class="scrollbar-hover min-h-0 flex-1 overflow-y-auto pr-1.5">
-			<UserSettingSection title={$i18n.t('settings.personal.usage.sections.overview.title')} first>
+		<div class="scrollbar-hover min-h-0 flex-1 overflow-y-auto pe-1.5">
+			<section class="w-full">
+				<div class="mb-3 flex items-center justify-between gap-3">
+					<h3 class="text-[0.8125rem] font-[450] text-base-900 dark:text-base-100">
+						{$i18n.t('settings.personal.usage.sections.overview.title')}
+					</h3>
+					<div class="flex shrink-0 items-center gap-3">
+						<SettingsSelect
+							bind:value={exportYear}
+							ariaLabel={$i18n.t('Year')}
+							disabled={exporting}
+						>
+							{#each exportYears as year}
+								<option value={year}>{year}</option>
+							{/each}
+						</SettingsSelect>
+						<button
+							type="button"
+							class="text-xs text-base-500 transition-colors hover:text-base-900 disabled:opacity-50 dark:text-base-500 dark:hover:text-base-0"
+							disabled={exporting}
+							on:click={exportImage}
+						>
+							{$i18n.t('Download image')}
+						</button>
+					</div>
+				</div>
 				<div class="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-5">
 					<div>
-						<div class="text-sm font-medium text-base-900 dark:text-base-0">
+						<div class="text-sm text-base-900 dark:text-base-0">
 							{formatNumber(usage.totals.lifetime_tokens)}
 						</div>
-						<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('Lifetime tokens')}
 						</div>
 					</div>
 					<div>
-						<div class="text-sm font-medium text-base-900 dark:text-base-0">
+						<div class="text-sm text-base-900 dark:text-base-0">
 							{formatNumber(usage.totals.peak_daily_tokens)}
 						</div>
-						<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('Peak tokens')}
 						</div>
 					</div>
 					<div>
-						<div class="text-sm font-medium text-base-900 dark:text-base-0">
+						<div class="text-sm text-base-900 dark:text-base-0">
 							{formatDuration(usage.totals.longest_chat_seconds)}
 						</div>
-						<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('Longest active chat')}
 						</div>
 					</div>
 					<div>
-						<div class="text-sm font-medium text-base-900 dark:text-base-0">
+						<div class="text-sm text-base-900 dark:text-base-0">
 							{usage.totals.current_streak.toLocaleString()}
 						</div>
-						<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('Current streak')}
 						</div>
 					</div>
 					<div>
-						<div class="text-sm font-medium text-base-900 dark:text-base-0">
+						<div class="text-sm text-base-900 dark:text-base-0">
 							{usage.totals.longest_streak.toLocaleString()}
 						</div>
-						<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t('Longest streak')}
 						</div>
 					</div>
 				</div>
-			</UserSettingSection>
+			</section>
 
-			<section class="mt-4 w-full">
-				<div class="mb-2 flex min-w-0 items-center justify-between gap-3">
-					<h3 class="min-w-0 shrink truncate text-xs text-base-400 dark:text-base-600">
+			<section class="mt-8 w-full">
+				<div class="mb-3 flex min-w-0 items-center justify-between gap-3">
+					<h3
+						class="min-w-0 shrink truncate text-[0.8125rem] font-[450] text-base-900 dark:text-base-100"
+					>
 						{$i18n.t('Token activity')}
 					</h3>
 					<div
@@ -385,7 +439,7 @@
 						</div>
 
 						<div
-							class="mx-auto mt-2 grid text-[0.6875rem] leading-none text-base-400 dark:text-base-600"
+							class="mx-auto mt-2 grid text-[0.6875rem] leading-none text-base-500 dark:text-base-400"
 							style="width: min(100%, {heatmapGridWidth}); column-gap: {HEATMAP_GAP_PX}px; grid-template-columns: repeat({heatmapColumns}, minmax(0, 1fr));"
 						>
 							{#each monthLabels as month}
@@ -398,7 +452,7 @@
 
 					{#if usage.top_models.length > 0}
 						<div
-							class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-base-400 dark:text-base-600"
+							class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-base-500 dark:text-base-400"
 						>
 							{#each usage.top_models.slice(0, 6) as model}
 								<div class="flex min-w-0 items-center gap-1.5">
@@ -488,9 +542,13 @@
 				{/if}
 			{/if}
 
-			<div class="mt-4 text-right text-[0.6875rem] text-base-400 dark:text-base-600">
+			<div class="mt-4 text-end text-[0.6875rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Token counts are estimates and may not reflect actual API usage')}
 			</div>
 		</div>
 	{/if}
 </div>
+
+{#if exportUsage}
+	<UsageExportCard bind:this={exportCard} usage={exportUsage} year={exportYear} {modelName} />
+{/if}

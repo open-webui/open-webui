@@ -177,10 +177,10 @@ export const chatAction = async (token: string, action_id: string, body: ChatAct
 	return res;
 };
 
-export const stopTask = async (token: string, id: string) => {
+export const cancelRun = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/tasks/stop/${id}`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/runs/${id}/cancel`, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -209,17 +209,20 @@ export const stopTask = async (token: string, id: string) => {
 	return res;
 };
 
-export const stopTasksByChatId = async (token: string, chat_id: string) => {
+export const cancelRunsByChatId = async (token: string, chat_id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/tasks/chat/${encodeURIComponent(chat_id)}/stop`, {
-		method: 'POST',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			...(token && { authorization: `Bearer ${token}` })
+	const res = await fetch(
+		`${WEBUI_BASE_URL}/api/v1/chats/${encodeURIComponent(chat_id)}/runs/cancel`,
+		{
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				...(token && { authorization: `Bearer ${token}` })
+			}
 		}
-	})
+	)
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();
@@ -241,10 +244,10 @@ export const stopTasksByChatId = async (token: string, chat_id: string) => {
 	return res;
 };
 
-export const getTaskIdsByChatId = async (token: string, chat_id: string, signal?: AbortSignal) => {
+export const getRunIdsByChatId = async (token: string, chat_id: string, signal?: AbortSignal) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/tasks/chat/${encodeURIComponent(chat_id)}`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/chats/${encodeURIComponent(chat_id)}/runs`, {
 		signal,
 		method: 'GET',
 		headers: {
@@ -276,19 +279,22 @@ export const getTaskIdsByChatId = async (token: string, chat_id: string, signal?
 };
 
 export const resumeTemporaryChat = async (token: string, chatId: string, sessionId: string) => {
-	const res = await fetch(`${WEBUI_BASE_URL}/api/tasks/chat/${encodeURIComponent(chatId)}/resume`, {
-		method: 'POST',
-		headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-		body: JSON.stringify({ session_id: sessionId })
-	});
+	const res = await fetch(
+		`${WEBUI_BASE_URL}/api/v1/chats/${encodeURIComponent(chatId)}/runs/resume`,
+		{
+			method: 'POST',
+			headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ session_id: sessionId })
+		}
+	);
 	if (!res.ok) throw await res.json();
 	return res.json();
 };
 
-export const getTaskConfig = async (token: string = '') => {
+export const getSystemModelConfig = async (token: string = '') => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/config`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/config`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -313,10 +319,10 @@ export const getTaskConfig = async (token: string = '') => {
 	return res;
 };
 
-export const updateTaskConfig = async (token: string, config: object) => {
+export const updateSystemModelConfig = async (token: string, config: object) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/config/update`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/config/update`, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -354,7 +360,7 @@ export const generateTitle = async (
 ) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/title/completions`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/title/completions`, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -426,7 +432,7 @@ export const generateTags = async (
 ) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/tags/completions`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/tags/completions`, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -498,7 +504,7 @@ export const generateEmoji = async (
 ) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/emoji/completions`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/emoji/completions`, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -548,7 +554,7 @@ export const generateQueries = async (
 ) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/queries/completions`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/queries/completions`, {
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
@@ -620,7 +626,7 @@ export const generateAutoCompletion = async (
 	const controller = new AbortController();
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/auto/completions`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/auto/completions`, {
 		signal: controller.signal,
 		method: 'POST',
 		headers: {
@@ -691,7 +697,7 @@ export const generateMoACompletion = async (
 	const controller = new AbortController();
 	let error = null;
 
-	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/moa/completions`, {
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/system_model/moa/completions`, {
 		signal: controller.signal,
 		method: 'POST',
 		headers: {
@@ -1268,7 +1274,7 @@ export const createEventWebhook = async (
 		})
 		.catch((err) => {
 			console.error(err);
-			error = err;
+			error = err?.detail ?? err;
 			return null;
 		});
 
@@ -1300,7 +1306,7 @@ export const updateEventWebhook = async (
 		})
 		.catch((err) => {
 			console.error(err);
-			error = err;
+			error = err?.detail ?? err;
 			return null;
 		});
 

@@ -342,10 +342,7 @@
 					});
 					init();
 				}
-			).catch((e) => {
-				toast.error(`${e}`);
-				return null;
-			});
+			);
 
 			if (uploadedFile) {
 				console.log(uploadedFile);
@@ -974,7 +971,7 @@
 			}}
 			accessRoles={['read', 'write']}
 		/>
-		<div class="flex min-h-7 shrink-0 items-center justify-between gap-2 pr-0.5">
+		<div class="flex min-h-7 shrink-0 items-center justify-between gap-2 pe-0.5">
 			<button
 				type="button"
 				class="flex h-6 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-md text-xs text-base-400 hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"

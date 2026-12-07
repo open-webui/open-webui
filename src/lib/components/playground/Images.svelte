@@ -189,7 +189,7 @@
 									<div class="relative flex items-center">
 										<img src={image} alt="" class="size-10 rounded-xl object-cover" />
 									</div>
-									<div class=" absolute -top-1 -right-1">
+									<div class=" absolute -top-1 -end-1">
 										<button
 											class=" bg-base-0 text-base-1000 border border-base-0 rounded-full hover-reveal transition"
 											type="button"

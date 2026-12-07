@@ -87,9 +87,9 @@
 	$: canCreateNote = kinds.includes('note');
 	$: selectionClass = $settings?.highContrastMode
 		? 'bg-base-200 dark:bg-base-800'
-		: 'bg-base-50/70 dark:bg-base-800/60';
+		: 'bg-base-1000/[0.035] dark:bg-base-0/[0.045]';
 	const quietButton =
-		'focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[0.6875rem] font-normal text-base-500 hover:bg-base-50/60 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/60 dark:hover:text-base-200';
+		'focus-ring flex h-[1.6875rem] shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[0.6875rem] font-normal text-base-500 hover:bg-base-1000/[0.035] hover:text-base-700 dark:text-base-400 dark:hover:bg-base-0/[0.045] dark:hover:text-base-200';
 	$: if (show && typeof window !== 'undefined') {
 		const savedPreview = localStorage.getItem('searchPreview');
 		preview =
@@ -329,7 +329,7 @@
 	size={preview ? 'xl' : 'lg'}
 	ariaLabel={$i18n.t('Search workspace')}
 	onRequestClose={close}
-	className="bg-base-0 dark:bg-base-850 rounded-2xl !border-base-100 dark:!border-base-800"
+	className="bg-base-0 dark:bg-base-900 rounded-2xl !border-base-100 dark:!border-base-850"
 >
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<div
@@ -420,7 +420,7 @@
 		{#if suggestions.length}
 			<div
 				id="workspace-search-suggestions"
-				class="absolute left-6 top-10 z-10 w-64 max-w-[calc(100%-2rem)]"
+				class="absolute start-6 top-10 z-10 w-64 max-w-[calc(100%-2rem)]"
 				role="listbox"
 				aria-label={$i18n.t('Search options')}
 			>
@@ -436,7 +436,7 @@
 							on:click={() => applySuggestion(suggestion)}
 							><span class="min-w-0 truncate">{suggestion.label}</span
 							>{#if suggestion.description}<span
-									class="ml-auto truncate text-[0.6875rem] text-base-500 dark:text-base-400"
+									class="ms-auto truncate text-[0.6875rem] text-base-500 dark:text-base-400"
 									>{suggestion.description}</span
 								>{/if}</button
 						>{/each}</DropdownMenu
@@ -444,7 +444,7 @@
 			</div>
 		{/if}
 		{#if panel === 'types'}
-			<div class="absolute top-10 right-12 z-10" data-search-panel bind:this={panelMenu}>
+			<div class="absolute top-10 end-12 z-10" data-search-panel bind:this={panelMenu}>
 				<DropdownMenu className="min-w-32 font-normal"
 					><button
 						on:click={() => {
@@ -473,7 +473,7 @@
 		{/if}
 		{#if panel === 'filters'}
 			<div
-				class="absolute right-2 top-10 z-10 w-52 max-w-[calc(100%-1rem)]"
+				class="absolute end-2 top-10 z-10 w-52 max-w-[calc(100%-1rem)]"
 				data-search-panel
 				bind:this={panelMenu}
 			>
@@ -484,7 +484,7 @@
 							class="focus-ring flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] font-normal"
 						>
 							<span>{$i18n.t('View')}</span>
-							<span class="ml-auto truncate text-base-500 dark:text-base-400"
+							<span class="ms-auto truncate text-base-500 dark:text-base-400"
 								>{$i18n.t(
 									sharing === 'all'
 										? 'All'
@@ -506,7 +506,7 @@
 								}}
 							>
 								{$i18n.t(option.label)}
-								{#if sharing === option.value}<Check className="ml-auto size-3.5" />{/if}
+								{#if sharing === option.value}<Check className="ms-auto size-3.5" />{/if}
 							</button>
 						{/each}
 					</DropdownSub>
@@ -519,7 +519,7 @@
 							class="focus-ring flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] font-normal"
 						>
 							<span>{$i18n.t('Location')}</span>
-							<span class="ml-auto truncate text-base-500 dark:text-base-400"
+							<span class="ms-auto truncate text-base-500 dark:text-base-400"
 								>{scopeName || $i18n.t('Everywhere')}</span
 							>
 							<ChevronRight className="size-3.5 shrink-0 text-base-400" />
@@ -533,7 +533,7 @@
 								input.focus();
 							}}
 						>
-							{$i18n.t('Everywhere')}{#if !scope}<Check className="ml-auto size-3.5" />{/if}
+							{$i18n.t('Everywhere')}{#if !scope}<Check className="ms-auto size-3.5" />{/if}
 						</button>
 						{#each locations as group}
 							{#if (kind === 'all' || kind === group.type) && scopes.some((item) => item.kind === group.kind)}
@@ -554,7 +554,7 @@
 										}}
 									>
 										<span class="min-w-0 truncate">{item.name}</span>{#if scope === item.id}<Check
-												className="ml-auto size-3.5 shrink-0"
+												className="ms-auto size-3.5 shrink-0"
 											/>{/if}
 									</button>
 								{/each}
@@ -606,7 +606,7 @@
 							aria-selected={selectedIndex === index}
 							tabindex="-1"
 							data-index={index}
-							class="flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-left font-normal transition-colors duration-75 {selectedIndex ===
+							class="flex min-h-8 cursor-pointer items-center gap-2 rounded-xl px-2 py-1 text-start font-normal transition-colors duration-75 {selectedIndex ===
 							index
 								? selectionClass
 								: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
@@ -687,7 +687,7 @@
 			</div>
 			{#if preview && selected}
 				<section
-					class="flex w-full min-w-0 flex-col border-base-100/60 sm:w-[45%] sm:border-l dark:border-base-800/40"
+					class="flex w-full min-w-0 flex-col border-base-100/60 sm:w-[45%] sm:border-s dark:border-base-800/40"
 					aria-label={$i18n.t('Result preview')}
 				>
 					<div
@@ -735,7 +735,7 @@
 			{/if}
 		</div>
 		{#if panel === 'actions'}<div
-				class="absolute bottom-9 right-1 z-10"
+				class="absolute bottom-9 end-1 z-10"
 				data-search-panel
 				bind:this={panelMenu}
 			>
@@ -745,7 +745,7 @@
 								panel = null;
 								open();
 							}}
-							>{$i18n.t('Open result')}<span class="ml-auto text-xs text-base-400">↵</span></button
+							>{$i18n.t('Open result')}<span class="ms-auto text-xs text-base-400">↵</span></button
 						><button
 							on:click={() => {
 								setPreview(!preview);
@@ -763,7 +763,7 @@
 		<div
 			class="flex h-8 shrink-0 items-center justify-between gap-2 border-t border-base-100/60 px-2 dark:border-base-800/40"
 		>
-			<span class="min-w-0 truncate pl-1 text-[0.6875rem] text-base-500 dark:text-base-400"
+			<span class="min-w-0 truncate ps-1 text-[0.6875rem] text-base-500 dark:text-base-400"
 				>{selected
 					? (contextLabels.get(selected.context) ?? selected.context)
 					: $i18n.t('Workspace search')}</span

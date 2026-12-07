@@ -47,14 +47,14 @@
 {#if !dismissed}
 	{#if mounted}
 		<div
-			class="{className} no-drag-region top-0 left-0 right-0 py-1 flex justify-center items-center relative border border-transparent text-base-800 dark:text-gary-100 bg-transparent backdrop-blur-xl z-30"
+			class="{className} no-drag-region top-0 start-0 end-0 py-1 flex justify-center items-center relative border border-transparent text-base-800 dark:text-gary-100 bg-transparent backdrop-blur-xl z-30"
 			transition:fade={{ delay: 100, duration: 300 }}
 		>
 			<div class=" flex flex-col md:flex-row md:items-center flex-1 text-sm w-fit gap-1.5">
 				<div class="flex justify-between self-start">
 					<div
 						class=" text-xs font-normal {classNames[banner.type] ??
-							classNames['info']}  w-fit px-2 rounded-sm uppercase line-clamp-1 mr-0.5"
+							classNames['info']}  w-fit px-2 rounded-sm uppercase line-clamp-1 me-0.5"
 					>
 						{#if banner.type.toLowerCase() === 'info'}
 							{$i18n.t('Info')}
@@ -80,7 +80,7 @@
 							</a>
 
 							<div
-								class=" ml-1 text-base-400 group-hover:text-base-600 dark:group-hover:text-base-0"
+								class=" ms-1 text-base-400 group-hover:text-base-600 dark:group-hover:text-base-0"
 							>
 								<svg
 									aria-hidden="true"
@@ -123,7 +123,7 @@
 						{$i18n.t('Learn More')}
 					</a>
 
-					<div class=" ml-1 text-base-400 group-hover:text-base-600 dark:group-hover:text-base-0">
+					<div class=" ms-1 text-base-400 group-hover:text-base-600 dark:group-hover:text-base-0">
 						<svg
 							aria-hidden="true"
 							xmlns="http://www.w3.org/2000/svg"
@@ -146,7 +146,7 @@
 					on:click={() => {
 						dismiss(banner.id);
 					}}
-					class="  -mt-1 -mb-2 -translate-y-[1px] ml-1.5 mr-1 text-base-400 dark:hover:text-base-0"
+					class="  -mt-1 -mb-2 -translate-y-[1px] ms-1.5 me-1 text-base-400 dark:hover:text-base-0"
 					>&times;</button
 				>
 			</div>

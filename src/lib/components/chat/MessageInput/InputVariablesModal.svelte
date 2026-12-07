@@ -146,13 +146,18 @@
 
 									<div class=" py-0.5 w-full justify-between">
 										<div class="flex w-full justify-between mb-1.5">
-											<div class=" self-center text-xs font-normal">
+											<label
+												for={variables[variable]?.type === 'checkbox'
+													? undefined
+													: `input-variable-${idx}`}
+												class=" self-center text-xs font-normal"
+											>
 												{getVariableLabel(variable)}
 
 												{#if variables[variable]?.required ?? false}
-													<span class="ml-1 text-base-500">* {$i18n.t('required')}</span>
+													<span class="ms-1 text-base-500">* {$i18n.t('required')}</span>
 												{/if}
-											</div>
+											</label>
 										</div>
 
 										<div class="flex mt-0.5 mb-0.5 space-x-2">
@@ -294,7 +299,7 @@
 
 														<input
 															type="text"
-															class=" py-1 text-sm dark:text-base-300 bg-transparent outline-hidden text-right"
+															class=" py-1 text-sm dark:text-base-300 bg-transparent outline-hidden text-end"
 															placeholder={$i18n.t('Enter value')}
 															bind:value={variableValues[variable]}
 															autocomplete="off"
@@ -370,7 +375,7 @@
 
 														<input
 															type="text"
-															class=" w-full py-1 text-left text-sm dark:text-base-300 bg-transparent outline-hidden"
+															class=" w-full py-1 text-start text-sm dark:text-base-300 bg-transparent outline-hidden"
 															placeholder={$i18n.t('Enter coordinates (e.g. 51.505, -0.09)')}
 															bind:value={variableValues[variable]}
 															autocomplete="off"

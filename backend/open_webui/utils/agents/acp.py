@@ -175,6 +175,17 @@ async def run(transport, output, prompt, images, options, *, auth_method=None):
             await client.request('authenticate', {'methodId': auth_method})
         capabilities = initialized.get('agentCapabilities') or {}
         params = {'cwd': options['cwd'], 'mcpServers': []}
+        if (capabilities.get('mcpCapabilities') or {}).get('http'):
+            # The chat's connectors, through the machine's tunnel.
+            params['mcpServers'] = [
+                {
+                    'type': 'http',
+                    'name': server['name'],
+                    'url': options['open_webui_url'] + server['path'],
+                    'headers': [{'name': 'Authorization', 'value': f'Bearer {options["open_webui_token"]}'}],
+                }
+                for server in options.get('mcp_servers') or []
+            ]
         if options.get('resume'):
             session_id = options['resume']
             params['sessionId'] = session_id

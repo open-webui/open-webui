@@ -103,7 +103,7 @@
 			class="rounded-full size-8 object-cover flex-shrink-0"
 			alt=""
 		/>
-		<div class="flex-1 text-left min-w-0">
+		<div class="flex-1 text-start min-w-0">
 			<div class="font-normal text-base-900 dark:text-base-0 truncate">
 				{name}
 			</div>

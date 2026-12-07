@@ -55,7 +55,7 @@
 	{/if}
 	{#if locale && showControls && (translated || fallback)}
 		<div
-			class="mt-1 flex flex-wrap items-center gap-3 text-[0.6875rem] text-base-400 dark:text-base-600"
+			class="mt-1 flex flex-wrap items-center gap-3 text-[0.6875rem] text-base-500 dark:text-base-400"
 		>
 			{#if translated}<button
 					type="button"

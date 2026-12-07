@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
+	import { goto as gotoApp } from '$app/navigation';
 	const { goto, active, tab: pageTab } = getPageContext();
 
 	import { formatTrigger } from '$lib/utils/schedule';
@@ -11,7 +12,16 @@
 	import { toast } from 'svelte-sonner';
 	import { closePageTabs } from '$lib/stores/chatViewStates';
 
-	import { WEBUI_NAME, user, config, channels, folders, mobile, showSidebar } from '$lib/stores';
+	import {
+		WEBUI_NAME,
+		user,
+		config,
+		channels,
+		folders,
+		mobile,
+		showSidebar,
+		newChatPrompt
+	} from '$lib/stores';
 	import { getFolders } from '$lib/apis/folders';
 	import { getChannels } from '$lib/apis/channels';
 
@@ -72,6 +82,7 @@
 	let openAutomationMenuId: string | null = null;
 
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let statusFilter = 'all';
 	let ownerFilter: 'all' | 'mine' | 'shared' = 'all';
 	// Sharing and deleting are the owner's or an admin's.
@@ -197,7 +208,9 @@
 	let showVariablesModal = false;
 
 	const runNowHandler = async (automation: AutomationResponse) => {
-		runVariables = getRunVariables(automation.data.prompt);
+		runVariables = getRunVariables(
+			automation.data.action.type === 'prompt' ? automation.data.action.prompt : ''
+		);
 		if (Object.keys(runVariables).length > 0) {
 			runTarget = automation;
 			showVariablesModal = true;
@@ -249,14 +262,14 @@
 	};
 
 	const formatDestination = (automation: AutomationResponse): string => {
-		if (automation.data.target?.type === 'channel') {
+		if (automation.data.action.target?.type === 'channel') {
 			const channel = ($channels ?? []).find(
-				(channel) => channel.id === automation.data.target?.channel_id
+				(channel) => channel.id === automation.data.action.target?.channel_id
 			);
 			return channel?.name ? `#${channel.name}` : $i18n.t('Channel');
 		}
 		if (automation.folder_id) return $i18n.t('Folder');
-		return startsNew(automation.data.target) ? $i18n.t('New chat') : $i18n.t('Ongoing chat');
+		return startsNew(automation.data.action.target) ? $i18n.t('New chat') : $i18n.t('Ongoing chat');
 	};
 
 	const getAllAutomations = async (query: string | null = null, status = 'all') => {
@@ -438,7 +451,6 @@
 
 <AutomationModal
 	bind:show={showCreateModal}
-	automation={null}
 	{cloneFrom}
 	on:save={async (e) => {
 		await getAutomationList();
@@ -475,11 +487,13 @@
 				>
 					<Icon name="search" size={14} class="shrink-0" />
 					<input
+						bind:this={searchInput}
 						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 						data-focus-fallback
 						bind:value={query}
 						on:input={handleSearchInput}
 						on:keydown={(event) => {
+							if (event.isComposing || event.keyCode === 229) return;
 							if (event.key === 'Escape' && query) {
 								query = '';
 								handleSearchInput();
@@ -497,6 +511,7 @@
 							on:click={() => {
 								query = '';
 								handleSearchInput();
+								searchInput?.focus();
 							}}
 						>
 							<XMark className="size-3" strokeWidth="2" />
@@ -525,7 +540,7 @@
 							>
 							{#if statusFilter !== 'all' || ownerFilter !== 'all'}
 								<span
-									class="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
+									class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
 								></span>
 							{/if}
 						</button>
@@ -542,7 +557,7 @@
 										page = 1;
 									}}
 								>
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if statusFilter === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -557,7 +572,7 @@
 										page = 1;
 									}}
 								>
-									<span class="flex-1 text-left">{$i18n.t(label)}</span>
+									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if ownerFilter === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
 							{/each}
@@ -577,33 +592,56 @@
 						<DropdownMenu slot="content" className="w-44">
 							<button type="button" on:click={() => bulkToggleHandler(true)}>
 								<CheckCircle className="size-3.5" />
-								<span class="flex-1 text-left">{$i18n.t('Enable All')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Enable All')}</span>
 							</button>
 							<button type="button" on:click={() => bulkToggleHandler(false)}>
 								<Minus className="size-3.5" />
-								<span class="flex-1 text-left">{$i18n.t('Disable All')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Disable All')}</span>
 							</button>
 							<hr class="border-base-50/30 dark:border-base-800/30" />
 							<button type="button" on:click={() => automationsImportInputElement?.click()}>
 								<Icon name="upload" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Import JSON')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Import JSON')}</span>
 							</button>
 							<button type="button" on:click={exportAutomations}>
 								<Icon name="download" size={14} />
-								<span class="flex-1 text-left">{$i18n.t('Export JSON')}</span>
+								<span class="flex-1 text-start">{$i18n.t('Export JSON')}</span>
 							</button>
 						</DropdownMenu>
 					</Dropdown>
 
-					<button
-						type="button"
-						class={iconButton}
-						aria-label={$i18n.t('New automation')}
-						title={$i18n.t('New automation')}
-						on:click={newAutomationHandler}
-					>
-						<Plus className="size-3.5" strokeWidth="2" />
-					</button>
+					<Dropdown align="end" closeOnSelect>
+						<button
+							type="button"
+							class={iconButton}
+							aria-label={$i18n.t('New automation')}
+							title={$i18n.t('New automation')}
+						>
+							<Plus className="size-3.5" strokeWidth="2" />
+						</button>
+
+						<DropdownMenu slot="content" className="w-44">
+							<button
+								type="button"
+								on:click={async () => {
+									newChatPrompt.set(
+										$i18n.t(
+											'I want to set up an automation. Ask me what it should do and how often it should run, then create it for me.'
+										)
+									);
+									if (pageTab) await goto('/');
+									await gotoApp('/');
+								}}
+							>
+								<Icon name="chat-bubble" size={14} />
+								<span class="flex-1 text-start">{$i18n.t('Create with chat')}</span>
+							</button>
+							<button type="button" on:click={newAutomationHandler}>
+								<Icon name="pencil" size={14} />
+								<span class="flex-1 text-start">{$i18n.t('Create manually')}</span>
+							</button>
+						</DropdownMenu>
+					</Dropdown>
 				</div>
 			</div>
 
@@ -630,7 +668,7 @@
 					{#each automations as automation (automation.id)}
 						<div
 							role="presentation"
-							class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-left"
+							class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-start"
 							on:click={(e) => {
 								if (e.target instanceof Element && e.target.closest('a')) return;
 								goto(`/automations/${automation.id}`);

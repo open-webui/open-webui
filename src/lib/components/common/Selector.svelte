@@ -67,14 +67,14 @@
 			<div class="px-3 my-2 max-h-80 overflow-y-auto">
 				{#each filteredItems as item}
 					<button
-						class="flex w-full font-normal line-clamp-1 select-none items-center rounded-button py-2 pl-3 pr-1.5 text-sm text-base-700 dark:text-base-100 outline-hidden transition-all duration-75 hover:bg-base-100 dark:hover:bg-base-850 rounded-lg cursor-pointer"
+						class="flex w-full font-normal line-clamp-1 select-none items-center rounded-button py-2 ps-3 pe-1.5 text-sm text-base-700 dark:text-base-100 outline-hidden transition-all duration-75 hover:bg-base-100 dark:hover:bg-base-850 rounded-lg cursor-pointer"
 						type="button"
 						on:click={() => selectItem(item)}
 					>
 						{item.label}
 
 						{#if value === item.value}
-							<div class="ml-auto">
+							<div class="ms-auto">
 								<Check />
 							</div>
 						{/if}

@@ -21,7 +21,7 @@
 <div class="flex gap-2 group">
 	<div class="flex items-start pt-1">
 		<div
-			class="px-2 py-1 text-sm font-normal uppercase min-w-[6rem] text-left rounded-lg transition"
+			class="px-2 py-1 text-sm font-normal uppercase min-w-[6rem] text-start rounded-lg transition"
 		>
 			{$i18n.t(message.role)}
 		</div>

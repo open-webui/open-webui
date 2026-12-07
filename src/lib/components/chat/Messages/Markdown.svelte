@@ -8,6 +8,7 @@
 	import colonFenceExtension from '$lib/utils/marked/colon-fence-extension';
 	import footnoteExtension from '$lib/utils/marked/footnote-extension';
 	import citationExtension from '$lib/utils/marked/citation-extension';
+	import { rubyExtension } from '$lib/utils/marked/ruby-extension';
 
 	const options = {
 		throwOnError: false
@@ -25,7 +26,8 @@
 		extensions: [
 			mentionExtension({ triggerChar: '@' }),
 			mentionExtension({ triggerChar: '#' }),
-			mentionExtension({ triggerChar: '$' })
+			mentionExtension({ triggerChar: '$' }),
+			rubyExtension()
 		]
 	});
 </script>

@@ -294,7 +294,7 @@
 			{#if chart?.usage.some((bar) => bar.recorded > 0)}
 				<SessionUsageChart usage={chart.usage} onSelect={jumpToResponse} />
 			{:else if !loading && !error}
-				<p class="mb-4 text-[0.6875rem] text-base-400 dark:text-base-500">
+				<p class="mb-4 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('Token usage not recorded')}
 				</p>
 			{/if}
@@ -323,7 +323,7 @@
 				</div>
 			{:else if error}<div role="alert" class="py-12 text-center">
 					{$i18n.t('Unable to load session.')}
-					<button type="button" class="underline ml-2" on:click={load}>{$i18n.t('Retry')}</button>
+					<button type="button" class="underline ms-2" on:click={load}>{$i18n.t('Retry')}</button>
 				</div>
 			{:else}
 				{#each rows as row (`${row.item.message_id}:${row.item.index}`)}
@@ -339,7 +339,7 @@
 							on:click={() => {
 								if (view === 'all' && row.expandable) toggleGroup(item.message_id);
 							}}
-							class="block w-full text-left mt-2 py-1.5 px-2.5 hover:text-base-900 dark:hover:text-base-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
+							class="block w-full text-start mt-2 py-1.5 px-2.5 hover:text-base-900 dark:hover:text-base-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
 							data-trace-offset={row.offset}
 							class:bg-base-50={view === 'all' && targetOffset === row.offset}
 							class:dark:bg-base-850={view === 'all' && targetOffset === row.offset}
@@ -360,7 +360,7 @@
 										title={`${$i18n.t('Response duration')} · ${dayjs.unix(item.started_at!).format('MMM D, HH:mm:ss')}–${dayjs.unix(item.ended_at!).format('MMM D, HH:mm:ss')}`}
 										>{duration(item.duration_seconds)}</span
 									>{/if}{#if item.created_at}<span
-										class="ml-auto shrink-0 text-[0.6875rem] tabular-nums"
+										class="ms-auto shrink-0 text-[0.6875rem] tabular-nums"
 										>{dayjs.unix(item.created_at).format('HH:mm')}</span
 									>{/if}
 								{#if view === 'all' && row.expandable}<ChevronRight
@@ -380,7 +380,7 @@
 								]
 									.filter(Boolean)
 									.join(' · ')}
-								class="flex items-center gap-2 w-full text-left px-2.5 py-1.5"
+								class="flex items-center gap-2 w-full text-start px-2.5 py-1.5"
 							>
 								<span
 									class="size-2 shrink-0"
@@ -395,7 +395,7 @@
 								{#if status(item)}<span class="text-[0.6875rem] shrink-0">{status(item)}</span>{/if}
 
 								{#if item.duration_seconds !== null}<span
-										class="text-[0.6875rem] tabular-nums shrink-0 min-w-12 text-right"
+										class="text-[0.6875rem] tabular-nums shrink-0 min-w-12 text-end"
 										>{duration(item.duration_seconds)}</span
 									>{/if}
 							</div>

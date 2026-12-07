@@ -29,6 +29,7 @@
 	import Image from '$lib/components/common/Image.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import SubagentResultRow from './SubagentResultRow.svelte';
+	import ProcessResultRow from './ProcessResultRow.svelte';
 	import ChatMessageRow from './ChatMessageRow.svelte';
 	import TimerRow from './TimerRow.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -166,7 +167,7 @@
 			? 'my-2'
 			: 'mb-2'
 		: ''}"
-	dir={$settings.chatDirection}
+	dir={$settings?.chatDirection === 'auto' ? undefined : $settings?.chatDirection}
 	id="message-{message.id}"
 	style="scroll-margin-top: 3rem;"
 >
@@ -185,7 +186,7 @@
 			</ProfilePreview>
 		</div>
 	{/if}
-	<div class="flex-auto w-0 max-w-full {isInternalMessage(message) ? '' : 'pl-1'}">
+	<div class="flex-auto w-0 max-w-full {isInternalMessage(message) ? '' : 'ps-1'}">
 		{#if !compactPreview && (!chatBubble || !isOwn) && !isInternalMessage(message)}
 			<div class={chatBubble ? 'mb-1 ps-2 text-xs text-base-400 dark:text-base-500' : ''}>
 				{#if chatBubble}
@@ -203,10 +204,7 @@
 		<div class="chat-{message.role} w-full min-w-full">
 			{#if edit !== true}
 				{#if message.files}
-					<div
-						class="mb-1 w-full flex flex-col justify-end overflow-x-auto gap-1 flex-wrap"
-						dir={$settings?.chatDirection ?? 'auto'}
-					>
+					<div class="mb-1 w-full flex flex-col justify-end overflow-x-auto gap-1 flex-wrap">
 						{#each message.files as file}
 							{@const fileUrl =
 								file.url?.startsWith('data') || file.url?.startsWith('http')
@@ -256,7 +254,7 @@
 												imageClassName=" size-14 rounded-xl object-cover"
 											/>
 										</div>
-										<div class=" absolute -top-1 -right-1">
+										<div class=" absolute -top-1 -end-1">
 											<button
 												aria-label={$i18n.t('Remove file')}
 												class=" bg-base-0 text-base-1000 border border-base-0 rounded-full {($settings?.highContrastMode ??
@@ -325,6 +323,7 @@
 								if (editScrollContainer) editScrollContainer.scrollTop = savedInnerScroll;
 							}}
 							on:keydown={(e) => {
+								if (e.isComposing || e.keyCode === 229) return;
 								if (e.key === 'Escape') {
 									cancelEditMessage();
 								}
@@ -381,6 +380,8 @@
 				<TimerRow content={message.content} />
 			{:else if isInternalMessage(message) && message.meta.type === 'message'}
 				<ChatMessageRow content={message.content} />
+			{:else if isInternalMessage(message) && message.meta.type === 'process'}
+				<ProcessResultRow content={message.content} />
 			{:else if isInternalMessage(message)}
 				<SubagentResultRow content={message.content} />
 			{:else if message.content !== ''}
@@ -405,7 +406,7 @@
 											target_type: 'chat_message',
 											target_id: message.id,
 											surface_id: 'content',
-											content_hash: contentHash(message.content ?? ''),
+											content_hash: () => contentHash(message.content ?? ''),
 											enabled: !!chatId
 										}}
 									>
@@ -425,7 +426,7 @@
 											target_type: 'chat_message',
 											target_id: message.id,
 											surface_id: 'content',
-											content_hash: contentHash(message.content ?? ''),
+											content_hash: () => contentHash(message.content ?? ''),
 											enabled: !!chatId
 										}}
 										dir={$settings?.chatDirection ?? 'auto'}
@@ -451,15 +452,15 @@
 				>
 					{#if message.timestamp}
 						<Tooltip
-							className="flex self-center {chatBubble && isOwn ? 'mr-1' : 'order-last'}"
+							className="flex self-center {chatBubble && isOwn ? 'me-1' : 'order-last'}"
 							content={formatMessageTimestampFull(message.timestamp * 1000, $i18n.language)}
 							placement="bottom"
 						>
 							<time
 								datetime={new Date(message.timestamp * 1000).toISOString()}
 								class="{compactPreview ? '' : 'hover-reveal'} {chatBubble && isOwn
-									? 'mr-1'
-									: 'ml-1 shrink-0 whitespace-nowrap'} text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
+									? 'me-1'
+									: 'ms-1 shrink-0 whitespace-nowrap'} text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
 							>
 								{formatMessageTimestamp(message.timestamp * 1000, $i18n.language)}
 							</time>

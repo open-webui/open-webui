@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 
 	import { decodeString } from '$lib/utils';
@@ -92,6 +92,23 @@
 			)
 		: channelOptions;
 
+	let menuElement: HTMLElement;
+	let folderButton: HTMLButtonElement;
+	let channelButton: HTMLButtonElement;
+	let previousTab = tab;
+
+	const focusTabItem = async (fromTab: string) => {
+		await tick();
+		if (tab !== '') menuElement.querySelector('button')?.focus();
+		else if (fromTab === 'folders') folderButton.focus();
+		else channelButton.focus();
+	};
+
+	$: if (tab !== previousTab) {
+		if (show && menuElement.contains(document.activeElement)) focusTabItem(previousTab);
+		previousTab = tab;
+	}
+
 	const selectChat = () => {
 		target_type = 'chat';
 		channel_id = '';
@@ -137,7 +154,7 @@
 	<button
 		type="button"
 		class={plain
-			? 'flex w-full min-w-0 items-center text-left text-xs font-normal leading-6 text-base-700 dark:text-base-300'
+			? 'flex w-full min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300'
 			: 'relative h-8 max-w-[11rem] flex items-center gap-1.5 px-2.5 py-1.5 bg-transparent rounded-2xl text-xs font-normal text-base-600 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100'}
 	>
 		{#if plain}{:else if target_type === 'channel'}
@@ -156,7 +173,18 @@
 		{#if !plain}<ChevronDown className="size-2.5 shrink-0" strokeWidth="2.5" />{/if}
 	</button>
 
-	<div slot="content">
+	<!-- svelte-ignore a11y-no-static-element-interactions -->
+	<div
+		slot="content"
+		bind:this={menuElement}
+		on:keydown={(event) => {
+			if (event.isComposing || event.keyCode === 229) return;
+			if (event.key === 'Escape' && tab !== '') {
+				event.stopPropagation();
+				tab = '';
+			}
+		}}
+	>
 		<DropdownMenu className="w-72 max-h-72 overflow-hidden shadow-lg">
 			{#if tab === ''}
 				<div
@@ -186,6 +214,7 @@
 							'chat' && folder_id
 							? 'text-base-900 dark:text-base-100'
 							: 'text-base-700 dark:text-base-300'}"
+						bind:this={folderButton}
 						on:click={() => (tab = 'folders')}
 					>
 						<div class="flex min-w-0 items-center gap-1.5">
@@ -208,6 +237,7 @@
 						'channel'
 							? 'text-base-900 dark:text-base-100'
 							: 'text-base-700 dark:text-base-300'}"
+						bind:this={channelButton}
 						on:click={() => (tab = 'channels')}
 					>
 						<div class="flex min-w-0 items-center gap-1.5">

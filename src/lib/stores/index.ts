@@ -7,6 +7,7 @@ import {
 import { APP_NAME } from '$lib/constants';
 import { type Writable, derived, get, writable } from 'svelte/store';
 import type { CommentTarget } from '$lib/apis/comments';
+import type { Team } from '$lib/apis/teams';
 import type { ModelConfig } from '$lib/apis';
 import type { Banner } from '$lib/types';
 import type { FolderDetails } from './folderStates';
@@ -84,11 +85,16 @@ type ChannelListItem = {
 export const channels = writable<ChannelListItem[]>([]);
 export const channelId = writable(null);
 
+export const teams = writable<Team[]>([]);
+
 export {
 	chats,
 	pinnedChats,
-	recentChats,
-	refreshRecentChats,
+	activity,
+	activityMoreWaiting,
+	refreshActivity,
+	activityView,
+	setActivityView,
 	activeFolders,
 	refreshActiveFolders
 } from './chatList';
@@ -132,14 +138,6 @@ export type VideoModel = {
 export const videoModels: Writable<null | VideoModel[]> = writable(null);
 
 export type WorkspaceSection = 'models' | 'knowledge' | 'prompts' | 'skills' | 'tools';
-export type WorkspaceAction = {
-	id: string;
-	label: string;
-	href?: string;
-	onClick?: () => void | Promise<void>;
-	visible?: boolean;
-};
-
 export const adminUserCount: Writable<number | null> = writable(null);
 export const adminGroupCount: Writable<number | null> = writable(null);
 export const adminLeaderboardCount: Writable<number | null> = writable(null);
@@ -236,8 +234,10 @@ export const temporaryChat = writable(false);
 export const openEmbeddedChatIds = writable<Set<string>>(new Set());
 /** The saved chat whose tab is in front, when it is not the main chat. */
 export const activeChatTabId = writable<string | null>(null);
+/** A prompt the next new main chat sends. Set only by in-app actions, never from the URL. */
+export const newChatPrompt = writable<string | null>(null);
 export const chatTabRequest = writable<
-	{ parentChatId: string; prompt: string } | { folderId: string } | null
+	{ parentChatId: string; prompt: string } | { folderId: string; chatId?: string } | null
 >(null);
 
 export type QueryData = {
@@ -323,6 +323,13 @@ type OllamaModelDetails = {
 	quantization_level: string;
 };
 
+/** A section of the user's own in the sidebar's folder list, holding top-level folders. */
+export type FolderListSection = {
+	id: string;
+	name: string;
+	folderIds: string[];
+};
+
 type Settings = {
 	pinnedModels?: string[];
 	temporaryChatByDefault?: boolean;
@@ -333,6 +340,7 @@ type Settings = {
 	voiceInterruption?: boolean;
 	collapseCodeBlocks?: boolean;
 	expandDetails?: boolean;
+	collapseIntermediateSteps?: boolean;
 	notificationSound?: boolean;
 	notificationSoundType?: NotificationSoundStyle;
 	notificationSoundAlways?: boolean;
@@ -392,8 +400,26 @@ type Settings = {
 	recentEmojis?: string[];
 	pinnedMenuItems?: string[];
 	pinnedNotesOrder?: string[];
-	/** Folder ids in display order, by parent folder id ('root' for top-level folders). */
+	/** Sidebar section ids ('models', 'notes', 'channels', 'folders', 'chats') in display order. */
+	sidebarSectionOrder?: string[];
+	/** Sidebar section ids the user has hidden. */
+	sidebarSectionHidden?: string[];
+	/** Folder page tab ids ('overview', 'files', 'chats', ...) in display order. */
+	folderTabOrder?: string[];
+	/** Folder page tab ids the user has hidden. */
+	folderTabHidden?: string[];
+	/** Folder ids in display order, by parent folder id ('root' for top-level folders and folderSections). */
 	folderOrder?: Record<string, string[]>;
+	/** Whose top-level folders the sidebar lists. */
+	folderOwner?: 'all' | 'yours' | 'shared';
+	/** Which machine's top-level folders the sidebar lists: 'all', 'none' or a machine id. */
+	folderMachine?: string;
+	/** How the sidebar orders folders; 'manual' follows folderOrder. */
+	folderSort?: 'manual' | 'name' | 'updated_at' | 'created_at';
+	/** How the sidebar groups top-level folders that aren't in a section. */
+	folderGroup?: 'none' | 'owner' | 'machine';
+	/** The user's own sections of top-level folders; folderOrder.root places them among folders. */
+	folderSections?: FolderListSection[];
 
 	defaultUploadContext?: 'full' | 'focused';
 
@@ -456,6 +482,7 @@ type Config = {
 		tts: { engine: string; voice: string; split_on: string };
 	};
 	license_metadata: any;
+	user_count?: number;
 	status: boolean;
 	name: string;
 	version: string;
@@ -494,11 +521,18 @@ type Config = {
 		enable_comments?: boolean;
 		enable_notifications?: boolean;
 		enable_channels?: boolean;
+		enable_teams?: boolean;
+		enable_tasks?: boolean;
+		enable_folders?: boolean;
 		enable_user_webhooks?: boolean;
 		enable_automations?: boolean;
 		enable_automation_webhooks?: boolean;
 		enable_calendar?: boolean;
+		enable_calendar_subscriptions?: boolean;
+		enable_calendar_caldav?: boolean;
+		enable_calendar_publishing?: boolean;
 		enable_subagents?: boolean;
+		enable_skill_lazy_loading?: boolean;
 		enable_plugins?: boolean;
 		enable_tools?: boolean;
 		enable_functions?: boolean;
@@ -512,6 +546,7 @@ type Config = {
 		enable_follow_up_generation: boolean;
 		enable_tags_generation: boolean;
 		enable_version_update_check: boolean;
+		offline_mode: boolean;
 		enable_pyodide_file_persistence?: boolean;
 		folder_max_file_count?: number;
 		websocket_heartbeat_interval?: number | null;

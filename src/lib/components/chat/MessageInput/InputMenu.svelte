@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 
 	import { config, user, tools as _tools, mobile, knowledge, visibleControls } from '$lib/stores';
@@ -140,6 +140,28 @@
 		}
 	};
 
+	let menuElement: HTMLElement;
+	let previousTab = '';
+	let triggerIndex = 0;
+	const tabTriggers: Record<string, { parentTab: string; index: number }> = {};
+
+	const getMenuItems = () =>
+		[...menuElement.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])')].filter(
+			(item) => item.getClientRects().length > 0
+		);
+
+	const focusTabItem = async (fromTab: string) => {
+		const isBack = tabTriggers[fromTab]?.parentTab === tab;
+		if (!isBack) tabTriggers[tab] = { parentTab: fromTab, index: triggerIndex };
+		await tick();
+		getMenuItems()[isBack ? tabTriggers[fromTab].index : 0]?.focus();
+	};
+
+	$: if (tab !== previousTab) {
+		if (show && menuElement.contains(document.activeElement)) focusTabItem(previousTab);
+		previousTab = tab;
+	}
+
 	const onSelect = (item) => {
 		if (files.find((f) => f.id === item.id)) {
 			return;
@@ -189,7 +211,22 @@
 		<slot />
 	</Tooltip>
 
-	<div slot="content" class="flex min-h-0 flex-col">
+	<!-- svelte-ignore a11y-no-static-element-interactions -->
+	<div
+		slot="content"
+		bind:this={menuElement}
+		class="flex min-h-0 flex-col"
+		on:click|capture={(event) => {
+			// Safari does not focus a clicked button.
+			triggerIndex = getMenuItems().findIndex((item) => item.contains(event.target as Node));
+		}}
+		on:keydown={(event) => {
+			if (event.key === 'Escape' && tab !== '') {
+				event.stopPropagation();
+				getMenuItems()[0]?.click();
+			}
+		}}
+	>
 		<DropdownMenu
 			className="w-70 min-h-0 transition {hasInternalList
 				? 'flex flex-col overflow-hidden'
@@ -200,7 +237,7 @@
 					{#if toolPermissionsEnabled}
 						<button
 							role="menuitem"
-							class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+							class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 							on:click={() => {
 								tab = 'tool_permissions';
 							}}
@@ -241,8 +278,6 @@
 				</div>
 			{/if}
 
-			<slot name="terminal" />
-
 			{#if tab === ''}
 				<div in:fly={{ x: -20, duration: 150 }}>
 					<Tooltip
@@ -255,7 +290,7 @@
 					>
 						<button
 							role="menuitem"
-							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 								? 'opacity-50'
 								: ''}"
 							type="button"
@@ -276,7 +311,7 @@
 						<button
 							role="menuitem"
 							type="button"
-							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 							on:click={() => {
 								tab = 'capture';
 							}}
@@ -293,7 +328,7 @@
 						<button
 							role="menuitem"
 							type="button"
-							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 							on:click={() => {
 								tab = 'attachments';
 							}}
@@ -311,7 +346,7 @@
 					<button
 						role="menuitem"
 						type="button"
-						class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+						class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 						on:click={() => {
 							tab = '';
 						}}
@@ -327,7 +362,7 @@
 							<button
 								role="menuitem"
 								type="button"
-								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 								on:click={() => {
 									show = false;
 									item.action();
@@ -350,7 +385,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								type="button"
@@ -382,7 +417,7 @@
 					<button
 						role="menuitem"
 						type="button"
-						class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+						class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 						on:click={() => {
 							tab = '';
 						}}
@@ -400,7 +435,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!webUploadEnabled
+								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!webUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								type="button"
@@ -428,7 +463,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								on:click={() => {
@@ -463,7 +498,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								on:click={() => {
@@ -498,7 +533,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								on:click={() => {
@@ -533,7 +568,7 @@
 						>
 							<button
 								role="menuitem"
-								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								on:click={() => {
@@ -561,7 +596,7 @@
 						{#if $config?.features?.enable_google_drive_integration}
 							<button
 								role="menuitem"
-								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+								class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 								type="button"
 								on:click={() => {
 									uploadGoogleDriveHandler();
@@ -605,7 +640,7 @@
 						{#if $config?.features?.enable_onedrive_integration && ($config?.features?.enable_onedrive_personal || $config?.features?.enable_onedrive_business)}
 							<button
 								role="menuitem"
-								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left {!fileUploadEnabled
+								class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start {!fileUploadEnabled
 									? 'opacity-50'
 									: ''}"
 								on:click={() => {
@@ -735,7 +770,7 @@
 								<button
 									role="menuitemradio"
 									aria-checked={toolApprovalMode === mode.value}
-									class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+									class="flex gap-2 w-full items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 									on:click={() => {
 										toolApprovalMode = mode.value;
 										onToolApprovalModeChange(mode.value);
@@ -864,7 +899,7 @@
 					{#if $config?.features?.enable_onedrive_personal}
 						<button
 							role="menuitem"
-							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 							type="button"
 							on:click={() => {
 								uploadOneDriveHandler('personal');
@@ -880,7 +915,7 @@
 					{#if $config?.features?.enable_onedrive_business}
 						<button
 							role="menuitem"
-							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-left"
+							class="flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl text-start"
 							type="button"
 							on:click={() => {
 								uploadOneDriveHandler('organizations');
@@ -894,6 +929,7 @@
 					{/if}
 				</div>
 			{/if}
+			<slot name="terminal" />
 			<slot name="integrations" />
 		</DropdownMenu>
 	</div>

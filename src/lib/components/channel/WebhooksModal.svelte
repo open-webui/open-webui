@@ -78,6 +78,7 @@
 		try {
 			await deleteChannelWebhook(localStorage.token, channel.id, selectedWebhookId);
 			webhooks = webhooks.filter((webhook) => webhook.id !== selectedWebhookId);
+			delete pendingChanges[selectedWebhookId];
 			toast.success($i18n.t('Deleted'));
 		} catch (error) {
 			toast.error(`${error}`);
@@ -100,7 +101,7 @@
 	<Modal ariaLabel={$i18n.t('Webhooks')} size="sm" bind:show>
 		<div>
 			<div class="flex justify-between dark:text-base-100 px-4 pt-3 mb-1">
-				<div class="flex w-full justify-between items-center mr-3">
+				<div class="flex w-full justify-between items-center me-3">
 					<div class="text-sm font-medium self-center flex gap-1.5 items-center">
 						<div>{$i18n.t('Webhooks')}</div>
 						<span class="text-sm text-base-500">{webhooks.length}</span>

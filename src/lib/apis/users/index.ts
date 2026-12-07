@@ -148,6 +148,8 @@ export const getUsers = async (
 	query?: string,
 	orderBy?: string,
 	direction?: string,
+	role?: string,
+	groupId?: string,
 	page = 1,
 	signal?: AbortSignal
 ) => {
@@ -157,6 +159,14 @@ export const getUsers = async (
 	const searchParams = new URLSearchParams();
 
 	searchParams.set('page', `${page}`);
+
+	if (role) {
+		searchParams.set('role', role);
+	}
+
+	if (groupId) {
+		searchParams.set('group_id', groupId);
+	}
 
 	if (query) {
 		searchParams.set('query', query);
@@ -358,6 +368,21 @@ export const getUserInfoById = async (token: string, userId: string) => {
 	}
 
 	return res;
+};
+
+// Sets the session user's profile banner, or removes it when no image is given.
+export const updateUserBanner = async (token: string, image: File | null) => {
+	const data = new FormData();
+	if (image) data.append('file', image);
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/users/user/profile/banner`, {
+		method: image ? 'POST' : 'DELETE',
+		headers: { Authorization: `Bearer ${token}` },
+		...(image ? { body: data } : {})
+	});
+	const body = await res.json();
+	if (!res.ok) throw body.detail;
+	return body as { profile_banner_image_url: string | null };
 };
 
 export const updateUserStatus = async (token: string, formData: object) => {
@@ -689,6 +714,7 @@ export type UserUsageResponse = {
 		current_streak: number;
 		longest_streak: number;
 		total_chats: number;
+		period_chats: number;
 		active_days: number;
 		models_used: number;
 		messages: number;
@@ -718,6 +744,7 @@ export type UserUsageResponse = {
 		end_date: number;
 		days: number;
 	};
+	first_message_at: number | null;
 };
 
 export const getUserUsage = async (

@@ -3,13 +3,15 @@
 	import { createEventDispatcher, onDestroy, onMount, getContext, tick } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
 	import { getBackendConfig, getModels as _getModels } from '$lib/apis';
+	import { catalogLogoImage } from '$lib/utils';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 
 	const dispatch = createEventDispatcher();
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	import { config, models, settings, user, machines, socket } from '$lib/stores';
+	import { config, models, settings, user, machines, socket, tools } from '$lib/stores';
+	import { getTools } from '$lib/apis/tools';
 	import { getMachines, templatesApi } from '$lib/apis/machines';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
@@ -17,12 +19,18 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import Cloud from '$lib/components/icons/Cloud.svelte';
 	import Connection from '$lib/components/chat/Settings/Tools/Connection.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 
 	import AddToolServerModal from '$lib/components/AddToolServerModal.svelte';
+	import CatalogModal from '$lib/components/common/CatalogModal.svelte';
+	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
+	import Server from '$lib/components/icons/Server.svelte';
+	import CodeBracket from '$lib/components/icons/CodeBracket.svelte';
 	import AddMachineModal from '$lib/components/AddMachineModal.svelte';
 	import UserMachinesModal from '$lib/components/chat/UserMachinesModal.svelte';
 	import ExternalKnowledge from './ExternalKnowledge.svelte';
@@ -34,10 +42,14 @@
 		getToolServerConnections,
 		setToolServerConnections,
 		getMachineConnections,
-		setMachineConnections
+		setMachineConnections,
+		getConnectorsCatalog,
+		getConnectorAuth
 	} from '$lib/apis/configs';
 
 	export let saveSettings: Function;
+	/** Opened from the chat's machine menu: start Add Machine on this type ('local' or 'url'). */
+	export let addMachine = '';
 
 	type ToolServerConnection = any;
 	type MachineConnection = {
@@ -51,11 +63,44 @@
 
 	let servers: ToolServerConnection[] | null = null;
 	let showConnectionModal = false;
+	let addOpenAPIConnection = false;
+	let showConnectorCatalogModal = false;
+	// A connector picked in Search connectors, opened in Add Connection with its URL, name and auth type filled in.
+	let catalogConnector: any = null;
+
+	// GitHub-style servers declare the Authorization header they want; for the rest, ask the server itself.
+	const selectConnector = async (connector: any) => {
+		const wantsKey = (connector.headers ?? []).some(
+			(header: string) => header.toLowerCase() === 'authorization'
+		);
+		const detected = wantsKey
+			? null
+			: await getConnectorAuth(localStorage.token, connector.url).catch(() => null);
+		catalogConnector = {
+			type: connector.type,
+			url: connector.url,
+			auth_type: detected?.auth_type ?? 'bearer',
+			key: '',
+			info: {
+				id: connector.id,
+				name: connector.name,
+				description: connector.description,
+				...(connector.logo_url
+					? { profile_image_url: await catalogLogoImage(connector.logo_url) }
+					: {})
+			},
+			config: { enable: true }
+		};
+		addOpenAPIConnection = false;
+		showConnectionModal = true;
+	};
 
 	// Machine admin connections
 	let machineConnections: MachineConnection[] | null = null;
 	let showAddMachineModal = false;
 	let editMachineIdx: number | null = null;
+	let addMachineTarget: 'url' | 'local' = 'url';
+	$: if (!showAddMachineModal) addMachineTarget = 'url';
 
 	// Terminals connections and their machines: the same dialog the machine menu opens.
 	let writable: { id: string; name: string }[] = [];
@@ -99,6 +144,7 @@
 
 		if (res) {
 			toast.success($i18n.t('Connections saved successfully'));
+			tools.set(await getTools(localStorage.token));
 		}
 	};
 
@@ -185,6 +231,10 @@
 			toast.error($i18n.t('Failed to load machines'));
 		}
 		connectionsLoaded = true;
+		if (machineConnections && (addMachine === 'local' || addMachine === 'url')) {
+			addMachineTarget = addMachine;
+			showAddMachineModal = true;
+		}
 	});
 
 	// An SSH install or upgrade finished (here or in another tab): show the machine's new state.
@@ -199,13 +249,29 @@
 	onDestroy(() => $socket?.off('events', machinesChanged));
 </script>
 
-<AddToolServerModal bind:show={showConnectionModal} onSubmit={addConnectionHandler} />
+<AddToolServerModal
+	openapi={addOpenAPIConnection}
+	connection={catalogConnector}
+	bind:show={showConnectionModal}
+	onSubmit={addConnectionHandler}
+/>
+
+<CatalogModal
+	bind:show={showConnectorCatalogModal}
+	title={$i18n.t('settings.admin.integrations.searchConnectors.label')}
+	emptyText={$i18n.t('No connectors found')}
+	load={async () => (await getConnectorsCatalog(localStorage.token)).connectors}
+	subtitle={(connector) => connector.description}
+	tooltip={(connector) => connector.url}
+	onSelect={selectConnector}
+/>
 
 <AddMachineModal
 	bind:show={showAddMachineModal}
 	edit={editMachineIdx !== null}
 	connection={editMachineIdx !== null ? (machineConnections?.[editMachineIdx] ?? null) : null}
 	allowLocal={!(machineConnections ?? []).some((c) => c.local)}
+	initialTarget={addMachineTarget}
 	onSubmit={(c: MachineConnection) => {
 		if (editMachineIdx !== null) {
 			updateMachineConnection(editMachineIdx, c);
@@ -232,15 +298,11 @@
 		updateHandler();
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.integrations.title')}
-	</h2>
-
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if !loaded}
 			<div class="flex h-full justify-center">
 				<div class="my-auto">
-					<Spinner className="size-6" />
+					<Spinner className="size-5" />
 				</div>
 			</div>
 		{/if}
@@ -258,30 +320,68 @@
 					<div>
 						<div class="mb-2 flex items-center justify-between">
 							<Tooltip
-								content={$i18n.t('Connect to your own OpenAPI compatible external tool servers.')}
+								content={$i18n.t('Connect MCP or OpenAPI servers that give models tools.')}
 								placement="top-start"
 								className="w-fit"
 							>
 								<div
-									class="text-xs text-base-600 dark:text-base-400 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
+									class="text-xs text-base-800 dark:text-base-200 underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500 cursor-help"
 								>
-									{$i18n.t('settings.admin.integrations.externalToolServers.label')}
+									{$i18n.t('settings.admin.integrations.connectors.label')}
 								</div>
 							</Tooltip>
 
-							<Tooltip content={$i18n.t('settings.admin.integrations.addConnection.label')}>
+							<Dropdown closeOnSelect align="end">
 								<button
 									aria-label={$i18n.t('settings.admin.integrations.addConnection.label')}
+									title={$i18n.t('settings.admin.integrations.addConnection.label')}
 									disabled={servers === null}
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 disabled:opacity-50 disabled:pointer-events-none dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0"
-									on:click={() => {
-										showConnectionModal = true;
-									}}
+									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 aria-expanded:bg-base-1000/5 aria-expanded:text-base-900 disabled:opacity-50 disabled:pointer-events-none dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0 dark:aria-expanded:bg-base-0/5 dark:aria-expanded:text-base-0"
 									type="button"
 								>
 									<Plus />
 								</button>
-							</Tooltip>
+
+								<div slot="content">
+									<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+										{#if !$config?.features?.offline_mode}
+											<button
+												class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+												type="button"
+												on:click={() => (showConnectorCatalogModal = true)}
+											>
+												<GlobeAlt className="size-3.5 shrink-0" />
+												{$i18n.t('settings.admin.integrations.searchConnectors.label')}
+											</button>
+											<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
+										{/if}
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => {
+												catalogConnector = null;
+												addOpenAPIConnection = false;
+												showConnectionModal = true;
+											}}
+										>
+											<Server className="size-3.5 shrink-0" />
+											{$i18n.t('settings.admin.integrations.mcp.label')}
+										</button>
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => {
+												catalogConnector = null;
+												addOpenAPIConnection = true;
+												showConnectionModal = true;
+											}}
+										>
+											<CodeBracket className="size-3.5 shrink-0" />
+											{$i18n.t('settings.admin.integrations.openApi.label')}
+										</button>
+									</DropdownMenu>
+								</div>
+							</Dropdown>
 						</div>
 
 						<div class="flex flex-col gap-1">
@@ -300,10 +400,10 @@
 						</div>
 
 						{#if (servers ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{servers === null
 									? $i18n.t('Failed to load connections')
-									: $i18n.t('No tool server connections configured.')}
+									: $i18n.t('No connectors configured.')}
 							</div>
 						{/if}
 					</div>
@@ -312,7 +412,7 @@
 				<AdminSettingSection title={$i18n.t('settings.admin.integrations.sections.machines.title')}>
 					<div>
 						<div class="mb-2 flex items-center justify-between">
-							<div class="flex items-center gap-1.5 text-xs text-base-600 dark:text-base-400">
+							<div class="flex items-center gap-1.5 text-xs text-base-800 dark:text-base-200">
 								<Tooltip
 									content={$i18n.t(
 										'Machines run Open Terminal. Admins and users granted access can browse files and use terminal tools on them.'
@@ -377,7 +477,7 @@
 														editMachineIdx = idx;
 														showAddMachineModal = true;
 													}}
-													class="outline-hidden w-full min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+													class="outline-hidden w-full min-w-0 truncate text-start cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 												>
 													{connection.name ||
 														(connection.local ? $i18n.t('Local') : connection.url) ||
@@ -438,12 +538,12 @@
 									{#each machinesOf($machines, server.id) as machine (machine.id)}
 										<!-- The name lines up with the connection's name, the gear with its gear. -->
 										<div
-											class="group/setting-row flex w-full gap-2 items-center pl-[1.375rem] pr-[2.125rem]"
+											class="group/setting-row flex w-full gap-2 items-center ps-[1.375rem] pe-[2.125rem]"
 										>
 											<button
 												type="button"
 												on:click={() => openMachine(server, machine.id)}
-												class="flex-1 outline-hidden min-w-0 truncate text-left cursor-pointer bg-transparent text-xs text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+												class="flex-1 outline-hidden min-w-0 truncate text-start cursor-pointer bg-transparent text-xs text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 											>
 												{machine.name}
 											</button>
@@ -465,7 +565,7 @@
 						</div>
 
 						{#if (machineConnections ?? []).length === 0}
-							<div class="text-[0.6875rem] text-base-400 dark:text-base-600">
+							<div class="text-[0.6875rem] text-base-500 dark:text-base-400">
 								{machineConnections === null
 									? $i18n.t('Failed to load machines')
 									: $i18n.t('No machines configured.')}
@@ -485,7 +585,7 @@
 		</div>
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

@@ -111,8 +111,8 @@
 <button
 	type="button"
 	class="absolute top-1.5 flex h-6 w-6 items-center justify-center rounded-md text-base-400/70 hover:bg-base-0/80 hover:text-base-700 focus-visible:bg-base-0/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-base-900/80 dark:hover:text-base-200 dark:focus-visible:bg-base-900/80 {fullscreenEnabled
-		? 'right-9'
-		: 'right-1.5'}"
+		? 'end-9'
+		: 'end-1.5'}"
 	aria-label={$i18n.t('Desktop audio')}
 	aria-pressed={audio !== null}
 	title={audio ? $i18n.t('Mute') : $i18n.t('Unmute')}

@@ -38,6 +38,7 @@
 					bind:value={inputValue}
 					autocomplete="off"
 					on:keydown={(e) => {
+						if (e.isComposing || e.keyCode === 229) return;
 						if (e.key === 'Enter') {
 							onRegenerate(inputValue);
 							show = false;
@@ -45,7 +46,7 @@
 					}}
 				/>
 
-				<div class="ml-2 self-center flex items-center">
+				<div class="ms-2 self-center flex items-center">
 					<button
 						aria-label={$i18n.t('Submit suggestion')}
 						class="{inputValue !== ''

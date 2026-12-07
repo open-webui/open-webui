@@ -1,5 +1,6 @@
 <script lang="ts">
 	import UserSettingRow from './UserSettingRow.svelte';
+	import UserSettingSection from './UserSettingSection.svelte';
 	import { canUseNotificationTargets } from '$lib/utils/settings-access';
 	import { getContext, onMount } from 'svelte';
 	import {
@@ -50,12 +51,12 @@
 	// $i18n.t('Chat failed'); $i18n.t('A chat run failed.');
 	let events: { event: string; label: string; description?: string }[] = [
 		{
-			event: 'chat.finished',
+			event: 'chat.response_completed',
 			label: 'Chat finished',
 			description: 'A chat run finished successfully.'
 		},
 		{
-			event: 'chat.failed',
+			event: 'chat.response_failed',
 			label: 'Chat failed',
 			description: 'A chat run failed.'
 		}
@@ -212,12 +213,8 @@
 </script>
 
 <div id="tab-notifications" class="flex h-full flex-col text-sm">
-	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pr-1.5">
-		<h2 class="mb-4 text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.notifications.title')}
-		</h2>
-
-		<div class="flex flex-col gap-2.5">
+	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pe-1.5">
+		<UserSettingSection title={$i18n.t('settings.personal.notifications.title')} first>
 			<UserSettingRow let:labelId>
 				<span slot="label">
 					{$i18n.t('settings.personal.notifications.browserNotifications.label')}
@@ -229,7 +226,7 @@
 					on:change={toggleNotifications}
 				/>
 			</UserSettingRow>
-			<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+			<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Allow browser notifications for completed responses.')}
 			</p>
 
@@ -287,7 +284,7 @@
 
 			{#if canUseWebhooks}
 				<div class="mt-3 flex items-center justify-between">
-					<span class="text-xs font-medium text-base-700 dark:text-base-300">
+					<span class="text-xs text-base-700 dark:text-base-300">
 						{$i18n.t('settings.personal.notifications.notificationTargets.label')}
 					</span>
 					<button
@@ -302,9 +299,9 @@
 				</div>
 
 				{#if loadingTargets}
-					<p class="text-[0.6875rem] text-base-400 dark:text-base-600">{$i18n.t('Loading...')}</p>
+					<p class="text-[0.6875rem] text-base-500 dark:text-base-400">{$i18n.t('Loading...')}</p>
 				{:else if !targets.length}
-					<p class="text-[0.6875rem] text-base-400 dark:text-base-600">
+					<p class="text-[0.6875rem] text-base-500 dark:text-base-400">
 						{$i18n.t('No notification targets configured.')}
 					</p>
 				{:else}
@@ -314,31 +311,33 @@
 								.filter((event) => target.events.includes(event.event))
 								.map((event) => $i18n.t(event.label))
 								.join(', ')}
-							<div class="group/setting-row flex items-center gap-3 px-1 py-1.5">
+							<div
+								class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex items-center gap-3 px-1 py-1.5"
+							>
 								<div class="min-w-0 flex-1">
 									<div class="flex min-w-0 items-center gap-2">
 										<label
 											for={`notification-${target.id}-control`}
-											class="truncate text-[0.71875rem] text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white group-has-[button[id$=-control]:enabled]/setting-row:cursor-pointer group-has-[button[id$=-control]:disabled]/setting-row:cursor-not-allowed"
+											class="truncate text-[0.71875rem] text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 										>
 											{target.id}
 										</label>
-										<span class="shrink-0 text-[0.625rem] text-base-400 dark:text-base-600">
+										<span class="shrink-0 text-[0.625rem] text-base-500 dark:text-base-400">
 											{$i18n.t('Webhook')}
 										</span>
 										{#if target.is_default}
-											<span class="shrink-0 text-[0.625rem] text-base-400 dark:text-base-600">
+											<span class="shrink-0 text-[0.625rem] text-base-500 dark:text-base-400">
 												{$i18n.t('Default')}
 											</span>
 										{/if}
 									</div>
 									<div
-										class="truncate text-[0.625rem] leading-tight text-base-400 dark:text-base-600"
+										class="truncate text-[0.625rem] leading-tight text-base-500 dark:text-base-400"
 									>
 										{target.config?.url_masked}
 									</div>
 									<div
-										class="truncate text-[0.625rem] leading-tight text-base-400 dark:text-base-600"
+										class="truncate text-[0.625rem] leading-tight text-base-500 dark:text-base-400"
 									>
 										{alertLabels || $i18n.t('No chat alerts')}
 										{#if target.events.length}
@@ -404,7 +403,7 @@
 					</div>
 				{/if}
 			{/if}
-		</div>
+		</UserSettingSection>
 	</div>
 </div>
 
@@ -424,7 +423,7 @@
 
 		<label
 			for="notification-form-id"
-			class="block text-[0.625rem] text-base-400 dark:text-base-600"
+			class="block text-[0.625rem] text-base-500 dark:text-base-400"
 		>
 			{$i18n.t('Target ID for notify')}
 		</label>
@@ -439,7 +438,7 @@
 
 		<label
 			for="notification-form-url"
-			class="block mt-2 text-[0.625rem] text-base-400 dark:text-base-600"
+			class="block mt-2 text-[0.625rem] text-base-500 dark:text-base-400"
 		>
 			{$i18n.t('Webhook')}
 		</label>
@@ -455,7 +454,7 @@
 			class="block w-full bg-transparent py-0.5 font-mono text-[0.8125rem] text-base-700 outline-none placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
 		/>
 
-		<div class="mt-3 mb-1 text-[0.625rem] text-base-400 dark:text-base-600">
+		<div class="mt-3 mb-1 text-[0.625rem] text-base-500 dark:text-base-400">
 			{$i18n.t('Automatic Events')}
 		</div>
 		<div class="flex flex-wrap gap-1">
@@ -475,7 +474,7 @@
 		</div>
 
 		{#if form.events.length}
-			<div class="mt-3 mb-1 text-[0.625rem] text-base-400 dark:text-base-600">
+			<div class="mt-3 mb-1 text-[0.625rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Automatic Delivery')}
 			</div>
 			<div class="flex gap-1">
@@ -493,7 +492,7 @@
 			</div>
 		{/if}
 
-		<p class="mt-3 text-[0.625rem] text-base-400 dark:text-base-600">
+		<p class="mt-3 text-[0.625rem] text-base-500 dark:text-base-400">
 			{$i18n.t(
 				'The notify tool always sends to an enabled target, regardless of automatic event settings.'
 			)}

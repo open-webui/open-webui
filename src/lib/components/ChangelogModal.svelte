@@ -85,11 +85,11 @@
 <Modal
 	ariaLabel={`${$i18n.t("What's New in")} ${$WEBUI_NAME}`}
 	bind:show
-	size="lg"
+	size="xl"
 	className="bg-base-0 dark:bg-base-900 rounded-3xl overflow-hidden"
 	containerClassName="p-3"
 >
-	<div class="flex max-h-[58vh] flex-col">
+	<div class="flex max-h-[80vh] flex-col">
 		<div
 			class="flex shrink-0 items-start justify-between gap-4 px-4 pb-2.5 pt-3 dark:text-base-0 text-base-1000"
 		>
@@ -123,7 +123,7 @@
 			{#if changelog}
 				<div class="space-y-4">
 					{#each Object.keys(changelog) as version}
-						<section class="pr-1">
+						<section class="pe-1">
 							<div class="mb-2">
 								<h3 class="m-0 text-sm font-normal text-base-950 dark:text-base-0">v{version}</h3>
 								<div class="mt-0.5 text-[0.6875rem] text-base-400 dark:text-base-500">
@@ -148,13 +148,15 @@
 										{section}
 									</div>
 
-									<div class="space-y-2 text-[0.8125rem] leading-relaxed">
+									<div class="space-y-2 text-[0.8125rem] leading-relaxed" role="list">
 										{#each getSectionEntries(version, section) as entry}
-											<div class="flex gap-2.5">
+											<div class="flex gap-2.5" role="none">
 												<span
 													class="mt-[0.6em] h-1 w-1 shrink-0 rounded-full bg-base-300 dark:bg-base-700"
+													aria-hidden="true"
 												></span>
 												<div
+													role="none"
 													class="min-w-0 markdown-prose-sm list-none !max-w-none !text-[0.8125rem] text-base-600 dark:text-base-300 [&_*]:!my-0 [&_b]:!font-normal [&_strong]:!font-normal"
 												>
 													<!-- eslint-disable-next-line svelte/no-at-html-tags -->

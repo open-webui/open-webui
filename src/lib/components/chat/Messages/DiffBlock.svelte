@@ -50,7 +50,7 @@
 		: compact
 			? 'grid-cols-[1.25rem_minmax(0,1fr)]'
 			: 'grid-cols-[1.75rem_minmax(0,1fr)]';
-	$: numberClass = `px-[0.5ch] text-right select-none before:content-[attr(data-line-number)] ${
+	$: numberClass = `px-[0.5ch] text-end select-none before:content-[attr(data-line-number)] ${
 		compact
 			? 'text-base-400 dark:text-base-500'
 			: 'text-[#6e7781] dark:text-[#8b949e] border-e border-[#80808020]'
@@ -79,7 +79,7 @@
 							data-line-number={row.newNumber ?? ''}
 							aria-hidden="true"></span>{/if}<span
 						class="text-center {compact ? 'font-normal' : 'font-bold'}">{row.prefix}</span
-					><span class="pl-1 pr-4"
+					><span class="ps-1 pe-4"
 						>{#each row.segments as segment}<span
 								class={segment.changed
 									? `rounded-xs [box-decoration-break:clone] ${changedClass[row.type] ?? ''}`

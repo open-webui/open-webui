@@ -89,7 +89,7 @@
 			resolveLocalizedResource(skill, $i18n.language, 'description')
 		);
 
-		return `<div class="max-w-80 whitespace-normal text-left leading-snug">
+		return `<div class="max-w-80 whitespace-normal text-start leading-snug">
 			<span class="break-words font-normal">${name}</span>${description ? `: <span class="break-words opacity-80">${description}</span>` : ''}
 		</div>`;
 	};
@@ -108,7 +108,7 @@
 			tippyOptions={{ maxWidth: '20rem' }}
 		>
 			<button
-				class="flex h-6 w-full items-center rounded-xl px-2 text-left text-[0.8125rem] transition-colors duration-75 hover:bg-base-50/40 dark:hover:bg-base-800/40 {skillIdx ===
+				class="flex h-6 w-full items-center rounded-xl px-2 text-start text-[0.8125rem] transition-colors duration-75 hover:bg-base-50/40 dark:hover:bg-base-800/40 {skillIdx ===
 				selectedIdx
 					? 'app-interactive-active selected-command-option-button'
 					: ''}"

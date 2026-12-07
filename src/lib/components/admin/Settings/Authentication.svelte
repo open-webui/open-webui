@@ -22,6 +22,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n: any = getContext('i18n');
@@ -54,6 +55,9 @@
 	$: oauthEditable = oauthConfig?.ENABLE_OAUTH_PERSISTENT_CONFIG ?? true;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: settings = { ...adminConfig, ENABLE_LDAP, ...LDAP_SERVER, ...oauthConfig };
 	$: settingLabels = {
 		DEFAULT_USER_ROLE: $i18n.t('settings.admin.authentication.defaultUserRole.label'),
@@ -230,11 +234,7 @@
 </script>
 
 <form class="flex h-full flex-col justify-between text-sm" on:submit|preventDefault={submitHandler}>
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.authentication.title')}
-	</h2>
-
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if adminConfig !== null}
 			<AdminSettingSection
 				title={$i18n.t('settings.admin.authentication.sections.userAccess.title')}
@@ -368,7 +368,7 @@
 						ariaLabel={$i18n.t('Require an authenticator for all users')}
 					/>
 				</AdminSettingRow>
-				<p class="-mt-1 text-[0.6875rem] leading-4 text-base-400 dark:text-base-600">
+				<p class="-mt-0.5 text-[0.6875rem] leading-4 text-base-500 dark:text-base-400">
 					{$i18n.t('Changes sign out all devices. Users enroll on their next sign-in.')}
 				</p>
 				{#if adminConfig.ENABLE_MFA}
@@ -462,7 +462,7 @@
 			</AdminSettingRow>
 
 			{#if ENABLE_LDAP}
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+				<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 					<AdminSettingField
 						label={$i18n.t('settings.admin.authentication.label.label')}
 						description={$i18n.t('settings.admin.authentication.label.description')}
@@ -478,7 +478,7 @@
 					</AdminSettingField>
 				</div>
 
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+				<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 					<AdminSettingField
 						label={$i18n.t('settings.admin.authentication.host.label')}
 						description={$i18n.t('settings.admin.authentication.host.description')}
@@ -496,7 +496,7 @@
 					<AdminSettingField
 						label={$i18n.t('settings.admin.authentication.port.label')}
 						description={$i18n.t('settings.admin.authentication.port.description')}
-						forId="ldap-port"
+						forId="port"
 					>
 						<Tooltip
 							placement="top-start"
@@ -504,7 +504,7 @@
 							className="w-full"
 						>
 							<input
-								id="ldap-port"
+								id="port"
 								class={inputClass}
 								type="number"
 								placeholder={$i18n.t('Enter server port')}
@@ -514,7 +514,7 @@
 					</AdminSettingField>
 				</div>
 
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+				<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 					<AdminSettingField
 						label={$i18n.t('settings.admin.authentication.applicationDn.label')}
 						description={$i18n.t('settings.admin.authentication.applicationDn.description')}
@@ -546,7 +546,7 @@
 					</AdminSettingField>
 				</div>
 
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+				<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 					<AdminSettingField
 						label={$i18n.t('settings.admin.authentication.attributeForMail.label')}
 						description={$i18n.t('settings.admin.authentication.attributeForMail.description')}
@@ -739,7 +739,7 @@
 				{/if}
 
 				<fieldset
-					class="flex min-w-0 flex-col gap-2.5 disabled:cursor-not-allowed disabled:opacity-75"
+					class="flex min-w-0 flex-col gap-2 disabled:cursor-not-allowed disabled:opacity-75"
 					disabled={!oauthEditable}
 				>
 					<AdminSettingRow
@@ -756,7 +756,7 @@
 								'Restart all Open WebUI instances to apply changes to the provider connection settings.'
 							)}
 						</p>
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.authentication.providerName.label')}
 								description={$i18n.t('settings.admin.authentication.providerName.description')}
@@ -784,7 +784,7 @@
 							</AdminSettingField>
 						</div>
 
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.authentication.clientId.label')}
 								description={$i18n.t('settings.admin.authentication.clientId.description')}
@@ -811,7 +811,7 @@
 							</AdminSettingField>
 						</div>
 
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.authentication.redirectUri.label')}
 								description={$i18n.t('settings.admin.authentication.redirectUri.description')}
@@ -839,7 +839,7 @@
 							</AdminSettingField>
 						</div>
 
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.authentication.emailClaim.label')}
 								description={$i18n.t('settings.admin.authentication.emailClaim.description')}
@@ -867,7 +867,7 @@
 							</AdminSettingField>
 						</div>
 
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.authentication.pictureClaim.label')}
 								description={$i18n.t('settings.admin.authentication.pictureClaim.description')}
@@ -952,7 +952,7 @@
 						</AdminSettingRow>
 
 						{#if oauthConfig.ENABLE_OAUTH_ROLE_MANAGEMENT}
-							<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+							<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 								<AdminSettingField
 									label={$i18n.t('settings.admin.authentication.rolesClaim.label')}
 									description={$i18n.t('settings.admin.authentication.rolesClaim.description')}
@@ -1024,7 +1024,7 @@
 								/>
 							</AdminSettingRow>
 
-							<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+							<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 								<AdminSettingField
 									label={$i18n.t('settings.admin.authentication.groupClaim.label')}
 									description={$i18n.t('settings.admin.authentication.groupClaim.description')}
@@ -1091,7 +1091,7 @@
 		{/if}
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} {sensitiveKeys} />
 	</div>
 </form>

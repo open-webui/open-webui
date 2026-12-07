@@ -25,6 +25,7 @@
 	export let onViewModeChange: (mode: 'grid' | 'list') => void = () => {};
 
 	export let onNavigate: (path: string) => void = () => {};
+	export let onGoToPath: ((path: string) => void) | null = null;
 	export let listFolders: ((path: string) => Promise<string[]>) | null = null;
 	export let onRefresh: () => void = () => {};
 	export let showSearch = false;
@@ -83,7 +84,7 @@
 
 	const goToPath = () => {
 		typingPath = false;
-		if (pathInput.value.trim()) onNavigate(resolve(pathInput.value));
+		if (pathInput.value.trim()) (onGoToPath ?? onNavigate)(resolve(pathInput.value));
 	};
 
 	// Tab / Shift+Tab cycle through the folders matching the last name typed
@@ -167,12 +168,13 @@
 		<input
 			bind:this={pathInput}
 			value={selectedFile ?? breadcrumbs.at(-1)?.path ?? ''}
-			readonly={!!selectedFile}
+			readonly={!!selectedFile && !onGoToPath}
 			class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden dark:text-base-200"
 			aria-label={$i18n.t('Path')}
 			on:keydown={(e) => {
-				if (selectedFile && e.key !== 'Escape') return;
-				if (e.key === 'Enter' && !e.isComposing) {
+				if (e.isComposing || e.keyCode === 229) return;
+				if (selectedFile && !onGoToPath && e.key !== 'Escape') return;
+				if (e.key === 'Enter') {
 					goToPath();
 				} else if (e.key === 'Tab' && listFolders) {
 					e.preventDefault();
@@ -320,7 +322,7 @@
 							sortMenuOpen = false;
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Name')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Name')}</span>
 						{#if sortBy === 'name'}
 							<Icon
 								name="chevron-up"
@@ -340,7 +342,7 @@
 							sortMenuOpen = false;
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Size')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Size')}</span>
 						{#if sortBy === 'size'}
 							<Icon
 								name="chevron-up"
@@ -360,7 +362,7 @@
 							sortMenuOpen = false;
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Date Modified')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Date Modified')}</span>
 						{#if sortBy === 'date'}
 							<Icon
 								name="chevron-up"
@@ -381,7 +383,7 @@
 								sortMenuOpen = false;
 							}}
 						>
-							<span class="flex-1 text-left">{$i18n.t('Date Added')}</span>
+							<span class="flex-1 text-start">{$i18n.t('Date Added')}</span>
 							{#if sortBy === 'created'}
 								<Icon
 									name="chevron-up"
@@ -509,7 +511,7 @@
 								}}
 							>
 								<Icon name={mode} size={12} strokeWidth={1.4} />
-								<span class="flex-1 text-left"
+								<span class="flex-1 text-start"
 									>{mode === 'grid' ? $i18n.t('Grid view') : $i18n.t('List view')}</span
 								>
 								{#if viewMode === mode}

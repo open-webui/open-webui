@@ -58,7 +58,7 @@
 </svelte:head>
 
 <div class="min-h-dvh bg-base-0 text-base-1000 dark:bg-base-1000 dark:text-base-0 relative">
-	<div class="w-full absolute top-0 left-0 right-0 h-8 drag-region"></div>
+	<div class="w-full absolute top-0 start-0 end-0 h-8 drag-region"></div>
 	<main
 		id="main-content"
 		tabindex="-1"
@@ -77,14 +77,16 @@
 			{/if}
 
 			{#if error}
-				<h1 class="text-xl font-normal">{$i18n.t('Could not complete sign-in')}</h1>
+				<h1 class="text-base font-medium tracking-tight">
+					{$i18n.t('Could not complete sign-in')}
+				</h1>
 				<p role="alert" class="mt-4 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
 				<p class="mt-2 text-xs leading-5 text-base-500 dark:text-base-400">
 					{$i18n.t('Return to the app and sign in again.')}
 				</p>
 			{:else}
 				<div role="status">
-					<h1 class="text-xl font-normal">{$i18n.t('Completing sign-in…')}</h1>
+					<h1 class="text-base font-medium tracking-tight">{$i18n.t('Completing sign-in…')}</h1>
 					<div class="mt-5 flex justify-center text-base-500 dark:text-base-400">
 						<Spinner className="size-5" />
 					</div>
@@ -96,8 +98,8 @@
 	{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
 		<div
 			class="fixed top-0 m-10 z-50"
-			class:left-0={!$config?.metadata?.auth_logo_position}
-			class:right-0={$config?.metadata?.auth_logo_position === 'top-right'}
+			class:start-0={!$config?.metadata?.auth_logo_position}
+			class:end-0={$config?.metadata?.auth_logo_position === 'top-right'}
 		>
 			<img
 				crossorigin="anonymous"

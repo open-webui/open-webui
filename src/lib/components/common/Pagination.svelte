@@ -29,22 +29,22 @@
 <div class="flex justify-center" bind:this={paginationElement}>
 	<Pagination.Root bind:page {count} {perPage} onPageChange={pageChangeHandler}>
 		{#snippet children({ pages, currentPage })}
-			<div class="my-2 flex items-center">
+			<div class="my-1.5 flex items-center">
 				<Pagination.PrevButton
 					aria-label={$i18n.t('Previous page')}
-					class="mr-[1.5625rem] inline-flex size-8 items-center justify-center rounded-[0.5625rem] bg-transparent hover:bg-base-50 dark:hover:bg-base-850 active:scale-98 disabled:cursor-not-allowed disabled:text-base-400 dark:disabled:text-base-700 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent"
+					class="me-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
 				>
-					<ChevronLeft className="size-4" strokeWidth="2" />
+					<ChevronLeft className="size-3.5" strokeWidth="2" />
 				</Pagination.PrevButton>
-				<div class="flex items-center gap-2.5">
+				<div class="flex items-center gap-0.5">
 					{#each pages as page (page.key)}
 						{#if page.type === 'ellipsis'}
-							<div class="text-sm font-normal text-foreground-alt">...</div>
+							<div class="px-1 text-xs text-base-400 dark:text-base-500">…</div>
 						{:else}
 							<Pagination.Page
 								{page}
 								aria-current={page.value === currentPage ? 'page' : undefined}
-								class="inline-flex size-8 items-center justify-center rounded-[0.5625rem] bg-transparent hover:bg-base-50 dark:hover:bg-base-850 text-sm font-normal hover:bg-dark-10 active:scale-98 disabled:cursor-not-allowed disabled:opacity-50 hover:disabled:bg-transparent data-selected:bg-base-50 data-selected:text-base-700 data-selected:hover:bg-base-100 dark:data-selected:bg-base-850 dark:data-selected:text-base-50 dark:data-selected:hover:bg-base-800 transition"
+								class="inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1.5 text-xs tabular-nums text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-50 data-selected:bg-base-1000/[0.04] data-selected:text-base-900 dark:text-base-400 dark:hover:text-base-0 dark:data-selected:bg-base-0/[0.06] dark:data-selected:text-base-0"
 							>
 								{page.value}
 							</Pagination.Page>
@@ -53,9 +53,9 @@
 				</div>
 				<Pagination.NextButton
 					aria-label={$i18n.t('Next page')}
-					class="ml-[1.5625rem]  inline-flex size-8 items-center justify-center rounded-[0.5625rem] bg-transparent hover:bg-base-50 dark:hover:bg-base-850 active:scale-98 disabled:cursor-not-allowed disabled:text-base-400 dark:disabled:text-base-700 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent"
+					class="ms-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
 				>
-					<ChevronRight className="size-4" strokeWidth="2" />
+					<ChevronRight className="size-3.5" strokeWidth="2" />
 				</Pagination.NextButton>
 			</div>
 		{/snippet}

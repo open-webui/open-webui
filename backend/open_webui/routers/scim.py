@@ -24,7 +24,7 @@ from open_webui.models.auths import Auths
 from open_webui.models.chats import Chats
 from open_webui.models.groups import GroupModel, Groups, GroupHierarchyError
 from open_webui.models.users import UserModel, Users
-from open_webui.tasks import stop_item_tasks
+from open_webui.runs import stop_item_runs
 from open_webui.utils.auth import (
     decode_token,
     get_admin_user,
@@ -279,7 +279,7 @@ def get_scim_auth(request: Request, authorization: Optional[str] = Header(None))
 
         # Check if SCIM is enabled
         enable_scim = getattr(request.app.state, 'ENABLE_SCIM', False)
-        log.info('SCIM auth check - raw ENABLE_SCIM: %s, type: %s', enable_scim, type(enable_scim))
+        log.debug('SCIM auth check - raw ENABLE_SCIM: %s, type: %s', enable_scim, type(enable_scim))
 
         if not enable_scim:
             raise HTTPException(
@@ -879,15 +879,17 @@ async def delete_user(
             detail=ERROR_MESSAGES.ACTION_PROHIBITED,
         )
 
-    for chat_id in await Chats.get_chat_ids_by_user_id(user_id, db=db):
-        await stop_item_tasks(request.app.state.redis, chat_id)
-
+    chat_ids = await Chats.get_chat_ids_by_user_id(user_id, db=db)
     success = await Auths.delete_auth_by_id(user_id, db=db)
     if not success:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail='Failed to delete user',
         )
+
+    # Delete first so stopped sub-agents have no chat to report back to.
+    for chat_id in chat_ids:
+        await stop_item_runs(request.app.state.redis, chat_id)
 
     await publish_event(
         request,
@@ -1171,10 +1173,10 @@ async def patch_group(
             if path == 'members':
                 # Add members
                 if isinstance(value, list):
-                    for member in value:
-                        if isinstance(member, dict) and 'value' in member:
-                            await Groups.add_users_to_group(group_id, [member['value']], db=db)
-                            added_member_ids.append(member['value'])
+                    member_ids = [member['value'] for member in value if isinstance(member, dict) and 'value' in member]
+                    if member_ids:
+                        await Groups.add_users_to_group(group_id, member_ids, db=db)
+                        added_member_ids.extend(member_ids)
         elif op == 'remove':
             if path and path.startswith('members[value eq'):
                 # Remove specific member

@@ -67,7 +67,7 @@
 					type="button"
 					class="px-1.5 py-1 {showUserInfo
 						? 'flex-1'
-						: 'basis-3/5'} cursor-pointer select-none text-left"
+						: 'basis-3/5'} cursor-pointer select-none text-start"
 					on:click={() => onSort?.('title')}
 				>
 					<div class="flex gap-1.5 items-center">

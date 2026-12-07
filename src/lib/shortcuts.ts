@@ -4,6 +4,7 @@ export type ShortcutDefinition = {
 	name: (t: (key: string) => string) => string;
 	keys: string[];
 	category: string;
+	description?: (t: (key: string) => string) => string;
 	tooltip?: string;
 	configurable?: boolean;
 	setting?: {
@@ -22,6 +23,7 @@ export enum Shortcut {
 	VOICE_NOTE = 'voiceNote',
 	OPEN_FILES = 'openFiles',
 	OPEN_DESKTOP = 'openDesktop',
+	OPEN_GIT = 'openGit',
 	NEW_CHAT_TAB = 'newChatTab',
 	OPEN_COMMENTS = 'openComments',
 	NEW_FILE = 'newFile',
@@ -77,6 +79,7 @@ export const CONFIGURABLE_SHORTCUTS = [
 	Shortcut.VOICE_NOTE,
 	Shortcut.OPEN_FILES,
 	Shortcut.OPEN_DESKTOP,
+	Shortcut.OPEN_GIT,
 	Shortcut.NEW_CHAT_TAB,
 	Shortcut.OPEN_COMMENTS,
 
@@ -119,6 +122,8 @@ export const DEFAULT_KEYBINDINGS: KeybindingsMap = {
 	[Shortcut.VOICE_NOTE]: 'Cmd+Alt+M',
 	[Shortcut.OPEN_FILES]: 'Cmd+Shift+E',
 	[Shortcut.OPEN_DESKTOP]: 'Cmd+Alt+D',
+	// VS Code's Source Control shortcut.
+	[Shortcut.OPEN_GIT]: 'Ctrl+Shift+G',
 	[Shortcut.NEW_CHAT_TAB]: 'Cmd+Alt+O',
 	[Shortcut.OPEN_COMMENTS]: 'Cmd+Shift+Y',
 
@@ -265,123 +270,150 @@ export function matchKeybinding(event: KeyboardEvent): ConfigurableShortcut | nu
 export const shortcuts: ShortcutRegistry = {
 	[Shortcut.VOICE_NOTE]: {
 		name: (t) => t('settings.personal.shortcuts.voiceNote.label'),
+		description: (t) => t('settings.personal.shortcuts.voiceNote.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.QUICK_OPEN]: {
 		name: (t) => t('settings.personal.shortcuts.quickOpen.label'),
+		description: (t) => t('settings.personal.shortcuts.quickOpen.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_FILES]: {
 		name: (t) => t('settings.personal.shortcuts.openFiles.label'),
+		description: (t) => t('settings.personal.shortcuts.openFiles.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_DESKTOP]: {
 		name: (t) => t('settings.personal.shortcuts.openDesktop.label'),
+		description: (t) => t('settings.personal.shortcuts.openDesktop.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
+		configurable: true
+	},
+	[Shortcut.OPEN_GIT]: {
+		name: (t) => t('settings.personal.shortcuts.openGit.label'),
+		description: (t) => t('settings.personal.shortcuts.openGit.description'),
+		keys: [],
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEW_CHAT_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.newChatTab.label'),
+		description: (t) => t('settings.personal.shortcuts.newChatTab.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_COMMENTS]: {
 		name: (t) => t('settings.personal.shortcuts.openComments.label'),
+		description: (t) => t('settings.personal.shortcuts.openComments.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 
 	[Shortcut.NEW_FILE]: {
 		name: (t) => t('settings.personal.shortcuts.newFile.label'),
+		description: (t) => t('settings.personal.shortcuts.newFile.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEW_TERMINAL]: {
 		name: (t) => t('settings.personal.shortcuts.newTerminal.label'),
+		description: (t) => t('settings.personal.shortcuts.newTerminal.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEW_BROWSER]: {
 		name: (t) => t('settings.personal.shortcuts.newBrowser.label'),
+		description: (t) => t('settings.personal.shortcuts.newBrowser.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.CLOSE_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.closeTab.label'),
+		description: (t) => t('settings.personal.shortcuts.closeTab.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.NEXT_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.nextTab.label'),
+		description: (t) => t('settings.personal.shortcuts.nextTab.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.PREVIOUS_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.prevTab.label'),
+		description: (t) => t('settings.personal.shortcuts.prevTab.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.TOGGLE_SPLIT]: {
 		name: (t) => t('settings.personal.shortcuts.toggleSplit.label'),
+		description: (t) => t('settings.personal.shortcuts.toggleSplit.description'),
 		keys: [],
-		category: 'Tabs',
+		category: 'Global',
 		configurable: true
 	},
 
 	//Chat
 	[Shortcut.NEW_CHAT]: {
 		name: (t) => t('settings.personal.shortcuts.newChat.label'),
+		description: (t) => t('settings.personal.shortcuts.newChat.description'),
 		keys: ['mod', 'shift', 'O'],
 		category: 'Chat',
 		configurable: true
 	},
 	[Shortcut.NEW_TEMPORARY_CHAT]: {
 		name: (t) => t('settings.personal.shortcuts.newTemporaryChat.label'),
+		description: (t) => t('settings.personal.shortcuts.newTemporaryChat.description'),
 		keys: ['mod', 'shift', `'`],
 		category: 'Chat',
 		configurable: true
 	},
 	[Shortcut.DELETE_CHAT]: {
 		name: (t) => t('settings.personal.shortcuts.deleteChat.label'),
+		description: (t) => t('settings.personal.shortcuts.deleteChat.description'),
 		keys: ['mod', 'shift', 'Backspace'],
 		category: 'Chat',
 		configurable: true
 	},
 	[Shortcut.OPEN_MODEL_SELECTOR]: {
 		name: (t) => t('settings.personal.shortcuts.openModelSelector.label'),
+		description: (t) => t('settings.personal.shortcuts.openModelSelector.description'),
 		keys: ['mod', 'shift', 'M'],
 		category: 'Chat',
 		configurable: true
 	},
 	[Shortcut.TOGGLE_DICTATION]: {
 		name: (t) => t('settings.personal.shortcuts.toggleDictation.label'),
+		description: (t) => t('settings.personal.shortcuts.toggleDictation.description'),
 		keys: ['mod', 'shift', 'L'],
 		category: 'Chat',
 		configurable: true
 	},
 	[Shortcut.NAVIGATE_CHAT_UP]: {
 		name: (t) => t('settings.personal.shortcuts.navigateChatUp.label'),
+		description: (t) => t('settings.personal.shortcuts.navigateChatUp.description'),
 		keys: [],
 		category: 'Chat',
 		configurable: true
 	},
 	[Shortcut.NAVIGATE_CHAT_DOWN]: {
 		name: (t) => t('settings.personal.shortcuts.navigateChatDown.label'),
+		description: (t) => t('settings.personal.shortcuts.navigateChatDown.description'),
 		keys: [],
 		category: 'Chat',
 		configurable: true
@@ -390,36 +422,42 @@ export const shortcuts: ShortcutRegistry = {
 	//Global
 	[Shortcut.SEARCH]: {
 		name: (t) => t('settings.personal.shortcuts.search.label'),
+		description: (t) => t('settings.personal.shortcuts.search.description'),
 		keys: ['mod', 'K'],
 		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.OPEN_SETTINGS]: {
 		name: (t) => t('settings.personal.shortcuts.openSettings.label'),
+		description: (t) => t('settings.personal.shortcuts.openSettings.description'),
 		keys: ['mod', '.'],
 		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.SHOW_SHORTCUTS]: {
 		name: (t) => t('settings.personal.shortcuts.showShortcuts.label'),
+		description: (t) => t('settings.personal.shortcuts.showShortcuts.description'),
 		keys: ['mod', '/'],
 		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.TOGGLE_SIDEBAR]: {
 		name: (t) => t('settings.personal.shortcuts.toggleSidebar.label'),
+		description: (t) => t('settings.personal.shortcuts.toggleSidebar.description'),
 		keys: ['mod', 'shift', 'S'],
 		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.TOGGLE_CONTROLS]: {
 		name: (t) => t('settings.personal.shortcuts.toggleControls.label'),
+		description: (t) => t('settings.personal.shortcuts.toggleControls.description'),
 		keys: [],
 		category: 'Global',
 		configurable: true
 	},
 	[Shortcut.CLOSE_MODAL]: {
 		name: (t) => t('settings.personal.shortcuts.closeModal.label'),
+		description: (t) => t('settings.personal.shortcuts.closeModal.description'),
 		keys: ['Escape'],
 		category: 'Global',
 		configurable: true
@@ -428,6 +466,7 @@ export const shortcuts: ShortcutRegistry = {
 	//Input
 	[Shortcut.FOCUS_INPUT]: {
 		name: (t) => t('settings.personal.shortcuts.focusInput.label'),
+		description: (t) => t('settings.personal.shortcuts.focusInput.description'),
 		keys: ['shift', 'Escape'],
 		category: 'Input',
 		configurable: true
@@ -443,27 +482,32 @@ export const shortcuts: ShortcutRegistry = {
 	},
 	[Shortcut.ACCEPT_AUTOCOMPLETE]: {
 		name: (t) => t('settings.personal.shortcuts.acceptAutocomplete.label'),
+		description: (t) => t('settings.personal.shortcuts.acceptAutocomplete.description'),
 		keys: ['Tab'],
 		category: 'Input'
 	},
 	[Shortcut.PREVENT_FILE_CREATION]: {
 		name: (t) => t('settings.personal.shortcuts.preventFileCreation.label'),
+		description: (t) => t('settings.personal.shortcuts.preventFileCreation.description'),
 		keys: ['mod', 'shift', 'V'],
 		category: 'Input',
 		tooltip: 'Only active when "Paste Large Text as File" setting is toggled on.'
 	},
 	[Shortcut.ATTACH_FILE]: {
 		name: (t) => t('settings.personal.shortcuts.attachFile.label'),
+		description: (t) => t('settings.personal.shortcuts.attachFile.description'),
 		keys: ['#'],
 		category: 'Input'
 	},
 	[Shortcut.ADD_PROMPT]: {
 		name: (t) => t('settings.personal.shortcuts.addPrompt.label'),
+		description: (t) => t('settings.personal.shortcuts.addPrompt.description'),
 		keys: ['/'],
 		category: 'Input'
 	},
 	[Shortcut.TALK_TO_MODEL]: {
 		name: (t) => t('settings.personal.shortcuts.talkToModel.label'),
+		description: (t) => t('settings.personal.shortcuts.talkToModel.description'),
 		keys: ['@'],
 		category: 'Input'
 	},
@@ -471,6 +515,7 @@ export const shortcuts: ShortcutRegistry = {
 	//Message
 	[Shortcut.GENERATE_MESSAGE_PAIR]: {
 		name: (t) => t('settings.personal.shortcuts.generateMessagePair.label'),
+		description: (t) => t('settings.personal.shortcuts.generateMessagePair.description'),
 		keys: ['mod', 'shift', 'Enter'],
 		category: 'Message',
 		configurable: true,
@@ -478,12 +523,14 @@ export const shortcuts: ShortcutRegistry = {
 	},
 	[Shortcut.REGENERATE_RESPONSE]: {
 		name: (t) => t('settings.personal.shortcuts.regenerateResponse.label'),
+		description: (t) => t('settings.personal.shortcuts.regenerateResponse.description'),
 		keys: ['mod', 'R'],
 		category: 'Message',
 		configurable: true
 	},
 	[Shortcut.ALLOW_TOOL_CALL]: {
 		name: (t) => t('settings.personal.shortcuts.allowToolCall.label'),
+		description: (t) => t('settings.personal.shortcuts.allowToolCall.description'),
 		keys: ['mod', 'alt', 'Enter'],
 		category: 'Message',
 		configurable: true,
@@ -491,6 +538,7 @@ export const shortcuts: ShortcutRegistry = {
 	},
 	[Shortcut.DENY_TOOL_CALL]: {
 		name: (t) => t('settings.personal.shortcuts.denyToolCall.label'),
+		description: (t) => t('settings.personal.shortcuts.denyToolCall.description'),
 		keys: ['mod', 'alt', 'Backspace'],
 		category: 'Message',
 		configurable: true,
@@ -498,24 +546,28 @@ export const shortcuts: ShortcutRegistry = {
 	},
 	[Shortcut.STOP_GENERATING]: {
 		name: (t) => t('settings.personal.shortcuts.stopGenerating.label'),
+		description: (t) => t('settings.personal.shortcuts.stopGenerating.description'),
 		keys: ['Escape'],
 		category: 'Message',
 		tooltip: 'Only active when the chat input is in focus and an LLM is generating a response.'
 	},
 	[Shortcut.NAVIGATE_PROMPT_HISTORY_UP]: {
 		name: (t) => t('settings.personal.shortcuts.navigatePromptHistoryUp.label'),
+		description: (t) => t('settings.personal.shortcuts.navigatePromptHistoryUp.description'),
 		keys: ['ArrowUp'],
 		category: 'Message',
 		tooltip: 'Only can be triggered when the chat input is in focus.'
 	},
 	[Shortcut.COPY_LAST_RESPONSE]: {
 		name: (t) => t('settings.personal.shortcuts.copyLastResponse.label'),
+		description: (t) => t('settings.personal.shortcuts.copyLastResponse.description'),
 		keys: ['mod', 'shift', 'C'],
 		category: 'Message',
 		configurable: true
 	},
 	[Shortcut.COPY_LAST_CODE_BLOCK]: {
 		name: (t) => t('settings.personal.shortcuts.copyLastCodeBlock.label'),
+		description: (t) => t('settings.personal.shortcuts.copyLastCodeBlock.description'),
 		keys: ['mod', 'shift', ';'],
 		category: 'Message',
 		configurable: true
@@ -524,6 +576,7 @@ export const shortcuts: ShortcutRegistry = {
 	//Voice
 	[Shortcut.TOGGLE_MUTE]: {
 		name: (t) => t('settings.personal.shortcuts.toggleMute.label'),
+		description: (t) => t('settings.personal.shortcuts.toggleMute.description'),
 		keys: ['M'],
 		category: 'Voice',
 		tooltip: 'Only active during Voice Mode.'

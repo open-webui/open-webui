@@ -9,11 +9,16 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const defs = getContext<Readable<StatusDef[]> | undefined>('folder-statuses');
 
-	export let chat: WorkspaceChat;
+	export let chat: Pick<
+		WorkspaceChat,
+		'status' | 'status_since' | 'status_entered_at' | 'status_durations'
+	>;
+	// Tasks mix folders, so they pass their own folder's statuses instead of the page's.
+	export let statuses: { id: string; name: string }[] | null = null;
 	export let className = '';
 
 	const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-	const nameOf = (id: string) => $defs?.find((item) => item.id === id)?.name ?? id;
+	$: nameOf = (id: string) => (statuses ?? $defs)?.find((item) => item.id === id)?.name ?? id;
 	// A plain length of time, e.g. "2 hours", from a number of seconds.
 	const span = (seconds: number) => formatElapsed(Date.now() / 1000 - seconds, $i18n.language);
 

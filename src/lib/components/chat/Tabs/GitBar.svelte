@@ -12,6 +12,8 @@
 		type GitBranch
 	} from '$lib/apis/machines/git';
 	import { copyToClipboard } from '$lib/utils';
+	import { settings } from '$lib/stores';
+	import { formatChord, keybindings } from '$lib/shortcuts';
 	import Icon from '../FileNav/Icon.svelte';
 	import GitDiff from './GitDiff.svelte';
 	import { parseDiffRows } from '../Messages/diff';
@@ -34,7 +36,10 @@
 	const i18n = getContext<any>('i18n');
 	export let status: GitStatus | null = null;
 	export let initialView: any = null;
-	let expanded = initialView?.expanded ?? false;
+	/** Fills a tab of its own: always expanded, no collapse or resize. */
+	export let standalone = false;
+	export let onOpenTab: ((root: string) => void) | null = null;
+	let expanded = standalone || (initialView?.expanded ?? false);
 	export const captureView = () => ({ expanded, summary, description, height, listWidth, view });
 	export let diffMode: 'unified' | 'split' = 'unified';
 	export let hideWhitespace = false;
@@ -201,7 +206,7 @@
 				if (current !== generation) return;
 				detectionError = '';
 				if (status?.root && status.root !== next.root) resetSelection();
-				status = next.is_repo ? next : null;
+				status = next;
 				if (next.root && next.root !== githubRoot) {
 					githubRoot = next.root;
 					github = null;
@@ -266,7 +271,7 @@
 			status = null;
 			error = '';
 			detectionError = '';
-			expanded = restoring?.expanded ?? false;
+			expanded = standalone || (restoring?.expanded ?? false);
 			showBranches =
 				showWorktrees =
 				showRename =
@@ -471,6 +476,7 @@
 		)
 	];
 	const toggle = () => {
+		if (standalone) return;
 		expanded = !expanded;
 		if (expanded) {
 			void refresh(true);
@@ -497,10 +503,12 @@
 
 {#if status?.is_repo}
 	<section
-		class="@container relative shrink-0 border-t border-base-200/40 dark:border-base-850/20"
+		class="@container relative {standalone
+			? 'flex h-full min-h-0 flex-col'
+			: 'shrink-0 border-t border-base-200/40 dark:border-base-850/20'}"
 		aria-label={$i18n.t('Git')}
 	>
-		{#if expanded}
+		{#if expanded && !standalone}
 			<div
 				role="separator"
 				aria-label={$i18n.t('Resize Git panel')}
@@ -537,10 +545,10 @@
 				<span class="absolute inset-x-0 -top-1.5 -bottom-1.5 bg-transparent"></span>
 			</div>
 		{/if}
-		<div class="flex min-w-0 items-center h-7 pl-3 pr-1 text-base-400 dark:text-base-600">
+		<div class="flex min-w-0 items-center h-7 ps-3 pe-1 text-base-400 dark:text-base-600">
 			<Dropdown side="top" maxHeight="15rem" bind:show={showBranches} onOpenChange={loadBranches}>
 				<button
-					class="group/selector flex min-w-0 max-w-32 shrink items-center gap-1.5 h-6 -ml-1.5 px-1.5 rounded-md hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
+					class="group/selector flex min-w-0 max-w-32 shrink items-center gap-1.5 h-6 -ms-1.5 px-1.5 rounded-md hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
 					aria-label={$i18n.t('Switch branch')}
 					disabled={busy}
 					><Icon name="git-branch" size={12} /><span
@@ -572,7 +580,7 @@
 										class="flex items-center gap-2 min-w-0 flex-1 h-full px-2 text-inherit"
 										disabled={busy || branch.current}
 										on:click={() => act('checkout', { branch: branch.name })}
-										><Icon name="git-branch" size={14} /><span class="flex-1 text-left truncate"
+										><Icon name="git-branch" size={14} /><span class="flex-1 text-start truncate"
 											>{branch.name}</span
 										>{#if branch.current}<Icon
 												name="check"
@@ -582,7 +590,7 @@
 									>
 									<Dropdown side="top" align="end" closeOnSelect>
 										<button
-											class="flex items-center justify-center w-5 h-5 mr-0.5 rounded-lg shrink-0 text-base-400 hover:text-base-600 dark:hover:text-base-300 hover:bg-base-100/30 dark:hover:bg-base-800/20"
+											class="flex items-center justify-center w-5 h-5 me-0.5 rounded-lg shrink-0 text-base-400 hover:text-base-600 dark:hover:text-base-300 hover:bg-base-100/30 dark:hover:bg-base-800/20"
 											aria-label={`${$i18n.t('Branch actions')} ${branch.name}`}
 											><Icon name="three-dots" size={12} /></button
 										>
@@ -677,7 +685,7 @@
 										showWorktrees = false;
 										onOpenDirectory(tree.path);
 									}}
-									><Icon name="folder" size={14} /><span class="min-w-0 flex-1 text-left truncate"
+									><Icon name="folder" size={14} /><span class="min-w-0 flex-1 text-start truncate"
 										>{tree.branch || tree.path.split('/').pop()}</span
 									><span
 										class="min-w-0 max-w-[45%] truncate text-[0.6875rem] text-base-300 dark:text-base-600"
@@ -720,7 +728,7 @@
 				</div>
 			</Dropdown>
 			<button
-				class="flex flex-1 min-w-0 h-full items-center justify-end gap-1.5 pl-1 mr-2 text-[0.625rem] font-mono text-left whitespace-nowrap"
+				class="flex flex-1 min-w-0 h-full items-center justify-end gap-1.5 ps-1 me-2 text-[0.625rem] font-mono text-start whitespace-nowrap"
 				aria-label={$i18n.t('Git changes')}
 				aria-expanded={expanded}
 				on:click={toggle}
@@ -745,7 +753,7 @@
 			<span
 				role="status"
 				class="shrink-0 text-[0.625rem] font-mono whitespace-nowrap text-base-500 dark:text-base-400 {feedbackMessage
-					? 'ml-1.5'
+					? 'ms-1.5'
 					: ''}">{feedbackMessage ? $i18n.t(feedbackMessage) : ''}</span
 			>
 			<Tooltip
@@ -769,11 +777,31 @@
 					></button
 				>
 			</Tooltip>
-			<button
-				class="flex h-6 w-5 items-center justify-center text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-200 ml-0.5 shrink-0"
-				aria-label={expanded ? $i18n.t('Collapse Git panel') : $i18n.t('Expand Git panel')}
-				on:click={toggle}><Icon name={expanded ? 'chevron-down' : 'chevron-up'} size={14} /></button
-			>
+			{#if onOpenTab && !standalone}
+				<Tooltip
+					content={[
+						$i18n.t('Open in tab'),
+						$settings?.keyboardShortcuts !== false ? formatChord($keybindings.openGit) : ''
+					]
+						.filter(Boolean)
+						.join(' · ')}
+				>
+					<button
+						class="flex h-6 w-5 items-center justify-center text-base-400 hover:text-base-600 dark:hover:text-base-300 shrink-0 transition-colors duration-75"
+						aria-label={$i18n.t('Open in tab')}
+						on:click={() => onOpenTab?.(status?.root ?? directory)}
+						><Icon name="arrow-up-right" size={13} /></button
+					>
+				</Tooltip>
+			{/if}
+			{#if !standalone}
+				<button
+					class="flex h-6 w-5 items-center justify-center text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-200 ms-0.5 shrink-0"
+					aria-label={expanded ? $i18n.t('Collapse Git panel') : $i18n.t('Expand Git panel')}
+					on:click={toggle}
+					><Icon name={expanded ? 'chevron-down' : 'chevron-up'} size={14} /></button
+				>
+			{/if}
 		</div>
 		{#if error}<div
 				role="alert"
@@ -783,8 +811,10 @@
 			</div>{/if}
 		{#if expanded}
 			<div
-				class="flex flex-col min-h-0 max-h-[65dvh] border-t border-base-100/50 dark:border-base-0/2"
-				style:height={`${height + 32}px`}
+				class="flex flex-col min-h-0 {standalone
+					? 'flex-1'
+					: 'max-h-[65dvh]'} border-t border-base-100/50 dark:border-base-0/2"
+				style:height={standalone ? null : `${height + 32}px`}
 			>
 				<div
 					class="flex items-center gap-0.5 px-1 h-8 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
@@ -808,11 +838,11 @@
 											? 'Issues'
 											: 'Pull requests'
 							)}{#if section === 'changes' && status.files.length}<span
-									class="ml-1 text-base-400 dark:text-base-500">{status.files.length}</span
+									class="ms-1 text-base-400 dark:text-base-500">{status.files.length}</span
 								>{:else if section === 'pull requests' && openPullRequests}<span
-									class="ml-1 text-base-400 dark:text-base-500">{openPullRequests}</span
+									class="ms-1 text-base-400 dark:text-base-500">{openPullRequests}</span
 								>{:else if section === 'issues' && openIssues}<span
-									class="ml-1 text-base-400 dark:text-base-500">{openIssues}</span
+									class="ms-1 text-base-400 dark:text-base-500">{openIssues}</span
 								>{/if}</button
 						>{/each}
 					<div class="flex-1"></div>
@@ -837,7 +867,7 @@
 							<DropdownMenu className="w-48"
 								><div class="py-0.5 text-xs font-normal">
 									<button
-										class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-left text-xs text-base-500 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-0/6"
+										class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-start text-xs text-base-500 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-0/6"
 										aria-pressed={hideWhitespace}
 										on:click={() => (hideWhitespace = !hideWhitespace)}
 										><Icon name="code" size={13} /><span class="min-w-0 flex-1 truncate"
@@ -848,8 +878,8 @@
 												: 'bg-base-300 dark:bg-base-700'}"
 											><span
 												class="absolute top-0.5 h-2.5 w-2.5 rounded-full {hideWhitespace
-													? 'left-3 bg-base-0 dark:bg-base-1000'
-													: 'left-0.5 bg-base-0 dark:bg-base-500'}"
+													? 'start-3 bg-base-0 dark:bg-base-1000'
+													: 'start-0.5 bg-base-0 dark:bg-base-500'}"
 											></span></span
 										></button
 									>
@@ -859,7 +889,7 @@
 										{$i18n.t('Display')}
 									</div>
 									{#each ['unified', 'split'] as mode}<button
-											class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-left text-xs {diffMode ===
+											class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-start text-xs {diffMode ===
 											mode
 												? 'bg-base-100 dark:bg-base-0/6 text-base-900 dark:text-base-0'
 												: 'text-base-500 dark:text-base-400'}"
@@ -991,7 +1021,7 @@
 										{@const inPick = picked.has(file.path) && pickedFiles.length > 1}
 										<!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
 										<div
-											class="group flex min-w-0 items-center gap-1.5 w-full h-7 px-2.5 text-left select-none transition-colors duration-75 {selected?.path ===
+											class="group flex min-w-0 items-center gap-1.5 w-full h-7 px-2.5 text-start select-none transition-colors duration-75 {selected?.path ===
 												file.path || picked.has(file.path)
 												? 'bg-base-100/40 dark:bg-base-800/25'
 												: 'hover:bg-base-50 dark:hover:bg-base-0/3'}"
@@ -1140,7 +1170,7 @@
 										>
 											<Tooltip content={commit.hash} className="flex min-w-0 flex-1"
 												><button
-													class="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 py-1.5 text-left"
+													class="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 py-1.5 text-start"
 													on:click={() => selectCommit(commit)}
 												>
 													{#if index < status.ahead}<span
@@ -1158,7 +1188,7 @@
 												</button></Tooltip
 											><Dropdown side="top" align="end" closeOnSelect
 												><button
-													class="flex items-center justify-center w-5 h-5 mr-1 rounded shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 text-base-400 hover:text-base-600 dark:hover:text-base-300"
+													class="flex items-center justify-center w-5 h-5 me-1 rounded shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 text-base-400 hover:text-base-600 dark:hover:text-base-300"
 													aria-label={`${$i18n.t('Commit actions')} ${commit.short_hash}`}
 													><Icon name="three-dots" size={12} /></button
 												>
@@ -1259,6 +1289,12 @@
 			aria-label={$i18n.t('Retry Git detection')}
 			on:click={() => refresh(true)}><Icon name="refresh" size={12} /></button
 		>
+	</div>
+{:else if standalone && status}
+	<div
+		class="flex h-full items-center justify-center p-3 text-center text-xs text-base-400 dark:text-base-500"
+	>
+		{$i18n.t('Not a Git repository')}
 	</div>
 {/if}
 

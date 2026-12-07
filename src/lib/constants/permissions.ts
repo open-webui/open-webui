@@ -36,7 +36,8 @@ export const DEFAULT_PERMISSIONS = {
 	},
 	access_grants: {
 		allow_users: true,
-		allow_groups: true
+		allow_groups: true,
+		allow_teams: true
 	},
 	chat: {
 		controls: true,
@@ -67,6 +68,7 @@ export const DEFAULT_PERMISSIONS = {
 		notes: true,
 		channels: true,
 		encrypted_channels: false,
+		teams: false,
 		folders: true,
 		web_search: true,
 		image_generation: true,

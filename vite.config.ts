@@ -1,11 +1,14 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { resolveBuildInfo } from './scripts/build-info.js';
+import { resolveThirdPartyNotices } from './scripts/third-party-notices.js';
 
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 const backendTarget = process.env.WEBUI_BACKEND_URL || 'http://localhost:8080';
 const buildInfo = resolveBuildInfo();
+
+const { notices, licensesText } = await resolveThirdPartyNotices();
 
 export default defineConfig({
 	resolve: {
@@ -13,6 +16,17 @@ export default defineConfig({
 	},
 	plugins: [
 		sveltekit(),
+		{
+			name: 'third-party-licenses',
+			apply: 'build',
+			generateBundle() {
+				this.emitFile({
+					type: 'asset',
+					fileName: 'THIRD_PARTY_LICENSES.txt',
+					source: licensesText
+				});
+			}
+		},
 		viteStaticCopy({
 			targets: [
 				{ src: 'node_modules/chart.js/dist/chart.umd.min.js', dest: 'visualizations' },
@@ -42,7 +56,8 @@ export default defineConfig({
 	define: {
 		APP_VERSION: JSON.stringify(process.env.npm_package_version),
 		APP_BUILD_HASH: JSON.stringify(buildInfo.hash),
-		APP_BUILD_CHANNEL: JSON.stringify(buildInfo.channel)
+		APP_BUILD_CHANNEL: JSON.stringify(buildInfo.channel),
+		APP_LICENSES: JSON.stringify(notices)
 	},
 	build: {
 		target: 'es2022',

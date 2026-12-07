@@ -3,6 +3,7 @@
 	const i18n = getContext('i18n');
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
@@ -17,7 +18,18 @@
 
 	export let url = '';
 	export let key = '';
-	export let config = {};
+	export let config: Record<string, any> = {};
+
+	// Same labels as the provider choice in the connection dialog.
+	const providerLabels: Record<string, string> = {
+		azure: 'Azure OpenAI',
+		'llama.cpp': 'llama.cpp',
+		lmstudio: 'LM Studio',
+		litellm: 'LiteLLM',
+		vllm: 'vLLM',
+		openrouter: 'OpenRouter'
+	};
+	$: provider = config?.provider ?? (config?.azure ? 'azure' : '');
 
 	let showConfigModal = false;
 </script>
@@ -42,7 +54,17 @@
 	}}
 />
 
-<div class="group/setting-row flex w-full gap-2 items-center">
+<div class="group/setting-row flex w-full gap-2 items-center text-xs">
+	<img
+		src={config?.profile_image_url
+			? config.profile_image_url.startsWith('/')
+				? `${WEBUI_BASE_URL}${config.profile_image_url}`
+				: config.profile_image_url
+			: `${WEBUI_BASE_URL}/static/favicon.png`}
+		alt=""
+		class="size-5 shrink-0 rounded-md object-cover"
+		class:opacity-50={!(config?.enable ?? true)}
+	/>
 	<Tooltip
 		className="w-full"
 		content={$i18n.t(`WebUI will make requests to "{{url}}/chat/completions"`, {
@@ -54,16 +76,32 @@
 			<div class="flex-1 relative">
 				<button
 					type="button"
-					class="block text-left truncate cursor-pointer text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white outline-hidden w-full bg-transparent {pipeline
-						? 'pr-8'
+					class="flex min-w-0 items-center gap-1.5 text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white outline-hidden w-full bg-transparent {pipeline
+						? 'pe-8'
 						: ''}"
 					on:click={() => (showConfigModal = true)}
 				>
-					{url || $i18n.t('API Base URL')}
+					<span class="truncate">{url || $i18n.t('API Base URL')}</span>
+					<span
+						class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+						>{$i18n.t('settings.admin.connections.openaiApi.label')}</span
+					>
+					{#if providerLabels[provider]}
+						<span
+							class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+							>{$i18n.t(providerLabels[provider])}</span
+						>
+					{/if}
+					<span
+						class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+						>{config?.api_type === 'responses'
+							? $i18n.t('Responses')
+							: $i18n.t('Chat Completions')}</span
+					>
 				</button>
 
 				{#if pipeline}
-					<div class=" absolute top-0.5 right-2.5">
+					<div class=" absolute top-0.5 end-2.5">
 						<Tooltip content="Pipelines">
 							<svg
 								xmlns="http://www.w3.org/2000/svg"

@@ -261,7 +261,7 @@
 								<thead class="text-base-500 dark:text-base-500"
 									><tr>
 										<th
-											class="w-16 pr-2 text-right font-normal"
+											class="w-16 pe-2 text-end font-normal"
 											aria-sort={sort === 'cpu_percent' ? 'descending' : 'none'}
 										>
 											<button
@@ -276,7 +276,7 @@
 											</button>
 										</th>
 										<th
-											class="w-20 pr-3 text-right font-normal"
+											class="w-20 pe-3 text-end font-normal"
 											aria-sort={sort === 'memory_bytes' ? 'descending' : 'none'}
 										>
 											<button
@@ -289,17 +289,17 @@
 													/>{/if}
 											</button>
 										</th>
-										<th class="pb-1 text-left font-normal">{$i18n.t('Name')}</th>
+										<th class="pb-1 text-start font-normal">{$i18n.t('Name')}</th>
 									</tr></thead
 								>
 								<tbody
 									>{#each processes as process (process.pid)}<tr>
-											<td class="pr-2 py-1 text-right text-base-700 dark:text-base-300"
+											<td class="pe-2 py-1 text-end text-base-700 dark:text-base-300"
 												>{process.cpu_percent == null
 													? '—'
 													: `${process.cpu_percent.toFixed(1)}%`}</td
 											>
-											<td class="pr-3 py-1 text-right">{bytes(process.memory_bytes)}</td>
+											<td class="pe-3 py-1 text-end">{bytes(process.memory_bytes)}</td>
 											<td class="truncate py-1" title={`${process.name} · PID ${process.pid}`}
 												>{process.name}</td
 											>

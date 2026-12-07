@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 
 	import { addNewMemory, updateMemoryById } from '$lib/apis/memories';
+	import { settings } from '$lib/stores';
 
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -12,6 +13,8 @@
 
 	export let show;
 	export let memory = null;
+	/** The folder a new memory is added to; null adds it for every chat. @type {string | null} */
+	export let folderId = null;
 
 	const i18n = getContext('i18n');
 
@@ -33,7 +36,7 @@
 		const res = await (
 			edit
 				? updateMemoryById(localStorage.token, memory.id, content, type, path)
-				: addNewMemory(localStorage.token, content, type, path)
+				: addNewMemory(localStorage.token, content, type, path, folderId)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;
@@ -102,7 +105,9 @@
 						<div class="flex flex-col w-full mt-1.5">
 							<label for="memory-path" class="mb-0.5 text-xs text-base-500">
 								{$i18n.t('Path')}
-								<span class="opacity-50">({$i18n.t('optional')})</span>
+								<span class={($settings?.highContrastMode ?? false) ? '' : 'opacity-50'}
+									>({$i18n.t('optional')})</span
+								>
 							</label>
 
 							<input

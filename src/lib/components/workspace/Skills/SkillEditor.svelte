@@ -370,7 +370,7 @@
 				<ChevronLeft className="size-3" strokeWidth="2" />
 				<span>{$i18n.t('Back')}</span>
 			</button>
-			<div class="flex shrink-0 items-center gap-1 pr-0.5">
+			<div class="flex shrink-0 items-center gap-1 pe-0.5">
 				{#if edit && skill?.id}<CommentsDropdown
 						bind:view={comments}
 						deepLink
@@ -513,7 +513,6 @@
 								>
 									<button
 										type="button"
-										aria-label={$i18n.t('Select version')}
 										class="flex h-7 max-w-full items-center gap-2 rounded-lg bg-transparent px-2 text-xs text-base-500 transition hover:text-base-900 dark:hover:text-base-100"
 									>
 										<span class="truncate"
@@ -523,7 +522,9 @@
 												? ` · ${selectedCommitMessage}`
 												: ''}</span
 										>
-										<ChevronDown className="size-3 shrink-0" />
+										<span class="sr-only">{$i18n.t('Select version')}</span><ChevronDown
+											className="size-3 shrink-0"
+										/>
 									</button>
 									<div slot="content">
 										<DropdownMenu
@@ -615,14 +616,14 @@
 			<div
 				class="flex w-full shrink-0 flex-wrap items-center gap-2 px-1 py-2 text-xs text-base-500"
 			>
-				<span class="mr-auto">{$i18n.t('Read Only')}</span>
-				<div class="ml-auto flex flex-wrap justify-end gap-2">
+				<span class="me-auto">{$i18n.t('Read Only')}</span>
+				<div class="ms-auto flex flex-wrap justify-end gap-2">
 					<button
 						type="button"
 						class="flex h-7 items-center rounded-lg bg-base-100 px-2.5 text-xs text-base-700 disabled:opacity-60 dark:bg-base-850 dark:text-base-200"
 						disabled={comparing || !!historyDiff}
 						on:click={compareToCurrent}
-						>{#if comparing}<Spinner className="mr-1.5 size-3" />{/if}{$i18n.t(
+						>{#if comparing}<Spinner className="me-1.5 size-3" />{/if}{$i18n.t(
 							'Compare to current'
 						)}</button
 					>

@@ -347,16 +347,16 @@
 	}
 </script>
 
-<div class="flex flex-wrap items-center justify-between mb-3 gap-x-4 gap-y-2">
+<div class="flex flex-wrap items-center justify-between mb-1 gap-x-4 gap-y-2">
 	<h2 class="text-sm font-normal text-base-900 dark:text-base-0 shrink-0">
-		{$i18n.t('Analytics')}
+		<slot name="title">{$i18n.t('Analytics')}</slot>
 	</h2>
 	<div class="flex items-center gap-2 flex-wrap justify-end min-w-0">
 		{#if groups.length > 0}
 			<select
 				bind:value={selectedGroupId}
 				aria-label={$i18n.t('User group')}
-				class="w-fit pr-8 rounded-sm px-2 text-xs bg-transparent outline-none text-right"
+				class="w-fit pe-8 rounded-sm px-2 text-xs bg-transparent outline-none text-end"
 			>
 				<option value={null}>{$i18n.t('All Users')}</option>
 				{#each groups as group}
@@ -384,7 +384,7 @@
 		<select
 			bind:value={selectedPeriod}
 			aria-label={$i18n.t('Date range')}
-			class="w-fit pr-8 rounded-sm px-2 text-xs bg-transparent outline-none text-right"
+			class="w-fit pe-8 rounded-sm px-2 text-xs bg-transparent outline-none text-end"
 		>
 			{#each periods as period}
 				<option value={period.value}>{period.label}</option>
@@ -490,7 +490,7 @@
 					<select
 						bind:value={granularity}
 						aria-label={$i18n.t('Chart interval')}
-						class="w-fit pr-5 py-1 text-xs bg-transparent outline-none text-base-500 dark:text-base-400"
+						class="w-fit pe-5 py-1 text-xs bg-transparent outline-none text-base-500 dark:text-base-400"
 					>
 						{#if selectedPeriod === '24h'}<option value="10m">{$i18n.t('10 min')}</option>{/if}
 						{#if ['24h', '7d', '30d'].includes(selectedPeriod)}<option value="hourly"
@@ -529,7 +529,7 @@
 	{:else if loadError}
 		<div role="alert" class="my-10 text-center text-xs text-base-500 dark:text-base-400">
 			{$i18n.t('Unable to load analytics. Please try again.')}
-			<button class="ml-2 underline underline-offset-2" on:click={loadDashboard}
+			<button class="ms-2 underline underline-offset-2" on:click={loadDashboard}
 				>{$i18n.t('Retry')}</button
 			>
 		</div>
@@ -559,7 +559,7 @@
 					<div>
 						<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
 							<table
-								class="w-full text-xs tabular-nums text-left text-base-500 dark:text-base-400 table-auto"
+								class="w-full text-xs tabular-nums text-start text-base-500 dark:text-base-400 table-auto"
 							>
 								<thead
 									class="text-[0.6875rem] font-normal text-base-500 bg-transparent dark:text-base-400"
@@ -590,7 +590,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('count', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -612,7 +612,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('users', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -634,7 +634,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('chats', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -659,7 +659,7 @@
 											<th
 												scope="col"
 												title={`${column.label} ${$i18n.t('tokens')}`}
-												class="font-normal select-none text-right"
+												class="font-normal select-none text-end"
 												aria-sort={sortState(column.key, modelOrderBy, modelDirection)}
 											>
 												<button
@@ -682,7 +682,7 @@
 										{/each}
 										<th
 											scope="col"
-											class="font-normal select-none text-right w-16"
+											class="font-normal select-none text-end w-16"
 											aria-sort={sortState('percentage', modelOrderBy, modelDirection)}
 										>
 											<button
@@ -727,7 +727,7 @@
 															(item) => item.id === model.model_id
 														)?.info?.updated_at}"
 														alt={model.name}
-														class="size-5 rounded-full object-cover shrink-0"
+														class="size-5 rounded-md object-cover shrink-0"
 														on:error={(e) => {
 															// LICENSE covers this Open WebUI fallback logo.
 															// Do not alter, remove, obscure, or replace it except as LICENSE permits:
@@ -738,7 +738,7 @@
 													/>
 													<button
 														type="button"
-														class="truncate max-w-[9.375rem] text-left"
+														class="truncate max-w-[9.375rem] text-start"
 														on:click={() => {
 															selectedModel = { id: model.model_id, name: model.name };
 															showModelModal = true;
@@ -746,21 +746,21 @@
 													>
 												</div>
 											</td>
-											<td class="font-normal px-3 py-1.5 text-right"
+											<td class="font-normal px-3 py-1.5 text-end"
 												>{model.count.toLocaleString()}</td
 											>
-											<td class="font-normal px-3 py-1.5 text-right"
+											<td class="font-normal px-3 py-1.5 text-end"
 												>{(model.unique_users ?? 0).toLocaleString()}</td
 											>
-											<td class="font-normal px-3 py-1.5 text-right"
+											<td class="font-normal px-3 py-1.5 text-end"
 												>{(model.unique_chats ?? 0).toLocaleString()}</td
 											>
 											{#each tokenColumns as column}
-												<td class="font-normal px-3 py-1.5 text-right"
+												<td class="font-normal px-3 py-1.5 text-end"
 													>{formatNumber(tokenStats[model.model_id]?.[column.key] ?? 0)}</td
 												>
 											{/each}
-											<td class="font-normal px-3 py-1.5 text-right text-base-400">
+											<td class="font-normal px-3 py-1.5 text-end text-base-400">
 												<div class="flex items-center justify-end gap-2 tabular-nums">
 													<div
 														class="h-1 w-16 bg-base-100 dark:bg-base-800 overflow-hidden"
@@ -794,7 +794,7 @@
 					<div>
 						<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
 							<table
-								class="w-full text-xs tabular-nums text-left text-base-500 dark:text-base-400 table-auto"
+								class="w-full text-xs tabular-nums text-start text-base-500 dark:text-base-400 table-auto"
 							>
 								<thead
 									class="text-[0.6875rem] font-normal text-base-500 bg-transparent dark:text-base-400"
@@ -825,7 +825,7 @@
 										</th>
 										<th
 											scope="col"
-											class="font-normal select-none text-right"
+											class="font-normal select-none text-end"
 											aria-sort={sortState('count', userOrderBy, userDirection)}
 										>
 											<button
@@ -850,7 +850,7 @@
 											<th
 												scope="col"
 												title={`${column.label} ${$i18n.t('tokens')}`}
-												class="font-normal select-none text-right"
+												class="font-normal select-none text-end"
 												aria-sort={sortState(column.key, userOrderBy, userDirection)}
 											>
 												<button
@@ -873,7 +873,7 @@
 										{/each}
 										<th
 											scope="col"
-											class="font-normal select-none text-right w-16"
+											class="font-normal select-none text-end w-16"
 											aria-sort={sortState('percentage', userOrderBy, userDirection)}
 										>
 											<button
@@ -926,16 +926,15 @@
 													>
 												</div>
 											</td>
-											<td class="font-normal px-3 py-1.5 text-right"
-												>{user.count.toLocaleString()}</td
+											<td class="font-normal px-3 py-1.5 text-end">{user.count.toLocaleString()}</td
 											>
 											{#each tokenColumns as column}
-												<td class="font-normal px-3 py-1.5 text-right"
+												<td class="font-normal px-3 py-1.5 text-end"
 													>{formatNumber(user[column.key] ?? 0)}</td
 												>
 											{/each}
 
-											<td class="font-normal px-3 py-1.5 text-right text-base-400">
+											<td class="font-normal px-3 py-1.5 text-end text-base-400">
 												<div class="flex items-center justify-end gap-2 tabular-nums">
 													<div
 														class="h-1 w-16 bg-base-100 dark:bg-base-800 overflow-hidden"
@@ -965,7 +964,7 @@
 				{/if}
 			</div>
 		</div>
-		<div class="mt-2 text-[0.6875rem] text-base-400 dark:text-base-500">
+		<div class="mt-2 text-[0.6875rem] text-base-500 dark:text-base-400">
 			{$i18n.t('Message counts are based on assistant responses.')}
 			{$i18n.t('Token counts are estimates and may not reflect actual API usage')}
 		</div>
@@ -981,6 +980,11 @@
 	}
 	:global(:where(html.high-contrast:not(.dark))) .analytics-tab {
 		color: var(--color-base-700);
+	}
+	:global(:where(html.high-contrast)) .tab-selected {
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
 	}
 	.analytics-tab:hover,
 	.tab-selected {

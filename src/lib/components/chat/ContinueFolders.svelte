@@ -22,7 +22,7 @@
 </script>
 
 {#if $activeFolders.length}
-	<div class="w-full px-1 mb-3 text-left">
+	<div class="w-full px-1 mb-3 text-start">
 		<h3 id="continue-folders-heading" class="mb-1 -mx-1 text-xs text-base-400 dark:text-base-500">
 			{$i18n.t('Continue')}
 		</h3>

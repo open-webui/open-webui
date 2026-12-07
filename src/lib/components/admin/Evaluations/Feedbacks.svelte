@@ -35,8 +35,9 @@
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { adminFeedbackCount, config } from '$lib/stores';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import Select from '$lib/components/common/Select.svelte';
-	import Check from '$lib/components/icons/Check.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FileNavIcon from '$lib/components/chat/FileNav/Icon.svelte';
+	import XMark from '$lib/components/icons/XMark.svelte';
 
 	let page = 1;
 	let items = null;
@@ -46,6 +47,9 @@
 	let direction: 'asc' | 'desc' = 'desc';
 
 	let selectedModelId: string = '';
+	let query = '';
+	let searchInput: HTMLInputElement;
+	let debounceTimer: ReturnType<typeof setTimeout>;
 	let modelIds: string[] = [];
 
 	const setSortKey = (key) => {
@@ -53,8 +57,9 @@
 			direction = direction === 'asc' ? 'desc' : 'asc';
 		} else {
 			orderBy = key;
-			direction = 'asc';
+			direction = key === 'updated_at' ? 'desc' : 'asc';
 		}
+		page = 1;
 	};
 
 	let showFeedbackModal = false;
@@ -79,7 +84,8 @@
 				orderBy,
 				direction,
 				page,
-				selectedModelId
+				selectedModelId,
+				query
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;
@@ -98,6 +104,18 @@
 	$: if (orderBy && direction && page !== undefined) {
 		getFeedbacks();
 	}
+
+	// Searches the server once typing pauses, from the first page.
+	const searchHandler = () => {
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(() => {
+			if (page === 1) {
+				getFeedbacks();
+			} else {
+				page = 1;
+			}
+		}, 500);
+	};
 
 	const loadModelIds = async () => {
 		try {
@@ -217,84 +235,102 @@
 
 <FeedbackModal bind:show={showFeedbackModal} {selectedFeedback} onClose={closeFeedbackModal} />
 
-{#if items === null || total === null}
-	<div class="my-10">
-		<Spinner className="size-5" />
-	</div>
-{:else}
-	<div bind:this={listElement}>
-		{#if modelIds.length > 0 || total > 0}
-			<div class="flex h-8 flex-1 items-center w-full gap-2">
-				<div
-					class="flex min-w-0 flex-1 bg-transparent overflow-x-auto scrollbar-none"
-					on:wheel={(e) => {
-						if (e.deltaY !== 0) {
-							e.preventDefault();
-							e.currentTarget.scrollLeft += e.deltaY;
-						}
-					}}
-				>
-					{#if modelIds.length > 0}
-						<div
-							class="flex gap-0.5 w-fit text-center text-sm rounded-full bg-transparent whitespace-nowrap"
-						>
-							<Select
-								bind:value={selectedModelId}
-								items={[
-									{ value: '', label: $i18n.t('All') },
-									...modelIds.map((mid) => ({ value: mid, label: mid }))
-								]}
-								placeholder={$i18n.t('All')}
-								triggerClass="relative w-full flex items-center gap-0.5 px-2.5 py-1.5 bg-transparent rounded-xl text-[0.8125rem] font-normal text-base-700 transition hover:text-base-900 dark:text-base-200 dark:hover:text-base-100"
-								onChange={() => {
-									page = 1;
-									getFeedbacks();
-								}}
-							>
-								<svelte:fragment slot="trigger" let:selectedLabel>
-									<span
-										class="inline-flex h-input px-0.5 w-full outline-hidden bg-transparent truncate placeholder-base-400 focus:outline-hidden"
-									>
-										{selectedLabel}
-									</span>
-									<ChevronDown className="size-3.5" strokeWidth="2.5" />
-								</svelte:fragment>
+<h2 class="mb-1 text-sm font-normal text-base-900 dark:text-base-0">
+	<slot name="title" />
+</h2>
 
-								<svelte:fragment slot="item" let:item let:selected>
-									{item.label}
-									<div class="ml-auto {selected ? '' : 'invisible'}">
-										<Check />
-									</div>
-								</svelte:fragment>
-							</Select>
-						</div>
-					{/if}
-				</div>
+<div bind:this={listElement}>
+	<div class="sticky top-0 z-10 pb-1 bg-base-0 dark:bg-base-900">
+		<div class="flex h-8 items-center gap-1">
+			<label
+				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+			>
+				<FileNavIcon name="search" size={14} class="shrink-0" />
+				<input
+					bind:this={searchInput}
+					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+					bind:value={query}
+					on:input={searchHandler}
+					aria-label={$i18n.t('Search')}
+					placeholder={$i18n.t('Search')}
+				/>
+				{#if query}
+					<button
+						type="button"
+						class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+						aria-label={$i18n.t('Clear search')}
+						on:click={() => {
+							query = '';
+							searchHandler();
+							searchInput?.focus();
+						}}
+					>
+						<XMark className="size-3" strokeWidth="2" />
+					</button>
+				{/if}
+			</label>
+			<div class="flex shrink-0 items-center gap-1">
+				<FilterMenu
+					sections={[
+						...(modelIds.length > 0
+							? [
+									{
+										label: $i18n.t('Model'),
+										value: selectedModelId,
+										items: modelIds.map((mid) => ({ value: mid, label: mid })),
+										onChange: (value: string) => {
+											selectedModelId = value;
+											page = 1;
+											getFeedbacks();
+										}
+									}
+								]
+							: []),
+						{
+							label: $i18n.t('Sort'),
+							value: orderBy === 'updated_at' ? '' : orderBy,
+							items: [
+								{ value: 'rating', label: $i18n.t('Result') },
+								{ value: 'model_id', label: $i18n.t('Model') },
+								{ value: 'username', label: $i18n.t('User') }
+							],
+							onChange: (value: string) => {
+								orderBy = value || 'updated_at';
+								direction = orderBy === 'updated_at' ? 'desc' : 'asc';
+								page = 1;
+							}
+						}
+					]}
+				/>
 
 				{#if total > 0}
-					<Dropdown align="end">
+					<Dropdown closeOnSelect align="end">
 						<button
-							class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 disabled:opacity-60 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60"
+							class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+							type="button"
+							aria-label={$i18n.t('Actions')}
+							title={$i18n.t('Actions')}
 						>
-							{$i18n.t('Export')}
-							<ChevronDown className="size-3" strokeWidth="2.5" />
+							<EllipsisHorizontal className="size-3.5" />
 						</button>
 
 						<div slot="content">
-							<DropdownMenu className="min-w-[10.625rem]">
+							<DropdownMenu className="min-w-[10.625rem] shadow-sm">
 								<button
-									class="select-none flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 									type="button"
 									on:click={() => exportHandler('json')}
 								>
+									<Download className="size-3.5" />
 									{$i18n.t('Export as JSON')}
 								</button>
 
 								<button
-									class="select-none flex w-full gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40 rounded-xl"
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 									type="button"
 									on:click={() => exportHandler('csv')}
 								>
+									<Download className="size-3.5" />
 									{$i18n.t('Export as CSV')}
 								</button>
 							</DropdownMenu>
@@ -302,26 +338,29 @@
 					</Dropdown>
 				{/if}
 			</div>
-		{/if}
+		</div>
+	</div>
 
+	{#if items === null || total === null}
+		<div class="flex min-h-20 items-center justify-center">
+			<Spinner className="size-5" />
+		</div>
+	{:else}
 		<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
 			{#if (items ?? []).length === 0}
-				<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
-					<div class="max-w-sm text-center text-base-900 dark:text-base-100">
-						<div tabindex="-1" data-focus-fallback class="mb-1.5 text-sm">
-							{$i18n.t('No feedback found')}
-						</div>
-						<div class="text-center text-xs leading-5 text-base-500">
-							{$i18n.t('Try adjusting your search or filter to find what you are looking for.')}
-						</div>
+				<div
+					class="flex min-h-20 items-center justify-center px-4 text-center text-xs text-base-500 dark:text-base-400"
+				>
+					<div tabindex="-1" data-focus-fallback>
+						{$i18n.t('No feedback found')}
 					</div>
 				</div>
 			{:else}
 				<table
-					class="w-full text-sm text-left text-base-500 dark:text-base-400 table-auto max-w-full px-2"
+					class="w-full text-xs text-start text-base-500 dark:text-base-400 table-auto max-w-full"
 				>
-					<thead class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200">
-						<tr class=" border-b-[1.5px] border-base-50 dark:border-base-850/30">
+					<thead class="text-xs text-base-500 dark:text-base-400">
+						<tr>
 							<th
 								scope="col"
 								class="font-normal select-none w-3"
@@ -333,7 +372,7 @@
 							>
 								<button
 									type="button"
-									class="flex w-full cursor-pointer gap-1.5 items-center justify-end px-2.5 py-2 uppercase"
+									class="flex w-full cursor-pointer gap-1 items-center justify-end px-1.5 py-0.5"
 									on:click={() => setSortKey('username')}
 								>
 									{$i18n.t('User')}
@@ -364,7 +403,7 @@
 							>
 								<button
 									type="button"
-									class="flex w-full cursor-pointer gap-1.5 items-center px-2.5 py-2 uppercase"
+									class="flex w-full cursor-pointer gap-1 items-center px-1.5 py-0.5"
 									on:click={() => setSortKey('model_id')}
 								>
 									{$i18n.t('Models')}
@@ -386,7 +425,7 @@
 
 							<th
 								scope="col"
-								class="font-normal text-right select-none w-fit"
+								class="font-normal text-end select-none w-fit"
 								aria-sort={orderBy === 'rating'
 									? direction === 'asc'
 										? 'ascending'
@@ -395,7 +434,7 @@
 							>
 								<button
 									type="button"
-									class="flex w-full cursor-pointer gap-1.5 items-center justify-end px-2.5 py-2 uppercase"
+									class="flex w-full cursor-pointer gap-1 items-center justify-end px-1.5 py-0.5"
 									on:click={() => setSortKey('rating')}
 								>
 									{$i18n.t('Result')}
@@ -417,7 +456,7 @@
 
 							<th
 								scope="col"
-								class="font-normal text-right select-none w-0"
+								class="font-normal text-end select-none w-0"
 								aria-sort={orderBy === 'updated_at'
 									? direction === 'asc'
 										? 'ascending'
@@ -426,7 +465,7 @@
 							>
 								<button
 									type="button"
-									class="flex w-full cursor-pointer gap-1.5 items-center justify-end px-2.5 py-2 uppercase"
+									class="flex w-full cursor-pointer gap-1 items-center justify-end px-1.5 py-0.5"
 									on:click={() => setSortKey('updated_at')}
 								>
 									{$i18n.t('Updated At')}
@@ -446,10 +485,7 @@
 								</button>
 							</th>
 
-							<th
-								scope="col"
-								class="px-2.5 py-2 font-normal text-right cursor-pointer select-none w-0"
-							>
+							<th scope="col" class="font-normal select-none w-0">
 								<span class="sr-only">{$i18n.t('Actions')}</span>
 							</th>
 						</tr>
@@ -457,10 +493,10 @@
 					<tbody class="">
 						{#each items as feedback (feedback.id)}
 							<tr
-								class="dark:border-base-850 text-xs cursor-pointer hover:bg-base-50 dark:hover:bg-base-850/50 transition rounded-xl"
+								class="cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-s-lg [&>td:last-child]:rounded-e-lg"
 								on:click={() => openFeedbackModal(feedback)}
 							>
-								<td class=" py-0.5 text-right font-normal">
+								<td class="px-1.5 py-1">
 									<div class="flex justify-center">
 										<Tooltip content={feedback?.user?.name}>
 											<div class="shrink-0">
@@ -474,24 +510,29 @@
 									</div>
 								</td>
 
-								<td class=" py-1 pl-3 flex flex-col">
+								<td class="px-1.5 py-1 w-full max-w-0">
 									<div class="flex flex-col items-start gap-0.5 h-full">
-										<div class="flex flex-col h-full">
+										<div class="flex flex-col h-full max-w-full">
 											{#if feedback.data?.sibling_model_ids}
-												<Tooltip content={feedback.data?.model_id} placement="top-start">
+												<Tooltip
+													content={feedback.data?.model_id}
+													placement="top-start"
+													className="flex min-w-0"
+												>
 													<button
 														type="button"
-														class="cursor-pointer text-left font-normal text-base-600 dark:text-base-400 flex-1 line-clamp-1"
+														class="cursor-pointer text-start text-base-800 dark:text-base-200 flex-1 truncate"
 														on:click={() => openFeedbackModal(feedback)}
 													>
 														{feedback.data?.model_id}
 													</button>
 												</Tooltip>
 
-												<Tooltip content={feedback.data.sibling_model_ids.join(', ')}>
-													<div
-														class=" text-[0.65rem] text-base-600 dark:text-base-400 line-clamp-1"
-													>
+												<Tooltip
+													content={feedback.data.sibling_model_ids.join(', ')}
+													className="flex min-w-0"
+												>
+													<div class="text-[0.6875rem] text-base-500 dark:text-base-400 truncate">
 														{#if feedback.data.sibling_model_ids.length > 2}
 															<!-- {$i18n.t('and {{COUNT}} more')} -->
 															{feedback.data.sibling_model_ids.slice(0, 2).join(', ')}, {$i18n.t(
@@ -504,10 +545,14 @@
 													</div>
 												</Tooltip>
 											{:else}
-												<Tooltip content={feedback.data?.model_id} placement="top-start">
+												<Tooltip
+													content={feedback.data?.model_id}
+													placement="top-start"
+													className="flex min-w-0"
+												>
 													<button
 														type="button"
-														class="cursor-pointer text-left text-sm font-normal text-base-600 dark:text-base-400 flex-1 py-1.5 line-clamp-1"
+														class="cursor-pointer text-start text-base-800 dark:text-base-200 flex-1 truncate"
 														on:click={() => openFeedbackModal(feedback)}
 													>
 														{feedback.data?.model_id}
@@ -519,7 +564,7 @@
 								</td>
 
 								{#if feedback?.data?.rating}
-									<td class="px-3 py-1 text-right font-normal text-base-900 dark:text-base-0 w-max">
+									<td class="px-1.5 py-1 text-end w-max">
 										<div class=" flex justify-end">
 											{#if feedback?.data?.rating.toString() === '1'}
 												<Badge type="info" content={$i18n.t('Won')} />
@@ -532,24 +577,24 @@
 									</td>
 								{/if}
 
-								<td class=" px-3 py-1 text-right font-normal">
+								<td class="px-1.5 py-1 text-end">
 									{dayjs(feedback.updated_at * 1000)
 										.locale($i18n.language)
 										.fromNow()}
 								</td>
 
-								<td class=" px-3 py-1 text-right font-normal" on:click={(e) => e.stopPropagation()}>
+								<td class="px-1.5 py-1 text-end" on:click={(e) => e.stopPropagation()}>
 									<FeedbackMenu
 										on:delete={(e) => {
 											withListFocus(listElement, feedback.id, deleteFeedbackHandler);
 										}}
 									>
 										<button
-											class="self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
+											class="flex rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 											data-focus-row={feedback.id}
 											aria-label={$i18n.t('More')}
 										>
-											<EllipsisHorizontal />
+											<EllipsisHorizontal className="size-3.5" />
 										</button>
 									</FeedbackMenu>
 								</td>
@@ -563,5 +608,5 @@
 		{#if total > 30}
 			<Pagination bind:page count={total} perPage={30} />
 		{/if}
-	</div>
-{/if}
+	{/if}
+</div>

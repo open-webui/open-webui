@@ -159,7 +159,7 @@
 
 	$: detailButtonClassName = `py-0.5 ${
 		compactPreview ? 'text-xs' : 'text-[0.90625rem]'
-	} text-base-500 hover:text-base-700 dark:hover:text-base-300 transition`;
+	} text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition`;
 
 	$: displayTokens = getDisplayTokens(tokens);
 	$: renderHtml = tokens.some((token) => token.type === 'html') ? markdown?.renderHtml : undefined;
@@ -170,7 +170,8 @@
 	const exportTableToCSVHandler = (token, tokenIdx = 0) => {
 		// Extract header row text, decode HTML entities, and escape for CSV.
 		const header = token.header.map(
-			(headerCell) => `"${decode(headerCell.text).replace(/"/g, '""')}"`
+			(headerCell) =>
+				`"${decode(headerCell.tokens.map((token) => token.text).join('')).replace(/"/g, '""')}"`
 		);
 
 		// Create an array for rows that will hold the mapped cell text.
@@ -206,7 +207,7 @@
 {/if}
 {#each renderHtml ? [] : displayTokens as token, tokenIdx (tokenIdx)}
 	{#if token.type === 'hr'}
-		<hr class="border-base-50 dark:border-base-850/30" />
+		<hr class="border-base-100/30 dark:border-base-850/30" />
 	{:else if token.type === 'heading'}
 		<svelte:element this={headerComponent(token.depth)} dir="auto">
 			<MarkdownInlineTokens
@@ -306,7 +307,7 @@
 				</table>
 			</div>
 
-			<div class=" absolute top-1 right-1.5 z-20 hover-reveal flex gap-0.5">
+			<div class=" absolute top-1 end-1.5 z-20 hover-reveal flex gap-0.5">
 				<Tooltip content={$i18n.t('Copy')}>
 					<button
 						aria-label={$i18n.t('Copy')}
@@ -730,6 +731,10 @@
 	input.task-checkbox:checked ~ .task-content > :global(p) {
 		opacity: 0.55;
 		text-decoration-line: line-through;
+	}
+	:global(:where(html.high-contrast)) input.task-checkbox:checked ~ :global(p),
+	:global(:where(html.high-contrast)) input.task-checkbox:checked ~ .task-content > :global(p) {
+		opacity: 1;
 	}
 
 	.task-content > :global(p:first-child) {

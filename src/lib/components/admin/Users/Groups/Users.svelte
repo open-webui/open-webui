@@ -15,18 +15,22 @@
 
 	import { addUserToGroup, removeUserFromGroup } from '$lib/apis/groups';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
+	import { settings } from '$lib/stores';
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Checkbox from '$lib/components/common/Checkbox.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	import Pagination from '$lib/components/common/Pagination.svelte';
-	import ArrowDownTray from '$lib/components/icons/ArrowDownTray.svelte';
-	import ArrowUpTray from '$lib/components/icons/ArrowUpTray.svelte';
+	import DocumentArrowUp from '$lib/components/icons/DocumentArrowUp.svelte';
+	import Download from '$lib/components/icons/Download.svelte';
+	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	type GroupUser = {
 		id: string;
@@ -86,52 +90,64 @@
 	export let groupId: string;
 	export let userCount = 0;
 	export let onMemberChange: Function = () => {};
+	// '' lists every user, 'members' only this group's, 'inherited' switches to InheritedMembers.
+	export let membership = '';
+	let roleFilter = '';
 
 	let users: GroupUser[] | null = null;
+	let listElement: HTMLElement;
 	let total: number | null = null;
 
 	let query = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let inputFiles: FileList | null = null;
 	let fileInputElement: HTMLInputElement;
+	// $i18n.t('Importing...')
 	let importing = false;
-	let showImportMenu = false;
 	let orderBy = groupId ? `group_id:${groupId}` : 'last_active_at'; // default sort key
 	let direction = 'desc'; // default sort order
 
 	let page = 1;
-
-	const sortState = (key, orderBy, direction) =>
-		orderBy === key ? (direction === 'asc' ? 'ascending' : 'descending') : 'none';
 
 	const setSortKey = (key: string) => {
 		if (orderBy === key) {
 			direction = direction === 'asc' ? 'desc' : 'asc';
 		} else {
 			orderBy = key;
-			direction = 'asc';
+			direction = key === 'last_active_at' ? 'desc' : 'asc';
 		}
 		page = 1;
 	};
 
-	const roleClass = (role: string) => {
+	// The user list's role badge colours.
+	$: roleClass = (role: string) => {
 		if (role === 'admin') {
-			return 'text-[#4f6f93] dark:text-[#8ba6c6]';
+			return ($settings?.highContrastMode ?? false)
+				? 'text-[#434eb8] bg-[#5e6ad2]/[0.18] dark:text-[#919eff]'
+				: 'text-[#5e6ad2] bg-[#5e6ad2]/[0.18] dark:text-[#919eff]';
 		}
 		if (role === 'user') {
-			return 'text-[#4f7a5a] dark:text-[#8db395]';
+			return ($settings?.highContrastMode ?? false)
+				? 'text-emerald-800 bg-emerald-500/[0.18] dark:text-emerald-400'
+				: 'text-emerald-600 bg-emerald-500/[0.18] dark:text-emerald-400';
 		}
-		return 'text-base-500 dark:text-base-400';
+		return 'text-base-400 bg-base-500/5 dark:text-base-600';
 	};
 
 	const getUserList = async () => {
 		try {
-			const res = await getUsers(localStorage.token, query, orderBy, direction, page).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			const res = await getUsers(
+				localStorage.token,
+				query,
+				orderBy,
+				direction,
+				roleFilter,
+				membership === 'members' ? groupId : '',
+				page
+			).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 
 			if (res) {
 				users = res.users;
@@ -264,7 +280,13 @@
 		URL.revokeObjectURL(url);
 	};
 
-	$: if (page !== null && orderBy !== null && direction !== null) {
+	$: if (
+		page !== null &&
+		orderBy !== null &&
+		direction !== null &&
+		roleFilter !== null &&
+		membership !== null
+	) {
 		getUserList();
 	}
 
@@ -284,68 +306,123 @@
 	});
 </script>
 
-<div class=" max-h-full h-full w-full flex flex-col overflow-y-hidden">
-	<div class="w-full h-fit mb-1.5">
-		<input
-			bind:this={fileInputElement}
-			hidden
-			bind:files={inputFiles}
-			type="file"
-			accept=".csv"
-			disabled={importing}
-			on:change={handleFileChange}
-		/>
+<!-- A column label that sorts, in the team Members tab's muted column-label style. -->
+{#snippet sortLabel(key: string, label: string, className: string)}
+	<button
+		type="button"
+		class="flex items-center gap-1 transition hover:text-base-600 dark:hover:text-base-400 {className}"
+		on:click={() => setSortKey(key)}
+	>
+		<span class="truncate">{label}</span>
+		{#if orderBy === key}
+			{#if direction === 'asc'}<ChevronUp className="size-2.5 shrink-0" strokeWidth="2.5" />
+			{:else}<ChevronDown className="size-2.5 shrink-0" strokeWidth="2.5" />{/if}
+		{/if}
+	</button>
+{/snippet}
 
-		<div class="flex flex-1 flex-wrap h-fit items-center gap-2">
-			<div class="flex min-w-0 flex-1 basis-full items-center sm:basis-0">
-				<div class=" self-center mr-3">
-					<Search />
-				</div>
-				<input
-					class=" w-full text-sm pr-4 rounded-r-xl outline-hidden bg-transparent"
-					bind:value={query}
-					on:input={handleSearchInput}
-					placeholder={$i18n.t('Search')}
-				/>
-			</div>
+<div bind:this={listElement} class="flex h-full min-h-0 w-full flex-col">
+	<input
+		bind:this={fileInputElement}
+		hidden
+		bind:files={inputFiles}
+		type="file"
+		accept=".csv"
+		disabled={importing}
+		on:change={handleFileChange}
+	/>
 
-			<Dropdown bind:show={showImportMenu} align="end" sideOffset={6}>
+	<!-- The team Members tab's toolbar: search on the left, Import and the Direct/Inherited filter on the right. -->
+	<div class="flex h-8 w-full shrink-0 items-center gap-2">
+		<div class="flex min-w-0 flex-1 items-center">
+			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
+			<input
+				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
+				data-focus-fallback
+				bind:value={query}
+				on:input={handleSearchInput}
+				aria-label={$i18n.t('Search')}
+				placeholder={$i18n.t('Search')}
+			/>
+		</div>
+
+		<!-- The admin user list's FilterMenu, then admin Models' ⋯ Actions menu. -->
+		<div class="flex shrink-0 items-center gap-1">
+			<FilterMenu
+				sections={[
+					{
+						label: $i18n.t('Members'),
+						value: membership,
+						items: [
+							{ value: 'members', label: $i18n.t('Members') },
+							{ value: 'inherited', label: $i18n.t('Inherited') }
+						],
+						onChange: (value) => {
+							membership = value;
+							page = 1;
+						}
+					},
+					{
+						label: $i18n.t('Role'),
+						value: roleFilter,
+						items: [
+							{ value: 'admin', label: $i18n.t('Admin') },
+							{ value: 'user', label: $i18n.t('User') },
+							{ value: 'pending', label: $i18n.t('Pending') }
+						],
+						onChange: (value) => {
+							roleFilter = value;
+							page = 1;
+						}
+					},
+					{
+						label: $i18n.t('Sort'),
+						value: orderBy === `group_id:${groupId}` ? '' : orderBy,
+						items: [
+							{ value: 'name', label: $i18n.t('Name') },
+							{ value: 'email', label: $i18n.t('Email') },
+							{ value: 'role', label: $i18n.t('Role') },
+							{ value: 'last_active_at', label: $i18n.t('Last Active') }
+						],
+						onChange: (value) => {
+							orderBy = value || `group_id:${groupId}`;
+							direction = value === 'last_active_at' || !value ? 'desc' : 'asc';
+							page = 1;
+						}
+					}
+				]}
+			/>
+
+			<Dropdown closeOnSelect align="end">
 				<button
-					class="ml-1 flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-0.5 text-xs font-normal text-base-500 transition hover:text-base-700 disabled:cursor-not-allowed disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
 					type="button"
-					disabled={importing || !groupId}
-					aria-label={$i18n.t('Import CSV')}
-					title={$i18n.t('Import CSV')}
+					class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+					aria-label={$i18n.t('Actions')}
+					title={$i18n.t('Actions')}
 				>
-					{#if importing}
-						<Spinner className="size-3" />
-						<span class="truncate">{$i18n.t('Importing...')}</span>
-					{:else}
-						<span class="truncate">{$i18n.t('Import')}</span>
-						<ChevronDown className="size-2.5" strokeWidth="2.5" />
-					{/if}
+					{#if importing}<Spinner className="size-3" />
+					{:else}<EllipsisHorizontal className="size-3.5" />{/if}
 				</button>
 
 				<div slot="content">
-					<DropdownMenu className="min-w-[12rem]">
+					<DropdownMenu className="min-w-[10.625rem] shadow-sm">
 						<button
-							on:click={() => {
-								fileInputElement?.click();
-								showImportMenu = false;
-							}}
+							class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100 disabled:pointer-events-none disabled:opacity-40"
+							type="button"
+							disabled={importing || !groupId}
+							on:click={() => fileInputElement?.click()}
 						>
-							<ArrowUpTray className="size-3.5" />
-							<span class="self-center truncate">{$i18n.t('Import CSV')}</span>
+							<DocumentArrowUp className="size-3.5" />
+							<div class="flex items-center">{$i18n.t('Import CSV')}</div>
 						</button>
 
 						<button
-							on:click={() => {
-								downloadCsvTemplate();
-								showImportMenu = false;
-							}}
+							class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+							type="button"
+							on:click={downloadCsvTemplate}
 						>
-							<ArrowDownTray className="size-3.5" />
-							<span class="self-center truncate">{$i18n.t('Download CSV Template')}</span>
+							<Download className="size-3.5" />
+							<div class="flex items-center">{$i18n.t('Download CSV Template')}</div>
 						</button>
 
 						<div class="px-2 py-0.5 text-[0.625rem] leading-3 text-base-400 dark:text-base-500">
@@ -354,185 +431,90 @@
 					</DropdownMenu>
 				</div>
 			</Dropdown>
-
-			<slot name="filter" />
 		</div>
 	</div>
 
 	{#if users === null || total === null}
-		<div class="my-10">
-			<Spinner className="size-5" />
+		<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
+	{:else if users.length > 0}
+		<!-- $i18n.t('MBR') -->
+		<!-- The team Members tab's column labels and rows. -->
+		<div
+			class="flex w-full shrink-0 items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
+		>
+			<div class="w-4 shrink-0"></div>
+			{@render sortLabel('name', $i18n.t('Name'), 'min-w-0 flex-1')}
+			{@render sortLabel('role', $i18n.t('Role'), 'w-14 shrink-0')}
+			{@render sortLabel('last_active_at', $i18n.t('Last Active'), 'w-20 shrink-0')}
 		</div>
-	{:else}
-		{#if users.length > 0}
-			<div class="scrollbar-hidden relative whitespace-nowrap overflow-x-auto max-w-full">
-				<table
-					class="w-full text-sm text-left text-base-500 dark:text-base-400 table-auto max-w-full"
-				>
-					<thead class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200">
-						<tr class=" border-b-[1.5px] border-base-50/50 dark:border-base-800/10">
-							<th
-								scope="col"
-								class="text-left w-8"
-								aria-sort={sortState(`group_id:${groupId}`, orderBy, direction)}
+		<div class="min-h-0 flex-1 overflow-y-auto">
+			<ul class="flex flex-col" aria-label={$i18n.t('Users')}>
+				{#each users as user, userIdx (user?.id ?? userIdx)}
+					<li class="group flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1">
+						<!-- A member's tick always shows; the empty box only on hover or focus. -->
+						<div
+							class="flex w-4 shrink-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 {(
+								user?.group_ids ?? []
+							).includes(groupId)
+								? ''
+								: 'opacity-0'}"
+						>
+							<Checkbox
+								ariaLabel={user.name}
+								data-focus-row={user.id}
+								state={(user?.group_ids ?? []).includes(groupId) ? 'checked' : 'unchecked'}
+								on:change={(e) => {
+									withListFocus(listElement, user.id, () => toggleMember(user.id, e.detail));
+								}}
+							/>
+						</div>
+						<div class="flex min-w-0 flex-1 items-center gap-2">
+							<img
+								class="size-5 shrink-0 rounded-full object-cover"
+								src={`${WEBUI_API_BASE_URL}/users/${user.id}/profile/image`}
+								alt=""
+							/>
+							<span
+								class="min-w-0 shrink truncate text-[0.8125rem] leading-5 text-base-800 dark:text-base-200"
+								>{user.name}</span
 							>
-								<button
-									type="button"
-									class="flex w-full gap-1.5 items-center px-2.5 py-1.5 uppercase"
-									on:click={() => setSortKey(`group_id:${groupId}`)}
-								>
-									{$i18n.t('MBR')}
-
-									{#if orderBy === `group_id:${groupId}`}
-										<span class="font-normal"
-											>{#if direction === 'asc'}
-												<ChevronUp className="size-2" />
-											{:else}
-												<ChevronDown className="size-2" />
-											{/if}
-										</span>
-									{:else}
-										<span class="invisible">
-											<ChevronUp className="size-2" />
-										</span>
-									{/if}
-								</button>
-							</th>
-
-							<th scope="col" class="select-none" aria-sort={sortState('name', orderBy, direction)}>
-								<button
-									type="button"
-									class="flex w-full gap-1.5 items-center px-2.5 py-1.5 uppercase"
-									on:click={() => setSortKey('name')}
-								>
-									{$i18n.t('Name')}
-
-									{#if orderBy === 'name'}
-										<span class="font-normal"
-											>{#if direction === 'asc'}
-												<ChevronUp className="size-2" />
-											{:else}
-												<ChevronDown className="size-2" />
-											{/if}
-										</span>
-									{:else}
-										<span class="invisible">
-											<ChevronUp className="size-2" />
-										</span>
-									{/if}
-								</button>
-							</th>
-							<th scope="col" class="select-none" aria-sort={sortState('role', orderBy, direction)}>
-								<button
-									type="button"
-									class="flex w-full gap-1.5 items-center px-2.5 py-1.5 uppercase"
-									on:click={() => setSortKey('role')}
-								>
-									{$i18n.t('Role')}
-
-									{#if orderBy === 'role'}
-										<span class="font-normal"
-											>{#if direction === 'asc'}
-												<ChevronUp className="size-2" />
-											{:else}
-												<ChevronDown className="size-2" />
-											{/if}
-										</span>
-									{:else}
-										<span class="invisible">
-											<ChevronUp className="size-2" />
-										</span>
-									{/if}
-								</button>
-							</th>
-
-							<th
-								scope="col"
-								class="select-none"
-								aria-sort={sortState('last_active_at', orderBy, direction)}
+							<span
+								class="min-w-0 flex-1 truncate text-[0.6875rem] leading-5 text-base-400 dark:text-base-500"
+								>{user.email}</span
 							>
-								<button
-									type="button"
-									class="flex w-full gap-1.5 items-center px-2.5 py-1.5 uppercase"
-									on:click={() => setSortKey('last_active_at')}
-								>
-									{$i18n.t('Last Active')}
-
-									{#if orderBy === 'last_active_at'}
-										<span class="font-normal"
-											>{#if direction === 'asc'}
-												<ChevronUp className="size-2" />
-											{:else}
-												<ChevronDown className="size-2" />
-											{/if}
-										</span>
-									{:else}
-										<span class="invisible">
-											<ChevronUp className="size-2" />
-										</span>
-									{/if}
-								</button>
-							</th>
-						</tr>
-					</thead>
-					<tbody class="">
-						{#each users as user, userIdx (user?.id ?? userIdx)}
-							<tr class="dark:border-base-850 text-xs">
-								<td class=" px-3 py-1 w-8">
-									<div class="flex w-full justify-center">
-										<Checkbox
-											ariaLabel={user.name}
-											state={(user?.group_ids ?? []).includes(groupId) ? 'checked' : 'unchecked'}
-											on:change={(e) => {
-												toggleMember(user.id, e.detail);
-											}}
-										/>
-									</div>
-								</td>
-								<td class="px-3 py-1 font-normal text-base-900 dark:text-base-0 max-w-48">
-									<Tooltip content={user.email} placement="top-start">
-										<div class="flex items-center gap-2">
-											<img
-												class="rounded-full w-6 h-6 object-cover flex-shrink-0"
-												src={`${WEBUI_API_BASE_URL}/users/${user.id}/profile/image`}
-												alt="user"
-											/>
-
-											<div class="font-normal truncate">{user.name}</div>
-										</div>
-									</Tooltip>
-								</td>
-								<td class="px-3 py-1 min-w-[5rem] w-20">
-									<span class="text-xs font-normal leading-4 capitalize {roleClass(user.role)}">
-										{$i18n.t(user.role)}
-									</span>
-								</td>
-
-								<td class=" px-3 py-1">
-									<Tooltip
-										content={new Date(user.last_active_at * 1000).toLocaleString($i18n.language, {
-											dateStyle: 'medium',
-											timeStyle: 'long'
-										})}
-									>
-										{dayjs(user.last_active_at * 1000)
-											.locale($i18n.language)
-											.fromNow()}
-									</Tooltip>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else}
-			<div class="text-base-500 text-xs text-center py-2 px-10">
-				{$i18n.t('No users were found.')}
-			</div>
-		{/if}
+						</div>
+						<div class="w-14 shrink-0">
+							<span
+								class="-ms-1.25 inline-flex items-center rounded-xs px-1.25 py-px text-xs leading-4 font-normal capitalize {roleClass(
+									user.role
+								)}">{$i18n.t(user.role)}</span
+							>
+						</div>
+						<div class="w-20 shrink-0 truncate text-[0.6875rem] text-base-400 dark:text-base-500">
+							<Tooltip
+								content={new Date(user.last_active_at * 1000).toLocaleString($i18n.language, {
+									dateStyle: 'medium',
+									timeStyle: 'long'
+								})}
+							>
+								{dayjs(user.last_active_at * 1000)
+									.locale($i18n.language)
+									.fromNow()}
+							</Tooltip>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</div>
 
 		{#if total > 30}
-			<Pagination bind:page count={total} perPage={30} />
+			<div class="shrink-0">
+				<Pagination bind:page count={total} perPage={30} />
+			</div>
 		{/if}
+	{:else}
+		<div class="py-10 text-center text-xs text-base-500">
+			{$i18n.t('No users were found.')}
+		</div>
 	{/if}
 </div>

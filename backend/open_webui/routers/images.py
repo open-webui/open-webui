@@ -891,10 +891,10 @@ class EditImageForm(BaseModel):
 
 @router.post('/edit')
 async def edit_images(request: Request, form_data: EditImageForm, user=Depends(get_verified_user)):
-    # Authorize the direct route like /generations and the edit_image tool: enforce the
+    # Authorize the direct route like /generations and the generate_image tool: enforce the
     # global image-edit switch and the per-user image-generation permission. The internal
-    # callers (edit_image tool, chat middleware) gate themselves and call image_edits()
-    # directly, so they are unaffected by this wrapper.
+    # callers (generate_image tool with image_urls, chat middleware) gate themselves and call
+    # image_edits() directly, so they are unaffected by this wrapper.
     image_config = await get_image_config()
     if not image_config.ENABLE_IMAGE_EDIT:
         raise HTTPException(
@@ -990,12 +990,12 @@ async def image_edits(
             if isinstance(form_data.image, str):
                 image = form_data.image
                 if ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION:
-                    image = normalize_openai_edit_image_data_url(image)
+                    image = await asyncio.to_thread(normalize_openai_edit_image_data_url, image)
                 files = [get_image_file_item(image)]
             elif isinstance(form_data.image, list):
                 for img in form_data.image:
                     if ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION:
-                        img = normalize_openai_edit_image_data_url(img)
+                        img = await asyncio.to_thread(normalize_openai_edit_image_data_url, img)
                     files.append(get_image_file_item(img, 'image[]'))
 
             url_search_params = ''

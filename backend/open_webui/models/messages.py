@@ -313,9 +313,10 @@ class MessageTable:
 
             reactions = await self.get_reactions_by_message_id(id, db=db)
 
-            thread_replies = []
+            reply_counts = {}
             if include_thread_replies:
-                thread_replies = await self.get_thread_replies_by_message_id(id, db=db)
+                reply_counts = await self.get_thread_reply_counts_by_message_ids([id], db=db)
+            reply_count, latest_reply_at = reply_counts.get(id, (0, None))
 
             # Check if message was sent by webhook (webhook info in meta takes precedence)
             webhook_info = message.meta.get('webhook') if message.meta else None
@@ -346,8 +347,8 @@ class MessageTable:
                     **MessageModel.model_validate(message).model_dump(),
                     'user': user_info,
                     'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
-                    'latest_reply_at': (thread_replies[0].created_at if thread_replies else None),
-                    'reply_count': len(thread_replies),
+                    'latest_reply_at': latest_reply_at,
+                    'reply_count': reply_count,
                     'reactions': reactions,
                 }
             )
@@ -388,14 +389,11 @@ class MessageTable:
             result = await db.execute(select(Message).filter_by(parent_id=id).order_by(Message.created_at.desc()))
             all_messages = result.scalars().all()
 
+            reply_to_messages = await self._get_reply_to_messages(all_messages, db)
+
             messages = []
             for message in all_messages:
-                reply_to_message = (
-                    await self.get_message_by_id(message.reply_to_id, include_thread_replies=False, db=db)
-                    if message.reply_to_id
-                    else None
-                )
-
+                reply_to_message = reply_to_messages.get(message.reply_to_id)
                 user_info = await self._resolve_user_info(message, db)
 
                 messages.append(
@@ -403,7 +401,7 @@ class MessageTable:
                         {
                             **MessageModel.model_validate(message).model_dump(),
                             'user': user_info,
-                            'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
+                            'reply_to_message': reply_to_message,
                         }
                     )
                 )
@@ -529,14 +527,11 @@ class MessageTable:
             if len(all_messages) < limit:
                 all_messages.append(message)
 
+            reply_to_messages = await self._get_reply_to_messages(all_messages, db)
+
             messages = []
             for message in all_messages:
-                reply_to_message = (
-                    await self.get_message_by_id(message.reply_to_id, include_thread_replies=False, db=db)
-                    if message.reply_to_id
-                    else None
-                )
-
+                reply_to_message = reply_to_messages.get(message.reply_to_id)
                 user_info = await self._resolve_user_info(message, db)
 
                 messages.append(
@@ -544,7 +539,7 @@ class MessageTable:
                         {
                             **MessageModel.model_validate(message).model_dump(),
                             'user': user_info,
-                            'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
+                            'reply_to_message': reply_to_message,
                         }
                     )
                 )

@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query
 from open_webui.internal.db import get_async_session, strip_nul_from_json
-from open_webui.models.access_grants import AccessGrant, AccessGrants
+from open_webui.models.access_grants import AccessGrant, AccessGrants, team_principal
 from open_webui.models.channels import ChannelMember, Channels
 from open_webui.models.chat_messages import ChatMessage
 from open_webui.models.chats import Chat, chat_message_list, chat_search_content_query
@@ -137,6 +137,7 @@ async def search_workspace(  # noqa: C901 — keep permission scoping and source
     principal = or_(
         and_(AccessGrant.principal_type == 'user', AccessGrant.principal_id == user.id),
         and_(AccessGrant.principal_type == 'group', AccessGrant.principal_id.in_(groups)),
+        team_principal(user.id),
     )
 
     def granted(resource, resource_id, public=False):

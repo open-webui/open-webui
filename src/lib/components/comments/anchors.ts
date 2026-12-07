@@ -2,11 +2,12 @@ import { isSavedChatId } from '$lib/utils/chatId';
 import { sha256 } from 'js-sha256';
 import { writable } from 'svelte/store';
 import type { CommentAnchor, CommentResource, CommentTarget } from '$lib/apis/comments';
+import { QUOTE_CONTEXT_LENGTH } from '$lib/utils/comments/highlights';
 
 export type CommentSurface = CommentResource &
 	CommentTarget & {
 		surface_id: string;
-		content_hash: string;
+		content_hash: () => string;
 		toolbar_id?: string;
 		enabled?: boolean;
 		prepare?: () => Promise<void>;
@@ -45,19 +46,32 @@ const surfaceChanged = () => {
 	});
 };
 export function commentSurface(node: HTMLElement, options: CommentSurface) {
-	surfaces.set(node, options);
-	surfaceChanged();
-	const observer = new MutationObserver(surfaceChanged);
-	observer.observe(node, { childList: true, characterData: true, subtree: true });
-	return {
-		update(value: CommentSurface) {
-			surfaces.set(node, value);
-			surfaceChanged();
-		},
-		destroy() {
+	let observer: MutationObserver | null = null;
+	const update = (value: CommentSurface) => {
+		surfaces.set(node, value);
+		if (
+			value.enabled === false ||
+			!value.resource_id ||
+			(value.resource_type === 'chat' && !isSavedChatId(value.resource_id))
+		) {
+			if (!observer) return;
 			observer.disconnect();
+			observer = null;
+		} else if (!observer) {
+			observer = new MutationObserver(surfaceChanged);
+			observer.observe(node, { childList: true, characterData: true, subtree: true });
+		}
+		surfaceChanged();
+	};
+	update(options);
+	return {
+		update,
+		destroy() {
 			surfaces.delete(node);
-			surfaceChanged();
+			if (observer) {
+				observer.disconnect();
+				surfaceChanged();
+			}
 		}
 	};
 }
@@ -150,11 +164,11 @@ export function selectedComment() {
 			quote,
 			start: from,
 			end: to,
-			prefix: chars.slice(Math.max(0, from - 64), from).join(''),
-			suffix: chars.slice(to, to + 64).join(''),
+			prefix: chars.slice(Math.max(0, from - QUOTE_CONTEXT_LENGTH), from).join(''),
+			suffix: chars.slice(to, to + QUOTE_CONTEXT_LENGTH).join(''),
 			surface_id: options.surface_id,
 			source: sha256(text),
-			content_hash: options.content_hash
+			content_hash: options.content_hash()
 		};
 		return { options, anchor, range, rect: range.getBoundingClientRect() };
 	}

@@ -194,7 +194,11 @@ export const updateFolderIsExpandedById = async (
 	return res;
 };
 
-export const updateFolderParentIdById = async (token: string, id: string, parentId?: string) => {
+export const updateFolderParentIdById = async (
+	token: string,
+	id: string,
+	parentId?: string | null
+) => {
 	let error = null;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/folders/${id}/update/parent`, {
@@ -445,11 +449,17 @@ export const getFolderUsers = async (token: string, id: string, signal?: AbortSi
 	return res;
 };
 
-export const getFolderNotes = async (token: string, id: string, page: number = 1) => {
+export const getFolderNotes = async (
+	token: string,
+	id: string,
+	page: number = 1,
+	query: string = ''
+) => {
 	let error = null;
 
+	const params = new URLSearchParams({ page: String(page), ...(query ? { query } : {}) });
 	const res = await fetch(
-		`${WEBUI_API_BASE_URL}/folders/${encodeURIComponent(id)}/notes?page=${page}`,
+		`${WEBUI_API_BASE_URL}/folders/${encodeURIComponent(id)}/notes?${params}`,
 		{
 			method: 'GET',
 			headers: {
@@ -464,7 +474,7 @@ export const getFolderNotes = async (token: string, id: string, page: number = 1
 			return res.json();
 		})
 		.catch((err) => {
-			error = err.detail;
+			error = err?.detail ?? err;
 			console.error(err);
 			return null;
 		});

@@ -129,7 +129,7 @@
 								{#if onSelect}
 									<button
 										type="button"
-										class="flex w-full items-center rounded-lg text-left"
+										class="flex w-full items-center rounded-lg text-start"
 										onclick={() => {
 											overflowOpen = false;
 											onSelect(person);

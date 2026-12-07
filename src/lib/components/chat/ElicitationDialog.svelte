@@ -75,7 +75,7 @@
 				<div class="flex flex-col gap-1.5 text-sm">
 					<label for={id} class="text-xs font-normal">
 						{field.title ?? name}
-						{#if required}<span class="ml-1 text-base-500">* {$i18n.t('required')}</span>{/if}
+						{#if required}<span class="ms-1 text-base-500">* {$i18n.t('required')}</span>{/if}
 					</label>
 					{#if field.description}
 						<p id={`${id}-description`} class="text-xs text-base-500 whitespace-pre-wrap">

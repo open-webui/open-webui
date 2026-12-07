@@ -62,7 +62,7 @@
 	aria-selected={isSelected}
 	aria-label={$i18n.t('Select {{modelName}} model', { modelName: item.label })}
 	aria-describedby={localizedDescription ? `model-description-${index}` : undefined}
-	class="focus-ring group/item relative flex h-8 w-full cursor-pointer select-none items-center rounded-xl px-2 text-left text-[0.8125rem] font-normal text-base-700 outline-hidden transition-colors duration-75 dark:text-base-100 {($settings?.highContrastMode ??
+	class="focus-ring group/item relative flex h-8 w-full cursor-pointer select-none items-center rounded-xl px-2 text-start text-[0.8125rem] font-normal text-base-700 outline-hidden transition-colors duration-75 dark:text-base-100 {($settings?.highContrastMode ??
 	false)
 		? 'hover:bg-base-200 dark:hover:bg-base-800'
 		: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'} {index === selectedModelIdx &&
@@ -107,13 +107,14 @@
 					<img
 						src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${item.model.id}&lang=${$i18n.language}&v=${item.model.info?.updated_at}`}
 						alt={$i18n.t('{{modelName}} profile image', { modelName: item.label })}
-						class="flex size-4 items-center rounded-full"
+						class="flex size-4 items-center rounded"
 						loading="lazy"
 						on:error={(e) => {
 							// LICENSE covers this Open WebUI fallback logo.
 							// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 							// https://docs.openwebui.com/license.
-							e.currentTarget.src = '/favicon.png';
+							if (!e.currentTarget.src.endsWith('/favicon.png'))
+								e.currentTarget.src = '/favicon.png';
 						}}
 					/>
 				</Tooltip>
@@ -252,9 +253,9 @@
 	</div>
 
 	<div
-		class="ml-auto flex shrink-0 items-center {($settings?.highContrastMode ?? false)
+		class="ms-auto flex shrink-0 items-center {($settings?.highContrastMode ?? false)
 			? 'gap-0.5'
-			: 'gap-1.5'} pl-2"
+			: 'gap-1.5'} ps-2"
 	>
 		{#if !selectionOnly && $user?.role === 'admin' && item.model.loaded}
 			<Tooltip

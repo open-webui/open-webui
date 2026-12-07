@@ -3,7 +3,7 @@
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
 
-	import { goto } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { fade } from 'svelte/transition';
 
@@ -45,7 +45,7 @@
 		chatId,
 		chats,
 		folders,
-		refreshRecentChats,
+		refreshActivity,
 		refreshActiveFolders
 	} from '$lib/stores';
 
@@ -53,25 +53,32 @@
 	import Chat from '$lib/components/chat/Chat.svelte';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 	import ChangelogModal from '$lib/components/ChangelogModal.svelte';
+	import UserProfileModal from '$lib/components/UserProfileModal.svelte';
 	import AccountPending from '$lib/components/layout/Overlay/AccountPending.svelte';
 	import UpdateInfoToast from '$lib/components/layout/UpdateInfoToast.svelte';
-	import Modal from '$lib/components/common/Modal.svelte';
+	import SettingsModal from '$lib/components/chat/SettingsModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
+	import { parseSettingsPath, settingsPath } from '$lib/utils/settings-routes';
 
 	const i18n = getContext('i18n');
 	const getUserSettings = getContext<(token: string) => Promise<any>>('getUserSettings');
-	const appLayout = setContext<AppLayoutContext>('appLayout', {});
+	let profileUserId: string | null = null;
+	const appLayout = setContext<AppLayoutContext>('appLayout', {
+		openProfile: (userId) => (profileUserId = userId)
+	});
 
 	let loaded = false;
-	// Settings (including the admin panels) load on first open, then stay mounted.
+	// Settings (including the admin panels) mount on first open, then stay mounted.
 	let settingsRequested = false;
 	$: if ($showSettings) settingsRequested = true;
-	$: routeHasTabs = ['/(app)', '/(app)/c/[id]', '/(app)/folders/[folderId]'].includes(
-		$page.route.id ?? ''
-	);
+	$: routeHasTabs = [
+		'/(app)',
+		'/(app)/c/[id]',
+		'/(app)/folders/[folderId]',
+		'/(app)/teams/[id]'
+	].includes($page.route.id ?? '');
 	$: usePageTabs = !routeHasTabs && !!pageTabKey($page.url);
 
 	let version;
@@ -200,21 +207,84 @@
 		}
 		handledSettingsUrl = urlKey;
 
-		showSettings.set(
+		const tab =
 			requestedSettings.startsWith('admin:') && $user?.role !== 'admin'
 				? 'general'
-				: requestedSettings
-		);
+				: requestedSettings;
+		const itemId = $page.url.searchParams.get('item');
 
+		// Strip the params before opening: opening adds the settings address to history, and
+		// this replace would otherwise overwrite it.
 		const params = new URLSearchParams($page.url.searchParams);
 		params.delete('settings');
+		params.delete('item');
 		const query = params.toString();
 		await goto(`${$page.url.pathname}${query ? `?${query}` : ''}${$page.url.hash}`, {
 			replaceState: true,
 			noScroll: true,
 			keepFocus: true
 		});
+
+		showSettings.set(itemId ? { tab, state: { id: itemId } } : tab);
 	};
+
+	// Settings has its own address. Opening it adds one history entry, switching tabs replaces
+	// it, and closing steps back off it, so Back closes settings in one step.
+	let settingsEntry = false;
+	let settingsOpen = false;
+	let stepBackPending = false;
+	let leavingSettings = false;
+
+	const syncSettingsUrl = (tab: string) => {
+		const path = settingsPath(tab);
+		if (settingsEntry) {
+			// Keep the home page's address if a removed chat moved the page here (see below).
+			if (parseSettingsPath(location.pathname) && location.pathname !== path)
+				replaceState(path, { ...$page.state, settings: true });
+		} else {
+			pushState(path, { ...$page.state, settings: true });
+			// $page only reports this push on the next history change, so record the entry now.
+			settingsEntry = true;
+		}
+	};
+
+	$: onSettingsEntry(!!$page.state.settings);
+	const onSettingsEntry = (entry: boolean) => {
+		if (entry === settingsEntry) return;
+		settingsEntry = entry;
+		if (!entry) {
+			// Left the settings entry: Back, or the step back taken when settings closed.
+			if (stepBackPending) stepBackPending = false;
+			else if ($showSettings) showSettings.set(false);
+		} else if (!$showSettings) {
+			// Forward (or Back) onto a settings entry reopens it on that tab.
+			showSettings.set(parseSettingsPath(location.pathname)?.tab ?? 'general');
+		}
+	};
+
+	$: onSettingsOpen(!!$showSettings);
+	const onSettingsOpen = (open: boolean) => {
+		if (open === settingsOpen) return;
+		settingsOpen = open;
+		if (!open && settingsEntry && !leavingSettings) {
+			// Removing the open chat moves the page under settings onto this entry, and the
+			// entry behind it is that removed chat: stay here and only drop the settings state.
+			if (parseSettingsPath(location.pathname)) {
+				stepBackPending = true;
+				history.back();
+			} else {
+				replaceState('', { ...$page.state, settings: false });
+			}
+		}
+	};
+
+	// Following a link out of settings keeps the settings entry behind it in history.
+	beforeNavigate((navigation) => {
+		if (navigation.type !== 'popstate' && settingsEntry) leavingSettings = true;
+	});
+	afterNavigate(() => {
+		leavingSettings = false;
+	});
 
 	const gotoAuth = async () => {
 		const currentUrl = `${$page.url.pathname}${$page.url.search}`;
@@ -263,7 +333,7 @@
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
 		// The new-chat page lists these under the composer; started now so they're in before it draws.
-		void refreshRecentChats(localStorage.token);
+		void refreshActivity(localStorage.token);
 		void refreshActiveFolders(localStorage.token);
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
@@ -465,42 +535,13 @@
 </script>
 
 {#if settingsRequested}
-	{#await import('$lib/components/chat/SettingsModal.svelte')}
-		<Modal
-			show={!!$showSettings}
-			size="full"
-			containerClassName="p-3 sm:p-4 lg:p-6"
-			className="h-[calc(100dvh-1.5rem)] sm:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-3rem)] flex flex-col md:flex-row bg-base-0 dark:bg-base-900 rounded-4xl overflow-hidden"
-			ariaLabel={$i18n.t('Settings')}
-			onRequestClose={() => showSettings.set(false)}
-		>
-			<!-- Laid out like SettingsModal so the spinner stays in place when a panel takes over. -->
-			<div
-				class="shrink-0 border-b md:border-b-0 md:border-r border-base-100/30 dark:border-base-0/[0.02] md:w-[15rem]"
-			>
-				<div class="flex m-1 md:mb-0">
-					<button
-						type="button"
-						class="flex flex-1 items-center gap-1.5 h-7 px-2 rounded-lg text-xs text-base-600 dark:text-base-500 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
-						on:click={() => showSettings.set(false)}
-					>
-						<ChevronLeft className="size-3" strokeWidth="2" />
-						<span>{$i18n.t('Back')}</span>
-					</button>
-				</div>
-			</div>
-			<div class="flex flex-1 items-center justify-center pb-4 pr-1.5">
-				<Spinner className="size-6" />
-			</div>
-		</Modal>
-	{:then { default: SettingsModal }}
-		<SettingsModal bind:show={$showSettings} />
-	{/await}
+	<SettingsModal bind:show={$showSettings} onTabChange={syncSettingsUrl} />
 {/if}
 <ChangelogModal bind:show={$showChangelog} />
+<UserProfileModal bind:userId={profileUserId} />
 
 {#if WEBUI_BUILD_CHANNEL === 'main' && version && compareVersion(version.latest, version.current) && ($settings?.showUpdateToast ?? true)}
-	<div class=" absolute bottom-8 right-8 z-50" in:fade={{ duration: 100 }}>
+	<div class=" absolute bottom-8 end-8 z-50" in:fade={{ duration: 100 }}>
 		<UpdateInfoToast
 			{version}
 			on:close={() => {
@@ -523,7 +564,7 @@
 
 				{#if loaded}
 					<main class="contents">
-						<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
+						<div id="main-content" tabindex="-1" class="sr-only start-0 top-0"></div>
 						{#if routeHasTabs || usePageTabs}
 							<Chat
 								initialPage={usePageTabs

@@ -5,15 +5,17 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	export let citation: any;
+	/** The cited paragraphs of the source, when the citation names them, as in [1#3]. */
+	export let paragraphIds: number[] = [];
 	export let onClick: () => void = () => {};
 
-	$: preview = getCitationPreview(citation);
+	$: preview = getCitationPreview(citation, paragraphIds);
 </script>
 
 <button
 	type="button"
 	aria-label={$i18n.t('View source: {{title}}', { title: preview.title })}
-	class="group flex h-full w-full flex-col px-3.5 py-2.5 text-left text-xs"
+	class="group flex h-full w-full flex-col px-3.5 py-2.5 text-start text-xs"
 	on:click={onClick}
 >
 	<div

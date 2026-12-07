@@ -26,7 +26,7 @@ from open_webui.models.channels import Channel, ChannelMember, ChannelModel, Cha
 from open_webui.models.config import Config
 from open_webui.models.messages import Message, MessageForm, Messages
 from open_webui.models.users import UserModel, Users
-from open_webui.tasks import create_task
+from open_webui.runs import create_run
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -341,7 +341,7 @@ async def publish_app_message_event(message, kind):
     if kind == 'channel.message.deleted':
         value = {k: value[k] for k in ('id', 'channel_id', 'parent_id', 'author', 'updated_at')}
     # shortcut: events are lost on failure/restart; add durable delivery only if replay becomes required.
-    await create_task(None, send_app_message_event(value, kind, time.time_ns()))
+    await create_run(None, send_app_message_event(value, kind, time.time_ns()))
 
 
 async def send_app_message_event(message, kind, created_at):

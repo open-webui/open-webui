@@ -159,7 +159,7 @@
 					<h3 class="w-full">
 						<button
 							id={id ? `${id}-button` : undefined}
-							class="w-full py-1.5 pl-2 flex items-center gap-1.5 text-xs font-normal"
+							class="w-full py-1.5 ps-2 flex items-center gap-1.5 text-xs font-normal"
 						>
 							{#if chevron}
 								<div class=" p-[0.0625rem]">
@@ -171,7 +171,7 @@
 								</div>
 							{/if}
 
-							<div class="translate-y-[0.5px] {chevron ? '' : 'pl-0.5'}">
+							<div class="translate-y-[0.5px] {chevron ? '' : 'ps-0.5'}">
 								{name}
 							</div>
 						</button>
@@ -179,7 +179,7 @@
 
 					{#if onAdd}
 						<button
-							class="absolute z-10 right-2 hover-reveal self-center flex items-center dark:text-base-300"
+							class="absolute z-10 end-2 hover-reveal self-center flex items-center dark:text-base-300"
 							on:pointerup={(e) => {
 								e.stopPropagation();
 							}}

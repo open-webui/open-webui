@@ -1,7 +1,7 @@
 import logging
 import secrets
 import time
-from typing import Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 from uuid import uuid4
 
 from open_webui.models.notifications import emit_changes
@@ -9,7 +9,7 @@ from open_webui.models.access_grants import AccessGrant, AccessGrantResponse, Ac
 from open_webui.models.users import UserResponse
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.utils.misc import json_text_variants
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Index, String, Text, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,11 +26,13 @@ class Automation(Base):
     user_id = Column(Text, nullable=False)
     folder_id = Column(Text, nullable=True)
     name = Column(Text, nullable=False)
-    data = Column(JSON, nullable=False)  # {prompt, model_id, rrule}
+    data = Column(JSON, nullable=False)  # {triggers, action}
+    state = Column(JSON, nullable=True)  # a code action's state between runs
     meta = Column(JSON, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     last_run_at = Column(BigInteger, nullable=True)
     next_run_at = Column(BigInteger, nullable=True)
+    expires_at = Column(BigInteger, nullable=True)  # never runs after this
 
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
@@ -49,6 +51,7 @@ class AutomationRun(Base):
     chat_id = Column(Text, nullable=True)
     status = Column(Text, nullable=False)  # success | error
     error = Column(Text, nullable=True)
+    output = Column(Text, nullable=True)  # what a code run printed, then what it returned
     created_at = Column(BigInteger, nullable=False)
 
     __table_args__ = (
@@ -95,49 +98,83 @@ def keep_target_refs(target: Optional[dict], previous: Optional[dict]) -> Option
     return target
 
 
+class AutomationSchedule(BaseModel):
+    type: Literal['schedule'] = 'schedule'
+    rrule: str
+
+
 class AutomationWebhook(BaseModel):
+    type: Literal['webhook'] = 'webhook'
     token: Optional[str] = None  # server-owned
     allow_get: bool = False
 
 
+AutomationTrigger = Annotated[Union[AutomationSchedule, AutomationWebhook], Field(discriminator='type')]
+
+
+class AutomationPromptAction(BaseModel):
+    type: Literal['prompt'] = 'prompt'
+    prompt: str
+    model_id: str
+    machine: Optional[AutomationMachineConfig] = None
+    target: Optional[AutomationTarget] = None
+
+
+class AutomationTool(BaseModel):
+    """A tool a code action calls, resolved in the chat that created it."""
+
+    namespace: str
+    name: str
+    source: dict
+
+
+class AutomationCodeAction(BaseModel):
+    """Python run without a model on every trigger; a prompt it sends goes to `target` with `model_id`."""
+
+    type: Literal['code'] = 'code'
+    code: str
+    args: Optional[Any] = None
+    model_id: str
+    machine: Optional[AutomationMachineConfig] = None
+    target: Optional[AutomationTarget] = None
+    tools: list[AutomationTool] = []  # server-owned
+
+
+AutomationAction = Annotated[Union[AutomationPromptAction, AutomationCodeAction], Field(discriminator='type')]
+
+
+class AutomationData(BaseModel):
+    triggers: list[AutomationTrigger] = []  # none: run manually only
+    action: AutomationAction
+
+
+class AutomationCodeResult(BaseModel):
+    """What a code action returns. Returning nothing keeps the state and runs no prompt."""
+
+    model_config = ConfigDict(extra='forbid')
+
+    state: Optional[Any] = None
+    done: bool = False  # turn the automation off
+    next_run_at: Optional[str] = None  # "20m", "in 2 hours" or an RFC 3339 time: replaces the next scheduled run once
+    prompt: Optional[str] = Field(None, pattern=r'\S')  # run this with the action's model and target
+
+
 def has_webhook(data: Optional[dict]) -> bool:
-    return bool((data or {}).get('webhook'))
+    return any(t['type'] == 'webhook' for t in (data or {}).get('triggers', []))
 
 
 def hide_webhook_token(data: dict) -> dict:
-    if not (data.get('webhook') or {}).get('token'):
+    if not has_webhook(data):
         return data
-    return {**data, 'webhook': {**data['webhook'], 'token': None}}
+    return {**data, 'triggers': [{**t, 'token': None} if t['type'] == 'webhook' else t for t in data['triggers']]}
 
 
 def new_webhook_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def keep_webhook_token(webhook: Optional[dict], previous: Optional[dict]) -> Optional[dict]:
-    if not webhook:
-        return None
+def keep_webhook_token(webhook: dict, previous: Optional[dict]) -> dict:
     return {**webhook, 'token': (previous or {}).get('token') or new_webhook_token()}
-
-
-class AutomationData(BaseModel):
-    prompt: str
-    model_id: str
-    rrule: str = ''  # empty: no schedule
-    machine: Optional[AutomationMachineConfig] = None
-    target: Optional[AutomationTarget] = None
-    webhook: Optional[AutomationWebhook] = None
-
-    @model_validator(mode='before')
-    @classmethod
-    def _former_machine_key(cls, data):
-        # Automations saved before Terminals became Machines keep their settings under `terminal`.
-        if isinstance(data, dict) and 'terminal' in data:
-            data = {**data}
-            legacy = data.pop('terminal')
-            if not data.get('machine'):
-                data['machine'] = legacy
-        return data
 
 
 class AutomationModel(BaseModel):
@@ -152,6 +189,8 @@ class AutomationModel(BaseModel):
     is_active: bool
     last_run_at: Optional[int] = None
     next_run_at: Optional[int] = None
+    expires_at: Optional[int] = None
+    state: Optional[Any] = None
 
     created_at: int
     updated_at: int
@@ -165,6 +204,7 @@ class AutomationRunModel(BaseModel):
     chat_id: Optional[str] = None
     status: str
     error: Optional[str] = None
+    output: Optional[str] = None
     created_at: int
 
 
@@ -174,6 +214,7 @@ class AutomationForm(BaseModel):
     data: AutomationData
     meta: Optional[dict] = None
     is_active: Optional[bool] = True
+    expires_at: Optional[int] = None
 
 
 class AutomationResponse(AutomationModel):
@@ -204,7 +245,7 @@ class AutomationTable:
         async with get_async_db_context(db) as db:
             now = int(time.time_ns())
             data = form.data.model_dump()
-            data['webhook'] = keep_webhook_token(data.get('webhook'), None)
+            data['triggers'] = [keep_webhook_token(t, None) if t['type'] == 'webhook' else t for t in data['triggers']]
             row = Automation(
                 id=str(uuid4()),
                 user_id=user_id,
@@ -214,6 +255,7 @@ class AutomationTable:
                 meta=form.meta,
                 is_active=form.is_active,
                 next_run_at=next_run_at,
+                expires_at=form.expires_at,
                 created_at=now,
                 updated_at=now,
             )
@@ -293,7 +335,7 @@ class AutomationTable:
             elif status == 'paused':
                 stmt = stmt.filter(Automation.is_active == False)
 
-            stmt = stmt.order_by(Automation.created_at.desc())
+            stmt = stmt.order_by(Automation.created_at.desc(), Automation.id)
 
             # Get total count
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
@@ -324,14 +366,24 @@ class AutomationTable:
                 return None
             row.name = form.name
             row.folder_id = form.folder_id
+            previous = row.data or {}
+            previous_webhook = next((t for t in previous.get('triggers', []) if t['type'] == 'webhook'), None)
             data = form.data.model_dump()
-            data['target'] = keep_target_refs(data.get('target'), (row.data or {}).get('target'))
-            data['webhook'] = keep_webhook_token(data.get('webhook'), (row.data or {}).get('webhook'))
+            data['triggers'] = [
+                keep_webhook_token(t, previous_webhook) if t['type'] == 'webhook' else t for t in data['triggers']
+            ]
+            data['action']['target'] = keep_target_refs(
+                data['action'].get('target'), (previous.get('action') or {}).get('target')
+            )
+            # Old state may not fit new code.
+            if data['action'].get('code') != (previous.get('action') or {}).get('code'):
+                row.state = None
             row.data = data
             row.meta = form.meta
             if form.is_active is not None:
                 row.is_active = form.is_active
-            row.next_run_at = next_run_at
+            row.next_run_at = None if form.expires_at and next_run_at and next_run_at > form.expires_at else next_run_at
+            row.expires_at = form.expires_at
             row.updated_at = int(time.time_ns())
             await db.commit()
             return AutomationModel.model_validate(row)
@@ -343,8 +395,27 @@ class AutomationTable:
             if not row:
                 return
             data = dict(row.data or {})
-            data['target'] = {**(data.get('target') or {'type': 'chat'}), key: value}
+            action = dict(data.get('action') or {})
+            action['target'] = {**(action.get('target') or {'type': 'chat'}), key: value}
+            data['action'] = action
             row.data = data
+            await db.commit()
+
+    async def update_state_by_id(
+        self, id: str, state: Any, next_run_at: Optional[int] = None, is_active: bool = True
+    ) -> None:
+        """Save a code run's state, and when it asked for them, its next run or that it stops. Not an edit."""
+        async with get_async_db_context() as db:
+            row = await db.get(Automation, id, with_for_update=True)
+            if not row:
+                return
+            row.state = state
+            if not is_active:
+                row.is_active = False
+                row.next_run_at = None
+            elif next_run_at is not None:
+                # A run asked for after the automation expires never happens.
+                row.next_run_at = None if row.expires_at and next_run_at > row.expires_at else next_run_at
             await db.commit()
 
     async def regenerate_webhook_token(self, id: str, db: Optional[AsyncSession] = None) -> Optional[AutomationModel]:
@@ -353,7 +424,9 @@ class AutomationTable:
             if not row or not has_webhook(row.data):
                 return None
             data = dict(row.data or {})
-            data['webhook'] = {**data['webhook'], 'token': new_webhook_token()}
+            data['triggers'] = [
+                {**t, 'token': new_webhook_token()} if t['type'] == 'webhook' else t for t in data['triggers']
+            ]
             row.data = data
             row.updated_at = int(time.time_ns())
             await db.commit()
@@ -396,6 +469,8 @@ class AutomationTable:
             if not row:
                 return None
             row.is_active = not row.is_active
+            if row.expires_at and next_run_at and next_run_at > row.expires_at:
+                next_run_at = None
             row.next_run_at = next_run_at if row.is_active else None
             row.updated_at = int(time.time_ns())
             await db.commit()
@@ -440,7 +515,7 @@ class AutomationTable:
             result = await db.execute(stmt)
             rows = result.scalars().all()
 
-            from open_webui.utils.automations import next_run_ns
+            from open_webui.utils.automations import schedule_next_run
             from open_webui.utils.recurrence import RecurrenceEvaluationTimeout
 
             # Batch-fetch user timezones so rescheduling respects each
@@ -455,13 +530,20 @@ class AutomationTable:
 
             claimed = []
             for row in rows:
+                # Past its expiry it turns off instead, like a pause, even for a slot that came due before.
+                if row.expires_at and now_ns > row.expires_at:
+                    row.is_active = False
+                    row.next_run_at = None
+                    continue
                 try:
-                    next_run_at = await next_run_ns(row.data.get('rrule', ''), tz=timezone_by_user_id.get(row.user_id))
+                    next_run_at = await schedule_next_run(row.data, tz=timezone_by_user_id.get(row.user_id))
                 except RecurrenceEvaluationTimeout:
                     log.warning('Skipping automation %s: recurrence evaluation timed out', row.id)
                     continue
                 row.last_run_at = now_ns
-                row.next_run_at = next_run_at
+                row.next_run_at = (
+                    None if row.expires_at and next_run_at and next_run_at > row.expires_at else next_run_at
+                )
                 claimed.append(row)
 
             await db.commit()
@@ -480,6 +562,8 @@ class AutomationRunTable:
         chat_id: Optional[str] = None,
         error: Optional[str] = None,
         *,
+        output: Optional[str] = None,
+        notify: bool = True,
         request=None,
         event_actor=None,
         db: Optional[AsyncSession] = None,
@@ -491,13 +575,14 @@ class AutomationRunTable:
                 chat_id=chat_id,
                 status=status,
                 error=error,
+                output=output,
                 created_at=int(time.time_ns()),
             )
             db.add(row)
             await db.flush()
             event = None
             recipients = set()
-            if status == 'error':
+            if status == 'error' and notify:
                 from open_webui.events import EVENTS, build_event, publish_event
                 from open_webui.utils.inbox import consume_event
                 from open_webui.models.notifications import emit_changes
@@ -571,13 +656,23 @@ class AutomationRunTable:
         skip: int = 0,
         limit: int = 50,
         direction: str = 'desc',
+        query: Optional[str] = None,
+        status: Optional[str] = None,
         db: Optional[AsyncSession] = None,
     ) -> list[AutomationRunModel]:
         order = AutomationRun.created_at.asc() if direction == 'asc' else AutomationRun.created_at.desc()
         async with get_async_db_context(db) as db:
-            result = await db.execute(
-                select(AutomationRun).filter_by(automation_id=automation_id).order_by(order).offset(skip).limit(limit)
-            )
+            stmt = select(AutomationRun).filter_by(automation_id=automation_id)
+            if status:
+                stmt = stmt.filter(AutomationRun.status == status)
+            if query:
+                stmt = stmt.filter(
+                    or_(
+                        AutomationRun.error.icontains(query, autoescape=True),
+                        AutomationRun.output.icontains(query, autoescape=True),
+                    )
+                )
+            result = await db.execute(stmt.order_by(order).offset(skip).limit(limit))
             rows = result.scalars().all()
             return [AutomationRunModel.model_validate(r) for r in rows]
 

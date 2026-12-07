@@ -123,7 +123,7 @@
 <li
 	bind:this={element}
 	data-note-item
-	class="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-[0.375rem] text-left transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
+	class="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
 	draggable={!renaming}
 	on:dragstart={(event) => setNoteDragData(event, note, href)}
 	on:click={clickHandler}
@@ -174,19 +174,19 @@
 			{#if snippet}
 				<span
 					dir="auto"
-					class="hidden min-w-0 flex-1 truncate text-xs text-base-400 @lg:block dark:text-base-500"
+					class="[text-align:match-parent] hidden min-w-0 flex-1 truncate text-xs text-base-400 @lg:block dark:text-base-500"
 					>{snippet}</span
 				>
 			{/if}
 		{/if}
 	</div>
 
-	<div class="ml-2 flex shrink-0 items-center justify-end gap-3">
+	<div class="ms-2 flex shrink-0 items-center justify-end gap-3">
 		<div class="hidden @md:flex">
 			<FolderTags resourceType="notes" chat={note} {editable} {onChange} />
 		</div>
 		<div
-			class="hidden max-w-44 shrink-0 truncate text-right text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
+			class="hidden max-w-44 shrink-0 truncate text-end text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
 		>
 			<Tooltip
 				content={note?.user?.email ?? $i18n.t('Deleted User')}
@@ -219,13 +219,13 @@
 				content={formatDateDetails(note.updated_at / 1000000000, $i18n.language)}
 			>
 				<time
-					class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+					class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 					datetime={dayjs(note.updated_at / 1000000).toISOString()}
 					>{formatShortDate(note.updated_at / 1000000000, $i18n.language)}</time
 				>
 			</Tooltip>
 
-			<div class="note-menu absolute inset-y-0 right-0 flex items-center">
+			<div class="note-menu absolute inset-y-0 end-0 flex items-center">
 				{#if shiftKey && onDelete}
 					<Tooltip content={$i18n.t('Delete')}>
 						<button

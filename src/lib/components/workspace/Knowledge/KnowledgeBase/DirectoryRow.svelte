@@ -113,7 +113,7 @@
 	</div>
 
 	<button
-		class="relative flex items-center gap-1 rounded-xl p-2 text-left flex-1 justify-between"
+		class="relative flex items-center gap-1 rounded-xl p-2 text-start flex-1 justify-between"
 		type="button"
 		on:click={() => {
 			if (editing) return;

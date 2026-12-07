@@ -9,8 +9,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 		// Images and video
 		case 'generate_image':
 			return [t('Generating image'), t('Generated image'), t('Failed to generate image')];
-		case 'edit_image':
-			return [t('Editing image'), t('Edited image'), t('Failed to edit image')];
 		case 'generate_video':
 			return [t('Generating video'), t('Generated video'), t('Failed to generate video')];
 
@@ -21,12 +19,12 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Reading web page'), t('Read web page'), t('Failed to read web page')];
 		case 'execute_code':
 			return [t('Running code'), t('Ran code'), t('Failed to run code')];
+		case 'run_program':
+			return [t('Running program'), t('Ran program'), t('Failed to run program')];
 
 		// Time
 		case 'get_current_timestamp':
 			return [t('Checking the time'), t('Checked the time'), t('Failed to check the time')];
-		case 'calculate_timestamp':
-			return [t('Calculating date'), t('Calculated date'), t('Failed to calculate date')];
 		case 'timer':
 			return [t('Setting timer'), t('Set timer'), t('Failed to set timer')];
 
@@ -43,14 +41,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			];
 		case 'read_memory_path':
 			return [t('Reading memories'), t('Read memories'), t('Failed to read memories')];
-		case 'add_memory':
-			return [t('Saving memory'), t('Saved memory'), t('Failed to save memory')];
 		case 'update_memory':
 			return [t('Updating memories'), t('Updated memories'), t('Failed to update memories')];
-		case 'replace_memory_content':
-			return [t('Updating memory'), t('Updated memory'), t('Failed to update memory')];
-		case 'delete_memory':
-			return [t('Deleting memory'), t('Deleted memory'), t('Failed to delete memory')];
 
 		// Chats and users
 		case 'search_chats':
@@ -67,20 +59,12 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Searching notes'), t('Searched notes'), t('Failed to search notes')];
 		case 'view_note':
 			return [t('Reading note'), t('Read note'), t('Failed to read note')];
-		case 'write_note':
-			return [t('Creating note'), t('Created note'), t('Failed to create note')];
-		case 'replace_note_content':
-			return [t('Updating note'), t('Updated note'), t('Failed to update note')];
+		case 'manage_note':
+			return [t('Saving note'), t('Saved note'), t('Failed to save note')];
 
 		// Knowledge
 		case 'list_knowledge':
 			return [t('Listing knowledge'), t('Listed knowledge'), t('Failed to list knowledge')];
-		case 'list_knowledge_bases':
-			return [
-				t('Listing knowledge bases'),
-				t('Listed knowledge bases'),
-				t('Failed to list knowledge bases')
-			];
 		case 'search_knowledge_bases':
 			return [
 				t('Searching knowledge bases'),
@@ -96,12 +80,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 				t('Searching knowledge files'),
 				t('Searched knowledge files'),
 				t('Failed to search knowledge files')
-			];
-		case 'view_knowledge_file':
-			return [
-				t('Reading knowledge file'),
-				t('Read knowledge file'),
-				t('Failed to read knowledge file')
 			];
 		case 'kb_exec':
 			return [t('Browsing knowledge'), t('Browsed knowledge'), t('Failed to browse knowledge')];
@@ -132,44 +110,34 @@ const labels = (t: Translate, name: string): Labels | null => {
 			];
 		case 'view_channel_message':
 			return [t('Reading message'), t('Read message'), t('Failed to read message')];
-		case 'view_channel_thread':
-			return [t('Reading thread'), t('Read thread'), t('Failed to read thread')];
 
 		// Notifications
 		case 'notify':
 			return [t('Sending notification'), t('Sent notification'), t('Failed to send notification')];
 
+		// To-dos
+		case 'write_todos':
+			return [t('Updating to-dos'), t('Updated to-dos'), t('Failed to update to-dos')];
+
 		// Tasks
-		case 'create_tasks':
-			return [t('Creating tasks'), t('Created tasks'), t('Failed to create tasks')];
-		case 'update_task':
-			return [t('Updating task'), t('Updated task'), t('Failed to update task')];
+		case 'search_tasks':
+			return [t('Searching tasks'), t('Searched tasks'), t('Failed to search tasks')];
+		case 'manage_task':
+			return [t('Managing task'), t('Managed task'), t('Failed to manage task')];
 
 		// Automations
-		case 'create_automation':
-			return [t('Creating automation'), t('Created automation'), t('Failed to create automation')];
-		case 'update_automation':
-			return [t('Updating automation'), t('Updated automation'), t('Failed to update automation')];
+		case 'manage_automation':
+			return [t('Managing automation'), t('Managed automation'), t('Failed to manage automation')];
 		case 'list_automations':
 			return [t('Listing automations'), t('Listed automations'), t('Failed to list automations')];
-		case 'toggle_automation':
-			return [
-				t('Pausing or resuming automation'),
-				t('Paused or resumed automation'),
-				t('Failed to pause or resume automation')
-			];
-		case 'delete_automation':
-			return [t('Deleting automation'), t('Deleted automation'), t('Failed to delete automation')];
 
 		// Calendar
+		case 'list_calendars':
+			return [t('Listing calendars'), t('Listed calendars'), t('Failed to list calendars')];
 		case 'search_calendar_events':
 			return [t('Searching calendar'), t('Searched calendar'), t('Failed to search calendar')];
-		case 'create_calendar_event':
-			return [t('Creating event'), t('Created event'), t('Failed to create event')];
-		case 'update_calendar_event':
-			return [t('Updating event'), t('Updated event'), t('Failed to update event')];
-		case 'delete_calendar_event':
-			return [t('Deleting event'), t('Deleted event'), t('Failed to delete event')];
+		case 'manage_calendar_event':
+			return [t('Managing event'), t('Managed event'), t('Failed to manage event')];
 
 		// Skills and tools
 		case 'view_skill':
@@ -183,6 +151,10 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Creating skill'), t('Created skill'), t('Failed to create skill')];
 		case 'create_tool':
 			return [t('Creating tool'), t('Created tool'), t('Failed to create tool')];
+
+		// Models
+		case 'manage_model':
+			return [t('Managing model'), t('Managed model'), t('Failed to manage model')];
 	}
 	return null;
 };

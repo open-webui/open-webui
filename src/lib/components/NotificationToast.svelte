@@ -78,7 +78,7 @@
 	role="status"
 	aria-live="polite"
 	data-toast-custom
-	class="flex w-full items-start gap-2.5 rounded-[inherit] p-3 text-left cursor-pointer select-none"
+	class="flex w-full items-start gap-2.5 rounded-[inherit] p-3 text-start cursor-pointer select-none"
 	on:dragstart|preventDefault
 	on:pointerdown={onPointerDown}
 	on:pointermove={onPointerMove}
@@ -111,7 +111,7 @@
 
 	<button
 		bind:this={closeButtonElement}
-		class="-mr-0.5 flex size-5 shrink-0 items-center justify-center rounded-md text-base-400 transition hover:bg-base-100 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-800 dark:hover:text-base-200"
+		class="-me-0.5 flex size-5 shrink-0 items-center justify-center rounded-md text-base-400 transition hover:bg-base-100 hover:text-base-700 dark:text-base-500 dark:hover:bg-base-800 dark:hover:text-base-200"
 		on:click|stopPropagation={closeHandler}
 		aria-label={$i18n.t('Dismiss notification')}
 	>

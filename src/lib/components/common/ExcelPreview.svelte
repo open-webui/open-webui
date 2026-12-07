@@ -757,6 +757,7 @@
 				aria-label={t('Find in sheet')}
 				placeholder={t('Find in sheet')}
 				on:keydown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'Enter') {
 						event.preventDefault();
 						findNext(event.shiftKey ? -1 : 1);

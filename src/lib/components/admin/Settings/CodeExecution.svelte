@@ -10,6 +10,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n: any = getContext('i18n');
@@ -18,6 +19,9 @@
 
 	let config: any = null;
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, config).length > 0;
 
 	let engines = ['pyodide', 'jupyter'];
 
@@ -95,11 +99,7 @@
 		saveHandler();
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.codeExecution.title')}
-	</h2>
-
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if config}
 			<AdminSettingSection
 				title={$i18n.t('settings.admin.codeExecution.sections.codeExecution.title')}
@@ -204,22 +204,22 @@
 							</AdminSettingField>
 						{/if}
 
-						<AdminSettingField
+						<AdminSettingRow
 							label={$i18n.t('settings.admin.codeExecution.codeExecutionJupyterTimeout.label')}
 							description={$i18n.t(
 								'settings.admin.codeExecution.codeExecutionJupyterTimeout.description'
 							)}
-							forId="code-execution-jupyter-timeout"
+							let:labelId
 						>
 							<input
-								id="code-execution-jupyter-timeout"
-								class={inputClass}
+								id={`${labelId}-control`}
+								class="{inputClass} w-28!"
 								type="number"
 								bind:value={config.CODE_EXECUTION_JUPYTER_TIMEOUT}
 								placeholder={$i18n.t('e.g. 60')}
 								autocomplete="off"
 							/>
-						</AdminSettingField>
+						</AdminSettingRow>
 					{/if}
 				{/if}
 			</AdminSettingSection>
@@ -326,22 +326,22 @@
 							</AdminSettingField>
 						{/if}
 
-						<AdminSettingField
+						<AdminSettingRow
 							label={$i18n.t('settings.admin.codeExecution.codeInterpreterJupyterTimeout.label')}
 							description={$i18n.t(
 								'settings.admin.codeExecution.codeInterpreterJupyterTimeout.description'
 							)}
-							forId="code-interpreter-jupyter-timeout"
+							let:labelId
 						>
 							<input
-								id="code-interpreter-jupyter-timeout"
-								class={inputClass}
+								id={`${labelId}-control`}
+								class="{inputClass} w-28!"
 								type="number"
 								bind:value={config.CODE_INTERPRETER_JUPYTER_TIMEOUT}
 								placeholder={$i18n.t('e.g. 60')}
 								autocomplete="off"
 							/>
-						</AdminSettingField>
+						</AdminSettingRow>
 					{/if}
 
 					<AdminSettingField
@@ -365,7 +365,7 @@
 			</AdminSettingSection>
 		{/if}
 	</div>
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<AdminSettingSaveButton
 			settings={config}
 			{savedConfig}

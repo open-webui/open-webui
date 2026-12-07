@@ -98,7 +98,7 @@
 						<div class=" text-sm font-normal dark:text-base-300">
 							{$i18n.t('Files')}
 						</div>
-						<ul class="mt-1 list-disc pl-4 text-xs">
+						<ul class="mt-1 list-disc ps-4 text-xs">
 							{#each codeExecution?.result?.files as file}
 								<li>
 									<a href={safeLinkUrl(file.url)} target="_blank">{file.name}</a>

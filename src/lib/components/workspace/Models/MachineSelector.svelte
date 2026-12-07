@@ -45,7 +45,7 @@
 		<button
 			type="button"
 			aria-expanded={show}
-			class="grid w-full grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 text-left text-xs font-normal disabled:cursor-default sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
+			class="grid w-full grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-1 py-1.5 text-start text-xs font-normal disabled:cursor-default sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
 		>
 			<span class="text-base-600 dark:text-base-400"
 				><ModelSettingsLabel
@@ -67,7 +67,7 @@
 				{#each items as item (item.value)}
 					<button
 						type="button"
-						class="flex min-h-7 w-full items-center justify-between gap-2 rounded-xl px-2 py-1 text-left text-xs hover:bg-base-50 dark:hover:bg-base-800"
+						class="flex min-h-7 w-full items-center justify-between gap-2 rounded-xl px-2 py-1 text-start text-xs hover:bg-base-50 dark:hover:bg-base-800"
 						aria-pressed={item.value === machineId}
 						on:click={() => select(item.value)}
 					>

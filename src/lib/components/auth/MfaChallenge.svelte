@@ -62,7 +62,7 @@
 	};
 </script>
 
-<div class="space-y-3 text-left text-xs text-base-700 dark:text-base-300">
+<div class="space-y-3 text-start text-xs text-base-700 dark:text-base-300">
 	{#if result}
 		<MfaRecoveryCodes
 			codes={result.recovery_codes}
@@ -74,14 +74,14 @@
 		/>
 	{:else}
 		<div>
-			<h2 class="text-base font-medium tracking-tight text-base-700 dark:text-base-300">
+			<h2 class="text-base font-medium tracking-tight text-base-900 dark:text-base-100">
 				{challenge.next_step === 'enroll'
 					? $i18n.t('Set up your authenticator')
 					: challenge.next_step === 'recover'
 						? $i18n.t('Recover your authenticator')
 						: $i18n.t('Verify your sign-in')}
 			</h2>
-			<p class="mt-1 text-xs leading-5 text-base-500 dark:text-base-400">
+			<p class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 				{challenge.next_step === 'enroll'
 					? $i18n.t('Scan the QR code, then enter the six-digit code from your authenticator app.')
 					: challenge.next_step === 'recover'
@@ -119,16 +119,14 @@
 					on:click={loadSetup}>{$i18n.t('Retry setup')}</button
 				>{/if}
 		{/if}
-		<label
-			class="block text-[0.8125rem] leading-5 font-normal text-left text-base-600 dark:text-base-400"
-		>
+		<label class="block text-xs text-base-800 dark:text-base-200">
 			{challenge.next_step === 'recover'
 				? $i18n.t('Operator recovery token')
 				: recovery
 					? $i18n.t('Recovery code')
 					: $i18n.t('Authenticator code')}
 			<input
-				class="my-0.5 w-full text-[0.8125rem] leading-5 outline-hidden bg-transparent placeholder:text-base-300 dark:placeholder:text-base-600"
+				class="mt-1 h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500"
 				bind:value={code}
 				readonly={busy}
 				placeholder={challenge.next_step === 'recover'
@@ -155,13 +153,13 @@
 		<div class="flex justify-end text-base-700 dark:text-base-300">
 			<button
 				type="button"
-				class="bg-base-700/5 hover:bg-base-700/10 dark:bg-base-100/5 dark:hover:bg-base-100/10 dark:text-base-300 dark:hover:text-base-200 transition w-full rounded-full font-normal text-[0.8125rem] leading-5 py-2.5 disabled:opacity-50 flex items-center justify-center gap-1.5"
+				class="flex h-7 w-full items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 				disabled={busy || !code.trim() || (challenge.next_step === 'enroll' && !setup)}
 				aria-busy={busy}
 				on:click={verify}
 			>
 				{busy ? $i18n.t('Verifying…') : $i18n.t('Continue')}
-				{#if busy}<Spinner />{/if}
+				{#if busy}<Spinner className="size-3" />{/if}
 			</button>
 		</div>
 		<div

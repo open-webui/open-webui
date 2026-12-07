@@ -632,7 +632,7 @@
 			return;
 		}
 
-		if (name === '') {
+		if (name.trim() === '') {
 			toast.error($i18n.t('Model Name is required.'));
 			loading = false;
 
@@ -1022,7 +1022,7 @@
 					onProduction={productionHandler}
 				/>
 			{/if}
-			<div class="ms-auto flex shrink-0 items-center gap-1 pr-0.5">
+			<div class="ms-auto flex shrink-0 items-center gap-1 pe-0.5">
 				{#if edit && model?.id}<CommentsDropdown
 						bind:view={comments}
 						deepLink={!admin && !readOnly}
@@ -1222,7 +1222,7 @@
 												{/if}
 
 												<div
-													class="absolute bottom-0 right-0 z-10 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
+													class="absolute bottom-0 end-0 z-10 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
 												>
 													<div class="m-1">
 														<div
@@ -1291,7 +1291,7 @@
 												{/if}
 												{#if !readOnly}
 													<div
-														class="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/header:opacity-100 [@media(hover:hover)]:group-focus-within/header:opacity-100 absolute bottom-full right-3 mb-1 md:static md:mb-0 flex shrink-0 items-center gap-1 text-xs"
+														class="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/header:opacity-100 [@media(hover:hover)]:group-focus-within/header:opacity-100 absolute bottom-full end-3 mb-1 md:static md:mb-0 flex shrink-0 items-center gap-1 text-xs"
 													>
 														{#if loading}<Spinner />{/if}
 														<!-- Previous labels retained for i18n extraction: {$i18n.t('Background Image')} -->
@@ -1656,7 +1656,7 @@
 									</button>
 
 									{#if showAdvanced}
-										<fieldset disabled={readOnly} class="min-w-0 my-2 pl-3">
+										<fieldset disabled={readOnly} class="min-w-0 my-2 ps-3">
 											<AdvancedParams admin={true} custom={true} layout="grid" bind:params />
 										</fieldset>
 									{/if}
@@ -1786,11 +1786,14 @@
 										tools={$tools ?? []}
 										disabled={readOnly}
 									/>
-									<SkillsSelector
-										bind:selectedSkillIds={skillIds}
-										skills={skillsList}
-										disabled={readOnly}
-									/>
+									<!-- Lazy loading lists every skill to native models, so attached skills change nothing. -->
+									{#if !($config?.features?.enable_skill_lazy_loading && capabilities.builtin_tools && builtinTools.skills !== false && (params.function_calling ?? defaultFunctionCalling) !== 'legacy')}
+										<SkillsSelector
+											bind:selectedSkillIds={skillIds}
+											skills={skillsList}
+											disabled={readOnly}
+										/>
+									{/if}
 									{#if ($functions ?? []).some((func) => func.type === 'filter')}
 										<FiltersSelector
 											bind:selectedFilterIds={filterIds}
@@ -1815,15 +1818,16 @@
 										bind:builtinTools
 										disabled={readOnly}
 									/>
+									<!-- $i18n.t('Models this model can delegate to. Users must have access to them. Leave empty to use the current model.') -->
 									{#if $config?.features?.enable_subagents && capabilities.builtin_tools && builtinTools.subagents !== false && $visibleControls['model_editor.tools.subagents']}
 										<ModelSettingsSection
 											label={$i18n.t('settings.admin.models.builtinTools.subagents.label')}
 											description={$i18n.t(
-												'Models this model can delegate to. Users must have access to them. Leave empty to use the current model.'
+												'Models this model can delegate to. Users must have access to them. Leave empty to use the default sub-agent models.'
 											)}
 											summary={subagents.model_ids
 												.map((id) => $baseModels.find((model) => model.id === id)?.name || id)
-												.join(', ') || $i18n.t('Current Model')}
+												.join(', ') || $i18n.t('Default')}
 										>
 											<TypeaheadSelector
 												id="model-subagents"

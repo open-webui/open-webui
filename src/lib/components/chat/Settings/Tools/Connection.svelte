@@ -10,6 +10,7 @@
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import AddToolServerModal from '$lib/components/AddToolServerModal.svelte';
 	import WrenchAlt from '$lib/components/icons/WrenchAlt.svelte';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	export let onDelete = () => {};
 	export let onSubmit = () => {};
@@ -34,7 +35,7 @@
 />
 
 <div
-	class="group/setting-row flex w-full items-center gap-3 text-xs text-base-600 dark:text-base-400"
+	class="group/setting-row flex w-full items-center gap-3 text-xs text-base-800 dark:text-base-200"
 >
 	<Tooltip className="w-full relative" content={''} placement="top-start">
 		<div class="flex w-full">
@@ -48,14 +49,24 @@
 						? $i18n.t('settings.admin.integrations.mcp.label')
 						: $i18n.t('settings.admin.integrations.openApi.label')}
 				>
-					<WrenchAlt />
+					{#if connection?.info?.profile_image_url}
+						<img
+							src={connection.info.profile_image_url.startsWith('/')
+								? `${WEBUI_BASE_URL}${connection.info.profile_image_url}`
+								: connection.info.profile_image_url}
+							alt=""
+							class="size-4 shrink-0 rounded object-cover"
+						/>
+					{:else}
+						<WrenchAlt />
+					{/if}
 				</Tooltip>
 
 				{#if connection?.info?.name}
 					<button
 						type="button"
 						on:click={() => (showConfigModal = true)}
-						class="w-full min-w-0 truncate text-left cursor-pointer bg-transparent capitalize outline-hidden text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+						class="w-full min-w-0 truncate text-start cursor-pointer bg-transparent capitalize outline-hidden text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 					>
 						{connection?.info?.name ?? connection?.url}
 						<span class="text-base-500">{connection?.info?.id ?? ''}</span>
@@ -64,7 +75,7 @@
 					<button
 						type="button"
 						on:click={() => (showConfigModal = true)}
-						class="w-full min-w-0 truncate text-left cursor-pointer outline-hidden text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+						class="w-full min-w-0 truncate text-start cursor-pointer outline-hidden text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 					>
 						{connection?.url}
 					</button>

@@ -101,7 +101,7 @@
 	<button
 		type="button"
 		data-knowledge-entry
-		class="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-1 text-left text-xs"
+		class="flex h-full min-w-0 flex-1 items-center gap-1.5 pe-1 text-start text-xs"
 		title={details || name}
 		aria-expanded={directory ? expanded : undefined}
 		on:keydown={(event) => {
@@ -138,6 +138,7 @@
 				on:click|stopPropagation
 				on:keydown={(event) => {
 					event.stopPropagation();
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'Enter') {
 						event.preventDefault();
 						rename();
@@ -150,7 +151,7 @@
 				on:blur={rename}
 			/>
 		{:else}<span class="min-w-0 flex-1 truncate"
-				>{name}{#if search && file.directory_path}<span class="ml-1 text-base-400"
+				>{name}{#if search && file.directory_path}<span class="ms-1 text-base-400"
 						>{file.directory_path}</span
 					>{/if}</span
 			>{/if}
@@ -170,7 +171,7 @@
 			><button
 				type="button"
 				aria-label={$i18n.t('More')}
-				class="mr-1 flex size-5 shrink-0 items-center justify-center text-base-400"
+				class="me-1 flex size-5 shrink-0 items-center justify-center text-base-400"
 				><Icon name="three-dots" size={12} /></button
 			>
 			<div slot="content">

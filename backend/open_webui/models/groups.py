@@ -255,8 +255,11 @@ async def refresh_group_sessions(user_ids):
         return
     # Import lazily to avoid models/socket import cycles. A committed write must not
     # be reported as failed just because a client has already disconnected.
+    from open_webui.models.tasks import Tasks
     from open_webui.socket.main import disconnect_sessions_for_users
+    from open_webui.utils.access_control.tasks import unassign_tasks_without_access
 
+    await unassign_tasks_without_access(await Tasks.get_folder_ids_by_assignee_ids(list(user_ids)))
     try:
         await disconnect_sessions_for_users(user_ids, refresh_access=True)
     except Exception:
@@ -419,7 +422,7 @@ class GroupTable:
             result = await db.execute(
                 select(Group, member_count)
                 .where(Group.id.in_(select(stmt.subquery().c.id)))
-                .order_by(Group.updated_at.desc())
+                .order_by(Group.updated_at.desc(), Group.id)
                 .offset(skip)
                 .limit(limit)
             )

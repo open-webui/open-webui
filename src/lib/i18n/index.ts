@@ -43,6 +43,15 @@ export const updateI18n = async (value: I18nOverrides = {}) => {
 	i18n.set(i18next);
 };
 
+// RTL languages follow the language unless a direction is saved with the locale.
+export const applyDirection = (lang: string = i18next.language) => {
+	const dir = i18next.dir(lang);
+	document.documentElement.setAttribute(
+		'dir',
+		dir === 'rtl' ? (localStorage.getItem('layoutDirection') ?? dir) : dir
+	);
+};
+
 const createI18nStore = (i18n: i18nType) => {
 	const i18nWritable = writable(i18n);
 
@@ -63,6 +72,7 @@ const createI18nStore = (i18n: i18nType) => {
 		i18nWritable.set(i18n);
 		if (typeof document !== 'undefined') {
 			document.documentElement.setAttribute('lang', lang);
+			applyDirection(lang);
 		}
 	});
 	return i18nWritable;
@@ -87,7 +97,14 @@ const createIsLoadingStore = (i18n: i18nType) => {
 
 const languageCodes = languages.map(({ code }) => code);
 
-const toBundleCode = (code: string) => {
+const toBundleCode = (value: string) => {
+	// POSIX locales like fr_FR.UTF-8 or de_DE@euro become BCP 47 tags (fr-FR, de-DE)
+	const code = value.split(/[.@]/)[0].replace(/_/g, '-');
+	try {
+		Intl.getCanonicalLocales(code);
+	} catch {
+		return 'en-US';
+	}
 	const ownBundle = languageCodes.find((bundle) => bundle.toLowerCase() === code.toLowerCase());
 	if (ownBundle) return ownBundle;
 	const baseLanguage = code.split('-')[0].toLowerCase();

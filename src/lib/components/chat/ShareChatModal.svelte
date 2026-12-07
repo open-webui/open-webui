@@ -186,7 +186,7 @@
 							<label class="flex w-full items-center justify-between mt-3 mb-1 text-xs">
 								<span>{$i18n.t('Sharing mode')}</span>
 								<select
-									class="bg-transparent text-xs outline-none pr-5"
+									class="bg-transparent text-xs outline-none pe-5"
 									bind:value={shareMode}
 									on:change={saveAccessGrants}
 								>
@@ -198,7 +198,7 @@
 					</AccessControl>
 				</div>
 
-				<div class="flex justify-end gap-1 mt-3">
+				<div class="flex flex-wrap justify-end gap-1 mt-3">
 					{#if $config?.features.enable_community_sharing}
 						<button
 							class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal transition disabled:opacity-60 bg-base-100 hover:bg-base-200 text-base-800 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-800"

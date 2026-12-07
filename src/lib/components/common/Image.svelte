@@ -82,7 +82,7 @@
 	{/if}
 
 	{#if dismissible}
-		<div class=" absolute -top-1 -right-1">
+		<div class=" absolute -top-1 -end-1">
 			<button
 				aria-label={$i18n.t('Remove image')}
 				class=" bg-base-0 text-base-1000 border border-base-0 rounded-full hover-reveal transition"

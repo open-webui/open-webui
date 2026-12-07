@@ -60,7 +60,7 @@
 <AdminSettingSection title={$i18n.t('Apps')}>
 	<div>
 		<div class="mb-2 flex items-center justify-between">
-			<div class="flex items-center gap-1.5 text-xs text-base-600 dark:text-base-400">
+			<div class="flex items-center gap-1.5 text-xs text-base-800 dark:text-base-200">
 				<Tooltip
 					content={$i18n.t('Connect external apps to Open WebUI.')}
 					placement="top-start"
@@ -86,7 +86,7 @@
 		<div class="flex flex-col gap-1.5">
 			{#each apps as app (app.id)}
 				<div
-					class="group/setting-row flex w-full items-center gap-3 text-xs text-base-600 dark:text-base-400"
+					class="group/setting-row flex w-full items-center gap-3 text-xs text-base-800 dark:text-base-200"
 				>
 					<div class="flex min-w-0 flex-1 items-center gap-1.5 {app.is_active ? '' : 'opacity-50'}">
 						{#if app.data.manifest.profile_image_url}
@@ -99,13 +99,13 @@
 						<button
 							type="button"
 							on:click={() => configure(app)}
-							class="min-w-0 truncate text-left cursor-pointer text-base-600 dark:text-base-400 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+							class="min-w-0 truncate text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
 							>{app.name}
-							<span class="text-base-400 dark:text-base-600">{app.slug}</span></button
+							<span class="text-base-500 dark:text-base-400">{app.slug}</span></button
 						>
 					</div>
 					{#if app.is_active}
-						<span class="text-base-400 dark:text-base-500"
+						<span class="text-base-500 dark:text-base-400"
 							>{app.connection_status === 'connected'
 								? $i18n.t('Connected')
 								: app.connection_status === 'connecting'
@@ -139,7 +139,7 @@
 						</Tooltip>
 					</div>
 				</div>
-			{:else}<p class="text-[0.6875rem] text-base-400 dark:text-base-600">
+			{:else}<p class="text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('No apps connected.')}
 				</p>{/each}
 		</div>

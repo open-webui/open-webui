@@ -3,6 +3,9 @@ pnpm-lock.yaml
 package-lock.json
 yarn.lock
 
+# Written by backend/lock-licenses.py; CI checks it against the script's output
+backend/requirements-licenses.json
+
 # Copy of .gitignore
 .DS_Store
 node_modules

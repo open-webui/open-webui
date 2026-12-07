@@ -6,15 +6,19 @@ import contextlib
 import copy
 import logging
 import mimetypes
+import secrets
 import time
+from urllib.parse import urlencode
 
 from open_webui.events import EVENTS, publish_event
+from open_webui.routers.mcp import turns
 from open_webui.utils.machines import machine_id_of
 from open_webui.models.chats import Chats
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.middleware import convert_url_images_to_base64, publish_chat_finished_event
 from open_webui.utils.misc import get_message_list
 from open_webui.utils.machines import get_machine_file, get_machine_json, upload_files_to_machine
+from open_webui.utils.machines.tunnel import get_tunnel
 from open_webui.utils.subagents import get_queued_messages, insert_queued_turn
 
 from .session import get_resume_point
@@ -82,7 +86,7 @@ async def steer_queued_messages(request, user, output, ended):
             user,
             reply_id,
             queued,
-            {'task_id': metadata.get('task_id'), 'response_started_at': time.time()},
+            {'run_id': metadata.get('run_id'), 'response_started_at': time.time()},
         )
         if turn is None:
             continue
@@ -239,6 +243,13 @@ async def run(request, form_data, user, metadata, model):
         # The chat's tool permission mode; agents with their own auto review use it for Auto.
         'approval_mode': (metadata.get('params') or {}).get('tool_approval_mode', 'full'),
     }
+    # The chat's tools reach the agent as one MCP server, through its machine's tunnel, while the turn runs.
+    tunnel = await get_tunnel(request, user, metadata)
+    turn = secrets.token_urlsafe(16)
+    if tunnel:
+        turns[turn] = {'user_id': user.id, 'metadata': metadata, 'model': model}
+        options['tunnel'] = tunnel.id
+        options['mcp_servers'] = [{'name': 'open-webui', 'path': '/api/v1/mcp?' + urlencode({'turn': turn})}]
     succeeded = False
     ended = asyncio.Event()
     steering = asyncio.create_task(steer_queued_messages(request, user, output, ended))
@@ -257,11 +268,18 @@ async def run(request, form_data, user, metadata, model):
             output,
             prompt,
             images,
-            {**options, 'resume_state': previous or {}, 'params': form_data.get('params') or {}},
+            {
+                **options,
+                'resume_state': previous or {},
+                'params': form_data.get('params') or {},
+                'open_webui_url': tunnel and tunnel.url,
+                'open_webui_token': tunnel and tunnel.token,
+            },
             **extra,
         )
         succeeded = True
     finally:
+        turns.pop(turn, None)
         ended.set()
         [failure] = await asyncio.gather(steering, return_exceptions=True)
         if isinstance(failure, Exception):

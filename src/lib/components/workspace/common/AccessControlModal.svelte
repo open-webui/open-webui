@@ -8,7 +8,7 @@
 
 	type AccessGrant = {
 		id?: string;
-		principal_type: 'user' | 'group' | 'anyone';
+		principal_type: 'user' | 'group' | 'team' | 'anyone';
 		principal_id: string;
 		permission: 'read' | 'write';
 	};
@@ -26,6 +26,7 @@
 	export let shareOpen = false;
 	export let shareUsers = true;
 	export let allowGroups = true;
+	export let allowTeams = true;
 
 	export let onChange: (grants: AccessGrant[]) => void | Promise<void> = () => {};
 </script>
@@ -64,6 +65,7 @@
 				{shareOpen}
 				{shareUsers}
 				{allowGroups}
+				{allowTeams}
 			/>
 		</div>
 	</div>

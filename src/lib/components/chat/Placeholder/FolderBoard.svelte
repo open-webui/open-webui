@@ -62,13 +62,51 @@
 	export let onDrop: (chat: WorkspaceChat, changes: [Field, string][]) => Promise<void>;
 	export let onTagsChange: () => Promise<void>;
 	export let onAddStatus: (() => void) | null = null;
+	/** Saves a new column order; set only when columns are statuses. */
+	export let onReorder: ((ids: string[]) => Promise<void>) | null = null;
+	/** Swimlanes the user folded. */
+	export let collapsed: Record<string, boolean> = {};
+	export let onCollapse: (id: string) => void;
+	/** Columns the user folded (true) or opened (false); clicking a header folds or opens it. */
+	export let collapsedColumns: Record<string, boolean> = {};
+	export let onCollapseColumn: ((id: string, folded: boolean) => void) | null = null;
+	// Empty columns start folded until someone opens them.
+	$: isFolded = (column: BoardGroup) => collapsedColumns[column.id] ?? column.page?.total === 0;
 	export let saving = '';
 	export let loading = false;
 	export let loadingGroup = '';
 
 	let dragged: WorkspaceChat | null = null;
 	let over = '';
-	let collapsed: Record<string, boolean> = {};
+
+	// Status columns move by their header, live like the statuses modal.
+	let moving = '';
+	let order: string[] | null = null;
+	$: shownColumns = order
+		? order.flatMap((id) => columns.filter((column) => column.id === id))
+		: columns;
+	const movable = (column: BoardGroup) => !!onReorder && !!column.status;
+	function moveColumn(event: DragEvent, overId: string) {
+		if (!moving || !order) return false;
+		event.preventDefault();
+		const target = columns.find((column) => column.id === overId);
+		if (overId === moving || !target || !movable(target)) return true;
+		const next = order.filter((id) => id !== moving);
+		next.splice(order.indexOf(overId), 0, moving);
+		order = next;
+		return true;
+	}
+	async function endMove(event: DragEvent) {
+		const ids = order;
+		moving = '';
+		if (
+			ids &&
+			event.dataTransfer?.dropEffect !== 'none' &&
+			ids.join() !== columns.map((column) => column.id).join()
+		)
+			await onReorder?.(ids);
+		order = null;
+	}
 
 	// Inline rename, like the list rows.
 	let renaming = '';
@@ -117,7 +155,7 @@
 
 	const dropzone = (column: string, row: string | null) => ({
 		dragover: (event: DragEvent) => {
-			if (!dragged || !canDrop(column, row)) return;
+			if (moveColumn(event, column) || !dragged || !canDrop(column, row)) return;
 			event.preventDefault();
 			over = cellKey(column, row);
 			if (event.dataTransfer)
@@ -164,15 +202,61 @@
 {/snippet}
 
 {#snippet columnHeader(column: BoardGroup)}
-	<header class="flex h-9 shrink-0 items-center gap-2 px-3">
+	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
+	<header
+		class="flex h-9 shrink-0 items-center gap-2 px-3 {movable(column)
+			? 'cursor-grab active:cursor-grabbing'
+			: onCollapseColumn
+				? 'cursor-pointer'
+				: ''}"
+		role={onCollapseColumn ? 'button' : undefined}
+		tabindex={onCollapseColumn ? 0 : undefined}
+		aria-expanded={onCollapseColumn ? true : undefined}
+		aria-label={onCollapseColumn ? $i18n.t('Collapse {{name}}', { name: column.label }) : undefined}
+		on:click={() => onCollapseColumn?.(column.id, false)}
+		on:keydown={(event) => {
+			if (onCollapseColumn && (event.key === 'Enter' || event.key === ' ')) {
+				event.preventDefault();
+				onCollapseColumn(column.id, false);
+			}
+		}}
+		draggable={movable(column) && !saving && !loading}
+		on:dragstart={(event) => {
+			moving = column.id;
+			order = columns.map((item) => item.id);
+			event.dataTransfer?.setData('text/plain', column.id);
+			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+		}}
+		on:dragend={endMove}
+	>
 		{@render groupIcon(column)}
-		<h3 class="min-w-0 truncate text-xs text-base-700 dark:text-base-200">
+		<span class="min-w-0 truncate text-xs text-base-700 dark:text-base-200">
 			{column.label}
-		</h3>
+		</span>
 		<span class="text-xs tabular-nums text-base-400 dark:text-base-500"
 			>{column.page?.total ?? ''}</span
 		>
 	</header>
+{/snippet}
+
+{#snippet strip(column: BoardGroup)}
+	<!-- A folded column: its icon, name down the strip, and count. -->
+	<button
+		type="button"
+		class="flex w-full flex-col items-center gap-2 py-3"
+		aria-expanded="false"
+		aria-label={$i18n.t('Expand {{name}}', { name: column.label })}
+		title={column.label}
+		on:click={() => onCollapseColumn?.(column.id, true)}
+	>
+		{@render groupIcon(column)}
+		<span class="text-xs text-base-700 [writing-mode:vertical-rl] dark:text-base-200"
+			>{column.label}</span
+		>
+		<span class="text-xs tabular-nums text-base-400 dark:text-base-500"
+			>{column.page?.total ?? ''}</span
+		>
+	</button>
 {/snippet}
 
 {#snippet more(column: BoardGroup)}
@@ -215,7 +299,7 @@
 	>
 		<div class="flex items-start gap-1.5">
 			<!-- Status, its time, then priority, on the title's first line. -->
-			<div class="-ml-0.5 flex shrink-0 items-center gap-0.5">
+			<div class="-ms-0.5 flex shrink-0 items-center gap-0.5">
 				<FolderStatusControl {chat} disabled={!!saving || loading} onChange={onMove} />
 				{#if chat.status_since && chat.status}
 					<span class="flex h-5 shrink-0 items-center"><FolderStatusTime {chat} /></span>
@@ -226,7 +310,7 @@
 			</div>
 			{#if chat.pending_approval || chat.active || unread}
 				<!-- Centered on the title's first line; same distance from the icons as in the list. -->
-				<span class="-ml-0.5 flex h-5 w-3 shrink-0 items-center justify-center">
+				<span class="-ms-0.5 flex h-5 w-3 shrink-0 items-center justify-center">
 					{#if chat.pending_approval}
 						<span
 							class="size-1.5 rounded-full bg-yellow-500"
@@ -285,15 +369,15 @@
 		{#if chat.search_snippet}
 			<p
 				class="mt-1 line-clamp-2 text-xs leading-4 text-base-500 dark:text-base-400 {showPriority
-					? 'pl-11.5'
-					: 'pl-6'}"
+					? 'ps-11.5'
+					: 'ps-6'}"
 			>
 				{chat.search_snippet}
 			</p>
 		{/if}
 
 		<!-- Lines up with the title, past the status and priority icons. -->
-		<div class="relative mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'pl-11.5' : 'pl-6'}">
+		<div class="relative mt-2 flex min-h-5 items-center gap-2 {showPriority ? 'ps-11.5' : 'ps-6'}">
 			<div class="flex min-w-0 flex-1">
 				<FolderTags {chat} onChange={onTagsChange} />
 			</div>
@@ -308,7 +392,7 @@
 				content={formatDateDetails(chat.updated_at, $i18n.language)}
 			>
 				<time
-					class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+					class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 					datetime={new Date(chat.updated_at * 1000).toISOString()}
 					>{formatShortDate(chat.updated_at, $i18n.language)}</time
 				>
@@ -316,7 +400,7 @@
 			{#if $canEdit?.(chat)}
 				<!-- Covers the date on hover, focus, or while open; touch always shows the menu. -->
 				<div
-					class="absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-base-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 dark:bg-base-900 [@media(hover:hover)]:opacity-0"
+					class="absolute inset-y-0 end-0 flex w-14 items-center justify-end bg-base-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 dark:bg-base-900 [@media(hover:hover)]:opacity-0"
 				>
 					<FolderChatMenu {chat} onRename={() => startRename(chat)} onChange={onTagsChange} />
 				</div>
@@ -354,11 +438,14 @@
 		class="scrollbar-hidden flex h-full min-h-0 gap-2 overflow-x-auto px-3 pt-1 pb-2"
 		aria-label={$i18n.t('Conversation board')}
 	>
-		{#each columns as column (column.id)}
+		{#each shownColumns as column (column.id)}
 			{@const chats = column.page?.chats ?? []}
 			{@const zone = dropzone(column.id, null)}
+			{@const folded = isFolded(column)}
 			<section
-				class="flex min-h-0 w-72 min-w-64 flex-1 flex-col rounded-2xl transition-colors {over ===
+				class="flex min-h-0 flex-col rounded-2xl transition-colors {folded
+					? 'w-10 shrink-0'
+					: 'w-72 shrink-0'} {moving === column.id ? 'opacity-40' : ''} {over ===
 				cellKey(column.id, null)
 					? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
 					: 'bg-base-50/80 dark:bg-base-850/40'}"
@@ -367,19 +454,23 @@
 				on:dragleave={zone.dragleave}
 				on:drop={zone.drop}
 			>
-				{@render columnHeader(column)}
-				<div
-					class="scrollbar-hidden min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1.5"
-					style="padding-bottom: calc(var(--folder-composer-space, 0px) + 0.375rem)"
-				>
-					{#each chats as chat (chat.id)}
-						{@render card(chat)}
-					{/each}
-					{#if !loading && !chats.length}
-						{@render emptyCell(column.id, null)}
-					{/if}
-					{@render more(column)}
-				</div>
+				{#if folded}
+					{@render strip(column)}
+				{:else}
+					{@render columnHeader(column)}
+					<div
+						class="scrollbar-hidden min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1.5"
+						style="padding-bottom: calc(var(--folder-composer-space, 0px) + 0.375rem)"
+					>
+						{#each chats as chat (chat.id)}
+							{@render card(chat)}
+						{/each}
+						{#if !loading && !chats.length}
+							{@render emptyCell(column.id, null)}
+						{/if}
+						{@render more(column)}
+					</div>
+				{/if}
 			</section>
 		{/each}
 		{@render addStatus()}
@@ -395,9 +486,21 @@
 			<div
 				class="sticky top-0 z-[2] flex gap-2 bg-base-0/80 pb-1 backdrop-blur-md dark:bg-base-900/80"
 			>
-				{#each columns as column (column.id)}
-					<div class="w-72 shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40">
-						{@render columnHeader(column)}
+				{#each shownColumns as column (column.id)}
+					<div
+						class="shrink-0 rounded-2xl bg-base-50/80 dark:bg-base-850/40 {isFolded(column)
+							? 'w-10'
+							: 'w-72'} {moving === column.id ? 'opacity-40' : ''}"
+						role="group"
+						aria-label={column.label}
+						on:dragover={(event) => moveColumn(event, column.id)}
+						on:drop|preventDefault
+					>
+						{#if isFolded(column)}
+							{@render strip(column)}
+						{:else}
+							{@render columnHeader(column)}
+						{/if}
 					</div>
 				{/each}
 				{@render addStatus()}
@@ -406,7 +509,7 @@
 			{#each rows as row (row.id)}
 				{@const count = rowCount(row)}
 				{#if count}
-					<div class="sticky left-0 z-[1] flex h-8 w-fit items-center gap-2 pr-3">
+					<div class="sticky start-0 z-[1] flex h-8 w-fit items-center gap-2 pe-3">
 						<button
 							type="button"
 							class="flex size-5 items-center justify-center rounded-md text-base-400 hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
@@ -414,7 +517,7 @@
 							aria-label={collapsed[row.id]
 								? $i18n.t('Expand {{name}}', { name: row.label })
 								: $i18n.t('Collapse {{name}}', { name: row.label })}
-							on:click={() => (collapsed = { ...collapsed, [row.id]: !collapsed[row.id] })}
+							on:click={() => onCollapse(row.id)}
 						>
 							<ChevronRight
 								className="size-3 transition-transform {collapsed[row.id] ? '' : 'rotate-90'}"
@@ -428,25 +531,35 @@
 
 					{#if !collapsed[row.id]}
 						<div class="flex gap-2 pb-2">
-							{#each columns as column (column.id)}
+							{#each shownColumns as column (column.id)}
 								{@const chats = cellChats(column, row)}
 								{@const zone = dropzone(column.id, row.id)}
 								<div
 									role="group"
 									aria-label={`${column.label} · ${row.label}`}
-									class="w-72 shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {over ===
-									cellKey(column.id, row.id)
+									class="shrink-0 space-y-1.5 rounded-2xl p-1.5 transition-colors {isFolded(column)
+										? 'w-10 text-center'
+										: 'w-72'} {over === cellKey(column.id, row.id)
 										? 'bg-base-100 ring-1 ring-base-200 dark:bg-base-850 dark:ring-base-800'
 										: 'bg-base-50/80 dark:bg-base-850/40'}"
 									on:dragover={zone.dragover}
 									on:dragleave={zone.dragleave}
 									on:drop={zone.drop}
 								>
-									{#each chats as chat (chat.id)}
-										{@render card(chat)}
-									{/each}
-									{#if !chats.length}
-										<div class="h-10"></div>
+									{#if isFolded(column)}
+										<!-- A folded column's cell only counts its chats. -->
+										<div
+											class="flex h-10 items-center justify-center text-xs tabular-nums text-base-400 dark:text-base-500"
+										>
+											{chats.length || ''}
+										</div>
+									{:else}
+										{#each chats as chat (chat.id)}
+											{@render card(chat)}
+										{/each}
+										{#if !chats.length}
+											<div class="h-10"></div>
+										{/if}
 									{/if}
 								</div>
 							{/each}
@@ -456,8 +569,10 @@
 			{/each}
 
 			<div class="flex gap-2">
-				{#each columns as column (column.id)}
-					<div class="w-72 shrink-0">{@render more(column)}</div>
+				{#each shownColumns as column (column.id)}
+					<div class="shrink-0 {isFolded(column) ? 'w-10' : 'w-72'}">
+						{#if !isFolded(column)}{@render more(column)}{/if}
+					</div>
 				{/each}
 			</div>
 		</div>

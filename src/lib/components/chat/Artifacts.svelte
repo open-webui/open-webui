@@ -87,11 +87,14 @@
 	};
 
 	const downloadArtifact = () => {
-		const blob = new Blob([contents[selectedContentIdx].content], { type: 'text/html' });
+		const isSvg = contents[selectedContentIdx].type === 'svg';
+		const blob = new Blob([contents[selectedContentIdx].content], {
+			type: isSvg ? 'image/svg+xml' : 'text/html'
+		});
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `artifact-${chatId}-${selectedContentIdx}.html`;
+		a.download = `artifact-${chatId}-${selectedContentIdx}.${isSvg ? 'svg' : 'html'}`;
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
@@ -163,7 +166,7 @@
 		{/if}
 
 		{#if overlay}
-			<div class=" absolute top-0 left-0 right-0 bottom-0 z-10"></div>
+			<div class=" absolute top-0 start-0 end-0 bottom-0 z-10"></div>
 		{/if}
 
 		<div class="flex-1 w-full min-h-0 bg-base-0 dark:bg-base-850">

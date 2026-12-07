@@ -65,7 +65,7 @@
 	let deleteModelTag = '';
 
 	const inputClass =
-		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-left text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-start text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
 	const textareaClass =
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 py-2 text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
 	const iconButtonClass =
@@ -73,6 +73,7 @@
 
 	const updateModelsHandler = async () => {
 		updateCancelled = false;
+		let failed = false;
 		toast.info('Checking for model updates...');
 
 		for (const model of ollamaModels) {
@@ -80,65 +81,38 @@
 				break;
 			}
 
-			console.debug(model);
-
 			updateModelId = model.id;
-			const [res, controller] = await pullModel(localStorage.token, model.id, urlIdx).catch(
-				(error) => {
-					if (error.name !== 'AbortError') {
-						toast.error(`${error}`);
-					}
-					return [null, null];
-				}
-			);
+			try {
+				const [res, controller] = await pullModel(localStorage.token, model.id, urlIdx);
+				updateModelsControllers = { ...updateModelsControllers, [model.id]: controller };
 
-			updateModelsControllers = {
-				...updateModelsControllers,
-				[model.id]: controller
-			};
-
-			if (res) {
 				const reader = res.body
 					.pipeThrough(new TextDecoderStream())
 					.pipeThrough(splitStream('\n'))
 					.getReader();
 
 				while (true) {
-					try {
-						const { value, done } = await reader.read();
-						if (done) break;
+					const { value, done } = await reader.read();
+					if (done) break;
 
-						let lines = value.split('\n');
+					for (const line of value.split('\n')) {
+						if (line === '') continue;
 
-						for (const line of lines) {
-							if (line !== '') {
-								let data = JSON.parse(line);
-
-								console.log(data);
-								if (data.error) {
-									throw data.error;
-								}
-								if (data.detail) {
-									throw data.detail;
-								}
-								if (data.status) {
-									if (data.digest) {
-										updateProgress = 0;
-										if (data.completed) {
-											updateProgress = Math.round((data.completed / data.total) * 1000) / 10;
-										} else {
-											updateProgress = 100;
-										}
-									}
-								}
-							}
+						const data = JSON.parse(line);
+						if (data.error || data.detail) {
+							throw data.error ?? data.detail;
 						}
-					} catch (err) {
-						if (err.name !== 'AbortError') {
-							console.error(err);
+						if (data.status && data.digest) {
+							updateProgress = data.completed
+								? Math.round((data.completed / data.total) * 1000) / 10
+								: 100;
 						}
-						break;
 					}
+				}
+			} catch (err) {
+				if (err.name !== 'AbortError') {
+					failed = true;
+					toast.error(`${model.id}: ${err}`);
 				}
 			}
 
@@ -148,7 +122,7 @@
 
 		if (updateCancelled) {
 			toast.info('Model update cancelled');
-		} else {
+		} else if (!failed) {
 			toast.success('All models are up to date');
 		}
 		updateModelId = null;
@@ -572,7 +546,7 @@
 						</div>
 					</div>
 					<div class="flex w-full">
-						<div class="flex-1 mr-2">
+						<div class="flex-1 me-2">
 							<input
 								id="pull-model-tag"
 								class={inputClass}
@@ -640,7 +614,7 @@
 						</Tooltip>
 					</div>
 
-					<div class="mt-2 mb-1 text-xs text-base-400 dark:text-base-500">
+					<div class="mt-2 mb-1 text-xs text-base-500 dark:text-base-400">
 						{$i18n.t('To access the available model names for downloading,')}
 						<a
 							class=" text-base-500 dark:text-base-300 font-normal underline"
@@ -692,7 +666,7 @@
 								<div class="flex flex-col">
 									<div class="font-normal mb-1">{model}</div>
 									<div class="">
-										<div class="flex flex-row justify-between space-x-4 pr-2">
+										<div class="flex flex-row justify-between space-x-4 pe-2">
 											<div class=" flex-1">
 												<div
 													class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
@@ -748,7 +722,7 @@
 				<div>
 					<div class=" mb-2 text-sm font-normal">{$i18n.t('Delete a model')}</div>
 					<div class="flex w-full">
-						<div class="flex-1 mr-2">
+						<div class="flex-1 me-2">
 							<SettingsSelect
 								bind:value={deleteModelTag}
 								className="w-full"
@@ -794,7 +768,7 @@
 						>{$i18n.t('Create a model')}</label
 					>
 					<div class="flex w-full">
-						<div class="flex-1 mr-2 flex flex-col gap-2">
+						<div class="flex-1 me-2 flex flex-col gap-2">
 							<input
 								id="create-model-tag"
 								class={inputClass}
@@ -849,7 +823,7 @@
 						<div class="flex flex-col mt-1">
 							<div class="font-normal mb-1">{createModelName}</div>
 							<div class="">
-								<div class="flex flex-row justify-between space-x-4 pr-2">
+								<div class="flex flex-row justify-between space-x-4 pe-2">
 									<div class=" flex-1">
 										<div
 											class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
@@ -903,9 +877,9 @@
 								type="button"
 							>
 								{#if modelUploadMode === 'file'}
-									<span class="ml-2 self-center">{$i18n.t('File Mode')}</span>
+									<span class="ms-2 self-center">{$i18n.t('File Mode')}</span>
 								{:else}
-									<span class="ml-2 self-center">{$i18n.t('URL Mode')}</span>
+									<span class="ms-2 self-center">{$i18n.t('URL Mode')}</span>
 								{/if}
 							</button>
 						</div>
@@ -913,7 +887,7 @@
 						<div class="flex w-full mb-1.5">
 							<div class="flex flex-col w-full">
 								{#if modelUploadMode === 'file'}
-									<div class="flex-1 {modelInputFile && modelInputFile.length > 0 ? 'mr-2' : ''}">
+									<div class="flex-1 {modelInputFile && modelInputFile.length > 0 ? 'me-2' : ''}">
 										<input
 											id="model-upload-input"
 											bind:this={modelUploadInputElement}
@@ -942,7 +916,7 @@
 										</button>
 									</div>
 								{:else}
-									<div class="flex-1 {modelFileUrl !== '' ? 'mr-2' : ''}">
+									<div class="flex-1 {modelFileUrl !== '' ? 'me-2' : ''}">
 										<input
 											class={inputClass}
 											type="url"
@@ -1013,7 +987,7 @@
 							{/if}
 						</div>
 
-						<div class=" mt-1 text-xs text-base-400 dark:text-base-500">
+						<div class=" mt-1 text-xs text-base-500 dark:text-base-400">
 							{$i18n.t('To access the GGUF models available for downloading,')}
 							<a
 								class=" text-base-500 dark:text-base-300 font-normal underline"

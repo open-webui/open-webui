@@ -50,6 +50,8 @@
 	export let onMove: (chat: WorkspaceChat, status: FolderStatus) => Promise<void>;
 	export let onPriority: (chat: WorkspaceChat, priority: FolderPriority) => Promise<void>;
 	export let onTagsChange: () => Promise<void>;
+	export let collapsed: Record<string, boolean> = {};
+	export let onCollapse: (id: string) => void;
 
 	// Same payload as the sidebar chat item, so a row can be dropped into split view
 	// or onto the composer.
@@ -60,7 +62,6 @@
 		event.dataTransfer.setData('application/x-open-webui-chat', chat.id);
 	};
 
-	let collapsed: Record<string, boolean> = {};
 	let menuOpen: Record<string, boolean> = {};
 
 	// Inline rename, like the sidebar chat item.
@@ -152,22 +153,25 @@
 		{@const chats = group.page?.chats ?? []}
 		{#if group.label}
 			<!-- The header itself is frosted, so rows scrolling under it blur and a chat background image still shows around it. -->
-			<div class="sticky top-0 z-[1] mt-1.5 first:mt-0">
-				<div class="group-header flex h-8 items-center gap-2 rounded-xl pl-2 pr-3 backdrop-blur-md">
-					<button
-						type="button"
-						class="flex size-5 items-center justify-center rounded-md text-base-400 hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
-						aria-expanded={!collapsed[group.id]}
-						aria-label={collapsed[group.id]
-							? $i18n.t('Expand {{name}}', { name: group.label })
-							: $i18n.t('Collapse {{name}}', { name: group.label })}
-						on:click={() => (collapsed = { ...collapsed, [group.id]: !collapsed[group.id] })}
+			<!-- The whole header toggles the group, as a heading wrapping its button (the disclosure pattern). -->
+			<h3 class="sticky top-0 z-[1] mt-1.5 first:mt-0">
+				<button
+					type="button"
+					class="group-header group/header flex h-8 w-full items-center gap-2 rounded-xl ps-2 pe-3 text-start backdrop-blur-md"
+					aria-expanded={!collapsed[group.id]}
+					aria-label={collapsed[group.id]
+						? $i18n.t('Expand {{name}}', { name: group.label })
+						: $i18n.t('Collapse {{name}}', { name: group.label })}
+					on:click={() => onCollapse(group.id)}
+				>
+					<span
+						class="flex size-5 items-center justify-center text-base-400 transition-colors group-hover/header:text-base-700 dark:text-base-500 dark:group-hover/header:text-base-200"
 					>
 						<ChevronRight
 							className="size-3 transition-transform {collapsed[group.id] ? '' : 'rotate-90'}"
 							strokeWidth="2"
 						/>
-					</button>
+					</span>
 					{#if group.status}
 						<StatusIcon status={group.status} />
 					{:else if group.priority}
@@ -181,14 +185,14 @@
 							><span class="size-2 rounded-full {group.dot}"></span></span
 						>
 					{/if}
-					<h3 class="text-xs text-base-700 dark:text-base-200">
+					<span class="text-xs text-base-700 dark:text-base-200">
 						{group.label}
-					</h3>
+					</span>
 					<span class="text-xs tabular-nums text-base-400 dark:text-base-500"
 						>{group.page?.total ?? ''}</span
 					>
-				</div>
-			</div>
+				</button>
+			</h3>
 		{/if}
 
 		{#if !collapsed[group.id]}
@@ -295,7 +299,7 @@
 							{/if}
 						</div>
 
-						<div class="ml-2 flex shrink-0 items-center gap-3">
+						<div class="ms-2 flex shrink-0 items-center gap-3">
 							<div class="hidden @md:flex">
 								<FolderTags {chat} onChange={onTagsChange} />
 							</div>
@@ -305,6 +309,19 @@
 									owner={{ id: chat.user_id, name: chat.owner_name ?? null }}
 								/>
 							</div>
+							<!-- Created beside updated on wider lists, as task rows show them. -->
+							<Tooltip
+								as="span"
+								className="hidden shrink-0 @lg:flex"
+								placement="top-end"
+								content={`${$i18n.t('Created')} · ${formatDateDetails(chat.created_at, $i18n.language)}`}
+							>
+								<time
+									class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+									datetime={new Date(chat.created_at * 1000).toISOString()}
+									>{formatShortDate(chat.created_at, $i18n.language)}</time
+								>
+							</Tooltip>
 							<!-- The menu takes the date's place on hover, so nothing shifts. -->
 							<div
 								class="{$canEdit?.(chat)
@@ -316,16 +333,16 @@
 									as="span"
 									className="row-date flex shrink-0"
 									placement="top-end"
-									content={formatDateDetails(chat.updated_at, $i18n.language)}
+									content={`${$i18n.t('Updated')} · ${formatDateDetails(chat.updated_at, $i18n.language)}`}
 								>
 									<time
-										class="w-14 text-right text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+										class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
 										datetime={new Date(chat.updated_at * 1000).toISOString()}
 										>{formatShortDate(chat.updated_at, $i18n.language)}</time
 									>
 								</Tooltip>
 								{#if $canEdit?.(chat)}
-									<div class="chat-menu absolute inset-y-0 right-0 flex items-center">
+									<div class="chat-menu absolute inset-y-0 end-0 flex items-center">
 										<FolderChatMenu
 											{chat}
 											bind:open={menuOpen[chat.id]}
@@ -344,7 +361,7 @@
 				{#if group.label}
 					<button
 						type="button"
-						class="flex w-full items-center rounded-xl py-1.5 pl-9.5 text-xs text-base-400 transition-colors hover:bg-base-50 hover:text-base-700 disabled:pointer-events-none dark:text-base-500 dark:hover:bg-base-850/50 dark:hover:text-base-300"
+						class="flex w-full items-center rounded-xl py-1.5 ps-9.5 text-xs text-base-400 transition-colors hover:bg-base-50 hover:text-base-700 disabled:pointer-events-none dark:text-base-500 dark:hover:bg-base-850/50 dark:hover:text-base-300"
 						disabled={loading || !!loadingGroup}
 						on:click={() => onMore(group.id)}
 					>

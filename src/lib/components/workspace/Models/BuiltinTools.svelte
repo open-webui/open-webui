@@ -78,9 +78,14 @@
 			description: $i18n.t('settings.admin.models.builtinTools.codeInterpreter.description'),
 			enabled: $config?.features?.enable_code_interpreter
 		},
+		todos: {
+			label: $i18n.t('settings.admin.models.builtinTools.todos.label'),
+			description: $i18n.t('settings.admin.models.builtinTools.todos.description')
+		},
 		tasks: {
 			label: $i18n.t('settings.admin.models.builtinTools.tasks.label'),
-			description: $i18n.t('settings.admin.models.builtinTools.tasks.description')
+			description: $i18n.t('settings.admin.models.builtinTools.tasks.description'),
+			enabled: $config?.features?.enable_tasks
 		},
 		automations: {
 			label: $i18n.t('settings.admin.models.builtinTools.automations.label'),
@@ -105,6 +110,10 @@
 			label: $i18n.t('settings.admin.models.builtinTools.tools.label'),
 			description: $i18n.t('settings.admin.models.builtinTools.tools.description'),
 			enabled: $config?.features?.enable_tools
+		},
+		models: {
+			label: $i18n.t('settings.admin.models.builtinTools.models.label'),
+			description: $i18n.t('settings.admin.models.builtinTools.models.description')
 		}
 	};
 

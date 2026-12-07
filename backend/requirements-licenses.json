@@ -1,0 +1,1748 @@
+[
+ {
+  "name": "accelerate",
+  "version": "1.13.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/accelerate/"
+ },
+ {
+  "name": "aiocache",
+  "version": "0.12.3",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/aiocache/"
+ },
+ {
+  "name": "aiodns",
+  "version": "3.6.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/aiodns/"
+ },
+ {
+  "name": "aiofiles",
+  "version": "25.1.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/aiofiles/"
+ },
+ {
+  "name": "aiohappyeyeballs",
+  "version": "2.7.1",
+  "license": "Python Software Foundation License",
+  "url": "https://pypi.org/project/aiohappyeyeballs/"
+ },
+ {
+  "name": "aiohttp",
+  "version": "3.14.5",
+  "license": "Apache-2.0 AND MIT",
+  "url": "https://pypi.org/project/aiohttp/"
+ },
+ {
+  "name": "aiosignal",
+  "version": "1.4.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/aiosignal/"
+ },
+ {
+  "name": "aiosqlite",
+  "version": "0.22.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/aiosqlite/"
+ },
+ {
+  "name": "alembic",
+  "version": "1.18.4",
+  "license": "MIT",
+  "url": "https://pypi.org/project/alembic/"
+ },
+ {
+  "name": "annotated-doc",
+  "version": "0.0.5",
+  "license": "MIT",
+  "url": "https://pypi.org/project/annotated-doc/"
+ },
+ {
+  "name": "annotated-types",
+  "version": "0.8.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/annotated-types/"
+ },
+ {
+  "name": "anthropic",
+  "version": "0.86.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/anthropic/"
+ },
+ {
+  "name": "anyio",
+  "version": "4.16.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/anyio/"
+ },
+ {
+  "name": "argon2-cffi",
+  "version": "25.1.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/argon2-cffi/"
+ },
+ {
+  "name": "argon2-cffi-bindings",
+  "version": "26.1.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/argon2-cffi-bindings/"
+ },
+ {
+  "name": "asgiref",
+  "version": "3.11.1",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/asgiref/"
+ },
+ {
+  "name": "asyncssh",
+  "version": "2.24.1",
+  "license": "OSI Approved",
+  "url": "https://pypi.org/project/asyncssh/"
+ },
+ {
+  "name": "attrs",
+  "version": "26.1.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/attrs/"
+ },
+ {
+  "name": "Authlib",
+  "version": "1.7.2",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/authlib/"
+ },
+ {
+  "name": "av",
+  "version": "14.0.1",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/av/"
+ },
+ {
+  "name": "azure-ai-documentintelligence",
+  "version": "1.0.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/azure-ai-documentintelligence/"
+ },
+ {
+  "name": "azure-core",
+  "version": "1.41.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/azure-core/"
+ },
+ {
+  "name": "azure-identity",
+  "version": "1.25.3",
+  "license": "MIT",
+  "url": "https://pypi.org/project/azure-identity/"
+ },
+ {
+  "name": "azure-search-documents",
+  "version": "12.0.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/azure-search-documents/"
+ },
+ {
+  "name": "azure-storage-blob",
+  "version": "12.29.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/azure-storage-blob/"
+ },
+ {
+  "name": "bcrypt",
+  "version": "5.0.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/bcrypt/"
+ },
+ {
+  "name": "beautifulsoup4",
+  "version": "4.14.3",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/beautifulsoup4/"
+ },
+ {
+  "name": "bidict",
+  "version": "0.24.1",
+  "license": "MPL-2.0",
+  "url": "https://pypi.org/project/bidict/"
+ },
+ {
+  "name": "bitarray",
+  "version": "3.12.3",
+  "license": "PSF-2.0",
+  "url": "https://pypi.org/project/bitarray/"
+ },
+ {
+  "name": "black",
+  "version": "26.5.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/black/"
+ },
+ {
+  "name": "blinker",
+  "version": "1.9.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/blinker/"
+ },
+ {
+  "name": "boto3",
+  "version": "1.42.62",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/boto3/"
+ },
+ {
+  "name": "botocore",
+  "version": "1.42.97",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/botocore/"
+ },
+ {
+  "name": "brotli",
+  "version": "1.2.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/brotli/"
+ },
+ {
+  "name": "brotlicffi",
+  "version": "1.2.1.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/brotlicffi/"
+ },
+ {
+  "name": "build",
+  "version": "1.6.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/build/"
+ },
+ {
+  "name": "cachetools",
+  "version": "8.0.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/cachetools/"
+ },
+ {
+  "name": "certifi",
+  "version": "2026.10.23",
+  "license": "Mozilla Public License 2.0 (MPL 2.0)",
+  "url": "https://pypi.org/project/certifi/"
+ },
+ {
+  "name": "cffi",
+  "version": "2.1.1",
+  "license": "MIT-0",
+  "url": "https://pypi.org/project/cffi/"
+ },
+ {
+  "name": "chardet",
+  "version": "7.4.3",
+  "license": "0BSD",
+  "url": "https://pypi.org/project/chardet/"
+ },
+ {
+  "name": "charset-normalizer",
+  "version": "3.5.2",
+  "license": "MIT",
+  "url": "https://pypi.org/project/charset-normalizer/"
+ },
+ {
+  "name": "chromadb",
+  "version": "1.5.9",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/chromadb/"
+ },
+ {
+  "name": "click",
+  "version": "8.5.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/click/"
+ },
+ {
+  "name": "cloudpickle",
+  "version": "3.1.2",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/cloudpickle/"
+ },
+ {
+  "name": "colbert-ai",
+  "version": "0.2.22",
+  "license": "MIT",
+  "url": "https://pypi.org/project/colbert-ai/"
+ },
+ {
+  "name": "colorama",
+  "version": "0.4.6",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/colorama/"
+ },
+ {
+  "name": "colorlog",
+  "version": "6.12.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/colorlog/"
+ },
+ {
+  "name": "cryptography",
+  "version": "48.0.1",
+  "license": "Apache-2.0 OR BSD-3-Clause",
+  "url": "https://pypi.org/project/cryptography/"
+ },
+ {
+  "name": "ctranslate2",
+  "version": "4.8.5",
+  "license": "MIT",
+  "url": "https://pypi.org/project/ctranslate2/"
+ },
+ {
+  "name": "datasets",
+  "version": "4.0.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/datasets/"
+ },
+ {
+  "name": "ddgs",
+  "version": "9.14.4",
+  "license": "MIT",
+  "url": "https://pypi.org/project/ddgs/"
+ },
+ {
+  "name": "defusedxml",
+  "version": "0.7.1",
+  "license": "Python Software Foundation License",
+  "url": "https://pypi.org/project/defusedxml/"
+ },
+ {
+  "name": "deprecation",
+  "version": "2.1.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/deprecation/"
+ },
+ {
+  "name": "dill",
+  "version": "0.3.8",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/dill/"
+ },
+ {
+  "name": "distro",
+  "version": "1.9.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/distro/"
+ },
+ {
+  "name": "docstring-parser",
+  "version": "0.18.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/docstring-parser/"
+ },
+ {
+  "name": "docx2txt",
+  "version": "0.9",
+  "license": "MIT",
+  "url": "https://pypi.org/project/docx2txt/"
+ },
+ {
+  "name": "durationpy",
+  "version": "0.11",
+  "license": "MIT",
+  "url": "https://pypi.org/project/durationpy/"
+ },
+ {
+  "name": "einops",
+  "version": "0.8.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/einops/"
+ },
+ {
+  "name": "elastic-transport",
+  "version": "9.4.2",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/elastic-transport/"
+ },
+ {
+  "name": "elasticsearch",
+  "version": "9.4.1",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/elasticsearch/"
+ },
+ {
+  "name": "et-xmlfile",
+  "version": "2.0.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/et-xmlfile/"
+ },
+ {
+  "name": "Events",
+  "version": "0.5",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/events/"
+ },
+ {
+  "name": "fake-useragent",
+  "version": "2.2.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/fake-useragent/"
+ },
+ {
+  "name": "fastapi",
+  "version": "0.163.2",
+  "license": "MIT",
+  "url": "https://pypi.org/project/fastapi/"
+ },
+ {
+  "name": "faster-whisper",
+  "version": "1.2.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/faster-whisper/"
+ },
+ {
+  "name": "filelock",
+  "version": "3.32.7",
+  "license": "MIT",
+  "url": "https://pypi.org/project/filelock/"
+ },
+ {
+  "name": "Flask",
+  "version": "3.1.3",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/flask/"
+ },
+ {
+  "name": "flatbuffers",
+  "version": "25.12.19",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/flatbuffers/"
+ },
+ {
+  "name": "frozenlist",
+  "version": "1.8.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/frozenlist/"
+ },
+ {
+  "name": "fsspec",
+  "version": "2025.3.0",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/fsspec/"
+ },
+ {
+  "name": "ftfy",
+  "version": "6.3.1",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/ftfy/"
+ },
+ {
+  "name": "gitdb",
+  "version": "4.0.12",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/gitdb/"
+ },
+ {
+  "name": "GitPython",
+  "version": "3.2.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/gitpython/"
+ },
+ {
+  "name": "google-api-core",
+  "version": "2.34.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/google-api-core/"
+ },
+ {
+  "name": "google-auth",
+  "version": "2.62.1",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/google-auth/"
+ },
+ {
+  "name": "google-cloud-core",
+  "version": "2.8.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/google-cloud-core/"
+ },
+ {
+  "name": "google-cloud-storage",
+  "version": "3.9.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/google-cloud-storage/"
+ },
+ {
+  "name": "google-crc32c",
+  "version": "1.9.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/google-crc32c/"
+ },
+ {
+  "name": "google-re2",
+  "version": "1.1.20251105",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/google-re2/"
+ },
+ {
+  "name": "google-resumable-media",
+  "version": "2.11.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/google-resumable-media/"
+ },
+ {
+  "name": "googleapis-common-protos",
+  "version": "1.75.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/googleapis-common-protos/"
+ },
+ {
+  "name": "greenlet",
+  "version": "3.5.6",
+  "license": "MIT AND PSF-2.0",
+  "url": "https://pypi.org/project/greenlet/"
+ },
+ {
+  "name": "grpcio",
+  "version": "1.78.2",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/grpcio/"
+ },
+ {
+  "name": "h11",
+  "version": "0.16.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/h11/"
+ },
+ {
+  "name": "h2",
+  "version": "4.4.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/h2/"
+ },
+ {
+  "name": "hf-xet",
+  "version": "1.8.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/hf-xet/"
+ },
+ {
+  "name": "hiredis",
+  "version": "3.4.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/hiredis/"
+ },
+ {
+  "name": "hpack",
+  "version": "4.2.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/hpack/"
+ },
+ {
+  "name": "httpcore",
+  "version": "1.0.9",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/httpcore/"
+ },
+ {
+  "name": "httpcore2",
+  "version": "2.16.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/httpcore2/"
+ },
+ {
+  "name": "httptools",
+  "version": "0.9.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/httptools/"
+ },
+ {
+  "name": "httpx",
+  "version": "0.28.1",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/httpx/"
+ },
+ {
+  "name": "httpx2",
+  "version": "2.16.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/httpx2/"
+ },
+ {
+  "name": "httpx2-jsfetch",
+  "version": "1.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/httpx2-jsfetch/"
+ },
+ {
+  "name": "huggingface-hub",
+  "version": "1.33.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/huggingface-hub/"
+ },
+ {
+  "name": "hyperframe",
+  "version": "6.1.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/hyperframe/"
+ },
+ {
+  "name": "icalendar",
+  "version": "7.3.0",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/icalendar/"
+ },
+ {
+  "name": "idna",
+  "version": "3.20",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/idna/"
+ },
+ {
+  "name": "importlib-resources",
+  "version": "7.1.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/importlib-resources/"
+ },
+ {
+  "name": "isodate",
+  "version": "0.7.2",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/isodate/"
+ },
+ {
+  "name": "itsdangerous",
+  "version": "2.2.0",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/itsdangerous/"
+ },
+ {
+  "name": "Jinja2",
+  "version": "3.1.6",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/jinja2/"
+ },
+ {
+  "name": "jiter",
+  "version": "0.19.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/jiter/"
+ },
+ {
+  "name": "jmespath",
+  "version": "1.1.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/jmespath/"
+ },
+ {
+  "name": "joblib",
+  "version": "1.6.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/joblib/"
+ },
+ {
+  "name": "joserfc",
+  "version": "1.7.4",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/joserfc/"
+ },
+ {
+  "name": "jsonpatch",
+  "version": "1.45",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/jsonpatch/"
+ },
+ {
+  "name": "jsonpointer",
+  "version": "3.10",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/jsonpointer/"
+ },
+ {
+  "name": "jsonschema",
+  "version": "4.26.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/jsonschema/"
+ },
+ {
+  "name": "jsonschema-specifications",
+  "version": "2025.9.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/jsonschema-specifications/"
+ },
+ {
+  "name": "kubernetes",
+  "version": "36.0.3",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/kubernetes/"
+ },
+ {
+  "name": "langchain-classic",
+  "version": "1.0.7",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/langchain-classic/"
+ },
+ {
+  "name": "langchain-core",
+  "version": "1.4.8",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/langchain-core/"
+ },
+ {
+  "name": "langchain-protocol",
+  "version": "0.0.21",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/langchain-protocol/"
+ },
+ {
+  "name": "langchain-text-splitters",
+  "version": "1.1.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/langchain-text-splitters/"
+ },
+ {
+  "name": "langsmith",
+  "version": "0.14.17",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/langsmith/"
+ },
+ {
+  "name": "ldap3",
+  "version": "2.9.1",
+  "license": "GNU Lesser General Public License v3 (LGPLv3)",
+  "url": "https://pypi.org/project/ldap3/"
+ },
+ {
+  "name": "loguru",
+  "version": "0.7.3",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/loguru/"
+ },
+ {
+  "name": "lxml",
+  "version": "6.1.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/lxml/"
+ },
+ {
+  "name": "Mako",
+  "version": "1.4.3",
+  "license": "MIT",
+  "url": "https://pypi.org/project/mako/"
+ },
+ {
+  "name": "Markdown",
+  "version": "3.10.2",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/markdown/"
+ },
+ {
+  "name": "markdown-it-py",
+  "version": "4.2.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/markdown-it-py/"
+ },
+ {
+  "name": "MarkupSafe",
+  "version": "3.0.4",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/markupsafe/"
+ },
+ {
+  "name": "mcp",
+  "version": "2.3.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/mcp/"
+ },
+ {
+  "name": "mcp-types",
+  "version": "2.3.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/mcp-types/"
+ },
+ {
+  "name": "mdurl",
+  "version": "0.1.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/mdurl/"
+ },
+ {
+  "name": "mmh3",
+  "version": "5.3.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/mmh3/"
+ },
+ {
+  "name": "msal",
+  "version": "1.39.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/msal/"
+ },
+ {
+  "name": "msal-extensions",
+  "version": "1.3.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/msal-extensions/"
+ },
+ {
+  "name": "msoffcrypto-tool",
+  "version": "6.0.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/msoffcrypto-tool/"
+ },
+ {
+  "name": "multidict",
+  "version": "7.2.1",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/multidict/"
+ },
+ {
+  "name": "multiprocess",
+  "version": "0.70.16",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/multiprocess/"
+ },
+ {
+  "name": "mypy-extensions",
+  "version": "1.2.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/mypy-extensions/"
+ },
+ {
+  "name": "narwhals",
+  "version": "2.28.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/narwhals/"
+ },
+ {
+  "name": "ninja",
+  "version": "1.13.2",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/ninja/"
+ },
+ {
+  "name": "numpy",
+  "version": "2.5.4",
+  "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+  "url": "https://pypi.org/project/numpy/"
+ },
+ {
+  "name": "oauthlib",
+  "version": "4.0.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/oauthlib/"
+ },
+ {
+  "name": "olefile",
+  "version": "0.47",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/olefile/"
+ },
+ {
+  "name": "omegaconf",
+  "version": "2.4.0",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/omegaconf/"
+ },
+ {
+  "name": "onnxruntime",
+  "version": "1.26.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/onnxruntime/"
+ },
+ {
+  "name": "openai",
+  "version": "2.29.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/openai/"
+ },
+ {
+  "name": "opencv-python-headless",
+  "version": "4.13.0.92",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/opencv-python-headless/"
+ },
+ {
+  "name": "openpyxl",
+  "version": "3.1.5",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/openpyxl/"
+ },
+ {
+  "name": "opensearch-protobufs",
+  "version": "1.2.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/opensearch-protobufs/"
+ },
+ {
+  "name": "opensearch-py",
+  "version": "3.2.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/opensearch-py/"
+ },
+ {
+  "name": "opentelemetry-api",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-api/"
+ },
+ {
+  "name": "opentelemetry-exporter-otlp",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-exporter-otlp/"
+ },
+ {
+  "name": "opentelemetry-exporter-otlp-proto-common",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-exporter-otlp-proto-common/"
+ },
+ {
+  "name": "opentelemetry-exporter-otlp-proto-grpc",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-exporter-otlp-proto-grpc/"
+ },
+ {
+  "name": "opentelemetry-exporter-otlp-proto-http",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-exporter-otlp-proto-http/"
+ },
+ {
+  "name": "opentelemetry-instrumentation",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-aiohttp-client",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-aiohttp-client/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-asgi",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-asgi/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-fastapi",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-fastapi/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-httpx",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-httpx/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-logging",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-logging/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-redis",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-redis/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-requests",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-requests/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-sqlalchemy",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-sqlalchemy/"
+ },
+ {
+  "name": "opentelemetry-instrumentation-system-metrics",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-instrumentation-system-metrics/"
+ },
+ {
+  "name": "opentelemetry-proto",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-proto/"
+ },
+ {
+  "name": "opentelemetry-sdk",
+  "version": "1.44.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-sdk/"
+ },
+ {
+  "name": "opentelemetry-semantic-conventions",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-semantic-conventions/"
+ },
+ {
+  "name": "opentelemetry-util-http",
+  "version": "0.65b0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-util-http/"
+ },
+ {
+  "name": "oracledb",
+  "version": "3.4.2",
+  "license": "UPL-1.0 OR Apache-2.0",
+  "url": "https://pypi.org/project/oracledb/"
+ },
+ {
+  "name": "orjson",
+  "version": "3.11.9",
+  "license": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+  "url": "https://pypi.org/project/orjson/"
+ },
+ {
+  "name": "overrides",
+  "version": "7.7.0",
+  "license": "Apache License, Version 2.0",
+  "url": "https://pypi.org/project/overrides/"
+ },
+ {
+  "name": "packaging",
+  "version": "26.3",
+  "license": "Apache-2.0 OR BSD-2-Clause",
+  "url": "https://pypi.org/project/packaging/"
+ },
+ {
+  "name": "pandas",
+  "version": "3.0.3",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/pandas/"
+ },
+ {
+  "name": "pathspec",
+  "version": "1.1.1",
+  "license": "Mozilla Public License 2.0 (MPL 2.0)",
+  "url": "https://pypi.org/project/pathspec/"
+ },
+ {
+  "name": "pgvector",
+  "version": "0.4.2",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pgvector/"
+ },
+ {
+  "name": "pillow",
+  "version": "13.0.0",
+  "license": "MIT-CMU",
+  "url": "https://pypi.org/project/pillow/"
+ },
+ {
+  "name": "pinecone",
+  "version": "6.0.2",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/pinecone/"
+ },
+ {
+  "name": "pinecone-plugin-interface",
+  "version": "0.0.7",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/pinecone-plugin-interface/"
+ },
+ {
+  "name": "platformdirs",
+  "version": "4.14.5",
+  "license": "MIT",
+  "url": "https://pypi.org/project/platformdirs/"
+ },
+ {
+  "name": "playwright",
+  "version": "1.60.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/playwright/"
+ },
+ {
+  "name": "portalocker",
+  "version": "3.2.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/portalocker/"
+ },
+ {
+  "name": "primp",
+  "version": "2.0.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/primp/"
+ },
+ {
+  "name": "propcache",
+  "version": "0.5.4",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/propcache/"
+ },
+ {
+  "name": "proto-plus",
+  "version": "1.29.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/proto-plus/"
+ },
+ {
+  "name": "protobuf",
+  "version": "6.33.6",
+  "license": "3-Clause BSD License",
+  "url": "https://pypi.org/project/protobuf/"
+ },
+ {
+  "name": "psutil",
+  "version": "7.2.2",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/psutil/"
+ },
+ {
+  "name": "psycopg",
+  "version": "3.3.4",
+  "license": "LGPL-3.0-only",
+  "url": "https://pypi.org/project/psycopg/"
+ },
+ {
+  "name": "psycopg-binary",
+  "version": "3.3.4",
+  "license": "LGPL-3.0-only",
+  "url": "https://pypi.org/project/psycopg-binary/"
+ },
+ {
+  "name": "psycopg2-binary",
+  "version": "2.9.12",
+  "license": "GNU Library or Lesser General Public License (LGPL)",
+  "url": "https://pypi.org/project/psycopg2-binary/"
+ },
+ {
+  "name": "pyarrow",
+  "version": "20.0.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/pyarrow/"
+ },
+ {
+  "name": "pyasn1",
+  "version": "0.6.5",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/pyasn1/"
+ },
+ {
+  "name": "pyasn1-modules",
+  "version": "0.4.2",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/pyasn1-modules/"
+ },
+ {
+  "name": "pybase64",
+  "version": "1.5.1",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/pybase64/"
+ },
+ {
+  "name": "pycares",
+  "version": "4.11.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pycares/"
+ },
+ {
+  "name": "pyclipper",
+  "version": "1.4.0",
+  "license": "OSI Approved",
+  "url": "https://pypi.org/project/pyclipper/"
+ },
+ {
+  "name": "pycparser",
+  "version": "3.12",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/pycparser/"
+ },
+ {
+  "name": "pycrdt",
+  "version": "0.14.8",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pycrdt/"
+ },
+ {
+  "name": "pydantic",
+  "version": "2.13.4",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pydantic/"
+ },
+ {
+  "name": "pydantic_core",
+  "version": "2.46.4",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pydantic-core/"
+ },
+ {
+  "name": "pydantic-monty",
+  "version": "1.6.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pydantic-monty/"
+ },
+ {
+  "name": "pydantic-monty-client",
+  "version": "1.6.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pydantic-monty-client/"
+ },
+ {
+  "name": "pydantic-monty-runtime",
+  "version": "1.6.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pydantic-monty-runtime/"
+ },
+ {
+  "name": "pydantic-settings",
+  "version": "2.16.2",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pydantic-settings/"
+ },
+ {
+  "name": "pydub",
+  "version": "0.25.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pydub/"
+ },
+ {
+  "name": "pyee",
+  "version": "13.0.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pyee/"
+ },
+ {
+  "name": "Pygments",
+  "version": "2.21.0",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/pygments/"
+ },
+ {
+  "name": "PyJWT",
+  "version": "2.13.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pyjwt/"
+ },
+ {
+  "name": "pymilvus",
+  "version": "2.6.14",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/pymilvus/"
+ },
+ {
+  "name": "PyMySQL",
+  "version": "1.2.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pymysql/"
+ },
+ {
+  "name": "PyOTP",
+  "version": "2.9.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pyotp/"
+ },
+ {
+  "name": "pypdf",
+  "version": "6.21.2",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/pypdf/"
+ },
+ {
+  "name": "PyPika",
+  "version": "0.51.1",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/pypika/"
+ },
+ {
+  "name": "pyproject-hooks",
+  "version": "1.3.3",
+  "license": "MIT",
+  "url": "https://pypi.org/project/pyproject-hooks/"
+ },
+ {
+  "name": "python-dateutil",
+  "version": "2.9.0.post0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/python-dateutil/"
+ },
+ {
+  "name": "python-docx",
+  "version": "1.2.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/python-docx/"
+ },
+ {
+  "name": "python-dotenv",
+  "version": "1.2.4",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/python-dotenv/"
+ },
+ {
+  "name": "python-engineio",
+  "version": "4.15.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/python-engineio/"
+ },
+ {
+  "name": "python-mimeparse",
+  "version": "2.0.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/python-mimeparse/"
+ },
+ {
+  "name": "python-multipart",
+  "version": "0.0.32",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/python-multipart/"
+ },
+ {
+  "name": "python-pptx",
+  "version": "1.0.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/python-pptx/"
+ },
+ {
+  "name": "python-socketio",
+  "version": "5.16.2",
+  "license": "MIT",
+  "url": "https://pypi.org/project/python-socketio/"
+ },
+ {
+  "name": "pytokens",
+  "version": "0.4.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pytokens/"
+ },
+ {
+  "name": "pytz",
+  "version": "2026.2",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pytz/"
+ },
+ {
+  "name": "pywin32",
+  "version": "312",
+  "license": "Python Software Foundation License",
+  "url": "https://pypi.org/project/pywin32/"
+ },
+ {
+  "name": "pyxlsb",
+  "version": "1.0.10",
+  "license": "GNU Lesser General Public License v3 or later (LGPLv3+)",
+  "url": "https://pypi.org/project/pyxlsb/"
+ },
+ {
+  "name": "PyYAML",
+  "version": "6.0.3",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/pyyaml/"
+ },
+ {
+  "name": "qdrant-client",
+  "version": "1.20.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/qdrant-client/"
+ },
+ {
+  "name": "qrcode",
+  "version": "8.2",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/qrcode/"
+ },
+ {
+  "name": "rank-bm25",
+  "version": "0.2.2",
+  "license": "Apache2.0",
+  "url": "https://pypi.org/project/rank-bm25/"
+ },
+ {
+  "name": "rapidocr",
+  "version": "3.10.0",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/rapidocr/"
+ },
+ {
+  "name": "redis",
+  "version": "8.2.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/redis/"
+ },
+ {
+  "name": "referencing",
+  "version": "0.37.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/referencing/"
+ },
+ {
+  "name": "regex",
+  "version": "2026.5.9",
+  "license": "Apache-2.0 AND CNRI-Python",
+  "url": "https://pypi.org/project/regex/"
+ },
+ {
+  "name": "requests",
+  "version": "2.34.2",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/requests/"
+ },
+ {
+  "name": "requests-oauthlib",
+  "version": "2.0.0",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/requests-oauthlib/"
+ },
+ {
+  "name": "requests-toolbelt",
+  "version": "1.0.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/requests-toolbelt/"
+ },
+ {
+  "name": "rich",
+  "version": "13.9.4",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/rich/"
+ },
+ {
+  "name": "rpds-py",
+  "version": "2026.9.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/rpds-py/"
+ },
+ {
+  "name": "s3transfer",
+  "version": "0.16.1",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/s3transfer/"
+ },
+ {
+  "name": "safetensors",
+  "version": "0.8.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/safetensors/"
+ },
+ {
+  "name": "scikit-learn",
+  "version": "1.9.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/scikit-learn/"
+ },
+ {
+  "name": "scipy",
+  "version": "1.18.1",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/scipy/"
+ },
+ {
+  "name": "sentence-transformers",
+  "version": "5.5.1",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/sentence-transformers/"
+ },
+ {
+  "name": "sentencepiece",
+  "version": "0.2.1",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/sentencepiece/"
+ },
+ {
+  "name": "setuptools",
+  "version": "84.2.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/setuptools/"
+ },
+ {
+  "name": "shapely",
+  "version": "2.2.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/shapely/"
+ },
+ {
+  "name": "shellingham",
+  "version": "1.5.4",
+  "license": "ISC License (ISCL)",
+  "url": "https://pypi.org/project/shellingham/"
+ },
+ {
+  "name": "simple-websocket",
+  "version": "1.1.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/simple-websocket/"
+ },
+ {
+  "name": "six",
+  "version": "1.17.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/six/"
+ },
+ {
+  "name": "smmap",
+  "version": "5.0.3",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/smmap/"
+ },
+ {
+  "name": "sniffio",
+  "version": "1.3.1",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/sniffio/"
+ },
+ {
+  "name": "socksio",
+  "version": "1.0.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/socksio/"
+ },
+ {
+  "name": "soundfile",
+  "version": "0.13.1",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/soundfile/"
+ },
+ {
+  "name": "soupsieve",
+  "version": "4.0.1",
+  "license": "MIT",
+  "url": "https://pypi.org/project/soupsieve/"
+ },
+ {
+  "name": "SQLAlchemy",
+  "version": "2.0.50",
+  "license": "MIT",
+  "url": "https://pypi.org/project/sqlalchemy/"
+ },
+ {
+  "name": "sse-starlette",
+  "version": "3.7.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/sse-starlette/"
+ },
+ {
+  "name": "starlette",
+  "version": "1.10.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/starlette/"
+ },
+ {
+  "name": "starlette-compress",
+  "version": "1.7.1",
+  "license": "0BSD",
+  "url": "https://pypi.org/project/starlette-compress/"
+ },
+ {
+  "name": "starsessions",
+  "version": "2.2.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/starsessions/"
+ },
+ {
+  "name": "tenacity",
+  "version": "9.2.1",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/tenacity/"
+ },
+ {
+  "name": "threadpoolctl",
+  "version": "3.8.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/threadpoolctl/"
+ },
+ {
+  "name": "tiktoken",
+  "version": "0.13.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/tiktoken/"
+ },
+ {
+  "name": "tokenizers",
+  "version": "0.22.2",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/tokenizers/"
+ },
+ {
+  "name": "tqdm",
+  "version": "4.70.1",
+  "license": "MPL-2.0 AND MIT",
+  "url": "https://pypi.org/project/tqdm/"
+ },
+ {
+  "name": "transformers",
+  "version": "5.5.4",
+  "license": "Apache 2.0 License",
+  "url": "https://pypi.org/project/transformers/"
+ },
+ {
+  "name": "truststore",
+  "version": "0.10.5",
+  "license": "MIT",
+  "url": "https://pypi.org/project/truststore/"
+ },
+ {
+  "name": "typer",
+  "version": "0.28.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/typer/"
+ },
+ {
+  "name": "typing-extensions",
+  "version": "4.16.0",
+  "license": "PSF-2.0",
+  "url": "https://pypi.org/project/typing-extensions/"
+ },
+ {
+  "name": "typing-inspection",
+  "version": "0.4.5",
+  "license": "MIT",
+  "url": "https://pypi.org/project/typing-inspection/"
+ },
+ {
+  "name": "tzdata",
+  "version": "2026.6",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/tzdata/"
+ },
+ {
+  "name": "ujson",
+  "version": "6.1.0",
+  "license": "BSD-3-Clause AND TCL",
+  "url": "https://pypi.org/project/ujson/"
+ },
+ {
+  "name": "urllib3",
+  "version": "2.8.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/urllib3/"
+ },
+ {
+  "name": "uuid-utils",
+  "version": "0.19.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/uuid-utils/"
+ },
+ {
+  "name": "uvicorn",
+  "version": "0.54.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/uvicorn/"
+ },
+ {
+  "name": "uvloop",
+  "version": "0.23.0",
+  "license": "Apache Software License",
+  "url": "https://pypi.org/project/uvloop/"
+ },
+ {
+  "name": "validators",
+  "version": "0.35.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/validators/"
+ },
+ {
+  "name": "watchfiles",
+  "version": "1.3.0",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/watchfiles/"
+ },
+ {
+  "name": "wcwidth",
+  "version": "0.9.4",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/wcwidth/"
+ },
+ {
+  "name": "weaviate-client",
+  "version": "4.20.3",
+  "license": "BSD 3-clause",
+  "url": "https://pypi.org/project/weaviate-client/"
+ },
+ {
+  "name": "websocket-client",
+  "version": "1.9.2",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/websocket-client/"
+ },
+ {
+  "name": "websockets",
+  "version": "17.4",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/websockets/"
+ },
+ {
+  "name": "Werkzeug",
+  "version": "3.1.9",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/werkzeug/"
+ },
+ {
+  "name": "win32-setctime",
+  "version": "1.2.1",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/win32-setctime/"
+ },
+ {
+  "name": "wrapt",
+  "version": "2.5.2",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/wrapt/"
+ },
+ {
+  "name": "wsproto",
+  "version": "1.3.2",
+  "license": "MIT",
+  "url": "https://pypi.org/project/wsproto/"
+ },
+ {
+  "name": "xlrd",
+  "version": "2.0.2",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/xlrd/"
+ },
+ {
+  "name": "xlsxwriter",
+  "version": "3.3.1",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/xlsxwriter/"
+ },
+ {
+  "name": "xxhash",
+  "version": "4.0.2",
+  "license": "BSD-2-Clause",
+  "url": "https://pypi.org/project/xxhash/"
+ },
+ {
+  "name": "yarl",
+  "version": "1.25.1",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/yarl/"
+ },
+ {
+  "name": "youtube-transcript-api",
+  "version": "1.2.4",
+  "license": "MIT License",
+  "url": "https://pypi.org/project/youtube-transcript-api/"
+ },
+ {
+  "name": "zstandard",
+  "version": "0.25.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/zstandard/"
+ },
+ {
+  "name": "torch",
+  "version": "2.9.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/torch/"
+ },
+ {
+  "name": "torchvision",
+  "version": "0.24.1",
+  "license": "BSD",
+  "url": "https://pypi.org/project/torchvision/"
+ },
+ {
+  "name": "torchaudio",
+  "version": "2.9.1",
+  "license": "BSD License",
+  "url": "https://pypi.org/project/torchaudio/"
+ }
+]

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
 
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
+
+	import { settings } from '$lib/stores';
 
 	import tippy, {
 		type Instance as TippyInstance,
@@ -27,6 +29,9 @@
 
 	let tooltipElement: HTMLElement | null = null;
 	let tooltipInstance: TippyInstance | null = null;
+	// tippy is costly to set up, so it waits for the first hover or focus.
+	// elementId content would show in the page until tippy takes it.
+	let activated = !!elementId;
 
 	function destroyInstance() {
 		if (tooltipInstance) {
@@ -35,7 +40,19 @@
 		}
 	}
 
-	$: if (tooltipElement && (content || elementId)) {
+	$: interactiveProps = interactive
+		? { interactive: true, aria: { expanded: false } }
+		: ($settings?.highContrastMode ?? false)
+			? {
+					interactive: true,
+					appendTo: () => document.body,
+					aria: { expanded: false, content: 'describedby' }
+				}
+			: { interactive: false };
+
+	$: tooltipInstance?.setProps(interactiveProps);
+
+	$: if (activated && tooltipElement && (content || elementId)) {
 		let tooltipContent: string | Element | DocumentFragment | null = null;
 
 		if (elementId) {
@@ -72,13 +89,15 @@
 					...(theme !== '' ? { theme } : { theme: 'dark' }),
 					arrow: false,
 					offset,
-					...(interactive ? { interactive: true, aria: { expanded: false } } : {}),
+					...interactiveProps,
 					plugins: [
 						{
 							fn: (instance) => {
 								const onKeyDown = (e: KeyboardEvent) => {
 									if (e.key === 'Escape') {
-										e.stopPropagation();
+										if (!tooltipElement?.querySelector('[aria-haspopup][aria-expanded="true"]')) {
+											e.stopPropagation();
+										}
 										instance.hide();
 									}
 								};
@@ -105,7 +124,23 @@
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
-<svelte:element this={as} bind:this={tooltipElement} class={className} on:click={onClick}>
+<svelte:element
+	this={as}
+	bind:this={tooltipElement}
+	class={className}
+	on:click={(e) => {
+		// A tap leaves the tooltip up beside the menu it opened.
+		if ((e.target as Element).closest('[aria-haspopup]')) tooltipInstance?.hide();
+		onClick();
+	}}
+	on:pointerenter={() => (activated = true)}
+	on:focusin={async () => {
+		if (activated) return;
+		activated = true;
+		await tick();
+		tooltipInstance?.show();
+	}}
+>
 	<slot />
 </svelte:element>
 

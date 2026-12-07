@@ -4,7 +4,7 @@
 
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { channels, config, user } from '$lib/stores';
+	import { channels, config, settings, user } from '$lib/stores';
 
 	import { canUseEncryption, enter } from '$lib/encryption/client';
 	import { updateChannelMemberMuteStatusById } from '$lib/apis/channels';
@@ -65,7 +65,7 @@
 	<Dropdown bind:show align={sidebar ? 'start' : 'end'}>
 		<button
 			type="button"
-			class="flex {sidebar
+			class="flex {sidebar && !($settings?.highContrastMode ?? false)
 				? 'size-4.5'
 				: 'size-6'} items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200 touch-auto"
 			aria-label={$i18n.t(channel.type === 'dm' ? 'Conversation options' : 'Channel options')}
@@ -104,7 +104,7 @@
 					on:click={() => setMuted(false)}
 				>
 					<AppNotification className="size-3.5 shrink-0" />
-					<span class="flex-1 text-left">{$i18n.t('All messages')}</span>
+					<span class="flex-1 text-start">{$i18n.t('All messages')}</span>
 					<span class="size-3.5"
 						>{#if !isMuted}<Check className="size-3.5" />{/if}</span
 					>
@@ -118,7 +118,7 @@
 					on:click={() => setMuted(true)}
 				>
 					<BellSlash className="size-3.5 shrink-0" />
-					<span class="flex-1 text-left">{$i18n.t('Mentions only')}</span>
+					<span class="flex-1 text-start">{$i18n.t('Mentions only')}</span>
 					<span class="size-3.5"
 						>{#if isMuted}<Check className="size-3.5" />{/if}</span
 					>

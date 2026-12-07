@@ -144,6 +144,9 @@
 	export let initialFile: { path: string; page?: number | null } | null = null;
 	export let initialDirectory: string | null = null;
 	export let onSelectDirectory: ((path: string) => void) | null = null;
+	// Rows are costly to draw.
+	let seen = false;
+	$: if (active) seen = true;
 	let showCloneRepository = false;
 	let gitAvailable = false;
 	let cloneSupportVersion = 0;
@@ -569,8 +572,10 @@
 			sortAsc = !sortAsc;
 		} else {
 			sortBy = mode;
-			sortAsc = true;
+			sortAsc = mode !== 'date' && mode !== 'created';
 		}
+		localStorage.setItem('fileNav:sortBy', sortBy);
+		localStorage.setItem('fileNav:sortAsc', String(sortAsc));
 		void refreshBrowser();
 	};
 
@@ -1572,6 +1577,40 @@
 		} as BrowserRow);
 	};
 
+	// The path bar cannot tell a file from a folder
+	const goToPath = async (path: string) => {
+		const machine = selectedMachine;
+		const generation = loadGeneration;
+		const selector = effectiveMachineId,
+			session = chatId;
+		const filePath = path.replace(/\/$/, '');
+		const fileName = filePath.split('/').pop();
+		const parentPath = parentDirectoryPath(filePath);
+		const listing =
+			machine && !onSelectDirectory && isInsideFileRoot(parentPath)
+				? await listFiles(machine, parentPath)
+				: null;
+		if (generation !== loadGeneration || selector !== effectiveMachineId || session !== chatId)
+			return;
+		const entry = listing?.entries.find(
+			(item) => item.type === 'file' && cleanEntryName(item.name) === fileName
+		);
+		if (entry) {
+			await openEntry({
+				...entry,
+				name: fileName,
+				fullPath: filePath,
+				parentPath,
+				depth: 0,
+				rowIndex: -1
+			} as BrowserRow);
+		} else if (initialFile && onBrowseDirectory) {
+			onBrowseDirectory(path);
+		} else {
+			await loadDir(path);
+		}
+	};
+
 	const openContentMatch = async (match: MachineFileMatch, contentMatch: MachineContentMatch) => {
 		await openFileMatch(match);
 		fileSearchTarget = {
@@ -1589,7 +1628,7 @@
 		if (!machine || downloading) return;
 
 		downloading = true;
-		const toastId = toast.loading($i18n.t('Preparing download...'));
+		const toastId = toast.loading($i18n.t('Preparing download...'), { duration: Infinity });
 		try {
 			// Directories end with '/', downloaded as a ZIP archive
 			const isDir = path.endsWith('/');
@@ -2065,6 +2104,12 @@
 	};
 
 	$: selectedCount = selectedEntries.size;
+	// On a folder page the list scrolls under the floating composer, and the selection toolbar sits in its fade.
+	const composerSpace = 'var(--folder-composer-space, 0px)';
+	$: listPadding =
+		!selectedFile && !isSearching && selectedCount > 0
+			? `max(2.5rem, calc(${composerSpace} + 0.5rem))`
+			: composerSpace;
 	$: comparisonEntries = [...selectedEntries]
 		.map((path) => visibleEntries.find((entry) => entry.fullPath === path))
 		.filter((entry) => entry !== undefined);
@@ -2145,7 +2190,7 @@
 		}
 
 		downloading = true;
-		const toastId = toast.loading($i18n.t('Preparing download...'));
+		const toastId = toast.loading($i18n.t('Preparing download...'), { duration: Infinity });
 		try {
 			// Archive everything into a single ZIP
 			const result = await archiveFromMachine(machine, paths);
@@ -2198,6 +2243,8 @@
 		document.addEventListener('spreadsheetselection', captureSelection);
 		showHidden = localStorage.getItem('fileNav:showHidden') === 'true';
 		viewMode = localStorage.getItem('fileNav:viewMode') === 'grid' ? 'grid' : 'list';
+		sortBy = (localStorage.getItem('fileNav:sortBy') as SortMode) ?? 'name';
+		sortAsc = localStorage.getItem('fileNav:sortAsc') !== 'false';
 		const machine = getMachine();
 
 		let handledDisplayFile = false;
@@ -2411,6 +2458,7 @@
 <svelte:window
 	on:keydown={(event) => {
 		if (!active) return;
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape' && fileAsk) {
 			fileAsk = null;
 		} else handleKeydown(event);
@@ -2533,6 +2581,7 @@
 			onGoBack={goBack}
 			onGoForward={goForward}
 			onNavigate={initialFile && onBrowseDirectory ? onBrowseDirectory : loadDir}
+			onGoToPath={goToPath}
 			listFolders={async (path) => {
 				const machine = selectedMachine;
 				const entries =
@@ -2746,6 +2795,7 @@
 					aria-label={$i18n.t('Search files and contents')}
 					bind:value={searchQuery}
 					on:keydown={(event) => {
+						if (event.isComposing || event.keyCode === 229) return;
 						if (event.key === 'Escape') {
 							event.preventDefault();
 							event.stopPropagation();
@@ -2756,7 +2806,10 @@
 				{#if searchQuery}
 					<button
 						class="flex shrink-0 items-center text-base-400 transition hover:text-base-600 dark:hover:text-base-300"
-						on:click={() => (searchQuery = '')}
+						on:click={() => {
+							searchQuery = '';
+							searchInput?.focus();
+						}}
 						aria-label={$i18n.t('Clear search')}
 					>
 						<Icon name="xmark" size={11} strokeWidth={1.5} />
@@ -2802,8 +2855,8 @@
 		<div
 			bind:this={viewerRoot}
 			use:selectFilesByDrag
-			class:pb-8={!selectedFile && !isSearching && selectedCount > 0}
 			class="flex-1 overflow-y-auto min-h-0 min-w-0"
+			style:padding-bottom={listPadding}
 			on:scroll|capture={() => {
 				fileAsk = null;
 			}}
@@ -2920,14 +2973,14 @@
 							</div>
 							{#each filenameMatches as match (match.path)}
 								<button
-									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 									on:click={() => openFileMatch(match)}
 								>
 									<FileTypeIcon name={match.name} type={match.type} />
 									<span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200">
 										{match.name}
 										{#if relativeParentPath(match.relative_path)}
-											<span class="ml-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+											<span class="ms-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
 												{relativeParentPath(match.relative_path)}
 											</span>
 										{/if}
@@ -2936,11 +2989,11 @@
 								{#if match.content_matches.length > 0}
 									{@const preview = match.content_matches[0]}
 									<button
-										class="flex h-6 w-full items-center gap-2 rounded-lg pl-8 pr-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+										class="flex h-6 w-full items-center gap-2 rounded-lg ps-8 pe-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 										on:click={() => openContentMatch(match, preview)}
 									>
 										<span
-											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+											class="w-6 shrink-0 text-end font-mono text-[0.625rem] text-base-400 dark:text-base-600"
 											>{preview.line}</span
 										>
 										<span
@@ -2965,14 +3018,14 @@
 							</div>
 							{#each contentOnlyMatches as match (match.path)}
 								<button
-									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+									class="flex h-7 w-full items-center gap-2 rounded-lg px-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 									on:click={() => openFileMatch(match)}
 								>
 									<FileTypeIcon name={match.name} type={match.type} />
 									<span class="min-w-0 flex-1 truncate text-xs text-base-800 dark:text-base-200">
 										{match.name}
 										{#if relativeParentPath(match.relative_path)}
-											<span class="ml-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
+											<span class="ms-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
 												{relativeParentPath(match.relative_path)}
 											</span>
 										{/if}
@@ -2981,11 +3034,11 @@
 								{#if match.content_matches.length > 0}
 									{@const preview = match.content_matches[0]}
 									<button
-										class="flex h-6 w-full items-center gap-2 rounded-lg pl-8 pr-2 text-left transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
+										class="flex h-6 w-full items-center gap-2 rounded-lg ps-8 pe-2 text-start transition-colors duration-75 hover:bg-base-50 dark:hover:bg-base-0/4"
 										on:click={() => openContentMatch(match, preview)}
 									>
 										<span
-											class="w-6 shrink-0 text-right font-mono text-[0.625rem] text-base-400 dark:text-base-600"
+											class="w-6 shrink-0 text-end font-mono text-[0.625rem] text-base-400 dark:text-base-600"
 											>{preview.line}</span
 										>
 										<span
@@ -3040,7 +3093,7 @@
 				{/if}
 
 				{#if !isSearching && !loading && !error && !uploading && !(effectiveMachineId && $machines === null)}
-					{#if visibleEntries.length > 0 || creatingFolder || creatingFile}
+					{#if seen && (visibleEntries.length > 0 || creatingFolder || creatingFile)}
 						<ul
 							data-file-list
 							class={viewMode === 'grid'
@@ -3051,7 +3104,7 @@
 								<li
 									class={viewMode === 'grid'
 										? 'order-last flex h-24 min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2'
-										: 'flex h-7 items-center gap-1.5 pl-[26px] pr-2'}
+										: 'flex h-7 items-center gap-1.5 ps-[26px] pe-2'}
 								>
 									{#if viewMode === 'grid'}
 										<FileGridIcon
@@ -3070,6 +3123,7 @@
 										placeholder={$i18n.t('Folder name')}
 										aria-label={$i18n.t('Folder name')}
 										on:keydown={(e) => {
+											if (e.isComposing || e.keyCode === 229) return;
 											if (e.key === 'Enter') submitNewFolder();
 											if (e.key === 'Escape') {
 												creatingFolder = false;
@@ -3084,7 +3138,7 @@
 								<li
 									class={viewMode === 'grid'
 										? 'order-last flex h-24 min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2'
-										: 'flex h-7 items-center gap-1.5 pl-[26px] pr-2'}
+										: 'flex h-7 items-center gap-1.5 ps-[26px] pe-2'}
 								>
 									{#if viewMode === 'list'}
 										<FileTypeIcon name={newFileName} type="file" />
@@ -3100,6 +3154,7 @@
 										placeholder={$i18n.t('File name')}
 										aria-label={$i18n.t('File name')}
 										on:keydown={(e) => {
+											if (e.isComposing || e.keyCode === 229) return;
 											if (e.key === 'Enter') submitNewFile();
 											if (e.key === 'Escape') {
 												creatingFile = false;
@@ -3168,27 +3223,37 @@
 
 		<!-- Float above the list footer without moving the rows. -->
 		{#if !selectedFile && !isSearching && (selectingFiles ? keepSelectionToolbar : selectedCount > 0)}
-			<div class="relative z-10 h-0 shrink-0">
-				<div class="absolute inset-x-0 bottom-0 bg-base-0 dark:bg-base-900">
-					<BulkActionBar
-						count={selectedCount}
-						{canCompare}
-						onCompare={() => {
-							if (canCompare)
-								openComparison([
-									comparisonFile(comparisonEntries[0]),
-									comparisonFile(comparisonEntries[1])
-								]);
-						}}
-						canDelete={selectedEntriesWritable}
-						onDelete={() => {
-							deleteTarget = { path: '__bulk__', name: `${selectedCount} items` };
-							showDeleteConfirm = true;
-						}}
-						onDownload={bulkDownload}
-						onSelectAll={selectAll}
-						onClear={clearSelection}
-					/>
+			<!-- Above the folder composer's fade, which is painted later at z-10. -->
+			<div class="relative z-20 h-0 shrink-0">
+				<!-- A centred 1.5rem pill, 1rem off the list's bottom, or on a folder page 1rem above
+				the input, inside the top of the composer's 2rem fade. -->
+				<div
+					class="pointer-events-none absolute inset-x-0 flex justify-center px-2"
+					style:bottom="max(1rem, calc({composerSpace} - 1rem))"
+				>
+					<div
+						class="pointer-events-auto min-w-0 rounded-full bg-base-0 shadow-sm ring-1 ring-base-100 dark:bg-base-850 dark:ring-base-800"
+					>
+						<BulkActionBar
+							count={selectedCount}
+							{canCompare}
+							onCompare={() => {
+								if (canCompare)
+									openComparison([
+										comparisonFile(comparisonEntries[0]),
+										comparisonFile(comparisonEntries[1])
+									]);
+							}}
+							canDelete={selectedEntriesWritable}
+							onDelete={() => {
+								deleteTarget = { path: '__bulk__', name: `${selectedCount} items` };
+								showDeleteConfirm = true;
+							}}
+							onDownload={bulkDownload}
+							onSelectAll={selectAll}
+							onClear={clearSelection}
+						/>
+					</div>
 				</div>
 			</div>
 		{/if}
@@ -3217,7 +3282,7 @@
 						{#if gitAvailable}
 							<button
 								type="button"
-								class="mr-auto flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-base-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-base-850"
+								class="me-auto flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs hover:bg-base-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-base-850"
 								disabled={loading ||
 									!!error ||
 									!savedPathLoaded ||
@@ -3384,13 +3449,13 @@
 		<form
 			use:positionFileAsk={fileAsk.anchor}
 			data-file-ask
-			class="fixed z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-base-0 pt-3 pl-3 pr-2 pb-2 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.55)] ring-1 ring-base-1000/5 dark:bg-base-850 dark:text-base-0 dark:ring-base-0/10"
+			class="fixed z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-base-0 pt-3 ps-3 pe-2 pb-2 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.55)] ring-1 ring-base-1000/5 dark:bg-base-850 dark:text-base-0 dark:ring-base-0/10"
 			aria-label={$i18n.t('Ask about this file')}
 			on:submit|preventDefault={submitFileAsk}
 		>
 			{#if fileAsk.text}
 				<blockquote
-					class="mb-2 border-l-2 border-base-200 pl-2 text-xs leading-4 text-base-500 dark:border-base-700 dark:text-base-400"
+					class="mb-2 border-s-2 border-base-200 ps-2 text-xs leading-4 text-base-500 dark:border-base-700 dark:text-base-400"
 				>
 					<span class="line-clamp-3 whitespace-pre-wrap break-words">{fileAsk.text}</span>
 				</blockquote>

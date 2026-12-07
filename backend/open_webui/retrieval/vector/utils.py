@@ -1,7 +1,7 @@
 import datetime as dt
 from typing import Any
 
-from open_webui.env import RAG_METADATA_MAX_VALUE_CHARS
+from open_webui.env import VECTOR_METADATA_MAX_VALUE_CHARS
 from open_webui.retrieval.vector.main import SearchResult
 from open_webui.utils.misc import sanitize_text_for_db
 
@@ -25,9 +25,9 @@ def filter_metadata(metadata: dict[str, any]) -> dict[str, any]:
     for key, value in metadata.items():
         if key in KEYS_TO_EXCLUDE:
             continue
-        if RAG_METADATA_MAX_VALUE_CHARS is not None and isinstance(value, (list, dict)):
+        if VECTOR_METADATA_MAX_VALUE_CHARS is not None and isinstance(value, (list, dict)):
             try:
-                if len(str(value)) > RAG_METADATA_MAX_VALUE_CHARS:
+                if len(str(value)) > VECTOR_METADATA_MAX_VALUE_CHARS:
                     continue
             except (MemoryError, RecursionError, ValueError):
                 continue
@@ -47,9 +47,9 @@ def process_metadata(
             continue
         if value is None:
             continue
-        if RAG_METADATA_MAX_VALUE_CHARS is not None and isinstance(value, (list, dict)):
+        if VECTOR_METADATA_MAX_VALUE_CHARS is not None and isinstance(value, (list, dict)):
             try:
-                if len(str(value)) > RAG_METADATA_MAX_VALUE_CHARS:
+                if len(str(value)) > VECTOR_METADATA_MAX_VALUE_CHARS:
                     continue
             except (MemoryError, RecursionError, ValueError):
                 continue

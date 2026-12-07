@@ -19,7 +19,7 @@ export const verifyOllamaConnection = async (token: string = '', connection: dic
 			return res.json();
 		})
 		.catch((err) => {
-			error = `Ollama: ${err?.error?.message ?? 'Network Problem'}`;
+			error = `Ollama: ${err?.detail ?? err?.error?.message ?? 'Network Problem'}`;
 			return [];
 		});
 

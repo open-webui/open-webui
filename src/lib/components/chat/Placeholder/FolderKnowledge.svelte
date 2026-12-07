@@ -60,7 +60,12 @@
 	$: files = (folder?.data?.files ?? []) as Item[];
 	/** Everything shown, saved first, so the count in the toolbar matches the list. */
 	export let items: Item[] = [];
+	// Filters what's shown by name; adding and removing still use every item.
+	export let query = '';
 	$: items = [...files, ...uploads];
+	$: shown = items.filter(
+		(item) => !query.trim() || (item.name ?? '').toLowerCase().includes(query.trim().toLowerCase())
+	);
 
 	$: canUpload =
 		!readOnly && ($user?.role === 'admin' || ($user?.permissions?.chat?.file_upload ?? true));
@@ -360,16 +365,22 @@
 				</div>
 			{/if}
 		</div>
+	{:else if query.trim() && !shown.length}
+		<div
+			class="flex h-full items-center justify-center px-6 pb-16 text-sm text-base-500 dark:text-base-400"
+		>
+			{$i18n.t('No results found')}
+		</div>
 	{:else}
 		<ul class="scrollbar-hidden h-full overflow-y-auto px-3" aria-label={$i18n.t('Knowledge')}>
-			{#each items as item (keyOf(item))}
+			{#each shown as item (keyOf(item))}
 				{@const busy = item.status === 'uploading' || removing.has(keyOf(item))}
 				<li
 					class="flex items-center gap-2.5 rounded-xl px-3 py-1.5 transition-colors hover:bg-base-50 dark:hover:bg-base-850/50"
 				>
 					<button
 						type="button"
-						class="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
+						class="flex min-w-0 flex-1 items-center gap-2.5 text-start disabled:cursor-default"
 						disabled={!canOpen(item)}
 						title={item.description || item.name || item.id || ''}
 						on:click={() => open(item)}

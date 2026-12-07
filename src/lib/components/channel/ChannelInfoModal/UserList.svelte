@@ -62,6 +62,7 @@
 			orderBy = key;
 			direction = 'asc';
 		}
+		page = 1;
 	};
 
 	const getUserList = async () => {
@@ -139,7 +140,7 @@
 			<div class="flex shrink-0 gap-1 px-1 mb-1">
 				<div class=" flex w-full space-x-2">
 					<div class="flex flex-1 items-center">
-						<div class=" self-center ml-1 mr-3">
+						<div class=" self-center ms-1 me-3">
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
 								viewBox="0 0 20 20"
@@ -154,7 +155,7 @@
 							</svg>
 						</div>
 						<input
-							class=" w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
+							class=" w-full text-sm pe-4 py-1 rounded-e-xl outline-hidden bg-transparent"
 							bind:value={query}
 							on:input={handleSearchInput}
 							placeholder={$i18n.t('Search')}
@@ -169,7 +170,7 @@
 			<div
 				class="min-h-0 overflow-y-auto overscroll-contain relative whitespace-nowrap w-full max-w-full"
 			>
-				<div class=" text-sm text-left text-base-500 dark:text-base-400 w-full max-w-full">
+				<div class=" text-sm text-start text-base-500 dark:text-base-400 w-full max-w-full">
 					<!-- <div
 						class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 w-full mb-0.5"
 					>

@@ -3,7 +3,7 @@
 	import fileSaver from 'file-saver';
 	const { saveAs } = fileSaver;
 
-	import { user, visibleControls } from '$lib/stores';
+	import { chatId, user, visibleControls } from '$lib/stores';
 	import { refreshSidebar } from '$lib/stores/chatList';
 
 	import { archiveAllChats, deleteAllChats, getAllChats, importChats } from '$lib/apis/chats';
@@ -38,7 +38,13 @@
 
 		let reader = new FileReader();
 		reader.onload = (event) => {
-			let chats = JSON.parse(event.target.result);
+			let chats;
+			try {
+				chats = JSON.parse(event.target.result);
+			} catch {
+				toast.error($i18n.t('Invalid file format.'));
+				return;
+			}
 			console.log(chats);
 			if (getImportOrigin(chats) == 'openai') {
 				try {
@@ -82,7 +88,9 @@
 					};
 				}
 			})
-		);
+		).catch((error) => {
+			toast.error(`${error}`);
+		});
 		if (res) {
 			toast.success(`Successfully imported ${res.length} chats.`);
 		}
@@ -98,7 +106,8 @@
 	};
 
 	const archiveAllChatsHandler = async () => {
-		await goto('/');
+		// Move the page under settings off the removed chat, keeping settings open.
+		if ($chatId) await goto('/', { replaceState: true, state: { settings: true } });
 		const success = await archiveAllChats(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 		});
@@ -108,7 +117,7 @@
 	};
 
 	const deleteAllChatsHandler = async () => {
-		await goto('/');
+		if ($chatId) await goto('/', { replaceState: true, state: { settings: true } });
 		const success = await deleteAllChats(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 		});
@@ -142,11 +151,7 @@
 />
 
 <div id="tab-data-controls" class="flex flex-col h-full text-sm">
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.personal.dataControls.title')}
-	</h2>
-
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		<input
 			id="chat-import-input"
 			bind:this={chatImportInputElement}

@@ -32,6 +32,7 @@ from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.models import Models
 from open_webui.models.users import UserModel
+from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import check_model_access
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -294,7 +295,7 @@ async def clear_models_cache(request: Request):
     if redis is not None:
         await redis.delete(BASE_MODELS_CACHE_KEY)
     request.app.state.BASE_MODELS = []
-    request.app.state.OLLAMA_MODELS = {}
+    request.app.state.OLLAMA_MODELS.clear()
     models = getattr(request.app.state, 'MODELS', None)
     if hasattr(models, 'clear'):
         models.clear()
@@ -378,11 +379,11 @@ async def get_ollama_connection_config() -> tuple[list, dict]:
 )
 async def get_all_models(request: Request, user: UserModel | None = None):
     """Aggregate model tags from every enabled Ollama backend."""
-    log.info('get_all_models()')
+    log.debug('get_all_models()')
 
     if not await Config.get('ollama.enable'):
         models_dict: dict = {'models': []}
-        request.app.state.OLLAMA_MODELS = {}
+        request.app.state.OLLAMA_MODELS.clear()
         return models_dict
 
     # Fan-out tag requests to every backend
@@ -444,7 +445,12 @@ async def get_all_models(request: Request, user: UserModel | None = None):
     except Exception as exc:
         log.debug('Failed to get loaded models: %s', exc)
 
-    request.app.state.OLLAMA_MODELS = {m['model']: m for m in models_dict['models']}
+    # Keep the moving expiry in the API response, outside the shared map's signature.
+    models = {m['model']: {k: v for k, v in m.items() if k != 'expires_at'} for m in models_dict['models']}
+    if isinstance(request.app.state.OLLAMA_MODELS, RedisDict):
+        request.app.state.OLLAMA_MODELS.set(models)
+    else:
+        request.app.state.OLLAMA_MODELS = models
     return models_dict
 
 
@@ -916,7 +922,7 @@ async def embed(
     if not await Config.get('ollama.enable'):
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
-    log.info('generate_ollama_batch_embeddings %s', form_data)
+    log.debug('generate_ollama_batch_embeddings %s', form_data)
     set_audit_model(form_data.model)
     await check_model_access(user, await Models.get_model_by_id(form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
@@ -970,7 +976,7 @@ async def embeddings(
     if not await Config.get('ollama.enable'):
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
-    log.info('generate_ollama_embeddings %s', form_data)
+    log.debug('generate_ollama_embeddings %s', form_data)
     set_audit_model(form_data.model)
     await check_model_access(user, await Models.get_model_by_id(form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
@@ -1716,11 +1722,11 @@ async def upload_model(
     async def file_process_stream():
         nonlocal ollama_url
         total_size = os.path.getsize(file_path)
-        log.info('Total Model Size: %s', total_size)
+        log.debug('Total Model Size: %s', total_size)
 
         # Stage 2: hash the file and emit SSE progress
         file_hash = await asyncio.to_thread(calculate_sha256, file_path, chunk_size)
-        log.info('Model Hash: %s', file_hash)
+        log.debug('Model Hash: %s', file_hash)
 
         try:
             bytes_read = 0
@@ -1754,7 +1760,7 @@ async def upload_model(
                 if not resp.ok:
                     raise Exception('Ollama: Could not create blob, Please try again.')
 
-            log.info('Uploaded to /api/blobs')
+            log.debug('Uploaded to /api/blobs')
             await asyncio.to_thread(os.remove, file_path)
 
             # Stage 4: create the model
@@ -1766,7 +1772,7 @@ async def upload_model(
                 'files': {filename: f'sha256:{file_hash}'},
                 'stream': False,
             }
-            log.info('Model Payload: %s', create_payload)
+            log.debug('Model Payload: %s', create_payload)
 
             async with session.post(
                 f'{ollama_url}/api/create',

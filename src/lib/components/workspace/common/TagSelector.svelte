@@ -51,7 +51,7 @@
 
 	<svelte:fragment slot="item" let:item let:selected>
 		{item.label.length > 32 ? `${item.label.slice(0, 32)}...` : item.label}
-		<div class="ml-auto {selected ? '' : 'invisible'}">
+		<div class="ms-auto {selected ? '' : 'invisible'}">
 			<Check />
 		</div>
 	</svelte:fragment>
@@ -59,7 +59,7 @@
 
 {#if value}
 	<button
-		class="focus-ring relative -ml-[1.375rem] mr-1.5 self-center rounded-sm outline-none"
+		class="focus-ring relative -ms-[1.375rem] me-1.5 self-center rounded-sm outline-none"
 		type="button"
 		aria-label={$i18n.t('Clear filters')}
 		on:click={() => {

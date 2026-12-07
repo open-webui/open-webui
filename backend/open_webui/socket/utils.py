@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import time
 import uuid
 import weakref
 from contextlib import asynccontextmanager
 
 import pycrdt as Y
 from open_webui.env import REDIS_KEY_PREFIX, WEBSOCKET_REDIS_LOCK_TIMEOUT
-from open_webui.tasks import has_active_tasks
+from open_webui.runs import has_active_runs
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.redis import get_redis_connection
 from redis.exceptions import RedisClusterException, RedisError
@@ -136,6 +137,12 @@ class RedisDict:
             if cursor == 0:
                 break
 
+    def get_many(self, *keys):
+        """Values of fields in one HMGET, None where missing; no keys returns [] (HMGET rejects an empty field list)."""
+        if not keys:
+            return []
+        return [JSONCodec.loads(v) if v is not None else None for v in self.redis.hmget(self.name, keys)]
+
     def delete_many(self, *keys):
         """Delete fields in one HDEL; no keys is a no-op (HDEL rejects an empty field list)."""
         if keys:
@@ -208,21 +215,49 @@ class RedisDict:
 
 
 class CachedRedisDict(RedisDict):
-    """Answers reads from a per-worker cache of the hash, refetched whenever its signature changes."""
+    """Per-worker cache of a Redis hash, refetched on signature change (checked at most once per REFRESH_TTL)."""
+
+    REFRESH_TTL: float = 1.0
 
     def __init__(self, name: str, redis_url: str, redis_sentinels: list = [], redis_cluster: bool = False):
         super().__init__(name, redis_url, redis_sentinels, redis_cluster, cache_set_signature=True)
         self._cache: dict = {}
         self._cached_signature: str | None = None
         self._cached_values: list | None = None
+        self._checked_at: float | None = None
 
     def _refresh_cache(self) -> dict:
+        now = time.monotonic()
+        if self._checked_at is not None and now - self._checked_at < self.REFRESH_TTL:
+            return self._cache
         stored_signature = self.redis.get(self._signature_name)
         if stored_signature is None or stored_signature != self._cached_signature:
             self._cache = self.redis.hgetall(self.name)
             self._cached_signature = stored_signature
             self._cached_values = None
+        # Skip TTL when unsigned so a mid-write hash is never pinned.
+        self._checked_at = now if stored_signature is not None else None
         return self._cache
+
+    def set(self, mapping: dict) -> None:
+        super().set(mapping)
+        self._checked_at = None
+
+    def clear(self) -> None:
+        super().clear()
+        self._checked_at = None
+
+    def __setitem__(self, key: str, value: object) -> None:
+        super().__setitem__(key, value)
+        self._checked_at = None
+
+    def __delitem__(self, key: str) -> None:
+        super().__delitem__(key)
+        self._checked_at = None
+
+    def delete_many(self, *keys: str) -> None:
+        super().delete_many(*keys)
+        self._checked_at = None
 
     def __getitem__(self, key):
         value = self._refresh_cache().get(key)
@@ -410,7 +445,7 @@ class YdocManager:
         for document_id in document_ids:
             async with self.lock(document_id):
                 await self.remove_user(document_id, user_id)
-                if not await self.get_users(document_id) and not await has_active_tasks(self._redis, document_id):
+                if not await self.get_users(document_id) and not await has_active_runs(self._redis, document_id):
                     await self.clear_document(document_id)
         return list(document_ids)
 

@@ -22,7 +22,7 @@
 	aria-valuemin={160}
 	aria-valuemax={max}
 	aria-valuenow={Math.round(width)}
-	class="relative z-10 hidden w-px shrink-0 @min-[560px]:block touch-none cursor-col-resize border-l border-base-100/50 dark:border-base-0/2 hover:border-base-200 dark:hover:border-base-800 transition"
+	class="relative z-10 hidden w-px shrink-0 @min-[560px]:block touch-none cursor-col-resize border-s border-base-100/50 dark:border-base-0/2 hover:border-base-200 dark:hover:border-base-800 transition"
 	on:pointerdown={(event) => {
 		if (event.button !== 0) return;
 		event.preventDefault();
@@ -32,7 +32,12 @@
 		startWidth = width;
 	}}
 	on:pointermove={(event) => {
-		if (resizing) onResize(clamp(startWidth + event.clientX - startX));
+		if (resizing)
+			onResize(
+				clamp(
+					startWidth + (event.clientX - startX) * (document.documentElement.dir === 'rtl' ? -1 : 1)
+				)
+			);
 	}}
 	on:pointerup={() => (resizing = false)}
 	on:pointercancel={() => (resizing = false)}
@@ -46,11 +51,13 @@
 						? 160
 						: event.key === 'End'
 							? max
-							: width + (event.key === 'ArrowRight' ? 20 : -20)
+							: width +
+								(event.key === 'ArrowRight' ? 20 : -20) *
+									(document.documentElement.dir === 'rtl' ? -1 : 1)
 				)
 			);
 		}
 	}}
 >
-	<span class="absolute inset-y-0 -left-1.5 -right-1.5 bg-transparent"></span>
+	<span class="absolute inset-y-0 -start-1.5 -end-1.5 bg-transparent"></span>
 </div>

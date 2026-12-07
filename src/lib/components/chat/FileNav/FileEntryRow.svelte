@@ -526,8 +526,8 @@
 		{:else if viewMode === 'list' && entry.type === 'directory'}
 			<button
 				type="button"
-				class="mr-1.5 flex w-3 shrink-0 items-center self-stretch justify-center text-base-400 dark:text-base-600 hover:text-base-600 dark:hover:text-base-400"
-				style="margin-left: {rowIndent};"
+				class="me-1.5 flex w-3 shrink-0 items-center self-stretch justify-center text-base-400 dark:text-base-600 hover:text-base-600 dark:hover:text-base-400"
+				style="margin-inline-start: {rowIndent};"
 				on:click|stopPropagation={() => onToggleExpand(directoryPath)}
 				aria-label={expanded ? $i18n.t('Collapse') : $i18n.t('Expand')}
 			>
@@ -539,7 +539,8 @@
 				/>
 			</button>
 		{:else if viewMode === 'list'}
-			<span class="mr-1.5 w-3 shrink-0 self-stretch" style="margin-left: {rowIndent};"></span>
+			<span class="me-1.5 w-3 shrink-0 self-stretch" style="margin-inline-start: {rowIndent};"
+			></span>
 		{/if}
 
 		{#if selectionMode || selected}
@@ -548,10 +549,10 @@
 				role="checkbox"
 				aria-checked={selected}
 				aria-label={$i18n.t('Select {{name}}', { name: entry.name })}
-				class="mr-1.5 flex size-3 shrink-0 items-center justify-center rounded-[3px] border transition-colors {selected
+				class="me-1.5 flex size-3 shrink-0 items-center justify-center rounded-[3px] border transition-colors {selected
 					? 'bg-base-100 border-base-400 text-base-700 dark:bg-base-700 dark:border-base-500 dark:text-base-200'
 					: 'border-base-300 dark:border-base-600'} {viewMode === 'grid'
-					? 'absolute top-1.5 left-1.5 z-10 !mr-0'
+					? 'absolute top-1.5 start-1.5 z-10 !me-0'
 					: ''}"
 				on:click|stopPropagation={(event) => onSelect(entry, event, entryPath, rowIndex)}
 			>
@@ -573,7 +574,7 @@
 						class="flex min-w-0 flex-1 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 {viewMode ===
 						'grid'
 							? 'h-24 flex-col gap-0.5 px-1 py-2 text-center'
-							: 'gap-1.5 py-1.5 pr-2 text-left'}"
+							: 'gap-1.5 py-1.5 pe-2 text-start'}"
 						title={viewMode === 'grid' || hoverDisabled ? entry.name : undefined}
 						aria-label={viewMode === 'grid' ? entry.name : undefined}
 						draggable={canMutate || (entry.type === 'file' && onDragStart !== null)}
@@ -652,6 +653,7 @@
 									? 'w-full flex-none text-center ring-1 ring-blue-500 rounded'
 									: ''}"
 								on:keydown={(e) => {
+									if (e.isComposing || e.keyCode === 229) return;
 									if (e.key === 'Enter') {
 										e.preventDefault();
 										submitRename();
@@ -746,7 +748,7 @@
 				type="button"
 				class="shrink-0 flex {($settings?.highContrastMode ?? false)
 					? 'h-6 w-6'
-					: 'h-5 w-5'} items-center justify-center mr-1 rounded transition
+					: 'h-5 w-5'} items-center justify-center me-1 rounded transition
 					text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-400
 					hover:bg-base-50/40 dark:hover:bg-base-0/4 {viewMode === 'grid'
 					? 'absolute left-[calc(50%_+_16px)] -top-[3px] !m-0 !h-6 !w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100'

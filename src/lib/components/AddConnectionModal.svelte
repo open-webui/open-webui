@@ -19,6 +19,9 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Textarea from './common/Textarea.svelte';
 	import { normalizeTags } from '$lib/utils/tags';
+	import { compressImage } from '$lib/utils';
+	import { uploadFile } from '$lib/apis/files';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	export let onSubmit: Function = () => {};
 	export let onDelete: Function = () => {};
@@ -27,6 +30,8 @@
 	export let edit = false;
 
 	export let ollama = false;
+	// Adding from the Open Responses-Compatible choice starts on the Responses API.
+	export let responses = false;
 
 	export let connection: any = null;
 
@@ -55,10 +60,38 @@
 	let showDeleteConfirmDialog = false;
 	let showAdvanced = false;
 
+	// Default profile image for every model served from this connection.
+	let profileImageUrl = '';
+	let profileImageInput: HTMLInputElement;
+	const profileImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+	// Stored as a link to the uploaded file, like model profile images.
+	$: profileImageSrc = profileImageUrl
+		? profileImageUrl.startsWith('/')
+			? `${WEBUI_BASE_URL}${profileImageUrl}`
+			: profileImageUrl
+		: `${WEBUI_BASE_URL}/static/favicon.png`;
+
+	const profileImageHandler = async (event: Event) => {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !profileImageTypes.includes(file.type)) return;
+
+		const dataUrl = await new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(`${reader.result}`);
+			reader.onerror = reject;
+			reader.readAsDataURL(file);
+		});
+		// Resizing would drop GIF animation, so GIFs are kept as they are.
+		profileImageUrl =
+			file.type === 'image/gif' ? dataUrl : `${await compressImage(dataUrl, 250, 250)}`;
+	};
+
 	const inputClass =
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pe-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 
 	const parsePassthroughParams = (value: string) =>
 		value
@@ -224,6 +257,25 @@
 			}
 		}
 
+		if (profileImageUrl.startsWith('data:')) {
+			const blob = await (await fetch(profileImageUrl)).blob();
+			const uploaded = await uploadFile(
+				localStorage.token,
+				new File([blob], `profile.${blob.type.split('/')[1]}`, { type: blob.type }),
+				null,
+				false,
+				false
+			).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
+			if (!uploaded?.id) {
+				loading = false;
+				return;
+			}
+			profileImageUrl = `/api/v1/files/${uploaded.id}/content`;
+		}
+
 		// remove trailing slash from url
 		url = url.replace(/\/$/, '');
 
@@ -243,7 +295,8 @@
 				...(provider ? { provider } : {}),
 				...(!ollama && azure ? { azure: true } : {}),
 				...(azure ? { api_version: apiVersion } : {}),
-				...(apiType ? { api_type: apiType } : {})
+				...(apiType ? { api_type: apiType } : {}),
+				...(profileImageUrl ? { profile_image_url: profileImageUrl } : {})
 			}
 		};
 
@@ -267,10 +320,13 @@
 		provider = '';
 		apiVersion = '';
 		apiType = '';
+		profileImageUrl = '';
 	};
 
 	const init = () => {
 		availableModelIds = [];
+		if (!connection && !ollama) apiType = responses ? 'responses' : '';
+		profileImageUrl = connection?.config?.profile_image_url ?? '';
 		forwardCookies = connection?.config?.forward_cookies ?? false;
 		if (connection) {
 			url = connection.url;
@@ -378,13 +434,39 @@
 							</div>
 						</div>
 
-						<div class="flex gap-2 mt-1.5">
+						<div class="flex items-center gap-2 mt-1.5">
+							<div class="relative shrink-0">
+								<input
+									bind:this={profileImageInput}
+									type="file"
+									hidden
+									accept={profileImageTypes.join(',')}
+									on:change={profileImageHandler}
+								/>
+								<Tooltip content={$i18n.t('Upload')}>
+									<button
+										class="block size-7 overflow-hidden rounded-lg"
+										type="button"
+										aria-label={$i18n.t('Upload')}
+										on:click={() => profileImageInput.click()}
+									>
+										<img src={profileImageSrc} alt="" class="size-full object-cover" />
+									</button>
+								</Tooltip>
+								{#if profileImageUrl}
+									<button
+										class="absolute -end-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
+										type="button"
+										aria-label={$i18n.t('Remove')}
+										on:click={() => (profileImageUrl = '')}
+									>
+										<XMark className="size-2.5" strokeWidth="2.5" />
+									</button>
+								{/if}
+							</div>
+
 							<div class="flex flex-col w-full">
-								<label
-									for="url-input"
-									class={`mb-0.5 text-xs text-base-500
-								`}>{$i18n.t('URL')}</label
-								>
+								<label for="url-input" class="sr-only">{$i18n.t('URL')}</label>
 
 								<div class="flex-1">
 									<input
@@ -395,7 +477,7 @@
 										on:input={handleUrlInput}
 										placeholder={$i18n.t('API Base URL')}
 										autocomplete="off"
-										list={ollama ? undefined : 'suggestions'}
+										list={ollama ? 'ollama-suggestions' : 'suggestions'}
 										required
 									/>
 
@@ -409,11 +491,18 @@
 											<option value="https://openrouter.ai/api/v1" />
 											<option value="https://api.x.ai/v1" />
 										</datalist>
+									{:else}
+										<datalist id="ollama-suggestions">
+											<option value="http://localhost:11434" />
+											<option value="http://host.docker.internal:11434" />
+											<option value="http://ollama:11434" />
+											<option value="http://127.0.0.1:11434" />
+										</datalist>
 									{/if}
 								</div>
 							</div>
 
-							<Tooltip content={$i18n.t('Verify Connection')} className="self-end -mb-1">
+							<Tooltip content={$i18n.t('Verify Connection')}>
 								<button
 									class="self-center p-1 bg-transparent hover:bg-base-100 dark:hover:bg-base-850 rounded-lg transition"
 									on:click={() => {
@@ -438,7 +527,7 @@
 								</button>
 							</Tooltip>
 
-							<div class="flex flex-col shrink-0 self-end">
+							<div class="flex flex-col shrink-0">
 								<label class="sr-only" for="toggle-connection"
 									>{$i18n.t('Toggle whether current connection is active.')}</label
 								>
@@ -447,6 +536,19 @@
 								</Tooltip>
 							</div>
 						</div>
+
+						{#if ollama}
+							<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+								{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
+								<a
+									class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
+									href="https://docs.openwebui.com/troubleshooting/connection-error#connection-to-ollama-server"
+									target="_blank"
+								>
+									{$i18n.t('Click here for help.')}
+								</a>
+							</div>
+						{/if}
 
 						<div class="flex gap-2 mt-2">
 							<div class="flex flex-col w-full">
@@ -509,26 +611,20 @@
 						{#if !ollama}
 							<div class="flex flex-row justify-between items-center w-full mt-1">
 								<label
-									for="api-type-toggle"
+									for="api-type-select"
 									class={`mb-0.5 text-xs text-base-500
 							`}>{$i18n.t('API Type')}</label
 								>
 
 								<div>
-									<button
-										on:click={() => {
-											apiType = apiType === 'responses' ? '' : 'responses';
-										}}
-										type="button"
-										id="api-type-toggle"
-										class=" text-xs text-base-700 dark:text-base-300"
+									<select
+										id="api-type-select"
+										bind:value={apiType}
+										class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 									>
-										{#if apiType === 'responses'}
-											{$i18n.t('Responses')}
-										{:else}
-											{$i18n.t('Chat Completions')}
-										{/if}
-									</button>
+										<option value="">{$i18n.t('Chat Completions')}</option>
+										<option value="responses">{$i18n.t('Responses')}</option>
+									</select>
 								</div>
 							</div>
 						{/if}
@@ -537,6 +633,7 @@
 							<button
 								type="button"
 								class="flex items-center gap-1 text-xs text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-200 transition mt-2"
+								aria-expanded={showAdvanced}
 								on:click={() => (showAdvanced = !showAdvanced)}
 							>
 								<svg
@@ -668,7 +765,7 @@
 										<select
 											id="provider-select"
 											bind:value={provider}
-											class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+											class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 										>
 											<option value="">{$i18n.t('Default')}</option>
 											<option value="azure">{$i18n.t('Azure OpenAI')}</option>

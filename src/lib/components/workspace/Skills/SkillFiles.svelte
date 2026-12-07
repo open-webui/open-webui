@@ -550,11 +550,12 @@
 
 <svelte:window
 	on:keydown={(event) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (
 			$active &&
 			event.key === 'Escape' &&
 			!event.defaultPrevented &&
-			!document.querySelector('.modal, [role="menu"]')
+			!document.querySelector('.modal, [role="menu"], [data-dropdown]')
 		)
 			selectedPaths = new Set();
 	}}
@@ -643,7 +644,7 @@
 				<button
 					type="button"
 					aria-label={$i18n.t('Back to files')}
-					class="flex shrink-0 items-center gap-1 whitespace-nowrap py-0.5 pr-1 text-base-500 hover:text-base-900 dark:hover:text-base-100"
+					class="flex shrink-0 items-center gap-1 whitespace-nowrap py-0.5 pe-1 text-base-500 hover:text-base-900 dark:hover:text-base-100"
 					on:click={() => {
 						flush();
 						showFileDrawer = false;
@@ -737,7 +738,7 @@
 {#snippet createInput()}
 	{#if creating && !readOnly}
 		<div
-			class="flex h-7 items-center gap-1.5 pr-2"
+			class="flex h-7 items-center gap-1.5 pe-2"
 			style:padding-left={`${26 + currentPath.split('/').filter(Boolean).length * 16}px`}
 		>
 			<FileTypeIcon name={newName} type={creating} size={14} />
@@ -748,6 +749,7 @@
 				placeholder={creating === 'file' ? $i18n.t('File name') : $i18n.t('Folder name')}
 				aria-label={creating === 'file' ? $i18n.t('File name') : $i18n.t('Folder name')}
 				on:keydown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'Enter') {
 						event.preventDefault();
 						event.stopPropagation();

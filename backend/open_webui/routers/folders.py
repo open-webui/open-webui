@@ -29,17 +29,24 @@ from open_webui.models.folders import (
     folder_status_ids,
 )
 from open_webui.models.groups import Groups
+from open_webui.models.memories import Memories
 from open_webui.models.notes import NoteListResponse, Notes, NoteUserResponse
 from open_webui.models.shared_chats import ChatShareMode
+from open_webui.models.tasks import Tasks, task_statuses
 from open_webui.models.users import Users
+from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.notes import check_notes_access, truncate_note_data
 from open_webui.socket.main import close_note
-from open_webui.tasks import has_active_tasks, stop_item_tasks
+from open_webui.runs import has_active_runs, stop_item_runs
 from open_webui.utils.access_control import (
     has_permission,
     validate_access_grants,
 )
-from open_webui.utils.access_control.files import can_read_all_folder_files, get_accessible_folder_files
+from open_webui.utils.access_control.files import (
+    can_read_all_folder_files,
+    get_accessible_folder_files,
+    get_owner_accessible_folder_files,
+)
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.machines import machine_id_of
 from pydantic import BaseModel, Field
@@ -56,6 +63,7 @@ FolderActivity = Literal['unread', 'generating', 'waiting_for_approval', 'idle']
 
 
 from open_webui.utils.access_control.folders import has_folder_access as _has_folder_access
+from open_webui.utils.access_control.tasks import unassign_tasks_without_access
 
 
 async def get_folder_unread_counts(user_id: str, db: AsyncSession | None = None) -> dict[str, int]:
@@ -144,10 +152,24 @@ async def get_folders(
 
         folder_list.append(folder)
 
-    unread_counts = await get_folder_unread_counts(user.id, db=db)
+    unread_counts = dict.fromkeys(parent_by_id.keys(), 0)
+    direct_unread_counts = await Chats.count_unread_by_folder_ids(user.id, list(parent_by_id.keys()), db=db)
+    for unread_folder_id, unread_count in direct_unread_counts.items():
+        current_id = unread_folder_id
+        seen = set()
+        while current_id and current_id not in seen:
+            seen.add(current_id)
+            if current_id in unread_counts:
+                unread_counts[current_id] += unread_count
+            current_id = parent_by_id.get(current_id)
 
     return [
-        FolderNameIdResponse(**folder.model_dump(), unread_count=unread_counts.get(folder.id, 0))
+        FolderNameIdResponse(
+            **folder.model_dump(),
+            machine_id=machine_id_of(folder.data or {}),
+            directory=(folder.data or {}).get('working_directory'),
+            unread_count=unread_counts.get(folder.id, 0),
+        )
         for folder in folder_list
     ]
 
@@ -178,7 +200,7 @@ async def get_active_folders(
     for folder in await get_shared_folders(request, user, db):
         folders.setdefault(folder['id'], FolderModel.model_validate(folder))
     folder_ids = list(folders)
-    active_chats = await Chats.get_active_chats(user.id, folder_ids, db=db)
+    in_progress_chats = await Chats.get_in_progress_chats(user.id, folder_ids, db=db)
     views = await FolderViewStates.get_by_folder_ids(user.id, folder_ids, db)
 
     active = {
@@ -190,10 +212,10 @@ async def get_active_folders(
         )
         for folder in folders.values()
     }
-    for chat_id, (folder_id, waiting, updated_at) in active_chats.items():
+    for chat_id, (folder_id, waiting, updated_at) in in_progress_chats.items():
         if waiting:
             active[folder_id].waiting = True
-        elif await has_active_tasks(request.app.state.redis, chat_id):
+        elif await has_active_runs(request.app.state.redis, chat_id):
             active[folder_id].running = True
         else:
             continue
@@ -396,6 +418,9 @@ async def get_folder_by_id(
     await check_folders_permission(request, user, db=db)
     folder = await Folders.get_folder_by_id_and_user_id(id, user.id, db=db)
     if folder:
+        # List only the knowledge the folder's chats still use.
+        if folder.data and 'files' in folder.data:
+            folder.data['files'] = await get_owner_accessible_folder_files(folder, db=db)
         grants = await AccessGrants.get_grants_by_resource('folder', id, db=db)
         return FolderResponse(
             **folder.model_dump(),
@@ -406,6 +431,8 @@ async def get_folder_by_id(
     # Check shared access
     folder = await Folders.get_folder_by_id(id, db=db)
     if folder and (user.role == 'admin' or await _has_folder_access(user.id, folder, 'read', db)):
+        if folder.data and 'files' in folder.data:
+            folder.data['files'] = await get_owner_accessible_folder_files(folder, db=db)
         grants = await AccessGrants.get_grants_by_resource('folder', id, db=db)
         return FolderResponse(
             **folder.model_dump(),
@@ -488,7 +515,11 @@ async def update_folder_name_by_id(
                 )
 
         try:
+            old_statuses = task_statuses(folder.meta)
             folder = await Folders.update_folder_by_id_and_user_id(id, folder.user_id, form_data, db=db)
+            if form_data.meta and 'statuses' in form_data.meta:
+                # Tasks on a removed status move to the nearest one left.
+                await Tasks.remap_statuses(id, old_statuses, task_statuses(folder.meta), db=db)
             await publish_event(
                 request,
                 EVENTS.FOLDER_UPDATED,
@@ -550,6 +581,10 @@ async def update_folder_parent_id_by_id(
 
         try:
             folder = await Folders.update_folder_parent_id_by_id_and_user_id(id, user.id, form_data.parent_id, db=db)
+            # A new parent can change who inherits access.
+            await unassign_tasks_without_access(
+                await Folders.get_folder_ids_by_id_and_user_id_in_subtree(id, user.id, db=db), db
+            )
             await publish_event(
                 request,
                 EVENTS.FOLDER_PARENT_UPDATED,
@@ -660,6 +695,9 @@ async def update_folder_access_by_id(
             id, folder.user_id, FolderUpdateForm(data={'share_mode': form_data.share_mode}), db=db
         )
 
+    await unassign_tasks_without_access(
+        await Folders.get_folder_ids_by_id_and_user_id_in_subtree(id, folder.user_id, db=db), db
+    )
     grants = await AccessGrants.get_grants_by_resource('folder', id, db=db)
     await publish_event(
         request,
@@ -763,7 +801,7 @@ async def get_shared_folder_chats(
     user_ids.update(uid for ids in participant_ids.values() for uid in ids)
     users = await Users.get_users_by_user_ids(list(user_ids), db=db) if user_ids else []
     names = {u.id: u.name for u in users}
-    pending_approval_ids = await ChatMessages.get_chat_ids_with_pending_approval([chat['id'] for chat in chats], db=db)
+    in_progress_chats = await ChatMessages.get_in_progress_chats([chat['id'] for chat in chats], db=db)
     for chat in chats:
         uid = chat['user_id']
         chat['owner_name'] = names.get(uid, 'Unknown')
@@ -776,12 +814,10 @@ async def get_shared_folder_chats(
                 author['id'],
             ),
         )
-        chat['active'] = False
-        chat['pending_approval'] = chat['id'] in pending_approval_ids
+        chat['pending_approval'] = in_progress_chats.get(chat['id'], False)
         if chat['user_id'] != user.id:
             chat['last_read_at'] = chat['updated_at']
-        if await has_active_tasks(request.app.state.redis, chat['id']):
-            chat['active'] = await ChatMessages.has_unfinished_assistant_by_chat_id(chat['id'], db=db)
+        chat['active'] = chat['id'] in in_progress_chats and await has_active_runs(request.app.state.redis, chat['id'])
 
     response = {
         'chats': [{**chat, 'readonly': chat['user_id'] != user.id} for chat in chats],
@@ -935,6 +971,7 @@ async def get_folder_notes(
     request: Request,
     id: str,
     page: int = Query(1, ge=1),
+    query: Optional[str] = Query(None, max_length=256),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -942,7 +979,11 @@ async def get_folder_notes(
     folder = await check_folder_read_access(request, id, user, db)
     await check_notes_access(user, db=db)
     result = await Notes.search_notes(
-        user.id, {'folder_id': id}, skip=(page - 1) * FOLDER_PAGE_SIZE, limit=FOLDER_PAGE_SIZE, db=db
+        user.id,
+        {'folder_id': id, **({'query': query} if query else {})},
+        skip=(page - 1) * FOLDER_PAGE_SIZE,
+        limit=FOLDER_PAGE_SIZE,
+        db=db,
     )
     has_write = (
         user.role == 'admin' or folder.user_id == user.id or await _has_folder_access(user.id, folder, 'write', db)
@@ -1104,6 +1145,9 @@ async def delete_folder_by_id(
                 detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
             )
 
+    # Tasks live only in folders, so they go with the folder whatever happens to its chats and notes.
+    await Tasks.delete_tasks_by_folder_ids(folder_ids, db=db)
+
     folders = []
     folders.append(folder)
     while folders:
@@ -1112,16 +1156,20 @@ async def delete_folder_by_id(
             try:
                 folder_ids = await Folders.delete_folder_by_id_and_user_id(folder.id, folder_owner_id, db=db)
                 await FolderViewStates.delete_by_folder_ids(folder_ids, db)
+                for memory_user_id, memory_ids in (
+                    await Memories.delete_memories_by_folder_ids(folder_ids, db=db)
+                ).items():
+                    await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=f'user-memory-{memory_user_id}', ids=memory_ids)
 
                 for folder_id in folder_ids:
                     if delete_contents:
-                        for chat_id in await Chats.get_chat_ids_by_user_id_and_folder_id(
-                            folder_owner_id, folder_id, db=db
-                        ):
-                            await stop_item_tasks(request.app.state.redis, chat_id)
-                            for child_id in await Chats.get_internal_chat_ids_by_parent_id(chat_id, folder_owner_id):
-                                await stop_item_tasks(request.app.state.redis, child_id)
+                        chat_ids = await Chats.get_chat_ids_by_user_id_and_folder_id(folder_owner_id, folder_id, db=db)
+                        for chat_id in list(chat_ids):
+                            chat_ids += await Chats.get_internal_chat_ids_by_parent_id(chat_id, folder_owner_id)
+                        # Delete first so stopped sub-agents have no chat to report back to.
                         await Chats.delete_chats_by_user_id_and_folder_id(folder_owner_id, folder_id, db=db)
+                        for chat_id in chat_ids:
+                            await stop_item_runs(request.app.state.redis, chat_id)
                         for note in await Notes.get_notes_by_folder_id_and_user_id(folder_id, folder_owner_id, db=db):
                             await Notes.delete_note_by_id(note.id, db=db)
                             for chat_id in await Chats.get_internal_chat_ids_by_note_id(note.id, db=db):

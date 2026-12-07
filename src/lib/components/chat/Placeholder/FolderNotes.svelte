@@ -22,6 +22,8 @@
 	export let total = 0;
 	export let loading = false;
 	export let canCreate = false;
+	// The server already searched by this; it only changes the empty state.
+	export let query = '';
 	export let onReload: () => Promise<void>;
 	export let onMore: () => Promise<void>;
 
@@ -69,9 +71,18 @@
 
 {#if loading && !notes.length}
 	<div class="flex h-full items-center justify-center"><Spinner className="size-4" /></div>
+{:else if query.trim() && !notes.length}
+	<div
+		class="flex h-full items-center justify-center px-6 pb-16 text-sm text-base-500 dark:text-base-400"
+	>
+		{$i18n.t('No results found')}
+	</div>
 {:else if !notes.length}
 	<div class="flex h-full flex-col items-center justify-center gap-1 px-6 pb-16 text-center">
-		<div class="text-sm text-base-800 dark:text-base-100">{$i18n.t('No Notes')}</div>
+		<div class="text-sm text-base-800 dark:text-base-100">{$i18n.t('No notes yet')}</div>
+		<div class="text-xs text-base-500 dark:text-base-400">
+			{$i18n.t('Notes in this folder will show up here.')}
+		</div>
 		{#if canCreate}
 			<button
 				type="button"

@@ -141,14 +141,10 @@ def migrate_page_files(page: dict, files: list[dict]) -> None:
             url = file.get('url') or ''
             if not url:
                 continue
-            # These assets also back images in older versions of the page.
-            for snapshot in [content, *(page.get('versions') or [])]:
-                if not isinstance(snapshot, dict):
-                    continue
-                encoded = json.dumps(snapshot)
-                if reference in encoded:
-                    snapshot.update(json.loads(encoded.replace(reference, json.dumps(url)[1:-1])))
-                    changed = True
+            encoded = json.dumps(content)
+            if reference in encoded:
+                content.update(json.loads(encoded.replace(reference, json.dumps(url)[1:-1])))
+                changed = True
         elif file['id'] not in existing:
             attrs = {'id': file['id'], 'name': file.get('name') or file['id'], 'size': file.get('size') or 0}
             href = f'/api/v1/files/{file["id"]}/content'
@@ -178,7 +174,6 @@ def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
                 'id': 'main',
                 'title': note_title or 'Untitled',
                 'content': data.get('content') or {'json': None, 'html': '', 'md': ''},
-                'versions': data.get('versions') or [],
                 'revision': 0,
                 'generation': 0,
             }
@@ -190,7 +185,6 @@ def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
                 'id': 'main',
                 'title': note_title or 'Untitled',
                 'content': {'json': None, 'html': '', 'md': ''},
-                'versions': [],
                 'revision': 0,
                 'generation': 0,
             },
@@ -203,20 +197,19 @@ def normalize_pages(data: dict | None, note_title: str | None = None) -> dict:
     legacy_files = data.pop('files', None) or []
     for page in data['pages']:
         files = page.pop('files', None)
-        if files is None:
+        if files is None and legacy_files:
             # Old whole-note files belong to main; subpages only retain referenced images.
-            references = json.dumps([page.get('content'), page.get('versions')])
-            files = (
-                legacy_files
-                if page['id'] == 'main'
-                else [
+            if page['id'] == 'main':
+                files = legacy_files
+            else:
+                references = json.dumps(page.get('content'))
+                files = [
                     file
                     for file in legacy_files
                     if isinstance(file, dict)
                     and file.get('type') == 'image'
                     and f'data://{file.get("id")}' in references
                 ]
-            )
         if files:
             migrate_page_files(page, files)
     data.setdefault('pages_revision', 0)
@@ -285,7 +278,6 @@ def apply_page_operation(data: dict, operation: NotePageOperation) -> dict:
                 'parent_id': operation.parent_id,
                 'title': title,
                 'content': {'json': None, 'html': '', 'md': ''},
-                'versions': [],
                 'revision': 0,
                 'generation': 0,
             }
@@ -350,7 +342,6 @@ def apply_page_operation(data: dict, operation: NotePageOperation) -> dict:
                 copy.update(
                     id=ids[copy['id']],
                     parent_id=ids.get(copy['parent_id'], copy['parent_id']),
-                    versions=[],
                     revision=0,
                     generation=0,
                 )
@@ -382,8 +373,6 @@ def update_page_content(
         # Socket snapshots retain their generation. External replacements invalidate old documents.
         if generation is None:
             page['generation'] = page.get('generation', 0) + 1
-    if 'versions' in changes:
-        page['versions'] = deepcopy(changes['versions'])
     if 'files' in changes:
         raise ValueError('Attach files through page content')
     return normalize_pages(data)
@@ -701,6 +690,8 @@ class NoteTable:
             else:
                 stmt = stmt.order_by(Note.updated_at.desc())
 
+            stmt = stmt.order_by(Note.id)
+
             # Count BEFORE pagination
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
@@ -747,7 +738,7 @@ class NoteTable:
             user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
             user_group_ids = [group.id for group in user_groups]
 
-            stmt = select(Note).order_by(Note.updated_at.desc())
+            stmt = select(Note).order_by(Note.updated_at.desc(), Note.id)
             stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
 
             if skip is not None:
@@ -805,16 +796,16 @@ class NoteTable:
                 data = normalize_pages(sanitize_note_data(note.data), note.title)
                 if form_data.page_operation:
                     data = apply_page_operation(data, form_data.page_operation)
-                if any(key in incoming for key in ('content', 'versions', 'files')):
+                if any(key in incoming for key in ('content', 'files')):
                     data = update_page_content(
                         data,
-                        form_data.page_id or ('main' if not {'content', 'versions'} & incoming.keys() else None),
+                        form_data.page_id or ('main' if 'content' not in incoming else None),
                         incoming,
                         form_data.page_generation,
                         form_data.page_revision,
                     )
                 data = normalize_pages(
-                    {**data, **{k: v for k, v in incoming.items() if k not in ('content', 'versions', 'files')}},
+                    {**data, **{k: v for k, v in incoming.items() if k not in ('content', 'files')}},
                     changes.get('title', note.title),
                 )
                 values = {'data': data, 'updated_at': max(time.time_ns(), (previous_updated_at or 0) + 1)}

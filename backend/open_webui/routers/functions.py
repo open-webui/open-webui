@@ -28,9 +28,9 @@ from open_webui.utils.plugin import (
     get_function_module_from_cache,
     get_functions_cache,
     load_function_module_by_id,
-    replace_imports,
     resolve_valves_schema_options,
     set_function_module_in_cache,
+    upgrade_source,
 )
 from pydantic import BaseModel, HttpUrl
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -150,8 +150,13 @@ async def load_function_from_url(request: Request, form_data: LoadUrlForm, user=
 # Sync Functions
 
 
+class SyncFunctionForm(FunctionWithValvesModel):
+    updated_at: int | None = None
+    created_at: int | None = None
+
+
 class SyncFunctionsForm(BaseModel):
-    functions: list[FunctionWithValvesModel] = []
+    functions: list[SyncFunctionForm] = []
 
 
 @router.post('/sync', response_model=list[FunctionWithValvesModel])
@@ -166,7 +171,7 @@ async def sync_functions(
         source_modules = {}
         previous_ids = {entry.id for entry in await Functions.get_functions(db=db)}
         for function in form_data.functions:
-            function.content = replace_imports(function.content)
+            function.content = upgrade_source(function.content)
             module, function.type, frontmatter, source_module = await load_function_module_by_id(
                 function.id, content=function.content
             )
@@ -212,7 +217,7 @@ async def create_new_function(
     function = await Functions.get_function_by_id(form_data.id, db=db)
     if function is None:
         try:
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
             function_module, function_type, frontmatter, source_module = await load_function_module_by_id(
                 form_data.id,
                 content=form_data.content,
@@ -287,7 +292,7 @@ async def toggle_function_by_id(
     if function:
         lifecycle_event = build_event(
             request,
-            EVENTS.FUNCTION_DISABLE_STARTED if function.is_active else EVENTS.FUNCTION_ENABLE_STARTED,
+            EVENTS.FUNCTION_DISABLING if function.is_active else EVENTS.FUNCTION_ENABLING,
             actor=user,
             subject_id=function.id,
             subject_type='function',
@@ -376,7 +381,7 @@ async def update_function_by_id(
 async def _update_function(request, id, form_data, user, db, version_id=None):
     try:
         if version_id is None:
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
         function_module, function_type, frontmatter, source_module = await load_function_module_by_id(
             id, content=form_data.content
         )

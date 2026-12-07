@@ -169,6 +169,7 @@
 		const listed = count('list');
 		const webSearches = count('web');
 		const fetched = count('fetch');
+		const programs = count('program');
 		const running = new Set(
 			tokens.flatMap((t) =>
 				t?.view &&
@@ -252,6 +253,16 @@
 						? $i18n.t('Fetched 1 page')
 						: $i18n.t('Fetched {{COUNT}} pages', { COUNT: fetched })
 			);
+		if (programs)
+			parts.push(
+				running.has('program')
+					? programs === 1
+						? $i18n.t('Running 1 program')
+						: $i18n.t('Running {{COUNT}} programs', { COUNT: programs })
+					: programs === 1
+						? $i18n.t('Ran 1 program')
+						: $i18n.t('Ran {{COUNT}} programs', { COUNT: programs })
+			);
 
 		return parts.join(', ');
 	})();
@@ -320,9 +331,9 @@
 		<div
 			role="button"
 			tabindex="0"
-			class="flex-1 min-w-0 py-0.5 text-left {compactPreview
+			class="flex-1 min-w-0 py-0.5 text-start {compactPreview
 				? 'text-xs'
-				: 'text-[0.90625rem]'} text-base-500 hover:text-base-700 dark:hover:text-base-300 transition cursor-pointer"
+				: 'text-[0.90625rem]'} text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition cursor-pointer"
 			aria-label={$i18n.t('Toggle details')}
 			aria-expanded={open}
 			on:click={() => {
@@ -367,16 +378,12 @@
 							title={`${prefixText} ${summaryText}`}>{groupLabel}</span
 						>
 					{:else if actionText}
-						<span class="text-base-500 dark:text-base-400 {hasActiveDetails ? 'shimmer' : ''}"
-							>{actionText}</span
-						>
+						<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{actionText}</span>
 						{#if summaryText}
 							<span class="text-base-400 dark:text-base-500">{summaryText}</span>
 						{/if}
 					{:else}
-						<span class="text-base-600 dark:text-base-300 {hasActiveDetails ? 'shimmer' : ''}"
-							>{prefixText}</span
-						>
+						<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{prefixText}</span>
 						{#if summaryText}
 							<span class="text-base-400 dark:text-base-500">{summaryText}</span>
 						{/if}

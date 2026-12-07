@@ -3,13 +3,13 @@
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
-	import { config, user, recentChats, refreshRecentChats } from '$lib/stores';
+	import { config, user, activity, activityView, refreshActivity } from '$lib/stores';
 	import { onMount, getContext } from 'svelte';
 
 	import { blur, fade } from 'svelte/transition';
 
 	import Suggestions from './Suggestions.svelte';
-	import RecentChats from './RecentChats.svelte';
+	import Activity from './Activity.svelte';
 	import { sanitizeResponseContent } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
@@ -53,13 +53,16 @@
 	$: firstName = firstNameOf($user?.name);
 	$: showGreeting = !!firstName && !selectedModelDescription;
 	$: greeting = getGreeting((key, options) => $i18n.t(key, options), firstName);
-	// The model's own suggestions come first, then recent chats, then the default suggestions.
+	// The model's own suggestions come first, then activity, then the default suggestions.
 	$: modelSuggestionPrompts =
 		resolveLocalizedModelPromptSuggestions(atSelectedModel, $i18n.language) ??
 		resolveLocalizedModelPromptSuggestions(models[selectedModelIdx], $i18n.language);
-	$: showRecentChats = !modelSuggestionPrompts?.length && ($recentChats?.length ?? 0) > 0;
-	// Until recent chats first load, show neither rather than flash the defaults.
-	$: waitingForRecentChats = !modelSuggestionPrompts?.length && $recentChats === null;
+	// A filtered list stays even when empty, so its menu can clear the filter.
+	$: showActivity =
+		!modelSuggestionPrompts?.length &&
+		(($activity?.length ?? 0) > 0 || !!($activityView.show || $activityView.actor));
+	// Until activity first loads, show neither rather than flash the defaults.
+	$: waitingForActivity = !modelSuggestionPrompts?.length && $activity === null;
 	$: selectedSuggestionPrompts =
 		modelSuggestionPrompts ??
 		resolveLocalizedPromptSuggestions(
@@ -71,7 +74,7 @@
 
 	onMount(() => {
 		mounted = true;
-		refreshRecentChats(localStorage.token);
+		refreshActivity(localStorage.token);
 	});
 </script>
 
@@ -101,14 +104,15 @@
 						>
 							<img
 								src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-								class=" size-[2.7rem] rounded-2xl"
+								class=" size-[2.7rem] rounded-xl"
 								alt=""
 								draggable="false"
 								on:error={(e) => {
 									// LICENSE covers this Open WebUI fallback logo.
 									// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 									// https://docs.openwebui.com/license.
-									e.currentTarget.src = '/favicon.png';
+									if (!e.currentTarget.src.endsWith('/favicon.png'))
+										e.currentTarget.src = '/favicon.png';
 								}}
 							/>
 						</Tooltip>
@@ -130,7 +134,7 @@
 		{/if}
 
 		<div
-			class=" mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-left flex items-center gap-4"
+			class=" mt-2 mb-4 text-3xl text-base-800 dark:text-base-100 text-start flex items-center gap-4"
 		>
 			<div>
 				<h2 class="line-clamp-1" class:capitalize={!showGreeting} in:fade={{ duration: 200 }}>
@@ -181,11 +185,11 @@
 
 		<!-- Held at the height of either list, so the centred block doesn't jump when it arrives. -->
 		<div class=" w-full min-h-[10.5rem]" in:fade={{ duration: 200, delay: 300 }}>
-			{#if showRecentChats}
+			{#if showActivity}
 				<div in:fade={{ duration: 150 }}>
-					<RecentChats chats={$recentChats} showIdentifier={!selectedSuggestionPrompts?.length} />
+					<Activity items={$activity ?? []} showIdentifier={!selectedSuggestionPrompts?.length} />
 				</div>
-			{:else if !waitingForRecentChats}
+			{:else if !waitingForActivity}
 				<div in:fade={{ duration: 150 }}>
 					<Suggestions
 						className="grid grid-cols-2"

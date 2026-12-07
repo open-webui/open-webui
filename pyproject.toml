@@ -6,9 +6,10 @@ authors = [
 ]
 license = { file = "LICENSE" }
 dependencies = [
-    "fastapi==0.136.3",
+    "fastapi==0.163.2",
     "uvicorn[standard]==0.54.0",
     "pydantic==2.13.4",
+    "pydantic-monty==1.6.0",
     "python-multipart==0.0.32",
     "itsdangerous==2.2.0",
 
@@ -36,6 +37,7 @@ dependencies = [
     "httpx2==2.16.0",
     "starsessions[redis]==2.2.1",
     "python-mimeparse==2.0.0",
+    "icalendar==7.3.0",
 
     "sqlalchemy[asyncio]==2.0.50",
     "aiosqlite==0.22.1",
@@ -81,12 +83,12 @@ dependencies = [
     "pypdf==6.21.2",
     "docx2txt==0.9",
     "python-docx==1.2.0",
+    "olefile==0.47",
     "python-pptx==1.0.2",
     "msoffcrypto-tool==6.0.0",
     "Markdown==3.10.2",
     "beautifulsoup4==4.14.3",
     "lxml==6.1.1",
-    "pypandoc==1.17",
     "pandas==3.0.3",
     "openpyxl==3.1.5",
     "pyxlsb==1.0.10",
@@ -141,10 +143,6 @@ postgres = [
 mariadb = [
     "mariadb==1.1.14",
 ]
-unstructured = [
-    "unstructured==0.22.31",
-    "preshed==3.0.13", # keep pinned: transitive via unstructured -> spaCy; 3.0.14 breaks HTML extraction (web loader)
-]
 
 all = [
     "psycopg2-binary==2.9.12",
@@ -161,8 +159,6 @@ all = [
     "colbert-ai==0.2.22",
 
     "azure-search-documents==12.0.0",
-    "unstructured==0.22.31",
-    "preshed==3.0.13", # keep pinned: transitive via unstructured -> spaCy; 3.0.14 breaks HTML extraction (web loader)
 ]
 
 [project.scripts]
@@ -196,6 +192,8 @@ exclude = [
     "requirements.lock",
     "requirements-slim.lock",
     "update-locks.sh",
+    "lock-licenses.py",
+    "requirements-licenses.json",
     "start.sh",
     "start_windows.bat",
     "webui.db",

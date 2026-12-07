@@ -92,7 +92,7 @@
 		// Clamp messageIdx to ensure it's within valid range
 		groupedMessageIdsIdx[modelIdx] = Math.max(
 			0,
-			Math.min(messageIdx, groupedMessageIds[modelIdx].messageIds.length - 1)
+			Math.min(Math.round(messageIdx), groupedMessageIds[modelIdx].messageIds.length - 1)
 		);
 
 		// Get the messageId at the specified index
@@ -411,7 +411,7 @@
 						{#if history.messages[messageId]?.merged?.status}
 							{@const message = history.messages[messageId]?.merged}
 
-							<div class="w-full rounded-xl pl-5 pr-2 py-2 mt-2">
+							<div class="w-full rounded-xl ps-5 pe-2 py-2 mt-2">
 								<Name>
 									{$i18n.t('Merged Response')}
 								</Name>
@@ -437,7 +437,7 @@
 										>
 											<time
 												datetime={new Date(message.timestamp * 1000).toISOString()}
-												class="hover-reveal ml-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
+												class="hover-reveal ms-1 shrink-0 whitespace-nowrap text-[0.6875rem] tabular-nums text-base-400 dark:text-base-600 select-none"
 											>
 												{formatMessageTimestamp(message.timestamp * 1000, $i18n.language)}
 											</time>

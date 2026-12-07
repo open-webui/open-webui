@@ -117,6 +117,7 @@
 					positionPopup();
 				}}
 				on:keydown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 						if (filteredSuggestionTags.length === 0) return;
 						event.preventDefault();
@@ -168,7 +169,7 @@
 						<button
 							type="button"
 							id="{listboxId}-{index}"
-							class="flex w-full items-center rounded-xl px-2 py-[0.3125rem] text-left text-xs text-base-700 transition-colors hover:bg-base-50 dark:text-base-200 dark:hover:bg-base-800 {suggestionIndex ===
+							class="flex w-full items-center rounded-xl px-2 py-[0.3125rem] text-start text-xs text-base-700 transition-colors hover:bg-base-50 dark:text-base-200 dark:hover:bg-base-800 {suggestionIndex ===
 							index
 								? 'bg-base-50 dark:bg-base-800'
 								: ''}"

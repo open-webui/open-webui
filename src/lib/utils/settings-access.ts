@@ -29,6 +29,8 @@ export const canUseWebSearch = ({ user, config }: SettingsAccessContext) =>
 	(user?.role === 'admin' || user?.permissions?.features?.web_search);
 export const canRegenerateResponses = ({ user }: SettingsAccessContext) =>
 	user?.role === 'admin' || (user?.permissions?.chat?.regenerate_response ?? true);
+export const canEditInterface = ({ user }: SettingsAccessContext) =>
+	user?.role === 'admin' || (user?.permissions?.settings?.interface ?? true);
 export const isSettingsAdmin = ({ user }: SettingsAccessContext) => user?.role === 'admin';
 
 /** Search follows the same permissions and visibility as the rendered controls. */
@@ -50,12 +52,18 @@ export function canSearchSetting(
 		);
 		if (control && !isControlVisible(control, context)) return false;
 	}
+	if (
+		key.startsWith('settings.personal.interface.') &&
+		tabId === 'general' &&
+		!canEditInterface(context)
+	)
+		return false;
 	if (stem === 'settings.personal.general.sections.systemPrompt')
 		return canEditSystemPrompt(context);
 	if (
 		stem === 'settings.personal.general.sections.advancedParameters' ||
 		stem === 'settings.personal.general.modelParameters' ||
-		(key.startsWith('settings.personal.general.parameters.') && tabId === 'general')
+		(key.startsWith('settings.personal.general.parameters.') && tabId === 'account')
 	) {
 		if (!canEditParameters(context)) return false;
 	}

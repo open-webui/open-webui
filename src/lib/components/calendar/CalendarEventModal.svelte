@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '$lib/components/common/DateField.svelte';
 	import { createEventDispatcher, getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -27,6 +28,11 @@
 		dispatch('close');
 	}
 
+	// Events in a subscribed calendar come from its link alone; a calendar shared to view can't be changed.
+	$: eventCalendar = event ? calendars.find((c) => c.id === event?.calendar_id) : undefined;
+	$: subscribed = !!eventCalendar?.data?.source && eventCalendar.data.source.type !== 'caldav';
+	$: readOnly = !!eventCalendar && (subscribed || !eventCalendar.write_access);
+
 	let title = '';
 	let description = '';
 	let calendarId = '';
@@ -50,6 +56,28 @@
 		monthly: 'FREQ=MONTHLY',
 		yearly: 'FREQ=YEARLY'
 	};
+
+	// The reminder choices, in minutes before the event. Any other value, such as one a model
+	// set, is listed too.
+	const REMINDER_MINUTES = [-1, 0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+
+	function formatReminder(minutes: number): string {
+		const [unit, size] =
+			minutes % 10080 === 0
+				? ['week', 10080]
+				: minutes % 1440 === 0
+					? ['day', 1440]
+					: minutes % 60 === 0
+						? ['hour', 60]
+						: ['minute', 1];
+		return $i18n.t('{{time}} before', {
+			time: new Intl.NumberFormat($i18n.language, {
+				style: 'unit',
+				unit,
+				unitDisplay: 'long'
+			}).format(minutes / size)
+		});
+	}
 
 	function getRepeatRrule(): string | undefined {
 		return REPEAT_RRULE_MAP[repeatFrequency] || undefined;
@@ -221,133 +249,147 @@
 
 <Modal ariaLabel={title || $i18n.t('Event')} size="md" bind:show onRequestClose={close}>
 	<div>
-		<div class="dark:text-base-100 px-4 pt-3 pb-1">
-			<input
-				class="w-full text-base bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
-				type="text"
-				bind:value={title}
-				placeholder={$i18n.t('Event title')}
-				aria-label={$i18n.t('Event title')}
-			/>
-		</div>
-
-		<div class="px-4 pb-2 flex flex-col gap-2.5">
-			<!-- Calendar -->
-			<div>
-				<div id="event-calendar-label" class="mb-1 text-xs text-base-500">
-					{$i18n.t('Calendar')}
-				</div>
-				<select
-					aria-labelledby="event-calendar-label"
-					class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
-					bind:value={calendarId}
-				>
-					{#each calendars.filter((c) => c.id !== '__scheduled_tasks__') as cal (cal.id)}
-						<option value={cal.id}>{cal.name}</option>
-					{/each}
-				</select>
-			</div>
-
-			<!-- Date / Time -->
-			<div>
-				<div class="mb-1 text-xs text-base-500">{$i18n.t('When')}</div>
-				<div class="flex items-center gap-2 text-sm flex-wrap">
-					<input
-						type="date"
-						class="bg-transparent outline-hidden dark:scheme-dark"
-						bind:value={startDate}
-						aria-label={$i18n.t('Start date')}
-					/>
-					{#if !allDay}
-						<input
-							type="time"
-							class="bg-transparent outline-hidden dark:scheme-dark"
-							bind:value={startTime}
-							aria-label={$i18n.t('Start time')}
-						/>
-						<span class="text-base-300 dark:text-base-600">–</span>
-						<input
-							type="time"
-							class="bg-transparent outline-hidden dark:scheme-dark"
-							bind:value={endTime}
-							aria-label={$i18n.t('End time')}
-						/>
-					{/if}
-					<label class="flex items-center gap-1.5 cursor-pointer text-xs text-base-400 ml-auto">
-						<input type="checkbox" class="accent-blue-500" bind:checked={allDay} />
-						{$i18n.t('All day')}
-					</label>
-				</div>
-			</div>
-
-			<!-- Location -->
-			<div>
-				<div id="event-location-label" class="mb-1 text-xs text-base-500">
-					{$i18n.t('Location')}
-				</div>
+		<fieldset disabled={readOnly} class="contents">
+			<div class="dark:text-base-100 px-4 pt-3 pb-1">
 				<input
-					aria-labelledby="event-location-label"
-					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
-					placeholder={$i18n.t('Add location')}
-					bind:value={location}
+					class="w-full text-base bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+					type="text"
+					bind:value={title}
+					placeholder={$i18n.t('Event title')}
+					aria-label={$i18n.t('Event title')}
 				/>
 			</div>
 
-			<!-- Reminder -->
-			<div>
-				<div id="event-reminder-label" class="mb-1 text-xs text-base-500">
-					{$i18n.t('Reminder')}
+			<div class="px-4 pb-2 flex flex-col gap-2.5">
+				<!-- Calendar -->
+				<div>
+					<div id="event-calendar-label" class="mb-1 text-xs text-base-500">
+						{$i18n.t('Calendar')}
+					</div>
+					<select
+						aria-labelledby="event-calendar-label"
+						class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
+						bind:value={calendarId}
+					>
+						{#each calendars.filter((c) => c.id !== '__scheduled_tasks__' && ((c.write_access && (!c.data?.source || c.data.source.type === 'caldav')) || c.id === calendarId)) as cal (cal.id)}
+							<option value={cal.id}>{cal.name}</option>
+						{/each}
+					</select>
 				</div>
-				<select
-					aria-labelledby="event-reminder-label"
-					class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
-					bind:value={alertMinutes}
-				>
-					<option value={-1}>{$i18n.t('None')}</option>
-					<option value={0}>{$i18n.t('At time of event')}</option>
-					<option value={5}>{$i18n.t('5 minutes before')}</option>
-					<option value={10}>{$i18n.t('10 minutes before')}</option>
-					<option value={15}>{$i18n.t('15 minutes before')}</option>
-					<option value={30}>{$i18n.t('30 minutes before')}</option>
-					<option value={60}>{$i18n.t('1 hour before')}</option>
-				</select>
-			</div>
 
-			<!-- Repeat -->
-			<div>
-				<div id="event-repeat-label" class="mb-1 text-xs text-base-500">{$i18n.t('Repeat')}</div>
-				<select
-					aria-labelledby="event-repeat-label"
-					class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
-					bind:value={repeatFrequency}
-				>
-					<option value="">{$i18n.t('No Repeat')}</option>
-					<option value="daily">{$i18n.t('Daily')}</option>
-					<option value="weekdays">{$i18n.t('Monday – Friday')}</option>
-					<option value="weekly">{$i18n.t('Weekly')}</option>
-					<option value="monthly">{$i18n.t('Monthly')}</option>
-					<option value="yearly">{$i18n.t('Yearly')}</option>
-				</select>
-			</div>
-
-			<!-- Description -->
-			<div>
-				<div id="event-description-label" class="mb-1 text-xs text-base-500">
-					{$i18n.t('Description')}
+				<!-- Date / Time -->
+				<div>
+					<div class="mb-1 text-xs text-base-500">{$i18n.t('When')}</div>
+					<div class="flex items-center gap-2 text-sm flex-wrap">
+						<DateField
+							bind:value={startDate}
+							ariaLabel={$i18n.t('Start date')}
+							className="bg-transparent outline-hidden"
+						/>
+						{#if !allDay}
+							<input
+								type="time"
+								class="bg-transparent outline-hidden dark:scheme-dark"
+								bind:value={startTime}
+								aria-label={$i18n.t('Start time')}
+							/>
+							<span class="text-base-300 dark:text-base-600">–</span>
+							<input
+								type="time"
+								class="bg-transparent outline-hidden dark:scheme-dark"
+								bind:value={endTime}
+								aria-label={$i18n.t('End time')}
+							/>
+						{/if}
+						<label class="flex items-center gap-1.5 cursor-pointer text-xs text-base-400 ms-auto">
+							<input type="checkbox" class="accent-blue-500" bind:checked={allDay} />
+							{$i18n.t('All day')}
+						</label>
+					</div>
 				</div>
-				<textarea
-					aria-labelledby="event-description-label"
-					class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 resize-none min-h-[4rem]"
-					placeholder={$i18n.t('Add description')}
-					bind:value={description}
-					rows="3"
-				></textarea>
+
+				<!-- Location -->
+				<div>
+					<div id="event-location-label" class="mb-1 text-xs text-base-500">
+						{$i18n.t('Location')}
+					</div>
+					<input
+						aria-labelledby="event-location-label"
+						class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+						placeholder={$i18n.t('Add location')}
+						bind:value={location}
+					/>
+				</div>
+
+				<!-- Reminder -->
+				<div>
+					<div id="event-reminder-label" class="mb-1 text-xs text-base-500">
+						{$i18n.t('Reminder')}
+					</div>
+					<select
+						aria-labelledby="event-reminder-label"
+						class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
+						bind:value={alertMinutes}
+					>
+						<option value={-1}>{$i18n.t('None')}</option>
+						<option value={0}>{$i18n.t('At time of event')}</option>
+						<option value={5}>{$i18n.t('5 minutes before')}</option>
+						<option value={10}>{$i18n.t('10 minutes before')}</option>
+						<option value={15}>{$i18n.t('15 minutes before')}</option>
+						<option value={30}>{$i18n.t('30 minutes before')}</option>
+						<option value={60}>{$i18n.t('1 hour before')}</option>
+						<option value={120}>{$i18n.t('2 hours before')}</option>
+						<option value={1440}>{$i18n.t('1 day before')}</option>
+						<option value={2880}>{$i18n.t('2 days before')}</option>
+						<option value={10080}>{$i18n.t('1 week before')}</option>
+						{#if alertMinutes > 0 && !REMINDER_MINUTES.includes(alertMinutes)}
+							<option value={alertMinutes}>{formatReminder(alertMinutes)}</option>
+						{/if}
+					</select>
+				</div>
+
+				<!-- Repeat -->
+				<div>
+					<div id="event-repeat-label" class="mb-1 text-xs text-base-500">{$i18n.t('Repeat')}</div>
+					<select
+						aria-labelledby="event-repeat-label"
+						class="w-full text-sm bg-transparent outline-hidden cursor-pointer"
+						bind:value={repeatFrequency}
+					>
+						<option value="">{$i18n.t('No Repeat')}</option>
+						<option value="daily">{$i18n.t('Daily')}</option>
+						<option value="weekdays">{$i18n.t('Monday – Friday')}</option>
+						<option value="weekly">{$i18n.t('Weekly')}</option>
+						<option value="monthly">{$i18n.t('Monthly')}</option>
+						<option value="yearly">{$i18n.t('Yearly')}</option>
+					</select>
+				</div>
+
+				<!-- Description -->
+				<div>
+					<div id="event-description-label" class="mb-1 text-xs text-base-500">
+						{$i18n.t('Description')}
+					</div>
+					<textarea
+						aria-labelledby="event-description-label"
+						class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 resize-none min-h-[4rem]"
+						placeholder={$i18n.t('Add description')}
+						bind:value={description}
+						rows="3"
+					></textarea>
+				</div>
 			</div>
-		</div>
+		</fieldset>
 
 		<div class="flex items-center justify-between px-4 pb-3 pt-1 gap-2">
 			<div class="flex items-center gap-0.5 flex-1 min-w-0">
-				{#if event && !event.meta?.automation_id}
+				{#if readOnly}
+					<div class="text-xs text-base-500 truncate">
+						{subscribed
+							? $i18n.t('From a subscribed calendar')
+							: $i18n.t('Shared with you to view')}
+					</div>
+				{:else if event && !event.meta?.automation_id}
 					<button
 						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
 						type="button"
@@ -365,19 +407,21 @@
 					type="button"
 					on:click={close}
 				>
-					{$i18n.t('Cancel')}
+					{readOnly ? $i18n.t('Close') : $i18n.t('Cancel')}
 				</button>
-				<button
-					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
-					on:click={submitHandler}
-					type="button"
-					disabled={loading}
-				>
-					{event && !event.meta?.automation_id ? $i18n.t('Save') : $i18n.t('Create')}
-					{#if loading}
-						<span class="shrink-0"><Spinner className="size-3" /></span>
-					{/if}
-				</button>
+				{#if !readOnly}
+					<button
+						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
+						on:click={submitHandler}
+						type="button"
+						disabled={loading}
+					>
+						{event && !event.meta?.automation_id ? $i18n.t('Save') : $i18n.t('Create')}
+						{#if loading}
+							<span class="shrink-0"><Spinner className="size-3" /></span>
+						{/if}
+					</button>
+				{/if}
 			</div>
 		</div>
 	</div>

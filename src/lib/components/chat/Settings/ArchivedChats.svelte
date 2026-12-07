@@ -22,9 +22,8 @@
 		getArchivedChatList,
 		unarchiveAllChats
 	} from '$lib/apis/chats';
-	import { chatId, showSettings, user, visibleControls } from '$lib/stores';
+	import { chatId, settings, showSettings, user, visibleControls } from '$lib/stores';
 	import { refreshChatList, refreshSidebar } from '$lib/stores/chatList';
-	import { formatNumber } from '$lib/utils';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -32,6 +31,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
+	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import Download from '$lib/components/icons/Download.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
@@ -121,7 +121,7 @@
 			direction = direction === 'asc' ? 'desc' : 'asc';
 		} else {
 			orderBy = key;
-			direction = 'asc';
+			direction = key === 'updated_at' ? 'desc' : 'asc';
 		}
 
 		await loadChats();
@@ -164,7 +164,7 @@
 		selectedChatId = null;
 
 		if ($chatId === id) {
-			await goto('/');
+			await goto('/', { replaceState: true, state: { settings: true } });
 			chatId.set('');
 		}
 
@@ -209,269 +209,263 @@
 	}}
 />
 
-<div
-	bind:this={chatListElement}
-	id="tab-archived-chats"
-	class="flex flex-col h-full overflow-y-auto text-sm"
->
-	<div class="mb-3 flex items-center justify-between">
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.archivedChats.title')}
-			{#if chatCount !== null}
-				<span class="ml-2 font-normal text-base-500 dark:text-base-500">
-					{formatNumber(chatCount)}
-				</span>
-			{/if}
-		</h2>
-	</div>
+<div bind:this={chatListElement} id="tab-archived-chats" class="flex flex-col h-full text-sm">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
+		<div
+			class="sticky top-0 z-10 flex shrink-0 items-center w-full gap-2 pb-2 bg-base-0 dark:bg-base-900"
+		>
+			<div class="flex min-w-0 flex-1 items-center gap-1.5">
+				<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+				<input
+					bind:this={searchInput}
+					data-settings-search
+					class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
+					bind:value={query}
+					on:input={searchHandler}
+					aria-label={$i18n.t('Search Chats')}
+					placeholder={$i18n.t('Search')}
+					maxlength="500"
+				/>
+				{#if query}
+					<div class="shrink-0">
+						<button
+							class="rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							type="button"
+							aria-label={$i18n.t('Clear search')}
+							on:click={() => {
+								query = '';
+								searchHandler();
+								searchInput?.focus();
+							}}
+						>
+							<XMark className="size-3" strokeWidth="2" />
+						</button>
+					</div>
+				{/if}
+			</div>
 
-	<div class="flex h-7 shrink-0 items-center w-full gap-2">
-		<div class="flex min-w-0 flex-1 items-center gap-2">
-			<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
-			<input
-				bind:this={searchInput}
-				data-settings-search
-				class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
-				bind:value={query}
-				on:input={searchHandler}
-				aria-label={$i18n.t('Search Chats')}
-				placeholder={$i18n.t('Search')}
-				maxlength="500"
-			/>
-			{#if query}
-				<div class="shrink-0">
+			<Dropdown closeOnSelect align="end">
+				<Tooltip content={$i18n.t('Actions')}>
 					<button
-						class="rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+						class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
 						type="button"
-						aria-label={$i18n.t('Clear search')}
-						on:click={() => {
-							query = '';
-							searchHandler();
-						}}
+						aria-label={$i18n.t('Actions')}
 					>
-						<XMark className="size-3" strokeWidth="2" />
+						<EllipsisHorizontal className="size-3.5" />
 					</button>
+				</Tooltip>
+
+				<div slot="content">
+					<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+						{#if $visibleControls['chat.archive']}
+							<button
+								class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-lg bg-transparent px-2 text-xs hover:text-base-900 disabled:cursor-default disabled:opacity-30 dark:hover:text-base-100"
+								disabled={loading || chatCount === 0}
+								type="button"
+								on:click={() => {
+									showUnarchiveAllConfirmDialog = true;
+								}}
+							>
+								{#if loading}
+									<Spinner className="size-3.5 shrink-0" />
+								{:else}
+									<UndoAction className="size-3.5 shrink-0" strokeWidth="1.5" />
+								{/if}
+								<div class="min-w-0 flex-1 truncate text-start">
+									{$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
+								</div>
+							</button>
+						{/if}
+
+						{#if $user?.role === 'admin' || ($user?.permissions?.chat?.export ?? true)}
+							<button
+								class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-lg bg-transparent px-2 text-xs hover:text-base-900 disabled:cursor-default disabled:opacity-30 dark:hover:text-base-100"
+								disabled={loading || chatCount === 0}
+								type="button"
+								on:click={exportChatsHandler}
+							>
+								<Download className="size-3.5 shrink-0" strokeWidth="1.5" />
+								<div class="min-w-0 flex-1 truncate text-start">
+									{$i18n.t('settings.personal.archivedChats.exportArchivedChats.label')}
+								</div>
+							</button>
+						{/if}
+					</DropdownMenu>
 				</div>
+			</Dropdown>
+		</div>
+
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if query && chatList !== null}
+				{#if chatList.length === 0}
+					{$i18n.t('No results found')}
+				{:else if chatList.length === 1}
+					{$i18n.t('1 item')}
+				{:else}
+					{$i18n.t('{{count}} items', { count: chatList.length })}
+				{/if}
 			{/if}
 		</div>
 
-		<Dropdown closeOnSelect align="end">
-			<Tooltip content={$i18n.t('Actions')}>
-				<button
-					class="flex h-7 items-center gap-1.5 rounded-lg bg-transparent px-1.5 text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
-					type="button"
+		<div class="min-h-24">
+			{#if chatList === null}
+				<div class="flex min-h-20 items-center justify-center">
+					<Spinner className="size-5" />
+				</div>
+			{:else if chatList.length === 0}
+				<div
+					class="flex min-h-20 items-center justify-center px-4 text-center text-xs text-base-500 dark:text-base-400"
 				>
-					<span>{$i18n.t('Actions')}</span>
-					<ChevronDown className="size-3" strokeWidth="2.5" />
-				</button>
-			</Tooltip>
-
-			<div slot="content">
-				<DropdownMenu className="min-w-[10.625rem] shadow-sm">
-					{#if $visibleControls['chat.archive']}
-						<button
-							class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-lg bg-transparent px-2 text-xs hover:text-base-900 disabled:cursor-default disabled:opacity-30 dark:hover:text-base-100"
-							disabled={loading || chatCount === 0}
-							type="button"
-							on:click={() => {
-								showUnarchiveAllConfirmDialog = true;
-							}}
-						>
-							{#if loading}
-								<Spinner className="size-3.5 shrink-0" />
-							{:else}
-								<UndoAction className="size-3.5 shrink-0" strokeWidth="1.5" />
-							{/if}
-							<div class="min-w-0 flex-1 truncate text-left">
-								{$i18n.t('settings.personal.archivedChats.unarchiveAll.label')}
-							</div>
-						</button>
-					{/if}
-
-					{#if $user?.role === 'admin' || ($user?.permissions?.chat?.export ?? true)}
-						<button
-							class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-lg bg-transparent px-2 text-xs hover:text-base-900 disabled:cursor-default disabled:opacity-30 dark:hover:text-base-100"
-							disabled={loading || chatCount === 0}
-							type="button"
-							on:click={exportChatsHandler}
-						>
-							<Download className="size-3.5 shrink-0" strokeWidth="1.5" />
-							<div class="min-w-0 flex-1 truncate text-left">
-								{$i18n.t('settings.personal.archivedChats.exportArchivedChats.label')}
-							</div>
-						</button>
-					{/if}
-				</DropdownMenu>
-			</div>
-		</Dropdown>
-	</div>
-
-	<div class="sr-only" aria-live="polite" aria-atomic="true">
-		{#if query && chatList !== null}
-			{#if chatList.length === 0}
-				{$i18n.t('No results found')}
-			{:else if chatList.length === 1}
-				{$i18n.t('1 item')}
+					{$i18n.t('You have no archived conversations.')}
+				</div>
 			{:else}
-				{$i18n.t('{{count}} items', { count: chatList.length })}
-			{/if}
-		{/if}
-	</div>
-
-	<div class="mt-3 flex-1 min-h-24 overflow-y-auto scrollbar-hover pr-1.5">
-		{#if chatList === null}
-			<div class="flex min-h-20 items-center justify-center">
-				<Spinner className="size-5" />
-			</div>
-		{:else if chatList.length === 0}
-			<div
-				class="flex min-h-20 items-center justify-center px-4 text-center text-xs text-base-500 dark:text-base-400"
-			>
-				{$i18n.t('You have no archived conversations.')}
-			</div>
-		{:else}
-			<div role="table" aria-label={$i18n.t('settings.personal.archivedChats.title')}>
-				<div class="flex items-center px-1 text-xs text-base-400 dark:text-base-600" role="row">
-					<div
-						class="flex flex-1"
-						role="columnheader"
-						aria-sort={orderBy === 'title'
-							? direction === 'asc'
-								? 'ascending'
-								: 'descending'
-							: undefined}
-					>
-						<button
-							class="flex flex-1 items-center gap-1 py-0.5 text-left"
-							type="button"
-							on:click={() => setSortKey('title')}
+				<div role="table" aria-label={$i18n.t('settings.personal.archivedChats.title')}>
+					<div class="flex items-center text-xs text-base-500 dark:text-base-400" role="row">
+						<div
+							class="flex flex-1"
+							role="columnheader"
+							aria-sort={orderBy === 'title'
+								? direction === 'asc'
+									? 'ascending'
+									: 'descending'
+								: undefined}
 						>
-							{$i18n.t('Title')}
-							{#if orderBy === 'title'}
-								{#if direction === 'asc'}
-									<ChevronUp className="size-2" />
-								{:else}
-									<ChevronDown className="size-2" />
-								{/if}
-							{/if}
-						</button>
-					</div>
-					<div
-						class="hidden w-24 sm:flex"
-						role="columnheader"
-						aria-sort={orderBy === 'updated_at'
-							? direction === 'asc'
-								? 'ascending'
-								: 'descending'
-							: undefined}
-					>
-						<button
-							class="flex w-full items-center justify-end gap-1 py-0.5 text-right"
-							type="button"
-							on:click={() => setSortKey('updated_at')}
-						>
-							{$i18n.t('Updated at')}
-							{#if orderBy === 'updated_at'}
-								{#if direction === 'asc'}
-									<ChevronUp className="size-2" />
-								{:else}
-									<ChevronDown className="size-2" />
-								{/if}
-							{/if}
-						</button>
-					</div>
-					<div role="columnheader" aria-label={$i18n.t('Actions')}></div>
-				</div>
-
-				<div role="rowgroup">
-					{#each chatList as chat (chat.id)}
-						<div class="flex w-full justify-between gap-2 px-1 py-1 text-xs" role="row">
-							<div class="mr-auto min-w-0 max-w-xl flex-1 self-center" role="cell">
-								<a
-									class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
-									href={`/c/${chat.id}`}
-									title={chat?.title}
-									on:click={(event) => {
-										event.preventDefault();
-										showSettings.set(false);
-										goto(`/c/${chat.id}`);
-									}}
-								>
-									{chat?.title}
-								</a>
-							</div>
-							<div
-								class="hidden w-24 shrink-0 self-center justify-end text-base-600 dark:text-base-500 sm:flex"
-								role="cell"
+							<button
+								class="flex flex-1 items-center gap-1 py-0.5 text-start"
+								type="button"
+								on:click={() => setSortKey('title')}
 							>
-								{$i18n.t(
-									dayjs(chat?.updated_at * 1000)
-										.locale($i18n.language)
-										.calendar(null, {
-											sameDay: '[Today]',
-											nextDay: '[Tomorrow]',
-											nextWeek: 'dddd',
-											lastDay: '[Yesterday]',
-											lastWeek: '[Last] dddd',
-											sameElse: 'L'
-										})
-								)}
-							</div>
-							<div
-								class="flex shrink-0 items-center justify-end text-base-500 dark:text-base-500"
-								role="cell"
-							>
-								{#if $visibleControls['chat.archive']}
-									<Tooltip content={$i18n.t('Unarchive Chat')}>
-										<button
-											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-											type="button"
-											data-focus-row={chat.id}
-											aria-label={$i18n.t('Unarchive Chat')}
-											on:click={() => {
-												withListFocus(chatListElement, chat.id, unarchiveHandler, searchInput);
-											}}
-										>
-											<UndoAction className="size-3.5" strokeWidth="1.5" />
-										</button>
-									</Tooltip>
+								{$i18n.t('Title')}
+								{#if orderBy === 'title'}
+									{#if direction === 'asc'}
+										<ChevronUp className="size-2" />
+									{:else}
+										<ChevronDown className="size-2" />
+									{/if}
 								{/if}
-								{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
-									<Tooltip content={$i18n.t('Delete Chat')}>
-										<button
-											class="rounded-lg p-1 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-											type="button"
-											data-focus-row={$visibleControls['chat.archive'] ? undefined : chat.id}
-											aria-label={$i18n.t('Delete Chat')}
-											on:click={() => {
-												selectedChatId = chat.id;
-												showDeleteConfirmDialog = true;
-											}}
-										>
-											<Trash className="size-3.5" strokeWidth="1.5" />
-										</button>
-									</Tooltip>
-								{/if}
-							</div>
+							</button>
 						</div>
-					{/each}
-				</div>
-			</div>
-
-			{#if !allChatsLoaded}
-				<Loader
-					on:visible={() => {
-						if (!chatListLoading) {
-							loadMoreChats();
-						}
-					}}
-				>
-					<div class="flex w-full items-center justify-center gap-2 py-1 text-xs animate-pulse">
-						<Spinner className="size-4" />
-						<div>{$i18n.t('Loading...')}</div>
+						<div
+							class="hidden w-24 sm:flex"
+							role="columnheader"
+							aria-sort={orderBy === 'updated_at'
+								? direction === 'asc'
+									? 'ascending'
+									: 'descending'
+								: undefined}
+						>
+							<button
+								class="flex w-full items-center justify-end gap-1 py-0.5 text-end"
+								type="button"
+								on:click={() => setSortKey('updated_at')}
+							>
+								{$i18n.t('Updated at')}
+								{#if orderBy === 'updated_at'}
+									{#if direction === 'asc'}
+										<ChevronUp className="size-2" />
+									{:else}
+										<ChevronDown className="size-2" />
+									{/if}
+								{/if}
+							</button>
+						</div>
+						<div role="columnheader" aria-label={$i18n.t('Actions')}></div>
 					</div>
-				</Loader>
+
+					<div role="rowgroup">
+						{#each chatList as chat (chat.id)}
+							<div class="flex w-full justify-between gap-2 py-1 text-xs" role="row">
+								<div class="me-auto min-w-0 max-w-xl flex-1 self-center" role="cell">
+									<a
+										class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
+										href={`/c/${chat.id}`}
+										title={chat?.title}
+										on:click={async (event) => {
+											event.preventDefault();
+											await goto(`/c/${chat.id}`);
+											showSettings.set(false);
+										}}
+									>
+										{chat?.title}
+									</a>
+								</div>
+								<div
+									class="hidden w-24 shrink-0 self-center justify-end text-base-500 dark:text-base-400 sm:flex"
+									role="cell"
+								>
+									{$i18n.t(
+										dayjs(chat?.updated_at * 1000)
+											.locale($i18n.language)
+											.calendar(null, {
+												sameDay: '[Today]',
+												nextDay: '[Tomorrow]',
+												nextWeek: 'dddd',
+												lastDay: '[Yesterday]',
+												lastWeek: '[Last] dddd',
+												sameElse: 'L'
+											})
+									)}
+								</div>
+								<div
+									class="flex shrink-0 items-center justify-end text-base-500 dark:text-base-400"
+									role="cell"
+								>
+									{#if $visibleControls['chat.archive']}
+										<Tooltip content={$i18n.t('Unarchive Chat')}>
+											<button
+												class="rounded-lg {($settings?.highContrastMode ?? false)
+													? 'p-[0.3125rem]'
+													: 'p-1'} text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+												type="button"
+												data-focus-row={chat.id}
+												aria-label={$i18n.t('Unarchive Chat')}
+												on:click={() => {
+													withListFocus(chatListElement, chat.id, unarchiveHandler, searchInput);
+												}}
+											>
+												<UndoAction className="size-3.5" strokeWidth="1.5" />
+											</button>
+										</Tooltip>
+									{/if}
+									{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
+										<Tooltip content={$i18n.t('Delete Chat')}>
+											<button
+												class="rounded-lg {($settings?.highContrastMode ?? false)
+													? 'p-[0.3125rem]'
+													: 'p-1'} text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+												type="button"
+												data-focus-row={$visibleControls['chat.archive'] ? undefined : chat.id}
+												aria-label={$i18n.t('Delete Chat')}
+												on:click={() => {
+													selectedChatId = chat.id;
+													showDeleteConfirmDialog = true;
+												}}
+											>
+												<Trash className="size-3.5" strokeWidth="1.5" />
+											</button>
+										</Tooltip>
+									{/if}
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
+
+				{#if !allChatsLoaded}
+					<Loader
+						on:visible={() => {
+							if (!chatListLoading) {
+								loadMoreChats();
+							}
+						}}
+					>
+						<div class="flex w-full items-center justify-center gap-2 py-1 text-xs animate-pulse">
+							<Spinner className="size-4" />
+							<div>{$i18n.t('Loading...')}</div>
+						</div>
+					</Loader>
+				{/if}
 			{/if}
-		{/if}
+		</div>
 	</div>
 </div>

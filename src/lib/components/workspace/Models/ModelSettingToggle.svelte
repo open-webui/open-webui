@@ -22,7 +22,7 @@
 	<Tooltip content={description} placement="top-start">
 		<button
 			type="button"
-			class="text-left font-normal disabled:opacity-50 {description
+			class="text-start font-normal disabled:opacity-50 {description
 				? 'cursor-help underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500'
 				: 'disabled:cursor-default'}"
 			{disabled}

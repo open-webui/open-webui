@@ -22,6 +22,7 @@ from open_webui.internal.db import get_async_session
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
+from open_webui.models.teams import Teams
 from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.models.tool_history import ToolHistories, tool_diff
 from open_webui.models.tools import (
@@ -49,9 +50,10 @@ from open_webui.utils.plugin import (
     get_tool_module_from_cache,
     get_tools_cache,
     load_tool_module_by_id,
-    replace_imports,
     resolve_valves_schema_options,
     set_tool_module_in_cache,
+    sync_tool_sandbox_engine,
+    upgrade_source,
 )
 from open_webui.utils.tools import connect_mcp_server, get_tool_servers
 from open_webui.utils.tools import get_tool_specs as get_local_tool_specs
@@ -161,6 +163,11 @@ async def get_tools(
                     'name': server.get('openapi', {}).get('info', {}).get('title', 'Tool Server'),
                     'meta': {
                         'description': server.get('openapi', {}).get('info', {}).get('description', ''),
+                        **(
+                            {'profile_image_url': url}
+                            if (url := (connection.get('info') or {}).get('profile_image_url'))
+                            else {}
+                        ),
                     },
                     'specs': [
                         spec
@@ -182,7 +189,7 @@ async def get_tools(
             auth_type = server.get('auth_type', 'none')
 
             session_token = None
-            if auth_type in ('oauth_2.1', 'oauth_2.1_static') and server_id:
+            if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd') and server_id:
                 splits = server_id.split(':')
                 server_id = splits[-1] if len(splits) > 1 else server_id
 
@@ -198,9 +205,10 @@ async def get_tools(
                     **{
                         'id': tool_id,
                         'user_id': tool_id,
-                        'name': info.get('name', 'MCP Tool Server'),
+                        'name': info.get('name') or 'MCP Tool Server',
                         'meta': {
                             'description': info.get('description', ''),
+                            **({'profile_image_url': url} if (url := info.get('profile_image_url')) else {}),
                         },
                         'updated_at': int(time.time()),
                         'created_at': int(time.time()),
@@ -208,7 +216,7 @@ async def get_tools(
                             {
                                 'authenticated': session_token is not None,
                             }
-                            if auth_type in ('oauth_2.1', 'oauth_2.1_static')
+                            if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd')
                             else {}
                         ),
                         **get_system_oauth_status(auth_type),
@@ -379,6 +387,7 @@ async def get_tool_list(user=Depends(get_verified_user), db: AsyncSession = Depe
         if bypass_access_control
         else {group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)}
     )
+    user_team_ids = set() if bypass_access_control else await Teams.get_team_ids_by_member_id(user.id, db=db)
     tools = await Tools.get_tools(
         defer_content=True,
         db=db,
@@ -396,6 +405,7 @@ async def get_tool_list(user=Depends(get_verified_user), db: AsyncSession = Depe
                 and (
                     (g.principal_type == 'user' and (g.principal_id == user.id or g.principal_id == '*'))
                     or (g.principal_type == 'group' and g.principal_id in user_group_ids)
+                    or (g.principal_type == 'team' and g.principal_id in user_team_ids)
                 )
                 for g in tool.access_grants
             )
@@ -584,7 +594,8 @@ async def create_new_tools(
                 resource_type='tool',
             )
 
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
+            await sync_tool_sandbox_engine(request)
             tool_module, frontmatter, source_module = await load_tool_module_by_id(
                 form_data.id, content=form_data.content
             )
@@ -721,7 +732,8 @@ async def _update_tool(request, id, form_data, user, db, version_id=None):
 
     try:
         if version_id is None:
-            form_data.content = replace_imports(form_data.content)
+            form_data.content = upgrade_source(form_data.content)
+        await sync_tool_sandbox_engine(request)
         tool_module, frontmatter, source_module = await load_tool_module_by_id(id, content=form_data.content)
         form_data.meta.manifest = frontmatter
         form_data.meta.has_user_valves = hasattr(tool_module, 'UserValves')

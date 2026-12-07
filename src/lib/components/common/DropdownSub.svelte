@@ -29,7 +29,14 @@
 		}
 
 		async function handleKeydown(event: KeyboardEvent) {
-			if (!['Enter', ' ', 'ArrowRight'].includes(event.key)) return;
+			if (
+				![
+					'Enter',
+					' ',
+					document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
+				].includes(event.key)
+			)
+				return;
 
 			event.preventDefault();
 			await openSub(true);
@@ -74,7 +81,10 @@
 		const contentWidth = innerContent?.offsetWidth || 200;
 		const rightSpace = window.innerWidth - rect.right;
 
-		if (rightSpace >= contentWidth + sideOffset) {
+		// Submenus open toward the inline end: right in LTR, left in RTL when it fits.
+		const fitsRight = rightSpace >= contentWidth + sideOffset;
+		const fitsLeft = rect.left >= contentWidth + sideOffset;
+		if (document.documentElement.dir === 'rtl' ? fitsRight && !fitsLeft : fitsRight) {
 			// Open to the right: position flush with trigger, bridge gap with left padding
 			contentEl.style.left = `${rect.right}px`;
 			contentEl.style.right = 'auto';
@@ -138,7 +148,8 @@
 		element instanceof HTMLElement && element.matches('input, textarea, [contenteditable="true"]');
 
 	function handleContentKeydown(event: KeyboardEvent) {
-		if (['ArrowLeft', 'Home', 'End'].includes(event.key) && isTextField(event.target)) return;
+		const closeKey = document.documentElement.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+		if ([closeKey, 'Home', 'End'].includes(event.key) && isTextField(event.target)) return;
 
 		if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && contentEl) {
 			const items = [
@@ -158,7 +169,7 @@
 			return;
 		}
 
-		if (event.key !== 'Escape' && event.key !== 'ArrowLeft') return;
+		if (event.key !== 'Escape' && event.key !== closeKey) return;
 
 		event.stopPropagation();
 		open = false;

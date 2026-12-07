@@ -178,7 +178,7 @@
 								size={12}
 								strokeWidth={1.4}
 							/>
-							<span class="flex-1 text-left"
+							<span class="flex-1 text-start"
 								>{value === 'unified' ? $i18n.t('Unified') : $i18n.t('Split')}</span
 							>
 							{#if mode === value}<Icon name="check" size={12} strokeWidth={1.4} />{/if}
@@ -194,7 +194,7 @@
 							whitespaceChanged();
 						}}
 					>
-						<span class="flex-1 text-left">{$i18n.t('Hide whitespace')}</span>
+						<span class="flex-1 text-start">{$i18n.t('Hide whitespace')}</span>
 						{#if ignoreWhitespace}<Icon name="check" size={12} strokeWidth={1.4} />{/if}
 					</button>
 				</DropdownMenu>
@@ -238,7 +238,7 @@
 				aria-label={$i18n.t('{{count}} removed lines', { count: result.deletions })}
 				>−{result.deletions}</span
 			>
-			<span class="ml-auto text-[11px] text-base-400">
+			<span class="ms-auto text-[11px] text-base-400">
 				<Tooltip
 					content={[
 						...new Set([...(result.original.notices ?? []), ...(result.revised.notices ?? [])])

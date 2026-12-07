@@ -78,6 +78,12 @@ async def run(transport, output, prompt, images, options):
             params.update(approvalPolicy='on-request', approvalsReviewer='auto_review')
         if options.get('instructions'):
             params['developerInstructions'] = options['instructions']
+        if options.get('mcp_servers'):
+            # Dotted keys add to the servers in the user's own Codex config instead of replacing them.
+            params['config'] = {}
+            for server in options['mcp_servers']:
+                params['config'][f'mcp_servers.{server["name"]}.url'] = options['open_webui_url'] + server['path']
+                params['config'][f'mcp_servers.{server["name"]}.bearer_token_env_var'] = 'OPEN_WEBUI_TOKEN'
         if options.get('resume'):
             params['threadId'] = options['resume']
         if options.get('resume') and options.get('fork'):
@@ -169,8 +175,11 @@ async def run(transport, output, prompt, images, options):
                     )
             elif method == 'turn/completed':
                 turn = params.get('turn') or {}
+                # Subagent turns complete on this stream too.
+                if turn.get('id') != turn_id:
+                    continue
                 if turn.get('status') == 'failed' or turn.get('error'):
-                    raise ValueError(str(turn.get('error') or 'Codex turn failed'))
+                    raise ValueError((turn.get('error') or {}).get('message') or 'Codex turn failed')
                 return
             elif method == 'thread/tokenUsage/updated':
                 usage = (params.get('tokenUsage') or {}).get('last') or {}
@@ -184,7 +193,7 @@ async def run(transport, output, prompt, images, options):
                     if native in usage
                 }
             elif method == 'error' and not params.get('willRetry'):
-                raise ValueError(str(params.get('error') or params))
+                raise ValueError((params.get('error') or {}).get('message') or str(params))
     except asyncio.CancelledError:
         if thread_id and turn_id:
             with contextlib.suppress(Exception):

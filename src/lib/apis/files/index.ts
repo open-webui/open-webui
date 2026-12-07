@@ -1,5 +1,6 @@
+import { get } from 'svelte/store';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
-import { splitStream } from '$lib/utils';
+import { socket } from '$lib/stores';
 
 export const uploadFile = async (
 	token: string,
@@ -31,7 +32,8 @@ export const uploadFile = async (
 		body: data
 	})
 		.then(async (res) => {
-			if (!res.ok) throw await res.json();
+			if (!res.ok)
+				throw await res.json().catch(() => ({ detail: `Unable to upload file (${res.status})` }));
 			return res.json();
 		})
 		.catch((err) => {
@@ -48,48 +50,35 @@ export const uploadFile = async (
 		onUploaded?.(res);
 	}
 
-	if (res && stream) {
-		const status = await getFileProcessStatus(token, res.id);
+	if (res?.data?.status && stream) {
+		const connection = get(socket);
+		res.data = await new Promise((resolve) => {
+			const finish = (data: { status: string; error?: string }) => {
+				connection?.off('file:status', onStatus);
+				connection?.off('connect', checkStatus);
+				resolve(data);
+			};
 
-		if (status && status.ok) {
-			const reader = status.body
-				.pipeThrough(new TextDecoderStream())
-				.pipeThrough(splitStream('\n'))
-				.getReader();
-
-			while (true) {
-				const { value, done } = await reader.read();
-				if (done) {
-					break;
+			const onStatus = (event: { file_id: string; status: string; error?: string }) => {
+				if (event.file_id === res.id) {
+					finish({ status: event.status, error: event.error });
 				}
+			};
 
-				try {
-					let lines = value.split('\n');
-
-					for (const line of lines) {
-						if (line !== '') {
-							console.log(line);
-							if (line === 'data: [DONE]') {
-								console.log(line);
-							} else {
-								let data = JSON.parse(line.replace(/^data: /, ''));
-								console.log(data);
-
-								if (data?.error) {
-									console.error(data.error);
-									res.error = data.error;
-								}
-
-								if (res?.data) {
-									res.data = data;
-								}
-							}
-						}
-					}
-				} catch (error) {
-					console.log(error);
+			// Status may have landed before the listener was attached or while the socket was down.
+			const checkStatus = async () => {
+				const data = await getFileProcessStatus(token, res.id).catch(() => null);
+				if (!data || data.status === 'completed' || data.status === 'failed') {
+					finish(data ?? res.data);
 				}
-			}
+			};
+
+			connection?.on('file:status', onStatus);
+			connection?.on('connect', checkStatus);
+			checkStatus();
+		});
+		if (res.data.error) {
+			res.error = res.data.error;
 		}
 	}
 
@@ -101,21 +90,26 @@ export const uploadFile = async (
 };
 
 export const getFileProcessStatus = async (token: string, id: string) => {
-	const queryParams = new URLSearchParams();
-	queryParams.append('stream', 'true');
-
 	let error = null;
-	const res = await fetch(`${WEBUI_API_BASE_URL}/files/${id}/process/status?${queryParams}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/files/${id}/process/status`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
 			authorization: `Bearer ${token}`
 		}
-	}).catch((err) => {
-		error = err.detail;
-		console.error(err);
-		return null;
-	});
+	})
+		.then(async (res) => {
+			if (!res.ok)
+				throw await res
+					.json()
+					.catch(() => ({ detail: `Unable to get file status (${res.status})` }));
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
 
 	if (error) {
 		throw error;

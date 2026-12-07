@@ -159,18 +159,19 @@
 			<input
 				type="text"
 				id="floating-message-input"
-				class="ml-5 min-w-0 bg-transparent outline-hidden w-full flex-1 text-sm"
+				class="ms-5 min-w-0 bg-transparent outline-hidden w-full flex-1 text-sm"
 				placeholder={$i18n.t('Ask a question')}
 				aria-label={$i18n.t('Ask a question')}
 				bind:value={floatingInputValue}
 				on:keydown={(e) => {
+					if (e.isComposing || e.keyCode === 229) return;
 					if (e.key === 'Enter') {
 						actionHandler(selectedAction?.id);
 					}
 				}}
 			/>
 
-			<div class="ml-1 mr-1">
+			<div class="ms-1 me-1">
 				<button
 					aria-label={$i18n.t('Submit question')}
 					class="{floatingInputValue !== ''

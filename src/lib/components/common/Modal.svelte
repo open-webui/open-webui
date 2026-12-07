@@ -9,7 +9,7 @@
 	export let show = true;
 	export let size = 'md';
 	export let containerClassName = 'p-3';
-	export let className = 'bg-base-0 dark:bg-base-900 rounded-4xl';
+	export let className = 'bg-base-0 dark:bg-base-900 rounded-3xl';
 	export let onRequestClose: (() => void) | null = null;
 	export let ariaLabel: string | undefined = undefined;
 	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
@@ -46,12 +46,14 @@
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (
 			(event.key === 'Escape' ||
 				($settings?.keyboardShortcuts !== false &&
 					matchKeybinding(event) === Shortcut.CLOSE_MODAL)) &&
 			!(
-				event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"]')
+				event.target instanceof Element &&
+				event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
 			) &&
 			isTopModal()
 		) {
@@ -63,7 +65,7 @@
 		if (
 			event.target instanceof HTMLElement &&
 			!modalElement?.contains(event.target) &&
-			!event.target.closest('[role="menu"], [role="listbox"]')
+			!event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
 		) {
 			returnFocusTarget = event.target;
 		}
@@ -121,7 +123,9 @@
 				!modalElement.contains(e.target) &&
 				(e.type === 'pointerdown' ||
 					(e.target instanceof Element &&
-						e.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')))
+						e.target.closest(
+							'[role="menu"], [role="listbox"], [role="combobox"], [data-dropdown]'
+						)))
 			) {
 				focusTrap.pause();
 			} else if (
@@ -171,7 +175,7 @@
 		aria-label={ariaLabel}
 		role="dialog"
 		tabindex="-1"
-		class="modal fixed top-0 right-0 left-0 bottom-0 bg-base-1000/45 dark:bg-base-1000/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
+		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/45 dark:bg-base-1000/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
 		style="scrollbar-gutter: stable;"
 		in:fade={{ duration: 10 }}
 		on:mousedown={requestClose}

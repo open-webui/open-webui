@@ -200,13 +200,13 @@
 
 <div class="px-1 mb-1 flex justify-center space-x-2 relative z-10" id="search-container">
 	<div class="flex w-full rounded-xl" id="chat-search">
-		<div class="self-center py-2 rounded-l-xl bg-transparent dark:text-base-300">
+		<div class="self-center py-2 rounded-s-xl bg-transparent dark:text-base-300">
 			<Search />
 		</div>
 
 		<input
 			id="search-input"
-			class="w-full rounded-r-xl py-1.5 pl-2.5 text-sm bg-transparent dark:text-base-300 outline-hidden"
+			class="w-full rounded-e-xl py-1.5 ps-2.5 text-sm bg-transparent dark:text-base-300 outline-hidden"
 			placeholder={placeholder ? placeholder : $i18n.t('Search')}
 			autocomplete="off"
 			maxlength="500"
@@ -291,7 +291,7 @@
 		/>
 
 		{#if showClearButton && value}
-			<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
+			<div class="self-center ps-1.5 translate-y-[0.5px] rounded-s-xl bg-transparent">
 				<button
 					class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 					on:click={clearSearchInput}
@@ -305,7 +305,7 @@
 	{#if focused && (filteredOptions.length > 0 || filteredItems.length > 0)}
 		<!-- svelte-ignore a11y-no-static-element-interactions -->
 		<div
-			class="absolute top-0 mt-8 left-0 right-1 border border-base-100 dark:border-base-900 bg-base-50 dark:bg-base-950 rounded-2xl z-10 shadow-lg"
+			class="absolute top-0 mt-8 start-0 end-1 border border-base-100 dark:border-base-900 bg-base-50 dark:bg-base-950 rounded-2xl z-10 shadow-lg"
 			id="search-options-container"
 			in:fade={{ duration: 50 }}
 			on:mouseenter={() => {

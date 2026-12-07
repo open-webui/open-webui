@@ -40,13 +40,13 @@
 			<div class="self-center shrink-0">
 				<img
 					src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.info?.updated_at}`}
-					class=" size-4 rounded-full"
+					class=" size-4 rounded"
 					alt="logo"
 					on:error={(e) => {
 						// LICENSE covers this Open WebUI fallback logo.
 						// Do not alter, remove, obscure, or replace it except as LICENSE permits:
 						// https://docs.openwebui.com/license.
-						e.currentTarget.src = '/favicon.png';
+						if (!e.currentTarget.src.endsWith('/favicon.png')) e.currentTarget.src = '/favicon.png';
 					}}
 				/>
 			</div>
@@ -59,7 +59,7 @@
 		</a>
 
 		{#if mouseOver && shiftKey && onUnpin}
-			<div class="absolute right-5 top-2.5">
+			<div class="absolute end-5 top-2.5">
 				<div class=" flex items-center self-center space-x-1.5">
 					<Tooltip content={$i18n.t('Unpin')} className="flex items-center">
 						<button

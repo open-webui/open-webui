@@ -200,21 +200,21 @@
 				<select
 					bind:value={modelId}
 					aria-label={$i18n.t('Model')}
-					class="min-w-0 w-fit max-w-40 pr-5 py-1 text-xs bg-transparent outline-none text-base-500 dark:text-base-400"
+					class="min-w-0 w-fit max-w-40 pe-5 py-1 text-xs bg-transparent outline-none text-base-500 dark:text-base-400"
 				>
 					<option value="">{$i18n.t('All models')}</option>
 					{#each Object.entries(modelNames).sort( (a, b) => a[1].localeCompare(b[1]) ) as [id, name]}<option
 							value={id}>{name}</option
 						>{/each}
 				</select>
-				<div class="ml-auto shrink-0">
+				<div class="ms-auto shrink-0">
 					<Dropdown align="end" closeOnSelect>
 						<button
 							type="button"
 							aria-label={$i18n.t('Session options')}
-							class="flex items-center justify-center p-1.5 text-base-500 hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
+							class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
 						>
-							<EllipsisHorizontal className="size-4" />
+							<EllipsisHorizontal className="size-3.5" />
 						</button>
 						<div slot="content">
 							<DropdownMenu className="min-w-48">
@@ -224,7 +224,7 @@
 									aria-checked={hideSubagents}
 									on:click={() => (hideSubagents = !hideSubagents)}
 								>
-									<span class="flex-1 text-left">{$i18n.t('Hide sub-agents')}</span>
+									<span class="flex-1 text-start">{$i18n.t('Hide sub-agents')}</span>
 									<span class="size-3.5 shrink-0"
 										>{#if hideSubagents}<Check className="size-3.5" />{/if}</span
 									>
@@ -247,7 +247,7 @@
 			{:else if error}
 				<div role="alert" class="py-12 text-center">
 					{$i18n.t('Unable to load sessions.')}
-					<button type="button" class="underline underline-offset-2 ml-2" on:click={load}
+					<button type="button" class="underline underline-offset-2 ms-2" on:click={load}
 						>{$i18n.t('Retry')}</button
 					>
 				</div>
@@ -255,7 +255,7 @@
 				<div class="py-12 text-center">{$i18n.t('No sessions match these filters.')}</div>
 			{:else}
 				<div class="max-h-[22rem] overflow-auto scrollbar-hover">
-					<table class="session-table w-full text-left text-xs tabular-nums whitespace-nowrap">
+					<table class="session-table w-full text-start text-xs tabular-nums whitespace-nowrap">
 						<thead class="sticky top-0 z-10 bg-base-0 dark:bg-base-900 text-[0.6875rem]">
 							<tr>
 								{#each columns as column}
@@ -275,7 +275,7 @@
 											type="button"
 											data-sort={column.key}
 											on:click={() => toggleSort(column.key)}
-											class="w-full flex gap-1.5 items-center px-2.5 py-1.5 text-left font-normal cursor-pointer select-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
+											class="w-full flex gap-1.5 items-center px-2.5 py-1.5 text-start font-normal cursor-pointer select-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
 											class:justify-end={column.numeric}
 										>
 											{column.label}
@@ -301,14 +301,14 @@
 									<td class="px-2.5 py-1.5">
 										<button
 											type="button"
-											class="text-left block w-full max-w-[12rem] sm:max-w-80 rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
+											class="text-start block w-full max-w-[12rem] sm:max-w-80 rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
 										>
 											<span
 												class="block truncate text-base-900 dark:text-base-200"
 												title={session.title}>{session.title || $i18n.t('Untitled chat')}</span
 											>
 											<span
-												class="flex items-center gap-2 text-[0.6875rem] text-base-400 dark:text-base-500 mt-0.5"
+												class="flex items-center gap-2 text-[0.6875rem] text-base-500 dark:text-base-400 mt-0.5"
 												><span class="truncate max-w-40"
 													>{session.folder_name ||
 														(session.model_id
@@ -360,11 +360,11 @@
 													.format('MMM D, HH:mm')
 											: $i18n.t('Not logged')}</td
 									>
-									<td class="px-2.5 py-1.5 text-right"
+									<td class="px-2.5 py-1.5 text-end"
 										>{session.responses.toLocaleString($i18n.language)}</td
 									>
 									<td
-										class="px-2.5 py-1.5 text-right"
+										class="px-2.5 py-1.5 text-end"
 										title={`${session.recorded_responses}/${session.responses} ${$i18n.t('responses with recorded usage')}`}
 										><div class="flex items-center justify-end gap-3">
 											<span class="w-20 h-1.5 shrink-0" aria-hidden="true">
@@ -388,8 +388,8 @@
 											>
 										</div></td
 									>
-									<td class="px-2.5 py-1.5 text-right">{session.errors}</td>
-									<td class="px-2.5 py-1.5 text-right">{span(session.span_seconds)}</td>
+									<td class="px-2.5 py-1.5 text-end">{session.errors}</td>
+									<td class="px-2.5 py-1.5 text-end">{span(session.span_seconds)}</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -398,7 +398,7 @@
 			{/if}
 		</div>
 		<div
-			class="mt-3 flex items-center justify-between gap-3 text-[0.6875rem] text-base-400 dark:text-base-500"
+			class="mt-3 flex items-center justify-between gap-3 text-[0.6875rem] text-base-500 dark:text-base-400"
 		>
 			<span
 				title={$i18n.t(

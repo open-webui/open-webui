@@ -13,22 +13,22 @@
 		{$i18n.t('Follow up')}
 	</div>
 
-	<div class="flex flex-col text-left gap-1 mt-1.5">
+	<div class="flex flex-col text-start gap-1 mt-1.5">
 		{#each followUps as followUp, idx (idx)}
 			<Tooltip content={followUp} placement="top-start" className="line-clamp-1">
 				<button
-					class=" py-1 bg-transparent text-left text-sm flex items-center gap-2 text-base-500 dark:text-base-400 hover:text-base-1000 dark:hover:text-base-0 transition cursor-pointer w-full"
+					class=" py-1 bg-transparent text-start text-sm flex items-center gap-2 text-base-500 dark:text-base-400 hover:text-base-1000 dark:hover:text-base-0 transition cursor-pointer w-full"
 					on:click={() => onClick(followUp)}
 					aria-label={$i18n.t('Follow up: {{question}}', { question: followUp })}
 				>
-					<div class="line-clamp-1">
+					<div dir="auto" class="line-clamp-1 [text-align:match-parent]">
 						{followUp}
 					</div>
 				</button>
 			</Tooltip>
 
 			{#if idx < followUps.length - 1}
-				<hr class="border-base-50 dark:border-base-850/30" />
+				<hr class="border-base-100/30 dark:border-base-850/30" />
 			{/if}
 		{/each}
 	</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { config } from '$lib/stores';
+	import { config, socket } from '$lib/stores';
 	import { getBackendConfig } from '$lib/apis';
 	import { toast } from 'svelte-sonner';
 
@@ -16,11 +16,12 @@
 		getRerankingConfig,
 		updateRerankingConfig,
 		getRAGConfig,
-		updateRAGConfig
+		updateRAGConfig,
+		getReindexStatus,
+		startReindex,
+		stopReindex
 	} from '$lib/apis/retrieval';
 
-	import { reindexKnowledgeFiles, reindexKnowledgeMetadata } from '$lib/apis/knowledge';
-	import { reindexMemoryVectors } from '$lib/apis/memories';
 	import { deleteAllFiles } from '$lib/apis/files';
 
 	import ResetUploadDirConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -37,6 +38,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { getChangedKeys } from '$lib/utils';
 
 	const i18n: any = getContext('i18n');
 
@@ -46,6 +48,8 @@
 	let showResetConfirm = false;
 	let showResetUploadDirConfirm = false;
 	let showReindexConfirm = false;
+	// The running reindex, as its last progress event reported it.
+	let reindex: { stage: string | null; done: number; total: number; failed: number } | null = null;
 	let showEmbeddingAdvanced = false;
 	let showExternalDocumentLoaderHeadersHint = false;
 
@@ -80,6 +84,9 @@
 	let RAGConfig: any = null;
 
 	let savedConfig: Record<string, any> | null = null;
+
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
 	$: embeddingSettings = {
 		RAG_EMBEDDING_ENGINE,
 		RAG_EMBEDDING_MODEL,
@@ -126,6 +133,7 @@
 		TIKA_SERVER_VERSION: $i18n.t('settings.admin.documents.tikaServerVersion.label'),
 		DOCLING_SERVER_URL: $i18n.t('settings.admin.documents.doclingServerUrl.label'),
 		DOCLING_API_KEY: $i18n.t('settings.admin.documents.doclingApiKey.label'),
+		DOCLING_API_TIMEOUT: $i18n.t('settings.admin.documents.doclingApiTimeout.label'),
 		DOCLING_PARAMS: $i18n.t('settings.admin.documents.doclingParams.label'),
 		DOCUMENT_INTELLIGENCE_ENDPOINT: $i18n.t('settings.admin.documents.endpoint.label'),
 		DOCUMENT_INTELLIGENCE_KEY: $i18n.t('settings.admin.documents.documentIntelligenceKey.label'),
@@ -411,53 +419,62 @@
 			}
 		}
 
-		const res = await updateRAGConfig(localStorage.token, {
-			...RAGConfig,
-			// Convert null (from cleared number inputs) to empty string so the backend
-			// can distinguish "clear this field" from "don't change this field"
-			FILE_MAX_SIZE: RAGConfig.FILE_MAX_SIZE ?? '',
-			FILE_MAX_COUNT: RAGConfig.FILE_MAX_COUNT ?? '',
-			KNOWLEDGE_MAX_UPLOAD_COUNT: RAGConfig.KNOWLEDGE_MAX_UPLOAD_COUNT ?? '',
-			KNOWLEDGE_MAX_FILE_COUNT: RAGConfig.KNOWLEDGE_MAX_FILE_COUNT ?? '',
-			KNOWLEDGE_MAX_FILE_SIZE: RAGConfig.KNOWLEDGE_MAX_FILE_SIZE ?? '',
-			FILE_IMAGE_COMPRESSION_WIDTH: RAGConfig.FILE_IMAGE_COMPRESSION_WIDTH ?? '',
-			FILE_IMAGE_COMPRESSION_HEIGHT: RAGConfig.FILE_IMAGE_COMPRESSION_HEIGHT ?? '',
-			ALLOWED_FILE_EXTENSIONS: RAGConfig.ALLOWED_FILE_EXTENSIONS.split(',')
-				.map((ext) => ext.trim())
-				.filter((ext) => ext !== ''),
-			DOCLING_PARAMS:
-				typeof RAGConfig.DOCLING_PARAMS === 'string' && RAGConfig.DOCLING_PARAMS.trim() !== ''
-					? JSON.parse(RAGConfig.DOCLING_PARAMS)
-					: {},
-			EXTERNAL_DOCUMENT_LOADER_HEADERS:
-				typeof RAGConfig.EXTERNAL_DOCUMENT_LOADER_HEADERS === 'string' &&
-				RAGConfig.EXTERNAL_DOCUMENT_LOADER_HEADERS.trim() !== ''
-					? JSON.parse(RAGConfig.EXTERNAL_DOCUMENT_LOADER_HEADERS)
-					: {},
-			CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES:
-				RAGConfig.CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES === null
-					? undefined
-					: RAGConfig.CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES.split(',')
-							.map((mimeType: string) => mimeType.trim())
-							.filter((mimeType: string) => mimeType !== ''),
-			MISTRAL_OCR_PARAMS:
-				typeof RAGConfig.MISTRAL_OCR_PARAMS === 'string' &&
-				RAGConfig.MISTRAL_OCR_PARAMS.trim() !== ''
-					? JSON.parse(RAGConfig.MISTRAL_OCR_PARAMS)
-					: {},
-			MINERU_PARAMS:
-				typeof RAGConfig.MINERU_PARAMS === 'string' && RAGConfig.MINERU_PARAMS.trim() !== ''
-					? JSON.parse(RAGConfig.MINERU_PARAMS)
-					: {},
-			MINERU_FILE_EXTENSIONS: RAGConfig.MINERU_FILE_EXTENSIONS.split(',')
-				.map((ext) => ext.trim())
-				.filter((ext) => ext !== '')
-		});
-		if (res) {
+		try {
+			const res = await updateRAGConfig(localStorage.token, {
+				...RAGConfig,
+				// Convert null (from cleared number inputs) to empty string so the backend
+				// can distinguish "clear this field" from "don't change this field"
+				FILE_MAX_SIZE: RAGConfig.FILE_MAX_SIZE ?? '',
+				FILE_MAX_COUNT: RAGConfig.FILE_MAX_COUNT ?? '',
+				KNOWLEDGE_MAX_UPLOAD_COUNT: RAGConfig.KNOWLEDGE_MAX_UPLOAD_COUNT ?? '',
+				KNOWLEDGE_MAX_FILE_COUNT: RAGConfig.KNOWLEDGE_MAX_FILE_COUNT ?? '',
+				KNOWLEDGE_MAX_FILE_SIZE: RAGConfig.KNOWLEDGE_MAX_FILE_SIZE ?? '',
+				FILE_IMAGE_COMPRESSION_WIDTH: RAGConfig.FILE_IMAGE_COMPRESSION_WIDTH ?? '',
+				FILE_IMAGE_COMPRESSION_HEIGHT: RAGConfig.FILE_IMAGE_COMPRESSION_HEIGHT ?? '',
+				ALLOWED_FILE_EXTENSIONS: RAGConfig.ALLOWED_FILE_EXTENSIONS.split(',')
+					.map((ext) => ext.trim())
+					.filter((ext) => ext !== ''),
+				DOCLING_PARAMS:
+					typeof RAGConfig.DOCLING_PARAMS === 'string' && RAGConfig.DOCLING_PARAMS.trim() !== ''
+						? JSON.parse(RAGConfig.DOCLING_PARAMS)
+						: {},
+				EXTERNAL_DOCUMENT_LOADER_HEADERS:
+					typeof RAGConfig.EXTERNAL_DOCUMENT_LOADER_HEADERS === 'string' &&
+					RAGConfig.EXTERNAL_DOCUMENT_LOADER_HEADERS.trim() !== ''
+						? JSON.parse(RAGConfig.EXTERNAL_DOCUMENT_LOADER_HEADERS)
+						: {},
+				CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES:
+					RAGConfig.CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES === null
+						? undefined
+						: RAGConfig.CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES.split(',')
+								.map((mimeType: string) => mimeType.trim())
+								.filter((mimeType: string) => mimeType !== ''),
+				MISTRAL_OCR_PARAMS:
+					typeof RAGConfig.MISTRAL_OCR_PARAMS === 'string' &&
+					RAGConfig.MISTRAL_OCR_PARAMS.trim() !== ''
+						? JSON.parse(RAGConfig.MISTRAL_OCR_PARAMS)
+						: {},
+				MINERU_PARAMS:
+					typeof RAGConfig.MINERU_PARAMS === 'string' && RAGConfig.MINERU_PARAMS.trim() !== ''
+						? JSON.parse(RAGConfig.MINERU_PARAMS)
+						: {},
+				MINERU_FILE_EXTENSIONS: RAGConfig.MINERU_FILE_EXTENSIONS.split(',')
+					.map((ext) => ext.trim())
+					.filter((ext) => ext !== '')
+			});
+			if (!res) throw new Error($i18n.t('Failed to update settings'));
 			config.set(await getBackendConfig());
 			savedConfig = { ...savedConfig, ...structuredClone(RAGConfig) };
+			dispatch('save');
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: Array.isArray(error)
+						? error.map((entry) => entry.msg).join('\n')
+						: String(error)
+			);
 		}
-		dispatch('save');
 	};
 
 	const setEmbeddingConfig = async () => {
@@ -522,6 +539,71 @@
 		await tick();
 		savedConfig = structuredClone(settings);
 	});
+
+	const reindexStageLabel = (stage: string | null) =>
+		({
+			memories: $i18n.t('memories'),
+			knowledge_metadata: $i18n.t('knowledge search'),
+			knowledge_files: $i18n.t('knowledge files'),
+			unlinked_files: $i18n.t('other files')
+		})[stage ?? ''] ?? '';
+
+	$: reindexProgress = !reindex
+		? ''
+		: !reindex.total
+			? $i18n.t('Reindexing {{stage}}…', { stage: reindexStageLabel(reindex.stage) })
+			: [
+					$i18n.t('Reindexing {{stage}}: {{done}} of {{total}}', {
+						stage: reindexStageLabel(reindex.stage),
+						done: reindex.done,
+						total: reindex.total
+					}),
+					reindex.failed ? $i18n.t('{{count}} failed', { count: reindex.failed }) : ''
+				]
+					.filter(Boolean)
+					.join(' · ');
+
+	onMount(() => {
+		getReindexStatus(localStorage.token)
+			.then((res) => {
+				if (res?.running) reindex ??= { stage: null, done: 0, total: 0, failed: 0 };
+			})
+			.catch(() => {});
+
+		const onReindexProgress = ({
+			status,
+			...progress
+		}: {
+			status: string;
+			stage: string | null;
+			done: number;
+			total: number;
+			failed: number;
+		}) => {
+			if (status === 'running') {
+				reindex = progress;
+				return;
+			}
+
+			reindex = null;
+			if (status === 'done' && progress.failed) {
+				toast.warning(
+					$i18n.t('Reindex finished with {{count}} failures. Check the server logs.', {
+						count: progress.failed
+					})
+				);
+			} else if (status === 'done') {
+				toast.success($i18n.t('Reindex complete'));
+			} else if (status === 'stopped') {
+				toast.info($i18n.t('Reindex stopped. Run it again to rebuild the remaining vectors.'));
+			} else {
+				toast.error($i18n.t('Reindex failed. Check the server logs.'));
+			}
+		};
+
+		$socket?.on('reindex:progress', onReindexProgress);
+		return () => $socket?.off('reindex:progress', onReindexProgress);
+	});
 </script>
 
 <ResetUploadDirConfirmDialog
@@ -540,8 +622,8 @@
 
 <ResetVectorDBConfirmDialog
 	bind:show={showResetConfirm}
-	on:confirm={() => {
-		const res = resetVectorDB(localStorage.token).catch((error) => {
+	on:confirm={async () => {
+		const res = await resetVectorDB(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -556,34 +638,15 @@
 	bind:show={showReindexConfirm}
 	title={$i18n.t('Reindex Embedding Data')}
 	message={$i18n.t(
-		'Rebuild knowledge file, knowledge search, and memory vectors using the current embedding model.'
+		'Rebuild memory, knowledge search, and file vectors with the current embedding model. It runs in the background; search may return partial results until it finishes.'
 	)}
 	on:confirm={async () => {
-		const knowledgeRes = await reindexKnowledgeFiles(localStorage.token).catch((error) => {
+		const res = await startReindex(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
-		if (!knowledgeRes) {
-			return;
-		}
-
-		const knowledgeMetadataRes = await reindexKnowledgeMetadata(localStorage.token).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
-		if (!knowledgeMetadataRes) {
-			return;
-		}
-
-		const memoryRes = await reindexMemoryVectors(localStorage.token).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
-
-		if (memoryRes) {
-			toast.success($i18n.t('Success'));
+		if (res) {
+			reindex ??= { stage: null, done: 0, total: 0, failed: 0 };
 		}
 	}}
 />
@@ -594,9 +657,6 @@
 		submitHandler();
 	}}
 >
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.documents.title')}
-	</h2>
 	{#if $config?.features?.slim === true}
 		<p class="mb-4 text-xs text-base-500">
 			{$i18n.t(
@@ -606,7 +666,7 @@
 	{/if}
 
 	{#if RAGConfig}
-		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
+		<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 			<AdminSettingSection
 				title={$i18n.t('settings.admin.documents.sections.contentExtraction.title')}
 				first
@@ -786,7 +846,7 @@
 						</SettingsSelect>
 					</AdminSettingRow>
 				{:else if RAGConfig.CONTENT_EXTRACTION_ENGINE === 'external'}
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+					<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.documentLoaderUrl.label')}
 							description={$i18n.t('settings.admin.documents.documentLoaderUrl.description')}
@@ -860,7 +920,7 @@
 						{/if}
 					</AdminSettingField>
 				{:else if RAGConfig.CONTENT_EXTRACTION_ENGINE === 'tika'}
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+					<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.tikaServerUrl.label')}
 							description={$i18n.t('settings.admin.documents.tikaServerUrl.description')}
@@ -885,7 +945,7 @@
 						</AdminSettingField>
 					</div>
 				{:else if RAGConfig.CONTENT_EXTRACTION_ENGINE === 'docling'}
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+					<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.doclingServerUrl.label')}
 							description={$i18n.t('settings.admin.documents.doclingServerUrl.description')}
@@ -911,6 +971,21 @@
 						</AdminSettingField>
 					</div>
 
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.documents.doclingApiTimeout.label')}
+						description={$i18n.t('settings.admin.documents.doclingApiTimeout.description')}
+						let:labelId
+					>
+						<input
+							id={`${labelId}-control`}
+							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-end text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
+							type="number"
+							min="0"
+							bind:value={RAGConfig.DOCLING_API_TIMEOUT}
+							placeholder="300"
+						/>
+					</AdminSettingRow>
+
 					<AdminSettingField
 						label={$i18n.t('settings.admin.documents.doclingParams.label')}
 						description={$i18n.t('settings.admin.documents.doclingParams.description')}
@@ -926,7 +1001,7 @@
 						/>
 					</AdminSettingField>
 				{:else if RAGConfig.CONTENT_EXTRACTION_ENGINE === 'document_intelligence'}
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+					<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.endpoint.label')}
 							description={$i18n.t('settings.admin.documents.endpoint.description')}
@@ -965,7 +1040,7 @@
 						/>
 					</AdminSettingField>
 				{:else if RAGConfig.CONTENT_EXTRACTION_ENGINE === 'mistral_ocr'}
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+					<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.mistralOcrApiBaseUrl.label')}
 							description={$i18n.t('settings.admin.documents.mistralOcrApiBaseUrl.description')}
@@ -1011,7 +1086,7 @@
 						/>
 					</AdminSettingField>
 				{:else if RAGConfig.CONTENT_EXTRACTION_ENGINE === 'paddleocr_vl'}
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+					<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.paddleocrVlBaseUrl.label')}
 							description={$i18n.t('settings.admin.documents.paddleocrVlBaseUrl.description')}
@@ -1099,7 +1174,7 @@
 					>
 						<input
 							id={`${labelId}-control`}
-							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-right text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
+							class="w-16 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-end text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500"
 							type="number"
 							min="1"
 							bind:value={RAGConfig.MINERU_API_TIMEOUT}
@@ -1195,55 +1270,55 @@
 						/>
 					</AdminSettingRow>
 
-					<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-						<AdminSettingField
+					<div class="flex flex-col gap-2">
+						<AdminSettingRow
 							label={$i18n.t('settings.admin.documents.chunkSize.label')}
 							description={$i18n.t('settings.admin.documents.chunkSize.description')}
-							forId="chunk-size"
+							let:labelId
 						>
 							<input
-								id="chunk-size"
-								class={inputClass}
+								id={`${labelId}-control`}
+								class="{inputClass} w-28!"
 								type="number"
 								placeholder={$i18n.t('Enter Chunk Size')}
 								bind:value={RAGConfig.CHUNK_SIZE}
 								autocomplete="off"
 								min="0"
 							/>
-						</AdminSettingField>
-						<AdminSettingField
+						</AdminSettingRow>
+						<AdminSettingRow
 							label={$i18n.t('settings.admin.documents.chunkOverlap.label')}
 							description={$i18n.t('settings.admin.documents.chunkOverlap.description')}
-							forId="chunk-overlap"
+							let:labelId
 						>
 							<input
-								id="chunk-overlap"
-								class={inputClass}
+								id={`${labelId}-control`}
+								class="{inputClass} w-28!"
 								type="number"
 								placeholder={$i18n.t('Enter Chunk Overlap')}
 								bind:value={RAGConfig.CHUNK_OVERLAP}
 								autocomplete="off"
 								min="0"
 							/>
-						</AdminSettingField>
+						</AdminSettingRow>
 					</div>
 
 					{#if RAGConfig.ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER}
-						<AdminSettingField
+						<AdminSettingRow
 							label={$i18n.t('settings.admin.documents.chunkMinSizeTarget.label')}
 							description={$i18n.t('settings.admin.documents.chunkMinSizeTarget.description')}
-							forId="chunk-min-size-target"
+							let:labelId
 						>
 							<input
-								id="chunk-min-size-target"
-								class={inputClass}
+								id={`${labelId}-control`}
+								class="{inputClass} w-28!"
 								type="number"
 								placeholder={$i18n.t('Enter Chunk Min Size Target')}
 								bind:value={RAGConfig.CHUNK_MIN_SIZE_TARGET}
 								autocomplete="off"
 								min="0"
 							/>
-						</AdminSettingField>
+						</AdminSettingRow>
 					{/if}
 				{/if}
 			</AdminSettingSection>
@@ -1281,7 +1356,7 @@
 					</AdminSettingRow>
 
 					{#if RAG_EMBEDDING_ENGINE === 'openai'}
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.documents.openaiurl.label')}
 								description={$i18n.t('settings.admin.documents.openaiurl.description')}
@@ -1308,7 +1383,7 @@
 							</AdminSettingField>
 						</div>
 					{:else if RAG_EMBEDDING_ENGINE === 'ollama'}
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.documents.ollamaurl.label')}
 								description={$i18n.t('settings.admin.documents.ollamaurl.description')}
@@ -1335,7 +1410,7 @@
 							</AdminSettingField>
 						</div>
 					{:else if RAG_EMBEDDING_ENGINE === 'azure_openai'}
-						<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+						<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.documents.azureopenaiurl.label')}
 								description={$i18n.t('settings.admin.documents.azureopenaiurl.description')}
@@ -1423,7 +1498,7 @@
 								</button>
 							{/if}
 						</div>
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t(
 								'After changing the embedding model, reindex knowledge, knowledge search, and memory vectors for changes to take effect.'
 							)}
@@ -1477,7 +1552,7 @@
 						bind:open={showEmbeddingAdvanced}
 						buttonClassName="w-full py-1 text-xs text-base-600 hover:text-base-900 dark:text-base-400 dark:hover:text-base-0 transition-colors"
 					>
-						<div slot="content" class="flex flex-col gap-2.5 pt-2.5">
+						<div slot="content" class="flex flex-col gap-2 pt-2.5">
 							<AdminSettingField
 								label={$i18n.t('settings.admin.documents.embeddingQueryPrefix.label')}
 								description={$i18n.t('settings.admin.documents.embeddingQueryPrefix.description')}
@@ -1525,18 +1600,18 @@
 						</SettingsSelect>
 					</AdminSettingRow>
 
-					<AdminSettingField
+					<AdminSettingRow
 						label={RAGConfig.RAG_FULL_TEXT_THRESHOLD_TYPE === 'token'
 							? $i18n.t('settings.admin.documents.fullTextTokenThreshold.label')
 							: $i18n.t('settings.admin.documents.fullTextCharThreshold.label')}
 						description={RAGConfig.RAG_FULL_TEXT_THRESHOLD_TYPE === 'token'
 							? $i18n.t('settings.admin.documents.fullTextTokenThreshold.description')
 							: $i18n.t('settings.admin.documents.fullTextCharThreshold.description')}
-						forId="full-text-threshold"
+						let:labelId
 					>
 						<input
-							id="full-text-threshold"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							bind:value={RAGConfig.RAG_FULL_TEXT_THRESHOLD}
 							disabled={RAGConfig.RAG_FULL_CONTEXT}
@@ -1544,7 +1619,7 @@
 							step="1"
 							required
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 
 					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.fullContextMode.label')}
@@ -1589,6 +1664,9 @@
 											RAGConfig.RAG_RERANKING_MODEL = '';
 										} else if (e.target.value === '') {
 											RAGConfig.RAG_RERANKING_MODEL = 'BAAI/bge-reranker-v2-m3';
+										} else if (e.target.value === 'decisions') {
+											RAGConfig.RAG_RERANKING_MODEL = 'gpt-6-luna';
+											RAGConfig.RAG_EXTERNAL_RERANKER_URL ||= 'https://api.openai.com/v1';
 										}
 									}}
 								>
@@ -1596,11 +1674,12 @@
 										>{$i18n.t('Default (SentenceTransformers)')}</option
 									>
 									<option value="external">{$i18n.t('External')}</option>
+									<option value="decisions">Decisions API</option>
 								</SettingsSelect>
 							</AdminSettingRow>
 
-							{#if RAGConfig.RAG_RERANKING_ENGINE === 'external'}
-								<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+							{#if RAGConfig.RAG_RERANKING_ENGINE === 'external' || RAGConfig.RAG_RERANKING_ENGINE === 'decisions'}
+								<div class="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
 									<AdminSettingField
 										label={$i18n.t('settings.admin.documents.ragExternalRerankerUrl.label')}
 										description={$i18n.t(
@@ -1666,54 +1745,54 @@
 							/>
 						</AdminSettingRow>
 
-						<AdminSettingField
+						<AdminSettingRow
 							label={$i18n.t('settings.admin.documents.topK.label')}
 							description={$i18n.t('settings.admin.documents.topK.description')}
-							forId="top-k"
+							let:labelId
 						>
 							<input
-								id="top-k"
-								class={inputClass}
+								id={`${labelId}-control`}
+								class="{inputClass} w-28!"
 								type="number"
 								placeholder={$i18n.t('Enter Top K')}
 								bind:value={RAGConfig.TOP_K}
 								autocomplete="off"
 								min="0"
 							/>
-						</AdminSettingField>
+						</AdminSettingRow>
 
 						{#if RAGConfig.ENABLE_RAG_HYBRID_SEARCH === true}
-							<AdminSettingField
+							<AdminSettingRow
 								label={$i18n.t('settings.admin.documents.topKReranker.label')}
 								description={$i18n.t('settings.admin.documents.topKReranker.description')}
-								forId="top-k-reranker"
+								let:labelId
 							>
 								<input
-									id="top-k-reranker"
-									class={inputClass}
+									id={`${labelId}-control`}
+									class="{inputClass} w-28!"
 									type="number"
 									placeholder={$i18n.t('Enter Top K Reranker')}
 									bind:value={RAGConfig.TOP_K_RERANKER}
 									autocomplete="off"
 									min="0"
 								/>
-							</AdminSettingField>
+							</AdminSettingRow>
 
-							<AdminSettingField
+							<AdminSettingRow
 								label={$i18n.t('settings.admin.documents.relevanceThreshold.label')}
 								description={$i18n.t('settings.admin.documents.relevanceThreshold.description')}
-								forId="relevance-threshold"
+								let:labelId
 							>
 								<input
-									id="relevance-threshold"
-									class={inputClass}
+									id={`${labelId}-control`}
+									class="{inputClass} w-28!"
 									type="number"
 									step="0.01"
 									placeholder={$i18n.t('Enter Score')}
 									bind:value={RAGConfig.RELEVANCE_THRESHOLD}
 									autocomplete="off"
 								/>
-							</AdminSettingField>
+							</AdminSettingRow>
 
 							<AdminSettingRow
 								let:labelId
@@ -1749,7 +1828,7 @@
 											class="h-2 w-full cursor-pointer appearance-none rounded-lg dark:bg-base-700"
 										/>
 										<div
-											class="flex justify-between py-0.5 text-[0.6875rem] text-base-400 dark:text-base-600"
+											class="flex justify-between py-0.5 text-[0.6875rem] text-base-500 dark:text-base-400"
 										>
 											<div>{$i18n.t('semantic')}</div>
 											<div>{$i18n.t('lexical')}</div>
@@ -1792,7 +1871,7 @@
 					</Tooltip>
 
 					{#if RAGConfig.RAG_TEMPLATE && (RAGConfig.RAG_TEMPLATE.match(/\[context\]/g) || []).length + (RAGConfig.RAG_TEMPLATE.match(/\{\{CONTEXT\}\}/g) || []).length > 1}
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+						<div class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 							{$i18n.t(
 								'This template contains multiple context placeholders ([context] or {{CONTEXT}}). Context will be injected at each occurrence.'
 							)}
@@ -1817,47 +1896,47 @@
 					/>
 				</AdminSettingField>
 
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-					<AdminSettingField
+				<div class="flex flex-col gap-2">
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.maxUploadSize.label')}
 						description={$i18n.t('settings.admin.documents.maxUploadSize.description')}
-						forId="max-upload-size"
+						let:labelId
 					>
 						<input
-							id="max-upload-size"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							placeholder={$i18n.t('Leave empty for unlimited')}
 							bind:value={RAGConfig.FILE_MAX_SIZE}
 							autocomplete="off"
 							min="0"
 						/>
-					</AdminSettingField>
-					<AdminSettingField
+					</AdminSettingRow>
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.maxUploadCount.label')}
 						description={$i18n.t('settings.admin.documents.maxUploadCount.description')}
-						forId="max-upload-count"
+						let:labelId
 					>
 						<input
-							id="max-upload-count"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							placeholder={$i18n.t('Leave empty for unlimited')}
 							bind:value={RAGConfig.FILE_MAX_COUNT}
 							autocomplete="off"
 							min="0"
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 				</div>
 
-				<AdminSettingField
+				<AdminSettingRow
 					label={$i18n.t('settings.admin.documents.knowledgeMaxUploadCount.label')}
 					description={$i18n.t('settings.admin.documents.knowledgeMaxUploadCount.description')}
-					forId="knowledge-max-upload-count"
+					let:labelId
 				>
 					<input
-						id="knowledge-max-upload-count"
-						class={inputClass}
+						id={`${labelId}-control`}
+						class="{inputClass} w-28!"
 						type="number"
 						placeholder={$i18n.t('Leave empty for unlimited')}
 						bind:value={RAGConfig.KNOWLEDGE_MAX_UPLOAD_COUNT}
@@ -1865,17 +1944,17 @@
 						min="1"
 						step="1"
 					/>
-				</AdminSettingField>
+				</AdminSettingRow>
 
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-					<AdminSettingField
+				<div class="flex flex-col gap-2">
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.knowledgeMaxSize.label')}
 						description={$i18n.t('settings.admin.documents.knowledgeMaxSize.description')}
-						forId="knowledge-max-upload-file-size"
+						let:labelId
 					>
 						<input
-							id="knowledge-max-upload-file-size"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							placeholder={$i18n.t('Leave empty for unlimited')}
 							bind:value={RAGConfig.KNOWLEDGE_MAX_FILE_SIZE}
@@ -1883,15 +1962,15 @@
 							min="1"
 							step="1"
 						/>
-					</AdminSettingField>
-					<AdminSettingField
+					</AdminSettingRow>
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.knowledgeMaxCount.label')}
 						description={$i18n.t('settings.admin.documents.knowledgeMaxCount.description')}
-						forId="knowledge-max-upload-file-count"
+						let:labelId
 					>
 						<input
-							id="knowledge-max-upload-file-count"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							placeholder={$i18n.t('Leave empty for unlimited')}
 							bind:value={RAGConfig.KNOWLEDGE_MAX_FILE_COUNT}
@@ -1899,40 +1978,40 @@
 							min="1"
 							step="1"
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 				</div>
 
-				<div class="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
-					<AdminSettingField
+				<div class="flex flex-col gap-2">
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.imageCompressionWidth.label')}
 						description={$i18n.t('settings.admin.documents.imageCompressionWidth.description')}
-						forId="image-compression-width"
+						let:labelId
 					>
 						<input
-							id="image-compression-width"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							placeholder={$i18n.t('Leave empty for no compression')}
 							bind:value={RAGConfig.FILE_IMAGE_COMPRESSION_WIDTH}
 							autocomplete="off"
 							min="0"
 						/>
-					</AdminSettingField>
-					<AdminSettingField
+					</AdminSettingRow>
+					<AdminSettingRow
 						label={$i18n.t('settings.admin.documents.imageCompressionHeight.label')}
 						description={$i18n.t('settings.admin.documents.imageCompressionHeight.description')}
-						forId="image-compression-height"
+						let:labelId
 					>
 						<input
-							id="image-compression-height"
-							class={inputClass}
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
 							type="number"
 							placeholder={$i18n.t('Leave empty for no compression')}
 							bind:value={RAGConfig.FILE_IMAGE_COMPRESSION_HEIGHT}
 							autocomplete="off"
 							min="0"
 						/>
-					</AdminSettingField>
+					</AdminSettingRow>
 				</div>
 			</AdminSettingSection>
 
@@ -1991,26 +2070,34 @@
 				</AdminSettingRow>
 				<AdminSettingRow
 					let:labelId
-					label={$i18n.t('settings.admin.documents.reindexKnowledgeAndMemoryVectors.label')}
-					description={$i18n.t(
-						'settings.admin.documents.reindexKnowledgeAndMemoryVectors.description'
-					)}
+					label={$i18n.t('settings.admin.documents.reindexVectors.label')}
+					description={reindexProgress ||
+						$i18n.t('settings.admin.documents.reindexVectors.description')}
 				>
 					<button
 						id={`${labelId}-control`}
 						class={actionButtonClass}
 						type="button"
-						on:click={() => {
-							showReindexConfirm = true;
+						on:click={async () => {
+							if (!reindex) {
+								showReindexConfirm = true;
+								return;
+							}
+
+							const res = await stopReindex(localStorage.token).catch((error) => {
+								toast.error(`${error}`);
+								return null;
+							});
+							if (res) reindex = null;
 						}}
 					>
-						{$i18n.t('settings.admin.documents.reindex.label')}
+						{reindex ? $i18n.t('Stop') : $i18n.t('settings.admin.documents.reindex.label')}
 					</button>
 				</AdminSettingRow>
 			</AdminSettingSection>
 		</div>
 
-		<div class="flex justify-end pt-6 text-sm font-normal">
+		<div class="flex justify-end pt-3 text-sm font-normal">
 			<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} {sensitiveKeys} />
 		</div>
 	{:else}

@@ -5,7 +5,7 @@
 	import fileSaver from 'file-saver';
 	const { saveAs } = fileSaver;
 
-	import { copyToClipboard, createMessagesList } from '$lib/utils';
+	import { copyToClipboard, createMessagesList, removeAllDetails } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
 
@@ -14,6 +14,7 @@
 		temporaryChat,
 		theme,
 		user,
+		config,
 		settings,
 		folders,
 		visibleControls
@@ -61,12 +62,13 @@
 
 	let showFullMessages = false;
 	let show = false;
+	let dropdown: Dropdown;
 
 	const getChatAsText = async () => {
 		const history = chat.chat.history;
 		const messages = createMessagesList(history, history.currentId);
 		const chatText = messages.reduce((a, message, i, arr) => {
-			const content = getOutputText(message.output) || message.content || '';
+			const content = getOutputText(message.output) || removeAllDetails(message.content ?? '');
 			return `${a}### ${message.role.toUpperCase()}\n${content}\n\n`;
 		}, '');
 
@@ -139,6 +141,7 @@
 {/if}
 
 <Dropdown
+	bind:this={dropdown}
 	bind:show
 	closeOnSelect
 	onOpenChange={(state) => {
@@ -242,6 +245,7 @@
 						draggable="false"
 						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
 						on:click={() => {
+							dropdown.close();
 							downloadJSONExport();
 						}}
 					>
@@ -252,6 +256,7 @@
 						draggable="false"
 						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
 						on:click={() => {
+							dropdown.close();
 							downloadTxt();
 						}}
 					>
@@ -262,6 +267,7 @@
 						draggable="false"
 						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
 						on:click={() => {
+							dropdown.close();
 							toast.promise(downloadPdf(), {
 								loading: $i18n.t('Preparing download...'),
 								error: $i18n.t('Download failed')
@@ -326,6 +332,7 @@
 									draggable="false"
 									class="flex h-[1.6875rem] w-full items-center gap-2 overflow-hidden rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40"
 									on:click={() => {
+										dropdown.close();
 										moveChatHandler(chat.id, folder.id);
 									}}
 								>
@@ -354,20 +361,26 @@
 						</div>
 					</button>
 				{/if}
+			{/if}
 
-				{#if $user?.role === 'admin' || ($user?.permissions?.chat?.delete ?? true)}
-					<button
-						draggable="false"
-						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => {
-							deleteChatHandler();
-						}}
-					>
-						<GarbageBin className="size-3.5" strokeWidth="1.5" />
-						<div class="flex items-center">{$i18n.t('Delete')}</div>
-					</button>
+			{#if !isTemporary && chat?.id && ($user?.role === 'admin' ? !readOnly || $config?.features?.enable_admin_chat_access : !readOnly && ($user?.permissions?.chat?.delete ?? true))}
+				{#if readOnly}
+					<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 				{/if}
 
+				<button
+					draggable="false"
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
+					on:click={() => {
+						deleteChatHandler();
+					}}
+				>
+					<GarbageBin className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Delete')}</div>
+				</button>
+			{/if}
+
+			{#if !readOnly && !isTemporary && chat?.id}
 				{#if $visibleControls['chat.tags']}
 					<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 

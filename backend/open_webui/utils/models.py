@@ -50,8 +50,9 @@ def public_model_params(params):
         if controls
         else {}
     )
-    if 'compact_token_threshold' in params:
-        public['compact_token_threshold'] = params['compact_token_threshold']
+    for key in ('compact_token_threshold', 'function_calling'):
+        if key in params:
+            public[key] = params[key]
     return public
 
 
@@ -208,6 +209,7 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
         base_model_lookup[model['id']] = model
 
     existing_ids = {m['id'] for m in models}
+    inactive_ids = set()
 
     for custom_model in custom_models:
         if custom_model.base_model_id is None:
@@ -243,7 +245,7 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
                     model['action_ids'] = action_ids
                     model['filter_ids'] = filter_ids
                 else:
-                    models = [m for m in models if m is not model]
+                    inactive_ids.add(id(model))
 
         elif custom_model.is_active:
             if custom_model.id in existing_ids:
@@ -301,6 +303,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
             model['filter_ids'] = filter_ids
 
             models.append(model)
+
+    models = [model for model in models if id(model) not in inactive_ids]
 
     # Process action_ids to get the actions
     def get_action_items_from_module(function, module):
@@ -411,14 +415,19 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
 
     action_items_by_id = {}
     filter_items_by_id = {}
-    default_threshold = (config.get('models.default_params') or {}).get('compact_token_threshold')
+    default_params = config.get('models.default_params') or {}
+    public_defaults = {
+        key: default_params[key]
+        for key in ('compact_token_threshold', 'function_calling')
+        if default_params.get(key) is not None
+    }
 
     for model in models:
-        if default_threshold is not None:
+        if public_defaults:
             info = model.get('info') or {}
             model['info'] = {
                 **info,
-                'params': {'compact_token_threshold': default_threshold, **(info.get('params') or {})},
+                'params': {**public_defaults, **(info.get('params') or {})},
             }
         action_ids = [
             action_id

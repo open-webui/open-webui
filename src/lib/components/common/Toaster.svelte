@@ -34,7 +34,7 @@
 			actionButton: `${button} bg-base-100 hover:bg-base-200 dark:bg-base-800 dark:hover:bg-base-700`,
 			cancelButton: `${button} bg-transparent! hover:bg-base-100! dark:hover:bg-base-800!`,
 			closeButton:
-				'static! order-last -mr-0.5 size-5! shrink-0 transform-none! rounded-md! border-0! bg-transparent! text-base-400! outline-none transition hover:bg-base-100! hover:text-base-700! dark:text-base-500! dark:hover:bg-base-800! dark:hover:text-base-200! focus-visible:ring-1! focus-visible:ring-base-300 dark:focus-visible:ring-base-600'
+				'static! order-last -me-0.5 size-5! shrink-0 transform-none! rounded-md! border-0! bg-transparent! text-base-400! outline-none transition hover:bg-base-100! hover:text-base-700! dark:text-base-500! dark:hover:bg-base-800! dark:hover:text-base-200! focus-visible:ring-1! focus-visible:ring-base-300 dark:focus-visible:ring-base-600'
 		}
 	}}
 	{...$$restProps}

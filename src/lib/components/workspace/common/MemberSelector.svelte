@@ -5,7 +5,7 @@
 
 	const i18n = getContext('i18n') as any;
 
-	import { user as _user } from '$lib/stores';
+	import { config, user as _user } from '$lib/stores';
 	import { getUserInfoById, searchUsers } from '$lib/apis/users';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
@@ -19,16 +19,20 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Checkbox from '$lib/components/common/Checkbox.svelte';
 	import { getGroups } from '$lib/apis/groups';
+	import { getTeams, type Team } from '$lib/apis/teams';
+	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import type { App } from '$lib/apis/apps';
 	import Grid from '$lib/components/icons/Grid.svelte';
 
 	export let includeGroups = true;
+	export let includeTeams = false;
 	export let includeUsers = true;
 	export let pagination = false;
 	export let includeSessionUser = false;
 	export let accessGrants: { principal_type: string; principal_id: string }[] = [];
 
 	export let groupIds: string[] = [];
+	export let teamIds: string[] = [];
 	export let userIds: string[] = [];
 	export let appIds: string[] = [];
 	export let apps: App[] = [];
@@ -38,6 +42,7 @@
 
 	let groups: any[] | null = null;
 	let filteredGroups: any[] = [];
+	let teams: Team[] = [];
 
 	const hasGrant = (principalType: string, principalId: string) =>
 		accessGrants.some(
@@ -50,6 +55,10 @@
 					group.name.toLowerCase().includes(query.toLowerCase()) && !hasGrant('group', group.id)
 			)
 		: [];
+
+	$: filteredTeams = teams.filter(
+		(team) => team.name.toLowerCase().includes(query.toLowerCase()) && !hasGrant('team', team.id)
+	);
 
 	$: filteredUsers = (users ?? []).filter(
 		(user) => !hasGrant('user', user.id) && (includeSessionUser || user?.id !== $_user?.id)
@@ -66,6 +75,12 @@
 			userIds = [...userIds, user.id];
 			selectedUsers[user.id] = user;
 		}
+	};
+
+	const toggleTeam = (team: Team) => {
+		teamIds = teamIds.includes(team.id)
+			? teamIds.filter((id) => id !== team.id)
+			: [...teamIds, team.id];
 	};
 
 	const toggleGroup = (group: { id: string; [key: string]: any }) => {
@@ -124,6 +139,10 @@
 	}
 
 	onMount(async () => {
+		teams =
+			includeTeams && $config?.features?.enable_teams
+				? await getTeams(localStorage.token).catch(() => [])
+				: [];
 		groups = includeGroups
 			? await getGroups(localStorage.token, true).catch((error) => {
 					console.error(error);
@@ -151,6 +170,28 @@
 			<Spinner className="size-5" />
 		</div>
 	{:else}
+		{#if teamIds.length > 0}
+			<div class="mx-1 mb-1.5">
+				<div class="text-xs text-base-500 mx-0.5 mb-1">
+					{teamIds.length}
+					{$i18n.t('teams')}
+				</div>
+				<div class="flex gap-1 flex-wrap">
+					{#each teams.filter((team) => teamIds.includes(team.id)) as team (team.id)}
+						<button
+							type="button"
+							class="inline-flex items-center gap-1 px-2 py-1 bg-base-100/50 dark:bg-base-850 rounded-lg text-xs"
+							on:click={() => toggleTeam(team)}
+						>
+							<TeamIcon {team} className="size-3.5" />
+							{team.name}
+							<XMark className="size-3" />
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+
 		{#if groupIds.length > 0}
 			<div class="mx-1 mb-1.5">
 				<div class="text-xs text-base-500 mx-0.5 mb-1">
@@ -241,10 +282,43 @@
 			/>
 		</div>
 
-		{#if (includeUsers && filteredUsers.length > 0) || (includeGroups && filteredGroups.length > 0) || filteredApps.length > 0}
+		{#if (includeUsers && filteredUsers.length > 0) || (includeGroups && filteredGroups.length > 0) || filteredTeams.length > 0 || filteredApps.length > 0}
 			<div class="scrollbar-hidden relative whitespace-nowrap w-full max-w-full">
-				<div class=" text-sm text-left text-base-500 dark:text-base-400 w-full max-w-full">
+				<div class=" text-sm text-start text-base-500 dark:text-base-400 w-full max-w-full">
 					<div class="w-full max-h-96 overflow-y-auto rounded-lg">
+						{#if filteredTeams.length > 0}
+							<div class="text-xs text-base-500 mb-1 mx-1">
+								{$i18n.t('Teams')}
+							</div>
+
+							<div class="mb-3">
+								{#each filteredTeams as team (team.id)}
+									<div class="text-xs flex items-center justify-between w-full">
+										<button
+											type="button"
+											class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0 flex-1 min-w-0"
+											on:click={() => toggleTeam(team)}
+										>
+											<div class="flex items-center gap-2">
+												<TeamIcon {team} />
+												<span class="truncate">{team.name}</span>
+												<span class="text-base-500">{team.member_count}</span>
+											</div>
+										</button>
+										<div class="px-3 py-1">
+											<div class=" translate-y-0.5">
+												<Checkbox
+													ariaLabel={team.name}
+													on:change={() => toggleTeam(team)}
+													state={teamIds.includes(team.id) ? 'checked' : 'unchecked'}
+												/>
+											</div>
+										</div>
+									</div>
+								{/each}
+							</div>
+						{/if}
+
 						{#if includeGroups && filteredGroups.length > 0}
 							<div class="text-xs text-base-500 mb-1 mx-1">
 								{$i18n.t('Groups')}
@@ -306,7 +380,7 @@
 												</ProfilePreview>
 												<button
 													type="button"
-													class="min-w-0 truncate text-left font-normal"
+													class="min-w-0 truncate text-start font-normal"
 													aria-pressed={userIds.includes(user.id)}
 													on:click={() => toggleUser(user)}>{user.name}</button
 												>

@@ -20,7 +20,7 @@ dayjs.extend(localizedFormat);
 
 import { TTS_RESPONSE_SPLIT } from '$lib/types';
 
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 
 import { marked } from 'marked';
 import markedExtension from '$lib/utils/marked/extension';
@@ -556,6 +556,17 @@ export const formatDate = (inputDate) => {
 		return `{{LOCALIZED_DATE}} at {{LOCALIZED_TIME}}`;
 	}
 };
+
+// Whether a message needs a date line above it: the first one, a new day, or an hour after
+// the previous message finished. All times are in milliseconds.
+export const needsDateSeparator = (
+	sentAt: number,
+	previousSentAt?: number | null,
+	previousEndedAt = previousSentAt
+) =>
+	!previousSentAt ||
+	!dayjs(sentAt).isSame(previousSentAt, 'day') ||
+	sentAt - (previousEndedAt ?? previousSentAt) > 60 * 60 * 1000;
 
 const messageTimestampDate = (inputDate) => {
 	const date = new Date(inputDate < 1_000_000_000_000 ? inputDate * 1000 : inputDate);
@@ -1135,6 +1146,7 @@ export const removeDetails = (content, types) => {
 };
 
 export const removeAllDetails = (content) => {
+	if (!/<details/i.test(content)) return content.trim();
 	// Strip details before splitting code fences, which can separate opening and closing tags.
 	content = content.replace(/<details[^>]*>[\s\S]*?<\/details>/gi, '');
 	// Second pass: catch any remaining blocks that live outside code fences
@@ -1480,9 +1492,10 @@ export const getWeekday = () => {
 	return weekdays[date.getDay()];
 };
 
-/** A message a sub-agent, timer or another chat started a reply with. */
+/** A message a sub-agent, timer, background process or another chat started a reply with. */
 export const isInternalMessage = (message: any): boolean =>
-	message?.meta?.internal === true && ['subagent', 'timer', 'message'].includes(message.meta.type);
+	message?.meta?.internal === true &&
+	['subagent', 'timer', 'process', 'message'].includes(message.meta.type);
 
 export const createMessagesList = (history, messageId) => {
 	const list = [];
@@ -1966,7 +1979,7 @@ function ensureReadableStreamAsyncIterator() {
 async function ensurePDFjsLoaded() {
 	ensureReadableStreamAsyncIterator();
 	if (!window.pdfjsLib) {
-		const pdfjs = await import('pdfjs-dist');
+		const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 		pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 		if (!window.pdfjsLib) {
 			throw new Error('pdfjsLib is required for PDF extraction');
@@ -2594,20 +2607,52 @@ export function commentLink(
 	>
 ) {
 	const query = new URLSearchParams({ comment: comment.id });
-	let path = '/';
-	if (comment.resource_type === 'chat') path = `/c/${encodeURIComponent(comment.resource_id)}`;
-	if (comment.resource_type === 'note') path = `/notes/${encodeURIComponent(comment.resource_id)}`;
-	if (['model', 'skill', 'tool'].includes(comment.resource_type)) {
-		path = `/workspace/${comment.resource_type}s/edit`;
-		query.set('id', comment.resource_id);
-	}
-	if (comment.resource_type === 'prompt')
-		path = `/workspace/prompts/${encodeURIComponent(comment.resource_id)}`;
-	if (comment.resource_type === 'knowledge')
-		path = `/workspace/knowledge/${encodeURIComponent(comment.resource_id)}`;
 	if (comment.target_type === 'chat_message' && comment.target_id)
 		query.set('message', comment.target_id);
 	if (comment.target_type === 'note_page' && comment.target_id)
 		query.set('page', comment.target_id);
-	return `${path}?${query}`;
+	return resourceLink(comment.resource_type, comment.resource_id, query);
 }
+
+// The page of a chat, note, task or workspace item, with any extra query.
+export function resourceLink(type: string, id: string, query = new URLSearchParams()) {
+	let path = '/';
+	if (type === 'chat') path = `/c/${encodeURIComponent(id)}`;
+	if (type === 'note') path = `/notes/${encodeURIComponent(id)}`;
+	if (type === 'task') path = `/tasks/${encodeURIComponent(id)}`;
+	if (['model', 'skill', 'tool'].includes(type)) {
+		path = `/workspace/${type}s/edit`;
+		query.set('id', id);
+	}
+	if (type === 'prompt') path = `/workspace/prompts/${encodeURIComponent(id)}`;
+	if (type === 'knowledge') path = `/workspace/knowledge/${encodeURIComponent(id)}`;
+	return query.size ? `${path}?${query}` : path;
+}
+
+// numbers typed into text fields and cleared fields compare equal to what was loaded
+const serializeSetting = (value: any) =>
+	value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+
+export const getChangedKeys = (
+	saved: Record<string, any> | null,
+	current: Record<string, any> | null
+) =>
+	saved
+		? Object.keys({ ...saved, ...current }).filter(
+				(key) => serializeSetting(saved[key]) !== serializeSetting(current?.[key])
+			)
+		: [];
+
+// A catalog.openwebui.com logo, embedded once so avatars never load it from the catalog. It sits on a white rounded
+// square, so black logos show in both themes. SVG, PNG, JPEG or WebP; undefined if it can't be fetched.
+export const catalogLogoImage = async (url: string) => {
+	const logo = await fetch(url)
+		.then((res) => (res.ok ? res.blob() : null))
+		.catch(() => null);
+	if (!logo) return undefined;
+	const toBase64 = (bytes: Uint8Array) =>
+		btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+	const logoData = `data:${logo.type};base64,${toBase64(new Uint8Array(await logo.arrayBuffer()))}`;
+	const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#fff"/><image x="6" y="6" width="20" height="20" href="${logoData}"/></svg>`;
+	return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(tile))}`;
+};

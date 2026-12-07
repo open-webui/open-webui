@@ -20,21 +20,22 @@ from langchain_classic.retrievers import (
 )
 from langchain_core.documents import Document
 from open_webui.config import (
-    RAG_EMBEDDING_PREFIX_FIELD_NAME,
+    EMBEDDING_PREFIX_FIELD_NAME,
     VECTOR_DB,
 )
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
     AIOHTTP_CLIENT_ALLOW_REDIRECTS,
     AIOHTTP_CLIENT_SESSION_SSL,
-    AIOHTTP_CLIENT_TIMEOUT,
+    AIOHTTP_CLIENT_TIMEOUT_EMBEDDING,
     BYPASS_RETRIEVAL_ACCESS_CONTROL,
+    EMBEDDING_MAX_RETRIES,
     ENABLE_ADMIN_CHAT_ACCESS,
     ENABLE_FORWARD_USER_INFO_HEADERS,
     ENABLE_RETRIEVAL_UNSCOPED_COLLECTIONS,
     MPS_INFERENCE_LOCK,
     OFFLINE_MODE,
-    RAG_SOURCE_METADATA_KEYS,
+    RETRIEVAL_SOURCE_METADATA_KEYS,
     USE_SLIM,
 )
 from open_webui.models.access_grants import AccessGrants
@@ -56,6 +57,7 @@ from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.headers import get_json_bearer_headers, include_user_info_headers
 from open_webui.utils.misc import get_content_from_message, get_message_list, strict_match_mime_type
+from open_webui.utils.session_pool import get_session
 
 log = logging.getLogger(__name__)
 
@@ -192,6 +194,7 @@ async def get_content_from_url(request, url: str, *, config: dict | None = None)
             'rag.datalab_marker_strip_existing_ocr',
             'rag.datalab_marker_use_llm',
             'rag.docling_api_key',
+            'rag.docling_api_timeout',
             'rag.docling_params',
             'rag.docling_server_url',
             'rag.document_intelligence_endpoint',
@@ -419,6 +422,10 @@ def _supports_native_hybrid_search() -> bool:
     return callable(getattr(ASYNC_VECTOR_DB_CLIENT, 'hybrid_search', None))
 
 
+def _distance_sort_key(item: tuple[float | None, Any, Any]) -> float:
+    return float('-inf') if item[0] is None else item[0]
+
+
 async def query_doc_with_native_hybrid_search(
     collection_name: str,
     query: str,
@@ -464,7 +471,7 @@ async def query_doc_with_native_hybrid_search(
         metadatas = [d.metadata for d in compressed]
 
         if k < k_reranker:
-            sorted_items = sorted(zip(distances, documents, metadatas), key=lambda x: x[0], reverse=True)
+            sorted_items = sorted(zip(distances, documents, metadatas), key=_distance_sort_key, reverse=True)
             sorted_items = sorted_items[:k]
 
             if sorted_items:
@@ -589,7 +596,7 @@ async def query_doc_with_hybrid_search(
 
     # retrieve only min(k, k_reranker) items, sort and cut by distance if k < k_reranker
     if k < k_reranker:
-        sorted_items = sorted(zip(distances, documents, metadatas), key=lambda x: x[0], reverse=True)
+        sorted_items = sorted(zip(distances, documents, metadatas), key=_distance_sort_key, reverse=True)
         sorted_items = sorted_items[:k]
 
         if sorted_items:
@@ -653,12 +660,13 @@ def merge_and_sort_query_results(query_results: list[dict], k: int) -> dict:
                     continue  # if doc is new, no further comparison is needed
 
                 # if doc is alredy in, but new distance is better, update
-                if distance > combined[doc_hash][0]:
+                existing_distance = combined[doc_hash][0]
+                if distance is not None and (existing_distance is None or distance > existing_distance):
                     combined[doc_hash] = (distance, document, metadata)
 
     combined = list(combined.values())
     # Sort the list based on distances
-    combined.sort(key=lambda x: x[0], reverse=True)
+    combined.sort(key=_distance_sort_key, reverse=True)
 
     # Slice to keep only the top k elements
     sorted_distances, sorted_documents, sorted_metadatas = zip(*combined[:k]) if combined else ([], [], [])
@@ -707,11 +715,7 @@ async def query_collection(
     # When request is provided, try hybrid search + reranking if enabled
     if request and config.get('rag.enable_hybrid_search'):
         try:
-            reranking_function = (
-                (lambda query, documents: request.app.state.RERANKING_FUNCTION(query, documents, user=user))
-                if request.app.state.RERANKING_FUNCTION
-                else None
-            )
+            reranking_function = await get_app_reranking_function(request.app, user)
             return await query_collection_with_hybrid_search(
                 collection_names=collection_names,
                 queries=queries,
@@ -833,7 +837,7 @@ async def query_collection_with_hybrid_search(
 
     collection_results = dict(await asyncio.gather(*(_fetch_collection(name) for name in collection_names)))
 
-    log.info('Starting hybrid search for %s queries in %s collections...', len(queries), len(collection_names))
+    log.debug('Starting hybrid search for %s queries in %s collections...', len(queries), len(collection_names))
 
     async def process_query(collection_name, query):
         try:
@@ -887,6 +891,9 @@ async def query_collection_with_hybrid_search(
     return merge_and_sort_query_results(results, k=k)
 
 
+EMBEDDING_RETRY_STATUS_CODES = {429, 500, 502, 503, 504}
+
+
 def generate_openai_batch_embeddings(
     model: str,
     texts: list[str],
@@ -897,8 +904,8 @@ def generate_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('generate_openai_batch_embeddings:model %s batch size: %s', model, len(texts))
     json_data = {'input': texts, 'model': model}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        json_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        json_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
@@ -927,28 +934,27 @@ async def agenerate_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('agenerate_openai_batch_embeddings:model %s batch size: %s', model, len(texts))
     form_data = {'input': texts, 'model': model}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        form_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        form_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
         headers = include_user_info_headers(headers, user)
 
-    async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
-    ) as session:
-        async with session.post(
-            f'{url}/embeddings',
-            headers=headers,
-            json=form_data,
-            ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        ) as r:
-            r.raise_for_status()
-            data = await r.json()
-            if 'data' in data:
-                return [item['embedding'] for item in data['data']]
-            else:
-                raise ValueError("Unexpected OpenAI embeddings response: missing 'data' key")
+    session = await get_session()
+    async with session.post(
+        f'{url}/embeddings',
+        headers=headers,
+        json=form_data,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING),
+    ) as r:
+        r.raise_for_status()
+        data = await r.json()
+        if 'data' in data:
+            return [item['embedding'] for item in data['data']]
+        else:
+            raise ValueError("Unexpected OpenAI embeddings response: missing 'data' key")
 
 
 def generate_azure_openai_batch_embeddings(
@@ -962,8 +968,8 @@ def generate_azure_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('generate_azure_openai_batch_embeddings:deployment %s batch size: %s', model, len(texts))
     json_data = {'input': texts}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        json_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        json_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     url = f'{url}/openai/deployments/{model}/embeddings?api-version={version}'
 
@@ -1004,8 +1010,8 @@ async def agenerate_azure_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('agenerate_azure_openai_batch_embeddings:deployment %s batch size: %s', model, len(texts))
     form_data = {'input': texts}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        form_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        form_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     full_url = f'{url}/openai/deployments/{model}/embeddings?api-version={version}'
 
@@ -1016,21 +1022,20 @@ async def agenerate_azure_openai_batch_embeddings(
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
         headers = include_user_info_headers(headers, user)
 
-    async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
-    ) as session:
-        async with session.post(
-            full_url,
-            headers=headers,
-            json=form_data,
-            ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        ) as r:
-            r.raise_for_status()
-            data = await r.json()
-            if 'data' in data:
-                return [item['embedding'] for item in data['data']]
-            else:
-                raise ValueError("Unexpected Azure OpenAI embeddings response: missing 'data' key")
+    session = await get_session()
+    async with session.post(
+        full_url,
+        headers=headers,
+        json=form_data,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING),
+    ) as r:
+        r.raise_for_status()
+        data = await r.json()
+        if 'data' in data:
+            return [item['embedding'] for item in data['data']]
+        else:
+            raise ValueError("Unexpected Azure OpenAI embeddings response: missing 'data' key")
 
 
 def generate_ollama_batch_embeddings(
@@ -1043,8 +1048,8 @@ def generate_ollama_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('generate_ollama_batch_embeddings:model %s batch size: %s', model, len(texts))
     json_data = {'input': texts, 'model': model, 'truncate': True}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        json_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        json_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
@@ -1076,31 +1081,39 @@ async def agenerate_ollama_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('agenerate_ollama_batch_embeddings:model %s batch size: %s', model, len(texts))
     form_data = {'input': texts, 'model': model, 'truncate': True}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        form_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        form_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
         headers = include_user_info_headers(headers, user)
 
-    async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
-    ) as session:
-        async with session.post(
-            f'{url}/api/embed',
-            headers=headers,
-            json=form_data,
-            ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        ) as r:
-            if r.status != 200:
-                error_data = await r.json()
+    session = await get_session()
+    async with session.post(
+        f'{url}/api/embed',
+        headers=headers,
+        json=form_data,
+        ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING),
+    ) as r:
+        if r.status != 200:
+            try:
+                error_data = await r.json(content_type=None)
                 error_detail = error_data.get('error', str(error_data))
-                raise Exception(f'Ollama embed error ({r.status}): {error_detail}')
-            data = await r.json()
-            if 'embeddings' in data:
-                return data['embeddings']
-            else:
-                raise ValueError("Unexpected Ollama embeddings response: missing 'embeddings' key")
+            except ValueError:
+                error_detail = await r.text()
+            raise aiohttp.ClientResponseError(
+                r.request_info,
+                r.history,
+                status=r.status,
+                message=f'Ollama embed error ({r.status}): {error_detail}',
+                headers=r.headers,
+            )
+        data = await r.json()
+        if 'embeddings' in data:
+            return data['embeddings']
+        else:
+            raise ValueError("Unexpected Ollama embeddings response: missing 'embeddings' key")
 
 
 def get_embedding_function(
@@ -1122,9 +1135,9 @@ def get_embedding_function(
             # Deferred so a missing local model degrades RAG instead of crashing boot.
             if embedding_function is None:
                 raise ValueError(
-                    'No embedding model is loaded. Set RAG_EMBEDDING_MODEL to a valid '
+                    'No embedding model is loaded. Set EMBEDDING_MODEL to a valid '
                     'SentenceTransformer model name, or configure an external '
-                    'RAG_EMBEDDING_ENGINE (ollama, openai, azure_openai).'
+                    'EMBEDDING_ENGINE (ollama, openai, azure_openai).'
                 )
 
             def encode():
@@ -1169,7 +1182,13 @@ def get_embedding_function(
                         tasks = [generate_batch_with_semaphore(batch) for batch in batches]
                     else:
                         tasks = [embedding_function(batch, prefix=prefix, user=user) for batch in batches]
-                    batch_results = await asyncio.gather(*tasks)
+                    tasks = [asyncio.ensure_future(task) for task in tasks]
+                    try:
+                        batch_results = await asyncio.gather(*tasks)
+                    except BaseException:
+                        for task in tasks:
+                            task.cancel()
+                        raise
                 else:
                     log.debug('generate_multiple_async: Processing %s batches sequentially', len(batches))
                     batch_results = []
@@ -1208,51 +1227,64 @@ async def generate_embeddings(
     key = kwargs.get('key', '')
     user = kwargs.get('user')
 
-    if prefix is not None and RAG_EMBEDDING_PREFIX_FIELD_NAME is None:
+    if prefix is not None and EMBEDDING_PREFIX_FIELD_NAME is None:
         if isinstance(text, list):
             text = [f'{prefix}{text_element}' for text_element in text]
         else:
             text = f'{prefix}{text}'
 
-    if engine == 'ollama':
-        embeddings = await agenerate_ollama_batch_embeddings(
-            **{
-                'model': model,
-                'texts': text if isinstance(text, list) else [text],
-                'url': url,
-                'key': key,
-                'prefix': prefix,
-                'user': user,
-            }
-        )
-        if embeddings is None:
-            return None
-        return embeddings[0] if isinstance(text, str) else embeddings
-    elif engine == 'openai':
-        embeddings = await agenerate_openai_batch_embeddings(
-            model, text if isinstance(text, list) else [text], url, key, prefix, user
-        )
-        if embeddings is None:
-            return None
-        return embeddings[0] if isinstance(text, str) else embeddings
-    elif engine == 'azure_openai':
-        azure_api_version = kwargs.get('azure_api_version', '')
-        embeddings = await agenerate_azure_openai_batch_embeddings(
-            model,
-            text if isinstance(text, list) else [text],
-            url,
-            key,
-            azure_api_version,
-            prefix,
-            user,
-        )
-        if embeddings is None:
-            return None
-        return embeddings[0] if isinstance(text, str) else embeddings
+    texts = text if isinstance(text, list) else [text]
+    for attempt in range(EMBEDDING_MAX_RETRIES + 1):
+        try:
+            if engine == 'ollama':
+                embeddings = await agenerate_ollama_batch_embeddings(
+                    **{
+                        'model': model,
+                        'texts': texts,
+                        'url': url,
+                        'key': key,
+                        'prefix': prefix,
+                        'user': user,
+                    }
+                )
+            elif engine == 'openai':
+                embeddings = await agenerate_openai_batch_embeddings(model, texts, url, key, prefix, user)
+            elif engine == 'azure_openai':
+                embeddings = await agenerate_azure_openai_batch_embeddings(
+                    model,
+                    texts,
+                    url,
+                    key,
+                    kwargs.get('azure_api_version', ''),
+                    prefix,
+                    user,
+                )
+            else:
+                return None
+            break
+        except aiohttp.ClientResponseError as e:
+            if e.status not in EMBEDDING_RETRY_STATUS_CODES or attempt == EMBEDDING_MAX_RETRIES:
+                raise
+            try:
+                delay = min(10.0, max(0.0, float(e.headers['Retry-After'])))
+            except (KeyError, TypeError, ValueError):
+                delay = min(8.0, float(2**attempt))
+            log.warning('Embedding request to %s returned HTTP %s; retrying in %.1fs', url, e.status, delay)
+            await asyncio.sleep(delay)
+        except (aiohttp.ClientConnectionError, TimeoutError) as e:
+            if attempt == EMBEDDING_MAX_RETRIES:
+                raise
+            delay = min(8.0, float(2**attempt))
+            log.warning('Embedding request to %s failed; retrying in %.1fs: %r', url, delay, e)
+            await asyncio.sleep(delay)
+
+    if embeddings is None:
+        return None
+    return embeddings[0] if isinstance(text, str) else embeddings
 
 
 def get_reranking_function(reranking_engine, reranking_model, reranking_function, reranking_batch_size=32):
-    if USE_SLIM and reranking_model and reranking_engine != 'external':
+    if USE_SLIM and reranking_model and reranking_engine not in ('external', 'decisions'):
 
         def unavailable(query, documents, user=None):
             raise HTTPException(
@@ -1262,7 +1294,7 @@ def get_reranking_function(reranking_engine, reranking_model, reranking_function
         return unavailable
     if reranking_function is None:
         return None
-    if reranking_engine == 'external':
+    if reranking_engine in ('external', 'decisions'):
         return lambda query, documents, user=None: reranking_function.predict(
             [(query, doc.page_content) for doc in documents], user=user
         )
@@ -1275,6 +1307,67 @@ def get_reranking_function(reranking_engine, reranking_model, reranking_function
                 )
 
         return predict
+
+
+RERANKING_CONFIG_KEYS = (
+    'rag.enable_hybrid_search',
+    'rag.bypass_embedding_and_retrieval',
+    'rag.reranking_engine',
+    'rag.reranking_model',
+    'rag.external_reranker_url',
+    'rag.external_reranker_api_key',
+    'rag.external_reranker_timeout',
+    'rag.reranking_batch_size',
+)
+
+
+async def get_app_reranking_function(app, user=None):
+    """The reranker for the stored settings, bound to user; None scores by embeddings instead.
+
+    An external or Decisions reranker is built per call, so every instance follows config changes.
+    A local model is this instance's app.state.rf.
+    """
+    config = await Config.get_many(*RERANKING_CONFIG_KEYS)
+    if not config['rag.enable_hybrid_search'] or config['rag.bypass_embedding_and_retrieval']:
+        return None
+
+    engine = config['rag.reranking_engine']
+    model = (config['rag.reranking_model'] or '').strip()
+    url = (config['rag.external_reranker_url'] or '').strip()
+    rf = app.state.rf
+    if engine == 'external':
+        from open_webui.retrieval.models.external import ExternalReranker
+
+        timeout = config['rag.external_reranker_timeout']
+        rf = (
+            ExternalReranker(
+                url=url,
+                api_key=config['rag.external_reranker_api_key'],
+                model=model,
+                timeout=int(timeout) if timeout else None,
+            )
+            if model
+            else None
+        )
+    elif engine == 'decisions':
+        from open_webui.retrieval.models.decisions import DecisionsReranker
+
+        timeout = config['rag.external_reranker_timeout']
+        rf = (
+            DecisionsReranker(
+                api_key=config['rag.external_reranker_api_key'],
+                url=url,
+                model=model,
+                timeout=int(timeout) if timeout else None,
+            )
+            if model
+            else None
+        )
+
+    reranking_function = get_reranking_function(engine, model, rf, config['rag.reranking_batch_size'])
+    if reranking_function is None:
+        return None
+    return lambda query, documents: reranking_function(query, documents, user=user)
 
 
 # UUIDs, SHA-256 digests, and prefixed variants thereof all fit [A-Za-z0-9_-].
@@ -1371,7 +1464,7 @@ async def filter_accessible_collections(
 
 def filter_source_metadata(metadata: dict) -> dict:
     """Keep allowed metadata; expose uploaded-file pages as 1-based for the model."""
-    result = {key: metadata[key] for key in RAG_SOURCE_METADATA_KEYS if metadata.get(key) is not None}
+    result = {key: metadata[key] for key in RETRIEVAL_SOURCE_METADATA_KEYS if metadata.get(key) is not None}
     if metadata.get('file_id') and not metadata.get('external'):
         page = result.get('page')
         if type(page) is float and page.is_integer():
@@ -1898,4 +1991,10 @@ class RerankCompressor(BaseDocumentCompressor):
             return final_results
         else:
             log.warning('No valid scores found, check your reranking function. Returning original documents.')
-            return documents
+            return [
+                Document(
+                    page_content=doc.page_content,
+                    metadata={key: value for key, value in doc.metadata.items() if key != 'score'},
+                )
+                for doc in documents[: self.top_n]
+            ]

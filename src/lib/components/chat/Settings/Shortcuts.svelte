@@ -1,5 +1,6 @@
 <script lang="ts">
 	import UserSettingRow from './UserSettingRow.svelte';
+	import UserSettingSection from './UserSettingSection.svelte';
 	import { getContext, onMount, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { updateUserSettings } from '$lib/apis/users';
@@ -131,65 +132,34 @@
 
 <svelte:window on:keydown|capture={handleRecordingKeydown} />
 
-<div id="tab-shortcuts" class="flex h-full flex-col overflow-y-auto text-sm">
-	<div class="mb-4 flex items-center justify-between">
-		<h2 class="text-sm font-medium text-base-900 dark:text-base-0">
-			{$i18n.t('settings.personal.shortcuts.title')}
-		</h2>
+<div id="tab-shortcuts" class="flex h-full flex-col text-sm">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
+		<UserSettingSection title={$i18n.t('Shortcuts')} first>
+			<UserSettingRow
+				let:labelId
+				description={$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.description')}
+			>
+				<span slot="label">
+					{$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.label')}
+				</span>
 
-		<button
-			class="text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
-			on:click={resetBindings}
-		>
-			{$i18n.t('settings.personal.shortcuts.resetDefaults.label')}
-		</button>
-	</div>
+				<div class="flex shrink-0 items-center justify-end gap-1.5">
+					<Switch
+						ariaLabelledbyId={labelId}
+						tooltip={true}
+						bind:state={enableKeyboardShortcuts}
+						on:change={() => {
+							saveSettings({ keyboardShortcuts: enableKeyboardShortcuts });
+						}}
+					/>
+				</div>
+			</UserSettingRow>
+		</UserSettingSection>
 
-	<div class="mb-3">
-		<UserSettingRow let:labelId>
-			<span slot="label">
-				{$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.label')}
-			</span>
-
-			<div class="flex shrink-0 items-center justify-end gap-1.5">
-				<Switch
-					ariaLabelledbyId={labelId}
-					tooltip={true}
-					bind:state={enableKeyboardShortcuts}
-					on:change={() => {
-						saveSettings({ keyboardShortcuts: enableKeyboardShortcuts });
-					}}
-				/>
-			</div>
-		</UserSettingRow>
-		<p class="mt-1.5 text-[0.6875rem] text-base-400 dark:text-base-600">
-			{$i18n.t('settings.personal.shortcuts.enableKeyboardShortcuts.description')}
-		</p>
-	</div>
-
-	<div class="flex-1 min-h-24 overflow-y-auto scrollbar-hover pr-1.5">
-		<div class="flex items-center gap-2 px-1 pb-1">
-			<span class="flex-1 text-[0.625rem] text-base-400 dark:text-base-600">
-				{$i18n.t('settings.personal.shortcuts.command.label')}
-			</span>
-			<span class="w-[9.5rem] shrink-0 text-right text-[0.625rem] text-base-400 dark:text-base-600">
-				{$i18n.t('Key')}
-			</span>
-		</div>
-
+		<!-- $i18n.t('settings.personal.shortcuts.command.label') -->
 		{#each Object.entries(categorizedShortcuts) as [category, items], categoryIndex}
-			<div class={categoryIndex > 0 ? 'mt-3' : ''}>
-				<h3
-					id="shortcut-category-{categoryIndex}"
-					class="px-1 pb-0.5 pt-1 text-xs text-base-400 dark:text-base-600"
-				>
-					{$i18n.t(category)}
-				</h3>
-				<div
-					role="list"
-					aria-labelledby="shortcut-category-{categoryIndex}"
-					class="divide-y divide-base-100/70 dark:divide-base-0/[0.03]"
-				>
+			<UserSettingSection title={$i18n.t(category)}>
+				<div role="list" aria-label={$i18n.t(category)} class="flex flex-col gap-2">
 					<!-- {$i18n.t('Chat')} -->
 					<!-- {$i18n.t('Global')} -->
 					<!-- {$i18n.t('Input')} -->
@@ -240,66 +210,87 @@
 						{@const configurable = isConfigurableShortcut(id)}
 						{@const chord = configurable ? $keybindings[id] : ''}
 						{@const conflict = configurable ? getConflict(id, chord) : null}
-						<div role="listitem" class="flex min-h-8 w-full items-center gap-3 px-1 py-1.5">
-							<ShortcutItem {id} {shortcut} {isMac} compact />
+						<div role="listitem" class="flex flex-col gap-2">
+							<div class="flex min-h-7 w-full items-center justify-between gap-3">
+								<ShortcutItem {id} {shortcut} {isMac} compact />
 
-							<div class="flex w-[9.5rem] shrink-0 items-center justify-end gap-1">
-								{#if configurable}
-									{#if recordingShortcut === id}
-										<span
-											id="shortcut-binding-{id}"
-											tabindex="-1"
-											class="inline-flex min-h-[1.125rem] items-center rounded-full bg-base-100 px-[0.4375rem] py-0.5 text-[0.625rem] font-medium leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
-										>
-											{$i18n.t('Press keys...')}
-										</span>
-									{:else if chord}
-										<button
-											id="shortcut-binding-{id}"
-											class="inline-flex rounded-full"
-											title={$i18n.t('Click to rebind')}
-											on:click={() => startRecording(id)}
-										>
-											<KeyPill text={formatChord(chord)} />
-										</button>
-										<button
-											class="rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-											type="button"
-											aria-label={$i18n.t('Remove')}
-											title={$i18n.t('Remove')}
-											on:click={async () => {
-												await setBinding(id, '');
-												focusBinding(id);
-											}}
-										>
-											<XMark className="size-3" strokeWidth="2" />
-										</button>
+								<div class="flex w-[9.5rem] shrink-0 items-center justify-end gap-1">
+									{#if configurable}
+										{#if recordingShortcut === id}
+											<span
+												id="shortcut-binding-{id}"
+												tabindex="-1"
+												class="inline-flex min-h-[1.125rem] items-center rounded-full bg-base-100 px-[0.4375rem] py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+											>
+												{$i18n.t('Press keys...')}
+											</span>
+										{:else if chord}
+											<button
+												id="shortcut-binding-{id}"
+												class="inline-flex rounded-full"
+												title={$i18n.t('Click to rebind')}
+												on:click={() => startRecording(id)}
+											>
+												<KeyPill text={formatChord(chord)} />
+											</button>
+											<button
+												class="rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+												type="button"
+												aria-label={$i18n.t('Remove')}
+												title={$i18n.t('Remove')}
+												on:click={async () => {
+													await setBinding(id, '');
+													focusBinding(id);
+												}}
+											>
+												<XMark className="size-3" strokeWidth="2" />
+											</button>
+										{:else}
+											<button
+												id="shortcut-binding-{id}"
+												class="text-[0.625rem] text-base-500 transition hover:text-base-400 dark:text-base-600"
+												on:click={() => startRecording(id)}
+											>
+												{$i18n.t('Unassigned')}
+											</button>
+										{/if}
+
+										{#if conflict}
+											<span
+												class="text-[0.5625rem] text-amber-500"
+												title={$i18n.t('Also bound to {{action}}', {
+													action: shortcuts[conflict]?.name($i18n.t) ?? conflict
+												})}>!</span
+											>
+										{/if}
 									{:else}
-										<button
-											id="shortcut-binding-{id}"
-											class="text-[0.625rem] text-base-500 transition hover:text-base-400 dark:text-base-600"
-											on:click={() => startRecording(id)}
-										>
-											{$i18n.t('Unassigned')}
-										</button>
+										<ShortcutItem {id} {shortcut} {isMac} keysOnly />
 									{/if}
-
-									{#if conflict}
-										<span
-											class="text-[0.5625rem] text-amber-500"
-											title={$i18n.t('Also bound to {{action}}', {
-												action: shortcuts[conflict]?.name($i18n.t) ?? conflict
-											})}>!</span
-										>
-									{/if}
-								{:else}
-									<ShortcutItem {id} {shortcut} {isMac} keysOnly />
-								{/if}
+								</div>
 							</div>
+							{#if shortcut.description || shortcut.tooltip}
+								<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+									{[
+										shortcut.description?.($i18n.t),
+										shortcut.tooltip ? $i18n.t(shortcut.tooltip) : ''
+									]
+										.filter(Boolean)
+										.join(' ')}
+								</p>
+							{/if}
 						</div>
 					{/each}
 				</div>
-			</div>
+			</UserSettingSection>
 		{/each}
+	</div>
+
+	<div class="shrink-0 flex justify-end pt-3 text-sm font-normal">
+		<button
+			class="text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
+			on:click={resetBindings}
+		>
+			{$i18n.t('settings.personal.shortcuts.resetDefaults.label')}
+		</button>
 	</div>
 </div>

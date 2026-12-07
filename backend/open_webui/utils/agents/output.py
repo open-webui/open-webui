@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from open_webui.models.chats import Chats
 from open_webui.socket.main import get_event_emitter
-from open_webui.tasks import clear_response_stream, save_response_stream
+from open_webui.runs import clear_response_stream, save_response_stream
 from open_webui.utils.auth import create_token
 from open_webui.utils.misc import sanitize_data_for_db
 from open_webui.utils.redis import get_redis_client
@@ -41,7 +41,7 @@ class Output:
         if persist or done:
             # Approval cards must exist in the DB before users can answer them.
             await self.save(done=done)
-            await clear_response_stream(self.redis, self.metadata.get('task_id'))
+            await clear_response_stream(self.redis, self.metadata.get('run_id'))
         if self.emitter is None:
             self.emitter = await get_event_emitter(self.metadata, update_db=False)
         await self.emitter(
@@ -59,7 +59,7 @@ class Output:
         if not (persist or done) and time.monotonic() - self.last_save >= 1:
             await save_response_stream(
                 self.redis,
-                self.metadata.get('task_id'),
+                self.metadata.get('run_id'),
                 self.metadata['chat_id'],
                 self.metadata['message_id'],
                 sanitize_data_for_db(self.items),
@@ -134,7 +134,7 @@ class Output:
             )
         self.metadata.update(message_id=message_id, user_message_id=user_message_id)
         await ended.save(done=True)
-        await clear_response_stream(self.redis, self.metadata.get('task_id'))
+        await clear_response_stream(self.redis, self.metadata.get('run_id'))
         await self.flush(force=True, persist=True)
 
     async def text(self, text, reasoning=False):

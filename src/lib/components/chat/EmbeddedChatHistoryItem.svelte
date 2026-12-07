@@ -22,13 +22,13 @@
 </script>
 
 <div
-	class="group flex h-[1.6875rem] w-full cursor-pointer select-none items-center rounded-xl px-2 text-left text-[0.8125rem] font-normal text-base-700 outline-hidden transition-colors duration-75 hover:bg-base-50/40 dark:text-base-100 dark:hover:bg-base-800/40 [&_button:hover]:bg-transparent! dark:[&_button:hover]:bg-transparent! {selected
+	class="group flex h-[1.6875rem] w-full cursor-pointer select-none items-center rounded-xl px-2 text-start text-[0.8125rem] font-normal text-base-700 outline-hidden transition-colors duration-75 hover:bg-base-50/40 dark:text-base-100 dark:hover:bg-base-800/40 [&_button:hover]:bg-transparent! dark:[&_button:hover]:bg-transparent! {selected
 		? 'bg-base-50/70 dark:bg-base-800/60'
 		: ''}"
 >
 	<button
 		type="button"
-		class="flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden p-0 text-left outline-hidden"
+		class="flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden p-0 text-start outline-hidden"
 		on:click={() => onSelect(item.id)}
 	>
 		<div class="min-w-0 truncate">{title}</div>
@@ -41,7 +41,7 @@
 	</button>
 
 	<div
-		class="{showMenu ? 'visible' : 'hover-reveal'} ml-auto flex shrink-0 items-center gap-1.5 pl-2"
+		class="{showMenu ? 'visible' : 'hover-reveal'} ms-auto flex shrink-0 items-center gap-1.5 ps-2"
 	>
 		<Dropdown
 			bind:show={showMenu}

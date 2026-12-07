@@ -7,21 +7,31 @@
 	import { getOllamaConfig, updateOllamaConfig } from '$lib/apis/ollama';
 	import { getOpenAIConfig, updateOpenAIConfig, getOpenAIModels } from '$lib/apis/openai';
 	import { getModels as _getModels, getBackendConfig } from '$lib/apis';
-	import { getConnectionsConfig, setConnectionsConfig } from '$lib/apis/configs';
 
 	import { config, models, settings, user } from '$lib/stores';
 
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
+	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
+	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
+	import ChatLines from '$lib/components/icons/ChatLines.svelte';
+	import Server from '$lib/components/icons/Server.svelte';
 
 	import OpenAIConnection from './Connections/OpenAIConnection.svelte';
 	import AddConnectionModal from '$lib/components/AddConnectionModal.svelte';
 	import OllamaConnection from './Connections/OllamaConnection.svelte';
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
+	import Search from '$lib/components/icons/Search.svelte';
+	import XMark from '$lib/components/icons/XMark.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import CatalogModal from '$lib/components/common/CatalogModal.svelte';
+	import { getConnectionsCatalog } from '$lib/apis/configs';
+	import { catalogLogoImage } from '$lib/utils';
 
 	const i18n: any = getContext('i18n');
 
@@ -41,12 +51,49 @@
 	let ENABLE_OPENAI_API: null | boolean = null;
 	let ENABLE_OLLAMA_API: null | boolean = null;
 
-	let connectionsConfig: any = null;
-
 	let pipelineUrls: Record<string, boolean> = {};
 	let showAddOpenAIConnectionModal = false;
 	let showAddOllamaConnectionModal = false;
-	let modelListRefreshing = false;
+	// The add menu offers Open Responses-Compatible as its own choice, preselecting the Responses API.
+	let addResponsesConnection = false;
+	let showProviderCatalogModal = false;
+	// A provider picked in Search providers, opened in Add Connection with its URL and API type filled in.
+	let catalogConnection: any = null;
+
+	// The two global switches sit under a collapsed Advanced row; each connection has its own switch.
+	let showAdvanced = false;
+
+	// Search, filter and sort over both connection types; each row keeps its index in its own list.
+	let searchValue = '';
+	let searchInput: HTMLInputElement;
+	let typeFilter = '';
+	let statusFilter = '';
+	let sortOrder = '';
+	$: connectionEntries = [
+		...OPENAI_API_BASE_URLS.map((url, idx) => ({
+			type: 'openai',
+			idx,
+			url,
+			enabled: ENABLE_OPENAI_API && (OPENAI_API_CONFIGS?.[idx]?.enable ?? true)
+		})),
+		...OLLAMA_BASE_URLS.map((url, idx) => ({
+			type: 'ollama',
+			idx,
+			url,
+			enabled: ENABLE_OLLAMA_API && (OLLAMA_API_CONFIGS?.[idx]?.enable ?? true)
+		}))
+	];
+	$: visibleConnections = connectionEntries
+		.filter((entry) => !typeFilter || entry.type === typeFilter)
+		.filter((entry) => !statusFilter || (statusFilter === 'enabled') === entry.enabled)
+		.filter((entry) => entry.url.toLowerCase().includes(searchValue.trim().toLowerCase()))
+		.sort((a, b) =>
+			sortOrder === 'url'
+				? a.url.localeCompare(b.url)
+				: sortOrder === 'type'
+					? a.type.localeCompare(b.type)
+					: 0
+		);
 
 	const updateOpenAIHandler = async () => {
 		if (ENABLE_OPENAI_API !== null) {
@@ -105,31 +152,6 @@
 		}
 	};
 
-	const updateConnectionsHandler = async () => {
-		const res = await setConnectionsConfig(localStorage.token, connectionsConfig).catch((error) => {
-			toast.error(`${error}`);
-		});
-
-		if (res) {
-			toast.success($i18n.t('Connections settings updated'));
-			await models.set(await getModels());
-			await config.set(await getBackendConfig());
-		}
-	};
-
-	const refreshModelListHandler = async () => {
-		modelListRefreshing = true;
-
-		try {
-			await models.set(await getModels());
-			toast.success($i18n.t('Model list refreshed'));
-		} catch (error) {
-			toast.error(`${error}`);
-		} finally {
-			modelListRefreshing = false;
-		}
-	};
-
 	const addOpenAIConnectionHandler = async (connection: any) => {
 		OPENAI_API_BASE_URLS = [...OPENAI_API_BASE_URLS, connection.url];
 		OPENAI_API_KEYS = [...OPENAI_API_KEYS, connection.key];
@@ -159,9 +181,6 @@
 				})(),
 				(async () => {
 					openaiConfig = await getOpenAIConfig(localStorage.token);
-				})(),
-				(async () => {
-					connectionsConfig = await getConnectionsConfig(localStorage.token);
 				})()
 			]);
 
@@ -217,8 +236,33 @@
 </script>
 
 <AddConnectionModal
+	responses={addResponsesConnection}
+	connection={catalogConnection}
 	bind:show={showAddOpenAIConnectionModal}
 	onSubmit={addOpenAIConnectionHandler}
+/>
+
+<CatalogModal
+	bind:show={showProviderCatalogModal}
+	title={$i18n.t('settings.admin.connections.searchProviders.label')}
+	emptyText={$i18n.t('No providers found')}
+	load={async () => (await getConnectionsCatalog(localStorage.token)).providers}
+	subtitle={(provider) => new URL(provider.base_url).host}
+	tooltip={(provider) => provider.base_url}
+	badge={(provider) => (provider.protocol === 'responses' ? $i18n.t('Responses') : '')}
+	onSelect={async (provider: any) => {
+		catalogConnection = {
+			url: provider.base_url,
+			key: '',
+			config: {
+				...(provider.protocol === 'responses' ? { api_type: 'responses' } : {}),
+				...(provider.logo_url
+					? { profile_image_url: await catalogLogoImage(provider.logo_url) }
+					: {})
+			}
+		};
+		showAddOpenAIConnectionModal = true;
+	}}
 />
 
 <AddConnectionModal
@@ -228,188 +272,252 @@
 />
 
 <form class="flex h-full flex-col justify-between text-sm" on:submit|preventDefault={submitHandler}>
-	<h2 class="text-sm font-medium text-base-900 dark:text-base-0 mb-4">
-		{$i18n.t('settings.admin.connections.title')}
-	</h2>
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
+		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null}
+			<!-- $i18n.t('settings.admin.connections.sections.userConnections.title') -->
+			<AdminSettingSection title={$i18n.t('settings.admin.connections.title')} first>
+				<div class="flex shrink-0 items-center w-full gap-2">
+					<div class="flex min-w-0 flex-1 items-center gap-1.5">
+						<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+						<input
+							bind:this={searchInput}
+							class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
+							bind:value={searchValue}
+							placeholder={$i18n.t('Search')}
+							aria-label={$i18n.t('Search')}
+						/>
+						{#if searchValue}
+							<button
+								class="rounded-full py-0.5 text-base-500 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100"
+								type="button"
+								aria-label={$i18n.t('Clear search')}
+								on:click={() => {
+									searchValue = '';
+									searchInput?.focus();
+								}}
+							>
+								<XMark className="size-3" strokeWidth="2" />
+							</button>
+						{/if}
+					</div>
+					<div class="flex shrink-0 items-center gap-1">
+						<FilterMenu
+							sections={[
+								{
+									label: $i18n.t('Type'),
+									value: typeFilter,
+									items: [
+										{
+											value: 'openai',
+											label: $i18n.t('settings.admin.connections.openaiApi.label')
+										},
+										{
+											value: 'ollama',
+											label: $i18n.t('settings.admin.connections.ollamaApi.label')
+										}
+									],
+									onChange: (value) => (typeFilter = value)
+								},
+								{
+									label: $i18n.t('Status'),
+									value: statusFilter,
+									items: [
+										{ value: 'enabled', label: $i18n.t('Enabled') },
+										{ value: 'disabled', label: $i18n.t('Disabled') }
+									],
+									onChange: (value) => (statusFilter = value)
+								},
+								{
+									label: $i18n.t('Sort'),
+									value: sortOrder,
+									items: [
+										{ value: 'url', label: $i18n.t('URL') },
+										{ value: 'type', label: $i18n.t('Type') }
+									],
+									onChange: (value) => (sortOrder = value)
+								}
+							]}
+						/>
+						<Dropdown closeOnSelect align="end">
+							<button
+								class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0"
+								type="button"
+								aria-label={$i18n.t('settings.admin.connections.addConnection.label')}
+								title={$i18n.t('settings.admin.connections.addConnection.label')}
+							>
+								<Plus className="size-3.5" />
+							</button>
 
-	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pr-1.5">
-		{#if ENABLE_OPENAI_API !== null && ENABLE_OLLAMA_API !== null && connectionsConfig !== null}
-			<AdminSettingSection first>
-				<AdminSettingRow label={$i18n.t('settings.admin.connections.openaiApi.label')} let:labelId>
-					<Switch
-						bind:state={ENABLE_OPENAI_API}
-						on:change={async () => {
-							updateOpenAIHandler();
-						}}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if ENABLE_OPENAI_API}
-					<div>
-						<div class="mb-2 flex items-center justify-between gap-4">
-							<div class="text-xs text-base-600 dark:text-base-400">
-								{$i18n.t('settings.admin.connections.manageOpenaiApiConnections.label')}
+							<div slot="content">
+								<DropdownMenu className="min-w-[10.625rem] shadow-sm">
+									{#if !$config?.features?.offline_mode}
+										<button
+											class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+											type="button"
+											on:click={() => (showProviderCatalogModal = true)}
+										>
+											<GlobeAlt className="size-3.5 shrink-0" />
+											{$i18n.t('settings.admin.connections.searchProviders.label')}
+										</button>
+									{/if}
+									{#if !$config?.features?.offline_mode}
+										<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
+									{/if}
+									<button
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+										type="button"
+										on:click={() => {
+											catalogConnection = null;
+											addResponsesConnection = false;
+											showAddOpenAIConnectionModal = true;
+										}}
+									>
+										<ChatBubble className="size-3.5 shrink-0" />
+										{$i18n.t('settings.admin.connections.openaiApi.label')} ({$i18n.t(
+											'Chat Completions'
+										)})
+									</button>
+									<button
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+										type="button"
+										on:click={() => {
+											catalogConnection = null;
+											addResponsesConnection = true;
+											showAddOpenAIConnectionModal = true;
+										}}
+									>
+										<ChatLines className="size-3.5 shrink-0" />
+										{$i18n.t('settings.admin.connections.openaiApi.label')} ({$i18n.t('Responses')})
+									</button>
+									<button
+										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+										type="button"
+										on:click={() => (showAddOllamaConnectionModal = true)}
+									>
+										<Server className="size-3.5 shrink-0" />
+										{$i18n.t('settings.admin.connections.ollamaApi.label')}
+									</button>
+								</DropdownMenu>
 							</div>
+						</Dropdown>
+					</div>
+				</div>
 
-							<Tooltip content={$i18n.t('settings.admin.connections.addConnection.label')}>
-								<button
-									aria-label={$i18n.t('settings.admin.connections.addConnection.label')}
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
-									on:click={() => {
-										showAddOpenAIConnectionModal = true;
-									}}
-									type="button"
-								>
-									<Plus />
-								</button>
-							</Tooltip>
-						</div>
-
-						<div class="flex flex-col gap-1.5">
-							{#each OPENAI_API_BASE_URLS as url, idx}
+				<div class="flex flex-col gap-2">
+					{#each visibleConnections as entry (`${entry.type}-${entry.idx}`)}
+						<div
+							class:opacity-50={entry.type === 'openai' ? !ENABLE_OPENAI_API : !ENABLE_OLLAMA_API}
+						>
+							{#if entry.type === 'openai'}
 								<OpenAIConnection
-									bind:url={OPENAI_API_BASE_URLS[idx]}
-									bind:key={OPENAI_API_KEYS[idx]}
-									bind:config={OPENAI_API_CONFIGS[idx]}
-									pipeline={pipelineUrls[url] ? true : false}
+									bind:url={OPENAI_API_BASE_URLS[entry.idx]}
+									bind:key={OPENAI_API_KEYS[entry.idx]}
+									bind:config={OPENAI_API_CONFIGS[entry.idx]}
+									pipeline={pipelineUrls[entry.url] ? true : false}
 									onSubmit={() => {
 										updateOpenAIHandler();
 									}}
 									onDelete={() => {
 										OPENAI_API_BASE_URLS = OPENAI_API_BASE_URLS.filter(
-											(url, urlIdx) => idx !== urlIdx
+											(url, urlIdx) => entry.idx !== urlIdx
 										);
-										OPENAI_API_KEYS = OPENAI_API_KEYS.filter((key, keyIdx) => idx !== keyIdx);
+										OPENAI_API_KEYS = OPENAI_API_KEYS.filter((key, keyIdx) => entry.idx !== keyIdx);
 
 										let newConfig: any = {};
 										OPENAI_API_BASE_URLS.forEach((url, newIdx) => {
-											newConfig[newIdx] = OPENAI_API_CONFIGS[newIdx < idx ? newIdx : newIdx + 1];
+											newConfig[newIdx] =
+												OPENAI_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
 										});
 										OPENAI_API_CONFIGS = newConfig;
 										updateOpenAIHandler();
 									}}
 								/>
-							{/each}
-						</div>
-					</div>
-				{/if}
-
-				<AdminSettingRow label={$i18n.t('settings.admin.connections.ollamaApi.label')} let:labelId>
-					<Switch
-						bind:state={ENABLE_OLLAMA_API}
-						on:change={async () => {
-							updateOllamaHandler();
-						}}
-						ariaLabelledbyId={labelId}
-					/>
-				</AdminSettingRow>
-
-				{#if ENABLE_OLLAMA_API}
-					<div>
-						<div class="mb-2 flex items-center justify-between gap-4">
-							<div class="text-xs text-base-600 dark:text-base-400">
-								{$i18n.t('settings.admin.connections.manageOllamaApiConnections.label')}
-							</div>
-
-							<Tooltip content={$i18n.t('settings.admin.connections.addConnection.label')}>
-								<button
-									aria-label={$i18n.t('settings.admin.connections.addConnection.label')}
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
-									on:click={() => {
-										showAddOllamaConnectionModal = true;
-									}}
-									type="button"
-								>
-									<Plus />
-								</button>
-							</Tooltip>
-						</div>
-
-						<div class="flex flex-col gap-1.5">
-							{#each OLLAMA_BASE_URLS as url, idx}
+							{:else}
 								<OllamaConnection
-									bind:url={OLLAMA_BASE_URLS[idx]}
-									bind:config={OLLAMA_API_CONFIGS[idx]}
-									{idx}
+									bind:url={OLLAMA_BASE_URLS[entry.idx]}
+									bind:config={OLLAMA_API_CONFIGS[entry.idx]}
+									idx={entry.idx}
 									onSubmit={() => {
 										updateOllamaHandler();
 									}}
 									onDelete={() => {
-										OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.filter((url, urlIdx) => idx !== urlIdx);
+										OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.filter(
+											(url, urlIdx) => entry.idx !== urlIdx
+										);
 
 										let newConfig: any = {};
 										OLLAMA_BASE_URLS.forEach((url, newIdx) => {
-											newConfig[newIdx] = OLLAMA_API_CONFIGS[newIdx < idx ? newIdx : newIdx + 1];
+											newConfig[newIdx] =
+												OLLAMA_API_CONFIGS[newIdx < entry.idx ? newIdx : newIdx + 1];
 										});
 										OLLAMA_API_CONFIGS = newConfig;
 										updateOllamaHandler();
 									}}
 								/>
-							{/each}
+							{/if}
 						</div>
-
-						<div class="mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
-							{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
-							<a
-								class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
-								href="https://github.com/open-webui/open-webui#troubleshooting"
-								target="_blank"
-							>
-								{$i18n.t('Click here for help.')}
-							</a>
+					{:else}
+						<div class="text-xs text-base-500 dark:text-base-400">
+							{$i18n.t('No results found')}
 						</div>
-					</div>
-				{/if}
-			</AdminSettingSection>
+					{/each}
+				</div>
 
-			<AdminSettingSection
-				title={$i18n.t('settings.admin.connections.sections.userConnections.title')}
-			>
-				<AdminSettingRow
-					label={$i18n.t('settings.admin.connections.cacheBaseModelList.label')}
-					description={$i18n.t('settings.admin.connections.cacheBaseModelList.description')}
-					let:labelId
-				>
-					<div class="flex items-center gap-1.5">
-						{#if connectionsConfig.ENABLE_BASE_MODELS_CACHE}
-							<Tooltip content={$i18n.t('settings.admin.connections.refreshModels.label')}>
-								<button
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-300"
-									type="button"
-									disabled={modelListRefreshing}
-									on:click={refreshModelListHandler}
-									aria-label={$i18n.t('settings.admin.connections.refreshModels.label')}
-								>
-									{#if modelListRefreshing}
-										<Spinner className="size-3.5" />
-									{:else}
-										<ArrowPath className="size-4" />
-									{/if}
-								</button>
-							</Tooltip>
-						{/if}
-
-						<Switch
-							bind:state={connectionsConfig.ENABLE_BASE_MODELS_CACHE}
-							on:change={async () => {
-								updateConnectionsHandler();
-							}}
-							ariaLabelledbyId={labelId}
+				<div class="-mx-1">
+					<button
+						class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1.5 text-start text-xs font-normal text-base-600 focus-visible:outline focus-visible:outline-2 dark:text-base-400"
+						type="button"
+						aria-expanded={showAdvanced}
+						on:click={() => (showAdvanced = !showAdvanced)}
+					>
+						<span>{$i18n.t('Advanced')}</span>
+						<ChevronRight
+							className={`size-3 text-base-400 transition-transform ${showAdvanced ? 'rotate-90' : ''}`}
 						/>
-					</div>
-				</AdminSettingRow>
+					</button>
+
+					{#if showAdvanced}
+						<div class="flex flex-col gap-2 pb-2 ps-4 pe-1 pt-1">
+							<AdminSettingRow
+								label={$i18n.t('settings.admin.connections.openaiApi.label')}
+								description={$i18n.t('settings.admin.connections.openaiApi.description')}
+								let:labelId
+							>
+								<Switch
+									bind:state={ENABLE_OPENAI_API}
+									on:change={async () => {
+										updateOpenAIHandler();
+									}}
+									ariaLabelledbyId={labelId}
+								/>
+							</AdminSettingRow>
+							<AdminSettingRow
+								label={$i18n.t('settings.admin.connections.ollamaApi.label')}
+								description={$i18n.t('settings.admin.connections.ollamaApi.description')}
+								let:labelId
+							>
+								<Switch
+									bind:state={ENABLE_OLLAMA_API}
+									on:change={async () => {
+										updateOllamaHandler();
+									}}
+									ariaLabelledbyId={labelId}
+								/>
+							</AdminSettingRow>
+						</div>
+					{/if}
+				</div>
 			</AdminSettingSection>
 		{:else}
 			<div class="flex h-full justify-center">
 				<div class="my-auto">
-					<Spinner className="size-6" />
+					<Spinner className="size-5" />
 				</div>
 			</div>
 		{/if}
 	</div>
 
-	<div class="flex justify-end pt-6 text-sm font-normal">
+	<div class="flex justify-end pt-3 text-sm font-normal">
 		<button
 			class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 			type="submit"

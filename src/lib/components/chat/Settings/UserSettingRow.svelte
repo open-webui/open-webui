@@ -9,11 +9,13 @@
 	const labelId = `user-setting-${uuidv4()}`;
 </script>
 
-<div class="group/setting-row flex items-center justify-between gap-2.5 {className}">
+<div
+	class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex min-h-7 items-center justify-between gap-2.5 {className}"
+>
 	<label
 		id={labelId}
 		for={`${labelId}-control`}
-		class="min-w-0 text-xs text-base-600 group-has-[button[id$=-control]:enabled]/setting-row:cursor-pointer group-has-[button[id$=-control]:disabled]/setting-row:cursor-not-allowed transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-400 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white {labelClassName}"
+		class="min-w-0 text-xs text-base-800 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:text-base-200 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white {labelClassName}"
 	>
 		<slot name="label">{label}</slot>
 	</label>
@@ -24,7 +26,7 @@
 </div>
 
 {#if description}
-	<p class="-mt-1 text-[0.6875rem] text-base-400 dark:text-base-600">
+	<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 		{description}
 	</p>
 {/if}

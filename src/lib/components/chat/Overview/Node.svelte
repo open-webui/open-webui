@@ -43,7 +43,7 @@
 					src={`${WEBUI_API_BASE_URL}/users/${data.user.id}/profile/image`}
 					className={'size-5 -translate-y-[1px] flex-shrink-0'}
 				/>
-				<div class="ml-2 flex-1 min-w-0">
+				<div class="ms-2 flex-1 min-w-0">
 					<div class=" flex justify-between items-center">
 						<div class="text-xs text-base-1000 dark:text-base-0 font-normal line-clamp-1">
 							{data?.user?.name ?? 'User'}
@@ -65,10 +65,10 @@
 			<div class="flex w-full">
 				<ProfileImage
 					src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${data.model?.id ?? data.message.model}&lang=${$i18n.language}&v=${data.model?.info?.updated_at}`}
-					className={'size-5 -translate-y-[1px] flex-shrink-0'}
+					className={'size-5 -translate-y-[1px] flex-shrink-0 rounded-md!'}
 				/>
 
-				<div class="ml-2 flex-1 min-w-0">
+				<div class="ms-2 flex-1 min-w-0">
 					<div class=" flex justify-between items-center">
 						<div class="text-xs text-base-1000 dark:text-base-0 font-normal line-clamp-1">
 							{modelName}

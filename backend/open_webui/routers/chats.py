@@ -47,13 +47,14 @@ from open_webui.models.shared_chats import ChatShareMode, ShareChatForm, SharedC
 from open_webui.models.tags import TagModel, Tags, get_tag_id
 from open_webui.models.users import UserModel
 from open_webui.socket.main import get_event_emitter
-from open_webui.tasks import (
+from open_webui.runs import (
     get_response_streams_by_chat_id,
-    has_active_tasks,
-    list_task_ids_by_item_id,
-    stop_item_tasks,
+    has_active_runs,
+    list_run_ids_by_item_id,
+    stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission, validate_access_grants
+from open_webui.utils.access_control.files import get_accessible_folder_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.auth import bearer_security, get_admin_user, get_current_user, get_verified_user
 from open_webui.utils.chat_fork import build_fork_history
@@ -94,17 +95,21 @@ CHAT_CONFIG_KEYS = {
     'TOOL_SEARCH_DECISIONS_MODEL': 'chat.tool_search.decisions.model',
     'TOOL_SEARCH_DECISIONS_THRESHOLD': 'chat.tool_search.decisions.threshold',
     'TOOL_SEARCH_DECISIONS_PROMPT': 'chat.tool_search.decisions.prompt',
+    'TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL': 'chat.tool_search.structured_outputs.model',
     'TOOL_SEARCH_DEFER_THRESHOLD': 'chat.tool_search.defer_threshold',
     'TOOL_SEARCH_ALWAYS_LOADED': 'chat.tool_search.always_loaded',
     'TOOL_SEARCH_DEFER_BUILTIN_TOOLS': 'chat.tool_search.defer_builtin_tools',
     'TOOL_SEARCH_LIST_TOOLS': 'chat.tool_search.list_tools',
+    'ENABLE_PROGRAMMATIC_TOOL_CALLING': 'chat.programmatic_tool_calling.enable',
+    'PROGRAMMATIC_TOOL_CALLING_TIMEOUT': 'chat.programmatic_tool_calling.timeout',
 }
 
 
-def overlay_response_streams(chat_data: dict, response_streams: list[dict]) -> dict:
+def apply_response_streams(chat_data: dict, response_streams: list[dict]) -> dict:
     if not response_streams:
         return chat_data
 
+    stream_sequences: dict[str, int] = {}
     messages = chat_data.get('chat', {}).get('history', {}).get('messages')
     if isinstance(messages, dict):
         for stream in response_streams:
@@ -114,6 +119,8 @@ def overlay_response_streams(chat_data: dict, response_streams: list[dict]) -> d
                 message['content'] = stream.get('content', '')
                 message['output'] = stream.get('output') or []
                 message['done'] = False
+                if type(stream.get('sequence')) is int:
+                    stream_sequences[message_id] = stream['sequence']
 
     legacy_messages = chat_data.get('chat', {}).get('messages')
     if isinstance(legacy_messages, list):
@@ -123,6 +130,11 @@ def overlay_response_streams(chat_data: dict, response_streams: list[dict]) -> d
                 message['content'] = stream.get('content', '')
                 message['output'] = stream.get('output') or []
                 message['done'] = False
+                if type(stream.get('sequence')) is int:
+                    stream_sequences[message['id']] = stream['sequence']
+
+    if stream_sequences:
+        chat_data['stream_sequences'] = stream_sequences
 
     return chat_data
 
@@ -168,9 +180,10 @@ async def can_read_shared_chat(user, shared, db: AsyncSession) -> bool:
     )
 
 
-async def chat_responses(chats, db=None) -> list[ChatResponse]:
+async def chat_responses(chats, tags=None, db=None) -> list[ChatResponse]:
     """Full chats as the API returns them, with their tag ids in meta.tags."""
-    tags = await Tags.get_tags_by_resources('chat', [chat.id for chat in chats], db=db)
+    if tags is None:
+        tags = await Tags.get_tags_by_resources('chat', [chat.id for chat in chats], db=db)
     responses = []
     for chat in chats:
         response = ChatResponse.model_validate(chat, from_attributes=True)
@@ -180,8 +193,8 @@ async def chat_responses(chats, db=None) -> list[ChatResponse]:
     return responses
 
 
-async def chat_response(chat, db=None) -> ChatResponse:
-    return (await chat_responses([chat], db=db))[0]
+async def chat_response(chat, tags=None, db=None) -> ChatResponse:
+    return (await chat_responses([chat], tags=tags, db=db))[0]
 
 
 async def shared_chat_response(chat, user=None, db=None):
@@ -192,6 +205,12 @@ async def shared_chat_response(chat, user=None, db=None):
         data['variables'] = {}
         for key in ('params', 'tool_servers', 'tool_ids', 'filter_ids', 'variables'):
             data['chat'].pop(key, None)
+        if data['chat'].get('files'):
+            # The owner set these, but replies open them with the replier's access.
+            owner = await Users.get_user_by_id(chat.user_id, db=db)
+            data['chat']['files'] = (
+                await get_accessible_folder_files(data['chat']['files'], owner, db=db) if owner else []
+            )
     messages = list((data['chat'].get('history', {}).get('messages') or {}).values())
     messages.extend(data['chat'].get('messages') or [])
     authors = {}
@@ -230,14 +249,10 @@ def set_message_authors(chat: dict, user: UserModel) -> None:
 async def add_active_state_to_chat_list(
     request: Request, chat_list: list[ChatTitleIdResponse], db: AsyncSession | None = None
 ) -> list[ChatTitleIdResponse]:
-    pending_approval_ids = await ChatMessages.get_chat_ids_with_pending_approval([chat.id for chat in chat_list], db=db)
+    in_progress_chats = await ChatMessages.get_in_progress_chats([chat.id for chat in chat_list], db=db)
     for chat in chat_list:
-        chat.pending_approval = chat.id in pending_approval_ids
-        chat.active = False
-        if not await has_active_tasks(request.app.state.redis, chat.id):
-            continue
-
-        chat.active = await ChatMessages.has_unfinished_assistant_by_chat_id(chat.id, db=db)
+        chat.pending_approval = in_progress_chats.get(chat.id, False)
+        chat.active = chat.id in in_progress_chats and await has_active_runs(request.app.state.redis, chat.id)
 
     return chat_list
 
@@ -278,23 +293,28 @@ class ChatConfigForm(BaseModel):
     TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL: str = 'gpt-6-luna'
     TOOL_PERMISSIONS_AUTO_DECISIONS_THRESHOLD: float = Field(default=0.5, ge=0, le=1, allow_inf_nan=False)
     ENABLE_TOOL_SEARCH: bool = False
-    TOOL_SEARCH_ENGINE: Literal['bm25', 'embeddings', 'decisions'] = 'bm25'
+    TOOL_SEARCH_ENGINE: Literal['bm25', 'embeddings', 'decisions', 'structured_outputs'] = 'bm25'
     TOOL_SEARCH_DECISIONS_API_BASE_URL: str = 'https://api.openai.com/v1'
     TOOL_SEARCH_DECISIONS_API_KEY: str = ''
     TOOL_SEARCH_DECISIONS_MODEL: str = 'gpt-6-luna'
     TOOL_SEARCH_DECISIONS_THRESHOLD: float = Field(default=0.5, ge=0, le=1, allow_inf_nan=False)
     TOOL_SEARCH_DECISIONS_PROMPT: str = ''
+    TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL: str = ''
     TOOL_SEARCH_DEFER_THRESHOLD: int = 400
     TOOL_SEARCH_ALWAYS_LOADED: list[str] = []
     TOOL_SEARCH_DEFER_BUILTIN_TOOLS: bool = True
     TOOL_SEARCH_LIST_TOOLS: bool = True
+    ENABLE_PROGRAMMATIC_TOOL_CALLING: bool = False
+    PROGRAMMATIC_TOOL_CALLING_TIMEOUT: int = 30
 
     @field_validator('TOOL_SEARCH_DECISIONS_API_BASE_URL', 'TOOL_PERMISSIONS_AUTO_DECISIONS_API_BASE_URL')
     @classmethod
     def normalize_decisions_url(cls, value: str) -> str:
         return value.strip().rstrip('/')
 
-    @field_validator('TOOL_SEARCH_DECISIONS_MODEL', 'TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL')
+    @field_validator(
+        'TOOL_SEARCH_DECISIONS_MODEL', 'TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL', 'TOOL_PERMISSIONS_AUTO_DECISIONS_MODEL'
+    )
     @classmethod
     def normalize_decisions_model(cls, value: str) -> str:
         return value.strip()
@@ -312,6 +332,12 @@ class ChatConfigForm(BaseModel):
             )
         if self.ENABLE_TOOL_SEARCH and self.TOOL_SEARCH_ENGINE == 'decisions':
             validate_decisions_config(self.TOOL_SEARCH_DECISIONS_API_BASE_URL, self.TOOL_SEARCH_DECISIONS_MODEL)
+        if (
+            self.ENABLE_TOOL_SEARCH
+            and self.TOOL_SEARCH_ENGINE == 'structured_outputs'
+            and not self.TOOL_SEARCH_STRUCTURED_OUTPUTS_MODEL
+        ):
+            raise ValueError('Structured Outputs search requires a model.')
         return self
 
 
@@ -838,14 +864,16 @@ async def delete_all_user_chats(
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
 
-    for chat_id in await Chats.get_chat_ids_by_user_id(user.id, db=db):
-        await stop_item_tasks(request.app.state.redis, chat_id)
-
+    chat_ids = await Chats.get_chat_ids_by_user_id(user.id, db=db)
     result = await Chats.delete_chats_by_user_id(user.id, db=db)
     if result:
+        # Delete first so stopped sub-agents have no chat to report back to.
+        for chat_id in chat_ids:
+            await stop_item_runs(request.app.state.redis, chat_id)
+
         await publish_event(
             request,
-            EVENTS.CHAT_DELETED_ALL,
+            EVENTS.CHAT_ALL_DELETED,
             actor=user,
             subject_id=user.id,
             subject_type='user',
@@ -904,6 +932,18 @@ async def create_new_chat(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=ERROR_MESSAGES.NOT_FOUND,
         )
+    if form_data.task_id is not None:
+        # A chat started from a task runs in the task's folder.
+        from open_webui.models.tasks import Tasks
+        from open_webui.utils.access_control.tasks import has_task_access
+
+        task = await Tasks.get_task_by_id(form_data.task_id, db=db)
+        if (
+            task is None
+            or task.folder_id != form_data.folder_id
+            or not await has_task_access(user.id, task, 'read', db)
+        ):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     normalize_machine_id(form_data.chat)
     await require_chat_folder_machine(form_data.folder_id, machine_id_of(form_data.chat))
     directory = await get_folder_directory(form_data.folder_id)
@@ -984,9 +1024,11 @@ async def set_chat_config(form_data: ChatConfigForm, user=Depends(get_admin_user
                 'TOOL_SEARCH_LIST_TOOLS',
                 'ENABLE_TOOL_PERMISSIONS_AUTO',
                 'ENABLE_TOOL_CALL_LABELS',
+                'ENABLE_PROGRAMMATIC_TOOL_CALLING',
+                'PROGRAMMATIC_TOOL_CALLING_TIMEOUT',
                 'VISUALIZATION_PROMPT_TEMPLATE',
             }
-            or field.startswith(('TOOL_SEARCH_DECISIONS_', 'TOOL_PERMISSIONS_AUTO_'))
+            or field.startswith(('TOOL_SEARCH_DECISIONS_', 'TOOL_SEARCH_STRUCTURED_OUTPUTS_', 'TOOL_PERMISSIONS_AUTO_'))
         ) and (field not in form_data.model_fields_set):
             updates[field] = current.get(field, updates[field])
     try:
@@ -1014,6 +1056,7 @@ async def set_chat_config(form_data: ChatConfigForm, user=Depends(get_admin_user
                 'CONTEXT_COMPACTION_RETENTION_PERCENTAGE': retention_percentage,
                 'TOOL_SEARCH_DEFER_THRESHOLD': tool_search_defer_threshold,
                 'TOOL_SEARCH_ALWAYS_LOADED': tool_search_always_loaded,
+                'PROGRAMMATIC_TOOL_CALLING_TIMEOUT': max(1, form_data.PROGRAMMATIC_TOOL_CALLING_TIMEOUT),
             }
         )
     )
@@ -1118,28 +1161,34 @@ async def generate_chat_export_ndjson(user_id: str):
     """
     Async generator that streams all user chats as NDJSON (one JSON object per line).
 
-    Uses short-lived DB sessions per batch to avoid holding locks for the
-    entire duration, which is critical for SQLite environments.
+    Pages through chat ids and loads one full chat at a time, so memory never
+    holds more than the largest chat. Uses short-lived DB sessions to avoid
+    holding locks for the entire duration, which is critical for SQLite.
     """
     skip = 0
 
     while True:
-        result = await Chats.get_chats_by_user_id(
+        chat_list = await Chats.get_chat_list_by_user_id(
             user_id,
+            include_archived=True,
             skip=skip,
             limit=CHAT_EXPORT_BATCH_SIZE,
-            db=None,
         )
-        if not result.items:
+        if not chat_list:
             break
 
-        for chat in await chat_responses(result.items):
+        tags = await Tags.get_tags_by_resources('chat', [item.id for item in chat_list])
+        for item in chat_list:
+            chat = await Chats.get_chat_by_id(item.id)
+            if chat is None:
+                log.warning(f'Skipping chat {item.id} in export: it could not be loaded')
+                continue
             try:
-                yield chat.model_dump_json() + '\n'
+                yield (await chat_response(chat, tags=tags)).model_dump_json() + '\n'
             except Exception as e:
                 log.exception(f'Error serializing chat {chat.id}: {e}')
 
-        if len(result.items) < CHAT_EXPORT_BATCH_SIZE:
+        if len(chat_list) < CHAT_EXPORT_BATCH_SIZE:
             break
 
         skip += CHAT_EXPORT_BATCH_SIZE
@@ -1410,7 +1459,7 @@ async def compact_chat_by_id(
     if not chat:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.NOT_FOUND)
 
-    if await has_active_tasks(request.app.state.redis, id):
+    if await has_active_runs(request.app.state.redis, id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before compacting.',
@@ -1461,17 +1510,15 @@ class ChatChildResponse(BaseModel):
 async def get_chat_children(request: Request, id: str, user=Depends(get_verified_user)):
     """The user's sub-agents and scheduled timers of a chat."""
     children = await Chats.get_children_by_parent_id(id, user.id)
-    waiting_ids = await ChatMessages.get_chat_ids_with_pending_approval([child.id for child in children])
+    in_progress_chats = await ChatMessages.get_in_progress_chats([child.id for child in children])
     results = []
     for child in children:
         meta = child.meta or {}
         if meta.get('type') == 'subagent':
-            if child.id in waiting_ids:
+            if in_progress_chats.get(child.id):
                 status = 'waiting'
             # Its task goes on after its reply, to hand over the report.
-            elif await has_active_tasks(
-                request.app.state.redis, child.id
-            ) and await ChatMessages.has_unfinished_assistant_by_chat_id(child.id):
+            elif child.id in in_progress_chats and await has_active_runs(request.app.state.redis, child.id):
                 status = 'running'
             else:
                 status = 'done'
@@ -1486,7 +1533,7 @@ async def get_chat_children(request: Request, id: str, user=Depends(get_verified
                 type=meta['type'],
                 status=status,
                 created_at=child.created_at,
-                due_at=child.timer_at // 1_000_000_000 if child.timer_at else None,
+                due_at=meta['timer_at'] // 1_000_000_000 if meta.get('timer_at') else None,
             )
         )
     return results
@@ -1498,7 +1545,7 @@ async def get_chat_view(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    if not await Chats.get_accessible_chat_by_id(id, user, db=db):
+    if not await Chats.has_chat_access(id, user, db=db):
         raise HTTPException(status_code=404, detail='Chat not found')
     return {'state': await ChatViewStates.get(user.id, id, db)}
 
@@ -1518,7 +1565,7 @@ async def update_chat_view(
     form: ChatViewStateForm = Depends(bounded_chat_view),
     db: AsyncSession = Depends(get_async_session),
 ):
-    if not await Chats.get_accessible_chat_by_id(id, user, db=db):
+    if not await Chats.has_chat_access(id, user, db=db):
         raise HTTPException(status_code=404, detail='Chat not found')
     return await ChatViewStates.upsert(user.id, id, form.state.model_dump(exclude_unset=True), db)
 
@@ -1545,14 +1592,14 @@ async def get_chat_by_id(
         chat = await ensure_chat_selections(chat)
         data = await shared_chat_response(chat, user, db=db)
         data['write_access'] = await Chats.has_chat_access(id, user, db=db, permission='write', chat=chat)
-        data = overlay_response_streams(
+        data = apply_response_streams(
             data,
             await get_response_streams_by_chat_id(request.app.state.redis, id),
         )
         data['context_usage'] = await get_chat_context_usage(chat)
-        data['task_ids'] = (
-            await Chats.filter_task_ids_by_user_id(
-                chat, user.id, await list_task_ids_by_item_id(request.app.state.redis, id)
+        data['run_ids'] = (
+            await Chats.filter_run_ids_by_user_id(
+                chat, user.id, await list_run_ids_by_item_id(request.app.state.redis, id)
             )
             if data['write_access']
             else []
@@ -1650,7 +1697,7 @@ async def update_chat_params(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    if not await Chats.get_chat_by_id_and_user_id(id, user.id, db=db):
+    if not await Chats.is_chat_owner(id, user.id, db=db):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
@@ -1668,6 +1715,43 @@ async def update_chat_params(
         data={'title': chat.title},
     )
     return chat.chat['params']
+
+
+# Add Chat Messages By Id
+class MessagesForm(BaseModel):
+    messages: dict[str, dict]
+
+
+@router.post('/{id}/messages', response_model=bool)
+async def add_chat_messages_by_id(
+    request: Request,
+    id: str,
+    form_data: MessagesForm,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Append new messages without reading or returning the whole chat; stored ids are left untouched."""
+    if not await Chats.is_chat_owner(id, user.id, db=db):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+    stored = await ChatMessages.get_messages_map_by_message_ids(id, list(form_data.messages), db=db)
+    messages = {mid: message for mid, message in form_data.messages.items() if mid not in stored}
+    if not messages:
+        return True
+
+    set_message_authors({'history': {'messages': messages}}, user)
+    for message_id, message in messages.items():
+        chat = await Chats.upsert_message_to_chat_by_id_and_message_id(id, message_id, message)
+        if chat is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
+
+    await publish_event(
+        request,
+        EVENTS.CHAT_UPDATED,
+        actor=user,
+        subject_id=id,
+        data={'title': chat.title},
+    )
+    return True
 
 
 # Update Chat Message By Id
@@ -1882,7 +1966,7 @@ async def delete_chat_by_id(
 
     # Cancel any in-flight LLM tasks (streaming, title/tags generation) before
     # deleting the chat to prevent orphaned requests.
-    await stop_item_tasks(request.app.state.redis, id)
+    await stop_item_runs(request.app.state.redis, id)
 
     # Delete first so stopped sub-agents have no chat to report back to.
     if user.role == 'admin':
@@ -1892,7 +1976,7 @@ async def delete_chat_by_id(
 
     # Cascade to internal child chats spawned from this one.
     for child_id in await Chats.get_internal_chat_ids_by_parent_id(id, chat.user_id):
-        await stop_item_tasks(request.app.state.redis, child_id)
+        await stop_item_runs(request.app.state.redis, child_id)
         await Chats.delete_chat_by_id_and_user_id(child_id, chat.user_id)
 
     if result:
@@ -1970,7 +2054,7 @@ async def fork_chat_by_id(
     is_snapshot = chat.id == chat.share_id
     is_owner = chat.user_id == user.id
 
-    if not is_snapshot and await has_active_tasks(request.app.state.redis, chat.id):
+    if not is_snapshot and await has_active_runs(request.app.state.redis, chat.id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before forking.',
@@ -2236,7 +2320,7 @@ async def archive_chat_by_id(
         response = await chat_response(chat, db=db)
         if chat.archived:
             # Cancel any in-flight LLM tasks before archiving
-            await stop_item_tasks(request.app.state.redis, id)
+            await stop_item_runs(request.app.state.redis, id)
         else:
             # Unarchived — ensure tag rows exist
             await Tags.ensure_tags_exist(response.meta.get('tags', []), user.id, db=db)

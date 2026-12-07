@@ -330,6 +330,7 @@
 		}
 	}}
 	on:keydown={(event) => {
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape') {
 			pinned = false;
 			hoveredId = null;
@@ -405,7 +406,7 @@
 		<button
 			type="button"
 			data-file-comment-id="__unplaced"
-			class="absolute right-3 top-3 z-10 flex h-6 items-center gap-1 rounded px-1.5 text-xs text-base-400 dark:text-base-500 bg-base-0/95 dark:bg-base-850/95 hover:text-base-600 dark:hover:text-base-300 focus-visible:outline focus-visible:outline-2"
+			class="absolute end-3 top-3 z-10 flex h-6 items-center gap-1 rounded px-1.5 text-xs text-base-400 dark:text-base-500 bg-base-0/95 dark:bg-base-850/95 hover:text-base-600 dark:hover:text-base-300 focus-visible:outline focus-visible:outline-2"
 			aria-label={$i18n.t('Document comments')}
 			aria-haspopup="dialog"
 			><Icon name="chat-bubble" size={12} strokeWidth={1.5} />{unplaced.length || '!'}</button
@@ -430,7 +431,7 @@
 	>
 		<button
 			type="button"
-			class="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 focus-visible:outline focus-visible:outline-2"
+			class="absolute end-2 top-2 flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 focus-visible:outline focus-visible:outline-2"
 			aria-label={$i18n.t('Close comment')}
 			on:click={() => {
 				hoveredId = null;
@@ -448,7 +449,7 @@
 					>{/if}
 				{#each thread as comment (comment.id)}
 					<div class="comment-message">
-						<div class="pr-6 text-xs font-medium text-base-900 dark:text-base-100">
+						<div class="pe-6 text-xs font-medium text-base-900 dark:text-base-100">
 							{comment.author || $i18n.t('Unknown author')}
 						</div>
 						{#if comment.date}<div class="text-[11px] leading-4 text-base-500 dark:text-base-400">

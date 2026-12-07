@@ -32,6 +32,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import SearchInput from './InputMenu/SearchInput.svelte';
 	import Wrench from '$lib/components/icons/Wrench.svelte';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Cube from '$lib/components/icons/Cube.svelte';
 	import Sparkles from '$lib/components/icons/Sparkles.svelte';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
@@ -50,13 +51,15 @@
 
 	const i18n = getContext('i18n') as any;
 	export let selectedMachineId: Readable<string | null>;
+	/** Off when Machine sits directly above, in the same group. */
+	export let divider = true;
 	export let machineSkills: Writable<any[]>;
 
 	type IntegrationItem = {
 		id: string;
 		name: string;
 		description?: string;
-		meta?: { description?: string };
+		meta?: { description?: string; profile_image_url?: string };
 		is_active?: boolean;
 		authenticated?: boolean;
 		has_user_valves?: boolean;
@@ -89,6 +92,7 @@
 	export let selectedVideoModelId = '';
 	export let showCodeInterpreterButton = false;
 	export let codeInterpreterEnabled = false;
+	export let showSkillsButton = true;
 
 	export let onShowValves: Function;
 	export let onWebSearchToggle: Function = () => {};
@@ -115,10 +119,7 @@
 	$: toolIds = Object.keys(tools ?? {});
 	$: toolGroups = [
 		[$i18n.t('Workspace'), toolIds.filter((id) => !id.startsWith('server:'))],
-		[
-			$i18n.t('Tool Servers'),
-			toolIds.filter((id) => id.startsWith('server:') && !isDeviceTool(id))
-		],
+		[$i18n.t('Connectors'), toolIds.filter((id) => id.startsWith('server:') && !isDeviceTool(id))],
 		[$i18n.t('Your devices'), toolIds.filter(isDeviceTool)]
 	].filter(([, ids]) => ids.length > 0);
 	$: skillIds = Object.keys(skills ?? {});
@@ -351,7 +352,9 @@
 </script>
 
 {#if tab === ''}
-	<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+	{#if divider}
+		<div class="h-px mx-1 my-1 bg-base-100 dark:bg-base-800"></div>
+	{/if}
 	<div in:fly={{ x: -20, duration: 150 }}>
 		{#if tools}
 			{#if Object.keys(tools).length > 0}
@@ -367,7 +370,7 @@
 					<div class="flex items-center w-full justify-between">
 						<div class=" line-clamp-1">
 							{$i18n.t('Tools')}
-							<span class="ml-0.5 text-base-500">{Object.keys(tools).length}</span>
+							<span class="ms-0.5 text-base-500">{Object.keys(tools).length}</span>
 						</div>
 
 						<div class="flex shrink-0 items-center gap-2 text-base-500">
@@ -382,7 +385,7 @@
 				</button>
 			{/if}
 
-			{#if skills && Object.keys(skills).length > 0}
+			{#if showSkillsButton && skills && Object.keys(skills).length > 0}
 				<button
 					role="menuitem"
 					class="flex w-full justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
@@ -395,7 +398,7 @@
 					<div class="flex items-center w-full justify-between">
 						<div class=" line-clamp-1">
 							{$i18n.t('Skills')}
-							<span class="ml-0.5 text-base-500">{Object.keys(skills).length}</span>
+							<span class="ms-0.5 text-base-500">{Object.keys(skills).length}</span>
 						</div>
 
 						<div class="flex shrink-0 items-center gap-2 text-base-500">
@@ -439,7 +442,7 @@
 					>
 						<button
 							type="button"
-							class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+							class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 							role="menuitemcheckbox"
 							aria-checked={selectedFilterIds.includes(filter.id)}
 						>
@@ -508,7 +511,7 @@
 				>
 					<button
 						type="button"
-						class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+						class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 						role="menuitemcheckbox"
 						aria-checked={imageGenerationEnabled}
 					>
@@ -520,7 +523,7 @@
 							<div class=" truncate">
 								{$i18n.t('Image')}
 								{#if imageModelOptions.length > 1}
-									<span class="ml-0.5 text-xs text-base-500">
+									<span class="ms-0.5 text-xs text-base-500">
 										{selectedImageModel?.name ?? $i18n.t('Default')}
 									</span>
 								{/if}
@@ -563,7 +566,7 @@
 				>
 					<button
 						type="button"
-						class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+						class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 						role="menuitemcheckbox"
 						aria-checked={videoGenerationEnabled}
 					>
@@ -575,7 +578,7 @@
 							<div class=" truncate">
 								{$i18n.t('Video')}
 								{#if videoModelOptions.length > 1}
-									<span class="ml-0.5 text-xs text-base-500">
+									<span class="ms-0.5 text-xs text-base-500">
 										{selectedVideoModel?.name ?? $i18n.t('Default')}
 									</span>
 								{/if}
@@ -684,7 +687,7 @@
 				<div class="flex items-center w-full justify-between">
 					<div>
 						{$i18n.t('Tools')}
-						<span class="ml-0.5 text-base-500">{toolIds.length}</span>
+						<span class="ms-0.5 text-base-500">{toolIds.length}</span>
 					</div>
 				</div>
 			</button>
@@ -694,7 +697,7 @@
 					<button
 						type="button"
 						aria-label={$i18n.t('Settings')}
-						class="mr-1.5 p-0.5 rounded-md text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 transition"
+						class="me-1.5 p-0.5 rounded-md text-base-400 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300 transition"
 						on:click|stopPropagation={() => {
 							show = false;
 							showSettings.set('admin:integrations');
@@ -733,7 +736,7 @@
 								{/if}
 								<button
 									type="button"
-									class="flex-1 truncate text-left cursor-pointer focus-visible:outline-none!"
+									class="flex-1 truncate text-start cursor-pointer focus-visible:outline-none!"
 									role={(tools?.[toolId]?.authenticated ?? true) ? 'menuitemcheckbox' : 'menuitem'}
 									aria-checked={(tools?.[toolId]?.authenticated ?? true)
 										? selectedToolIds.includes(toolId)
@@ -745,7 +748,17 @@
 											placement="top"
 										>
 											<div class="shrink-0">
-												<Wrench />
+												{#if tools?.[toolId]?.meta?.profile_image_url}
+													<img
+														src={tools[toolId].meta.profile_image_url.startsWith('/')
+															? `${WEBUI_BASE_URL}${tools[toolId].meta.profile_image_url}`
+															: tools[toolId].meta.profile_image_url}
+														alt=""
+														class="size-4 rounded object-cover"
+													/>
+												{:else}
+													<Wrench />
+												{/if}
 											</div>
 										</Tooltip>
 										<Tooltip
@@ -844,7 +857,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Skills')}
-					<span class="ml-0.5 text-base-500">{skillIds.length}</span>
+					<span class="ms-0.5 text-base-500">{skillIds.length}</span>
 				</div>
 			</div>
 		</button>
@@ -921,7 +934,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Image model')}
-					<span class="ml-0.5 text-base-500">{imageModelOptions.length}</span>
+					<span class="ms-0.5 text-base-500">{imageModelOptions.length}</span>
 				</div>
 			</div>
 		</button>
@@ -1010,7 +1023,7 @@
 			<div class="flex items-center w-full justify-between">
 				<div>
 					{$i18n.t('Video model')}
-					<span class="ml-0.5 text-base-500">{videoModelOptions.length}</span>
+					<span class="ms-0.5 text-base-500">{videoModelOptions.length}</span>
 				</div>
 			</div>
 		</button>

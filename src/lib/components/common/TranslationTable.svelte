@@ -129,6 +129,7 @@
 				placeholder={$i18n.t('Translation key')}
 				bind:value={newKey}
 				on:keydown={(event) => {
+					if (event.isComposing || event.keyCode === 229) return;
 					if (event.key === 'Enter') {
 						event.preventDefault();
 						addKey();

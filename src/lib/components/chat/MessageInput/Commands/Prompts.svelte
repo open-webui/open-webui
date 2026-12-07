@@ -66,7 +66,7 @@
 		{#each filteredItems as promptItem, promptIdx}
 			<Tooltip content={promptItem.name} placement="top-start">
 				<button
-					class="flex h-[1.6875rem] w-full items-center gap-1.5 rounded-xl px-2 text-left text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 {promptIdx ===
+					class="flex h-[1.6875rem] w-full items-center gap-1.5 rounded-xl px-2 text-start text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 {promptIdx ===
 					selectedPromptIdx
 						? 'bg-base-50/40 dark:bg-base-800/40 selected-command-option-button'
 						: ''}"

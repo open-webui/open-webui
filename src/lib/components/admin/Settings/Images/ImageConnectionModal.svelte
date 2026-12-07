@@ -84,7 +84,7 @@
 	const inputClass =
 		'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 	const selectClass =
-		'bg-transparent pr-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
+		'bg-transparent pe-5 outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700';
 
 	$: typeLabel = {
 		openai: $i18n.t('OpenAI compatible'),
@@ -359,7 +359,7 @@
 									on:change={() => {
 										availableModelIds = [];
 									}}
-									class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+									class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 								>
 									<option value="openai">{$i18n.t('OpenAI compatible')}</option>
 									<option value="gemini">{$i18n.t('Gemini')}</option>
@@ -618,6 +618,7 @@
 								placeholder={$i18n.t('Add a model ID')}
 								list={availableModelIds.length ? 'image-model-id-suggestions' : undefined}
 								on:keydown={(event) => {
+									if (event.isComposing || event.keyCode === 229) return;
 									if (event.key === 'Enter') {
 										event.preventDefault();
 										addModelHandler();
@@ -671,6 +672,7 @@
 							<button
 								type="button"
 								class="flex items-center gap-1 text-xs text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-200 transition mt-2"
+								aria-expanded={showAdvanced}
 								on:click={() => (showAdvanced = !showAdvanced)}
 							>
 								<svg
@@ -775,7 +777,7 @@
 										<select
 											id="image-connection-endpoint-method"
 											bind:value={endpointMethod}
-											class="text-xs text-base-700 dark:text-base-300 bg-transparent pr-5 outline-hidden"
+											class="text-xs text-base-700 dark:text-base-300 bg-transparent pe-5 outline-hidden"
 										>
 											<option value="">predict</option>
 											<option value="generateContent">generateContent</option>
@@ -871,7 +873,7 @@
 	</div>
 </Modal>
 
-<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants />
+<AccessControlModal bind:show={showAccessControlModal} bind:accessGrants allowTeams={false} />
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}

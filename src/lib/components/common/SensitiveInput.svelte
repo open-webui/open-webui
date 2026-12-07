@@ -33,8 +33,8 @@
 	}`;
 	$: buttonClass =
 		variant === 'settings'
-			? `ml-1.5 bg-transparent text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 ${showButtonClassName}`
-			: `min-w-6 pl-1.5 bg-transparent transition ${showButtonClassName}`;
+			? `min-w-6 ps-2 bg-transparent text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 ${showButtonClassName}`
+			: `min-w-6 ps-1.5 bg-transparent transition ${showButtonClassName}`;
 </script>
 
 <div class="relative {outerClass}">

@@ -145,6 +145,7 @@
 				{#each Array.from({ length: 10 }).map((_, i) => i + 1) as rating}
 					<button
 						aria-label={$i18n.t('Rate {{rating}} out of 10', { rating })}
+						aria-pressed={detailedRating === rating}
 						class="aspect-square w-full text-sm border border-base-100/30 dark:border-base-850/30 hover:bg-base-50 dark:hover:bg-base-850 {detailedRating ===
 						rating
 							? 'bg-base-100 dark:bg-base-800'
@@ -159,7 +160,7 @@
 				{/each}
 			</div>
 
-			<div class="sticky top-0 bottom-0 left-0 right-0 flex justify-between text-xs">
+			<div class="sticky top-0 bottom-0 start-0 end-0 flex justify-between text-xs">
 				<div>
 					1 - {$i18n.t('Awful')}
 				</div>
@@ -182,6 +183,7 @@
 						reason
 							? 'bg-base-100 dark:bg-base-800'
 							: ''} transition rounded-xl"
+						aria-pressed={selectedReason === reason}
 						on:click={() => {
 							selectedReason = reason;
 						}}

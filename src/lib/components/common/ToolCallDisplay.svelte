@@ -59,7 +59,7 @@
 
 	$: if (!open) expandedResult = false;
 	export let buttonClassName =
-		'py-1 text-[0.9375rem] text-base-500 hover:text-base-700 dark:hover:text-base-300 transition';
+		'py-1 text-[0.9375rem] text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition';
 
 	const componentId = id || uuidv4();
 
@@ -192,6 +192,9 @@
 				return done
 					? $i18n.t('Fetched {{NAME}}', { NAME })
 					: $i18n.t('Fetching {{NAME}}', { NAME });
+			// Keeps its builtin label, which also covers a failed program.
+			case 'program':
+				return '';
 		}
 	};
 	$: viewLabel =
@@ -309,9 +312,8 @@
 				<div class="flex-1 min-w-0 flex items-baseline gap-1.5">
 					<div class="min-w-0 line-clamp-1">
 						<!-- Short label (below md) -->
-						<span
-							class="@md:hidden text-base-1000 dark:text-base-0"
-							title={displayLabel ? attributes.name : undefined}>{displayLabel || toolName}</span
+						<span class="@md:hidden" title={displayLabel ? attributes.name : undefined}
+							>{displayLabel || toolName}</span
 						>
 						<!-- Full label (md and above) -->
 						<span
@@ -386,6 +388,17 @@
 				>
 					{#if view && view.kind !== 'edit'}
 						{@const isTruncated = viewOutput.length > RESULT_PREVIEW_LIMIT && !expandedResult}
+						{#if view.kind === 'program'}
+							<!-- Token colors follow the theme through .program-code in app.css. -->
+							<pre
+								class="program-code text-xs text-base-800 dark:text-base-200 bg-base-50 dark:bg-base-900 rounded-lg p-2.5 max-h-80 overflow-auto"><code
+									class="language-python whitespace-pre font-mono"
+									>{#await import('highlight.js')}{view.code}{:then { default: hljs }}{@html hljs.highlight(
+											view.code,
+											{ language: 'python', ignoreIllegals: true }
+										).value}{:catch}{view.code}{/await}</code
+								></pre>
+						{/if}
 						{#if view.kind === 'command' || viewOutput}
 							<pre
 								class="text-xs text-base-600 dark:text-base-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{#if view.kind === 'command'}<span
@@ -411,6 +424,10 @@
 							<div class="text-xs text-red-500 dark:text-red-400">
 								{$i18n.t('Exit code {{CODE}}', { CODE: view.exitCode })}
 							</div>
+						{/if}
+						{#if view.kind === 'program' && view.error}
+							<pre
+								class="text-xs text-red-500 dark:text-red-400 whitespace-pre-wrap break-words font-mono">{view.error}</pre>
 						{/if}
 					{:else if view?.kind === 'edit'}
 						{#each view.files as file, idx (`${file.path}-${idx}`)}

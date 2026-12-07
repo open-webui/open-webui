@@ -24,7 +24,6 @@ export const selectMachine = (
 //   machine_id / machineId    ← terminal_id / terminalId
 //   owned_by / skill source   'machine' ← 'terminal'
 //   skill and tool ids        'machine:' ← 'terminal:'
-//   automation data.machine   ← data.terminal
 //   settings machineFileDisplay, machinePreviewAllowSameOrigin ← terminal*
 //   events 'machine:*' ← 'terminal:*'
 
@@ -41,9 +40,6 @@ export const isMachine = (value: unknown): boolean => value === 'machine' || val
 
 export const isMachineRef = (id: unknown): id is string =>
 	typeof id === 'string' && (id.startsWith('machine:') || id.startsWith('terminal:'));
-
-export const automationMachineOf = (data: Dict): { server_id?: string; cwd?: string } | undefined =>
-	data?.machine ?? data?.terminal ?? undefined;
 
 /** Returns the object with a former terminalId moved onto machineId (saved panel tabs). */
 export const normalizeMetaMachineId = <T extends Dict>(data: T): T => {
