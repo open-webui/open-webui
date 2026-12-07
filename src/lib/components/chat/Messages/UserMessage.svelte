@@ -406,7 +406,7 @@
 											target_type: 'chat_message',
 											target_id: message.id,
 											surface_id: 'content',
-											content_hash: contentHash(message.content ?? ''),
+											content_hash: () => contentHash(message.content ?? ''),
 											enabled: !!chatId
 										}}
 									>
@@ -426,7 +426,7 @@
 											target_type: 'chat_message',
 											target_id: message.id,
 											surface_id: 'content',
-											content_hash: contentHash(message.content ?? ''),
+											content_hash: () => contentHash(message.content ?? ''),
 											enabled: !!chatId
 										}}
 										dir={$settings?.chatDirection ?? 'auto'}

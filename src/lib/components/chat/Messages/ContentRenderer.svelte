@@ -314,7 +314,7 @@
 				target_type: 'chat_message',
 				target_id: messageId,
 				surface_id: 'content',
-				content_hash: contentHash(content ?? ''),
+				content_hash: () => contentHash(content ?? ''),
 				enabled: done && !compactPreview && !!chatId,
 				toolbar_id: floatingButtons ? `floating-buttons-${id}` : undefined
 			}}
@@ -370,7 +370,7 @@
 					target_type: 'chat_message',
 					target_id: messageId,
 					surface_id: 'content',
-					content_hash: contentHash(content ?? ''),
+					content_hash: () => contentHash(content ?? ''),
 					enabled: done && !compactPreview && !!chatId,
 					toolbar_id: floatingButtons ? `floating-buttons-${id}` : undefined
 				}}
