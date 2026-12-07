@@ -2097,9 +2097,10 @@ VIEW_CHAT_MAX_CHARS = int(os.environ['VIEW_CHAT_MAX_CHARS']) if os.getenv('VIEW_
 if VIEW_CHAT_MAX_CHARS is not None and VIEW_CHAT_MAX_CHARS <= 0:
     raise ValueError('VIEW_CHAT_MAX_CHARS must be a positive integer or unset')
 
-TOOL_OUTPUT_MAX_CHARS = int(os.environ['TOOL_OUTPUT_MAX_CHARS']) if os.getenv('TOOL_OUTPUT_MAX_CHARS') else None
-if TOOL_OUTPUT_MAX_CHARS is not None and TOOL_OUTPUT_MAX_CHARS <= 0:
-    raise ValueError('TOOL_OUTPUT_MAX_CHARS must be a positive integer or unset')
+# 0 disables the limit.
+TOOL_OUTPUT_MAX_CHARS = int(os.getenv('TOOL_OUTPUT_MAX_CHARS') or 100_000) or None
+if TOOL_OUTPUT_MAX_CHARS is not None and TOOL_OUTPUT_MAX_CHARS < 0:
+    raise ValueError('TOOL_OUTPUT_MAX_CHARS must be a positive integer, or 0 for no limit')
 
 # Run workspace tools in a sandbox instead of the server process.
 ENABLE_TOOL_SANDBOX = os.getenv('ENABLE_TOOL_SANDBOX', 'False').lower() == 'true'
