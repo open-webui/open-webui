@@ -397,10 +397,10 @@ def machine_headers(connection):
         headers['X-Workspace-Id'] = connection['workspace']['id']
         # The folder itself, for what runs on the machine (`owui`); the workspace id above encodes it with the user.
         headers['X-Folder-Id'] = connection['workspace']['folder_id']
-    if connection.get('chat_id'):
-        headers['X-Chat-Id'] = connection['chat_id']
         if connection['workspace'].get('directory'):
             headers['X-Workspace-Directory'] = quote(connection['workspace']['directory'])
+    if connection.get('chat_id'):
+        headers['X-Chat-Id'] = connection['chat_id']
     if not connection.get('template_id'):
         if connection.get('instance_user_id'):
             headers['X-User-Id'] = connection['instance_user_id']
