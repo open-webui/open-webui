@@ -222,31 +222,44 @@
 			webConfig.PLAYWRIGHT_TIMEOUT = webConfig.PLAYWRIGHT_TIMEOUT.toString();
 		}
 
-		// Convert Linkup params JSON string to object before sending
-		const linkupParams =
-			typeof webConfig.LINKUP_SEARCH_PARAMS === 'string' &&
-			webConfig.LINKUP_SEARCH_PARAMS.trim() !== ''
-				? JSON.parse(webConfig.LINKUP_SEARCH_PARAMS)
-				: (webConfig.LINKUP_SEARCH_PARAMS ?? {});
+		let res = null;
+		try {
+			// Convert Linkup params JSON string to object before sending
+			const linkupParams =
+				typeof webConfig.LINKUP_SEARCH_PARAMS === 'string' &&
+				webConfig.LINKUP_SEARCH_PARAMS.trim() !== ''
+					? JSON.parse(webConfig.LINKUP_SEARCH_PARAMS)
+					: (webConfig.LINKUP_SEARCH_PARAMS ?? {});
 
-		const res = await updateRAGConfig(localStorage.token, {
-			web: {
-				...webConfig,
-				EXA_MAX_CONTENT_LENGTH: webConfig.EXA_MAX_CONTENT_LENGTH ?? null,
-				LINKUP_SEARCH_PARAMS: linkupParams
+			res = await updateRAGConfig(localStorage.token, {
+				web: {
+					...webConfig,
+					EXA_MAX_CONTENT_LENGTH: webConfig.EXA_MAX_CONTENT_LENGTH ?? null,
+					LINKUP_SEARCH_PARAMS: linkupParams
+				}
+			});
+			if (!res) throw new Error($i18n.t('Failed to update settings'));
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: Array.isArray(error)
+						? error.map((entry) => entry.msg).join('\n')
+						: String(error)
+			);
+		} finally {
+			// Convert arrays back to strings for display
+			if (Array.isArray(webConfig.WEB_SEARCH_DOMAIN_FILTER_LIST)) {
+				webConfig.WEB_SEARCH_DOMAIN_FILTER_LIST = webConfig.WEB_SEARCH_DOMAIN_FILTER_LIST.join(',');
 			}
-		});
-
-		// Convert arrays back to strings for display
-		if (Array.isArray(webConfig.WEB_SEARCH_DOMAIN_FILTER_LIST)) {
-			webConfig.WEB_SEARCH_DOMAIN_FILTER_LIST = webConfig.WEB_SEARCH_DOMAIN_FILTER_LIST.join(',');
-		}
-		if (Array.isArray(webConfig.YOUTUBE_LOADER_LANGUAGE)) {
-			webConfig.YOUTUBE_LOADER_LANGUAGE = webConfig.YOUTUBE_LOADER_LANGUAGE.join(',');
+			if (Array.isArray(webConfig.YOUTUBE_LOADER_LANGUAGE)) {
+				webConfig.YOUTUBE_LOADER_LANGUAGE = webConfig.YOUTUBE_LOADER_LANGUAGE.join(',');
+			}
 		}
 
 		if (res) {
 			savedConfig = structuredClone(webConfig);
+			saveHandler();
 		}
 	};
 
@@ -296,9 +309,8 @@
 
 <form
 	class="flex h-full flex-col justify-between text-sm"
-	on:submit|preventDefault={async () => {
-		await submitHandler();
-		saveHandler();
+	on:submit|preventDefault={() => {
+		submitHandler();
 	}}
 >
 	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
