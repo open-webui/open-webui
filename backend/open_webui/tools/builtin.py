@@ -10,6 +10,7 @@ import asyncio
 import logging
 import ntpath
 import time
+from collections.abc import Callable
 from typing import Any, Literal, Optional, Union
 from urllib.parse import unquote
 
@@ -3157,19 +3158,128 @@ async def grep_knowledge_files(
         return JSONCodec.dumps({'error': str(e)})
 
 
-def _numbered_lines_within_cap(all_lines: list[str], start: int, end: int) -> tuple[str, int]:
-    """Number lines start..end, stopping at the last whole line that fits VIEW_FILE_MAX_CHARS."""
-    numbered_lines = []
-    used_chars = 0
-    for line_index in range(start, end):
-        numbered_line = f'{line_index + 1}: {all_lines[line_index]}'
-        if used_chars + len(numbered_line) > VIEW_FILE_MAX_CHARS:
-            if numbered_lines:
-                return '\n'.join(numbered_lines), line_index
-            return numbered_line[:VIEW_FILE_MAX_CHARS], line_index + 1
-        numbered_lines.append(numbered_line)
-        used_chars += len(numbered_line) + 1
-    return '\n'.join(numbered_lines), end
+def _fit_json_budget(low: int, high: int, limit: int, render: Callable[[int], str]) -> str:
+    """Return the largest render(size) in low..high within limit, or render(low)."""
+    best: str | None = None
+    while low < high:
+        mid = (low + high + 1) // 2
+        candidate = render(mid)
+        if len(candidate) <= limit:
+            best = candidate
+            low = mid
+        else:
+            high = mid - 1
+    return best if best is not None else render(low)
+
+
+async def _view_file_content(
+    file: Any,
+    offset: int,
+    max_chars: int,
+    line_numbers: bool,
+    start_line: int | None,
+    end_line: int | None,
+    knowledge_info: dict | None = None,
+) -> str:
+    content = file.data.get('content', '') if file.data else ''
+    # Budget serialized JSON against tools.output_max_chars so middleware never truncates it.
+    output_max_chars = await Config.get('tools.output_max_chars')
+    base_result = {
+        'id': file.id,
+        'filename': file.filename,
+        'updated_at': file.updated_at,
+        'created_at': file.created_at,
+    }
+    if knowledge_info:
+        base_result['knowledge_id'] = knowledge_info['id']
+        base_result['knowledge_name'] = knowledge_info['name']
+
+    # Line-based addressing (overrides char-based offset/max_chars)
+    if start_line is not None or end_line is not None:
+        all_lines = content.split('\n')
+        total_lines = len(all_lines)
+        start_index = max(1, int(start_line or 1)) - 1  # 1-indexed to 0-indexed
+        requested_end = min(total_lines, int(end_line) if end_line else start_index + 100)
+        line_limit = min(VIEW_FILE_MAX_CHARS, output_max_chars) if output_max_chars else VIEW_FILE_MAX_CHARS
+        numbered_lines = []
+        used_chars = 0
+        clipped = False
+        for line_index in range(start_index, requested_end):
+            numbered_line = f'{line_index + 1}: {all_lines[line_index]}'
+            if used_chars + len(numbered_line) > line_limit:
+                if not numbered_lines:
+                    numbered_lines = [numbered_line[:line_limit]]
+                    clipped = True
+                break
+            numbered_lines.append(numbered_line)
+            used_chars += len(numbered_line) + 1
+        end_index = start_index + len(numbered_lines) if numbered_lines else requested_end
+
+        def render_lines(sliced: str, line_end: int, is_clipped: bool = False) -> str:
+            result = {
+                **base_result,
+                'content': sliced,
+                'total_lines': total_lines,
+                'showing_lines': f'{start_index + 1}-{line_end}',
+            }
+            if line_end < total_lines or is_clipped:
+                result['truncated'] = True
+            if line_end < total_lines:
+                result['next_start_line'] = line_end + 1
+            return JSONCodec.dumps(result, ensure_ascii=False)
+
+        serialized = render_lines('\n'.join(numbered_lines), end_index, clipped)
+        if not output_max_chars or len(serialized) <= output_max_chars or not numbered_lines:
+            return serialized
+
+        if len(numbered_lines) > 1:
+            fitted = _fit_json_budget(
+                1,
+                len(numbered_lines) - 1,
+                output_max_chars,
+                lambda line_count: render_lines('\n'.join(numbered_lines[:line_count]), start_index + line_count),
+            )
+            if len(fitted) <= output_max_chars:
+                return fitted
+
+        first_line = numbered_lines[0]
+        return _fit_json_budget(
+            0,
+            len(first_line) - 1,
+            output_max_chars,
+            lambda char_count: render_lines(first_line[:char_count], start_index + 1, is_clipped=True),
+        )
+
+    total_chars = len(content)
+    char_limit = min(max_chars, max(total_chars - offset, 0))
+    if output_max_chars:
+        char_limit = min(char_limit, output_max_chars)
+    start_line_number = content[:offset].count('\n') + 1 if line_numbers else 1
+
+    def render_chars(char_count: int) -> str:
+        raw_slice = content[offset : offset + char_count]
+        returned_chars = len(raw_slice)
+        is_truncated = (offset + returned_chars) < total_chars
+        if line_numbers:
+            sliced = '\n'.join(f'{start_line_number + i}: {line}' for i, line in enumerate(raw_slice.split('\n')))
+        else:
+            sliced = raw_slice
+
+        result = {**base_result, 'content': sliced}
+        if is_truncated or offset > 0:
+            result['truncated'] = is_truncated
+            result['total_chars'] = total_chars
+            result['returned_chars'] = returned_chars
+            result['offset'] = offset
+            if is_truncated:
+                result['next_offset'] = offset + returned_chars
+        return JSONCodec.dumps(result, ensure_ascii=False)
+
+    serialized = render_chars(char_limit)
+    if not output_max_chars or len(serialized) <= output_max_chars or char_limit == 0:
+        return serialized
+
+    return _fit_json_budget(0, char_limit - 1, output_max_chars, render_chars)
 
 
 async def view_file(
@@ -3226,60 +3336,7 @@ async def view_file(
         if not await _has_read_access_to_file(file, __user__, __model_knowledge__):
             return JSONCodec.dumps({'error': 'File not found'})
 
-        content = ''
-        if file.data:
-            content = file.data.get('content', '')
-
-        total_chars = len(content)
-
-        # Line-based addressing (overrides char-based offset/max_chars)
-        if start_line is not None or end_line is not None:
-            all_lines = content.split('\n')
-            total_lines = len(all_lines)
-            start_index = max(1, int(start_line or 1)) - 1  # 1-indexed to 0-indexed
-            end_index = min(total_lines, int(end_line) if end_line else start_index + 100)
-            sliced, end_index = _numbered_lines_within_cap(all_lines, start_index, end_index)
-            is_truncated = end_index < total_lines
-            result = {
-                'id': file.id,
-                'filename': file.filename,
-                'content': sliced,
-                'updated_at': file.updated_at,
-                'created_at': file.created_at,
-                'total_lines': total_lines,
-                'showing_lines': f'{start_index + 1}-{end_index}',
-            }
-            if is_truncated:
-                result['truncated'] = True
-                result['next_start_line'] = end_index + 1
-            return JSONCodec.dumps(result, ensure_ascii=False)
-
-        sliced = content[offset : offset + max_chars]
-        returned_chars = len(sliced)
-        is_truncated = (offset + returned_chars) < total_chars
-
-        if line_numbers:
-            start_ln = content[:offset].count('\n') + 1
-            lines = sliced.split('\n')
-            sliced = '\n'.join(f'{start_ln + i}: {line}' for i, line in enumerate(lines))
-
-        result = {
-            'id': file.id,
-            'filename': file.filename,
-            'content': sliced,
-            'updated_at': file.updated_at,
-            'created_at': file.created_at,
-        }
-
-        if is_truncated or offset > 0:
-            result['truncated'] = is_truncated
-            result['total_chars'] = total_chars
-            result['returned_chars'] = returned_chars
-            result['offset'] = offset
-            if is_truncated:
-                result['next_offset'] = offset + returned_chars
-
-        return JSONCodec.dumps(result, ensure_ascii=False)
+        return await _view_file_content(file, offset, max_chars, line_numbers, start_line, end_line)
     except Exception as e:
         log.exception(f'view_file error: {e}')
         return JSONCodec.dumps({'error': str(e)})
@@ -3366,66 +3423,9 @@ async def view_knowledge_file(
             if file.user_id != user_id and user_role != 'admin':
                 return JSONCodec.dumps({'error': 'Access denied'})
 
-        content = ''
-        if file.data:
-            content = file.data.get('content', '')
-
-        total_chars = len(content)
-
-        # Line-based addressing (overrides char-based offset/max_chars)
-        if start_line is not None or end_line is not None:
-            all_lines = content.split('\n')
-            total_lines = len(all_lines)
-            start_index = max(1, int(start_line or 1)) - 1
-            end_index = min(total_lines, int(end_line) if end_line else start_index + 100)
-            sliced, end_index = _numbered_lines_within_cap(all_lines, start_index, end_index)
-            is_truncated = end_index < total_lines
-            result = {
-                'id': file.id,
-                'filename': file.filename,
-                'content': sliced,
-                'updated_at': file.updated_at,
-                'created_at': file.created_at,
-                'total_lines': total_lines,
-                'showing_lines': f'{start_index + 1}-{end_index}',
-            }
-            if knowledge_info:
-                result['knowledge_id'] = knowledge_info['id']
-                result['knowledge_name'] = knowledge_info['name']
-            if is_truncated:
-                result['truncated'] = True
-                result['next_start_line'] = end_index + 1
-            return JSONCodec.dumps(result, ensure_ascii=False)
-
-        sliced = content[offset : offset + max_chars]
-        returned_chars = len(sliced)
-        is_truncated = (offset + returned_chars) < total_chars
-
-        if line_numbers:
-            start_ln = content[:offset].count('\n') + 1
-            lines = sliced.split('\n')
-            sliced = '\n'.join(f'{start_ln + i}: {line}' for i, line in enumerate(lines))
-
-        result = {
-            'id': file.id,
-            'filename': file.filename,
-            'content': sliced,
-            'updated_at': file.updated_at,
-            'created_at': file.created_at,
-        }
-        if knowledge_info:
-            result['knowledge_id'] = knowledge_info['id']
-            result['knowledge_name'] = knowledge_info['name']
-
-        if is_truncated or offset > 0:
-            result['truncated'] = is_truncated
-            result['total_chars'] = total_chars
-            result['returned_chars'] = returned_chars
-            result['offset'] = offset
-            if is_truncated:
-                result['next_offset'] = offset + returned_chars
-
-        return JSONCodec.dumps(result, ensure_ascii=False)
+        return await _view_file_content(
+            file, offset, max_chars, line_numbers, start_line, end_line, knowledge_info=knowledge_info
+        )
     except Exception as e:
         log.exception(f'view_knowledge_file error: {e}')
         return JSONCodec.dumps({'error': str(e)})
