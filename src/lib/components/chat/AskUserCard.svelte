@@ -181,7 +181,10 @@
 				{#key question.id}
 					<div class="space-y-2">
 						<div>
-							<div class="flex items-center justify-between gap-3">
+							<div
+								dir={$settings?.chatDirection ?? 'auto'}
+								class="flex items-center justify-between gap-3"
+							>
 								<div class="text-sm font-medium text-base-900 dark:text-base-100">
 									{question.header}
 								</div>
@@ -191,7 +194,10 @@
 									</div>
 								{/if}
 							</div>
-							<div class="mt-0.5 text-xs leading-relaxed text-base-600 dark:text-base-300">
+							<div
+								dir={$settings?.chatDirection ?? 'auto'}
+								class="mt-0.5 text-xs leading-relaxed text-base-600 dark:text-base-300"
+							>
 								{question.question}
 							</div>
 						</div>
@@ -201,6 +207,7 @@
 								{#each question.options || [] as option, optionIndex}
 									<button
 										type="button"
+										dir={$settings?.chatDirection ?? 'auto'}
 										class="group flex w-full min-w-0 items-baseline gap-2 rounded-lg py-1.5 text-start transition-colors {isSelectedOption(
 											question,
 											optionIndex
