@@ -6536,6 +6536,25 @@
 
 										await goto(`/c/${savedChat.id}`);
 										toast.success($i18n.t('Conversation saved successfully'));
+
+										if ($settings?.title?.auto ?? true) {
+											const generatedTitle = await generateTitle(
+												localStorage.token,
+												selectedModels.find((modelId) => modelId) ?? '',
+												messages.map((message) => ({
+													role: message.role,
+													content: getOutputText(message.output) || message.content || ''
+												})),
+												savedChat.id
+											).catch(() => null);
+											if (generatedTitle) {
+												await updateChatById(localStorage.token, savedChat.id, {
+													title: generatedTitle
+												});
+												if ($chatId === savedChat.id) chatTitle.set(generatedTitle);
+												await refreshChatList(localStorage.token);
+											}
+										}
 									}
 								} catch (error) {
 									console.error('Failed to save temporary chat:', error);
