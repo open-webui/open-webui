@@ -644,15 +644,8 @@ class Tools:
 		</div>
 
 		<div class="shrink-0 py-2 text-xs text-base-500">
-			<div class="flex items-center justify-between gap-3">
-				<Tooltip
-					className="min-w-0 flex-1"
-					content={warning}
-					allowHTML={false}
-					placement="top-start"
-				>
-					<div class="truncate">{warning}</div>
-				</Tooltip>
+			<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+				<div class="min-w-[min(14rem,100%)] flex-1">{warning}</div>
 
 				<div class="ms-auto flex min-w-0 max-w-full shrink-0 items-center gap-3">
 					{#if selected}
