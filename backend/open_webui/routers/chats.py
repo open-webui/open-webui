@@ -1531,7 +1531,7 @@ async def get_chat_children(request: Request, id: str, user=Depends(get_verified
                 type=meta['type'],
                 status=status,
                 created_at=child.created_at,
-                due_at=child.timer_at // 1_000_000_000 if child.timer_at else None,
+                due_at=meta['timer_at'] // 1_000_000_000 if meta.get('timer_at') else None,
             )
         )
     return results

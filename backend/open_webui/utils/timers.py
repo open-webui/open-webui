@@ -298,7 +298,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                             'timer_claim_id': None,
                             'timer_started_at': None,
                         }
-                        timer_row.timer_at = timer_meta.get('timer_at')
+                        timer_row.timer_at = time.time_ns()
                         timer_row.updated_at = int(time.time())
                     await db.commit()
                     return
