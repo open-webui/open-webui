@@ -4,6 +4,7 @@
 	import { socket, user } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { getPageContext } from '$lib/utils/page';
+	import type { AppLayoutContext } from '$lib/types';
 	import {
 		getTaskAssignees,
 		getTaskTags,
@@ -47,6 +48,7 @@
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const { goto } = getPageContext();
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	// A folder's tasks, or the user's own across folders.
 	export let folder: { id: string; name: string; icon?: string | null; statuses: unknown } | null =
@@ -322,7 +324,10 @@
 		if (changed.length) void update(task, Object.fromEntries(changed), preview);
 	};
 
-	const open = (task: Task) => goto(`/tasks/${task.id}`);
+	const open = (task: Task) =>
+		appLayout?.openPageTab
+			? appLayout.openPageTab({ href: `/tasks/${task.id}`, label: task.title })
+			: goto(`/tasks/${task.id}`);
 
 	// Another tab or person changed a task: keep the list current without reloading it.
 	const onEvent = (event: { data?: { type?: string; data?: any } }) => {

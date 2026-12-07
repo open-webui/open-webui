@@ -6,6 +6,7 @@
 	import { toast } from 'svelte-sonner';
 
 	import { WEBUI_NAME, config, mobile, showSidebar, user } from '$lib/stores';
+	import type { AppLayoutContext } from '$lib/types';
 	import {
 		getCalendars,
 		getCalendarEvents,
@@ -34,6 +35,7 @@
 	import Link from '$lib/components/icons/Link.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	let loaded = false;
 	let calendars: CalendarModel[] = [];
@@ -161,11 +163,11 @@
 	async function handleEventClick(e: CustomEvent<CalendarEventModel>) {
 		const evt = e.detail;
 		if (evt.meta?.automation_id) {
-			if (evt.meta?.chat_id) {
-				goto(`/c/${evt.meta.chat_id}`);
-			} else {
-				goto(`/automations/${evt.meta.automation_id}`);
-			}
+			const href = evt.meta?.chat_id
+				? `/c/${evt.meta.chat_id}`
+				: `/automations/${evt.meta.automation_id}`;
+			if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: evt.title ?? '' });
+			else goto(href);
 			return;
 		}
 		occurrenceStart = evt.start_at;
