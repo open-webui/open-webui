@@ -1695,6 +1695,7 @@
 	let roomJoined = false;
 	let streamSequences: Record<string, number> = {};
 	let pendingStreamEvents: Record<string, any[]> = {};
+	const drainingStreamKeys = new Set<string>();
 
 	const queuePendingStreamEvent = (event: any) => {
 		const key = `${event.chat_id}:${event.message_id}`;
@@ -1713,9 +1714,18 @@
 		const lastSequence = streamSequences[messageId];
 
 		if (type === 'response:completion') {
+			if (message.done) {
+				delete streamSequences[messageId];
+				return 'skipped';
+			}
 			if (sequence !== null) {
 				if (lastSequence !== undefined && sequence <= lastSequence) return 'skipped';
-				if (sequence > (lastSequence ?? 0) + 1 && allowRefresh) {
+				if (
+					sequence > (lastSequence ?? 0) + 1 &&
+					allowRefresh &&
+					!$temporaryChat &&
+					!isTemporaryChatId(event.chat_id)
+				) {
 					void refreshChat();
 					return 'gap';
 				}
@@ -1744,26 +1754,36 @@
 	const drainPendingStreamEvents = async (targetChatId: string, allowRefresh = true) => {
 		const prefix = `${targetChatId}:`;
 		for (const key of Object.keys(pendingStreamEvents)) {
-			if (!key.startsWith(prefix)) continue;
+			if (!key.startsWith(prefix) || drainingStreamKeys.has(key)) continue;
 			const messageId = key.slice(prefix.length);
-			const queue = pendingStreamEvents[key];
-			if (!queue?.length) {
+			if (!pendingStreamEvents[key]?.length) {
 				delete pendingStreamEvents[key];
 				continue;
 			}
 			if (!history.messages[messageId]) continue;
+			drainingStreamKeys.add(key);
 			let applied = false;
-			while (queue.length) {
-				const message = history.messages[messageId];
-				if (!message) break;
-				const event = queue[0];
-				const result = await applySequencedCompletionEvent(event, { ...message }, allowRefresh);
-				if (result === 'gap') break;
-				queue.shift();
-				if (result === 'applied') applied = true;
+			try {
+				while ($chatId === targetChatId) {
+					const queue = pendingStreamEvents[key];
+					if (!queue?.length) {
+						delete pendingStreamEvents[key];
+						break;
+					}
+					const message = history.messages[messageId];
+					if (!message) break;
+					const event = queue.shift();
+					const result = await applySequencedCompletionEvent(event, { ...message }, allowRefresh);
+					if (result === 'gap') {
+						(pendingStreamEvents[key] ??= []).unshift(event);
+						break;
+					}
+					if (result === 'applied') applied = true;
+				}
+			} finally {
+				drainingStreamKeys.delete(key);
 			}
-			if (!queue.length) delete pendingStreamEvents[key];
-			if (applied) autoScrollToBottom();
+			if (applied && $chatId === targetChatId) autoScrollToBottom();
 		}
 	};
 	let liveParticipants: { id: string; name: string }[] = [];
@@ -2195,6 +2215,8 @@
 						}
 					}, 100);
 				} else if (type === 'chat:message:error') {
+					delete streamSequences[event.message_id];
+					delete pendingStreamEvents[`${event.chat_id}:${event.message_id}`];
 					const responseCompleted = message.done;
 					if (event.shared) {
 						message.error = data.error;
@@ -5853,6 +5875,8 @@
 			// Set all response messages to done
 			if (responseMessage?.parentId && history.messages[responseMessage.parentId]) {
 				for (const messageId of history.messages[responseMessage.parentId].childrenIds) {
+					delete streamSequences[messageId];
+					delete pendingStreamEvents[`${$chatId}:${messageId}`];
 					history.messages[messageId].done = true;
 				}
 			}
@@ -5960,6 +5984,7 @@
 				.at(0);
 
 			if (model) {
+				delete streamSequences[responseMessage.id];
 				responseMessage.done = false;
 				responseMessage.error = null;
 				await tick();
