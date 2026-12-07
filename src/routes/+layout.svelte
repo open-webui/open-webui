@@ -563,6 +563,14 @@
 			}
 		}
 
+		if (
+			type !== 'chat:title' &&
+			type !== 'chat:tags' &&
+			!(type === 'chat:completion' && data?.done)
+		) {
+			return;
+		}
+
 		const isVisible = !!document
 			.querySelector(`[data-chat-id="${CSS.escape(event.chat_id)}"]`)
 			?.checkVisibility();
