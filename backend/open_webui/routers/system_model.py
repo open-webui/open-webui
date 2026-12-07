@@ -44,6 +44,11 @@ SYSTEM_MODEL_CONFIG_KEYS = {
     'SYSTEM_MODEL': 'system_model.default',
     'SYSTEM_MODEL_EXTERNAL': 'system_model.external',
     'SYSTEM_MODEL_PARAMS': 'system_model.params',
+    'TITLE_GENERATION_MODEL': 'system_model.title.model',
+    'FOLLOW_UP_GENERATION_MODEL': 'system_model.follow_up.model',
+    'TAGS_GENERATION_MODEL': 'system_model.tags.model',
+    'QUERY_GENERATION_MODEL': 'system_model.query.model',
+    'AUTOCOMPLETE_GENERATION_MODEL': 'system_model.autocomplete.model',
     'TITLE_GENERATION_PROMPT_TEMPLATE': 'system_model.title.prompt_template',
     'IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE': 'system_model.image.prompt_template',
     'ENABLE_AUTOCOMPLETE_GENERATION': 'system_model.autocomplete.enable',
@@ -79,23 +84,32 @@ def apply_system_model_params(payload: dict, models: dict, system_model_id: str,
     return apply_params_to_form_data(payload, model, params or None)
 
 
-async def get_system_model_generation_config(default_model_id: str, models) -> tuple[str, dict]:
+async def get_system_model_generation_config(default_model_id: str, models, task: str = '') -> tuple[str, dict]:
+    task_model_key = f'system_model.{task}.model' if task else None
     config = await Config.get_many(
         'system_model.default',
         'system_model.external',
         'system_model.params',
+        *([task_model_key] if task_model_key else []),
     )
     params = config.get('system_model.params') or {}
     if not isinstance(params, dict):
         params = {}
 
-    return (
-        get_system_model_id(
+    # A task's own model wins; otherwise the System Model, then the chat's model.
+    task_model = config.get(task_model_key)
+    if task_model in models and not task_model.startswith('agent:'):
+        system_model_id = task_model
+    else:
+        system_model_id = get_system_model_id(
             default_model_id,
             config.get('system_model.default'),
             config.get('system_model.external'),
             models,
-        ),
+        )
+
+    return (
+        system_model_id,
         {key: value for key, value in params.items() if value is not None and value != ''},
     )
 
@@ -112,6 +126,11 @@ class SystemModelConfigForm(BaseModel):
     SYSTEM_MODEL: Optional[str]
     SYSTEM_MODEL_EXTERNAL: Optional[str]
     SYSTEM_MODEL_PARAMS: dict | None = None
+    TITLE_GENERATION_MODEL: str = ''
+    FOLLOW_UP_GENERATION_MODEL: str = ''
+    TAGS_GENERATION_MODEL: str = ''
+    QUERY_GENERATION_MODEL: str = ''
+    AUTOCOMPLETE_GENERATION_MODEL: str = ''
     ENABLE_TITLE_GENERATION: bool
     TITLE_GENERATION_PROMPT_TEMPLATE: str
     IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE: str
@@ -161,7 +180,7 @@ async def generate_title(request: Request, form_data: dict, user=Depends(get_ver
             detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
         )
 
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models)
+    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'title')
     if system_model_id not in models or system_model_id.startswith('agent:'):
         return JSONResponse(content={'detail': 'No system model configured for agent chat titles'})
 
@@ -225,7 +244,7 @@ async def generate_follow_ups(request: Request, form_data: dict, user=Depends(ge
             detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
         )
 
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models)
+    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'follow_up')
 
     log.debug('generating chat title using model %s for user %s ', system_model_id, user.email)
 
@@ -286,7 +305,7 @@ async def generate_chat_tags(request: Request, form_data: dict, user=Depends(get
             detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
         )
 
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models)
+    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'tags')
 
     log.debug('generating chat tags using model %s for user %s ', system_model_id, user.email)
 
@@ -410,7 +429,7 @@ async def generate_queries(request: Request, form_data: dict, user=Depends(get_v
             detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
         )
 
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models)
+    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'query')
 
     log.debug('generating %s queries using model %s for user %s', type, system_model_id, user.email)
 
@@ -480,7 +499,7 @@ async def generate_autocompletion(request: Request, form_data: dict, user=Depend
             detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
         )
 
-    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models)
+    system_model_id, system_model_params = await get_system_model_generation_config(model_id, models, 'autocomplete')
     if system_model_id not in models or system_model_id.startswith('agent:'):
         return JSONResponse(content={'detail': 'No system model configured for agent autocompletion'})
 
