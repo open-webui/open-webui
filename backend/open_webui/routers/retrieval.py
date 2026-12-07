@@ -495,12 +495,64 @@ class EmbeddingModelUpdateForm(BaseModel):
     RAG_EMBEDDING_CONCURRENT_REQUESTS: int | None = 0
 
 
-async def unload_embedding_model(request: Request):
-    config = await Config.get_many(*RETRIEVAL_CONFIG_KEYS.values())
-    if config['rag.embedding_engine'] == '':
+EMBEDDING_CONFIG_KEYS = (
+    'rag.embedding_engine',
+    'rag.embedding_model',
+    'rag.openai.api_base_url',
+    'rag.ollama.base_url',
+    'rag.azure_openai.base_url',
+    'rag.openai.api_key',
+    'rag.ollama.api_key',
+    'rag.azure_openai.api_key',
+    'rag.embedding_batch_size',
+    'rag.azure_openai.api_version',
+    'rag.enable_async_embedding',
+    'rag.embedding_concurrent_requests',
+)
+
+
+def build_embedding_function(config: dict, ef):
+    """The embedding function for these settings; ef is this instance's local model, if any."""
+    engine = config['rag.embedding_engine']
+    return get_embedding_function(
+        engine,
+        config['rag.embedding_model'],
+        ef,
+        (
+            config['rag.openai.api_base_url']
+            if engine == 'openai'
+            else (config['rag.ollama.base_url'] if engine == 'ollama' else config['rag.azure_openai.base_url'])
+        ),
+        (
+            config['rag.openai.api_key']
+            if engine == 'openai'
+            else (config['rag.ollama.api_key'] if engine == 'ollama' else config['rag.azure_openai.api_key'])
+        ),
+        config['rag.embedding_batch_size'],
+        azure_api_version=config['rag.azure_openai.api_version'] if engine == 'azure_openai' else None,
+        enable_async=config['rag.enable_async_embedding'],
+        concurrent_requests=config['rag.embedding_concurrent_requests'],
+    )
+
+
+def get_stored_embedding_function(app):
+    """Embeds with the stored settings at call time, so every instance follows config changes."""
+
+    async def embedding_function(query, prefix=None, user=None):
+        config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
+        return await build_embedding_function(config, app.state.ef)(query, prefix, user)
+
+    return embedding_function
+
+
+async def load_embedding_model(app, config: dict | None = None):
+    """Load this instance's local embedding model; remote engines need none."""
+    if config is None:
+        config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
+
+    if app.state.ef is not None:
         # unloads current internal embedding model and clears VRAM cache
-        request.app.state.ef = None
-        request.app.state.EMBEDDING_FUNCTION = None
+        app.state.ef = None
         import gc
 
         gc.collect()
@@ -510,6 +562,8 @@ async def unload_embedding_model(request: Request):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
+    app.state.ef = await asyncio.to_thread(get_ef, config['rag.embedding_engine'], config['rag.embedding_model'])
+
 
 @router.post('/embedding/update')
 async def update_embedding_config(request: Request, form_data: EmbeddingModelUpdateForm, user=Depends(get_admin_user)):
@@ -517,7 +571,6 @@ async def update_embedding_config(request: Request, form_data: EmbeddingModelUpd
         raise HTTPException(400, 'Slim requires an external embedding engine (openai, ollama, azure_openai).')
     config = await Config.get_many(*RETRIEVAL_CONFIG_KEYS.values())
     log.info('Updating embedding model: %s to %s', config['rag.embedding_model'], form_data.RAG_EMBEDDING_MODEL)
-    await unload_embedding_model(request)
     try:
         updates = {
             'rag.embedding_engine': form_data.RAG_EMBEDDING_ENGINE,
@@ -542,41 +595,7 @@ async def update_embedding_config(request: Request, form_data: EmbeddingModelUpd
             updates['rag.azure_openai.api_version'] = form_data.azure_openai_config.version or ''
         config.update(updates)
 
-        request.app.state.ef = get_ef(
-            config['rag.embedding_engine'],
-            config['rag.embedding_model'],
-        )
-
-        request.app.state.EMBEDDING_FUNCTION = get_embedding_function(
-            config['rag.embedding_engine'],
-            config['rag.embedding_model'],
-            request.app.state.ef,
-            (
-                config['rag.openai.api_base_url']
-                if config['rag.embedding_engine'] == 'openai'
-                else (
-                    config['rag.ollama.base_url']
-                    if config['rag.embedding_engine'] == 'ollama'
-                    else config['rag.azure_openai.base_url']
-                )
-            ),
-            (
-                config['rag.openai.api_key']
-                if config['rag.embedding_engine'] == 'openai'
-                else (
-                    config['rag.ollama.api_key']
-                    if config['rag.embedding_engine'] == 'ollama'
-                    else config['rag.azure_openai.api_key']
-                )
-            ),
-            config['rag.embedding_batch_size'],
-            azure_api_version=(
-                config['rag.azure_openai.api_version'] if config['rag.embedding_engine'] == 'azure_openai' else None
-            ),
-            enable_async=config['rag.enable_async_embedding'],
-            concurrent_requests=config['rag.embedding_concurrent_requests'],
-        )
-
+        await load_embedding_model(request.app, config)
         await Config.upsert(updates)
         return {
             'status': True,
@@ -1577,35 +1596,7 @@ async def save_docs_to_vector_db(
                 return True
 
         log.debug('generating embeddings for %s', collection_name)
-        embedding_function = get_embedding_function(
-            config['rag.embedding_engine'],
-            config['rag.embedding_model'],
-            request.app.state.ef,
-            (
-                config['rag.openai.api_base_url']
-                if config['rag.embedding_engine'] == 'openai'
-                else (
-                    config['rag.ollama.base_url']
-                    if config['rag.embedding_engine'] == 'ollama'
-                    else config['rag.azure_openai.base_url']
-                )
-            ),
-            (
-                config['rag.openai.api_key']
-                if config['rag.embedding_engine'] == 'openai'
-                else (
-                    config['rag.ollama.api_key']
-                    if config['rag.embedding_engine'] == 'ollama'
-                    else config['rag.azure_openai.api_key']
-                )
-            ),
-            config['rag.embedding_batch_size'],
-            azure_api_version=(
-                config['rag.azure_openai.api_version'] if config['rag.embedding_engine'] == 'azure_openai' else None
-            ),
-            enable_async=config['rag.enable_async_embedding'],
-            concurrent_requests=config['rag.embedding_concurrent_requests'],
-        )
+        embedding_function = build_embedding_function(config, request.app.state.ef)
 
         batch_size = config['rag.embedding_batch_size']
         buffer_size = RAG_EMBEDDING_BUFFER_SIZE
