@@ -27,8 +27,9 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
     AIOHTTP_CLIENT_ALLOW_REDIRECTS,
     AIOHTTP_CLIENT_SESSION_SSL,
-    AIOHTTP_CLIENT_TIMEOUT,
+    AIOHTTP_CLIENT_TIMEOUT_EMBEDDING,
     BYPASS_RETRIEVAL_ACCESS_CONTROL,
+    EMBEDDING_MAX_RETRIES,
     ENABLE_ADMIN_CHAT_ACCESS,
     ENABLE_FORWARD_USER_INFO_HEADERS,
     ENABLE_RETRIEVAL_UNSCOPED_COLLECTIONS,
@@ -889,6 +890,9 @@ async def query_collection_with_hybrid_search(
     return merge_and_sort_query_results(results, k=k)
 
 
+EMBEDDING_RETRY_STATUS_CODES = {429, 500, 502, 503, 504}
+
+
 def generate_openai_batch_embeddings(
     model: str,
     texts: list[str],
@@ -937,7 +941,7 @@ async def agenerate_openai_batch_embeddings(
         headers = include_user_info_headers(headers, user)
 
     async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
+        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
     ) as session:
         async with session.post(
             f'{url}/embeddings',
@@ -1019,7 +1023,7 @@ async def agenerate_azure_openai_batch_embeddings(
         headers = include_user_info_headers(headers, user)
 
     async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
+        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
     ) as session:
         async with session.post(
             full_url,
@@ -1086,7 +1090,7 @@ async def agenerate_ollama_batch_embeddings(
         headers = include_user_info_headers(headers, user)
 
     async with aiohttp.ClientSession(
-        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
+        trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
     ) as session:
         async with session.post(
             f'{url}/api/embed',
@@ -1095,9 +1099,18 @@ async def agenerate_ollama_batch_embeddings(
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
         ) as r:
             if r.status != 200:
-                error_data = await r.json()
-                error_detail = error_data.get('error', str(error_data))
-                raise Exception(f'Ollama embed error ({r.status}): {error_detail}')
+                try:
+                    error_data = await r.json(content_type=None)
+                    error_detail = error_data.get('error', str(error_data))
+                except ValueError:
+                    error_detail = await r.text()
+                raise aiohttp.ClientResponseError(
+                    r.request_info,
+                    r.history,
+                    status=r.status,
+                    message=f'Ollama embed error ({r.status}): {error_detail}',
+                    headers=r.headers,
+                )
             data = await r.json()
             if 'embeddings' in data:
                 return data['embeddings']
@@ -1171,7 +1184,13 @@ def get_embedding_function(
                         tasks = [generate_batch_with_semaphore(batch) for batch in batches]
                     else:
                         tasks = [embedding_function(batch, prefix=prefix, user=user) for batch in batches]
-                    batch_results = await asyncio.gather(*tasks)
+                    tasks = [asyncio.ensure_future(task) for task in tasks]
+                    try:
+                        batch_results = await asyncio.gather(*tasks)
+                    except BaseException:
+                        for task in tasks:
+                            task.cancel()
+                        raise
                 else:
                     log.debug('generate_multiple_async: Processing %s batches sequentially', len(batches))
                     batch_results = []
@@ -1216,41 +1235,54 @@ async def generate_embeddings(
         else:
             text = f'{prefix}{text}'
 
-    if engine == 'ollama':
-        embeddings = await agenerate_ollama_batch_embeddings(
-            **{
-                'model': model,
-                'texts': text if isinstance(text, list) else [text],
-                'url': url,
-                'key': key,
-                'prefix': prefix,
-                'user': user,
-            }
-        )
-        if embeddings is None:
-            return None
-        return embeddings[0] if isinstance(text, str) else embeddings
-    elif engine == 'openai':
-        embeddings = await agenerate_openai_batch_embeddings(
-            model, text if isinstance(text, list) else [text], url, key, prefix, user
-        )
-        if embeddings is None:
-            return None
-        return embeddings[0] if isinstance(text, str) else embeddings
-    elif engine == 'azure_openai':
-        azure_api_version = kwargs.get('azure_api_version', '')
-        embeddings = await agenerate_azure_openai_batch_embeddings(
-            model,
-            text if isinstance(text, list) else [text],
-            url,
-            key,
-            azure_api_version,
-            prefix,
-            user,
-        )
-        if embeddings is None:
-            return None
-        return embeddings[0] if isinstance(text, str) else embeddings
+    texts = text if isinstance(text, list) else [text]
+    for attempt in range(EMBEDDING_MAX_RETRIES + 1):
+        try:
+            if engine == 'ollama':
+                embeddings = await agenerate_ollama_batch_embeddings(
+                    **{
+                        'model': model,
+                        'texts': texts,
+                        'url': url,
+                        'key': key,
+                        'prefix': prefix,
+                        'user': user,
+                    }
+                )
+            elif engine == 'openai':
+                embeddings = await agenerate_openai_batch_embeddings(model, texts, url, key, prefix, user)
+            elif engine == 'azure_openai':
+                embeddings = await agenerate_azure_openai_batch_embeddings(
+                    model,
+                    texts,
+                    url,
+                    key,
+                    kwargs.get('azure_api_version', ''),
+                    prefix,
+                    user,
+                )
+            else:
+                return None
+            break
+        except aiohttp.ClientResponseError as e:
+            if e.status not in EMBEDDING_RETRY_STATUS_CODES or attempt == EMBEDDING_MAX_RETRIES:
+                raise
+            try:
+                delay = min(10.0, max(0.0, float(e.headers['Retry-After'])))
+            except (KeyError, TypeError, ValueError):
+                delay = min(8.0, float(2**attempt))
+            log.warning('Embedding request to %s returned HTTP %s; retrying in %.1fs', url, e.status, delay)
+            await asyncio.sleep(delay)
+        except (aiohttp.ClientConnectionError, TimeoutError) as e:
+            if attempt == EMBEDDING_MAX_RETRIES:
+                raise
+            delay = min(8.0, float(2**attempt))
+            log.warning('Embedding request to %s failed; retrying in %.1fs: %r', url, delay, e)
+            await asyncio.sleep(delay)
+
+    if embeddings is None:
+        return None
+    return embeddings[0] if isinstance(text, str) else embeddings
 
 
 def get_reranking_function(reranking_engine, reranking_model, reranking_function, reranking_batch_size=32):

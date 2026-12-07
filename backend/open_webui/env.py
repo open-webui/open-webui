@@ -701,6 +701,16 @@ else:
     except Exception:
         AIOHTTP_CLIENT_TIMEOUT_TOOL_SERVER = AIOHTTP_CLIENT_TIMEOUT
 
+AIOHTTP_CLIENT_TIMEOUT_EMBEDDING = os.getenv('AIOHTTP_CLIENT_TIMEOUT_EMBEDDING', '')
+
+if AIOHTTP_CLIENT_TIMEOUT_EMBEDDING == '':
+    AIOHTTP_CLIENT_TIMEOUT_EMBEDDING = AIOHTTP_CLIENT_TIMEOUT
+else:
+    try:
+        AIOHTTP_CLIENT_TIMEOUT_EMBEDDING = int(AIOHTTP_CLIENT_TIMEOUT_EMBEDDING)
+    except Exception:
+        AIOHTTP_CLIENT_TIMEOUT_EMBEDDING = AIOHTTP_CLIENT_TIMEOUT
+
 # Timeout (in seconds) for each MCP protocol request other than a tool call:
 # the legacy initialize handshake, tool listing and resource reads. Raise it
 # for cold-start servers or servers exposing many tools. The SDK bounds its
@@ -749,6 +759,14 @@ try:
 except ValueError:
     log.warning('RAG_EMBEDDING_BUFFER_SIZE must be a positive integer. Defaulting to 1000.')
     RAG_EMBEDDING_BUFFER_SIZE = 1000
+
+try:
+    EMBEDDING_MAX_RETRIES = int(os.getenv('EMBEDDING_MAX_RETRIES', '2'))
+    if EMBEDDING_MAX_RETRIES < 0:
+        raise ValueError
+except ValueError:
+    log.warning('EMBEDDING_MAX_RETRIES must be a non-negative integer. Defaulting to 2.')
+    EMBEDDING_MAX_RETRIES = 2
 
 RAG_EMBEDDING_TIMEOUT = os.getenv('RAG_EMBEDDING_TIMEOUT', '')
 

@@ -208,6 +208,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Chat and note menus.** Download a chat or note, move it to a folder, or copy a share link from a note, and the menu closes as soon as you make your choice. [#35748](https://github.com/open-webui/open-webui/pull/35748), [#35773](https://github.com/open-webui/open-webui/pull/35773), [#35743](https://github.com/open-webui/open-webui/issues/35743), [#35765](https://github.com/open-webui/open-webui/issues/35765)
 - **Chat settings for timers.** If you ask a chat to follow up later, the reply started by its timer uses that chat’s model settings, including when to summarize earlier messages to make room for new ones. [#35667](https://github.com/open-webui/open-webui/issues/35667)
 - **Streaming during model pauses.** When a model pauses partway through a reply, chat displays the text it has already received. Previously a few words could stay hidden until the model sent more. [#35684](https://github.com/open-webui/open-webui/issues/35684)
+- **Large file uploads.** A brief error from an external embedding service, such as a 502 from a proxy, no longer discards the whole file. Open WebUI retries that request up to twice, waiting as long as the service asks, up to 10 seconds. Change the number of retries with "EMBEDDING_MAX_RETRIES". Set "AIOHTTP_CLIENT_TIMEOUT_EMBEDDING" to retry a stalled embedding request after that many seconds instead of waiting indefinitely.
 
 ### Changed
 
