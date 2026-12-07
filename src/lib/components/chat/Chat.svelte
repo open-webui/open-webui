@@ -6424,7 +6424,7 @@
 				<!-- An empty new chat keeps its input on screen while it sets itself up. -->
 				{#if mainTeamId}
 					<Team id={mainTeamId} tabbed={fullWidthTabs} />
-				{:else if loading && (embedded || $page.url.pathname !== '/' || history.currentId)}
+				{:else if loading && (embedded || location.pathname.startsWith('/c/') || history.currentId)}
 					{#if !fullWidthTabs && !embeddedCollapsed}
 						<div class="flex items-center justify-center h-full w-full">
 							<Spinner className="size-5" />
