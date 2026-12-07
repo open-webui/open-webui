@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import time
 from typing import Literal, Optional
 from open_webui.env import DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL
@@ -450,7 +451,9 @@ class UsersTable:
         """Resolve a user from their API key via a JOIN on the api_key table."""
         async with get_async_db_context(db) as session:
             result = await session.execute(
-                select(User).join(ApiKey, User.id == ApiKey.user_id).where(ApiKey.key == api_key),
+                select(User)
+                .join(ApiKey, User.id == ApiKey.user_id)
+                .where(ApiKey.key == hashlib.sha256(api_key.encode()).hexdigest()),
             )
             user = result.scalars().first()
             return UserModel.model_validate(user) if user else None
@@ -906,10 +909,10 @@ class UsersTable:
             await session.commit()
             return True
 
-    async def get_user_api_key_by_id(self, id: str, db: AsyncSession | None = None) -> str | None:
+    async def get_user_api_key_hint_by_id(self, id: str, db: AsyncSession | None = None) -> str | None:
         async with get_async_db_context(db) as session:
             api_key = (await session.execute(select(ApiKey).where(ApiKey.user_id == id))).scalars().first()
-            return api_key.key if api_key else None
+            return (api_key.data or {}).get('hint') if api_key else None
 
     async def update_user_api_key_by_id(self, id: str, api_key: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as session:
@@ -918,7 +921,8 @@ class UsersTable:
             new_key = ApiKey(
                 id=f'key_{id}',
                 user_id=id,
-                key=api_key,
+                key=hashlib.sha256(api_key.encode()).hexdigest(),
+                data={'hint': f'{api_key[:3]}…{api_key[-4:]}'},
                 created_at=now_ts,
                 updated_at=now_ts,
             )

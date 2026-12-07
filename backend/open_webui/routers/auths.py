@@ -1611,7 +1611,7 @@ async def delete_api_key(
 @router.get('/api_key', response_model=ApiKey)
 async def get_api_key(request: Request, user=Depends(get_current_user), db: AsyncSession = Depends(get_async_session)):
     await _check_api_key_permission(request, user, db)
-    api_key = await Users.get_user_api_key_by_id(user.id, db=db)
+    api_key = await Users.get_user_api_key_hint_by_id(user.id, db=db)
     if api_key:
         return {
             'api_key': api_key,
