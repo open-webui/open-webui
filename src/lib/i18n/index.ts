@@ -97,7 +97,14 @@ const createIsLoadingStore = (i18n: i18nType) => {
 
 const languageCodes = languages.map(({ code }) => code);
 
-const toBundleCode = (code: string) => {
+const toBundleCode = (value: string) => {
+	// POSIX locales like fr_FR.UTF-8 or de_DE@euro become BCP 47 tags (fr-FR, de-DE)
+	const code = value.split(/[.@]/)[0].replace(/_/g, '-');
+	try {
+		Intl.getCanonicalLocales(code);
+	} catch {
+		return 'en-US';
+	}
 	const ownBundle = languageCodes.find((bundle) => bundle.toLowerCase() === code.toLowerCase());
 	if (ownBundle) return ownBundle;
 	const baseLanguage = code.split('-')[0].toLowerCase();
