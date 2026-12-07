@@ -6380,6 +6380,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 form_data,
                                 metadata,
                             )
+                        await clear_response_stream(request.app.state.redis, response_stream_run_id)
                         await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
                         return
                     elif ask_user_staged:
@@ -6402,6 +6403,7 @@ async def streaming_chat_response_handler(response, ctx):
                             form_data,
                             metadata,
                         )
+                        await clear_response_stream(request.app.state.redis, response_stream_run_id)
                         await event_emitter(
                             {
                                 'type': 'chat:completion',
@@ -6546,7 +6548,8 @@ async def streaming_chat_response_handler(response, ctx):
                         await pause_for_tool_approval(
                             metadata['chat_id'], metadata['message_id'], full_output(), form_data, metadata
                         )
-                        await emit_output_snapshot()
+                        await clear_response_stream(request.app.state.redis, response_stream_run_id)
+                        await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
                         return
 
                     await emit_output()
