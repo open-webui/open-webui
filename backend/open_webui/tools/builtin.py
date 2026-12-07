@@ -5526,7 +5526,7 @@ async def list_calendars(
                         'color': c.color,
                         'is_default': c.is_default,
                         'writable': (c.user_id == user_id or __user__.get('role') == 'admin' or c.id in writable_ids)
-                        and ((c.data or {}).get('source') or {}).get('type', 'caldav') == 'caldav',
+                        and (not (source := (c.data or {}).get('source')) or source.get('type') == 'caldav'),
                     }
                     for c in calendars
                 ]
