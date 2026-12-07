@@ -38,7 +38,6 @@
 
 	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
-	import { equalEditorJSON } from '$lib/utils/editorJson';
 
 	import { onNavigate } from '$app/navigation';
 
@@ -198,7 +197,6 @@
 		cursorTarget = null;
 		activePageId = target.id;
 		selectedContent = null;
-		versionIdx = null;
 		revealedSearch = '';
 		localStorage.setItem(`note-page:${$user?.id}:${id}`, target.id);
 		tick().then(() => {
@@ -212,7 +210,7 @@
 
 	async function flushActivePage() {
 		while (pendingFileUploads.size) await Promise.all([...pendingFileUploads]);
-		if (note?.write_access && versionIdx === null && inputElement) await inputElement.flush();
+		if (note?.write_access && inputElement) await inputElement.flush();
 		if (debounceTimeout || titleInputFocused) {
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
@@ -315,7 +313,7 @@
 						parent_id: remote.parent_id
 					};
 				if (remote.id === activePageId && note.write_access)
-					return { ...remote, content: local.content, versions: local.versions };
+					return { ...remote, content: local.content };
 			}
 			return remote;
 		});
@@ -345,7 +343,6 @@
 		charCount = editor.storage.characterCount.characters();
 	}
 
-	let versionIdx = null;
 	let selectedModelId = null;
 
 	$: commentsEnabled = !!($config?.features?.enable_comments && $user && note?.id);
@@ -360,7 +357,7 @@
 	$: if (currentNoteComments && (!commentsEnabled || currentNoteComments.resource_id !== note?.id))
 		currentNoteComments = null;
 	// Editable notes comment from the formatting toolbar instead of the floating selection button.
-	$: selectionCommentsEnabled = commentsEnabled && versionIdx === null && !!note?.write_access;
+	$: selectionCommentsEnabled = commentsEnabled && !!note?.write_access;
 	const commentOnSelection = async () => {
 		const selected = selectedComment();
 		if (!selected) {
@@ -528,25 +525,6 @@
 		init();
 	}
 
-	function areContentsEqual(a, b) {
-		return equalEditorJSON(a, b);
-	}
-
-	function insertNoteVersion(note) {
-		const current = {
-			json: activePage.content.json,
-			html: activePage.content.html,
-			md: activePage.content.md
-		};
-		const lastVersion = activePage.versions?.at(-1);
-
-		if (!lastVersion || !areContentsEqual(lastVersion, current)) {
-			activePage.versions = (activePage.versions ?? []).concat(current);
-			return true;
-		}
-		return false;
-	}
-
 	const generateTitleHandler = async () => {
 		const content = note.data.pages.map((p) => `${p.title}\n${p.content.md}`).join('\n\n');
 		const DEFAULT_TITLE_GENERATION_PROMPT_TEMPLATE = `### Task:
@@ -621,61 +599,6 @@ ${content}
 		if (document.activeElement === document.body) titleInputElement?.focus();
 		changeDebounceHandler();
 	};
-
-	function setContentByVersion(versionIdx) {
-		if (!activePage.versions?.length) return;
-		let idx = versionIdx;
-
-		if (idx === null) idx = activePage.versions.length - 1; // latest
-		const v = activePage.versions[idx];
-
-		activePage.content.json = v.json;
-		activePage.content.html = v.html;
-		activePage.content.md = v.md;
-
-		if (versionIdx === null) {
-			const lastVersion = activePage.versions.at(-1);
-			const currentContent = activePage.content;
-
-			if (areContentsEqual(lastVersion, currentContent)) {
-				// remove the last version
-				activePage.versions = activePage.versions.slice(0, -1);
-			}
-		}
-	}
-
-	// Navigation
-	function versionNavigateHandler(direction) {
-		if (!activePage.versions || activePage.versions.length === 0) return;
-
-		if (versionIdx === null) {
-			// Get latest snapshots
-			const lastVersion = activePage.versions.at(-1);
-			const currentContent = activePage.content;
-
-			if (!areContentsEqual(lastVersion, currentContent)) {
-				// If the current content is different from the last version, insert a new version
-				insertNoteVersion(note);
-				versionIdx = activePage.versions.length - 1;
-			} else {
-				versionIdx = activePage.versions.length;
-			}
-		}
-
-		if (direction === 'prev') {
-			if (versionIdx > 0) versionIdx -= 1;
-		} else if (direction === 'next') {
-			if (versionIdx < activePage.versions.length - 1) versionIdx += 1;
-			else versionIdx = null; // Reset to latest
-
-			if (versionIdx === activePage.versions.length - 1) {
-				// If we reach the latest version, reset to null
-				versionIdx = null;
-			}
-		}
-
-		setContentByVersion(versionIdx);
-	}
 
 	const compressImageHandler = async (imageUrl, settings = {}, config = {}) => {
 		// Quick shortcut so we don’t do unnecessary work.
@@ -1005,11 +928,6 @@ ${content}
 		dragged = false;
 	};
 
-	const insertHandler = (content) => {
-		insertNoteVersion(note);
-		inputElement?.insertContent(content);
-	};
-
 	const noteEventHandler = async (event) => {
 		const { type, data } = event?.data ?? {};
 		if (!data) return;
@@ -1261,7 +1179,6 @@ ${content}
 													aria-label={$i18n.t('Undo')}
 													on:click={() => {
 														editor.chain().focus().undo().run();
-														// versionNavigateHandler('prev');
 													}}
 													disabled={!editor.can().undo()}
 												>
@@ -1273,7 +1190,6 @@ ${content}
 													aria-label={$i18n.t('Redo')}
 													on:click={() => {
 														editor.chain().focus().redo().run();
-														// versionNavigateHandler('next');
 													}}
 													disabled={!editor.can().redo()}
 												>
@@ -1567,7 +1483,6 @@ ${content}
 										content_hash: note.write_access
 											? contentHash(noteCommentText(activePage.content))
 											: savedCommentHashes[activePageId],
-										enabled: versionIdx === null,
 										toolbar_id: selectionCommentsEnabled ? `note-${note.id}-formatting` : undefined,
 										prepare: flushActivePage,
 										onComment: (target) =>
@@ -1601,7 +1516,7 @@ ${content}
 											image={true}
 											attachments={true}
 											placeholder={$i18n.t('Write something...')}
-											editable={versionIdx === null && note?.write_access}
+											editable={note?.write_access}
 											onComment={selectionCommentsEnabled ? commentOnSelection : null}
 											onSelectionUpdate={({ editor }) => {
 												const { from, to } = editor.state.selection;
@@ -1708,7 +1623,9 @@ ${content}
 															noteChatExpanded = true;
 															await flushActivePage();
 														}}
-														onInsertToNote={note?.write_access ? insertHandler : null}
+														onInsertToNote={note?.write_access
+															? (content) => inputElement?.insertContent(content)
+															: null}
 														onNewEmbeddedChat={createNoteChat}
 														onCreateEmbeddedChat={createNoteChatOnFirstMessage}
 														onSelectEmbeddedChat={(chatId) => {
