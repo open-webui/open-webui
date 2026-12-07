@@ -498,6 +498,7 @@ async def upload_file_handler(
                     user,
                     db=db,
                 )
+                file_item = await Files.get_file_by_id(file_item.id) or file_item
                 return {'status': True, **file_item.model_dump()}
         else:
             if file_item:
