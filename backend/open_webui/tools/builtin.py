@@ -147,42 +147,6 @@ async def notify(
 
 
 async def get_current_timestamp(
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Get the current Unix timestamp in seconds.
-
-    :return: JSON with current_timestamp (seconds), current_iso (UTC ISO format), and user_local_iso (user's local time)
-    """
-    try:
-        import datetime
-        from zoneinfo import ZoneInfo
-
-        now = datetime.datetime.now(datetime.timezone.utc)
-        result = {
-            'current_timestamp': int(now.timestamp()),
-            'current_iso': now.isoformat(),
-        }
-
-        # Include the user's local time if timezone is available
-        tz_name = __user__.get('timezone') if __user__ else None
-        if tz_name:
-            try:
-                user_tz = ZoneInfo(tz_name)
-                user_now = now.astimezone(user_tz)
-                result['user_local_iso'] = user_now.isoformat()
-                result['user_timezone'] = tz_name
-            except Exception:
-                pass
-
-        return JSONCodec.dumps(result, ensure_ascii=False)
-    except Exception as e:
-        log.exception(f'get_current_timestamp error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def calculate_timestamp(
     days_ago: int = 0,
     weeks_ago: int = 0,
     months_ago: int = 0,
@@ -192,7 +156,7 @@ async def calculate_timestamp(
 ) -> str:
     """
     Get the current Unix timestamp, optionally adjusted by days, weeks, months, or years.
-    Use this to calculate timestamps for date filtering in search functions.
+    Use it to calculate timestamps for date filtering in search functions.
     Examples: "last week" = weeks_ago=1, "3 days ago" = days_ago=3, "a year ago" = years_ago=1
 
     :param days_ago: Number of days to subtract from current time (default: 0)
@@ -270,7 +234,7 @@ async def calculate_timestamp(
 
         return JSONCodec.dumps(result, ensure_ascii=False)
     except Exception as e:
-        log.exception(f'calculate_timestamp error: {e}')
+        log.exception(f'get_current_timestamp error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -354,6 +318,7 @@ async def fetch_url(
 async def generate_image(
     prompt: str,
     size: Optional[str] = None,
+    image_urls: Optional[list[str]] = None,
     __request__: Request = None,
     __user__: dict = None,
     __event_emitter__: callable = None,
@@ -363,11 +328,13 @@ async def generate_image(
     __event_call__: callable = None,
 ) -> str:
     """
-    Generate an image based on a text prompt.
+    Generate an image from a text prompt, or transform existing images when image_urls is given.
+    Edits include adding, removing, replacing, inpainting, extending, or compositing image content.
 
-    :param prompt: A detailed description of the image to generate
+    :param prompt: A detailed description of the image to generate, or of the change to make to the given images
     :param size: Optional output size in WIDTHxHEIGHT pixels (e.g. "1536x1024"), supported by the configured image model.
         Omit to use the configured default.
+    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)
     :return: Image URLs and, when a terminal is selected, machine_path for display_file or further processing.
     """
     if __request__ is None:
@@ -375,17 +342,35 @@ async def generate_image(
 
     try:
         user = UserModel(**__user__) if __user__ else None
-
-        images = await image_generations(
-            request=__request__,
-            form_data=CreateImageForm(prompt=prompt, size=size, model=get_requested_image_model(__metadata__)),
-            metadata=(
-                {'channel_id': __chat_id__.removeprefix('channel:'), 'message_id': __message_id__}
-                if isinstance(__chat_id__, str) and __chat_id__.startswith('channel:')
-                else None
-            ),
-            user=user,
+        model = get_requested_image_model(__metadata__)
+        metadata = (
+            {'channel_id': __chat_id__.removeprefix('channel:'), 'message_id': __message_id__}
+            if isinstance(__chat_id__, str) and __chat_id__.startswith('channel:')
+            else None
         )
+
+        if image_urls:
+            resolved_images = []
+            for url in image_urls:
+                if (url.startswith('/') or ntpath.isabs(url)) and not url.startswith('/api/v1/files/'):
+                    data = await get_machine_file(
+                        __request__, user, __metadata__ or {}, url, max_bytes=50 * 1024 * 1024
+                    )
+                    url = await asyncio.to_thread(get_image_data_url, data)
+                resolved_images.append(url)
+            images = await image_edits(
+                request=__request__,
+                form_data=EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),
+                metadata=metadata,
+                user=user,
+            )
+        else:
+            images = await image_generations(
+                request=__request__,
+                form_data=CreateImageForm(prompt=prompt, size=size, model=model),
+                metadata=metadata,
+                user=user,
+            )
 
         await upload_files_to_machine(__request__, user, images, __metadata__ or {}, {'__event_call__': __event_call__})
 
@@ -428,97 +413,6 @@ async def generate_image(
         return JSONCodec.dumps({'status': 'success', 'images': images}, ensure_ascii=False)
     except Exception as e:
         log.exception(f'generate_image error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def edit_image(
-    prompt: str,
-    image_urls: list[str],
-    size: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-    __event_emitter__: callable = None,
-    __chat_id__: str = None,
-    __message_id__: str = None,
-    __metadata__: dict = None,
-    __event_call__: callable = None,
-) -> str:
-    """
-    Transform one or more existing images according to a text prompt.
-    Supports targeted edits such as adding, removing, replacing, inpainting, extending, or compositing image content.
-
-    :param prompt: A description of the transformation to apply to the provided images
-    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs
-    :param size: Optional output size in WIDTHxHEIGHT pixels (e.g. "1536x1024"), supported by the configured image model.
-        Omit to use the configured default.
-    :return: Image URLs and, when a terminal is selected, machine_path for display_file or further processing.
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    try:
-        user = UserModel(**__user__) if __user__ else None
-
-        resolved_images = []
-        for url in image_urls:
-            if (url.startswith('/') or ntpath.isabs(url)) and not url.startswith('/api/v1/files/'):
-                data = await get_machine_file(__request__, user, __metadata__ or {}, url, max_bytes=50 * 1024 * 1024)
-                url = await asyncio.to_thread(get_image_data_url, data)
-            resolved_images.append(url)
-        images = await image_edits(
-            request=__request__,
-            form_data=EditImageForm(
-                prompt=prompt, image=resolved_images, size=size, model=get_requested_image_model(__metadata__)
-            ),
-            metadata=(
-                {'channel_id': __chat_id__.removeprefix('channel:'), 'message_id': __message_id__}
-                if isinstance(__chat_id__, str) and __chat_id__.startswith('channel:')
-                else None
-            ),
-            user=user,
-        )
-
-        await upload_files_to_machine(__request__, user, images, __metadata__ or {}, {'__event_call__': __event_call__})
-
-        # Prepare file entries for the images
-        image_files = [{'type': 'image', **img} for img in images]
-
-        # Persist files to DB if chat context is available
-        if is_saved_chat_id(__chat_id__) and __message_id__ and images:
-            db_files = await Chats.add_message_files_by_id_and_message_id(
-                __chat_id__,
-                __message_id__,
-                image_files,
-            )
-            if db_files is not None:
-                image_files = db_files
-
-        # Emit the images to the UI if event emitter is available
-        if __event_emitter__ and image_files:
-            await __event_emitter__(
-                {
-                    'type': 'chat:message:files',
-                    'data': {
-                        'files': image_files,
-                    },
-                }
-            )
-            # Return a message indicating the image is already displayed
-            return JSONCodec.dumps(
-                {
-                    'status': 'success',
-                    'message': (
-                        'The edited image is already visible in chat. Use machine_path with machine tools or '
-                        'display_file when available to continue the requested task.'
-                    ),
-                    'images': images,
-                },
-                ensure_ascii=False,
-            )
-
-        return JSONCodec.dumps({'status': 'success', 'images': images}, ensure_ascii=False)
-    except Exception as e:
-        log.exception(f'edit_image error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -2148,10 +2042,10 @@ async def view_channel_message(
     __user__: dict = None,
 ) -> str:
     """
-    Get the full content of a channel message by its ID, including thread replies.
+    Get the full content of a channel message by its ID. A thread's first message comes with all its replies.
 
     :param message_id: The ID of the message to retrieve
-    :return: JSON with the message content, channel info, and thread replies if any
+    :return: JSON with the message content, channel info, and thread replies in chronological order if any
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -2197,97 +2091,24 @@ async def view_channel_message(
         if message.user:
             result['user_name'] = message.user.name
 
-        return JSONCodec.dumps(result, ensure_ascii=False)
-    except Exception as e:
-        log.exception(f'view_channel_message error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def view_channel_thread(
-    parent_message_id: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Get all messages in a channel thread, including the parent message and all replies.
-
-    :param parent_message_id: The ID of the parent message that started the thread
-    :return: JSON with the parent message and all thread replies in chronological order
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        user_id = __user__.get('id')
-
-        # Get the parent message
-        parent_message = await Messages.get_message_by_id(parent_message_id)
-
-        if not parent_message:
-            return JSONCodec.dumps({'error': 'Message not found'})
-
-        # Verify user has access to the channel
-        channel = await Channels.get_channel_by_id(parent_message.channel_id)
-        if not channel:
-            return JSONCodec.dumps({'error': 'Channel not found'})
-
-        user_channels = await Channels.get_channels_by_user_id(user_id)
-        channel_ids = [c.id for c in user_channels]
-
-        if parent_message.channel_id not in channel_ids:
-            return JSONCodec.dumps({'error': 'Access denied'})
-
-        # Get all thread replies
-        thread_replies = await Messages.get_thread_replies_by_message_id(parent_message_id)
-
-        # Build the response
-        messages = []
-
-        # Parent message first; the replies need something to reply to.
-        messages.append(
-            {
-                'id': parent_message.id,
-                'content': parent_message.content,
-                'user_id': parent_message.user_id,
-                'user_name': parent_message.user.name if parent_message.user else None,
-                'is_parent': True,
-                'created_at': parent_message.created_at,
-            }
-        )
-
-        # Reverse the replies into chronological order; spoilers go at the end.
-        for reply in reversed(thread_replies):
-            messages.append(
+        if message.reply_count:
+            # Reverse the replies into chronological order; spoilers go at the end.
+            result['replies'] = [
                 {
                     'id': reply.id,
                     'content': reply.content,
                     'user_id': reply.user_id,
                     'user_name': reply.user.name if reply.user else None,
-                    'is_parent': False,
                     'reply_to_id': reply.reply_to_id,
                     'created_at': reply.created_at,
                 }
-            )
+                for reply in reversed(await Messages.get_thread_replies_by_message_id(message.id))
+            ]
 
-        return JSONCodec.dumps(
-            {
-                'channel_id': parent_message.channel_id,
-                'channel_name': channel.name,
-                'thread_id': parent_message_id,
-                'message_count': len(messages),
-                'messages': messages,
-            },
-            ensure_ascii=False,
-        )
+        return JSONCodec.dumps(result, ensure_ascii=False)
     except Exception as e:
-        log.exception(f'view_channel_thread error: {e}')
+        log.exception(f'view_channel_message error: {e}')
         return JSONCodec.dumps({'error': str(e)})
-
-
-# Knowledge base tools
 
 
 async def list_knowledge_bases(

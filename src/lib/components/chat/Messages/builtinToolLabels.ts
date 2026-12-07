@@ -9,8 +9,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 		// Images and video
 		case 'generate_image':
 			return [t('Generating image'), t('Generated image'), t('Failed to generate image')];
-		case 'edit_image':
-			return [t('Editing image'), t('Edited image'), t('Failed to edit image')];
 		case 'generate_video':
 			return [t('Generating video'), t('Generated video'), t('Failed to generate video')];
 
@@ -27,8 +25,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 		// Time
 		case 'get_current_timestamp':
 			return [t('Checking the time'), t('Checked the time'), t('Failed to check the time')];
-		case 'calculate_timestamp':
-			return [t('Calculating date'), t('Calculated date'), t('Failed to calculate date')];
 		case 'timer':
 			return [t('Setting timer'), t('Set timer'), t('Failed to set timer')];
 
@@ -126,8 +122,6 @@ const labels = (t: Translate, name: string): Labels | null => {
 			];
 		case 'view_channel_message':
 			return [t('Reading message'), t('Read message'), t('Failed to read message')];
-		case 'view_channel_thread':
-			return [t('Reading thread'), t('Read thread'), t('Failed to read thread')];
 
 		// Notifications
 		case 'notify':

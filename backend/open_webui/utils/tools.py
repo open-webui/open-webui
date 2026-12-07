@@ -49,11 +49,9 @@ from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel
 from open_webui.tools.builtin import (
     ask_user,
-    calculate_timestamp,
     create_tool,
     delegate_task,
     display_file,
-    edit_image,
     execute_code,
     fetch_url,
     generate_image,
@@ -95,7 +93,6 @@ from open_webui.tools.builtin import (
     timer,
     update_memory,
     view_channel_message,
-    view_channel_thread,
     view_chat,
     view_file,
     view_knowledge_file,
@@ -789,7 +786,7 @@ async def get_builtin_tools(
 
     # Time utilities - available for date calculations
     if is_builtin_tool_enabled('time'):
-        builtin_functions.extend([get_current_timestamp, calculate_timestamp])
+        builtin_functions.append(get_current_timestamp)
 
     if is_builtin_tool_enabled('user_input', True) and getattr(request.state, 'subagent', False) is not True:
         builtin_functions.append(ask_user)
@@ -903,24 +900,16 @@ async def get_builtin_tools(
     ):
         builtin_functions.extend([search_web, fetch_url])
 
-    # Add image generation/edit tools if builtin category enabled,
+    # Add the image tool if builtin category enabled, generation or editing
     # globally enabled, and allowed by model capability.
     if (
         is_builtin_tool_enabled('image_generation')
-        and config.get('image_generation.enable')
+        and (config.get('image_generation.enable') or config.get('images.edit.enable'))
         and get_model_capability('image_generation')
         and features.get('image_generation')
         and await has_user_permission('image_generation')
     ):
         builtin_functions.append(generate_image)
-    if (
-        is_builtin_tool_enabled('image_generation')
-        and config.get('images.edit.enable')
-        and get_model_capability('image_generation')
-        and features.get('image_generation')
-        and await has_user_permission('image_generation')
-    ):
-        builtin_functions.append(edit_image)
 
     # Add video generation tool if builtin category enabled,
     # globally enabled, and allowed by model capability.
@@ -962,7 +951,6 @@ async def get_builtin_tools(
             [
                 search_channels,
                 search_channel_messages,
-                view_channel_thread,
                 view_channel_message,
             ]
         )
@@ -1059,6 +1047,12 @@ async def get_builtin_tools(
         if func.__name__ == 'render_visualization':
             prompt = config.get('chat.visualizations.prompt_template') or ''
             spec['description'] = prompt if prompt.strip() else DEFAULT_VISUALIZATION_PROMPT_TEMPLATE
+        if func.__name__ == 'generate_image':
+            # One tool generates and edits; offer only what is turned on.
+            if not config.get('images.edit.enable'):
+                spec['parameters']['properties'].pop('image_urls', None)
+            elif not config.get('image_generation.enable'):
+                spec['parameters'].setdefault('required', []).append('image_urls')
         if func.__name__ == 'delegate_task':
             from open_webui.utils.subagents import get_subagent_models
 
