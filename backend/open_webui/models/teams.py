@@ -264,7 +264,9 @@ async def check_owner_remains(
         raise TeamMembershipError('A team needs at least one owner. Make someone else an owner first.')
 
 
-async def add_to_teams(db, team_ids, user_ids: set[str], now: int, role: str = 'member') -> set[str]:
+async def add_to_teams(
+    db, team_ids, user_ids: set[str], now: int, role: str = 'member', invited_by: Optional[str] = None
+) -> set[str]:
     """Add users to these teams where they are missing. Returns the users added anywhere."""
     if not user_ids:
         return set()
@@ -293,6 +295,8 @@ async def add_to_teams(db, team_ids, user_ids: set[str], now: int, role: str = '
                 user_id=uid,
                 role=role,
                 status='joined',
+                invited_at=now if invited_by and uid != invited_by else None,
+                invited_by=invited_by if invited_by and uid != invited_by else None,
                 created_at=now,
                 updated_at=now,
             )
@@ -544,7 +548,13 @@ class TeamsTable:
                 total=total,
             )
 
-    async def add_members(self, team_id: str, user_ids: list[str], db: Optional[AsyncSession] = None) -> list[str]:
+    async def add_members(
+        self,
+        team_id: str,
+        user_ids: list[str],
+        invited_by: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> list[str]:
         """Add existing, non-pending users to this team and to every team above it they are not in.
         Returns the IDs newly added to this team."""
         now = int(time.time())
@@ -555,7 +565,7 @@ class TeamsTable:
             previous = set(
                 (await db.execute(select(TeamMember.user_id).where(TeamMember.team_id == team_id, JOINED))).scalars()
             )
-            joined = await add_to_teams(db, await team_chain_ids(db, team_id), valid, now)
+            joined = await add_to_teams(db, await team_chain_ids(db, team_id), valid, now, invited_by=invited_by)
             await db.commit()
         await refresh_group_sessions(joined)
         return sorted(valid - previous)
