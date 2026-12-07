@@ -1381,7 +1381,8 @@ async def chat_completion(
                     [message for message in form_data.get('messages', []) if message.get('role') == 'system']
                 ),
                 'params': {
-                    **({'system': request_params['system']} if 'system' in request_params else {}),
+                    **request_params,
+                    'model_controls': model_controls,
                     'tool_approval_mode': tool_approval_mode,
                 },
                 'chat_variables': copy.deepcopy(chat_variables),
