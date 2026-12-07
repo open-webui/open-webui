@@ -39,10 +39,10 @@ from langchain_text_splitters import (
 from open_webui.config import (
     Config,
     DEFAULT_LOCALE,
-    RAG_EMBEDDING_MODEL_AUTO_UPDATE,
-    RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE,
-    RAG_RERANKING_MODEL_AUTO_UPDATE,
-    RAG_RERANKING_MODEL_TRUST_REMOTE_CODE,
+    EMBEDDING_MODEL_AUTO_UPDATE,
+    EMBEDDING_MODEL_TRUST_REMOTE_CODE,
+    RERANKING_MODEL_AUTO_UPDATE,
+    RERANKING_MODEL_TRUST_REMOTE_CODE,
     UPLOAD_DIR,
 )
 from open_webui.constants import ERROR_MESSAGES
@@ -51,8 +51,8 @@ from open_webui.env import (
     AIOHTTP_CLIENT_SESSION_SSL,
     DEVICE_TYPE,
     DOCKER,
-    RAG_EMBEDDING_BUFFER_SIZE,
-    RAG_EMBEDDING_TIMEOUT,
+    EMBEDDING_BUFFER_SIZE,
+    EMBEDDING_TIMEOUT,
     REDIS_TASK_TTL,
     SENTENCE_TRANSFORMERS_BACKEND,
     SENTENCE_TRANSFORMERS_CROSS_ENCODER_BACKEND,
@@ -150,7 +150,7 @@ log = logging.getLogger(__name__)
 def get_ef(
     engine: str,
     embedding_model: str,
-    auto_update: bool = RAG_EMBEDDING_MODEL_AUTO_UPDATE,
+    auto_update: bool = EMBEDDING_MODEL_AUTO_UPDATE,
 ):
     ef = None
     if embedding_model and engine == '' and not USE_SLIM:
@@ -160,7 +160,7 @@ def get_ef(
             ef = SentenceTransformer(
                 get_model_path(embedding_model, auto_update),
                 device=DEVICE_TYPE,
-                trust_remote_code=RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE,
+                trust_remote_code=EMBEDDING_MODEL_TRUST_REMOTE_CODE,
                 backend=SENTENCE_TRANSFORMERS_BACKEND,
                 model_kwargs=SENTENCE_TRANSFORMERS_MODEL_KWARGS,
             )
@@ -172,7 +172,7 @@ def get_ef(
 
 def get_rf(
     reranking_model: str | None = None,
-    auto_update: bool = RAG_RERANKING_MODEL_AUTO_UPDATE,
+    auto_update: bool = RERANKING_MODEL_AUTO_UPDATE,
 ):
     """Load a local reranking model; external rerankers come from get_app_reranking_function."""
     rf = None
@@ -199,7 +199,7 @@ def get_rf(
                 rf = sentence_transformers.CrossEncoder(
                     get_model_path(reranking_model, auto_update),
                     device=DEVICE_TYPE,
-                    trust_remote_code=RAG_RERANKING_MODEL_TRUST_REMOTE_CODE,
+                    trust_remote_code=RERANKING_MODEL_TRUST_REMOTE_CODE,
                     backend=SENTENCE_TRANSFORMERS_CROSS_ENCODER_BACKEND,
                     model_kwargs=SENTENCE_TRANSFORMERS_CROSS_ENCODER_MODEL_KWARGS,
                     activation_fn=(
@@ -1374,7 +1374,7 @@ def get_transformers_tokenizer(request: Request, config: dict):
             tokenizer_model = f'sentence-transformers/{tokenizer_model}'
 
         cache_dir = os.getenv('SENTENCE_TRANSFORMERS_HOME') or os.getenv('HF_HUB_CACHE')
-        local_files_only = not RAG_EMBEDDING_MODEL_AUTO_UPDATE
+        local_files_only = not EMBEDDING_MODEL_AUTO_UPDATE
         tokenizer_key = (tokenizer_model, cache_dir, local_files_only)
         cached_tokenizer = getattr(request.app.state, 'transformers_tokenizer', None)
         if cached_tokenizer and cached_tokenizer[0] == tokenizer_key:
@@ -1383,7 +1383,7 @@ def get_transformers_tokenizer(request: Request, config: dict):
         tokenizer = AutoTokenizer.from_pretrained(
             tokenizer_model,
             cache_dir=cache_dir,
-            trust_remote_code=RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE,
+            trust_remote_code=EMBEDDING_MODEL_TRUST_REMOTE_CODE,
             local_files_only=local_files_only,
         )
         request.app.state.transformers_tokenizer = (tokenizer_key, tokenizer)
@@ -1605,12 +1605,12 @@ async def save_docs_to_vector_db(
         embedding_function = get_embedding_function_by_config(config, request.app.state.ef)
 
         batch_size = config['rag.embedding_batch_size']
-        buffer_size = RAG_EMBEDDING_BUFFER_SIZE
+        buffer_size = EMBEDDING_BUFFER_SIZE
         if isinstance(batch_size, int) and batch_size > 0:
             # Round up to whole provider batches to preserve request boundaries.
             buffer_size = batch_size * ((buffer_size + batch_size - 1) // batch_size)
 
-        embedding_timeout = RAG_EMBEDDING_TIMEOUT
+        embedding_timeout = EMBEDDING_TIMEOUT
 
         log.debug('adding to collection %s', collection_name)
         inserted_ids = []

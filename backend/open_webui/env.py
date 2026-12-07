@@ -359,10 +359,16 @@ RESET_CONFIG_ON_START = os.getenv('RESET_CONFIG_ON_START', 'False').lower() == '
 ENABLE_REALTIME_CHAT_SAVE = os.getenv('ENABLE_REALTIME_CHAT_SAVE', 'False').lower() == 'true'
 ENABLE_QUERIES_CACHE = os.getenv('ENABLE_QUERIES_CACHE', 'False').lower() == 'true'
 ENABLE_ADMIN_CHAT_ACCESS = os.getenv('ENABLE_ADMIN_CHAT_ACCESS', 'True').lower() == 'true'
-RAG_SYSTEM_CONTEXT = os.getenv('RAG_SYSTEM_CONTEXT', 'False').lower() == 'true'
+RETRIEVAL_SYSTEM_CONTEXT = (
+    os.getenv('RETRIEVAL_SYSTEM_CONTEXT', os.getenv('RAG_SYSTEM_CONTEXT', 'False')).lower() == 'true'
+)
 
 # Empty by default: chunk metadata also holds internal bookkeeping (file hashes, collection names, scores).
-RAG_SOURCE_METADATA_KEYS = [key.strip() for key in os.getenv('RAG_SOURCE_METADATA_KEYS', '').split(',') if key.strip()]
+RETRIEVAL_SOURCE_METADATA_KEYS = [
+    key.strip()
+    for key in os.getenv('RETRIEVAL_SOURCE_METADATA_KEYS', os.getenv('RAG_SOURCE_METADATA_KEYS', '')).split(',')
+    if key.strip()
+]
 
 # Redis
 
@@ -753,12 +759,12 @@ except ValueError:
 
 # Target chunks buffered before insertion, rounded up to a whole embedding batch.
 try:
-    RAG_EMBEDDING_BUFFER_SIZE = int(os.getenv('RAG_EMBEDDING_BUFFER_SIZE', '1000'))
-    if RAG_EMBEDDING_BUFFER_SIZE <= 0:
+    EMBEDDING_BUFFER_SIZE = int(os.getenv('EMBEDDING_BUFFER_SIZE', os.getenv('RAG_EMBEDDING_BUFFER_SIZE', '1000')))
+    if EMBEDDING_BUFFER_SIZE <= 0:
         raise ValueError
 except ValueError:
-    log.warning('RAG_EMBEDDING_BUFFER_SIZE must be a positive integer. Defaulting to 1000.')
-    RAG_EMBEDDING_BUFFER_SIZE = 1000
+    log.warning('EMBEDDING_BUFFER_SIZE must be a positive integer. Defaulting to 1000.')
+    EMBEDDING_BUFFER_SIZE = 1000
 
 try:
     EMBEDDING_MAX_RETRIES = int(os.getenv('EMBEDDING_MAX_RETRIES', '2'))
@@ -768,15 +774,15 @@ except ValueError:
     log.warning('EMBEDDING_MAX_RETRIES must be a non-negative integer. Defaulting to 2.')
     EMBEDDING_MAX_RETRIES = 2
 
-RAG_EMBEDDING_TIMEOUT = os.getenv('RAG_EMBEDDING_TIMEOUT', '')
+EMBEDDING_TIMEOUT = os.getenv('EMBEDDING_TIMEOUT', os.getenv('RAG_EMBEDDING_TIMEOUT', ''))
 
-if RAG_EMBEDDING_TIMEOUT == '':
-    RAG_EMBEDDING_TIMEOUT = None
+if EMBEDDING_TIMEOUT == '':
+    EMBEDDING_TIMEOUT = None
 else:
     try:
-        RAG_EMBEDDING_TIMEOUT = int(RAG_EMBEDDING_TIMEOUT)
+        EMBEDDING_TIMEOUT = int(EMBEDDING_TIMEOUT)
     except Exception:
-        RAG_EMBEDDING_TIMEOUT = None
+        EMBEDDING_TIMEOUT = None
 
 
 # Auth
@@ -869,11 +875,14 @@ ENABLE_RETRIEVAL_UNSCOPED_COLLECTIONS = os.getenv('ENABLE_RETRIEVAL_UNSCOPED_COL
 
 # Falls back to the upload size limit, because a document cannot legitimately carry more metadata
 # than the file itself is allowed to be. Left unbounded, a small archive that expands enormously
-# during extraction can exhaust memory. RAG_FILE_MAX_SIZE is in MB.
-RAG_METADATA_MAX_VALUE_CHARS = (
-    int(os.getenv('RAG_METADATA_MAX_VALUE_CHARS'))
-    if os.getenv('RAG_METADATA_MAX_VALUE_CHARS')
-    else ((int(os.getenv('RAG_FILE_MAX_SIZE', '0')) or 0) * 1024 * 1024 or None)
+# during extraction can exhaust memory. FILE_MAX_SIZE is in MB.
+VECTOR_METADATA_MAX_VALUE_CHARS = os.getenv(
+    'VECTOR_METADATA_MAX_VALUE_CHARS', os.getenv('RAG_METADATA_MAX_VALUE_CHARS')
+)
+VECTOR_METADATA_MAX_VALUE_CHARS = (
+    int(VECTOR_METADATA_MAX_VALUE_CHARS)
+    if VECTOR_METADATA_MAX_VALUE_CHARS
+    else ((int(os.getenv('FILE_MAX_SIZE', os.getenv('RAG_FILE_MAX_SIZE', '0'))) or 0) * 1024 * 1024 or None)
 )
 
 MINERU_MAX_MARKDOWN_BYTES = (

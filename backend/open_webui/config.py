@@ -957,33 +957,42 @@ PADDLEOCR_VL_TOKEN = os.getenv('PADDLEOCR_VL_TOKEN', '')
 BYPASS_EMBEDDING_AND_RETRIEVAL = os.getenv('BYPASS_EMBEDDING_AND_RETRIEVAL', 'False').lower() == 'true'
 
 
-RAG_TOP_K = int(os.getenv('RAG_TOP_K', '10'))
-RAG_TOP_K_RERANKER = int(os.getenv('RAG_TOP_K_RERANKER', '10'))
-RAG_RELEVANCE_THRESHOLD = float(os.getenv('RAG_RELEVANCE_THRESHOLD', '0.0'))
-RAG_HYBRID_BM25_WEIGHT = float(os.getenv('RAG_HYBRID_BM25_WEIGHT', '0.5'))
+RETRIEVAL_TOP_K = int(os.getenv('RETRIEVAL_TOP_K', os.getenv('RAG_TOP_K', '10')))
+RERANKING_TOP_K = int(os.getenv('RERANKING_TOP_K', os.getenv('RAG_TOP_K_RERANKER', '10')))
+RETRIEVAL_RELEVANCE_THRESHOLD = float(
+    os.getenv('RETRIEVAL_RELEVANCE_THRESHOLD', os.getenv('RAG_RELEVANCE_THRESHOLD', '0.0'))
+)
+HYBRID_SEARCH_BM25_WEIGHT = float(os.getenv('HYBRID_SEARCH_BM25_WEIGHT', os.getenv('RAG_HYBRID_BM25_WEIGHT', '0.5')))
 
-ENABLE_RAG_HYBRID_SEARCH = os.getenv('ENABLE_RAG_HYBRID_SEARCH', '').lower() == 'true'
+ENABLE_HYBRID_SEARCH = os.getenv('ENABLE_HYBRID_SEARCH', os.getenv('ENABLE_RAG_HYBRID_SEARCH', '')).lower() == 'true'
 
-ENABLE_RAG_HYBRID_SEARCH_ENRICHED_TEXTS = (
-    os.getenv('ENABLE_RAG_HYBRID_SEARCH_ENRICHED_TEXTS', 'False').lower() == 'true'
+ENABLE_HYBRID_SEARCH_ENRICHED_TEXTS = (
+    os.getenv(
+        'ENABLE_HYBRID_SEARCH_ENRICHED_TEXTS', os.getenv('ENABLE_RAG_HYBRID_SEARCH_ENRICHED_TEXTS', 'False')
+    ).lower()
+    == 'true'
 )
 
-RAG_FULL_CONTEXT = os.getenv('RAG_FULL_CONTEXT', 'False').lower() == 'true'
-RAG_FULL_TEXT_THRESHOLD = max(
+RETRIEVAL_FULL_CONTEXT = os.getenv('RETRIEVAL_FULL_CONTEXT', os.getenv('RAG_FULL_CONTEXT', 'False')).lower() == 'true'
+FULL_TEXT_THRESHOLD = max(
     0,
     int(
         os.getenv(
-            'RAG_FULL_TEXT_THRESHOLD',
+            'FULL_TEXT_THRESHOLD',
             os.getenv(
-                'RAG_FULL_TEXT_CHAR_THRESHOLD',
-                os.getenv('RAG_RETRIEVAL_CHAR_THRESHOLD', os.getenv('RAG_FULL_CONTEXT_CHAR_THRESHOLD', '50000')),
+                'RAG_FULL_TEXT_THRESHOLD',
+                os.getenv(
+                    'RAG_FULL_TEXT_CHAR_THRESHOLD',
+                    os.getenv('RAG_RETRIEVAL_CHAR_THRESHOLD', os.getenv('RAG_FULL_CONTEXT_CHAR_THRESHOLD', '50000')),
+                ),
             ),
         )
     ),
 )
-RAG_FULL_TEXT_THRESHOLD_TYPE = os.getenv('RAG_FULL_TEXT_THRESHOLD_TYPE', '')
+FULL_TEXT_THRESHOLD_TYPE = os.getenv('FULL_TEXT_THRESHOLD_TYPE', os.getenv('RAG_FULL_TEXT_THRESHOLD_TYPE', ''))
 
-RAG_FILE_MAX_COUNT = int(os.getenv('RAG_FILE_MAX_COUNT')) if os.getenv('RAG_FILE_MAX_COUNT') else None
+FILE_MAX_COUNT = os.getenv('FILE_MAX_COUNT', os.getenv('RAG_FILE_MAX_COUNT'))
+FILE_MAX_COUNT = int(FILE_MAX_COUNT) if FILE_MAX_COUNT else None
 KNOWLEDGE_MAX_UPLOAD_COUNT = (
     int(os.getenv('KNOWLEDGE_MAX_UPLOAD_COUNT')) if os.getenv('KNOWLEDGE_MAX_UPLOAD_COUNT') else None
 )
@@ -996,11 +1005,14 @@ if KNOWLEDGE_MAX_FILE_COUNT is not None and KNOWLEDGE_MAX_FILE_COUNT <= 0:
 if KNOWLEDGE_MAX_FILE_SIZE is not None and KNOWLEDGE_MAX_FILE_SIZE <= 0:
     raise ValueError('KNOWLEDGE_MAX_FILE_SIZE must be a positive integer or unset')
 
-RAG_FILE_MAX_SIZE = int(os.getenv('RAG_FILE_MAX_SIZE')) if os.getenv('RAG_FILE_MAX_SIZE') else None
+FILE_MAX_SIZE = os.getenv('FILE_MAX_SIZE', os.getenv('RAG_FILE_MAX_SIZE'))
+FILE_MAX_SIZE = int(FILE_MAX_SIZE) if FILE_MAX_SIZE else None
 
 ENABLE_KNOWLEDGE_FILE_RETENTION = os.getenv('ENABLE_KNOWLEDGE_FILE_RETENTION', 'False').lower() == 'true'
 
-RAG_FILE_CONTENT_SEARCH_MAX_CHARS = int(os.getenv('RAG_FILE_CONTENT_SEARCH_MAX_CHARS', str(64 * 1024 * 1024)))
+FILE_CONTENT_SEARCH_MAX_CHARS = int(
+    os.getenv('FILE_CONTENT_SEARCH_MAX_CHARS', os.getenv('RAG_FILE_CONTENT_SEARCH_MAX_CHARS', str(64 * 1024 * 1024)))
+)
 
 FILE_IMAGE_COMPRESSION_WIDTH = (
     int(os.getenv('FILE_IMAGE_COMPRESSION_WIDTH')) if os.getenv('FILE_IMAGE_COMPRESSION_WIDTH') else None
@@ -1011,64 +1023,80 @@ FILE_IMAGE_COMPRESSION_HEIGHT = (
 )
 
 
-RAG_ALLOWED_FILE_EXTENSIONS = [
-    ext.strip() for ext in os.getenv('RAG_ALLOWED_FILE_EXTENSIONS', '').split(',') if ext.strip()
+ALLOWED_FILE_EXTENSIONS = [
+    ext.strip()
+    for ext in os.getenv('ALLOWED_FILE_EXTENSIONS', os.getenv('RAG_ALLOWED_FILE_EXTENSIONS', '')).split(',')
+    if ext.strip()
 ]
 
-RAG_EMBEDDING_ENGINE = os.getenv('RAG_EMBEDDING_ENGINE', '')
+EMBEDDING_ENGINE = os.getenv('EMBEDDING_ENGINE', os.getenv('RAG_EMBEDDING_ENGINE', ''))
 
 PDF_EXTRACT_IMAGES = os.getenv('PDF_EXTRACT_IMAGES', 'False').lower() == 'true'
 
 PDF_LOADER_MODE = os.getenv('PDF_LOADER_MODE', 'page')
 
-RAG_EMBEDDING_MODEL = os.getenv('RAG_EMBEDDING_MODEL', 'sentence-transformers/all-MiniLM-L6-v2')
-log.info('Embedding model set: %s', RAG_EMBEDDING_MODEL)
+EMBEDDING_MODEL = os.getenv(
+    'EMBEDDING_MODEL', os.getenv('RAG_EMBEDDING_MODEL', 'sentence-transformers/all-MiniLM-L6-v2')
+)
+log.info('Embedding model set: %s', EMBEDDING_MODEL)
 
-RAG_TOKENIZER_MODEL = os.getenv('RAG_TOKENIZER_MODEL', '')
+TOKENIZER_MODEL = os.getenv('TOKENIZER_MODEL', os.getenv('RAG_TOKENIZER_MODEL', ''))
 
-RAG_EMBEDDING_MODEL_AUTO_UPDATE = (
-    not OFFLINE_MODE and os.getenv('RAG_EMBEDDING_MODEL_AUTO_UPDATE', 'True').lower() == 'true'
+EMBEDDING_MODEL_AUTO_UPDATE = (
+    not OFFLINE_MODE
+    and os.getenv('EMBEDDING_MODEL_AUTO_UPDATE', os.getenv('RAG_EMBEDDING_MODEL_AUTO_UPDATE', 'True')).lower() == 'true'
 )
 
-RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE = os.getenv('RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE', 'True').lower() == 'true'
+EMBEDDING_MODEL_TRUST_REMOTE_CODE = (
+    os.getenv('EMBEDDING_MODEL_TRUST_REMOTE_CODE', os.getenv('RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE', 'True')).lower()
+    == 'true'
+)
 
-RAG_EMBEDDING_BATCH_SIZE = int(
-    os.getenv('RAG_EMBEDDING_BATCH_SIZE') or os.getenv('RAG_EMBEDDING_OPENAI_BATCH_SIZE', '1')
+EMBEDDING_BATCH_SIZE = int(
+    os.getenv('EMBEDDING_BATCH_SIZE')
+    or os.getenv('RAG_EMBEDDING_BATCH_SIZE')
+    or os.getenv('RAG_EMBEDDING_OPENAI_BATCH_SIZE', '1')
 )
 
 ENABLE_ASYNC_EMBEDDING = os.getenv('ENABLE_ASYNC_EMBEDDING', 'True').lower() == 'true'
 
-RAG_EMBEDDING_CONCURRENT_REQUESTS = int(os.getenv('RAG_EMBEDDING_CONCURRENT_REQUESTS', '0'))
-
-RAG_EMBEDDING_QUERY_PREFIX = os.getenv('RAG_EMBEDDING_QUERY_PREFIX', None)
-
-RAG_EMBEDDING_CONTENT_PREFIX = os.getenv('RAG_EMBEDDING_CONTENT_PREFIX', None)
-
-RAG_EMBEDDING_PREFIX_FIELD_NAME = os.getenv('RAG_EMBEDDING_PREFIX_FIELD_NAME', None)
-
-RAG_RERANKING_ENGINE = os.getenv('RAG_RERANKING_ENGINE', '')
-
-RAG_RERANKING_MODEL = os.getenv('RAG_RERANKING_MODEL', '')
-if RAG_RERANKING_MODEL != '':
-    log.info('Reranking model set: %s', RAG_RERANKING_MODEL)
-
-
-RAG_RERANKING_MODEL_AUTO_UPDATE = (
-    not OFFLINE_MODE and os.getenv('RAG_RERANKING_MODEL_AUTO_UPDATE', 'True').lower() == 'true'
+EMBEDDING_CONCURRENT_REQUESTS = int(
+    os.getenv('EMBEDDING_CONCURRENT_REQUESTS', os.getenv('RAG_EMBEDDING_CONCURRENT_REQUESTS', '0'))
 )
 
-RAG_RERANKING_MODEL_TRUST_REMOTE_CODE = os.getenv('RAG_RERANKING_MODEL_TRUST_REMOTE_CODE', 'True').lower() == 'true'
+EMBEDDING_QUERY_PREFIX = os.getenv('EMBEDDING_QUERY_PREFIX', os.getenv('RAG_EMBEDDING_QUERY_PREFIX'))
 
-RAG_RERANKING_BATCH_SIZE = int(os.getenv('RAG_RERANKING_BATCH_SIZE', '32'))
+EMBEDDING_CONTENT_PREFIX = os.getenv('EMBEDDING_CONTENT_PREFIX', os.getenv('RAG_EMBEDDING_CONTENT_PREFIX'))
 
-RAG_EXTERNAL_RERANKER_URL = os.getenv('RAG_EXTERNAL_RERANKER_URL', '')
+EMBEDDING_PREFIX_FIELD_NAME = os.getenv('EMBEDDING_PREFIX_FIELD_NAME', os.getenv('RAG_EMBEDDING_PREFIX_FIELD_NAME'))
 
-RAG_EXTERNAL_RERANKER_API_KEY = os.getenv('RAG_EXTERNAL_RERANKER_API_KEY', '')
+RERANKING_ENGINE = os.getenv('RERANKING_ENGINE', os.getenv('RAG_RERANKING_ENGINE', ''))
 
-RAG_EXTERNAL_RERANKER_TIMEOUT = os.getenv('RAG_EXTERNAL_RERANKER_TIMEOUT', '')
+RERANKING_MODEL = os.getenv('RERANKING_MODEL', os.getenv('RAG_RERANKING_MODEL', ''))
+if RERANKING_MODEL != '':
+    log.info('Reranking model set: %s', RERANKING_MODEL)
 
 
-RAG_TEXT_SPLITTER = os.getenv('RAG_TEXT_SPLITTER', '')
+RERANKING_MODEL_AUTO_UPDATE = (
+    not OFFLINE_MODE
+    and os.getenv('RERANKING_MODEL_AUTO_UPDATE', os.getenv('RAG_RERANKING_MODEL_AUTO_UPDATE', 'True')).lower() == 'true'
+)
+
+RERANKING_MODEL_TRUST_REMOTE_CODE = (
+    os.getenv('RERANKING_MODEL_TRUST_REMOTE_CODE', os.getenv('RAG_RERANKING_MODEL_TRUST_REMOTE_CODE', 'True')).lower()
+    == 'true'
+)
+
+RERANKING_BATCH_SIZE = int(os.getenv('RERANKING_BATCH_SIZE', os.getenv('RAG_RERANKING_BATCH_SIZE', '32')))
+
+EXTERNAL_RERANKER_URL = os.getenv('EXTERNAL_RERANKER_URL', os.getenv('RAG_EXTERNAL_RERANKER_URL', ''))
+
+EXTERNAL_RERANKER_API_KEY = os.getenv('EXTERNAL_RERANKER_API_KEY', os.getenv('RAG_EXTERNAL_RERANKER_API_KEY', ''))
+
+EXTERNAL_RERANKER_TIMEOUT = os.getenv('EXTERNAL_RERANKER_TIMEOUT', os.getenv('RAG_EXTERNAL_RERANKER_TIMEOUT', ''))
+
+
+TEXT_SPLITTER = os.getenv('TEXT_SPLITTER', os.getenv('RAG_TEXT_SPLITTER', ''))
 
 ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER = os.getenv('ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER', 'True').lower() == 'true'
 
@@ -1084,7 +1112,7 @@ CHUNK_MIN_SIZE_TARGET = int(os.getenv('CHUNK_MIN_SIZE_TARGET', '0'))
 
 CHUNK_OVERLAP = int(os.getenv('CHUNK_OVERLAP', '100'))
 
-DEFAULT_RAG_TEMPLATE = """Answer the user's message using the sources inside <context> below. They were retrieved automatically for this conversation and may be incomplete or irrelevant.
+DEFAULT_RETRIEVAL_PROMPT_TEMPLATE = """Answer the user's message using the sources inside <context> below. They were retrieved automatically for this conversation and may be incomplete or irrelevant.
 
 Cite a source where a statement rests on it, using its id in square brackets: "The warranty covers parts for two years [1]." Where its paragraphs start with markers like [1#4], cite the paragraph a statement comes from by copying its marker; for several, write them in a row: [1#4][1#5]. Use the plain id, like [1], when a statement is about the source as a whole or draws on many parts of it. For several sources, write [1][2]. Cite once per point, not after every sentence, and don't cite your own reasoning or general knowledge. Use only ids and markers that appear in the context. A <source> tag with nothing inside it labels the material just above it.
 
@@ -1095,18 +1123,26 @@ If the sources don't contain the answer, say so, then answer from your own knowl
 </context>
 """
 
-RAG_TEMPLATE = os.getenv('RAG_TEMPLATE', DEFAULT_RAG_TEMPLATE)
+RETRIEVAL_PROMPT_TEMPLATE = os.getenv(
+    'RETRIEVAL_PROMPT_TEMPLATE', os.getenv('RAG_TEMPLATE', DEFAULT_RETRIEVAL_PROMPT_TEMPLATE)
+)
 
-RAG_OPENAI_API_BASE_URL = os.getenv('RAG_OPENAI_API_BASE_URL', OPENAI_API_BASE_URL)
-RAG_OPENAI_API_KEY = os.getenv('RAG_OPENAI_API_KEY', OPENAI_API_KEY)
+EMBEDDING_OPENAI_API_BASE_URL = os.getenv(
+    'EMBEDDING_OPENAI_API_BASE_URL', os.getenv('RAG_OPENAI_API_BASE_URL', OPENAI_API_BASE_URL)
+)
+EMBEDDING_OPENAI_API_KEY = os.getenv('EMBEDDING_OPENAI_API_KEY', os.getenv('RAG_OPENAI_API_KEY', OPENAI_API_KEY))
 
-RAG_AZURE_OPENAI_BASE_URL = os.getenv('RAG_AZURE_OPENAI_BASE_URL', '')
-RAG_AZURE_OPENAI_API_KEY = os.getenv('RAG_AZURE_OPENAI_API_KEY', '')
-RAG_AZURE_OPENAI_API_VERSION = os.getenv('RAG_AZURE_OPENAI_API_VERSION', '')
+EMBEDDING_AZURE_OPENAI_BASE_URL = os.getenv(
+    'EMBEDDING_AZURE_OPENAI_BASE_URL', os.getenv('RAG_AZURE_OPENAI_BASE_URL', '')
+)
+EMBEDDING_AZURE_OPENAI_API_KEY = os.getenv('EMBEDDING_AZURE_OPENAI_API_KEY', os.getenv('RAG_AZURE_OPENAI_API_KEY', ''))
+EMBEDDING_AZURE_OPENAI_API_VERSION = os.getenv(
+    'EMBEDDING_AZURE_OPENAI_API_VERSION', os.getenv('RAG_AZURE_OPENAI_API_VERSION', '')
+)
 
-RAG_OLLAMA_BASE_URL = os.getenv('RAG_OLLAMA_BASE_URL', OLLAMA_BASE_URL)
+EMBEDDING_OLLAMA_BASE_URL = os.getenv('EMBEDDING_OLLAMA_BASE_URL', os.getenv('RAG_OLLAMA_BASE_URL', OLLAMA_BASE_URL))
 
-RAG_OLLAMA_API_KEY = os.getenv('RAG_OLLAMA_API_KEY', '')
+EMBEDDING_OLLAMA_API_KEY = os.getenv('EMBEDDING_OLLAMA_API_KEY', os.getenv('RAG_OLLAMA_API_KEY', ''))
 
 
 ENABLE_LOCAL_WEB_FETCH = (
@@ -3087,54 +3123,54 @@ DEFAULT_CONFIG = {
     'rag.paddleocr_vl_base_url': PADDLEOCR_VL_BASE_URL,
     'rag.paddleocr_vl_token': PADDLEOCR_VL_TOKEN,
     'rag.bypass_embedding_and_retrieval': BYPASS_EMBEDDING_AND_RETRIEVAL,
-    'rag.top_k': RAG_TOP_K,
-    'rag.top_k_reranker': RAG_TOP_K_RERANKER,
-    'rag.relevance_threshold': RAG_RELEVANCE_THRESHOLD,
-    'rag.hybrid_bm25_weight': RAG_HYBRID_BM25_WEIGHT,
-    'rag.enable_hybrid_search': ENABLE_RAG_HYBRID_SEARCH,
-    'rag.enable_hybrid_search_enriched_texts': ENABLE_RAG_HYBRID_SEARCH_ENRICHED_TEXTS,
-    'rag.full_context': RAG_FULL_CONTEXT,
+    'rag.top_k': RETRIEVAL_TOP_K,
+    'rag.top_k_reranker': RERANKING_TOP_K,
+    'rag.relevance_threshold': RETRIEVAL_RELEVANCE_THRESHOLD,
+    'rag.hybrid_bm25_weight': HYBRID_SEARCH_BM25_WEIGHT,
+    'rag.enable_hybrid_search': ENABLE_HYBRID_SEARCH,
+    'rag.enable_hybrid_search_enriched_texts': ENABLE_HYBRID_SEARCH_ENRICHED_TEXTS,
+    'rag.full_context': RETRIEVAL_FULL_CONTEXT,
     # Retain the stored key so renaming the setting preserves saved thresholds.
-    'rag.full_context_char_threshold': RAG_FULL_TEXT_THRESHOLD,
-    'rag.full_text_threshold_type': RAG_FULL_TEXT_THRESHOLD_TYPE,
-    'rag.file.max_count': RAG_FILE_MAX_COUNT,
+    'rag.full_context_char_threshold': FULL_TEXT_THRESHOLD,
+    'rag.full_text_threshold_type': FULL_TEXT_THRESHOLD_TYPE,
+    'rag.file.max_count': FILE_MAX_COUNT,
     'knowledge.max_upload_count': KNOWLEDGE_MAX_UPLOAD_COUNT,
     'knowledge.max_file_count': KNOWLEDGE_MAX_FILE_COUNT,
     'knowledge.max_file_size': KNOWLEDGE_MAX_FILE_SIZE,
-    'rag.file.max_size': RAG_FILE_MAX_SIZE,
+    'rag.file.max_size': FILE_MAX_SIZE,
     'file.image_compression_width': FILE_IMAGE_COMPRESSION_WIDTH,
     'file.image_compression_height': FILE_IMAGE_COMPRESSION_HEIGHT,
-    'rag.file.allowed_extensions': RAG_ALLOWED_FILE_EXTENSIONS,
-    'rag.embedding_engine': RAG_EMBEDDING_ENGINE,
+    'rag.file.allowed_extensions': ALLOWED_FILE_EXTENSIONS,
+    'rag.embedding_engine': EMBEDDING_ENGINE,
     'rag.pdf_extract_images': PDF_EXTRACT_IMAGES,
     'rag.pdf_loader_mode': PDF_LOADER_MODE,
-    'rag.embedding_model': RAG_EMBEDDING_MODEL,
-    'rag.tokenizer_model': RAG_TOKENIZER_MODEL,
-    'rag.embedding_batch_size': RAG_EMBEDDING_BATCH_SIZE,
-    'rag.embedding_query_prefix': RAG_EMBEDDING_QUERY_PREFIX,
-    'rag.embedding_content_prefix': RAG_EMBEDDING_CONTENT_PREFIX,
+    'rag.embedding_model': EMBEDDING_MODEL,
+    'rag.tokenizer_model': TOKENIZER_MODEL,
+    'rag.embedding_batch_size': EMBEDDING_BATCH_SIZE,
+    'rag.embedding_query_prefix': EMBEDDING_QUERY_PREFIX,
+    'rag.embedding_content_prefix': EMBEDDING_CONTENT_PREFIX,
     'rag.enable_async_embedding': ENABLE_ASYNC_EMBEDDING,
-    'rag.embedding_concurrent_requests': RAG_EMBEDDING_CONCURRENT_REQUESTS,
-    'rag.reranking_engine': RAG_RERANKING_ENGINE,
-    'rag.reranking_model': RAG_RERANKING_MODEL,
-    'rag.reranking_batch_size': RAG_RERANKING_BATCH_SIZE,
-    'rag.external_reranker_url': RAG_EXTERNAL_RERANKER_URL,
-    'rag.external_reranker_api_key': RAG_EXTERNAL_RERANKER_API_KEY,
-    'rag.external_reranker_timeout': RAG_EXTERNAL_RERANKER_TIMEOUT,
-    'rag.text_splitter': RAG_TEXT_SPLITTER,
+    'rag.embedding_concurrent_requests': EMBEDDING_CONCURRENT_REQUESTS,
+    'rag.reranking_engine': RERANKING_ENGINE,
+    'rag.reranking_model': RERANKING_MODEL,
+    'rag.reranking_batch_size': RERANKING_BATCH_SIZE,
+    'rag.external_reranker_url': EXTERNAL_RERANKER_URL,
+    'rag.external_reranker_api_key': EXTERNAL_RERANKER_API_KEY,
+    'rag.external_reranker_timeout': EXTERNAL_RERANKER_TIMEOUT,
+    'rag.text_splitter': TEXT_SPLITTER,
     'rag.enable_markdown_header_text_splitter': ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER,
     'rag.tiktoken_encoding_name': TIKTOKEN_ENCODING_NAME,
     'rag.chunk_size': CHUNK_SIZE,
     'rag.chunk_min_size_target': CHUNK_MIN_SIZE_TARGET,
     'rag.chunk_overlap': CHUNK_OVERLAP,
-    'rag.template': RAG_TEMPLATE,
-    'rag.openai.api_base_url': RAG_OPENAI_API_BASE_URL,
-    'rag.openai.api_key': RAG_OPENAI_API_KEY,
-    'rag.azure_openai.base_url': RAG_AZURE_OPENAI_BASE_URL,
-    'rag.azure_openai.api_key': RAG_AZURE_OPENAI_API_KEY,
-    'rag.azure_openai.api_version': RAG_AZURE_OPENAI_API_VERSION,
-    'rag.ollama.base_url': RAG_OLLAMA_BASE_URL,
-    'rag.ollama.api_key': RAG_OLLAMA_API_KEY,
+    'rag.template': RETRIEVAL_PROMPT_TEMPLATE,
+    'rag.openai.api_base_url': EMBEDDING_OPENAI_API_BASE_URL,
+    'rag.openai.api_key': EMBEDDING_OPENAI_API_KEY,
+    'rag.azure_openai.base_url': EMBEDDING_AZURE_OPENAI_BASE_URL,
+    'rag.azure_openai.api_key': EMBEDDING_AZURE_OPENAI_API_KEY,
+    'rag.azure_openai.api_version': EMBEDDING_AZURE_OPENAI_API_VERSION,
+    'rag.ollama.base_url': EMBEDDING_OLLAMA_BASE_URL,
+    'rag.ollama.api_key': EMBEDDING_OLLAMA_API_KEY,
     'rag.youtube_loader_language': YOUTUBE_LOADER_LANGUAGE,
     'rag.youtube_loader_proxy_url': YOUTUBE_LOADER_PROXY_URL,
     'web.search.enable': ENABLE_WEB_SEARCH,

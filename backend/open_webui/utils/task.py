@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Optional
 
-from open_webui.config import DEFAULT_RAG_TEMPLATE
+from open_webui.config import DEFAULT_RETRIEVAL_PROMPT_TEMPLATE
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_content_from_message, get_last_user_message, get_messages_content
 
@@ -276,7 +276,7 @@ def replace_messages_variable(
 # but illuminate it, so that the answer serves the one who asked.
 async def rag_template(template: str, context: str, query: str):
     if template.strip() == '':
-        template = DEFAULT_RAG_TEMPLATE
+        template = DEFAULT_RETRIEVAL_PROMPT_TEMPLATE
 
     template = await prompt_template(template)
 

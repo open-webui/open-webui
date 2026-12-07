@@ -103,7 +103,9 @@ ENV OPENAI_API_KEY="" \
 ENV WHISPER_MODEL="base" \
     WHISPER_MODEL_DIR="/app/backend/data/cache/whisper/models"
 
-## RAG Embedding model settings ##
+## Embedding model settings ##
+# Deprecated names on purpose: an image default under EMBEDDING_MODEL or RERANKING_MODEL
+# would override a RAG_EMBEDDING_MODEL or RAG_RERANKING_MODEL set at run time.
 ENV RAG_EMBEDDING_MODEL="$USE_EMBEDDING_MODEL_DOCKER" \
     RAG_RERANKING_MODEL="$USE_RERANKING_MODEL_DOCKER" \
     AUXILIARY_EMBEDDING_MODEL="$USE_AUXILIARY_EMBEDDING_MODEL_DOCKER" \

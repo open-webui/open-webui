@@ -182,7 +182,7 @@ class CSVLoaderWithSummary:
                     docs.append(Document(page_content=content, metadata={'source': self.file_path, 'row': index}))
         except Exception as e:
             raise RuntimeError(f'Error loading {self.file_path}') from e
-        if os.getenv('ENABLE_RAG_CSV_SUMMARY', 'False').lower() == 'true':
+        if os.getenv('ENABLE_CSV_SUMMARY', os.getenv('ENABLE_RAG_CSV_SUMMARY', 'False')).lower() == 'true':
             summary = get_csv_summary(self.filename, self.file_path, self.encoding)
             if summary:
                 docs.insert(0, Document(page_content=summary, metadata={'source': self.file_path, 'row': -1}))

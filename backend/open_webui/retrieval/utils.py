@@ -20,7 +20,7 @@ from langchain_classic.retrievers import (
 )
 from langchain_core.documents import Document
 from open_webui.config import (
-    RAG_EMBEDDING_PREFIX_FIELD_NAME,
+    EMBEDDING_PREFIX_FIELD_NAME,
     VECTOR_DB,
 )
 from open_webui.constants import ERROR_MESSAGES
@@ -35,7 +35,7 @@ from open_webui.env import (
     ENABLE_RETRIEVAL_UNSCOPED_COLLECTIONS,
     MPS_INFERENCE_LOCK,
     OFFLINE_MODE,
-    RAG_SOURCE_METADATA_KEYS,
+    RETRIEVAL_SOURCE_METADATA_KEYS,
     USE_SLIM,
 )
 from open_webui.models.access_grants import AccessGrants
@@ -903,8 +903,8 @@ def generate_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('generate_openai_batch_embeddings:model %s batch size: %s', model, len(texts))
     json_data = {'input': texts, 'model': model}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        json_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        json_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
@@ -933,8 +933,8 @@ async def agenerate_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('agenerate_openai_batch_embeddings:model %s batch size: %s', model, len(texts))
     form_data = {'input': texts, 'model': model}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        form_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        form_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
@@ -968,8 +968,8 @@ def generate_azure_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('generate_azure_openai_batch_embeddings:deployment %s batch size: %s', model, len(texts))
     json_data = {'input': texts}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        json_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        json_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     url = f'{url}/openai/deployments/{model}/embeddings?api-version={version}'
 
@@ -1010,8 +1010,8 @@ async def agenerate_azure_openai_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('agenerate_azure_openai_batch_embeddings:deployment %s batch size: %s', model, len(texts))
     form_data = {'input': texts}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        form_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        form_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     full_url = f'{url}/openai/deployments/{model}/embeddings?api-version={version}'
 
@@ -1049,8 +1049,8 @@ def generate_ollama_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('generate_ollama_batch_embeddings:model %s batch size: %s', model, len(texts))
     json_data = {'input': texts, 'model': model, 'truncate': True}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        json_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        json_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
@@ -1082,8 +1082,8 @@ async def agenerate_ollama_batch_embeddings(
 ) -> list[list[float]]:
     log.debug('agenerate_ollama_batch_embeddings:model %s batch size: %s', model, len(texts))
     form_data = {'input': texts, 'model': model, 'truncate': True}
-    if isinstance(RAG_EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
-        form_data[RAG_EMBEDDING_PREFIX_FIELD_NAME] = prefix
+    if isinstance(EMBEDDING_PREFIX_FIELD_NAME, str) and isinstance(prefix, str):
+        form_data[EMBEDDING_PREFIX_FIELD_NAME] = prefix
 
     headers = get_json_bearer_headers(key)
     if ENABLE_FORWARD_USER_INFO_HEADERS and user:
@@ -1137,9 +1137,9 @@ def get_embedding_function(
             # Deferred so a missing local model degrades RAG instead of crashing boot.
             if embedding_function is None:
                 raise ValueError(
-                    'No embedding model is loaded. Set RAG_EMBEDDING_MODEL to a valid '
+                    'No embedding model is loaded. Set EMBEDDING_MODEL to a valid '
                     'SentenceTransformer model name, or configure an external '
-                    'RAG_EMBEDDING_ENGINE (ollama, openai, azure_openai).'
+                    'EMBEDDING_ENGINE (ollama, openai, azure_openai).'
                 )
 
             def encode():
@@ -1229,7 +1229,7 @@ async def generate_embeddings(
     key = kwargs.get('key', '')
     user = kwargs.get('user')
 
-    if prefix is not None and RAG_EMBEDDING_PREFIX_FIELD_NAME is None:
+    if prefix is not None and EMBEDDING_PREFIX_FIELD_NAME is None:
         if isinstance(text, list):
             text = [f'{prefix}{text_element}' for text_element in text]
         else:
@@ -1466,7 +1466,7 @@ async def filter_accessible_collections(
 
 def filter_source_metadata(metadata: dict) -> dict:
     """Keep allowed metadata; expose uploaded-file pages as 1-based for the model."""
-    result = {key: metadata[key] for key in RAG_SOURCE_METADATA_KEYS if metadata.get(key) is not None}
+    result = {key: metadata[key] for key in RETRIEVAL_SOURCE_METADATA_KEYS if metadata.get(key) is not None}
     if metadata.get('file_id') and not metadata.get('external'):
         page = result.get('page')
         if type(page) is float and page.is_integer():
