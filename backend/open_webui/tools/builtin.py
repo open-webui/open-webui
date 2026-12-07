@@ -4296,6 +4296,8 @@ async def manage_automation(
             return JSONCodec.dumps({'error': 'User not found'})
         metadata = __metadata__ or {}
         automation = AutomationFields.model_validate(automation or {})
+        if automation.folder_id is not None and not automation.folder_id.strip():
+            automation.model_fields_set.discard('folder_id')
 
         saved = None
         if method != 'create':
