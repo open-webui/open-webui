@@ -29,12 +29,10 @@ from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats, chat_search_content_query, chat_search_terms
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
-from open_webui.models.memories import Memories
 from open_webui.models.messages import Message, Messages
 from open_webui.models.notes import NotePageConflict, Notes, get_content_files, get_page, matching_page
 from open_webui.models.users import UserModel, Users, UserSettings
 from open_webui.retrieval.utils import filter_source_metadata, get_app_reranking_function, get_content_from_url
-from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.images import (
     CreateImageForm,
     EditImageForm,
@@ -46,17 +44,11 @@ from open_webui.routers.videos import CreateVideoForm, video_generations
 from open_webui.utils.images.connections import get_requested_image_model
 from open_webui.utils.videos.connections import get_requested_video_model
 from open_webui.routers.memories import (
-    AddMemoryForm,
     ListMemoryPathsForm,
-    MemoryUpdateModel,
     ReadMemoryPathForm,
     SearchMemoriesForm,
     UpdateMemoriesForm,
     get_request_chat_memories,
-    update_memory_by_id,
-)
-from open_webui.routers.memories import (
-    add_memory as _add_memory,
 )
 from open_webui.routers.memories import (
     list_memory_paths as _list_memory_paths,
@@ -78,7 +70,7 @@ from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.memory import get_chat_search_condition, get_memory_folder
+from open_webui.utils.memory import get_chat_search_condition
 from open_webui.utils.notifications import notify_target
 from open_webui.utils.sanitize import sanitize_code
 from open_webui.utils.skill_files import SkillFile, SkillFileOperation, skill_content_page, skill_overview
@@ -1154,52 +1146,6 @@ async def search_memories(
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def add_memory(
-    content: str,
-    type: str = 'user',
-    path: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Save enduring information that can improve future chats.
-
-    Save stable preferences, goals, projects, relationships, habits, and standing instructions.
-    Do not save one-off activity, meals, routine daily events, temporary mood, or other short-lived details
-    unless the user explicitly asks you to remember them.
-
-    :param content: The memory content to store
-    :param type: Use "user" for facts/preferences about the user, or "context" for other durable context
-    :param path: Optional stable memory address for grouping related memories
-    :return: Confirmation that the memory was stored
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    try:
-        user = UserModel(**__user__) if __user__ else None
-        folder = await get_memory_folder(user, getattr(__request__.state, 'metadata', None))
-
-        memory = await _add_memory(
-            __request__,
-            AddMemoryForm(
-                content=content,
-                type=Memories.normalize_memory_type(type),
-                path=path,
-                folder_id=folder.id if folder else None,
-            ),
-            user,
-        )
-
-        return JSONCodec.dumps(
-            {'status': 'success', 'id': memory.id, 'type': memory.type, 'path': memory.path},
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'add_memory error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
 async def update_memory(
     operations: list[dict],
     __request__: Request = None,
@@ -1238,87 +1184,6 @@ async def update_memory(
         return JSONCodec.dumps(operation_results, ensure_ascii=False)
     except Exception as e:
         log.exception(f'update_memory error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def replace_memory_content(
-    memory_id: str,
-    content: str,
-    type: Optional[str] = None,
-    path: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Update an existing saved memory by its ID when its content needs correction.
-
-    :param memory_id: The ID of the memory to update
-    :param content: The new content for the memory
-    :param type: Optional "user" or "context" type for the updated memory
-    :param path: Optional stable memory address for grouping related memories
-    :return: Confirmation that the memory was updated
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    try:
-        user = UserModel(**__user__) if __user__ else None
-
-        memory = await update_memory_by_id(
-            memory_id=memory_id,
-            request=__request__,
-            form_data=MemoryUpdateModel(
-                content=content,
-                type=Memories.normalize_memory_type(type) if type else None,
-                path=path,
-            ),
-            user=user,
-        )
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                'id': memory.id,
-                'type': memory.type,
-                'path': memory.path,
-                'content': memory.content,
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'replace_memory_content error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def delete_memory(
-    memory_id: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Delete a saved memory by its ID.
-
-    :param memory_id: The ID of the memory to delete
-    :return: Confirmation that the memory was deleted
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    try:
-        user = UserModel(**__user__) if __user__ else None
-
-        result = await Memories.delete_memory_by_id_and_user_id(memory_id, user.id)
-
-        if result:
-            await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=f'user-memory-{user.id}', ids=[memory_id])
-            return JSONCodec.dumps(
-                {'status': 'success', 'message': f'Memory {memory_id} deleted'},
-                ensure_ascii=False,
-            )
-        else:
-            return JSONCodec.dumps({'error': 'Memory not found or access denied'})
-    except Exception as e:
-        log.exception(f'delete_memory error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 
@@ -1521,60 +1386,9 @@ async def view_note(
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def write_note(
-    title: str,
-    content: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Create a new note with the given title and content.
-
-    :param title: The title of the new note
-    :param content: The markdown content for the note
-    :return: JSON with success status and new note id
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        from open_webui.models.notes import NoteForm
-
-        user_id = __user__.get('id')
-
-        form = NoteForm(
-            title=title,
-            data={'content': {'md': content}},
-            access_grants=[],  # Private by default - only owner can access
-        )
-
-        editor = await Users.get_user_by_id(user_id)
-        if not editor or not await has_access_to_note_files(None, get_content_files(form.data['content']), editor):
-            return JSONCodec.dumps({'error': 'Cannot attach files you cannot access'})
-        new_note = await Notes.insert_new_note(user_id, form)
-
-        if not new_note:
-            return JSONCodec.dumps({'error': 'Failed to create note'})
-
-        return JSONCodec.dumps(
-            {
-                'status': 'success',
-                'id': new_note.id,
-                'title': new_note.title,
-                'created_at': new_note.created_at,
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'write_note error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def replace_note_content(
-    note_id: str,
+async def manage_note(
+    method: Literal['create', 'update'],
+    note_id: Optional[str] = None,
     content: Optional[str] = None,
     operations: Optional[list[dict]] = None,
     title: Optional[str] = None,
@@ -1583,9 +1397,10 @@ async def replace_note_content(
     __user__: dict = None,
 ) -> str:
     """
-    Update an existing note by replacing the whole markdown content, exact text, or character ranges.
+    Create a note, or update one by replacing the whole markdown content, exact text, or character ranges.
 
-    Read the note with view_note before editing. If it changes meanwhile, read it again before retrying.
+    create makes a new private note from title and content.
+    For update, read the note with view_note before editing. If it changes meanwhile, read it again before retrying.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
     find is non-empty, literal, and case-sensitive.
     Text matches are non-overlapping. Multiple matches require a 0-indexed occurrence or replace_all=true;
@@ -1598,13 +1413,14 @@ async def replace_note_content(
     expected is optional. When set, the request is rejected if the range's current text does not match it.
     "replace_range" is a deprecated alias for the start/end form of "replace_text".
 
+    :param method: create or update
     :param note_id: The ID of the note to update
-    :param content: The new markdown content for a whole-note update
+    :param content: The markdown content: the new note, or the whole note for a whole-note update
     :param operations: Optional note operations:
     - {"action": "replace", "content": "..."}
     - {"action": "replace_text", "start": 0, "end": 10, "content": "...", "expected": "..."}
     - {"action": "replace_text", "find": "old text", "content": "new text", "occurrence": 0, "replace_all": false}
-    :param title: Optional new title for the note
+    :param title: The new note's title, or a new title on update (optional)
     :param page_id: Page to edit; required for notes with multiple pages. Use the active page_id supplied in the request unless the user selects another page
     :return: JSON with success status and updated note info
     """
@@ -1615,14 +1431,30 @@ async def replace_note_content(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
-        from open_webui.models.notes import NoteUpdateForm
+        from open_webui.models.notes import NoteForm, NoteUpdateForm
 
-        note = await Notes.get_note_by_id(note_id)
+        user_id = __user__.get('id')
+        if method == 'create':
+            if not title or content is None:
+                return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
+            # Private by default - only owner can access
+            form = NoteForm(title=title, data={'content': {'md': content}}, access_grants=[])
+            editor = await Users.get_user_by_id(user_id)
+            if not editor or not await has_access_to_note_files(None, get_content_files(form.data['content']), editor):
+                return JSONCodec.dumps({'error': 'Cannot attach files you cannot access'})
+            new_note = await Notes.insert_new_note(user_id, form)
+            if not new_note:
+                return JSONCodec.dumps({'error': 'Failed to create note'})
+            return JSONCodec.dumps(
+                {'status': 'success', 'id': new_note.id, 'title': new_note.title, 'created_at': new_note.created_at},
+                ensure_ascii=False,
+            )
+
+        note = await Notes.get_note_by_id(note_id) if note_id else None
 
         if not note:
             return JSONCodec.dumps({'error': 'Note not found', 'code': 'not_found'})
 
-        user_id = __user__.get('id')
         if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'write'):
             return JSONCodec.dumps({'error': 'Write access denied', 'code': 'write_access_denied'})
 
@@ -1827,7 +1659,7 @@ async def replace_note_content(
     except NotePageConflict as e:
         return JSONCodec.dumps({'error': str(e), 'code': 'page_conflict'})
     except Exception as e:
-        log.exception(f'replace_note_content error: {e}')
+        log.exception(f'manage_note error: {e}')
         return JSONCodec.dumps({'error': str(e), 'code': 'unexpected_error'})
 
 
@@ -4415,7 +4247,7 @@ async def _emit_todos(event_emitter, all_todos: list[dict]):
         )
 
 
-async def create_todos(
+async def write_todos(
     todos: list[TodoItem],
     __chat_id__: str = None,
     __message_id__: str = None,
@@ -4424,7 +4256,8 @@ async def create_todos(
     __user__: dict = None,
 ) -> str:
     """
-    Create a visible to-do checklist for multi-step work so progress can be shown in chat.
+    Write the visible to-do checklist for multi-step work so progress can be shown in chat.
+    Send the whole list every time: it replaces the old one. Change an item's status by sending the list again.
 
     :param todos: List of to-do items. Each item: content (string, required), status (pending|in_progress|completed|cancelled, default pending), id (optional, auto-generated).
     :return: JSON with the full to-do list and summary counts
@@ -4461,57 +4294,7 @@ async def create_todos(
             ensure_ascii=False,
         )
     except Exception as e:
-        log.exception(f'create_todos error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
-async def update_todo(
-    id: str,
-    status: str = 'completed',
-    __chat_id__: str = None,
-    __message_id__: str = None,
-    __event_emitter__: callable = None,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Mark a single visible to-do item as completed, in_progress, pending, or cancelled.
-
-    :param id: The to-do ID to update
-    :param status: New status: completed, in_progress, pending, or cancelled (default: completed)
-    :return: JSON with the updated to-do list and summary counts
-    """
-    if not is_saved_chat_id(__chat_id__):
-        return JSONCodec.dumps({'error': 'Saved chat context not available'})
-
-    try:
-        status = status.strip().lower()
-        if status not in VALID_TODO_STATUSES:
-            return JSONCodec.dumps(
-                {'error': f'Invalid status: {status}. Must be one of: {", ".join(sorted(VALID_TODO_STATUSES))}'}
-            )
-
-        all_todos = await Chats.get_chat_todos_by_id(__chat_id__)
-
-        found = False
-        for todo in all_todos:
-            if todo['id'] == id:
-                todo['status'] = status
-                found = True
-                break
-
-        if not found:
-            return JSONCodec.dumps({'error': f'To-do with id "{id}" not found'})
-
-        await Chats.update_chat_todos_by_id(__chat_id__, all_todos)
-        await _emit_todos(__event_emitter__, all_todos)
-
-        return JSONCodec.dumps(
-            {'todos': all_todos, 'summary': _todo_summary(all_todos)},
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'update_todo error: {e}')
+        log.exception(f'write_todos error: {e}')
         return JSONCodec.dumps({'error': str(e)})
 
 

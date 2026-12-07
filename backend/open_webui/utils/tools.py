@@ -48,13 +48,10 @@ from open_webui.models.groups import Groups
 from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel
 from open_webui.tools.builtin import (
-    add_memory,
     ask_user,
     calculate_timestamp,
-    create_todos,
     create_tool,
     delegate_task,
-    delete_memory,
     display_file,
     edit_image,
     execute_code,
@@ -81,8 +78,6 @@ from open_webui.tools.builtin import (
     query_knowledge_bases,
     query_knowledge_files,
     read_memory_path,
-    replace_memory_content,
-    replace_note_content,
     render_visualization,
     run_program,
     search_calendar_events,
@@ -99,7 +94,6 @@ from open_webui.tools.builtin import (
     send_message,
     timer,
     update_memory,
-    update_todo,
     view_channel_message,
     view_channel_thread,
     view_chat,
@@ -111,7 +105,8 @@ from open_webui.tools.builtin import (
     grep_skill_files,
     create_skill,
     update_skill_files,
-    write_note,
+    manage_note,
+    write_todos,
 )
 from open_webui.tools.visualizations import DEFAULT_VISUALIZATION_PROMPT_TEMPLATE
 from open_webui.utils.access_control import has_access, has_connection_access, has_permission
@@ -895,9 +890,6 @@ async def get_builtin_tools(
                 read_memory_path,
                 list_memories,
                 update_memory,
-                add_memory,
-                replace_memory_content,
-                delete_memory,
             ]
         )
 
@@ -962,7 +954,7 @@ async def get_builtin_tools(
         and config.get('notes.enable')
         and await has_user_permission('notes')
     ):
-        builtin_functions.extend([search_notes, view_note, write_note, replace_note_content])
+        builtin_functions.extend([search_notes, view_note, manage_note])
 
     # Channels tools - search channels and messages
     if is_builtin_tool_enabled('channels') and config.get('channels.enable') and await has_user_permission('channels'):
@@ -1005,7 +997,7 @@ async def get_builtin_tools(
     # Task management - break down complex work into trackable steps
     # Task state is stored on the chats row; local/channel IDs do not have one.
     if is_builtin_tool_enabled('todos') and is_saved_chat_id(metadata.get('chat_id')):
-        builtin_functions.extend([create_todos, update_todo])
+        builtin_functions.append(write_todos)
 
     # Automation tools - create and manage scheduled automations from chat
     if (

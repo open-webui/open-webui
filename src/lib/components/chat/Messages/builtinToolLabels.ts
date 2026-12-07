@@ -45,14 +45,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			];
 		case 'read_memory_path':
 			return [t('Reading memories'), t('Read memories'), t('Failed to read memories')];
-		case 'add_memory':
-			return [t('Saving memory'), t('Saved memory'), t('Failed to save memory')];
 		case 'update_memory':
 			return [t('Updating memories'), t('Updated memories'), t('Failed to update memories')];
-		case 'replace_memory_content':
-			return [t('Updating memory'), t('Updated memory'), t('Failed to update memory')];
-		case 'delete_memory':
-			return [t('Deleting memory'), t('Deleted memory'), t('Failed to delete memory')];
 
 		// Chats and users
 		case 'search_chats':
@@ -69,10 +63,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Searching notes'), t('Searched notes'), t('Failed to search notes')];
 		case 'view_note':
 			return [t('Reading note'), t('Read note'), t('Failed to read note')];
-		case 'write_note':
-			return [t('Creating note'), t('Created note'), t('Failed to create note')];
-		case 'replace_note_content':
-			return [t('Updating note'), t('Updated note'), t('Failed to update note')];
+		case 'manage_note':
+			return [t('Saving note'), t('Saved note'), t('Failed to save note')];
 
 		// Knowledge
 		case 'list_knowledge':
@@ -142,10 +134,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Sending notification'), t('Sent notification'), t('Failed to send notification')];
 
 		// To-dos
-		case 'create_todos':
-			return [t('Creating to-dos'), t('Created to-dos'), t('Failed to create to-dos')];
-		case 'update_todo':
-			return [t('Updating to-do'), t('Updated to-do'), t('Failed to update to-do')];
+		case 'write_todos':
+			return [t('Updating to-dos'), t('Updated to-dos'), t('Failed to update to-dos')];
 
 		// Tasks
 		case 'search_tasks':
