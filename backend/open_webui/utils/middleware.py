@@ -5071,6 +5071,15 @@ async def streaming_chat_response_handler(response, ctx):
                     }
                 )
 
+            async def pause_response():
+                # Save the paused reply, then drop its live copy so a reload shows the saved one.
+                if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('message_id'):
+                    await pause_for_tool_approval(
+                        metadata['chat_id'], metadata['message_id'], full_output(), form_data, metadata
+                    )
+                await clear_response_stream(request.app.state.redis, response_stream_run_id)
+                await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+
             async def save_response_events(*events: dict, allow_snapshot: bool = True):
                 nonlocal stream_size
                 if not events:
@@ -6372,16 +6381,7 @@ async def streaming_chat_response_handler(response, ctx):
                             if tool_call.get('function', {}).get('name') != 'ask_user'
                         ]
                     elif ask_user_staged and save_to_chat:
-                        if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('message_id'):
-                            await pause_for_tool_approval(
-                                metadata['chat_id'],
-                                metadata['message_id'],
-                                full_output(),
-                                form_data,
-                                metadata,
-                            )
-                        await clear_response_stream(request.app.state.redis, response_stream_run_id)
-                        await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                        await pause_response()
                         return
                     elif ask_user_staged:
                         # Live questions await the socket callback, not the saved-chat resolver.
@@ -6396,22 +6396,7 @@ async def streaming_chat_response_handler(response, ctx):
                         and is_saved_chat_id(metadata.get('chat_id'))
                         and metadata.get('message_id')
                     ):
-                        await pause_for_tool_approval(
-                            metadata['chat_id'],
-                            metadata['message_id'],
-                            full_output(),
-                            form_data,
-                            metadata,
-                        )
-                        await clear_response_stream(request.app.state.redis, response_stream_run_id)
-                        await event_emitter(
-                            {
-                                'type': 'chat:completion',
-                                'data': {
-                                    'output': full_output(),
-                                },
-                            }
-                        )
+                        await pause_response()
                         return
 
                     await emit_output()
@@ -6545,11 +6530,7 @@ async def streaming_chat_response_handler(response, ctx):
 
                     if any(call.get('status') == 'pending' for call in response_tool_calls):
                         # Include all completed results before pausing the remaining calls.
-                        await pause_for_tool_approval(
-                            metadata['chat_id'], metadata['message_id'], full_output(), form_data, metadata
-                        )
-                        await clear_response_stream(request.app.state.redis, response_stream_run_id)
-                        await event_emitter({'type': 'chat:completion', 'data': {'output': full_output()}})
+                        await pause_response()
                         return
 
                     await emit_output()
