@@ -252,7 +252,7 @@
 			if (announce) toast.success($i18n.t('Server connection verified'));
 			return true;
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			toast.error(e instanceof Error ? e.message : String(e));
 			return false;
 		} finally {
 			busy = false;
@@ -289,7 +289,7 @@
 			await onSubmit(result);
 			show = false;
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			toast.error(e instanceof Error ? e.message : String(e));
 		} finally {
 			busy = false;
 		}
