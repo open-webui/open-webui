@@ -293,7 +293,7 @@ async def video_generations(
 
         deadline = time.monotonic() + VIDEO_GENERATION_TIMEOUT
         # Providers name the waiting states differently (queued, pending, in_progress), so wait for the end.
-        while job.get('status') not in ('completed', 'failed'):
+        while job.get('status') not in ('completed', 'succeeded', 'failed'):
             if time.monotonic() > deadline:
                 raise HTTPException(
                     status_code=400, detail=f'The video was not ready after {VIDEO_GENERATION_TIMEOUT} seconds'
@@ -306,7 +306,7 @@ async def video_generations(
                 await raise_for_provider_status(r)
                 job = await r.json(content_type=None)
 
-        if job.get('status') != 'completed':
+        if job.get('status') not in ('completed', 'succeeded'):
             error = job.get('error')
             message = error.get('message') if isinstance(error, dict) else error
             raise HTTPException(status_code=400, detail=message or f'The video job {job.get("status")}')
