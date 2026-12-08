@@ -3828,7 +3828,7 @@
 	"settings.admin.documents.pdfLoaderMode.label": "PDF Loader Mode",
 	"settings.admin.documents.ragExternalRerankerApiKey.description": "API key sent to the external reranker.",
 	"settings.admin.documents.ragExternalRerankerApiKey.label": "API Key",
-	"settings.admin.documents.ragExternalRerankerUrl.description": "External reranker endpoint.",
+	"settings.admin.documents.ragExternalRerankerUrl.description": "External reranker endpoint, or the Decisions API base URL.",
 	"settings.admin.documents.ragExternalRerankerUrl.label": "API Base URL",
 	"settings.admin.documents.ragTemplate.description": "Prompt template used when retrieved context is injected.",
 	"settings.admin.documents.ragTemplate.label": "RAG Template",

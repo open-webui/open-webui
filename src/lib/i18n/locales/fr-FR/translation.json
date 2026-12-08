@@ -3865,7 +3865,7 @@
 	"settings.admin.documents.pdfLoaderMode.label": "Mode de chargement des PDF",
 	"settings.admin.documents.ragExternalRerankerApiKey.description": "Clé API pour le moteur de réordonnancement externe.",
 	"settings.admin.documents.ragExternalRerankerApiKey.label": "Clé API",
-	"settings.admin.documents.ragExternalRerankerUrl.description": "URL du moteur de réordonnancement externe.",
+	"settings.admin.documents.ragExternalRerankerUrl.description": "URL du moteur de réordonnancement externe ou URL de base de l'API Decisions.",
 	"settings.admin.documents.ragExternalRerankerUrl.label": "URL de base de l'API",
 	"settings.admin.documents.ragTemplate.description": "Modèle pour le RAG.",
 	"settings.admin.documents.ragTemplate.label": "Modèle RAG",

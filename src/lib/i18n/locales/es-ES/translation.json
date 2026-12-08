@@ -3982,7 +3982,7 @@
 	"settings.admin.general.teams.description": "Permite que los usuarios formen equipos y compartan elementos con ellos.",
 	"settings.admin.general.teams.label": "Equipos",
 	"settings.admin.general.title": "General",
-	"settings.admin.general.toolOutputMaxChars.description": "Número máximo de caracteres del resultado de una herramienta que se envían al modelo. Los resultados más largos se recortan. Déjalo vacío para no establecer ningún límite.",
+	"settings.admin.general.toolOutputMaxChars.description": "Número máximo de caracteres del resultado de una herramienta que se envían al modelo. Los resultados más largos se recortan. Si hay una máquina conectada, los resultados de las herramientas externas a ella se guardan allí íntegramente. Déjalo vacío para no establecer ningún límite.",
 	"settings.admin.general.toolOutputMaxChars.label": "Límite de Salida de Herramientas",
 	"settings.admin.general.toolSandbox.description": "Ejecuta las herramientas del espacio de trabajo en un sandbox en lugar de en el proceso del servidor. Las herramientas en sandbox solo pueden importar módulos estándar y acceder a la red a través de http_request, por lo que las herramientas que importan otros paquetes dejan de funcionar.",
 	"settings.admin.general.toolSandbox.label": "Sandbox de Herramientas",

@@ -3828,7 +3828,7 @@
 	"settings.admin.documents.pdfLoaderMode.label": "PDF-loadermodus",
 	"settings.admin.documents.ragExternalRerankerApiKey.description": "API-sleutel die naar de externe dienst voor herrangschikking wordt gestuurd.",
 	"settings.admin.documents.ragExternalRerankerApiKey.label": "API-sleutel",
-	"settings.admin.documents.ragExternalRerankerUrl.description": "Endpoint van de externe dienst voor herrangschikking.",
+	"settings.admin.documents.ragExternalRerankerUrl.description": "Endpoint van de externe dienst voor herrangschikking of de basis-URL van de Decisions API.",
 	"settings.admin.documents.ragExternalRerankerUrl.label": "API Base URL",
 	"settings.admin.documents.ragTemplate.description": "Promptsjabloon voor het invoegen van opgehaalde context.",
 	"settings.admin.documents.ragTemplate.label": "RAG-sjabloon",
