@@ -312,20 +312,15 @@
 				{:else}
 					<div class="my-auto flex flex-col justify-center items-center">
 						<div id="auth-login-card" class="my-auto w-full sm:max-w-xs">
-							{#if $config?.metadata?.auth_logo_position === 'center'}
-								<div class="flex justify-center mb-6">
-									<!-- LICENSE covers this Open WebUI sign-in logo.
-									Do not alter, remove, obscure, or replace it except as LICENSE permits:
-									https://docs.openwebui.com/license. -->
-									<img
-										id="logo"
-										crossorigin="anonymous"
-										src="{WEBUI_BASE_URL}/static/favicon.png"
-										class="size-24 rounded-full"
-										alt="{$WEBUI_NAME} logo"
-									/>
-								</div>
-							{/if}
+							<div class="flex w-full justify-center mb-6">
+								<img
+									id="logo"
+									crossorigin="anonymous"
+									src="{WEBUI_BASE_URL}/static/chatdgs-animada.svg"
+									class="block mx-auto w-72 max-w-full h-auto"
+									alt="{$WEBUI_NAME} logo"
+								/>
+							</div>
 							<form
 								class="flex flex-col"
 								on:submit={(e) => {
@@ -334,17 +329,6 @@
 								}}
 							>
 								<div>
-									<h1 class="text-base font-medium tracking-tight">
-										{#if $config?.onboarding ?? false}
-											{$i18n.t(`Get started with {{WEBUI_NAME}}`, { WEBUI_NAME: $WEBUI_NAME })}
-										{:else if mode === 'ldap'}
-											{$i18n.t(`Sign in to {{WEBUI_NAME}} with LDAP`, { WEBUI_NAME: $WEBUI_NAME })}
-										{:else if mode === 'signin'}
-											{$i18n.t(`Sign in to {{WEBUI_NAME}}`, { WEBUI_NAME: $WEBUI_NAME })}
-										{:else}
-											{$i18n.t(`Sign up to {{WEBUI_NAME}}`, { WEBUI_NAME: $WEBUI_NAME })}
-										{/if}
-									</h1>
 
 									{#if $config?.onboarding ?? false}
 										<p class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
@@ -650,28 +634,5 @@
 				{/if}
 			</div>
 		</div>
-
-		{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
-			<div
-				class="fixed top-0 m-10 z-50"
-				class:start-0={!$config?.metadata?.auth_logo_position}
-				class:end-0={$config?.metadata?.auth_logo_position === 'top-right'}
-			>
-				<div class="flex space-x-2">
-					<div class=" self-center">
-						<!-- LICENSE covers this Open WebUI sign-in logo.
-						Do not alter, remove, obscure, or replace it except as LICENSE permits:
-						https://docs.openwebui.com/license. -->
-						<img
-							id="logo"
-							crossorigin="anonymous"
-							src="{WEBUI_BASE_URL}/static/favicon.png"
-							class=" w-6 rounded-full"
-							alt=""
-						/>
-					</div>
-				</div>
-			</div>
-		{/if}
 	{/if}
 </div>

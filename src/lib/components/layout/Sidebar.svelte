@@ -1742,35 +1742,18 @@
 						: 'px-1 pt-0.5 pb-0.5'} flex shrink-0 justify-between space-x-1 text-base-600 dark:text-base-400 sticky top-0 z-10"
 				>
 					<a
-						class="flex items-center rounded-xl size-8.5 {$mobile
-							? 'h-full'
-							: 'shrink-0'} justify-center hover:bg-base-100 dark:hover:bg-base-900 transition no-drag-region"
 						href="/"
+						class="flex min-w-0 flex-1 items-center px-1.5 py-1 no-drag-region"
 						draggable="false"
 						aria-label={$i18n.t('New Chat')}
 						on:click={newChatHandler}
 					>
-						<!-- LICENSE covers this Open WebUI sidebar logo.
-					Do not alter, remove, obscure, or replace it except as LICENSE permits:
-					https://docs.openwebui.com/license. -->
 						<img
 							crossorigin="anonymous"
-							src="{WEBUI_BASE_URL}/static/favicon.png"
-							class="sidebar-new-chat-icon size-5 rounded-full"
-							alt=""
+							src="{WEBUI_BASE_URL}/static/chatdgs-animada.svg"
+							class="h-12 w-auto max-w-full"
+							alt="{$WEBUI_NAME}"
 						/>
-					</a>
-
-					<a href="/" class="flex min-w-0 flex-1 px-0.5" on:click={newChatHandler}>
-						<!-- LICENSE covers this Open WebUI sidebar name.
-					Do not alter, remove, obscure, or replace it except as LICENSE permits:
-					https://docs.openwebui.com/license. -->
-						<div
-							id="sidebar-webui-name"
-							class=" self-center truncate font-normal text-base-700 dark:text-base-200"
-						>
-							{$WEBUI_NAME}
-						</div>
 					</a>
 					<div class="flex shrink-0 items-center gap-px">
 						{#if $config?.features?.enable_notifications}<InboxButton
