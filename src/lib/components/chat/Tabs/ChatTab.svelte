@@ -19,7 +19,7 @@
 		draft,
 		files,
 		context,
-		temporary: chatView?.isTemporary() ?? false
+		temporary: chatView?.isTemporary() ?? embeddedDraft.temporary
 	});
 	export let chatId = '';
 	export let tabActive = true;
@@ -99,7 +99,7 @@
 			: {},
 		history: convertMessagesToHistory(context),
 		chatFiles: contextFiles(),
-		temporary: initialView?.temporary ?? false,
+		temporary: initialView?.temporary,
 		prompt: draft,
 		files
 	};
