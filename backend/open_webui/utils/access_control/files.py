@@ -1,8 +1,10 @@
 import logging
 
+from open_webui.env import ENABLE_TOOL_SERVERS
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.channels import Channels
 from open_webui.models.chats import Chats
+from open_webui.models.config import Config
 from open_webui.models.files import Files
 from open_webui.models.folders import FolderModel
 from open_webui.models.groups import Groups
@@ -10,6 +12,7 @@ from open_webui.models.knowledge import Knowledges
 from open_webui.models.models import Models
 from open_webui.models.notes import NoteModel, Notes, get_note_files
 from open_webui.models.users import UserModel, Users
+from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.access_control.notes import has_note_access
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +64,7 @@ async def has_access_to_file(
     - Channels the user is a member of
     - Shared chats where the file owner owns the chat or attached the file (read only)
     - Shared notes whose owner owns the attached file (read only)
+    - Tool server connections that use the file as their icon (read only)
 
     NOTE: This does NOT check direct file ownership — callers should check
     file.user_id == user.id separately before calling this.
@@ -144,16 +148,27 @@ async def has_access_to_file(
     if user.id in model_owners.values():
         return True
 
-    return bool(
-        await AccessGrants.get_accessible_resource_ids(
-            user_id=user.id,
-            resource_type='model',
-            resource_ids=list(model_owners),
-            permission=access_type,
-            user_group_ids=user_group_ids,
-            db=db,
-        )
-    )
+    if await AccessGrants.get_accessible_resource_ids(
+        user_id=user.id,
+        resource_type='model',
+        resource_ids=list(model_owners),
+        permission=access_type,
+        user_group_ids=user_group_ids,
+        db=db,
+    ):
+        return True
+
+    if access_type == 'read' and ENABLE_TOOL_SERVERS:
+        file_content_url = f'/api/v1/files/{file_id}/content'
+        for connection in await Config.get('tool_server.connections', [], db=db) or []:
+            if (
+                (connection.get('config') or {}).get('enable')
+                and (connection.get('info') or {}).get('profile_image_url') == file_content_url
+                and await has_connection_access(user, connection, user_group_ids)
+            ):
+                return True
+
+    return False
 
 
 async def get_accessible_folder_files(
