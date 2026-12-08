@@ -201,31 +201,33 @@
 					{/each}
 					{#if controlsAllowed}
 						{#if available.length}<hr class="border-base-200/30 dark:border-base-700/25" />{/if}
-						<button
-							type="button"
-							class={`${rowClass} text-xs!`}
-							aria-expanded={controlsOpen}
-							on:click={() => (controlsOpen = !controlsOpen)}
-						>
-							<Tooltip
-								as="span"
-								content={$i18n.t(
-									'Configure chat files, valves, system prompt, and advanced parameters.'
-								)}
-								allowHTML={false}
+						{#if available.length}
+							<button
+								type="button"
+								class={`${rowClass} text-xs!`}
+								aria-expanded={controlsOpen}
+								on:click={() => (controlsOpen = !controlsOpen)}
 							>
-								<span
-									class="cursor-help underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500"
+								<Tooltip
+									as="span"
+									content={$i18n.t(
+										'Configure chat files, valves, system prompt, and advanced parameters.'
+									)}
+									allowHTML={false}
 								>
-									{$i18n.t('Controls')}
-								</span>
-							</Tooltip>
-							<ChevronDown
-								className={`ms-auto size-3.5 text-base-400 ${controlsOpen ? 'rotate-180' : ''}`}
-								strokeWidth="1.5"
-							/>
-						</button>
-						{#if controlsOpen}
+									<span
+										class="cursor-help underline decoration-dotted decoration-base-400/70 underline-offset-4 dark:decoration-base-500"
+									>
+										{$i18n.t('Controls')}
+									</span>
+								</Tooltip>
+								<ChevronDown
+									className={`ms-auto size-3.5 text-base-400 ${controlsOpen ? 'rotate-180' : ''}`}
+									strokeWidth="1.5"
+								/>
+							</button>
+						{/if}
+						{#if !available.length || controlsOpen}
 							<div class="px-1.5 pb-1">
 								<Controls embed={true} bind:chatFiles bind:params {onParamChange} />
 							</div>
