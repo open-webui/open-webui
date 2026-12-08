@@ -196,7 +196,7 @@
 			computePosition(reference, node, {
 				strategy: 'fixed',
 				placement: anchor instanceof Range ? 'bottom-start' : 'bottom-end',
-				middleware: [offset(6), flip(), shift({ padding: 8 })]
+				middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })]
 			}).then(({ x, y }) => {
 				node.style.left = `${x}px`;
 				node.style.top = `${y}px`;
