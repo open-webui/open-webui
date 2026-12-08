@@ -348,7 +348,7 @@ class S3VectorClient(VectorDBBase):
                 for vector in result_vectors:
                     vector_id = vector.get('key')
                     vector_metadata = vector.get('metadata', {})
-                    vector_distance = vector.get('distance', 0.0)
+                    vector_distance = vector.get('distance', 2.0)
 
                     if vector_filter and not metadata_matches_filter(vector_metadata, vector_filter):
                         continue
@@ -369,7 +369,7 @@ class S3VectorClient(VectorDBBase):
                     query_ids.append(vector_id)
                     query_documents.append(document_text)
                     query_metadatas.append(vector_metadata)
-                    query_distances.append(vector_distance)
+                    query_distances.append((2.0 - vector_distance) / 2.0)
 
                 # Add this query's results to the overall results
                 all_ids.append(query_ids)
