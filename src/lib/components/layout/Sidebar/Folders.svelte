@@ -310,6 +310,7 @@
 			sortHandle={false}
 			editing={section.id === renamingSectionId}
 			onRename={(name) => renameSection(section.id, name)}
+			on:renameEnd={() => (renamingSectionId = null)}
 			onHeadingDragStart={(e) => {
 				e.dataTransfer?.setData('text/plain', JSON.stringify({ type: 'section', id: section.id }));
 				e.dataTransfer?.setData('application/x-open-webui-drag', '');
