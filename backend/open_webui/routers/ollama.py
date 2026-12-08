@@ -1597,73 +1597,90 @@ async def download_file_stream(
     chunk_size: int = AIOHTTP_FILE_STREAM_CHUNK_SIZE,
 ):
     """Stream a model file download from *file_url*, then push the blob to Ollama."""
-    current_size = os.path.getsize(file_path) if os.path.exists(file_path) else 0
-    headers = {'Range': f'bytes={current_size}-'} if current_size > 0 else {}
+    try:
+        current_size = os.path.getsize(file_path) if os.path.exists(file_path) else 0
+        session = await get_session()
 
-    session = await get_session()
-    async with session.get(
-        file_url,
-        headers=headers,
-        ssl=AIOHTTP_CLIENT_SESSION_SSL,
-        timeout=aiohttp.ClientTimeout(total=600),
-    ) as response:
-        total_size = int(response.headers.get('content-length', 0)) + current_size
-
-        async with aiofiles.open(file_path, 'ab') as f:
-            async for data in response.content.iter_chunked(chunk_size):
-                current_size += len(data)
-                await f.write(data)
-
-                progress_total = total_size or current_size
-                progress = round((current_size / progress_total) * 100, 2)
-                yield f'data: {{"progress": {progress}, "completed": {current_size}, "total": {total_size}}}\n\n'
-
-            await f.flush()
-            done = True
-            hashed = await asyncio.to_thread(calculate_sha256, file_path, chunk_size)
-
-            blob_url = f'{ollama_url}/api/blobs/sha256:{hashed}'
-            blob_size = await asyncio.to_thread(os.path.getsize, file_path)
-
-            async def blob_chunks():
-                async with aiofiles.open(file_path, 'rb') as blob_file:
-                    while chunk := await blob_file.read(chunk_size):
-                        yield chunk
-
-            async with session.post(
-                blob_url,
-                data=blob_chunks(),
-                headers={
-                    **ollama_headers,
-                    'Content-Type': 'application/octet-stream',
-                    'Content-Length': str(blob_size),
-                },
-                cookies=ollama_cookies,
+        for _ in range(2):
+            headers = {'Range': f'bytes={current_size}-'} if current_size > 0 else {}
+            async with session.get(
+                file_url,
+                headers=headers,
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
-                timeout=aiohttp.ClientTimeout(total=30),
-            ) as blob_resp:
-                if not blob_resp.ok:
-                    raise RuntimeError('Ollama: Could not create blob, Please try again.')
+                timeout=get_client_timeout(stream=True),
+            ) as response:
+                if response.status == 416 and current_size > 0:
+                    remote_size = response.headers.get('content-range', '').partition('/')[2].strip()
+                    if remote_size == str(current_size):
+                        event = JSONCodec.dumps({'progress': 100.0, 'completed': current_size, 'total': current_size})
+                        yield f'data: {event}\n\n'
+                        break
+                    await asyncio.to_thread(os.remove, file_path)
+                    current_size = 0
+                    continue
 
-            await asyncio.to_thread(os.remove, file_path)
+                response.raise_for_status()
 
-            model, _ext = os.path.splitext(file_name)
-            async with session.post(
-                f'{ollama_url}/api/create',
-                headers=ollama_headers,
-                cookies=ollama_cookies,
-                data=JSONCodec.dumps({'model': model, 'files': {file_name: f'sha256:{hashed}'}, 'stream': False}),
-                ssl=AIOHTTP_CLIENT_SESSION_SSL,
-                timeout=get_client_timeout(),
-            ) as create_resp:
-                resp_text = await create_resp.text()
-                if not create_resp.ok:
-                    raise RuntimeError(f'Failed to create model in Ollama. {resp_text}')
+                is_resume = response.status == 206
+                current_size = current_size if is_resume else 0
+                total_size = int(response.headers.get('content-length', 0)) + current_size
 
-            event = JSONCodec.dumps(
-                {'done': done, 'blob': f'sha256:{hashed}', 'name': file_name, 'model_created': model}
-            )
-            yield f'data: {event}\n\n'
+                async with aiofiles.open(file_path, 'ab' if is_resume else 'wb') as f:
+                    async for data in response.content.iter_chunked(chunk_size):
+                        current_size += len(data)
+                        await f.write(data)
+
+                        progress_total = total_size or current_size
+                        progress = round((current_size / progress_total) * 100, 2)
+                        event = JSONCodec.dumps({'progress': progress, 'completed': current_size, 'total': total_size})
+                        yield f'data: {event}\n\n'
+                break
+
+        done = True
+        hashed = await asyncio.to_thread(calculate_sha256, file_path, chunk_size)
+
+        blob_url = f'{ollama_url}/api/blobs/sha256:{hashed}'
+        blob_size = await asyncio.to_thread(os.path.getsize, file_path)
+
+        async def blob_chunks():
+            async with aiofiles.open(file_path, 'rb') as blob_file:
+                while chunk := await blob_file.read(chunk_size):
+                    yield chunk
+
+        async with session.post(
+            blob_url,
+            data=blob_chunks(),
+            headers={
+                **ollama_headers,
+                'Content-Type': 'application/octet-stream',
+                'Content-Length': str(blob_size),
+            },
+            cookies=ollama_cookies,
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            timeout=get_client_timeout(),
+        ) as blob_resp:
+            if not blob_resp.ok:
+                raise RuntimeError('Ollama: Could not create blob, Please try again.')
+
+        await asyncio.to_thread(os.remove, file_path)
+
+        model, _ext = os.path.splitext(file_name)
+        async with session.post(
+            f'{ollama_url}/api/create',
+            headers=ollama_headers,
+            cookies=ollama_cookies,
+            data=JSONCodec.dumps({'model': model, 'files': {file_name: f'sha256:{hashed}'}, 'stream': False}),
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            timeout=get_client_timeout(),
+        ) as create_resp:
+            resp_text = await create_resp.text()
+            if not create_resp.ok:
+                raise RuntimeError(f'Failed to create model in Ollama. {resp_text}')
+
+        event = JSONCodec.dumps({'done': done, 'blob': f'sha256:{hashed}', 'name': file_name, 'model_created': model})
+        yield f'data: {event}\n\n'
+    except Exception as exc:
+        yield f'data: {JSONCodec.dumps({"error": str(exc) or type(exc).__name__})}\n\n'
 
 
 @router.post('/models/download')
@@ -1693,6 +1710,7 @@ async def download_model(
     file_path = os.path.join(UPLOAD_DIR, file_name)
     return StreamingResponse(
         download_file_stream(url, form_data.url, file_path, file_name, headers, cookies),
+        media_type='text/event-stream',
     )
 
 
@@ -1793,6 +1811,6 @@ async def upload_model(
                     raise Exception(f'Failed to create model in Ollama. {resp_text}')
 
         except Exception as exc:
-            yield f'data: {JSONCodec.dumps({"error": str(exc)})}\n\n'
+            yield f'data: {JSONCodec.dumps({"error": str(exc) or type(exc).__name__})}\n\n'
 
     return StreamingResponse(file_process_stream(), media_type='text/event-stream')
