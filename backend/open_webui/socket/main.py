@@ -2059,7 +2059,7 @@ async def get_event_call(request_info):
                     to=session_id,
                 )
 
-    if 'session_id' in request_info and 'chat_id' in request_info and 'message_id' in request_info:
+    if request_info.get('session_id') and request_info.get('chat_id') and request_info.get('message_id'):
         return __event_caller__
     else:
         return None
