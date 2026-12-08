@@ -364,21 +364,23 @@
 				</div>
 				{#if readOnly}
 					{#if summary}
-						<p
-							class="mt-1.5 truncate text-[0.8125rem] leading-relaxed text-base-600 dark:text-base-300"
-						>
+						<p class="mt-1.5 text-[0.8125rem] leading-relaxed text-base-600 dark:text-base-300">
 							{summary}
 						</p>
 					{/if}
 				{:else}
-					<input
-						class="mt-1.5 block w-full bg-transparent text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
-						aria-label={$i18n.t('Summary')}
-						placeholder={$i18n.t('Add a short summary…')}
+					<!-- Wraps and grows as it's written; Enter still ends the edit. -->
+					<Textarea
 						bind:value={summaryDraft}
-						on:blur={saveSummary}
-						on:keydown={(event) => {
-							if (event.key === 'Enter' && !event.isComposing) event.currentTarget.blur();
+						ariaLabel={$i18n.t('Summary')}
+						placeholder={$i18n.t('Add a short summary…')}
+						className="mt-1.5 block w-full resize-none bg-transparent text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
+						onBlur={saveSummary}
+						onKeydown={(event) => {
+							if (event.key === 'Enter' && !event.isComposing) {
+								event.preventDefault();
+								(event.currentTarget as HTMLTextAreaElement).blur();
+							}
 						}}
 					/>
 				{/if}
