@@ -45,6 +45,7 @@
 		editing = false;
 		const next = nameDraft.trim();
 		if (next && next !== name) onRename?.(next);
+		dispatch('renameEnd');
 	};
 
 	let sectionElement: HTMLDivElement;

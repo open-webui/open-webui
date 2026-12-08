@@ -313,7 +313,7 @@
 		const section = { id: uuidv4(), name: $i18n.t('New section'), folderIds: [] };
 		showFolders = true;
 		await saveFolderListSettings({ folderSections: [...folderSections, section] });
-		renamingSectionId = section.id;
+		if (showFolders) renamingSectionId = section.id;
 	};
 
 	// Machines with top-level folders, the only ones worth filtering by
@@ -2052,6 +2052,9 @@
 										id="sidebar-folders"
 										bind:open={showFolders}
 										name={$i18n.t('Folders')}
+										on:change={(e) => {
+											if (!e.detail) renamingSectionId = null;
+										}}
 										onAdd={directoryMachines.length
 											? null
 											: () => {
