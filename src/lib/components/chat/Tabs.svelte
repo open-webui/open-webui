@@ -2835,8 +2835,8 @@
 								/>
 							{/if}
 							{@render tabActions?.()}
-						{:else if !titleEditor}{#if chatTabActions[tab.id]}<span class="-me-1 flex"
-									>{@render chatTabActions[tab.id]?.()}</span
+						{:else if !titleEditor}{#if chatTabActions[tab.id]}<span
+									class="-me-1 flex items-center gap-0.5">{@render chatTabActions[tab.id]?.()}</span
 								>{/if}<button
 								type="button"
 								class="flex items-center justify-center {($settings?.highContrastMode ?? false)

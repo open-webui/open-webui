@@ -194,6 +194,7 @@
 	import EmbeddedChatHistoryDropdown from './EmbeddedChatHistoryDropdown.svelte';
 	import ChatMenu from '$lib/components/layout/Navbar/Menu.svelte';
 	import ShareChatModal from './ShareChatModal.svelte';
+	import ChatCheck from '../icons/ChatCheck.svelte';
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import InputVariablesModal from './MessageInput/InputVariablesModal.svelte';
 	import {
@@ -4832,10 +4833,24 @@
 			(!isShared && !$temporaryChat) ||
 			$user?.role === 'admin' ||
 			($user?.permissions?.chat?.export ?? true));
+	$: showSaveTemporaryChat =
+		!loading &&
+		!streaming &&
+		!runIds?.length &&
+		!!$chatId &&
+		!!history.currentId &&
+		!contextOnly &&
+		$temporaryChat &&
+		($user?.role === 'user'
+			? ($user?.permissions?.chat?.temporary ?? true) &&
+				!($user?.permissions?.chat?.temporary_enforced ?? false)
+			: true);
 	// Renaming hides the menu, like the tab's close button.
 	$: chatMenu = showChatMenu && !editingTitle ? renderChatMenu : undefined;
 	$: chatStatus = showChatMenu && !$temporaryChat && !isShared ? renderChatStatus : undefined;
-	$: if (embedded && tabbed) tabActions = chatMenu;
+	$: saveTemporaryChatButton = showSaveTemporaryChat ? renderSaveTemporaryChatButton : undefined;
+	$: if (embedded && tabbed)
+		tabActions = saveTemporaryChatButton || chatMenu ? renderChatActions : undefined;
 	$: if (embedded && tabbed) tabBarActions = chatStatus;
 
 	export const getOverview = () => ({ history, chatUser: chatOwner, showMessage });
@@ -6333,7 +6348,149 @@
 			toast.error(`${error}`);
 		}
 	};
+
+	let savingTemporaryChat = false;
+
+	const saveTemporaryChatHandler = async () => {
+		if (savingTemporaryChat) return;
+		if (!history?.currentId || !Object.keys(history.messages).length) {
+			toast.error($i18n.t('No conversation to save'));
+			return;
+		}
+		const originalChatId = $chatId;
+		const originalCurrentId = history.currentId;
+		const taskId = draftTaskId;
+		const messages = createMessagesList(history, history.currentId);
+		const branchIndex = branchPointMessageId
+			? messages.findIndex((message: any) => message.id === branchPointMessageId)
+			: -1;
+		const titleMessages = branchIndex >= 0 ? messages.slice(branchIndex + 1) : messages;
+		const selectedModelId = selectedModels.find((id: string) => id) ?? '';
+		const titleModelId =
+			titleMessages
+				.filter((message: any) => message.role === 'assistant' && message.model === selectedModelId)
+				.at(-1)?.selectedModelId ?? selectedModelId;
+		const title =
+			titleMessages.find((message: any) => message.role === 'user')?.content?.trim() ||
+			$i18n.t('New Chat');
+		const selectedFolderId = $selectedFolder?.id ?? draftFolderId;
+		const context = machineContext?.machineId === $selectedMachineId ? machineContext : null;
+		let savedChat: any = null;
+
+		savingTemporaryChat = true;
+		try {
+			savedChat = await createNewChat(
+				localStorage.token,
+				{
+					id: uuidv4(),
+					title: title.length > 50 ? `${title.slice(0, 50)}...` : title,
+					...(parentChatId && { originalChatId: parentChatId, branchPointMessageId }),
+					models: selectedModels,
+					machine_id: $selectedMachineId,
+					working_directory: context ? context.currentDirectory : '',
+					system: $settings.system ?? undefined,
+					params: params,
+					history: history,
+					files: chatFiles,
+					messages: messages,
+					timestamp: Date.now()
+				},
+				selectedFolderId,
+				chatVariables,
+				taskId
+			);
+		} catch (error) {
+			console.error('Failed to save temporary chat:', error);
+			toast.error($i18n.t('Failed to save conversation'));
+			return;
+		} finally {
+			savingTemporaryChat = false;
+		}
+
+		if (!savedChat) return;
+		if (draftTaskId === taskId) draftTaskId = null;
+
+		const savedTitle = savedChat.title ?? savedChat.chat?.title;
+		if (
+			$chatId === originalChatId &&
+			history.currentId === originalCurrentId &&
+			!streaming &&
+			!runIds?.length
+		) {
+			chat = savedChat;
+			temporaryChat.set(false);
+			if (tabbed) loadedChatIdProp = savedChat.id;
+			await chatId.set(savedChat.id);
+			chatTitle.set(savedTitle);
+			if (embedded) await onEmbeddedChatTitle?.(savedChat.id, savedTitle);
+			await initializeMachineDirectory(savedChat.id, context).catch(() => {});
+		}
+		await refreshChatList(localStorage.token).catch(() => {});
+		if (selectedFolderId) void refreshFolderChatLists(selectedFolderId, savedChat);
+
+		if ($chatId === savedChat.id && !embedded) await goto(`/c/${savedChat.id}`);
+		toast.success($i18n.t('Conversation saved successfully'));
+
+		if ($settings?.title?.auto ?? true) {
+			const generatedTitle = await generateTitle(
+				localStorage.token,
+				titleModelId,
+				titleMessages.map((message: any) => ({
+					role: message.role,
+					content: getOutputText(message.output) || message.content || ''
+				})),
+				savedChat.id
+			).catch(() => null);
+			if (generatedTitle) {
+				let updated: any = null;
+				try {
+					const currentChat = await getChatById(localStorage.token, savedChat.id);
+					if (currentChat?.title !== savedTitle) return;
+					updated = await updateChatById(localStorage.token, savedChat.id, {
+						title: generatedTitle
+					});
+				} catch (error) {
+					console.error('Failed to update generated title:', error);
+					return;
+				}
+				if (updated) {
+					setChatTitle(savedChat.id, generatedTitle);
+					if ($chatId === savedChat.id) {
+						chat = updated;
+						chatTitle.set(generatedTitle);
+						if (embedded) await onEmbeddedChatTitle?.(savedChat.id, generatedTitle);
+					}
+					await refreshChatList(localStorage.token);
+					const folderId = updated.folder_id ?? selectedFolderId;
+					if (folderId) void refreshFolderChatLists(folderId);
+				}
+			}
+		}
+	};
 </script>
+
+{#snippet renderSaveTemporaryChatButton()}
+	<Tooltip content={$i18n.t('Save Chat')}>
+		<button
+			type="button"
+			class="flex shrink-0 cursor-pointer items-center justify-center disabled:cursor-not-allowed {tabbed ||
+			fullWidthTabs
+				? `${($settings?.highContrastMode ?? false) ? 'size-6' : 'size-4'} rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0`
+				: 'size-6 rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200'}"
+			id={embedded ? undefined : 'save-temporary-chat-button'}
+			disabled={savingTemporaryChat}
+			on:click|stopPropagation={saveTemporaryChatHandler}
+			aria-label={$i18n.t('Save Chat')}
+		>
+			<ChatCheck className={tabbed || fullWidthTabs ? 'size-3.5' : 'size-4.5'} strokeWidth="1.5" />
+		</button>
+	</Tooltip>
+{/snippet}
+
+{#snippet renderChatActions()}
+	{@render saveTemporaryChatButton?.()}
+	{@render chatMenu?.()}
+{/snippet}
 
 {#snippet renderChatMenu()}
 	<ChatMenu
@@ -6684,6 +6841,7 @@
 							{tabTitleEditor}
 							{chatMenu}
 							{chatStatus}
+							{saveTemporaryChatButton}
 							bind:tabActions
 							bind:tabBarActions
 							{liveParticipants}
@@ -6706,68 +6864,6 @@
 							initNewChat={startNewChat}
 							{onTemporaryChange}
 							{deleteChatHandler}
-							onSaveTempChat={async () => {
-								try {
-									if (!history?.currentId || !Object.keys(history.messages).length) {
-										toast.error($i18n.t('No conversation to save'));
-										return;
-									}
-									const messages = createMessagesList(history, history.currentId);
-									const title =
-										messages.find((m) => m.role === 'user')?.content ?? $i18n.t('New Chat');
-
-									const savedChat = await createNewChat(
-										localStorage.token,
-										{
-											id: uuidv4(),
-											title: title.length > 50 ? `${title.slice(0, 50)}...` : title,
-											models: selectedModels,
-											machine_id: $selectedMachineId,
-											working_directory:
-												machineContext?.machineId === $selectedMachineId
-													? machineContext.currentDirectory
-													: '',
-											params: params,
-											history: history,
-											messages: messages,
-											timestamp: Date.now()
-										},
-										null,
-										chatVariables
-									);
-
-									if (savedChat) {
-										temporaryChat.set(false);
-										chatId.set(savedChat.id);
-										await refreshChatList(localStorage.token);
-
-										await goto(`/c/${savedChat.id}`);
-										toast.success($i18n.t('Conversation saved successfully'));
-
-										if ($settings?.title?.auto ?? true) {
-											const generatedTitle = await generateTitle(
-												localStorage.token,
-												selectedModels.find((modelId) => modelId) ?? '',
-												messages.map((message) => ({
-													role: message.role,
-													content: getOutputText(message.output) || message.content || ''
-												})),
-												savedChat.id
-											).catch(() => null);
-											if (generatedTitle) {
-												await updateChatById(localStorage.token, savedChat.id, {
-													title: generatedTitle
-												});
-												if ($chatId === savedChat.id) chatTitle.set(generatedTitle);
-												await refreshChatList(localStorage.token);
-											}
-										}
-									}
-								} catch (error) {
-									console.error('Failed to save temporary chat:', error);
-									toast.error($i18n.t('Failed to save conversation'));
-								}
-							}}
 						/>
 					{/if}
 					<div
