@@ -527,7 +527,7 @@
 			</div>
 
 			{#if (filteredItems ?? []).length !== 0}
-				<div class="my-1">
+				<div class="@container my-1">
 					<div
 						class="flex w-full items-center gap-2 px-1.5 pb-0.5 text-xs text-base-400 dark:text-base-600"
 					>
@@ -549,7 +549,7 @@
 						<div class="hidden w-44 shrink-0 md:block"></div>
 
 						<button
-							class="flex w-36 shrink-0 items-center justify-end gap-1 py-0.5 text-end"
+							class="@max-[36rem]:hidden flex w-36 shrink-0 items-center justify-end gap-1 py-0.5 text-end"
 							type="button"
 							on:click={() => setSortKey('updated_at')}
 						>
@@ -587,7 +587,7 @@
 												<Tooltip content={func.id} className="min-w-0" placement="top-start">
 													<button
 														type="button"
-														class="focus-ring block truncate rounded text-start text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+														class="focus-ring block max-w-full truncate rounded text-start text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
 														on:click={() => openFunction(func)}
 														>{resolveLocalizedResource(func, $i18n.language)}</button
 													>
@@ -602,6 +602,7 @@
 												{/if}
 
 												<Tooltip
+													className="@max-[36rem]:hidden flex shrink-0"
 													content={dayjs(func.updated_at * 1000)
 														.locale($i18n.language)
 														.format('LLLL')}
