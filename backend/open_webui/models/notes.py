@@ -407,7 +407,10 @@ class Note(Base):
     created_at = Column(BigInteger)
     updated_at = Column(BigInteger)
 
-    __table_args__ = (Index('ix_note_folder_id', 'folder_id'),)
+    __table_args__ = (
+        Index('ix_note_folder_id', 'folder_id'),
+        Index('ix_note_user_id_updated_at', 'user_id', 'updated_at'),
+    )
 
 
 def sanitize_note_data(data: Optional[dict]) -> Optional[dict]:

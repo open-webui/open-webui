@@ -6,7 +6,7 @@ from typing import Optional
 
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, select, or_, and_
+from sqlalchemy import JSON, BigInteger, Boolean, Column, Index, Text, delete, func, select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -31,6 +31,11 @@ class Folder(Base):
     task_counter = Column(BigInteger, nullable=False, server_default='0')
     created_at = Column(BigInteger)
     updated_at = Column(BigInteger)
+
+    __table_args__ = (
+        Index('ix_folder_user_id', 'user_id'),
+        Index('ix_folder_parent_id', 'parent_id'),
+    )
 
 
 class FolderModel(BaseModel):

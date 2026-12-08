@@ -5,7 +5,7 @@ from typing import Literal, Optional
 
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import JSON, BigInteger, Column, ForeignKey, Text, delete, select
+from sqlalchemy import JSON, BigInteger, Column, ForeignKey, Index, Text, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -32,6 +32,8 @@ class SharedChat(Base):
 
     created_at = Column(BigInteger)
     updated_at = Column(BigInteger)
+
+    __table_args__ = (Index('ix_shared_chat_chat_id', 'chat_id'),)
 
 
 class SharedChatModel(BaseModel):
