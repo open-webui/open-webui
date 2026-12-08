@@ -20,6 +20,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     ForeignKey,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -105,6 +106,7 @@ class ChannelMember(Base):
     __table_args__ = (
         CheckConstraint('(user_id IS NULL) <> (app_id IS NULL)', name='ck_channel_member_identity'),
         UniqueConstraint('channel_id', 'app_id', name='uq_channel_member_app'),
+        Index('ix_channel_member_user_id_channel_id', 'user_id', 'channel_id'),
     )
 
     role = Column(Text, nullable=True)

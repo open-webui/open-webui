@@ -9,7 +9,7 @@ import time
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.utils.misc import sanitize_metadata
 from pydantic import BaseModel, ConfigDict, model_validator
-from sqlalchemy import JSON, BigInteger, Column, String, Text, delete, func, select
+from sqlalchemy import JSON, BigInteger, Column, Index, String, Text, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 class File(Base):  # uploaded file record
     __tablename__ = 'file'
     id = Column(String, primary_key=True, unique=True)
-    user_id = Column(String, index=True)  # owner user id
+    user_id = Column(String)  # owner user id
     hash = Column(Text, nullable=True)
 
     filename = Column(Text)  # original upload filename
@@ -29,6 +29,8 @@ class File(Base):  # uploaded file record
 
     created_at = Column(BigInteger, index=True)  # upload timestamp
     updated_at = Column(BigInteger)
+
+    __table_args__ = (Index('ix_file_user_id_updated_at', 'user_id', 'updated_at'),)
 
 
 class FileModel(BaseModel):
