@@ -6047,7 +6047,7 @@
 				localStorage.token,
 				{
 					id: _chatId,
-					title: draftTitle || $i18n.t('New Chat'),
+					title: draftTitle || 'New Chat',
 					...(parentChatId && { originalChatId: parentChatId, branchPointMessageId }),
 					models: selectedModels,
 					machine_id: $selectedMachineId,

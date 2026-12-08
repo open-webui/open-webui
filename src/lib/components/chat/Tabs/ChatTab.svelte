@@ -103,9 +103,9 @@
 		prompt: draft,
 		files
 	};
-	let title = $i18n.t('New Chat');
+	let title = '';
 	// Sending clears the input before the chat is created.
-	$: if (draft || files.length) title = draft.trim().slice(0, 100) || $i18n.t('New Chat');
+	$: if (draft || files.length) title = draft.trim().slice(0, 100);
 </script>
 
 {#if chatAllowed}
@@ -129,7 +129,7 @@
 		{onOpenArtifacts}
 		draftTitle={title}
 		draftFolderId={parentFolderId}
-		onSelectEmbeddedChat={(id) => onChatUpdate({ id, title })}
+		onSelectEmbeddedChat={(id) => onChatUpdate({ id, title: title || $i18n.t('New Chat') })}
 		onEmbeddedChatTitle={(id, chatTitle) => onChatUpdate({ id, title: chatTitle })}
 	/>
 {:else}
