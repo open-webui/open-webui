@@ -1362,6 +1362,7 @@ async def chat_completion(
         elif is_new_chat and agent_model:
             initial_title_generation = False  # Still give agent chats a first-message title.
 
+        reload_chat = False
         if metadata.get('chat_id') and user:
             chat_id = metadata['chat_id']
 
@@ -1607,8 +1608,8 @@ async def chat_completion(
                             for mid, message in turn['messages'].items()
                         }
                         await event_emitter({'type': 'chat:messages', 'data': turn})
-                        if queue and user_message.get('parentId') != parent_id:
-                            await event_emitter({'type': 'chat:reload'})
+                        if (queue and user_message.get('parentId') != parent_id) or metadata.get('automation_id'):
+                            reload_chat = True
                         user_message_id = user_message.get('id')
                         await emit_chat_list_event({**metadata, 'message_id': user_message_id}, chat_id)
                         for message_id, message in turn['messages'].items():
@@ -1964,6 +1965,8 @@ async def chat_completion(
             if event_emitter:
                 folder_id = metadata.get('folder_id') or await Chats.get_chat_folder_id(chat_id, user.id)
                 await event_emitter({'type': 'chat:active', 'data': {'active': True, 'folder_id': folder_id}})
+                if reload_chat:
+                    await event_emitter({'type': 'chat:reload'})
 
         # Automation chat runs must finish before their caller records success.
         if metadata.get('automation_id'):

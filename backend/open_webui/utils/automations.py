@@ -581,7 +581,6 @@ async def _execute_automation(
             )
             if parent_id is not False:
                 chat = await Chats.get_chat_by_id(target['chat_id'])
-        appended = chat is not None
 
         if chat is None:
             parent_id = None
@@ -599,12 +598,11 @@ async def _execute_automation(
         # Notify frontend to refresh chat list
         from open_webui.socket.main import sio
 
-        for event_type in ('chat:list', 'chat:reload') if appended else ('chat:list',):
-            await sio.emit(
-                'events',
-                {'chat_id': chat.id, 'message_id': user_msg_id, 'data': {'type': event_type}},
-                room=f'user:{automation.user_id}',
-            )
+        await sio.emit(
+            'events',
+            {'chat_id': chat.id, 'message_id': user_msg_id, 'data': {'type': 'chat:list'}},
+            room=f'user:{automation.user_id}',
+        )
 
         # Build the same payload the frontend sends to /api/chat/completions
         form_data = {
