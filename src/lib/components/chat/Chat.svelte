@@ -3474,9 +3474,9 @@
 				$config?.features?.enable_tool_servers ? (localStorage.selectedMachineId ?? null) : null
 			);
 		}
+		chatIdProp = '';
+		loadedChatIdProp = '';
 		if (preserveTabs) {
-			chatIdProp = '';
-			loadedChatIdProp = '';
 			chat = null;
 			serverContextUsage = null;
 		}
