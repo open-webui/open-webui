@@ -362,15 +362,6 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                     timer_row.updated_at = int(time.time())
                 await db.commit()
 
-        await sio.emit(
-            'events',
-            {
-                'chat_id': parent_chat_id,
-                'message_id': assistant_message_id,
-                'data': {'type': 'chat:reload'},
-            },
-            room=f'user:{timer.user_id}',
-        )
         chat_context = copy.deepcopy(run.get('chat_context') or {})
         # Timers saved before chat_context was introduced only have the assembled prompt.
         if run.get('chat_context') is None and run.get('system_prompt'):
@@ -440,6 +431,15 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                 },
                 room=f'user:{timer.user_id}',
             )
+        await sio.emit(
+            'events',
+            {
+                'chat_id': parent_chat_id,
+                'message_id': assistant_message_id,
+                'data': {'type': 'chat:reload'},
+            },
+            room=f'user:{timer.user_id}',
+        )
 
 
 async def _set_timer_state(timer_id: str, status: str, **fields) -> None:
