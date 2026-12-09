@@ -84,6 +84,12 @@ log = logging.getLogger(__name__)
 
 MAX_KNOWLEDGE_BASE_SEARCH_ITEMS = 10_000
 
+# Emitting additionalProperties: false in tool schemas stalls some models.
+_FORBID_EXTRA_CONFIG = ConfigDict(
+    extra='forbid',
+    json_schema_extra=lambda schema: schema.pop('additionalProperties', None),
+)
+
 
 async def _emit_note_updated(request: Request, user: dict, note) -> None:
     await sio.emit('events', {'data': {'type': 'note:updated', 'data': note.model_dump()}}, to=f'note:{note.id}')
@@ -3985,7 +3991,7 @@ async def write_todos(
 
 
 class ModelFields(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
     name: str | None = Field(None, description='Display name.')
     system: str | None = Field(
@@ -4238,11 +4244,11 @@ async def _validate_owned_automation_folder(user_id: str, folder_id: Optional[st
 
 
 class AutomationScheduleForm(AutomationSchedule):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
 
 class AutomationPromptForm(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
     type: Literal['prompt'] = 'prompt'
     prompt: str = Field(..., description='Model prompt per run.')
@@ -4250,16 +4256,20 @@ class AutomationPromptForm(BaseModel):
 
 
 class AutomationCodeForm(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
     type: Literal['code'] = 'code'
     code: str = Field(
         ...,
         description=(
-            'Sandboxed Python run without a model on each trigger (no yield; stdlib: json, re, datetime, hashlib). '
-            'Call tools via `await call_tool("ns.name", {...})` with a literal path (ns: MCP/tool id, "machine", or "builtin" for fetch_url). '
-            'Globals: state (returned by last run, initially None), args, now, trigger ({"type": "schedule"|"webhook"|"manual"}), event (webhook body). '
-            'Return None to stay quiet, or {state, done, next_run_at, prompt} (prompt runs the model, done disables, next_run_at: "20m", "in 2 hours", or RFC 3339).'
+            'Python run without a model on every trigger, in a sandbox: no generators (yield), and only some of the standard '
+            'library (json, re, datetime and hashlib work). Call tools from this chat as '
+            '`await call_tool("namespace.name", {arguments})` with a literal path: the namespace is the MCP server id, '
+            'the tool id, "machine" for the machine\'s tools, or "builtin" for fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
+            'last run returned, first None), `args`, `now`, `trigger` ({"type": "schedule" | "webhook" | "manual"}) and '
+            '`event` (a webhook\'s body). Return nothing to stay quiet, or {"state", "done", "next_run_at", "prompt"}: '
+            '`prompt` runs with the current model, `done` turns the automation off, `next_run_at` ("20m", '
+            '"in 2 hours" or an RFC 3339 time) replaces the next scheduled run once.'
         ),
     )
     args: Optional[Any] = Field(None, description='JSON passed to every run as `args`.')
@@ -4306,12 +4316,15 @@ async def _automation_action(action, metadata: dict, user_id: str, saved_tools: 
 
 
 class AutomationFields(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
     name: str | None = Field(None, description='Short name.')
     action: AutomationActionForm | None = Field(
         None,
-        description="Prompt (asks model every run) or code (runs without model; returns prompt only when needed). On update, model, machine and destination stay unless new_chat is given; code is re-checked against this chat's tools.",
+        description=(
+            'What it does: a prompt or code. On update the model, machine and destination stay unless new_chat '
+            "is given; code is re-checked against this chat's tools."
+        ),
     )
     triggers: list[AutomationScheduleForm] | None = Field(
         None,
@@ -4821,7 +4834,7 @@ async def search_tasks(
 
 
 class TaskFields(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
     title: str | None = Field(None, description='Short title.')
     description: str | None = Field(None, description='Markdown details (replaces existing on update).')
@@ -5189,7 +5202,7 @@ async def search_calendar_events(
 
 
 class CalendarEventFields(BaseModel):
-    model_config = ConfigDict(extra='forbid')
+    model_config = _FORBID_EXTRA_CONFIG
 
     title: str | None = Field(None, description='Title.')
     start: str | None = Field(None, description='Start local time, e.g. "2026-04-20 09:00".')
