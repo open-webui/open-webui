@@ -26,6 +26,7 @@
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	import { WEBUI_NAME, config, user, pinnedNotes, mobile, showSidebar } from '$lib/stores';
+	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import {
 		createNewNote,
 		deleteNoteById,
@@ -34,6 +35,7 @@
 		searchNotes,
 		updateNoteFolderIdById,
 		getNoteTags,
+		getNoteOwners,
 		toggleNotePinnedStatusById,
 		getPinnedNoteList
 	} from '$lib/apis/notes';
@@ -118,6 +120,27 @@
 			? selectedTags.filter((tag) => tag !== id)
 			: [...selectedTags, id];
 	};
+
+	let selectedOwners: string[] = [];
+	let ownerOptions: { id: string; name: string }[] = [];
+	let ownerQuery = '';
+
+	// Notes shared with you are never your own.
+	$: ownerFilterOptions = ownerOptions.filter(
+		(owner) =>
+			(viewOption !== 'shared' || owner.id !== $user?.id) &&
+			owner.name.toLowerCase().includes(ownerQuery.trim().toLowerCase())
+	);
+
+	const loadOwnerOptions = async () => {
+		ownerOptions = await getNoteOwners(localStorage.token, permission).catch(() => ownerOptions);
+	};
+	const toggleOwner = (id: string) => {
+		selectedOwners = selectedOwners.includes(id)
+			? selectedOwners.filter((owner) => owner !== id)
+			: [...selectedOwners, id];
+	};
+
 	const tagsChanged = async () => {
 		await Promise.all([getItemsPage(true), loadTagOptions()]);
 	};
@@ -237,6 +260,7 @@
 	const init = async () => {
 		reset();
 		loadTagOptions();
+		loadOwnerOptions();
 		await getItemsPage();
 	};
 
@@ -258,7 +282,8 @@
 		sortDirection !== undefined &&
 		permission !== undefined &&
 		viewOption !== undefined &&
-		selectedTags !== undefined
+		selectedTags !== undefined &&
+		selectedOwners !== undefined
 	) {
 		init();
 	}
@@ -271,14 +296,21 @@
 			? `/notes/${note.id}?page=${encodeURIComponent(note.data.page_id)}&search=${encodeURIComponent(query)}`
 			: `/notes/${note.id}`;
 
-	$: filterCount = (viewOption ? 1 : 0) + (permission ? 1 : 0) + (selectedTags.length ? 1 : 0);
+	$: filterCount =
+		(viewOption ? 1 : 0) +
+		(permission ? 1 : 0) +
+		(selectedTags.length ? 1 : 0) +
+		(selectedOwners.length ? 1 : 0);
 
 	const setViewOption = (value: string | null) => {
 		viewOption = value;
 		if (value) localStorage.noteViewOption = value;
 		else delete localStorage.noteViewOption;
-		// The access filter only applies to notes others can share with you.
-		if (value === 'created') permission = null;
+		// The access and owner filters only apply to notes others can share with you.
+		if (value === 'created') {
+			permission = null;
+			selectedOwners = [];
+		}
 	};
 
 	const setDisplayOption = (value: string | null) => {
@@ -293,6 +325,13 @@
 	};
 
 	const menuLabel = 'px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500';
+	const subRow =
+		'flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden';
+	const viewOptions = [
+		[null, 'All'],
+		['created', 'Created by you'],
+		['shared', 'Shared with you']
+	] as const;
 	const iconButton =
 		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
 
@@ -322,6 +361,7 @@
 					pageNumber,
 					sortKey ? sortDirection : null,
 					selectedTags,
+					selectedOwners,
 					signal
 				)
 			)
@@ -407,6 +447,7 @@
 		setViewOption(null);
 		permission = null;
 		selectedTags = [];
+		selectedOwners = [];
 		if (search && query) {
 			query = '';
 			handleSearchInput();
@@ -679,46 +720,121 @@
 						</button>
 
 						<DropdownMenu slot="content" className="w-48">
-							<div class={menuLabel}>{$i18n.t('Show')}</div>
-							{#each [[null, 'All'], ['created', 'Created by you'], ['shared', 'Shared with you']] as const as [value, label]}
-								<button
-									type="button"
-									role="menuitemradio"
-									aria-checked={viewOption === value}
-									on:click={() => setViewOption(value)}
-								>
-									<span class="flex-1 text-start">{$i18n.t(label)}</span>
-									{#if viewOption === value}<Check className="size-3! shrink-0" />{/if}
+							<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
+								<button slot="trigger" type="button" class={subRow}>
+									<span class="text-base-500 dark:text-base-400"
+										><FileNavIcon name="eye" size={14} /></span
+									>
+									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Show')}</span>
+									<span class="max-w-24 truncate text-base-500 dark:text-base-400"
+										>{$i18n.t(
+											viewOptions.find(([value]) => value === viewOption)?.[1] ?? 'All'
+										)}</span
+									>
+									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 								</button>
-							{/each}
-
-							{#if [null, 'shared'].includes(viewOption)}
-								<hr class="border-base-50/30 dark:border-base-800/30" />
-								<div class={menuLabel}>{$i18n.t('Access')}</div>
-								{#each [[null, 'Write'], ['read_only', 'Read Only']] as const as [value, label]}
+								{#each viewOptions as [value, label]}
 									<button
 										type="button"
 										role="menuitemradio"
-										aria-checked={permission === value}
-										on:click={() => (permission = value)}
+										aria-checked={viewOption === value}
+										on:click={() => setViewOption(value)}
 									>
 										<span class="flex-1 text-start">{$i18n.t(label)}</span>
-										{#if permission === value}<Check className="size-3! shrink-0" />{/if}
+										{#if viewOption === value}<Check className="size-3! shrink-0" />{/if}
 									</button>
 								{/each}
+							</DropdownSub>
+
+							{#if [null, 'shared'].includes(viewOption)}
+								<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
+									<button slot="trigger" type="button" class={subRow}>
+										<span class="text-base-500 dark:text-base-400"
+											><FileNavIcon name="lock" size={14} /></span
+										>
+										<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Access')}</span>
+										<span class="max-w-24 truncate text-base-500 dark:text-base-400"
+											>{$i18n.t(permission === 'read_only' ? 'Read Only' : 'Write')}</span
+										>
+										<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
+									</button>
+									{#each [[null, 'Write'], ['read_only', 'Read Only']] as const as [value, label]}
+										<button
+											type="button"
+											role="menuitemradio"
+											aria-checked={permission === value}
+											on:click={() => (permission = value)}
+										>
+											<span class="flex-1 text-start">{$i18n.t(label)}</span>
+											{#if permission === value}<Check className="size-3! shrink-0" />{/if}
+										</button>
+									{/each}
+								</DropdownSub>
 							{/if}
 
-							<hr class="border-base-50/30 dark:border-base-800/30" />
+							{#if viewOption !== 'created'}
+								<DropdownSub
+									contentClass="select-none z-50 max-h-80 overflow-y-auto"
+									maxWidth={224}
+									sideOffset={6}
+								>
+									<button slot="trigger" type="button" class={subRow}>
+										<span class="text-base-500 dark:text-base-400"
+											><FileNavIcon name="user" size={14} /></span
+										>
+										<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Owner')}</span>
+										{#if selectedOwners.length}<span class="text-xs tabular-nums text-base-400"
+												>{selectedOwners.length}</span
+											>{/if}
+										<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
+									</button>
+
+									<div class="flex h-[1.6875rem] items-center gap-2 px-2">
+										<FileNavIcon
+											name="search"
+											size={12}
+											class="shrink-0 text-base-400 dark:text-base-500"
+										/>
+										<input
+											class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
+											aria-label={$i18n.t('Find users')}
+											placeholder={$i18n.t('Find users…')}
+											bind:value={ownerQuery}
+										/>
+									</div>
+									{#each ownerFilterOptions as owner (owner.id)}
+										<button
+											type="button"
+											role="menuitemcheckbox"
+											aria-checked={selectedOwners.includes(owner.id)}
+											on:click={() => toggleOwner(owner.id)}
+										>
+											<img
+												src={`${WEBUI_API_BASE_URL}/users/${owner.id}/profile/image`}
+												alt=""
+												class="size-3.5 shrink-0 rounded-full object-cover"
+											/>
+											<span class="min-w-0 flex-1 truncate text-start" title={owner.name}
+												>{owner.name}</span
+											>
+											{#if selectedOwners.includes(owner.id)}<Check
+													className="size-3! shrink-0"
+												/>{/if}
+										</button>
+									{:else}
+										<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
+											{$i18n.t('No results')}
+										</div>
+									{/each}
+								</DropdownSub>
+							{/if}
+
 							<DropdownSub
 								contentClass="select-none z-50 max-h-80 overflow-y-auto"
 								maxWidth={320}
 								sideOffset={6}
 							>
-								<button
-									slot="trigger"
-									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
-								>
+								<button slot="trigger" type="button" class={subRow}>
 									<span class="text-base-500 dark:text-base-400"
 										><TagIcon className="size-3.5" strokeWidth="1.5" /></span
 									>
@@ -811,11 +927,7 @@
 							<hr class="border-base-50/30 dark:border-base-800/30" />
 
 							<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
-								<button
-									slot="trigger"
-									type="button"
-									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
-								>
+								<button slot="trigger" type="button" class={subRow}>
 									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Ordering')}</span>
 									<span class="truncate text-base-500 dark:text-base-400"
 										>{sortKey === 'name' ? $i18n.t('Title') : $i18n.t('Updated')}</span
@@ -887,6 +999,18 @@
 					{/if}
 					{#if permission}
 						{@render chip($i18n.t('Access'), $i18n.t('Read Only'), () => (permission = null))}
+					{/if}
+					{#if selectedOwners.length}
+						{@const picked = selectedOwners.map(
+							(id) => ownerOptions.find((owner) => owner.id === id)?.name ?? id
+						)}
+						{@render chip(
+							$i18n.t('Owner'),
+							picked.length > 2
+								? $i18n.t('{{count}} selected', { count: picked.length })
+								: picked.join(', '),
+							() => (selectedOwners = [])
+						)}
 					{/if}
 					{#if selectedTags.length}
 						{@const picked = selectedTags.map(

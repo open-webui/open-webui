@@ -653,6 +653,9 @@ class NoteTable:
                 elif view_option == 'shared':
                     stmt = stmt.filter(Note.user_id != user_id)
 
+                if filter.get('owner_ids'):
+                    stmt = stmt.filter(Note.user_id.in_(filter['owner_ids']))
+
                 # Apply access control filtering
                 if 'permission' in filter:
                     permission = filter['permission']
@@ -918,6 +921,19 @@ class NoteTable:
         """Tags on the notes a list shows, with how many notes carry each, for its tag filter."""
         note_ids = self._has_permission(db, select(Note.id), filter, permission=permission)
         return await Tags.get_tag_counts('note', note_ids, db=db)
+
+    async def get_owners(
+        self, filter: dict, permission: str = 'write', db: Optional[AsyncSession] = None
+    ) -> list[dict]:
+        """Who owns the notes a list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            note_ids = self._has_permission(db, select(Note.id), filter, permission=permission)
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Note.user_id).where(Note.id.in_(note_ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def get_pinned_note_ids(self, user_id: str, db: Optional[AsyncSession] = None) -> list[str]:
         async with get_async_db_context(db) as db:

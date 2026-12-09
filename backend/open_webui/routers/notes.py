@@ -193,12 +193,13 @@ async def search_notes(
     direction: Optional[str] = None,
     page: Optional[int] = 1,
     tag_ids: list[str] = Query(default=[]),
+    owner_ids: list[str] = Query(default=[]),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     await check_notes_access(user, db=db)
 
-    if len(tag_ids) > 50:
+    if len(tag_ids) > 50 or len(owner_ids) > 50:
         raise HTTPException(status_code=422, detail='Too many filters')
 
     limit = None
@@ -212,6 +213,8 @@ async def search_notes(
         filter['query'] = query
     if tag_ids:
         filter['tag_ids'] = tag_ids
+    if owner_ids:
+        filter['owner_ids'] = owner_ids
     if view_option:
         filter['view_option'] = view_option
     if permission:
@@ -257,6 +260,27 @@ async def get_note_tag_counts(
         filter['user_id'] = user.id
 
     return await Notes.get_tag_counts(filter, permission=permission or 'write', db=db)
+
+
+@router.get('/owners', response_model=list[dict])
+async def get_note_owners(
+    permission: Optional[str] = None,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Who owns the notes the list shows, you first, for its owner filter."""
+    await check_notes_access(user, db=db)
+
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    owners = await Notes.get_owners(filter, permission=permission or 'write', db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
 
 
 class NoteTagForm(BaseModel):
