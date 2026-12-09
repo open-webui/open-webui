@@ -118,6 +118,7 @@
 
 	// The tool's image, shown in the chat tool picker like a connector's.
 	let profileImageInput: HTMLInputElement;
+	let profileImageButton: HTMLButtonElement;
 	const profileImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 	$: profileImageUrl =
 		(selected ? selected.snapshot.meta?.profile_image_url : meta.profile_image_url) ?? '';
@@ -458,6 +459,7 @@ class Tools:
 				/>
 				<Tooltip content={$i18n.t('Upload')}>
 					<button
+						bind:this={profileImageButton}
 						class="block size-9 overflow-hidden rounded-lg"
 						type="button"
 						aria-label={$i18n.t('Upload')}
@@ -472,7 +474,10 @@ class Tools:
 						class="absolute -end-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
 						type="button"
 						aria-label={$i18n.t('Remove')}
-						on:click={() => (meta = { ...meta, profile_image_url: undefined })}
+						on:click={() => {
+							meta = { ...meta, profile_image_url: undefined };
+							profileImageButton.focus();
+						}}
 					>
 						<XMark className="size-2.5" strokeWidth="2.5" />
 					</button>
