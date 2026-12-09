@@ -32,7 +32,9 @@
 	$: total = $folderStates[folder.id]?.chatPages[folderChatPageKey()]?.total ?? null;
 
 	$: modelNames = (details?.data?.model_ids ?? []).map(
-		(id) => ($models ?? []).find((model) => model.id === id)?.name ?? id
+		(id) =>
+			($models ?? []).find((model) => model.id === id)?.name ??
+			(id.startsWith('agent:') ? id.split(':').slice(2).join('/') : id)
 	);
 	$: files = details?.data?.files ?? [];
 	$: machineName = folder.machine_id

@@ -112,7 +112,9 @@
 	$: subfolders = ($folders as FolderDetails[]).filter((child) => child.parent_id === folder.id);
 	$: folderModels = (folder.data?.model_ids ?? []).map((id: string) => ({
 		id,
-		name: ($models ?? []).find((model) => model.id === id)?.name ?? id
+		name:
+			($models ?? []).find((model) => model.id === id)?.name ??
+			(id.startsWith('agent:') ? id.split(':').slice(2).join('/') : id)
 	}));
 	$: knowledge = (folder.data?.files ?? []) as { id: string; name?: string; type?: string }[];
 	$: directory = folder.data?.machine_id ? (folder.data?.working_directory ?? '') : '';
