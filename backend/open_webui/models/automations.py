@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from open_webui.models.notifications import emit_changes
 from open_webui.models.access_grants import AccessGrant, AccessGrantResponse, AccessGrants
-from open_webui.models.users import UserResponse
+from open_webui.models.users import User, UserResponse
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.utils.misc import json_text_variants
 from pydantic import BaseModel, ConfigDict, Field
@@ -299,6 +299,7 @@ class AutomationTable:
         limit: int = 30,
         view: Literal['all', 'mine', 'shared'] = 'mine',
         group_ids: Optional[list[str]] = None,
+        owner_ids: Optional[list[str]] = None,
         db: Optional[AsyncSession] = None,
     ) -> 'AutomationListResponse':
         async with get_async_db_context(db) as db:
@@ -319,6 +320,9 @@ class AutomationTable:
 
             if folder_id:
                 stmt = stmt.filter(Automation.folder_id == folder_id)
+
+            if owner_ids:
+                stmt = stmt.filter(Automation.user_id.in_(owner_ids))
 
             if query:
                 # Search the name column and the prompt inside the JSON data.
@@ -352,6 +356,26 @@ class AutomationTable:
                 items=[AutomationModel.model_validate(r) for r in rows],
                 total=total,
             )
+
+    async def get_owners(
+        self, user_id: str, group_ids: Optional[list[str]] = None, db: Optional[AsyncSession] = None
+    ) -> list[dict]:
+        """Who owns the automations the list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            ids = AccessGrants.has_permission_filter(
+                select(Automation.id),
+                Automation,
+                {'user_id': user_id, 'group_ids': group_ids or []},
+                'automation',
+                'read',
+                db=db,
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Automation.user_id).where(Automation.id.in_(ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def update_by_id(
         self,

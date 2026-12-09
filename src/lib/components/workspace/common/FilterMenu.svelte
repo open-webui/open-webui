@@ -29,6 +29,28 @@
 	};
 	type I18n = { t(key: string): string };
 
+	// Pick people by name; what is shared with you is never your own.
+	export const ownerSection = (
+		i18n: I18n,
+		owners: { id: string; name: string }[],
+		value: string[],
+		excludeId: string | undefined,
+		onChange: (owners: string[]) => void
+	): FilterSection => ({
+		label: i18n.t('Owner'),
+		icon: 'user',
+		value,
+		items: owners
+			.filter((owner) => owner.id !== excludeId)
+			.map((owner) => ({
+				value: owner.id,
+				label: owner.name,
+				image: `${WEBUI_API_BASE_URL}/users/${owner.id}/profile/image`
+			})),
+		search: i18n.t('Find users…'),
+		onChange
+	});
+
 	export const workspaceSections = (
 		i18n: I18n,
 		userId: string | undefined,
@@ -64,21 +86,13 @@
 						],
 						onChange: (permission: string) => set({ permission })
 					},
-					{
-						label: i18n.t('Owner'),
-						icon: 'user',
-						value: filters.owners,
-						// What is shared with you is never your own.
-						items: owners
-							.filter((owner) => filters.viewOption !== 'shared' || owner.id !== userId)
-							.map((owner) => ({
-								value: owner.id,
-								label: owner.name,
-								image: `${WEBUI_API_BASE_URL}/users/${owner.id}/profile/image`
-							})),
-						search: i18n.t('Find users…'),
-						onChange: (owners: string[]) => set({ owners })
-					}
+					ownerSection(
+						i18n,
+						owners,
+						filters.owners,
+						filters.viewOption === 'shared' ? userId : undefined,
+						(owners) => set({ owners })
+					)
 				]),
 		...(tags?.length
 			? [

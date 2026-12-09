@@ -5,7 +5,7 @@ import logging
 import time
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, publish_event
@@ -256,10 +256,14 @@ async def get_automation_items(
     folder_id: Optional[str] = None,
     page: Optional[int] = 1,
     view: Literal['all', 'mine', 'shared'] = 'all',
+    owner_ids: list[str] = Query(default=[]),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     await check_automations_permission(request, user)
+    if len(owner_ids) > 50:
+        raise HTTPException(status_code=422, detail='Too many filters')
+
     limit = PAGE_ITEM_COUNT
     page = max(1, page)
     skip = (page - 1) * limit
@@ -274,6 +278,7 @@ async def get_automation_items(
         limit=limit,
         view=view,
         group_ids=group_ids,
+        owner_ids=owner_ids,
         db=db,
     )
 
@@ -310,6 +315,19 @@ async def get_automation_items(
             )
         )
     return {'items': items, 'total': result.total}
+
+
+@router.get('/owners', response_model=list[dict])
+async def get_automation_owners(
+    request: Request,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Who owns the automations the list shows, you first, for its owner filter."""
+    await check_automations_permission(request, user)
+    group_ids = [group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)]
+    owners = await Automations.get_owners(user.id, group_ids, db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
 
 
 @router.get('/models')

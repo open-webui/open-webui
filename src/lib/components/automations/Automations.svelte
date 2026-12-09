@@ -28,6 +28,7 @@
 	import {
 		createAutomation,
 		getAutomationItems,
+		getAutomationOwners,
 		toggleAutomationById,
 		runAutomationById,
 		deleteAutomationById,
@@ -53,12 +54,13 @@
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
-	import Check from '$lib/components/icons/Check.svelte';
 	import CheckCircle from '$lib/components/icons/CheckCircle.svelte';
 	import Minus from '$lib/components/icons/Minus.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
+	import FilterMenu, { ownerSection } from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 
 	dayjs.extend(relativeTime);
@@ -85,6 +87,54 @@
 	let searchInput: HTMLInputElement;
 	let statusFilter = 'all';
 	let ownerFilter: 'all' | 'mine' | 'shared' = 'all';
+	let owners: { id: string; name: string }[] = [];
+	let selectedOwners: string[] = [];
+	let filterMenu: FilterMenu;
+	// The same filter menu and chips as the workspace lists; '' is "All" there.
+	$: filterSections = [
+		{
+			label: $i18n.t('Show'),
+			icon: 'eye',
+			value: ownerFilter === 'all' ? '' : ownerFilter,
+			items: [
+				{ value: 'mine', label: $i18n.t('Created by you') },
+				{ value: 'shared', label: $i18n.t('Shared with you') }
+			],
+			onChange: (value: string) => {
+				ownerFilter = (value || 'all') as typeof ownerFilter;
+				// Yours are all yours, so Owner has nothing to pick.
+				if (ownerFilter === 'mine') selectedOwners = [];
+				page = 1;
+			}
+		},
+		...(ownerFilter === 'mine'
+			? []
+			: [
+					ownerSection(
+						$i18n,
+						owners,
+						selectedOwners,
+						ownerFilter === 'shared' ? $user?.id : undefined,
+						(value) => {
+							selectedOwners = value;
+							page = 1;
+						}
+					)
+				]),
+		{
+			label: $i18n.t('Status'),
+			icon: 'play',
+			value: statusFilter === 'all' ? '' : statusFilter,
+			items: [
+				{ value: 'active', label: $i18n.t('Active') },
+				{ value: 'paused', label: $i18n.t('Paused') }
+			],
+			onChange: (value: string) => {
+				statusFilter = value || 'all';
+				page = 1;
+			}
+		}
+	];
 	// Sharing and deleting are the owner's or an admin's.
 	const canShare = (automation: AutomationResponse) =>
 		automation.user_id === $user?.id || $user?.role === 'admin';
@@ -101,7 +151,6 @@
 		showCreateModal = true;
 	};
 
-	const menuLabel = 'px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500';
 	const iconButton =
 		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
 
@@ -120,7 +169,7 @@
 	};
 
 	// Immediate response to page/filter changes (gate behind loaded)
-	$: if (loaded && $active && page && statusFilter !== undefined && ownerFilter) {
+	$: if (loaded && $active && page && statusFilter !== undefined && ownerFilter && selectedOwners) {
 		getAutomationList();
 	}
 
@@ -139,7 +188,8 @@
 				statusFilter,
 				page,
 				null,
-				ownerFilter
+				ownerFilter,
+				selectedOwners
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;
@@ -148,6 +198,10 @@
 			if (res) {
 				automations = res.items;
 				total = res.total;
+				// Not awaited, so the list's spinner doesn't wait on it.
+				getAutomationOwners(localStorage.token)
+					.then((res) => (owners = res ?? owners))
+					.catch(() => {});
 			}
 		} catch (err) {
 			console.error(err);
@@ -284,7 +338,8 @@
 				status,
 				currentPage,
 				null,
-				ownerFilter
+				ownerFilter,
+				selectedOwners
 			);
 			const pageItems = res?.items ?? [];
 			totalAutomations = res?.total ?? pageItems.length;
@@ -520,64 +575,7 @@
 				</label>
 
 				<div class="flex shrink-0 items-center gap-1">
-					<Dropdown align="end">
-						<button
-							type="button"
-							class="{iconButton} {statusFilter !== 'all' || ownerFilter !== 'all'
-								? 'text-base-800 dark:text-base-100'
-								: ''}"
-							aria-label={$i18n.t('Filter')}
-							title={$i18n.t('Filter')}
-						>
-							<svg
-								class="size-3.75"
-								viewBox="0 0 16 16"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-								aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" /></svg
-							>
-							{#if statusFilter !== 'all' || ownerFilter !== 'all'}
-								<span
-									class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-base-800 dark:bg-base-100"
-								></span>
-							{/if}
-						</button>
-
-						<DropdownMenu slot="content" className="w-44">
-							<div class={menuLabel}>{$i18n.t('Status')}</div>
-							{#each [['all', 'All'], ['active', 'Active'], ['paused', 'Paused']] as const as [value, label]}
-								<button
-									type="button"
-									role="menuitemradio"
-									aria-checked={statusFilter === value}
-									on:click={() => {
-										statusFilter = value;
-										page = 1;
-									}}
-								>
-									<span class="flex-1 text-start">{$i18n.t(label)}</span>
-									{#if statusFilter === value}<Check className="size-3! shrink-0" />{/if}
-								</button>
-							{/each}
-							<div class={menuLabel}>{$i18n.t('Owner')}</div>
-							{#each [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']] as const as [value, label]}
-								<button
-									type="button"
-									role="menuitemradio"
-									aria-checked={ownerFilter === value}
-									on:click={() => {
-										ownerFilter = value;
-										page = 1;
-									}}
-								>
-									<span class="flex-1 text-start">{$i18n.t(label)}</span>
-									{#if ownerFilter === value}<Check className="size-3! shrink-0" />{/if}
-								</button>
-							{/each}
-						</DropdownMenu>
-					</Dropdown>
+					<FilterMenu bind:this={filterMenu} sections={filterSections} />
 
 					<Dropdown align="end" closeOnSelect>
 						<button
@@ -645,6 +643,8 @@
 				</div>
 			</div>
 
+			<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
+
 			{#if automations === null || loading}
 				<div class="flex min-h-[calc(100dvh-13rem)] w-full items-center justify-center">
 					<Spinner className="size-5" />
@@ -653,10 +653,12 @@
 				<div class="flex min-h-[calc(100dvh-13rem)] w-full flex-col items-center justify-center">
 					<div class="max-w-sm text-center text-base-900 dark:text-base-100">
 						<div class="mb-1.5 text-sm">
-							{query ? $i18n.t('No results found') : $i18n.t('No automations found')}
+							{query || statusFilter !== 'all' || ownerFilter !== 'all' || selectedOwners.length
+								? $i18n.t('No results found')
+								: $i18n.t('No automations found')}
 						</div>
 						<div class="text-center text-xs leading-5 text-base-500">
-							{query
+							{query || statusFilter !== 'all' || ownerFilter !== 'all' || selectedOwners.length
 								? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
 								: $i18n.t('Create scheduled prompts that run automatically on a recurring basis.')}
 						</div>
