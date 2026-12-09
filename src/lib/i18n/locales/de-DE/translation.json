@@ -3945,7 +3945,7 @@
 	"settings.admin.general.teams.description": "Erlaubt Benutzern, Teams zu bilden und Elemente mit ihnen zu teilen.",
 	"settings.admin.general.teams.label": "Teams",
 	"settings.admin.general.title": "Allgemein",
-	"settings.admin.general.toolOutputMaxChars.description": "Maximale Zeichenanzahl eines Werkzeugergebnisses, das an das Modell gesendet wird. Längere Ergebnisse werden abgeschnitten. Leer lassen, um kein Limit festzulegen.",
+	"settings.admin.general.toolOutputMaxChars.description": "Maximale Zeichenanzahl eines Werkzeugergebnisses, das an das Modell gesendet wird. Längere Ergebnisse werden abgeschnitten. Wenn ein Rechner verbunden ist, werden Ergebnisse von Werkzeugen außerhalb dieses Rechners dort vollständig gespeichert. Leer lassen, um kein Limit festzulegen.",
 	"settings.admin.general.toolOutputMaxChars.label": "Limit für Werkzeugausgaben",
 	"settings.admin.general.toolSandbox.description": "Führt Werkzeuge aus dem Arbeitsbereich in einer Sandbox statt im Serverprozess aus. Werkzeuge in der Sandbox können nur Standardmodule importieren und über http_request auf das Netzwerk zugreifen, sodass Werkzeuge, die andere Pakete importieren, nicht mehr funktionieren.",
 	"settings.admin.general.toolSandbox.label": "Werkzeug-Sandbox",

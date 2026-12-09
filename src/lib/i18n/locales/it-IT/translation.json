@@ -3865,7 +3865,7 @@
 	"settings.admin.documents.pdfLoaderMode.label": "Modalità caricamento PDF",
 	"settings.admin.documents.ragExternalRerankerApiKey.description": "Chiave API inviata al reranker esterno.",
 	"settings.admin.documents.ragExternalRerankerApiKey.label": "Chiave API",
-	"settings.admin.documents.ragExternalRerankerUrl.description": "Endpoint del reranker esterno.",
+	"settings.admin.documents.ragExternalRerankerUrl.description": "Endpoint del reranker esterno o URL di base dell'API Decisions.",
 	"settings.admin.documents.ragExternalRerankerUrl.label": "URL base per API",
 	"settings.admin.documents.ragTemplate.description": "Template del prompt usato quando viene inserito il contesto recuperato.",
 	"settings.admin.documents.ragTemplate.label": "Modello RAG",
