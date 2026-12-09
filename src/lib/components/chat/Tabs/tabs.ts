@@ -34,6 +34,8 @@ export type Tab = {
 	sourceTabId?: string;
 	machineId?: string;
 	terminalNumber?: number;
+	/** Typed into a new terminal once it connects; only set by in-app actions. */
+	initialCommand?: string;
 	path?: string;
 	page?: number | null;
 	sessionId?: string;

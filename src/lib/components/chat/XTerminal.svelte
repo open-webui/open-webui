@@ -23,6 +23,8 @@
 	let pingInterval: ReturnType<typeof setInterval>;
 	let destroyed = false;
 	export let sessionId = '';
+	export let initialCommand = '';
+	export let onCommandSent: () => void = () => {};
 	export let onUnavailable: (message: string, status?: number) => void = () => {};
 	let bindingChat: Promise<void> | null = null;
 	let finishConnection: (ready: boolean) => void;
@@ -161,6 +163,12 @@
 					fit();
 					if (active) term?.focus();
 					if (term) ws?.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+					if (initialCommand) {
+						// Line breaks as Enter, the way xterm pastes them.
+						ws?.send(new TextEncoder().encode(`${initialCommand.replace(/\r?\n/g, '\r')}\r`));
+						initialCommand = '';
+						onCommandSent();
+					}
 					pingInterval = setInterval(() => {
 						if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
 					}, 25000);

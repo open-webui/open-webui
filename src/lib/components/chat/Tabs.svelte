@@ -1330,8 +1330,8 @@
 		resizingSplit = null;
 		isDragging = false;
 	};
-	const openNewTerminalTab = () => {
-		if (!selectedConnection) return askForMachine(openNewTerminalTab);
+	const openNewTerminalTab = (initialCommand?: string) => {
+		if (!selectedConnection) return askForMachine(() => openNewTerminalTab(initialCommand));
 		let terminalNumber = 1;
 		while (
 			tabs.tabs.some((tab) => tab.kind === 'terminal' && tab.terminalNumber === terminalNumber)
@@ -1344,6 +1344,7 @@
 			kind: 'terminal',
 			label: `${$i18n.t('Terminal')} ${terminalNumber}`,
 			terminalNumber,
+			initialCommand,
 			machineId: selectedConnection.selector,
 			target: { ...selectedConnection }
 		});
@@ -2007,7 +2008,10 @@
 	};
 
 	onMount(() => {
-		if (appLayout) appLayout.openPageTab = openPageTab;
+		if (appLayout) {
+			appLayout.openPageTab = openPageTab;
+			appLayout.runInTerminal = openNewTerminalTab;
+		}
 		const unregisterCapture = registerChatViewCapture(captureView);
 		const unsubscribeViews = chatViewChanges.subscribe(() => {
 			if (!viewEntry || !viewReady) return;
@@ -2038,6 +2042,7 @@
 
 		return () => {
 			if (appLayout?.openPageTab === openPageTab) delete appLayout.openPageTab;
+			if (appLayout?.runInTerminal === openNewTerminalTab) delete appLayout.runInTerminal;
 			unregisterCapture();
 			unsubscribeViews();
 			document.removeEventListener('keydown', handleWorkspaceShortcut, true);
@@ -2512,8 +2517,11 @@
 									bind:this={terminalViews[tab.id]}
 									target={target!}
 									sessionId={tab.sessionId}
+									initialCommand={tab.initialCommand}
 									active={panelVisible && visibleTabIds.has(tab.id)}
 									overlay={isDragging}
+									onCommandSent={() =>
+										updateViewTab(chatView, tab.id, { initialCommand: undefined })}
 									onTitleChange={(title, process) => {
 										if (chatView !== viewEntry) return;
 										terminalTitles[tab.sessionId!] = title.trim();
@@ -2887,7 +2895,7 @@
 										>{$i18n.t('New File')}</span
 									><HotkeyHint name="newFile" className="ms-auto" /></button
 								>{/if}
-							{#if supportsMachine || canSelectMachine}<button on:click={openNewTerminalTab}
+							{#if supportsMachine || canSelectMachine}<button on:click={() => openNewTerminalTab()}
 									><Icon name="terminal" size={14} /><span class="flex-1 text-start"
 										>{$i18n.t('New Terminal')}</span
 									><HotkeyHint name="newTerminal" className="ms-auto" /></button

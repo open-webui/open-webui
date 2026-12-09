@@ -4,7 +4,13 @@
 	import { getContext, onMount, tick, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
-	import { config, pyodideWorker as pyodideWorkerStore, visibleControls } from '$lib/stores';
+	import type { AppLayoutContext } from '$lib/types';
+	import {
+		config,
+		pyodideWorker as pyodideWorkerStore,
+		selectedMachineId,
+		visibleControls
+	} from '$lib/stores';
 
 	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
 	import { executeCode } from '$lib/apis/utils';
@@ -30,6 +36,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 	const markdown = getContext<{ allowRemoteContent: boolean; document?: boolean } | undefined>(
 		'markdown'
 	);
@@ -60,6 +67,12 @@
 	let _code = '';
 	$: _code = code;
 	$: isDiff = ['diff', 'patch'].includes(lang.trim().toLowerCase());
+	$: runsInTerminal =
+		run &&
+		!!appLayout &&
+		!!$selectedMachineId &&
+		markdown?.allowRemoteContent !== false &&
+		['bash', 'sh', 'shell', 'zsh'].includes(lang.trim().toLowerCase());
 	let editingDiff = false;
 
 	let _token = null;
@@ -544,7 +557,7 @@
 						{/if}
 					{/if}
 
-					{#if save}
+					{#if save && (_code !== code || saved)}
 						<button
 							class="save-code-button flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-normal text-base-600 transition-colors duration-100 hover:bg-base-100/40 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-0/5"
 							on:click={saveCode}
@@ -557,6 +570,13 @@
 						class="copy-code-button flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-normal text-base-600 transition-colors duration-100 hover:bg-base-100/40 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-0/5"
 						on:click={copyCode}>{copied ? $i18n.t('Copied') : $i18n.t('Copy')}</button
 					>
+
+					{#if runsInTerminal}
+						<button
+							class="flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-normal text-base-600 transition-colors duration-100 hover:bg-base-100/40 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-0/5"
+							on:click={() => appLayout?.runInTerminal?.(_code.trim())}>{$i18n.t('Run')}</button
+						>
+					{/if}
 
 					{#if preview && ['html', 'svg'].includes(lang) && $visibleControls['chat.code_preview']}
 						<button
