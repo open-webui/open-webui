@@ -52,6 +52,10 @@
 	let resolvedMaxHeight = maxHeight ?? DEFAULT_MAX_HEIGHT;
 	let lastContentHeight = 0;
 	let heightConstrained = false;
+	$: if (show) {
+		resolvedMaxHeight = effectiveMaxHeight;
+		if (contentEl) schedulePositionUpdate();
+	}
 
 	/** Svelte action: moves the node to document.body and keeps it positioned as it resizes */
 	function portal(node: HTMLElement) {
@@ -258,6 +262,7 @@
 	}
 
 	function positionContent() {
+		if (!show) return;
 		if (visualViewportAware) {
 			positionContentVisualViewport();
 		} else {
