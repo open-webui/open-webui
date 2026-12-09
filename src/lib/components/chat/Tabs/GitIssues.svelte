@@ -23,6 +23,9 @@
 	export let maxListWidth = 240;
 	export let onResizeList: (width: number) => void = () => {};
 	export let onChange: () => void = () => {};
+	export let platform = 'GitHub';
+	// Gitea and Forgejo close issues without a reason.
+	export let closeReasons = true;
 	// Drafts text into the chat composer; the chat actions are hidden without it.
 	export let onDraft: ((text: string) => void) | null = null;
 	type Issue = {
@@ -44,7 +47,7 @@
 	let selected: Issue | null = null;
 	let state = 'open';
 	let search = '';
-	// The search GitHub ran for the loaded list. Servers that can't search leave it empty.
+	// The search the host ran for the loaded list. Servers that can't search leave it empty.
 	let searched = '';
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let listLoading = false;
@@ -65,7 +68,7 @@
 		{ value: 'closed', label: $i18n.t('Closed') },
 		{ value: 'all', label: $i18n.t('All') }
 	];
-	// Filter what's loaded right away; GitHub's results replace it once they arrive.
+	// Filter what's loaded right away; the host's results replace it once they arrive.
 	$: filtered =
 		search.trim() === searched
 			? issues
@@ -323,14 +326,20 @@
 								{#if selected.state === 'OPEN'}<button
 										disabled={busy}
 										on:click={() => mutate('close', 'completed')}
-										><Icon name="check" size={13} />{$i18n.t('Close as completed')}</button
-									><button disabled={busy} on:click={() => mutate('close', 'not planned')}
-										><Icon name="xmark" size={13} />{$i18n.t('Close as not planned')}</button
-									>{:else}<button disabled={busy} on:click={() => mutate('reopen')}
+										><Icon name="check" size={13} />{closeReasons
+											? $i18n.t('Close as completed')
+											: $i18n.t('Close')}</button
+									>{#if closeReasons}<button
+											disabled={busy}
+											on:click={() => mutate('close', 'not planned')}
+											><Icon name="xmark" size={13} />{$i18n.t('Close as not planned')}</button
+										>{/if}{:else}<button disabled={busy} on:click={() => mutate('reopen')}
 										><Icon name="undo" size={13} />{$i18n.t('Reopen')}</button
 									>{/if}
 								<a href={selected.url} target="_blank" rel="noopener noreferrer"
-									><Icon name="external-link" size={13} />{$i18n.t('Open in GitHub')}</a
+									><Icon name="external-link" size={13} />{$i18n.t('Open in {{platform}}', {
+										platform
+									})}</a
 								>
 								<button on:click={() => selected && copy(selected.url)}
 									><Icon name="copy" size={13} />{$i18n.t('Copy link')}</button

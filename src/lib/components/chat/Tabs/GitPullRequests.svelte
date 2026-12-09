@@ -40,6 +40,7 @@
 	export let maxListWidth = 240;
 	export let onResizeList: (width: number) => void = () => {};
 	export let onChange: () => void = () => {};
+	export let platform = 'GitHub';
 
 	// Drafts text into the chat composer; the chat actions are hidden without it.
 	export let onDraft: ((text: string) => void) | null = null;
@@ -76,7 +77,7 @@
 	let selected: PullRequest | null = null;
 	let state = 'open';
 	let search = '';
-	// The search GitHub ran for the loaded list. Servers that can't search leave it empty.
+	// The search the host ran for the loaded list. Servers that can't search leave it empty.
 	let searched = '';
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let view: 'summary' | 'code' | 'checks' | 'activity' = 'summary';
@@ -124,7 +125,7 @@
 		approve: $i18n.t('Approve'),
 		'request-changes': $i18n.t('Request changes')
 	} as Record<string, string>;
-	// Filter what's loaded right away; GitHub's results replace it once they arrive.
+	// Filter what's loaded right away; the host's results replace it once they arrive.
 	$: filtered =
 		search.trim() === searched
 			? prs
@@ -452,7 +453,9 @@
 										><Icon name="undo" size={13} />{$i18n.t('Reopen')}</button
 									>{/if}
 								<a href={selected.url} target="_blank" rel="noopener noreferrer"
-									><Icon name="external-link" size={13} />{$i18n.t('Open in GitHub')}</a
+									><Icon name="external-link" size={13} />{$i18n.t('Open in {{platform}}', {
+										platform
+									})}</a
 								>
 								<button on:click={() => selected && copy(selected.url)}
 									><Icon name="copy" size={13} />{$i18n.t('Copy link')}</button

@@ -9,10 +9,8 @@
 	import { isFolderSessionId, isSavedChatId, isTemporaryChatId } from '$lib/utils/chatId';
 	import Icon from './FileNav/Icon.svelte';
 	import Spinner from '../common/Spinner.svelte';
-	import Modal from '$lib/components/common/Modal.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import { withListFocus } from '$lib/utils/listFocus';
-	import XMark from '$lib/components/icons/XMark.svelte';
 	import Stop from '$lib/components/icons/Stop.svelte';
 	import { terminalIconName } from '$lib/utils/terminal';
 
@@ -104,116 +102,110 @@
 	onMount(refresh);
 </script>
 
-<Modal
-	size="sm"
-	ariaLabel={$i18n.t('Sessions on {{name}}', { name: label })}
-	onRequestClose={onClose}
+<section
+	bind:this={listElement}
+	aria-label={$i18n.t('Sessions on {{name}}', { name: label })}
+	class="flex h-full flex-col text-xs text-base-600 dark:text-base-400"
 >
-	<section
-		bind:this={listElement}
-		aria-label={$i18n.t('Sessions on {{name}}', { name: label })}
-		class="text-xs text-base-600 dark:text-base-400"
-	>
-		<div class="flex items-center gap-2 px-3 pt-2.5 pb-1">
-			<h2 class="min-w-0 truncate text-sm font-medium text-base-900 dark:text-base-0" title={label}>
-				{label}
-			</h2>
-			<div class="flex min-w-0 flex-1 items-center gap-1.5 text-base-500">
-				<span class="min-w-0 truncate"
-					>{[
-						shells && $i18n.t('{{count}} shells', { count: shells }),
-						commands && $i18n.t('{{count}} commands', { count: commands })
-					]
-						.filter(Boolean)
-						.join(' · ')}</span
+	<div class="flex items-center gap-2 px-4 pb-1">
+		<div class="flex min-w-0 flex-1 items-center gap-1.5 text-base-500">
+			<span class="min-w-0 truncate"
+				>{[
+					shells && $i18n.t('{{count}} shells', { count: shells }),
+					commands && $i18n.t('{{count}} commands', { count: commands })
+				]
+					.filter(Boolean)
+					.join(' · ')}</span
+			>
+			{#if sessions.length}
+				<button
+					type="button"
+					class="shrink-0 text-base-400 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+					on:click={() => {
+						stopping = 'all';
+						showConfirm = true;
+					}}>{$i18n.t('Stop all')}</button
 				>
-				{#if sessions.length}
-					<button
-						type="button"
-						class="shrink-0 text-base-400 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-						on:click={() => {
-							stopping = 'all';
-							showConfirm = true;
-						}}>{$i18n.t('Stop all')}</button
-					>
-				{/if}
-			</div>
-			<button
-				type="button"
-				aria-label={$i18n.t('Refresh')}
-				data-focus-fallback
-				disabled={loading}
-				on:click={refresh}
-				class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 disabled:opacity-50"
-			>
-				<Icon name="refresh" size={12} />
-			</button>
-			<button
-				type="button"
-				aria-label={$i18n.t('Close')}
-				on:click={onClose}
-				class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
-			>
-				<XMark className="size-3.5" />
-			</button>
-		</div>
-		<div class="px-1.5 pb-2">
-			{#if error}<div role="alert" class="px-1.5 py-1.5 break-words">
-					{$i18n.t('Sessions unavailable')}
-					<span class="text-base-500">· {error}</span>
-				</div>{/if}
-			{#if !sessions.length && loading}
-				<div class="flex justify-center py-3"><Spinner className="size-3.5" /></div>
-			{:else if !sessions.length && !error}
-				<p class="px-1.5 py-1.5 text-base-500">{$i18n.t('Nothing running')}</p>
-			{:else}
-				<ul class="mx-1.5 flex flex-col">
-					{#each sessions as session (`${session.kind}:${session.id}`)}
-						{@const place = places[session.chat_id]}
-						<li
-							class="group flex h-[1.6875rem] items-center gap-2 rounded-lg ps-2.5 pe-1 hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						>
-							<button
-								type="button"
-								disabled={!place?.href}
-								class="flex h-full min-w-0 flex-1 items-center gap-2 text-start disabled:cursor-default"
-								title={`${nameOf(session)} · PID ${session.pid} · ${new Date(session.created_at).toLocaleString()}`}
-								on:click={() => place?.href && open(place.href)}
-							>
-								<span class="shrink-0 text-base-500"
-									><Icon
-										name={terminalIconName((session.command ?? '').trim().split(/\s+/)[0])}
-										size={14}
-									/></span
-								>
-								<span
-									class="min-w-0 truncate text-base-800 dark:text-base-200 {session.kind ===
-									'command'
-										? 'font-mono'
-										: ''}">{nameOf(session)}</span
-								>
-								<span class="ms-auto max-w-[50%] shrink-0 truncate text-base-500"
-									>{place?.name ?? '…'} · {dayjs(session.created_at).fromNow(true)}</span
-								>
-							</button>
-							<button
-								type="button"
-								aria-label={$i18n.t('Stop {{name}}', { name: nameOf(session) })}
-								title={$i18n.t('Stop')}
-								data-focus-row={`${session.kind}:${session.id}`}
-								class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-base-700 dark:hover:text-base-200"
-								on:click={() => {
-									stopping = session;
-									showConfirm = true;
-								}}><Stop className="size-3.5" /></button
-							>
-						</li>
-					{/each}
-				</ul>
 			{/if}
 		</div>
-	</section>
-</Modal>
+		<button
+			type="button"
+			aria-label={$i18n.t('Refresh')}
+			data-focus-fallback
+			disabled={loading}
+			on:click={refresh}
+			class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 disabled:opacity-50"
+		>
+			<Icon name="refresh" size={12} />
+		</button>
+	</div>
+	<div class="flex flex-1 flex-col px-2 pb-3">
+		{#if error}<div role="alert" class="px-2 py-1.5 break-words">
+				{$i18n.t('Sessions unavailable')}
+				<span class="text-base-500">· {error}</span>
+			</div>{/if}
+		{#if !sessions.length && loading}
+			<div class="flex justify-center py-3"><Spinner className="size-3.5" /></div>
+		{:else if !sessions.length && !error}
+			<div
+				class="flex flex-1 flex-col items-center justify-center gap-1 px-4 pb-10 text-center text-base-500"
+			>
+				<Icon name="terminal" size={18} />
+				<div class="mt-1 text-sm text-base-700 dark:text-base-300">
+					{$i18n.t('Nothing running')}
+				</div>
+				<div>
+					{$i18n.t(
+						'Shells and commands started on this machine show up here, with the chat that started them.'
+					)}
+				</div>
+			</div>
+		{:else}
+			<ul class="flex flex-col">
+				{#each sessions as session (`${session.kind}:${session.id}`)}
+					{@const place = places[session.chat_id]}
+					<li
+						class="group flex h-7 items-center gap-2 rounded-lg ps-2 pe-1 hover:bg-base-50/40 dark:hover:bg-base-800/40"
+					>
+						<button
+							type="button"
+							disabled={!place?.href}
+							class="flex h-full min-w-0 flex-1 items-center gap-2 text-start disabled:cursor-default"
+							title={`${nameOf(session)} · PID ${session.pid} · ${new Date(session.created_at).toLocaleString()}`}
+							on:click={() => place?.href && open(place.href)}
+						>
+							<span class="shrink-0 text-base-500"
+								><Icon
+									name={terminalIconName((session.command ?? '').trim().split(/\s+/)[0])}
+									size={14}
+								/></span
+							>
+							<span
+								class="min-w-0 truncate text-base-800 dark:text-base-200 {session.kind === 'command'
+									? 'font-mono'
+									: ''}">{nameOf(session)}</span
+							>
+							<span class="ms-auto max-w-[50%] shrink-0 truncate text-base-500"
+								>{place?.name ?? '…'} · {dayjs(session.created_at).fromNow(true)}</span
+							>
+						</button>
+						<button
+							type="button"
+							aria-label={$i18n.t('Stop {{name}}', { name: nameOf(session) })}
+							title={$i18n.t('Stop')}
+							data-focus-row={`${session.kind}:${session.id}`}
+							class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-base-700 dark:hover:text-base-200"
+							on:click={() => {
+								stopping = session;
+								showConfirm = true;
+							}}><Stop className="size-3.5" /></button
+						>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+</section>
 
 <ConfirmDialog
 	bind:show={showConfirm}

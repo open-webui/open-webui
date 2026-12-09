@@ -6,10 +6,12 @@
 		gitRequest,
 		gitAction,
 		gitRemoteWebUrl,
+		needsGitSignIn,
 		type GitStatus,
 		type GitFile,
 		type GitCommit,
-		type GitBranch
+		type GitBranch,
+		type GitHost
 	} from '$lib/apis/machines/git';
 	import { copyToClipboard } from '$lib/utils';
 	import { settings } from '$lib/stores';
@@ -24,6 +26,7 @@
 	import GitPullRequests from './GitPullRequests.svelte';
 	import GitListDivider from './GitListDivider.svelte';
 	import GitIssues from './GitIssues.svelte';
+	import MachineSettingsModal from '../MachineSettingsModal.svelte';
 	import { relativeTime } from './gitPanel';
 
 	export let target: MachineTarget | null = null;
@@ -44,16 +47,11 @@
 	export let diffMode: 'unified' | 'split' = 'unified';
 	export let hideWhitespace = false;
 	let view: 'changes' | 'history' | 'pull requests' | 'issues' = initialView?.view ?? 'changes';
-	let github: {
-		available: boolean;
-		default_branch?: string;
-		issues?: boolean;
-		open_pull_requests?: number | null;
-		open_issues?: number | null;
-	} | null = null;
-	$: openPullRequests = github?.open_pull_requests ?? null;
-	$: openIssues = github?.issues ? (github.open_issues ?? null) : null;
-	let githubRoot = '';
+	let gitHost: GitHost | null = null;
+	$: openPullRequests = gitHost?.open_pull_requests ?? null;
+	$: openIssues = gitHost?.issues ? (gitHost.open_issues ?? null) : null;
+	let gitHostRoot = '';
+	let showGitAccounts = false;
 	let selected: { path: string; staged: boolean; untracked: boolean } | null = null;
 	let selectedCommit: GitCommit | null = null;
 	let diff = '';
@@ -141,8 +139,9 @@
 	$: branchLabel = status?.branch === '(detached)' ? status.head?.slice(0, 7) : status?.branch;
 	$: remoteWebUrl = gitRemoteWebUrl(status?.remote_url);
 	$: remoteHost = remoteWebUrl ? new URL(remoteWebUrl).hostname : '';
-	$: remotePlatform =
-		remoteHost === 'github.com'
+	$: remotePlatform = gitHost?.provider
+		? { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' }[gitHost.provider]
+		: remoteHost === 'github.com'
 			? 'GitHub'
 			: remoteHost.includes('gitlab')
 				? 'GitLab'
@@ -207,10 +206,10 @@
 				detectionError = '';
 				if (status?.root && status.root !== next.root) resetSelection();
 				status = next;
-				if (next.root && next.root !== githubRoot) {
-					githubRoot = next.root;
-					github = null;
-					void loadGitHub();
+				if (next.root && next.root !== gitHostRoot) {
+					gitHostRoot = next.root;
+					gitHost = null;
+					void loadGitHost();
 				}
 				if (
 					selected &&
@@ -233,18 +232,20 @@
 		pending = task;
 		return task;
 	};
-	// What `gh` reports for this repo: availability, default branch, issues, and open counts.
+	// The repo's GitHub, GitLab, Gitea or Forgejo host: availability, account, default branch, and open counts.
 	// A refresh after a change keeps the last known values if it fails.
-	const loadGitHub = async (refreshing = false) => {
+	const loadGitHost = async (refreshing = false) => {
 		const current = generation;
-		const root = githubRoot;
+		const root = gitHostRoot;
 		try {
-			const data = await request<NonNullable<typeof github>>('pr/capabilities');
-			if (current === generation && root === githubRoot) github = data;
+			const data = await request<GitHost>('pr/capabilities');
+			if (current === generation && root === gitHostRoot) gitHost = data;
 		} catch {
-			if (!refreshing && current === generation && root === githubRoot) github = null;
+			if (!refreshing && current === generation && root === gitHostRoot) gitHost = null;
 		}
 	};
+	// A host the repository uses that this machine isn't signed in to.
+	$: signInHost = gitHost?.provider && gitHost.host && !gitHost.available ? gitHost.host : null;
 	const resetSelection = () => {
 		++diffGeneration;
 		selected = null;
@@ -282,8 +283,8 @@
 			summary = restoring?.summary ?? '';
 			description = restoring?.description ?? '';
 			commits = [];
-			github = null;
-			githubRoot = '';
+			gitHost = null;
+			gitHostRoot = '';
 			view = restoring?.view ?? 'changes';
 			resetSelection();
 		}
@@ -808,6 +809,12 @@
 				class="px-3 py-2 text-xs text-base-500 dark:text-base-400 break-words"
 			>
 				{error}
+				{#if target && gitHost?.host && needsGitSignIn(error)}<button
+						type="button"
+						class="ms-1 underline decoration-base-300 underline-offset-2 hover:text-base-700 dark:decoration-base-700 dark:hover:text-base-200"
+						on:click={() => (showGitAccounts = true)}
+						>{$i18n.t('Sign in to {{host}}…', { host: gitHost.host })}</button
+					>{/if}
 			</div>{/if}
 		{#if expanded}
 			<div
@@ -819,7 +826,7 @@
 				<div
 					class="flex items-center gap-0.5 px-1 h-8 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 				>
-					{#each ['changes', 'history', ...(github?.available ? [...(github.issues ? ['issues'] : []), 'pull requests'] : [])] as section}<button
+					{#each ['changes', 'history', ...(gitHost?.available ? [...(gitHost.issues ? ['issues'] : []), 'pull requests'] : signInHost ? ['pull requests'] : [])] as section}<button
 							class="px-2.5 py-0.5 shrink-0 rounded-md text-[0.6875rem] font-normal transition-colors duration-75 {view ===
 							section
 								? 'bg-base-100/40 dark:bg-base-800/25 text-base-900 dark:text-base-0'
@@ -898,13 +905,48 @@
 												class="flex-1">{$i18n.t(mode === 'unified' ? 'Unified' : 'Split')}</span
 											>{#if diffMode === mode}<Icon name="check" size={11} />{/if}</button
 										>{/each}
+									{#if gitHost?.account}
+										<div
+											class="px-2 pb-0.5 pt-1 text-[0.625rem] leading-none uppercase text-base-400 dark:text-base-600"
+										>
+											{remotePlatform}
+										</div>
+										<div
+											class="flex h-6 items-center gap-2 px-2 text-xs text-base-500 dark:text-base-400"
+										>
+											<Icon name="user" size={13} /><span class="min-w-0 flex-1 truncate"
+												>{$i18n.t('Signed in as {{account}}', { account: gitHost.account })}</span
+											>
+										</div>
+										<button
+											class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-start text-xs text-base-500 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-0/6"
+											on:click={() => (showGitAccounts = true)}
+											><Icon name="git-branch" size={13} /><span class="flex-1"
+												>{$i18n.t('Git accounts')}</span
+											></button
+										>
+									{/if}
 								</div></DropdownMenu
 							>
 						</div>
 					</Dropdown>
 				</div>
 				<div class="flex min-h-0 flex-1 overflow-hidden" bind:clientWidth={splitWidth}>
-					{#if view === 'pull requests' && target && status.root}
+					{#if view === 'pull requests' && signInHost}
+						<div
+							class="flex flex-1 flex-col items-center justify-center gap-1 px-4 text-center text-xs text-base-500 dark:text-base-400"
+						>
+							<div>
+								{$i18n.t('Sign in to {{host}} to see pull requests.', { host: signInHost })}
+							</div>
+							<button
+								type="button"
+								class="underline decoration-base-300 underline-offset-2 hover:text-base-700 dark:decoration-base-700 dark:hover:text-base-200"
+								on:click={() => (showGitAccounts = true)}
+								>{$i18n.t('Sign in to {{host}}…', { host: signInHost })}</button
+							>
+						</div>
+					{:else if view === 'pull requests' && target && status.root}
 						{#key status.root}<GitPullRequests
 								listWidth={effectiveListWidth}
 								{maxListWidth}
@@ -914,11 +956,12 @@
 								{target}
 								directory={status.root}
 								branch={status.branch}
-								defaultBranch={github?.default_branch ?? 'main'}
+								defaultBranch={gitHost?.default_branch ?? 'main'}
+								platform={remotePlatform}
 								onDraft={onDraftPrompt}
 								onChange={() => {
 									void refresh(true);
-									void loadGitHub(true);
+									void loadGitHost(true);
 								}}
 							/>{/key}
 					{:else if view === 'issues' && target && status.root}
@@ -929,7 +972,9 @@
 								{target}
 								directory={status.root}
 								onDraft={onDraftPrompt}
-								onChange={() => void loadGitHub(true)}
+								platform={remotePlatform}
+								closeReasons={(gitHost?.provider ?? 'github') === 'github'}
+								onChange={() => void loadGitHost(true)}
 							/>{/key}
 					{:else}
 						<div
@@ -1343,6 +1388,19 @@
 	message={$i18n.t('Undo the last commit and keep its changes staged?')}
 	on:confirm={() => act('uncommit')}
 />
+
+{#if showGitAccounts && target}
+	<MachineSettingsModal
+		tab="git"
+		{target}
+		host={gitHost?.host ?? ''}
+		onClose={() => {
+			showGitAccounts = false;
+			error = '';
+			void loadGitHost(true);
+		}}
+	/>
+{/if}
 
 <style>
 	@media (prefers-reduced-motion: no-preference) {
