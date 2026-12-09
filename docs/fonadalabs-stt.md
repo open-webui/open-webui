@@ -19,3 +19,18 @@ Service failures are displayed instead of an empty result. Temporary upstream fa
 ## Chat attachments
 
 With FonadaLabs selected, audio/video uploads in the chat composer are transcribed before sending. Video audio is extracted by the server. A transcript preview appears on success; the full text is attached for the chat model. Failed or pending transcription keeps the message in the composer, with retry/remove available. Retry requires the original file to remain in the current browser page; after a reload, remove and reattach a failed upload. Videos without an audio track fail explicitly. Configured MIME/extension restrictions still apply. Machine filesystem uploads retain their existing behavior.
+
+## Manual verification
+
+1. Configure FonadaLabs under admin Audio settings. Use HTTPS or a forwarded localhost URL for microphone access, and allow the browser microphone permission.
+2. Dictate a short prompt and check the resulting text before sending it.
+3. Open **Transcribe audio**, upload a recording with known speech at its beginning and end, and compare the displayed and downloaded transcripts.
+4. Repeat with a recording longer than 60 seconds. Check that the final spoken words are included; backend logs identify each processed chunk.
+5. Attach an audio file and a video with an audio track in chat. Wait for transcription, inspect the transcript preview, and ask the chat model to summarize it. Verify the answer refers to the recording.
+6. Check that a failed transcription stays visible in the composer, blocks sending, and can be retried or removed. Confirm an ordinary text-only chat still works.
+
+## Contribution scope
+
+This change adds FonadaLabs configuration, recorded speech and uploaded-media transcription, and transcript context for chat. It also fixes Gemini tool-call replay and reports empty model responses explicitly. Open WebUI branding is preserved and no runtime dependencies are added.
+
+Upstream submission requires an explicit maintainer invitation under the repository's contribution policy. A future PR must target `dev`, link the confirmed issue or discussion and invitation, include UI screenshots and verification results, and retain the CLA section for the contributor's own acceptance. Publishing this branch to a personal fork does not submit an upstream PR.
