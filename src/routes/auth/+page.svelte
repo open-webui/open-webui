@@ -310,12 +310,12 @@
 						/>
 					</div>
 				{:else if pendingApproval}
-					<p class="my-auto text-center text-xs text-base-500 dark:text-base-400">
+					<p class="my-auto text-center text-xs text-base-600 dark:text-base-400">
 						{$i18n.t('Your account is awaiting administrator approval.')}
 					</p>
 				{:else if ($config?.features.auth_trusted_header ?? false) || $config?.features.auth === false}
 					<div
-						class="my-auto flex items-center justify-center gap-2 text-xs text-base-500 dark:text-base-400"
+						class="my-auto flex items-center justify-center gap-2 text-xs text-base-600 dark:text-base-400"
 					>
 						{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
 						<Spinner className="size-3" />
@@ -358,7 +358,7 @@
 									</h1>
 
 									{#if $config?.onboarding ?? false}
-										<p class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+										<p class="mt-1 text-[0.6875rem] text-base-600 dark:text-base-400">
 											{$WEBUI_NAME}
 											{$i18n.t(
 												'does not make any external connections, and your data stays securely on your locally hosted server.'
@@ -478,7 +478,7 @@
 							{#if Object.keys($config?.oauth?.providers ?? {}).length > 0}
 								{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
 									<div
-										class="my-4 flex items-center gap-3 text-[0.6875rem] text-base-400 dark:text-base-500"
+										class="my-4 flex items-center gap-3 text-[0.6875rem] text-base-600 dark:text-base-500"
 									>
 										<hr class="flex-1 h-px border-0 bg-base-100/50 dark:bg-base-0/[0.04]" />
 										{$i18n.t('or')}
@@ -644,7 +644,7 @@
 							{/if}
 
 							<div
-								class="mt-4 flex flex-col items-center gap-1.5 text-[0.6875rem] text-base-500 dark:text-base-400"
+								class="mt-4 flex flex-col items-center gap-1.5 text-[0.6875rem] text-base-600 dark:text-base-400"
 							>
 								{#if ($config?.features.enable_login_form || $config?.features.enable_ldap || form) && mode !== 'ldap' && $config?.features.enable_signup && !($config?.onboarding ?? false)}
 									<div>
@@ -652,7 +652,7 @@
 											? $i18n.t("Don't have an account?")
 											: $i18n.t('Already have an account?')}
 										<button
-											class={linkClass}
+											class="{linkClass} font-medium"
 											type="button"
 											on:click={() => {
 												mode = mode === 'signin' ? 'signup' : 'signin';
@@ -682,7 +682,7 @@
 						</div>
 						{#if $config?.metadata?.login_footer}
 							<div class="max-w-3xl mx-auto text-center">
-								<div class="mt-2 text-[0.6875rem] text-base-500 dark:text-base-400 marked">
+								<div class="mt-2 text-[0.6875rem] text-base-600 dark:text-base-400 marked">
 									{@html DOMPurify.sanitize(marked($config?.metadata?.login_footer))}
 								</div>
 							</div>
