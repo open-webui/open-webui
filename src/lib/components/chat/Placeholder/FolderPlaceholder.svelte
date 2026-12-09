@@ -20,6 +20,7 @@
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import { machineIdOf } from '$lib/utils/machines';
 	import { folderSessionId } from '$lib/utils/chatId';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import {
 		changeChatView,
 		chatViewChanges,
@@ -602,6 +603,7 @@
 
 	let filterShow = false;
 	let filterDropdown: Dropdown;
+	let filterButton: HTMLButtonElement;
 	let tagQuery = '';
 
 	$: groupByLabel = (value: GroupBy) =>
@@ -1081,6 +1083,7 @@
 			updatedAtGte = undefined;
 		}
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function clear() {
@@ -1093,6 +1096,7 @@
 		updatedRange = '';
 		updatedAtGte = undefined;
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function openFilter() {
@@ -1573,6 +1577,7 @@
 					onOpenChange={() => (tagQuery = '')}
 				>
 					<button
+						bind:this={filterButton}
 						type="button"
 						class="{iconButton} {filterCount ? 'text-base-800 dark:text-base-100' : ''}"
 						aria-label={$i18n.t('Filter')}
@@ -1674,7 +1679,13 @@
 						{/each}
 						{#if filterCount}
 							<hr class="border-base-50/30 dark:border-base-800/30" />
-							<button type="button" on:click={clear}>
+							<button
+								type="button"
+								on:click={() => {
+									filterDropdown?.close();
+									clear();
+								}}
+							>
 								<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 							</button>
 						{/if}

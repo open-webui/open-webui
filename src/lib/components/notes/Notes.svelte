@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { withListFocus } from '$lib/utils/listFocus';
+	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
 	const { goto, tab: pageTab, active } = getPageContext();
@@ -20,7 +20,7 @@
 	dayjs.extend(duration);
 	dayjs.extend(relativeTime);
 
-	import { onMount, getContext } from 'svelte';
+	import { onMount, getContext, tick } from 'svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -154,6 +154,7 @@
 	let containerElement: HTMLDivElement;
 	let searchInputElement: HTMLInputElement;
 	let filterDropdown: Dropdown;
+	let filterButton: HTMLButtonElement;
 
 	const downloadHandler = async (type) => {
 		// Fetch the full note since the list response may not contain full content
@@ -452,6 +453,7 @@
 			query = '';
 			handleSearchInput();
 		}
+		tick().then(() => focusIfLost(filterButton));
 	};
 
 	const setSortKey = (key: string) => {
@@ -591,7 +593,10 @@
 			type="button"
 			class="flex h-full w-6 shrink-0 items-center justify-center border-s border-base-100 text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:border-base-850 dark:hover:bg-base-800 dark:hover:text-base-200"
 			aria-label={$i18n.t('Remove filter')}
-			on:click={onClear}><XMark className="size-3" /></button
+			on:click={() => {
+				onClear();
+				tick().then(() => focusIfLost(filterButton));
+			}}><XMark className="size-3" /></button
 		>
 	</div>
 {/snippet}
@@ -703,6 +708,7 @@
 				<div class="flex shrink-0 items-center gap-1">
 					<Dropdown bind:this={filterDropdown} align="end">
 						<button
+							bind:this={filterButton}
 							type="button"
 							class="{iconButton} {filterCount ? 'text-base-800 dark:text-base-100' : ''}"
 							aria-label={$i18n.t('Filter')}
@@ -891,7 +897,13 @@
 
 							{#if filterCount}
 								<hr class="border-base-50/30 dark:border-base-800/30" />
-								<button type="button" on:click={() => clearFilters(false)}>
+								<button
+									type="button"
+									on:click={() => {
+										filterDropdown?.close();
+										clearFilters(false);
+									}}
+								>
 									<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 								</button>
 							{/if}
