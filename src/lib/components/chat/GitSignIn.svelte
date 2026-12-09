@@ -53,6 +53,8 @@
 	});
 </script>
 
+<div class="sr-only" aria-live="polite" aria-atomic="true">{device?.code ?? ''}</div>
+
 <form class="space-y-2 text-xs" on:submit|preventDefault={submit} aria-busy={connecting}>
 	<div class="space-y-2">
 		{#if !useToken}
