@@ -4792,7 +4792,7 @@ async def search_tasks(
     :param query: Title text or number like "#12" only (never a person's name)
     :param folder: Folder name; empty searches chat's folder or all folders
     :param status: Exact category: backlog, todo, in_progress, waiting, done, or canceled
-    :param assignee: "me" only (never pass a person's name; omit to list and filter by returned assignee)
+    :param assignee: "me" only for tasks assigned to the user (excludes unassigned; omit to list all, never a name)
     :param tag: Tag name, e.g. "bug"
     :param count: Max tasks (default 10, max 50)
     :return: JSON list of tasks (number, folder, title, status, priority, assignee, due_date, tags)
