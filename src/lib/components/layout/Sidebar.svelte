@@ -448,15 +448,20 @@
 		folderRegistry[folder.id]?.setFolderItems?.(false, false);
 	};
 
-	// New Chat and Search are always shown; a saved order without them puts them first.
+	// Keep core navigation available when loading an older saved menu order.
 	$: savedPinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
 	$: pinnedItems = [
-		...['newChat', 'search'].filter((id) => !savedPinnedItems.includes(id)),
+		...['newChat', 'search', 'transcribe'].filter((id) => !savedPinnedItems.includes(id)),
 		...savedPinnedItems
 	];
 
 	$: isMenuItemVisible = (id) => {
 		switch (id) {
+			case 'transcribe':
+				return (
+					$config?.audio?.stt?.engine === 'fonadalabs' &&
+					($user?.role === 'admin' || ($user?.permissions?.chat?.stt ?? true))
+				);
 			case 'notes':
 				return (
 					($config?.features?.enable_notes ?? false) &&
@@ -493,6 +498,7 @@
 	// Reactive so labels re-render on language change: the template calls it untracked.
 	$: getMenuItemMeta = (id) => {
 		const items = {
+			transcribe: { label: 'Transcribe audio', href: '/transcribe', iconType: 'note' },
 			notes: { label: $i18n.t('Notes'), href: '/notes', iconType: 'note' },
 			workspace: { label: $i18n.t('Workspace'), href: '/workspace', iconType: 'workspace' },
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
@@ -1647,7 +1653,7 @@
 										<div
 											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 										>
-											{#if itemId === 'notes'}
+											{#if itemId === 'notes' || itemId === 'transcribe'}
 												<NotesIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'workspace'}
 												<WorkspaceIcon className="size-3.75" strokeWidth="1.5" />
@@ -1900,7 +1906,7 @@
 											aria-label={$i18n.t(meta.label)}
 										>
 											<div class="self-center flex size-4 shrink-0 items-center justify-center">
-												{#if itemId === 'notes'}
+												{#if itemId === 'notes' || itemId === 'transcribe'}
 													<NotesIcon className="size-3.75" strokeWidth="1.5" />
 												{:else if itemId === 'workspace'}
 													<WorkspaceIcon className="size-3.75" strokeWidth="1.5" />

@@ -1615,6 +1615,9 @@ WHISPER_LANGUAGE = os.getenv('WHISPER_LANGUAGE', '').lower() or None
 
 # Add Deepgram configuration
 DEEPGRAM_API_KEY = os.getenv('DEEPGRAM_API_KEY', '')
+AUDIO_STT_FONADALABS_API_KEY = os.getenv('AUDIO_STT_FONADALABS_API_KEY', '')
+AUDIO_STT_FONADALABS_API_BASE_URL = os.getenv('AUDIO_STT_FONADALABS_API_BASE_URL', 'https://api.fonada.ai')
+AUDIO_STT_FONADALABS_LANGUAGE = os.getenv('AUDIO_STT_FONADALABS_LANGUAGE', 'en')
 
 # ElevenLabs configuration
 ELEVENLABS_API_BASE_URL = os.getenv('ELEVENLABS_API_BASE_URL', 'https://api.elevenlabs.io')
@@ -3291,6 +3294,9 @@ DEFAULT_CONFIG = {
     'images.edit.comfyui.nodes': IMAGES_EDIT_COMFYUI_WORKFLOW_NODES,
     'audio.stt.whisper_model': WHISPER_MODEL,
     'audio.stt.deepgram.api_key': DEEPGRAM_API_KEY,
+    'audio.stt.fonadalabs.api_key': AUDIO_STT_FONADALABS_API_KEY,
+    'audio.stt.fonadalabs.api_base_url': AUDIO_STT_FONADALABS_API_BASE_URL,
+    'audio.stt.fonadalabs.language': AUDIO_STT_FONADALABS_LANGUAGE,
     'audio.stt.openai.api_base_url': AUDIO_STT_OPENAI_API_BASE_URL,
     'audio.stt.openai.api_key': AUDIO_STT_OPENAI_API_KEY,
     'audio.stt.openai.api_request_format': AUDIO_STT_OPENAI_API_REQUEST_FORMAT,

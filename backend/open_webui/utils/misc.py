@@ -628,6 +628,8 @@ def convert_output_to_messages(
                     'id': item.get('call_id', ''),
                     'type': 'function',
                     'function': get_provider_function(item),
+                    # Gemini's thought signature must come back with its call.
+                    **({'extra_content': item['extra_content']} if isinstance(item.get('extra_content'), dict) else {}),
                 }
             )
 

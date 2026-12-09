@@ -82,6 +82,9 @@
 	let STT_AZURE_BASE_URL = '';
 	let STT_AZURE_MAX_SPEAKERS = '';
 	let STT_DEEPGRAM_API_KEY = '';
+	let STT_FONADALABS_API_KEY = '';
+	let STT_FONADALABS_API_BASE_URL = 'https://api.fonada.ai';
+	let STT_FONADALABS_LANGUAGE = 'en';
 	let STT_MISTRAL_API_KEY = '';
 	let STT_MISTRAL_API_BASE_URL = '';
 	let STT_MISTRAL_USE_CHAT_COMPLETIONS = false;
@@ -130,6 +133,9 @@
 		AUDIO_STT_AZURE_BASE_URL: STT_AZURE_BASE_URL,
 		AUDIO_STT_AZURE_MAX_SPEAKERS: STT_AZURE_MAX_SPEAKERS,
 		DEEPGRAM_API_KEY: STT_DEEPGRAM_API_KEY,
+		FONADALABS_API_KEY: STT_FONADALABS_API_KEY,
+		FONADALABS_API_BASE_URL: STT_FONADALABS_API_BASE_URL,
+		FONADALABS_LANGUAGE: STT_FONADALABS_LANGUAGE,
 		AUDIO_STT_MISTRAL_API_KEY: STT_MISTRAL_API_KEY,
 		AUDIO_STT_MISTRAL_API_BASE_URL: STT_MISTRAL_API_BASE_URL,
 		AUDIO_STT_MISTRAL_USE_CHAT_COMPLETIONS: STT_MISTRAL_USE_CHAT_COMPLETIONS
@@ -160,6 +166,9 @@
 				: 'settings.admin.audio.sttModel.label'
 		),
 		DEEPGRAM_API_KEY: $i18n.t('settings.admin.audio.sttDeepgramApiKey.label'),
+		FONADALABS_API_KEY: 'FonadaLabs API key',
+		FONADALABS_API_BASE_URL: 'FonadaLabs API base URL',
+		FONADALABS_LANGUAGE: 'FonadaLabs source language',
 		AUDIO_STT_AZURE_API_KEY: $i18n.t('settings.admin.audio.sttAzureApiKey.label'),
 		AUDIO_STT_AZURE_REGION: $i18n.t('settings.admin.audio.sttAzureRegion.label'),
 		AUDIO_STT_AZURE_LOCALES: $i18n.t('settings.admin.audio.languageLocales.label'),
@@ -191,6 +200,7 @@
 		'AUDIO_REALTIME_OPENAI_API_KEY',
 		'AUDIO_STT_OPENAI_API_KEY',
 		'DEEPGRAM_API_KEY',
+		'FONADALABS_API_KEY',
 		'AUDIO_STT_AZURE_API_KEY',
 		'AUDIO_STT_MISTRAL_API_KEY',
 		'AUDIO_TTS_OPENAI_API_KEY',
@@ -320,6 +330,9 @@
 				SUPPORTED_CONTENT_TYPES: STT_SUPPORTED_CONTENT_TYPES.split(','),
 				WHISPER_MODEL: STT_WHISPER_MODEL,
 				DEEPGRAM_API_KEY: STT_DEEPGRAM_API_KEY,
+				FONADALABS_API_KEY: STT_FONADALABS_API_KEY,
+				FONADALABS_API_BASE_URL: STT_FONADALABS_API_BASE_URL,
+				FONADALABS_LANGUAGE: STT_FONADALABS_LANGUAGE,
 				AZURE_API_KEY: STT_AZURE_API_KEY,
 				AZURE_REGION: STT_AZURE_REGION,
 				AZURE_LOCALES: STT_AZURE_LOCALES,
@@ -390,6 +403,9 @@
 			STT_AZURE_BASE_URL = res.stt.AZURE_BASE_URL;
 			STT_AZURE_MAX_SPEAKERS = res.stt.AZURE_MAX_SPEAKERS;
 			STT_DEEPGRAM_API_KEY = res.stt.DEEPGRAM_API_KEY;
+			STT_FONADALABS_API_KEY = res.stt.FONADALABS_API_KEY ?? '';
+			STT_FONADALABS_API_BASE_URL = res.stt.FONADALABS_API_BASE_URL ?? 'https://api.fonada.ai';
+			STT_FONADALABS_LANGUAGE = res.stt.FONADALABS_LANGUAGE ?? 'en';
 			STT_MISTRAL_API_KEY = res.stt.MISTRAL_API_KEY;
 			STT_MISTRAL_API_BASE_URL = res.stt.MISTRAL_API_BASE_URL;
 			STT_MISTRAL_USE_CHAT_COMPLETIONS = res.stt.MISTRAL_USE_CHAT_COMPLETIONS;
@@ -558,6 +574,7 @@
 					<option value="openai">{$i18n.t('OpenAI')}</option>
 					<option value="web">{$i18n.t('Web API')}</option>
 					<option value="deepgram">{$i18n.t('Deepgram')}</option>
+					<option value="fonadalabs">FonadaLabs Kapture V3</option>
 					<option value="azure">{$i18n.t('Azure AI Speech')}</option>
 					<option value="mistral">{$i18n.t('MistralAI')}</option>
 				</SettingsSelect>
@@ -626,6 +643,35 @@
 					<datalist id="stt-openai-model-list">
 						<option value="whisper-1"></option>
 					</datalist>
+				</AdminSettingField>
+			{:else if STT_ENGINE === 'fonadalabs'}
+				<AdminSettingField label="FonadaLabs API key">
+					<SensitiveInput variant="settings" bind:value={STT_FONADALABS_API_KEY} required />
+					<a
+						class={linkedHelpClass}
+						href="https://fonadalabs.ai/console"
+						target="_blank"
+						rel="noopener noreferrer">Get an API key from FonadaLabs</a
+					>
+				</AdminSettingField>
+				<AdminSettingField label="FonadaLabs API base URL" forId="stt-fonadalabs-base-url">
+					<input
+						id="stt-fonadalabs-base-url"
+						class={inputClass}
+						bind:value={STT_FONADALABS_API_BASE_URL}
+						required
+					/>
+				</AdminSettingField>
+				<AdminSettingField label="Default source language">
+					<SettingsSelect bind:value={STT_FONADALABS_LANGUAGE}>
+						<option value="en">English</option><option value="bn">Bengali</option><option value="gu"
+							>Gujarati</option
+						><option value="hi">Hindi</option><option value="kn">Kannada</option><option value="ml"
+							>Malayalam</option
+						><option value="mr">Marathi</option><option value="or">Odia</option><option value="pa"
+							>Punjabi</option
+						><option value="ta">Tamil</option><option value="te">Telugu</option>
+					</SettingsSelect>
 				</AdminSettingField>
 			{:else if STT_ENGINE === 'deepgram'}
 				<AdminSettingField label={$i18n.t('settings.admin.audio.sttDeepgramApiKey.label')}>

@@ -122,6 +122,9 @@ STT_CONFIG_KEYS = {
     'ALLOWED_EXTENSIONS': 'audio.stt.allowed_extensions',
     'WHISPER_MODEL': 'audio.stt.whisper_model',
     'DEEPGRAM_API_KEY': 'audio.stt.deepgram.api_key',
+    'FONADALABS_API_KEY': 'audio.stt.fonadalabs.api_key',
+    'FONADALABS_API_BASE_URL': 'audio.stt.fonadalabs.api_base_url',
+    'FONADALABS_LANGUAGE': 'audio.stt.fonadalabs.language',
     'AZURE_API_KEY': 'audio.stt.azure.api_key',
     'AZURE_REGION': 'audio.stt.azure.region',
     'AZURE_LOCALES': 'audio.stt.azure.locales',
@@ -284,6 +287,9 @@ class STTConfigForm(BaseModel):
     ALLOWED_EXTENSIONS: list[str] = []
     WHISPER_MODEL: str
     DEEPGRAM_API_KEY: str
+    FONADALABS_API_KEY: str = ''
+    FONADALABS_API_BASE_URL: str = 'https://api.fonada.ai'
+    FONADALABS_LANGUAGE: str = 'en'
     AZURE_API_KEY: str
     AZURE_REGION: str
     AZURE_LOCALES: str
@@ -978,6 +984,80 @@ async def _transcribe_openai(request, file_path, filename, languages, file_dir, 
         raise Exception(detail if detail else 'Open WebUI: Server Connection Error')
 
 
+FONADALABS_LANGUAGES = {'en', 'bn', 'gu', 'hi', 'kn', 'ml', 'mr', 'or', 'pa', 'ta', 'te'}
+FONADALABS_FORMATS = {'wav', 'mp3', 'flac', 'm4a', 'ogg', 'opus', 'aac'}
+
+
+async def _transcribe_fonadalabs(request, file_path, filename, metadata, file_dir, id):
+    """Send a recorded utterance to FonadaLabs Kapture V3."""
+    api_key = await Config.get('audio.stt.fonadalabs.api_key')
+    base_url = (await Config.get('audio.stt.fonadalabs.api_base_url') or 'https://api.fonada.ai').rstrip('/')
+    language = (metadata or {}).get('language') or await Config.get('audio.stt.fonadalabs.language') or 'en'
+    language = language.lower().split('-')[0]
+    if language not in FONADALABS_LANGUAGES:
+        raise HTTPException(status_code=400, detail=f'FonadaLabs Kapture V3 does not support language: {language}')
+    if not api_key:
+        raise HTTPException(status_code=400, detail='Configure the FonadaLabs API key before transcription.')
+
+    upload_path = file_path
+    try:
+        # Browser recordings are commonly WebM, which the Kapture file API does not accept.
+        if file_path.rsplit('.', 1)[-1].lower() not in FONADALABS_FORMATS:
+            upload_path = await asyncio.to_thread(convert_audio_to_mp3, file_path)
+            if not upload_path:
+                raise HTTPException(status_code=400, detail='Could not convert audio to a Kapture V3 supported format.')
+        if os.path.getsize(upload_path) > 25 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail='FonadaLabs Kapture V3 accepts audio files up to 25 MB.')
+
+        async def audio_chunks():
+            async with aiofiles.open(upload_path, 'rb') as audio_file:
+                while chunk := await audio_file.read(AIOHTTP_FILE_STREAM_CHUNK_SIZE):
+                    yield chunk
+
+        session = await get_session()
+        for attempt in range(3):
+            # FormData and its file stream are single-use; rebuild them for each attempt.
+            form = aiohttp.FormData()
+            form.add_field('language_id', language)
+            form.add_field('file', audio_chunks(), filename=os.path.basename(upload_path))
+            async with session.post(
+                f'{base_url}/v3/asr/transcribe',
+                headers={'Authorization': f'Bearer {api_key}'},
+                data=form,
+                ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            ) as response:
+                try:
+                    body = await response.json(content_type=None)
+                except (ValueError, aiohttp.ContentTypeError):
+                    body = {'message': f'ASR service returned HTTP {response.status} without a JSON response.'}
+                if response.status < 400:
+                    break
+                detail = body.get('detail', body) if isinstance(body, dict) else body
+                error = detail.get('error') if isinstance(detail, dict) else None
+                error_code = error.get('error') if isinstance(error, dict) else error
+                transient = response.status in {429, 502, 503, 504} or error_code == 'upstream_unavailable'
+                if transient and attempt < 2:
+                    delay = 2 ** attempt
+                    if response.status == 429:
+                        try:
+                            delay = min(120, max(6, float(response.headers.get('Retry-After', '6'))))
+                        except ValueError:
+                            delay = 6
+                    await asyncio.sleep(delay)
+                    continue
+                message = (detail.get('message') or error) if isinstance(detail, dict) else detail
+                raise HTTPException(status_code=502, detail=f'FonadaLabs: {message or "Transcription failed"}')
+        if not isinstance(body, dict) or not isinstance(body.get('text'), str):
+            raise HTTPException(status_code=502, detail='FonadaLabs returned no transcript.')
+        data = {'text': body['text'].strip()}
+        async with aiofiles.open(os.path.join(file_dir, f'{id}.json'), 'w', encoding='utf-8') as f:
+            await f.write(JSONCodec.dumps(data))
+        return data
+    finally:
+        if upload_path and upload_path != file_path and os.path.isfile(upload_path):
+            await asyncio.to_thread(os.remove, upload_path)
+
+
 async def _transcribe_deepgram(request, file_path, languages, file_dir, id):
     """Transcribe audio via the Deepgram listen API with language fallback."""
     content_type = mimetypes.guess_type(file_path)[0] or 'audio/wav'
@@ -1185,6 +1265,8 @@ async def transcription_handler(request, file_path, metadata, user=None):
         return await _transcribe_whisper(request, file_path, languages, file_dir, id)
     elif await Config.get('audio.stt.engine') == 'openai':
         return await _transcribe_openai(request, file_path, filename, languages, file_dir, id, user)
+    elif await Config.get('audio.stt.engine') == 'fonadalabs':
+        return await _transcribe_fonadalabs(request, file_path, filename, metadata, file_dir, id)
     elif await Config.get('audio.stt.engine') == 'deepgram':
         return await _transcribe_deepgram(request, file_path, languages, file_dir, id)
     elif await Config.get('audio.stt.engine') == 'azure':
@@ -1344,6 +1426,7 @@ async def _transcribe_mistral(request, file_path, filename, metadata, file_dir, 
 
 async def transcribe(request: Request, file_path: str, metadata: Optional[dict] = None, user=None):
     log.debug('transcribe: %s %s', file_path, metadata)
+    fonadalabs = await Config.get('audio.stt.engine') == 'fonadalabs'
 
     if BYPASS_PYDUB_PREPROCESSING:
         log.info('Bypassing pydub preprocessing (BYPASS_PYDUB_PREPROCESSING=true)')
@@ -1364,7 +1447,10 @@ async def transcribe(request: Request, file_path: str, metadata: Optional[dict] 
 
         # Always produce a list of chunk paths (could be one entry if small)
         try:
-            chunk_paths = await asyncio.to_thread(split_audio, file_path, MAX_FILE_SIZE)
+            chunk_paths = await asyncio.to_thread(
+                split_audio, file_path, MAX_FILE_SIZE,
+                max_duration_ms=60_000 if fonadalabs else None,
+            )
             log.debug('Chunk paths: %s', chunk_paths)
         except Exception as e:
             log.exception(e)
@@ -1374,9 +1460,23 @@ async def transcribe(request: Request, file_path: str, metadata: Optional[dict] 
             )
 
     try:
-        tasks = [transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths]
-        # gather keeps results in chunk order, unlike as_completed
-        results = await asyncio.gather(*tasks)
+        # Submit chunks sequentially. Kapture enforces its request-size limit
+        # per request, and parallel uploads can trigger upstream throttling on
+        # larger chat attachments. Sequential requests preserve spoken order.
+        results = []
+        if fonadalabs:
+            for index, chunk_path in enumerate(chunk_paths):
+                if index:
+                    await asyncio.sleep(6)
+                log.info('FonadaLabs transcription chunk %s/%s', index + 1, len(chunk_paths))
+                try:
+                    results.append(await transcription_handler(request, chunk_path, metadata, user))
+                except HTTPException as exc:
+                    raise HTTPException(exc.status_code, detail=f'Chunk {index + 1}/{len(chunk_paths)} failed: {exc.detail}') from exc
+        else:
+            results = await asyncio.gather(*[
+                transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths
+            ])
     except HTTPException:
         raise
     except Exception as transcribe_exc:
@@ -1415,20 +1515,24 @@ def compress_audio(file_path):
         return file_path
 
 
-def split_audio(file_path, max_bytes, format='mp3', bitrate='32k'):
+def split_audio(file_path, max_bytes, format='mp3', bitrate='32k', max_duration_ms=None):
     """
     Splits audio into chunks not exceeding max_bytes.
     Returns a list of chunk file paths. If audio fits, returns list with original path.
     """
     file_size = os.path.getsize(file_path)
-    if file_size <= max_bytes:
+    if file_size <= max_bytes and max_duration_ms is None:
         return [file_path]  # Nothing to split
 
     audio = AudioSegment.from_file(file_path)
     duration_ms = len(audio)
+    if file_size <= max_bytes and (max_duration_ms is None or duration_ms <= max_duration_ms):
+        return [file_path]
     orig_size = file_size
 
     approx_chunk_ms = max(int(duration_ms * (max_bytes / orig_size)) - 1000, 1000)
+    if max_duration_ms is not None:
+        approx_chunk_ms = min(approx_chunk_ms, max_duration_ms)
     chunks = []
     start = 0
     i = 0
@@ -1472,6 +1576,10 @@ async def transcription(
         )
     log.debug('file.content_type: %s', file.content_type)
     stt_supported_content_types = await Config.get('audio.stt.supported_content_types', [])
+
+    # FonadaLabs chat attachments also accept video; preprocessing extracts its audio.
+    if not any(value.strip() for value in stt_supported_content_types) and await Config.get('audio.stt.engine') == 'fonadalabs':
+        stt_supported_content_types = ['audio/*', 'video/*']
 
     if not strict_match_mime_type(stt_supported_content_types, file.content_type):
         raise HTTPException(
