@@ -65,6 +65,9 @@
 		});
 		resizeObserver.observe(node);
 
+		const triggerResizeObserver = new ResizeObserver(positionContent);
+		if (triggerEl) triggerResizeObserver.observe(anchorElement ?? triggerEl);
+
 		// Items can render after the menu opens, e.g. an async list.
 		const mutationObserver = role === 'menu' ? new MutationObserver(markMenuItems) : null;
 		mutationObserver?.observe(node, { childList: true, subtree: true });
@@ -79,6 +82,7 @@
 		return {
 			destroy() {
 				resizeObserver.disconnect();
+				triggerResizeObserver.disconnect();
 				mutationObserver?.disconnect();
 				window.removeEventListener('click', handleOutsideInteraction, true);
 				window.removeEventListener('dragstart', handleOutsideInteraction, true);
