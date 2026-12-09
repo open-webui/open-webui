@@ -1514,7 +1514,7 @@
 							id={`${labelId}-control`}
 							bind:value={RAG_EMBEDDING_BATCH_SIZE}
 							type="number"
-							class="w-14 bg-transparent text-center text-xs outline-none"
+							class="{inputClass} w-28!"
 							min="-2"
 							max="16000"
 							step="1"
@@ -1540,7 +1540,7 @@
 								id={`${labelId}-control`}
 								bind:value={RAG_EMBEDDING_CONCURRENT_REQUESTS}
 								type="number"
-								class="w-14 bg-transparent text-center text-xs outline-none"
+								class="{inputClass} w-28!"
 								min="0"
 								step="1"
 							/>
@@ -1738,7 +1738,7 @@
 								id={`${labelId}-control`}
 								bind:value={RAGConfig.RAG_RERANKING_BATCH_SIZE}
 								type="number"
-								class="w-14 bg-transparent text-center text-xs outline-none"
+								class="{inputClass} w-28!"
 								min="1"
 								max="16000"
 								step="1"
