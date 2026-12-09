@@ -297,6 +297,7 @@ from open_webui.utils.oauth import (
     recover_oauth_client_metadata,
     resolve_oauth_client_info,
 )
+from open_webui.utils.saml import handle_saml_acs, handle_saml_login, handle_saml_metadata
 from open_webui.utils.plugin import install_tool_and_function_dependencies
 from open_webui.utils.recurrence import RecurrenceEvaluationTimeout
 from open_webui.utils.redis import get_redis_client
@@ -3067,6 +3068,24 @@ async def oauth_client_callback(
         client_id=client_id,
         response=response,
     )
+
+
+# SAML 2.0, registered before /oauth/{provider}/login so 'saml' is not taken for an OAuth provider
+
+
+@app.get('/oauth/saml/login')
+async def saml_login(request: Request):
+    return await handle_saml_login(request)
+
+
+@app.post('/oauth/saml/acs')
+async def saml_acs(request: Request, response: Response, db: AsyncSession = Depends(get_async_session)):
+    return await handle_saml_acs(request, response, db=db)
+
+
+@app.get('/oauth/saml/metadata')
+async def saml_metadata(request: Request):
+    return Response(await handle_saml_metadata(request), media_type='application/xml')
 
 
 @app.get('/oauth/{provider}/login')

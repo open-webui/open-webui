@@ -135,6 +135,9 @@ colbert-ai==0.2.22
 ## LDAP
 ldap3==2.9.1
 
+## SAML
+python3-saml==1.16.0
+
 ## Trace
 opentelemetry-api==1.44.0
 opentelemetry-sdk==1.44.0

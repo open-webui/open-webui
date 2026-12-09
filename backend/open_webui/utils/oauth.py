@@ -1531,6 +1531,8 @@ class OAuthManager(OAuthSessionRefresher):
         await load_oauth_providers()
 
         for name, provider_config in list(OAUTH_PROVIDERS.items()):
+            if provider_config.get('protocol') == 'saml':
+                continue
             if 'register' not in provider_config:
                 log.error(f'OAuth provider {name} missing register function')
                 continue
@@ -2055,7 +2057,77 @@ class OAuthManager(OAuthSessionRefresher):
 
         return await client.authorize_redirect(request, redirect_uri, **kwargs)
 
-    async def handle_callback(self, request, provider, response, db=None):
+    async def _get_oidc_user_data(self, request, provider, auth_config) -> tuple[dict, dict]:
+        client = self.get_client(provider)
+
+        auth_params = {}
+
+        if client:
+            if hasattr(client, 'client_id') and OAUTH_ACCESS_TOKEN_REQUEST_INCLUDE_CLIENT_ID:
+                auth_params['client_id'] = client.client_id
+
+        try:
+            token = await client.authorize_access_token(request, **auth_params)
+        except BadSignatureError:
+            # The IdP likely rotated its signing keys and the cached JWKS
+            # is stale.  Evict the cached key set so the next attempt
+            # fetches fresh keys from the jwks_uri.
+            log.warning(
+                'OIDC bad_signature for provider %s — evicting cached JWKS and retrying',
+                provider,
+            )
+            if hasattr(client, 'server_metadata') and isinstance(client.server_metadata, dict):
+                client.server_metadata.pop('jwks', None)
+            try:
+                token = await client.authorize_access_token(request, **auth_params)
+            except Exception as retry_exc:
+                detailed_error = _build_oauth_callback_error_message(retry_exc)
+                log.warning(
+                    'OAuth callback error during authorize_access_token retry for provider %s: %s',
+                    provider,
+                    detailed_error,
+                    exc_info=True,
+                )
+                raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
+        except Exception as e:
+            detailed_error = _build_oauth_callback_error_message(e)
+            log.warning(
+                'OAuth callback error during authorize_access_token for provider %s: %s',
+                provider,
+                detailed_error,
+                exc_info=True,
+            )
+            raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
+
+        # Try to get userinfo from the token first, some providers include it there
+        user_data: UserInfo = token.get('userinfo')
+        # Preserve extra claims from the ID token (e.g. roles, groups for
+        # Microsoft Entra ID) before the userinfo endpoint possibly overwrites them.
+        id_token_claims = dict(user_data) if user_data else {}
+        if (
+            (not user_data)
+            or (auth_config.OAUTH_EMAIL_CLAIM not in user_data)
+            or (auth_config.OAUTH_USERNAME_CLAIM not in user_data)
+        ):
+            user_data: UserInfo = await client.userinfo(token=token)
+            # Merge back ID token claims that the userinfo endpoint doesn't
+            # return.  Only backfill missing keys so userinfo always wins.
+            if user_data and id_token_claims:
+                for key, value in id_token_claims.items():
+                    if key not in user_data:
+                        user_data[key] = value
+        if provider == 'feishu' and isinstance(user_data, dict) and 'data' in user_data:
+            user_data = user_data['data']
+        if not user_data:
+            log.warning('OAuth callback failed for provider %s, user data is missing', provider)
+            raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
+
+        return token, user_data
+
+    async def handle_callback(
+        self, request, provider, response, db=None, *, user_data: dict | None = None, token: dict | None = None
+    ):
+        """Sign in from an OIDC callback, or from ``user_data`` a caller has already verified (SAML)."""
         auth_config = await get_oauth_runtime_config()
         if not auth_config.ENABLE_OAUTH:
             raise HTTPException(404)
@@ -2064,69 +2136,8 @@ class OAuthManager(OAuthSessionRefresher):
 
         error_message = None
         try:
-            client = self.get_client(provider)
-
-            auth_params = {}
-
-            if client:
-                if hasattr(client, 'client_id') and OAUTH_ACCESS_TOKEN_REQUEST_INCLUDE_CLIENT_ID:
-                    auth_params['client_id'] = client.client_id
-
-            try:
-                token = await client.authorize_access_token(request, **auth_params)
-            except BadSignatureError:
-                # The IdP likely rotated its signing keys and the cached JWKS
-                # is stale.  Evict the cached key set so the next attempt
-                # fetches fresh keys from the jwks_uri.
-                log.warning(
-                    'OIDC bad_signature for provider %s — evicting cached JWKS and retrying',
-                    provider,
-                )
-                if hasattr(client, 'server_metadata') and isinstance(client.server_metadata, dict):
-                    client.server_metadata.pop('jwks', None)
-                try:
-                    token = await client.authorize_access_token(request, **auth_params)
-                except Exception as retry_exc:
-                    detailed_error = _build_oauth_callback_error_message(retry_exc)
-                    log.warning(
-                        'OAuth callback error during authorize_access_token retry for provider %s: %s',
-                        provider,
-                        detailed_error,
-                        exc_info=True,
-                    )
-                    raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
-            except Exception as e:
-                detailed_error = _build_oauth_callback_error_message(e)
-                log.warning(
-                    'OAuth callback error during authorize_access_token for provider %s: %s',
-                    provider,
-                    detailed_error,
-                    exc_info=True,
-                )
-                raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
-
-            # Try to get userinfo from the token first, some providers include it there
-            user_data: UserInfo = token.get('userinfo')
-            # Preserve extra claims from the ID token (e.g. roles, groups for
-            # Microsoft Entra ID) before the userinfo endpoint possibly overwrites them.
-            id_token_claims = dict(user_data) if user_data else {}
-            if (
-                (not user_data)
-                or (auth_config.OAUTH_EMAIL_CLAIM not in user_data)
-                or (auth_config.OAUTH_USERNAME_CLAIM not in user_data)
-            ):
-                user_data: UserInfo = await client.userinfo(token=token)
-                # Merge back ID token claims that the userinfo endpoint doesn't
-                # return.  Only backfill missing keys so userinfo always wins.
-                if user_data and id_token_claims:
-                    for key, value in id_token_claims.items():
-                        if key not in user_data:
-                            user_data[key] = value
-            if provider == 'feishu' and isinstance(user_data, dict) and 'data' in user_data:
-                user_data = user_data['data']
-            if not user_data:
-                log.warning('OAuth callback failed for provider %s, user data is missing', provider)
-                raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
+            if user_data is None:
+                token, user_data = await self._get_oidc_user_data(request, provider, auth_config)
 
             # Extract the "sub" claim, using custom claim if configured
             if auth_config.OAUTH_SUB_CLAIM:
@@ -2372,37 +2383,38 @@ class OAuthManager(OAuthSessionRefresher):
 
         session = None
 
-        try:
-            _normalize_token_expiry(token)
+        if token:
+            try:
+                _normalize_token_expiry(token)
 
-            # Enforce max concurrent sessions per user/provider to prevent
-            # unbounded growth while allowing multi-device usage
-            sessions = await OAuthSessions.get_sessions_by_user_id(user.id, db=db)
-            provider_sessions = sorted(
-                [session for session in sessions if session.provider == provider],
-                key=lambda session: session.updated_at,
-                reverse=True,
-            )
-            # Keep the newest sessions up to the limit, prune the rest
-            if len(provider_sessions) >= OAUTH_MAX_SESSIONS_PER_USER:
-                for old_session in provider_sessions[OAUTH_MAX_SESSIONS_PER_USER - 1 :]:
-                    log.warning(
-                        'Session limit reached for user %s, provider %s, deleting session %s',
-                        user.id,
-                        provider,
-                        old_session.id,
-                    )
-                    await OAuthSessions.delete_session_by_id(old_session.id, db=db)
+                # Enforce max concurrent sessions per user/provider to prevent
+                # unbounded growth while allowing multi-device usage
+                sessions = await OAuthSessions.get_sessions_by_user_id(user.id, db=db)
+                provider_sessions = sorted(
+                    [session for session in sessions if session.provider == provider],
+                    key=lambda session: session.updated_at,
+                    reverse=True,
+                )
+                # Keep the newest sessions up to the limit, prune the rest
+                if len(provider_sessions) >= OAUTH_MAX_SESSIONS_PER_USER:
+                    for old_session in provider_sessions[OAUTH_MAX_SESSIONS_PER_USER - 1 :]:
+                        log.warning(
+                            'Session limit reached for user %s, provider %s, deleting session %s',
+                            user.id,
+                            provider,
+                            old_session.id,
+                        )
+                        await OAuthSessions.delete_session_by_id(old_session.id, db=db)
 
-            session = await OAuthSessions.create_session(
-                user_id=user.id,
-                provider=provider,
-                token=token,
-                db=db,
-            )
+                session = await OAuthSessions.create_session(
+                    user_id=user.id,
+                    provider=provider,
+                    token=token,
+                    db=db,
+                )
 
-        except Exception as e:
-            log.error(f'Failed to store OAuth session server-side: {e}')
+            except Exception as e:
+                log.error(f'Failed to store OAuth session server-side: {e}')
 
         from open_webui.routers.mfa import CHALLENGE_COOKIE
         from open_webui.utils.auth import create_signin_response
