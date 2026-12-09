@@ -26,6 +26,7 @@
 	export let initialCommand = '';
 	export let onCommandSent: () => void = () => {};
 	export let onUnavailable: (message: string, status?: number) => void = () => {};
+	export let onReady: () => void = () => {};
 	let bindingChat: Promise<void> | null = null;
 	let finishConnection: (ready: boolean) => void;
 	const connectionReady = new Promise<boolean>((resolve) => (finishConnection = resolve));
@@ -322,6 +323,7 @@
 		resizeObserver = new ResizeObserver(fit);
 		resizeObserver.observe(terminalEl);
 		requestAnimationFrame(fit);
+		onReady();
 		if (!readOnly) {
 			term.onData((data) => {
 				if (ctrlHeld && data.length === 1) {

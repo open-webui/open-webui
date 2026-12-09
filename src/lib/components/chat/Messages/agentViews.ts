@@ -1,10 +1,19 @@
 import { structuredPatch as diffTexts } from 'diff';
 
+import { isMachineRef } from '$lib/utils/machines';
+
 import type { OutputItem } from './structuredOutput';
 
 // Terminal agents (Claude Code, Codex, ACP, Pi) keep each tool's own event in `provider_data`.
 export type AgentView =
-	| { kind: 'command'; command: string; output: string; exitCode?: number | null }
+	| {
+			kind: 'command';
+			command: string;
+			output: string;
+			exitCode?: number | null;
+			// A command still running when its call returned, on this machine, from this output offset.
+			background?: { processId: string; machineId: string; offset: number };
+	  }
 	| { kind: 'edit'; files: { path: string; diff: string }[] }
 	| { kind: 'read'; paths: string[]; output: string }
 	| { kind: 'search'; query: string; output: string }
@@ -307,7 +316,15 @@ export function terminalView(item: OutputItem, result: string): AgentView | null
 				output: list(data.output)
 					.map((entry) => str(entry.data))
 					.join(''),
-				exitCode: exitCode(data.exit_code)
+				exitCode: exitCode(data.exit_code),
+				background:
+					data.status === 'running' && isMachineRef(item.tool_id)
+						? {
+								processId: str(data.id),
+								machineId: item.tool_id.replace(/^(machine|terminal):/, ''),
+								offset: typeof data.next_offset === 'number' ? data.next_offset : 0
+							}
+						: undefined
 			};
 		}
 		case 'read_file':
