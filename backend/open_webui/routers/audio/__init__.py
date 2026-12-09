@@ -988,6 +988,44 @@ FONADALABS_LANGUAGES = {'en', 'bn', 'gu', 'hi', 'kn', 'ml', 'mr', 'or', 'pa', 't
 FONADALABS_FORMATS = {'wav', 'mp3', 'flac', 'm4a', 'ogg', 'opus', 'aac'}
 
 
+async def _request_fonadalabs_transcript(base_url, api_key, language, upload_path, audio_chunks):
+    """Submit fresh multipart streams and retry transient provider failures."""
+    session = await get_session()
+    for attempt in range(3):
+        # FormData and its file stream are single-use; rebuild them for each attempt.
+        form = aiohttp.FormData()
+        form.add_field('language_id', language)
+        form.add_field('file', audio_chunks(), filename=os.path.basename(upload_path))
+        async with session.post(
+            f'{base_url}/v3/asr/transcribe',
+            headers={'Authorization': f'Bearer {api_key}'},
+            data=form,
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+        ) as response:
+            try:
+                body = await response.json(content_type=None)
+            except (ValueError, aiohttp.ContentTypeError):
+                body = {'message': f'ASR service returned HTTP {response.status} without a JSON response.'}
+            if response.status < 400:
+                break
+            detail = body.get('detail', body) if isinstance(body, dict) else body
+            error = detail.get('error') if isinstance(detail, dict) else None
+            error_code = error.get('error') if isinstance(error, dict) else error
+            transient = response.status in {429, 502, 503, 504} or error_code == 'upstream_unavailable'
+            if transient and attempt < 2:
+                delay = 2**attempt
+                if response.status == 429:
+                    try:
+                        delay = min(120, max(6, float(response.headers.get('Retry-After', '6'))))
+                    except ValueError:
+                        delay = 6
+                await asyncio.sleep(delay)
+                continue
+            message = (detail.get('message') or error) if isinstance(detail, dict) else detail
+            raise HTTPException(status_code=502, detail=f'FonadaLabs: {message or "Transcription failed"}')
+    return body
+
+
 async def _transcribe_fonadalabs(request, file_path, filename, metadata, file_dir, id):
     """Send a recorded utterance to FonadaLabs Kapture V3."""
     api_key = await Config.get('audio.stt.fonadalabs.api_key')
@@ -1014,39 +1052,7 @@ async def _transcribe_fonadalabs(request, file_path, filename, metadata, file_di
                 while chunk := await audio_file.read(AIOHTTP_FILE_STREAM_CHUNK_SIZE):
                     yield chunk
 
-        session = await get_session()
-        for attempt in range(3):
-            # FormData and its file stream are single-use; rebuild them for each attempt.
-            form = aiohttp.FormData()
-            form.add_field('language_id', language)
-            form.add_field('file', audio_chunks(), filename=os.path.basename(upload_path))
-            async with session.post(
-                f'{base_url}/v3/asr/transcribe',
-                headers={'Authorization': f'Bearer {api_key}'},
-                data=form,
-                ssl=AIOHTTP_CLIENT_SESSION_SSL,
-            ) as response:
-                try:
-                    body = await response.json(content_type=None)
-                except (ValueError, aiohttp.ContentTypeError):
-                    body = {'message': f'ASR service returned HTTP {response.status} without a JSON response.'}
-                if response.status < 400:
-                    break
-                detail = body.get('detail', body) if isinstance(body, dict) else body
-                error = detail.get('error') if isinstance(detail, dict) else None
-                error_code = error.get('error') if isinstance(error, dict) else error
-                transient = response.status in {429, 502, 503, 504} or error_code == 'upstream_unavailable'
-                if transient and attempt < 2:
-                    delay = 2 ** attempt
-                    if response.status == 429:
-                        try:
-                            delay = min(120, max(6, float(response.headers.get('Retry-After', '6'))))
-                        except ValueError:
-                            delay = 6
-                    await asyncio.sleep(delay)
-                    continue
-                message = (detail.get('message') or error) if isinstance(detail, dict) else detail
-                raise HTTPException(status_code=502, detail=f'FonadaLabs: {message or "Transcription failed"}')
+        body = await _request_fonadalabs_transcript(base_url, api_key, language, upload_path, audio_chunks)
         if not isinstance(body, dict) or not isinstance(body.get('text'), str):
             raise HTTPException(status_code=502, detail='FonadaLabs returned no transcript.')
         data = {'text': body['text'].strip()}
@@ -1448,7 +1454,9 @@ async def transcribe(request: Request, file_path: str, metadata: Optional[dict] 
         # Always produce a list of chunk paths (could be one entry if small)
         try:
             chunk_paths = await asyncio.to_thread(
-                split_audio, file_path, MAX_FILE_SIZE,
+                split_audio,
+                file_path,
+                MAX_FILE_SIZE,
                 max_duration_ms=60_000 if fonadalabs else None,
             )
             log.debug('Chunk paths: %s', chunk_paths)
@@ -1472,11 +1480,13 @@ async def transcribe(request: Request, file_path: str, metadata: Optional[dict] 
                 try:
                     results.append(await transcription_handler(request, chunk_path, metadata, user))
                 except HTTPException as exc:
-                    raise HTTPException(exc.status_code, detail=f'Chunk {index + 1}/{len(chunk_paths)} failed: {exc.detail}') from exc
+                    raise HTTPException(
+                        exc.status_code, detail=f'Chunk {index + 1}/{len(chunk_paths)} failed: {exc.detail}'
+                    ) from exc
         else:
-            results = await asyncio.gather(*[
-                transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths
-            ])
+            results = await asyncio.gather(
+                *[transcription_handler(request, chunk_path, metadata, user) for chunk_path in chunk_paths]
+            )
     except HTTPException:
         raise
     except Exception as transcribe_exc:
@@ -1562,6 +1572,19 @@ def split_audio(file_path, max_bytes, format='mp3', bitrate='32k', max_duration_
     return chunks
 
 
+async def _get_stt_supported_content_types():
+    stt_supported_content_types = await Config.get('audio.stt.supported_content_types', [])
+
+    # FonadaLabs chat attachments also accept video; preprocessing extracts its audio.
+    if (
+        not any(value.strip() for value in stt_supported_content_types)
+        and await Config.get('audio.stt.engine') == 'fonadalabs'
+    ):
+        stt_supported_content_types = ['audio/*', 'video/*']
+
+    return stt_supported_content_types
+
+
 @router.post('/transcriptions')
 async def transcription(
     request: Request,
@@ -1575,11 +1598,7 @@ async def transcription(
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
         )
     log.debug('file.content_type: %s', file.content_type)
-    stt_supported_content_types = await Config.get('audio.stt.supported_content_types', [])
-
-    # FonadaLabs chat attachments also accept video; preprocessing extracts its audio.
-    if not any(value.strip() for value in stt_supported_content_types) and await Config.get('audio.stt.engine') == 'fonadalabs':
-        stt_supported_content_types = ['audio/*', 'video/*']
+    stt_supported_content_types = await _get_stt_supported_content_types()
 
     if not strict_match_mime_type(stt_supported_content_types, file.content_type):
         raise HTTPException(

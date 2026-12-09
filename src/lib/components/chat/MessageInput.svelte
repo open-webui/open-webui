@@ -1138,7 +1138,11 @@
 		item.error = '';
 		files = files;
 		try {
-			const result = await transcribeAudio(localStorage.token, item.sourceFile, $settings?.audio?.stt?.language);
+			const result = await transcribeAudio(
+				localStorage.token,
+				item.sourceFile,
+				$settings?.audio?.stt?.language
+			);
 			if (!result?.text?.trim()) throw new Error('No speech was detected. Try another recording.');
 			item.type = 'text';
 			item.content = result.text.trim();
@@ -1195,9 +1199,13 @@
 		files = [...files, fileItem];
 
 		// Keep ASR in the upload lifecycle: the existing send guard blocks uploading/error items.
-		if ($config?.audio?.stt?.engine === 'fonadalabs' && !filesystemUploadMachine &&
-			(file.type.startsWith('audio/') || file.type.startsWith('video/') ||
-			 /\.(mp3|wav|flac|m4a|ogg|opus|aac|webm|mp4|mov|mkv|avi)$/i.test(file.name))) {
+		if (
+			$config?.audio?.stt?.engine === 'fonadalabs' &&
+			!filesystemUploadMachine &&
+			(file.type.startsWith('audio/') ||
+				file.type.startsWith('video/') ||
+				/\.(mp3|wav|flac|m4a|ogg|opus|aac|webm|mp4|mov|mkv|avi)$/i.test(file.name))
+		) {
 			fileItem.asr = true;
 			fileItem.sourceFile = file;
 			await transcribeAttachment(fileItem);
@@ -2399,9 +2407,17 @@
 													Transcribing {file.name}…
 												{:else if file.status === 'error'}
 													<p class="text-red-500">Transcription failed: {file.error}</p>
-													{#if file.sourceFile}<button type="button" class="underline" on:click={() => transcribeAttachment(file)}>Retry transcription</button>{/if}
+													{#if file.sourceFile}<button
+															type="button"
+															class="underline"
+															on:click={() => transcribeAttachment(file)}
+															>Retry transcription</button
+														>{/if}
 												{:else}
-													<details><summary class="cursor-pointer">Transcript ready — view</summary><p class="whitespace-pre-wrap max-h-48 overflow-auto">{file.content}</p></details>
+													<details>
+														<summary class="cursor-pointer">Transcript ready — view</summary>
+														<p class="whitespace-pre-wrap max-h-48 overflow-auto">{file.content}</p>
+													</details>
 												{/if}
 											</div>
 										{/if}
