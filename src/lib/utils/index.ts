@@ -581,11 +581,12 @@ export const formatMessageTimestamp = (inputDate, locale: string) =>
 		minute: '2-digit'
 	}) ?? '';
 
-// Compact list date: the time today, "Nov 3" this year, "Nov 3, 2024" before.
+// Compact list date: the time today, "Nov 3" this year, "Nov 2024" before.
 export const formatShortDate = (seconds: number, locale: string) => {
 	const date = dayjs(seconds * 1000).locale(locale);
 	if (date.isSame(dayjs(), 'day')) return date.format('LT');
-	return date.format(date.isSame(dayjs(), 'year') ? 'MMM D' : 'll');
+	if (date.isSame(dayjs(), 'year')) return date.format('MMM D');
+	return date.toDate().toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 };
 
 // Hover detail for a short date: "3 days ago · Monday, November 3, 2025, 2:32 PM".

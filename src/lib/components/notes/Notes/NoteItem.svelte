@@ -219,7 +219,7 @@
 				content={formatDateDetails(note.updated_at / 1000000000, $i18n.language)}
 			>
 				<time
-					class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+					class="w-14 text-end text-[0.6875rem] whitespace-nowrap tabular-nums text-base-400 dark:text-base-500"
 					datetime={dayjs(note.updated_at / 1000000).toISOString()}
 					>{formatShortDate(note.updated_at / 1000000000, $i18n.language)}</time
 				>
