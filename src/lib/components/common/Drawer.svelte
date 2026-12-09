@@ -20,6 +20,7 @@
 	let modalElement = null;
 	let mounted = false;
 	let focusTrap: FocusTrap.FocusTrap | null = null;
+	let returnFocusTarget: HTMLElement | null = null;
 
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.isComposing || event.keyCode === 229) return;
@@ -32,6 +33,19 @@
 			requestClose();
 		}
 	};
+
+	const handleFocusOutside = (event: FocusEvent) => {
+		if (
+			event.target instanceof HTMLElement &&
+			!modalElement?.contains(event.target) &&
+			!event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
+		) {
+			returnFocusTarget = event.target;
+		}
+	};
+
+	const getReturnFocus = (previous: HTMLElement | SVGElement) =>
+		previous.isConnected ? previous : (returnFocusTarget ?? previous);
 
 	const isTopModal = () => {
 		const modals = document.getElementsByClassName('modal');
@@ -48,6 +62,7 @@
 			window.removeEventListener('focusin', handleOutsideInteraction, true);
 		}
 		if (handleModalFocusIn) modalElement?.removeEventListener('focusin', handleModalFocusIn);
+		window.removeEventListener('focusin', handleFocusOutside, true);
 	};
 
 	onMount(() => {
@@ -57,8 +72,10 @@
 	$: if (show && modalElement) {
 		if (modalElement.parentElement !== document.body) document.body.appendChild(modalElement);
 		if (!focusTrap) {
+			returnFocusTarget = null;
 			focusTrap = FocusTrap.createFocusTrap(modalElement, {
 				escapeDeactivates: false,
+				setReturnFocus: getReturnFocus,
 				allowOutsideClick: true,
 				fallbackFocus: modalElement
 			});
@@ -95,6 +112,7 @@
 			document.addEventListener('pointerdown', handleOutsideInteraction, true);
 			window.addEventListener('focusin', handleOutsideInteraction, true);
 			modalElement.addEventListener('focusin', handleModalFocusIn);
+			window.addEventListener('focusin', handleFocusOutside, true);
 		}
 		window.addEventListener('keydown', handleKeyDown);
 		document.body.style.overflow = 'hidden';
