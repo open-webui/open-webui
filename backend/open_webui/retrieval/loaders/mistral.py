@@ -1,5 +1,6 @@
 import base64
 import logging
+import mimetypes
 import os
 import sys
 import time
@@ -12,6 +13,81 @@ from open_webui.utils.headers import include_user_info_headers
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
+
+MISTRAL_OCR_IMAGE_EXTENSIONS = frozenset(
+    {
+        'jpg',
+        'jpeg',
+        'png',
+        'avif',
+        'tiff',
+        'tif',
+        'gif',
+        'heic',
+        'heif',
+        'bmp',
+        'webp',
+    }
+)
+
+MISTRAL_OCR_DOCUMENT_EXTENSIONS = frozenset(
+    {
+        'pdf',
+        'docx',
+        'doc',
+        'pptx',
+        'ppt',
+        'xlsx',
+        'csv',
+        'txt',
+        'epub',
+        'xml',
+        'rtf',
+        'odt',
+        'bib',
+        'fb2',
+        'ipynb',
+        'tex',
+        'opml',
+        '1',
+        'man',
+    }
+)
+
+MISTRAL_OCR_SUPPORTED_EXTENSIONS = MISTRAL_OCR_DOCUMENT_EXTENSIONS | MISTRAL_OCR_IMAGE_EXTENSIONS
+
+MISTRAL_OCR_MIME_TYPES: Dict[str, str] = {
+    'pdf': 'application/pdf',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'doc': 'application/msword',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'ppt': 'application/vnd.ms-powerpoint',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'csv': 'text/csv',
+    'txt': 'text/plain',
+    'epub': 'application/epub+zip',
+    'xml': 'application/xml',
+    'rtf': 'application/rtf',
+    'odt': 'application/vnd.oasis.opendocument.text',
+    'bib': 'application/x-bibtex',
+    'fb2': 'application/x-fictionbook+xml',
+    'ipynb': 'application/x-ipynb+json',
+    'tex': 'application/x-tex',
+    'opml': 'text/x-opml',
+    '1': 'text/troff',
+    'man': 'text/troff',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'avif': 'image/avif',
+    'tiff': 'image/tiff',
+    'tif': 'image/tiff',
+    'gif': 'image/gif',
+    'heic': 'image/heic',
+    'heif': 'image/heif',
+    'bmp': 'image/bmp',
+    'webp': 'image/webp',
+}
 
 
 class MistralLoader:
@@ -77,6 +153,9 @@ class MistralLoader:
         # This avoids multiple os.path.basename() and os.path.getsize() calls during processing
         self.file_name = os.path.basename(file_path)
         self.file_size = os.path.getsize(file_path)
+        _, ext = os.path.splitext(self.file_name)
+        self.file_ext = ext.lstrip('.').lower()
+        self.mime_type = self._resolve_mime_type()
 
         # Include User-Agent for API tracking and debugging.
         self.headers = {
@@ -85,6 +164,17 @@ class MistralLoader:
         }
         if self.user is not None and ENABLE_FORWARD_USER_INFO_HEADERS:
             self.headers = include_user_info_headers(self.headers, self.user)
+
+    def _resolve_mime_type(self) -> str:
+        """Resolves the MIME type from the file extension, with mimetypes fallback."""
+        if self.file_ext in MISTRAL_OCR_MIME_TYPES:
+            return MISTRAL_OCR_MIME_TYPES[self.file_ext]
+        guessed, _ = mimetypes.guess_type(self.file_name)
+        return guessed or 'application/octet-stream'
+
+    def _is_image(self) -> bool:
+        """Returns True when the file should be sent as an image_url payload."""
+        return self.file_ext in MISTRAL_OCR_IMAGE_EXTENSIONS or self.mime_type.startswith('image/')
 
     def _debug_log(self, message: str, *args) -> None:
         """
@@ -185,7 +275,7 @@ class MistralLoader:
             # Limit the file handle's lifetime with a context manager.
             # This ensures the file is closed immediately after reading, reducing memory usage
             with open(self.file_path, 'rb') as f:
-                files = {'file': (self.file_name, f, 'application/pdf')}
+                files = {'file': (self.file_name, f, self.mime_type)}
                 data = {'purpose': 'ocr'}
 
                 # NOTE: stream=False is required for this endpoint
@@ -243,12 +333,14 @@ class MistralLoader:
             'Content-Type': 'application/json',
             'Accept': 'application/json',
         }
+        document_payload = (
+            {'type': 'image_url', 'image_url': signed_url}
+            if self._is_image()
+            else {'type': 'document_url', 'document_url': signed_url}
+        )
         payload = {
             'model': 'mistral-ocr-latest',
-            'document': {
-                'type': 'document_url',
-                'document_url': signed_url,
-            },
+            'document': document_payload,
             'include_image_base64': False,
             **self.params,
         }
@@ -269,7 +361,7 @@ class MistralLoader:
     def _get_file_data_url(self) -> str:
         with open(self.file_path, 'rb') as f:
             encoded_file = base64.b64encode(f.read()).decode('utf-8')
-        return f'data:application/pdf;base64,{encoded_file}'
+        return f'data:{self.mime_type};base64,{encoded_file}'
 
     def _delete_file(self, file_id: str) -> None:
         """Deletes the file from Mistral storage."""

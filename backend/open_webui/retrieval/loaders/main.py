@@ -30,7 +30,7 @@ from open_webui.retrieval.loaders.local import (
     TextLoader,
 )
 from open_webui.retrieval.loaders.mineru import MinerULoader
-from open_webui.retrieval.loaders.mistral import MistralLoader
+from open_webui.retrieval.loaders.mistral import MISTRAL_OCR_SUPPORTED_EXTENSIONS, MistralLoader
 from open_webui.retrieval.loaders.paddleocr_vl import PADDLEOCR_VL_SUPPORTED_EXTENSIONS, PaddleOCRVLLoader
 from open_webui.retrieval.loaders.pdf import PDFLoader
 from open_webui.utils.headers import get_user_groups_for_custom_headers
@@ -735,7 +735,7 @@ class Loader:
         elif (
             self.engine == 'mistral_ocr'
             and self.config['rag.mistral_ocr_api_key'] != ''
-            and file_ext in ['pdf']  # Mistral OCR currently only supports PDF and images
+            and file_ext in MISTRAL_OCR_SUPPORTED_EXTENSIONS
         ):
             loader = MistralLoader(
                 base_url=self.config['rag.mistral_ocr_api_base_url'],
