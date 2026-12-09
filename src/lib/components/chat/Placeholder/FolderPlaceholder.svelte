@@ -495,7 +495,7 @@
 		}
 	}
 
-	async function saveFolderData(data: Record<string, string>) {
+	async function saveFolderData(data: Record<string, unknown>) {
 		if (!folder?.id || readOnly) return;
 		const folderId = folder.id;
 		try {
