@@ -3,6 +3,7 @@
 	import { createEventDispatcher } from 'svelte';
 
 	import { mobile, settings, visibleControls } from '$lib/stores';
+	import { modelNameFromId } from '$lib/utils/machines';
 
 	import { generateMoACompletion } from '$lib/apis';
 	import { updateChatById } from '$lib/apis/chats';
@@ -277,7 +278,9 @@
 									>
 										<div class="flex items-center gap-1.5">
 											<div class="-translate-y-[1px]">
-												{model ? `${model.name}` : history.messages[_messageId]?.model}
+												{model
+													? `${model.name}`
+													: modelNameFromId(history.messages[_messageId]?.model ?? '')}
 											</div>
 										</div>
 									</button>

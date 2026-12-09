@@ -201,7 +201,8 @@
 		isMachineRef,
 		machineEventName,
 		machineIdOf,
-		metaMachineIdOf
+		metaMachineIdOf,
+		modelNameFromId
 	} from '$lib/utils/machines';
 
 	export let chatIdProp = '';
@@ -5236,7 +5237,7 @@
 	// Agent ids are checked by the backend, so an unlisted one can still be sent.
 	const getModel = (id: string) =>
 		($models ?? []).find((model) => model.id === id) ??
-		(id.startsWith('agent:') ? { id, name: id.split(':').slice(2).join('/') } : undefined);
+		(id.startsWith('agent:') ? { id, name: modelNameFromId(id) } : undefined);
 
 	const sendMessage = async (
 		_history,
