@@ -138,15 +138,45 @@ export const getPromptTags = async (token: string = '') => {
 	return res;
 };
 
+export const getPromptOwners = async (token: string) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/prompts/owners`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
 export const getPromptItems = async (
 	token: string = '',
 	query: string | null,
 	viewOption: string | null,
-	selectedTag: string | null,
+	tags: string[] | null,
 	orderBy: string | null,
 	direction: string | null,
 	page: number,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	ownerIds: string[] = [],
+	permission: string | null = null
 ) => {
 	let error = null;
 
@@ -157,8 +187,11 @@ export const getPromptItems = async (
 	if (viewOption) {
 		searchParams.append('view_option', viewOption);
 	}
-	if (selectedTag) {
-		searchParams.append('tag', selectedTag);
+	// An empty tag means untagged.
+	for (const tag of tags ?? []) searchParams.append('tag', tag);
+	for (const owner of ownerIds) searchParams.append('owner_ids', owner);
+	if (permission) {
+		searchParams.append('permission', permission);
 	}
 	if (orderBy) {
 		searchParams.append('order_by', orderBy);

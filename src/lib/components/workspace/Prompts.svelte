@@ -30,6 +30,7 @@
 		deletePromptById,
 		togglePromptById,
 		getPromptItems,
+		getPromptOwners,
 		getPromptTags,
 		getPrompts
 	} from '$lib/apis/prompts';
@@ -45,7 +46,11 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
-	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
@@ -93,10 +98,21 @@
 	let createPrompt: PromptDraft | null = null;
 	let deletePrompt = null;
 
-	let viewOption = '';
-	let selectedTag = '';
+	let owners: { id: string; name: string }[] = [];
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let filterMenu: FilterMenu;
+	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, tags, (change) => {
+		filters = { ...filters, ...change };
+		page = 1;
+	});
 	let copiedId: string | null = null;
-	$: hasFilters = Boolean(query || viewOption || selectedTag);
+	$: hasFilters = Boolean(
+		query ||
+		filters.viewOption ||
+		filters.permission ||
+		filters.owners.length ||
+		filters.tags.length
+	);
 
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -155,8 +171,7 @@
 	$: if (
 		loaded &&
 		page &&
-		selectedTag !== undefined &&
-		viewOption !== undefined &&
+		filters !== undefined &&
 		sortKey !== undefined &&
 		sortDirection !== undefined
 	) {
@@ -193,12 +208,14 @@
 			const res = await getPromptItems(
 				localStorage.token,
 				query,
-				viewOption,
-				selectedTag,
+				filters.viewOption,
+				filters.tags,
 				sortKey,
 				sortDirection,
 				page,
-				signal
+				signal,
+				filters.owners,
+				filters.permission
 			).catch((error) => {
 				if (!signal.aborted) toast.error(`${error}`);
 				return null;
@@ -211,12 +228,18 @@
 				total = res.total;
 				workspaceCounts.update((counts) => ({ ...counts, prompts: total }));
 
-				// get tags
-				const fetchedTags = await getPromptTags(localStorage.token).catch((error) => {
-					if (!signal.aborted) toast.error(`${error}`);
-					return [];
-				});
-				if (!signal.aborted) tags = fetchedTags;
+				// get tags and owners
+				const [fetchedTags, fetchedOwners] = await Promise.all([
+					getPromptTags(localStorage.token).catch((error) => {
+						if (!signal.aborted) toast.error(`${error}`);
+						return [];
+					}),
+					getPromptOwners(localStorage.token).catch(() => owners)
+				]);
+				if (!signal.aborted) {
+					tags = fetchedTags;
+					owners = fetchedOwners;
+				}
 			}
 		} catch (err) {
 			console.error(err);
@@ -325,7 +348,7 @@
 	};
 
 	onMount(async () => {
-		viewOption = localStorage?.workspaceViewOption || '';
+		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		loaded = true;
 
 		const onMessage = async (event: MessageEvent) => {
@@ -512,39 +535,12 @@
 			</label>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<FilterMenu
-					sections={[
-						{
-							label: $i18n.t('Owner'),
-							value: viewOption,
-							items: [
-								{ value: 'created', label: $i18n.t('Created by you') },
-								{ value: 'shared', label: $i18n.t('Shared with you') }
-							],
-							onChange: (value) => {
-								viewOption = value;
-								localStorage.workspaceViewOption = value;
-								page = 1;
-							}
-						},
-						...((tags ?? []).length > 0
-							? [
-									{
-										label: $i18n.t('Tags'),
-										value: selectedTag,
-										items: tags.map((tag) => ({ value: tag, label: tag })),
-										onChange: (value: string) => {
-											selectedTag = value;
-											page = 1;
-										}
-									}
-								]
-							: [])
-					]}
-				/>
+				<FilterMenu bind:this={filterMenu} sections={filterSections} />
 				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
+
+		<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
 
 		{#if prompts === null}
 			<div class="w-full h-full flex justify-center items-center my-16 mb-24">

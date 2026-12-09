@@ -433,7 +433,9 @@ export const searchKnowledgeBases = async (
 	source: string | null = null,
 	orderBy: string | null = null,
 	direction: string | null = null,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	ownerIds: string[] = [],
+	permission: string | null = null
 ) => {
 	let error = null;
 
@@ -441,6 +443,8 @@ export const searchKnowledgeBases = async (
 	if (query) searchParams.append('query', query);
 	if (viewOption) searchParams.append('view_option', viewOption);
 	if (source) searchParams.append('source', source);
+	for (const owner of ownerIds) searchParams.append('owner_ids', owner);
+	if (permission) searchParams.append('permission', permission);
 	if (page) searchParams.append('page', page.toString());
 	if (orderBy) searchParams.append('order_by', orderBy);
 	if (direction) searchParams.append('direction', direction);
@@ -463,6 +467,34 @@ export const searchKnowledgeBases = async (
 		})
 		.catch((err) => {
 			if (signal?.aborted) return null;
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const getKnowledgeOwners = async (token: string) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/knowledge/owners`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
 			error = err.detail;
 			console.error(err);
 			return null;

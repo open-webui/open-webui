@@ -40,7 +40,11 @@
 	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	import Tooltip from '../common/Tooltip.svelte';
-	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import Switch from '../common/Switch.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
@@ -82,8 +86,30 @@
 	let updatingTools: Record<string, boolean> = {};
 	let filteredItems = [];
 
-	let viewOption = '';
-	$: hasFilters = Boolean(query || viewOption);
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let filterMenu: FilterMenu;
+	// Tools load in full, so their owners come from the list, you first.
+	type Owner = { id: string; name: string };
+	let owners: Owner[] = [];
+	$: owners = [
+		...new Map<string, Owner>(
+			(tools ?? [])
+				.filter((tool) => tool.user)
+				.map((tool) => [
+					tool.user_id,
+					{ id: tool.user_id, name: tool.user.name ?? tool.user.email }
+				])
+		).values()
+	].sort(
+		(a, b) =>
+			Number(a.id !== $user?.id) - Number(b.id !== $user?.id) || a.name.localeCompare(b.name)
+	);
+	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
+		filters = { ...filters, ...change };
+	});
+	$: hasFilters = Boolean(
+		query || filters.viewOption || filters.permission || filters.owners.length
+	);
 
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -163,18 +189,13 @@
 		}, 300);
 	};
 
-	$: if (
-		tools &&
-		viewOption !== undefined &&
-		sortKey !== undefined &&
-		sortDirection !== undefined
-	) {
+	$: if (tools && filters !== undefined && sortKey !== undefined && sortDirection !== undefined) {
 		setFilteredItems();
 	}
 
 	const setFilteredItems = () => {
 		const filtered = tools.filter((t) => {
-			if (query === '' && viewOption === '') return true;
+			const { viewOption, permission, owners: ownerIds } = filters;
 			const lowerQuery = query.toLowerCase();
 			return (
 				((t.name || '').toLowerCase().includes(lowerQuery) ||
@@ -184,7 +205,9 @@
 					(t.user?.email || '').toLowerCase().includes(lowerQuery)) && // Search by user email
 				(viewOption === '' ||
 					(viewOption === 'created' && t.user_id === $user?.id) ||
-					(viewOption === 'shared' && t.user_id !== $user?.id))
+					(viewOption === 'shared' && t.user_id !== $user?.id)) &&
+				(permission === '' || (permission === 'write') === Boolean(t.write_access)) &&
+				(ownerIds.length === 0 || ownerIds.includes(t.user_id))
 			);
 		});
 
@@ -293,7 +316,7 @@
 	};
 
 	onMount(async () => {
-		viewOption = localStorage?.workspaceViewOption || '';
+		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		await init();
 		loaded = true;
 
@@ -412,25 +435,12 @@
 			</label>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<FilterMenu
-					sections={[
-						{
-							label: $i18n.t('Owner'),
-							value: viewOption,
-							items: [
-								{ value: 'created', label: $i18n.t('Created by you') },
-								{ value: 'shared', label: $i18n.t('Shared with you') }
-							],
-							onChange: (value) => {
-								viewOption = value;
-								localStorage.workspaceViewOption = value;
-							}
-						}
-					]}
-				/>
+				<FilterMenu bind:this={filterMenu} sections={filterSections} />
 				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
+
+		<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
 
 		{#if (filteredItems ?? []).length !== 0}
 			<div class="@container">

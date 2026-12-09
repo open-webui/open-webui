@@ -18,7 +18,23 @@ from open_webui.models.prompt_history import PromptHistories
 from open_webui.models.users import User, UserModel, UserResponse, Users
 from open_webui.utils.misc import json_text_variants
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import JSON, BigInteger, Boolean, Column, String, Text, cast, delete, func, or_, select, text, update
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Column,
+    String,
+    Text,
+    bindparam,
+    case,
+    cast,
+    delete,
+    func,
+    or_,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -287,6 +303,31 @@ class PromptsTable:
                 )
             return results
 
+    @staticmethod
+    def _tag_clause(dialect_name: str, tag: str):
+        """Prompts tagged *tag*; an empty tag means untagged."""
+        if not tag:
+            if dialect_name == 'postgresql':
+                return (
+                    case((func.json_typeof(Prompt.tags) == 'array', func.json_array_length(Prompt.tags)), else_=0) == 0
+                )
+            return func.coalesce(func.json_array_length(Prompt.tags), 0) == 0
+
+        if dialect_name == 'sqlite':
+            value = tag.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            return text(
+                "EXISTS (SELECT 1 FROM json_each(prompt.tags) t WHERE t.value LIKE :tag_val ESCAPE '\\')"
+            ).bindparams(bindparam('tag_val', value, unique=True))
+        if dialect_name == 'postgresql':
+            return text(
+                'EXISTS (SELECT 1 FROM json_array_elements_text(prompt.tags) t WHERE LOWER(t) = :tag_val)'
+            ).bindparams(bindparam('tag_val', tag.lower(), unique=True))
+        # Fallback for dialects with no JSON array function: LIKE on the text.
+        tags_text = func.lower(cast(Prompt.tags, String))
+        return or_(
+            *(tags_text.contains(f'"{variant}"', autoescape=True) for variant in json_text_variants(tag.lower()))
+        )
+
     async def search_prompts(
         self,
         user_id: str,
@@ -318,6 +359,9 @@ class PromptsTable:
                 elif view_option == 'shared':
                     query = query.filter(Prompt.user_id != user_id)
 
+                if filter.get('owner_ids'):
+                    query = query.filter(Prompt.user_id.in_(filter['owner_ids']))
+
                 # Apply access grant filtering
                 query = AccessGrants.has_permission_filter(
                     db=db,
@@ -325,39 +369,12 @@ class PromptsTable:
                     DocumentModel=Prompt,
                     filter=filter,
                     resource_type='prompt',
-                    permission='read',
+                    permission=filter.get('permission', 'read'),
                 )
 
-                tag = filter.get('tag')
-                if tag:
+                if filter.get('tags'):
                     bind = await session.connection()
-                    dialect_name = bind.dialect.name
-                    tag_lower = tag.lower()
-
-                    if dialect_name == 'sqlite':
-                        tag_lower = tag.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-                        tag_clause = text(
-                            "EXISTS (SELECT 1 FROM json_each(prompt.tags) t WHERE t.value LIKE :tag_val ESCAPE '\\')"
-                        )
-                    elif dialect_name == 'postgresql':
-                        tag_clause = text(
-                            'EXISTS (SELECT 1 FROM json_array_elements_text(prompt.tags) t WHERE LOWER(t) = :tag_val)'
-                        )
-                    else:
-                        # Fallback for dialects with no JSON array function: LIKE on the text.
-                        tags_text = func.lower(cast(Prompt.tags, String))
-                        tag_clause = or_(
-                            *(
-                                tags_text.contains(f'"{variant}"', autoescape=True)
-                                for variant in json_text_variants(tag_lower)
-                            )
-                        )
-                        tag_lower = None
-
-                    if tag_lower is not None:
-                        query = query.filter(tag_clause.params(tag_val=tag_lower))
-                    else:
-                        query = query.filter(tag_clause)
+                    query = query.filter(or_(*(self._tag_clause(bind.dialect.name, tag) for tag in filter['tags'])))
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')
@@ -716,6 +733,24 @@ class PromptsTable:
                 return sorted(list(tags))
         except Exception:
             return []
+
+    async def get_owners(self, filter: dict, db: AsyncSession | None = None) -> list[dict]:
+        """Who owns the prompts the workspace list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            ids = AccessGrants.has_permission_filter(
+                db=db,
+                query=select(Prompt.id),
+                DocumentModel=Prompt,
+                filter=filter,
+                resource_type='prompt',
+                permission='read',
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Prompt.user_id).where(Prompt.id.in_(ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
 
 Prompts = PromptsTable()  # singleton prompts registry

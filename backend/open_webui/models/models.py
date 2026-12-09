@@ -18,7 +18,7 @@ from open_webui.utils.chat_variables import is_nested_too_deep
 from open_webui.utils.misc import json_text_variants
 from open_webui.utils.validate import validate_image_url
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, field_validator, model_validator
-from sqlalchemy import BigInteger, Boolean, Column, String, Text, cast, delete, func, or_, select, update
+from sqlalchemy import JSON, BigInteger, Boolean, Column, String, Text, case, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -503,6 +503,24 @@ class ModelsTable:
             permission=permission,
         )
 
+    @staticmethod
+    def _tag_clause(db, tag: str):
+        """Models tagged *tag*; an empty tag means untagged."""
+        sqlite = db.bind.dialect.name == 'sqlite'
+        if not tag:
+            if sqlite:
+                return func.coalesce(func.json_array_length(Model.meta, '$.tags'), 0) == 0
+            tags = cast(Model.meta, JSON)['tags']
+            return case((func.json_typeof(tags) == 'array', func.json_array_length(tags)), else_=0) == 0
+        if sqlite and not tag.isascii():
+            # SQLite's LOWER() is ASCII-only, so match non-ASCII tags exact-case.
+            meta_text = cast(Model.meta, String)
+            variants = json_text_variants(tag)
+        else:
+            meta_text = func.lower(cast(Model.meta, String))
+            variants = json_text_variants(tag.lower())
+        return or_(*(meta_text.contains(f'"{variant}"', autoescape=True) for variant in variants))
+
     async def search_models(
         self,
         user_id: str,
@@ -535,26 +553,19 @@ class ModelsTable:
                 elif view_option == 'shared':
                     stmt = stmt.filter(Model.user_id != user_id)
 
+                if filter.get('owner_ids'):
+                    stmt = stmt.filter(Model.user_id.in_(filter['owner_ids']))
+
                 # Apply access control filtering
                 stmt = self._has_permission(
                     db,
                     stmt,
                     filter,
-                    permission='read',
+                    permission=filter.get('permission', 'read'),
                 )
 
-                tag = filter.get('tag')
-                if tag:
-                    if db.bind.dialect.name == 'sqlite' and not tag.isascii():
-                        # SQLite's LOWER() is ASCII-only, so match non-ASCII tags exact-case.
-                        meta_text = cast(Model.meta, String)
-                        variants = json_text_variants(tag)
-                    else:
-                        meta_text = func.lower(cast(Model.meta, String))
-                        variants = json_text_variants(tag.lower())
-                    stmt = stmt.filter(
-                        or_(*(meta_text.contains(f'"{variant}"', autoescape=True) for variant in variants))
-                    )
+                if filter.get('tags'):
+                    stmt = stmt.filter(or_(*(self._tag_clause(db, tag) for tag in filter['tags'])))
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')
@@ -662,6 +673,19 @@ class ModelsTable:
                         continue
 
             return tags_set
+
+    async def get_owners(self, filter: dict, db: AsyncSession | None = None) -> list[dict]:
+        """Who owns the models the workspace list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            model_ids = self._has_permission(
+                db, select(Model.id).filter(Model.base_model_id != None), filter, permission='read'
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Model.user_id).where(Model.id.in_(model_ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def get_model_by_id(self, id: str, db: AsyncSession | None = None) -> ModelModel | None:
         try:

@@ -222,17 +222,37 @@ async def get_knowledge_bases(
     )
 
 
+@router.get('/owners', response_model=list[dict])
+async def get_knowledge_base_owners(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Who owns the knowledge bases the workspace list shows, you first, for its owner filter."""
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    owners = await Knowledges.get_owners(filter, db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
+
+
 @router.get('/search', response_model=KnowledgeAccessListResponse)
 async def search_knowledge_bases(
     query: str | None = None,
     view_option: str | None = None,
     source: str | None = None,
+    owner_ids: list[str] = Query(default=[]),
+    permission: str | None = None,
     page: int | None = 1,
     order_by: str | None = None,
     direction: str | None = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    if len(owner_ids) > 50:
+        raise HTTPException(status_code=422, detail='Too many filters')
+
     page = max(page, 1)
     limit = PAGE_ITEM_COUNT
     skip = (page - 1) * limit
@@ -244,6 +264,10 @@ async def search_knowledge_bases(
         filter['view_option'] = view_option
     if source in {'local', 'external'}:
         filter['source'] = source
+    if owner_ids:
+        filter['owner_ids'] = owner_ids
+    if permission in ('write', 'read_only'):
+        filter['permission'] = permission
     if order_by in KNOWLEDGE_SORTABLE_FIELDS:
         filter['order_by'] = order_by
     if direction in {'asc', 'desc'}:
