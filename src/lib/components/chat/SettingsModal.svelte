@@ -797,6 +797,12 @@
 			<div
 				bind:this={tabsElement}
 				on:scroll={updateTabsFade}
+				on:wheel={(e) => {
+					if ($mobile && e.deltaY !== 0 && !e.ctrlKey) {
+						e.preventDefault();
+						e.currentTarget.scrollLeft += e.deltaY;
+					}
+				}}
 				class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 ps-0 md:px-2 gap-px"
 			>
 				{#if listedPersonalSettings.length > 0}
