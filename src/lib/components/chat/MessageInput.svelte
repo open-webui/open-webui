@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { transcribeAudio } from '$lib/apis/audio';
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import type { MachineContext } from '$lib/types';
 	import { estimateRequestTokens, getContextBreakdown } from '$lib/utils/contextUsage';
@@ -1132,6 +1133,29 @@
 		if ($embed?.file?.attachedFiles === attachedFiles) embed.set(null);
 	});
 
+	const transcribeAttachment = async (item) => {
+		item.status = 'uploading';
+		item.error = '';
+		files = files;
+		try {
+			const result = await transcribeAudio(localStorage.token, item.sourceFile, $settings?.audio?.stt?.language);
+			if (!result?.text?.trim()) throw new Error('No speech was detected. Try another recording.');
+			item.type = 'text';
+			item.content = result.text.trim();
+			item.context = 'full';
+			item.id = uuidv4();
+			item.status = 'uploaded';
+			delete item.sourceFile;
+		} catch (error) {
+			item.status = 'error';
+			item.error = error instanceof Error ? error.message : String(error);
+			toast.error(item.error);
+		} finally {
+			files = files;
+			onUpdate({ file: item });
+		}
+	};
+
 	const uploadFileHandler = async (file, process = true, itemData = {}) => {
 		if ($_user?.role !== 'admin' && !($_user?.permissions?.chat?.file_upload ?? true)) {
 			toast.error($i18n.t('You do not have permission to upload files.'));
@@ -1169,6 +1193,16 @@
 		}
 
 		files = [...files, fileItem];
+
+		// Keep ASR in the upload lifecycle: the existing send guard blocks uploading/error items.
+		if ($config?.audio?.stt?.engine === 'fonadalabs' && !filesystemUploadMachine &&
+			(file.type.startsWith('audio/') || file.type.startsWith('video/') ||
+			 /\.(mp3|wav|flac|m4a|ogg|opus|aac|webm|mp4|mov|mkv|avi)$/i.test(file.name))) {
+			fileItem.asr = true;
+			fileItem.sourceFile = file;
+			await transcribeAttachment(fileItem);
+			return;
+		}
 
 		if (filesystemUploadMachine) {
 			fileItem.type = 'filesystem';
@@ -2358,6 +2392,18 @@
 													console.log(file);
 												}}
 											/>
+										{/if}
+										{#if file.asr}
+											<div class="text-xs max-w-sm p-2" role="status">
+												{#if file.status === 'uploading'}
+													Transcribing {file.name}…
+												{:else if file.status === 'error'}
+													<p class="text-red-500">Transcription failed: {file.error}</p>
+													{#if file.sourceFile}<button type="button" class="underline" on:click={() => transcribeAttachment(file)}>Retry transcription</button>{/if}
+												{:else}
+													<details><summary class="cursor-pointer">Transcript ready — view</summary><p class="whitespace-pre-wrap max-h-48 overflow-auto">{file.content}</p></details>
+												{/if}
+											</div>
 										{/if}
 									{/each}
 								</div>

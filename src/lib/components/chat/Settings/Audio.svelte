@@ -212,14 +212,27 @@
 						)}
 						placement="top"
 					>
-						<input
-							id={`${labelId}-control`}
-							type="text"
-							bind:value={STTLanguage}
-							aria-label={$i18n.t('Speech-to-Text Language')}
-							placeholder={$i18n.t('e.g. en')}
-							class="h-7 w-24 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-end text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500"
-						/>
+						{#if $config?.audio?.stt?.engine === 'fonadalabs'}
+							<SettingsSelect id={`${labelId}-control`} bind:value={STTLanguage}>
+								<option value="">Default</option>
+								<option value="en">English</option><option value="bn">Bengali</option><option
+									value="gu">Gujarati</option
+								><option value="hi">Hindi</option><option value="kn">Kannada</option><option
+									value="ml">Malayalam</option
+								><option value="mr">Marathi</option><option value="or">Odia</option><option
+									value="pa">Punjabi</option
+								><option value="ta">Tamil</option><option value="te">Telugu</option>
+							</SettingsSelect>
+						{:else}
+							<input
+								id={`${labelId}-control`}
+								type="text"
+								bind:value={STTLanguage}
+								aria-label={$i18n.t('Speech-to-Text Language')}
+								placeholder={$i18n.t('e.g. en')}
+								class="h-7 w-24 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-end text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500"
+							/>
+						{/if}
 					</Tooltip>
 				</UserSettingRow>
 			{/if}

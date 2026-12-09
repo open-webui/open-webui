@@ -97,7 +97,7 @@ export const transcribeAudio = async (token: string, file: File, language?: stri
 			return res.json();
 		})
 		.catch((err) => {
-			error = err.detail;
+			error = err?.detail ?? err?.message ?? 'Audio transcription request failed.';
 			console.error(err);
 			return null;
 		});

@@ -5173,6 +5173,12 @@
 			}
 		}
 
+		// ASR failures must stay in the composer so the user can retry or remove them.
+		if (files.some((file) => file.asr && ['uploading', 'error'].includes(file.status))) {
+			toast.error('Wait for transcription to finish, or retry/remove the failed attachment.');
+			return { status: 'rejected' };
+		}
+
 		if (
 			($chatRequestQueues[$chatId] ?? []).some((m) =>
 				(m.files ?? []).some((file) => ['uploading', 'error'].includes(file.status))

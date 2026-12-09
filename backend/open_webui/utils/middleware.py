@@ -1712,6 +1712,69 @@ def add_file_context(messages: list) -> list:
     return messages
 
 
+def is_empty_model_output(output: list) -> bool:
+    """True when a reply has no visible text and nothing besides text or reasoning."""
+    return not get_output_text(output).strip() and all(
+        isinstance(item, dict) and item.get('type') in ('message', 'reasoning') for item in output or []
+    )
+
+
+def get_unindexed_tool_call_index(delta_tool_call: dict, response_tool_calls: list[dict]) -> int:
+    """Index a streamed tool call delta that has none, as Gemini sends them."""
+    indexes = [call['index'] for call in response_tool_calls if isinstance(call.get('index'), int)]
+    delta_id = delta_tool_call.get('id')
+    if delta_id:
+        same_call = next((call for call in response_tool_calls if call.get('id') == delta_id), None)
+        if same_call is not None and isinstance(same_call.get('index'), int):
+            return same_call['index']
+    if delta_id or (delta_tool_call.get('function') or {}).get('name') or not indexes:
+        return max(indexes, default=-1) + 1
+    # A fragment with neither id nor name continues the latest call.
+    return indexes[-1]
+
+
+def is_inline_text_file(file) -> bool:
+    """A text attachment whose only copy is in the message, such as a speech transcript."""
+    if not isinstance(file, dict) or file.get('type') != 'text':
+        return False
+    url = file.get('url')
+    if isinstance(url, str) and url and not url.startswith('data:'):
+        return False
+    content = file.get('content')
+    return isinstance(content, str) and bool(content.strip())
+
+
+def add_inline_text_file_context(messages: list) -> list:
+    """
+    Put inline text attachments into their user messages.
+
+    No tool can fetch them, so without this the model never sees their text.
+    """
+    for message in messages:
+        if message.get('role') != 'user':
+            continue
+        inline_files = [file for file in message.get('files') or [] if is_inline_text_file(file)]
+        if not inline_files:
+            continue
+
+        blocks = []
+        for file in inline_files:
+            attrs = {'type': 'text', 'name': file.get('name') or 'attachment'}
+            if file.get('asr'):
+                attrs['description'] = 'Speech transcript of the attached audio/video file'
+            tag = ' '.join(f'{key}="{html.escape(str(value), quote=True)}"' for key, value in attrs.items())
+            blocks.append(f'<file {tag}>\n{file["content"].strip()}\n</file>')
+        file_context = '<attached_files>\n' + '\n'.join(blocks) + '\n</attached_files>\n\n'
+
+        content = message.get('content', '')
+        if isinstance(content, list):
+            message['content'] = [{'type': 'text', 'text': file_context}] + content
+        else:
+            message['content'] = file_context + (content or '')
+
+    return messages
+
+
 async def chat_image_generation_handler(request: Request, form_data: dict, extra_params: dict, user):
     metadata = extra_params.get('__metadata__', {})
     chat_id = metadata.get('chat_id', None)
@@ -2224,7 +2287,12 @@ def get_reasoning_format(model: dict) -> str | None:
 
 def strip_reasoning_details(output: list) -> list:
     return [
-        {key: value for key, value in item.items() if key not in ('reasoning_details', 'encrypted_content')}
+        {
+            key: value
+            for key, value in item.items()
+            # extra_content carries Gemini thought signatures, valid only for the model that made them.
+            if key not in ('reasoning_details', 'encrypted_content', 'extra_content')
+        }
         if isinstance(item, dict)
         else item
         for item in output
@@ -2251,6 +2319,7 @@ def process_messages_with_output(
     messages: list[dict],
     reasoning_format: str | None = None,
     include_file_context: bool = False,
+    include_inline_text_files: bool = False,
 ) -> list[dict]:
     """
     Process messages with OR-aligned output items for LLM consumption.
@@ -2318,6 +2387,8 @@ def process_messages_with_output(
         processed.append(clean_message)
         processed.extend(speech)
 
+    if include_inline_text_files:
+        add_inline_text_file_context(processed)
     if include_file_context:
         add_file_context(processed)
     for message in processed:
@@ -2400,6 +2471,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     metadata['include_file_context'] = bool(
         chat and chat.user_id == user.id and payload_tools is None and use_builtin_tools
     )
+    # The file handler inlines attachments only when file context is on; otherwise inline text
+    # attachments (speech transcripts) must travel in their messages or the model never sees them.
+    metadata['include_inline_text_files'] = not is_file_context_enabled(model, metadata)
 
     if is_saved_chat_id(chat_id) and user_message_id:
         # Earlier turns replay their <source> ids, so this turn's sources continue that numbering.
@@ -2550,6 +2624,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         form_data.get('messages', []),
         reasoning_format=get_reasoning_format(model),
         include_file_context=metadata['include_file_context'],
+        include_inline_text_files=metadata['include_inline_text_files'],
     )
     form_data['messages'] = sanitize_tool_pairs(form_data['messages'])
     history_messages = [message for message in form_data['messages'] if message.get('role') != 'system']
@@ -3337,6 +3412,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                             compacted,
                             reasoning_format=get_reasoning_format(model),
                             include_file_context=metadata['include_file_context'],
+                            include_inline_text_files=metadata['include_inline_text_files'],
                         )
                     )
                 )
@@ -5020,6 +5096,7 @@ async def streaming_chat_response_handler(response, ctx):
             usage = normalize_usage((message or {}).get('usage') or {}) if existing_output else None
             finish_reason = None
             last_response_id = None
+            message_error_emitted = False
 
             def is_message_continuation() -> bool:
                 return bool(
@@ -5136,6 +5213,8 @@ async def streaming_chat_response_handler(response, ctx):
                 return error if isinstance(error, (str, dict)) else str(error)
 
             async def emit_message_error(error_content):
+                nonlocal message_error_emitted
+                message_error_emitted = True
                 if save_to_chat:
                     await Chats.upsert_message_to_chat_by_id_and_message_id(
                         metadata['chat_id'],
@@ -5621,6 +5700,12 @@ async def streaming_chat_response_handler(response, ctx):
                                     if delta_tool_calls:
                                         for delta_tool_call in delta_tool_calls:
                                             tool_call_index = delta_tool_call.get('index')
+                                            if tool_call_index is None:
+                                                # Gemini's OpenAI-compatible stream sends whole calls without an index.
+                                                tool_call_index = get_unindexed_tool_call_index(
+                                                    delta_tool_call, response_tool_calls
+                                                )
+                                                delta_tool_call['index'] = tool_call_index
 
                                             if tool_call_index is not None:
                                                 # Check if the tool call already exists
@@ -5660,6 +5745,11 @@ async def streaming_chat_response_handler(response, ctx):
 
                                                     if delta_name:
                                                         current_response_tool_call['function']['name'] = delta_name
+
+                                                    if isinstance(delta_tool_call.get('extra_content'), dict):
+                                                        current_response_tool_call['extra_content'] = delta_tool_call[
+                                                            'extra_content'
+                                                        ]
 
                                                     if delta_arguments is not None:
                                                         if not isinstance(delta_arguments, str):
@@ -5717,6 +5807,9 @@ async def streaming_chat_response_handler(response, ctx):
                                                         }
                                                     )
                                                     item['arguments'] = func.get('arguments', '')
+                                                # Gemini rejects a replayed call without its thought signature.
+                                                if isinstance(tc.get('extra_content'), dict):
+                                                    item['extra_content'] = tc['extra_content']
 
                                             for delta_tool_call in delta_tool_calls:
                                                 tool_call_index = delta_tool_call.get('index')
@@ -6931,6 +7024,17 @@ async def streaming_chat_response_handler(response, ctx):
                             log.exception('Code interpreter continuation failed: %s', error_content)
                             await emit_message_error(error_content)
                             break
+
+                # Without an error, a reply with no text or tool use would finish as a blank message.
+                if not message_error_emitted and finish_reason != 'failed' and is_empty_model_output(full_output()):
+                    log.warning(
+                        'Model %s returned an empty response (finish_reason=%s)', form_data.get('model'), finish_reason
+                    )
+                    await emit_message_error(
+                        'The model returned an empty response'
+                        + (f' (finish reason: {finish_reason})' if finish_reason else '')
+                        + '. Please try again.'
+                    )
 
                 # Mark all in-progress items as completed
                 for item in [*prior_output, *output]:
