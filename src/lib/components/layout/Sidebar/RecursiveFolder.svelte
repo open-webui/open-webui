@@ -164,7 +164,8 @@
 		[...items].sort(
 			(a, b) =>
 				Number(isUnreadChat(b)) - Number(isUnreadChat(a)) ||
-				Number(b.updated_at ?? 0) - Number(a.updated_at ?? 0)
+				Number(b.updated_at ?? 0) - Number(a.updated_at ?? 0) ||
+				(a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 		);
 
 	const mergeFolderChats = (items, nextItems) => {
