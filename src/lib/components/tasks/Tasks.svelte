@@ -793,7 +793,8 @@
 								<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 							</button>
 
-							{#if searchable && facetOptions(item.id).length > 8}
+							<!-- People are always searchable, as Owner is in Notes and the workspace lists. -->
+							{#if item.id === 'assignee' || (searchable && facetOptions(item.id).length > 8)}
 								<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 									<Icon name="search" size={12} class="shrink-0 text-base-400 dark:text-base-500" />
 									<input

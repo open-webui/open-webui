@@ -1605,7 +1605,8 @@
 									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 								</button>
 
-								{#if (item.id === 'tags' && options.length > 8) || (item.id === 'users' && folderUsers.length > 8)}
+								<!-- People are always searchable, as Owner is in Notes and the workspace lists. -->
+								{#if (item.id === 'tags' && options.length > 8) || item.id === 'users'}
 									<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 										<Icon
 											name="search"
