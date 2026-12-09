@@ -130,7 +130,9 @@ async def get_activity(
     model_list = getattr(request.app.state, 'MODELS', {}) or {}
 
     def model(id):
-        return {'type': 'model', 'id': id, 'name': (model_list.get(id) or {}).get('name') or id}
+        # Agent models are discovered per machine and never cached, so name them provider/model as discovery does.
+        name = '/'.join(id.split(':')[2:]) if (id or '').startswith('agent:') else (model_list.get(id) or {}).get('name')
+        return {'type': 'model', 'id': id, 'name': name or id}
 
     if 'chat' in queries and sort == 'last_activity':
         # One row per chat, by when it last changed, saying what happened last: as the old recent
