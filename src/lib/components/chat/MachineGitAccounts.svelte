@@ -4,6 +4,7 @@
 	import { disconnectGitHost, getGitAccount, type GitAccount } from '$lib/apis/machines/git';
 	import Spinner from '../common/Spinner.svelte';
 	import GitSignIn from './GitSignIn.svelte';
+	import Icon from './FileNav/Icon.svelte';
 
 	export let target: MachineTarget;
 	/** A host name or clone URL to open on, such as the one a clone was refused by. */
@@ -16,6 +17,19 @@
 	let loading = true;
 	let open = '';
 	let busy = '';
+	let adding = false;
+	let server = '';
+	let addError = '';
+	let checking = false;
+	// Public servers people use most, offered while adding one; any address works.
+	const servers = [
+		{ host: 'codeberg.org', provider: 'Forgejo' },
+		{ host: 'gitea.com', provider: 'Gitea' }
+	];
+	$: suggestions = servers.filter(
+		(item) =>
+			!rows.some((row) => row.name === item.host) && item.host.includes(server.trim().toLowerCase())
+	);
 
 	const read = (name: string): Promise<Row> =>
 		getGitAccount(target, name).then(
@@ -25,6 +39,7 @@
 
 	// GitHub and GitLab always show; other hosts once the machine has a sign-in for them,
 	// or when a link names one.
+	const fixed = ['github.com', 'gitlab.com'];
 	const load = async () => {
 		const first = await read('github.com');
 		const names = ['gitlab.com', ...(first.account?.hosts ?? []), ...(host ? [host] : [])];
@@ -55,6 +70,30 @@
 		}
 		await refresh(name);
 		busy = '';
+		forget(name);
+	};
+
+	// A server leaves the list once the machine has no sign-in for it.
+	const forget = (name: string) => {
+		if (!fixed.includes(name))
+			rows = rows.filter((row) => row.name !== name || row.account?.account || row.error);
+	};
+
+	const addServer = async (address = server) => {
+		server = address;
+		if (checking || !server.trim()) return;
+		checking = true;
+		addError = '';
+		const row = await read(server.trim());
+		checking = false;
+		if (row.error) {
+			addError = row.error;
+			return;
+		}
+		if (!rows.some((other) => other.name === row.name)) rows = [...rows, row];
+		if (!row.account?.account) open = row.name;
+		adding = false;
+		server = '';
 	};
 
 	onMount(load);
@@ -70,7 +109,12 @@
 		{#if loading}
 			<div class="flex justify-center py-6"><Spinner className="size-4" /></div>
 		{:else}
-			{#each rows as row (row.name)}
+			{#each rows.filter((row) => !row.account) as row (row.name)}
+				<div role="alert" class="px-2 py-1.5 break-words text-red-600 dark:text-red-400">
+					{row.error}
+				</div>
+			{/each}
+			{#each rows.filter((row) => row.account) as row (row.name)}
 				<div
 					class="rounded-xl px-2 py-1.5 {open === row.name ? 'bg-base-50/60 dark:bg-base-0/3' : ''}"
 				>
@@ -82,9 +126,9 @@
 						></span>
 						<span class="min-w-0 truncate text-base-800 dark:text-base-200">{row.name}</span>
 						{#if row.account}<span class="min-w-0 truncate text-base-500"
-								>{row.account.account
-									? `${row.account.account} · ${providers[row.account.provider]}`
-									: providers[row.account.provider]}</span
+								>{[row.account.account, providers[row.account.provider]]
+									.filter(Boolean)
+									.join(' · ')}</span
 							>{/if}
 						<span class="flex-1"></span>
 						{#if busy === row.name}
@@ -109,7 +153,10 @@
 							<button
 								type="button"
 								class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
-								on:click={() => (open = '')}>{$i18n.t('Cancel')}</button
+								on:click={() => {
+									open = '';
+									forget(row.name);
+								}}>{$i18n.t('Cancel')}</button
 							>
 						{/if}
 					</div>
@@ -133,6 +180,76 @@
 					{/if}
 				</div>
 			{/each}
+			<div class="px-2 py-1">
+				{#if adding}
+					<form
+						class="flex min-h-6 items-center gap-2"
+						on:submit|preventDefault={() => addServer()}
+					>
+						<span class="flex size-1.5 shrink-0 items-center justify-center text-base-400"
+							><Icon name="plus" size={10} /></span
+						>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input
+							class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-200 dark:placeholder:text-base-600"
+							bind:value={server}
+							placeholder="git.example.com"
+							aria-label={$i18n.t('Server address')}
+							autofocus
+							disabled={checking}
+						/>
+						{#if checking}
+							<Spinner className="size-3.5 shrink-0" />
+						{:else}
+							<button
+								type="submit"
+								class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200 disabled:opacity-50"
+								disabled={!server.trim()}>{$i18n.t('Add')}</button
+							>
+						{/if}
+						<button
+							type="button"
+							class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
+							on:click={() => {
+								adding = false;
+								server = addError = '';
+							}}>{$i18n.t('Cancel')}</button
+						>
+					</form>
+					{#if !checking && suggestions.length}
+						<div
+							class="flex flex-wrap items-center gap-x-1.5 ps-3.5 text-base-400 dark:text-base-600"
+						>
+							{#each suggestions as item, i (item.host)}
+								{#if i}<span>·</span>{/if}<button
+									type="button"
+									class="hover:text-base-700 dark:hover:text-base-300"
+									title={item.provider}
+									on:click={() => addServer(item.host)}>{item.host}</button
+								>
+							{/each}
+						</div>
+					{/if}
+					{#if addError}<div
+							role="alert"
+							class="ps-3.5 pt-1 break-words text-red-600 dark:text-red-400"
+						>
+							{addError}
+						</div>{/if}
+				{:else}
+					<button
+						type="button"
+						class="flex min-h-6 w-full items-center gap-2 text-start text-base-500 hover:text-base-800 dark:hover:text-base-200"
+						on:click={() => {
+							adding = true;
+							server = addError = '';
+						}}
+						><span class="flex size-1.5 shrink-0 items-center justify-center"
+							><Icon name="plus" size={10} /></span
+						>{$i18n.t('Add server')}</button
+					>
+				{/if}
+			</div>
 		{/if}
 	</div>
 </section>
