@@ -17,6 +17,7 @@ from typing import Any, Literal, Optional, Union
 from urllib.parse import quote, unquote
 
 from fastapi import HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from open_webui.models.automations import AutomationSchedule
 from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
@@ -47,6 +48,7 @@ from open_webui.utils.images.connections import get_requested_image_model
 from open_webui.utils.videos.connections import get_requested_video_model
 from open_webui.routers.memories import (
     ListMemoryPathsForm,
+    MemoryOperationModel,
     ReadMemoryPathForm,
     SearchMemoriesForm,
     UpdateMemoriesForm,
@@ -129,7 +131,7 @@ async def notify(
     Send a notification to the user's configured notification target.
 
     :param message: Notification body.
-    :param target: Optional target id or name. Empty uses the default target.
+    :param target: Optional target id or name (e.g. "ops-alerts"). Empty uses the default target.
     :param title: Optional notification title.
     """
     user_id = (__user__ or {}).get('id')
@@ -157,83 +159,64 @@ async def get_current_timestamp(
     __user__: dict = None,
 ) -> str:
     """
-    Get the current Unix timestamp, optionally adjusted by days, weeks, months, or years.
-    Use it to calculate timestamps for date filtering in search functions.
-    Examples: "last week" = weeks_ago=1, "3 days ago" = days_ago=3, "a year ago" = years_ago=1
+    Get the current date, time, weekday, and Unix timestamp in the user's local timezone and UTC, optionally shifted backward.
+    Use for current date/time/weekday questions, relative dates ("last week" = weeks_ago=1), or search filters.
 
-    :param days_ago: Number of days to subtract from current time (default: 0)
-    :param weeks_ago: Number of weeks to subtract from current time (default: 0)
-    :param months_ago: Number of months to subtract from current time (default: 0)
-    :param years_ago: Number of years to subtract from current time (default: 0)
-    :return: JSON with current_timestamp and calculated_timestamp (both in seconds)
+    :param days_ago: Days to subtract (default 0)
+    :param weeks_ago: Weeks to subtract (default 0)
+    :param months_ago: Months to subtract (default 0)
+    :param years_ago: Years to subtract (default 0)
+    :return: JSON with user_local_iso and calculated_local_iso (when timezone is set), day_of_week, calculated_day_of_week, and current_timestamp/calculated_timestamp (in seconds)
     """
     try:
         import datetime
 
-        from dateutil.relativedelta import relativedelta
-
+        weekdays = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
         now = datetime.datetime.now(datetime.timezone.utc)
         current_ts = int(now.timestamp())
-
-        # Calculate the adjusted time
         total_days = days_ago + (weeks_ago * 7)
-        adjusted = now - datetime.timedelta(days=total_days)
+        try:
+            from dateutil.relativedelta import relativedelta
 
-        # Months and years need calendar arithmetic; February refuses to be 30 days.
-        if months_ago > 0 or years_ago > 0:
-            adjusted = adjusted - relativedelta(months=months_ago, years=years_ago)
+            adjusted = now - datetime.timedelta(days=total_days)
+            # Months and years need calendar arithmetic; February refuses to be 30 days.
+            if months_ago > 0 or years_ago > 0:
+                adjusted = adjusted - relativedelta(months=months_ago, years=years_ago)
+        except ImportError:
+            adjusted = now - datetime.timedelta(days=total_days + (months_ago * 30) + (years_ago * 365))
 
         adjusted_ts = int(adjusted.timestamp())
+        result = {}
 
-        result = {
-            'current_timestamp': current_ts,
-            'current_iso': now.isoformat(),
-            'calculated_timestamp': adjusted_ts,
-            'calculated_iso': adjusted.isoformat(),
-        }
-
-        # Include the user's local time if timezone is available
+        # Put user's local time and weekday first so models do not read UTC by mistake.
         tz_name = __user__.get('timezone') if __user__ else None
         if tz_name:
             try:
                 from zoneinfo import ZoneInfo
 
                 user_tz = ZoneInfo(tz_name)
-                result['user_local_iso'] = now.astimezone(user_tz).isoformat()
-                result['calculated_local_iso'] = adjusted.astimezone(user_tz).isoformat()
+                local_now = now.astimezone(user_tz)
+                local_adjusted = adjusted.astimezone(user_tz)
+                result['user_local_iso'] = local_now.isoformat()
+                result['day_of_week'] = weekdays[local_now.weekday()]
+                result['calculated_local_iso'] = local_adjusted.isoformat()
+                result['calculated_day_of_week'] = weekdays[local_adjusted.weekday()]
                 result['user_timezone'] = tz_name
             except Exception:
                 pass
 
-        return JSONCodec.dumps(result, ensure_ascii=False)
-    except ImportError:
-        # Fallback without dateutil
-        import datetime
+        if 'day_of_week' not in result:
+            result['day_of_week'] = weekdays[now.weekday()]
+            result['calculated_day_of_week'] = weekdays[adjusted.weekday()]
 
-        now = datetime.datetime.now(datetime.timezone.utc)
-        current_ts = int(now.timestamp())
-        total_days = days_ago + (weeks_ago * 7) + (months_ago * 30) + (years_ago * 365)
-        adjusted = now - datetime.timedelta(days=total_days)
-        adjusted_ts = int(adjusted.timestamp())
-        result = {
-            'current_timestamp': current_ts,
-            'current_iso': now.isoformat(),
-            'calculated_timestamp': adjusted_ts,
-            'calculated_iso': adjusted.isoformat(),
-        }
-
-        tz_name = __user__.get('timezone') if __user__ else None
-        if tz_name:
-            try:
-                from zoneinfo import ZoneInfo
-
-                user_tz = ZoneInfo(tz_name)
-                result['user_local_iso'] = now.astimezone(user_tz).isoformat()
-                result['calculated_local_iso'] = adjusted.astimezone(user_tz).isoformat()
-                result['user_timezone'] = tz_name
-            except Exception:
-                pass
-
+        result.update(
+            {
+                'current_timestamp': current_ts,
+                'current_iso': now.isoformat(),
+                'calculated_timestamp': adjusted_ts,
+                'calculated_iso': adjusted.isoformat(),
+            }
+        )
         return JSONCodec.dumps(result, ensure_ascii=False)
     except Exception as e:
         log.exception(f'get_current_timestamp error: {e}')
@@ -540,21 +523,33 @@ async def generate_video(
 # User input tools
 
 
+class AskUserOption(BaseModel):
+    label: str = Field(..., description='Short option label; never write "(Recommended)".')
+    description: str = Field(..., description='Short option description.')
+
+
+class AskUserQuestion(BaseModel):
+    id: str = Field(..., description='Unique question identifier.')
+    header: str = Field(..., description='Short header label.')
+    question: str = Field(..., description='Question text.')
+    options: list[AskUserOption] = Field(..., min_length=2, max_length=3, description='2-3 selectable options.')
+
+
 async def ask_user(
-    questions: list[dict],
+    questions: list[AskUserQuestion],
     allow_other: bool = True,
     timeout_ms: int = 120_000,
     __event_call__: callable = None,
 ) -> str:
     """
-    Ask the user clarifying questions before continuing.
-    Use this when the next step depends on user intent, preference, or a tradeoff that cannot be inferred safely.
+    Ask the user 1-3 clarifying questions (max 3 questions, 2-3 options each) when the next step depends on user intent or preference.
+    Must be the only tool call in the turn: run other tools in an earlier turn first.
+    Put the recommended option first; never add "(Recommended)" to labels (UI adds it).
 
-    :param questions: 1-3 question objects, each with id, header, question, and 2-3 options. Each option needs label and description.
-        List the option you recommend first; the UI labels the first option Recommended.
-    :param allow_other: Whether users may enter a free-form answer instead of choosing one of the options
-    :param timeout_ms: How long the browser should keep the prompt open before cancelling it
-    :return: JSON with status and answers keyed by question id
+    :param questions: 1-3 questions (never 4+), each with unique id, header, question, and 2-3 options
+    :param allow_other: Allow free-form input
+    :param timeout_ms: Prompt timeout in ms (60000-240000, default 120000)
+    :return: JSON status and answers by question id
     """
     try:
         if not isinstance(questions, list):
@@ -565,6 +560,8 @@ async def ask_user(
         normalized_questions = []
         seen_ids = set()
         for index, question in enumerate(questions):
+            if hasattr(question, 'model_dump'):
+                question = question.model_dump()
             if not isinstance(question, dict):
                 raise ValueError('Each question must be an object.')
 
@@ -826,23 +823,14 @@ async def run_program(
     __messages__: list = None,
 ) -> str:
     """
-    Run a short Python program that calls your other tools, and return what it prints.
-    Use it when the work needs many tool calls whose raw results you only need a summary of: scan, count,
-    filter or rank across many items. For one or a few calls, or when you need to read the content yourself,
-    call the tools directly.
-    Call a tool with its exact name and arguments from your tool list, for example
-    `await tools["search_chats"](query="docker")`, and run independent calls together with
-    `await asyncio.gather(...)` (no keyword arguments). A result that is a JSON object or array arrives decoded;
-    any other result arrives as one string.
-    Do the work in the program and print only the computed answer (counts, the matching items, the top
-    entries), never whole tool results: only what the program prints or returns comes back to you.
-    asyncio, json, re, math, collections, itertools and datetime are already imported. Modules such as ast are
-    missing, and nothing can read files or the network, not even os or open(), so all data comes through tools.
-    At most 1000 tool calls per program.
-    If a program fails, fix it and run it again. For data analysis with packages, use execute_code instead.
+    Run one Python program to batch many tool calls and print/return only the final summary (call tools directly for 1-2 calls).
+    `tools` is already in scope (do not import or redefine it); call tools with keyword args only, e.g. `await tools["search_chats"](query="docker")` (no positional args, no bare names).
+    Parallel calls: `await asyncio.gather(coro1, coro2)` (no keyword args like return_exceptions).
+    JSON object/array results arrive decoded (dict/list); others as str.
+    Pre-imported: asyncio, json, re, math, collections, itertools, datetime. No other imports, no files/network/os/open(), no `async with`. Max 1000 calls. For data analysis with packages, use execute_code instead.
 
-    :param code: Python source. Top-level await and return are allowed.
-    :return: JSON with stdout, stderr, and the program's return value
+    :param code: Python source (top-level await and return allowed)
+    :return: JSON with stdout, stderr, and result
     """
     from uuid import uuid4
 
@@ -935,12 +923,12 @@ async def list_memory_paths(
     __user__: dict = None,
 ) -> str:
     """
-    List saved memory paths to find existing memory groups before writing or moving memories.
+    List saved memory path groups.
 
-    :param query: Optional query to filter memory paths or contents
-    :param count: Maximum number of paths to return
+    :param query: Optional literal substring filter on content or path; omit to list all paths
+    :param count: Max paths (default: 100)
     :param type: "user", "context", or "all"
-    :return: JSON with memory paths, counts, children, and update times
+    :return: JSON paths, counts, children, and update times
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -1010,14 +998,15 @@ async def search_memories(
     __user__: dict = None,
 ) -> str:
     """
-    Search or browse saved memories by content, path, type, or memory ID.
+    Search or browse saved memories.
+    query is a literal substring match (not keyword search); use one short word or omit it to browse.
 
-    :param query: Optional query to search memory content and path
-    :param count: Number of memories to return (default 5)
+    :param query: Optional literal substring in content or path; empty browses recent memories
+    :param count: Max memories (default: 5)
     :param type: "user", "context", or "all"
-    :param path: Optional memory path to search around
-    :param memory_id: Optional exact memory ID to read
-    :return: JSON with matching memories and their dates
+    :param path: Optional path to search around
+    :param memory_id: Optional exact memory ID
+    :return: JSON list of matching memories
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -1060,29 +1049,19 @@ async def search_memories(
 
 
 async def update_memory(
-    operations: list[dict],
+    operations: list[MemoryOperationModel],
     __request__: Request = None,
     __user__: dict = None,
 ) -> str:
     """
-    Apply a batch of memory changes after learning enduring information.
+    Batch memory changes after learning durable information.
+    Use type "user" for facts, preferences, or instructions about the user, and "context" for other durable context.
+    Do not save one-off activity, meals, routine daily events, temporary mood, or other short-lived details unless the user explicitly asks you to remember them.
+    Prefer an existing path from list_memory_paths when one fits; leave path empty when no useful grouping is clear.
+    Memory context omits IDs: call list_memories or search_memories first to get the exact UUID before replace, move, or remove (never guess). Omit path on replace to keep it.
 
-    Use type "user" for facts, preferences, or instructions about the user.
-    Use type "context" for other durable context that may help future chats.
-    Do not save one-off activity, meals, routine daily events, temporary mood, or other short-lived details
-    unless the user explicitly asks you to remember them.
-    Path is optional. Use it as a stable memory address to group related memories.
-    Prefer an existing path from list_memory_paths when one fits.
-    Leave path empty when no useful grouping is clear.
-
-    Operation shapes:
-    - {"action": "add", "content": "...", "type": "user"|"context", "path": "..."}
-    - {"action": "replace", "id": "...", "content": "...", "type": "user"|"context", "path": "..."}
-    - {"action": "move", "id": "...", "path": "..."}
-    - {"action": "remove", "id": "..."}
-
-    :param operations: Memory operations to apply in one request
-    :return: JSON with operation results
+    :param operations: add(content, type?, path?), replace(id, content, type?, path?), move(id, path?), remove(id)
+    :return: JSON operation results
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -1348,6 +1327,11 @@ async def manage_note(
 
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
+
+    if method not in ('create', 'update'):
+        return JSONCodec.dumps(
+            {'error': f'Unsupported method "{method}". Use create or update.', 'code': 'invalid_method'}
+        )
 
     try:
         from open_webui.models.notes import NoteForm, NoteUpdateForm
@@ -1648,7 +1632,7 @@ async def search_users(
 
 
 async def search_chats(
-    query: str,
+    query: str = '',
     count: int = 5,
     start_timestamp: Optional[int] = None,
     end_timestamp: Optional[int] = None,
@@ -1657,17 +1641,14 @@ async def search_chats(
     __chat_id__: str = None,
 ) -> str:
     """
-    Search the user's previous chat conversations by title and message content,
-    excluding the current chat. Helpful for finding details from earlier
-    conversations when they are not already visible in the current context.
-    Exact phrase matches are preferred, and descriptive keyword queries are
-    supported.
+    Search previous chats (excluding this chat) by title and message content.
+    Omit query or pass "" to list recent chats.
 
-    :param query: Exact phrase or descriptive keyword query to find matching previous chats
-    :param count: Maximum number of results to return (default: 5)
-    :param start_timestamp: Only include chats updated after this Unix timestamp (seconds)
-    :param end_timestamp: Only include chats updated before this Unix timestamp (seconds)
-    :return: JSON with matching chats containing id, title, updated_at, and content snippet
+    :param query: Phrase or keywords to match, or "" to list recent chats
+    :param count: Maximum results to return (default: 5)
+    :param start_timestamp: Only chats updated after this Unix timestamp (seconds)
+    :param end_timestamp: Only chats updated before this Unix timestamp (seconds)
+    :return: JSON list of matching chats with id, title, snippet, and updated_at
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -1677,6 +1658,7 @@ async def search_chats(
 
     try:
         user_id = __user__.get('id')
+        query = query or ''
 
         chats = await Chats.get_chats_by_user_id_and_search_text(
             user_id=user_id,
@@ -1871,13 +1853,11 @@ async def send_message(
     __chat_id__: str = None,
 ) -> str:
     """
-    Send a message to another of the user's chats, a sub-agent or the lead agent. It reads the message between tool
-    calls if it is working and wakes up if it is idle. A message you receive shows the chat it is from. Answer it only
-    if it asks for something; never send thanks or acknowledgements.
+    Message another chat, sub-agent, or lead agent (wakes it if idle). To answer <message from="...">, call send_message to that chat_id; plain replies stay local. No acknowledgements.
 
-    :param chat_id: The ID of the chat
-    :param message: The message. The other chat cannot see this one, so include what it needs
-    :return: Whether the message was sent
+    :param chat_id: Target chat ID
+    :param message: Message text (include needed context; the other chat cannot see this one)
+    :return: Delivery status
     """
     from open_webui.utils.automations import _resolve_model_defaults
     from open_webui.utils.subagents import insert_internal_message
@@ -1929,10 +1909,10 @@ async def timer(
     """
     Set a one-shot timer for this chat.
 
-    :param prompt: The prompt to send back into this chat when the timer fires
-    :param at: Relative time like 10s, 5m, 1h, 2d, or a timezone-aware RFC 3339 timestamp
+    :param prompt: Prompt to send back into this chat when the timer fires
+    :param at: Single-unit relative duration like "10s", "90m", "2h", "1d" (convert compound durations like 2h30m to "150m"), or a timezone-aware RFC 3339 timestamp
     :param cancel_on: Optional events that cancel the timer before it fires
-    :return: JSON status with the scheduled time, or an error string
+    :return: JSON status with scheduled time, or an error string
     """
     if __request__ is None:
         return 'Error: request context not available.'
@@ -2017,14 +1997,14 @@ async def search_channel_messages(
     __user__: dict = None,
 ) -> str:
     """
-    Search messages in channels the user is a member of, including thread replies.
-    Helpful for finding prior team/channel discussion.
+    Search messages and thread replies in channels the user belongs to.
+    Case-insensitive literal substring match: query one single distinctive word (multi-word phrases like "deploy schedule" fail when words are separated).
 
-    :param query: The search query to find matching messages
-    :param count: Maximum number of results to return (default: 10)
-    :param start_timestamp: Only include messages created after this Unix timestamp (seconds)
-    :param end_timestamp: Only include messages created before this Unix timestamp (seconds)
-    :return: JSON with matching messages containing channel info, message content, and thread context
+    :param query: Single distinctive word (one word only; multi-word strings only match if adjacent)
+    :param count: Maximum results to return (default: 10)
+    :param start_timestamp: Only messages created after this Unix timestamp (seconds)
+    :param end_timestamp: Only messages created before this Unix timestamp (seconds)
+    :return: JSON list of matching messages with channel info, snippet, and thread context
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -2172,13 +2152,13 @@ async def search_knowledge_bases(
     __user__: dict = None,
 ) -> str:
     """
-    Search the user's accessible knowledge bases by name and description to find
-    a relevant internal source. An empty query lists them all.
+    List accessible knowledge bases (omit query or pass "") or filter by a short case-insensitive substring on name or description.
+    Avoid multi-word topic phrases in query; omit query to browse or use query_knowledge_bases for topic search.
 
-    :param query: The search query to find matching knowledge bases; empty lists all
-    :param count: Maximum number of results to return (default: 5)
-    :param skip: Number of results to skip for pagination (default: 0)
-    :return: JSON with matching KBs containing id, name, description, and file_count
+    :param query: Short substring filter on name/description (avoid multi-word topics); omit or pass "" to browse
+    :param count: Max results (default: 5)
+    :param skip: Results to skip (default: 0)
+    :return: JSON list of KBs with id, name, description, and file_count
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -2225,7 +2205,7 @@ async def search_knowledge_bases(
 
 
 async def search_knowledge_files(
-    query: str,
+    query: str = '',
     knowledge_id: Optional[str] = None,
     count: int = 5,
     skip: int = 0,
@@ -2234,15 +2214,14 @@ async def search_knowledge_files(
     __model_knowledge__: Optional[list[dict]] = None,
 ) -> str:
     """
-    Search files by filename across knowledge bases the user has access to.
-    When the model has attached knowledge, searches only within attached KBs and files.
-    Helpful when looking for a specific document or file name.
+    List or filter KB files by filename (scoped to attached knowledge when set).
+    Filename substring match only (not content). Omit query to list files; fewer results than count means no more pages.
 
-    :param query: The search query to find matching files by filename
-    :param knowledge_id: Optional KB id to limit search to a specific knowledge base
-    :param count: Maximum number of results to return (default: 5)
-    :param skip: Number of results to skip for pagination (default: 0)
-    :return: JSON with matching files containing id, filename, and updated_at
+    :param query: Optional filename substring; omit to list files
+    :param knowledge_id: Optional KB ID filter
+    :param count: Max results (default: 5)
+    :param skip: Results to skip (default: 0)
+    :return: JSON list of files with id, filename, and updated_at
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -2524,11 +2503,11 @@ async def grep_chat_files(
 ) -> str:
     """
     Search exact text across files attached to the current chat.
-    Pass file_id from the attached_files block to search one file.
+    Omit file_id to search all attached files in one call, or pass file_id from the attached_files block to search one file.
     Auto-detected regex uses RE2 syntax; no lookarounds/backreferences, and shorthand classes are ASCII-only.
 
     :param pattern: The text pattern to search for
-    :param file_id: Optional attached file ID to search within a single file
+    :param file_id: Optional attached file ID to search within a single file; omit to search all attached files
     :param case_insensitive: If true, ignore case when matching
     :param count_only: If true, return only match counts per file
     :return: Matching lines with file IDs, filenames, and line numbers
@@ -2942,15 +2921,16 @@ async def view_file(
     __model_knowledge__: Optional[list[dict]] = None,
 ) -> str:
     """
-    Get the content of a file by its ID, from this chat or a knowledge base. Supports pagination for large files.
+    Read a chat or KB file by exact UUID file_id (never a filename; look up IDs via attached_files, list_chat_files, or search_knowledge_files).
+    Use start_line/end_line for line ranges; offset is characters, not lines.
 
-    :param file_id: The ID of the file to retrieve
-    :param offset: Character offset to start reading from (default: 0)
-    :param max_chars: Maximum characters to return (a server-side hard cap applies)
-    :param line_numbers: If true, prefix each line with its 1-indexed line number
-    :param start_line: Optional 1-indexed start line (overrides offset/max_chars when set)
-    :param end_line: Optional 1-indexed end line (inclusive; reads from line 1 if no start line is given)
-    :return: JSON with the file's id, filename, content, and pagination metadata if truncated
+    :param file_id: Exact file UUID (never a filename)
+    :param offset: Character offset (default: 0; not lines)
+    :param max_chars: Max characters to return (a server-side hard cap applies)
+    :param line_numbers: Prefix lines with 1-indexed numbers
+    :param start_line: 1-indexed start line (overrides offset/max_chars)
+    :param end_line: 1-indexed inclusive end line (reads from line 1 if no start line is given)
+    :return: JSON file content and pagination fields
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -3020,13 +3000,13 @@ async def display_file(
     __model_knowledge__: list[dict] | None = None,
 ) -> str:
     """
-    Show a terminal, chat, or knowledge base file to the user.
-    After display_file succeeds, do not display the same file again or emit Markdown for it.
+    Display a file (uploaded, KB, or terminal) in the UI. Not for notes (use view_note to read a note).
+    Once it succeeds, the file is already visible; do not call display_file again or repeat its content in Markdown.
 
-    :param path: Terminal file path, or file_id or /api/v1/files/<file_id>/content for a chat or knowledge base file
-    :param page: For PDF, DOCX, and PPTX files, open the preview at this 1-based page or slide number
+    :param path: File UUID (from search_knowledge_files/list_chat_files/attached_files; never a filename or note), /api/v1/files/<id>/content, or terminal path
+    :param page: 1-based PDF/DOCX/PPTX page or slide
     :param inline: Show terminal files inline instead of opening the file viewer; uploaded files always display inline
-    :return: JSON with the file's path, name, content type, and display state
+    :return: JSON display status and file metadata
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available', 'exists': False})
@@ -3913,10 +3893,6 @@ async def search_tools(
 
 # To-do tools
 
-from typing import Literal
-
-from pydantic import BaseModel, Field, TypeAdapter
-
 VALID_TODO_STATUSES = {'pending', 'in_progress', 'completed', 'cancelled'}
 
 
@@ -4009,17 +3985,19 @@ async def write_todos(
 
 
 class ModelFields(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     name: str | None = Field(None, description='Display name.')
     system: str | None = Field(
         None, description='Complete system prompt: role, task, audience, tone, output format and limits.'
     )
-    description: str | None = Field(None, description='One sentence on what the model is for.')
-    suggestions: list[str] | None = Field(None, description='A few short starter prompts a user could send first.')
-    base_model_id: str | None = Field(None, description="Model to build on. Omit on create to use this chat's model.")
-    tool_ids: list[str] | None = Field(None, description='Workspace tool IDs to attach.')
-    skill_ids: list[str] | None = Field(None, description='Workspace skill IDs to attach.')
+    description: str | None = Field(None, description='One-sentence summary.')
+    suggestions: list[str] | None = Field(None, description='Starter prompts.')
+    base_model_id: str | None = Field(None, description="Base model ID (omit on create for this chat's model).")
+    tool_ids: list[str] | None = Field(None, description='Workspace tool IDs.')
+    skill_ids: list[str] | None = Field(None, description='Workspace skill IDs.')
     knowledge: list[dict] | None = Field(
-        None, description='Items to attach, each {id, name, type}, type collection (knowledge base) or file.'
+        None, description='Items to attach, each {id, name, type}, type "collection" or "file".'
     )
 
 
@@ -4032,15 +4010,15 @@ async def manage_model(
     __user__: dict = None,
     __metadata__: dict = None,
 ) -> str:
-    """View, create or update a workspace model: a base model plus system prompt, suggestions, tools, skills, knowledge.
-    view: read the model, including its raw system prompt. Do this before update and edit from its text.
-    create: a private model from id and model (name and system at least). To save this chat, base the prompt on it.
-    update: save the fields given as a new version; lists replace old ones. If it changed since view, view it again.
+    """View, create or update a workspace model. Cannot delete models.
+    view: read settings and raw system prompt before update.
+    create: creates a private model; requires top-level id and model.name; omit base_model_id for this chat's model. To save this chat, base the prompt on it.
+    update: changes only given fields in model (lists replace).
 
-    :param method: view, create or update.
-    :param id: Model ID; for create a unique lowercase slug, e.g. leftover-recipe-maker. Omit to use this chat's model.
-    :param model: Fields to set on create or update. Only the fields given change.
-    :param commit_message: Optional description of an update.
+    :param method: view, create or update (no delete).
+    :param id: Top-level model ID (never inside model). Required for create (lowercase slug, e.g. sql-helper); omit on view/update for this chat's model.
+    :param model: Fields for create/update (no id here).
+    :param commit_message: Optional update note.
     """
     try:
         from types import SimpleNamespace
@@ -4050,6 +4028,8 @@ async def manage_model(
 
         if __request__ is None or not __user__:
             raise ValueError('Request and user context required')
+        if method not in ('view', 'create', 'update'):
+            raise ValueError(f'Unsupported method "{method}". Use view, create or update (models cannot be deleted).')
         user = SimpleNamespace(**__user__)
         metadata = __metadata__ if __metadata__ is not None else {}
         versions = metadata.setdefault('chat_context', {}).setdefault('model_versions', {})
@@ -4066,6 +4046,10 @@ async def manage_model(
         meta = {key: value for key, value in meta.items() if value is not None}
 
         if method == 'create':
+            if not id:
+                raise ValueError('Top-level id is required for create (do not put id inside model)')
+            if not model.name:
+                raise ValueError('model.name is required for create')
             base_model_id = model.base_model_id
             if not base_model_id:
                 # Build on the model under this chat's model, or on it when it is a base model.
@@ -4116,6 +4100,8 @@ async def manage_model(
                 ensure_ascii=False,
             )
 
+        if not (meta or model.base_model_id or model.name or model.system is not None):
+            raise ValueError('No fields to update; pass fields inside the model object')
         if versions.get(saved.id, saved.version_id) != saved.version_id:
             raise ValueError('Model changed. View it again and reapply the edit.')
         params = saved.params.model_dump()
@@ -4251,25 +4237,29 @@ async def _validate_owned_automation_folder(user_id: str, folder_id: Optional[st
     return folder.id
 
 
+class AutomationScheduleForm(AutomationSchedule):
+    model_config = ConfigDict(extra='forbid')
+
+
 class AutomationPromptForm(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     type: Literal['prompt'] = 'prompt'
-    prompt: str = Field(..., description='What the current model is asked on every run.')
+    prompt: str = Field(..., description='Model prompt per run.')
     new_chat: bool = Field(True, description='True starts a new chat each run; false continues this chat.')
 
 
 class AutomationCodeForm(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     type: Literal['code'] = 'code'
     code: str = Field(
         ...,
         description=(
-            'Python run without a model on every trigger, in a sandbox: no generators (yield), and only some of the standard '
-            'library (json, re, datetime and hashlib work). Call tools from this chat as '
-            '`await call_tool("namespace.name", {arguments})` with a literal path: the namespace is the MCP server id, '
-            'the tool id, "machine" for the machine\'s tools, or "builtin" for fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
-            'last run returned, first None), `args`, `now`, `trigger` ({"type": "schedule" | "webhook" | "manual"}) and '
-            '`event` (a webhook\'s body). Return nothing to stay quiet, or {"state", "done", "next_run_at", "prompt"}: '
-            '`prompt` runs with the current model, `done` turns the automation off, `next_run_at` ("20m", '
-            '"in 2 hours" or an RFC 3339 time) replaces the next scheduled run once.'
+            'Sandboxed Python run without a model on each trigger (no yield; stdlib: json, re, datetime, hashlib). '
+            'Call tools via `await call_tool("ns.name", {...})` with a literal path (ns: MCP/tool id, "machine", or "builtin" for fetch_url). '
+            'Globals: state (returned by last run, initially None), args, now, trigger ({"type": "schedule"|"webhook"|"manual"}), event (webhook body). '
+            'Return None to stay quiet, or {state, done, next_run_at, prompt} (prompt runs the model, done disables, next_run_at: "20m", "in 2 hours", or RFC 3339).'
         ),
     )
     args: Optional[Any] = Field(None, description='JSON passed to every run as `args`.')
@@ -4316,36 +4306,26 @@ async def _automation_action(action, metadata: dict, user_id: str, saved_tools: 
 
 
 class AutomationFields(BaseModel):
-    name: str | None = Field(None, description='A short descriptive name.')
+    model_config = ConfigDict(extra='forbid')
+
+    name: str | None = Field(None, description='Short name.')
     action: AutomationActionForm | None = Field(
         None,
-        description=(
-            'What it does: a prompt or code. On update the model, machine and destination stay unless new_chat '
-            "is given; code is re-checked against this chat's tools."
-        ),
+        description="Prompt (asks model every run) or code (runs without model; returns prompt only when needed). On update, model, machine and destination stay unless new_chat is given; code is re-checked against this chat's tools.",
     )
-    triggers: list[AutomationSchedule] | None = Field(
+    triggers: list[AutomationScheduleForm] | None = Field(
         None,
-        description=(
-            'When it runs. Omit on create for manual runs only. On update a webhook set in the editor is kept; '
-            '[] removes the schedules.'
-        ),
+        description='Schedule triggers only (webhooks are web-editor only and preserved on update). Omit for manual; [] clears schedules.',
     )
-    folder_id: str | None = Field(
-        None, description='Owner-owned folder ID for generated chats. On update, null clears it.'
-    )
+    folder_id: str | None = Field(None, description='Owned folder ID; null clears.')
     expires_at: str | None = Field(
-        None,
-        description=(
-            'When it stops for good, whatever its triggers: "8h", "in 2 hours", or an RFC 3339 time with a timezone. '
-            'On update, an empty string removes it.'
-        ),
+        None, description='Stop time ("8h", "in 2 hours", or RFC 3339 with timezone); "" clears.'
     )
     next_run_at: str | None = Field(
         None,
-        description='Update only: when it runs next, once, instead of at its next scheduled time, in the same forms.',
+        description='Update only: one-off next run time instead of the next scheduled run, in the same time forms as expires_at.',
     )
-    is_active: bool | None = Field(None, description='Update only: false pauses it, true resumes it.')
+    is_active: bool | None = Field(None, description='Update only: false pauses, true resumes.')
 
 
 async def manage_automation(
@@ -4357,31 +4337,32 @@ async def manage_automation(
     __metadata__: dict = None,
 ) -> str:
     """
-    Create, update or delete an automation: what it does (action) and when it runs (triggers).
-    Use create when the user asks to schedule, remind, repeat, watch or check back on something, instead of waiting or polling.
-    update changes only the fields given; is_active pauses or resumes it. In a run of an automation, omit id to update that automation, and use next_run_at to decide when it runs next.
-    delete removes it and all its run history.
-
-    A prompt action asks the current model on every run. A code action checks something without a model and sends a prompt
-    only when there is something to act on; it runs once now as a preview, which sets the first state.
+    Create, update or delete a scheduled or manual automation. Use list_automations to view or find UUIDs (webhooks are web-editor only).
+    Use create when the user asks to schedule, remind, repeat, watch or check back on something instead of waiting or polling; requires automation.name and automation.action (code previews once).
+    update: put all changed fields (including is_active) inside automation, e.g. automation={"is_active": false}; omit id only inside an automation run. delete: permanent.
     Example code: found = await call_tool("gmail.search_emails", {"query": "from:landlord"})\nseen = (state or {}).get("seen", [])\nnew = [m for m in found if m["id"] not in seen]\nresult = {"state": {"seen": [m["id"] for m in found]}}\nif new:\n    result["prompt"] = "New email from the landlord: " + new[0]["subject"]\nreturn result
 
-    Triggers are schedules with iCalendar RRULE strings, with DTSTART in the user's local time. Examples:
-    - Every day at 9am: "DTSTART:20250101T090000\nRRULE:FREQ=DAILY"
-    - Every Monday at 8am: "DTSTART:20250106T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO"
-    - Every 30 minutes: "RRULE:FREQ=MINUTELY;INTERVAL=30"
-    - Once at a specific time: "DTSTART:20250415T140000\nRRULE:FREQ=DAILY;COUNT=1"
+    RRULE examples (DTSTART in user's local time):
+    - Daily 9am: "DTSTART:20250101T090000\nRRULE:FREQ=DAILY"
+    - Weekly Mon 8am: "DTSTART:20250106T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO"
+    - Every 30m: "RRULE:FREQ=MINUTELY;INTERVAL=30"
+    - Once: "DTSTART:20250415T140000\nRRULE:FREQ=DAILY;COUNT=1"
 
-    :param method: create, update or delete
-    :param id: The automation's ID, for update and delete
-    :param automation: Fields to set on create or update; create needs name and action
-    :return: JSON with the automation, its next runs, and for new code its preview result
+    :param method: create, update or delete (use list_automations to view)
+    :param id: Top-level UUID from list_automations (not name), for update/delete
+    :param automation: Fields for create/update (pass is_active here; unknown fields are rejected)
+    :return: JSON automation details and next runs
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
 
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
+
+    if method not in ('create', 'update', 'delete'):
+        return JSONCodec.dumps(
+            {'error': f'Unsupported method "{method}". Use create, update or delete (use list_automations to view).'}
+        )
 
     try:
         from open_webui.models.automations import AutomationData, AutomationForm, AutomationRuns, Automations
@@ -4431,9 +4412,29 @@ async def manage_automation(
                 {'status': 'success', 'message': f'Automation "{saved.name}" deleted'}, ensure_ascii=False
             )
 
+        if method == 'update' and not (
+            'folder_id' in automation.model_fields_set
+            or (automation.next_run_at or '').strip()
+            or any(
+                getattr(automation, field) is not None
+                for field in automation.model_fields_set - {'folder_id', 'next_run_at'}
+            )
+        ):
+            return JSONCodec.dumps(
+                {
+                    'error': 'No fields to update; pass fields inside the automation object (e.g. automation={"is_active": false})'
+                }
+            )
+
         if method == 'create':
             if not automation.name or automation.action is None:
                 return JSONCodec.dumps({'error': 'create needs name and action'})
+            if automation.is_active is False or (automation.next_run_at or '').strip():
+                return JSONCodec.dumps(
+                    {
+                        'error': 'is_active=false and next_run_at are update-only; create the automation first, then update it'
+                    }
+                )
             await check_automation_limits(__request__, user, None, None, is_create=True)
 
         folder_id = saved.folder_id if saved else None
@@ -4772,15 +4773,16 @@ async def search_tasks(
     __chat_id__: str = None,
 ) -> str:
     """
-    Search tasks in folders the user can open. Each task has a number within its folder, like #12.
+    Search tasks in readable folders (numbered like #12 per folder).
+    To find another person's tasks, leave assignee and query empty, then filter results by the returned assignee field.
 
-    :param query: Words in the title, or a task number like "#12"; empty lists recent tasks
-    :param folder: Folder name to search in; empty searches the chat's folder, or every folder outside one
-    :param status: Status category to keep: backlog, todo, in_progress, waiting, done or canceled
-    :param assignee: "me" for tasks assigned to the user
-    :param tag: Tag name to keep, like "bug"
-    :param count: Maximum number of tasks to return (default: 10)
-    :return: JSON list of tasks with number, folder, title, status, priority, assignee, due date and tags
+    :param query: Title text or number like "#12" only (never a person's name)
+    :param folder: Folder name; empty searches chat's folder or all folders
+    :param status: Exact category: backlog, todo, in_progress, waiting, done, or canceled
+    :param assignee: "me" only (never pass a person's name; omit to list and filter by returned assignee)
+    :param tag: Tag name, e.g. "bug"
+    :param count: Max tasks (default 10, max 50)
+    :return: JSON list of tasks (number, folder, title, status, priority, assignee, due_date, tags)
     """
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
@@ -4788,14 +4790,25 @@ async def search_tasks(
         from open_webui.models.tags import get_tag_id
         from open_webui.models.tasks import STATUS_GLYPHS, Tasks
 
+        status = (status or '').strip().lower()
+        if status and status not in STATUS_GLYPHS:
+            return JSONCodec.dumps({'error': f'Invalid status "{status}". Use one of: {", ".join(STATUS_GLYPHS)}'})
+        assignee = (assignee or '').strip().lower()
+        if assignee and assignee not in ('me', 'myself'):
+            return JSONCodec.dumps(
+                {
+                    'error': 'assignee only supports "me"; omit assignee and filter results by the returned assignee field'
+                }
+            )
+
         user, readable, folder_id, _ = await _task_context(__user__['id'], __chat_id__, folder)
-        categories = [status.strip()] if status and status.strip() in STATUS_GLYPHS else []
+        categories = [status] if status else []
         page = await Tasks.get_tasks(
             readable,
             folder_id=folder_id,
-            assignee_id=user.id if assignee.strip().lower() in ('me', 'myself') else None,
+            assignee_id=user.id if assignee else None,
             categories=categories,
-            tag_ids=[get_tag_id(tag)] if tag.strip() else None,
+            tag_ids=[get_tag_id(tag)] if (tag or '').strip() else None,
             search=query,
             limit=max(1, min(count, 50)),
         )
@@ -4808,20 +4821,18 @@ async def search_tasks(
 
 
 class TaskFields(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     title: str | None = Field(None, description='Short title.')
-    description: str | None = Field(None, description='Details, in markdown; on update replaces the old ones.')
+    description: str | None = Field(None, description='Markdown details (replaces existing on update).')
     status: str | None = Field(
         None,
-        description='Status name from the folder\'s workflow, like "Backlog" or "Done"; a new task starts in Todo.',
+        description='Folder workflow status (e.g. "Backlog", "To do", "In progress", "Done"); omit on create for folder default.',
     )
-    priority: str | None = Field(None, description='urgent, high, medium or low; empty clears it.')
-    assignee: str | None = Field(
-        None, description='Person who can edit the folder, by name or email, or "me"; empty unassigns.'
-    )
-    due_date: str | None = Field(None, description='Due date as YYYY-MM-DD; empty clears it.')
-    tags: str | None = Field(
-        None, description='Tag names separated by commas, like "bug, frontend"; replaces the tags, empty removes them.'
-    )
+    priority: str | None = Field(None, description='urgent, high, medium, or low; "" clears.')
+    assignee: str | None = Field(None, description='Editor name/email or "me"; "" unassigns.')
+    due_date: str | None = Field(None, description='YYYY-MM-DD; "" clears.')
+    tags: str | None = Field(None, description='Comma-separated tags (replaces existing; "" clears).')
 
 
 async def manage_task(
@@ -4834,18 +4845,21 @@ async def manage_task(
     __chat_id__: str = None,
 ) -> str:
     """
-    View, create or change a task. Each task has a number within its folder, like #12.
-    view: the task with its description. create: follow-up work the user wants tracked; needs a title.
-    update: only the fields given change.
+    View, create or update a task (numbered like #12 per folder). Cannot delete tasks or post comments (updating description replaces it).
+    create: needs task.title (and folder if not in a folder chat). update: changes only given fields inside task.
 
-    :param method: view, create or update
-    :param number: The task's number in its folder, like "12" or "#12"; empty means the task this chat is for. Not for create.
-    :param folder: The task's folder name; empty means the chat's folder
-    :param task: Fields to set on create or update
-    :return: JSON task with number, folder, title, status, priority, assignee, due date, tags and link; view adds the description
+    :param method: view, create or update (no delete)
+    :param number: Top-level task number like "12" or "#12" (empty = chat's task; omit on create)
+    :param folder: Top-level folder name (empty = chat's folder)
+    :param task: Task fields for create/update
+    :return: JSON task summary (view adds description)
     """
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
+    if method not in ('view', 'create', 'update'):
+        return JSONCodec.dumps(
+            {'error': f'Unsupported method "{method}". Use view, create or update (tasks cannot be deleted).'}
+        )
     try:
         from open_webui.internal.db import get_async_db_context
         from open_webui.models.folders import Folders
@@ -4924,6 +4938,8 @@ async def manage_task(
             changes['assignee_id'] = await _match_assignee(target, task.assignee, user)
         if task.due_date is not None:
             changes['due_date'] = task.due_date.strip() or None
+        if not changes and task.tags is None:
+            return JSONCodec.dumps({'error': 'No fields to update; pass fields inside the task object'})
         form = TaskUpdateForm(**changes)
         previous_assignee = saved.assignee_id
         saved = await Tasks.update_task(saved.id, user.id, form.model_dump(include=set(changes)), statuses)
@@ -5173,26 +5189,20 @@ async def search_calendar_events(
 
 
 class CalendarEventFields(BaseModel):
-    title: str | None = Field(None, description='Event or reminder title, e.g. "Team standup", "Take medicine".')
-    start: str | None = Field(None, description='Start in the user\'s local time, e.g. "2026-04-20 09:00".')
-    end: str | None = Field(
-        None, description="End in the user's local time; omit for reminders or point-in-time events."
-    )
-    description: str | None = Field(None, description='Description or notes.')
-    calendar_id: str | None = Field(None, description='Create only: the calendar to add it to; omit for the default.')
-    all_day: bool | None = Field(None, description='Whether it lasts all day.')
+    model_config = ConfigDict(extra='forbid')
+
+    title: str | None = Field(None, description='Title.')
+    start: str | None = Field(None, description='Start local time, e.g. "2026-04-20 09:00".')
+    end: str | None = Field(None, description='End local time (default 1h after start; omit for all-day).')
+    description: str | None = Field(None, description='Notes.')
+    calendar_id: str | None = Field(None, description='Create only: ID from list_calendars (omit for default).')
+    all_day: bool | None = Field(None, description='All-day event.')
     location: str | None = Field(None, description='Location.')
-    reminder_minutes: int | None = Field(
-        None, description='Minutes before to notify (default 10); 0 for "at time of event", -1 for no notification.'
+    reminder_minutes: int | None = Field(None, description='Minutes before (default 10; 0 = at time; -1 = none).')
+    rrule: str | None = Field(None, description='RRULE without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO,WE". "" clears.')
+    is_cancelled: bool | None = Field(
+        None, description='Update only: true cancels every occurrence (never for one occurrence of a repeating event).'
     )
-    rrule: str | None = Field(
-        None,
-        description=(
-            'Repeat rule in RFC 5545 RRULE form without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO,WE" or "FREQ=YEARLY"; '
-            'occurrences start from start. On update, an empty string stops repeating.'
-        ),
-    )
-    is_cancelled: bool | None = Field(None, description='Update only: true cancels the event.')
 
 
 async def manage_calendar_event(
@@ -5203,22 +5213,24 @@ async def manage_calendar_event(
     __user__: dict = None,
 ) -> str:
     """
-    Create, update or delete a calendar event, reminder, or alarm.
-    Use create when the user wants to schedule an event, set a reminder, create an alarm, or says things like
-    "remind me", "don't let me forget", "notify me at", or "add to my calendar".
-    For simple reminders, give only title and start and set reminder_minutes to 0.
-    update changes only the fields given; for a repeating event, changes apply to every occurrence. delete is permanent.
+    Create, update or delete a calendar event, reminder, or alarm (e.g. "remind me", "don't let me forget", "notify me at", or "add to my calendar").
+    For simple reminders, give title and start with reminder_minutes=0.
+    update: changes only given fields in event; cannot move calendars (to move: list_calendars, create in the target calendar first, then delete the old event).
+    Repeating events (rrule): update, delete, and is_cancelled affect every occurrence; single occurrences cannot be edited or cancelled (do not update or shift start, inform the user).
 
     :param method: create, update or delete
-    :param id: The event's ID, for update and delete
-    :param event: Fields to set on create or update; create needs title and start
-    :return: JSON with the event details including id
+    :param id: Top-level event ID (required for update/delete; never inside event)
+    :param event: Event fields (create needs title and start; no id here)
+    :return: JSON event details including id
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
 
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
+
+    if method not in ('create', 'update', 'delete'):
+        return JSONCodec.dumps({'error': f'Unsupported method "{method}". Use create, update or delete.'})
 
     try:
         from open_webui.models.access_grants import AccessGrants
@@ -5234,6 +5246,8 @@ async def manage_calendar_event(
         if method == 'create':
             if not event.title or not event.start:
                 return JSONCodec.dumps({'error': 'create needs title and start'})
+            if event.is_cancelled:
+                return JSONCodec.dumps({'error': 'is_cancelled is update-only; omit it on create'})
             calendar_id = event.calendar_id
             if not calendar_id:
                 # Calendars shared with the user are listed too; the default is one the user owns.
@@ -5246,7 +5260,9 @@ async def manage_calendar_event(
             if not cal:
                 return JSONCodec.dumps({'error': 'Calendar not found'})
         else:
-            saved = await CalendarEvents.get_event_by_id(id) if id else None
+            if not id:
+                return JSONCodec.dumps({'error': 'Top-level id is required for update and delete (not inside event)'})
+            saved = await CalendarEvents.get_event_by_id(id)
             if not saved:
                 return JSONCodec.dumps({'error': 'Event not found'})
             cal = await Calendars.get_calendar_by_id(saved.calendar_id)
@@ -5305,6 +5321,12 @@ async def manage_calendar_event(
                 form.data = data
             result = await CalendarEvents.insert_new_event(user_id, form)
         else:
+            if event.calendar_id and event.calendar_id != saved.calendar_id:
+                return JSONCodec.dumps(
+                    {
+                        'error': 'Cannot change calendar_id on update; create in the target calendar and delete the old event'
+                    }
+                )
             update_fields = {
                 'title': event.title,
                 'description': event.description,
@@ -5319,6 +5341,8 @@ async def manage_calendar_event(
             update_fields = {k: v for k, v in update_fields.items() if v is not None}
             if event.rrule == '':
                 update_fields['rrule'] = None
+            if not update_fields:
+                return JSONCodec.dumps({'error': 'No fields to update; pass fields inside the event object'})
             form = CalendarEventUpdateForm(**update_fields)
             if (data := await caldav_save_event(saved, form.model_dump(exclude_unset=True))) is not None:
                 form.data = data

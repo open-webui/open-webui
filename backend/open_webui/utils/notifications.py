@@ -26,6 +26,10 @@ DESCRIPTION_DEFAULT = object()
 log = logging.getLogger(__name__)
 
 
+def _slugify_target_id(value: str) -> str:
+    return re.sub(r'[^a-zA-Z0-9_-]+', '-', value).strip('-').lower()
+
+
 def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = None) -> dict[str, Any]:
     existing = existing or {}
     now = int(time.time())
@@ -47,7 +51,7 @@ def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = 
     target_id = str(target.get('id') or existing.get('id') or '').strip()
     if not target_id:
         target_id = urlparse(url).hostname or 'webhook'
-    target_id = re.sub(r'[^a-zA-Z0-9_-]+', '-', target_id).strip('-').lower() or 'target'
+    target_id = _slugify_target_id(target_id) or 'target'
 
     events = target['events'] if 'events' in target else existing.get('events', [])
     if events is None:
@@ -371,7 +375,12 @@ async def notify_target(
     app_name: str = 'Open WebUI',
 ) -> dict[str, Any]:
     notifications = await _load_notifications(user_id)
+    target = target or ''
     item = _find_target(notifications, target)
+    if not item:
+        target_slug = _slugify_target_id(target)
+        if target_slug and target_slug != target.strip().lower():
+            item = _find_target(notifications, target_slug)
     if not item:
         raise ValueError('Notification target not found')
     if not item.get('enabled', True):
