@@ -161,7 +161,7 @@
 					on:dragstart={(e) => onHeadingDragStart?.(e)}
 					on:dragend={() => onHeadingDragEnd?.()}
 				>
-					<h2 class="flex flex-1 h-full">
+					<h2 class="flex min-w-0 flex-1 h-full">
 						{#if editing}
 							<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 							<div class="contents" on:click={(e) => e.stopPropagation()}>
@@ -183,14 +183,14 @@
 						{:else}
 							<button
 								type="button"
-								class="group flex flex-1 h-full items-center gap-1 text-start text-xs text-base-400 hover:text-base-500 dark:text-base-500 dark:hover:text-base-400 transition-colors duration-100 {buttonClassName}"
+								class="group flex min-w-0 flex-1 h-full items-center gap-1 text-start text-xs text-base-400 hover:text-base-500 dark:text-base-500 dark:hover:text-base-400 transition-colors duration-100 {buttonClassName}"
 								id="{id}-button"
 								aria-expanded={open}
 								aria-controls="{id}-content"
 							>
-								<span>{name}</span>
+								<span class="truncate">{name}</span>
 								<span
-									class="flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-100"
+									class="flex shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-100"
 									style="transform: rotate({open ? '90deg' : '0deg'})"
 								>
 									<ChevronRight className="size-[0.6875rem]" />
