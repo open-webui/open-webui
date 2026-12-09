@@ -229,7 +229,7 @@ async def get_config(request: Request, user=Depends(get_admin_user)):
     return {**values, 'IMAGE_CONNECTIONS': values.get('IMAGE_CONNECTIONS') or []}
 
 
-@router.post('/config/update')
+@router.post('/config/update', response_model=ImagesConfig)
 async def update_config(request: Request, form_data: ImagesConfig, user=Depends(get_admin_user)):
     connections = []
     try:
