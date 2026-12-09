@@ -2990,7 +2990,8 @@ async def load_oauth_providers():
             'sub_claim': 'user_id',
         }
 
-    if config.get('oauth.saml.idp_metadata_url'):
+    # The SAML routes are mounted only when the env var is set (see main.py)
+    if SAML_IDP_METADATA_URL and config.get('oauth.saml.idp_metadata_url'):
         OAUTH_PROVIDERS['saml'] = {
             'name': config.get('oauth.saml.provider_name'),
             'protocol': 'saml',

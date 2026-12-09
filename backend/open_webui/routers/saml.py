@@ -1,34 +1,44 @@
+"""SAML 2.0 sign-in. Mounted at /oauth/saml only when SAML_IDP_METADATA_URL is set."""
+
 import asyncio
 import logging
-import sys
 import time
 import urllib.parse
 
-from fastapi import HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from onelogin.saml2.auth import OneLogin_Saml2_Auth
 from onelogin.saml2.constants import OneLogin_Saml2_Constants
 from onelogin.saml2.idp_metadata_parser import OneLogin_Saml2_IdPMetadataParser
 from onelogin.saml2.settings import OneLogin_Saml2_Settings
-from open_webui.config import OAUTH_PROVIDERS
-from open_webui.env import GLOBAL_LOG_LEVEL, REDIS_KEY_PREFIX
+from open_webui.constants import ERROR_MESSAGES
+from open_webui.env import REDIS_KEY_PREFIX
+from open_webui.internal.db import get_async_session
 from open_webui.models.config import Config
 from open_webui.utils.oauth import get_oauth_runtime_config
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import RedirectResponse
 
-logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
 # Assertion ID -> NotOnOrAfter, used when Redis is not configured
 used_assertions: dict[str, int] = {}
 
 
-async def get_saml_settings(request: Request, idp: bool = True) -> dict:
-    auth_config = await get_oauth_runtime_config()
-    if not auth_config.ENABLE_OAUTH or 'saml' not in OAUTH_PROVIDERS:
+async def check_oauth_enabled():
+    if not (await get_oauth_runtime_config()).ENABLE_OAUTH:
         raise HTTPException(404)
 
+
+router = APIRouter(dependencies=[Depends(check_oauth_enabled)])
+
+
+async def get_base_url(request: Request) -> str:
+    return str(await Config.get('webui.url') or request.base_url).rstrip('/')
+
+
+async def get_saml_settings(request: Request, idp: bool = True) -> dict:
     config = await Config.get_namespace('oauth.saml')
-    base_url = str(await Config.get('webui.url') or request.base_url).rstrip('/')
+    base_url = await get_base_url(request)
     settings = {
         'strict': True,
         'sp': {
@@ -85,23 +95,35 @@ async def mark_assertion_used(request: Request, assertion_id: str, not_on_or_aft
     return True
 
 
-async def handle_saml_login(request: Request) -> RedirectResponse:
-    auth = get_saml_auth(await get_saml_settings(request))
+async def get_error_redirect(request: Request, error: str) -> RedirectResponse:
+    log.warning('SAML login failed: %s', error)
+    message = urllib.parse.quote_plus(ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
+    return RedirectResponse(f'{await get_base_url(request)}/auth?error={message}', 303)
+
+
+@router.get('/login')
+async def saml_login(request: Request):
+    try:
+        auth = get_saml_auth(await get_saml_settings(request))
+    except Exception as e:
+        return await get_error_redirect(request, str(e) or type(e).__name__)
     return RedirectResponse(auth.login())
 
 
-async def handle_saml_metadata(request: Request) -> str:
+@router.get('/metadata')
+async def saml_metadata(request: Request):
     settings = OneLogin_Saml2_Settings(await get_saml_settings(request, idp=False), sp_validation_only=True)
-    return settings.get_sp_metadata()
+    return Response(settings.get_sp_metadata(), media_type='application/xml')
 
 
-async def handle_saml_acs(request: Request, response, db=None):
-    auth = get_saml_auth(await get_saml_settings(request), dict(await request.form()))
+@router.post('/acs')
+async def saml_acs(request: Request, response: Response, db: AsyncSession = Depends(get_async_session)):
     try:
+        auth = get_saml_auth(await get_saml_settings(request), dict(await request.form()))
         auth.process_response()
         error = auth.get_last_error_reason() or ', '.join(auth.get_errors())
     except Exception as e:
-        error = str(e)
+        return await get_error_redirect(request, str(e) or type(e).__name__)
     if not error and not auth.is_authenticated():
         error = 'Not authenticated'
     # The Web SSO profile requires NotOnOrAfter on bearer assertions; it bounds the replay check.
@@ -112,9 +134,7 @@ async def handle_saml_acs(request: Request, response, db=None):
     ):
         error = 'Assertion already used'
     if error:
-        log.warning('SAML login failed: %s', error)
-        base_url = str(await Config.get('webui.url') or request.base_url).rstrip('/')
-        return RedirectResponse(f'{base_url}/auth?error={urllib.parse.quote_plus("SAML login failed")}', 303)
+        return await get_error_redirect(request, error)
 
     # Attributes arrive as {name: [values]}; unwrap single values so the
     # OAUTH_*_CLAIM settings read them like OIDC claims.
