@@ -219,14 +219,19 @@ def resolve_tool_call(tool_call: dict, tools: dict[str, dict]) -> str | None:
         arguments = parse_arguments(function.get('arguments', ''))
         if not isinstance(arguments, dict) or set(arguments) != {'tool_name', 'params'}:
             raise ValueError('call_tool requires tool_name and params.')
-        name = arguments['tool_name']
+        name, params = arguments['tool_name'], arguments['params']
+        if name == CALL_TOOL_NAME:
+            # Some models wrap a call in a second call_tool; unwrap that one layer.
+            inner = parse_arguments(params)
+            if isinstance(inner, dict) and set(inner) == {'tool_name', 'params'}:
+                name, params = inner['tool_name'], inner['params']
         if not isinstance(name, str) or not name.strip():
             raise ValueError('tool_name must be a non-empty string.')
         if name in {SEARCH_TOOL_NAME, CALL_TOOL_NAME}:
             raise ValueError('call_tool cannot invoke search_tools or itself.')
         if name not in tools:
             raise ValueError(f'Tool "{name}" is not available. Search for an available tool.')
-        params = parse_arguments(arguments['params'])
+        params = parse_arguments(params)
         if not isinstance(params, dict):
             raise ValueError('params must decode to a JSON object.')
     except (TypeError, ValueError) as error:
