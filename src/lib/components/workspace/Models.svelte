@@ -701,7 +701,11 @@
 			</div>
 		</div>
 
-		<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if models !== null}
 			{#if (models ?? []).length !== 0}

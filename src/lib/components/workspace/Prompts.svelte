@@ -540,7 +540,11 @@
 			</div>
 		</div>
 
-		<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if prompts === null}
 			<div class="w-full h-full flex justify-center items-center my-16 mb-24">

@@ -404,7 +404,11 @@
 			</div>
 		</div>
 
-		<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if items !== null && total !== null}
 			{#if (items ?? []).length !== 0}

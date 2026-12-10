@@ -440,7 +440,11 @@
 			</div>
 		</div>
 
-		<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if (filteredItems ?? []).length !== 0}
 			<div class="@container">

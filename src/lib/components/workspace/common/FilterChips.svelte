@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, tick } from 'svelte';
 
 	import { clearSections, type FilterSection } from './FilterMenu.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -9,6 +9,7 @@
 	// The filters set in a FilterMenu, as removable chips, as in Notes.
 	export let sections: FilterSection[] = [];
 	export let onOpen: () => void = () => {};
+	export let onClear: () => void = () => {};
 
 	$: chips = sections
 		.filter((section) => section.value.length)
@@ -57,8 +58,10 @@
 					type="button"
 					class="flex h-full w-6 shrink-0 items-center justify-center border-s border-base-100 text-base-400 transition-colors hover:bg-base-100 hover:text-base-700 dark:border-base-850 dark:hover:bg-base-800 dark:hover:text-base-200"
 					aria-label={$i18n.t('Remove filter')}
-					on:click={() => chip.section.onChange(Array.isArray(chip.section.value) ? [] : '')}
-					><XMark className="size-3" /></button
+					on:click={() => {
+						chip.section.onChange(Array.isArray(chip.section.value) ? [] : '');
+						tick().then(onClear);
+					}}><XMark className="size-3" /></button
 				>
 			</div>
 		{/each}
@@ -67,7 +70,10 @@
 			class="flex size-5 items-center justify-center rounded-full text-base-400 transition-colors hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
 			aria-label={$i18n.t('Clear filters')}
 			title={$i18n.t('Clear filters')}
-			on:click={() => clearSections(sections)}><XMark className="size-3" /></button
+			on:click={() => {
+				clearSections(sections);
+				tick().then(onClear);
+			}}><XMark className="size-3" /></button
 		>
 	</div>
 {/if}

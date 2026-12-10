@@ -643,7 +643,11 @@
 				</div>
 			</div>
 
-			<FilterChips sections={filterSections} onOpen={() => filterMenu?.open()} />
+			<FilterChips
+				sections={filterSections}
+				onOpen={() => filterMenu?.open()}
+				onClear={() => filterMenu?.focus()}
+			/>
 
 			{#if automations === null || loading}
 				<div class="flex min-h-[calc(100dvh-13rem)] w-full items-center justify-center">

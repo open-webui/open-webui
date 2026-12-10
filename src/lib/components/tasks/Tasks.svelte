@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { socket, user } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
 	import {
@@ -154,6 +155,7 @@
 
 	let filterShow = false;
 	let filterDropdown: Dropdown;
+	let filterButton: HTMLButtonElement;
 	let filterQuery = '';
 
 	let tasks: Task[] = [];
@@ -526,6 +528,7 @@
 		else if (id === 'folder') folderFilter = [];
 		else selectUpdated(updatedRange);
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function clear() {
@@ -538,6 +541,7 @@
 		updatedRange = '';
 		updatedAtGte = undefined;
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function openFilter() {
@@ -759,6 +763,7 @@
 				onOpenChange={() => (filterQuery = '')}
 			>
 				<button
+					bind:this={filterButton}
 					type="button"
 					class="{iconButton} {filterCount ? 'text-base-800 dark:text-base-100' : ''}"
 					aria-label={$i18n.t('Filter')}
@@ -848,7 +853,13 @@
 					{/each}
 					{#if filterCount}
 						<hr class="border-base-50/30 dark:border-base-800/30" />
-						<button type="button" on:click={clear}>
+						<button
+							type="button"
+							on:click={() => {
+								filterDropdown?.close();
+								clear();
+							}}
+						>
 							<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 						</button>
 					{/if}

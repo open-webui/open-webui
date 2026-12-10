@@ -121,8 +121,9 @@
 </script>
 
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, tick } from 'svelte';
 
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -144,6 +145,7 @@
 	let queries: Record<string, string> = {};
 
 	export const open = () => dropdown?.openWithFocus();
+	export const focus = () => focusIfLost(trigger);
 
 	$: active = sections.some((section) => section.value.length);
 
@@ -282,7 +284,14 @@
 
 		{#if active}
 			<hr class="border-base-50/30 dark:border-base-800/30" />
-			<button type="button" on:click={() => clearSections(sections)}>
+			<button
+				type="button"
+				on:click={() => {
+					dropdown?.close();
+					clearSections(sections);
+					tick().then(focus);
+				}}
+			>
 				<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 			</button>
 		{/if}
