@@ -727,6 +727,9 @@ async def push_model(
     url, api_config, key = await get_ollama_connection(url_idx)
     log.debug('url: %s', url)
 
+    prefix_id = api_config.get('prefix_id')
+    form_data.model = strip_provider_model_prefix(form_data.model, prefix_id)
+
     return await send_request(
         f'{url}/api/push',
         payload=form_data.model_dump_json(exclude_none=True).encode(),
@@ -802,6 +805,10 @@ async def copy_model(
 
     url, api_config, key = await get_ollama_connection(url_idx)
 
+    prefix_id = api_config.get('prefix_id')
+    form_data.source = strip_provider_model_prefix(form_data.source, prefix_id)
+    form_data.destination = strip_provider_model_prefix(form_data.destination, prefix_id)
+
     await send_request(
         f'{url}/api/copy',
         payload=form_data.model_dump_json(exclude_none=True).encode(),
@@ -845,6 +852,12 @@ async def delete_model(
 
     url, api_config, key = await get_ollama_connection(url_idx)
 
+    prefix_id = api_config.get('prefix_id')
+    if isinstance(payload.get('model'), str):
+        payload['model'] = strip_provider_model_prefix(payload['model'], prefix_id)
+    if isinstance(payload.get('name'), str):
+        payload['name'] = strip_provider_model_prefix(payload['name'], prefix_id)
+
     await send_request(
         f'{url}/api/delete',
         'DELETE',
@@ -858,7 +871,7 @@ async def delete_model(
         request,
         EVENTS.MODEL_PROVIDER_MODEL_DELETED,
         actor=user,
-        subject_id=model,
+        subject_id=payload.get('model'),
         data={'provider': 'ollama', 'url_idx': url_idx},
     )
     return True
@@ -888,6 +901,11 @@ async def show_model_info(
 
     url_idx = random.choice(models[model]['urls'])
     url, api_config, key = await get_ollama_connection(url_idx)
+
+    prefix_id = api_config.get('prefix_id')
+    payload['model'] = strip_provider_model_prefix(payload['model'], prefix_id)
+    if isinstance(payload.get('name'), str):
+        payload['name'] = strip_provider_model_prefix(payload['name'], prefix_id)
 
     return await send_request(
         f'{url}/api/show',
