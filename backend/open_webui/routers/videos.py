@@ -176,7 +176,11 @@ class CreateVideoForm(BaseModel):
     prompt: str
     seconds: int | None = None
     size: str | None = None
-    image: str | None = None  # starting frame: a data URL, a URL or an Open WebUI file
+    # Starting frame or reference images, then reference videos and audio (ComfyUI workflows that map them):
+    # data URLs, URLs or Open WebUI files.
+    image: str | list[str] | None = None
+    video: str | list[str] | None = None
+    audio: str | list[str] | None = None
 
 
 @router.post('/generations')
@@ -244,7 +248,8 @@ async def video_generations(
         api_version = connection_config.get('api_version')
         query = f'?api-version={api_version}' if api_version else ''
         base_url = f'{connection["url"]}/videos'
-        image = await load_url_image(form_data.image, user) if form_data.image else None
+        images = [form_data.image] if isinstance(form_data.image, str) else form_data.image or []
+        image = await load_url_image(images[0], user) if images else None
         params = connection_config.get('params') or {}
 
         if get_video_connection_provider(connection) == 'openrouter':
@@ -372,8 +377,9 @@ async def comfyui_video_generations(
 ):
     """Run the connection's ComfyUI video workflow and save each video it makes as a file.
 
-    The request's prompt, size, length, frame rate and starting frame go into the workflow nodes the admin
-    mapped; anything left out keeps the workflow's own value.
+    The request's prompt, size, length, frame rate, images, videos and audio go into the workflow nodes the
+    admin mapped; anything left out keeps the workflow's own value, except mapped loaders no file fills,
+    which are dropped.
     """
     connection_config = connection.get('config') or {}
     if not connection_config.get('workflow'):
@@ -392,11 +398,16 @@ async def comfyui_video_generations(
     fps = connection_config.get('fps') or get_comfyui_workflow_fps(connection_config) or COMFYUI_DEFAULT_FPS
 
     try:
-        image = None
-        if form_data.image:
-            image_file_item = get_image_file_item(await load_url_image(form_data.image, user))
-            res = await comfyui_upload_image(image_file_item, connection['url'], connection['key'])
-            image = res.get('name') or image_file_item[1][0]
+        # Each file is uploaded to ComfyUI's input folder, where its Load Image, Load Video and Load Audio
+        # nodes read it by name.
+        uploaded = {}
+        for media_type in ('image', 'video', 'audio'):
+            value = getattr(form_data, media_type)
+            uploaded[media_type] = []
+            for url in [value] if isinstance(value, str) else value or []:
+                file_item = get_image_file_item(await load_url_image(url, user))
+                res = await comfyui_upload_image(file_item, connection['url'], connection['key'])
+                uploaded[media_type].append(res.get('name') or file_item[1][0])
 
         payload = ComfyUICreateVideoForm(
             workflow=ComfyUIWorkflow(
@@ -404,7 +415,7 @@ async def comfyui_video_generations(
                 nodes=connection_config.get('nodes') or [],
             ),
             prompt=form_data.prompt,
-            image=image,
+            **uploaded,
             width=width,
             height=height,
             length=get_comfyui_video_length(seconds, fps) if seconds else None,

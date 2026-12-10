@@ -7,7 +7,9 @@ IMPORTANT: DO NOT IMPORT THIS MODULE DIRECTLY IN OTHER PARTS OF THE CODEBASE.
 """
 
 import asyncio
+import base64
 import logging
+import mimetypes
 import ntpath
 import time
 from collections.abc import Callable
@@ -423,7 +425,9 @@ async def generate_video(
     prompt: str,
     seconds: Optional[int] = None,
     size: Optional[str] = None,
-    image_url: Optional[str] = None,
+    image_urls: Optional[list[str]] = None,
+    video_urls: Optional[list[str]] = None,
+    audio_urls: Optional[list[str]] = None,
     __request__: Request = None,
     __user__: dict = None,
     __event_emitter__: callable = None,
@@ -433,14 +437,19 @@ async def generate_video(
     __event_call__: callable = None,
 ) -> str:
     """
-    Generate a video based on a text prompt.
+    Generate a video based on a text prompt, optionally from reference images, videos and audio.
 
     :param prompt: A detailed description of the video to generate
     :param seconds: Optional length in seconds (e.g. 8), supported by the configured video model.
         Omit to use the configured default.
     :param size: Optional output size in WIDTHxHEIGHT pixels (e.g. "1280x720"), supported by the configured video model.
         Omit to use the configured default.
-    :param image_url: Optional image to start the video from, as a URL from the conversation or a terminal path.
+    :param image_urls: Optional images to start the video from or to use as references (e.g. a character and
+        a background), as URLs from the conversation or terminal paths. Most models use only the first.
+    :param video_urls: Optional reference videos, as URLs from the conversation or terminal paths.
+        Only reference-to-video models use them.
+    :param audio_urls: Optional reference audio (e.g. a character's voice), as URLs from the conversation or
+        terminal paths. Only reference-to-video models use them.
     :return: Video URLs and, when a terminal is selected, machine_path for display_file or further processing.
     """
     if __request__ is None:
@@ -449,13 +458,21 @@ async def generate_video(
     try:
         user = UserModel(**__user__) if __user__ else None
 
-        if (
-            image_url
-            and (image_url.startswith('/') or ntpath.isabs(image_url))
-            and not image_url.startswith('/api/v1/files/')
-        ):
-            data = await get_machine_file(__request__, user, __metadata__ or {}, image_url, max_bytes=50 * 1024 * 1024)
-            image_url = await asyncio.to_thread(get_image_data_url, data)
+        async def resolve(urls: list[str] | None, image: bool = False) -> list[str]:
+            """Terminal paths become data URLs; other URLs pass through."""
+            resolved = []
+            for url in urls or []:
+                if (url.startswith('/') or ntpath.isabs(url)) and not url.startswith('/api/v1/files/'):
+                    data = await get_machine_file(
+                        __request__, user, __metadata__ or {}, url, max_bytes=50 * 1024 * 1024
+                    )
+                    if image:
+                        url = await asyncio.to_thread(get_image_data_url, data)
+                    else:
+                        mime_type = mimetypes.guess_type(url)[0] or 'application/octet-stream'
+                        url = f'data:{mime_type};base64,{base64.b64encode(data).decode()}'
+                resolved.append(url)
+            return resolved
 
         videos = await video_generations(
             request=__request__,
@@ -463,7 +480,9 @@ async def generate_video(
                 prompt=prompt,
                 seconds=seconds,
                 size=size,
-                image=image_url,
+                image=await resolve(image_urls, image=True),
+                video=await resolve(video_urls),
+                audio=await resolve(audio_urls),
                 model=get_requested_video_model(__metadata__),
             ),
             metadata=(

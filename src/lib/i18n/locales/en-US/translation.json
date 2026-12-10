@@ -139,7 +139,7 @@
 	"{{webUIName}} Backend Required": "",
 	"* (all domains)": "",
 	"*Prompt node ID(s) are required for image generation": "",
-	"*Prompt node ID(s) are required. Length is set in frames; the image node takes the starting frame.": "",
+	"*Prompt node ID(s) are required. Length is set in frames. Image, video and audio fill their Load nodes in order (starting frame or references); Load nodes a request leaves empty are removed.": "",
 	"*required": "",
 	"1 day before": "",
 	"1 file": "",
