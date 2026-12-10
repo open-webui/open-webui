@@ -147,10 +147,13 @@ from open_webui.utils.oauth import get_system_oauth_token
 from open_webui.utils.payload import apply_params_to_form_data, apply_system_prompt_to_body
 from open_webui.utils.plugin import load_function_module_by_id
 from open_webui.utils.response import (
+    DEFAULT_PROVIDER_ERROR,
     convert_responses_stream_to_chat_completions,
     get_response_delta_key,
     get_response_usage,
+    get_responses_error,
     handle_responses_streaming_event,
+    has_error_value,
     merge_usage,
     normalize_usage,
     update_usage_snapshot,
@@ -4396,6 +4399,50 @@ async def outlet_filter_handler(ctx):
         log.debug('Error running outlet filters: %s', e)
 
 
+def _extract_error_text(error: dict) -> str:
+    for key in ('detail', 'message', 'error', 'content'):
+        value = error.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    for key in ('detail', 'error'):
+        value = error.get(key)
+        if isinstance(value, dict):
+            nested = _extract_error_text(value)
+            if nested:
+                return nested
+    return ''
+
+
+def get_message_error_content(error: Any) -> str:
+    """Extract display text from a provider or middleware error payload."""
+    if isinstance(error, HTTPException):
+        error = error.detail
+    if not error:
+        return ''
+    if not isinstance(error, dict):
+        return str(error).strip()
+    text = _extract_error_text(error)
+    if text:
+        return text
+    return JSONCodec.dumps(error) if has_error_value(error) else ''
+
+
+def _get_payload_error(data: dict) -> tuple[bool, str]:
+    if data.get('type') == 'error':
+        return True, get_message_error_content(get_responses_error(data))
+    choices = data.get('choices', [])
+    error_content = get_message_error_content(data.get('error')) or (
+        get_message_error_content(choices[0].get('error')) if choices else ''
+    )
+    if error_content:
+        return True, error_content
+    if data.get('status') in {'error', 'failed'} or (
+        choices and choices[0].get('finish_reason') in {'error', 'failed'}
+    ):
+        return True, get_message_error_content(data.get('detail')) or get_message_error_content(data.get('message'))
+    return False, ''
+
+
 async def non_streaming_chat_response_handler(response, ctx):
     request = ctx['request']
 
@@ -4422,14 +4469,9 @@ async def non_streaming_chat_response_handler(response, ctx):
 
     if event_emitter:
         try:
-            if 'error' in response_data:
-                error = response_data.get('error')
-
-                if isinstance(error, dict):
-                    error = error.get('detail', error)
-                else:
-                    error = str(error)
-
+            has_error, error = _get_payload_error(response_data)
+            if has_error:
+                error = error or DEFAULT_PROVIDER_ERROR
                 log.error('Provider returned error (non-streaming): %s', error)
 
                 if save_to_chat:
@@ -4442,13 +4484,15 @@ async def non_streaming_chat_response_handler(response, ctx):
                             'meta': {'response_ended_at': time.time()},
                         },
                     )
-                if isinstance(error, str) or isinstance(error, dict):
-                    await event_emitter(
-                        {
-                            'type': 'chat:message:error',
-                            'data': {'error': {'content': error}, 'done': True},
-                        }
-                    )
+                await event_emitter(
+                    {
+                        'type': 'chat:message:error',
+                        'data': {'error': {'content': error}, 'done': True},
+                    }
+                )
+                await publish_chat_failed_event(request, user, metadata, error)
+            else:
+                response_data.pop('error', None)
 
             if 'selected_model_id' in response_data and save_to_chat:
                 await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -4463,13 +4507,11 @@ async def non_streaming_chat_response_handler(response, ctx):
 
             choices = response_data.get('choices', [])
             response_output = response_data.get('output')
-            content = (choices[0].get('message', {}).get('content') or '') if choices else ''
+            content = ((choices[0].get('message') or {}).get('content') or '') if choices else ''
             # Native tools only run on the streaming path; still finish the turn.
-            tool_calls = choices[0].get('message', {}).get('tool_calls') if choices else None
+            tool_calls = (choices[0].get('message') or {}).get('tool_calls') if choices else None
 
-            if (continuing and 'error' not in response_data) or (
-                not continuing and choices and (content or response_output or tool_calls)
-            ):
+            if not has_error and (continuing or (choices and (content or response_output or tool_calls))):
                 if content or response_output or tool_calls or continuing:
                     if not continuing:
                         await event_emitter(
@@ -4484,7 +4526,7 @@ async def non_streaming_chat_response_handler(response, ctx):
                     # Use output from backend if provided (OR-compliant backends),
                     # otherwise generate from response content
                     if not response_output:
-                        choice_message = choices[0].get('message', {}) if choices else {}
+                        choice_message = (choices[0].get('message') or {}) if choices else {}
                         reasoning_content = choice_message.get('reasoning_content') or choice_message.get('reasoning')
                         reasoning_details = get_reasoning_details(choice_message)
                         response_output = []
@@ -4607,7 +4649,7 @@ async def non_streaming_chat_response_handler(response, ctx):
 
     choices = response_data.get('choices', [])
     output = response_data.get('output')
-    content = choices[0].get('message', {}).get('content') if choices else ''
+    content = (choices[0].get('message') or {}).get('content') if choices else ''
     if ENABLE_API_OUTLET_FILTERS and (content or output):
         usage = normalize_usage(response_data.get('usage', {}) or {})
         finish_reason = choices[0].get('finish_reason') if choices else None
@@ -5019,6 +5061,7 @@ async def streaming_chat_response_handler(response, ctx):
 
             usage = normalize_usage((message or {}).get('usage') or {}) if existing_output else None
             finish_reason = None
+            stream_error = ''
             last_response_id = None
 
             def is_message_continuation() -> bool:
@@ -5125,16 +5168,6 @@ async def streaming_chat_response_handler(response, ctx):
                 if not stream_size:
                     await save_current_response_stream()
 
-            def get_message_error_content(error):
-                if isinstance(error, HTTPException):
-                    error = error.detail
-                elif isinstance(error, dict):
-                    error = error.get('detail', error)
-                else:
-                    error = str(error)
-
-                return error if isinstance(error, (str, dict)) else str(error)
-
             async def emit_message_error(error_content):
                 if save_to_chat:
                     await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -5209,6 +5242,7 @@ async def streaming_chat_response_handler(response, ctx):
                     nonlocal usage
                     nonlocal current_usage
                     nonlocal finish_reason
+                    nonlocal stream_error
                     nonlocal output
                     nonlocal prior_output
                     nonlocal last_response_id
@@ -5217,7 +5251,17 @@ async def streaming_chat_response_handler(response, ctx):
 
                     response_tool_calls = []
                     finish_reason = None
+                    stream_error = ''
                     prior_usage = usage
+
+                    def record_stream_error(error_content: str = '') -> None:
+                        nonlocal finish_reason
+                        nonlocal stream_error
+                        finish_reason = 'failed'
+                        if error_content:
+                            stream_error = stream_error or error_content
+                            log.error('Provider returned error (streaming): %s', error_content)
+
                     current_usage = {}
                     form_data['model'] = current_form_data['model']
 
@@ -5379,21 +5423,10 @@ async def streaming_chat_response_handler(response, ctx):
                             # error events so frontend and DB paths still receive them.
                             try:
                                 raw_obj = JSONCodec.loads(data)
-                                raw_error = raw_obj.get('error') if isinstance(raw_obj, dict) else None
-                                if raw_error:
-                                    finish_reason = 'failed'
-                                    if save_to_chat:
-                                        try:
-                                            await Chats.upsert_message_to_chat_by_id_and_message_id(
-                                                metadata['chat_id'],
-                                                metadata['message_id'],
-                                                {
-                                                    'error': {'content': raw_error},
-                                                },
-                                            )
-                                        except Exception:
-                                            pass
-                                    await event_emitter({'type': 'chat:completion', 'data': {'error': raw_error}})
+                                if isinstance(raw_obj, dict):
+                                    has_error, error_content = _get_payload_error(raw_obj)
+                                    if has_error:
+                                        record_stream_error(error_content)
                             except Exception:
                                 pass
                             continue
@@ -5439,10 +5472,19 @@ async def streaming_chat_response_handler(response, ctx):
                                 # Check for Responses API events
                                 elif data.get('type', '').startswith('response.') or data.get('type', '') == 'error':
                                     response_data_type = data.get('type', '')
-                                    if response_data_type in {'response.incomplete', 'response.failed', 'error'}:
-                                        finish_reason = 'incomplete'
-                                    elif response_data_type == 'response.completed':
-                                        finish_reason = data.get('response', {}).get('status', 'completed')
+                                    if response_data_type in {'response.failed', 'error'}:
+                                        finish_reason = 'failed'
+                                    elif finish_reason != 'failed' and response_data_type in {
+                                        'response.incomplete',
+                                        'response.completed',
+                                    }:
+                                        status = (data.get('response') or {}).get('status')
+                                        if status in {'error', 'failed'}:
+                                            finish_reason = 'failed'
+                                        elif response_data_type == 'response.incomplete':
+                                            finish_reason = 'incomplete'
+                                        else:
+                                            finish_reason = status or 'completed'
                                     response_data_is_delta = response_data_type.endswith('.delta')
                                     output_length = len(output)
                                     output, response_metadata = handle_responses_streaming_event(data, output)
@@ -5503,29 +5545,10 @@ async def streaming_chat_response_handler(response, ctx):
                                             response_metadata['usage'] = usage
 
                                         if response_metadata.get('error'):
-                                            finish_reason = 'failed'
-                                            log.error(
-                                                'Provider returned error (streaming): %s', response_metadata['error']
-                                            )
-                                            if save_to_chat:
-                                                try:
-                                                    await Chats.upsert_message_to_chat_by_id_and_message_id(
-                                                        metadata['chat_id'],
-                                                        metadata['message_id'],
-                                                        {
-                                                            'error': {'content': response_metadata['error']},
-                                                        },
-                                                    )
-                                                except Exception:
-                                                    pass
-                                            await event_emitter(
-                                                {
-                                                    'type': 'chat:completion',
-                                                    'data': {'error': response_metadata['error']},
-                                                }
-                                            )
+                                            record_stream_error(get_message_error_content(response_metadata['error']))
 
-                                    await emit_response_completion_event(data)
+                                    if finish_reason != 'failed':
+                                        await emit_response_completion_event(data)
 
                                     if response_metadata and response_metadata.get('usage'):
                                         await event_emitter(
@@ -5553,36 +5576,21 @@ async def streaming_chat_response_handler(response, ctx):
                                             }
                                         )
 
+                                    has_error, error_content = _get_payload_error(data)
+                                    data.pop('error', None)
+                                    if has_error:
+                                        record_stream_error(error_content)
                                     if not choices:
-                                        error = data.get('error', {})
-                                        if error:
-                                            finish_reason = 'failed'
-                                            log.error('Provider returned error (streaming): %s', error)
-                                            if save_to_chat:
-                                                try:
-                                                    await Chats.upsert_message_to_chat_by_id_and_message_id(
-                                                        metadata['chat_id'],
-                                                        metadata['message_id'],
-                                                        {
-                                                            'error': {'content': error},
-                                                        },
-                                                    )
-                                                except Exception:
-                                                    pass
-                                            await event_emitter(
-                                                {
-                                                    'type': 'chat:completion',
-                                                    'data': {
-                                                        'error': error,
-                                                    },
-                                                }
-                                            )
                                         continue
 
-                                    if choices[0].get('finish_reason'):
+                                    if choices[0].get('finish_reason') and finish_reason != 'failed':
                                         finish_reason = choices[0]['finish_reason']
 
-                                    delta = choices[0].get('delta', {})
+                                    delta = choices[0].get('delta') or {}
+                                    if finish_reason == 'failed' and not any(
+                                        value for key, value in delta.items() if key != 'role'
+                                    ):
+                                        continue
                                     delta_type = 'content'
 
                                     # Handle delta annotations
@@ -6106,9 +6114,15 @@ async def streaming_chat_response_handler(response, ctx):
 
                     if output:
                         # Clean up the last message item
-                        if output[-1].get('type') == 'message' and not continuing:
-                            parts = output[-1].get('content', [])
-                            if parts and parts[-1].get('type') == 'output_text':
+                        if output[-1].get('type') == 'message':
+                            parts = output[-1].get('content') or []
+                            if finish_reason == 'failed' and all(
+                                part.get('type') in {'output_text', 'text'} and not (part.get('text') or '').strip()
+                                for part in parts
+                            ):
+                                output.pop()
+                                stream_size = 0
+                            elif not continuing and parts and parts[-1].get('type') == 'output_text':
                                 parts[-1]['text'] = parts[-1]['text'].strip()
 
                                 if not parts[-1]['text']:
@@ -6126,7 +6140,7 @@ async def streaming_chat_response_handler(response, ctx):
                                             }
                                         )
 
-                        if output[-1].get('type') == 'reasoning':
+                        if output and output[-1].get('type') == 'reasoning':
                             reasoning_item = output[-1]
                             if reasoning_item.get('ended_at') is None:
                                 reasoning_item['ended_at'] = time.time()
@@ -6134,7 +6148,10 @@ async def streaming_chat_response_handler(response, ctx):
                                     reasoning_item['duration'] = int(
                                         reasoning_item['ended_at'] - reasoning_item['started_at']
                                     )
-                                reasoning_item['status'] = 'completed'
+                                if reasoning_item.get('status') != 'completed':
+                                    reasoning_item['status'] = (
+                                        'incomplete' if finish_reason == 'failed' else 'completed'
+                                    )
 
                     incomplete = finish_reason in {'length', 'content_filter', 'incomplete', 'failed'}
                     if (
@@ -6175,7 +6192,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 )
                             await emit_output_snapshot(flush=True)
 
-                    if response_tool_calls:
+                    if response_tool_calls and finish_reason != 'failed':
                         for tc in response_tool_calls:
                             call_id = tc.get('id', '')
                             arguments = tc.get('function', {}).get('arguments', '{}')
@@ -6206,7 +6223,7 @@ async def streaming_chat_response_handler(response, ctx):
                         tool_calls.append(calls)
 
                     # Responses API path: extract function_call items from output
-                    if not response_tool_calls and output:
+                    if not response_tool_calls and output and finish_reason != 'failed':
                         # Collect call_ids that already have results,
                         # including those from prior_output so we don't
                         # re-process tool calls from a previous turn.
@@ -6536,9 +6553,6 @@ async def streaming_chat_response_handler(response, ctx):
                         return
 
                     await emit_output()
-                    # The provider error is already shown.
-                    if finish_reason == 'failed':
-                        break
                     if final_answer_requested:
                         await emit_message_error(round_error or 'The provider requested tools after tool use stopped.')
                         break
@@ -6758,7 +6772,12 @@ async def streaming_chat_response_handler(response, ctx):
                     MAX_RETRIES = 5
                     retries = 0
 
-                    while output and output[-1].get('type') == 'open_webui:code_interpreter' and retries < MAX_RETRIES:
+                    while (
+                        output
+                        and output[-1].get('type') == 'open_webui:code_interpreter'
+                        and retries < MAX_RETRIES
+                        and finish_reason != 'failed'
+                    ):
                         await emit_output_snapshot()
 
                         retries += 1
@@ -6932,19 +6951,33 @@ async def streaming_chat_response_handler(response, ctx):
                             await emit_message_error(error_content)
                             break
 
-                # Mark all in-progress items as completed
-                for item in [*prior_output, *output]:
-                    if item.get('status') == 'in_progress':
-                        item['status'] = 'completed'
+                error_content = stream_error
+                if finish_reason == 'failed' and not error_content:
+                    error_content = DEFAULT_PROVIDER_ERROR
+                    log.error('Provider returned error (streaming): failed without error payload')
+
+                final_item_status = 'incomplete' if error_content else 'completed'
+                final_items = [*prior_output, *output]
+                result_call_ids = (
+                    {
+                        item.get('call_id')
+                        for item in final_items
+                        if item.get('type') == 'function_call_output' and item.get('call_id')
+                    }
+                    if error_content
+                    else set()
+                )
+                for item in final_items:
+                    is_unhandled_tool_call = (
+                        error_content
+                        and item.get('type') == 'function_call'
+                        and item.get('status') in {None, 'completed'}
+                        and (item.get('call_id') or item.get('id')) not in result_call_ids
+                    )
+                    if item.get('status') == 'in_progress' or is_unhandled_tool_call:
+                        item['status'] = final_item_status
 
                 current_output = full_output()
-                title = await Chats.get_chat_title_by_id(metadata['chat_id']) if save_to_chat else ''
-                data = {
-                    'done': True,
-                    'output': current_output,
-                    'title': title,
-                    **({'usage': usage} if usage else {}),
-                }
 
                 if save_to_chat:
                     # Save final output once. The delta path keeps in-progress
@@ -6957,31 +6990,58 @@ async def streaming_chat_response_handler(response, ctx):
                             'meta': {'response_ended_at': time.time()},
                             'output': current_output,
                             **({'usage': usage} if usage else {}),
+                            **({'error': {'content': error_content}} if error_content else {}),
                         },
                     )
 
                 await clear_response_stream(request.app.state.redis, response_stream_run_id)
-                await publish_chat_finished_event(
-                    request,
-                    user,
-                    metadata,
-                    title,
-                    get_output_text(current_output) if continuing else ''.join(content_parts),
-                    current_output,
-                )
 
-                from open_webui.utils.subagents import has_upcoming_reply
+                if error_content:
+                    if current_output:
+                        await event_emitter(
+                            {
+                                'type': 'chat:completion',
+                                'data': {
+                                    'output': current_output,
+                                    **({'usage': usage} if usage else {}),
+                                },
+                            }
+                        )
+                    await event_emitter(
+                        {
+                            'type': 'chat:message:error',
+                            'data': {'error': {'content': error_content}, 'done': True},
+                        }
+                    )
+                    await publish_chat_failed_event(request, user, metadata, error_content)
+                else:
+                    title = await Chats.get_chat_title_by_id(metadata['chat_id']) if save_to_chat else ''
+                    await publish_chat_finished_event(
+                        request,
+                        user,
+                        metadata,
+                        title,
+                        get_output_text(current_output) if continuing else ''.join(content_parts),
+                        current_output,
+                    )
+                    from open_webui.utils.subagents import has_upcoming_reply
 
-                # The page shows no notification until the last reply.
-                data['has_upcoming_reply'] = save_to_chat and await has_upcoming_reply(
-                    request, user.id, metadata['chat_id'], metadata['message_id']
-                )
-                await event_emitter(
-                    {
-                        'type': 'chat:completion',
-                        'data': data,
+                    data = {
+                        'done': True,
+                        'output': current_output,
+                        'title': title,
+                        **({'usage': usage} if usage else {}),
                     }
-                )
+                    # The page shows no notification until the last reply.
+                    data['has_upcoming_reply'] = save_to_chat and await has_upcoming_reply(
+                        request, user.id, metadata['chat_id'], metadata['message_id']
+                    )
+                    await event_emitter(
+                        {
+                            'type': 'chat:completion',
+                            'data': data,
+                        }
+                    )
 
                 ctx['assistant_message'] = {
                     'content': get_output_text(current_output)

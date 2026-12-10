@@ -52,7 +52,11 @@ from open_webui.utils.payload import (
     apply_model_params_to_body_openai,
     apply_system_prompt_to_body,
 )
-from open_webui.utils.response import convert_responses_usage_to_chat_completions, get_responses_finish_reason
+from open_webui.utils.response import (
+    convert_responses_usage_to_chat_completions,
+    get_responses_error,
+    get_responses_finish_reason,
+)
 from open_webui.utils.session_pool import (
     cleanup_response,
     get_client_timeout,
@@ -1412,7 +1416,7 @@ def convert_responses_result(response: dict) -> dict:
     Extracts text and function calls from output items so all downstream consumers
     (frontend tasks, get_content_from_response) work without modification.
     """
-    output_items = response.get('output', [])
+    output_items = response.get('output') or []
 
     content = ''
     refusal = ''
@@ -1439,11 +1443,14 @@ def convert_responses_result(response: dict) -> dict:
                 }
             )
 
+    response_error = get_responses_error(response)
+
     return {
         'id': response.get('id', ''),
         'object': 'chat.completion',
         'created': response.get('created_at') or int(time.time()),
         'model': response.get('model', ''),
+        **({'error': response_error} if response_error else {}),
         'choices': [
             {
                 'index': 0,
