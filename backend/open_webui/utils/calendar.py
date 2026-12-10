@@ -110,20 +110,31 @@ def ns_from_date(year: int, month: int, day: int, tz: str | None = None) -> int:
 # iCalendar
 
 NS = 1_000_000_000
+MIN_EVENT_NS = -(2**63)
+MAX_EVENT_NS = 2**63 - 1
+MIN_EVENT_YEAR = 1677
+MAX_EVENT_YEAR = 2262
 ICAL_PRODID = '-//Open WebUI//Calendar//EN'
 
 
 def _wall_time(value: dt.date, zone) -> str:
     """A date or time as the local wall-clock text that stored rules use."""
     if not isinstance(value, dt.datetime):
-        return f'{value:%Y%m%d}T000000'
+        return f'{value.year:04d}{value.month:02d}{value.day:02d}T000000'
     if value.tzinfo:
         value = value.astimezone(zone).replace(tzinfo=None)
-    return f'{value:%Y%m%dT%H%M%S}'
+    return f'{value.year:04d}{value.month:02d}{value.day:02d}T{value.hour:02d}{value.minute:02d}{value.second:02d}'
 
 
-def _day_start_ns(day: dt.date, zone) -> int:
-    return int(dt.datetime(day.year, day.month, day.day, tzinfo=zone).timestamp() * NS)
+def _to_ns(value: dt.datetime) -> Optional[int]:
+    if not (MIN_EVENT_YEAR <= value.year <= MAX_EVENT_YEAR):
+        return None
+    ns = int(value.timestamp() * NS)
+    return ns if MIN_EVENT_NS <= ns <= MAX_EVENT_NS else None
+
+
+def _day_start_ns(day: dt.date, zone) -> Optional[int]:
+    return _to_ns(dt.datetime(day.year, day.month, day.day, tzinfo=zone))
 
 
 def _duration(component, name: str) -> Optional[dt.timedelta]:
@@ -148,20 +159,174 @@ def _alert_minutes(event) -> int:
     return -1
 
 
-def _rule(event, zone) -> str:
-    recur = icalendar.vRecur.from_ical(event['RRULE'].to_ical().decode())
+def _rule(event: icalendar.Event, zone: Optional[dt.tzinfo]) -> Optional[icalendar.vRecur]:
+    raw = event.get('RRULE')
+    if not isinstance(raw, icalendar.vRecur):
+        return None
+    recur = icalendar.vRecur.from_ical(raw.to_ical().decode())
     until = recur.get('UNTIL')
-    # Stored rules are read in wall-clock time, so a UTC UNTIL is moved into the event's timezone.
-    if until and isinstance(until[0], dt.datetime) and until[0].tzinfo:
-        recur['UNTIL'] = [until[0].astimezone(zone).replace(tzinfo=None)]
-    return icalendar.vRecur(recur).to_ical().decode()
+    if until and isinstance(until[0], dt.date):
+        if until[0].year > MAX_EVENT_YEAR:
+            recur.pop('UNTIL', None)
+        elif until[0].year < MIN_EVENT_YEAR:
+            return None
+        # Stored rules are read in wall-clock time, so a UTC UNTIL is moved into the event's timezone.
+        elif isinstance(until[0], dt.datetime) and until[0].tzinfo:
+            recur['UNTIL'] = [until[0].astimezone(zone).replace(tzinfo=None)]
+    return recur
+
+
+def _advance_start(recur: icalendar.vRecur, start: dt.date, zone: Optional[dt.tzinfo]) -> Optional[tuple[dt.date, int]]:
+    """Advance a simple monthly or yearly rule starting before late 1677 to its first in-range start."""
+    freq = (recur.get('FREQ') or [None])[0]
+    if not isinstance(freq, str) or freq.upper() not in ('YEARLY', 'MONTHLY'):
+        return None
+    yearly = freq.upper() == 'YEARLY'
+    if any(k.upper() not in ('FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'WKST', 'BYMONTH', 'BYMONTHDAY') for k in recur):
+        return None
+    if recur.get('BYMONTH') and (not yearly or recur['BYMONTH'] != [start.month]):
+        return None
+    if recur.get('BYMONTHDAY') and recur['BYMONTHDAY'] != [start.day]:
+        return None
+    interval = (recur.get('INTERVAL') or [1])[0]
+    if not isinstance(interval, int) or interval < 1:
+        return None
+    count = (recur.get('COUNT') or [None])[0]
+    if count is not None and (not isinstance(count, int) or count < 1):
+        return None
+    until = (recur.get('UNTIL') or [None])[0]
+    if isinstance(until, dt.datetime):
+        until_dt = until.replace(tzinfo=None)
+    elif isinstance(until, dt.date):
+        until_dt = dt.datetime(until.year, until.month, until.day, 23, 59, 59)
+    else:
+        until_dt = None
+
+    all_day = not isinstance(start, dt.datetime)
+    min_start = dt.datetime.fromtimestamp(MIN_EVENT_NS // NS + 1, tz=zone).replace(tzinfo=None)
+    year, month = start.year, start.month
+    skipped = 0
+    while True:
+        if yearly:
+            year += interval
+        else:
+            total = year * 12 + (month - 1) + interval
+            year, month = divmod(total, 12)
+            month += 1
+        if year > MAX_EVENT_YEAR:
+            return None
+        try:
+            next_start = start.replace(year=year, month=month)
+        except ValueError:
+            continue
+        candidate = dt.datetime(year, month, start.day) if all_day else next_start.replace(tzinfo=None)
+        if until_dt is not None and candidate > until_dt:
+            return None
+        skipped += 1
+        if count is not None and skipped >= count:
+            return None
+        if candidate >= min_start:
+            start_ns = _day_start_ns(next_start, zone) if all_day else _to_ns(next_start)
+            if start_ns is None:
+                continue
+            if count is not None:
+                recur['COUNT'] = [count - skipped]
+            return next_start, start_ns
 
 
 def _exdates(event, zone) -> list[str]:
     values = event.get('EXDATE') or []
     return [
-        _wall_time(item.dt, zone) for value in (values if isinstance(values, list) else [values]) for item in value.dts
+        _wall_time(item.dt, zone)
+        for value in (values if isinstance(values, list) else [values])
+        if isinstance(value, icalendar.vDDDLists)
+        for item in value.dts
+        if MIN_EVENT_YEAR <= item.dt.year <= MAX_EVENT_YEAR
     ]
+
+
+def _event_times(
+    item: icalendar.Event,
+    owner_zone: Optional[dt.tzinfo],
+    floating_zone: Optional[dt.tzinfo],
+) -> Optional[dict]:
+    """Resolve an event's timestamps, timezone and rule, or None when its dates are out of range."""
+    start = item.decoded('DTSTART')
+    end = item.decoded('DTEND') if item.get('DTEND') is not None else None
+    if not isinstance(start, dt.date):
+        return None
+    if end is None and item.get('DURATION') is not None:
+        try:
+            end = start + item.decoded('DURATION')
+        except (TypeError, OverflowError):
+            return None
+    if end is not None and not isinstance(end, dt.date):
+        return None
+
+    all_day = not isinstance(start, dt.datetime)
+    zone = owner_zone if all_day else (start.tzinfo or floating_zone)
+    if not all_day and start.tzinfo is None:
+        start = start.replace(tzinfo=zone)
+
+    has_rule = item.get('RECURRENCE-ID') is None and item.get('RRULE') is not None
+    recur = _rule(item, zone) if has_rule else None
+    if has_rule and recur is None:
+        return None
+
+    start_ns = _day_start_ns(start, zone) if all_day else _to_ns(start)
+    if start_ns is None:
+        if start.year > MIN_EVENT_YEAR or recur is None:
+            return None
+        advanced = _advance_start(recur, start, zone)
+        if advanced is None:
+            return None
+        next_start, start_ns = advanced
+        delta = None
+        if all_day and isinstance(end, dt.date) and not isinstance(end, dt.datetime) and end > start:
+            delta = end - start
+        elif not all_day and isinstance(end, dt.datetime) and (end.tzinfo is None or zone is not None):
+            end_dt = end if end.tzinfo else end.replace(tzinfo=zone)
+            if end_dt > start:
+                delta = end_dt - start
+        try:
+            end = next_start + delta if delta else None
+        except OverflowError:
+            return None
+        start = next_start
+
+    rule = recur.to_ical().decode() if recur is not None else None
+
+    if all_day:
+        last = end if isinstance(end, dt.date) and not isinstance(end, dt.datetime) and end > start else None
+        end_day_ns = _day_start_ns(last or start + dt.timedelta(days=1), zone)
+        if end_day_ns is None:
+            return None
+        return {
+            'start_at': start_ns,
+            'end_at': end_day_ns - 60 * NS,
+            'all_day': True,
+            'tzid': None,
+            'rule': rule,
+            'zone': zone,
+        }
+
+    tzid = getattr(zone, 'key', None) or ('UTC' if zone is dt.timezone.utc else None)
+    end_ns = None
+    if isinstance(end, dt.datetime):
+        end_dt = end if end.tzinfo else end.replace(tzinfo=zone)
+        end_ns = _to_ns(end_dt)
+        if end_ns is None and end_dt.year >= MAX_EVENT_YEAR:
+            return None
+        if end_ns is not None and end_ns <= start_ns:
+            end_ns = None
+    return {
+        'start_at': start_ns,
+        'end_at': end_ns,
+        'all_day': False,
+        'tzid': tzid,
+        'rule': rule,
+        'zone': zone,
+    }
 
 
 def parse_ics(content: bytes, tz: Optional[str] = None) -> dict:
@@ -189,50 +354,42 @@ def parse_ics(content: bytes, tz: Optional[str] = None) -> dict:
         if item.get('DTSTART') is None or str(item.get('STATUS', '')).upper() == 'CANCELLED':
             continue
         uid = str(item.get('UID') or '') or hashlib.sha256(item.to_ical()).hexdigest()
-        recurrence_id = item.get('RECURRENCE-ID')
+        recurrence_id = item.decoded('RECURRENCE-ID', None)
+        recurrence_key = None
+        if isinstance(recurrence_id, dt.date):
+            try:
+                recurrence_key = _wall_time(recurrence_id, dt.timezone.utc)
+            except OverflowError:
+                recurrence_key = None
 
-        start = item.decoded('DTSTART')
-        end = item.decoded('DTEND') if item.get('DTEND') is not None else None
-        if end is None and item.get('DURATION') is not None:
-            end = start + item.decoded('DURATION')
-
-        all_day = not isinstance(start, dt.datetime)
-        tzid = None
-        if all_day:
-            zone = owner_zone
-            start_ns = _day_start_ns(start, zone)
-            last = end if isinstance(end, dt.date) and not isinstance(end, dt.datetime) and end > start else None
-            end_ns = _day_start_ns(last or start + dt.timedelta(days=1), zone) - 60 * NS
-        else:
-            if start.tzinfo is None:
-                start = start.replace(tzinfo=floating_zone)
-            zone = start.tzinfo
-            tzid = getattr(zone, 'key', None) or ('UTC' if zone is dt.timezone.utc else None)
-            start_ns = int(start.timestamp() * NS)
-            end_ns = None
-            if isinstance(end, dt.datetime):
-                end_ns = int((end if end.tzinfo else end.replace(tzinfo=zone)).timestamp() * NS)
-                if end_ns <= start_ns:
-                    end_ns = None
+        times = (
+            _event_times(item, owner_zone, floating_zone)
+            if recurrence_id is None or recurrence_key is not None
+            else None
+        )
+        if times is None:
+            log.warning('Skipping calendar event with unsupported date: %s', uid)
+            continue
 
         event = {
             'title': str(item.get('SUMMARY') or '').strip(),
             'description': str(item.get('DESCRIPTION') or '').strip() or None,
             'location': str(item.get('LOCATION') or '').strip() or None,
-            'start_at': start_ns,
-            'end_at': end_ns,
-            'all_day': all_day,
+            'start_at': times['start_at'],
+            'end_at': times['end_at'],
+            'all_day': times['all_day'],
             'rrule': None,
-            'data': {'tzid': tzid} if tzid else None,
+            'data': {'tzid': times['tzid']} if times['tzid'] else None,
             'meta': {'alert_minutes': _alert_minutes(item)},
         }
-        if recurrence_id is not None:
-            changed.setdefault(uid, []).append(recurrence_id.dt)
-            events[f'{uid}/{_wall_time(recurrence_id.dt, dt.timezone.utc)}'] = event
+        if recurrence_key is not None:
+            if MIN_EVENT_YEAR <= recurrence_id.year <= MAX_EVENT_YEAR:
+                changed.setdefault(uid, []).append(recurrence_id)
+            events[f'{uid}/{recurrence_key}'] = event
             continue
         events[uid] = event
-        if item.get('RRULE') is not None:
-            series[uid] = (event, _rule(item, zone), _exdates(item, zone), zone)
+        if times['rule']:
+            series[uid] = (event, times['rule'], _exdates(item, times['zone']), times['zone'])
 
     for uid, (event, rule, skipped, zone) in series.items():
         skipped = sorted({*skipped, *(_wall_time(value, zone) for value in changed.get(uid, []))})
@@ -698,13 +855,19 @@ async def _caldav_read(cal, href: str, key: str, auth):
     resource = icalendar.Calendar.from_ical(body)
     uid, _, recurrence = key.partition('/')
     for item in resource.walk('VEVENT'):
-        recurrence_id = item.get('RECURRENCE-ID')
-        if str(item.get('UID') or '') == uid and (
-            recurrence_id is not None and _wall_time(recurrence_id.dt, dt.timezone.utc) == recurrence
-            if recurrence
-            else recurrence_id is None
-        ):
-            return resource, item, headers.get('ETag')
+        if str(item.get('UID') or '') != uid:
+            continue
+        if not recurrence:
+            if item.get('RECURRENCE-ID') is None:
+                return resource, item, headers.get('ETag')
+            continue
+        recurrence_id = item.decoded('RECURRENCE-ID', None)
+        if isinstance(recurrence_id, dt.date):
+            try:
+                if _wall_time(recurrence_id, dt.timezone.utc) == recurrence:
+                    return resource, item, headers.get('ETag')
+            except OverflowError:
+                continue
     raise ValueError(CALDAV_CONFLICT)
 
 
