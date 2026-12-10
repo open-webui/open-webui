@@ -65,7 +65,6 @@ from open_webui.utils.machines import (
 from pydantic_monty import AsyncMonty
 from open_webui.socket.main import get_event_emitter
 from open_webui.utils.tool_approval import pending_tool_calls
-from starlette.datastructures import Headers
 
 log = logging.getLogger(__name__)
 
@@ -184,32 +183,19 @@ async def scheduler_worker_loop(app) -> None:
 # Execute
 
 
-def _build_request(
+async def _build_request(
     app,
     token: Optional[str] = None,
 ) -> Request:
     """Build a minimal ASGI Request for chat_completion.
 
-    Mirrors the mock-request pattern used in main.py lifespan
-    (model pre-fetch, tool server init) for consistency.
-
     When token is provided, attach it as
     request.state.token so session-auth tool servers and terminals can
     authenticate headless scheduled runs as the automation owner.
     """
-    scope = {
-        'type': 'http',
-        'asgi': {'version': '3.0', 'spec_version': '2.0'},
-        'method': 'POST',
-        'path': '/api/v1/automations/internal',
-        'query_string': b'',
-        'headers': Headers({}).raw,
-        'client': ('', 0),
-        'server': ('127.0.0.1', 80),
-        'scheme': 'http',
-        'app': app,
-    }
-    request = Request(scope)
+    from open_webui.utils.subagents import build_internal_request
+
+    request = await build_internal_request(app, '/api/v1/automations/internal')
     # Ensure request.state is initialized with required attributes
     request.state.token = HTTPAuthorizationCredentials(scheme='Bearer', credentials=token) if token else None
     request.state.enable_api_keys = False
@@ -306,7 +292,7 @@ async def _execute_channel_automation(
         raise ValueError('Owner no longer permitted to use channels')
 
     model = getattr(app.state, 'MODELS', {}).get(model_id, {})
-    request = _build_request(app, token=token)
+    request = await _build_request(app, token=token)
 
     from open_webui.models.messages import Messages
     from open_webui.routers.channels import new_message_handler
@@ -456,7 +442,7 @@ async def _execute_automation(
     """
     chat = None
     code_output = None
-    request = _build_request(app)
+    request = await _build_request(app)
     try:
         user = await Users.get_user_by_id(automation.user_id)
         if not user:
@@ -491,9 +477,9 @@ async def _execute_automation(
         )
 
         if not app.state.MODELS:
-            await get_all_models(_build_request(app, token=token), user=user)
+            await get_all_models(await _build_request(app, token=token), user=user)
 
-        request = _build_request(app, token=token)
+        request = await _build_request(app, token=token)
         await validate_automation_machine(request, user, action, automation.id)
 
         if action['type'] == 'code':
@@ -643,7 +629,7 @@ async def _execute_automation(
 
         # Call the full chat completion pipeline (same as POST /api/chat/completions).
         # The handler reference is stored on app.state to avoid circular imports.
-        request = _build_request(app, token=token)
+        request = await _build_request(app, token=token)
         if machine.get('server_id'):
             form_data['machine_id'] = machine['server_id']
             await initialize_machine_directory(
@@ -1072,7 +1058,7 @@ async def _check_calendar_alerts(app) -> None:
     if not upcoming:
         return
 
-    request = _build_request(app)
+    request = await _build_request(app)
     for event, user_tz in upcoming:
         # Skip if already alerted for this start time
         if event.meta and event.meta.get('alerted_at') == event.start_at:

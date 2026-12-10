@@ -24,7 +24,6 @@ from open_webui.utils.misc import get_message_list
 from open_webui.utils.tool_calling import strip_tool_approval_prompt
 from open_webui.utils.tool_search import strip_deferred_tools_manifest
 from sqlalchemy import select
-from starlette.datastructures import Headers
 
 log = logging.getLogger(__name__)
 
@@ -233,7 +232,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
     lock = _timer_locks.setdefault(timer_id, asyncio.Lock())
     async with lock:
         from open_webui.socket.main import sio
-        from open_webui.utils.subagents import _parent_locks
+        from open_webui.utils.subagents import _parent_locks, build_internal_request
 
         timer = await Chats.get_chat_by_id(timer_id)
         if not timer:
@@ -396,20 +395,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
         }
         if machine_id_of(run):
             form_data['machine_id'] = machine_id_of(run)
-        request = Request(
-            {
-                'type': 'http',
-                'asgi': {'version': '3.0', 'spec_version': '2.0'},
-                'method': 'POST',
-                'path': '/api/v1/timers/internal',
-                'query_string': b'',
-                'headers': Headers({}).raw,
-                'client': ('', 0),
-                'server': ('127.0.0.1', 80),
-                'scheme': 'http',
-                'app': app,
-            }
-        )
+        request = await build_internal_request(app, '/api/v1/timers/internal')
         request.state.token = None
         request.state.enable_api_keys = False
         request.state.chat_context = chat_context
