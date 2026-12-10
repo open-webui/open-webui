@@ -134,6 +134,7 @@ from open_webui.utils.misc import (
     get_reasoning_details,
     get_response_error_detail,
     get_system_message,
+    get_system_prompt_from_message,
     get_tool_results,
     is_empty_reply,
     is_raster_image_content_type,
@@ -2534,7 +2535,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     context_summary = None
     if (is_saved_chat_id(chat_id) or is_temporary_chat_id(chat_id)) and user_message_id:
         system_message = get_system_message(form_data.get('messages', []))
-        chat_system_prompt = get_content_from_message(system_message) if system_message else ''
+        chat_system_prompt = get_system_prompt_from_message(system_message) if system_message else ''
 
         try:
             # Filters and resumed tool calls must still receive compacted history.

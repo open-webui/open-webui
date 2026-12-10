@@ -358,6 +358,8 @@ def convert_chat_completions_messages_to_ollama(messages: list[dict]) -> list[di
             for item in content:
                 # Check if it's a text type
                 if item.get('type') == 'text':
+                    if content_text and message['role'] == 'system':
+                        content_text += '\n'
                     content_text += item.get('text', '')
 
                 # Check if it's an image URL type
