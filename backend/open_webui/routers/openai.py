@@ -1217,11 +1217,39 @@ def convert_to_azure_payload(url, payload: dict, api_version: str):
 
 # Fields accepted by the Responses API for each input item type.
 RESPONSES_ALLOWED_FIELDS: dict[str, set[str]] = {
-    'message': {'type', 'role', 'content'},
-    'function_call': {'type', 'call_id', 'name', 'arguments', 'id'},
-    'function_call_output': {'type', 'call_id', 'output'},
-    'reasoning': {'type', 'id', 'summary', 'encrypted_content', 'content'},
+    'message': {'type', 'role', 'content', 'cache_control'},
+    'function_call': {'type', 'call_id', 'name', 'arguments', 'id', 'cache_control'},
+    'function_call_output': {'type', 'call_id', 'output', 'cache_control'},
+    'reasoning': {'type', 'id', 'summary', 'encrypted_content', 'content', 'cache_control'},
 }
+
+
+def _convert_content_part(part: dict, text_type: str) -> dict | None:
+    """Convert a Chat Completions content block to Responses API format, keeping cache_control."""
+    part_type = part.get('type')
+    converted = None
+    if part_type == 'text':
+        converted = {'type': text_type, 'text': part.get('text', '')}
+    elif part_type == 'image_url':
+        url_data = part.get('image_url', {})
+        if isinstance(url_data, dict):
+            url = url_data.get('url', '')
+            detail = url_data.get('detail') or 'auto'
+        else:
+            url = url_data if isinstance(url_data, str) else ''
+            detail = 'auto'
+        converted = {'type': 'input_image', 'image_url': url, 'detail': detail}
+    elif part_type == 'file':
+        # OpenAI-compatible proxy path only. Open WebUI attachments are handled
+        # separately via metadata.files/RAG and must not be converted here.
+        file = part.get('file')
+        if isinstance(file, dict):
+            file_part = {k: file[k] for k in ('file_id', 'file_data', 'filename') if k in file}
+            if 'file_id' in file_part or 'file_data' in file_part:
+                converted = {'type': 'input_file', **file_part}
+    if converted is not None and part.get('cache_control'):
+        converted['cache_control'] = part['cache_control']
+    return converted
 
 
 def _normalize_stored_item(item: dict) -> dict:
@@ -1254,11 +1282,15 @@ def convert_to_responses_payload(payload: dict) -> dict:
     for msg in messages:
         role = msg.get('role', 'user')
         content = msg.get('content', '')
+        msg_cache_control = msg.get('cache_control')
 
         # Check for stored output items (from previous Responses API turn)
         stored_output = msg.get('output')
         if stored_output and isinstance(stored_output, list):
-            input_items.extend(_normalize_stored_item(item) for item in merge_tool_call_batches(stored_output))
+            items = [_normalize_stored_item(item) for item in merge_tool_call_batches(stored_output)]
+            if items and msg_cache_control and not items[-1].get('cache_control'):
+                items[-1] = {**items[-1], 'cache_control': msg_cache_control}
+            input_items.extend(items)
             continue
 
         # Newer OpenAI models never prompt-cache top-level instructions.
@@ -1273,39 +1305,55 @@ def convert_to_responses_payload(payload: dict) -> dict:
         if role == 'assistant' and msg.get('tool_calls'):
             # Add text content as message if present
             if content:
-                text = (
-                    content
-                    if isinstance(content, str)
-                    else '\n'.join(p.get('text', '') for p in content if p.get('type') == 'text')
-                )
-                if text.strip():
-                    input_items.append(
+                if isinstance(content, str):
+                    text_parts = [{'type': 'output_text', 'text': content}] if content.strip() else []
+                elif any(part.get('type') == 'text' and part.get('cache_control') for part in content):
+                    text_parts = [
                         {
-                            'type': 'message',
-                            'role': 'assistant',
-                            'content': [{'type': 'output_text', 'text': text}],
+                            'type': 'output_text',
+                            'text': part.get('text', ''),
+                            **({'cache_control': part['cache_control']} if part.get('cache_control') else {}),
                         }
-                    )
+                        for part in content
+                        if part.get('type') == 'text' and part.get('text', '').strip()
+                    ]
+                else:
+                    text = '\n'.join(part.get('text', '') for part in content if part.get('type') == 'text')
+                    text_parts = [{'type': 'output_text', 'text': text}] if text.strip() else []
+                if text_parts:
+                    input_items.append({'type': 'message', 'role': 'assistant', 'content': text_parts})
             # Convert each tool_call to a function_call input item
             for tool_call in msg['tool_calls']:
                 func = tool_call.get('function', {})
+                cache_control = tool_call.get('cache_control') or func.get('cache_control')
                 input_items.append(
                     {
                         'type': 'function_call',
                         'call_id': tool_call.get('id', ''),
                         'name': func.get('name', ''),
                         'arguments': func.get('arguments', '{}'),
+                        **({'cache_control': cache_control} if cache_control else {}),
                     }
                 )
+            if msg_cache_control and not input_items[-1].get('cache_control'):
+                input_items[-1]['cache_control'] = msg_cache_control
             continue
 
         # Handle tool result messages
         if role == 'tool':
+            tool_output = content
+            if isinstance(tool_output, list):
+                converted_output = []
+                for part in tool_output:
+                    converted_part = _convert_content_part(part, 'input_text') if isinstance(part, dict) else None
+                    converted_output.append(converted_part if converted_part is not None else part)
+                tool_output = converted_output
             input_items.append(
                 {
                     'type': 'function_call_output',
                     'call_id': msg.get('tool_call_id', ''),
-                    'output': msg.get('content', ''),
+                    'output': tool_output,
+                    **({'cache_control': msg_cache_control} if msg_cache_control else {}),
                 }
             )
             continue
@@ -1318,29 +1366,20 @@ def convert_to_responses_payload(payload: dict) -> dict:
         elif isinstance(content, list):
             content_parts = []
             for part in content:
-                if part.get('type') == 'text':
-                    content_parts.append({'type': text_type, 'text': part.get('text', '')})
-                elif part.get('type') == 'image_url':
-                    url_data = part.get('image_url', {})
-                    if isinstance(url_data, dict):
-                        url = url_data.get('url', '')
-                        detail = url_data.get('detail') or 'auto'
-                    else:
-                        url = url_data if isinstance(url_data, str) else ''
-                        detail = 'auto'
-                    content_parts.append({'type': 'input_image', 'image_url': url, 'detail': detail})
-                elif part.get('type') == 'file':
-                    # OpenAI-compatible proxy path only. Open WebUI attachments are handled
-                    # separately via metadata.files/RAG and must not be converted here.
-                    file = part.get('file')
-                    if isinstance(file, dict):
-                        file_part = {k: file[k] for k in ('file_id', 'file_data', 'filename') if k in file}
-                        if 'file_id' in file_part or 'file_data' in file_part:
-                            content_parts.append({'type': 'input_file', **file_part})
+                converted_part = _convert_content_part(part, text_type)
+                if converted_part is not None:
+                    content_parts.append(converted_part)
         else:
             content_parts = [{'type': text_type, 'text': str(content)}]
 
-        input_items.append({'type': 'message', 'role': role, 'content': content_parts})
+        input_items.append(
+            {
+                'type': 'message',
+                'role': role,
+                'content': content_parts,
+                **({'cache_control': msg_cache_control} if msg_cache_control else {}),
+            }
+        )
 
     responses_payload = {**payload, 'input': input_items}
 
@@ -1391,6 +1430,10 @@ def convert_to_responses_payload(payload: dict) -> dict:
                         converted_tool['parameters'] = func['parameters']
                     # Responses defaults strict to true, Chat Completions to false
                     converted_tool['strict'] = func.get('strict', False)
+                    if func.get('cache_control'):
+                        converted_tool['cache_control'] = func['cache_control']
+                if tool.get('cache_control'):
+                    converted_tool['cache_control'] = tool['cache_control']
                 converted_tools.append(converted_tool)
             else:
                 # Already in correct format or unknown format, pass through
