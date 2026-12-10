@@ -1554,7 +1554,7 @@
 	"Example": "Пример",
 	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Пример: (&(objectClass=inetOrgPerson)(uid=%s))",
 	"Example: ALL": "Пример: ВСИЧКИ",
-	"Example: mail": "Пример: поща",
+	"Example: mail": "Пример: mail",
 	"Example: ou=users,dc=foo,dc=example": "Пример: ou=users,dc=foo,dc=example",
 	"Example: sAMAccountName or uid or userPrincipalName": "Пример: sAMAccountName или uid или userPrincipalName",
 	"Exceeded the number of seats in your license. Please contact support to increase the number of seats.": "Броят на потребителските места в лиценза ви е надвишен. Свържете се с поддръжката, за да увеличите броя им.",

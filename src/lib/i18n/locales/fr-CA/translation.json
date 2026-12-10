@@ -1474,7 +1474,7 @@
 	"Enter Playwright Timeout": "Entrez le délai d'expiration Playwright",
 	"Enter Playwright WebSocket URL": "Entrez l'irl du websocket Playwright",
 	"Enter prompt here.": "Entrez le prompt ici.",
-	"Enter proxy URL (e.g. https://user:password@host:port)": "Entrez l'URL du proxy (par ex. https://use:password@host:port)",
+	"Enter proxy URL (e.g. https://user:password@host:port)": "Entrez l'URL du proxy (par ex. https://user:password@host:port)",
 	"Enter reasoning effort": "Entrez l'effort de raisonnement",
 	"Enter Redirect URI": "Entrez l'URI de redirection",
 	"Enter Score": "Entrez votre score",
