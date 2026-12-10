@@ -29,7 +29,6 @@
 
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import ChatPlus from '../icons/ChatPlus.svelte';
-	import ChatCheck from '../icons/ChatCheck.svelte';
 	import SplitPanel from '../icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
@@ -52,9 +51,9 @@
 	/** The chat menu, owned by Chat so main and side chats share it. */
 	export let chatMenu: Snippet | undefined = undefined;
 	export let chatStatus: Snippet | undefined = undefined;
+	export let saveChat: Snippet | undefined = undefined;
 	$: tabActions = renderChatActions;
 	$: tabBarActions = renderTabBarActions;
-	export let onSaveTempChat: () => {};
 	export let deleteChatHandler: (id: string) => void;
 
 	let closedBannerIds = [];
@@ -97,27 +96,11 @@
 		</div>
 	{/if}
 	{@render chatStatus?.()}
+	{@render saveChat?.()}
 {/snippet}
 
 {#snippet renderChatActions()}
 	{#if !tabbed}{@render renderTemporaryChatToggle()}{/if}
-	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
-		{#if chat?.id && $temporaryChat}
-			<Tooltip content={$i18n.t(`Save Chat`)}>
-				<button
-					class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
-					id="save-temporary-chat-button"
-					on:click={async () => {
-						onSaveTempChat();
-					}}
-					aria-label={$i18n.t(`Save Chat`)}
-				>
-					<ChatCheck className="size-4.5" strokeWidth="1.5" />
-				</button>
-			</Tooltip>
-		{/if}
-	{/if}
-
 	{#if $mobile && !$temporaryChat && chat && chat.id}
 		<Tooltip content={$i18n.t('New Chat')}>
 			<button
@@ -140,7 +123,7 @@
 		</div>
 	{/if}
 
-	{#if !tabbed}{@render chatStatus?.()}{/if}
+	{#if !tabbed}{@render chatStatus?.()}{@render saveChat?.()}{/if}
 	{@render chatMenu?.()}
 {/snippet}
 
