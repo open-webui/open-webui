@@ -1133,6 +1133,7 @@
 			}),
 			showSidebar.subscribe(async (value) => {
 				localStorage.sidebar = value;
+				if ($mobile && value && $showTabs) showTabs.set(false);
 
 				// nav element is not available on the first render
 				const navElement = document.getElementsByTagName('nav')[0];

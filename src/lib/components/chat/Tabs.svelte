@@ -2021,6 +2021,7 @@
 		});
 		document.addEventListener('keydown', handleWorkspaceShortcut, true);
 		const unsubscribeVisibility = showTabs.subscribe((visible) => {
+			if ($mobile && visible && $showSidebar) showSidebar.set(false);
 			if (!isLargeScreen && !visible && panelTarget) releasePanel(panelTarget);
 		});
 		const mediaQuery = window.matchMedia('(min-width: 768px)');
