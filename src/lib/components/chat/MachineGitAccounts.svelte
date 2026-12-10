@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import type { MachineTarget } from '$lib/apis/machines';
 	import { disconnectGitHost, getGitAccount, type GitAccount } from '$lib/apis/machines/git';
+	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	import Spinner from '../common/Spinner.svelte';
 	import GitSignIn from './GitSignIn.svelte';
 	import Icon from './FileNav/Icon.svelte';
@@ -21,6 +22,9 @@
 	let server = '';
 	let addError = '';
 	let checking = false;
+	let accountList: HTMLDivElement;
+	let serverInput: HTMLInputElement;
+	let addServerButton: HTMLButtonElement;
 	// Public servers people use most, offered while adding one; any address works.
 	const servers = [
 		{ host: 'codeberg.org', provider: 'Forgejo' },
@@ -88,12 +92,16 @@
 		checking = false;
 		if (row.error) {
 			addError = row.error;
+			await tick();
+			focusIfLost(serverInput);
 			return;
 		}
 		if (!rows.some((other) => other.name === row.name)) rows = [...rows, row];
 		if (!row.account?.account) open = row.name;
 		adding = false;
 		server = '';
+		await tick();
+		focusIfLost(addServerButton);
 	};
 
 	onMount(load);
@@ -105,7 +113,7 @@
 			'Sign-ins this machine uses to clone, push and pull, and for pull requests and issues, in the Git panel, terminals and agents.'
 		)}
 	</div>
-	<div class="px-2 pt-2 pb-3">
+	<div bind:this={accountList} class="px-2 pt-2 pb-3">
 		{#if loading}
 			<div class="flex justify-center py-6"><Spinner className="size-4" /></div>
 		{:else}
@@ -131,33 +139,44 @@
 									.join(' · ')}</span
 							>{/if}
 						<span class="flex-1"></span>
-						{#if busy === row.name}
-							<Spinner className="size-3.5 shrink-0" />
-						{:else if row.account?.account}
-							<button
-								type="button"
-								class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
-								on:click={() => signOut(row.name)}>{$i18n.t('Sign out')}</button
-							>
-						{:else if row.account && !row.account.methods.length}
+						{#if row.account && !row.account.account && !row.account.methods.length}
 							<span class="shrink-0 text-base-400 dark:text-base-600"
 								>{$i18n.t('Needs GitHub CLI on the machine')}</span
 							>
-						{:else if row.account && open !== row.name}
+						{:else if row.account}
 							<button
 								type="button"
 								class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
-								on:click={() => (open = row.name)}>{$i18n.t('Sign in')}</button
-							>
-						{:else if open === row.name}
-							<button
-								type="button"
-								class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
+								data-focus-row={row.name}
+								aria-busy={busy === row.name}
 								on:click={() => {
-									open = '';
-									forget(row.name);
-								}}>{$i18n.t('Cancel')}</button
+									if (busy) return;
+									if (row.account?.account)
+										withListFocus(accountList, row.name, signOut, addServerButton);
+									else if (open === row.name)
+										withListFocus(
+											accountList,
+											row.name,
+											() => {
+												open = '';
+												forget(row.name);
+											},
+											addServerButton
+										);
+									else open = row.name;
+								}}
 							>
+								{#if busy === row.name}
+									<Spinner className="size-3.5 shrink-0" />
+									<span class="sr-only">{$i18n.t('Sign out')}</span>
+								{:else if row.account.account}
+									{$i18n.t('Sign out')}
+								{:else if open === row.name}
+									{$i18n.t('Cancel')}
+								{:else}
+									{$i18n.t('Sign in')}
+								{/if}
+							</button>
 						{/if}
 					</div>
 					{#if row.error}<div
@@ -191,6 +210,7 @@
 						>
 						<!-- svelte-ignore a11y_autofocus -->
 						<input
+							bind:this={serverInput}
 							class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-200 dark:placeholder:text-base-600"
 							bind:value={server}
 							placeholder="git.example.com"
@@ -210,9 +230,11 @@
 						<button
 							type="button"
 							class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
-							on:click={() => {
+							on:click={async () => {
 								adding = false;
 								server = addError = '';
+								await tick();
+								focusIfLost(addServerButton);
 							}}>{$i18n.t('Cancel')}</button
 						>
 					</form>
@@ -238,6 +260,7 @@
 						</div>{/if}
 				{:else}
 					<button
+						bind:this={addServerButton}
 						type="button"
 						class="flex min-h-6 w-full items-center gap-2 text-start text-base-500 hover:text-base-800 dark:hover:text-base-200"
 						on:click={() => {

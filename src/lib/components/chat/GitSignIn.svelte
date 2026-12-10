@@ -14,6 +14,7 @@
 
 	let useToken = !account.methods.includes('device');
 	let token = '';
+	let tokenInput: HTMLInputElement;
 	let device: { code: string; url: string } | null = null;
 	let connecting = false;
 	let error = '';
@@ -49,6 +50,7 @@
 
 	// Reopening shows the code of a sign-in that is still waiting.
 	onMount(() => {
+		tokenInput?.focus();
 		if (account.login?.code) void run(async () => account);
 	});
 </script>
@@ -80,6 +82,7 @@
 			<label class="block">
 				<span class="text-base-600 dark:text-base-400">{$i18n.t('Access token')}</span>
 				<input
+					bind:this={tokenInput}
 					class="mt-1 w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500 disabled:opacity-50"
 					type="password"
 					autocomplete="off"
