@@ -135,11 +135,32 @@ function underlineExtension() {
 	};
 }
 
+function mediaTagExtension() {
+	return {
+		name: 'mediaTag',
+		level: 'block',
+		start(src: string) {
+			return src.match(/<(?:audio|video)[\s>]/i)?.index;
+		},
+		tokenizer(src: string) {
+			const match = /^<(audio|video)(?:\s+[^>]*)?>[^\n]*?<\/\1>[ \t]*(?:\n|$)/i.exec(src);
+			if (!match) return;
+
+			return {
+				type: 'html',
+				raw: match[0],
+				text: match[0],
+				block: true
+			};
+		}
+	};
+}
+
 export default function (options = {}) {
 	return {
 		tokenizer: {
 			lheading: lheadingTokenizer as any
 		},
-		extensions: [detailsExtension(), underlineExtension()]
+		extensions: [detailsExtension(), underlineExtension(), mediaTagExtension()]
 	};
 }
