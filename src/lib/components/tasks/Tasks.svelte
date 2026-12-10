@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { socket, user } from '$lib/stores';
+	import { settings, socket, user } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { focusIfLost } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
@@ -552,6 +552,7 @@
 	// c writes a task, / searches and f filters while the list is on screen, unless you're typing or a dialog is open.
 	let root: HTMLElement;
 	const keys = (event: KeyboardEvent) => {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (
 			event.defaultPrevented ||
 			event.metaKey ||

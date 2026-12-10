@@ -2,7 +2,7 @@
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import dayjs from 'dayjs';
 	import { toast } from 'svelte-sonner';
-	import { WEBUI_NAME, socket, user } from '$lib/stores';
+	import { WEBUI_NAME, settings, socket, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteTaskById,
@@ -130,6 +130,7 @@
 
 	// s, p and a open the pickers, as on a list row, unless you're typing.
 	const keys = (event: KeyboardEvent) => {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (!$active || !task?.write_access) return;
 		if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
 		const target = event.target as HTMLElement;

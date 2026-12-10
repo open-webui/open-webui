@@ -25,7 +25,15 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
-	import { WEBUI_NAME, config, user, pinnedNotes, mobile, showSidebar } from '$lib/stores';
+	import {
+		WEBUI_NAME,
+		config,
+		user,
+		pinnedNotes,
+		mobile,
+		showSidebar,
+		settings
+	} from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import {
 		createNewNote,
@@ -427,6 +435,7 @@
 
 	// Same single-key shortcuts as the folder view: / searches, F opens the filter.
 	const shortcuts = (event: KeyboardEvent) => {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (!$active || !containerElement?.offsetParent) return;
 		const target = event.target as HTMLElement | null;

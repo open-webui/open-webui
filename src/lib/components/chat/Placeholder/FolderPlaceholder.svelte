@@ -1202,6 +1202,7 @@
 
 	// Linear-style single-key shortcuts while the workspace is on screen.
 	function shortcuts(event: KeyboardEvent) {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (!section?.offsetParent) return;
 		// The task list has its own keys.

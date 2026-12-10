@@ -123,6 +123,7 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 
+	import { settings } from '$lib/stores';
 	import { focusIfLost } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -161,6 +162,7 @@
 
 	// Same single-key shortcut as Notes and the folder view: F opens the filter.
 	const shortcut = (event: KeyboardEvent) => {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (event.key !== 'f' || event.defaultPrevented) return;
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
 		if (!$pageActive || !trigger?.offsetParent) return;
