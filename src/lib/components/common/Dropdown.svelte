@@ -141,7 +141,11 @@
 	 */
 	function naturalContentHeight() {
 		if (!contentEl) return 0;
-		return Math.max(contentEl.scrollHeight || 0, contentEl.offsetHeight || 0);
+		const previousMaxHeight = contentEl.style.maxHeight;
+		contentEl.style.maxHeight = effectiveMaxHeight;
+		const height = Math.max(contentEl.scrollHeight || 0, contentEl.offsetHeight || 0);
+		contentEl.style.maxHeight = previousMaxHeight;
+		return height;
 	}
 
 	function visualViewportRect() {
