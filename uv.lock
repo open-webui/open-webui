@@ -2112,11 +2112,11 @@ wheels = [
 
 [[package]]
 name = "markdown"
-version = "3.10.2"
+version = "3.11.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/2b/f4/69fa6ed85ae003c2378ffa8f6d2e3234662abd02c10d216c0ba96081a238/markdown-3.10.2.tar.gz", hash = "sha256:994d51325d25ad8aa7ce4ebaec003febcce822c3f8c911e3b17c52f7f589f950", size = 368805 }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/ff/8644daa33bfdf552c9cfec8d1fc2c690f57a347808f62c406ac6557329c2/markdown-3.11.4.tar.gz", hash = "sha256:c911a757f33d64a2578bed2d20c57e007b2aedd8a67bceabd593b31143d54ead", size = 505340 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/1f/77fa3081e4f66ca3576c896ae5d31c3002ac6607f9747d2e3aa49227e464/markdown-3.10.2-py3-none-any.whl", hash = "sha256:e91464b71ae3ee7afd3017d9f358ef0baf158fd9a298db92f1d4761133824c36", size = 108180 },
+    { url = "https://files.pythonhosted.org/packages/61/54/188fcc228c71a4ae33244008af08c2e7b1945b657390f56d82dfbe4059f0/markdown-3.11.4-py3-none-any.whl", hash = "sha256:2e30b19cead1968f391206e184ca67dfe6805c2eb8f383fb07b4dc90f8288075", size = 119551 },
 ]
 
 [[package]]
@@ -2732,6 +2732,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "python-pptx" },
     { name = "python-socketio" },
+    { name = "python3-saml" },
     { name = "pytz" },
     { name = "pyxlsb" },
     { name = "qrcode" },
@@ -2835,7 +2836,7 @@ requires-dist = [
     { name = "loguru", specifier = "==0.7.3" },
     { name = "lxml", specifier = "==6.1.1" },
     { name = "mariadb", marker = "extra == 'mariadb'", specifier = "==1.1.14" },
-    { name = "markdown", specifier = "==3.10.2" },
+    { name = "markdown", specifier = "==3.11.4" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "msoffcrypto-tool", specifier = "==6.0.0" },
     { name = "olefile", specifier = "==0.47" },
@@ -2865,12 +2866,13 @@ requires-dist = [
     { name = "pymilvus", marker = "extra == 'all'", specifier = "==2.6.14" },
     { name = "pymysql", specifier = "==1.2.0" },
     { name = "pyotp", specifier = "==2.9.0" },
-    { name = "pypdf", specifier = "==6.21.2" },
+    { name = "pypdf", specifier = "==6.21.4" },
     { name = "python-docx", specifier = "==1.2.0" },
     { name = "python-mimeparse", specifier = "==2.0.0" },
     { name = "python-multipart", specifier = "==0.0.32" },
     { name = "python-pptx", specifier = "==1.0.2" },
     { name = "python-socketio", specifier = "==5.16.2" },
+    { name = "python3-saml", specifier = "==1.16.0" },
     { name = "pytz", specifier = "==2026.2" },
     { name = "pyxlsb", specifier = "==1.0.10" },
     { name = "qdrant-client", marker = "extra == 'all'", specifier = "==1.20.0" },
@@ -3923,11 +3925,11 @@ wheels = [
 
 [[package]]
 name = "pypdf"
-version = "6.21.2"
+version = "6.21.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/06/28/081f1cbcca7042441dafc8de00f48ba60853f89e5bff92c5f26477346d81/pypdf-6.21.2.tar.gz", hash = "sha256:0a3e1c5c886a1be03646c16a04827cc166c2a0575c971b26a4bf89686551c2d4", size = 7144571 }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/e1/ec8f4d155c997c45917153a5521e60d6ee6389d68abdcbc8e44e564caffc/pypdf-6.21.4.tar.gz", hash = "sha256:c8817e3f888d47a087872ded69812c1ef30cacb871d6e053e0c00bbaf0bc2163", size = 7109255 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1b/4d/c9d2d67f204eff463237a1a8f5e25a6923b7b1043982b91fcaf104c8ef60/pypdf-6.21.2-py3-none-any.whl", hash = "sha256:1d44d1a3a200f25062adff0085b02040e4646431ac2ccac22e42679e91466084", size = 407766 },
+    { url = "https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl", hash = "sha256:33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c", size = 410430 },
 ]
 
 [[package]]
@@ -4067,6 +4069,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/07/dd/6fd4112b941f7d39b8171b6ba17902609bd8fa2059c3812a3c29dade13e7/python_socketio-5.16.2.tar.gz", hash = "sha256:ad88c228d921646efa436c0a0df217e364ef30ec072df4041484e54d49c15989", size = 128011 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/72/dc/0decaf5da92a7a969374474025787102d811d42aed1d32191fa338620e15/python_socketio-5.16.2-py3-none-any.whl", hash = "sha256:bef2da3374fd533aed4297f57b4f6512b52aa51604cb0da2165f401291c5ca20", size = 82137 },
+]
+
+[[package]]
+name = "python3-saml"
+version = "1.16.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "isodate" },
+    { name = "lxml" },
+    { name = "xmlsec" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5d/98/6e0268c3a9893af3d4c5cf670183e0314cd6b5cb034a612d6a7cc5060df8/python3-saml-1.16.0.tar.gz", hash = "sha256:97c9669aecabc283c6e5fb4eb264f446b6e006f5267d01c9734f9d8bffdac133", size = 83468 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/14/49d9828443b58bd5cc80a454c91b0f867fbf36a24975d501945e6cb9e32f/python3_saml-1.16.0-py3-none-any.whl", hash = "sha256:20b97d11b04f01ee22e98f4a38242e2fea2e28fbc7fbc9bdd57cab5ac7fc2d0d", size = 76155 },
 ]
 
 [[package]]
@@ -5303,6 +5319,35 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/46/2c/c06ef49dc36e7954e55b802a8b231770d286a9758b3d936bd1e04ce5ba88/xlsxwriter-3.2.9.tar.gz", hash = "sha256:254b1c37a368c444eac6e2f867405cc9e461b0ed97a3233b2ac1e574efb4140c", size = 215940 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/3a/0c/3662f4a66880196a590b202f0db82d919dd2f89e99a27fadef91c4a33d41/xlsxwriter-3.2.9-py3-none-any.whl", hash = "sha256:9a5db42bc5dff014806c58a20b9eae7322a134abb6fce3c92c181bfb275ec5b3", size = 175315 },
+]
+
+[[package]]
+name = "xmlsec"
+version = "1.3.18"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "lxml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4a/f9/034d0a8aeec12e68599583b992b88bb9a734861fd883665a38efc23a8118/xmlsec-1.3.18.tar.gz", hash = "sha256:84e29528b98b623ca3cf0495e46a6973513c0e7a525d23ae642277d6f29890cb", size = 75224 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ae/20/b1f351cdeda72bcb222d2b6fa07a05c160da7e1cee70fb23a500b28f935f/xmlsec-1.3.18-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:d1f6512254902bd824015df5b2e16673a07eaeab812bc3f2dd1d20e7205e532f", size = 3497939 },
+    { url = "https://files.pythonhosted.org/packages/48/5d/c09366568b6497d8f11aeea3b1710c9662a7c3d6523607af8b858d70451b/xmlsec-1.3.18-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:c64ee406de5de3d7f09b2822c577dd6cc2ac11dc06ed45b49407002e84f4dc5f", size = 3886735 },
+    { url = "https://files.pythonhosted.org/packages/32/18/4b32c01c234a6a25c033cdbebf479ed6026a3eea07cc2c87bd629766a160/xmlsec-1.3.18-cp311-cp311-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a11f209f5e1da15f6e3e46ad7405d3e5ba65c49b0f78f9e034255264125ea262", size = 4483277 },
+    { url = "https://files.pythonhosted.org/packages/6e/34/f106d872eac08680ead3feea73f78c801710d506a78ac8a1879383d9c495/xmlsec-1.3.18-cp311-cp311-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5b843cbf2bd794d5aacbf14cdf6d213f97e33dc50525ccbc3bbea4c5c0514883", size = 4229571 },
+    { url = "https://files.pythonhosted.org/packages/08/17/4570e130d7ae7cec1d4e7a9f5e487b13cefae30477f62c4486f9724edcba/xmlsec-1.3.18-cp311-cp311-manylinux_2_38_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:cae45267217e1eba4f7fc523344d3b2a82f1ea5b4be5173c10c4a18c5826533d", size = 3941526 },
+    { url = "https://files.pythonhosted.org/packages/d1/40/9abe82d32953554c1d99b2132ef32ea98628ac49977d386d0eebbb4d8da5/xmlsec-1.3.18-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:b1d13a305f9aaa85c56dd7e5274fb906bf5d90d6fcc3d7c7230fc273545a5355", size = 4517428 },
+    { url = "https://files.pythonhosted.org/packages/a5/93/9d375f46f54e2c9c8367a1ba45cfcef626b7be5827e87b1bf1d5acc011bc/xmlsec-1.3.18-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:fafd9bdbbedc4ad2cd24251e916cbf10c39ac2795612ea7db0d9c885b401d37f", size = 4272745 },
+    { url = "https://files.pythonhosted.org/packages/98/2e/ee1a766cf411599ea5fa891f84761943a39737398593e953a86d7d651ae4/xmlsec-1.3.18-cp311-cp311-win_amd64.whl", hash = "sha256:e22cd0c9706acb4c123cfea5b77b3743d3cb6a891a845e953fdf8c5e526aaa90", size = 2652576 },
+    { url = "https://files.pythonhosted.org/packages/cd/e4/c98b14c8bee49cc567f9368693b97ece6d8ca17dd5cd3985bb8fd91ea049/xmlsec-1.3.18-cp311-cp311-win_arm64.whl", hash = "sha256:5792b1a123241ed13c5131612d3c3d63a1638a9b1ee3182e40f0cac1c4637e75", size = 2473884 },
+    { url = "https://files.pythonhosted.org/packages/2f/81/334c49498f79ed073bcb7c2fd2e2a53fefc6eeda58e72c1d623f3821881f/xmlsec-1.3.18-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:d651a6f125d533cd654d32954145bf64553adb0bbb603f18963079aa584f62bb", size = 3498190 },
+    { url = "https://files.pythonhosted.org/packages/d2/4a/424512a8544dfeed3ad292951e3bdb8a07299b62c25f620c4b07d2a9ef0c/xmlsec-1.3.18-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:0920783bc1176ef41c0a322340477743083457d68bb09132ac31b0cfe27d22ae", size = 3887363 },
+    { url = "https://files.pythonhosted.org/packages/6a/86/1e1f8543a28711ab048e0f5700939a85dff7ee6539dc1a0a4662dd6d09c0/xmlsec-1.3.18-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:048c8a70572d7958fd166c1cd775008e56a129a1a8560612f1ba7c8ccf465a8d", size = 4486802 },
+    { url = "https://files.pythonhosted.org/packages/39/de/0228f30364a76d7dff5ea27531ecd75ea6ab5b469b72aa2b159e392145e3/xmlsec-1.3.18-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6e05693bd20640d89642fa510fa1db8087b49f605af4cd884a5973dfd176f2ce", size = 4236655 },
+    { url = "https://files.pythonhosted.org/packages/41/70/e9ae09c2cb7bdf4f96759aa008a85f3677434327ec0ad69f9d36c4246baa/xmlsec-1.3.18-cp312-cp312-manylinux_2_38_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:cb05a8bcfd890ce800c05bfd9f745b2fcc93eabb67df4f03028645ed4da99d97", size = 3942130 },
+    { url = "https://files.pythonhosted.org/packages/9a/d1/29f16b5cd319fe000ab54d225b72e40c502bfa56908f69c29ac2739824c1/xmlsec-1.3.18-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:e2da9ba31beb5b71384bb62ecc64dc9224e616920be846389c941e4be7995942", size = 4521218 },
+    { url = "https://files.pythonhosted.org/packages/ba/e5/7f4c73dce1b4f46e1fdd828dd4626ce7ce98ef26ff40542cbfdde95132d4/xmlsec-1.3.18-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:5f3977bc9e0374ef9564c233ccf8f1ba4c3a0039932caabefa2b675e48d8c354", size = 4278824 },
+    { url = "https://files.pythonhosted.org/packages/32/06/809c2057d16302be737c9c3560faa1ea4a5e47aacee7bd8e3a46bc8154ab/xmlsec-1.3.18-cp312-cp312-win_amd64.whl", hash = "sha256:7d4ae1a0f56082cc42db7fb92797644a4fa760b05f75e63cc71944770171036a", size = 2652755 },
+    { url = "https://files.pythonhosted.org/packages/ee/67/8c1566d44ce9f6ac2b6009cd963c5122f572f10e8f4d35a752352807f43a/xmlsec-1.3.18-cp312-cp312-win_arm64.whl", hash = "sha256:ea22dcb7b34ff147712d7415a2346e42cc90cc77b1dac48f8a41f5d83cf7970c", size = 2473920 },
 ]
 
 [[package]]

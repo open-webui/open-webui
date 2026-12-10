@@ -67,7 +67,7 @@ fake-useragent==2.2.0
 ftfy==6.3.1
 chardet==7.4.3
 
-Markdown==3.10.2
+Markdown==3.11.4
 beautifulsoup4==4.14.3
 lxml==6.1.1
 validators==0.35.0
@@ -98,15 +98,15 @@ python3-saml==1.16.0
 
 ## Trace
 googleapis-common-protos==1.75.0
-opentelemetry-api==1.44.0
-opentelemetry-sdk==1.44.0
-opentelemetry-exporter-otlp==1.44.0
-opentelemetry-instrumentation==0.65b0
-opentelemetry-instrumentation-fastapi==0.65b0
-opentelemetry-instrumentation-sqlalchemy==0.65b0
-opentelemetry-instrumentation-redis==0.65b0
-opentelemetry-instrumentation-requests==0.65b0
-opentelemetry-instrumentation-logging==0.65b0
-opentelemetry-instrumentation-httpx==0.65b0
-opentelemetry-instrumentation-aiohttp-client==0.65b0
-opentelemetry-instrumentation-system-metrics==0.65b0
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp==1.45.2
+opentelemetry-instrumentation==0.66b2
+opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-sqlalchemy==0.66b2
+opentelemetry-instrumentation-redis==0.66b2
+opentelemetry-instrumentation-requests==0.66b2
+opentelemetry-instrumentation-logging==0.66b2
+opentelemetry-instrumentation-httpx==0.66b2
+opentelemetry-instrumentation-aiohttp-client==0.66b2
+opentelemetry-instrumentation-system-metrics==0.66b2

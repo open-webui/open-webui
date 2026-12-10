@@ -71,14 +71,14 @@ einops==0.8.2
 
 ftfy==6.3.1
 chardet==7.4.3
-pypdf==6.21.2
+pypdf==6.21.4
 docx2txt==0.9
 python-docx==1.2.0
 olefile==0.47
 python-pptx==1.0.2
 msoffcrypto-tool==6.0.0
 
-Markdown==3.10.2
+Markdown==3.11.4
 beautifulsoup4==4.14.3
 lxml==6.1.1
 pandas==3.0.3
@@ -139,15 +139,15 @@ ldap3==2.9.1
 python3-saml==1.16.0
 
 ## Trace
-opentelemetry-api==1.44.0
-opentelemetry-sdk==1.44.0
-opentelemetry-exporter-otlp==1.44.0
-opentelemetry-instrumentation==0.65b0
-opentelemetry-instrumentation-fastapi==0.65b0
-opentelemetry-instrumentation-sqlalchemy==0.65b0
-opentelemetry-instrumentation-redis==0.65b0
-opentelemetry-instrumentation-requests==0.65b0
-opentelemetry-instrumentation-logging==0.65b0
-opentelemetry-instrumentation-httpx==0.65b0
-opentelemetry-instrumentation-aiohttp-client==0.65b0
-opentelemetry-instrumentation-system-metrics==0.65b0
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp==1.45.2
+opentelemetry-instrumentation==0.66b2
+opentelemetry-instrumentation-fastapi==0.66b2
+opentelemetry-instrumentation-sqlalchemy==0.66b2
+opentelemetry-instrumentation-redis==0.66b2
+opentelemetry-instrumentation-requests==0.66b2
+opentelemetry-instrumentation-logging==0.66b2
+opentelemetry-instrumentation-httpx==0.66b2
+opentelemetry-instrumentation-aiohttp-client==0.66b2
+opentelemetry-instrumentation-system-metrics==0.66b2

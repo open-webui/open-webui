@@ -727,7 +727,7 @@
  },
  {
   "name": "Markdown",
-  "version": "3.10.2",
+  "version": "3.11.4",
   "license": "BSD-3-Clause",
   "url": "https://pypi.org/project/markdown/"
  },
@@ -877,115 +877,127 @@
  },
  {
   "name": "opentelemetry-api",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-api/"
  },
  {
+  "name": "opentelemetry-exporter-http-transport",
+  "version": "0.66b2",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-exporter-http-transport/"
+ },
+ {
   "name": "opentelemetry-exporter-otlp",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-exporter-otlp/"
  },
  {
+  "name": "opentelemetry-exporter-otlp-common",
+  "version": "0.66b2",
+  "license": "Apache-2.0",
+  "url": "https://pypi.org/project/opentelemetry-exporter-otlp-common/"
+ },
+ {
   "name": "opentelemetry-exporter-otlp-proto-common",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-exporter-otlp-proto-common/"
  },
  {
   "name": "opentelemetry-exporter-otlp-proto-grpc",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-exporter-otlp-proto-grpc/"
  },
  {
   "name": "opentelemetry-exporter-otlp-proto-http",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-exporter-otlp-proto-http/"
  },
  {
   "name": "opentelemetry-instrumentation",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation/"
  },
  {
   "name": "opentelemetry-instrumentation-aiohttp-client",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-aiohttp-client/"
  },
  {
   "name": "opentelemetry-instrumentation-asgi",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-asgi/"
  },
  {
   "name": "opentelemetry-instrumentation-fastapi",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-fastapi/"
  },
  {
   "name": "opentelemetry-instrumentation-httpx",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-httpx/"
  },
  {
   "name": "opentelemetry-instrumentation-logging",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-logging/"
  },
  {
   "name": "opentelemetry-instrumentation-redis",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-redis/"
  },
  {
   "name": "opentelemetry-instrumentation-requests",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-requests/"
  },
  {
   "name": "opentelemetry-instrumentation-sqlalchemy",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-sqlalchemy/"
  },
  {
   "name": "opentelemetry-instrumentation-system-metrics",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-instrumentation-system-metrics/"
  },
  {
   "name": "opentelemetry-proto",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-proto/"
  },
  {
   "name": "opentelemetry-sdk",
-  "version": "1.44.0",
+  "version": "1.45.2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-sdk/"
  },
  {
   "name": "opentelemetry-semantic-conventions",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-semantic-conventions/"
  },
  {
   "name": "opentelemetry-util-http",
-  "version": "0.65b0",
+  "version": "0.66b2",
   "license": "Apache-2.0",
   "url": "https://pypi.org/project/opentelemetry-util-http/"
  },
@@ -1243,7 +1255,7 @@
  },
  {
   "name": "pypdf",
-  "version": "6.21.2",
+  "version": "6.21.4",
   "license": "BSD-3-Clause",
   "url": "https://pypi.org/project/pypdf/"
  },
