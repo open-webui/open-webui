@@ -1222,6 +1222,10 @@ async def search_notes(
         return JSONCodec.dumps({'error': str(e)})
 
 
+def _note_pages(data: dict) -> list[dict]:
+    return [{'id': page['id'], 'title': page['title'], 'parent_id': page.get('parent_id')} for page in data['pages']]
+
+
 async def view_note(
     note_id: str,
     page_id: Optional[str] = None,
@@ -1252,7 +1256,10 @@ async def view_note(
         if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'read'):
             return JSONCodec.dumps({'error': 'Access denied'})
 
-        page = get_page(note.data, page_id) if page_id or len(note.data['pages']) == 1 else None
+        try:
+            page = get_page(note.data, page_id or None) if page_id or len(note.data['pages']) == 1 else None
+        except NotePageConflict:
+            return JSONCodec.dumps({'error': 'Page not found', 'pages': _note_pages(note.data)}, ensure_ascii=False)
         content = page['content'].get('md', '') if page else note.data['content'].get('md', '')
         # Keep the version read by this tool run out of the model-facing interface.
         if not hasattr(__request__.state, 'note_page_revisions'):
@@ -1267,9 +1274,7 @@ async def view_note(
                 'content': content,
                 'page_id': page['id'] if page else None,
                 'page_title': page['title'] if page else None,
-                'pages': [
-                    {'id': p['id'], 'title': p['title'], 'parent_id': p.get('parent_id')} for p in note.data['pages']
-                ],
+                'pages': _note_pages(note.data),
                 'updated_at': note.updated_at,
                 'created_at': note.created_at,
             },
@@ -1293,8 +1298,9 @@ async def manage_note(
     """
     Create a note, or update one by replacing the whole markdown content, exact text, or character ranges.
 
-    create makes a new private note from title and content.
-    For update, read the note with view_note before editing. If it changes meanwhile, read it again before retrying.
+    create makes a new standalone private note from title and content, never a page inside an existing note.
+    update edits one existing page returned by view_note. Read the note with view_note before editing, and read again if it changes meanwhile.
+    This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
     find is non-empty, literal, and case-sensitive.
     Text matches are non-overlapping. Multiple matches require a 0-indexed occurrence or replace_all=true;
@@ -1308,14 +1314,14 @@ async def manage_note(
     "replace_range" is a deprecated alias for the start/end form of "replace_text".
 
     :param method: create or update
-    :param note_id: The ID of the note to update
+    :param note_id: The ID of the note to update. Not for create.
     :param content: The markdown content: the new note, or the whole note for a whole-note update
     :param operations: Optional note operations:
     - {"action": "replace", "content": "..."}
     - {"action": "replace_text", "start": 0, "end": 10, "content": "...", "expected": "..."}
     - {"action": "replace_text", "find": "old text", "content": "new text", "occurrence": 0, "replace_all": false}
-    :param title: The new note's title, or a new title on update (optional)
-    :param page_id: Page to edit; required for notes with multiple pages. Use the active page_id supplied in the request unless the user selects another page
+    :param title: The new note's title, or a new note title on update (optional)
+    :param page_id: Existing page ID from view_note; required for notes with multiple pages. Not for create. Use the active page_id supplied in the request unless the user selects another page
     :return: JSON with success status and updated note info
     """
     if __request__ is None:
@@ -1329,6 +1335,13 @@ async def manage_note(
 
         user_id = __user__.get('id')
         if method == 'create':
+            if note_id or page_id:
+                return JSONCodec.dumps(
+                    {
+                        'error': 'note_id and page_id are only for update; create makes a new standalone note and cannot add pages to an existing note',
+                        'code': 'invalid_arguments',
+                    }
+                )
             if not title or content is None:
                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
             # Private by default - only owner can access
@@ -1344,6 +1357,14 @@ async def manage_note(
                 ensure_ascii=False,
             )
 
+        if method != 'update':
+            return JSONCodec.dumps(
+                {
+                    'error': 'method must be create or update; manage_note cannot create, rename, or delete pages',
+                    'code': 'invalid_method',
+                }
+            )
+
         note = await Notes.get_note_by_id(note_id) if note_id else None
 
         if not note:
@@ -1352,7 +1373,20 @@ async def manage_note(
         if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'write'):
             return JSONCodec.dumps({'error': 'Write access denied', 'code': 'write_access_denied'})
 
-        page = get_page(note.data, page_id)
+        page_id = page_id or None
+        try:
+            page = get_page(note.data, page_id)
+        except NotePageConflict:
+            if page_id is None:
+                raise
+            return JSONCodec.dumps(
+                {
+                    'error': 'Page not found. manage_note can only update existing pages and cannot create new pages',
+                    'code': 'page_not_found',
+                    'pages': _note_pages(note.data),
+                },
+                ensure_ascii=False,
+            )
         page_id = page['id']
         read_revisions = getattr(__request__.state, 'note_page_revisions', {})
         read_key = (user_id, note.id, page_id)
