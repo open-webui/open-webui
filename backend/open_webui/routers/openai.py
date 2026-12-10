@@ -40,7 +40,7 @@ from open_webui.utils.tether import RelayClient, get_tether_connections
 from open_webui.models.users import UserModel
 from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import check_model_access, has_connection_access, has_permission
-from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url
+from open_webui.utils.anthropic import ANTHROPIC_VERSION, _copy_cache_control, get_anthropic_models, is_anthropic_url
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
@@ -1288,6 +1288,8 @@ def convert_to_responses_payload(payload: dict) -> dict:
                             'content': [{'type': 'output_text', 'text': text}],
                         }
                     )
+                    for part in content if isinstance(content, list) else []:
+                        _copy_cache_control(part, input_items[-1]['content'][0])
             # Convert each tool_call to a function_call input item
             for tool_call in msg['tool_calls']:
                 func = tool_call.get('function', {})
@@ -1299,6 +1301,8 @@ def convert_to_responses_payload(payload: dict) -> dict:
                         'arguments': func.get('arguments', '{}'),
                     }
                 )
+                _copy_cache_control(tool_call, input_items[-1])
+            _copy_cache_control(msg, input_items[-1])
             continue
 
         # Handle tool result messages
@@ -1310,6 +1314,9 @@ def convert_to_responses_payload(payload: dict) -> dict:
                     'output': msg.get('content', ''),
                 }
             )
+            for part in content if isinstance(content, list) else []:
+                _copy_cache_control(part, input_items[-1])
+            _copy_cache_control(msg, input_items[-1])
             continue
 
         # Convert content format
@@ -1321,7 +1328,7 @@ def convert_to_responses_payload(payload: dict) -> dict:
             content_parts = []
             for part in content:
                 if part.get('type') == 'text':
-                    content_parts.append({'type': text_type, 'text': part.get('text', '')})
+                    content_parts.append(_copy_cache_control(part, {'type': text_type, 'text': part.get('text', '')}))
                 elif part.get('type') == 'image_url':
                     url_data = part.get('image_url', {})
                     if isinstance(url_data, dict):
@@ -1330,7 +1337,9 @@ def convert_to_responses_payload(payload: dict) -> dict:
                     else:
                         url = url_data if isinstance(url_data, str) else ''
                         detail = 'auto'
-                    content_parts.append({'type': 'input_image', 'image_url': url, 'detail': detail})
+                    content_parts.append(
+                        _copy_cache_control(part, {'type': 'input_image', 'image_url': url, 'detail': detail})
+                    )
                 elif part.get('type') == 'file':
                     # OpenAI-compatible proxy path only. Open WebUI attachments are handled
                     # separately via metadata.files/RAG and must not be converted here.
@@ -1338,11 +1347,11 @@ def convert_to_responses_payload(payload: dict) -> dict:
                     if isinstance(file, dict):
                         file_part = {k: file[k] for k in ('file_id', 'file_data', 'filename') if k in file}
                         if 'file_id' in file_part or 'file_data' in file_part:
-                            content_parts.append({'type': 'input_file', **file_part})
+                            content_parts.append(_copy_cache_control(part, {'type': 'input_file', **file_part}))
         else:
             content_parts = [{'type': text_type, 'text': str(content)}]
 
-        input_items.append({'type': 'message', 'role': role, 'content': content_parts})
+        input_items.append(_copy_cache_control(msg, {'type': 'message', 'role': role, 'content': content_parts}))
 
     responses_payload = {**payload, 'input': input_items}
 
@@ -1384,7 +1393,7 @@ def convert_to_responses_payload(payload: dict) -> dict:
         for tool in responses_payload['tools']:
             if isinstance(tool, dict) and 'function' in tool:
                 func = tool['function']
-                converted_tool = {'type': tool.get('type', 'function')}
+                converted_tool = _copy_cache_control(tool, {'type': tool.get('type', 'function')})
                 if isinstance(func, dict):
                     converted_tool['name'] = func.get('name', '')
                     if 'description' in func:
@@ -1621,6 +1630,13 @@ async def generate_chat_completion(
         else:
             request_url = f'{url}/chat/completions'
     requested_model = payload.get('model')
+    # OpenAI rejects prompt-cache markers on Responses input
+    if is_responses and ('api.openai.com' in url or api_config.get('azure') or api_config.get('provider') == 'azure'):
+        for item in payload['input']:
+            item.pop('cache_control', None)
+            parts = item.get('content') or item.get('output')
+            for part in parts if isinstance(parts, list) else []:
+                part.pop('cache_control', None)
     # For Chat Completions, strip image parts from multimodal tool messages
     # (Chat Completions doesn't support images in tool content).
     if not is_responses and 'messages' in payload:
