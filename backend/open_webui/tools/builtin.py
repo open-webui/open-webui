@@ -3758,47 +3758,6 @@ async def grep_skill_files(
         return result
 
 
-async def create_tool(
-    id: str,
-    name: str,
-    description: str,
-    content: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """Create a private Python tool in the workspace.
-    Source must define a Tools class with public methods, type hints, and descriptive docstrings.
-    Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
-
-    :param id: Unique lowercase Python identifier for the toolkit.
-    :param name: Display name.
-    :param description: Short description of what the tool does.
-    :param content: Complete Python source, without Markdown fences.
-    """
-    try:
-        from types import SimpleNamespace
-
-        from open_webui.models.tools import ToolForm
-        from open_webui.routers.tools import create_new_tools
-        from open_webui.utils.access_control import has_permission
-
-        if __request__ is None or not __user__:
-            raise ValueError('Request and user context required')
-        if __user__.get('role') != 'admin' and not await has_permission(
-            __user__['id'], 'workspace.tools', await Config.get('user.permissions')
-        ):
-            raise ValueError('Tool authoring permission required')
-        result = await create_new_tools(
-            __request__,
-            ToolForm(id=id, name=name, content=content, meta={'description': description}, access_grants=[]),
-            SimpleNamespace(**__user__),
-            None,
-        )
-        return JSONCodec.dumps({'id': result.id, 'url': '/workspace/tools/edit?id=' + result.id})
-    except Exception as error:
-        return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
-
-
 async def create_skill(
     id: str,
     name: str,
@@ -4178,6 +4137,102 @@ async def manage_model(
         )
         versions[saved.id] = result['version_id']
         return JSONCodec.dumps({'id': saved.id, 'url': '/workspace/models/edit?id=' + quote(saved.id)})
+    except Exception as error:
+        return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
+
+
+class ToolFields(BaseModel):
+    name: str | None = Field(None, description='Display name.')
+    description: str | None = Field(None, description='Short description of what the tool does.')
+    content: str | None = Field(None, description='Complete Python source, without Markdown fences.')
+
+
+async def manage_tool(
+    method: Literal['view', 'create', 'update'],
+    id: str,
+    tool: ToolFields = None,
+    commit_message: str = None,
+    __request__: Request = None,
+    __user__: dict = None,
+    __metadata__: dict = None,
+) -> str:
+    """View, create or update a private Python tool in the workspace.
+    Source must define a Tools class with public methods, type hints, and descriptive docstrings.
+    Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
+    view: read the tool, including its source. Do this before update and edit from its text.
+    create: a private tool from id and tool (name, description and content).
+    update: save the fields given as a new version. If it changed since view, view it again.
+
+    :param method: view, create or update.
+    :param id: Toolkit ID; for create a unique lowercase Python identifier.
+    :param tool: Fields to set on create or update. Only the fields given change.
+    :param commit_message: Optional description of an update.
+    """
+    try:
+        from types import SimpleNamespace
+
+        from open_webui.models.tools import ToolForm, ToolMeta
+        from open_webui.routers.tools import create_new_tools, get_tools_by_id, update_tools_by_id
+
+        if __request__ is None or not __user__:
+            raise ValueError('Request and user context required')
+        if id.startswith('server:'):
+            raise ValueError("Tool servers are connections, not workspace tools; they can't be viewed or edited here.")
+        user = SimpleNamespace(**__user__)
+        metadata = __metadata__ if __metadata__ is not None else {}
+        versions = metadata.setdefault('chat_context', {}).setdefault('tool_versions', {})
+        tool = ToolFields.model_validate(tool or {})
+
+        if method == 'create':
+            result = await create_new_tools(
+                __request__,
+                ToolForm(
+                    id=id,
+                    name=tool.name,
+                    content=tool.content,
+                    meta={'description': tool.description},
+                    access_grants=[],
+                ),
+                user,
+                None,
+            )
+            return JSONCodec.dumps({'id': result.id, 'url': '/workspace/tools/edit?id=' + quote(result.id)})
+
+        saved = await get_tools_by_id(id, user, None)
+        if not saved.write_access:
+            raise ValueError('Write access to this tool required')
+
+        if method == 'view':
+            versions[saved.id] = saved.version_id
+            return JSONCodec.dumps(
+                {
+                    'id': saved.id,
+                    'tool': {'name': saved.name, 'description': saved.meta.description, 'content': saved.content},
+                },
+                ensure_ascii=False,
+            )
+
+        if versions.get(saved.id, saved.version_id) != saved.version_id:
+            raise ValueError('Tool changed. View it again and reapply the edit.')
+        meta = saved.meta.model_dump(exclude_none=True)
+        if tool.description is not None:
+            meta['description'] = tool.description
+        # The router checks write access and the permission to change code.
+        result = await update_tools_by_id(
+            __request__,
+            saved.id,
+            ToolForm(
+                id=saved.id,
+                name=tool.name or saved.name,
+                content=tool.content or saved.content,
+                meta=ToolMeta(**meta),
+                commit_message=commit_message,
+            ),
+            user,
+            None,
+        )
+        versions[saved.id] = result.version_id
+        return JSONCodec.dumps({'id': saved.id, 'url': '/workspace/tools/edit?id=' + quote(saved.id)})
     except Exception as error:
         return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
 
