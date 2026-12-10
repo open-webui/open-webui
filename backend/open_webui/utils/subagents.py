@@ -6,7 +6,8 @@ import logging
 import time
 import weakref
 from datetime import timedelta
-from urllib.parse import quote, urlencode
+from typing import Any
+from urllib.parse import quote, urlencode, urlsplit
 from uuid import uuid4
 
 import aiohttp
@@ -73,20 +74,53 @@ async def get_subagent_models(request: Request, user: UserModel, model: dict) ->
     ]
 
 
+async def build_internal_request(app: Any, path: str, *, source: Request | None = None) -> Request:
+    """Build an internal ASGI Request carrying the browser origin from source or webui.url."""
+    scheme, server, root_path, headers = 'http', ('127.0.0.1', 80), '', Headers({}).raw
+    origins = [str(source.base_url)] if source is not None and source.headers.get('host') else []
+    origins.append(None)
+    for origin in origins:
+        if origin is None:
+            origin = await Config.get('webui.url')
+        if not origin:
+            continue
+        try:
+            parsed = urlsplit(origin.strip())
+            port = parsed.port
+            if parsed.scheme in ('http', 'https') and parsed.hostname:
+                default_port = 443 if parsed.scheme == 'https' else 80
+                port = default_port if port is None else port
+                host = f'[{parsed.hostname}]' if ':' in parsed.hostname else parsed.hostname
+                parsed_headers = Headers({'host': f'{host}:{port}' if port != default_port else host}).raw
+                scheme, server, root_path, headers = (
+                    parsed.scheme,
+                    (parsed.hostname, port),
+                    parsed.path.rstrip('/'),
+                    parsed_headers,
+                )
+                break
+        except ValueError:
+            pass
+
+    return Request(
+        {
+            'type': 'http',
+            'asgi': {'version': '3.0', 'spec_version': '2.0'},
+            'method': 'POST',
+            'path': f'{root_path}{path}',
+            'root_path': root_path,
+            'query_string': b'',
+            'headers': headers,
+            'client': ('', 0),
+            'server': server,
+            'scheme': scheme,
+            'app': app,
+        }
+    )
+
+
 async def _build_request(source: Request, user_id: str, *, internal: bool) -> Request:
-    scope = {
-        'type': 'http',
-        'asgi': {'version': '3.0', 'spec_version': '2.0'},
-        'method': 'POST',
-        'path': '/api/v1/subagents/internal',
-        'query_string': b'',
-        'headers': Headers({}).raw,
-        'client': ('', 0),
-        'server': ('127.0.0.1', 80),
-        'scheme': 'http',
-        'app': source.app,
-    }
-    request = Request(scope)
+    request = await build_internal_request(source.app, '/api/v1/subagents/internal', source=source)
     auth = await Auths.get_auth_by_id(user_id)
     if auth is None or not auth.active:
         raise ValueError('Subagent owner is no longer active')
