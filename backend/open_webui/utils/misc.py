@@ -767,32 +767,51 @@ def merge_system_messages(messages: list[dict]) -> list[dict]:
     insert their own system message; this function consolidates
     them.
     """
-    system_contents: list[str] = []
+    system_entries: list[dict] = []
     other_messages: list[dict] = []
 
     for message in messages:
         if message.get('role') == 'system':
             content = message.get('content')
             if isinstance(content, list):
-                content = '\n'.join(
-                    item['text'] for item in content if isinstance(item, dict) and item.get('type') == 'text'
-                )
+                blocks = [
+                    dict(item)
+                    for item in content
+                    if isinstance(item, dict) and item.get('type') == 'text' and item.get('text')
+                ]
             else:
-                content = get_content_from_message(message)
-            if content:
-                system_contents.append(content)
+                text = get_content_from_message(message)
+                blocks = [{'type': 'text', 'text': text}] if text else []
+            if blocks:
+                system_entries.append({'blocks': blocks, 'cache_control': message.get('cache_control')})
         else:
             other_messages.append(message)
 
-    if not system_contents:
+    if not system_entries:
         return other_messages
 
-    merged = {'role': 'system', 'content': '\n'.join(system_contents)}
+    has_block_cache_control = any(block.get('cache_control') for entry in system_entries for block in entry['blocks'])
+    has_message_cache_control = any(entry['cache_control'] for entry in system_entries)
+    if has_block_cache_control or (len(system_entries) > 1 and has_message_cache_control):
+        merged_blocks: list[dict] = []
+        for entry in system_entries:
+            blocks = entry['blocks']
+            if entry['cache_control'] and not blocks[-1].get('cache_control'):
+                blocks[-1]['cache_control'] = entry['cache_control']
+            merged_blocks.extend(blocks)
+        return [{'role': 'system', 'content': merged_blocks}, *other_messages]
+
+    merged = {
+        'role': 'system',
+        'content': '\n'.join(block['text'] for entry in system_entries for block in entry['blocks']),
+        **({'cache_control': system_entries[0]['cache_control']} if has_message_cache_control else {}),
+    }
     return [merged, *other_messages]
 
 
 def update_message_content(message: dict, content: str, append: bool = True) -> dict:
     if isinstance(message['content'], list):
+        message['content'] = [dict(item) for item in message['content']]
         items = reversed(message['content']) if append else message['content']
         for item in items:
             if item['type'] == 'text':
