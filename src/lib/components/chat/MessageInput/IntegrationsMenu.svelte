@@ -746,6 +746,7 @@
 										<Tooltip
 											content={resolveLocalizedResource(tools?.[toolId], $i18n.language, 'name')}
 											placement="top"
+											className="flex shrink-0"
 										>
 											<div class="shrink-0">
 												{#if tools?.[toolId]?.meta?.profile_image_url}
@@ -768,6 +769,7 @@
 												'description'
 											)}
 											placement="top-start"
+											className="flex min-w-0"
 										>
 											<div class=" truncate">
 												{resolveLocalizedResource(tools?.[toolId], $i18n.language, 'name')}
@@ -889,6 +891,7 @@
 										<Tooltip
 											content={resolveLocalizedResource(skills?.[skillId], $i18n.language, 'name')}
 											placement="top"
+											className="flex shrink-0"
 										>
 											<div class="shrink-0">
 												<Cube className="size-3.5" strokeWidth="1.75" />
@@ -901,6 +904,7 @@
 												'description'
 											)}
 											placement="top-start"
+											className="flex min-w-0"
 										>
 											<div class=" truncate">
 												{resolveLocalizedResource(skills?.[skillId], $i18n.language, 'name')}
