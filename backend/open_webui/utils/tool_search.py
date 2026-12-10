@@ -252,9 +252,23 @@ def strip_deferred_tools_manifest(system_prompt: str | None) -> str | None:
 
 # Letters, digits and combining marks, so vowel signs in scripts like Devanagari stay attached to their word.
 _WORD_RE = regex.compile(r'[\p{L}\p{N}\p{M}]+')
-_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
+# Plural acronyms like IDs and URLs stay one word.
+_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z](?!s(?![a-z]))[a-z])')
 # Scripts written without spaces between words: Han, Hiragana, Katakana and Hangul.
 _CJK_RE = re.compile(r'([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+)')
+
+
+def _stem(token: str) -> str:
+    """Reduce a word and its English plural to the same token; news stays apart from new."""
+    if not token.isascii() or len(token) <= 2 or token == 'news':
+        return token
+    if token.endswith('s') and not token.endswith('ss'):
+        token = token[:-1]
+    if token.endswith(('ie', 'che', 'she', 'sse', 'xe')):
+        token = token[:-1]
+    if token.endswith('y') and token[-2] not in 'aeiou':
+        token = token[:-1] + 'i'
+    return token
 
 
 def tokenize(text: str | None) -> list[str]:
@@ -267,6 +281,8 @@ def tokenize(text: str | None) -> list[str]:
                     tokens.extend([chunk[i : i + 2] for i in range(len(chunk) - 1)] or [chunk])
                 elif chunk:
                     tokens.append(chunk)
+                    if (stem := _stem(chunk)) != chunk:
+                        tokens.append(stem)
     return tokens
 
 
