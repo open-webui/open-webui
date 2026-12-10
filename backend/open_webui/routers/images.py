@@ -85,7 +85,6 @@ IMAGE_CONFIG_KEYS = {
     'IMAGE_GENERATION_DEFAULT_MODEL': IMAGE_GENERATION_DEFAULT_MODEL_CONFIG_KEY,
     'IMAGE_EDIT_DEFAULT_MODEL': IMAGE_EDIT_DEFAULT_MODEL_CONFIG_KEY,
     'IMAGE_CONNECTIONS': IMAGE_CONNECTIONS_CONFIG_KEY,
-    'USER_PERMISSIONS': 'user.permissions',
 }
 
 
@@ -370,7 +369,7 @@ async def get_models(request: Request, user=Depends(get_verified_user)):
         return []
 
     if user.role != 'admin' and not await has_permission(
-        user.id, 'features.image_generation', image_config.USER_PERMISSIONS
+        user.id, 'features.image_generation', await Config.get('user.permissions')
     ):
         return []
 
@@ -551,7 +550,7 @@ async def generate_images(request: Request, form_data: CreateImageForm, user=Dep
         )
 
     if user.role != 'admin' and not await has_permission(
-        user.id, 'features.image_generation', image_config.USER_PERMISSIONS
+        user.id, 'features.image_generation', await Config.get('user.permissions')
     ):
         raise HTTPException(
             status_code=403,
@@ -903,7 +902,7 @@ async def edit_images(request: Request, form_data: EditImageForm, user=Depends(g
         )
 
     if user.role != 'admin' and not await has_permission(
-        user.id, 'features.image_generation', image_config.USER_PERMISSIONS
+        user.id, 'features.image_generation', await Config.get('user.permissions')
     ):
         raise HTTPException(
             status_code=403,
