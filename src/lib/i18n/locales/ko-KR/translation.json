@@ -1140,7 +1140,7 @@
 	"Disable all": "모두 비활성화",
 	"Disable All": "모두 비활성화",
 	"Disable Code Interpreter": "코드 인터프리터 비활성화",
-	"Disabled": "제한됨",
+	"Disabled": "비활성화됨",
 	"Discard": "버리기",
 	"Discard all changes": "모든 변경 사항 버리기",
 	"Discard all staged and unstaged changes to {{COUNT}} files? Files not in the last commit will be deleted. This cannot be undone.": "{{COUNT}}개의 파일에서 스테이징된 변경 사항과 스테이징되지 않은 변경 사항을 모두 버리시겠습니까? 마지막 커밋에 없는 파일은 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
