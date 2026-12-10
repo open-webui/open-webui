@@ -49,7 +49,6 @@ from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel, Users
 from open_webui.tools.builtin import (
     ask_user,
-    create_tool,
     delegate_task,
     display_file,
     execute_code,
@@ -70,6 +69,7 @@ from open_webui.tools.builtin import (
     manage_calendar_event,
     manage_model,
     manage_task,
+    manage_tool,
     notify,
     query_chat_files,
     query_knowledge_bases,
@@ -989,7 +989,7 @@ async def get_builtin_tools(
 
     if ENABLE_TOOLS and is_builtin_tool_enabled('tools'):
         if await has_user_permission('workspace.tools'):
-            builtin_functions.append(create_tool)
+            builtin_functions.append(manage_tool)
 
     # Model tool - view, create and update workspace models
     if is_builtin_tool_enabled('models') and await has_user_permission('workspace.models'):

@@ -149,8 +149,8 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Updating skill'), t('Updated skill'), t('Failed to update skill')];
 		case 'create_skill':
 			return [t('Creating skill'), t('Created skill'), t('Failed to create skill')];
-		case 'create_tool':
-			return [t('Creating tool'), t('Created tool'), t('Failed to create tool')];
+		case 'manage_tool':
+			return [t('Managing tool'), t('Managed tool'), t('Failed to manage tool')];
 
 		// Models
 		case 'manage_model':
