@@ -1554,7 +1554,7 @@
 	"Example": "Misol",
 	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Misol: (&(objectClass=inetOrgPerson)(uid=%s))",
 	"Example: ALL": "Misol: ALL",
-	"Example: mail": "Misol: pochta",
+	"Example: mail": "Misol: mail",
 	"Example: ou=users,dc=foo,dc=example": "Misol: ou=users,dc=foo,dc=misol",
 	"Example: sAMAccountName or uid or userPrincipalName": "Misol: sAMAccountName yoki uid yoki userPrincipalName",
 	"Exceeded the number of seats in your license. Please contact support to increase the number of seats.": "Litsenziyangizdagi oʻrinlar sonidan oshib ketdi. O'rindiqlar sonini ko'paytirish uchun qo'llab-quvvatlash xizmatiga murojaat qiling.",

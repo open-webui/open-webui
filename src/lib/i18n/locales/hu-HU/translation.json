@@ -1554,7 +1554,7 @@
 	"Example": "Példa",
 	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Példa: (&(objectClass=inetOrgPerson)(uid=%s))",
 	"Example: ALL": "Példa: MIND",
-	"Example: mail": "Példa: email",
+	"Example: mail": "Példa: mail",
 	"Example: ou=users,dc=foo,dc=example": "Példa: ou=users,dc=foo,dc=example",
 	"Example: sAMAccountName or uid or userPrincipalName": "Példa: sAMAccountName vagy uid vagy userPrincipalName",
 	"Exceeded the number of seats in your license. Please contact support to increase the number of seats.": "Túllépted a licencben lévő helyek számát. Kérjük, vedd fel a kapcsolatot a támogatással a helyek számának növeléséhez.",
