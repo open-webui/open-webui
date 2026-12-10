@@ -3,7 +3,6 @@ from uuid import uuid4
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from open_webui.utils.machines import machine_id_of
 from open_webui.constants import ERROR_MESSAGES
@@ -70,9 +69,8 @@ async def resolve_tool_call_output(
     message_id: str,
     form_data: ResolveToolCallForm,
     user,
-    db: AsyncSession | None = None,
 ) -> dict:
-    chat = await Chats.get_accessible_chat_by_id(chat_id, user, db=db, permission='write')
+    chat = await Chats.get_accessible_chat_by_id(chat_id, user, permission='write')
     if not chat:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

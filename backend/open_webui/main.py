@@ -2009,9 +2009,8 @@ async def resolve_chat_message_tool_call(
     message_id: str,
     form_data: ResolveToolCallForm,
     user=Depends(get_verified_user),
-    db: AsyncSession = Depends(get_async_session),
 ):
-    resolution = await resolve_tool_call_output(id, message_id, form_data, user, db=db)
+    resolution = await resolve_tool_call_output(id, message_id, form_data, user)
     if resolution['resume'] is None:
         return {'status': True, 'chat_id': id, 'message_id': message_id, 'run_ids': []}
     request.state.tool_approval_resume = (id, message_id, resolution['resume'])
