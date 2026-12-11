@@ -433,6 +433,10 @@ input[type='number'] {
 	text-align: start;
 }
 
+.ProseMirror a {
+	cursor: pointer;
+}
+
 p[dir='auto'] {
 	unicode-bidi: plaintext;
 }
