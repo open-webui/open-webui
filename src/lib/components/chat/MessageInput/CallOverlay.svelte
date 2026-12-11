@@ -811,7 +811,14 @@
 
 	const handleKeydown = (e: KeyboardEvent) => {
 		// Only handle M key when not typing in an input/textarea
-		if (e.key === 'm' || e.key === 'M') {
+		if (
+			(e.key === 'm' || e.key === 'M') &&
+			$settings?.keyboardShortcuts !== false &&
+			!e.repeat &&
+			!e.metaKey &&
+			!e.ctrlKey &&
+			!e.altKey
+		) {
 			const target = e.target as HTMLElement;
 			if (
 				target.tagName !== 'INPUT' &&
