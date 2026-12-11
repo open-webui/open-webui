@@ -94,6 +94,7 @@
 	let showFolderModal = false;
 	let showAddMembers = false;
 	let showDeleteConfirm = false;
+	let showLeaveConfirm = false;
 	let showPinPicker = false;
 	let listElement: HTMLElement;
 
@@ -446,6 +447,11 @@
 			{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, { NAME: team.name })}
 		</div>
 	</ConfirmDialog>
+	<ConfirmDialog
+		bind:show={showLeaveConfirm}
+		confirmLabel={$i18n.t('Leave')}
+		onConfirm={leaveHandler}
+	/>
 {/if}
 
 <div class="flex h-full w-full max-w-full flex-col">
@@ -632,7 +638,7 @@
 									onEdit={canManageTeam ? () => (showEditModal = true) : null}
 									onArchive={canEdit ? () => setArchived(true) : null}
 									onUnarchive={isOwner && archived ? () => setArchived(false) : null}
-									onLeave={team.role && !archived ? leaveHandler : null}
+									onLeave={team.role && !archived ? () => (showLeaveConfirm = true) : null}
 									onDelete={isOwner ? () => (showDeleteConfirm = true) : null}
 								>
 									<div class={quietButton}><MoreHorizontal className="size-3.5" /></div>

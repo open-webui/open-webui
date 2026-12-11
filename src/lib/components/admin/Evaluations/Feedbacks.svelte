@@ -26,6 +26,7 @@
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import FeedbackMenu from './FeedbackMenu.svelte';
 	import FeedbackModal from './FeedbackModal.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -64,6 +65,8 @@
 
 	let showFeedbackModal = false;
 	let selectedFeedback = null;
+	let showDeleteConfirm = false;
+	let deleteFeedbackId = '';
 
 	const openFeedbackModal = (feedback) => {
 		showFeedbackModal = true;
@@ -234,6 +237,12 @@
 </script>
 
 <FeedbackModal bind:show={showFeedbackModal} {selectedFeedback} onClose={closeFeedbackModal} />
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	confirmLabel={$i18n.t('Delete')}
+	on:confirm={() => withListFocus(listElement, deleteFeedbackId, deleteFeedbackHandler)}
+/>
 
 <h2 class="mb-1 text-sm font-normal text-base-900 dark:text-base-0">
 	<slot name="title" />
@@ -585,8 +594,9 @@
 
 								<td class="px-1.5 py-1 text-end" on:click={(e) => e.stopPropagation()}>
 									<FeedbackMenu
-										on:delete={(e) => {
-											withListFocus(listElement, feedback.id, deleteFeedbackHandler);
+										on:delete={() => {
+											deleteFeedbackId = feedback.id;
+											showDeleteConfirm = true;
 										}}
 									>
 										<button
