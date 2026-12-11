@@ -1734,7 +1734,16 @@ async def get_machine_tools(
         headers['X-Session-Id'] = session_id
     # Like background sub-agents: a channel can't be continued later, and automation and sub-agent runs end with
     # their reply.
-    background = is_saved_chat_id(session_id) and not metadata.get('automation_id') and not metadata.get('internal')
+    notify_on_exit = is_saved_chat_id(session_id) and not metadata.get('automation_id') and not metadata.get('internal')
+    max_wait = (
+        min(300, max(1, AIOHTTP_CLIENT_TIMEOUT_TOOL_SERVER - 5))
+        if AIOHTTP_CLIENT_TIMEOUT_TOOL_SERVER is not None and AIOHTTP_CLIENT_TIMEOUT_TOOL_SERVER > 0
+        else 300
+    )
+    default_wait = min(120, max_wait)
+    has_run_command_wait = any(
+        spec['name'] == 'run_command' and 'wait' in spec.get('parameters', {}).get('properties', {}) for spec in specs
+    )
 
     headers.update(machine_headers(connection))
     # Commands the model runs reach Open WebUI back through the machine's tunnel, with `owui`.
@@ -1769,7 +1778,36 @@ async def get_machine_tools(
             tool_spec['description'] = (
                 tool_spec.get('description', '') + f'\n\nThe current working directory is: {machine_cwd}'
             )
-        if function_name == 'run_command' and background:
+        if function_name == 'run_command' and has_run_command_wait:
+            properties = tool_spec['parameters']['properties']
+            properties['wait'] = {
+                'type': 'number',
+                'description': (
+                    'Seconds to wait for the command to finish before stopping it '
+                    f'(default {default_wait}, max {max_wait}). Ignored when run_in_background is true.'
+                ),
+                'default': default_wait,
+            }
+            properties['run_in_background'] = {
+                'type': 'boolean',
+                'description': (
+                    'Run the command in the background and return immediately. '
+                    + (
+                        'Its result starts your next reply when it exits.'
+                        if notify_on_exit
+                        else 'Check its progress with get_process_status.'
+                    )
+                ),
+                'default': False,
+            }
+            tool_spec['description'] = (
+                tool_spec.get('description', '')
+                + '\n\nCommands run in the foreground by default and are stopped if they exceed `wait` '
+                f'(default {default_wait}s, max {max_wait}s). Set `run_in_background` to true for a '
+                'long-running command'
+                + ('; its result starts your next reply when it exits.' if notify_on_exit else '.')
+            )
+        elif function_name == 'run_command' and notify_on_exit:
             tool_spec['description'] = (
                 tool_spec.get('description', '')
                 + '\n\nA command still running when the call returns keeps running, and its result starts your '
@@ -1790,6 +1828,17 @@ async def get_machine_tools(
                 params = dict(kwargs)
                 if fn_name == 'display_file':
                     params.pop('page', None)
+                run_in_background = fn_name == 'run_command' and params.pop('run_in_background', False) is True
+                if fn_name == 'run_command' and has_run_command_wait:
+                    if run_in_background:
+                        params['wait'] = 0
+                    else:
+                        wait = params.get('wait')
+                        params['wait'] = (
+                            min(wait, max_wait)
+                            if isinstance(wait, (int, float)) and not isinstance(wait, bool) and wait > 0
+                            else default_wait
+                        )
                 path = params.get('path') or ''
                 if (
                     fn_name == 'read_file'
@@ -1828,20 +1877,28 @@ async def get_machine_tools(
                     server_data=srv_data,
                 )
                 process = result[0] if isinstance(result, tuple) else result
-                if (
-                    fn_name == 'run_command'
-                    and background
-                    and isinstance(process, dict)
-                    and process.get('status') == 'running'
-                ):
-                    from open_webui.utils.subagents import insert_process_message
+                if fn_name == 'run_command' and isinstance(process, dict) and process.get('status') == 'running':
+                    if has_run_command_wait and not run_in_background:
+                        await execute_tool_server(
+                            url=srv_data['url'],
+                            headers=call_headers,
+                            cookies=cks,
+                            name='kill_process',
+                            params={'process_id': process['id']},
+                            server_data=srv_data,
+                        )
+                        process['status'] = 'killed'
+                        process['error'] = f'Timed out after {params["wait"]:g}s and was stopped.'
+                        process['note'] = 'Set run_in_background=true for long-running commands.'
+                    elif notify_on_exit:
+                        from open_webui.utils.subagents import insert_process_message
 
-                    asyncio.create_task(insert_process_message(request, user, metadata, current, process))
-                    process['note'] = (
-                        'Still running. Its result starts your next reply when it exits. Do only other work, then '
-                        'end this reply with one line on what is running. Do not poll it with get_process_status '
-                        'or set a timer for it.'
-                    )
+                        asyncio.create_task(insert_process_message(request, user, metadata, current, process))
+                        process['note'] = (
+                            'Still running. Its result starts your next reply when it exits. Do only other work, '
+                            'then end this reply with one line on what is running. Do not poll it with '
+                            'get_process_status or set a timer for it.'
+                        )
                 return result
 
             return tool_function

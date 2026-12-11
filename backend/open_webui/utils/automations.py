@@ -899,13 +899,21 @@ async def execute_automation_code(
                 tools = await get_tools(request, [source['tool_id']], user, extra_params)
             if not tools or source['name'] not in tools:
                 raise ValueError(f'Tool "{path}" is not available.')
-            # A machine runs commands in the background unless asked to wait. Like OpenCode's shell in an
-            # automation, wait for the output; a command still running when the run's time is up fails the call.
+            # Automations always wait for command output; a command that times out fails the call.
             if source['type'] == 'machine' and source['name'] == 'run_command':
-                arguments = {'wait': min(timeout, 300), **arguments}
+                max_wait = min(timeout, 300)
+                raw_wait = arguments.get('wait')
+                wait = (
+                    min(raw_wait, max_wait)
+                    if isinstance(raw_wait, (int, float)) and not isinstance(raw_wait, bool) and raw_wait > 0
+                    else max_wait
+                )
+                arguments = {**arguments, 'wait': wait, 'run_in_background': False}
             result = await tools[source['name']]['callable'](**arguments)
             result = result[0] if isinstance(result, tuple) else result
             if source['type'] == 'machine' and source['name'] == 'run_command':
+                if result.get('error'):
+                    raise ValueError(result['error'])
                 if result.get('status') == 'running':
                     await tools['kill_process']['callable'](process_id=result['id'])
                     raise ValueError(f'Command still running after {arguments["wait"]:g}s; stopped.')
