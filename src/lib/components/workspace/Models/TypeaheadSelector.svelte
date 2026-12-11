@@ -196,7 +196,8 @@
 								type="button"
 								class="flex min-h-7 w-full items-center justify-between gap-2 rounded-xl px-2 py-1 text-start text-xs hover:bg-base-50 dark:hover:bg-base-800 selected-command-option-button"
 								disabled={disabled || item.is_global}
-								aria-pressed={item.is_global || (selectedIds?.includes(item.id) ?? false)}
+								role="menuitemcheckbox"
+								aria-checked={item.is_global || (selectedIds?.includes(item.id) ?? false)}
 								on:click={() => {
 									selectItem(item);
 								}}
