@@ -10,7 +10,6 @@ import ftfy
 import requests
 from fastapi import HTTPException
 from azure.identity import DefaultAzureCredential
-from langchain_core.documents import Document
 from open_webui.env import (
     AIOHTTP_CLIENT_SESSION_SSL,
     GLOBAL_LOG_LEVEL,
@@ -18,6 +17,7 @@ from open_webui.env import (
     MINERU_MAX_MARKDOWN_BYTES,
     REQUESTS_VERIFY,
 )
+from open_webui.retrieval.loaders.base import Document
 from open_webui.retrieval.loaders.datalab_marker import DatalabMarkerLoader
 from open_webui.retrieval.loaders.external_document import ExternalDocumentLoader
 from open_webui.retrieval.loaders.local import (

@@ -219,7 +219,6 @@ anyio==4.16.0 \
     #   fastapi
     #   httpx
     #   httpx2
-    #   langsmith
     #   mcp
     #   openai
     #   pycrdt
@@ -1304,7 +1303,6 @@ distro==1.9.0 \
     --hash=sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2
     # via
     #   anthropic
-    #   langsmith
     #   openai
 docstring-parser==0.18.0 \
     --hash=sha256:292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015 \
@@ -2086,7 +2084,6 @@ httpx2==2.16.0 \
     --hash=sha256:fd2c5d7909e8d86fe92d53020c310ca0e4e431b838c207c5754b9bbf0308d49a
     # via
     #   -r requirements.txt
-    #   langsmith
     #   mcp
 httpx2-jsfetch==1.0 ; sys_platform == 'emscripten' \
     --hash=sha256:70a0e3eabfef7cce5ad9c629f7d01ca05e418f586646f4ddf14782e4c1454c60 \
@@ -2268,14 +2265,6 @@ joserfc==1.7.4 \
     # via
     #   -r requirements.txt
     #   authlib
-jsonpatch==1.45 \
-    --hash=sha256:e170131ff8c5b01216dfe35f034613209ee1fd012abbd849a9791f9139e44cf9 \
-    --hash=sha256:f0975a88d0b26b6ebbcdfc4620483cb56c249115833d51c426cae305b96519ad
-    # via langchain-core
-jsonpointer==3.10 \
-    --hash=sha256:3b08b9e5239f1b683e31c9561c350d75ce3fa8cdd407130ca8491fdb0c9e56f3 \
-    --hash=sha256:69349c0e738c93e9efa501397091f49ad302ae686293effd05d7755c06f88ef0
-    # via jsonpatch
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
@@ -2290,33 +2279,6 @@ kubernetes==36.0.3 \
     --hash=sha256:36993ed25ce59b789c9341473a228fcf268504a2fec7c2b2b1531d73072e5ce7 \
     --hash=sha256:8fde9241c4b298e6374a069dcf728359b4e72c2fb29489a975ba4e1c047cf10f
     # via chromadb
-langchain-classic==1.0.7 \
-    --hash=sha256:d9d9be38f7aa534ed0259c2410432e34a1f80b1d491e686749bb55af56479be3 \
-    --hash=sha256:debbec8065e69b95108d2652e8d5c44f4516e19aa8d716c02ed2211c3aee099d
-    # via -r requirements.txt
-langchain-core==1.4.8 \
-    --hash=sha256:5bf1f8411077c904182ad8f975943d36adcbf579c4e017b3a118b719229ebf9a \
-    --hash=sha256:d84c28b05e3ba8d4271d0827aad5b592ccdaaf986e76768c23503f0a2045e8aa
-    # via
-    #   -r requirements.txt
-    #   langchain-classic
-    #   langchain-text-splitters
-langchain-protocol==0.0.21 \
-    --hash=sha256:04b3e80852233a8db39b39d3ad2438d892531dc0ecd41459e857a139ee0e601c \
-    --hash=sha256:7f42f9eae7c08bb9d74850057da50b5483970a3df91b7a8a5aadec6a3dfa4d12
-    # via langchain-core
-langchain-text-splitters==1.1.2 \
-    --hash=sha256:782a723db0a4746ac91e251c7c1d57fd23636e4f38ed733074e28d7a86f41627 \
-    --hash=sha256:a2de0d799ff31886429fd6e2e0032df275b60ec817c19059a7b46181cc1c2f10
-    # via
-    #   -r requirements.txt
-    #   langchain-classic
-langsmith==0.14.17 \
-    --hash=sha256:0aa2c79936c93c7cea9c55656f05e21cc5da715fecbdbda439d084adc08429be \
-    --hash=sha256:53efa2db8293d0a8d60efebe0945c595b635873774b302066ed0a746ddf87562
-    # via
-    #   langchain-classic
-    #   langchain-core
 ldap3==2.9.1 \
     --hash=sha256:5869596fc4948797020d3f03b7939da938778a0f9e2009f7a072ccf92b8e8d70 \
     --hash=sha256:f3e7fc4718e3f09dda568b57100095e0ce58633bcabbed8667ce3f8fbaa4229f
@@ -3430,7 +3392,6 @@ orjson==3.11.9 \
     --hash=sha256:ffe02797b5e9f3a9d8292ddcd289b474ad13e81ad83cd1891a240811f1d2cb81
     # via
     #   chromadb
-    #   langsmith
     #   pymilvus
 overrides==7.7.0 \
     --hash=sha256:55158fa3d93b98cc75299b1e67078ad9003ca27945c76162c1c0766d6f91820a \
@@ -3446,8 +3407,6 @@ packaging==26.3 \
     #   datasets
     #   deprecation
     #   huggingface-hub
-    #   langchain-core
-    #   langsmith
     #   onnxruntime
     #   opentelemetry-instrumentation
     #   opentelemetry-instrumentation-sqlalchemy
@@ -4486,9 +4445,6 @@ pydantic==2.13.4 \
     #   anthropic
     #   chromadb
     #   fastapi
-    #   langchain-classic
-    #   langchain-core
-    #   langsmith
     #   mcp
     #   mcp-types
     #   openai
@@ -4992,8 +4948,6 @@ pyyaml==6.0.3 \
     #   datasets
     #   huggingface-hub
     #   kubernetes
-    #   langchain-classic
-    #   langchain-core
     #   omegaconf
     #   rapidocr
     #   transformers
@@ -5154,8 +5108,6 @@ requests==2.34.2 \
     #   google-api-core
     #   google-cloud-storage
     #   kubernetes
-    #   langchain-classic
-    #   langsmith
     #   msal
     #   opensearch-py
     #   opentelemetry-exporter-http-transport
@@ -5163,17 +5115,12 @@ requests==2.34.2 \
     #   pymilvus
     #   rapidocr
     #   requests-oauthlib
-    #   requests-toolbelt
     #   tiktoken
     #   youtube-transcript-api
 requests-oauthlib==2.0.0 \
     --hash=sha256:7dd8a5c40426b779b0868c404bdef9768deccf22749cde15852df527e6269b36 \
     --hash=sha256:b3dffaebd884d8cd778494369603a9e7b58d29111bf6b41bdc2dcd87203af4e9
     # via kubernetes
-requests-toolbelt==1.0.0 \
-    --hash=sha256:7681a0a3d047012b5bdc0ee37d7f8f07ebe76ab08caeccfc3921ce23c88d5bc6 \
-    --hash=sha256:cccfdd665f0a24fcf4726e690f65639d272bb0637b9b92dfd91a5568ccf6bd06
-    # via langsmith
 rich==13.9.4 \
     --hash=sha256:439594978a49a09530cff7ebc4b5c7103ef57baf48d5ea3184f21d9a2befa098 \
     --hash=sha256:6049d5e6ec054bf2779ab3358186963bac2ea89175919d699e378b99738c2a90
@@ -5616,7 +5563,6 @@ sniffio==1.3.1 \
     #   anthropic
     #   elastic-transport
     #   elasticsearch
-    #   langsmith
     #   openai
 socksio==1.0.0 \
     --hash=sha256:95dc1f15f9b34e8d7b16f06d74b8ccf48f609af32ab33c608d08761c5dcbb1f3 \
@@ -5698,7 +5644,6 @@ sqlalchemy==2.0.50 \
     # via
     #   -r requirements.txt
     #   alembic
-    #   langchain-classic
 sse-starlette==3.7.0 \
     --hash=sha256:326416da2ab52e9a41b3f409d3ff897eda45aa68c9f3b7b17d0913aab8d219c3 \
     --hash=sha256:f1d3136caa12d129284fca3d2ded79bc9af943320b6472712955fea52a6d3eea
@@ -5723,9 +5668,7 @@ starsessions==2.2.1 \
 tenacity==9.2.1 \
     --hash=sha256:9e56f17539296baab7beabb08b92f6ee3d7be92d8be72d763360677c2ad6580e \
     --hash=sha256:a606b5c808d0cded4a359d5b9932d867ff2a6a6b64d37350260fd01bbdf83839
-    # via
-    #   chromadb
-    #   langchain-core
+    # via chromadb
 threadpoolctl==3.8.0 \
     --hash=sha256:01080674ad7ac6182429c918a79de92da789bb448acc02fc0b620b1abd6b6137 \
     --hash=sha256:f1b49c82704d50f13ffae019c727b0fa4f6791a58f48f06a09c45face1be66da
@@ -5873,9 +5816,6 @@ typing-extensions==4.16.0 \
     #   httpx2
     #   huggingface-hub
     #   icalendar
-    #   langchain-core
-    #   langchain-protocol
-    #   langsmith
     #   mcp
     #   mcp-types
     #   openai
@@ -6052,63 +5992,6 @@ urllib3==2.8.0 \
     #   pinecone
     #   qdrant-client
     #   requests
-uuid-utils==0.19.0 \
-    --hash=sha256:0cff166cf6348e9a705740e6575ce7bc727554a71a6add60b9ceceaaf169002a \
-    --hash=sha256:0da57ba80366ae75307b686376bf437bdc76b3710d52e6ffe012c99a5c800927 \
-    --hash=sha256:0edba30609b6f1d6bc5eb9be5cc90759bf5d0c77f132d2b63fc7c62038b9304e \
-    --hash=sha256:16e68b1a4b81301fa7ba52d500947094226d8b0c1521695746ec57ff0779ff6f \
-    --hash=sha256:1fc412a5ef2f1e6f96d132a6656af59bae2dba9fd04f8df2a2f6eb913fe6180a \
-    --hash=sha256:21356ba99b82c813c1945054a09ff7ebc1bf55b858b41a6ae084e6ed2c8bb9a9 \
-    --hash=sha256:225752e3c36b7c861eb1bbceb5c9197c134c806b210ed53dcacf6339a3d599e6 \
-    --hash=sha256:23868cdc4dfa71021fec6cf43fbb83797345362ac1c866b50dbf17f479587413 \
-    --hash=sha256:2477161656105e787a5f986adb63191b61f129c9d7399b2bce406f87a1407b4d \
-    --hash=sha256:313de97d59dbbb09f4598cece2c799cc233d8673bb075ad7eff442cd485623c2 \
-    --hash=sha256:361cfd0fba0a49f1c8b6df741a35f7d948f0fae3d3914f8622ba261dc4656a5a \
-    --hash=sha256:3c33b5c62cf82d509945c770201b1656448c2560e12931d1a8d698a683e9125d \
-    --hash=sha256:4062c0dfd6697ce7c91a504d8ff6eb8dcaf4e790fb6adec69c4c83fd89870d4a \
-    --hash=sha256:42f53089ba59a2d1777be98db285aa4948169d434421ee1474ce4615215326ea \
-    --hash=sha256:492e621a6aa0d8b4a47cad5e71b9fbbebf5e7af6d0f568daea65d38353f713c1 \
-    --hash=sha256:4b2996bb9d12da9b62f6f4c64a066b26926fa75dbe47b4f8e309e24e187abf1d \
-    --hash=sha256:4bd00a485e973cb3bcefe06f13a663cf4ee0c54caeacb2a656a5f901d1505a03 \
-    --hash=sha256:4e5155902b7779ae7b692ac69e6031f41481d62fa85a530d3725c270799940a0 \
-    --hash=sha256:5397581f40e268535cd48230e4f2f372dc5f3e70ce79e0aff9cb5ceb838163c8 \
-    --hash=sha256:5c47c7fc35e91a801996477f0d746d506a2e5b47a13accbf41dc29844786c40c \
-    --hash=sha256:68ab7e44d8be02c5d34e2501c465e32747b384c04cf7476de80c01729466a9dc \
-    --hash=sha256:6e137ad199860077c8cf732b71fc8350dbf4bc5e427c01fb82b27dbddd45e370 \
-    --hash=sha256:80e0b37b3ddf60c50c51b869e1b02df61415941aa68bc903f61562fd8df04b18 \
-    --hash=sha256:82573c0e5090732c0ae2e18626e06cb35fe7cfcf6fe9534d4c1638af41d25d36 \
-    --hash=sha256:833edd2b38ef08a324e9f3aed4269d2ab955d4cb66417422eeb3af28a6237427 \
-    --hash=sha256:84929d8c594381c6f1444afa2a25cce9ff7edac99d35e071ebc48275bae83730 \
-    --hash=sha256:8c76f01a815a0ca8b698202f2f5e40098a4b3cd56305e1fc9ed3d959ac718ff0 \
-    --hash=sha256:94cbef978d789b18014c477f51c8311800803cd2a0c7e1de6d2af85377210053 \
-    --hash=sha256:96429c78eab28ac71b2121fb47c66783bfe5d06632b5bd5200004707fdc0faad \
-    --hash=sha256:9adf8d69574f0018a25aed0cc194bffacc05fb91b922fdd8e794109c45ad80ed \
-    --hash=sha256:9b9064d96c6fe5e43ff4486722c5c891083a7fa91ee36311286cfd833b4b5562 \
-    --hash=sha256:9fe68c4b2e017fb13c5e460b76b76c5cfa717ddd653cea184c2664bc2a852011 \
-    --hash=sha256:a15c8943e02ac59992eaad1ce69793720dc711ce66188d386be1cbf8f5b5a2e4 \
-    --hash=sha256:a416c78167b750186095a0ea950d95b8b4e157e3172fc6ccdc317b6ca2896580 \
-    --hash=sha256:ac37f30acc7fe01266c73f19a686d0ea1fbd22495d81205cc3b572e2fb2293a6 \
-    --hash=sha256:afc1dc05c83163ec58304350ee61d20f1f3285d0e8fb873e4d85a97988c284ad \
-    --hash=sha256:b10d689c0f2715502b7d42426947e3bb5c76ac5ba91ae9bd23afc34283189b82 \
-    --hash=sha256:b244ea25bfe1b34e40fabf8f079d59a9f153b22bd4095842065bb0a9dfaa477b \
-    --hash=sha256:b25ddec2775c2f500a36029ab93af09f39d5c417786df02a464464e030152014 \
-    --hash=sha256:b763ae8f23334ccd95d0b81fb19ee418f38f9e80ebfb521f313a9745280bc07c \
-    --hash=sha256:b8060530a8fa27f11947489c79bc36e6ebb465b2d714945364dc397283309417 \
-    --hash=sha256:bb0c63bfa8d9af4228353b5c1b06917acf76067674d4d741c31d2117a3db09c5 \
-    --hash=sha256:bfcda2352c1500230227da5475139ab177bb2516309254cd74ade19a28cb842d \
-    --hash=sha256:c78d527fddf5495e80032caeca2f140731ef394298ef4cbecaaf51aa2c257e1e \
-    --hash=sha256:cb9ead0aeae67ad2de3f660f2e978ece77e14ad3f2a7082b768e2c75866664a2 \
-    --hash=sha256:d4b012d2a2c5516e11ded4fb70cdd730f36e2d40b45018b9a40c6605dc5c0666 \
-    --hash=sha256:ddf61d8443993d683c8d6fcd05cbb711c2655042952850fc0cf25af969e3a213 \
-    --hash=sha256:ebb011b9010ddbd8acd4650896e87db2715f2cfc70fb194c03ebcbf4150d3844 \
-    --hash=sha256:ec330297c09e40b82d613326b57bb381d68535e8a341fa2e501b46791cbdfeec \
-    --hash=sha256:eeaf6b77ed2ec9815988e10d043d1533a1ae8c6535e7fb5479fd7e2e6ad25dff \
-    --hash=sha256:f3828e1fc0831a9d539e702992e9fcfeb400e80f737467b8e557921cdc8ae067 \
-    --hash=sha256:f629f2a4f95e46d99ee673536ab9706899696cdc6686e93314ea756d3b394ce4 \
-    --hash=sha256:fd3bcc556e249bb70b1c7fd78e659a1ebfb5572e7ff2091d096aecbac62edb1c
-    # via
-    #   langchain-core
-    #   langsmith
 uvicorn==0.54.0 \
     --hash=sha256:505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf \
     --hash=sha256:a2e33cbfaa0306f8e6b0c13e0cb89d7d7a2da3e62b90c66e18c33d9807b28620
@@ -6414,9 +6297,7 @@ websockets==17.4 \
     --hash=sha256:f5b1d315a615cec81a79e2ce3a94221dc5c23e7fd4012897085d3b5e5a5638d0 \
     --hash=sha256:f5f06f59e19aa0770aaf651ce91c196fa620b35aed49a7e6c36e7335f3f83db7 \
     --hash=sha256:fcac44d917672ad6257ad64b80b5168306f168a78cab5c0612e4c699caed18cf
-    # via
-    #   langsmith
-    #   uvicorn
+    # via uvicorn
 werkzeug==3.1.9 \
     --hash=sha256:55ca7c70a75689be937aa27f8ff4b018f06ff4838fc73045560bf0f5a1291060 \
     --hash=sha256:6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab
@@ -6827,9 +6708,7 @@ xxhash==4.0.2 \
     --hash=sha256:fe5a0d96cb339d383d3f720ffe94d8a7a51ccc8abf4d348a3ee058b5625f948e \
     --hash=sha256:fe765b3c7e7fcd14ef9b77836295847cb73229cdbe7eced958ed013d2f1c4025 \
     --hash=sha256:fe86ae86241d0aee7561b19bf892c9250a976e4a56fc052405cd537180e7af15
-    # via
-    #   datasets
-    #   langsmith
+    # via datasets
 yarl==1.25.1 \
     --hash=sha256:0136d640dfa9b0523853e411430a99f8a91eca85774c6420285a33b755bc6de3 \
     --hash=sha256:03dd38de09bc213e9a8b29761eec33ee1d5318dac0e49d8af36e4d27830e23a7 \
@@ -7076,5 +6955,4 @@ zstandard==0.25.0 \
     --hash=sha256:ffef5a74088f1e09947aecf91011136665152e0b4b359c42be3373897fb39b01
     # via
     #   httpx
-    #   langsmith
     #   starlette-compress

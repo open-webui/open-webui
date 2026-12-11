@@ -8,8 +8,8 @@ from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
-from langchain_core.documents import Document
 from lxml import etree
+from open_webui.retrieval.loaders.base import Document
 
 
 class TextLoader:

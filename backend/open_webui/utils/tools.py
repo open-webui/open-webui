@@ -24,9 +24,6 @@ from urllib.parse import quote, urlencode
 import aiohttp
 import yaml
 from fastapi import HTTPException, Request
-from langchain_core.utils.function_calling import (
-    convert_to_openai_function as convert_pydantic_model_to_openai_function_spec,
-)
 from open_webui.utils.machines import is_machine_ref
 from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
 from open_webui.env import (
@@ -1197,6 +1194,69 @@ def convert_function_to_pydantic_model(func: Callable, function_introspection=No
     model.__doc__ = function_description
 
     return model
+
+
+def _resolve_schema_ref(root_schema: dict[str, Any], path: str) -> Any:
+    parts = path.split('/')
+    if parts[0] != '#':
+        raise ValueError('Ref paths must be URI fragments starting with #.')
+    target: Any = root_schema
+    for segment in parts[1:]:
+        key = segment.replace('~1', '/').replace('~0', '~')
+        if not isinstance(target, dict) or key not in target:
+            raise KeyError(f"Reference '{path}' not found.")
+        target = target[key]
+    return target
+
+
+def _dereference_schema_refs(
+    node: Any,
+    root_schema: dict[str, Any],
+    active_refs: frozenset[str] = frozenset(),
+    in_properties: bool = False,
+) -> Any:
+    if isinstance(node, list):
+        return [_dereference_schema_refs(item, root_schema, active_refs) for item in node]
+    if not isinstance(node, dict):
+        return node
+    ref_path = node.get('$ref') if not in_properties else None
+    is_ref = isinstance(ref_path, str)
+    mapped: dict[str, Any] = {}
+    for key, value in node.items():
+        if not in_properties and key in ('$defs', 'title'):
+            continue
+        if is_ref and key == '$ref':
+            continue
+        if not in_properties and key in ('default', 'const', 'enum', 'examples'):
+            mapped[key] = value
+        else:
+            mapped[key] = _dereference_schema_refs(
+                value,
+                root_schema,
+                active_refs,
+                in_properties=(not in_properties and key == 'properties'),
+            )
+    if not is_ref or ref_path in active_refs:
+        return mapped
+    resolved = _dereference_schema_refs(
+        _resolve_schema_ref(root_schema, ref_path), root_schema, active_refs | {ref_path}
+    )
+    return {**resolved, **mapped} if mapped else resolved
+
+
+def convert_pydantic_model_to_openai_function_spec(model: type[BaseModel]) -> dict[str, Any]:
+    raw_schema = model.model_json_schema()
+    root_target = (
+        _resolve_schema_ref(raw_schema, raw_schema['$ref']) if isinstance(raw_schema.get('$ref'), str) else raw_schema
+    )
+    schema = _dereference_schema_refs(raw_schema, raw_schema)
+    title = raw_schema.get('title') or (root_target.get('title', '') if isinstance(root_target, dict) else '')
+    description = schema.pop('description', '')
+    return {
+        'name': title,
+        'description': description,
+        'parameters': schema,
+    }
 
 
 def clean_properties(schema: dict):

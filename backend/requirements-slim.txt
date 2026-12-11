@@ -58,10 +58,6 @@ mcp==2.3.0
 
 openai==2.29.0
 
-langchain-core==1.4.8
-langchain-classic==1.0.7
-langchain-text-splitters==1.1.2
-
 fake-useragent==2.2.0
 
 ftfy==6.3.1

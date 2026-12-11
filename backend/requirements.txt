@@ -54,10 +54,6 @@ mcp==2.3.0
 openai==2.29.0
 anthropic==0.86.0
 
-langchain-core==1.4.8
-langchain-classic==1.0.7
-langchain-text-splitters==1.1.2
-
 fake-useragent==2.2.0
 chromadb==1.5.9
 weaviate-client==4.20.3

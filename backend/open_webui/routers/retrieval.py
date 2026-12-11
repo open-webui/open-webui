@@ -30,12 +30,6 @@ from fastapi import (
 )
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from langchain_core.documents import Document
-from langchain_text_splitters import (
-    MarkdownHeaderTextSplitter,
-    RecursiveCharacterTextSplitter,
-    TokenTextSplitter,
-)
 from open_webui.config import (
     Config,
     DEFAULT_LOCALE,
@@ -70,7 +64,13 @@ from open_webui.models.knowledge import Knowledges
 from open_webui.models.users import UserModel, Users
 
 # Document loaders
+from open_webui.retrieval.loaders.base import Document
 from open_webui.retrieval.loaders.youtube import YoutubeLoader, YoutubeTranscriptError
+from open_webui.retrieval.splitters import (
+    MarkdownHeaderTextSplitter,
+    RecursiveCharacterTextSplitter,
+    TokenTextSplitter,
+)
 from open_webui.retrieval.utils import (
     TIKTOKEN_DISALLOWED_SPECIAL,
     _is_safe_collection_name,
@@ -1443,27 +1443,6 @@ def has_duplicate_content(collection_name: str, hash: str, file_id: str | None) 
     return False
 
 
-class LinearMarkdownHeaderTextSplitter(MarkdownHeaderTextSplitter):
-    # langchain grows chunks with string +=, quadratic on large documents.
-    def aggregate_lines_to_chunks(self, lines: list[dict]) -> list[Document]:
-        chunks = []
-        for line in lines:
-            if chunks and chunks[-1]['metadata'] == line['metadata']:
-                chunks[-1]['contents'].append(line['content'])
-            elif (
-                chunks
-                and len(chunks[-1]['metadata']) < len(line['metadata'])
-                and chunks[-1]['contents'][-1].split('\n')[-1][0] == '#'
-                and not self.strip_headers
-            ):
-                chunks[-1]['contents'].append(line['content'])
-                chunks[-1]['metadata'] = line['metadata']
-            else:
-                chunks.append({'contents': [line['content']], 'metadata': line['metadata']})
-
-        return [Document(page_content='\n\n'.join(chunk['contents']), metadata=chunk['metadata']) for chunk in chunks]
-
-
 def _chunk_docs(
     request: Request,
     docs: list[Document],
@@ -1500,7 +1479,7 @@ def _chunk_docs(
         if config['rag.enable_markdown_header_text_splitter']:
             log.debug('Using markdown header text splitter')
             # Define headers to split on - covering most common markdown header levels
-            markdown_splitter = LinearMarkdownHeaderTextSplitter(
+            markdown_splitter = MarkdownHeaderTextSplitter(
                 headers_to_split_on=[
                     ('#', 'Header 1'),
                     ('##', 'Header 2'),

@@ -5,8 +5,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import requests
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 
 log = logging.getLogger(__name__)
 
