@@ -76,7 +76,6 @@ psutil==7.2.2
 pillow==13.0.0
 rank-bm25==0.2.2
 
-black==26.5.1
 youtube-transcript-api==1.2.4
 
 azure-ai-documentintelligence==1.0.2

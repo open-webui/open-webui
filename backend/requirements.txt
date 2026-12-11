@@ -98,7 +98,6 @@ rank-bm25==0.2.2
 onnxruntime==1.26.0
 faster-whisper==1.2.1
 
-black==26.5.1
 youtube-transcript-api==1.2.4
 
 pydub==0.25.1
