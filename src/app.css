@@ -1071,6 +1071,16 @@ html.high-contrast.dark
 	background-color: var(--color-base-800) !important;
 }
 
+html.high-contrast .tiptap ul[data-type='taskList'] li > label {
+	position: relative;
+}
+
+html.high-contrast .tiptap ul[data-type='taskList'] li > label::before {
+	content: '';
+	position: absolute;
+	inset: -0.3125rem;
+}
+
 html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {
 	border-color: var(--color-base-600);
 }
