@@ -979,37 +979,47 @@
 									}
 								}}
 							>
-								<div class="min-w-0 truncate">
-									{folders[folderId].name}
-								</div>
-
-								{#if folders[folderId]?.machine_id}
-									<div
-										class="min-w-0 shrink-[2] translate-y-[0.03125rem] truncate text-xs text-base-400 dark:text-base-500"
-										title={folders[folderId].directory || undefined}
+								{#snippet child({ props })}
+									<a
+										{...props}
+										role={undefined}
+										aria-haspopup={undefined}
+										aria-expanded={undefined}
+										aria-controls={undefined}
 									>
-										{($machines ?? []).find(({ id }) => id === folders[folderId].machine_id)
-											?.name || $i18n.t('Machine')}
-									</div>
-								{/if}
+										<div class="min-w-0 truncate">
+											{folders[folderId].name}
+										</div>
 
-								{#if isSharedRoot(folderId)}
-									<Tooltip
-										content={`${$i18n.t('Shared')}${folders[folderId].owner_name ? ` · ${folders[folderId].owner_name}` : ''}`}
-										className="flex shrink-0 text-base-400 dark:text-base-500"
-									>
-										<Shared className="size-3.5" strokeWidth="1.75" />
-									</Tooltip>
-								{/if}
+										{#if folders[folderId]?.machine_id}
+											<div
+												class="min-w-0 shrink-[2] translate-y-[0.03125rem] truncate text-xs text-base-400 dark:text-base-500"
+												title={folders[folderId].directory || undefined}
+											>
+												{($machines ?? []).find(({ id }) => id === folders[folderId].machine_id)
+													?.name || $i18n.t('Machine')}
+											</div>
+										{/if}
 
-								{#if !folders[folderId]?.shared && (folders[folderId]?.unread_count ?? 0) > 0}
-									<div
-										class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-md bg-sky-500/10 px-1 text-[0.625rem] font-semibold leading-4 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300"
-										title={$i18n.t('Unread or waiting for approval')}
-									>
-										{formatUnreadCount(folders[folderId].unread_count)}
-									</div>
-								{/if}
+										{#if isSharedRoot(folderId)}
+											<Tooltip
+												content={`${$i18n.t('Shared')}${folders[folderId].owner_name ? ` · ${folders[folderId].owner_name}` : ''}`}
+												className="flex shrink-0 text-base-400 dark:text-base-500"
+											>
+												<Shared className="size-3.5" strokeWidth="1.75" />
+											</Tooltip>
+										{/if}
+
+										{#if !folders[folderId]?.shared && (folders[folderId]?.unread_count ?? 0) > 0}
+											<div
+												class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-md bg-sky-500/10 px-1 text-[0.625rem] font-semibold leading-4 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300"
+												title={$i18n.t('Unread or waiting for approval')}
+											>
+												{formatUnreadCount(folders[folderId].unread_count)}
+											</div>
+										{/if}
+									</a>
+								{/snippet}
 							</LinkPreview.Trigger>
 							{#if openPreview}
 								<FolderHoverPreview

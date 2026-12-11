@@ -43,7 +43,17 @@
 		data-row-link={rowLink ? '' : undefined}
 		{onclick}
 	>
-		{title}
+		{#snippet child({ props })}
+			<a
+				{...props}
+				role={undefined}
+				aria-haspopup={undefined}
+				aria-expanded={undefined}
+				aria-controls={undefined}
+			>
+				{title}
+			</a>
+		{/snippet}
 	</LinkPreview.Trigger>
 
 	<ChatHoverPreview {chatId} {title} openPreview={open} {side} {align} />
