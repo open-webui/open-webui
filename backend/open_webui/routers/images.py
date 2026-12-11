@@ -141,12 +141,17 @@ def normalize_openai_edit_image_data_url(data_url: str) -> str:
     return data_url
 
 
-def get_masked_image(image_url: str, mask_url: str) -> str:
-    """The image as a PNG that is transparent where the mask is painted, the area to edit."""
+def get_masked_image(image_url: str, mask_url: str, painted: bool = True) -> str:
+    """The image as a PNG that is transparent over the area to edit.
+
+    A *painted* mask (the image editor's) is opaque over that area; otherwise the mask is in
+    OpenAI's format, already transparent there.
+    """
     with Image.open(io.BytesIO(base64.b64decode(image_url.split(',', 1)[1]))) as image:
         image = ImageOps.exif_transpose(image).convert('RGB')
     with Image.open(io.BytesIO(base64.b64decode(mask_url.split(',', 1)[1]))) as mask:
-        image.putalpha(ImageOps.invert(mask.convert('RGBA').getchannel('A').resize(image.size)))
+        alpha = mask.convert('RGBA').getchannel('A').resize(image.size)
+        image.putalpha(ImageOps.invert(alpha) if painted else alpha)
     output = io.BytesIO()
     image.save(output, format='PNG')
     return f'data:image/png;base64,{base64.b64encode(output.getvalue()).decode("utf-8")}'
@@ -927,6 +932,8 @@ class EditImageForm(BaseModel):
     n: int | None = None
     negative_prompt: str | None = None
     background: str | None = None
+    # Applied to the first image, in OpenAI's format: a PNG the image's size, transparent where to edit.
+    mask: str | None = None  # base64-encoded image, URL or file ID
 
 
 @router.post('/edit')
@@ -987,9 +994,11 @@ async def image_edits(
         width, height = tuple(map(int, size.split('x')))
 
     try:
-        mask, original = None, None
+        mask = await load_url_image(form_data.mask, user) if form_data.mask else None
+        original = None
         images = form_data.image if isinstance(form_data.image, list) else [form_data.image]
-        for idx, image in enumerate(images):
+        # Without a mask in the request, look for one (or a markup original) on an image's file.
+        for idx, image in enumerate(images if not mask else []):
             file_data = await get_image_file_data(image)
             if isinstance(file_data.get('mask'), str):
                 mask = await load_url_image(file_data['mask'], user)
@@ -1011,7 +1020,7 @@ async def image_edits(
         masked_image = None
         if mask:
             first_image = form_data.image if isinstance(form_data.image, str) else form_data.image[0]
-            masked_image = await asyncio.to_thread(get_masked_image, first_image, mask)
+            masked_image = await asyncio.to_thread(get_masked_image, first_image, mask, not form_data.mask)
         if original:
             form_data.image = [original, *([form_data.image] if isinstance(form_data.image, str) else form_data.image)]
             form_data.prompt += (
