@@ -515,7 +515,7 @@
 								{$i18n.t('Exit code {{CODE}}', { CODE: shownView.exitCode })}
 							</div>
 						{/if}
-						{#if view.kind === 'program' && view.error}
+						{#if (view.kind === 'program' || view.kind === 'command') && view.error}
 							<pre
 								class="text-xs text-red-500 dark:text-red-400 whitespace-pre-wrap break-words font-mono">{view.error}</pre>
 						{/if}

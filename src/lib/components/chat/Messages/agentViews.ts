@@ -11,6 +11,7 @@ export type AgentView =
 			command: string;
 			output: string;
 			exitCode?: number | null;
+			error?: string;
 			// A command still running when its call returned, on this machine, from this output offset.
 			background?: { processId: string; machineId: string; offset: number };
 	  }
@@ -317,6 +318,7 @@ export function terminalView(item: OutputItem, result: string): AgentView | null
 					.map((entry) => str(entry.data))
 					.join(''),
 				exitCode: exitCode(data.exit_code),
+				error: str(data.error) || undefined,
 				background:
 					data.status === 'running' && isMachineRef(item.tool_id)
 						? {
