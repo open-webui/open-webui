@@ -135,11 +135,30 @@ function underlineExtension() {
 	};
 }
 
+function mediaHtmlExtension() {
+	return {
+		name: 'mediaHtml',
+		level: 'block' as const,
+		start: (src: string) => src.search(/<(?:audio|video)[\s>]/i),
+		tokenizer(src: string) {
+			const match = /^<(audio|video)(?:\s+[^>]*)?>[\s\S]*?<\/\1>[ \t]*(?:\n+|$)/i.exec(src);
+			if (!match) return;
+
+			return {
+				type: 'html',
+				raw: match[0],
+				text: match[0].trimEnd(),
+				block: true
+			};
+		}
+	};
+}
+
 export default function (options = {}) {
 	return {
 		tokenizer: {
 			lheading: lheadingTokenizer as any
 		},
-		extensions: [detailsExtension(), underlineExtension()]
+		extensions: [detailsExtension(), underlineExtension(), mediaHtmlExtension()]
 	};
 }
