@@ -4,7 +4,6 @@ import sys
 import time
 from typing import Any, Optional
 
-from aiocache import cached
 from fastapi import HTTPException, Request, status
 from open_webui.env import BYPASS_MODEL_ACCESS_CONTROL, GLOBAL_LOG_LEVEL, REDIS_KEY_PREFIX
 from open_webui.functions import generate_function_chat_completion

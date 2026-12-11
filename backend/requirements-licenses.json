@@ -6,12 +6,6 @@
   "url": "https://pypi.org/project/accelerate/"
  },
  {
-  "name": "aiocache",
-  "version": "0.12.3",
-  "license": "BSD-3-Clause",
-  "url": "https://pypi.org/project/aiocache/"
- },
- {
   "name": "aiodns",
   "version": "3.6.1",
   "license": "MIT License",

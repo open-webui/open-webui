@@ -11,7 +11,6 @@ import logging
 import uuid
 from typing import Any, Literal
 
-from aiocache import cached
 from fastapi import HTTPException, Request
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, MODELS_CACHE_TTL
@@ -19,6 +18,7 @@ from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel
 from open_webui.utils.access_control import has_connection_access
+from open_webui.utils.cache import cached
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.session_pool import get_session
