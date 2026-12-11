@@ -11,7 +11,7 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
 
-	import { getContext, onDestroy, onMount, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, setContext, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	const i18n: Writable<i18nType> = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -505,6 +505,14 @@
 
 	let imageGenerationEnabled = false;
 	let selectedImageModelId = '';
+
+	// An image opened in this chat comes back from the mask editor as a composer attachment to edit.
+	setContext('edit-image', (file: object) => {
+		files = [...files, file];
+		imageGenerationEnabled = true;
+		messageInput?.focus();
+	});
+
 	let videoGenerationEnabled = false;
 	let selectedVideoModelId = '';
 	let webSearchEnabled = false;

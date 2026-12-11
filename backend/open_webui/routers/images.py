@@ -29,6 +29,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
+from open_webui.models.files import Files
 from open_webui.retrieval.web.utils import assert_identity_encoding, get_ssrf_safe_session, validate_url
 from open_webui.routers.files import get_file_content_by_id, upload_file_handler
 from open_webui.utils.access_control import has_permission
@@ -138,6 +139,29 @@ def normalize_openai_edit_image_data_url(data_url: str) -> str:
         log.debug('Image edit normalization skipped: %s', e)
 
     return data_url
+
+
+def get_masked_image(image_url: str, mask_url: str) -> str:
+    """The image as a PNG that is transparent where the mask is painted, the area to edit."""
+    with Image.open(io.BytesIO(base64.b64decode(image_url.split(',', 1)[1]))) as image:
+        image = ImageOps.exif_transpose(image).convert('RGB')
+    with Image.open(io.BytesIO(base64.b64decode(mask_url.split(',', 1)[1]))) as mask:
+        image.putalpha(ImageOps.invert(mask.convert('RGBA').getchannel('A').resize(image.size)))
+    output = io.BytesIO()
+    image.save(output, format='PNG')
+    return f'data:image/png;base64,{base64.b64encode(output.getvalue()).decode("utf-8")}'
+
+
+def get_unmasked_image(masked_url: str, highlight: bool = False) -> str:
+    """A masked image without its alpha, with the masked area tinted red when *highlight* is set."""
+    with Image.open(io.BytesIO(base64.b64decode(masked_url.split(',', 1)[1]))) as masked:
+        image = masked.convert('RGB')
+        if highlight:
+            tinted = Image.blend(image, Image.new('RGB', image.size, (255, 0, 0)), 0.5)
+            image = Image.composite(tinted, image, ImageOps.invert(masked.getchannel('A')))
+    output = io.BytesIO()
+    image.save(output, format='PNG')
+    return f'data:image/png;base64,{base64.b64encode(output.getvalue()).decode("utf-8")}'
 
 
 def get_image_data_url(data: bytes) -> str:
@@ -374,7 +398,10 @@ async def get_models(request: Request, user=Depends(get_verified_user)):
         return []
 
     return [
-        {key: value for key, value in model.items() if key != 'connection'}
+        {
+            **{key: value for key, value in model.items() if key != 'connection'},
+            'image_edit': model['image_edit'] and image_config.ENABLE_IMAGE_EDIT,
+        }
         for model in await get_image_models(request, user)
     ]
 
@@ -878,6 +905,20 @@ async def load_url_image(data: str, user) -> str:
     return data
 
 
+async def get_image_file_data(data: str) -> dict:
+    """The metadata an Open WebUI image file was uploaded with (meta.data): its mask or original."""
+    if data.startswith('http://') or data.startswith('https://'):
+        data = urlparse(data).path
+        if not data.startswith('/api/v1/files/') or '/content' not in data:
+            return {}
+    if data.startswith('data:'):
+        return {}
+    file_id = data.split('/api/v1/files/')[1].split('/content')[0] if data.startswith('/api/v1/files') else data
+
+    file = await Files.get_file_by_id(file_id)
+    return ((file.meta or {}).get('data') or {}) if file else {}
+
+
 class EditImageForm(BaseModel):
     image: str | list[str]  # base64-encoded image(s) or URL(s)
     prompt: str
@@ -946,12 +987,37 @@ async def image_edits(
         width, height = tuple(map(int, size.split('x')))
 
     try:
+        mask, original = None, None
+        images = form_data.image if isinstance(form_data.image, list) else [form_data.image]
+        for idx, image in enumerate(images):
+            file_data = await get_image_file_data(image)
+            if isinstance(file_data.get('mask'), str):
+                mask = await load_url_image(file_data['mask'], user)
+            elif isinstance(file_data.get('original'), str):
+                original = await load_url_image(file_data['original'], user)
+            else:
+                continue
+            # Providers apply a mask to the first image; a marked-up image follows its original.
+            images.insert(0, images.pop(idx))
+            break
+
         # Load image(s) from URL(s) if necessary
         if isinstance(form_data.image, str):
             form_data.image = await load_url_image(form_data.image, user)
         elif isinstance(form_data.image, list):
             # Load all images in parallel for better performance
             form_data.image = list(await asyncio.gather(*[load_url_image(img, user) for img in form_data.image]))
+
+        masked_image = None
+        if mask:
+            first_image = form_data.image if isinstance(form_data.image, str) else form_data.image[0]
+            masked_image = await asyncio.to_thread(get_masked_image, first_image, mask)
+        if original:
+            form_data.image = [original, *([form_data.image] if isinstance(form_data.image, str) else form_data.image)]
+            form_data.prompt += (
+                '\n\nThe second image is the first with marks drawn on it to show what to change. '
+                'Apply the change to the first image and return it without the marks.'
+            )
     except HTTPException:
         raise
     except Exception as e:
@@ -959,6 +1025,9 @@ async def image_edits(
             status_code=400,
             detail=ERROR_MESSAGES.DEFAULT(e, 'Error loading image'),
         )
+
+    def with_first_image(image: str) -> str | list[str]:
+        return image if isinstance(form_data.image, str) else [image, *form_data.image[1:]]
 
     try:
         if connection['type'] == 'openai':
@@ -985,6 +1054,9 @@ async def image_edits(
                 ),
             }
 
+            if masked_image:
+                form_data.image = with_first_image(await asyncio.to_thread(get_unmasked_image, masked_image))
+
             files = []
             if isinstance(form_data.image, str):
                 image = form_data.image
@@ -996,6 +1068,8 @@ async def image_edits(
                     if ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION:
                         img = await asyncio.to_thread(normalize_openai_edit_image_data_url, img)
                     files.append(get_image_file_item(img, 'image[]'))
+            if masked_image:
+                files.append(get_image_file_item(masked_image, 'mask'))
 
             url_search_params = ''
             if connection_config.get('api_version'):
@@ -1049,8 +1123,21 @@ async def image_edits(
                 'x-goog-api-key': connection['key'],
             }
 
+            prompt = form_data.prompt
+            if masked_image:
+                # Gemini takes no mask: send the image and a copy with the area to change tinted.
+                form_data.image = [
+                    await asyncio.to_thread(get_unmasked_image, masked_image),
+                    await asyncio.to_thread(get_unmasked_image, masked_image, True),
+                    *([] if isinstance(form_data.image, str) else form_data.image[1:]),
+                ]
+                prompt += (
+                    '\n\nThe second image is the first with the area to change tinted red. '
+                    'Change only that area, and return the first image with the change and without the tint.'
+                )
+
             model = f'{model}:generateContent'
-            data = {'contents': [{'parts': [{'text': form_data.prompt}]}]}
+            data = {'contents': [{'parts': [{'text': prompt}]}]}
 
             if isinstance(form_data.image, str):
                 data['contents'][0]['parts'].append(
@@ -1101,6 +1188,10 @@ async def image_edits(
             return images
 
         elif connection['type'] == 'comfyui':
+            if masked_image:
+                # LoadImage outputs the alpha channel as its MASK.
+                form_data.image = with_first_image(masked_image)
+
             try:
                 files = []
                 if isinstance(form_data.image, str):

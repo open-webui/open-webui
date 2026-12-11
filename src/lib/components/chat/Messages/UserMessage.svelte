@@ -206,7 +206,13 @@
 									: `${WEBUI_API_BASE_URL}/files/${file.url}${file?.content_type ? '/content' : ''}`}
 							<div class={chatBubble ? (isOwn ? 'self-end' : 'self-start') : ''}>
 								{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
-									<Image src={fileUrl} imageClassName=" max-h-96 rounded-lg" />
+									<Image
+										src={fileUrl}
+										mask={file.file?.meta?.data?.mask
+											? `${WEBUI_API_BASE_URL}/files/${file.file.meta.data.mask}/content`
+											: ''}
+										imageClassName=" max-h-96 rounded-lg"
+									/>
 								{:else}
 									<!-- A saved view of a chat has no tabs to open a file in -->
 									<FileItem
