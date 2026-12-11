@@ -1822,7 +1822,7 @@
 
 				<button
 					id="enter-key-behavior-label-control"
-					aria-labelledby="enter-key-behavior-label"
+					aria-labelledby="enter-key-behavior-label ctrl-enter-to-send-state"
 					class={actionButtonClass}
 					on:click={() => {
 						togglectrlEnterToSend();
