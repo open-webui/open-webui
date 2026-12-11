@@ -648,7 +648,7 @@
 														class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 														type="button"
 														data-focus-row={skill.id}
-														aria-label={$i18n.t('Skill Menu')}
+														aria-label={$i18n.t('More')}
 														on:click={(e) => {
 															e.preventDefault();
 															e.stopPropagation();
