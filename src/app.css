@@ -462,6 +462,10 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 	color: var(--color-base-500);
 }
 
+html.high-contrast .tiptap ul[data-type='taskList'] li[data-checked='true'] > div {
+	opacity: 1;
+}
+
 .tiptap ul[data-type='taskList'] {
 	list-style: none;
 	margin-left: 0;
