@@ -1336,6 +1336,8 @@ SOUGOU_API_SK = os.getenv('SOUGOU_API_SK', '')
 
 TAVILY_API_KEY = os.getenv('TAVILY_API_KEY', '')
 
+SREZAI_API_KEY = os.getenv('SREZAI_API_KEY', '')
+
 TAVILY_EXTRACT_DEPTH = os.getenv('TAVILY_EXTRACT_DEPTH', 'basic')
 
 TAVILY_SEARCH_DEPTH = os.getenv('TAVILY_SEARCH_DEPTH', 'basic')
@@ -3232,6 +3234,7 @@ DEFAULT_CONFIG = {
     'web.search.sougou_api_sid': SOUGOU_API_SID,
     'web.search.sougou_api_sk': SOUGOU_API_SK,
     'web.search.tavily_api_key': TAVILY_API_KEY,
+    'web.search.srezai_api_key': SREZAI_API_KEY,
     'web.search.tavily_extract_depth': TAVILY_EXTRACT_DEPTH,
     'web.search.tavily_search_depth': TAVILY_SEARCH_DEPTH,
     'web.search.staan_api_key': STAAN_API_KEY,
