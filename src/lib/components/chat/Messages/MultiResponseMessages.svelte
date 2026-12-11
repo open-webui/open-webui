@@ -334,12 +334,16 @@
 			{:else}
 				{#each Object.keys(groupedMessageIds) as modelIdx}
 					{#if groupedMessageIdsIdx[modelIdx] !== undefined && groupedMessageIds[modelIdx].messageIds.length > 0}
-						<!-- svelte-ignore a11y-no-static-element-interactions -->
-						<!-- svelte-ignore a11y-click-events-have-key-events -->
+						<!-- svelte-ignore a11y-no-noninteractive-tabindex -->
+						<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
 						{@const _messageId =
 							groupedMessageIds[modelIdx].messageIds[groupedMessageIdsIdx[modelIdx]]}
 
 						<div
+							role="group"
+							tabindex="0"
+							aria-label={modelNameFromId(history.messages[_messageId]?.model ?? '')}
+							aria-current={history.messages[messageId]?.modelIdx == modelIdx ? 'true' : undefined}
 							class="snap-center w-full max-w-full transition-all {compactPreview
 								? ''
 								: `m-1 border p-5 rounded-2xl ${
@@ -352,6 +356,11 @@
 												}`
 									}`}"
 							on:click={async () => {
+								onGroupClick(_messageId, modelIdx);
+							}}
+							on:keydown={(e) => {
+								if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+								e.preventDefault();
 								onGroupClick(_messageId, modelIdx);
 							}}
 						>
