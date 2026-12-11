@@ -6231,7 +6231,17 @@
 		},
 		draft = getChatInputDraft()
 	) => {
-		if (tabbed) return;
+		if (tabbed) {
+			if (isSystemOAuthTool(tool.id)) {
+				toast.info($i18n.t('Please sign in from a regular chat to connect this integration.'));
+				return;
+			}
+			const opened = initiateOAuthRedirect(tool, { target: '_blank' });
+			if (!opened) {
+				toast.info($i18n.t('Please allow pop-ups to complete OAuth sign-in.'));
+			}
+			return;
+		}
 		await tick();
 		saveSessionSelectedModels();
 		await saveDraft(draft, null, false);
