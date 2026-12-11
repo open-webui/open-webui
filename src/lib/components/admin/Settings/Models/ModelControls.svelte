@@ -57,8 +57,9 @@
 			label: option.label,
 			params: structuredClone(option.params ?? {})
 		}));
-		if (!options.length) addOption();
 		show = true;
+		await tick();
+		if (!options.length) addOption();
 		await tick();
 		nameInput?.focus();
 	};
