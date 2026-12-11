@@ -36,6 +36,7 @@
 	let iframeSrc: string | null = null;
 	let iframeDoc: string | null = null;
 	let registeredWindow: Window | null = null;
+	let themeObserver: MutationObserver;
 
 	// Derived: build sandbox attribute from flags
 	$: sandbox =
@@ -154,6 +155,17 @@ window.Chart = parent.Chart; // Chart previously assigned on parent
 		}
 	}
 
+	function sendTheme(requestId: string | null = null) {
+		iframe?.contentWindow?.postMessage(
+			{
+				type: 'theme',
+				requestId,
+				theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+			},
+			'*'
+		);
+	}
+
 	function onMessage(e: MessageEvent) {
 		if (!iframe || e.source !== iframe.contentWindow) return;
 
@@ -176,6 +188,10 @@ window.Chart = parent.Chart; // Chart previously assigned on parent
 				{ type: 'payload', requestId: data?.requestId ?? null, payload: payload },
 				'*'
 			);
+		}
+
+		if (data?.type === 'theme') {
+			sendTheme(data?.requestId ?? null);
 		}
 	}
 
@@ -204,10 +220,16 @@ window.Chart = parent.Chart; // Chart previously assigned on parent
 	// Ensure event listener bound only while component lives
 	onMount(() => {
 		window.addEventListener('message', onMessage);
+		themeObserver = new MutationObserver(() => sendTheme());
+		themeObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['class']
+		});
 	});
 
 	onDestroy(() => {
 		window.removeEventListener('message', onMessage);
+		themeObserver?.disconnect();
 		if (registeredWindow) {
 			embedWindows.delete(registeredWindow);
 		}
