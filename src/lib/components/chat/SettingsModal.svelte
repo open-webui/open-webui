@@ -10,7 +10,15 @@
 	import { getContext, onMount, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
-	import { config, mobile, settings, sidebarWidth, user, visibleControls } from '$lib/stores';
+	import {
+		config,
+		mobile,
+		settings,
+		sidebarWidth,
+		user,
+		visibleControls,
+		WEBUI_NAME
+	} from '$lib/stores';
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
 	import { getBackendConfig } from '$lib/apis';
@@ -727,6 +735,17 @@
 </script>
 
 <svelte:window on:resize={updateTabsFade} />
+
+<svelte:head>
+	<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+	{#if modalShow}
+		<title
+			>{availableSettings.find((tab) => tab.id === selectedTab)?.title ?? $i18n.t('Settings')} / {$WEBUI_NAME}</title
+		>
+	{/if}
+</svelte:head>
 
 <Modal
 	size="full"
