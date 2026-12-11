@@ -67,6 +67,7 @@
 							id={`${labelId}-control`}
 							type="button"
 							class={actionButtonClass}
+							aria-expanded={show}
 							on:click={() => {
 								show = !show;
 							}}>{show ? $i18n.t('Hide') : $i18n.t('Manage')}</button

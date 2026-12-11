@@ -583,6 +583,7 @@
 						id={`${labelId}-control`}
 						class={actionButtonClass}
 						type="button"
+						aria-expanded={showAPIKeys}
 						on:click={() => {
 							showAPIKeys = !showAPIKeys;
 						}}>{showAPIKeys ? $i18n.t('Hide') : $i18n.t('Show')}</button
