@@ -825,6 +825,12 @@ class Oracle23aiClient(VectorDBBase):
             log.exception(f'Error checking collection existence: {e}')
             return False
 
+    def list_collections(self) -> List[str]:
+        with self.get_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT DISTINCT collection_name FROM document_chunk')
+                return [row[0] for row in cursor.fetchall()]
+
     def delete_collection(self, collection_name: str) -> None:
         """
         Delete an entire collection.

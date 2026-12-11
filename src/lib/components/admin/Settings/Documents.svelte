@@ -38,6 +38,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import VectorCollectionsModal from './Documents/VectorCollectionsModal.svelte';
 	import { getChangedKeys } from '$lib/utils';
 
 	const i18n: any = getContext('i18n');
@@ -48,6 +49,7 @@
 	let showResetConfirm = false;
 	let showResetUploadDirConfirm = false;
 	let showReindexConfirm = false;
+	let showVectorCollections = false;
 	// The running reindex, as its last progress event reported it.
 	let reindex: { stage: string | null; done: number; total: number; failed: number } | null = null;
 	let showEmbeddingAdvanced = false;
@@ -633,6 +635,8 @@
 		}
 	}}
 />
+
+<VectorCollectionsModal bind:show={showVectorCollections} />
 
 <ReindexEmbeddingDataConfirmDialog
 	bind:show={showReindexConfirm}
@@ -1878,6 +1882,22 @@
 						</div>
 					{/if}
 				</AdminSettingField>
+				<AdminSettingRow
+					let:labelId
+					label={$i18n.t('settings.admin.documents.vectorDatabase.label')}
+					description={$i18n.t('settings.admin.documents.vectorDatabase.description')}
+				>
+					<button
+						id={`${labelId}-control`}
+						class={actionButtonClass}
+						type="button"
+						on:click={() => {
+							showVectorCollections = true;
+						}}
+					>
+						{$i18n.t('View')}
+					</button>
+				</AdminSettingRow>
 			</AdminSettingSection>
 
 			<AdminSettingSection title={$i18n.t('settings.admin.documents.sections.files.title')}>

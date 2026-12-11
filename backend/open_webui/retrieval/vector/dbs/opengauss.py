@@ -395,6 +395,12 @@ class OpenGaussClient(VectorDBBase):
             log.exception(f'Failed to check collection existence: {e}')
             return False
 
+    def list_collections(self) -> list[str]:
+        try:
+            return [name for (name,) in self.session.query(DocumentChunk.collection_name).distinct()]
+        finally:
+            self.session.rollback()  # read-only transaction
+
     def delete_collection(self, collection_name: str) -> None:
         self.delete(collection_name)
         log.info("Collection '%s' has been deleted", collection_name)

@@ -118,6 +118,10 @@ class WeaviateClient(VectorDBBase):
         sane_collection_name = self._sanitize_collection_name(collection_name)
         return self.client.collections.exists(sane_collection_name)
 
+    def list_collections(self) -> List[str]:
+        # Sanitized names, which _sanitize_collection_name maps to themselves
+        return list(self.client.collections.list_all().keys())
+
     def delete_collection(self, collection_name: str) -> None:
         sane_collection_name = self._sanitize_collection_name(collection_name)
         if self.client.collections.exists(sane_collection_name):

@@ -85,6 +85,10 @@ class VectorDBBase(ABC):
         """Retrieve all vectors from a collection."""
         pass
 
+    def list_collections(self) -> Optional[List[str]]:
+        """Collection names as get and query take them; None when the backend can't list them."""
+        return None
+
     @abstractmethod
     def delete(
         self,

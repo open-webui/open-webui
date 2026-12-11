@@ -44,6 +44,7 @@ from open_webui.config import (
     RERANKING_MODEL_AUTO_UPDATE,
     RERANKING_MODEL_TRUST_REMOTE_CODE,
     UPLOAD_DIR,
+    VECTOR_DB,
 )
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
@@ -66,12 +67,13 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.files import FileModel, Files, FileUpdateForm
 from open_webui.models.knowledge import Knowledges
-from open_webui.models.users import UserModel
+from open_webui.models.users import UserModel, Users
 
 # Document loaders
 from open_webui.retrieval.loaders.youtube import YoutubeLoader, YoutubeTranscriptError
 from open_webui.retrieval.utils import (
     TIKTOKEN_DISALLOWED_SPECIAL,
+    _is_safe_collection_name,
     build_loader_from_config,
     filter_accessible_collections,
     get_content_from_url,
@@ -85,6 +87,7 @@ from open_webui.retrieval.utils import (
     query_collection_with_hybrid_search,
     query_doc,
     query_doc_with_hybrid_search,
+    resolve_collection_names,
 )
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.retrieval.vector.factory import get_vector_db_client
@@ -3145,6 +3148,78 @@ async def start_reindex(request: Request, user=Depends(get_admin_user)):
 @router.post('/reindex/stop')
 async def stop_reindex(request: Request, user=Depends(get_admin_user)):
     return await stop_run(request.app.state.redis, REINDEX_RUN_ID)
+
+
+# Matches PAGE_SIZE in routers/files.py
+VECTOR_COLLECTION_PAGE_SIZE = 50
+
+
+@router.get('/vector/collections')
+async def get_vector_collections(user=Depends(get_admin_user)):
+    try:
+        names = await ASYNC_VECTOR_DB_CLIENT.list_collections()
+    except Exception as e:
+        log.exception(e)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, ERROR_MESSAGES.DEFAULT(e))
+    if names is None:
+        return {'vector_db': VECTOR_DB, 'supported': False, 'items': []}
+
+    # Backends normalize names (Milvus underscores, Weaviate capitals), so match every spelling
+    spellings = {name: resolve_collection_names(name) for name in names}
+    candidates = set().union(*spellings.values())
+    file_ids = [c.removeprefix('file-') for c in candidates if c.startswith('file-')]
+    user_ids = [c.removeprefix('user-memory-') for c in candidates if c.startswith('user-memory-')]
+    files = (
+        {f.id: (f.meta or {}).get('name') for f in await Files.get_file_metadatas_by_ids(file_ids)} if file_ids else {}
+    )
+    users = {u.id: u.name for u in await Users.get_users_by_user_ids(user_ids)} if user_ids else {}
+    knowledge = await Knowledges.get_knowledge_names_by_ids(list(candidates))
+
+    def describe(name: str) -> dict:
+        for c in spellings[name]:
+            if c.startswith('file-') and c.removeprefix('file-') in files:
+                return {'type': 'file', 'label': files[c.removeprefix('file-')]}
+            if c in knowledge:
+                return {'type': 'knowledge', 'label': knowledge[c]}
+            if c.startswith('user-memory-'):
+                return {'type': 'memory', 'label': users.get(c.removeprefix('user-memory-'))}
+            if c.startswith('web-search-'):
+                return {'type': 'web_search', 'label': None}
+            # URL and YouTube collections are named by the first 63 characters of a SHA-256 digest
+            if len(c) == 63 and all(ch in '0123456789abcdef' for ch in c):
+                return {'type': 'web', 'label': None}
+        return {'type': None, 'label': None}
+
+    return {
+        'vector_db': VECTOR_DB,
+        'supported': True,
+        'items': [{'name': name, **describe(name)} for name in sorted(names)],
+    }
+
+
+@router.get('/vector/collections/{name}')
+async def get_vector_collection(name: str, page: int = Query(1, ge=1), user=Depends(get_admin_user)):
+    if not _is_safe_collection_name(name):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, ERROR_MESSAGES.NOT_FOUND)
+    skip = (page - 1) * VECTOR_COLLECTION_PAGE_SIZE
+    try:
+        # query has no offset, so read through the end of this page plus one row to tell whether more follow
+        result = await ASYNC_VECTOR_DB_CLIENT.query(name, filter={}, limit=skip + VECTOR_COLLECTION_PAGE_SIZE + 1)
+    except Exception as e:
+        log.exception(e)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, ERROR_MESSAGES.DEFAULT(e))
+    if not result or not result.ids:
+        return {'items': [], 'has_more': False}
+
+    # Some backends ignore the limit for an empty filter, so slicing also bounds the page
+    rows = list(zip(result.ids[0], result.documents[0], result.metadatas[0]))[skip:]
+    return {
+        'items': [
+            {'id': str(id), 'text': text, 'metadata': metadata}
+            for id, text, metadata in rows[:VECTOR_COLLECTION_PAGE_SIZE]
+        ],
+        'has_more': len(rows) > VECTOR_COLLECTION_PAGE_SIZE,
+    }
 
 
 @router.post('/reset/db')

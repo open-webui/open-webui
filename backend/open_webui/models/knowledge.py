@@ -537,6 +537,13 @@ class KnowledgeTable:
         except Exception:
             return None
 
+    async def get_knowledge_names_by_ids(self, ids: list[str], db: Optional[AsyncSession] = None) -> dict[str, str]:
+        if not ids:
+            return {}
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Knowledge.id, Knowledge.name).filter(Knowledge.id.in_(ids)))
+            return dict(result.all())
+
     async def get_knowledges_by_file_id(self, file_id: str, db: Optional[AsyncSession] = None) -> list[KnowledgeModel]:
         try:
             async with get_async_db_context(db) as db:

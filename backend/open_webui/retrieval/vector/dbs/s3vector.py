@@ -129,6 +129,18 @@ class S3VectorClient(VectorDBBase):
             log.error(f"Error checking if index '{collection_name}' exists: {e}")
             return False
 
+    def list_collections(self) -> List[str]:
+        names, next_token = [], None
+        while True:
+            request_params = {'vectorBucketName': self.bucket_name}
+            if next_token:
+                request_params['nextToken'] = next_token
+            response = self.client.list_indexes(**request_params)
+            names.extend(index['indexName'] for index in response.get('indexes', []) if index.get('indexName'))
+            next_token = response.get('nextToken')
+            if not next_token:
+                return names
+
     def delete_collection(self, collection_name: str) -> None:
         """
         Delete an entire S3 Vector index/collection.
