@@ -366,12 +366,6 @@
   "url": "https://pypi.org/project/elasticsearch/"
  },
  {
-  "name": "et-xmlfile",
-  "version": "2.0.0",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/et-xmlfile/"
- },
- {
   "name": "Events",
   "version": "0.5",
   "license": "BSD License",
@@ -858,12 +852,6 @@
   "url": "https://pypi.org/project/opencv-python-headless/"
  },
  {
-  "name": "openpyxl",
-  "version": "3.1.5",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/openpyxl/"
- },
- {
   "name": "opensearch-protobufs",
   "version": "1.2.0",
   "license": "Apache Software License",
@@ -1272,6 +1260,12 @@
   "url": "https://pypi.org/project/pyproject-hooks/"
  },
  {
+  "name": "python-calamine",
+  "version": "0.10.0",
+  "license": "MIT",
+  "url": "https://pypi.org/project/python-calamine/"
+ },
+ {
   "name": "python-dateutil",
   "version": "2.9.0.post0",
   "license": "Apache Software License",
@@ -1342,12 +1336,6 @@
   "version": "312",
   "license": "Python Software Foundation License",
   "url": "https://pypi.org/project/pywin32/"
- },
- {
-  "name": "pyxlsb",
-  "version": "1.0.10",
-  "license": "GNU Lesser General Public License v3 or later (LGPLv3+)",
-  "url": "https://pypi.org/project/pyxlsb/"
  },
  {
   "name": "PyYAML",
@@ -1708,12 +1696,6 @@
   "version": "1.3.2",
   "license": "MIT",
   "url": "https://pypi.org/project/wsproto/"
- },
- {
-  "name": "xlrd",
-  "version": "2.0.2",
-  "license": "BSD License",
-  "url": "https://pypi.org/project/xlrd/"
  },
  {
   "name": "xlsxwriter",

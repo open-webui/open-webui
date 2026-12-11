@@ -117,7 +117,7 @@ class ExcelLoader:
             raise ValueError('XLSX file is password protected.')
 
         text_parts = []
-        xls = pd.ExcelFile(self.file_path)
+        xls = pd.ExcelFile(self.file_path, engine='calamine')
         for sheet_name in xls.sheet_names:
             df = pd.read_excel(xls, sheet_name=sheet_name)
             text_parts.append(f'Sheet: {sheet_name}\n{df.to_string(index=False)}')
