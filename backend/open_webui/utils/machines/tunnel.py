@@ -198,6 +198,12 @@ async def get_tunnel(request, user, metadata):
         if k not in ('X-Chat-Id', 'X-Folder-Id', 'X-Workspace-Id', 'X-Workspace-Directory')
     }
     key = (url, user_id, tuple(sorted(instance.items())))
+    if not (connection.get('config') or {}).get('open_webui_access', True):
+        # Turned off: also close a tunnel opened while it was on.
+        tunnel = tunnels.pop(key, None)
+        if tunnel:
+            tunnel.task.cancel()
+        return None
     tunnel = tunnels.get(key)
     if tunnel is None or tunnel.task.done():
         tunnel = tunnels[key] = Tunnel(user_id)

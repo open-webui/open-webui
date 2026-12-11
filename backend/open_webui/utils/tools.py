@@ -5,7 +5,9 @@ import base64
 import copy
 import inspect
 import logging
+import ntpath
 import os
+import posixpath
 import re
 from functools import cache, partial, update_wrapper, wraps
 from typing import (
@@ -1661,7 +1663,12 @@ async def get_machine_tools(
     if not ENABLE_TOOL_SERVERS:
         return {}
 
-    from open_webui.utils.machines import find_machine_connection, machine_headers
+    from open_webui.utils.machines import (
+        find_machine_connection,
+        machine_headers,
+        needs_content_extraction,
+        parse_machine_document,
+    )
 
     connection = await find_machine_connection(user, machine_id, extra_params.get('__metadata__', {}), request=request)
     if connection is None:
@@ -1783,6 +1790,35 @@ async def get_machine_tools(
                 params = dict(kwargs)
                 if fn_name == 'display_file':
                     params.pop('page', None)
+                path = params.get('path') or ''
+                if (
+                    fn_name == 'read_file'
+                    and connection_config.get('content_extraction')
+                    and connection_config.get('open_webui_access', True)
+                    and needs_content_extraction(path)
+                ):
+                    if not posixpath.isabs(path) and not ntpath.isabs(path):
+                        cwd = await get_machine_cwd(
+                            srv_data['url'], call_headers, cks, srv_data.get('service', 'open_terminal')
+                        )
+                        path = (ntpath if ntpath.splitdrive(cwd)[0] else posixpath).join(cwd, path) if cwd else ''
+                    content = None
+                    try:
+                        if path:
+                            content = await parse_machine_document(
+                                request, user, {**metadata, 'machine_id': machine_id}, path
+                            )
+                    except Exception:
+                        # The machine reads it itself, as it does with the setting off.
+                        log.warning('Could not read %s with the Content Extraction Engine', path, exc_info=True)
+                    if content is not None:
+                        lines = content.splitlines(keepends=True)
+                        start = params.get('start_line') or 1
+                        return {
+                            'path': path,
+                            'content': ''.join(lines[start - 1 : params.get('end_line')]),
+                            'total_lines': len(lines),
+                        }
                 result = await execute_tool_server(
                     url=srv_data['url'],
                     headers=call_headers,
