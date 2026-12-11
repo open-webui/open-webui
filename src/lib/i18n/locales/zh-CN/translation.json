@@ -4161,7 +4161,7 @@
 	"settings.admin.models.capabilities.terminal.description": "模型可访问 Open Terminal 以执行命令和管理文件",
 	"settings.admin.models.capabilities.terminal.label": "终端",
 	"settings.admin.models.capabilities.title": "能力",
-	"settings.admin.models.capabilities.usage.description": "在请求中发送 `stream_options: { include_usage: true }`。启用此设置后，支持的提供商将在响应中返回 Token 用量信息。",
+	"settings.admin.models.capabilities.usage.description": "在请求中发送 `stream_options: { include_usage: true }`。\n启用此设置后，支持的提供商将在响应中返回 Token 用量信息。",
 	"settings.admin.models.capabilities.usage.label": "用量",
 	"settings.admin.models.capabilities.videoGeneration.description": "模型可根据文本提示生成视频",
 	"settings.admin.models.capabilities.videoGeneration.label": "视频生成",
