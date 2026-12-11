@@ -340,11 +340,11 @@
 							{/if}
 						{/each}
 					</ul>
-					<div class="mt-4">
-						{#key task.id}
-							<CommentsPanel embedded view={{ resource_type: 'task', resource_id: task.id }} />
-						{/key}
-					</div>
+					<!-- Sets the comments apart from the activity above. -->
+					<hr class="mt-8 mb-4 border-base-50/80 dark:border-base-850/50" />
+					{#key task.id}
+						<CommentsPanel embedded inline view={{ resource_type: 'task', resource_id: task.id }} />
+					{/key}
 				</section>
 			</div>
 
