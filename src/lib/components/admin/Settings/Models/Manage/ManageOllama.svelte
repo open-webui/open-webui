@@ -849,6 +849,7 @@
 						<button
 							class=" text-xs font-normal text-base-500"
 							type="button"
+							aria-expanded={showExperimentalOllama}
 							on:click={() => {
 								showExperimentalOllama = !showExperimentalOllama;
 							}}>{showExperimentalOllama ? $i18n.t('Hide') : $i18n.t('Show')}</button
