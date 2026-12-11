@@ -276,9 +276,7 @@ argon2-cffi-bindings==26.1.0 \
 asgiref==3.11.1 \
     --hash=sha256:5f184dc43b7e763efe848065441eac62229c9f7b0475f41f80e207a114eda4ce \
     --hash=sha256:e8667a091e69529631969fd45dc268fa79b99c92c5fcdda727757e52146ec133
-    # via
-    #   -r requirements.txt
-    #   opentelemetry-instrumentation-asgi
+    # via opentelemetry-instrumentation-asgi
 asyncssh==2.24.1 \
     --hash=sha256:efcd36e9b35f79873535b06444a7c9b0a3c61d97081b208c7fdd3fd8a40f1eca \
     --hash=sha256:fc560b4f43be0f0c602d184783e5e3876f5d24d933a25359d86e5a50a5f46fe5
@@ -766,7 +764,7 @@ brotli==1.2.1 \
     #   -r requirements.txt
     #   httpx
     #   starlette-compress
-brotlicffi==1.2.1.0 \
+brotlicffi==1.2.1.0 ; platform_python_implementation != 'CPython' \
     --hash=sha256:00a6e8df24c2f48744bbdca8694a2b50bb26d1d0b6360c3a7c5caeaf4ad83373 \
     --hash=sha256:0a7281a39de91432e90c27ab9c4f9feb3a9cf33fda3873534c2a88270d9f60a2 \
     --hash=sha256:0cb591da62db91dddd701a28def82f39e0f7943321ac7d0814a1d2a1625095d1 \
@@ -1340,9 +1338,7 @@ events==0.5 \
 fake-useragent==2.2.0 \
     --hash=sha256:4e6ab6571e40cc086d788523cf9e018f618d07f9050f822ff409a4dfe17c16b2 \
     --hash=sha256:67f35ca4d847b0d298187443aaf020413746e56acd985a611908c73dba2daa24
-    # via
-    #   -r requirements.txt
-    #   ddgs
+    # via ddgs
 fastapi==0.163.2 \
     --hash=sha256:825a8fdd18d7bfcb1b86735e9805c59b7400d55c4060d3df5331b62ae452f004 \
     --hash=sha256:e605c4c9b94be78b43aa8239a62ccf7b6684346cdc9e053633feab0ab21b87c7
@@ -1636,7 +1632,6 @@ googleapis-common-protos==1.75.0 \
     --hash=sha256:53a062ff3c32552fbd62c11fe23768b78e4ddf0494d5e5fd97d3f4689c75fbbd \
     --hash=sha256:961ed60399c457ceb0ee8f285a84c870aabc9c6a832b9d37bb281b5bebde43ed
     # via
-    #   -r requirements.txt
     #   google-api-core
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
@@ -2290,16 +2285,11 @@ kubernetes==36.0.3 \
     --hash=sha256:36993ed25ce59b789c9341473a228fcf268504a2fec7c2b2b1531d73072e5ce7 \
     --hash=sha256:8fde9241c4b298e6374a069dcf728359b4e72c2fb29489a975ba4e1c047cf10f
     # via chromadb
-langchain-classic==1.0.7 \
-    --hash=sha256:d9d9be38f7aa534ed0259c2410432e34a1f80b1d491e686749bb55af56479be3 \
-    --hash=sha256:debbec8065e69b95108d2652e8d5c44f4516e19aa8d716c02ed2211c3aee099d
-    # via -r requirements.txt
 langchain-core==1.4.8 \
     --hash=sha256:5bf1f8411077c904182ad8f975943d36adcbf579c4e017b3a118b719229ebf9a \
     --hash=sha256:d84c28b05e3ba8d4271d0827aad5b592ccdaaf986e76768c23503f0a2045e8aa
     # via
     #   -r requirements.txt
-    #   langchain-classic
     #   langchain-text-splitters
 langchain-protocol==0.0.21 \
     --hash=sha256:04b3e80852233a8db39b39d3ad2438d892531dc0ecd41459e857a139ee0e601c \
@@ -2308,15 +2298,11 @@ langchain-protocol==0.0.21 \
 langchain-text-splitters==1.1.2 \
     --hash=sha256:782a723db0a4746ac91e251c7c1d57fd23636e4f38ed733074e28d7a86f41627 \
     --hash=sha256:a2de0d799ff31886429fd6e2e0032df275b60ec817c19059a7b46181cc1c2f10
-    # via
-    #   -r requirements.txt
-    #   langchain-classic
+    # via -r requirements.txt
 langsmith==0.14.17 \
     --hash=sha256:0aa2c79936c93c7cea9c55656f05e21cc5da715fecbdbda439d084adc08429be \
     --hash=sha256:53efa2db8293d0a8d60efebe0945c595b635873774b302066ed0a746ddf87562
-    # via
-    #   langchain-classic
-    #   langchain-core
+    # via langchain-core
 ldap3==2.9.1 \
     --hash=sha256:5869596fc4948797020d3f03b7939da938778a0f9e2009f7a072ccf92b8e8d70 \
     --hash=sha256:f3e7fc4718e3f09dda568b57100095e0ce58633bcabbed8667ce3f8fbaa4229f
@@ -2463,7 +2449,6 @@ lxml==6.1.1 \
     # via
     #   -r requirements.txt
     #   ddgs
-    #   python-docx
     #   python-pptx
     #   python3-saml
     #   xmlsec
@@ -3850,7 +3835,6 @@ psutil==7.2.2 \
     --hash=sha256:eed63d3b4d62449571547b60578c5b2c4bcccc5387148db46e0c2313dad0ee00 \
     --hash=sha256:fd04ef36b4a6d599bbdb225dd1d3f51e00105f6d48a28f006da7f9822f2606d8
     # via
-    #   -r requirements.txt
     #   accelerate
     #   opentelemetry-instrumentation-system-metrics
 psycopg==3.3.4 \
@@ -4486,7 +4470,6 @@ pydantic==2.13.4 \
     #   anthropic
     #   chromadb
     #   fastapi
-    #   langchain-classic
     #   langchain-core
     #   langsmith
     #   mcp
@@ -4764,10 +4747,6 @@ pymilvus==2.6.14 \
     --hash=sha256:01694978c2bbbf4bcc5ef29dc788e480245154a38eae32da7184959ea4b501fb \
     --hash=sha256:078fb16731569b2fd8b82436e295f70ee2a682c8892ed0e9c919c9cbc9d0dfbd
     # via -r requirements.txt
-pymysql==1.2.0 \
-    --hash=sha256:62169ce6d5510f08e140c5e7990ee884a9764024e4a9a27b2cc11f1099322ae0 \
-    --hash=sha256:6c7b17ca686988104d7426c27895b455cdeea3e9d3ceb1270f0c3704fead8c33
-    # via -r requirements.txt
 pyotp==2.9.0 \
     --hash=sha256:346b6642e0dbdde3b4ff5a930b664ca82abfa116356ed48cc42c7d6590d36f63 \
     --hash=sha256:81c2e5865b8ac55e825b0358e496e1d9387c811e85bb40e71a3b29b288963612
@@ -4795,10 +4774,6 @@ python-dateutil==2.9.0.post0 \
     #   opensearch-py
     #   pandas
     #   pinecone
-python-docx==1.2.0 \
-    --hash=sha256:3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7 \
-    --hash=sha256:7bc9d7b7d8a69c9c02ca09216118c86552704edc23bac179283f2e38f86220ce
-    # via -r requirements.txt
 python-dotenv==1.2.4 \
     --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc \
     --hash=sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0
@@ -4878,10 +4853,6 @@ pytokens==0.4.1 \
     --hash=sha256:ee44d0f85b803321710f9239f335aafe16553b39106384cef8e6de40cb4ef2f6 \
     --hash=sha256:f66a6bbe741bd431f6d741e617e0f39ec7257ca1f89089593479347cc4d13324
     # via black
-pytz==2026.2 \
-    --hash=sha256:04156e608bee23d3792fd45c94ae47fae1036688e75032eea2e3bf0323d1f126 \
-    --hash=sha256:0e60b47b29f21574376f218fe21abc009894a2321ea16c6754f3cad6eb7cdd6a
-    # via -r requirements.txt
 pywin32==312 ; sys_platform == 'win32' \
     --hash=sha256:02ebca0f0242b75292e218065004310d6a477407c09fa449bfe4f6022bc0c0fc \
     --hash=sha256:17948aeadbdb091f0ced6ef0841620794e68327b94ee415571c1203594b7215c \
@@ -4907,10 +4878,6 @@ pywin32==312 ; sys_platform == 'win32' \
     # via
     #   mcp
     #   portalocker
-pyxlsb==1.0.10 \
-    --hash=sha256:8062d1ea8626d3f1980e8b1cfe91a4483747449242ecb61013bc2df85435f685 \
-    --hash=sha256:87c122a9a622e35ca5e741d2e541201d28af00fb46bec492cfa9586890b120b4
-    # via -r requirements.txt
 pyyaml==6.0.3 \
     --hash=sha256:00c4bdeba853cc34e7dd471f16b4114f4162dc03e6b7afcc2128711f0eca823c \
     --hash=sha256:0150219816b6a1fa26fb4699fb7daa9caf09eb1999f3b70fb6e786805e80375a \
@@ -4992,7 +4959,6 @@ pyyaml==6.0.3 \
     #   datasets
     #   huggingface-hub
     #   kubernetes
-    #   langchain-classic
     #   langchain-core
     #   omegaconf
     #   rapidocr
@@ -5154,7 +5120,6 @@ requests==2.34.2 \
     #   google-api-core
     #   google-cloud-storage
     #   kubernetes
-    #   langchain-classic
     #   langsmith
     #   msal
     #   opensearch-py
@@ -5698,7 +5663,6 @@ sqlalchemy==2.0.50 \
     # via
     #   -r requirements.txt
     #   alembic
-    #   langchain-classic
 sse-starlette==3.7.0 \
     --hash=sha256:326416da2ab52e9a41b3f409d3ff897eda45aa68c9f3b7b17d0913aab8d219c3 \
     --hash=sha256:f1d3136caa12d129284fca3d2ded79bc9af943320b6472712955fea52a6d3eea
@@ -5892,7 +5856,6 @@ typing-extensions==4.16.0 \
     #   pydantic-monty-client
     #   pydantic-settings
     #   pyee
-    #   python-docx
     #   python-pptx
     #   referencing
     #   sentence-transformers

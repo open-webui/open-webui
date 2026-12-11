@@ -672,12 +672,6 @@
   "url": "https://pypi.org/project/kubernetes/"
  },
  {
-  "name": "langchain-classic",
-  "version": "1.0.7",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/langchain-classic/"
- },
- {
   "name": "langchain-core",
   "version": "1.4.8",
   "license": "MIT License",
@@ -1242,12 +1236,6 @@
   "url": "https://pypi.org/project/pymilvus/"
  },
  {
-  "name": "PyMySQL",
-  "version": "1.2.0",
-  "license": "MIT",
-  "url": "https://pypi.org/project/pymysql/"
- },
- {
   "name": "PyOTP",
   "version": "2.9.0",
   "license": "MIT License",
@@ -1276,12 +1264,6 @@
   "version": "2.9.0.post0",
   "license": "Apache Software License",
   "url": "https://pypi.org/project/python-dateutil/"
- },
- {
-  "name": "python-docx",
-  "version": "1.2.0",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/python-docx/"
  },
  {
   "name": "python-dotenv",
@@ -1332,22 +1314,10 @@
   "url": "https://pypi.org/project/pytokens/"
  },
  {
-  "name": "pytz",
-  "version": "2026.2",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/pytz/"
- },
- {
   "name": "pywin32",
   "version": "312",
   "license": "Python Software Foundation License",
   "url": "https://pypi.org/project/pywin32/"
- },
- {
-  "name": "pyxlsb",
-  "version": "1.0.10",
-  "license": "GNU Lesser General Public License v3 or later (LGPLv3+)",
-  "url": "https://pypi.org/project/pyxlsb/"
  },
  {
   "name": "PyYAML",

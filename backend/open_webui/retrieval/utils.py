@@ -14,10 +14,6 @@ import numpy as np
 import requests
 import tiktoken
 from fastapi import HTTPException
-from langchain_classic.retrievers import (
-    ContextualCompressionRetriever,
-    EnsembleRetriever,
-)
 from langchain_core.documents import Document
 from open_webui.config import (
     EMBEDDING_PREFIX_FIELD_NAME,
@@ -426,6 +422,18 @@ def _distance_sort_key(item: tuple[float | None, Any, Any]) -> float:
     return float('-inf') if item[0] is None else item[0]
 
 
+def _reciprocal_rank_fusion(doc_lists: list[list[Document]], weights: list[float]) -> list[Document]:
+    rank_constant = 60
+    rrf_scores = {}
+    unique_docs = {}
+    for doc_list, weight in zip(doc_lists, weights):
+        for rank, doc in enumerate(doc_list, start=1):
+            doc_hash = doc.metadata[CHUNK_HASH_KEY]
+            rrf_scores[doc_hash] = rrf_scores.get(doc_hash, 0.0) + weight / (rank + rank_constant)
+            unique_docs.setdefault(doc_hash, doc)
+    return [unique_docs[doc_hash] for doc_hash in sorted(rrf_scores, key=rrf_scores.__getitem__, reverse=True)]
+
+
 async def query_doc_with_native_hybrid_search(
     collection_name: str,
     query: str,
@@ -559,23 +567,17 @@ async def query_doc_with_hybrid_search(
 
     # Use CHUNK_HASH_KEY for dedup so enriched BM25 texts don't defeat RRF
     if hybrid_bm25_weight <= 0:
-        ensemble_retriever = EnsembleRetriever(
-            retrievers=[vector_search_retriever],
-            weights=[1.0],
-            id_key=CHUNK_HASH_KEY,
-        )
+        retrievers = [vector_search_retriever]
+        weights = [1.0]
     elif hybrid_bm25_weight >= 1:
-        ensemble_retriever = EnsembleRetriever(
-            retrievers=[bm25_retriever],
-            weights=[1.0],
-            id_key=CHUNK_HASH_KEY,
-        )
+        retrievers = [bm25_retriever]
+        weights = [1.0]
     else:
-        ensemble_retriever = EnsembleRetriever(
-            retrievers=[bm25_retriever, vector_search_retriever],
-            weights=[hybrid_bm25_weight, 1.0 - hybrid_bm25_weight],
-            id_key=CHUNK_HASH_KEY,
-        )
+        retrievers = [bm25_retriever, vector_search_retriever]
+        weights = [hybrid_bm25_weight, 1.0 - hybrid_bm25_weight]
+
+    doc_lists = await asyncio.gather(*(retriever.ainvoke(query) for retriever in retrievers))
+    fused_docs = _reciprocal_rank_fusion(doc_lists, weights)
 
     compressor = RerankCompressor(
         embedding_function=embedding_function,
@@ -584,15 +586,11 @@ async def query_doc_with_hybrid_search(
         r_score=r,
     )
 
-    compression_retriever = ContextualCompressionRetriever(
-        base_compressor=compressor, base_retriever=ensemble_retriever
-    )
+    result = await compressor.acompress_documents(fused_docs, query)
 
-    result = await compression_retriever.ainvoke(query)
-
-    distances = [d.metadata.get('score') for d in result]
-    documents = [d.page_content for d in result]
-    metadatas = [d.metadata for d in result]
+    distances = [doc.metadata.get('score') for doc in result]
+    documents = [doc.page_content for doc in result]
+    metadatas = [doc.metadata for doc in result]
 
     # retrieve only min(k, k_reranker) items, sort and cut by distance if k < k_reranker
     if k < k_reranker:

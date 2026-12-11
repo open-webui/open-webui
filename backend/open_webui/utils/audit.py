@@ -9,27 +9,16 @@ from typing import (
     Any,
     AsyncGenerator,
     Dict,
-    MutableMapping,
     Optional,
-    cast,
 )
 
-from asgiref.typing import (
-    ASGI3Application,
-    ASGIReceiveCallable,
-    ASGIReceiveEvent,
-    ASGISendCallable,
-    ASGISendEvent,
-)
-from asgiref.typing import (
-    Scope as ASGIScope,
-)
 from loguru import logger
 from open_webui.env import AUDIT_INCLUDED_PATHS, AUDIT_LOG_LEVEL, ENABLE_AUDIT_GET_REQUESTS, MAX_BODY_LOG_SIZE
 from open_webui.models.users import UserModel
 from open_webui.utils.auth import get_current_user, get_http_authorization_cred
 from open_webui.utils.response import normalize_usage
 from starlette.requests import Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 if TYPE_CHECKING:
     from loguru import Logger
@@ -177,7 +166,7 @@ class AuditLoggingMiddleware:
 
     def __init__(
         self,
-        app: ASGI3Application,
+        app: ASGIApp,
         *,
         excluded_paths: Optional[list[str]] = None,
         included_paths: Optional[list[str]] = None,
@@ -222,14 +211,14 @@ class AuditLoggingMiddleware:
 
     async def __call__(
         self,
-        scope: ASGIScope,
-        receive: ASGIReceiveCallable,
-        send: ASGISendCallable,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
     ) -> None:
         if scope['type'] != 'http':
             return await self.app(scope, receive, send)
 
-        request = Request(scope=cast(MutableMapping, scope))
+        request = Request(scope)
 
         if self._should_skip_auditing(request):
             return await self.app(scope, receive, send)
@@ -239,7 +228,7 @@ class AuditLoggingMiddleware:
         capture_body = not (request.url.path.startswith('/api/v1/auths') or request.url.path.startswith('/oauth/'))
         async with self._audit_context(request) as context:
 
-            async def send_wrapper(message: ASGISendEvent) -> None:
+            async def send_wrapper(message: Message) -> None:
                 if message['type'] == 'http.response.start' or (
                     self.audit_level == AuditLevel.REQUEST_RESPONSE and capture_body
                 ):
@@ -249,7 +238,7 @@ class AuditLoggingMiddleware:
 
             original_receive = receive
 
-            async def receive_wrapper() -> ASGIReceiveEvent:
+            async def receive_wrapper() -> Message:
                 nonlocal original_receive
                 message = await original_receive()
 
@@ -330,12 +319,12 @@ class AuditLoggingMiddleware:
 
         return False
 
-    async def _capture_request(self, message: ASGIReceiveEvent, context: AuditContext):
+    async def _capture_request(self, message: Message, context: AuditContext):
         if message['type'] == 'http.request':
             body = message.get('body', b'')
             context.add_request_chunk(body)
 
-    async def _capture_response(self, message: ASGISendEvent, context: AuditContext):
+    async def _capture_response(self, message: Message, context: AuditContext):
         if message['type'] == 'http.response.start':
             context.metadata['response_status_code'] = message['status']
 
