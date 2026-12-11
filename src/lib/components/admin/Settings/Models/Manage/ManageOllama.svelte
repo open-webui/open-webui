@@ -245,6 +245,7 @@
 				);
 
 				models.set(await getModels(localStorage.token));
+				modelTag = '';
 			} else {
 				toast.error($i18n.t('Download canceled'));
 			}
@@ -256,7 +257,6 @@
 			});
 		}
 
-		modelTag = '';
 		modelLoading = false;
 	};
 
