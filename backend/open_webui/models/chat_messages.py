@@ -252,15 +252,25 @@ class ChatMessageTable:
     def _apply_message_data(message: ChatMessage, data: dict, now: int) -> None:
         """Overwrite only the columns the payload carries, keeping the message's author and creation time."""
         replacement = ChatMessageTable._build_message(message.id, message.chat_id, message.user_id, data, now)
-        kept = {'id', 'chat_id', 'user_id', 'created_at'}
+        kept = {'id', 'chat_id', 'user_id', 'created_at', 'updated_at'}
+        changed = False
         for column in ChatMessage.__table__.columns:
             json_key = ChatMessageTable.DB_TO_JSON_KEY_MAP.get(column.key, column.key)
             # Usage may come under the legacy `info` key.
             is_sent = (
                 column.key in data or json_key in data or (column.key == 'usage' and replacement.usage is not None)
             )
-            if column.key not in kept and (is_sent or column.key in ('data', 'updated_at')):
-                setattr(message, column.key, getattr(replacement, column.key))
+            if column.key not in kept and (is_sent or column.key == 'data'):
+                value = getattr(replacement, column.key)
+                if column.key == 'data':
+                    changed |= {k: v for k, v in (message.data or {}).items() if k != 'childrenIds'} != {
+                        k: v for k, v in (value or {}).items() if k != 'childrenIds'
+                    }
+                else:
+                    changed |= getattr(message, column.key) != value
+                setattr(message, column.key, value)
+        if changed:
+            message.updated_at = now
 
     @staticmethod
     def _build_message(composite_id: str, chat_id: str, user_id: str, data: dict, now: int) -> ChatMessage:
