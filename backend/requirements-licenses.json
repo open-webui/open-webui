@@ -1212,12 +1212,6 @@
   "url": "https://pypi.org/project/pydantic-settings/"
  },
  {
-  "name": "pydub",
-  "version": "0.25.1",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/pydub/"
- },
- {
   "name": "pyee",
   "version": "13.0.1",
   "license": "MIT License",

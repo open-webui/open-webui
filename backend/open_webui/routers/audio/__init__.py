@@ -8,6 +8,7 @@ import io
 import logging
 import mimetypes
 import os
+import subprocess
 import uuid
 import wave
 from fnmatch import fnmatch
@@ -61,12 +62,6 @@ from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import strict_match_mime_type
 from open_webui.utils.session_pool import get_session
 from pydantic import BaseModel, Field
-
-# pydub needs stdlib audioop (gone in 3.13); keep requires-python capped < 3.13
-if not USE_SLIM:
-    from pydub import AudioSegment
-    from pydub.silence import split_on_silence
-    from pydub.utils import mediainfo
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -142,6 +137,12 @@ def config_updates(data: dict, key_map: dict[str, str]) -> dict:
     return {key_map[field]: value for field, value in data.items() if field in key_map}
 
 
+def run_ffmpeg(*args: str, audio_data: bytes | None = None) -> None:
+    result = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', *args], input=audio_data, capture_output=True)
+    if result.returncode != 0:
+        raise Exception(f'ffmpeg failed: {result.stderr.decode(errors="ignore").strip()}')
+
+
 def is_audio_conversion_required(file_path):
     """
     Check if the given audio file needs conversion to mp3.
@@ -153,7 +154,12 @@ def is_audio_conversion_required(file_path):
         return False
 
     try:
-        info = mediainfo(file_path)
+        result = subprocess.run(
+            ['ffprobe', '-v', 'error', '-show_streams', '-of', 'json', file_path],
+            capture_output=True,
+        )
+        streams = JSONCodec.loads(result.stdout).get('streams', [])
+        info = streams[-1] if streams else {}
         codec_name = info.get('codec_name', '').lower()
         codec_type = info.get('codec_type', '').lower()
         codec_tag_string = info.get('codec_tag_string', '').lower()
@@ -175,9 +181,8 @@ def is_audio_conversion_required(file_path):
 def convert_audio_to_mp3(file_path):
     """Convert audio file to mp3 format."""
     try:
-        output_path = os.path.splitext(file_path)[0] + '.mp3'
-        audio = AudioSegment.from_file(file_path)
-        audio.export(output_path, format='mp3')
+        output_path = os.path.splitext(file_path)[0] + '_converted.mp3'
+        run_ffmpeg('-i', file_path, '-vn', '-f', 'mp3', output_path)
         log.info('Converted %s to %s', file_path, output_path)
         return output_path
     except Exception as e:
@@ -191,7 +196,7 @@ def transcode_audio_to_mp3(audio_data: bytes, content_type_header: str, output_p
 
     Handles raw PCM audio (e.g. Gemini-TTS via OpenRouter/LiteLLM) by parsing
     optional rate/channels from the Content-Type params, defaulting to 24kHz,
-    16-bit, mono. For other non-MP3 formats, uses pydub auto-detection.
+    16-bit, mono. For other non-MP3 formats, uses ffmpeg auto-detection.
 
     Returns True if transcoding was performed, False if the data is already MP3.
     Respects BYPASS_PYDUB_PREPROCESSING — when set, writes raw bytes and logs a warning.
@@ -207,6 +212,7 @@ def transcode_audio_to_mp3(audio_data: bytes, content_type_header: str, output_p
         )
         return False
 
+    input_args = []
     if mime_type in ('audio/pcm', 'audio/l16', 'audio/raw'):
         # Parse optional rate/channels from Content-Type params,
         # default: 24kHz, 16-bit, mono (standard for Gemini TTS).
@@ -219,16 +225,11 @@ def transcode_audio_to_mp3(audio_data: bytes, content_type_header: str, output_p
         sample_rate = int(ct_params.get('rate', 24000))
         channels = int(ct_params.get('channels', 1))
 
-        audio_segment = AudioSegment.from_raw(
-            io.BytesIO(audio_data),
-            sample_width=2,
-            frame_rate=sample_rate,
-            channels=channels,
-        )
-    else:
-        audio_segment = AudioSegment.from_file(io.BytesIO(audio_data))
+        input_args = ['-f', 's16le', '-ar', str(sample_rate), '-ac', str(channels)]
 
-    audio_segment.export(str(output_path), format='mp3')
+    # cache: lets ffmpeg seek in piped MP4 replies that keep their index at the end
+    input_args += ['-read_ahead_limit', '-1', '-i', 'cache:pipe:0']
+    run_ffmpeg(*input_args, '-vn', '-f', 'mp3', str(output_path), audio_data=audio_data)
     log.info('Transcoded %s audio to MP3: %s', mime_type, output_path)
     return True
 
@@ -1346,7 +1347,7 @@ async def transcribe(request: Request, file_path: str, metadata: Optional[dict] 
     log.debug('transcribe: %s %s', file_path, metadata)
 
     if BYPASS_PYDUB_PREPROCESSING:
-        log.info('Bypassing pydub preprocessing (BYPASS_PYDUB_PREPROCESSING=true)')
+        log.info('Bypassing ffmpeg preprocessing (BYPASS_PYDUB_PREPROCESSING=true)')
         chunk_paths = [file_path]
     else:
         if is_audio_conversion_required(file_path):
@@ -1403,11 +1404,8 @@ def compress_audio(file_path):
         id = os.path.splitext(os.path.basename(file_path))[0]  # Handles names with multiple dots
         file_dir = os.path.dirname(file_path)
 
-        audio = AudioSegment.from_file(file_path)
-        audio = audio.set_frame_rate(16000).set_channels(1)  # Compress audio
-
         compressed_path = os.path.join(file_dir, f'{id}_compressed.mp3')
-        audio.export(compressed_path, format='mp3', bitrate='32k')
+        run_ffmpeg('-i', file_path, '-vn', '-ar', '16000', '-ac', '1', '-b:a', '32k', '-f', 'mp3', compressed_path)
         # log.debug(f"Compressed audio to {compressed_path}")  # Uncomment if log is defined
 
         return compressed_path
@@ -1424,8 +1422,12 @@ def split_audio(file_path, max_bytes, format='mp3', bitrate='32k'):
     if file_size <= max_bytes:
         return [file_path]  # Nothing to split
 
-    audio = AudioSegment.from_file(file_path)
-    duration_ms = len(audio)
+    probe = subprocess.run(
+        ['ffprobe', '-v', 'error', '-show_format', '-of', 'json', file_path],
+        capture_output=True,
+        check=True,
+    )
+    duration_ms = int(float(JSONCodec.loads(probe.stdout)['format']['duration']) * 1000)
     orig_size = file_size
 
     approx_chunk_ms = max(int(duration_ms * (max_bytes / orig_size)) - 1000, 1000)
@@ -1435,17 +1437,19 @@ def split_audio(file_path, max_bytes, format='mp3', bitrate='32k'):
 
     base, _ = os.path.splitext(file_path)
 
+    def _export_chunk(chunk_path: str, chunk_start: int, chunk_end: int) -> None:
+        time_range = ['-ss', str(chunk_start / 1000), '-t', str((chunk_end - chunk_start) / 1000)]
+        run_ffmpeg(*time_range, '-i', file_path, '-vn', '-b:a', bitrate, '-f', format, chunk_path)
+
     while start < duration_ms:
         end = min(start + approx_chunk_ms, duration_ms)
-        chunk = audio[start:end]
         chunk_path = f'{base}_chunk_{i}.{format}'
-        chunk.export(chunk_path, format=format, bitrate=bitrate)
+        _export_chunk(chunk_path, start, end)
 
         # Reduce chunk duration if still too large
         while os.path.getsize(chunk_path) > max_bytes and (end - start) > 5000:
             end = start + ((end - start) // 2)
-            chunk = audio[start:end]
-            chunk.export(chunk_path, format=format, bitrate=bitrate)
+            _export_chunk(chunk_path, start, end)
 
         if os.path.getsize(chunk_path) > max_bytes:
             os.remove(chunk_path)
