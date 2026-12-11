@@ -5803,8 +5803,9 @@
 							file.session_id = res.chat_id;
 					await chatId.set(res.chat_id);
 					if (!$temporaryChat && !embedded) {
-						// Carry the picks made on the new-chat page over to this chat
+						// Move the picks made on the new-chat page over to this chat, so the next new chat starts empty
 						saveDraft(getChatInputDraft(), res.chat_id, false);
+						sessionStorage.removeItem(getChatInputKey());
 						if (!initialPage)
 							window.history.replaceState(window.history.state, '', `/c/${res.chat_id}`);
 						await refreshChatList(localStorage.token);
@@ -6180,6 +6181,7 @@
 
 			if (!embedded) {
 				saveDraft(getChatInputDraft(), _chatId, false);
+				sessionStorage.removeItem(getChatInputKey());
 				if (!initialPage) window.history.replaceState(window.history.state, '', `/c/${_chatId}`);
 			}
 
