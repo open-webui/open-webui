@@ -4265,7 +4265,7 @@ class AutomationCodeForm(BaseModel):
             'Python run without a model on every trigger, in a sandbox: no generators (yield), and only some of the standard '
             'library (json, re, datetime and hashlib work). Call tools from this chat as '
             '`await call_tool("namespace.name", {arguments})` with a literal path: the namespace is the MCP server id, '
-            'the tool id, "machine" for the machine\'s tools, or "builtin" for fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
+            'the tool id, "machine" for the machine\'s tools, or "builtin" for built-ins such as notify, search_web and fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
             'last run returned, first None), `args`, `now`, `trigger` ({"type": "schedule" | "webhook" | "manual"}) and '
             '`event` (a webhook\'s body). Return nothing to stay quiet, or {"state", "done", "next_run_at", "prompt"}: '
             '`prompt` runs with the current model, `done` turns the automation off, `next_run_at` ("20m", '

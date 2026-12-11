@@ -707,6 +707,35 @@ async def _execute_automation(
 
 # Code actions
 
+# Built-ins that need a chat around them.
+CHAT_TOOLS = {
+    'ask_user',
+    'execute_code',
+    'run_program',
+    'generate_image',
+    'generate_video',
+    'display_file',
+    'write_todos',
+    'timer',
+    'send_message',
+    'delegate_task',
+    'view_skill',
+    'read_skill_file',
+    'grep_skill_files',
+    'update_skill_files',
+    'search_tools',
+    'render_visualization',
+}
+
+
+async def get_automation_builtins(request: Request, extra_params: dict, model: Optional[dict] = None) -> dict:
+    """The built-ins the owner gets in chat that work without one."""
+    from open_webui.utils.tools import get_builtin_tools
+
+    # An automation has no chat toggles; count them as on, so only the admin, the user's permissions and the model decide.
+    tools = await get_builtin_tools(request, extra_params, {'web_search': True, 'memory': True}, model)
+    return {name: tool for name, tool in tools.items() if name not in CHAT_TOOLS}
+
 
 async def get_automation_tools(
     code: str, chat_tools: Optional[dict], saved: list[dict], request: Optional[Request] = None, user=None
@@ -749,8 +778,7 @@ async def get_automation_tools(
         elif tool.get('type') == 'terminal':
             pair, source = ('machine', key), {'type': 'machine'}
         elif tool.get('type') == 'builtin':
-            # Other built-ins need a chat around them.
-            if key != 'fetch_url':
+            if key in CHAT_TOOLS:
                 continue
             pair, source = ('builtin', key), {'type': 'builtin'}
         else:
@@ -760,6 +788,7 @@ async def get_automation_tools(
         )
 
     tools = {}
+    builtins = None
     for call in calls:
         path = call.args[0] if call.args else None
         if not (isinstance(path, ast.Constant) and isinstance(path.value, str)):
@@ -785,7 +814,8 @@ async def get_automation_tools(
                 if namespace == 'machine':
                     source = {'type': 'machine'}
                 elif namespace == 'builtin':
-                    source = {'type': 'builtin'} if name == 'fetch_url' else None
+                    builtins = builtins or await get_automation_builtins(request, extra_params)
+                    source = {'type': 'builtin'} if name in builtins else None
                 elif name in await get_tools(request, [namespace], user, extra_params):
                     source = {'type': 'tool', 'tool_id': namespace}
                 elif connected := await connect_mcp_server(request, namespace, user, extra_params):
@@ -817,7 +847,6 @@ async def execute_automation_code(
 
     What the program prints is appended to `prints`, kept even when the run fails.
     """
-    from open_webui.tools.builtin import fetch_url
     from open_webui.utils.oauth import get_system_oauth_token
     from open_webui.utils.tools import connect_mcp_server, get_machine_tools, get_tools
 
@@ -857,14 +886,15 @@ async def execute_automation_code(
             if raw.get('structuredContent') is not None:
                 return raw['structuredContent']
             result = '\n'.join(texts)
-        elif source['type'] == 'builtin':
-            result = await fetch_url(**arguments, __request__=request, __user__=user.model_dump())
         else:
             if source['type'] == 'machine':
                 if not machine.get('server_id'):
                     raise ValueError(f'Tool "{path}" needs a machine; choose one in the automation\'s Machine row.')
                 tools = await get_machine_tools(request, machine.get('server_id'), user, extra_params)
                 tools = tools[0] if isinstance(tools, tuple) else tools
+            elif source['type'] == 'builtin':
+                model = getattr(request.app.state, 'MODELS', {}).get(action['model_id'])
+                tools = await get_automation_builtins(request, extra_params, model)
             else:
                 tools = await get_tools(request, [source['tool_id']], user, extra_params)
             if not tools or source['name'] not in tools:
