@@ -1310,10 +1310,6 @@ docstring-parser==0.18.0 \
     --hash=sha256:292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015 \
     --hash=sha256:b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b
     # via anthropic
-docx2txt==0.9 \
-    --hash=sha256:18013f6229b14909028b19aa7bf4f8f3d6e4632d7b089ab29f7f0a4d1f660e28 \
-    --hash=sha256:e3718c0653fd6f2fcf4b51b02a61452ad1c38a4c163bcf0a6fd9486cd38f529a
-    # via -r requirements.txt
 durationpy==0.11 \
     --hash=sha256:181898e1ae282e288f0a2291829656bf1b6b3aadf30a97993b85db4943642905 \
     --hash=sha256:a739fe2b8972c250ff72f8e2c488d18cf25f7b852f49ee76048775d5171df30c
@@ -2464,7 +2460,6 @@ lxml==6.1.1 \
     #   -r requirements.txt
     #   ddgs
     #   python-docx
-    #   python-pptx
     #   python3-saml
     #   xmlsec
 mako==1.4.3 \
@@ -3599,7 +3594,6 @@ pillow==13.0.0 \
     --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe
     # via
     #   -r requirements.txt
-    #   python-pptx
     #   rapidocr
 pinecone==6.0.2 \
     --hash=sha256:9c2e74be8b3abe76909da9b4dae61bced49aade51f6fc39b87edb97a1f8df0e4 \
@@ -4821,10 +4815,6 @@ python-multipart==0.0.32 \
     # via
     #   -r requirements.txt
     #   mcp
-python-pptx==1.0.2 \
-    --hash=sha256:160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba \
-    --hash=sha256:479a8af0eaf0f0d76b6f00b0887732874ad2e3188230315290cd1f9dd9cc7095
-    # via -r requirements.txt
 python-socketio==5.16.2 \
     --hash=sha256:ad88c228d921646efa436c0a0df217e364ef30ec072df4041484e54d49c15989 \
     --hash=sha256:bef2da3374fd533aed4297f57b4f6512b52aa51604cb0da2165f401291c5ca20
@@ -5893,7 +5883,6 @@ typing-extensions==4.16.0 \
     #   pydantic-settings
     #   pyee
     #   python-docx
-    #   python-pptx
     #   referencing
     #   sentence-transformers
     #   sqlalchemy
@@ -6541,10 +6530,6 @@ xlrd==2.0.2 \
     --hash=sha256:08b5e25de58f21ce71dc7db3b3b8106c1fa776f3024c54e45b45b374e89234c9 \
     --hash=sha256:ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9
     # via -r requirements.txt
-xlsxwriter==3.3.1 \
-    --hash=sha256:0867761912cceac76f97ffa76eeda18c623ae9217f601be8512f55b1af4bdb6e \
-    --hash=sha256:8e2c89e59d733fe59e112317218c64fbbc276d90a8c144ebd6f7fa15e7ab184a
-    # via python-pptx
 xmlsec==1.3.18 \
     --hash=sha256:01b224adb1ed5cbd3ce3e80f4b3dd23c0b580ed291199a56450e11b191ae0319 \
     --hash=sha256:041a781bf85bdb6f677e0cd1346752584d5c8c596dd8c30d2b03cd5fa51caa3a \

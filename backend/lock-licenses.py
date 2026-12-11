@@ -16,7 +16,6 @@ UNDECLARED_LICENSES = {
     'azure-identity': 'MIT',
     'azure-search-documents': 'MIT',
     'colbert-ai': 'MIT',
-    'docx2txt': 'MIT',
     'google-crc32c': 'Apache-2.0',
     'pgvector': 'MIT',
     'playwright': 'Apache-2.0',

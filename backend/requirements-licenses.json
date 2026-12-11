@@ -336,12 +336,6 @@
   "url": "https://pypi.org/project/docstring-parser/"
  },
  {
-  "name": "docx2txt",
-  "version": "0.9",
-  "license": "MIT",
-  "url": "https://pypi.org/project/docx2txt/"
- },
- {
   "name": "durationpy",
   "version": "0.11",
   "license": "MIT",
@@ -1308,12 +1302,6 @@
   "url": "https://pypi.org/project/python-multipart/"
  },
  {
-  "name": "python-pptx",
-  "version": "1.0.2",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/python-pptx/"
- },
- {
   "name": "python-socketio",
   "version": "5.16.2",
   "license": "MIT",
@@ -1714,12 +1702,6 @@
   "version": "2.0.2",
   "license": "BSD License",
   "url": "https://pypi.org/project/xlrd/"
- },
- {
-  "name": "xlsxwriter",
-  "version": "3.3.1",
-  "license": "BSD-2-Clause",
-  "url": "https://pypi.org/project/xlsxwriter/"
  },
  {
   "name": "xmlsec",

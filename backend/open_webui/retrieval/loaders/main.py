@@ -27,6 +27,7 @@ from open_webui.retrieval.loaders.local import (
     HTMLLoader,
     MsgLoader,
     OdtLoader,
+    PptxLoader,
     TextLoader,
 )
 from open_webui.retrieval.loaders.mineru import MinerULoader
@@ -187,30 +188,6 @@ class CSVLoaderWithSummary:
             if summary:
                 docs.insert(0, Document(page_content=summary, metadata={'source': self.file_path, 'row': -1}))
         return docs
-
-
-class PptxLoader:
-    def __init__(self, file_path):
-        self.file_path = file_path
-
-    def load(self) -> list[Document]:
-        from pptx import Presentation
-
-        prs = Presentation(self.file_path)
-        text_parts = []
-        for i, slide in enumerate(prs.slides, 1):
-            slide_texts = []
-            for shape in slide.shapes:
-                if shape.has_text_frame:
-                    slide_texts.append(shape.text_frame.text)
-            if slide_texts:
-                text_parts.append(f'Slide {i}:\n' + '\n'.join(slide_texts))
-        return [
-            Document(
-                page_content='\n\n'.join(text_parts),
-                metadata={'source': self.file_path},
-            )
-        ]
 
 
 class TikaLoader:

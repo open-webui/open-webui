@@ -1,6 +1,8 @@
 import codecs
 import posixpath
+import re
 import struct
+from collections.abc import Iterator
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
@@ -42,20 +44,135 @@ class HTMLLoader(TextLoader):
         ]
 
 
+_OOXML_MC = '{http://schemas.openxmlformats.org/markup-compatibility/2006}'
+_DOCX_NS = (
+    '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}',
+    '{http://purl.oclc.org/ooxml/wordprocessingml/main}',
+)
+_DOCX_SKIP = tuple(ns + tag for ns in _DOCX_NS for tag in ('del', 'moveFrom'))
+_DOCX_TEXT = tuple(ns + 't' for ns in _DOCX_NS)
+_DOCX_PARA = tuple(ns + 'p' for ns in _DOCX_NS)
+_DOCX_TXBX = tuple(ns + 'txbxContent' for ns in _DOCX_NS)
+_DOCX_TOKENS = {
+    ns + tag: value
+    for ns in _DOCX_NS
+    for tag, value in (('tab', '\t'), ('br', '\n'), ('cr', '\n'), ('noBreakHyphen', '-'))
+}
+
+
+def _docx_text(element: etree._Element) -> Iterator[str]:
+    if element.tag in _DOCX_SKIP:
+        return
+    if element.tag == _OOXML_MC + 'AlternateContent':
+        for branch in (*element.findall(_OOXML_MC + 'Choice'), *element.findall(_OOXML_MC + 'Fallback')):
+            text = ''.join(_docx_text(branch))
+            if text.strip():
+                yield text
+                return
+        return
+    if element.tag in _DOCX_TXBX:
+        yield '\n\n'
+    elif element.tag in _DOCX_TEXT and element.text:
+        yield element.text
+    elif element.tag in _DOCX_TOKENS:
+        yield _DOCX_TOKENS[element.tag]
+    for child in element:
+        yield from _docx_text(child)
+    if element.tag in _DOCX_PARA:
+        yield '\n\n'
+
+
 class DocxLoader(TextLoader):
     def load(self) -> list[Document]:
-        import docx2txt
-
-        return [
-            Document(
-                page_content=docx2txt.process(Path(self.file_path).expanduser()),
-                metadata={'source': self.file_path},
-            )
-        ]
+        with ZipFile(self.file_path) as archive:
+            names = dict.fromkeys(archive.namelist())
+            if 'word/document.xml' not in names:
+                raise ValueError('The DOCX is missing its document body.')
+            members = [
+                *[name for name in names if re.fullmatch(r'word/header\d*\.xml', name)],
+                'word/document.xml',
+                *[name for name in names if re.fullmatch(r'word/footer\d*\.xml', name)],
+            ]
+            text = ''.join(part for member in members for part in _docx_text(_read_xml(archive, member))).strip()
+        return [Document(page_content=text, metadata={'source': self.file_path})]
 
 
 def _read_xml(archive, member):
     return etree.fromstring(archive.read(member), parser=etree.XMLParser(resolve_entities=False, no_network=True))
+
+
+_PPTX_MAIN = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
+_PPTX_DRAWING = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+_PPTX_BLOCKS = {
+    _PPTX_MAIN + 'txBody': '\n',
+    _PPTX_DRAWING + 'txBody': '\n',
+    _PPTX_DRAWING + 'tbl': '\n',
+    _PPTX_DRAWING + 'tr': '\t',
+}
+_PPTX_RELS = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
+
+
+def _pptx_text(element: etree._Element) -> list[str]:
+    if element.tag == _OOXML_MC + 'AlternateContent':
+        for branch in (*element.findall(_OOXML_MC + 'Choice'), *element.findall(_OOXML_MC + 'Fallback')):
+            texts = _pptx_text(branch)
+            if ''.join(texts).strip():
+                return texts
+        return []
+    if element.tag == _PPTX_DRAWING + 't' and element.text:
+        return [element.text]
+    if element.tag == _PPTX_DRAWING + 'br':
+        return ['\n']
+    parts = [text for child in element for text in _pptx_text(child)]
+    if element.tag == _PPTX_DRAWING + 'p':
+        return [''.join(parts)]
+    if element.tag == _PPTX_DRAWING + 'tc':
+        return [re.sub(r'\s*[\n\t]\s*', ' ', ' '.join(parts)).strip()]
+    if sep := _PPTX_BLOCKS.get(element.tag):
+        text = sep.join(parts)
+        return [text] if text.strip() else []
+    return parts
+
+
+class PptxLoader(TextLoader):
+    def load(self) -> list[Document]:
+        text_parts = []
+        with ZipFile(self.file_path) as archive:
+            names = set(archive.namelist())
+            if 'ppt/presentation.xml' not in names:
+                raise ValueError('The PPTX is missing its presentation document.')
+            presentation = _read_xml(archive, 'ppt/presentation.xml')
+            slide_refs = presentation.findall(f'{_PPTX_MAIN}sldIdLst/{_PPTX_MAIN}sldId')
+            if not slide_refs:
+                return [Document(page_content='', metadata={'source': self.file_path})]
+            if 'ppt/_rels/presentation.xml.rels' not in names:
+                raise ValueError('The PPTX is missing its presentation relationships.')
+            rels = _read_xml(archive, 'ppt/_rels/presentation.xml.rels')
+            targets = {
+                rel.get('Id'): rel.get('Target')
+                for rel in rels.findall('{*}Relationship')
+                if rel.get('Id') and rel.get('Target') and (rel.get('TargetMode') or '').lower() != 'external'
+            }
+            seen = set()
+            for slide_number, slide_ref in enumerate(slide_refs, 1):
+                target = targets.get(slide_ref.get(_PPTX_RELS + 'id'))
+                if not target:
+                    continue
+                parsed = urlsplit(target)
+                if parsed.scheme or parsed.netloc or not parsed.path:
+                    continue
+                path = unquote(parsed.path).replace('\\', '/')
+                member = posixpath.normpath(posixpath.join('ppt', path).lstrip('/'))
+                if member in seen:
+                    continue
+                seen.add(member)
+                tree = _read_xml(archive, member).find(f'{_PPTX_MAIN}cSld/{_PPTX_MAIN}spTree')
+                if tree is None:
+                    continue
+                slide_texts = [text for text in _pptx_text(tree) if text.strip()]
+                if slide_texts:
+                    text_parts.append(f'Slide {slide_number}:\n' + '\n'.join(slide_texts))
+        return [Document(page_content='\n\n'.join(text_parts), metadata={'source': self.file_path})]
 
 
 def _html_body_text(markup):
