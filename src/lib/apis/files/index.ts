@@ -79,6 +79,8 @@ export const uploadFile = async (
 		});
 		if (res.data.error) {
 			res.error = res.data.error;
+		} else if (res.data.status === 'failed') {
+			res.error = 'File processing failed.';
 		}
 	}
 
