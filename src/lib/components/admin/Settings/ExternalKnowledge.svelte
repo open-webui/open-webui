@@ -6,6 +6,7 @@
 
 	import AccessControl from '$lib/components/workspace/common/AccessControl.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -81,6 +82,7 @@
 	let items: ExternalKnowledgeItem[] = [];
 	let editingItem: ExternalKnowledgeItem | null = null;
 	let editingConnection: ExternalKnowledgeConnection | null = null;
+	let showDeleteConfirm = false;
 	let accessGrants: any[] = [];
 	let testResult: {
 		documents?: string[];
@@ -1150,7 +1152,7 @@
 								<button
 									class="text-xs text-base-500 hover:text-red-600 dark:hover:text-red-400 transition"
 									type="button"
-									on:click={deleteConnection}
+									on:click={() => (showDeleteConfirm = true)}
 								>
 									{$i18n.t('Delete')}
 								</button>
@@ -1176,6 +1178,13 @@
 		</div>
 	</div>
 </Modal>
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	message={$i18n.t('Delete this connection?')}
+	confirmLabel={$i18n.t('Delete')}
+	on:confirm={deleteConnection}
+/>
 
 <div class="flex w-full flex-col justify-between text-xs">
 	<div class="mb-2 flex items-center justify-between">
