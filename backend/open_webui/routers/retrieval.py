@@ -121,6 +121,7 @@ from open_webui.retrieval.web.serpstack import search_serpstack
 from open_webui.retrieval.web.sougou import search_sougou
 from open_webui.retrieval.web.staan import search_staan
 from open_webui.retrieval.web.tavily import search_tavily
+from open_webui.retrieval.web.srezai import search_srezai
 from open_webui.retrieval.web.utils import get_web_loader
 from open_webui.retrieval.web.yacy import search_yacy
 from open_webui.retrieval.web.yandex import search_yandex
@@ -2443,6 +2444,17 @@ async def search_web(
             )
         else:
             raise Exception('No BOCHA_SEARCH_API_KEY found in environment variables')
+    elif engine == 'srezai':
+        if config['web.search.srezai_api_key']:
+            return await asyncio.to_thread(
+                search_srezai,
+                config['web.search.srezai_api_key'],
+                query,
+                config['web.search.result_count'],
+                config['web.search.domain.filter_list'],
+            )
+        else:
+            raise Exception('No SREZAI_API_KEY found in environment variables')
     elif engine == 'serpstack':
         if config['web.search.serpstack_api_key']:
             return await search_serpstack(
