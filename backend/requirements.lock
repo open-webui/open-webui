@@ -2249,6 +2249,7 @@ jiter==0.19.0 \
     --hash=sha256:fdc0a6ddcc9228a0955b350509041c9321af91e928c918402d0212d5fd315355 \
     --hash=sha256:fe16c8e0caf7513c6b4e1c6466761b153aa16c4e18a84ddcf6dcf731b2bace1a
     # via
+    #   -r requirements.txt
     #   anthropic
     #   openai
 jmespath==1.1.0 \
@@ -3428,7 +3429,6 @@ orjson==3.11.9 \
     --hash=sha256:f5d89a2ed90731df3be64bab0aa44f78bff39fdc9d71c291f4a8023aa46425b7 \
     --hash=sha256:ffe02797b5e9f3a9d8292ddcd289b474ad13e81ad83cd1891a240811f1d2cb81
     # via
-    #   -r requirements.txt
     #   chromadb
     #   langsmith
     #   pymilvus

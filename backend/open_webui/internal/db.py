@@ -310,7 +310,7 @@ def _json_codec_kwargs(kwargs: dict) -> dict:
     """Default an engine to JSONCodec for native ``JSON`` columns.
 
     Unlike ``JSONField``, those serialize through the engine, which otherwise uses
-    stdlib ``json``. With ``ENABLE_ORJSON`` off JSONCodec is stdlib ``json`` anyway.
+    stdlib ``json``. With ``ENABLE_JITER`` off JSONCodec is stdlib ``json`` anyway.
     """
     kwargs.setdefault('json_serializer', dumps_json_for_db)
     kwargs.setdefault('json_deserializer', JSONCodec.loads)

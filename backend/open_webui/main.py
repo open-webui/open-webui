@@ -265,7 +265,7 @@ from open_webui.utils.embeddings import generate_embeddings
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.images.connections import migrate_legacy_image_config
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.json_response import apply_orjson_http_json
+from open_webui.utils.json_response import apply_jiter_request_json
 from open_webui.utils.logger import start_logger
 from open_webui.utils.middleware import (
     background_tasks_handler,
@@ -590,9 +590,8 @@ async def lifespan(app: FastAPI):
     await publish_event(request, EVENTS.SYSTEM_SHUTDOWN_COMPLETED, source='system')
 
 
-# ENABLE_ORJSON: orjson for request-body parsing and JSONResponse bodies;
-# response_model routes keep FastAPI's Pydantic fast path either way.
-apply_orjson_http_json()
+# ENABLE_JITER: jiter for request-body parsing; responses keep starlette's and FastAPI's own encoders.
+apply_jiter_request_json()
 
 # LICENSE covers this Open WebUI API metadata identifier.
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
