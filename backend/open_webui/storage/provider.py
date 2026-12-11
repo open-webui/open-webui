@@ -48,7 +48,7 @@ class StorageProvider(ABC):
         pass
 
     @abstractmethod
-    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[bytes, str]:
+    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[int, str]:
         pass
 
     @abstractmethod
@@ -62,14 +62,18 @@ class StorageProvider(ABC):
 
 class LocalStorageProvider(StorageProvider):
     @staticmethod
-    def upload_file(file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[bytes, str]:
-        contents = file.read()
-        if not contents:
+    def upload_file(file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[int, str]:
+        first_chunk = file.read(64 * 1024)
+        if not first_chunk:
             raise ValueError(ERROR_MESSAGES.EMPTY_CONTENT)
         file_path = os.path.join(UPLOAD_DIR, filename)
+        size = len(first_chunk)
         with open(file_path, 'wb') as f:
-            f.write(contents)
-        return contents, file_path
+            f.write(first_chunk)
+            while chunk := file.read(64 * 1024):
+                size += len(chunk)
+                f.write(chunk)
+        return size, file_path
 
     @staticmethod
     def get_file(file_path: str) -> str:
@@ -143,9 +147,9 @@ class S3StorageProvider(StorageProvider):
         """Only include S3 allowed characters."""
         return re.sub(r'[^a-zA-Z0-9 äöüÄÖÜß\+\-=\._:/@]', '', s)
 
-    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[bytes, str]:
+    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[int, str]:
         """Handles uploading of the file to S3 storage."""
-        contents, file_path = LocalStorageProvider.upload_file(file, filename, tags)
+        size, file_path = LocalStorageProvider.upload_file(file, filename, tags)
         s3_key = os.path.join(self.key_prefix, filename)
         try:
             self.s3_client.upload_file(file_path, self.bucket_name, s3_key)
@@ -158,7 +162,7 @@ class S3StorageProvider(StorageProvider):
                     Tagging=tagging,
                 )
             return (
-                contents,
+                size,
                 f's3://{self.bucket_name}/{s3_key}',
             )
         except ClientError as e:
@@ -227,13 +231,13 @@ class GCSStorageProvider(StorageProvider):
             self.gcs_client = storage.Client()
         self.bucket = self.gcs_client.bucket(GCS_BUCKET_NAME)
 
-    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[bytes, str]:
+    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[int, str]:
         """Handles uploading of the file to GCS storage."""
-        contents, file_path = LocalStorageProvider.upload_file(file, filename, tags)
+        size, file_path = LocalStorageProvider.upload_file(file, filename, tags)
         try:
             blob = self.bucket.blob(filename)
             blob.upload_from_filename(file_path)
-            return contents, 'gs://' + self.bucket_name + '/' + filename
+            return size, 'gs://' + self.bucket_name + '/' + filename
         except GoogleCloudError as e:
             raise RuntimeError(f'Error uploading file to GCS: {e}')
 
@@ -291,13 +295,14 @@ class AzureStorageProvider(StorageProvider):
             self.blob_service_client = BlobServiceClient(account_url=self.endpoint, credential=DefaultAzureCredential())
         self.container_client = self.blob_service_client.get_container_client(self.container_name)
 
-    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[bytes, str]:
+    def upload_file(self, file: BinaryIO, filename: str, tags: Dict[str, str]) -> Tuple[int, str]:
         """Handles uploading of the file to Azure Blob Storage."""
-        contents, file_path = LocalStorageProvider.upload_file(file, filename, tags)
+        size, file_path = LocalStorageProvider.upload_file(file, filename, tags)
         try:
             blob_client = self.container_client.get_blob_client(filename)
-            blob_client.upload_blob(contents, overwrite=True)
-            return contents, f'{self.endpoint}/{self.container_name}/{filename}'
+            with open(file_path, 'rb') as f:
+                blob_client.upload_blob(f, overwrite=True)
+            return size, f'{self.endpoint}/{self.container_name}/{filename}'
         except Exception as e:
             raise RuntimeError(f'Error uploading file to Azure Blob Storage: {e}')
 
@@ -308,7 +313,7 @@ class AzureStorageProvider(StorageProvider):
             local_file_path = os.path.join(UPLOAD_DIR, filename)
             blob_client = self.container_client.get_blob_client(filename)
             with open(local_file_path, 'wb') as download_file:
-                download_file.write(blob_client.download_blob().readall())
+                blob_client.download_blob().readinto(download_file)
             return local_file_path
         except ResourceNotFoundError as e:
             raise RuntimeError(f'Error downloading file from Azure Blob Storage: {e}')
