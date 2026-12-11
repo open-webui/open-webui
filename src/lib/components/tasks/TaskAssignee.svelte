@@ -112,8 +112,8 @@
 				>
 					{@render avatar(person)}
 					<span class="min-w-0 flex-1 truncate text-start"
-						>{person.name}{#if person.id === $user?.id}<span
-								class="ms-1 text-base-400 dark:text-base-500">{$i18n.t('You')}</span
+						>{person.name}{#if person.id === $user?.id}{' '}<span
+								class="text-base-400 dark:text-base-500">{$i18n.t('You')}</span
 							>{/if}</span
 					>
 					{#if assignee?.id === person.id}<Check className="size-3! shrink-0" />{/if}
