@@ -2284,6 +2284,34 @@ wheels = [
 ]
 
 [[package]]
+name = "msgspec"
+version = "0.23.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/72/c9d89595763e54800d2c136efadfb65c8ae789bc85b8a0c890358f967667/msgspec-0.23.0.tar.gz", hash = "sha256:a0d57d3ca7734542eb6861e72d974ab051e6cf73ea6b01b263f77170593362be", size = 378550 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6e/24/268907b971bda07f6e8f9b4f269fb547e5116138c7d055a3031048cd55ec/msgspec-0.23.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:8546e43bc64c604a9ec8b64d636429f6bb400eab1f9f746f5f3902727650037b", size = 205258 },
+    { url = "https://files.pythonhosted.org/packages/d3/9e/ee945746966e04dfd45a43dbf0ed09832138b63e8e90c3c7f59955ada7e6/msgspec-0.23.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:68adebfc001bb6bafbbfade8d922691e13ac654293435b5e61f1cb38218a1636", size = 196849 },
+    { url = "https://files.pythonhosted.org/packages/94/ed/96778b68d3609ff05486599e9da166dae5153a51c2e1cd7f0d6ff9b3fd9e/msgspec-0.23.0-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:6ce60801cf7c8368819ca755deec31a0da02137544dc5d3ab065aac5e59e7cdb", size = 227482 },
+    { url = "https://files.pythonhosted.org/packages/5c/79/7844827ee0c6e6bc0bf5546b3b9aa30f0352a2fcc00161ac4285c5a36d5c/msgspec-0.23.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2e514e5b2a23e376f545f4962834b7312d9400705627c53330116b46daddfbe3", size = 232334 },
+    { url = "https://files.pythonhosted.org/packages/25/eb/be7659eb2d1efebdc9e4311dc3e1dac4304385f12cab1d507037ae8847ec/msgspec-0.23.0-cp311-cp311-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:45618388dc353565da759be1349f6d8c2d0649954fbf51901662a91b1c8d8a73", size = 240555 },
+    { url = "https://files.pythonhosted.org/packages/a3/64/4b8906a35c804c91094e2ae3a9fdf6b5063730d187c67c47f344299900a2/msgspec-0.23.0-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:64b4aa9412783913de79a81d12c4aaa0534acd2f17b79dee06d69983389734b9", size = 232253 },
+    { url = "https://files.pythonhosted.org/packages/ee/ef/3d822357ec06401a9ca90bbb7c61a34ebb3fc7e65e462035ba910115f256/msgspec-0.23.0-cp311-cp311-musllinux_1_2_riscv64.whl", hash = "sha256:b3b00a73f7171edca6118a1375fae8e11636abac67a5dc5e58368f4a8b3b5319", size = 239982 },
+    { url = "https://files.pythonhosted.org/packages/9b/6a/31d1bb14bacd5659a95c8ad9df5d92706741005f6466ce56a2da64dfbaa7/msgspec-0.23.0-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:46fe4b44555a8a69e5edce0cc44842ee3364b82292cfba291f38bf22ec527fa2", size = 235377 },
+    { url = "https://files.pythonhosted.org/packages/c4/e5/53d97827886cf835841e6ab2af4eb61d2b7e9a328c211726e760691af7a4/msgspec-0.23.0-cp311-cp311-win_amd64.whl", hash = "sha256:3f7373410e34db4d186c2a2d8dbe384e059fcad824febabf983c0cd69eaf1f50", size = 198498 },
+    { url = "https://files.pythonhosted.org/packages/20/27/d7637f630708d7db12ac9068a6ba6453fdbad21b43e52048282a8951d67d/msgspec-0.23.0-cp311-cp311-win_arm64.whl", hash = "sha256:62508294938b64f9dda1663ca18ef16f214e963d281d8d3499fbeb668ad9cd79", size = 194409 },
+    { url = "https://files.pythonhosted.org/packages/f7/b3/31a7ec58265f9524d964bc5887686f18655f1cf1bf327dff49ff4da140da/msgspec-0.23.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:1e96cf442c0c1072cb5f87c9fd061e234ce0faec9d143f849c9e53c96cab69ed", size = 207894 },
+    { url = "https://files.pythonhosted.org/packages/4f/5f/c468e0b508e0c09ecd61a7aca74edb9302b7482899d8aeb087eec222baca/msgspec-0.23.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:a58acc6bcb5b528ea400fbd2b362f8a58cd306564636454debf8af029c90f8fb", size = 199553 },
+    { url = "https://files.pythonhosted.org/packages/7c/51/5389b9be05ce3cf139743ba1d10af3a7bae4917bfcb40a2bae90a0a23b57/msgspec-0.23.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:000abdb9da8b56f53ec2980ed182f00765df4ab07a093785fe9ce5273aa8d4d6", size = 230676 },
+    { url = "https://files.pythonhosted.org/packages/59/7a/910a8ff19a5e759f6775eb9efc3b27c509d8c3705f142ab18b9ef3ae0c48/msgspec-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c08f294663135183bd633efd843645687285a445054a876c37506d4e9de7d80b", size = 236624 },
+    { url = "https://files.pythonhosted.org/packages/c8/0a/5266ede27a6affeb8f1464cf482c3b2476ef8f52803b7095d6b0d37b35c0/msgspec-0.23.0-cp312-cp312-manylinux_2_31_riscv64.manylinux_2_39_riscv64.whl", hash = "sha256:62887038958440092a165d4541220c3c637c43afb9c038c0c23a7afedb86cca1", size = 243124 },
+    { url = "https://files.pythonhosted.org/packages/98/cb/497c400eebdcc1cb371664776f9a3a49496dd54145110b3a2b8c4d0d8be3/msgspec-0.23.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:4bddda9fcdc38377edfae92d1b8a282fabe2328924517ebdf37fa6e14e874dd5", size = 234112 },
+    { url = "https://files.pythonhosted.org/packages/76/a3/d225e6ced293541f6a3acfedaf70a46bd26623994c30a6bba0ec1e6948db/msgspec-0.23.0-cp312-cp312-musllinux_1_2_riscv64.whl", hash = "sha256:61492ae8f47bedae609723804632beaad688d53057151e6fd54b810eb8d542d9", size = 242167 },
+    { url = "https://files.pythonhosted.org/packages/ad/b3/60af281f93ed9d357f51a648d6ce79fc604100248ba80de42af4a91b87c2/msgspec-0.23.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:0b8a3cf17156120cc845762a98cfa19f0d02297d338ba529a7d403b2c69ed99e", size = 238651 },
+    { url = "https://files.pythonhosted.org/packages/df/ed/95847e8818bcbba9f838153f65aeafa0819d85c61973605de9b872f47972/msgspec-0.23.0-cp312-cp312-win_amd64.whl", hash = "sha256:4ea6a15d78dbb61b38ed786913ffde142b2c776c0d8ae517f2419aa3c9e299f9", size = 207534 },
+    { url = "https://files.pythonhosted.org/packages/00/5f/f470c5f65f9e5fb413d138b8eb47a6fe5f6312564ceb966f3e48958c276d/msgspec-0.23.0-cp312-cp312-win_arm64.whl", hash = "sha256:7db818985fbe9f5b81c71000edd312d987abe7258ae28f01489749f06bcd532b", size = 200060 },
+]
+
+[[package]]
 name = "msoffcrypto-tool"
 version = "6.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2697,7 +2725,6 @@ dependencies = [
     { name = "httpx2" },
     { name = "icalendar" },
     { name = "itsdangerous" },
-    { name = "jiter" },
     { name = "joserfc" },
     { name = "langchain-classic" },
     { name = "langchain-core" },
@@ -2707,6 +2734,7 @@ dependencies = [
     { name = "lxml" },
     { name = "markdown" },
     { name = "mcp" },
+    { name = "msgspec" },
     { name = "msoffcrypto-tool" },
     { name = "olefile" },
     { name = "onnxruntime" },
@@ -2828,7 +2856,6 @@ requires-dist = [
     { name = "httpx2", specifier = "==2.16.0" },
     { name = "icalendar", specifier = "==7.3.0" },
     { name = "itsdangerous", specifier = "==2.2.0" },
-    { name = "jiter", specifier = "==0.19.0" },
     { name = "joserfc", specifier = "==1.7.4" },
     { name = "langchain-classic", specifier = "==1.0.7" },
     { name = "langchain-core", specifier = "==1.4.8" },
@@ -2839,6 +2866,7 @@ requires-dist = [
     { name = "mariadb", marker = "extra == 'mariadb'", specifier = "==1.1.14" },
     { name = "markdown", specifier = "==3.11.4" },
     { name = "mcp", specifier = "==2.3.0" },
+    { name = "msgspec", specifier = "==0.23.0" },
     { name = "msoffcrypto-tool", specifier = "==6.0.0" },
     { name = "olefile", specifier = "==0.47" },
     { name = "onnxruntime", specifier = "==1.26.0" },

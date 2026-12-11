@@ -780,6 +780,12 @@
   "url": "https://pypi.org/project/msal-extensions/"
  },
  {
+  "name": "msgspec",
+  "version": "0.23.0",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/msgspec/"
+ },
+ {
   "name": "msoffcrypto-tool",
   "version": "6.0.0",
   "license": "MIT License",
