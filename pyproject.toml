@@ -102,7 +102,6 @@ dependencies = [
     "pillow==13.0.0",
     "opencv-python-headless==4.13.0.92",
     "rapidocr==3.10.0",
-    "rank-bm25==0.2.2",
 
     "onnxruntime==1.26.0",
     "faster-whisper==1.2.1",

@@ -19,7 +19,7 @@ import regex
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import add_or_update_system_message
+from open_webui.utils.misc import add_or_update_system_message, bm25_scores
 from open_webui.utils.tool_calling import parse_arguments
 
 SEARCH_TOOL_NAME = 'search_tools'
@@ -277,8 +277,6 @@ def _document_text(name: str, spec: dict) -> str:
 
 def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = DEFAULT_SEARCH_COUNT) -> list[str]:
     """Rank candidate tools (name -> spec) against the query; an exact tool name wins outright."""
-    from rank_bm25 import BM25Okapi
-
     query = (query or '').strip()
     if query in candidates:
         return [query]
@@ -291,7 +289,7 @@ def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = 
     documents = [tokenize(_document_text(name, candidates[name])) or ['_'] for name in names]
     # BM25 IDF is zero for a term found in half the corpus, common with small tool sets,
     # so raw token overlap keeps every matching term rankable.
-    bm25 = BM25Okapi(documents).get_scores(query_tokens)
+    bm25 = bm25_scores(documents, query_tokens)
     scores = {
         name: max(0.0, float(bm25[index])) + len(set(query_tokens) & set(documents[index]))
         for index, name in enumerate(names)

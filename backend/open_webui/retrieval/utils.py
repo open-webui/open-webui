@@ -56,7 +56,7 @@ from open_webui.utils.access_control.files import get_owner_accessible_folder_fi
 from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.headers import get_json_bearer_headers, include_user_info_headers
-from open_webui.utils.misc import get_content_from_message, get_message_list, strict_match_mime_type
+from open_webui.utils.misc import bm25_scores, get_content_from_message, get_message_list, strict_match_mime_type
 from open_webui.utils.session_pool import get_session
 
 log = logging.getLogger(__name__)
@@ -70,11 +70,11 @@ from langchain_core.retrievers import BaseRetriever
 
 class BM25Retriever(BaseRetriever):
     docs: list[Document]
-    vectorizer: Any
     k: int
 
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
-        return self.vectorizer.get_top_n(query.split(), self.docs, n=self.k)
+        scores = bm25_scores([doc.page_content.split() for doc in self.docs], query.split())
+        return [doc for doc, _ in sorted(zip(self.docs, scores), key=lambda item: item[1], reverse=True)[: self.k]]
 
 
 def is_youtube_url(url: str) -> bool:
@@ -543,11 +543,8 @@ async def query_doc_with_hybrid_search(
 
     bm25_texts = get_enriched_texts(collection_result) if enable_enriched_texts else original_texts
 
-    from rank_bm25 import BM25Okapi
-
     bm25_retriever = BM25Retriever(
         docs=[Document(page_content=text, metadata=meta) for text, meta in zip(bm25_texts, bm25_metadatas)],
-        vectorizer=BM25Okapi([text.split() for text in bm25_texts]),
         k=k,
     )
 
