@@ -10,12 +10,13 @@ import threading
 import time
 import uuid
 from datetime import timedelta
+from email.message import Message
+from email.utils import collapse_rfc2231_value
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional, Sequence, Union
 
 import aiohttp
-import mimeparse
 from fastapi import HTTPException
 from open_webui.env import CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE
 from open_webui.utils.json_codec import JSONCodec
@@ -26,6 +27,7 @@ SURROGATE_RE = re.compile('[\ud800-\udfff]')
 # Attachment references added by add_file_context, not typed by the user.
 FILE_CONTEXT_RE = re.compile(r'^<attached_files>\n.*?\n</attached_files>\n\n', re.DOTALL)
 MAX_DIFF_LINES = 5000
+MIME_TOKEN_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9a-zA-Z]+")
 
 
 def deep_update(d, u):
@@ -1334,7 +1336,28 @@ def throttle(interval: float = 10.0):
     return decorator
 
 
-def strict_match_mime_type(supported: list[str] | str, header: str) -> str | None:
+def _parse_mime_type(mime_type: str | None) -> tuple[str, str, dict[str, str]] | None:
+    if not mime_type or '\r' in mime_type or '\n' in mime_type:
+        return None
+
+    media_type = mime_type.split(';', 1)[0].strip(' \t').lower()
+    type_parts = media_type.split('/')
+    if len(type_parts) != 2 or not all(MIME_TOKEN_RE.fullmatch(part) for part in type_parts):
+        return None
+    if type_parts[0] == '*' and type_parts[1] != '*':
+        return None
+
+    msg = Message()
+    msg['content-type'] = mime_type
+    params = {
+        key.lower(): collapse_rfc2231_value(value) if isinstance(value, tuple) else value
+        for key, value in msg.get_params()[1:]
+        if key
+    }
+    return type_parts[0], type_parts[1], params
+
+
+def strict_match_mime_type(supported: list[str] | str, header: str | None) -> str | None:
     """
     Strictly match the mime type with the supported mime types.
 
@@ -1344,6 +1367,14 @@ def strict_match_mime_type(supported: list[str] | str, header: str) -> str | Non
     """
 
     try:
+        parsed_header = _parse_mime_type(header)
+        if not parsed_header:
+            return None
+
+        header_type, header_subtype, header_params = parsed_header
+        if '*' in (header_type, header_subtype):
+            return None
+
         if isinstance(supported, str):
             supported = supported.split(',')
 
@@ -1353,17 +1384,26 @@ def strict_match_mime_type(supported: list[str] | str, header: str) -> str | Non
             # Default to common types if none are specified
             supported = ['audio/*', 'video/webm']
 
-        match = mimeparse.best_match(supported, header)
-        if not match:
-            return None
+        best_match = None
+        best_score = (False, False, -1)
 
-        _, _, match_params = mimeparse.parse_mime_type(match)
-        _, _, header_params = mimeparse.parse_mime_type(header)
-        for k, v in match_params.items():
-            if header_params.get(k) != v:
-                return None
+        for candidate in supported:
+            parsed_candidate = _parse_mime_type(candidate)
+            if not parsed_candidate:
+                continue
 
-        return match
+            candidate_type, candidate_subtype, candidate_params = parsed_candidate
+            if (
+                candidate_type in (header_type, '*')
+                and candidate_subtype in (header_subtype, '*')
+                and candidate_params.items() <= header_params.items()
+            ):
+                score = (candidate_type != '*', candidate_subtype != '*', len(candidate_params))
+                if score >= best_score:
+                    best_score = score
+                    best_match = candidate
+
+        return best_match
     except Exception as e:
         log.exception(f'Failed to match mime type {header}: {e}')
         return None

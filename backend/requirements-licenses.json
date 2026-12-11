@@ -1296,12 +1296,6 @@
   "url": "https://pypi.org/project/python-engineio/"
  },
  {
-  "name": "python-mimeparse",
-  "version": "2.0.0",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/python-mimeparse/"
- },
- {
   "name": "python-multipart",
   "version": "0.0.32",
   "license": "Apache-2.0",
