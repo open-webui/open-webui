@@ -762,6 +762,18 @@
   "url": "https://pypi.org/project/mdurl/"
  },
  {
+  "name": "meteorjson",
+  "version": "3.13.0",
+  "license": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+  "url": "https://pypi.org/project/meteorjson/"
+ },
+ {
+  "name": "meteorjson-orjson",
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "url": "https://pypi.org/project/meteorjson-orjson/"
+ },
+ {
   "name": "mmh3",
   "version": "5.3.1",
   "license": "MIT License",
@@ -1006,12 +1018,6 @@
   "version": "3.4.2",
   "license": "UPL-1.0 OR Apache-2.0",
   "url": "https://pypi.org/project/oracledb/"
- },
- {
-  "name": "orjson",
-  "version": "3.11.9",
-  "license": "MPL-2.0 AND (Apache-2.0 OR MIT)",
-  "url": "https://pypi.org/project/orjson/"
  },
  {
   "name": "overrides",

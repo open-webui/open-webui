@@ -64,6 +64,7 @@ generate() {
     dim "Resolving Python transitive deps (uv pip compile)..."
     uv pip compile "$ROOT_DIR/backend/requirements.txt" \
         --python-version 3.12 \
+        --override <(echo "orjson; python_version < '0'") \
         --quiet \
         > "$WORK_DIR/requirements-resolved.txt" 2>/dev/null
 

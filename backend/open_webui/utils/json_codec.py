@@ -17,7 +17,7 @@ from engineio import json as engineio_json
 from open_webui.env import ENABLE_ORJSON
 
 if ENABLE_ORJSON:
-    import orjson
+    import meteorjson
 
     # Module-level because CPython rebuilds these dicts on every call.
     FAST_PATH_KWARGS = ({'separators': (',', ':')}, {'ensure_ascii': False})
@@ -46,7 +46,7 @@ if ENABLE_ORJSON:
             if args or (kwargs and kwargs not in FAST_PATH_KWARGS):
                 return engineio_json.dumps(obj, *args, **kwargs)
             try:
-                serialized = orjson.dumps(obj).decode('utf-8')
+                serialized = meteorjson.dumps(obj).decode('utf-8')
             except (TypeError, ValueError):
                 return engineio_json.dumps(obj, *args, **kwargs)
             # Raw, these three split an SSE frame reassembled with ``splitlines()``.
@@ -60,7 +60,7 @@ if ENABLE_ORJSON:
             if args or kwargs:
                 return engineio_json.loads(s, *args, **kwargs)
             try:
-                return orjson.loads(s)
+                return meteorjson.loads(s)
             except (TypeError, ValueError):
                 return engineio_json.loads(s, *args, **kwargs)
 
@@ -72,7 +72,7 @@ if ENABLE_ORJSON:
     def dumps_bytes(obj) -> bytes:
         """JSON as UTF-8 bytes, skipping the str round trip and the escaping ``dumps`` does."""
         try:
-            return orjson.dumps(obj)
+            return meteorjson.dumps(obj)
         except (TypeError, ValueError):
             return engineio_json.dumps(obj).encode('utf-8')
 else:

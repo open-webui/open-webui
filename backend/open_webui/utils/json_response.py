@@ -25,11 +25,11 @@ def apply_orjson_http_json() -> None:
     if not ENABLE_ORJSON:
         return
 
-    import orjson
+    import meteorjson
 
     def render(self, content: Any) -> bytes:
         try:
-            return orjson.dumps(content)
+            return meteorjson.dumps(content)
         except (TypeError, ValueError):
             # Fallback matches starlette's JSONResponse.render exactly.
             return json.dumps(
@@ -44,7 +44,7 @@ def apply_orjson_http_json() -> None:
         if not hasattr(self, '_json'):
             body = await self.body()
             try:
-                self._json = orjson.loads(body)
+                self._json = meteorjson.loads(body)
             except (TypeError, ValueError):
                 # Fallback matches starlette's Request.json exactly, including the
                 # json.JSONDecodeError that FastAPI turns into a 422.
