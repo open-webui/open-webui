@@ -33,7 +33,7 @@ NS = 1_000_000_000
 
 def item(type, created_at, actor, object, target=None, **data):
     return {
-        'id': f'{type}:{object["id"]}:{created_at}:{actor.get("id")}',
+        'id': f'{type}:{object["id"]}:{created_at}:{actor.get("id")}:{data.get("message_id") or ""}',
         'type': type,
         'created_at': created_at,
         'actor': actor,
