@@ -32,7 +32,7 @@ dependencies = [
     "asyncssh==2.24.1",
     "starlette-compress==1.7.1",
     "Brotli==1.2.1",
-    "brotlicffi==1.2.1.0",
+    "brotlicffi==1.2.1.0; platform_python_implementation != 'CPython'",
     "httpx[socks,http2,zstd,cli,brotli]==0.28.1",
     "httpx2==2.16.0",
     "starsessions[redis]==2.2.1",
@@ -49,10 +49,7 @@ dependencies = [
     "hiredis==3.4.2",
     # "valkey-glide-sync==2.5.2",  # optional: install manually if VECTOR_DB=valkey
 
-    "pytz==2026.2",
-
     "loguru==0.7.3",
-    "asgiref==3.11.1",
 
     "tiktoken==0.13.0",
     "regex==2026.5.9",
@@ -63,13 +60,10 @@ dependencies = [
     "anthropic==0.86.0",
 
     "langchain-core==1.4.8",
-    "langchain-classic==1.0.7",
     "langchain-text-splitters==1.1.2",
 
-    "fake-useragent==2.2.0",
     "chromadb==1.5.9",
     "opensearch-py==3.2.0",
-    "PyMySQL==1.2.0",
     "boto3==1.42.62",
     
     "transformers==5.5.4",
@@ -82,7 +76,6 @@ dependencies = [
     "chardet==7.4.3",
     "pypdf==6.21.4",
     "docx2txt==0.9",
-    "python-docx==1.2.0",
     "olefile==0.47",
     "python-pptx==1.0.2",
     "msoffcrypto-tool==6.0.0",
@@ -91,10 +84,8 @@ dependencies = [
     "lxml==6.1.1",
     "pandas==3.0.3",
     "openpyxl==3.1.5",
-    "pyxlsb==1.0.10",
     "xlrd==2.0.2",
     "validators==0.35.0",
-    "psutil==7.2.2",
     "sentencepiece==0.2.1",
     "soundfile==0.13.1",
     "azure-ai-documentintelligence==1.0.2",
@@ -114,7 +105,6 @@ dependencies = [
     "pydub==0.25.1",
     "ddgs==9.14.4",
 
-    "googleapis-common-protos==1.75.0",
     "google-cloud-storage==3.9.0",
 
     "azure-identity==1.25.3",

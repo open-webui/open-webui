@@ -31,6 +31,7 @@ aiofiles==25.1.0
 asyncssh==2.24.1
 starlette-compress==1.7.1
 Brotli==1.2.1
+brotlicffi==1.2.1.0; platform_python_implementation != 'CPython'
 httpx[socks,http2,zstd,cli,brotli]==0.28.1
 httpx2==2.16.0
 starsessions[redis]==2.2.1
@@ -47,10 +48,8 @@ redis==8.2.0
 hiredis==3.4.2
 
 python-dateutil==2.9.0.post0
-pytz==2026.2
 
 loguru==0.7.3
-asgiref==3.11.1
 
 # AI libraries
 tiktoken==0.13.0
@@ -59,10 +58,7 @@ mcp==2.3.0
 openai==2.29.0
 
 langchain-core==1.4.8
-langchain-classic==1.0.7
 langchain-text-splitters==1.1.2
-
-fake-useragent==2.2.0
 
 ftfy==6.3.1
 chardet==7.4.3
@@ -71,7 +67,6 @@ Markdown==3.11.4
 beautifulsoup4==4.14.3
 lxml==6.1.1
 validators==0.35.0
-psutil==7.2.2
 
 pillow==13.0.0
 rank-bm25==0.2.2
@@ -97,7 +92,6 @@ ldap3==2.9.1
 python3-saml==1.16.0
 
 ## Trace
-googleapis-common-protos==1.75.0
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
 opentelemetry-exporter-otlp==1.45.2
