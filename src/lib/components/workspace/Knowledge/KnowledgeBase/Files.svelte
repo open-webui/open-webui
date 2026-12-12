@@ -370,6 +370,15 @@
 		entries[Math.max(0, Math.min(entries.length - 1, next))]?.focus();
 	}}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{#if query && !results.loading}
+			{results.total === 0
+				? $i18n.t('No results found')
+				: results.total === 1
+					? $i18n.t('1 item')
+					: $i18n.t('{{count}} items', { count: results.total })}
+		{/if}
+	</div>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="mb-1 px-2 py-1 text-xs text-base-400"

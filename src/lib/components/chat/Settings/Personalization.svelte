@@ -163,6 +163,15 @@
 							{#if memories.length > 0}
 								<div class="flex min-w-0 flex-1 items-center gap-2">
 									<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+									<div class="sr-only" aria-live="polite" aria-atomic="true">
+										{#if query}
+											{sortedMemories.length === 0
+												? $i18n.t('No results found')
+												: sortedMemories.length === 1
+													? $i18n.t('1 item')
+													: $i18n.t('{{count}} items', { count: sortedMemories.length })}
+										{/if}
+									</div>
 									<input
 										bind:this={searchInput}
 										data-settings-search

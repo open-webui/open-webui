@@ -324,6 +324,15 @@
 		<div
 			class="flex min-w-0 items-center gap-1.5 h-7 ps-2.5 pe-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if search.trim() && !listLoading}
+					{filtered.length === 0
+						? $i18n.t('No results found')
+						: filtered.length === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: filtered.length })}
+				{/if}
+			</div>
 			<Icon name="search" size={12} class="shrink-0 text-base-300 dark:text-base-600" /><input
 				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
 				aria-label={$i18n.t('Search pull requests')}

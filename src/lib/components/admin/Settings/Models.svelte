@@ -860,6 +860,15 @@
 				<div class="flex shrink-0 items-center w-full gap-2">
 					<div class="flex min-w-0 flex-1 items-center gap-1.5">
 						<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+						<div class="sr-only" aria-live="polite" aria-atomic="true">
+							{#if searchValue !== '' || selectedTag}
+								{filteredModels.length === 0
+									? $i18n.t('No models found')
+									: filteredModels.length === 1
+										? $i18n.t('1 item')
+										: $i18n.t('{{count}} items', { count: filteredModels.length })}
+							{/if}
+						</div>
 						<input
 							bind:this={searchInput}
 							data-settings-search
