@@ -143,7 +143,9 @@
 				direction,
 				roleFilter,
 				membership === 'members' ? groupId : '',
-				page
+				page,
+				undefined,
+				membership === 'members' ? null : false
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;

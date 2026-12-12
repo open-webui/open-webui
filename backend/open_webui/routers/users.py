@@ -110,8 +110,8 @@ async def get_users(
     if group_id:
         # Includes members inherited from sub-groups, as the group page lists them.
         filter['group_ids'] = [group_id]
-    elif archived is not None:
-        # Active or archived users only; without it, both. A group's members include both.
+    if archived is not None:
+        # Active or archived users only; without it, both.
         filter['archived'] = archived
 
     result = await Users.get_users(
