@@ -184,6 +184,12 @@ class EventDefinitions(BaseModel):
     USER_DELETED: EventDefinition = EventDefinition(
         name='user.deleted', description='A user account was deleted.', message='User deleted'
     )
+    USER_ARCHIVED: EventDefinition = EventDefinition(
+        name='user.archived', description='A user account was archived.', message='User archived'
+    )
+    USER_RESTORED: EventDefinition = EventDefinition(
+        name='user.restored', description='An archived user account was restored.', message='User restored'
+    )
     USER_ROLE_UPDATED: EventDefinition = EventDefinition(
         name='user.role_updated', description='A user role was updated.', message='User role updated'
     )
@@ -1251,7 +1257,7 @@ class SocketSessionEventSink:
             # Open folder pages reload their automations.
             await emit_to_users('automation:list', {}, [event.actor['id']])
 
-        if event.event not in {EVENTS.USER_DELETED.name, EVENTS.USER_ROLE_UPDATED.name}:
+        if event.event not in {EVENTS.USER_DELETED.name, EVENTS.USER_ARCHIVED.name, EVENTS.USER_ROLE_UPDATED.name}:
             return
 
         subject = event.subject or {}

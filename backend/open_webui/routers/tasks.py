@@ -247,12 +247,16 @@ async def get_task_assignees(
     writers = await folder_user_ids(folder, 'write', db)
     if writers is None:
         # Open to everyone: search the users instead of listing them all.
-        result = await Users.get_users(filter={'query': query}, limit=30, db=db)
+        result = await Users.get_users(filter={'query': query, 'archived': False}, limit=30, db=db)
         users = result['users']
     else:
         users = await Users.get_users_by_user_ids(list(writers), db=db)
         text = query.strip().lower()
-        users = [u for u in users if not text or text in u.name.lower() or text in (u.email or '').lower()]
+        users = [
+            u
+            for u in users
+            if not u.archived_at and (not text or text in u.name.lower() or text in (u.email or '').lower())
+        ]
     return sorted(
         [{'id': u.id, 'name': u.name} for u in users],
         key=lambda entry: (entry['id'] != user.id, entry['name'].casefold()),

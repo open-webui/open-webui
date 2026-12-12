@@ -12,7 +12,7 @@
 
 	import { toast } from 'svelte-sonner';
 
-	import { getUsers, deleteUserById } from '$lib/apis/users';
+	import { getUsers, deleteUserById, archiveUserById } from '$lib/apis/users';
 	import { getGroups } from '$lib/apis/groups';
 
 	import Pagination from '$lib/components/common/Pagination.svelte';
@@ -23,6 +23,7 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
+	import Archive from '$lib/components/icons/Archive.svelte';
 
 	import EditUserModal from '$lib/components/admin/Users/UserList/EditUserModal.svelte';
 	import AddUserModal from '$lib/components/admin/Users/UserList/AddUserModal.svelte';
@@ -56,6 +57,7 @@
 
 	let roleFilter = '';
 	let groupFilter = '';
+	let show = 'active';
 	let groups: { id: string; name: string }[] = [];
 
 	let selectedUser = null;
@@ -77,6 +79,20 @@
 		}
 
 		if (res) {
+			await getUserList();
+		}
+	};
+
+	const archiveUserHandler = async (id, archive) => {
+		const res = await archiveUserById(localStorage.token, id, archive).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (res) {
+			toast.success(archive ? $i18n.t('User archived') : $i18n.t('User unarchived'));
+			if (users.length === 1 && page > 1) {
+				page -= 1;
+			}
 			await getUserList();
 		}
 	};
@@ -123,7 +139,8 @@
 				roleFilter,
 				groupFilter,
 				page,
-				signal
+				signal,
+				show ? show === 'archived' : null
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;
@@ -132,7 +149,7 @@
 			if (res && !signal.aborted) {
 				users = res.users;
 				total = res.total;
-				adminUserCount.set(total);
+				if (show === 'active') adminUserCount.set(total);
 			}
 		} catch (err) {
 			console.error(err);
@@ -159,6 +176,9 @@
 			getUserList();
 		}
 	};
+
+	// The rows' each binds `user`, so the signed-in user's id is read out here.
+	$: sessionUserId = $user?.id;
 
 	$: if (page !== null && orderBy !== null && direction !== null) {
 		getUserList();
@@ -195,7 +215,7 @@
 	}}
 />
 
-{#if ($config?.license_metadata?.seats ?? null) !== null && total && total > $config?.license_metadata?.seats}
+{#if ($config?.license_metadata?.seats ?? null) !== null && show === 'active' && total && total > $config?.license_metadata?.seats}
 	<div class=" mt-1 mb-2 text-xs text-red-500">
 		<Banner
 			className="mx-0"
@@ -218,7 +238,7 @@
 	<div class="sticky top-0 z-10 bg-base-0 dark:bg-base-900">
 		<div class="flex h-8 items-center gap-1">
 			<div class="sr-only" aria-live="polite" aria-atomic="true">
-				{#if (query || roleFilter || groupFilter) && total !== null}
+				{#if (query || roleFilter || groupFilter || show !== 'active') && total !== null}
 					{total === 0
 						? $i18n.t('No results found')
 						: total === 1
@@ -257,6 +277,18 @@
 			<div class="flex shrink-0 items-center gap-1">
 				<FilterMenu
 					sections={[
+						{
+							label: $i18n.t('Show'),
+							value: show,
+							items: [
+								{ value: 'active', label: $i18n.t('Active') },
+								{ value: 'archived', label: $i18n.t('Archived') }
+							],
+							onChange: (value: string) => {
+								show = value;
+								applyFilters();
+							}
+						},
 						{
 							label: $i18n.t('Role'),
 							value: roleFilter,
@@ -573,6 +605,17 @@
 												<EditPencil className="size-3.5" />
 												{$i18n.t('Edit User')}
 											</button>
+
+											{#if user.id !== sessionUserId}
+												<button
+													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+													type="button"
+													on:click={() => archiveUserHandler(user.id, !user.archived_at)}
+												>
+													<Archive className="size-3.5" />
+													{user.archived_at ? $i18n.t('Unarchive User') : $i18n.t('Archive User')}
+												</button>
+											{/if}
 
 											{#if user.role !== 'admin'}
 												<button

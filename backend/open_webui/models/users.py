@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import time
+import uuid
 from typing import Literal, Optional
 from open_webui.env import DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL
 from open_webui.internal.db import Base, JSONField, get_async_db_context
@@ -184,6 +185,10 @@ class User(Base):  # identity & profile
     oauth = Column(JSON, nullable=True)
     scim = Column(JSON, nullable=True)
 
+    # An archived user can't sign in, holds no seat and is hidden from user lists until restored.
+    archived_at = Column(BigInteger, nullable=True)
+    archived_by = Column(Text, nullable=True)
+
     # Timestamps (epoch seconds)
     last_active_at = Column(BigInteger)
     updated_at = Column(BigInteger)
@@ -221,6 +226,9 @@ class UserModel(BaseModel):
 
     oauth: dict | None = None
     scim: dict | None = None
+
+    archived_at: int | None = None
+    archived_by: str | None = None
 
     last_active_at: int  # timestamp in epoch
     updated_at: int  # timestamp in epoch
@@ -617,6 +625,10 @@ class UsersTable:
                     memberships = group_user_memberships(group_ids, True)
                     stmt = stmt.filter(User.id.in_(select(memberships.c.user_id)))
 
+                archived = filter.get('archived')
+                if archived is not None:
+                    stmt = stmt.filter(User.archived_at.isnot(None) if archived else User.archived_at.is_(None))
+
                 roles = filter.get('roles')
                 if roles:
                     include_roles = [role for role in roles if not role.startswith('!')]
@@ -721,10 +733,10 @@ class UsersTable:
             users = result.scalars().all()
             return [UserModel.model_validate(user) for user in users]
 
-    # count registered accounts
+    # count registered accounts: archived ones hold no seat
     async def get_num_users(self, db: AsyncSession | None = None) -> int | None:
         async with get_async_db_context(db) as session:
-            result = await session.execute(select(func.count()).select_from(User))
+            result = await session.execute(select(func.count()).select_from(User).where(User.archived_at.is_(None)))
             return result.scalar()
 
     # check user existence
@@ -870,6 +882,24 @@ class UsersTable:
                         current_ui_settings[key] = value
                 user_settings['ui'] = current_ui_settings
             user.settings = user_settings
+            await session.commit()
+            return UserModel.model_validate(user)
+
+    async def set_archived(self, id: str, archived_by: str | None, db: AsyncSession | None = None) -> UserModel | None:
+        """Archive a user (archived_by set) or restore them (None). Sign-in and session checks refuse an archived
+        user, and a new session stamp keeps their old sessions dead after a restore."""
+        from open_webui.models.auths import Auth
+
+        async with get_async_db_context(db) as session:
+            user = await session.get(User, id)
+            if not user:
+                return None
+            now = int(time.time())
+            user.archived_at = now if archived_by else None
+            user.archived_by = archived_by
+            user.updated_at = now
+            if archived_by:
+                await session.execute(update(Auth).where(Auth.id == id).values(session_stamp=str(uuid.uuid4())))
             await session.commit()
             return UserModel.model_validate(user)
 

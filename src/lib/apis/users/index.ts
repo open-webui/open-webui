@@ -151,7 +151,9 @@ export const getUsers = async (
 	role?: string,
 	groupId?: string,
 	page = 1,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	// Active users, archived ones (true), or both (null).
+	archived: boolean | null = false
 ) => {
 	let error = null;
 	let res = null;
@@ -159,6 +161,10 @@ export const getUsers = async (
 	const searchParams = new URLSearchParams();
 
 	searchParams.set('page', `${page}`);
+
+	if (archived !== null) {
+		searchParams.set('archived', `${archived}`);
+	}
 
 	if (role) {
 		searchParams.set('role', role);
@@ -583,6 +589,37 @@ export const deleteUserById = async (token: string, userId: string) => {
 			Authorization: `Bearer ${token}`
 		}
 	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			console.error(err);
+			error = err.detail;
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+// Archiving signs the user out and keeps them out, frees their seat and keeps all their data.
+export const archiveUserById = async (token: string, userId: string, archive = true) => {
+	let error = null;
+
+	const res = await fetch(
+		`${WEBUI_API_BASE_URL}/users/${userId}/${archive ? 'archive' : 'restore'}`,
+		{
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				Authorization: `Bearer ${token}`
+			}
+		}
+	)
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();

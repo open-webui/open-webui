@@ -1631,7 +1631,7 @@ async def search_users(
 
     try:
         result = await Users.get_users(
-            filter={'query': query, 'roles': ['user', 'admin']},
+            filter={'query': query, 'roles': ['user', 'admin'], 'archived': False},
             sort={'order_by': 'name', 'direction': 'asc'},
             limit=max(1, min(count, 20)),
         )
@@ -4726,11 +4726,11 @@ async def _match_assignee(folder, value: str, user) -> str | None:
         return user.id
     writers = await folder_user_ids(folder, 'write')
     if writers is None:
-        result = await Users.get_users(filter={'query': value.strip()}, limit=10)
+        result = await Users.get_users(filter={'query': value.strip(), 'archived': False}, limit=10)
         candidates = result['users']
     else:
         candidates = await Users.get_users_by_user_ids(list(writers))
-    matches = [u for u in candidates if text in (u.name.lower(), (u.email or '').lower())]
+    matches = [u for u in candidates if not u.archived_at and text in (u.name.lower(), (u.email or '').lower())]
     if len(matches) != 1:
         raise ValueError(f'No single person named "{value}" can edit this folder')
     return matches[0].id

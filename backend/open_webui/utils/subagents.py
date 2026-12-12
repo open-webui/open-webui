@@ -122,8 +122,8 @@ async def build_internal_request(app: Any, path: str, *, source: Request | None 
 async def _build_request(source: Request, user_id: str, *, internal: bool) -> Request:
     request = await build_internal_request(source.app, '/api/v1/subagents/internal', source=source)
     auth = await Auths.get_auth_by_id(user_id)
-    if auth is None or not auth.active:
-        raise ValueError('Subagent owner is no longer active')
+    if auth is None:
+        raise ValueError('Subagent owner no longer exists')
     token = create_token(
         data={'id': user_id, 'typ': 'subagent', 'session_stamp': auth.session_stamp},
         expires_delta=timedelta(hours=1),

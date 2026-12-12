@@ -2221,6 +2221,9 @@ class OAuthManager(OAuthSessionRefresher):
                 if isinstance(provider_oauth, dict) and provider_oauth.get('sub') != sub:
                     user = await Users.update_user_oauth_by_id(user.id, provider, sub, db=db) or user
 
+            if user and user.archived_at:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+
             if user:
                 user = await self.update_user_role_from_oauth(
                     request=request,

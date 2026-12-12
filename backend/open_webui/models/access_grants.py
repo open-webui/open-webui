@@ -720,7 +720,7 @@ class AccessGrantsTable:
                     continue
                 if grant.principal_type == PRINCIPAL_TYPE_USER:
                     if grant.principal_id == WILDCARD_PRINCIPAL_ID:
-                        result = await Users.get_users(filter={'roles': ['!pending']}, db=db)
+                        result = await Users.get_users(filter={'roles': ['!pending'], 'archived': False}, db=db)
                         return {user.id for user in result.get('users', [])}
                     user_ids.add(grant.principal_id)
                 elif grant.principal_type == PRINCIPAL_TYPE_GROUP:

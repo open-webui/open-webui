@@ -55,12 +55,12 @@
 	const actionButtonClass =
 		'text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
 
-	// Literal $i18n.t calls, so i18n:parse keeps the keys. Chats and Preview as the user list
-	// offered them: never for an admin, and Chats only with admin chat access on.
+	// Literal $i18n.t calls, so i18n:parse keeps the keys. Chats only with admin chat access on;
+	// Preview never for an admin, who can reach everything.
 	$: navTabs = [
 		{ id: 'general', label: $i18n.t('General') },
 		{ id: 'activity', label: $i18n.t('Activity') },
-		...(selectedUser?.role !== 'admin' && $config?.features?.enable_admin_chat_access
+		...($config?.features?.enable_admin_chat_access
 			? [{ id: 'chats', label: $i18n.t('Chats') }]
 			: []),
 		...(selectedUser?.role !== 'admin' ? [{ id: 'preview', label: $i18n.t('Preview') }] : [])
@@ -403,6 +403,16 @@
 									.format('LL')}
 							</span>
 						</UserSettingRow>
+
+						{#if selectedUser.archived_at}
+							<UserSettingRow label={$i18n.t('Archived')}>
+								<span class="text-xs text-base-500 dark:text-base-400">
+									{dayjs(selectedUser.archived_at * 1000)
+										.locale($i18n.language)
+										.format('LL')}
+								</span>
+							</UserSettingRow>
+						{/if}
 					</div>
 				</div>
 

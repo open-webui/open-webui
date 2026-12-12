@@ -112,8 +112,8 @@ async def get_activity(
     config, groups = await resource_access([user.id], db)
     user_groups = groups[user.id]
     queries = resource_queries(user, user_groups, config, admin_access=False)
-    # Chats only where the admin Chats item shows them: never for an admin.
-    if user_id and (not ENABLE_ADMIN_CHAT_ACCESS or user.role == 'admin'):
+    # Another user's chats only with admin chat access on, as the admin Chats tab.
+    if user_id and not ENABLE_ADMIN_CHAT_ACCESS:
         queries.pop('chat', None)
     if not ENABLE_TOOLS:
         queries.pop('tool', None)

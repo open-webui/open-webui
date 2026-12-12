@@ -125,7 +125,7 @@ async def get_auth(user_id: str) -> AuthModel:
         auth = await Auths.get_auth_by_id(user_id)
     except (SQLAlchemyError, ValidationError):
         raise HTTPException(503, 'Authentication is temporarily unavailable.') from None
-    if auth is None or not auth.active:
+    if auth is None:
         raise HTTPException(401, 'Invalid authentication request.')
     return auth
 

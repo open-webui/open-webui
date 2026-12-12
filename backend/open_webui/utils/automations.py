@@ -449,12 +449,16 @@ async def _execute_automation(
             await _record_run(request, automation.id, 'error', error='User not found')
             return
 
-        # Re-gate the rehydrated owner: a demoted/deactivated or de-permissioned owner must not run.
+        # Re-gate the rehydrated owner: an archived, demoted/deactivated or de-permissioned owner must not run.
         from open_webui.utils.access_control import has_permission
 
-        if user.role not in ('user', 'admin') or (
-            user.role != 'admin'
-            and not await has_permission(user.id, 'features.automations', await Config.get('user.permissions'))
+        if (
+            user.archived_at
+            or user.role not in ('user', 'admin')
+            or (
+                user.role != 'admin'
+                and not await has_permission(user.id, 'features.automations', await Config.get('user.permissions'))
+            )
         ):
             error = 'Owner no longer permitted to run automations'
             await _record_run(request, automation.id, 'error', error=error, actor=user)
@@ -469,8 +473,8 @@ async def _execute_automation(
         from open_webui.models.auths import Auths
 
         auth = await Auths.get_auth_by_id(user.id)
-        if auth is None or not auth.active:
-            raise ValueError('Automation owner is no longer active')
+        if auth is None:
+            raise ValueError('Automation owner no longer exists')
         token = create_token(
             data={'id': user.id, 'typ': 'automation', 'session_stamp': auth.session_stamp},
             expires_delta=expires_delta or timedelta(hours=1),
