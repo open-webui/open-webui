@@ -41,6 +41,7 @@
 		machines,
 		selectedFolder,
 		showTabs,
+		showSettings,
 		activeChatTabId,
 		chatTabRequest,
 		showSidebar,
@@ -2143,16 +2144,18 @@
 	<!-- LICENSE covers this Open WebUI browser-title identifier.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
-	<title
-		>{activeTab?.kind === 'page' ||
-		(activeTab?.kind === 'chat' &&
-			activeTab.id !== mainChatTabId &&
-			$settings.showChatTitleInTab !== false)
-			? `${activeTab.label} / ${$WEBUI_NAME}`
-			: $settings.showChatTitleInTab !== false && chatId && title
-				? `${title.length > 30 ? `${title.slice(0, 30)}...` : title} / ${$WEBUI_NAME}`
-				: $WEBUI_NAME}</title
-	>
+	{#if !$showSettings}
+		<title
+			>{activeTab?.kind === 'page' ||
+			(activeTab?.kind === 'chat' &&
+				activeTab.id !== mainChatTabId &&
+				$settings.showChatTitleInTab !== false)
+				? `${activeTab.label} / ${$WEBUI_NAME}`
+				: $settings.showChatTitleInTab !== false && chatId && title
+					? `${title.length > 30 ? `${title.slice(0, 30)}...` : title} / ${$WEBUI_NAME}`
+					: $WEBUI_NAME}</title
+		>
+	{/if}
 </svelte:head>
 
 <svelte:window
