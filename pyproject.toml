@@ -94,7 +94,6 @@ dependencies = [
     "black==26.5.1",
     "youtube-transcript-api==1.2.4",
 
-    "pydub==0.25.1",
     "ddgs==9.14.4",
 
     "google-cloud-storage==3.9.0",
