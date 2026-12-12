@@ -4309,8 +4309,8 @@ async def _automation_action(action, metadata: dict, user_id: str, saved_tools: 
         )
         target = {'new_chat': False, 'chat_id': chat.id if chat else None}
     data = {**action.model_dump(exclude={'new_chat'}), 'model_id': model_id, 'target': target}
+    data['machine'] = {'server_id': metadata['machine_id']} if metadata.get('machine_id') else None
     if action.type == 'code':
-        data['machine'] = {'server_id': metadata['machine_id']} if metadata.get('machine_id') else None
         data['tools'] = await get_automation_tools(action.code, metadata.get('tools'), saved_tools)
     return data
 
