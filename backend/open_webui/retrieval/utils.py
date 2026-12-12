@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import time
-from typing import Awaitable, Optional, Union
+from typing import Any, Awaitable, Optional, Union
 from urllib.parse import quote
 
 import aiohttp
@@ -14,7 +14,6 @@ import numpy as np
 import requests
 import tiktoken
 from fastapi import HTTPException
-from langchain_core.documents import Document
 from open_webui.config import (
     EMBEDDING_PREFIX_FIELD_NAME,
     VECTOR_DB,
@@ -42,6 +41,7 @@ from open_webui.models.knowledge import Knowledges
 from open_webui.models.notes import Notes
 from open_webui.models.config import Config
 from open_webui.models.users import UserModel
+from open_webui.retrieval.loaders.base import Document
 from open_webui.retrieval.loaders.youtube import YoutubeLoader
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.retrieval.external import retrieve_external_knowledge
@@ -54,23 +54,9 @@ from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.headers import get_json_bearer_headers, include_user_info_headers
 from open_webui.utils.misc import bm25_scores, get_content_from_message, get_message_list, strict_match_mime_type
 from open_webui.utils.session_pool import get_session
+from pydantic import BaseModel, ConfigDict
 
 log = logging.getLogger(__name__)
-
-
-from typing import Any
-
-from langchain_core.callbacks import CallbackManagerForRetrieverRun
-from langchain_core.retrievers import BaseRetriever
-
-
-class BM25Retriever(BaseRetriever):
-    docs: list[Document]
-    k: int
-
-    def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
-        scores = bm25_scores([doc.page_content.split() for doc in self.docs], query.split())
-        return [doc for doc, _ in sorted(zip(self.docs, scores), key=lambda item: item[1], reverse=True)[: self.k]]
 
 
 def is_youtube_url(url: str) -> bool:
@@ -299,37 +285,31 @@ def _content_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-class VectorSearchRetriever(BaseRetriever):
-    collection_name: Any
-    embedding_function: Any
-    top_k: int
+def _bm25_search(
+    collection_result: GetResult,
+    query: str,
+    k: int,
+    enable_enriched_texts: bool,
+) -> list[Document]:
+    original_texts = collection_result.documents[0]
+    metadatas = [
+        {**meta, CHUNK_HASH_KEY: _content_hash(original_texts[idx])}
+        for idx, meta in enumerate(collection_result.metadatas[0])
+    ]
+    bm25_texts = get_enriched_texts(collection_result) if enable_enriched_texts else original_texts
+    scores = bm25_scores([text.split() for text in bm25_texts], query.split())
+    ranked = sorted(range(len(bm25_texts)), key=scores.__getitem__, reverse=True)[:k]
+    return [Document(page_content=bm25_texts[idx], metadata=metadatas[idx]) for idx in ranked]
 
-    def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
-        """Get documents relevant to a query.
 
-        Args:
-            query: String to find relevant documents for.
-            run_manager: The callback handler to use.
-
-        Returns:
-            List of relevant documents.
-        """
-        return []
-
-    async def _aget_relevant_documents(
-        self,
-        query: str,
-        *,
-        run_manager: CallbackManagerForRetrieverRun,
-    ) -> list[Document]:
-        embedding = await self.embedding_function(query, await Config.get('rag.embedding_query_prefix'))
-        result = await ASYNC_VECTOR_DB_CLIENT.search(
-            collection_name=self.collection_name,
-            vectors=[embedding],
-            limit=self.top_k,
-        )
-
-        return _search_result_to_documents(result)
+async def _vector_search(collection_name: str, query: str, embedding_function: Any, k: int) -> list[Document]:
+    embedding = await embedding_function(query, await Config.get('rag.embedding_query_prefix'))
+    result = await ASYNC_VECTOR_DB_CLIENT.search(
+        collection_name=collection_name,
+        vectors=[embedding],
+        limit=k,
+    )
+    return _search_result_to_documents(result)
 
 
 def query_doc(collection_name: str, query_embedding: list[float], k: int, user: UserModel = None):
@@ -543,37 +523,21 @@ async def query_doc_with_hybrid_search(
 
     log.debug('query_doc_with_hybrid_search:doc %s', collection_name)
 
-    original_texts = collection_result.documents[0]
-    bm25_metadatas = [
-        {**meta, CHUNK_HASH_KEY: _content_hash(original_texts[idx])}
-        for idx, meta in enumerate(collection_result.metadatas[0])
-    ]
-
-    bm25_texts = get_enriched_texts(collection_result) if enable_enriched_texts else original_texts
-
-    bm25_retriever = BM25Retriever(
-        docs=[Document(page_content=text, metadata=meta) for text, meta in zip(bm25_texts, bm25_metadatas)],
-        k=k,
-    )
-
-    vector_search_retriever = VectorSearchRetriever(
-        collection_name=collection_name,
-        embedding_function=embedding_function,
-        top_k=k,
-    )
-
     # Use CHUNK_HASH_KEY for dedup so enriched BM25 texts don't defeat RRF
     if hybrid_bm25_weight <= 0:
-        retrievers = [vector_search_retriever]
+        tasks = [_vector_search(collection_name, query, embedding_function, k)]
         weights = [1.0]
     elif hybrid_bm25_weight >= 1:
-        retrievers = [bm25_retriever]
+        tasks = [asyncio.to_thread(_bm25_search, collection_result, query, k, enable_enriched_texts)]
         weights = [1.0]
     else:
-        retrievers = [bm25_retriever, vector_search_retriever]
+        tasks = [
+            asyncio.to_thread(_bm25_search, collection_result, query, k, enable_enriched_texts),
+            _vector_search(collection_name, query, embedding_function, k),
+        ]
         weights = [hybrid_bm25_weight, 1.0 - hybrid_bm25_weight]
 
-    doc_lists = await asyncio.gather(*(retriever.ainvoke(query) for retriever in retrievers))
+    doc_lists = await asyncio.gather(*tasks)
     fused_docs = _reciprocal_rank_fusion(doc_lists, weights)
 
     compressor = RerankCompressor(
@@ -1898,9 +1862,6 @@ def get_model_path(model: str, update_model: bool = False):
 import operator
 from typing import Optional, Sequence
 
-from langchain_core.callbacks import Callbacks
-from langchain_core.documents import BaseDocumentCompressor, Document
-
 
 def cosine_similarity(query, documents) -> np.ndarray:
     """Score one query against documents without loading a model runtime."""
@@ -1913,41 +1874,19 @@ def cosine_similarity(query, documents) -> np.ndarray:
     return documents @ query
 
 
-class RerankCompressor(BaseDocumentCompressor):
+class RerankCompressor(BaseModel):
+    model_config = ConfigDict(extra='forbid', arbitrary_types_allowed=True)
+
     embedding_function: Any
     top_n: int
     reranking_function: Any
     r_score: float
 
-    class Config:
-        extra = 'forbid'
-        arbitrary_types_allowed = True
-
-    def compress_documents(
-        self,
-        documents: Sequence[Document],
-        query: str,
-        callbacks: Callbacks | None = None,
-    ) -> Sequence[Document]:
-        """Compress retrieved documents given the query context.
-
-        Args:
-            documents: The retrieved documents.
-            query: The query context.
-            callbacks: Optional callbacks to run during compression.
-
-        Returns:
-            The compressed documents.
-
-        """
-        return []
-
     async def acompress_documents(
         self,
         documents: Sequence[Document],
         query: str,
-        callbacks: Callbacks | None = None,
-    ) -> Sequence[Document]:
+    ) -> list[Document]:
         if not documents:
             return []
         reranking = self.reranking_function is not None

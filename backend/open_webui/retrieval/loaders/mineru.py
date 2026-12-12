@@ -9,7 +9,7 @@ from typing import List, Optional
 
 import requests
 from fastapi import HTTPException, status
-from langchain_core.documents import Document
+from open_webui.retrieval.loaders.base import Document
 
 log = logging.getLogger(__name__)
 

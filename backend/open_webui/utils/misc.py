@@ -12,12 +12,12 @@ import time
 import uuid
 from collections import Counter
 from datetime import timedelta
+from email.message import Message
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional, Sequence, Union
 
 import aiohttp
-import mimeparse
 from fastapi import HTTPException
 from open_webui.env import CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE
 from open_webui.utils.json_codec import JSONCodec
@@ -1336,9 +1336,22 @@ def throttle(interval: float = 10.0):
     return decorator
 
 
-def strict_match_mime_type(supported: list[str] | str, header: str) -> str | None:
+def _parse_mime_type(mime_type: str) -> tuple[str, str, dict] | None:
+    message = Message()
+    message['content-type'] = mime_type
+    (full_type, _), *params = message.get_params() or [('', '')]
+    main_type, _, subtype = full_type.lower().partition('/')
+    if not main_type or not subtype or '/' in subtype:
+        return None
+    return main_type, subtype, dict(params)
+
+
+def strict_match_mime_type(supported: list[str] | str, header: str | None) -> str | None:
     """
     Strictly match the mime type with the supported mime types.
+
+    A supported type matches when its type and subtype equal the header's or are '*',
+    and the header carries every parameter it names.
 
     :param supported: The supported mime types.
     :param header: The header to match.
@@ -1349,23 +1362,29 @@ def strict_match_mime_type(supported: list[str] | str, header: str) -> str | Non
         if isinstance(supported, str):
             supported = supported.split(',')
 
-        supported = [s for s in supported if s.strip() and '/' in s]
+        supported = [s.strip() for s in supported if s.strip() and '/' in s]
 
         if len(supported) == 0:
             # Default to common types if none are specified
             supported = ['audio/*', 'video/webm']
 
-        match = mimeparse.best_match(supported, header)
-        if not match:
+        parsed_header = _parse_mime_type(header or '')
+        if not parsed_header or '*' in parsed_header[:2]:
             return None
+        header_type, header_subtype, header_params = parsed_header
 
-        _, _, match_params = mimeparse.parse_mime_type(match)
-        _, _, header_params = mimeparse.parse_mime_type(header)
-        for k, v in match_params.items():
-            if header_params.get(k) != v:
-                return None
-
-        return match
+        for candidate in supported:
+            parsed_candidate = _parse_mime_type(candidate)
+            if not parsed_candidate:
+                continue
+            candidate_type, candidate_subtype, candidate_params = parsed_candidate
+            if (
+                candidate_type in (header_type, '*')
+                and candidate_subtype in (header_subtype, '*')
+                and candidate_params.items() <= header_params.items()
+            ):
+                return candidate
+        return None
     except Exception as e:
         log.exception(f'Failed to match mime type {header}: {e}')
         return None

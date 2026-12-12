@@ -17,7 +17,6 @@ from typing import Any, Optional
 from urllib.parse import unquote
 from uuid import uuid4
 
-from aiocache import cached
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix

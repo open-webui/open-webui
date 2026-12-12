@@ -2,8 +2,7 @@ import logging
 from typing import Iterator, List, Union
 
 import requests
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 
 log = logging.getLogger(__name__)
 

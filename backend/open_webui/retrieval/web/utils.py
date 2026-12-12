@@ -33,8 +33,6 @@ import validators
 from requests.adapters import HTTPAdapter
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
 from open_webui.config import (
     DEFAULT_CONFIG,
     ENABLE_LOCAL_WEB_FETCH,
@@ -50,6 +48,7 @@ from open_webui.env import (
     USER_AGENT,
     USE_SLIM,
 )
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 from open_webui.retrieval.loaders.external_web import ExternalWebLoader
 from open_webui.retrieval.loaders.microsoft_web_iq import MicrosoftWebIQLoader
 from open_webui.retrieval.loaders.tavily import TavilyLoader

@@ -4,8 +4,7 @@ from typing import Iterator, List, Union
 from urllib.parse import quote
 
 import requests
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 from open_webui.utils.headers import include_user_info_headers, parse_custom_headers
 
 log = logging.getLogger(__name__)

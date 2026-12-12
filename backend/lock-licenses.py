@@ -11,12 +11,9 @@ from pathlib import Path
 
 # Packages that publish no license on PyPI, taken from their license files and repositories.
 UNDECLARED_LICENSES = {
-    'aiocache': 'BSD-3-Clause',
     'azure-core': 'MIT',
     'azure-identity': 'MIT',
     'azure-search-documents': 'MIT',
-    'colbert-ai': 'MIT',
-    'docx2txt': 'MIT',
     'google-crc32c': 'Apache-2.0',
     'pgvector': 'MIT',
     'playwright': 'Apache-2.0',

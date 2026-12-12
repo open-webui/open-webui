@@ -12,7 +12,6 @@ from urllib.parse import urlparse
 
 import aiofiles
 import aiohttp
-from aiocache import cached
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from open_webui.config import UPLOAD_DIR
@@ -36,6 +35,7 @@ from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import check_model_access
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.cache import cached
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import calculate_sha256
@@ -373,8 +373,6 @@ async def get_ollama_connection_config() -> tuple[list, dict]:
 
 @cached(
     ttl=MODELS_CACHE_TTL,
-    # key_builder (not key) is the per-call hook in aiocache 0.12; `key=` is a
-    # static key, so a `key=lambda` collapsed every caller to one shared entry.
     key_builder=lambda _func, request, user=None: f'ollama_all_models_{user.id}' if user else 'ollama_all_models',
 )
 async def get_all_models(request: Request, user: UserModel | None = None):
