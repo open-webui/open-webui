@@ -30,6 +30,7 @@
 	import ChatBubbles from '$lib/components/icons/ChatBubbles.svelte';
 	import Eye from '$lib/components/icons/Eye.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Loader from '$lib/components/common/Loader.svelte';
 	import Activity from '$lib/components/chat/Activity.svelte';
 	import GroupPreviewPanel from '$lib/components/admin/Users/Groups/GroupPreviewPanel.svelte';
 	import UserChats from './UserChats.svelte';
@@ -73,13 +74,27 @@
 		}`;
 
 	let activity: ActivityItem[] | null = null;
-	$: if (show && selectedTab === 'activity' && activity === null) loadActivity();
+	let activityCursor: string | null = null;
+	let activityLoading = false;
+	$: if (show && selectedTab === 'activity' && activity === null && !activityLoading)
+		loadActivity();
 	const loadActivity = async () => {
-		const res = await getActivity(localStorage.token, 50, {}, selectedUser.id).catch((error) => {
+		activityLoading = true;
+		const res = await getActivity(
+			localStorage.token,
+			50,
+			{},
+			selectedUser.id,
+			activityCursor ?? ''
+		).catch((error) => {
 			toast.error(`${error?.detail ?? error}`);
 			return null;
 		});
-		activity = res?.items ?? [];
+		// A page starts at the second the last one ended on, so drop what is already shown.
+		const shown = new Set((activity ?? []).map((item) => item.id));
+		activity = [...(activity ?? []), ...(res?.items ?? []).filter((item) => !shown.has(item.id))];
+		activityCursor = res?.next_cursor ?? null;
+		activityLoading = false;
 	};
 
 	$: if (show && selectedUser) {
@@ -92,6 +107,7 @@
 		rotatedAPIKey = '';
 		selectedTab = 'general';
 		activity = null;
+		activityCursor = null;
 		if (selectedUser) {
 			_user = { ...selectedUser, password: '' };
 			loadUserGroups();
@@ -254,10 +270,10 @@
 							/>
 						</div>
 
-						<UserSettingRow label={$i18n.t('Role')} let:labelId>
+						<UserSettingField label={$i18n.t('Role')} forId="edit-user-role">
 							<SettingsSelect
-								id={`${labelId}-control`}
-								aria-labelledby={labelId}
+								id="edit-user-role"
+								className="w-full"
 								bind:value={_user.role}
 								disabled={_user.id == sessionUser.id}
 								required
@@ -266,7 +282,7 @@
 								<option value="user">{$i18n.t('User')}</option>
 								<option value="pending">{$i18n.t('Pending')}</option>
 							</SettingsSelect>
-						</UserSettingRow>
+						</UserSettingField>
 
 						<UserSettingField label={$i18n.t('Name')}>
 							<input
@@ -415,6 +431,15 @@
 						<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
 					{:else}
 						<Activity items={activity} own={false} />
+						{#if activityCursor}
+							<Loader
+								on:visible={() => {
+									if (!activityLoading) loadActivity();
+								}}
+							>
+								<div class="flex justify-center py-2"><Spinner className="size-3.5" /></div>
+							</Loader>
+						{/if}
 					{/if}
 				{:else if selectedTab === 'chats'}
 					<UserChats user={selectedUser} onSelect={() => (show = false)} />

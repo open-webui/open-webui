@@ -56,6 +56,7 @@ async def get_activity(
     show: Literal[tuple(KINDS)] | None = None,
     actor: Literal['me', 'people', 'agents'] | None = None,
     sort: Literal['last_activity'] | None = None,
+    cursor: str | None = Query(None, max_length=100),
     user_id: str | None = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
@@ -88,6 +89,16 @@ async def get_activity(
     from open_webui.models.tools import Tool
     from open_webui.models.users import User, Users
     from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
+
+    # A later page: the time of the last item the previous page ended on.
+    timestamp = None
+    if cursor:
+        try:
+            timestamp = int(cursor)
+            if not 0 <= timestamp <= 2**63 - 1:
+                raise ValueError()
+        except ValueError:
+            raise HTTPException(422, 'Invalid activity cursor')
 
     # An admin can see what someone else did, as that person's own feed shows it.
     if user_id:
@@ -132,14 +143,18 @@ async def get_activity(
     items, waiting = [], []
     more_waiting = False
 
-    async def latest(query, per_item=None):
+    async def latest(query, at, per_item=None, ns=False):
         # By last activity: only each item's newest row, so one busy chat can't fill every slot.
         if sort == 'last_activity' and per_item:
-            by, at, key = per_item
+            by, key = per_item
             rank = func.row_number().over(partition_by=by, order_by=at.desc()).label('rank')
             ranked = query.with_only_columns(key.label('key'), rank).order_by(None).subquery()
             query = query.where(key.in_(select(ranked.c.key).where(ranked.c.rank == 1)))
-        return (await db.execute(query.limit(limit))).all()
+        # A later page: up to the end of the second the last one stopped at. Rows from that second
+        # come again, and the page drops them by id.
+        if timestamp is not None:
+            query = query.where(at < (timestamp + 1) * (NS if ns else 1))
+        return (await db.execute(query.order_by(at.desc()).limit(limit))).all()
 
     model_list = getattr(request.app.state, 'MODELS', {}) or {}
 
@@ -162,8 +177,8 @@ async def get_activity(
                 Chat.id.in_(queries['chat']),
                 Chat.archived.is_(False),
                 Chat.meta['internal'].as_boolean().is_not(True),
-            )
-            .order_by(Chat.updated_at.desc())
+            ),
+            Chat.updated_at,
         )
         ids = [row.id for row in chats]
         pending = {}
@@ -252,47 +267,50 @@ async def get_activity(
                 Chat.meta['internal'].as_boolean().is_not(True),
             )
         )
-        # Chats waiting on a tool approval, newest first, capped like the rest of the list:
-        # read row by row and stop at the cap, so stuck runs piling up don't slow the page.
-        unfinished = await db.stream(
-            messages.where(ChatMessage.role == 'assistant', ChatMessage.done.is_(False)).order_by(
-                ChatMessage.updated_at.desc()
+        # Chats waiting on a tool approval, on the first page only, newest first and capped like the rest
+        # of the list: read row by row and stop at the cap, so stuck runs piling up don't slow the page.
+        if timestamp is None:
+            unfinished = await db.stream(
+                messages.where(ChatMessage.role == 'assistant', ChatMessage.done.is_(False)).order_by(
+                    ChatMessage.updated_at.desc()
+                )
             )
-        )
-        async for message, *chat in unfinished:
-            if has_pending_tool_approval(message.output) and message.chat_id not in {
-                i['object']['id'] for i in waiting
-            }:
-                if len(waiting) == limit:
-                    more_waiting = True
-                    break
-                waiting.append(chat_item('chat.waiting', message, *chat, model(message.model_id), message.updated_at))
-        await unfinished.close()
+            async for message, *chat in unfinished:
+                if has_pending_tool_approval(message.output) and message.chat_id not in {
+                    i['object']['id'] for i in waiting
+                }:
+                    if len(waiting) == limit:
+                        more_waiting = True
+                        break
+                    waiting.append(
+                        chat_item('chat.waiting', message, *chat, model(message.model_id), message.updated_at)
+                    )
+            await unfinished.close()
         # A reply in an automation's own chat is that run, which has its own row.
         for message, *chat in await latest(
             messages.where(
                 ChatMessage.role == 'assistant',
                 ChatMessage.done.is_not(False),
                 Chat.meta['automation_id'].as_string().is_(None),
-            ).order_by(ChatMessage.updated_at.desc()),
-            per_item=(ChatMessage.chat_id, ChatMessage.updated_at, ChatMessage.id),
+            ),
+            ChatMessage.updated_at,
+            per_item=(ChatMessage.chat_id, ChatMessage.id),
         ):
             verb = 'chat.failed' if message.error else 'chat.replied'
             items.append(chat_item(verb, message, *chat, model(message.model_id), message.updated_at))
         # Only other people's messages: your own chats are already in the sidebar.
         for message, *chat in await latest(
-            messages.where(ChatMessage.role == 'user', ChatMessage.user_id != user.id).order_by(
-                ChatMessage.created_at.desc()
-            ),
-            per_item=(ChatMessage.chat_id, ChatMessage.created_at, ChatMessage.id),
+            messages.where(ChatMessage.role == 'user', ChatMessage.user_id != user.id),
+            ChatMessage.created_at,
+            per_item=(ChatMessage.chat_id, ChatMessage.id),
         ):
             items.append(chat_item('chat.wrote', message, *chat, person(message.user_id), message.created_at))
         for row in await latest(
             select(SharedChat.user_id, SharedChat.chat_id, SharedChat.created_at, Chat.title)
             .join(Chat, Chat.id == SharedChat.chat_id)
-            .where(Chat.id.in_(queries['chat']), Chat.archived.is_(False))
-            .order_by(SharedChat.created_at.desc()),
-            per_item=(SharedChat.chat_id, SharedChat.created_at, SharedChat.id),
+            .where(Chat.id.in_(queries['chat']), Chat.archived.is_(False)),
+            SharedChat.created_at,
+            per_item=(SharedChat.chat_id, SharedChat.id),
         ):
             chat = {'type': 'chat', 'id': row.chat_id, 'title': row.title}
             items.append(item('chat.shared', row.created_at, person(row.user_id), chat))
@@ -301,9 +319,10 @@ async def get_activity(
         for run, name in await latest(
             select(AutomationRun, Automation.name)
             .join(Automation, Automation.id == AutomationRun.automation_id)
-            .where(Automation.id.in_(queries['automation']))
-            .order_by(AutomationRun.created_at.desc()),
-            per_item=(AutomationRun.automation_id, AutomationRun.created_at, AutomationRun.id),
+            .where(Automation.id.in_(queries['automation'])),
+            AutomationRun.created_at,
+            per_item=(AutomationRun.automation_id, AutomationRun.id),
+            ns=True,
         ):
             items.append(
                 item(
@@ -317,18 +336,17 @@ async def get_activity(
 
     if 'task' in queries:
         for row in await latest(
-            select(Task.id, Task.title, Task.number, Task.user_id, Task.created_at)
-            .where(Task.id.in_(queries['task']))
-            .order_by(Task.created_at.desc())
+            select(Task.id, Task.title, Task.number, Task.user_id, Task.created_at).where(Task.id.in_(queries['task'])),
+            Task.created_at,
         ):
             task = {'type': 'task', 'id': row.id, 'title': row.title, 'number': row.number}
             items.append(item('task.created', row.created_at, person(row.user_id), task))
         for change, title, number in await latest(
             select(TaskHistory, Task.title, Task.number)
             .join(Task, Task.id == TaskHistory.task_id)
-            .where(Task.id.in_(queries['task']), TaskHistory.user_id.is_not(None))
-            .order_by(TaskHistory.created_at.desc()),
-            per_item=(TaskHistory.task_id, TaskHistory.created_at, TaskHistory.id),
+            .where(Task.id.in_(queries['task']), TaskHistory.user_id.is_not(None)),
+            TaskHistory.created_at,
+            per_item=(TaskHistory.task_id, TaskHistory.id),
         ):
             task = {'type': 'task', 'id': change.task_id, 'title': title, 'number': number}
             items.append(
@@ -358,9 +376,10 @@ async def get_activity(
                     Comment.resource_type == kind,
                     Comment.resource_id.in_(queries[kind]),
                     Comment.deleted_at.is_(None),
-                )
-                .order_by(Comment.created_at.desc()),
-                per_item=(Comment.resource_id, Comment.created_at, Comment.id),
+                ),
+                Comment.created_at,
+                per_item=(Comment.resource_id, Comment.id),
+                ns=True,
             ):
                 items.append(
                     item(
@@ -394,9 +413,10 @@ async def get_activity(
             .outerjoin(ChannelWebhook, ChannelWebhook.id == webhook_id)
             .where(
                 Message.channel_id.in_(queries['channel']), or_(Message.app_id.is_not(None), webhook_id.is_not(None))
-            )
-            .order_by(Message.created_at.desc()),
-            per_item=(Message.channel_id, Message.created_at, Message.id),
+            ),
+            Message.created_at,
+            per_item=(Message.channel_id, Message.id),
+            ns=True,
         ):
             items.append(
                 item(
@@ -419,9 +439,10 @@ async def get_activity(
                 Message.channel_id.in_(queries['channel']),
                 Message.pinned_at.is_not(None),
                 Message.pinned_by.is_not(None),
-            )
-            .order_by(Message.pinned_at.desc()),
-            per_item=(Message.channel_id, Message.pinned_at, Message.id),
+            ),
+            Message.pinned_at,
+            per_item=(Message.channel_id, Message.id),
+            ns=True,
         ):
             items.append(
                 item(
@@ -441,9 +462,10 @@ async def get_activity(
                 ChannelMember.channel_id.in_(queries['channel']),
                 ChannelMember.invited_by.is_not(None),
                 ChannelMember.invited_at.is_not(None),
-            )
-            .order_by(ChannelMember.invited_at.desc()),
-            per_item=(ChannelMember.channel_id, ChannelMember.invited_at, ChannelMember.id),
+            ),
+            ChannelMember.invited_at,
+            per_item=(ChannelMember.channel_id, ChannelMember.id),
+            ns=True,
         ):
             items.append(
                 item(
@@ -459,9 +481,9 @@ async def get_activity(
 
     if 'note' in queries:
         for row in await latest(
-            select(Note.id, Note.title, Note.user_id, Note.created_at)
-            .where(Note.id.in_(queries['note']))
-            .order_by(Note.created_at.desc())
+            select(Note.id, Note.title, Note.user_id, Note.created_at).where(Note.id.in_(queries['note'])),
+            Note.created_at,
+            ns=True,
         ):
             note = {'type': 'note', 'id': row.id, 'title': row.title}
             items.append(item('note.created', row.created_at // NS, person(row.user_id), note))
@@ -469,9 +491,11 @@ async def get_activity(
     if 'calendar' in queries:
         events = (CalendarEvent.calendar_id.in_(queries['calendar']), CalendarEvent.is_cancelled.is_(False))
         for row in await latest(
-            select(CalendarEvent.id, CalendarEvent.title, CalendarEvent.user_id, CalendarEvent.created_at)
-            .where(*events)
-            .order_by(CalendarEvent.created_at.desc())
+            select(CalendarEvent.id, CalendarEvent.title, CalendarEvent.user_id, CalendarEvent.created_at).where(
+                *events
+            ),
+            CalendarEvent.created_at,
+            ns=True,
         ):
             event = {'type': 'calendar_event', 'id': row.id, 'title': row.title}
             items.append(item('calendar.scheduled', row.created_at // NS, person(row.user_id), event))
@@ -484,18 +508,20 @@ async def get_activity(
                 CalendarEventAttendee.updated_at,
             )
             .join(CalendarEvent, CalendarEvent.id == CalendarEventAttendee.event_id)
-            .where(*events, CalendarEventAttendee.status.in_(['accepted', 'declined', 'tentative']))
-            .order_by(CalendarEventAttendee.updated_at.desc()),
-            per_item=(CalendarEventAttendee.event_id, CalendarEventAttendee.updated_at, CalendarEventAttendee.id),
+            .where(*events, CalendarEventAttendee.status.in_(['accepted', 'declined', 'tentative'])),
+            CalendarEventAttendee.updated_at,
+            per_item=(CalendarEventAttendee.event_id, CalendarEventAttendee.id),
+            ns=True,
         ):
             event = {'type': 'calendar_event', 'id': row.id, 'title': row.title}
             items.append(item('calendar.answered', row.updated_at // NS, person(row.user_id), event, status=row.status))
 
     if 'knowledge' in queries:
         for row in await latest(
-            select(Knowledge.id, Knowledge.name, Knowledge.user_id, Knowledge.created_at)
-            .where(Knowledge.id.in_(queries['knowledge']))
-            .order_by(Knowledge.created_at.desc())
+            select(Knowledge.id, Knowledge.name, Knowledge.user_id, Knowledge.created_at).where(
+                Knowledge.id.in_(queries['knowledge'])
+            ),
+            Knowledge.created_at,
         ):
             knowledge = {'type': 'knowledge', 'id': row.id, 'title': row.name}
             items.append(item('knowledge.created', row.created_at, person(row.user_id), knowledge))
@@ -503,9 +529,9 @@ async def get_activity(
             select(Knowledge.id, Knowledge.name, KnowledgeFile.user_id, KnowledgeFile.created_at, File.filename)
             .join(Knowledge, Knowledge.id == KnowledgeFile.knowledge_id)
             .join(File, File.id == KnowledgeFile.file_id)
-            .where(Knowledge.id.in_(queries['knowledge']))
-            .order_by(KnowledgeFile.created_at.desc()),
-            per_item=(KnowledgeFile.knowledge_id, KnowledgeFile.created_at, KnowledgeFile.id),
+            .where(Knowledge.id.in_(queries['knowledge'])),
+            KnowledgeFile.created_at,
+            per_item=(KnowledgeFile.knowledge_id, KnowledgeFile.id),
         ):
             knowledge = {'type': 'knowledge', 'id': row.id, 'title': row.name}
             items.append(
@@ -523,9 +549,9 @@ async def get_activity(
         for row in await latest(
             select(column.label('id'), parent.name, history.user_id, history.created_at, history.commit_message)
             .join(parent, parent.id == column)
-            .where(column.in_(queries[kind]))
-            .order_by(history.created_at.desc()),
-            per_item=(column, history.created_at, history.id),
+            .where(column.in_(queries[kind])),
+            history.created_at,
+            per_item=(column, history.id),
         ):
             resource = {'type': kind, 'id': row.id, 'title': row.name}
             items.append(
@@ -540,9 +566,9 @@ async def get_activity(
             Team.id.in_(select(TeamMember.team_id).where(TeamMember.user_id == user.id)),
             TeamMember.invited_by.is_not(None),
             TeamMember.invited_at.is_not(None),
-        )
-        .order_by(TeamMember.invited_at.desc()),
-        per_item=(TeamMember.team_id, TeamMember.invited_at, TeamMember.id),
+        ),
+        TeamMember.invited_at,
+        per_item=(TeamMember.team_id, TeamMember.id),
     ):
         team = {'type': 'team', 'id': row.team_id, 'title': row.name}
         items.append(item('team.added', row.invited_at, person(row.invited_by), team, member=person(row.user_id)))
@@ -600,4 +626,12 @@ async def get_activity(
     )
     for someone in people:
         someone['name'] = names.get(someone['id'], '')
-    return {'items': waiting + feed, 'more_waiting': more_waiting}
+    # A full page may have more behind it. One that never got past the cursor's own second moves on
+    # to the second before it, so a busy second can't hold the feed in place.
+    next_cursor = None
+    if len(feed) == limit:
+        next_cursor = feed[-1]['created_at'] or 0
+        if next_cursor == timestamp:
+            next_cursor -= 1
+        next_cursor = str(next_cursor) if next_cursor >= 0 else None
+    return {'items': waiting + feed, 'more_waiting': more_waiting, 'next_cursor': next_cursor}

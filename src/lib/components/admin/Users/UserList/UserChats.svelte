@@ -15,6 +15,7 @@
 	import Loader from '$lib/components/common/Loader.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
@@ -30,12 +31,14 @@
 	let query = '';
 	let orderBy = 'updated_at';
 	let direction = 'desc';
+	let show = '';
 
 	let filter = {};
 	$: filter = {
 		...(query ? { query } : {}),
 		...(orderBy ? { order_by: orderBy } : {}),
-		...(direction ? { direction } : {})
+		...(direction ? { direction } : {}),
+		...(show ? { archived: show === 'archived' } : {})
 	};
 
 	$: if (filter !== null) {
@@ -131,24 +134,57 @@
 
 <!-- The group Users tab's toolbar, column labels and rows. -->
 <div class="flex w-full flex-col">
-	<div class="flex h-8 w-full shrink-0 items-center">
-		<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
-		<div class="sr-only" aria-live="polite" aria-atomic="true">
-			{#if query && chatList !== null}
-				{chatList.length === 0
-					? $i18n.t('No results found')
-					: chatList.length === 1
-						? $i18n.t('1 item')
-						: $i18n.t('{{count}} items', { count: chatList.length })}
-			{/if}
+	<div class="flex h-8 w-full shrink-0 items-center gap-2">
+		<div class="flex min-w-0 flex-1 items-center">
+			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if query && chatList !== null}
+					{chatList.length === 0
+						? $i18n.t('No results found')
+						: chatList.length === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: chatList.length })}
+				{/if}
+			</div>
+			<input
+				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
+				bind:value={query}
+				aria-label={$i18n.t('Search Chats')}
+				placeholder={$i18n.t('Search Chats')}
+				maxlength="500"
+			/>
 		</div>
-		<input
-			class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
-			bind:value={query}
-			aria-label={$i18n.t('Search Chats')}
-			placeholder={$i18n.t('Search Chats')}
-			maxlength="500"
-		/>
+
+		<!-- The admin user list's FilterMenu: filters, then Sort. -->
+		<div class="flex shrink-0 items-center gap-1">
+			<FilterMenu
+				sections={[
+					{
+						label: $i18n.t('Show'),
+						value: show,
+						items: [
+							{ value: 'active', label: $i18n.t('Active') },
+							{ value: 'archived', label: $i18n.t('Archived') }
+						],
+						onChange: (value: string) => {
+							show = value;
+						}
+					},
+					{
+						label: $i18n.t('Sort'),
+						value: orderBy === 'updated_at' ? '' : orderBy,
+						items: [
+							{ value: 'title', label: $i18n.t('Title') },
+							{ value: 'created_at', label: $i18n.t('Created at') }
+						],
+						onChange: (value: string) => {
+							orderBy = value || 'updated_at';
+							direction = value === 'title' ? 'asc' : 'desc';
+						}
+					}
+				]}
+			/>
+		</div>
 	</div>
 
 	{#if chatList === null}

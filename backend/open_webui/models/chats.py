@@ -1695,6 +1695,8 @@ class ChatTable:
                 query_key = filter.get('query')
                 if query_key:
                     stmt = stmt.filter(Chat.title.ilike(f'%{query_key}%'))
+                if filter.get('archived') is not None:
+                    stmt = stmt.filter_by(archived=filter['archived'])
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')

@@ -40,13 +40,16 @@ export const getActivity = async (
 	limit = 5,
 	view: Partial<ActivityView> = {},
 	// Admins only: what this user did, instead of your own feed.
-	userId = ''
-): Promise<{ items: ActivityItem[]; more_waiting: boolean }> => {
+	userId = '',
+	// The previous page's next_cursor, for the page after it.
+	cursor = ''
+): Promise<{ items: ActivityItem[]; more_waiting: boolean; next_cursor: string | null }> => {
 	const query = new URLSearchParams({ limit: String(limit) });
 	if (view.show) query.set('show', view.show);
 	if (view.actor) query.set('actor', view.actor);
 	if (view.sort) query.set('sort', view.sort);
 	if (userId) query.set('user_id', userId);
+	if (cursor) query.set('cursor', cursor);
 	const res = await fetch(`${WEBUI_API_BASE_URL}/activity/?${query}`, {
 		headers: {
 			Accept: 'application/json',
