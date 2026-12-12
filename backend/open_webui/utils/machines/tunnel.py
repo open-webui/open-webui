@@ -196,6 +196,7 @@ async def get_tunnel(request, user, metadata):
         k: v
         for k, v in machine_headers(connection).items()
         if k not in ('X-Chat-Id', 'X-Folder-Id', 'X-Workspace-Id', 'X-Workspace-Directory')
+        and (k != 'X-Terminal-Chat-Id' or connection.get('scope') == 'chat')
     }
     key = (url, user_id, tuple(sorted(instance.items())))
     if not (connection.get('config') or {}).get('open_webui_access', True):
