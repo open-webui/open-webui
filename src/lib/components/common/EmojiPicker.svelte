@@ -171,6 +171,15 @@
 		>
 			<div class="flex items-center gap-2 mb-0.5 px-3 pt-2 pb-1.5">
 				<Search className="size-3.5 shrink-0 text-base-500" />
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if search}
+						{Object.keys(emojis).length === 0
+							? $i18n.t('No results')
+							: Object.keys(emojis).length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: Object.keys(emojis).length })}
+					{/if}
+				</div>
 				<input
 					type="text"
 					class="min-w-0 flex-1 text-[0.8125rem] bg-transparent outline-hidden"

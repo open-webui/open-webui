@@ -307,6 +307,15 @@
 
 					<div class="flex shrink-0 items-center gap-1.5 px-2 py-1">
 						<Search className="size-3.5 shrink-0" strokeWidth="2.5" />
+						<div class="sr-only" aria-live="polite" aria-atomic="true">
+							{#if folderSearch}
+								{filteredFolderOptions.length === 0
+									? $i18n.t('No results found')
+									: filteredFolderOptions.length === 1
+										? $i18n.t('1 item')
+										: $i18n.t('{{count}} items', { count: filteredFolderOptions.length })}
+							{/if}
+						</div>
 						<input
 							bind:value={folderSearch}
 							class="w-full bg-transparent text-[0.8125rem] outline-hidden"
@@ -363,6 +372,15 @@
 
 					<div class="flex shrink-0 items-center gap-1.5 px-2 py-1">
 						<Search className="size-3.5 shrink-0" strokeWidth="2.5" />
+						<div class="sr-only" aria-live="polite" aria-atomic="true">
+							{#if channelSearch}
+								{filteredChannelOptions.length === 0
+									? $i18n.t('No results found')
+									: filteredChannelOptions.length === 1
+										? $i18n.t('1 item')
+										: $i18n.t('{{count}} items', { count: filteredChannelOptions.length })}
+							{/if}
+						</div>
 						<input
 							bind:value={channelSearch}
 							class="w-full bg-transparent text-[0.8125rem] outline-hidden"
