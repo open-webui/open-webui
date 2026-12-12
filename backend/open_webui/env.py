@@ -150,10 +150,8 @@ INSTANCE_ID = os.getenv('INSTANCE_ID', str(uuid4()))
 
 ENABLE_DB_MIGRATIONS = os.getenv('ENABLE_DB_MIGRATIONS', 'True').lower() == 'true'
 
-# Parse JSON across the app (HTTP request bodies, upstream provider responses, socket.io
-# payloads, DB JSON columns) with jiter instead of the stdlib `json` module. Serializing
-# stays stdlib either way: see open_webui/utils/json_codec.py.
-ENABLE_JITER = os.getenv('ENABLE_JITER', 'True').lower() == 'true'
+# Swap the JSON encoder/decoder used across the app from stdlib `json` to msgspec; see open_webui/utils/json_codec.py.
+ENABLE_MSGSPEC = os.getenv('ENABLE_MSGSPEC', 'True').lower() == 'true'
 
 
 # Function to parse each section
