@@ -687,7 +687,6 @@
 		automations: ClockIcon,
 		calendar: CalendarIcon,
 		playground: CodeIcon,
-		home: HomeIcon,
 		channels: HashtagIcon
 	};
 	const getTabIcon = (kind: Tab['kind']) =>
