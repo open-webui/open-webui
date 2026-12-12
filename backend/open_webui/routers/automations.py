@@ -232,7 +232,11 @@ async def enrich_automation(automation: AutomationModel, db: AsyncSession, viewe
     )
     return AutomationResponse(
         # The webhook URL starts runs as the owner, so only the owner sees its token.
-        **{**automation.model_dump(), 'data': automation.data if is_owner else hide_webhook_token(automation.data)},
+        **{
+            **automation.model_dump(),
+            'data': automation.data if is_owner else hide_webhook_token(automation.data),
+            'is_active': automation.is_active and not (owner and owner.archived_at),
+        },
         last_run=last_run,
         next_runs=[
             run
@@ -286,10 +290,9 @@ async def get_automation_items(
     ids = [item.id for item in result.items]
     latest_runs = await AutomationRuns.get_latest_batch(ids, db=db) if ids else {}
     shared = [item for item in result.items if item.user_id != user.id]
-    owners = {
-        u.id: UserResponse(**u.model_dump())
-        for u in await Users.get_users_by_user_ids(list({item.user_id for item in result.items}), db=db)
-    }
+    users = await Users.get_users_by_user_ids(list({item.user_id for item in result.items}), db=db)
+    owners = {u.id: UserResponse(**u.model_dump()) for u in users}
+    archived_owner_ids = {u.id for u in users if u.archived_at}
     writable = (
         {item.id for item in shared}
         if user.role == 'admin'
@@ -308,10 +311,14 @@ async def get_automation_items(
         is_owner = item.user_id == user.id
         items.append(
             AutomationResponse(
-                **{**item.model_dump(), 'data': item.data if is_owner else hide_webhook_token(item.data)},
+                **{
+                    **item.model_dump(),
+                    'data': item.data if is_owner else hide_webhook_token(item.data),
+                    'is_active': item.is_active and item.user_id not in archived_owner_ids,
+                },
                 last_run=latest_runs.get(item.id),
                 user=owners.get(item.user_id),
-                write_access=is_owner or item.id in writable,
+                write_access=item.user_id not in archived_owner_ids and (is_owner or item.id in writable),
             )
         )
     return {'items': items, 'total': result.total}

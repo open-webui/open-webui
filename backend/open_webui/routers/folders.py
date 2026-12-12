@@ -926,7 +926,9 @@ async def get_folder_automations(
     if not automations:
         return []
     latest = await AutomationRuns.get_latest_batch([item.id for item in automations], db=db)
-    creators = {u.id: u.name for u in await Users.get_users_by_user_ids(list({a.user_id for a in automations}), db=db)}
+    users = await Users.get_users_by_user_ids(list({a.user_id for a in automations}), db=db)
+    creators = {u.id: u.name for u in users}
+    archived_creator_ids = {u.id for u in users if u.archived_at}
     has_write = (
         user.role == 'admin' or folder.user_id == user.id or await _has_folder_access(user.id, folder, 'write', db)
     )
@@ -947,12 +949,14 @@ async def get_folder_automations(
                 **{
                     **item.model_dump(),
                     'data': item.data if item.user_id == user.id else hide_webhook_token(item.data),
+                    'is_active': item.is_active and item.user_id not in archived_creator_ids,
                 },
                 last_run=latest.get(item.id),
             ).model_dump(),
             'user_name': creators.get(item.user_id) or 'Unknown',
             'can_edit': item.user_id == user.id,
-            'can_manage': item.user_id == user.id or has_write or item.id in shared_write,
+            'can_manage': item.user_id not in archived_creator_ids
+            and (item.user_id == user.id or has_write or item.id in shared_write),
         }
         for item in automations
     ]

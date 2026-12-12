@@ -334,10 +334,11 @@ class AutomationTable:
                     )
                 )
 
+            archived_owner_ids = select(User.id).where(User.archived_at.isnot(None))
             if status == 'active':
-                stmt = stmt.filter(Automation.is_active == True)
+                stmt = stmt.filter(Automation.is_active == True, Automation.user_id.not_in(archived_owner_ids))
             elif status == 'paused':
-                stmt = stmt.filter(Automation.is_active == False)
+                stmt = stmt.filter(or_(Automation.is_active == False, Automation.user_id.in_(archived_owner_ids)))
 
             stmt = stmt.order_by(Automation.created_at.desc(), Automation.id)
 
