@@ -2378,6 +2378,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         metadata['selected_model_id'] = selected_model_id
         metadata['strategy'] = strategy
 
+        selected_meta = selected_model.get('info', {}).get('meta', {}) or {}
+        selected_params = selected_model.get('info', {}).get('params', {}) or {}
+        if selected_params:
+            metadata['params'] = {**(metadata.get('params') or {}), **selected_params}
+
+        model_tool_ids = selected_meta.get('toolIds') or []
+        if model_tool_ids:
+            existing_tool_ids = form_data.get('tool_ids') or []
+            form_data['tool_ids'] = list(dict.fromkeys([*existing_tool_ids, *model_tool_ids]))
+
+        model_filter_ids = selected_meta.get('filterIds') or []
+        if model_filter_ids:
+            existing_filter_ids = metadata.get('filter_ids') or []
+            metadata['filter_ids'] = list(dict.fromkeys([*existing_filter_ids, *model_filter_ids]))
+
     payload_tools = form_data.get('tools', None)  # snapshot before filters
     form_data = apply_params_to_form_data(form_data, model)
     log.debug('form_data: %s', form_data)
