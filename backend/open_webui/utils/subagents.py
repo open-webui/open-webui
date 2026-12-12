@@ -22,7 +22,7 @@ from open_webui.models.config import Config
 from open_webui.models.auths import Auths
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run, has_active_runs, list_run_ids_by_item_id
-from open_webui.utils.auth import VERIFIED_USER_ROLES, create_token
+from open_webui.utils.auth import create_token, is_verified_user
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import (
@@ -310,7 +310,7 @@ async def process_pending_internal_messages(
             return
 
         user = await Users.get_user_by_id(user_id)
-        if not user or user.role not in VERIFIED_USER_ROLES:
+        if not is_verified_user(user):
             return
 
         async with Chats._chat_transaction(parent_chat_id) as (session, chat):

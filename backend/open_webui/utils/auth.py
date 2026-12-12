@@ -601,8 +601,13 @@ async def get_current_user_by_api_key(request, api_key: str):
 VERIFIED_USER_ROLES = {'user', 'admin'}
 
 
+def is_verified_user(user: UserModel | None) -> bool:
+    """Whether a user may act: not archived, and a user or admin rather than pending."""
+    return user is not None and not user.archived_at and user.role in VERIFIED_USER_ROLES
+
+
 def get_verified_user(user=Depends(get_current_user)):
-    if user.role not in VERIFIED_USER_ROLES:
+    if not is_verified_user(user):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
@@ -617,7 +622,7 @@ async def get_verified_user_by_token(token: str, redis=None):
         return None
 
     user = await get_token_user(decoded, redis)
-    if user is None or user.role not in VERIFIED_USER_ROLES:
+    if not is_verified_user(user):
         return None
 
     return user
@@ -628,7 +633,7 @@ async def get_verified_user_by_id(user_id: str | None):
         return None
 
     user = await Users.get_user_by_id(user_id)
-    if user is None or user.role not in VERIFIED_USER_ROLES:
+    if not is_verified_user(user):
         return None
 
     return user
@@ -649,7 +654,7 @@ async def get_optional_verified_user_from_request(request: Request):
     try:
         if token.startswith('sk-'):
             user = await get_current_user_by_api_key(request, token)
-            return user if user.role in VERIFIED_USER_ROLES else None
+            return user if is_verified_user(user) else None
 
         return await get_verified_user_by_token(token, getattr(request.app.state, 'redis', None))
     except HTTPException:

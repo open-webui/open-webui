@@ -41,7 +41,7 @@ from open_webui.models.folders import Folders
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.models.messages import MessageForm
 from open_webui.models.users import Users
-from open_webui.utils.auth import create_token
+from open_webui.utils.auth import create_token, is_verified_user
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.models import get_all_models
 from open_webui.utils.recurrence import (
@@ -452,13 +452,9 @@ async def _execute_automation(
         # Re-gate the rehydrated owner: an archived, demoted/deactivated or de-permissioned owner must not run.
         from open_webui.utils.access_control import has_permission
 
-        if (
-            user.archived_at
-            or user.role not in ('user', 'admin')
-            or (
-                user.role != 'admin'
-                and not await has_permission(user.id, 'features.automations', await Config.get('user.permissions'))
-            )
+        if not is_verified_user(user) or (
+            user.role != 'admin'
+            and not await has_permission(user.id, 'features.automations', await Config.get('user.permissions'))
         ):
             error = 'Owner no longer permitted to run automations'
             await _record_run(request, automation.id, 'error', error=error, actor=user)

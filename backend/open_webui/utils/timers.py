@@ -18,7 +18,7 @@ from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chat, ChatForm, Chats
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import has_active_runs
-from open_webui.utils.auth import VERIFIED_USER_ROLES
+from open_webui.utils.auth import is_verified_user
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_message_list
 from open_webui.utils.tool_calling import strip_tool_approval_prompt
@@ -255,8 +255,8 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
             await _set_timer_state(timer_id, 'error', timer_error='timer user no longer exists')
             return
 
-        # Re-gate the rehydrated owner: a demoted owner must not run.
-        if user.role not in VERIFIED_USER_ROLES:
+        # Re-gate the rehydrated owner: an archived or demoted owner must not run.
+        if not is_verified_user(user):
             await _set_timer_state(timer_id, 'error', timer_error='owner no longer permitted to run timers')
             return
 
