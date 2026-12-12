@@ -1344,7 +1344,7 @@ async def chat_completion(
         # New replies are saved with their run and start in the same write as the turn.
         for assistant_message in message_ids:
             assistant_message['meta'] = {
-                **({'run_id': str(uuid4())} if metadata.get('session_id') else {}),
+                **({'run_id': str(uuid4())} if metadata.get('chat_id') and assistant_message.get('message_id') else {}),
                 'response_started_at': time.time(),
             }
             # Agent models disappear with their machine.
@@ -1758,7 +1758,7 @@ async def chat_completion(
 
                 if isinstance(response, Response) and response.status_code >= 400:
                     error_detail = get_response_error_detail(response)
-                    if metadata.get('session_id') and metadata.get('chat_id'):
+                    if metadata.get('chat_id') and metadata.get('message_id'):
                         return None
                     return response
 
@@ -1792,7 +1792,7 @@ async def chat_completion(
                 raise  # re-raise to ensure proper task cancellation handling
             except Exception as e:
                 error_detail = e.detail if isinstance(e, HTTPException) else str(e)
-                if not (metadata.get('session_id') and metadata.get('chat_id')):
+                if not (metadata.get('chat_id') and metadata.get('message_id')):
                     raise
                 if isinstance(e, aiohttp.ClientPayloadError):
                     log.error('Model connection closed partway through the reply: %s', error_detail)
@@ -1890,7 +1890,9 @@ async def chat_completion(
                 log.exception('Failed to process pending internal messages for chat %s', metadata.get('chat_id'))
 
     # Fan out: one task per model
-    if metadata.get('session_id') and metadata.get('chat_id'):
+    if metadata.get('chat_id') and (
+        not message_ids or any(assistant_message.get('message_id') for assistant_message in message_ids)
+    ):
         chat_runs = {}
         subagent_results = []
         is_internal = getattr(request.state, 'internal', False) is True

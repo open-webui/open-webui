@@ -158,8 +158,7 @@
 		chatAction,
 		generateMoACompletion,
 		cancelRun,
-		cancelRunsByChatId,
-		getRunIdsByChatId
+		cancelRunsByChatId
 	} from '$lib/apis';
 	import { getTools } from '$lib/apis/tools';
 	import { getSkills } from '$lib/apis/skills';
@@ -1781,7 +1780,7 @@
 	};
 	let liveParticipants: { id: string; name: string }[] = [];
 	const clearPresence = () => (liveParticipants = []);
-	let chatRefresh: { id: string; promise: Promise<void> } | null = null;
+	let chatRefresh: { id: string; promise: Promise<boolean> } | null = null;
 	let typingUsers: { id: string; name: string }[] = [];
 	let typingUsersTimeout: Record<string, ReturnType<typeof setTimeout>> = {};
 	let lastTypingEmit = 0;
@@ -1811,6 +1810,17 @@
 		lastTypingEmit = 0;
 	};
 	$: if (!prompt.trim()) emitTyping(false);
+
+	const isRunEnded = (message: any, pendingRunIds: string[] | null) =>
+		message?.done === true ||
+		Boolean(
+			pendingRunIds &&
+			message?.meta?.run_id &&
+			!pendingRunIds.includes(message.meta.run_id) &&
+			message.output?.some(
+				(item: any) => item?.type === 'function_call' && item.status === 'pending'
+			)
+		);
 
 	const mergeChatMessages = (
 		incoming: typeof history,
@@ -1851,15 +1861,25 @@
 				(local.user_id ?? chat?.user_id) === $user?.id &&
 				(runIds?.length || generating);
 			const hasPending = Boolean(messageStreams[id]?.queue.length);
+			const ownRun = Boolean(message.meta?.run_id && runIds?.includes(message.meta.run_id));
+			const runEnded = ownRun && isRunEnded(message, baseline ? (chat?.run_ids ?? null) : null);
+			const unsequencedAdvance =
+				typeof incomingSequence !== 'number' &&
+				localSequence === undefined &&
+				local?.done === false &&
+				ownRun &&
+				baseline?.[id] === local &&
+				((message.output?.length ?? 0) > (local.output?.length ?? 0) ||
+					(message.content?.length ?? 0) > (local.content?.length ?? 0));
 			const streamAdvanced =
 				(typeof incomingSequence === 'number' &&
 					!local?.done &&
 					(localSequence === undefined
-						? !ownActive || hasPending
+						? !ownActive || hasPending || (ownRun && baseline?.[id]?.output === local?.output)
 						: incomingSequence > localSequence)) ||
+				unsequencedAdvance ||
 				(local?.done === false &&
-					message.done === true &&
-					(localSequence !== undefined || hasPending));
+					(runEnded || (message.done === true && (localSequence !== undefined || hasPending))));
 			const staleStream =
 				typeof incomingSequence === 'number' &&
 				localSequence !== undefined &&
@@ -1871,9 +1891,9 @@
 				(!staleStream && !ownActive && (!baseline || baseline[id] === local))
 			) {
 				history.messages[id] = { ...local, ...message };
-				if (typeof incomingSequence === 'number' && !message.done) {
+				if (typeof incomingSequence === 'number' && !message.done && !runEnded) {
 					getMessageStream($chatId, id).sequence = incomingSequence;
-				} else if (message.done) {
+				} else if (message.done || runEnded) {
 					delete messageStreams[id];
 				}
 				const runId = local?.meta?.run_id;
@@ -1902,23 +1922,48 @@
 
 	const refreshChat = () => {
 		const id = $chatId;
-		if (!id || $temporaryChat) return Promise.resolve();
+		if (!id || $temporaryChat) return Promise.resolve(false);
 		if (chatRefresh?.id === id) return chatRefresh.promise;
 		const baseline = { ...history.messages };
+		const activeRunIds = runIds;
 		const signal = chatLoadController.signal;
 		const promise = (async () => {
 			try {
 				const fresh = await getChatById(localStorage.token, id, signal);
-				if ($chatId !== id || joinedChatId !== id || signal.aborted) return;
+				if ($chatId !== id || signal.aborted) return false;
 				// Nothing happened since the chat was shown from the cache: load the server's copy.
 				if (fresh && cachedHistory && !loading && !generating && equal(history, cachedHistory)) {
-					await loadChat(signal, fresh);
-					return;
+					return Boolean(await loadChat(signal, fresh));
 				}
 				chat = fresh;
 				serverContextUsage = fresh.context_usage ?? null;
 				mergeChatMessages(fresh.chat.history, baseline);
 				await drainStreamQueues(id, false);
+				if ($chatId !== id || signal.aborted) return false;
+				const hadActiveRuns = Boolean(runIds?.length);
+				const pendingRunIds: string[] = fresh.run_ids ?? [];
+				const endedRunIds = new Set(
+					Object.entries(fresh.chat.history?.messages ?? {})
+						.filter(
+							([messageId, message]: [string, any]) =>
+								message?.meta?.run_id &&
+								(isRunEnded(message, pendingRunIds) || history.messages[messageId]?.done === true)
+						)
+						.map(([, message]: [string, any]) => message.meta.run_id)
+				);
+				const remainingRunIds = (runIds === activeRunIds ? pendingRunIds : (runIds ?? [])).filter(
+					(runId: string) => !endedRunIds.has(runId)
+				);
+				const nextRunIds = remainingRunIds.length ? remainingRunIds : null;
+				if (!equal(nextRunIds, runIds)) runIds = nextRunIds;
+				if (hadActiveRuns && !runIds) {
+					updateLastReadAt(id);
+					const lastMessage = history.currentId ? history.messages[history.currentId] : null;
+					if (!lastMessage || lastMessage.role !== 'assistant' || lastMessage.done) {
+						void processNextInQueue(id);
+					}
+				}
+				return true;
 			} catch (error) {
 				if ($chatId === id && joinedChatId === id && !signal.aborted) {
 					clearPresence();
@@ -1926,6 +1971,7 @@
 					history = { messages: {}, currentId: null };
 					if (!embedded) await goto('/');
 				}
+				return false;
 			} finally {
 				if (chatRefresh?.id === id) chatRefresh = null;
 			}
@@ -2495,12 +2541,20 @@
 		roomJoined = false;
 		syncChatRoom($socket, $chatId, $temporaryChat);
 		// Updates sent while disconnected were missed.
-		void refreshChat();
 		const id = $chatId;
-		const runs = await getRunIdsByChatId(localStorage.token, id).catch(() => null);
-		if ($chatId !== id || !runs) return;
-		runIds = runs.run_ids?.length ? runs.run_ids : null;
-		if (!runIds && hasPendingAssistantLeaf()) {
+		if (chatRefresh?.id === id) await chatRefresh.promise;
+		if ($chatId !== id) return;
+		const refreshed = await refreshChat();
+		if (!refreshed || $chatId !== id) return;
+		if (
+			!runIds &&
+			Object.values(history.messages).some(
+				(message: any) =>
+					canFinish(message) &&
+					(message.childrenIds?.length ?? 0) === 0 &&
+					Boolean(chat?.chat?.history?.messages?.[message.id])
+			)
+		) {
 			// A server restart can leave unfinished messages without a completion event.
 			const loaded = await loadChat();
 			if (loaded && $chatId === id) await processNextInQueue(id);

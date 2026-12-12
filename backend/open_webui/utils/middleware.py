@@ -2393,7 +2393,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
     is_note_chat = bool(chat and (chat.meta or {}).get('internal') is True and (chat.meta or {}).get('type') == 'note')
     use_builtin_tools = is_note_chat or (
-        bool(metadata.get('session_id'))
+        bool(metadata.get('session_id') or (chat_id and metadata.get('message_id')))
         and metadata.get('params', {}).get('function_calling') != 'legacy'
         and (model.get('info', {}).get('meta', {}).get('capabilities') or {}).get('builtin_tools', True)
     )
@@ -3144,7 +3144,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 form_data['messages'] = add_machine_agents_md(form_data['messages'], agents_md)
 
         # Inject builtin tools for native function calling based on enabled features and model capability.
-        # Only inject when the request originates from the UI (identified by session_id).
+        # Only inject for chat turns.
         # API callers don't expect hidden tools; they can explicitly request tools via tool_ids.
         if use_builtin_tools:
             if model_builtin_tools.get('knowledge', True):
@@ -6794,17 +6794,20 @@ async def streaming_chat_response_handler(response, ctx):
 
                                 ci_engine = await Config.get('code_interpreter.engine')
                                 if ci_engine == 'pyodide':
-                                    ci_output = await event_caller(
-                                        {
-                                            'type': 'execute:python',
-                                            'data': {
-                                                'id': str(uuid4()),
-                                                'code': code,
-                                                'session_id': metadata.get('session_id', None),
-                                                'files': metadata.get('files', []),
-                                            },
-                                        }
-                                    )
+                                    if event_caller is None:
+                                        ci_output = {'error': 'Client session disconnected.'}
+                                    else:
+                                        ci_output = await event_caller(
+                                            {
+                                                'type': 'execute:python',
+                                                'data': {
+                                                    'id': str(uuid4()),
+                                                    'code': code,
+                                                    'session_id': metadata.get('session_id', None),
+                                                    'files': metadata.get('files', []),
+                                                },
+                                            }
+                                        )
                                 elif ci_engine == 'jupyter':
                                     ci_output = await execute_code_jupyter(
                                         await Config.get('code_interpreter.jupyter.url'),
