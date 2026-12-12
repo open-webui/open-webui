@@ -221,6 +221,15 @@
 
 			<div class="flex min-w-0 items-center gap-1.5 px-4 pb-2">
 				<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if query && collections !== null}
+						{filteredCollections.length === 0
+							? $i18n.t('No results found')
+							: filteredCollections.length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: filteredCollections.length })}
+					{/if}
+				</div>
 				<input
 					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"

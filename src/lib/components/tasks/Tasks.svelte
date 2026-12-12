@@ -716,6 +716,15 @@
 <div bind:this={root} class="flex h-full min-h-0 flex-col">
 	<!-- Search across the row, with filters and display beside it, as on the Chats tab. -->
 	<div class="flex h-8 shrink-0 items-center gap-1 px-3 pb-1">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if (query || filterCount) && loaded && !loading && !(tasks.length && hasMore)}
+				{tasks.length === 0
+					? $i18n.t('No tasks found')
+					: tasks.length === 1
+						? $i18n.t('1 item')
+						: $i18n.t('{{count}} items', { count: tasks.length })}
+			{/if}
+		</div>
 		<label
 			class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 		>

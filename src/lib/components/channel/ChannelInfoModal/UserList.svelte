@@ -154,6 +154,15 @@
 								/>
 							</svg>
 						</div>
+						<div class="sr-only" aria-live="polite" aria-atomic="true">
+							{#if query && total !== null}
+								{total === 0
+									? $i18n.t('No users were found.')
+									: total === 1
+										? $i18n.t('1 item')
+										: $i18n.t('{{count}} items', { count: total })}
+							{/if}
+						</div>
 						<input
 							class=" w-full text-sm pe-4 py-1 rounded-e-xl outline-hidden bg-transparent"
 							bind:value={query}

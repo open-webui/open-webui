@@ -1108,6 +1108,15 @@
 		{#if selectedTab === 'runs'}
 			<section class="mx-1 pb-1">
 				<div class="mb-1 flex h-7 items-center gap-1">
+					<div class="sr-only" aria-live="polite" aria-atomic="true">
+						{#if (runsQuery || runsStatus) && !runsLoading}
+							{visibleRuns.length === 0
+								? $i18n.t('No results found')
+								: visibleRuns.length === 1
+									? $i18n.t('1 item')
+									: $i18n.t('{{count}} items', { count: visibleRuns.length })}
+						{/if}
+					</div>
 					<label
 						class="flex h-full min-w-0 flex-1 items-center gap-2 text-base-400 dark:text-base-500"
 					>

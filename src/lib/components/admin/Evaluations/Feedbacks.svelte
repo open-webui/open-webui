@@ -251,6 +251,15 @@
 <div bind:this={listElement}>
 	<div class="sticky top-0 z-10 pb-1 bg-base-0 dark:bg-base-900">
 		<div class="flex h-8 items-center gap-1">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if query && items !== null}
+					{(total ?? items.length === 0)
+						? $i18n.t('No feedback found')
+						: (total ?? items.length === 1)
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total ?? items.length })}
+				{/if}
+			</div>
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 			>
