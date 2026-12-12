@@ -245,12 +245,28 @@
 				<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-2">
 					<!-- Settings > Account's profile fields. -->
 					<div class="flex flex-col gap-2">
-						<UserProfileImage
-							bind:profileImageUrl={_user.profile_image_url}
-							user={_user}
-							variant="account"
-							displayName={selectedUser.name}
-						/>
+						<div class="pt-2">
+							<UserProfileImage
+								bind:profileImageUrl={_user.profile_image_url}
+								user={_user}
+								variant="account"
+								displayName={selectedUser.name}
+							/>
+						</div>
+
+						<UserSettingRow label={$i18n.t('Role')} let:labelId>
+							<SettingsSelect
+								id={`${labelId}-control`}
+								aria-labelledby={labelId}
+								bind:value={_user.role}
+								disabled={_user.id == sessionUser.id}
+								required
+							>
+								<option value="admin">{$i18n.t('Admin')}</option>
+								<option value="user">{$i18n.t('User')}</option>
+								<option value="pending">{$i18n.t('Pending')}</option>
+							</SettingsSelect>
+						</UserSettingRow>
 
 						<UserSettingField label={$i18n.t('Name')}>
 							<input
@@ -291,20 +307,6 @@
 								required={false}
 							/>
 						</UserSettingField>
-
-						<UserSettingRow label={$i18n.t('Role')} let:labelId>
-							<SettingsSelect
-								id={`${labelId}-control`}
-								aria-labelledby={labelId}
-								bind:value={_user.role}
-								disabled={_user.id == sessionUser.id}
-								required
-							>
-								<option value="admin">{$i18n.t('Admin')}</option>
-								<option value="user">{$i18n.t('User')}</option>
-								<option value="pending">{$i18n.t('Pending')}</option>
-							</SettingsSelect>
-						</UserSettingRow>
 
 						{#if (userGroups ?? []).length > 0}
 							<UserSettingRow label={$i18n.t('User Groups')}>
