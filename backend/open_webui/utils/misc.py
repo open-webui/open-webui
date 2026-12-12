@@ -5,10 +5,12 @@ import difflib
 import hashlib
 import ipaddress
 import logging
+import math
 import re
 import threading
 import time
 import uuid
+from collections import Counter
 from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -1468,3 +1470,39 @@ def unified_text_diff(old: str, new: str, fromfile: str, tofile: str) -> list[st
     if max(len(old_lines), len(new_lines)) > MAX_DIFF_LINES:
         raise HTTPException(status_code=413, detail=f'Diff is limited to {MAX_DIFF_LINES} lines per version')
     return list(difflib.unified_diff(old_lines, new_lines, fromfile=fromfile, tofile=tofile, lineterm=''))
+
+
+def bm25_scores(corpus: Sequence[Sequence[str]], query: Sequence[str]) -> list[float]:
+    """Score tokenized documents against a tokenized query with Okapi BM25."""
+    k1 = 1.5
+    b = 0.75
+    epsilon = 0.25
+
+    doc_lengths = [len(document) for document in corpus]
+    total_length = sum(doc_lengths)
+    if not total_length or not query:
+        return [0.0] * len(corpus)
+
+    corpus_size = len(corpus)
+    avg_doc_length = total_length / corpus_size
+    doc_term_counts = [Counter(document) for document in corpus]
+    term_doc_counts = Counter(term for counts in doc_term_counts for term in counts)
+    raw_idf = {
+        term: math.log(corpus_size - doc_count + 0.5) - math.log(doc_count + 0.5)
+        for term, doc_count in term_doc_counts.items()
+    }
+    floor_idf = epsilon * (sum(raw_idf.values()) / len(raw_idf))
+
+    length_norms = [k1 * (1 - b + b * length / avg_doc_length) for length in doc_lengths]
+    scores = [0.0] * corpus_size
+    for term in query:
+        idf = raw_idf.get(term)
+        if not idf:
+            continue
+        if idf < 0:
+            idf = floor_idf
+        for index, counts in enumerate(doc_term_counts):
+            freq = counts.get(term, 0)
+            if freq:
+                scores[index] += idf * (freq * (k1 + 1) / (freq + length_norms[index]))
+    return scores

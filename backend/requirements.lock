@@ -3084,7 +3084,6 @@ numpy==2.5.4 \
     #   pandas
     #   pgvector
     #   qdrant-client
-    #   rank-bm25
     #   rapidocr
     #   scikit-learn
     #   scipy
@@ -4971,10 +4970,6 @@ qdrant-client==1.20.0 \
 qrcode==8.2 \
     --hash=sha256:16e64e0716c14960108e85d853062c9e8bba5ca8252c0b4d0231b9df4060ff4f \
     --hash=sha256:35c3f2a4172b33136ab9f6b3ef1c00260dd2f66f858f24d88418a015f446506c
-    # via -r requirements.txt
-rank-bm25==0.2.2 \
-    --hash=sha256:096ccef76f8188563419aaf384a02f0ea459503fdf77901378d4fd9d87e5e51d \
-    --hash=sha256:7bd4a95571adadfc271746fa146a4bcfd89c0cf731e49c3d1ad863290adbe8ae
     # via -r requirements.txt
 rapidocr==3.10.0 \
     --hash=sha256:2fc34e26cd0f48514804a94f8832283039c7334076bff60768b1fed9ad068050

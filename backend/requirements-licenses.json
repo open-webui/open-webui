@@ -1338,12 +1338,6 @@
   "url": "https://pypi.org/project/qrcode/"
  },
  {
-  "name": "rank-bm25",
-  "version": "0.2.2",
-  "license": "Apache2.0",
-  "url": "https://pypi.org/project/rank-bm25/"
- },
- {
   "name": "rapidocr",
   "version": "3.10.0",
   "license": "Apache-2.0",
