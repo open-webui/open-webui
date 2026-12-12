@@ -20,3 +20,6 @@ class BaseLoader:
     async def alazy_load(self) -> AsyncIterator[Document]:
         for document in await asyncio.to_thread(self.load):
             yield document
+
+    async def aload(self) -> list[Document]:
+        return [document async for document in self.alazy_load()]
