@@ -60,6 +60,7 @@
 	},
 	"type": "module",
 	"dependencies": {
+		"@astral-sh/ruff-wasm-web": "0.17.7",
 		"@azure/msal-browser": "^4.5.0",
 		"@codemirror/lang-javascript": "^6.2.2",
 		"@codemirror/lang-python": "^6.1.6",

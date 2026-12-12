@@ -162,12 +162,6 @@
   "url": "https://pypi.org/project/bidict/"
  },
  {
-  "name": "black",
-  "version": "26.5.1",
-  "license": "MIT",
-  "url": "https://pypi.org/project/black/"
- },
- {
   "name": "boto3",
   "version": "1.42.62",
   "license": "Apache-2.0",
@@ -696,12 +690,6 @@
   "url": "https://pypi.org/project/multiprocess/"
  },
  {
-  "name": "mypy-extensions",
-  "version": "1.2.0",
-  "license": "MIT",
-  "url": "https://pypi.org/project/mypy-extensions/"
- },
- {
   "name": "narwhals",
   "version": "2.28.0",
   "license": "MIT",
@@ -918,12 +906,6 @@
   "url": "https://pypi.org/project/pandas/"
  },
  {
-  "name": "pathspec",
-  "version": "1.1.1",
-  "license": "Mozilla Public License 2.0 (MPL 2.0)",
-  "url": "https://pypi.org/project/pathspec/"
- },
- {
   "name": "pgvector",
   "version": "0.4.2",
   "license": "MIT",
@@ -946,12 +928,6 @@
   "version": "0.0.7",
   "license": "Apache Software License",
   "url": "https://pypi.org/project/pinecone-plugin-interface/"
- },
- {
-  "name": "platformdirs",
-  "version": "4.14.5",
-  "license": "MIT",
-  "url": "https://pypi.org/project/platformdirs/"
  },
  {
   "name": "playwright",
@@ -1186,12 +1162,6 @@
   "version": "1.16.0",
   "license": "MIT",
   "url": "https://pypi.org/project/python3-saml/"
- },
- {
-  "name": "pytokens",
-  "version": "0.4.1",
-  "license": "MIT License",
-  "url": "https://pypi.org/project/pytokens/"
  },
  {
   "name": "pywin32",

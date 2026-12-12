@@ -64,6 +64,7 @@
 	import { refreshChatList, refreshFolderChatLists, setChatTitle } from '$lib/stores/chatList';
 	import { updateFolderById } from '$lib/apis/folders';
 	import {
+		folderStates,
 		loadFolderDetails,
 		findFolderChat,
 		getFolderAgentModels,
@@ -583,17 +584,21 @@
 	$: canOpenArtifacts = !embedded || !!onOpenArtifacts;
 
 	let chat: any = null;
-	// A folder on a machine fixes it for its chats. One per chat or model is only suggested.
-	let machineFixed = false;
-	const checkFolderMachine = async (id: string | null) => {
-		machineFixed = false;
-		const folder = id ? await loadFolderDetails(localStorage.token, id).catch(() => null) : null;
-		const machineId = machineIdOf(folder?.data);
-		const scope = ($machines ?? []).find((machine) => machine.id === machineId)?.scope;
-		if (id === chatFolderId) machineFixed = !!machineId && scope !== 'chat' && scope !== 'model';
-	};
 	$: chatFolderId = (chat ? chat.folder_id : (draftFolderId ?? $selectedFolder?.id)) ?? null;
-	$: if ($machines) void checkFolderMachine(chatFolderId);
+	$: if ($machines && chatFolderId)
+		void loadFolderDetails(localStorage.token, chatFolderId).catch(() => null);
+	$: chatFolder = chatFolderId ? ($folderStates[chatFolderId]?.details ?? null) : null;
+	$: folderMachineId = machineIdOf(chatFolder?.data);
+	$: folderWorkingDirectory = chatFolder?.data?.working_directory ?? '';
+	$: folderMachine = folderMachineId
+		? ($machines ?? []).find((machine) => machine.id === folderMachineId)
+		: undefined;
+	// A folder on a machine fixes it for its chats. One per chat or model is only suggested.
+	$: machineFixed =
+		!!$machines &&
+		!!folderMachineId &&
+		folderMachine?.scope !== 'chat' &&
+		folderMachine?.scope !== 'model';
 
 	// Non-owners may reply when the sharing mode allows it, but cannot save chat edits.
 	$: isShared = chat != null && chat.user_id !== $user?.id;
@@ -602,6 +607,20 @@
 	$: canOpenChatTab =
 		$user?.role === 'admin' ||
 		($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false));
+	// Open folder chats follow a replacement machine; the folder page updates through selectedFolder.
+	$: if (
+		!loading &&
+		$config?.features?.enable_tool_servers &&
+		machineFixed &&
+		!isShared &&
+		$machines &&
+		$selectedMachineId &&
+		!$machines.some((machine) => machine.id === $selectedMachineId) &&
+		folderMachine &&
+		($chatId || embedded)
+	) {
+		void switchFolderMachine(folderMachine.id, folderWorkingDirectory);
+	}
 	// A fixed machine has to be reachable. Replies in someone else's chat may run on its owner's access.
 	$: canUseMachine =
 		!$config?.features?.enable_tool_servers ||
@@ -1443,6 +1462,45 @@
 		if (!machineId || !$config?.features?.enable_tool_servers) return;
 		selectedMachineId.set(machineId);
 		machineContext = { machineId, currentDirectory: folder.data?.working_directory ?? '' };
+	};
+
+	let pendingMachineSwitch: { chatId: string; machineId: string; signal: AbortSignal } | null =
+		null;
+	const switchFolderMachine = async (machineId: string, workingDirectory: string) => {
+		const id = $chatId;
+		const isSaved = isSavedChatId(id) && !$temporaryChat;
+		if (
+			isSaved &&
+			pendingMachineSwitch?.chatId === id &&
+			pendingMachineSwitch.machineId === machineId &&
+			!pendingMachineSwitch.signal.aborted
+		)
+			return;
+		const signal = chatLoadController.signal;
+		const machineSwitch = isSaved ? { chatId: id, machineId, signal } : null;
+		if (machineSwitch) pendingMachineSwitch = machineSwitch;
+		try {
+			if (isSaved) {
+				const updatedChat = await updateChatById(localStorage.token, id, {
+					machine_id: machineId,
+					working_directory: workingDirectory
+				});
+				if (signal.aborted || $chatId !== id || folderMachineId !== machineId) return;
+				if (updatedChat) chat = updatedChat;
+				cachedHistory = null;
+			}
+			selectedMachineId.set(machineId);
+			machineContext = { machineId, currentDirectory: workingDirectory };
+			if (!id) return;
+			if (initializedMachineChatId === id) initializedMachineChatId = null;
+			await initializeMachineDirectory(id, machineContext);
+		} catch (error) {
+			if (!signal.aborted && $chatId === id && folderMachineId === machineId) {
+				toast.error(getErrorMessage(error));
+			}
+		} finally {
+			if (machineSwitch && pendingMachineSwitch === machineSwitch) pendingMachineSwitch = null;
+		}
 	};
 
 	let defaultsModelIds: string[] = [];
@@ -2537,9 +2595,15 @@
 				equal(appliedFolderDefaults, folder.data)
 			)
 				return;
+			const appliedMachineId = machineIdOf(appliedFolderDefaults);
 			appliedFolderDefaults = folder.data;
-			applyFolderMachine(folder);
-			if (machineIdOf(folder.data)) await refreshAgentModels(folder);
+			if (machineIdOf(folder.data)) {
+				applyFolderMachine(folder);
+				await refreshAgentModels(folder);
+			} else if (appliedMachineId && $selectedMachineId === appliedMachineId) {
+				selectedMachineId.set(null);
+				machineContext = null;
+			}
 			if (
 				history.currentId ||
 				$selectedFolder?.id !== folder.id ||

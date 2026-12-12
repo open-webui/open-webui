@@ -91,7 +91,6 @@ dependencies = [
     "faster-whisper==1.2.1",
     "av==14.0.1", # Caution: Set due to FATAL FIPS SELFTEST FAILURE, see discussion https://github.com/open-webui/open-webui/discussions/15720
 
-    "black==26.5.1",
     "youtube-transcript-api==1.2.4",
 
     "ddgs==9.14.4",
@@ -195,10 +194,6 @@ dev = [
     "pytest-asyncio>=1.0.0",
     "ruff>=0.15.5",
 ]
-
-[tool.black]
-line-length = 120
-skip-string-normalization = true
 
 [tool.ruff]
 line-length = 120
