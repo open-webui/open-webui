@@ -252,9 +252,26 @@ def strip_deferred_tools_manifest(system_prompt: str | None) -> str | None:
 
 # Letters, digits and combining marks, so vowel signs in scripts like Devanagari stay attached to their word.
 _WORD_RE = regex.compile(r'[\p{L}\p{N}\p{M}]+')
-_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
+# Keep word-final plural acronyms like IDs and URLs together.
+_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z](?!s$)[a-z])')
 # Scripts written without spaces between words: Han, Hiragana, Katakana and Hangul.
 _CJK_RE = re.compile(r'([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+)')
+
+
+def _normalize_token(token: str) -> str:
+    if not (token.isascii() and token.isalpha()) or token == 'news':
+        return token
+    if len(token) <= 3:
+        return token[:-1] if token in {'ids', 'kbs', 'prs', 'dbs', 'ips', 'vms', 'dms', 'uis'} else token
+    if token.endswith('y') and token[-2] not in 'aeiou':
+        return token[:-1] + 'i'
+    if (len(token) > 5 and token.endswith('ies')) or token.endswith(('sses', 'ches', 'shes', 'xes', 'zzes')):
+        return token[:-2]
+    if (len(token) > 4 and token.endswith('ie')) or token.endswith('che'):
+        return token[:-1]
+    if token.endswith('s') and not token.endswith('ss'):
+        return token[:-1]
+    return token
 
 
 def tokenize(text: str | None) -> list[str]:
@@ -266,7 +283,7 @@ def tokenize(text: str | None) -> list[str]:
                 if _CJK_RE.fullmatch(chunk):
                     tokens.extend([chunk[i : i + 2] for i in range(len(chunk) - 1)] or [chunk])
                 elif chunk:
-                    tokens.append(chunk)
+                    tokens.append(_normalize_token(chunk))
     return tokens
 
 
