@@ -331,6 +331,8 @@
 		}}
 		on:blur={finishText}
 		on:mousedown|stopPropagation
-		on:touchstart|stopPropagation
+		on:touchstart={(e) => {
+			if (e.touches.length === 1) e.stopPropagation();
+		}}
 	/>
 {/if}

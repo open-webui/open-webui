@@ -331,7 +331,9 @@
 		<div
 			class="absolute top-3 end-3 z-20 flex items-center gap-1 select-none"
 			on:mousedown|stopPropagation
-			on:touchstart|stopPropagation
+			on:touchstart={(e) => {
+				if (e.touches.length === 1) e.stopPropagation();
+			}}
 		>
 			<Tooltip content={$i18n.t('Download')}>
 				<button
@@ -348,11 +350,6 @@
 					type="button"
 					class={circleClass}
 					aria-label={$i18n.t('Close')}
-					on:pointerdown={(e) => {
-						e.stopImmediatePropagation();
-						e.preventDefault();
-						show = false;
-					}}
 					on:click={() => {
 						show = false;
 					}}
@@ -405,7 +402,9 @@
 		<div
 			class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 {barClass}"
 			on:mousedown|stopPropagation
-			on:touchstart|stopPropagation
+			on:touchstart={(e) => {
+				if (e.touches.length === 1) e.stopPropagation();
+			}}
 		>
 			<!-- Pinch covers in/out on coarse pointers; reset has no gesture, so it stays -->
 			<button
