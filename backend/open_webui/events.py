@@ -1264,9 +1264,17 @@ class SocketSessionEventSink:
         if subject.get('type') != 'user' or not subject.get('id'):
             return
 
+        from open_webui.models.chats import Chats
+        from open_webui.runs import stop_item_runs
         from open_webui.socket.main import disconnect_user_sessions
+        from open_webui.utils.auth import get_verified_user_by_id
 
         await disconnect_user_sessions(str(subject['id']))
+
+        user_id = str(subject['id'])
+        if not await get_verified_user_by_id(user_id):
+            for chat_id in await Chats.get_chat_ids_by_user_id(user_id):
+                await stop_item_runs(request.app.state.redis, chat_id)
 
 
 async def dispatch_event_functions(request: Request, event: Event, extra_function_ids: list[str] | None = None) -> None:
