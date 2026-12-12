@@ -921,6 +921,10 @@ body {
 	background: color-mix(in oklab, var(--color-base-1000) 6%, transparent);
 }
 
+html.high-contrast .pm-list-drag-handle {
+	opacity: 1;
+}
+
 :root {
 	--pm-accent: color-mix(in oklab, Highlight 70%, transparent);
 	--pm-fill-target: color-mix(in oklab, Highlight 26%, transparent);
@@ -1040,6 +1044,10 @@ body {
 @layer utilities {
 	html:where(.high-contrast):not(:where(.dark)) :is(.text-base-500, .text-base-600) {
 		color: var(--color-base-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .text-sky-600 {
+		color: var(--color-sky-800);
 	}
 }
 
