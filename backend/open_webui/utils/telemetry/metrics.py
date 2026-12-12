@@ -85,11 +85,11 @@ def _count_users_active_today(db_engine: Engine) -> Optional[int]:
 
 def _build_meter_provider(resource: Resource) -> MeterProvider:
     """Return a configured MeterProvider."""
-    headers = []
+    headers = {}
     if OTEL_METRICS_BASIC_AUTH_USERNAME and OTEL_METRICS_BASIC_AUTH_PASSWORD:
         auth_string = f'{OTEL_METRICS_BASIC_AUTH_USERNAME}:{OTEL_METRICS_BASIC_AUTH_PASSWORD}'
         auth_header = b64encode(auth_string.encode()).decode()
-        headers = [('authorization', f'Basic {auth_header}')]
+        headers = {'authorization': f'Basic {auth_header}'}
 
     # Periodic reader pushes metrics over OTLP/gRPC to collector
     if OTEL_METRICS_OTLP_SPAN_EXPORTER == 'http':
