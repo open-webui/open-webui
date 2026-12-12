@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, tick } from 'svelte';
 	import type { Task, TaskChanges } from '$lib/apis/tasks';
 	import { isOverdue, taskLabel } from '$lib/utils/tasks';
 	import Plus from '$lib/components/icons/Plus.svelte';
@@ -108,6 +108,12 @@
 	const rowCount = (row: TaskGroup) =>
 		new Set(columns.flatMap((column) => cellTasks(column, row).map((task) => task.id))).size;
 
+	const toggleColumn = async (id: string, collapse: boolean) => {
+		onCollapseColumn?.(id, collapse);
+		await tick();
+		document.querySelector<HTMLElement>(`[data-column-toggle="${id}"]`)?.focus();
+	};
+
 	function open(event: MouseEvent, task: Task) {
 		if ((event.target as Element).closest('a, button, input, [role="menu"]')) return;
 		if (window.getSelection()?.toString()) return;
@@ -127,11 +133,12 @@
 		tabindex={onCollapseColumn ? 0 : undefined}
 		aria-expanded={onCollapseColumn ? true : undefined}
 		aria-label={onCollapseColumn ? $i18n.t('Collapse {{name}}', { name: column.label }) : undefined}
-		on:click={() => onCollapseColumn?.(column.id, false)}
+		data-column-toggle={onCollapseColumn ? column.id : undefined}
+		on:click={() => toggleColumn(column.id, false)}
 		on:keydown={(event) => {
 			if (onCollapseColumn && (event.key === 'Enter' || event.key === ' ')) {
 				event.preventDefault();
-				onCollapseColumn(column.id, false);
+				toggleColumn(column.id, false);
 			}
 		}}
 		draggable={movable(column) && !loading}
@@ -159,7 +166,8 @@
 		aria-expanded="false"
 		aria-label={$i18n.t('Expand {{name}}', { name: column.label })}
 		title={column.label}
-		on:click={() => onCollapseColumn?.(column.id, true)}
+		data-column-toggle={column.id}
+		on:click={() => toggleColumn(column.id, true)}
 	>
 		<TaskGroupIcon group={column} />
 		<span class="text-xs text-base-700 [writing-mode:vertical-rl] dark:text-base-200"
