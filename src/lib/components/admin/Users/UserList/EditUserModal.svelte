@@ -13,7 +13,9 @@
 		rotateUserAPIKeyById,
 		deleteUserAPIKeyById
 	} from '$lib/apis/users';
+	import { getActivity, type ActivityItem } from '$lib/apis/activity';
 	import { copyToClipboard } from '$lib/utils';
+	import { config } from '$lib/stores';
 
 	import Modal from '$lib/components/common/Modal.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -22,9 +24,20 @@
 	let showRotateAPIKeyConfirmation = false;
 	let rotatedAPIKey = '';
 	import localizedFormat from 'dayjs/plugin/localizedFormat';
-	import XMark from '$lib/components/icons/XMark.svelte';
+	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
+	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
+	import ActivityIcon from '$lib/components/icons/Activity.svelte';
+	import ChatBubbles from '$lib/components/icons/ChatBubbles.svelte';
+	import Eye from '$lib/components/icons/Eye.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Activity from '$lib/components/chat/Activity.svelte';
+	import GroupPreviewPanel from '$lib/components/admin/Users/Groups/GroupPreviewPanel.svelte';
+	import UserChats from './UserChats.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 	import UserProfileImage from '$lib/components/chat/Settings/Account/UserProfileImage.svelte';
+	import UserSettingField from '$lib/components/chat/Settings/UserSettingField.svelte';
+	import UserSettingRow from '$lib/components/chat/Settings/UserSettingRow.svelte';
+	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const dispatch = createEventDispatcher();
@@ -33,6 +46,41 @@
 	export let show = false;
 	export let selectedUser;
 	export let sessionUser;
+	let selectedTab = 'general';
+
+	// Settings > Account's field and action classes.
+	const inputClass =
+		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+	const actionButtonClass =
+		'text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
+
+	// Literal $i18n.t calls, so i18n:parse keeps the keys. Chats and Preview as the user list
+	// offered them: never for an admin, and Chats only with admin chat access on.
+	$: navTabs = [
+		{ id: 'general', label: $i18n.t('General') },
+		{ id: 'activity', label: $i18n.t('Activity') },
+		...(selectedUser?.role !== 'admin' && $config?.features?.enable_admin_chat_access
+			? [{ id: 'chats', label: $i18n.t('Chats') }]
+			: []),
+		...(selectedUser?.role !== 'admin' ? [{ id: 'preview', label: $i18n.t('Preview') }] : [])
+	];
+	// EditGroupModal's tab buttons.
+	const tabButtonClass = (active: boolean) =>
+		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-start transition-colors duration-75 ${
+			active
+				? 'font-medium text-base-900 dark:text-base-0 bg-base-50 dark:bg-base-0/[0.04]'
+				: 'text-base-600 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300'
+		}`;
+
+	let activity: ActivityItem[] | null = null;
+	$: if (show && selectedTab === 'activity' && activity === null) loadActivity();
+	const loadActivity = async () => {
+		const res = await getActivity(localStorage.token, 50, {}, selectedUser.id).catch((error) => {
+			toast.error(`${error?.detail ?? error}`);
+			return null;
+		});
+		activity = res?.items ?? [];
+	};
 
 	$: if (show && selectedUser) {
 		init();
@@ -42,6 +90,8 @@
 
 	const init = () => {
 		rotatedAPIKey = '';
+		selectedTab = 'general';
+		activity = null;
 		if (selectedUser) {
 			_user = { ...selectedUser, password: '' };
 			loadUserGroups();
@@ -130,228 +180,247 @@
 	}}
 />
 
-<Modal ariaLabel={$i18n.t('Edit User')} size="sm" bind:show>
-	<div>
-		<div class=" flex justify-between dark:text-base-300 px-4 pt-3 pb-1">
-			<div class=" text-sm font-medium self-center">{$i18n.t('Edit User')}</div>
+<Modal
+	ariaLabel={$i18n.t('Edit User')}
+	size="lg"
+	className="bg-base-0 dark:bg-base-900 rounded-3xl flex flex-col md:flex-row overflow-hidden md:h-[36rem] md:min-h-0 max-h-[calc(100dvh-1.5rem)]"
+	bind:show
+>
+	<!-- EditGroupModal's side nav: Back, then the tabs. -->
+	<nav
+		class="flex min-w-0 shrink-0 flex-col border-b border-base-100/30 md:min-h-0 md:w-[12rem] md:border-e md:border-b-0 dark:border-base-0/[0.02]"
+	>
+		<div class="m-1 flex shrink-0 items-center gap-1 md:mb-0">
 			<button
-				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
-				aria-label={$i18n.t('Close')}
-				on:click={() => {
-					show = false;
-				}}
+				class="flex h-7 flex-1 items-center gap-1.5 rounded-lg px-2 text-xs text-base-600 transition-colors duration-75 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
+				type="button"
+				on:click={() => (show = false)}
 			>
-				<XMark className={'size-4'} />
+				<ChevronLeft className="size-3" strokeWidth="2" />
+				<span>{$i18n.t('Back')}</span>
 			</button>
 		</div>
-
-		<div class="flex flex-col md:flex-row w-full md:space-x-4 dark:text-base-200">
-			<div class=" flex flex-col w-full sm:flex-row sm:justify-center sm:space-x-6">
-				<form
-					class="flex flex-col w-full"
-					on:submit|preventDefault={() => {
-						submitHandler();
-					}}
+		<div
+			role="tablist"
+			aria-label={$i18n.t('Edit User')}
+			class="tabs flex min-w-0 gap-px overflow-x-auto p-1 scrollbar-none md:flex-col"
+		>
+			{#each navTabs as tab (tab.id)}
+				<button
+					type="button"
+					role="tab"
+					aria-selected={selectedTab === tab.id}
+					class={tabButtonClass(selectedTab === tab.id)}
+					on:click={() => (selectedTab = tab.id)}
 				>
-					<div class=" px-5 pt-3 pb-5 w-full">
-						<div class="flex self-center w-full">
-							<div class=" self-start h-full me-6">
-								<UserProfileImage
-									imageClassName="size-14"
-									bind:profileImageUrl={_user.profile_image_url}
-									user={_user}
-								/>
-							</div>
+					{#if tab.id === 'general'}
+						<SettingsAlt className="size-3.5" strokeWidth="2" />
+					{:else if tab.id === 'activity'}
+						<ActivityIcon className="size-3.5" strokeWidth="2" />
+					{:else if tab.id === 'chats'}
+						<ChatBubbles className="size-3.5" strokeWidth="2" />
+					{:else}
+						<Eye className="size-3.5" strokeWidth="2" />
+					{/if}
+					<span>{tab.label}</span>
+				</button>
+			{/each}
+		</div>
+	</nav>
 
-							<div class=" flex-1 min-w-0">
-								<div class="overflow-hidden w-ful mb-2">
-									<div class=" self-center capitalize font-normal truncate">
-										{selectedUser.name}
-									</div>
-
-									<div class="text-xs text-base-500">
-										{$i18n.t('Created at')}
-										{dayjs(selectedUser.created_at * 1000)
-											.locale($i18n.language)
-											.format('LL')}
-									</div>
-								</div>
-
-								<div class=" flex flex-col space-y-1.5">
-									{#if (userGroups ?? []).length > 0}
-										<div class="flex flex-col w-full text-sm">
-											<div class="mb-1 text-xs text-base-500">{$i18n.t('User Groups')}</div>
-
-											<div class="flex flex-wrap gap-1 my-0.5 -mx-1">
-												{#each userGroups as userGroup}
-													<span
-														class="px-1.5 py-0.5 rounded-xl bg-base-100 dark:bg-base-850 text-xs"
-													>
-														<a
-															href={`/settings/admin/groups/${encodeURIComponent(userGroup.id)}`}
-															on:click|preventDefault={() =>
-																goto(`/settings/admin/groups/${encodeURIComponent(userGroup.id)}`)}
-														>
-															{userGroup.name}
-														</a>
-													</span>
-												{/each}
-											</div>
-										</div>
-									{/if}
-
-									<div class="flex flex-col w-full">
-										<div class=" mb-1 text-xs text-base-500">{$i18n.t('Role')}</div>
-
-										<div class="flex-1">
-											<select
-												class="w-full text-sm bg-transparent disabled:text-base-500 dark:disabled:text-base-500 outline-hidden"
-												bind:value={_user.role}
-												aria-label={$i18n.t('Role')}
-												disabled={_user.id == sessionUser.id}
-												required
-											>
-												<option value="admin">{$i18n.t('Admin')}</option>
-												<option value="user">{$i18n.t('User')}</option>
-												<option value="pending">{$i18n.t('Pending')}</option>
-											</select>
-										</div>
-									</div>
-
-									<div class="flex flex-col w-full">
-										<div class=" mb-1 text-xs text-base-500">{$i18n.t('Name')}</div>
-
-										<div class="flex-1">
-											<input
-												class="w-full text-sm bg-transparent outline-hidden"
-												type="text"
-												bind:value={_user.name}
-												aria-label={$i18n.t('Name')}
-												placeholder={$i18n.t('Enter Your Name')}
-												autocomplete="off"
-												required
-											/>
-										</div>
-									</div>
-
-									<div class="flex flex-col w-full">
-										<div class=" mb-1 text-xs text-base-500">{$i18n.t('Email')}</div>
-
-										<div class="flex-1">
-											<input
-												class="w-full text-sm bg-transparent disabled:text-base-500 dark:disabled:text-base-500 outline-hidden"
-												type="text"
-												inputmode="email"
-												autocapitalize="off"
-												autocorrect="off"
-												spellcheck="false"
-												bind:value={_user.email}
-												aria-label={$i18n.t('Email')}
-												placeholder={$i18n.t('Enter Your Email')}
-												autocomplete="off"
-												required
-											/>
-										</div>
-									</div>
-
-									{#if _user?.oauth}
-										<div class="flex flex-col w-full">
-											<div class=" mb-1 text-xs text-base-500">{$i18n.t('OAuth ID')}</div>
-
-											<div class="flex-1 text-sm break-all mb-1 flex flex-col space-y-1">
-												{#each Object.keys(_user.oauth) as key}
-													<div>
-														<span class="text-base-500">{key}</span>
-														<span class="">{_user.oauth[key]?.sub}</span>
-													</div>
-												{/each}
-											</div>
-										</div>
-									{/if}
-
-									<div class="flex flex-col w-full">
-										<div class=" mb-1 text-xs text-base-500">{$i18n.t('New Password')}</div>
-
-										<div class="flex-1">
-											<SensitiveInput
-												class="w-full text-sm bg-transparent outline-hidden"
-												type="password"
-												aria-label={$i18n.t('New Password')}
-												placeholder={$i18n.t('Enter New Password')}
-												bind:value={_user.password}
-												autocomplete="new-password"
-												required={false}
-											/>
-										</div>
-									</div>
-									<div class="flex items-center justify-between w-full">
-										<div class="text-xs text-base-500">{$i18n.t('API Key')}</div>
-										<div class="flex items-center gap-3">
-											<button
-												type="button"
-												class="text-xs text-base-500 transition-colors hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
-												on:click={() => {
-													showRotateAPIKeyConfirmation = true;
-												}}>{$i18n.t('Rotate')}</button
-											>
-											<button
-												type="button"
-												class="text-xs text-base-500 transition-colors hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
-												on:click={() => {
-													showDeleteAPIKeyConfirmation = true;
-												}}>{$i18n.t('Delete')}</button
-											>
-										</div>
-									</div>
-									{#if rotatedAPIKey}
-										<div class="space-y-1.5">
-											<div class="flex items-center gap-2">
-												<SensitiveInput
-													variant="settings"
-													placeholder={$i18n.t('API Key')}
-													value={rotatedAPIKey}
-													readOnly={true}
-												/>
-												<button
-													type="button"
-													class="shrink-0 text-xs text-base-500 hover:text-base-700 dark:hover:text-base-200"
-													aria-label={$i18n.t('Copy API Key')}
-													on:click={async () => {
-														if (await copyToClipboard(rotatedAPIKey))
-															toast.success($i18n.t('Copied to clipboard'));
-													}}>{$i18n.t('Copy')}</button
-												>
-											</div>
-											<p class="text-xs text-base-500">
-												{$i18n.t(
-													'Copy this key now. It will not be shown here again after you close this dialog.'
-												)}
-											</p>
-										</div>
-									{/if}
-								</div>
-							</div>
-						</div>
-
-						<div class="flex justify-between pt-3 text-xs">
-							<button
-								type="button"
-								class="text-xs text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
-								on:click={() => {
-									showRevokeConfirmation = true;
-								}}>{$i18n.t('Sign out all devices')}</button
-							>
-							<button
-								class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
-								type="submit"
-							>
-								{$i18n.t('Save')}
-							</button>
-						</div>
-					</div>
-				</form>
+	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+		<div class="flex shrink-0 justify-between px-4 pt-3 pb-1 dark:text-base-300">
+			<div class="self-center text-sm">
+				{navTabs.find((tab) => tab.id === selectedTab)?.label ?? $i18n.t('Edit User')}
 			</div>
 		</div>
+
+		{#if selectedTab === 'general'}
+			<form
+				class="flex min-h-0 flex-1 flex-col"
+				on:submit|preventDefault={() => {
+					submitHandler();
+				}}
+			>
+				<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-2">
+					<!-- Settings > Account's profile fields. -->
+					<div class="flex flex-col gap-2">
+						<UserProfileImage
+							bind:profileImageUrl={_user.profile_image_url}
+							user={_user}
+							variant="account"
+							displayName={selectedUser.name}
+						/>
+
+						<UserSettingField label={$i18n.t('Name')}>
+							<input
+								class={inputClass}
+								type="text"
+								bind:value={_user.name}
+								aria-label={$i18n.t('Name')}
+								placeholder={$i18n.t('Enter Your Name')}
+								autocomplete="off"
+								required
+							/>
+						</UserSettingField>
+
+						<UserSettingField label={$i18n.t('Email')}>
+							<input
+								class={inputClass}
+								type="text"
+								inputmode="email"
+								autocapitalize="off"
+								autocorrect="off"
+								spellcheck="false"
+								bind:value={_user.email}
+								aria-label={$i18n.t('Email')}
+								placeholder={$i18n.t('Enter Your Email')}
+								autocomplete="off"
+								required
+							/>
+						</UserSettingField>
+
+						<UserSettingField label={$i18n.t('New Password')}>
+							<SensitiveInput
+								variant="settings"
+								type="password"
+								aria-label={$i18n.t('New Password')}
+								placeholder={$i18n.t('Enter New Password')}
+								bind:value={_user.password}
+								autocomplete="new-password"
+								required={false}
+							/>
+						</UserSettingField>
+
+						<UserSettingRow label={$i18n.t('Role')} let:labelId>
+							<SettingsSelect
+								id={`${labelId}-control`}
+								aria-labelledby={labelId}
+								bind:value={_user.role}
+								disabled={_user.id == sessionUser.id}
+								required
+							>
+								<option value="admin">{$i18n.t('Admin')}</option>
+								<option value="user">{$i18n.t('User')}</option>
+								<option value="pending">{$i18n.t('Pending')}</option>
+							</SettingsSelect>
+						</UserSettingRow>
+
+						{#if (userGroups ?? []).length > 0}
+							<UserSettingRow label={$i18n.t('User Groups')}>
+								<div class="flex flex-wrap justify-end gap-x-2 text-xs">
+									{#each userGroups as userGroup}
+										<a
+											class={actionButtonClass}
+											href={`/settings/admin/groups/${encodeURIComponent(userGroup.id)}`}
+											on:click|preventDefault={() =>
+												goto(`/settings/admin/groups/${encodeURIComponent(userGroup.id)}`)}
+										>
+											{userGroup.name}
+										</a>
+									{/each}
+								</div>
+							</UserSettingRow>
+						{/if}
+
+						<UserSettingRow label={$i18n.t('API Key')}>
+							<div class="flex items-center gap-3">
+								<button
+									type="button"
+									class={actionButtonClass}
+									on:click={() => {
+										showRotateAPIKeyConfirmation = true;
+									}}>{$i18n.t('Rotate')}</button
+								>
+								<button
+									type="button"
+									class={actionButtonClass}
+									on:click={() => {
+										showDeleteAPIKeyConfirmation = true;
+									}}>{$i18n.t('Delete')}</button
+								>
+							</div>
+						</UserSettingRow>
+
+						{#if rotatedAPIKey}
+							<UserSettingField
+								description={$i18n.t(
+									'Copy this key now. It will not be shown here again after you close this dialog.'
+								)}
+							>
+								<div class="flex items-center gap-2">
+									<SensitiveInput
+										variant="settings"
+										placeholder={$i18n.t('API Key')}
+										value={rotatedAPIKey}
+										readOnly={true}
+									/>
+									<button
+										type="button"
+										class="shrink-0 {actionButtonClass}"
+										aria-label={$i18n.t('Copy API Key')}
+										on:click={async () => {
+											if (await copyToClipboard(rotatedAPIKey))
+												toast.success($i18n.t('Copied to clipboard'));
+										}}>{$i18n.t('Copy')}</button
+									>
+								</div>
+							</UserSettingField>
+						{/if}
+
+						{#if _user?.oauth}
+							{#each Object.keys(_user.oauth) as key}
+								<UserSettingRow label={`${$i18n.t('OAuth ID')} · ${key}`}>
+									<span class="text-xs break-all text-base-500 dark:text-base-400"
+										>{_user.oauth[key]?.sub}</span
+									>
+								</UserSettingRow>
+							{/each}
+						{/if}
+
+						<UserSettingRow label={$i18n.t('Created at')}>
+							<span class="text-xs text-base-500 dark:text-base-400">
+								{dayjs(selectedUser.created_at * 1000)
+									.locale($i18n.language)
+									.format('LL')}
+							</span>
+						</UserSettingRow>
+					</div>
+				</div>
+
+				<div
+					class="flex shrink-0 items-center justify-between gap-1.5 px-4 pt-3 pb-4 text-sm font-normal"
+				>
+					<button
+						type="button"
+						class={actionButtonClass}
+						on:click={() => {
+							showRevokeConfirmation = true;
+						}}>{$i18n.t('Sign out all devices')}</button
+					>
+					<button
+						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
+						type="submit"
+					>
+						{$i18n.t('Save')}
+					</button>
+				</div>
+			</form>
+		{:else}
+			<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-2 dark:text-base-200">
+				{#if selectedTab === 'activity'}
+					{#if activity === null}
+						<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
+					{:else}
+						<Activity items={activity} own={false} />
+					{/if}
+				{:else if selectedTab === 'chats'}
+					<UserChats user={selectedUser} onSelect={() => (show = false)} />
+				{:else if selectedTab === 'preview'}
+					<GroupPreviewPanel userId={selectedUser.id} />
+				{/if}
+			</div>
+		{/if}
 	</div>
 </Modal>
 

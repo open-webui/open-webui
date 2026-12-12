@@ -17,9 +17,7 @@
 
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import SponsorNotice from './SponsorNotice.svelte';
-	import ChatBubbles from '$lib/components/icons/ChatBubbles.svelte';
 	import EditPencil from '$lib/components/icons/EditPencil.svelte';
-	import Eye from '$lib/components/icons/Eye.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -27,7 +25,6 @@
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 
 	import EditUserModal from '$lib/components/admin/Users/UserList/EditUserModal.svelte';
-	import UserChatsModal from '$lib/components/admin/Users/UserList/UserChatsModal.svelte';
 	import AddUserModal from '$lib/components/admin/Users/UserList/AddUserModal.svelte';
 
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -41,7 +38,6 @@
 	import Banner from '$lib/components/common/Banner.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
-	import UserPreviewModal from '$lib/components/admin/UserPreviewModal.svelte';
 
 	let searchInput: HTMLInputElement;
 	let listElement: HTMLElement;
@@ -67,9 +63,7 @@
 	let showDeleteConfirmDialog = false;
 	let showAddUserModal = false;
 
-	let showUserChatsModal = false;
 	let showEditUserModal = false;
-	let showUserPreviewModal = false;
 
 	const deleteUserHandler = async (id) => {
 		const res = await deleteUserById(localStorage.token, id).catch((error) => {
@@ -200,10 +194,6 @@
 		getUserList();
 	}}
 />
-
-{#if selectedUser}
-	<UserChatsModal bind:show={showUserChatsModal} user={selectedUser} />
-{/if}
 
 {#if ($config?.license_metadata?.seats ?? null) !== null && total && total > $config?.license_metadata?.seats}
 	<div class=" mt-1 mb-2 text-xs text-red-500">
@@ -572,34 +562,6 @@
 
 									<div slot="content">
 										<DropdownMenu className="min-w-[10.625rem] shadow-sm">
-											{#if $config.features.enable_admin_chat_access && user.role !== 'admin'}
-												<button
-													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-													type="button"
-													on:click={() => {
-														selectedUser = user;
-														showUserChatsModal = true;
-													}}
-												>
-													<ChatBubbles className="size-3.5" />
-													{$i18n.t('Chats')}
-												</button>
-											{/if}
-
-											{#if user.role !== 'admin'}
-												<button
-													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-													type="button"
-													on:click={() => {
-														selectedUser = user;
-														showUserPreviewModal = true;
-													}}
-												>
-													<Eye className="size-3.5" />
-													{$i18n.t('Preview Access')}
-												</button>
-											{/if}
-
 											<button
 												class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 												type="button"
@@ -646,11 +608,3 @@
 {/if}
 
 <SponsorNotice />
-
-{#if selectedUser}
-	<UserPreviewModal
-		bind:show={showUserPreviewModal}
-		userId={selectedUser.id}
-		userName={selectedUser.name}
-	/>
-{/if}

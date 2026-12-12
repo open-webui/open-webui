@@ -3,7 +3,8 @@
 from copy import deepcopy
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.inbox import resource_access, resource_queries, source_models
@@ -55,11 +56,12 @@ async def get_activity(
     show: Literal[tuple(KINDS)] | None = None,
     actor: Literal['me', 'people', 'agents'] | None = None,
     sort: Literal['last_activity'] | None = None,
+    user_id: str | None = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_USER_PERMISSIONS
-    from open_webui.env import ENABLE_TOOLS
+    from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS, ENABLE_TOOLS
     from open_webui.models.access_grants import AccessGrants
     from open_webui.models.apps import App
     from open_webui.models.automations import Automation, AutomationRun
@@ -84,12 +86,24 @@ async def get_activity(
     from open_webui.models.teams import Team, TeamMember
     from open_webui.models.tool_history import ToolHistory
     from open_webui.models.tools import Tool
-    from open_webui.models.users import User
+    from open_webui.models.users import User, Users
     from open_webui.utils.access_control import combine_permissions, fill_missing_permissions
+
+    # An admin can see what someone else did, as that person's own feed shows it.
+    if user_id:
+        if user.role != 'admin':
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+        user = await Users.get_user_by_id(user_id, db=db)
+        if not user:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
+        actor = 'me'
 
     config, groups = await resource_access([user.id], db)
     user_groups = groups[user.id]
     queries = resource_queries(user, user_groups, config, admin_access=False)
+    # Chats only where the admin Chats item shows them: never for an admin.
+    if user_id and (not ENABLE_ADMIN_CHAT_ACCESS or user.role == 'admin'):
+        queries.pop('chat', None)
     if not ENABLE_TOOLS:
         queries.pop('tool', None)
     if user.role != 'admin':
@@ -131,7 +145,9 @@ async def get_activity(
 
     def model(id):
         # Agent models are discovered per machine and never cached, so name them provider/model as discovery does.
-        name = '/'.join(id.split(':')[2:]) if (id or '').startswith('agent:') else (model_list.get(id) or {}).get('name')
+        name = (
+            '/'.join(id.split(':')[2:]) if (id or '').startswith('agent:') else (model_list.get(id) or {}).get('name')
+        )
         return {'type': 'model', 'id': id, 'name': name or id}
 
     if 'chat' in queries and sort == 'last_activity':

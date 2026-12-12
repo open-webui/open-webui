@@ -38,12 +38,15 @@ export type ActivityView = {
 export const getActivity = async (
 	token: string = '',
 	limit = 5,
-	view: Partial<ActivityView> = {}
+	view: Partial<ActivityView> = {},
+	// Admins only: what this user did, instead of your own feed.
+	userId = ''
 ): Promise<{ items: ActivityItem[]; more_waiting: boolean }> => {
 	const query = new URLSearchParams({ limit: String(limit) });
 	if (view.show) query.set('show', view.show);
 	if (view.actor) query.set('actor', view.actor);
 	if (view.sort) query.set('sort', view.sort);
+	if (userId) query.set('user_id', userId);
 	const res = await fetch(`${WEBUI_API_BASE_URL}/activity/?${query}`, {
 		headers: {
 			Accept: 'application/json',
