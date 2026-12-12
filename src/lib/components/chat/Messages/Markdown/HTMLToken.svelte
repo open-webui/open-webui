@@ -1,9 +1,13 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
 	import type { Token } from 'marked';
+	import { getContext } from 'svelte';
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { settings } from '$lib/stores';
+
+	const i18n: any = getContext('i18n');
+	const markdown = getContext<{ document?: boolean } | undefined>('markdown');
 
 	export let id: string;
 	export let token: Token;
@@ -15,7 +19,9 @@
 </script>
 
 {#if token.type === 'html'}
-	{#if html && html.includes('<video')}
+	{#if markdown?.document}
+		{@html html ?? ''}
+	{:else if html && html.includes('<video')}
 		{@const video = html.match(/<video[^>]*>([\s\S]*?)<\/video>/)}
 		{@const videoSrc = video && video[1]}
 		{#if videoSrc}
@@ -23,7 +29,7 @@
 			<video
 				class="w-full my-2"
 				src={videoSrc.replaceAll('&amp;', '&')}
-				title="Video player"
+				title={$i18n.t('Video player')}
 				frameborder="0"
 				referrerpolicy="strict-origin-when-cross-origin"
 				controls
@@ -40,7 +46,7 @@
 			<audio
 				class="w-full my-2"
 				src={audioSrc.replaceAll('&amp;', '&')}
-				title="Audio player"
+				title={$i18n.t('Audio player')}
 				controls
 			></audio>
 		{:else}
@@ -55,7 +61,7 @@
 			<iframe
 				class="w-full aspect-video my-2"
 				src={`https://www.youtube.com/embed/${ytId}`}
-				title="YouTube video player"
+				title={$i18n.t('YouTube video player')}
 				frameborder="0"
 				allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
 				referrerpolicy="strict-origin-when-cross-origin"
@@ -70,7 +76,7 @@
 			<iframe
 				class="w-full my-2"
 				src={iframeSrc}
-				title="Embedded content"
+				title={$i18n.t('Embedded content')}
 				frameborder="0"
 				sandbox
 				on:load={(e) => {
@@ -92,7 +98,7 @@
 				<div
 					class="{statusDone === false
 						? 'shimmer'
-						: ''} text-gray-500 dark:text-gray-500 line-clamp-1 text-wrap"
+						: ''} text-base-500 dark:text-base-500 line-clamp-1 text-wrap"
 				>
 					{statusTitle}
 				</div>
@@ -107,9 +113,13 @@
 			<iframe
 				class="w-full my-2"
 				src={`${WEBUI_BASE_URL}/api/v1/files/${fileId}/content/html`}
-				title="Content"
+				title={$i18n.t('Content')}
 				frameborder="0"
-				sandbox="allow-scripts allow-downloads{($settings?.iframeSandboxAllowForms ?? false)
+				sandbox="{($settings?.iframeSandboxAllowScripts ?? true)
+					? 'allow-scripts'
+					: ''}{($settings?.iframeSandboxAllowDownloads ?? true)
+					? ' allow-downloads'
+					: ''}{($settings?.iframeSandboxAllowForms ?? true)
 					? ' allow-forms'
 					: ''}{($settings?.iframeSandboxAllowSameOrigin ?? false) ? ' allow-same-origin' : ''}"
 				referrerpolicy="strict-origin-when-cross-origin"

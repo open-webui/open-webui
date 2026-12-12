@@ -1,30 +1,66 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount } from 'svelte';
-	const i18n = getContext('i18n');
+	const i18n = getContext<import('svelte/store').Writable<import('i18next').i18n>>('i18n');
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import General from './General.svelte';
 	import Permissions from './Permissions.svelte';
 	import Users from './Users.svelte';
+	import InheritedMembers from './InheritedMembers.svelte';
+	import { getGroupPreview } from '$lib/apis/groups';
 	import GroupPreviewPanel from './GroupPreviewPanel.svelte';
 	import { DEFAULT_PERMISSIONS } from '$lib/constants/permissions';
 	import { getUserDefaultPermissions, getUserDefaultPermissionsDefaults } from '$lib/apis/users';
-	import UserPlusSolid from '$lib/components/icons/UserPlusSolid.svelte';
-	import WrenchSolid from '$lib/components/icons/WrenchSolid.svelte';
+	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
+	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
+	import Lock from '$lib/components/icons/Lock.svelte';
+	import UsersIcon from '$lib/components/icons/Users.svelte';
+	import Eye from '$lib/components/icons/Eye.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import XMark from '$lib/components/icons/XMark.svelte';
 
 	export let onSubmit: Function = () => {};
 	export let onDelete: Function = () => {};
+	export let onMemberChange: Function = () => {};
 
 	export let show = false;
 	export let edit = false;
 
-	export let group = null;
-	export let defaultPermissions = {};
+	export let group: any = null;
+	export let groups: import('../Groups.svelte').GroupListItem[] = [];
+	let parent_group_id: string | null = null;
+	// $i18n.t('Direct')
+	let membershipTab = '';
+	let inheritedPermissions: Record<string, any> = {};
+	let loadedParent: string | null | undefined = undefined;
+	let inheritanceRequest = 0;
+	async function loadInheritance(parentId: string | null) {
+		loadedParent = parentId;
+		const request = ++inheritanceRequest;
+		inheritedPermissions = defaultPermissions;
+		if (!parentId) return;
+		try {
+			const preview = await getGroupPreview(localStorage.token, parentId);
+			if (request === inheritanceRequest) inheritedPermissions = preview.effective_permissions;
+		} catch (e) {
+			if (request === inheritanceRequest && show) toast.error(String(e));
+		}
+	}
+	$: deleteMessage = group?.parent_group_id
+		? $i18n.t(
+				'Delete {{name}}? Its child groups will move to {{parent}}. Permissions and direct memberships belonging to this group will be removed.',
+				{
+					name: group?.name,
+					parent: groups.find((item) => item.id === group.parent_group_id)?.path
+				}
+			)
+		: $i18n.t(
+				'Delete {{name}}? Its child groups will become top-level groups. Permissions and direct memberships belonging to this group will be removed.',
+				{ name: group?.name }
+			);
+	export let defaultPermissions: Record<string, any> = {};
 
 	export let custom = true;
 
@@ -39,7 +75,7 @@
 
 	export let name = '';
 	export let description = '';
-	export let data = {};
+	export let data: Record<string, any> = {};
 
 	export let permissions = DEFAULT_PERMISSIONS;
 
@@ -50,13 +86,17 @@
 			name,
 			description,
 			data,
-			permissions
+			permissions,
+			...(custom ? { parent_group_id } : {})
 		};
 
-		await onSubmit(group);
-
-		loading = false;
-		show = false;
+		try {
+			if (await onSubmit(group)) show = false;
+		} catch (error) {
+			toast.error(String(error));
+		} finally {
+			loading = false;
+		}
 	};
 
 	const resetToDefaultsHandler = async () => {
@@ -85,8 +125,9 @@
 	const init = () => {
 		if (group) {
 			name = group.name;
+			parent_group_id = group.parent_group_id ?? null;
 			description = group.description;
-			const loadedPermissions = group?.permissions ?? {};
+			const loadedPermissions: Record<string, any> = group?.permissions ?? {};
 			// Create fresh object from defaults, then overlay loaded values
 			permissions = {
 				workspace: { ...DEFAULT_PERMISSIONS.workspace, ...loadedPermissions.workspace },
@@ -96,7 +137,7 @@
 				features: { ...DEFAULT_PERMISSIONS.features, ...loadedPermissions.features },
 				settings: { ...DEFAULT_PERMISSIONS.settings, ...loadedPermissions.settings }
 			};
-			data = group?.data ?? {};
+			data = structuredClone(group?.data ?? {});
 
 			userCount = group?.member_count ?? 0;
 		}
@@ -105,18 +146,50 @@
 	$: if (show) {
 		init();
 	}
+	$: if (!show) {
+		loadedParent = undefined;
+		inheritanceRequest++;
+		membershipTab = '';
+	}
+
+	$: if (show && parent_group_id !== loadedParent) loadInheritance(parent_group_id);
 
 	onMount(() => {
 		selectedTab = tabs[0];
 		init();
 	});
+
+	$: title = custom
+		? edit
+			? $i18n.t('Edit User Group')
+			: $i18n.t('Add User Group')
+		: $i18n.t('Edit Default Permissions');
+	// Literal $i18n.t calls, so i18n:parse keeps the keys.
+	$: navTabs = [
+		{ id: 'general', label: $i18n.t('General') },
+		{ id: 'permissions', label: $i18n.t('Permissions') },
+		{ id: 'users', label: $i18n.t('Users') },
+		{ id: 'preview', label: $i18n.t('Preview') }
+	].filter((tab) => tabs.includes(tab.id));
+	// FolderModal's tab buttons.
+	const tabButtonClass = (active: boolean) =>
+		`flex items-center gap-1.5 h-7 px-2 md:w-full shrink-0 rounded-lg text-xs text-start transition-colors duration-75 ${
+			active
+				? 'font-medium text-base-900 dark:text-base-0 bg-base-50 dark:bg-base-0/[0.04]'
+				: 'text-base-600 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300'
+		}`;
 </script>
 
 <ConfirmDialog
 	bind:show={showDeleteConfirmDialog}
-	on:confirm={() => {
-		onDelete();
-		show = false;
+	title={$i18n.t('Delete group')}
+	message={deleteMessage}
+	on:confirm={async () => {
+		try {
+			if (await onDelete()) show = false;
+		} catch (error) {
+			toast.error(String(error));
+		}
 	}}
 />
 
@@ -131,255 +204,155 @@
 	}}
 />
 
-<Modal size="lg" bind:show>
-	<div>
-		<div class=" flex justify-between dark:text-gray-100 px-5 pt-4 mb-1.5">
-			<div class=" text-lg font-medium self-center font-primary">
-				{#if custom}
-					{#if edit}
-						{$i18n.t('Edit User Group')}
-					{:else}
-						{$i18n.t('Add User Group')}
-					{/if}
-				{:else}
-					{$i18n.t('Edit Default Permissions')}
-				{/if}
-			</div>
+<Modal
+	ariaLabel={title}
+	size="lg"
+	className="bg-base-0 dark:bg-base-900 rounded-3xl flex flex-col md:flex-row overflow-hidden md:h-[36rem] md:min-h-0 max-h-[calc(100dvh-1.5rem)]"
+	bind:show
+>
+	<!-- Edit Folder's and Edit Team's side nav: Back, then the tabs. -->
+	<nav
+		class="flex min-w-0 shrink-0 flex-col border-b border-base-100/30 md:min-h-0 md:w-[12rem] md:border-e md:border-b-0 dark:border-base-0/[0.02]"
+	>
+		<div class="m-1 flex shrink-0 items-center gap-1 md:mb-0">
 			<button
-				class="self-center"
-				on:click={() => {
-					show = false;
-				}}
+				class="flex h-7 flex-1 items-center gap-1.5 rounded-lg px-2 text-xs text-base-600 transition-colors duration-75 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
+				type="button"
+				on:click={() => (show = false)}
 			>
-				<XMark className={'size-5'} />
+				<ChevronLeft className="size-3" strokeWidth="2" />
+				<span>{$i18n.t('Back')}</span>
 			</button>
 		</div>
-
-		<div class="flex flex-col md:flex-row w-full px-4 pb-4 md:space-x-4 dark:text-gray-200">
-			<div class=" flex flex-col w-full sm:flex-row sm:justify-center sm:space-x-6">
-				<form
-					class="flex flex-col w-full"
-					on:submit={(e) => {
-						e.preventDefault();
-						submitHandler();
-					}}
+		<div
+			role="tablist"
+			aria-label={title}
+			class="tabs flex min-w-0 gap-px overflow-x-auto p-1 scrollbar-none md:flex-col"
+		>
+			{#each navTabs as tab (tab.id)}
+				<button
+					type="button"
+					role="tab"
+					aria-selected={selectedTab === tab.id}
+					class={tabButtonClass(selectedTab === tab.id)}
+					on:click={() => (selectedTab = tab.id)}
 				>
-					<div class="flex flex-col lg:flex-row w-full h-full pb-2 lg:space-x-4">
-						<div
-							id="admin-settings-tabs-container"
-							class="tabs flex flex-row overflow-x-auto gap-2.5 max-w-full lg:gap-1 lg:flex-col lg:flex-none lg:w-40 dark:text-gray-200 text-sm font-medium text-left scrollbar-none"
-						>
-							{#if tabs.includes('general')}
-								<button
-									class="px-0.5 py-1 max-w-fit w-fit rounded-lg flex-1 lg:flex-none flex text-right transition {selectedTab ===
-									'general'
-										? ''
-										: ' text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-									on:click={() => {
-										selectedTab = 'general';
-									}}
-									type="button"
-								>
-									<div class=" self-center mr-2">
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											viewBox="0 0 16 16"
-											fill="currentColor"
-											class="w-4 h-4"
-										>
-											<path
-												fill-rule="evenodd"
-												d="M6.955 1.45A.5.5 0 0 1 7.452 1h1.096a.5.5 0 0 1 .497.45l.17 1.699c.484.12.94.312 1.356.562l1.321-1.081a.5.5 0 0 1 .67.033l.774.775a.5.5 0 0 1 .034.67l-1.08 1.32c.25.417.44.873.561 1.357l1.699.17a.5.5 0 0 1 .45.497v1.096a.5.5 0 0 1-.45.497l-1.699.17c-.12.484-.312.94-.562 1.356l1.082 1.322a.5.5 0 0 1-.034.67l-.774.774a.5.5 0 0 1-.67.033l-1.322-1.08c-.416.25-.872.44-1.356.561l-.17 1.699a.5.5 0 0 1-.497.45H7.452a.5.5 0 0 1-.497-.45l-.17-1.699a4.973 4.973 0 0 1-1.356-.562L4.108 13.37a.5.5 0 0 1-.67-.033l-.774-.775a.5.5 0 0 1-.034-.67l1.08-1.32a4.971 4.971 0 0 1-.561-1.357l-1.699-.17A.5.5 0 0 1 1 8.548V7.452a.5.5 0 0 1 .45-.497l1.699-.17c.12-.484.312-.94.562-1.356L2.629 4.107a.5.5 0 0 1 .034-.67l.774-.774a.5.5 0 0 1 .67-.033L5.43 3.71a4.97 4.97 0 0 1 1.356-.561l.17-1.699ZM6 8c0 .538.212 1.026.558 1.385l.057.057a2 2 0 0 0 2.828-2.828l-.058-.056A2 2 0 0 0 6 8Z"
-												clip-rule="evenodd"
-											/>
-										</svg>
-									</div>
-									<div class=" self-center">{$i18n.t('General')}</div>
-								</button>
-							{/if}
+					{#if tab.id === 'general'}
+						<SettingsAlt className="size-3.5" strokeWidth="2" />
+					{:else if tab.id === 'permissions'}
+						<Lock className="size-3.5" strokeWidth="2" />
+					{:else if tab.id === 'users'}
+						<UsersIcon className="size-3.5" strokeWidth="2" />
+					{:else}
+						<Eye className="size-3.5" strokeWidth="2" />
+					{/if}
+					<span>{tab.label}</span>
+				</button>
+			{/each}
+		</div>
+	</nav>
 
-							{#if tabs.includes('permissions')}
-								<button
-									class="px-0.5 py-1 max-w-fit w-fit rounded-lg flex-1 lg:flex-none flex text-right transition {selectedTab ===
-									'permissions'
-										? ''
-										: ' text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-									on:click={() => {
-										selectedTab = 'permissions';
-									}}
-									type="button"
-								>
-									<div class=" self-center mr-2">
-										<WrenchSolid />
-									</div>
-									<div class=" self-center">{$i18n.t('Permissions')}</div>
-								</button>
-							{/if}
-
-							{#if tabs.includes('users')}
-								<button
-									class="px-0.5 py-1 max-w-fit w-fit rounded-lg flex-1 lg:flex-none flex text-right transition {selectedTab ===
-									'users'
-										? ''
-										: ' text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-									on:click={() => {
-										selectedTab = 'users';
-									}}
-									type="button"
-								>
-									<div class=" self-center mr-2">
-										<UserPlusSolid />
-									</div>
-									<div class=" self-center">{$i18n.t('Users')}</div>
-								</button>
-							{/if}
-
-							{#if tabs.includes('preview')}
-								<button
-									class="px-0.5 py-1 max-w-fit w-fit rounded-lg flex-1 lg:flex-none flex text-right transition {selectedTab ===
-									'preview'
-										? ''
-										: ' text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-									on:click={() => {
-										selectedTab = 'preview';
-									}}
-									type="button"
-								>
-									<div class=" self-center mr-2">
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											viewBox="0 0 16 16"
-											fill="currentColor"
-											class="w-4 h-4"
-										>
-											<path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
-											<path
-												fill-rule="evenodd"
-												d="M1.38 8.28a.87.87 0 0 1 0-.566 7.003 7.003 0 0 1 13.238.006.87.87 0 0 1 0 .566A7.003 7.003 0 0 1 1.379 8.28ZM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-												clip-rule="evenodd"
-											/>
-										</svg>
-									</div>
-									<div class=" self-center">{$i18n.t('Preview')}</div>
-								</button>
-							{/if}
-						</div>
-
-						<div class="flex-1 mt-1 lg:mt-1 lg:h-[30rem] lg:max-h-[30rem] flex flex-col">
-							<div class="w-full h-full overflow-y-auto scrollbar-hidden">
-								{#if selectedTab == 'general'}
-									<General
-										bind:name
-										bind:description
-										bind:data
-										{edit}
-										onDelete={() => {
-											showDeleteConfirmDialog = true;
-										}}
-									/>
-								{:else if selectedTab == 'permissions'}
-									<Permissions bind:permissions {defaultPermissions} />
-								{:else if selectedTab == 'users'}
-									<Users bind:userCount groupId={group?.id} />
-								{:else if selectedTab == 'preview'}
-									<GroupPreviewPanel groupId={group?.id} />
-								{/if}
-							</div>
-
-							{#if ['general', 'permissions'].includes(selectedTab)}
-								<div class="flex justify-between items-center pt-3 text-sm font-medium gap-1.5">
-									<div>
-										{#if selectedTab === 'permissions'}
-											<Tooltip
-												content={custom
-													? $i18n.t(
-															'Reset group permissions to match the current default user permissions'
-														)
-													: $i18n.t('Reset all permissions to their initial configuration values')}
-											>
-												<button
-													class="text-sm font-normal text-gray-500 hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-300 transition hover:underline"
-													type="button"
-													on:click={() => {
-														showResetConfirmDialog = true;
-													}}
-												>
-													{$i18n.t('Reset to Defaults')}
-												</button>
-											</Tooltip>
-										{/if}
-									</div>
-
-									<button
-										class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full flex items-center gap-2 whitespace-nowrap {loading
-											? ' cursor-not-allowed'
-											: ''}"
-										type="submit"
-										disabled={loading}
-									>
-										{$i18n.t('Save')}
-
-										{#if loading}
-											<span class="shrink-0">
-												<Spinner />
-											</span>
-										{/if}
-									</button>
-								</div>
-							{/if}
-						</div>
-					</div>
-
-					<!-- <div
-						class=" tabs flex flex-row overflow-x-auto gap-2.5 text-sm font-medium border-b border-b-gray-800 scrollbar-hidden"
-					>
-						{#if tabs.includes('display')}
-							<button
-								class="px-0.5 pb-1.5 min-w-fit flex text-right transition border-b-2 {selectedTab ===
-								'display'
-									? ' dark:border-white'
-									: 'border-transparent text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-								on:click={() => {
-									selectedTab = 'display';
-								}}
-								type="button"
-							>
-								{$i18n.t('Display')}
-							</button>
-						{/if}
-
-						{#if tabs.includes('permissions')}
-							<button
-								class="px-0.5 pb-1.5 min-w-fit flex text-right transition border-b-2 {selectedTab ===
-								'permissions'
-									? '  dark:border-white'
-									: 'border-transparent text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-								on:click={() => {
-									selectedTab = 'permissions';
-								}}
-								type="button"
-							>
-								{$i18n.t('Permissions')}
-							</button>
-						{/if}
-
-						{#if tabs.includes('users')}
-							<button
-								class="px-0.5 pb-1.5 min-w-fit flex text-right transition border-b-2 {selectedTab ===
-								'users'
-									? ' dark:border-white'
-									: ' border-transparent text-gray-300 dark:text-gray-600 hover:text-gray-700 dark:hover:text-white'}"
-								on:click={() => {
-									selectedTab = 'users';
-								}}
-								type="button"
-							>
-								{$i18n.t('Users')} ({userIds.length})
-							</button>
-						{/if}
-					</div> -->
-				</form>
+	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+		<div class="flex shrink-0 justify-between px-4 pt-3 pb-1 dark:text-base-300">
+			<div class="self-center text-sm">
+				{navTabs.find((tab) => tab.id === selectedTab)?.label ?? title}
 			</div>
 		</div>
+
+		<form
+			class="flex min-h-0 flex-1 flex-col"
+			on:submit={(e) => {
+				e.preventDefault();
+				submitHandler();
+			}}
+		>
+			<div class="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-2 dark:text-base-200">
+				{#if selectedTab == 'general'}
+					<General
+						{groups}
+						groupId={group?.id}
+						bind:parent_group_id
+						bind:name
+						bind:description
+						bind:data
+					/>
+				{:else if selectedTab == 'permissions'}
+					{#if custom && parent_group_id}
+						<p class="text-xs text-base-500 mb-3">
+							{$i18n.t(
+								'Parent permissions are inherited. Disabling a local permission does not revoke inherited access.'
+							)}
+						</p>
+					{/if}
+					<Permissions
+						bind:permissions
+						defaultPermissions={custom ? inheritedPermissions : defaultPermissions}
+					/>
+				{:else if selectedTab == 'users'}
+					{#if membershipTab !== 'inherited'}
+						<Users
+							bind:userCount
+							bind:membership={membershipTab}
+							groupId={group?.id}
+							{onMemberChange}
+						/>
+					{:else}
+						<InheritedMembers bind:membership={membershipTab} groupId={group?.id} {groups} />
+					{/if}
+				{:else if selectedTab == 'preview'}
+					<GroupPreviewPanel groupId={group?.id} />
+				{/if}
+			</div>
+
+			{#if ['general', 'permissions'].includes(selectedTab)}
+				<div
+					class="flex shrink-0 items-center justify-between gap-1.5 px-4 pt-3 pb-4 text-sm font-normal"
+				>
+					<div>
+						{#if selectedTab === 'general' && edit && custom}
+							<button
+								class="text-xs font-normal text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition hover:underline"
+								type="button"
+								on:click={() => {
+									showDeleteConfirmDialog = true;
+								}}
+							>
+								{$i18n.t('Delete group')}
+							</button>
+						{:else if selectedTab === 'permissions'}
+							<Tooltip
+								content={custom
+									? $i18n.t('Reset group permissions to match the current default user permissions')
+									: $i18n.t('Reset all permissions to their initial configuration values')}
+							>
+								<button
+									class="text-xs font-normal text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300 transition hover:underline"
+									type="button"
+									on:click={() => {
+										showResetConfirmDialog = true;
+									}}
+								>
+									{$i18n.t('Reset to Defaults')}
+								</button>
+							</Tooltip>
+						{/if}
+					</div>
+
+					<button
+						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
+						type="submit"
+						disabled={loading || (custom && !name?.trim())}
+					>
+						{$i18n.t('Save')}
+
+						{#if loading}
+							<span class="shrink-0">
+								<Spinner className="size-3" />
+							</span>
+						{/if}
+					</button>
+				</div>
+			{/if}
+		</form>
 	</div>
 </Modal>

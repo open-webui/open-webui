@@ -1,9 +1,7 @@
 <script lang="ts">
-	import Checkbox from '$lib/components/common/Checkbox.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import TypeaheadSelector from './TypeaheadSelector.svelte';
 	import { getContext } from 'svelte';
-
+	import { user } from '$lib/stores';
+	import TypeaheadSelector from './TypeaheadSelector.svelte';
 	type Tool = {
 		id: string;
 		name?: string;
@@ -11,63 +9,39 @@
 			description?: string;
 		};
 	};
-
+	const i18n = getContext<any>('i18n');
 	export let tools: Tool[] = [];
 	export let selectedToolIds: string[] = [];
-
-	const i18n = getContext('i18n') as any;
-
-	$: selectedTools = tools.filter((tool) => selectedToolIds.includes(tool.id));
-	$: availableTools = tools.filter((tool) => !selectedToolIds.includes(tool.id));
-
-	const selectTool = (tool: Tool) => {
-		selectedToolIds = [...selectedToolIds, tool.id];
-	};
+	export let disabled = false;
 </script>
 
-<div>
-	<div class="flex w-full justify-between mb-1">
-		<div class=" self-center text-xs text-gray-500">{$i18n.t('Tools')}</div>
-	</div>
-
-	<div class="flex flex-col mb-1">
-		{#if tools.length > 0}
-			<TypeaheadSelector
-				id="model-tools-selector"
-				items={availableTools}
-				className="w-48 max-w-full"
-				placeholder={$i18n.t('Search tools')}
-				on:select={(e) => {
-					selectTool(e.detail);
-				}}
-			/>
-
-			<div class=" flex items-center flex-wrap">
-				{#each selectedTools as tool, toolIdx}
-					<div class=" flex items-center gap-2 mr-3">
-						<div class="self-center flex items-center">
-							<Checkbox
-								state="checked"
-								on:change={(e) => {
-									if (e.detail === 'unchecked') {
-										selectedToolIds = selectedToolIds.filter((id) => id !== tool.id);
-									}
-								}}
-							/>
-						</div>
-
-						<Tooltip content={tool.meta?.description ?? tool.id}>
-							<div class=" py-0.5 text-xs capitalize">
-								{tool.name}
-							</div>
-						</Tooltip>
-					</div>
-				{/each}
-			</div>
-		{/if}
-	</div>
-
-	<div class=" text-xs dark:text-gray-700">
-		{$i18n.t('To select toolkits here, add them to the "Tools" workspace first.')}
-	</div>
-</div>
+<!-- Previous labels retained for i18n extraction:
+{$i18n.t('Select Tool')}
+{$i18n.t('To select toolkits here, add them to the "Tools" workspace or add a connector first.')}
+-->
+<TypeaheadSelector
+	id="model-toolsselector"
+	label={$i18n.t('Tools')}
+	description={$i18n.t(
+		'Connect tools this model can call to retrieve information or perform actions.'
+	)}
+	items={tools}
+	selectedIds={selectedToolIds}
+	{disabled}
+	placeholder={$i18n.t('Search tools')}
+	emptyLabel={$i18n.t('No tools found')}
+	emptyHint={$i18n.t('Add tools in the Tools workspace or add a connector.')}
+	workspaceHref={$user?.role === 'admin' || $user?.permissions?.workspace?.tools
+		? '/workspace/tools'
+		: ''}
+	variant="dropdown"
+	on:select={(e) => {
+		selectedToolIds = selectedToolIds.includes(e.detail.id)
+			? selectedToolIds.filter((id) => id !== e.detail.id)
+			: [...selectedToolIds, e.detail.id];
+	}}
+	on:enableall={(e) => {
+		selectedToolIds = [...new Set([...selectedToolIds, ...e.detail.map((item) => item.id)])];
+	}}
+	on:clear={() => (selectedToolIds = [])}
+/>

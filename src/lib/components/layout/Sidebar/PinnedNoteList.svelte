@@ -6,7 +6,9 @@
 	import { chatId, mobile, pinnedNotes, settings, showSidebar } from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
 	import { getPinnedNoteList, toggleNotePinnedStatusById } from '$lib/apis/notes';
-	import Note from '$lib/components/icons/Note.svelte';
+	import NotesIcon from './icons/Notes.svelte';
+	import XMarkIcon from './icons/XMark.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	const i18n = getContext('i18n');
 
@@ -46,7 +48,7 @@
 					current.splice(oldIndex, 1);
 					current.splice(newIndex, 0, noteId);
 					settings.set({ ...$settings, pinnedNotesOrder: current });
-					await updateUserSettings(localStorage.token, { ui: $settings });
+					await updateUserSettings(localStorage.token, { ui: { pinnedNotesOrder: current } });
 				}
 			});
 		}
@@ -62,11 +64,11 @@
 	{#each sortedPinnedNotes as note (note.id)}
 		<!-- svelte-ignore a11y-no-static-element-interactions -->
 		<div
-			class="flex items-center text-gray-800 dark:text-gray-200 cursor-grab relative group rounded-xl px-2.5 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-900 transition"
+			class="flex items-center text-base-800 dark:text-base-200 cursor-grab relative group rounded-xl px-2 py-1.5 hover:bg-base-100 dark:hover:bg-base-900 transition"
 			data-id={note.id}
 		>
 			<a
-				class="grow flex items-center gap-2.5 text-sm"
+				class="grow flex items-center gap-2.5 text-[0.8125rem] leading-5"
 				href={`/notes/${note.id}`}
 				on:click={() => {
 					selectedChatId = null;
@@ -75,35 +77,28 @@
 						showSidebar.set(false);
 					}
 				}}
-				draggable="false"
+				draggable="true"
 			>
 				<div class="self-center">
-					<Note className="size-4" strokeWidth="2" />
+					<NotesIcon className="size-3.5" strokeWidth="1.5" />
 				</div>
 				<div class="flex-1 text-ellipsis line-clamp-1">
 					{note.title}
 				</div>
 			</a>
-			<button
-				class="invisible group-hover:visible self-center p-0.5 hover:bg-gray-200 dark:hover:bg-gray-800 rounded-lg transition"
-				on:click|preventDefault|stopPropagation={async () => {
-					await toggleNotePinnedStatusById(localStorage.token, note.id);
-					const _pinnedNotes = await getPinnedNoteList(localStorage.token).catch(() => []);
-					pinnedNotes.set(_pinnedNotes);
-				}}
-				aria-label={$i18n.t('Unpin')}
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					fill="none"
-					viewBox="0 0 24 24"
-					stroke-width="2"
-					stroke="currentColor"
-					class="size-3.5"
+			<Tooltip content={$i18n.t('Unpin')} className="flex items-center">
+				<button
+					class="hover-reveal self-center py-0.5 rounded-lg transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
+					on:click|preventDefault|stopPropagation={async () => {
+						await toggleNotePinnedStatusById(localStorage.token, note.id);
+						const _pinnedNotes = await getPinnedNoteList(localStorage.token).catch(() => []);
+						pinnedNotes.set(_pinnedNotes);
+					}}
+					aria-label={$i18n.t('Unpin')}
 				>
-					<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-				</svg>
-			</button>
+					<XMarkIcon className="size-3.5" strokeWidth="1.5" />
+				</button>
+			</Tooltip>
 		</div>
 	{/each}
 </div>

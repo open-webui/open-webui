@@ -15,6 +15,7 @@
 		type EventWebhookTarget
 	} from '$lib/apis';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import AdminSettingSection from './AdminSettingSection.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -24,6 +25,7 @@
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import { settings } from '$lib/stores';
+	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -50,6 +52,9 @@
 		enabled: true,
 		events: ['*'] as string[]
 	};
+
+	const inputClass =
+		'rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 
 	$: events = eventItems.map((item) => item.event);
 	$: eventDetails = Object.fromEntries(eventItems.map((item) => [item.event, item]));
@@ -389,30 +394,38 @@
 	});
 </script>
 
-<Modal bind:show={showWebhookModal} size="sm">
+<Modal
+	ariaLabel={editing ? $i18n.t('Edit webhook') : $i18n.t('Add webhook')}
+	bind:show={showWebhookModal}
+	size="sm"
+	className="bg-base-0 dark:bg-base-900 rounded-3xl"
+>
 	<div>
-		<div class="flex justify-between dark:text-gray-100 px-5 pt-4 pb-2">
-			<h1 class="text-lg font-medium self-center font-primary">
+		<div class="flex justify-between dark:text-base-100 px-4 pt-3 pb-1">
+			<h1 class="text-sm font-medium self-center">
 				{editing ? $i18n.t('Edit webhook') : $i18n.t('Add webhook')}
 			</h1>
 
-			<button class="self-center" aria-label={$i18n.t('Close')} type="button" on:click={resetForm}>
-				<XMark className="size-5" />
+			<button
+				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
+				aria-label={$i18n.t('Close')}
+				type="button"
+				on:click={resetForm}
+			>
+				<XMark className="size-4" />
 			</button>
 		</div>
 
-		<div class="flex flex-col w-full px-5 pb-4 dark:text-gray-200">
+		<div class="flex flex-col w-full px-5 pb-4 dark:text-base-200">
 			<form class="flex flex-col w-full" on:submit|preventDefault={saveWebhook}>
 				<div class="flex gap-3">
 					<div class="flex flex-col w-full">
-						<label
-							for="event-webhook-name"
-							class={`text-xs mb-0.5 ${($settings?.highContrastMode ?? false) ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500'}`}
+						<label for="event-webhook-name" class={`text-xs mb-0.5 text-base-500`}
 							>{$i18n.t('Name')}</label
 						>
 						<input
 							id="event-webhook-name"
-							class={`w-full text-sm bg-transparent ${($settings?.highContrastMode ?? false) ? 'placeholder:text-gray-700 dark:placeholder:text-gray-100' : 'outline-hidden placeholder:text-gray-300 dark:placeholder:text-gray-700'}`}
+							class={`w-full text-xs ${inputClass}`}
 							type="text"
 							placeholder={$i18n.t('Identity audit')}
 							autocomplete="off"
@@ -423,15 +436,13 @@
 
 				<div class="flex gap-3 mt-2">
 					<div class="flex flex-col w-full">
-						<label
-							for="event-webhook-url"
-							class={`text-xs mb-0.5 ${($settings?.highContrastMode ?? false) ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500'}`}
+						<label for="event-webhook-url" class={`text-xs mb-0.5 text-base-500`}
 							>{$i18n.t('URL')}</label
 						>
 						<div class="flex items-center gap-2">
 							<input
 								id="event-webhook-url"
-								class={`w-full text-sm bg-transparent ${($settings?.highContrastMode ?? false) ? 'placeholder:text-gray-700 dark:placeholder:text-gray-100' : 'outline-hidden placeholder:text-gray-300 dark:placeholder:text-gray-700'}`}
+								class={`w-full text-xs ${inputClass}`}
 								type="url"
 								placeholder="https://example.com/events"
 								autocomplete="off"
@@ -439,7 +450,7 @@
 								bind:value={form.url}
 							/>
 							<Tooltip content={form.enabled ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
-								<Switch bind:state={form.enabled} />
+								<Switch bind:state={form.enabled} ariaLabel={$i18n.t('Enabled')} />
 							</Tooltip>
 						</div>
 					</div>
@@ -447,22 +458,17 @@
 
 				<div class="mt-3">
 					<div class="flex justify-between items-center gap-3">
-						<div
-							class={`text-xs ${($settings?.highContrastMode ?? false) ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500'}`}
-						>
+						<label for="event-webhook-target" class={`text-xs text-base-500`}>
 							{$i18n.t('Send events for')}
-						</div>
-						<select
-							class="text-xs bg-transparent outline-hidden text-gray-700 dark:text-gray-300"
-							bind:value={targetMode}
-						>
+						</label>
+						<SettingsSelect id="event-webhook-target" bind:value={targetMode}>
 							<option value="all">{$i18n.t('All users and system events')}</option>
 							<option value="system">{$i18n.t('System events only')}</option>
 							<option value="selected">{$i18n.t('Specific users or groups')}</option>
-						</select>
+						</SettingsSelect>
 					</div>
 
-					<div class="mt-1 text-xs text-gray-500">
+					<div class="mt-1 text-xs text-base-500">
 						{#if targetMode === 'all'}
 							{$i18n.t(
 								'Receives matching events across the instance, including system/config events and events associated with any user.'
@@ -482,10 +488,10 @@
 								<div class="flex flex-wrap gap-1 mb-2">
 									{#each targetGroupIds as id}
 										<div
-											class="flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-850 px-2 py-1 text-xs"
+											class="flex items-center gap-1 rounded-full bg-base-100 dark:bg-base-0/[0.03] px-2 py-1 text-xs"
 										>
 											<span class="truncate max-w-36">{selectedGroups[id]?.name ?? id}</span>
-											<span class="text-gray-500">{$i18n.t('group')}</span>
+											<span class="text-base-500">{$i18n.t('group')}</span>
 											<button
 												type="button"
 												aria-label={$i18n.t('Remove')}
@@ -498,10 +504,10 @@
 
 									{#each targetUserIds as id}
 										<div
-											class="flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-850 px-2 py-1 text-xs"
+											class="flex items-center gap-1 rounded-full bg-base-100 dark:bg-base-0/[0.03] px-2 py-1 text-xs"
 										>
 											<span class="truncate max-w-36">{selectedUsers[id]?.name ?? id}</span>
-											<span class="text-gray-500">{$i18n.t('user')}</span>
+											<span class="text-base-500">{$i18n.t('user')}</span>
 											<button
 												type="button"
 												aria-label={$i18n.t('Remove')}
@@ -516,7 +522,8 @@
 
 							<div class="relative">
 								<input
-									class={`w-full text-sm bg-transparent ${($settings?.highContrastMode ?? false) ? 'placeholder:text-gray-700 dark:placeholder:text-gray-100' : 'outline-hidden placeholder:text-gray-300 dark:placeholder:text-gray-700'}`}
+									data-settings-search
+									class={`w-full text-xs ${inputClass}`}
 									type="text"
 									placeholder={$i18n.t('Search users or groups')}
 									autocomplete="off"
@@ -526,32 +533,32 @@
 
 								{#if targetQuery.trim() && (targetGroupResults.length > 0 || targetUserResults.length > 0)}
 									<div
-										class="absolute z-10 mt-1 w-full rounded-lg bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-850 shadow-lg py-1 max-h-48 overflow-y-auto"
+										class="absolute z-10 mt-1 w-full rounded-lg bg-base-0 dark:bg-base-900 border border-base-100 dark:border-base-850 shadow-lg py-1 max-h-48 overflow-y-auto"
 									>
 										{#each targetGroupResults as group}
 											<button
 												type="button"
-												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left hover:bg-gray-50 dark:hover:bg-gray-850"
+												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-start hover:bg-base-50/70 dark:hover:bg-base-850/50"
 												on:click={() => addTargetGroup(group)}
 											>
 												<span class="truncate">{group.name}</span>
-												<span class="text-gray-500">{$i18n.t('Group')}</span>
+												<span class="text-base-500">{$i18n.t('Group')}</span>
 											</button>
 										{/each}
 
 										{#each targetUserResults as user}
 											<button
 												type="button"
-												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left hover:bg-gray-50 dark:hover:bg-gray-850"
+												class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-start hover:bg-base-50/70 dark:hover:bg-base-850/50"
 												on:click={() => addTargetUser(user)}
 											>
 												<span class="truncate">
 													{user.name}
 													{#if user.email}
-														<span class="text-gray-500">({user.email})</span>
+														<span class="text-base-500">({user.email})</span>
 													{/if}
 												</span>
-												<span class="text-gray-500">{$i18n.t('User')}</span>
+												<span class="text-base-500">{$i18n.t('User')}</span>
 											</button>
 										{/each}
 									</div>
@@ -563,12 +570,10 @@
 
 				<div class="mt-3">
 					<div class="flex justify-between items-center">
-						<label
-							for="event-webhook-all-events"
-							class={`text-xs ${($settings?.highContrastMode ?? false) ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500'}`}
-							>{$i18n.t('Events')}</label
+						<label for="event-webhook-all-events" class={`text-xs text-base-500`}
+							>{$i18n.t('settings.admin.general.events.events.label')}</label
 						>
-						<label class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300">
+						<label class="flex items-center gap-1.5 text-xs text-base-700 dark:text-base-300">
 							<input
 								id="event-webhook-all-events"
 								type="checkbox"
@@ -585,7 +590,7 @@
 								<div class="flex flex-wrap gap-1">
 									{#each form.events as event}
 										<div
-											class="flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-850 px-2 py-1 text-xs"
+											class="flex items-center gap-1 rounded-full bg-base-100 dark:bg-base-0/[0.03] px-2 py-1 text-xs"
 										>
 											<span class="font-mono break-all">{event}</span>
 											<button
@@ -602,12 +607,13 @@
 
 							<div class="flex gap-2">
 								<input
-									class={`w-full flex-1 text-sm bg-transparent font-mono ${($settings?.highContrastMode ?? false) ? 'placeholder:text-gray-700 dark:placeholder:text-gray-100' : 'outline-hidden placeholder:text-gray-300 dark:placeholder:text-gray-700'}`}
+									class={`w-full flex-1 text-xs font-mono ${inputClass}`}
 									type="text"
 									placeholder={$i18n.t('Search or add pattern')}
 									autocomplete="off"
 									bind:value={pattern}
 									on:keydown={(event) => {
+										if (event.isComposing || event.keyCode === 229) return;
 										if (event.key === 'Enter') {
 											event.preventDefault();
 											addPattern();
@@ -616,7 +622,7 @@
 								/>
 								<button
 									type="button"
-									class="text-xs text-gray-700 dark:text-gray-300 hover:underline"
+									class="text-xs text-base-700 dark:text-base-300 hover:underline"
 									on:click={addPattern}
 								>
 									{$i18n.t('Add')}
@@ -626,7 +632,7 @@
 							<div class="max-h-36 overflow-y-auto pb-0.5">
 								{#each filteredEvents as event}
 									<label
-										class="flex items-start gap-2 py-0.5 text-xs text-gray-700 dark:text-gray-300"
+										class="flex items-start gap-2 py-0.5 text-xs text-base-700 dark:text-base-300"
 									>
 										<input
 											class="mt-0.5"
@@ -636,13 +642,16 @@
 										/>
 										<span class="min-w-0">
 											<span class="font-mono break-all">{event}</span>
-											<span class="ml-1 text-gray-500">{eventDetails[event]?.message}</span>
+											<span class="ms-1 text-base-500">{eventDetails[event]?.message}</span>
 										</span>
 									</label>
 								{/each}
 							</div>
 
-							<div class="text-xs text-gray-500">
+							<div class="text-xs text-base-500">
+								<!-- LICENSE covers this Open WebUI wordmark.
+									Do not alter, remove, obscure, or replace it except as LICENSE permits:
+									https://docs.openwebui.com/license. -->
 								{$i18n.t(
 									'Event names may change as Open WebUI evolves. Use broad patterns like user.* for integrations that should continue across new related events.'
 								)}
@@ -651,11 +660,11 @@
 					{/if}
 				</div>
 
-				<div class="flex justify-between items-center pt-4 text-sm font-medium">
+				<div class="flex justify-between items-center pt-4 text-sm font-normal">
 					<div>
 						{#if editing}
 							<button
-								class="px-1 py-1.5 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:underline transition"
+								class="px-1 py-1.5 text-xs font-normal text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 hover:underline transition"
 								type="button"
 								on:click={() => {
 									showDeleteConfirmDialog = true;
@@ -668,7 +677,7 @@
 
 					<button
 						type="submit"
-						class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full flex flex-row space-x-1 items-center"
+						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 					>
 						{$i18n.t('Save')}
 					</button>
@@ -687,16 +696,24 @@
 	}}
 />
 
-<div class="mb-3">
-	<div class="mt-0.5 mb-2.5 text-base font-medium">{$i18n.t('Events')}</div>
-	<hr class="border-gray-100/30 dark:border-gray-850/30 my-2" />
-
-	<div class="mb-2.5 flex flex-col w-full justify-between">
-		<div class="flex justify-between items-center mb-1">
-			<div class="font-medium text-xs">{$i18n.t('Webhooks')}</div>
-
+<AdminSettingSection title={$i18n.t('settings.admin.general.events.events.label')}>
+	<div class="flex flex-col w-full justify-between gap-2">
+		<div class="flex w-full items-start justify-between gap-4">
+			<div class="min-w-0">
+				<div class="text-xs text-base-800 dark:text-base-200">
+					{$i18n.t('settings.admin.general.events.webhooks.label')}
+				</div>
+				<div class="mt-1.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+					{$i18n.t('settings.admin.general.events.webhooks.description')}
+				</div>
+			</div>
 			<Tooltip content={$i18n.t('Add webhook')}>
-				<button class="px-1" on:click={newWebhook} type="button">
+				<button
+					aria-label={$i18n.t('Add webhook')}
+					class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:bg-base-1000/5 hover:text-base-900 dark:text-base-600 dark:hover:bg-base-0/5 dark:hover:text-base-0"
+					on:click={newWebhook}
+					type="button"
+				>
 					<Plus />
 				</button>
 			</Tooltip>
@@ -704,15 +721,20 @@
 
 		<div class="flex flex-col gap-1">
 			{#each webhooks as webhook}
-				<div class="flex w-full gap-2 items-center">
+				<div
+					class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex w-full gap-2 items-center"
+				>
 					<div
 						class="flex-1 min-w-0 flex gap-1.5 items-center {webhook.enabled ? '' : 'opacity-50'}"
 					>
 						<div class="outline-hidden w-full bg-transparent text-sm truncate">
-							<span class="font-medium">
+							<label
+								for={`webhook-${webhook.id}-control`}
+								class="font-normal text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white"
+							>
 								{webhook.id === 'default' ? $i18n.t('Default webhook') : webhook.name}
-							</span>
-							<span class="text-xs text-gray-500">
+							</label>
+							<span class="text-xs text-base-500">
 								- {urlHost(webhook.url)} - {eventSummary(webhook)} - {targetSummary(webhook)}
 							</span>
 						</div>
@@ -721,7 +743,8 @@
 					<div class="flex gap-1 items-center">
 						<Tooltip content={$i18n.t('Configure')}>
 							<button
-								class="self-center p-1 bg-transparent hover:bg-gray-100 dark:hover:bg-gray-850 rounded-lg transition"
+								aria-label={$i18n.t('Configure')}
+								class="self-center p-1 bg-transparent hover:bg-base-50/70 dark:hover:bg-base-850/50 rounded-lg transition"
 								on:click={() => editWebhook(webhook)}
 								type="button"
 							>
@@ -731,6 +754,7 @@
 
 						<Tooltip content={webhook.enabled ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
 							<Switch
+								id={`webhook-${webhook.id}-control`}
 								state={webhook.enabled}
 								on:change={(event) => {
 									toggleWebhook(webhook, event.detail);
@@ -743,17 +767,9 @@
 		</div>
 
 		{#if webhooks.length === 0}
-			<div class="text-xs text-gray-400 dark:text-gray-500">
+			<div class="text-xs text-base-500 dark:text-base-400">
 				{$i18n.t('No event webhooks configured.')}
 			</div>
 		{/if}
-
-		<div class="mt-1.5">
-			<div class="text-xs text-gray-500">
-				{$i18n.t(
-					'Send product events as JSON to external services. Chat destinations receive readable messages.'
-				)}
-			</div>
-		</div>
 	</div>
-</div>
+</AdminSettingSection>

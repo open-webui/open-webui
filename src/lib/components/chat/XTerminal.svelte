@@ -1,286 +1,398 @@
 <script lang="ts">
-	import { onMount, onDestroy, getContext } from 'svelte';
-	import { Terminal } from '@xterm/xterm';
-	import { FitAddon } from '@xterm/addon-fit';
-	import { WebLinksAddon } from '@xterm/addon-web-links';
-	import '@xterm/xterm/css/xterm.css';
+	import { onMount, onDestroy } from 'svelte';
+	import type { Terminal } from '@xterm/xterm';
+	import type { FitAddon } from '@xterm/addon-fit';
+	import { machineRequest, MachineRequestError, type MachineTarget } from '$lib/apis/machines';
+	import { assignTerminalChat, openMachineSocket } from '$lib/apis/machines/socket';
 
-	import { terminalServers, settings, selectedTerminalId, user } from '$lib/stores';
-	import { WEBUI_API_BASE_URL } from '$lib/constants';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-
-	const i18n = getContext('i18n');
+	export let target: MachineTarget;
 
 	export let overlay = false;
-	export let chatId: string | null = null;
+	export let active = true;
+	export let readOnly = false;
+	export let connected = false;
+	export let connecting = false;
+	export let onTitleChange: (title: string, process: string) => void = () => {};
 
 	let terminalEl: HTMLDivElement;
 	let term: Terminal | null = null;
-	let fitAddon: FitAddon | null = null;
+	let fitAddon: FitAddon;
 	let ws: WebSocket | null = null;
-	export let connected = false;
-	export let connecting = false;
-	let resizeObserver: ResizeObserver | null = null;
-	let pingInterval: ReturnType<typeof setInterval> | null = null;
+	let resizeObserver: ResizeObserver;
+	let themeObserver: MutationObserver;
+	let pingInterval: ReturnType<typeof setInterval>;
+	let destroyed = false;
+	export let sessionId = '';
+	export let onUnavailable: (message: string, status?: number) => void = () => {};
+	let bindingChat: Promise<void> | null = null;
+	let finishConnection: (ready: boolean) => void;
+	const connectionReady = new Promise<boolean>((resolve) => (finishConnection = resolve));
+	let reportedActive: boolean | null = null;
+	let cursor = 0;
+	let outputEnd: number | null = null;
+	let outputPending = Promise.resolve();
+	let outputBatch = outputPending;
+	let outputBatchBytes = 0;
+	let reconnectTimer: ReturnType<typeof setTimeout>;
+	let reconnectDelay = 1000;
+	let reconnecting = false;
+	let processName = '';
 
-	// Resolve the active terminal server's info for the WebSocket URL
-	const getTerminalInfo = (): { serverId: string; baseUrl: string } | null => {
-		// System terminal (admin-configured, has an `id`)
-		const systemTerminals = ($terminalServers ?? []).filter((t: any) => t.id);
-		const systemMatch = systemTerminals.find((t: any) => t.id === $selectedTerminalId);
-		if (systemMatch) {
-			// For system terminals, WS goes through the Open WebUI backend proxy
-			return { serverId: systemMatch.id, baseUrl: WEBUI_API_BASE_URL };
-		}
-
-		// Direct terminal (user-configured, matched by URL)
-		const directTerminals = ($settings?.terminalServers ?? []).filter((s: any) => s.url);
-		const directMatch = directTerminals.find((s: any) => s.url === $selectedTerminalId);
-		if (directMatch) {
-			// For direct terminals, construct WS URL from the server URL directly
-			return { serverId: '__direct__', baseUrl: directMatch.url };
-		}
-
-		return null;
-	};
-
-	const connect = async () => {
-		if (ws) disconnect();
-
-		const info = getTerminalInfo();
-		if (!info) return;
-
-		connecting = true;
-
-		const token = localStorage.getItem('token') ?? '';
-
-		try {
-			let sessionId: string;
-			let wsUrl: string;
-			let authToken: string;
-
-			if (info.serverId === '__direct__') {
-				// Direct connection to open-terminal
-				const base = info.baseUrl.replace(/\/$/, '');
-				const directTerminals = ($settings?.terminalServers ?? []).filter((s: any) => s.url);
-				const directMatch = directTerminals.find((s: any) => s.url === $selectedTerminalId);
-				const apiKey = directMatch?.key ?? '';
-				authToken = apiKey;
-
-				// Create session
-				const createHeaders: Record<string, string> = { Authorization: `Bearer ${apiKey}` };
-				if (chatId) createHeaders['X-Session-Id'] = chatId;
-				const res = await fetch(`${base}/api/terminals`, {
-					method: 'POST',
-					headers: createHeaders
+	export async function bindChat(id: string) {
+		if (readOnly || destroyed || target.context.chatId === id) return;
+		if (target.context.chatId) throw new Error('Terminal already belongs to another chat');
+		if (!(await connectionReady) || !ws) throw new Error('Terminal is not connected');
+		if (!bindingChat) {
+			bindingChat = assignTerminalChat(ws, id)
+				.then(() => {
+					target.context.chatId = id;
+				})
+				.finally(() => {
+					bindingChat = null;
 				});
-				if (!res.ok) throw new Error(`Failed to create session: ${res.status}`);
-				const session = await res.json();
-				sessionId = session.id;
-
-				const wsBase = base.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
-				wsUrl = `${wsBase}/api/terminals/${sessionId}`;
-			} else {
-				// System terminal — proxy through Open WebUI backend
-				const base = info.baseUrl.replace(/\/$/, '');
-				authToken = token;
-
-				// Create session via proxy
-				const proxyHeaders: Record<string, string> = { Authorization: `Bearer ${token}` };
-				if (chatId) proxyHeaders['X-Session-Id'] = chatId;
-				const res = await fetch(`${base}/terminals/${info.serverId}/api/terminals`, {
-					method: 'POST',
-					headers: proxyHeaders
-				});
-				if (!res.ok) throw new Error(`Failed to create session: ${res.status}`);
-				const session = await res.json();
-				sessionId = session.id;
-
-				const wsBase = base.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
-				wsUrl = `${wsBase}/terminals/${info.serverId}/api/terminals/${sessionId}`;
-			}
-
-			ws = new WebSocket(wsUrl);
-			ws.binaryType = 'arraybuffer';
-
-			ws.onopen = () => {
-				// First-message auth (no token in URL)
-				if (ws) {
-					ws.send(JSON.stringify({ type: 'auth', token: authToken.trim() }));
-				}
-				connected = true;
-				connecting = false;
-				// Focus the terminal so it receives keyboard input immediately
-				term?.focus();
-				// Send initial resize
-				if (term && ws) {
-					ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
-				}
-				// Keepalive ping to prevent idle timeout from proxies/LBs
-				if (pingInterval) clearInterval(pingInterval);
-				pingInterval = setInterval(() => {
-					if (ws && ws.readyState === WebSocket.OPEN) {
-						ws.send(JSON.stringify({ type: 'ping' }));
-					}
-				}, 25000);
-			};
-
-			ws.onmessage = (event) => {
-				if (term) {
-					if (event.data instanceof ArrayBuffer) {
-						term.write(new Uint8Array(event.data));
-					} else {
-						term.write(event.data);
-					}
-				}
-			};
-
-			ws.onclose = () => {
-				connected = false;
-				connecting = false;
-				if (term) {
-					term.write('\r\n\x1b[90m[Connection closed]\x1b[0m\r\n');
-				}
-			};
-
-			ws.onerror = () => {
-				connected = false;
-				connecting = false;
-			};
-		} catch (err) {
-			connecting = false;
-			if (term) {
-				term.write(`\r\n\x1b[31m[Error: ${err}]\x1b[0m\r\n`);
-			}
 		}
-	};
+		await bindingChat;
+		if (target.context.chatId !== id) throw new Error('Terminal already belongs to another chat');
+	}
 
-	const disconnect = () => {
-		if (pingInterval) {
-			clearInterval(pingInterval);
-			pingInterval = null;
-		}
-		if (ws) {
-			ws.close();
-			ws = null;
-		}
+	function reportActivity(visible: boolean) {
+		if (readOnly || !connected || ws?.readyState !== WebSocket.OPEN) return;
+		const isActive = visible && !document.hidden;
+		if (reportedActive === isActive) return;
+		ws.send(JSON.stringify({ type: 'activity', active: isActive }));
+		reportedActive = isActive;
+	}
+	const reportVisibility = () => reportActivity(active);
+
+	function disconnect() {
+		finishConnection(false);
 		connected = false;
 		connecting = false;
-	};
+		reportedActive = null;
+		clearInterval(pingInterval);
+	}
 
-	const initTerminal = () => {
-		if (!terminalEl || term) return;
-
-		term = new Terminal({
-			cursorBlink: true,
-			fontSize: 13,
-			fontFamily:
-				"'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, 'Courier New', monospace",
-			theme: {
-				background: '#000000',
-				foreground: '#c0c0c0',
-				cursor: '#ffffff',
-				cursorAccent: '#000000',
-				selectionBackground: '#444444',
-				selectionForeground: '#ffffff',
-				black: '#000000',
-				red: '#cd0000',
-				green: '#00cd00',
-				yellow: '#cdcd00',
-				blue: '#0000ee',
-				magenta: '#cd00cd',
-				cyan: '#00cdcd',
-				white: '#e5e5e5',
-				brightBlack: '#7f7f7f',
-				brightRed: '#ff0000',
-				brightGreen: '#00ff00',
-				brightYellow: '#ffff00',
-				brightBlue: '#5c5cff',
-				brightMagenta: '#ff00ff',
-				brightCyan: '#00ffff',
-				brightWhite: '#ffffff'
-			},
-			allowProposedApi: true,
-			scrollback: 5000
+	export function write(output: string) {
+		if (!term || destroyed) return;
+		const following = term.buffer.active.viewportY >= term.buffer.active.baseY;
+		term.write(output, () => {
+			if (following) term?.scrollToBottom();
 		});
+	}
 
-		fitAddon = new FitAddon();
-		term.loadAddon(fitAddon);
-		term.loadAddon(new WebLinksAddon());
+	function fit() {
+		if (active && terminalEl?.clientWidth && terminalEl?.clientHeight) fitAddon?.fit();
+	}
 
-		term.open(terminalEl);
+	// Keys a touch keyboard lacks.
+	const touch = window.matchMedia('(pointer: coarse)').matches;
+	const keys: { label: string; name?: string; value: string; arrow?: boolean }[] = [
+		{ label: 'Tab', value: '\t' },
+		{ label: 'Esc', value: '\x1b' },
+		{ label: 'Ctrl', value: '' },
+		{ label: '↑', name: 'Up', value: 'A', arrow: true },
+		{ label: '↓', name: 'Down', value: 'B', arrow: true },
+		{ label: '←', name: 'Left', value: 'D', arrow: true },
+		{ label: '→', name: 'Right', value: 'C', arrow: true },
+		...['|', '~', '/', '-', '_'].map((value) => ({ label: value, value }))
+	];
+	let ctrlHeld = false;
 
-		// Fit after a frame so the container has dimensions
-		requestAnimationFrame(() => {
-			fitAddon?.fit();
-		});
+	function withCtrl(char: string) {
+		if (char === ' ') return '\0';
+		const code = char.toUpperCase().charCodeAt(0);
+		return code >= 64 && code <= 95 ? String.fromCharCode(code - 64) : char;
+	}
 
-		// Forward keystrokes to WebSocket
-		term.onData((data) => {
-			if (ws && ws.readyState === WebSocket.OPEN) {
-				ws.send(new TextEncoder().encode(data));
-			}
-		});
+	function pressKey(key: (typeof keys)[number]) {
+		if (!term) return;
+		if (!key.value) {
+			ctrlHeld = !ctrlHeld;
+		} else if (key.arrow) {
+			// Full-screen programs may ask for the other form of the arrow keys.
+			const prefix = ctrlHeld
+				? '\x1b[1;5'
+				: term.modes.applicationCursorKeysMode
+					? '\x1bO'
+					: '\x1b[';
+			ctrlHeld = false;
+			term.input(prefix + key.value);
+		} else {
+			term.input(key.value);
+		}
+		term.focus();
+	}
 
-		// Forward binary data (e.g. paste with special chars)
-		term.onBinary((data) => {
-			if (ws && ws.readyState === WebSocket.OPEN) {
-				const buffer = new Uint8Array(data.length);
-				for (let i = 0; i < data.length; i++) {
-					buffer[i] = data.charCodeAt(i) & 0xff;
+	function updateTheme() {
+		if (!term) return;
+		term.options.theme = document.documentElement.classList.contains('dark')
+			? {
+					background: '#00000000',
+					foreground: '#c0c0c0',
+					cursor: '#ffffff',
+					cursorAccent: '#171717',
+					selectionBackground: '#444444'
 				}
-				ws.send(buffer);
-			}
-		});
+			: {
+					background: '#ffffff00',
+					foreground: '#171717',
+					cursor: '#171717',
+					cursorAccent: '#ffffff',
+					selectionBackground: '#bfdbfe'
+				};
+	}
 
-		// Ensure all key events are processed by xterm.js and not intercepted
-		// by the browser or surrounding UI (fixes vi/vim keystroke handling).
-		term.attachCustomKeyEventHandler(() => true);
-
-		// Handle resize
-		term.onResize(({ cols, rows }) => {
-			if (ws && ws.readyState === WebSocket.OPEN) {
-				ws.send(JSON.stringify({ type: 'resize', cols, rows }));
-			}
-		});
-
-		// Watch container size changes
-		resizeObserver = new ResizeObserver(() => {
-			requestAnimationFrame(() => {
-				fitAddon?.fit();
-			});
-		});
-		resizeObserver.observe(terminalEl);
-
-		// Connection is handled by the reactive block below (which fires
-		// when `term` is set here), so we intentionally do NOT call
-		// connect() to avoid creating a duplicate WebSocket whose onclose
-		// handler would write a spurious "[Connection closed]" message.
-	};
-
-	// Reconnect when the selected terminal changes
-	$: if ($selectedTerminalId !== undefined && term) {
-		// Clear the terminal screen and reconnect to the new server
-		disconnect();
-		term.clear();
-		if ($selectedTerminalId) {
-			connect();
+	async function connect() {
+		connecting = true;
+		try {
+			if (!sessionId) throw new Error('Session no longer available');
+			await machineRequest(target, `/api/terminals/${encodeURIComponent(sessionId)}`);
+			if (destroyed) return;
+			ws = openMachineSocket(
+				target,
+				`/api/terminals/${encodeURIComponent(sessionId)}`,
+				() => {
+					if (destroyed) return;
+					connected = true;
+					reconnecting = false;
+					finishConnection(true);
+					connecting = false;
+					reportActivity(active);
+					fit();
+					if (active) term?.focus();
+					if (term) ws?.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+					pingInterval = setInterval(() => {
+						if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
+					}, 25000);
+				},
+				{ resume: true, cursor, flow_control: true, process_info: true }
+			);
+			const socket = ws;
+			let flowControlled = false;
+			let ackPending = false;
+			ws.onmessage = (event) => {
+				if (destroyed) return;
+				if (typeof event.data === 'string') {
+					try {
+						const message = JSON.parse(event.data);
+						if (message.type === 'chat') return;
+						if (message.type === 'process') {
+							if (typeof message.name === 'string') {
+								// Apply process changes between output batches so old titles cannot overtake them.
+								outputPending = outputBatch = outputPending.then(() => {
+									if (destroyed) return;
+									processName = message.name;
+									onTitleChange(processName, processName);
+								});
+								outputBatchBytes = 0;
+							}
+							return;
+						}
+						if (message.type === 'flow_control') {
+							flowControlled = true;
+							return;
+						}
+						if (message.type === 'output') {
+							outputEnd = message.end;
+							if (message.truncated) write('\r\n[Earlier output is no longer available]\r\n');
+							return;
+						}
+					} catch {
+						/* Render non-JSON terminal output below. */
+					}
+				}
+				if (event.data instanceof ArrayBuffer) {
+					const data = new Uint8Array(event.data);
+					const end = outputEnd;
+					outputEnd = null;
+					// Let xterm batch parsing instead of scheduling a timer for every chunk.
+					outputPending = outputBatch.then(
+						() =>
+							new Promise<void>((resolve) => {
+								if (!term || destroyed) {
+									resolve();
+									return;
+								}
+								term.write(data, () => {
+									if (end !== null) cursor = end;
+									if (flowControlled && end !== null && !ackPending) {
+										ackPending = true;
+										queueMicrotask(() => {
+											ackPending = false;
+											if (socket.readyState === WebSocket.OPEN)
+												socket.send(JSON.stringify({ type: 'ack', cursor }));
+										});
+									}
+									reconnectDelay = 1000;
+									resolve();
+								});
+							})
+					);
+					outputBatchBytes += data.byteLength;
+					if (outputBatchBytes >= 64 * 1024) {
+						outputBatch = outputPending;
+						outputBatchBytes = 0;
+					}
+				} else write(event.data);
+			};
+			ws.onclose = async (event) => {
+				disconnect();
+				await outputPending;
+				if (destroyed) return;
+				if (event.code === 1000 || [4001, 4003, 4004].includes(event.code)) {
+					reconnecting = false;
+					onUnavailable(
+						event.code === 4001 || event.code === 4003
+							? 'Terminal access denied'
+							: 'Session no longer available',
+						event.code === 4001 || event.code === 4003 ? 403 : 404
+					);
+					write(
+						event.code === 4001 || event.code === 4003
+							? '\r\n[Terminal access denied. Check your sign-in and permissions.]\r\n'
+							: '\r\n[Session no longer available.]\r\n'
+					);
+					return;
+				}
+				reconnecting = true;
+				reconnectTimer = setTimeout(() => void connect(), reconnectDelay);
+				reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+			};
+			ws.onerror = () => {
+				if (destroyed) return;
+				disconnect();
+			};
+		} catch (error) {
+			if (destroyed) return;
+			disconnect();
+			onUnavailable(String(error), error instanceof MachineRequestError ? error.status : undefined);
+			write(`\r\n\x1b[31m[${error}]\x1b[0m\r\n`);
 		}
 	}
 
+	$: if (active && term) requestAnimationFrame(fit);
+	$: if (connected) reportActivity(active);
+
+	// xterm is only needed once a terminal is on screen, so it stays out of the boot bundle.
+	const init = async () => {
+		const [{ Terminal }, { FitAddon }, { WebLinksAddon }, { WebglAddon }] = await Promise.all([
+			import('@xterm/xterm'),
+			import('@xterm/addon-fit'),
+			import('@xterm/addon-web-links'),
+			import('@xterm/addon-webgl'),
+			import('@xterm/xterm/css/xterm.css')
+		]);
+		if (destroyed) return;
+		term = new Terminal({
+			allowTransparency: true,
+			cursorBlink: !readOnly,
+			disableStdin: readOnly,
+			fontSize: 13,
+			fontFamily:
+				"'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, 'Courier New', monospace",
+			minimumContrastRatio: 4.5,
+			scrollback: 5000
+		});
+		term.onTitleChange((title) => onTitleChange(title.trim() || processName, processName));
+		updateTheme();
+		themeObserver = new MutationObserver(updateTheme);
+		themeObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['class']
+		});
+		fitAddon = new FitAddon();
+		term.loadAddon(fitAddon);
+		term.loadAddon(new WebLinksAddon());
+		term.open(terminalEl);
+		try {
+			const webgl = new WebglAddon();
+			webgl.onContextLoss(() => webgl.dispose());
+			term.loadAddon(webgl);
+		} catch {
+			// Keep the default renderer when WebGL is unavailable.
+		}
+		resizeObserver = new ResizeObserver(fit);
+		resizeObserver.observe(terminalEl);
+		requestAnimationFrame(fit);
+		if (!readOnly) {
+			term.onData((data) => {
+				if (ctrlHeld && data.length === 1) {
+					ctrlHeld = false;
+					data = withCtrl(data);
+				}
+				if (ws?.readyState === WebSocket.OPEN) ws.send(new TextEncoder().encode(data));
+			});
+			term.onBinary((data) => {
+				if (ws?.readyState === WebSocket.OPEN)
+					ws.send(Uint8Array.from(data, (char) => char.charCodeAt(0) & 0xff));
+			});
+			term.onResize(({ cols, rows }) => {
+				if (active && ws?.readyState === WebSocket.OPEN)
+					ws.send(JSON.stringify({ type: 'resize', cols, rows }));
+			});
+			connect();
+		}
+	};
+
 	onMount(() => {
-		initTerminal();
+		document.addEventListener('visibilitychange', reportVisibility);
+		void init();
 	});
 
 	onDestroy(() => {
+		document.removeEventListener('visibilitychange', reportVisibility);
+		destroyed = true;
+		clearTimeout(reconnectTimer);
 		disconnect();
+		ws?.close();
 		resizeObserver?.disconnect();
+		themeObserver?.disconnect();
 		term?.dispose();
 		term = null;
-		fitAddon = null;
 	});
 </script>
 
-<div class="h-full min-h-0 relative">
-	<div bind:this={terminalEl} class="absolute inset-0 px-0.5" class:pointer-events-none={overlay} />
+<div class="terminal-view flex h-full min-h-0 flex-col relative bg-transparent">
+	{#if reconnecting}
+		<div
+			class="absolute top-1 right-2 z-10 rounded bg-base-0/90 px-2 py-1 text-xs text-base-600 dark:bg-base-900/90 dark:text-base-300"
+			role="status"
+		>
+			Connection interrupted. Reconnecting to the same terminal…
+		</div>
+	{/if}
+	<div class="relative flex-1 min-h-0">
+		<div
+			bind:this={terminalEl}
+			class="absolute inset-0 pl-2 pr-0.5"
+			class:pointer-events-none={overlay}
+		></div>
+	</div>
+	{#if touch && !readOnly}
+		<div
+			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 py-1"
+			class:pointer-events-none={overlay}
+		>
+			{#each keys as key (key.label)}
+				<!-- Keeps focus in the terminal, so the keyboard stays open. -->
+				<button
+					type="button"
+					class="min-w-8 shrink-0 rounded-md px-2.5 py-1 font-mono text-xs transition {!key.value &&
+					ctrlHeld
+						? 'bg-base-900 text-base-0 dark:bg-base-100 dark:text-base-900'
+						: 'bg-base-50 text-base-600 dark:bg-base-850 dark:text-base-300'}"
+					aria-label={key.name}
+					aria-pressed={key.value ? undefined : ctrlHeld}
+					on:mousedown|preventDefault
+					on:click={() => pressKey(key)}>{key.label}</button
+				>
+			{/each}
+		</div>
+	{/if}
 </div>
+
+<style>
+	.terminal-view :global(.xterm-viewport) {
+		background-color: transparent;
+	}
+</style>

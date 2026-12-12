@@ -7,13 +7,16 @@
 		success: 'bg-green-500/20 text-green-700 dark:text-green-200',
 		warning: 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-200',
 		error: 'bg-red-500/20 text-red-700 dark:text-red-200',
-		muted: 'bg-gray-500/20 text-gray-700 dark:text-gray-200'
+		muted: 'bg-base-500/20 text-base-700 dark:text-base-200',
+		subtle: 'bg-base-100/80 text-base-500 dark:bg-base-800/50 dark:text-base-400'
 	};
 </script>
 
 <div
-	class=" text-xs font-medium {classNames[type] ??
-		classNames['info']} w-fit px-[5px] rounded-lg uppercase line-clamp-1 mr-0.5"
+	class="font-normal {classNames[type] ?? classNames['info']} w-fit px-[0.3125rem] me-0.5 {type ===
+	'subtle'
+		? 'shrink-0 whitespace-nowrap rounded-md text-[0.6875rem] leading-4 normal-case'
+		: 'rounded-lg text-xs uppercase line-clamp-1'}"
 >
 	{content}
 </div>

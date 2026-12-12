@@ -10,6 +10,7 @@
 	import Textarea from '$lib/components/common/Textarea.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { settings } from '$lib/stores';
 
 	export let show = false;
 	export let size = null;
@@ -23,24 +24,31 @@
 	onMount(() => {});
 </script>
 
-<Modal size="sm" bind:show>
+<Modal
+	ariaLabel={$i18n.t('Image Max Compression Size')}
+	size="sm"
+	bind:show
+	className="bg-base-0 dark:bg-base-900 rounded-3xl"
+>
 	<div>
-		<div class=" flex justify-between dark:text-gray-100 px-5 pt-4 pb-1.5">
-			<h1 class="text-lg font-medium self-center font-primary">
+		<div class=" flex justify-between text-base-900 dark:text-base-0 px-4 pt-3 pb-1">
+			<h1 class="text-sm font-medium self-center">
 				{$i18n.t('Manage')}
 			</h1>
 			<button
-				class="self-center"
+				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
 				aria-label={$i18n.t('Close modal')}
 				on:click={() => {
 					show = false;
 				}}
 			>
-				<XMark className={'size-5'} />
+				<XMark className={'size-4'} />
 			</button>
 		</div>
 
-		<div class="flex flex-col md:flex-row w-full px-4 pb-4 md:space-x-4 dark:text-gray-200">
+		<div
+			class="flex flex-col md:flex-row w-full px-4 pb-4 md:space-x-4 text-base-600 dark:text-base-400"
+		>
 			<div class=" flex flex-col w-full sm:flex-row sm:justify-center sm:space-x-6">
 				<form
 					class="flex flex-col w-full px-1"
@@ -52,7 +60,10 @@
 					<div>
 						<div>
 							<div class=" py-0.5 flex flex-col w-full text-sm">
-								<div id="image-compression-size-label" class=" text-xs mb-2">
+								<div
+									id="image-compression-size-label"
+									class="mb-2 text-xs text-base-800 dark:text-base-200"
+								>
 									{$i18n.t('Image Max Compression Size')}
 								</div>
 
@@ -65,13 +76,13 @@
 											id="image-comp-width"
 											bind:value={size.width}
 											type="number"
-											class="w-full bg-transparent outline-hidden text-center"
+											class="h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-center text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500"
 											min="0"
 											placeholder={$i18n.t('Width')}
 										/>
 									</div>
 
-									<div class="self-center text-gray-500 dark:text-gray-400">
+									<div class="self-center text-base-500 dark:text-base-400">
 										<XMark />
 									</div>
 
@@ -83,7 +94,7 @@
 											id="image-comp-height"
 											bind:value={size.height}
 											type="number"
-											class="w-full bg-transparent outline-hidden text-center"
+											class="h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-center text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500"
 											min="0"
 											placeholder={$i18n.t('Height')}
 										/>
@@ -93,9 +104,9 @@
 						</div>
 					</div>
 
-					<div class="flex justify-end text-sm font-medium">
+					<div class="flex justify-end text-sm font-normal">
 						<button
-							class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full"
+							class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 							type="submit"
 						>
 							{$i18n.t('Save')}

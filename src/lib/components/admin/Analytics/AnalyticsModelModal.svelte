@@ -12,9 +12,10 @@
 	export let model: { id: string; name: string } | null = null;
 	export let startDate: number | null = null;
 	export let endDate: number | null = null;
+	export let groupId: string | null = null;
 	export let onClose: () => void = () => {};
 
-	const i18n = getContext('i18n');
+	const i18n: any = getContext('i18n');
 
 	type Tab = 'overview' | 'chats';
 	type ChatSortKey = 'title' | 'updated_at' | 'user_name';
@@ -95,7 +96,8 @@
 				0,
 				PAGE_SIZE,
 				chatOrderBy,
-				chatDirection
+				chatDirection,
+				groupId
 			);
 			const chats = res?.chats ?? [];
 			chatList = chats.map((c: any) => ({
@@ -127,7 +129,8 @@
 				skip,
 				PAGE_SIZE,
 				chatOrderBy,
-				chatDirection
+				chatDirection,
+				groupId
 			);
 			const chats = res?.chats ?? [];
 			const newChats = chats.map((c: any) => ({
@@ -176,35 +179,39 @@
 	}
 </script>
 
-<Modal size="md" bind:show>
+<Modal ariaLabel={model?.name ?? $i18n.t('Model')} size="md" bind:show>
 	{#if model}
-		<div class="flex justify-between dark:text-gray-300 px-5 pt-4 pb-2">
+		<div class="flex justify-between dark:text-base-300 px-4 pt-3 pb-1">
 			<Tooltip content={`${model.name} (${model.id})`} placement="top-start">
-				<div class="text-lg font-medium self-center line-clamp-1">
+				<div class="text-sm font-medium self-center line-clamp-1">
 					{model.name}
 				</div>
 			</Tooltip>
-			<button class="self-center" on:click={close} aria-label="Close">
-				<XMark className={'size-5'} />
+			<button
+				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
+				on:click={close}
+				aria-label={$i18n.t('Close')}
+			>
+				<XMark className={'size-4'} />
 			</button>
 		</div>
 
 		<!-- Tabs -->
-		<div class="px-5 border-b border-gray-100 dark:border-gray-850">
+		<div class="px-5 border-b border-base-100 dark:border-base-850">
 			<div class="flex gap-4">
 				<button
-					class="py-2 text-sm font-medium border-b-2 transition-colors {selectedTab === 'overview'
-						? 'border-black dark:border-white text-gray-900 dark:text-white'
-						: 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}"
+					class="py-2 text-sm font-normal border-b-2 transition-colors {selectedTab === 'overview'
+						? 'border-base-1000 dark:border-base-0 text-base-900 dark:text-base-0'
+						: 'border-transparent text-base-500 hover:text-base-700 dark:hover:text-base-300'}"
 					on:click={() => selectTab('overview')}
 				>
 					{$i18n.t('Overview')}
 				</button>
 				{#if $config?.features?.enable_admin_chat_access}
 					<button
-						class="py-2 text-sm font-medium border-b-2 transition-colors {selectedTab === 'chats'
-							? 'border-black dark:border-white text-gray-900 dark:text-white'
-							: 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}"
+						class="py-2 text-sm font-normal border-b-2 transition-colors {selectedTab === 'chats'
+							? 'border-base-1000 dark:border-base-0 text-base-900 dark:text-base-0'
+							: 'border-transparent text-base-500 hover:text-base-700 dark:hover:text-base-300'}"
 						on:click={() => selectTab('chats')}
 					>
 						{$i18n.t('Chats')}
@@ -213,29 +220,29 @@
 			</div>
 		</div>
 
-		<div class="px-5 pb-4 dark:text-gray-200">
+		<div class="px-5 pb-4 dark:text-base-200">
 			{#if selectedTab === 'overview'}
 				<!-- Activity Chart -->
 				<div class="mb-4 mt-3">
 					<div class="flex items-center justify-between mb-2">
 						<Tooltip content={$i18n.t('Thumbs up/down ratings from users on model responses')}>
-							<div class="text-xs text-gray-500 font-medium uppercase tracking-wide cursor-help">
+							<div class="text-xs text-base-500 font-normal uppercase tracking-wide cursor-help">
 								{$i18n.t('Feedback Activity')}
 							</div>
 						</Tooltip>
 						<div
-							class="inline-flex rounded-full bg-gray-100/80 p-0.5 dark:bg-gray-800/80 backdrop-blur-sm"
+							class="inline-flex rounded-full bg-base-100/80 p-0.5 dark:bg-base-800/80 backdrop-blur-sm"
 						>
 							{#each TIME_RANGES as range}
 								<button
 									type="button"
-									class="rounded-full transition-all duration-200 px-2.5 py-0.5 text-xs font-medium {selectedRange ===
+									class="rounded-lg transition-all duration-200 px-2.5 py-0.5 text-xs font-normal {selectedRange ===
 									range.key
-										? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
-										: 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}"
+										? 'bg-base-0 text-base-900 shadow-sm dark:bg-base-700 dark:text-base-0'
+										: 'text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-200'}"
 									on:click={() => selectRange(range.key)}
 								>
-									{range.label}
+									{range.key === 'all' ? $i18n.t('All') : range.label}
 								</button>
 							{/each}
 						</div>
@@ -249,19 +256,19 @@
 
 				<!-- Tags -->
 				<div class="mb-4">
-					<div class="text-xs text-gray-500 mb-2 font-medium uppercase tracking-wide">
+					<div class="text-xs text-base-500 mb-2 font-normal uppercase tracking-wide">
 						{$i18n.t('Tags')}
 					</div>
 					{#if tags.length}
 						<div class="flex flex-wrap gap-1 -mx-1">
 							{#each tags as tagInfo}
-								<span class="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-850 text-xs">
-									{tagInfo.tag} <span class="text-gray-500 font-medium">{tagInfo.count}</span>
+								<span class="px-2 py-0.5 rounded-full bg-base-100 dark:bg-base-850 text-xs">
+									{tagInfo.tag} <span class="text-base-500 font-normal">{tagInfo.count}</span>
 								</span>
 							{/each}
 						</div>
 					{:else}
-						<span class="text-gray-500 text-sm">-</span>
+						<span class="text-base-500 text-sm">-</span>
 					{/if}
 				</div>
 			{:else if selectedTab === 'chats'}
@@ -283,7 +290,7 @@
 
 			<div class="flex justify-end pt-4">
 				<button
-					class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full"
+					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 					type="button"
 					on:click={close}
 				>

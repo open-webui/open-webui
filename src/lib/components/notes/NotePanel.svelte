@@ -1,65 +1,35 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick } from 'svelte';
-	import { Pane, PaneResizer } from 'paneforge';
+	import { onDestroy, onMount } from 'svelte';
 
 	import Drawer from '../common/Drawer.svelte';
-	import EllipsisVertical from '../icons/EllipsisVertical.svelte';
+	import ResizableSidePanel from '../common/ResizableSidePanel.svelte';
 
 	export let show = false;
-	export let pane = null;
+	export let side: 'left' | 'right' = 'right';
+	export let panelWidth = 350;
+	export let minWidth = 350;
+	export let closeOnDragBelowMinWidth = true;
+	export let resizerId = 'controls-resizer';
+	export let storageKey = '';
+	export let floating = false;
+	export let onClose: () => void = () => {};
+	export let ariaLabel: string | undefined = undefined;
 
-	export let containerId = 'note-container';
-
-	let mediaQuery;
+	let mediaQuery: MediaQueryList;
 	let largeScreen = false;
 
-	let minSize = 0;
-
-	const handleMediaQuery = async (e) => {
-		if (e.matches) {
-			largeScreen = true;
-		} else {
-			largeScreen = false;
-			pane = null;
-		}
+	const handleMediaQuery = (e: MediaQueryListEvent | MediaQueryList) => {
+		largeScreen = e.matches;
 	};
 
 	onMount(() => {
-		// listen to resize 1000px
-		mediaQuery = window.matchMedia('(min-width: 1000px)');
-
+		mediaQuery = window.matchMedia('(min-width: 768px)');
 		mediaQuery.addEventListener('change', handleMediaQuery);
 		handleMediaQuery(mediaQuery);
-
-		// Select the container element you want to observe
-		const container = document.getElementById(containerId);
-
-		// initialize the minSize based on the container width
-		minSize = Math.floor((400 / container.clientWidth) * 100);
-
-		// Create a new ResizeObserver instance
-		const resizeObserver = new ResizeObserver((entries) => {
-			for (let entry of entries) {
-				const width = entry.contentRect.width;
-				// calculate the percentage of 200px
-				const percentage = (400 / width) * 100;
-				// set the minSize to the percentage, must be an integer
-				minSize = Math.floor(percentage);
-
-				if (show) {
-					if (pane && pane.isExpanded() && pane.getSize() < minSize) {
-						pane.resize(minSize);
-					}
-				}
-			}
-		});
-
-		// Start observing the container's size changes
-		resizeObserver.observe(container);
 	});
 
 	onDestroy(() => {
-		mediaQuery.removeEventListener('change', handleMediaQuery);
+		mediaQuery?.removeEventListener('change', handleMediaQuery);
 	});
 </script>
 
@@ -67,43 +37,39 @@
 	{#if show}
 		<Drawer
 			{show}
+			{ariaLabel}
 			onClose={() => {
 				show = false;
+				onClose();
 			}}
 		>
-			<div class=" px-3.5 py-2.5 h-screen max-h-dvh flex flex-col">
+			<div class="flex max-h-[70dvh] flex-col">
 				<slot />
 			</div>
 		</Drawer>
 	{/if}
-{:else if show}
-	<PaneResizer
-		class="relative flex items-center justify-center group border-l border-gray-50 dark:border-gray-850/30 hover:border-gray-200 dark:hover:border-gray-800  transition z-20"
-		id="controls-resizer"
+{:else}
+	<ResizableSidePanel
+		bind:open={show}
+		bind:width={panelWidth}
+		{minWidth}
+		{side}
+		{resizerId}
+		{storageKey}
+		subtleDivider={floating}
+		minSiblingWidth={360}
+		{closeOnDragBelowMinWidth}
+		{onClose}
+		className="h-full z-10"
 	>
-		<div
-			class=" absolute -left-1.5 -right-1.5 -top-0 -bottom-0 z-20 cursor-col-resize bg-transparent"
-		/>
-	</PaneResizer>
-
-	<Pane
-		bind:pane
-		defaultSize={Math.max(20, minSize)}
-		{minSize}
-		onCollapse={() => {
-			show = false;
-		}}
-		collapsible={true}
-		class=" z-10 "
-	>
-		{#if show}
-			<div class="flex max-h-full min-h-full">
-				<div
-					class="w-full pt-2 bg-white dark:shadow-lg dark:bg-gray-850 z-40 pointer-events-auto overflow-y-auto scrollbar-hidden flex flex-col px-2"
-				>
-					<slot />
-				</div>
+		<div class="flex h-full max-h-full min-h-full">
+			<div
+				class="w-full z-40 pointer-events-auto overflow-hidden scrollbar-hidden flex flex-col {floating
+					? ''
+					: 'bg-base-0 dark:bg-base-900'}"
+			>
+				<slot />
 			</div>
-		{/if}
-	</Pane>
+		</div>
+	</ResizableSidePanel>
 {/if}

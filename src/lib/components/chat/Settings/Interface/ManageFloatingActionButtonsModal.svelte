@@ -10,6 +10,7 @@
 	import Textarea from '$lib/components/common/Textarea.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import { settings } from '$lib/stores';
 
 	export let show = false;
 	export let onSave = () => {};
@@ -27,24 +28,31 @@
 	onMount(() => {});
 </script>
 
-<Modal size="sm" bind:show>
+<Modal
+	ariaLabel={$i18n.t('Quick Actions')}
+	size="sm"
+	bind:show
+	className="bg-base-0 dark:bg-base-900 rounded-3xl"
+>
 	<div>
-		<div class=" flex justify-between dark:text-gray-100 px-5 pt-4 pb-1.5">
-			<h1 class="text-lg font-medium self-center font-primary">
+		<div class=" flex justify-between text-base-900 dark:text-base-0 px-4 pt-3 pb-1">
+			<h1 class="text-sm font-medium self-center">
 				{$i18n.t('Quick Actions')}
 			</h1>
 			<button
-				class="self-center"
+				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
 				aria-label={$i18n.t('Close modal')}
 				on:click={() => {
 					show = false;
 				}}
 			>
-				<XMark className={'size-5'} />
+				<XMark className={'size-4'} />
 			</button>
 		</div>
 
-		<div class="flex flex-col md:flex-row w-full px-4 pb-4 md:space-x-4 dark:text-gray-200">
+		<div
+			class="flex flex-col md:flex-row w-full px-4 pb-4 md:space-x-4 text-base-600 dark:text-base-400"
+		>
 			<div class=" flex flex-col w-full sm:flex-row sm:justify-center sm:space-x-6">
 				<form
 					class="flex flex-col w-full px-1"
@@ -55,9 +63,9 @@
 				>
 					<div>
 						<div class="text-xs flex items-center justify-between mb-2">
-							<div class="font-medium">{$i18n.t('Actions')}</div>
+							<div class="font-normal">{$i18n.t('Actions')}</div>
 
-							<div class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+							<div class="flex items-center gap-2 text-base-500 dark:text-base-400">
 								<button
 									type="button"
 									on:click={() => {
@@ -90,6 +98,7 @@
 
 								{#if floatingActionButtons !== null}
 									<button
+										aria-label={$i18n.t('Add')}
 										class=""
 										type="button"
 										on:click={() => {
@@ -119,13 +128,13 @@
 						</div>
 
 						{#if floatingActionButtons === null || floatingActionButtons.length === 0}
-							<div class="text-gray-500 dark:text-gray-400 text-xs w-full text-center py-5">
+							<div class="text-base-500 dark:text-base-400 text-xs w-full text-center py-5">
 								{$i18n.t('Default action buttons will be used.')}
 							</div>
 						{:else}
 							{#each floatingActionButtons as button, buttonIdx}
 								<div class=" py-1 flex w-full justify-between items-start">
-									<div class="flex flex-col items-start pr-2">
+									<div class="flex flex-col items-start pe-2">
 										<input
 											class=" self-center text-xs outline-none w-20"
 											placeholder={$i18n.t('Button Label')}
@@ -134,7 +143,7 @@
 										/>
 
 										<input
-											class=" self-center text-xs outline-none w-20 text-gray-600 dark:text-gray-400"
+											class=" self-center text-xs outline-none w-20 text-base-600 dark:text-base-400"
 											placeholder={$i18n.t('Button ID')}
 											aria-label={$i18n.t('Button ID')}
 											bind:value={button.id}
@@ -151,7 +160,7 @@
 										/>
 									</div>
 									<button
-										class="pl-3 text-xs flex rounded-sm transition"
+										class="ps-3 text-xs flex rounded-sm transition"
 										aria-label={$i18n.t('Remove action')}
 										on:click={() => {
 											floatingActionButtons = floatingActionButtons.filter(
@@ -164,14 +173,14 @@
 									</button>
 								</div>
 
-								<hr class="border-gray-50 dark:border-gray-850/30 my-2" />
+								<hr class="border-base-50 dark:border-base-850/30 my-2" />
 							{/each}
 						{/if}
 					</div>
 
-					<div class="flex justify-end text-sm font-medium">
+					<div class="flex justify-end text-sm font-normal">
 						<button
-							class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full"
+							class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 							type="submit"
 						>
 							{$i18n.t('Save')}

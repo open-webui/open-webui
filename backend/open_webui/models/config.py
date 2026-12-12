@@ -15,8 +15,11 @@ import time
 from typing import Any, ClassVar
 
 from fastapi.encoders import jsonable_encoder
-from open_webui.internal.db import Base, get_async_db
+from open_webui.internal.db import Base, get_async_db, get_async_db_context
 from sqlalchemy import JSON, BigInteger, Column, Text, delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
 
@@ -26,12 +29,16 @@ DICT_CONFIG_KEY_ALIASES = {
     'ollama.api_configs': ('OLLAMA_API_CONFIGS',),
     'rag.mineru_params': ('MINERU_PARAMS',),
     'rag.docling_params': ('DOCLING_PARAMS',),
+    'rag.mistral_ocr_params': ('MISTRAL_OCR_PARAMS',),
     'web.search.linkup_search_params': ('LINKUP_SEARCH_PARAMS',),
     'image_generation.automatic1111.api_params': ('AUTOMATIC1111_PARAMS',),
     'image_generation.openai.params': ('IMAGES_OPENAI_API_PARAMS',),
     'audio.tts.openai.params': ('AUDIO_TTS_OPENAI_PARAMS',),
+    'audio.realtime.input_params': ('AUDIO_REALTIME_INPUT_PARAMS',),
     'models.default_metadata': ('DEFAULT_MODEL_METADATA',),
     'models.default_params': ('DEFAULT_MODEL_PARAMS',),
+    'system_model.params': ('TASK_MODEL_PARAMS',),
+    'ui.default_interface_settings': ('DEFAULT_INTERFACE_SETTINGS',),
     'user.permissions': ('USER_PERMISSIONS',),
 }
 DICT_CONFIG_KEYS = tuple(DICT_CONFIG_KEY_ALIASES)
@@ -46,8 +53,10 @@ API_CONFIG_FIELDS = (
     'auth_type',
     'headers',
     'azure',
+    'api_type',
     'api_version',
     'extra_params',
+    'passthrough_params',
 )
 
 
@@ -91,7 +100,7 @@ def _json_value(value: Any) -> Any:
     return jsonable_encoder(value)
 
 
-# ── Model ────────────────────────────────────────────────────────────────────
+# Model
 
 
 class Config(Base):
@@ -107,7 +116,7 @@ class Config(Base):
     PERSISTENT_ENABLED: ClassVar[bool] = True
     OAUTH_PERSISTENT_ENABLED: ClassVar[bool] = False
 
-    # ── Class methods ────────────────────────────────────────
+    # Class methods
 
     @classmethod
     def configure(
@@ -134,16 +143,16 @@ class Config(Base):
         return True
 
     @staticmethod
-    async def get(key: str, default: Any = None) -> Any:
+    async def get(key: str, default: Any = None, *, db: AsyncSession | None = None) -> Any:
         """Get a config value by key. Returns default if not set."""
         if not Config.persistent_enabled_for(key):
             return Config.default_value(key, default)
-        async with get_async_db() as db:
+        async with get_async_db_context(db) as db:
             row = await db.get(Config, key)
             return row.value if row else Config.default_value(key, default)
 
     @staticmethod
-    async def get_many(*keys: str) -> dict:
+    async def get_many(*keys: str, db: AsyncSession | None = None) -> dict:
         """Get multiple config values. Returns {key: value} for keys that exist."""
         disabled_values = {
             key: Config.default_value(key)
@@ -153,7 +162,7 @@ class Config(Base):
         enabled_keys = {key for key in keys if Config.persistent_enabled_for(key)}
         if not enabled_keys:
             return disabled_values
-        async with get_async_db() as db:
+        async with get_async_db_context(db) as db:
             result = await db.execute(select(Config).where(Config.key.in_(enabled_keys)))
             values = {row.key: row.value for row in result.scalars().all()}
             return {
@@ -191,7 +200,7 @@ class Config(Base):
             return values
 
     @staticmethod
-    async def upsert(updates: dict) -> None:
+    async def upsert(updates: dict, *, db: AsyncSession | None = None) -> None:
         """Upsert multiple config key-value pairs. Raises on failure."""
         persistent_updates = {}
         for key, value in updates.items():
@@ -204,16 +213,26 @@ class Config(Base):
         if not persistent_updates:
             return
 
-        async with get_async_db() as db:
-            now = int(time.time())
-            for key, value in persistent_updates.items():
-                existing = await db.get(Config, key)
-                if existing:
-                    existing.value = value
-                    existing.updated_at = now
-                else:
-                    db.add(Config(key=key, value=value, updated_at=now))
-            await db.commit()
+        if db is None:
+            async with get_async_db() as session:
+                await Config.upsert(persistent_updates, db=session)
+                await session.commit()
+            return
+
+        now = int(time.time())
+        insert = sqlite_insert if db.bind.dialect.name == 'sqlite' else pg_insert
+        for key, value in persistent_updates.items():
+            existing = await db.get(Config, key)
+            if existing:
+                existing.value = value
+                existing.updated_at = now
+            else:
+                await db.execute(
+                    insert(Config)
+                    .values(key=key, value=value, updated_at=now)
+                    .on_conflict_do_update(index_elements=['key'], set_=dict(value=value, updated_at=now))
+                )
+        await db.flush()
 
     @staticmethod
     async def delete(key: str) -> bool:
@@ -245,17 +264,21 @@ class Config(Base):
             existing_keys = {row[0] for row in result.all()}
 
             now = int(time.time())
-            new_count = 0
+            new_rows = []
             for key, value in defaults.items():
+                # Skip keys the DB is not authoritative for (e.g. oauth.* while
+                # ENABLE_OAUTH_PERSISTENT_CONFIG is off), matching the read paths.
+                if not Config.persistent_enabled_for(key):
+                    continue
                 if key not in existing_keys:
-                    value = _json_value(value)
-                    db.add(Config(key=key, value=value, updated_at=now))
-                    existing_keys.add(key)
-                    new_count += 1
+                    new_rows.append(dict(key=key, value=_json_value(value), updated_at=now))
 
-            if new_count:
+            if new_rows:
+                insert = sqlite_insert if db.bind.dialect.name == 'sqlite' else pg_insert
+                # Another instance starting at the same time may have seeded the same keys
+                await db.execute(insert(Config).on_conflict_do_nothing(index_elements=['key']), new_rows)
                 await db.commit()
-                log.info('Seeded %d new config defaults', new_count)
+                log.info('Seeded %d new config defaults', len(new_rows))
 
     @staticmethod
     async def rename_prefix(old_prefix: str, new_prefix: str) -> None:
@@ -270,13 +293,18 @@ class Config(Base):
                 return
 
             now = int(time.time())
+            insert = sqlite_insert if db.bind.dialect.name == 'sqlite' else pg_insert
             moved_count = 0
             deleted_count = 0
             for row in rows:
                 new_key = f'{new_prefix}.{row.key.removeprefix(f"{old_prefix}.")}'
                 existing = await db.get(Config, new_key)
                 if existing is None:
-                    db.add(Config(key=new_key, value=row.value, updated_at=now))
+                    await db.execute(
+                        insert(Config)
+                        .values(key=new_key, value=row.value, updated_at=now)
+                        .on_conflict_do_nothing(index_elements=['key'])
+                    )
                     moved_count += 1
                 else:
                     deleted_count += 1
@@ -292,14 +320,17 @@ class Config(Base):
             )
 
     @staticmethod
-    async def repair_flattened_dict_configs() -> None:
-        """Reassemble dict config values flattened by the per-key migration."""
+    async def repair_config_rows() -> None:
+        """Repair known legacy config row shapes."""
         if not Config.PERSISTENT_ENABLED:
             return
 
         async with get_async_db() as db:
             repaired_keys: list[str] = []
             orphan_keys: list[str] = []
+            default_model_keys: list[str] = []
+            now = int(time.time())
+            insert = sqlite_insert if db.bind.dialect.name == 'sqlite' else pg_insert
 
             for config_key, aliases in DICT_CONFIG_KEY_ALIASES.items():
                 prefixes = (config_key, *aliases)
@@ -347,14 +378,30 @@ class Config(Base):
 
                 if existing:
                     existing.value = repaired
-                    existing.updated_at = int(time.time())
+                    existing.updated_at = now
                 else:
-                    db.add(Config(key=config_key, value=repaired, updated_at=int(time.time())))
+                    await db.execute(
+                        insert(Config)
+                        .values(key=config_key, value=repaired, updated_at=now)
+                        .on_conflict_do_nothing(index_elements=['key'])
+                    )
                 repaired_keys.append(config_key)
 
             if orphan_keys:
                 await db.execute(delete(Config).where(Config.key.in_(orphan_keys)))
 
-            if repaired_keys or orphan_keys:
+            for key in ('ui.default_models', 'ui.default_pinned_models'):
+                row = await db.get(Config, key)
+                if not row or not isinstance(row.value, list):
+                    continue
+
+                row.value = ','.join(model_id for model_id in (str(item).strip() for item in row.value) if model_id)
+                row.updated_at = now
+                default_model_keys.append(key)
+
+            if repaired_keys or orphan_keys or default_model_keys:
                 await db.commit()
-                log.info('Repaired flattened dict config rows for %s', ', '.join(repaired_keys))
+                if repaired_keys or orphan_keys:
+                    log.info('Repaired flattened dict config rows for %s', ', '.join(repaired_keys))
+                if default_model_keys:
+                    log.info('Repaired default model config rows for %s', ', '.join(default_model_keys))

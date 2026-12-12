@@ -14,6 +14,9 @@
 
 	let url = '';
 
+	const highContrastInputClass =
+		'rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
+
 	const submitHandler = () => {
 		let urls = url
 			.split('\n')
@@ -34,20 +37,20 @@
 	};
 </script>
 
-<Modal bind:show size="sm">
+<Modal ariaLabel={$i18n.t('Attach Webpage')} bind:show size="sm">
 	<div class="flex flex-col h-full">
-		<div class="flex justify-between items-center dark:text-gray-100 px-5 pt-4 pb-1.5">
-			<h1 class="text-lg font-medium self-center font-primary">
+		<div class="flex justify-between items-center dark:text-base-100 px-4 pt-3 pb-1">
+			<h1 class="text-sm font-medium self-center">
 				{$i18n.t('Attach Webpage')}
 			</h1>
 			<button
-				class="self-center"
+				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
 				aria-label={$i18n.t('Close modal')}
 				on:click={() => {
 					show = false;
 				}}
 			>
-				<XMark className="size-5" />
+				<XMark className="size-4" />
 			</button>
 		</div>
 
@@ -61,14 +64,14 @@
 				<div class="flex justify-between mb-0.5">
 					<label
 						for="webpage-url"
-						class={`text-xs ${($settings?.highContrastMode ?? false) ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500'}`}
+						class={`text-xs ${($settings?.highContrastMode ?? false) ? 'text-base-800 dark:text-base-100' : 'text-base-500'}`}
 						>{$i18n.t('Webpage URLs')}</label
 					>
 				</div>
 
 				<textarea
 					id="webpage-url"
-					class={`w-full flex-1 text-sm bg-transparent ${($settings?.highContrastMode ?? false) ? 'placeholder:text-gray-700 dark:placeholder:text-gray-100' : 'outline-hidden placeholder:text-gray-300 dark:placeholder:text-gray-700'}`}
+					class={`w-full flex-1 text-sm ${($settings?.highContrastMode ?? false) ? highContrastInputClass : 'bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700'}`}
 					type="text"
 					bind:value={url}
 					rows="3"
@@ -77,9 +80,9 @@
 					required
 				/>
 
-				<div class="flex justify-end gap-2 pt-3 bg-gray-50 dark:bg-gray-900/50">
+				<div class="flex justify-end gap-2 pt-3">
 					<button
-						class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-800 text-white dark:bg-white dark:text-black dark:hover:bg-gray-200 transition rounded-full"
+						class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 						type="submit"
 					>
 						{$i18n.t('Add')}

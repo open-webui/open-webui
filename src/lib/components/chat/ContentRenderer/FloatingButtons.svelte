@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
-	const i18n = getContext('i18n');
+	import { positionSelectionToolbar } from '$lib/utils/selectionToolbar';
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	import ChatBubble from '$lib/components/icons/ChatBubble.svelte';
+	import Annotation from '$lib/components/icons/Annotation.svelte';
 	import LightBulb from '$lib/components/icons/LightBulb.svelte';
 
 	export let id = '';
+	export let range: Range | null = null;
+	export let selectedText = '';
+	export let onComment: (() => void) | null = null;
 
 	export let actions = [];
 	export let onSetInputText = (text) => {};
@@ -13,14 +18,18 @@
 	let floatingInput = false;
 	let selectedAction = null;
 
-	let selectedText = '';
 	let floatingInputValue = '';
 
-	$: if (actions.length === 0) {
-		actions = DEFAULT_ACTIONS;
-	}
+	const portal = (node: HTMLElement) => {
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	};
 
-	const DEFAULT_ACTIONS = [
+	$: DEFAULT_ACTIONS = [
 		{
 			id: 'ask',
 			label: $i18n.t('Ask'),
@@ -36,13 +45,15 @@
 		}
 	];
 
+	$: displayActions = actions.length ? actions : DEFAULT_ACTIONS;
+
 	const actionHandler = (actionId) => {
 		let selectedContent = selectedText
 			.split('\n')
 			.map((line) => `> ${line}`)
 			.join('\n');
 
-		let selectedAction = actions.find((action) => action.id === actionId);
+		let selectedAction = displayActions.find((action) => action.id === actionId);
 		if (!selectedAction) {
 			return;
 		}
@@ -63,12 +74,12 @@
 		prompt = prompt.replace(toolIdPattern, '');
 
 		if (prompt.includes('{{INPUT_CONTENT}}') && floatingInput) {
-			prompt = prompt.replace('{{INPUT_CONTENT}}', floatingInputValue);
+			prompt = prompt.replace('{{INPUT_CONTENT}}', () => floatingInputValue);
 			floatingInputValue = '';
 		}
 
-		prompt = prompt.replace('{{CONTENT}}', selectedText);
-		prompt = prompt.replace('{{SELECTED_CONTENT}}', selectedContent);
+		prompt = prompt.replace('{{CONTENT}}', () => selectedText);
+		prompt = prompt.replace('{{SELECTED_CONTENT}}', () => selectedContent);
 
 		// Prepopulate the main chat input instead of inline streaming
 		onSetInputText(prompt);
@@ -77,27 +88,37 @@
 
 	export const closeHandler = () => {
 		selectedAction = null;
-		selectedText = '';
 		floatingInput = false;
 		floatingInputValue = '';
 	};
+
+	const paintSelection = (range: Range | null) => {
+		const highlights = (window.CSS as any)?.highlights;
+		const HighlightClass = (window as any).Highlight;
+		if (!highlights || !HighlightClass) return;
+		if (range) highlights.set('floating-selection', new HighlightClass(range));
+		else highlights.delete('floating-selection');
+	};
+
+	$: paintSelection(floatingInput ? range : null);
 </script>
 
 <div
+	use:portal
+	use:positionSelectionToolbar={range}
 	id={`floating-buttons-${id}`}
-	class="absolute rounded-lg mt-1 text-xs z-9999"
-	style="display: none"
+	class="fixed max-w-[calc(100vw-1rem)] rounded-lg text-xs z-9999"
+	style:display={range ? undefined : 'none'}
 >
 	{#if !floatingInput}
 		<div
-			class="flex flex-row shrink-0 p-0.5 bg-white dark:bg-gray-850 dark:text-gray-100 text-medium rounded-xl shadow-xl border border-gray-100 dark:border-gray-800"
+			class="flex flex-row flex-wrap shrink-0 p-0.5 bg-base-0 dark:bg-base-850 dark:text-base-100 text-medium rounded-xl shadow-xl border border-base-100 dark:border-base-800"
 		>
-			{#each actions as action}
+			{#each displayActions as action}
 				<button
 					aria-label={action.label}
-					class="px-1.5 py-[1px] hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl flex items-center gap-1 min-w-fit transition"
+					class="px-1.5 py-[0.0625rem] min-h-9 sm:min-h-0 hover:bg-base-50 dark:hover:bg-base-800 rounded-xl flex items-center gap-1 min-w-fit transition"
 					on:click={async () => {
-						selectedText = window.getSelection().toString();
 						selectedAction = action;
 
 						if (action.prompt.includes('{{INPUT_CONTENT}}')) {
@@ -122,31 +143,40 @@
 					<div class="shrink-0">{action.label}</div>
 				</button>
 			{/each}
+			{#if onComment}<button
+					type="button"
+					aria-label={$i18n.t('Comment')}
+					class="px-1.5 py-[0.0625rem] min-h-9 sm:min-h-0 hover:bg-base-50 dark:hover:bg-base-800 rounded-xl flex items-center gap-1 min-w-fit transition"
+					on:mousedown|preventDefault
+					on:click={onComment}
+					><Annotation className="size-3 shrink-0" /><span>{$i18n.t('Comment')}</span></button
+				>{/if}
 		</div>
 	{:else}
 		<div
-			class="py-1 flex dark:text-gray-100 bg-white dark:bg-gray-850 border border-gray-100 dark:border-gray-800 w-72 rounded-full shadow-xl"
+			class="py-1 flex dark:text-base-100 bg-base-0 dark:bg-base-850 border border-base-100 dark:border-base-800 w-72 max-w-full rounded-full shadow-xl"
 		>
 			<input
 				type="text"
 				id="floating-message-input"
-				class="ml-5 bg-transparent outline-hidden w-full flex-1 text-sm"
+				class="ms-5 min-w-0 bg-transparent outline-hidden w-full flex-1 text-sm"
 				placeholder={$i18n.t('Ask a question')}
 				aria-label={$i18n.t('Ask a question')}
 				bind:value={floatingInputValue}
 				on:keydown={(e) => {
+					if (e.isComposing || e.keyCode === 229) return;
 					if (e.key === 'Enter') {
 						actionHandler(selectedAction?.id);
 					}
 				}}
 			/>
 
-			<div class="ml-1 mr-1">
+			<div class="ms-1 me-1">
 				<button
 					aria-label={$i18n.t('Submit question')}
 					class="{floatingInputValue !== ''
-						? 'bg-black text-white hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 '
-						: 'text-white bg-gray-200 dark:text-gray-900 dark:bg-gray-700 disabled'} transition rounded-full p-1.5 m-0.5 self-center"
+						? 'bg-base-1000 text-base-0 hover:bg-base-900 dark:bg-base-0 dark:text-base-1000 dark:hover:bg-base-100 '
+						: 'text-base-0 bg-base-200 dark:text-base-900 dark:bg-base-700 disabled'} transition rounded-full p-1.5 m-0.5 self-center"
 					on:click={() => {
 						actionHandler(selectedAction?.id);
 					}}
@@ -168,3 +198,9 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	:global(::highlight(floating-selection)) {
+		background-color: #fbbf2466;
+	}
+</style>

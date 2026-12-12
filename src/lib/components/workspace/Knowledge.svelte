@@ -1,4 +1,16 @@
 <script lang="ts">
+	import { withListFocus } from '$lib/utils/listFocus';
+	import type { WorkspaceContext } from '$lib/types';
+	import { getPageContext } from '$lib/utils/page';
+	const { goto } = getPageContext();
+
+	import CommentsDropdown from '$lib/components/comments/CommentsDropdown.svelte';
+	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
+	let listElement: HTMLElement;
+	let searchInput: HTMLInputElement;
+	let comments: CommentsRequest | null = null;
+	import WorkspaceAccessModal from './common/WorkspaceAccessModal.svelte';
+	let accessModal: WorkspaceAccessModal;
 	import dayjs from 'dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
 	dayjs.extend(relativeTime);
@@ -9,26 +21,32 @@
 	import type { i18n as i18nType } from 'i18next';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
+	const { workspaceCounts } = getContext<WorkspaceContext>('workspace');
 
-	import { WEBUI_NAME, knowledge, user } from '$lib/stores';
+	import { WEBUI_NAME, user } from '$lib/stores';
 	import {
 		deleteKnowledgeById,
 		searchKnowledgeBases,
 		exportKnowledgeById
 	} from '$lib/apis/knowledge';
 
-	import { goto } from '$app/navigation';
 	import { capitalizeFirstLetter } from '$lib/utils';
 
 	import DeleteConfirmDialog from '../common/ConfirmDialog.svelte';
 	import ItemMenu from './Knowledge/ItemMenu.svelte';
+	import KnowledgeEditor from './Knowledge/KnowledgeEditor.svelte';
 	import Badge from '../common/Badge.svelte';
-	import Search from '../icons/Search.svelte';
-	import Plus from '../icons/Plus.svelte';
+	import ChevronDown from '../icons/ChevronDown.svelte';
+	import ChevronUp from '../icons/ChevronUp.svelte';
+	import Modal from '../common/Modal.svelte';
+	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
+	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
+	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import XMark from '../icons/XMark.svelte';
-	import ViewSelector from './common/ViewSelector.svelte';
 	import Loader from '../common/Loader.svelte';
 
 	type KnowledgeListItem = {
@@ -36,6 +54,7 @@
 		name: string;
 		description?: string;
 		updated_at: number;
+		file_count?: number;
 		write_access?: boolean;
 		meta?: any;
 		user?: {
@@ -44,17 +63,26 @@
 		};
 	};
 
+	export let showCreateOnMount = false;
+	export let createModalCloseHref = '';
+
 	let loaded = false;
 	let showDeleteConfirm = false;
-	let tagsContainerElement: HTMLDivElement;
+	let showCreateModal = false;
 
 	let selectedItem: KnowledgeListItem | null = null;
 
 	let page = 1;
 	let query = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
+	let searchController: AbortController;
 	let viewOption = '';
+	// $i18n.t('All Sources')
 	let sourceOption = '';
+	$: hasFilters = Boolean(query || viewOption || sourceOption);
+
+	let sortKey = 'updated_at';
+	let sortDirection = 'desc';
 
 	let items: KnowledgeListItem[] | null = null;
 	let total: number | null = null;
@@ -62,7 +90,19 @@
 	let allItemsLoaded = false;
 	let itemsLoading = false;
 
+	$: createActions = [
+		{
+			id: 'knowledge-new',
+			label: $i18n.t('Create'),
+			onClick: () => {
+				showCreateModal = true;
+			}
+		}
+	];
+
 	const handleSearchInput = () => {
+		searchController?.abort();
+		itemsLoading = true;
 		clearTimeout(searchDebounceTimer);
 		searchDebounceTimer = setTimeout(() => {
 			init();
@@ -70,17 +110,31 @@
 	};
 
 	onDestroy(() => {
+		searchController?.abort();
 		clearTimeout(searchDebounceTimer);
 	});
 
-	$: if (loaded && viewOption !== undefined && sourceOption !== undefined) {
+	$: if (
+		loaded &&
+		viewOption !== undefined &&
+		sourceOption !== undefined &&
+		sortKey !== undefined &&
+		sortDirection !== undefined
+	) {
 		init();
 	}
 
+	const setSortKey = (key: string) => {
+		if (sortKey === key) {
+			sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+		} else {
+			sortKey = key;
+			sortDirection = key === 'updated_at' ? 'desc' : 'asc';
+		}
+	};
+
 	const reset = () => {
 		page = 1;
-		items = null;
-		total = null;
 		allItemsLoaded = false;
 		itemsLoading = false;
 	};
@@ -99,20 +153,31 @@
 	};
 
 	const getItemsPage = async () => {
+		clearTimeout(searchDebounceTimer);
+		searchController?.abort();
+		searchController = new AbortController();
+		const { signal } = searchController;
+
 		itemsLoading = true;
 		const res = await searchKnowledgeBases(
 			localStorage.token,
 			query,
 			viewOption,
 			page,
-			sourceOption
+			sourceOption,
+			sortKey,
+			sortDirection,
+			signal
 		).catch(() => {
 			return [];
 		});
 
+		if (signal.aborted) return;
+
 		if (res) {
 			console.log(res);
 			total = res.total;
+			workspaceCounts.update((counts) => ({ ...counts, knowledge: total }));
 			const pageItems: KnowledgeListItem[] = res.items ?? [];
 
 			if ((pageItems ?? []).length === 0) {
@@ -121,7 +186,7 @@
 				allItemsLoaded = false;
 			}
 
-			if (items) {
+			if (items && page > 1) {
 				const existingIds = new Set(items.map((item) => item.id));
 				const newItems = pageItems.filter((item) => !existingIds.has(item.id));
 				items = [...items, ...newItems];
@@ -143,7 +208,15 @@
 
 		if (res) {
 			toast.success($i18n.t('Knowledge deleted successfully.'));
-			init();
+			await init();
+		}
+	};
+
+	const closeCreateModal = async () => {
+		showCreateModal = false;
+
+		if (createModalCloseHref) {
+			await goto(createModalCloseHref);
 		}
 	};
 
@@ -166,220 +239,329 @@
 		}
 	};
 
+	const openKnowledge = (item: KnowledgeListItem) => {
+		if (item?.meta?.document) {
+			toast.error(
+				$i18n.t(
+					'Only collections can be edited, create a new knowledge base to edit/add documents.'
+				)
+			);
+			return;
+		}
+
+		goto(`/workspace/knowledge/${item.id}`);
+	};
+
+	const shouldIgnoreRowClick = (target: EventTarget | null) => {
+		return target instanceof Element && !!target.closest('button, a, input, [role="menu"]');
+	};
+
+	const getKnowledgeMetaPreview = (item: KnowledgeListItem) => {
+		const fileCount =
+			item.file_count !== undefined
+				? item.file_count === 1
+					? $i18n.t('1 file')
+					: $i18n.t('{{count}} files', { count: item.file_count })
+				: null;
+
+		if (!item?.meta) return [fileCount, item.description].filter(Boolean).join(' · ');
+
+		if (item.meta.source === 'external') {
+			return [
+				fileCount,
+				item.meta.external?.provider,
+				item.meta.external?.source?.name,
+				item.meta.external?.auth_mode,
+				item.description
+			]
+				.filter(Boolean)
+				.join(' · ');
+		}
+
+		const metadata = Object.entries(item.meta)
+			.filter(([, value]) => value !== null && value !== undefined && value !== '')
+			.map(([key, value]) => {
+				if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+					return `${key}: ${value}`;
+				}
+
+				return key;
+			})
+			.join(' · ');
+
+		return [fileCount, metadata, item.description].filter(Boolean).join(' · ');
+	};
+
 	onMount(async () => {
 		viewOption = localStorage?.workspaceViewOption || '';
 		sourceOption = localStorage?.workspaceKnowledgeSourceOption || '';
 		loaded = true;
+		await tick();
+
+		if (items === null && !itemsLoading) {
+			await init();
+		}
+
+		if (showCreateOnMount) {
+			showCreateModal = true;
+		}
 	});
+	import PageTitle from '$lib/components/common/PageTitle.svelte';
 </script>
 
-<svelte:head>
-	<title>
-		{$i18n.t('Knowledge')} • {$WEBUI_NAME}
-	</title>
-</svelte:head>
+<WorkspaceAccessModal bind:this={accessModal} resourceType="knowledge" onUpdated={init} />
 
-{#if loaded}
+<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+<PageTitle title={$i18n.t('Knowledge') + ' / ' + $WEBUI_NAME} />
+
+<h1 class="sr-only">{$i18n.t('Knowledge')}</h1>
+
+{#if loaded && items !== null && total !== null}
 	<DeleteConfirmDialog
 		bind:show={showDeleteConfirm}
-		on:confirm={() => {
-			deleteHandler(selectedItem);
-		}}
+		on:confirm={() => selectedItem && withListFocus(listElement, selectedItem, deleteHandler)}
 	/>
 
-	<div class="flex flex-col gap-1 px-1 mt-1.5 mb-3">
-		<div class="flex justify-between items-center">
-			<div class="flex items-center md:self-center text-xl font-medium px-0.5 gap-2 shrink-0">
-				<div>
-					{$i18n.t('Knowledge')}
-				</div>
+	<Modal bind:show={showCreateModal} size="md" ariaLabel={$i18n.t('Create a knowledge base')}>
+		<KnowledgeEditor
+			modal={true}
+			onBack={() => {
+				closeCreateModal();
+			}}
+		/>
+	</Modal>
 
-				<div class="text-lg font-medium text-gray-500 dark:text-gray-500">
-					{total}
-				</div>
-			</div>
-
-			<div class="flex w-full justify-end gap-1.5">
-				<a
-					class=" px-2 py-1.5 rounded-xl bg-black text-white dark:bg-white dark:text-black transition font-medium text-sm flex items-center"
-					href="/workspace/knowledge/create"
-				>
-					<Plus className="size-3" strokeWidth="2.5" />
-
-					<div class=" hidden md:block md:ml-1 text-xs">{$i18n.t('New Knowledge')}</div>
-				</a>
-			</div>
-		</div>
-	</div>
-
-	<div
-		class="py-2 bg-white dark:bg-gray-900 rounded-3xl border border-gray-100/30 dark:border-gray-850/30"
-	>
-		<div class=" flex w-full space-x-2 py-0.5 px-3.5 pb-2">
-			<div class="flex flex-1">
-				<div class=" self-center ml-1 mr-3">
-					<Search className="size-3.5" />
-				</div>
+	<div bind:this={listElement} class="space-y-0">
+		<div class="flex h-8 w-full items-center gap-2 pb-1">
+			<!-- The same search as the Tasks and Chats lists. -->
+			<label
+				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+			>
+				<Icon name="search" size={14} class="shrink-0" />
 				<input
-					class=" w-full text-sm py-1 rounded-r-xl outline-hidden bg-transparent"
+					bind:this={searchInput}
+					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+					data-focus-fallback
 					bind:value={query}
 					on:input={handleSearchInput}
 					aria-label={$i18n.t('Search Knowledge')}
 					placeholder={$i18n.t('Search Knowledge')}
 				/>
 				{#if query}
-					<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
-						<button
-							class="p-0.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-900 transition"
-							aria-label={$i18n.t('Clear search')}
-							on:click={() => {
-								query = '';
-								handleSearchInput();
-							}}
-						>
-							<XMark className="size-3" strokeWidth="2" />
-						</button>
-					</div>
+					<button
+						type="button"
+						class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+						aria-label={$i18n.t('Clear search')}
+						on:mousedown|preventDefault
+						on:click={() => {
+							query = '';
+							handleSearchInput();
+							searchInput?.focus();
+						}}
+					>
+						<XMark className="size-3" strokeWidth="2" />
+					</button>
 				{/if}
-			</div>
-		</div>
+			</label>
 
-		<div
-			class="px-3 flex w-full bg-transparent overflow-x-auto scrollbar-none -mx-1"
-			on:wheel={(e) => {
-				if (e.deltaY !== 0) {
-					e.preventDefault();
-					e.currentTarget.scrollLeft += e.deltaY;
-				}
-			}}
-		>
-			<div
-				class="flex gap-0.5 w-fit text-center text-sm rounded-full bg-transparent px-1.5 whitespace-nowrap"
-				bind:this={tagsContainerElement}
-			>
-				<ViewSelector
-					bind:value={viewOption}
-					onChange={async (value) => {
-						localStorage.workspaceViewOption = value;
-
-						await tick();
-					}}
+			<div class="flex shrink-0 items-center gap-1">
+				<FilterMenu
+					sections={[
+						{
+							label: $i18n.t('Owner'),
+							value: viewOption,
+							items: [
+								{ value: 'created', label: $i18n.t('Created by you') },
+								{ value: 'shared', label: $i18n.t('Shared with you') }
+							],
+							onChange: (value) => {
+								viewOption = value;
+								localStorage.workspaceViewOption = value;
+							}
+						},
+						{
+							label: $i18n.t('Source'),
+							value: sourceOption,
+							items: [
+								{ value: 'local', label: $i18n.t('Local') },
+								{ value: 'external', label: $i18n.t('Connected') }
+							],
+							onChange: (value) => {
+								sourceOption = value;
+								localStorage.workspaceKnowledgeSourceOption = value;
+							}
+						}
+					]}
 				/>
-
-				<select
-					class="relative w-full flex items-center gap-0.5 px-2.5 py-1.5 bg-gray-50 dark:bg-gray-850 rounded-xl outline-hidden"
-					bind:value={sourceOption}
-					on:change={async () => {
-						localStorage.workspaceKnowledgeSourceOption = sourceOption;
-						await tick();
-					}}
-				>
-					<option value="">{$i18n.t('All Sources')}</option>
-					<option value="local">{$i18n.t('Local')}</option>
-					<option value="external">{$i18n.t('Connected')}</option>
-				</select>
+				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
 
 		{#if items !== null && total !== null}
 			{#if (items ?? []).length !== 0}
-				<!-- The Aleph dreams itself into being, and the void learns its own name -->
-				<div class=" my-2 px-3 grid grid-cols-1 lg:grid-cols-2 gap-2">
-					{#each items as item}
+				<div class="@container">
+					<div
+						class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
+					>
 						<button
-							class=" flex space-x-4 cursor-pointer text-left w-full px-3 py-2.5 dark:hover:bg-gray-850/50 hover:bg-gray-50 transition rounded-2xl"
-							on:click={() => {
-								if (item?.meta?.document) {
-									toast.error(
-										$i18n.t(
-											'Only collections can be edited, create a new knowledge base to edit/add documents.'
-										)
-									);
-								} else {
-									goto(`/workspace/knowledge/${item.id}`);
-								}
-							}}
+							class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
+							type="button"
+							on:click={() => setSortKey('name')}
 						>
-							<div class=" w-full">
-								<div class=" self-center flex-1 justify-between">
-									<div class="flex items-center justify-between -my-1 h-8">
-										<div class=" flex gap-2 items-center justify-between w-full">
-											{#if item?.meta?.source === 'external'}
-												<div>
+							{$i18n.t('Name')}
+							{#if sortKey === 'name'}
+								{#if sortDirection === 'asc'}
+									<ChevronUp className="size-2" />
+								{:else}
+									<ChevronDown className="size-2" />
+								{/if}
+							{/if}
+						</button>
+
+						<div class="@max-[48rem]:hidden">{$i18n.t('Owner')}</div>
+
+						<button
+							class="@max-[36rem]:hidden flex min-w-0 items-center gap-1 py-0.5 text-start"
+							type="button"
+							on:click={() => setSortKey('updated_at')}
+						>
+							{$i18n.t('Updated at')}
+							{#if sortKey === 'updated_at'}
+								{#if sortDirection === 'asc'}
+									<ChevronUp className="size-2" />
+								{:else}
+									<ChevronDown className="size-2" />
+								{/if}
+							{/if}
+						</button>
+						<span class="sr-only">{$i18n.t('Actions')}</span>
+					</div>
+
+					<div class="grid gap-y-0.5">
+						{#each items as item}
+							{@const metaPreview = getKnowledgeMetaPreview(item)}
+							<div
+								class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group cursor-pointer text-start"
+								role="presentation"
+								on:click={(e) => {
+									if (shouldIgnoreRowClick(e.target)) return;
+									openKnowledge(item);
+								}}
+							>
+								<div class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+									<div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+										<div class="flex min-w-0 items-center gap-2 overflow-hidden">
+											<div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+												<Tooltip
+													content={item?.description ?? item.name}
+													className="min-w-0"
+													placement="top-start"
+												>
+													{#if !item?.meta?.document}
+														<a
+															href={`/workspace/knowledge/${item.id}`}
+															class="focus-ring block truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+															>{item.name}</a
+														>
+													{:else}
+														<span
+															class="block truncate text-[0.8125rem] leading-5 text-base-800 group-hover:underline dark:text-base-200"
+															>{item.name}</span
+														>
+													{/if}
+												</Tooltip>
+												{#if !item?.write_access || item?.meta?.source === 'external'}
+													<Badge type="subtle" content={$i18n.t('Read Only')} />
+												{/if}
+
+												{#if item?.meta?.source === 'external'}
 													<Badge
 														type="muted"
 														content={item?.meta?.external?.provider ?? $i18n.t('Connected')}
 													/>
-												</div>
-												<div>
-													<Badge type="muted" content={$i18n.t('Read Only')} />
-												</div>
-											{:else}
-												<div>
-													<Badge type="success" content={$i18n.t('Collection')} />
-												</div>
-											{/if}
-
-											{#if !item?.write_access && item?.meta?.source !== 'external'}
-												<div>
-													<Badge type="muted" content={$i18n.t('Read Only')} />
-												</div>
-											{/if}
+												{/if}
+											</div>
 										</div>
 
-										{#if item?.write_access || $user?.role === 'admin'}
-											<div class="flex items-center gap-2">
-												<div class=" flex self-center">
-													<ItemMenu
-														onExport={$user?.role === 'admin'
-															? () => {
-																	exportHandler(item);
-																}
-															: null}
-														on:delete={() => {
-															selectedItem = item;
-															showDeleteConfirm = true;
-														}}
-													/>
-												</div>
-											</div>
-										{/if}
-									</div>
-
-									<div class=" flex items-center gap-1 justify-between px-1.5">
-										<Tooltip content={item?.description ?? item.name}>
-											<div class=" flex items-center gap-2">
-												<div class=" text-sm font-medium line-clamp-1 capitalize">{item.name}</div>
-											</div>
-										</Tooltip>
-
-										<div class="flex items-center gap-2 shrink-0">
-											<Tooltip content={dayjs(item.updated_at * 1000).format('LLLL')}>
-												<div class=" text-xs text-gray-500 line-clamp-1 hidden sm:block">
-													{$i18n.t('Updated')}
-													{dayjs(item.updated_at * 1000).fromNow()}
-												</div>
-											</Tooltip>
-
-											<div class="text-xs text-gray-500 shrink-0">
-												<Tooltip
-													content={item?.user?.email ?? $i18n.t('Deleted User')}
-													className="flex shrink-0"
-													placement="top-start"
-												>
-													{$i18n.t('By {{name}}', {
-														name: capitalizeFirstLetter(
-															item?.user?.name ?? item?.user?.email ?? $i18n.t('Deleted User')
-														)
-													})}
+										<div class="mt-0.5 min-w-0">
+											{#if metaPreview}
+												<Tooltip content={metaPreview} className="min-w-0" placement="top-start">
+													<div class="truncate text-xs leading-4 text-base-500 dark:text-base-400">
+														{metaPreview}
+													</div>
 												</Tooltip>
-											</div>
+											{/if}
 										</div>
 									</div>
 								</div>
+
+								<div class="@max-[48rem]:hidden min-w-0 text-xs text-base-600 dark:text-base-400">
+									<ProfilePreview
+										user={item?.user ?? null}
+										side="bottom"
+										className="w-full min-w-0"
+									>
+										<span class="flex w-full min-w-0 items-center gap-2">
+											<ProfileImage
+												src={item?.user?.id
+													? `/api/v1/users/${item.user.id}/profile/image`
+													: '/user.png'}
+												className="size-5 shrink-0 rounded-full!"
+											/>
+											<span class="min-w-0 truncate">
+												{capitalizeFirstLetter(
+													item?.user?.name ?? item?.user?.email ?? $i18n.t('Deleted User')
+												)}
+											</span>
+										</span>
+									</ProfilePreview>
+								</div>
+								<Tooltip
+									content={dayjs(item.updated_at * 1000)
+										.locale($i18n.language)
+										.format('LLLL')}
+									className="@max-[36rem]:hidden min-w-0"
+								>
+									<div class="shrink-0 truncate text-xs leading-5 text-base-500 dark:text-base-400">
+										{dayjs(item.updated_at * 1000)
+											.locale($i18n.language)
+											.fromNow()}
+									</div>
+								</Tooltip>
+								<div class="flex min-w-0 items-center justify-end gap-1.5">
+									<CommentsDropdown
+										bind:view={comments}
+										showResource
+										className="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
+										resource={{ resource_type: 'knowledge', resource_id: item.id }}
+									/>
+									{#if item?.write_access || $user?.role === 'admin'}
+										<div class="flex shrink-0 flex-row items-center self-center">
+											<ItemMenu
+												onComment={(request) => (comments = request)}
+												resourceId={item.id}
+												accessHandler={$user?.permissions?.sharing?.knowledge ||
+												$user?.role === 'admin'
+													? () => accessModal.open(item.id)
+													: null}
+												onExport={$user?.role === 'admin'
+													? () => {
+															exportHandler(item);
+														}
+													: null}
+												on:delete={() => {
+													selectedItem = item;
+													showDeleteConfirm = true;
+												}}
+											/>
+										</div>
+									{/if}
+								</div>
 							</div>
-						</button>
-					{/each}
+						{/each}
+					</div>
 				</div>
 
 				{#if !allItemsLoaded}
@@ -397,12 +579,15 @@
 					</Loader>
 				{/if}
 			{:else}
-				<div class=" w-full h-full flex flex-col justify-center items-center my-16 mb-24">
-					<div class="max-w-md text-center">
-						<div class=" text-3xl mb-3">😕</div>
-						<div class=" text-lg font-medium mb-1">{$i18n.t('No knowledge found')}</div>
-						<div class=" text-gray-500 text-center text-xs">
-							{$i18n.t('Try adjusting your search or filter to find what you are looking for.')}
+				<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
+					<div class="max-w-sm text-center text-base-900 dark:text-base-100">
+						<div class="mb-1.5 text-sm">
+							{hasFilters ? $i18n.t('No knowledge found') : $i18n.t('No knowledge yet')}
+						</div>
+						<div class="text-center text-xs leading-5 text-base-500">
+							{hasFilters
+								? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
+								: $i18n.t('Items you create or that are shared with you will appear here.')}
 						</div>
 					</div>
 				</div>
@@ -412,10 +597,6 @@
 				<Spinner className="size-4" />
 			</div>
 		{/if}
-	</div>
-
-	<div class=" text-gray-500 text-xs m-2">
-		ⓘ {$i18n.t("Use '#' in the prompt input to load and include your knowledge.")}
 	</div>
 {:else}
 	<div class="w-full h-full flex justify-center items-center">

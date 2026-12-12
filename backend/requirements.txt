@@ -1,39 +1,47 @@
-fastapi==0.136.3
-uvicorn[standard]==0.41.0
+fastapi==0.163.2
+uvicorn[standard]==0.54.0
 pydantic==2.13.4
-python-multipart==0.0.27
+pydantic-monty==1.6.0
+python-multipart==0.0.32
 itsdangerous==2.2.0
 
 python-socketio==5.16.2
-python-jose==3.5.0
-cryptography==48.0.0
+orjson==3.11.9
+cryptography==48.0.1
+pyotp==2.9.0
+qrcode==8.2
 bcrypt==5.0.0
 argon2-cffi==25.1.0
 PyJWT[crypto]==2.13.0
 authlib==1.7.2
+joserfc==1.7.4
 
 requests==2.34.2
-aiohttp==3.13.5 # do not update to 3.13.3 - broken
-async-timeout==5.0.1
+regex==2026.5.9
+google-re2==1.1.20251105 # bounded compilation and linear-time knowledge searches
+aiohttp==3.14.5 # do not update to 3.13.3 - broken
+aiodns==3.6.1 # keep pinned: 4.x pulls pycares 5 (c-ares 1.34.6) which breaks DNS on some hosts (#28013, #28215); opt-in via AIOHTTP_CLIENT_ASYNC_DNS_RESOLVER
 aiocache==0.12.3
 aiofiles==25.1.0
+asyncssh==2.24.1
 starlette-compress==1.7.1
-Brotli==1.2.0
-brotlicffi==1.2.0.1
+Brotli==1.2.1
+brotlicffi==1.2.1.0
 httpx[socks,http2,zstd,cli,brotli]==0.28.1
+httpx2==2.16.0
 starsessions[redis]==2.2.1
 python-mimeparse==2.0.0
+icalendar==7.3.0
 
 sqlalchemy[asyncio]==2.0.50
 aiosqlite==0.22.1
 psycopg[binary]==3.3.4
 alembic==1.18.4
 
-pycrdt==0.13.1
-redis==8.0.0
+pycrdt==0.14.8
+redis==8.2.0
+hiredis==3.4.2
 
-APScheduler==3.11.2
-RestrictedPython==8.2
 pytz==2026.2
 
 loguru==0.7.3
@@ -41,14 +49,12 @@ asgiref==3.11.1
 
 # AI libraries
 tiktoken==0.13.0
-mcp==1.27.2
+mcp==2.3.0
 
 openai==2.29.0
 anthropic==0.86.0
-google-genai==1.66.0
 
-langchain==1.2.10
-langchain-community==0.4.2
+langchain-core==1.4.8
 langchain-classic==1.0.7
 langchain-text-splitters==1.1.2
 
@@ -65,18 +71,16 @@ einops==0.8.2
 
 ftfy==6.3.1
 chardet==7.4.3
-pypdf==6.7.5
-fpdf2==2.8.7
-pymdown-extensions==10.21.3
+pypdf==6.21.2
 docx2txt==0.9
+python-docx==1.2.0
+olefile==0.47
 python-pptx==1.0.2
 msoffcrypto-tool==6.0.0
-unstructured==0.22.31
 
-nltk==3.9.4
 Markdown==3.10.2
 beautifulsoup4==4.14.3
-pypandoc==1.17
+lxml==6.1.1
 pandas==3.0.3
 openpyxl==3.1.5
 pyxlsb==1.0.10
@@ -86,9 +90,9 @@ psutil==7.2.2
 sentencepiece==0.2.1
 soundfile==0.13.1
 
-pillow==12.2.0
+pillow==13.0.0
 opencv-python-headless==4.13.0.92
-rapidocr-onnxruntime==1.4.4
+rapidocr==3.10.0
 rank-bm25==0.2.2
 
 onnxruntime==1.26.0
@@ -96,7 +100,6 @@ faster-whisper==1.2.1
 
 black==26.5.1
 youtube-transcript-api==1.2.4
-pytube==15.0.0
 
 pydub==0.25.1
 ddgs==9.14.4
@@ -106,26 +109,20 @@ azure-identity==1.25.3
 azure-storage-blob==12.29.0
 azure-search-documents==12.0.0
 
-## Google Drive
-google-api-python-client==2.197.0
-google-auth-httplib2==0.4.0
-google-auth-oauthlib==1.4.0
-
 googleapis-common-protos==1.75.0
 google-cloud-storage==3.9.0
 
 ## Databases
-pymongo==4.17.0
 psycopg2-binary==2.9.12
 pgvector==0.4.2
 
 PyMySQL==1.2.0
 boto3==1.42.62
 # mariadb==1.1.14 should be added if you want to support MariaDB
-# valkey-glide-sync==2.3.1 # optional: install manually if VECTOR_DB=valkey
+# valkey-glide-sync==2.5.2 # optional: install manually if VECTOR_DB=valkey
 
 pymilvus==2.6.14
-qdrant-client==1.18.0
+qdrant-client==1.20.0
 playwright==1.60.0 # Caution: version must match docker-compose.playwright.yaml - Update the docker-compose.yaml if necessary
 elasticsearch==9.4.1
 pinecone==6.0.2
@@ -135,25 +132,19 @@ av==14.0.1 # Caution: Set due to FATAL FIPS SELFTEST FAILURE, see discussion htt
 
 colbert-ai==0.2.22
 
-
-## Tests
-docker~=7.1.0
-pytest~=8.4.1
-pytest-docker~=3.2.5
-
 ## LDAP
 ldap3==2.9.1
 
 ## Trace
-opentelemetry-api==1.42.1
-opentelemetry-sdk==1.42.1
-opentelemetry-exporter-otlp==1.42.1
-opentelemetry-instrumentation==0.63b1
-opentelemetry-instrumentation-fastapi==0.63b1
-opentelemetry-instrumentation-sqlalchemy==0.63b1
-opentelemetry-instrumentation-redis==0.63b1
-opentelemetry-instrumentation-requests==0.63b1
-opentelemetry-instrumentation-logging==0.63b1
-opentelemetry-instrumentation-httpx==0.63b1
-opentelemetry-instrumentation-aiohttp-client==0.63b1
-opentelemetry-instrumentation-system-metrics==0.63b1
+opentelemetry-api==1.44.0
+opentelemetry-sdk==1.44.0
+opentelemetry-exporter-otlp==1.44.0
+opentelemetry-instrumentation==0.65b0
+opentelemetry-instrumentation-fastapi==0.65b0
+opentelemetry-instrumentation-sqlalchemy==0.65b0
+opentelemetry-instrumentation-redis==0.65b0
+opentelemetry-instrumentation-requests==0.65b0
+opentelemetry-instrumentation-logging==0.65b0
+opentelemetry-instrumentation-httpx==0.65b0
+opentelemetry-instrumentation-aiohttp-client==0.65b0
+opentelemetry-instrumentation-system-metrics==0.65b0

@@ -3,6 +3,8 @@ import time
 from typing import Optional
 from uuid import uuid4
 
+from open_webui.models.notifications import emit_changes
+from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.groups import Groups
@@ -26,11 +28,10 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
+MIN_CALENDAR_RRULE_INTERVAL_SECONDS = 24 * 60 * 60
 
 
-####################
 # Calendar DB Schema
-####################
 
 
 class Calendar(Base):
@@ -67,6 +68,8 @@ class CalendarEvent(Base):
     data = Column(JSON, nullable=True)
     meta = Column(JSON, nullable=True)
     is_cancelled = Column(Boolean, nullable=False, default=False)
+    # When the reminder is due; null once it is sent or when there is none. See event_alert_at.
+    alert_at = Column(BigInteger, nullable=True)
 
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
@@ -74,6 +77,7 @@ class CalendarEvent(Base):
     __table_args__ = (
         Index('ix_calendar_event_calendar', 'calendar_id', 'start_at'),
         Index('ix_calendar_event_user_date', 'user_id', 'start_at'),
+        Index('ix_calendar_event_alert_at', 'alert_at'),
     )
 
 
@@ -95,9 +99,7 @@ class CalendarEventAttendee(Base):
     )
 
 
-####################
 # Pydantic Models
-####################
 
 
 class CalendarModel(BaseModel):
@@ -156,9 +158,7 @@ class CalendarEventAttendeeModel(BaseModel):
     updated_at: int
 
 
-####################
 # Forms
-####################
 
 
 class CalendarForm(BaseModel):
@@ -174,7 +174,36 @@ class CalendarUpdateForm(BaseModel):
     color: Optional[str] = None
     data: Optional[dict] = None
     meta: Optional[dict] = None
-    access_grants: Optional[list[dict]] = None
+
+
+async def validate_calendar_rrule(value: Optional[str]) -> None:
+    if value:
+        from open_webui.utils.recurrence import rrule_interval_seconds
+
+        try:
+            interval = await rrule_interval_seconds(value)
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError(ERROR_MESSAGES.AUTOMATION_INVALID_RRULE(e)) from e
+        if interval is not None and interval < MIN_CALENDAR_RRULE_INTERVAL_SECONDS:
+            raise ValueError(ERROR_MESSAGES.CALENDAR_RRULE_TOO_FREQUENT)
+
+
+def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
+    """When an event's reminder is due: meta.alert_minutes before it starts, or the default.
+
+    None when the reminder is off (a negative alert_minutes) or was already sent for this start.
+    """
+    from open_webui.utils.automations import CALENDAR_ALERT_LOOKAHEAD_MINUTES
+
+    meta = meta or {}
+    minutes = meta.get('alert_minutes')
+    if not isinstance(minutes, (int, float)):
+        minutes = CALENDAR_ALERT_LOOKAHEAD_MINUTES
+    if minutes < 0 or meta.get('alerted_at') == start_at:
+        return None
+    return start_at - int(minutes * 60 * 1_000_000_000)
 
 
 class CalendarEventForm(BaseModel):
@@ -212,9 +241,12 @@ class RSVPForm(BaseModel):
     status: str  # 'accepted' | 'declined' | 'tentative' | 'pending'
 
 
-####################
 # Response Models
-####################
+
+
+class CalendarAccessResponse(CalendarModel):
+    user: Optional[UserResponse] = None
+    write_access: bool = False
 
 
 class CalendarEventUserResponse(CalendarEventModel):
@@ -226,9 +258,7 @@ class CalendarEventListResponse(BaseModel):
     total: int
 
 
-####################
 # Table Operations
-####################
 
 
 class CalendarTable:
@@ -241,11 +271,11 @@ class CalendarTable:
         access_grants: Optional[list[AccessGrantModel]] = None,
         db: Optional[AsyncSession] = None,
     ) -> CalendarModel:
-        cal_data = CalendarModel.model_validate(cal).model_dump(exclude={'access_grants'})
-        cal_data['access_grants'] = (
-            access_grants if access_grants is not None else await self._get_access_grants(cal_data['id'], db=db)
+        calendar_model = CalendarModel.model_validate(cal)
+        calendar_model.access_grants = (
+            access_grants if access_grants is not None else await self._get_access_grants(calendar_model.id, db=db)
         )
-        return CalendarModel.model_validate(cal_data)
+        return calendar_model
 
     async def get_or_create_defaults(self, user_id: str, db: Optional[AsyncSession] = None) -> list[CalendarModel]:
         """Return user's calendars, creating 'Personal' default if none exist."""
@@ -275,7 +305,7 @@ class CalendarTable:
     async def get_calendars_by_user(self, user_id: str, db: Optional[AsyncSession] = None) -> list[CalendarModel]:
         """Owned + shared calendars."""
         async with get_async_db_context(db) as db:
-            user_groups = await Groups.get_groups_by_member_id(user_id, db=db)
+            user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
             user_group_ids = [g.id for g in user_groups]
 
             stmt = select(Calendar)
@@ -346,12 +376,52 @@ class CalendarTable:
                 cal.data = {**(cal.data or {}), **update_data['data']}
             if 'meta' in update_data:
                 cal.meta = {**(cal.meta or {}), **update_data['meta']}
-            if 'access_grants' in update_data:
-                await AccessGrants.set_access_grants('calendar', id, update_data['access_grants'], db=db)
 
             cal.updated_at = int(time.time_ns())
             await db.commit()
             return await self._to_calendar_model(cal, db=db)
+
+    async def update_calendar_data(
+        self, id: str, key: str, value: Optional[dict], merge: bool = False, db: Optional[AsyncSession] = None
+    ) -> Optional[CalendarModel]:
+        """Set or (with None) remove one server-managed key of a calendar's data, such as source or publish.
+
+        With *merge*, only the given fields change, so fields written meanwhile, such as a new password, are kept.
+        """
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Calendar).filter(Calendar.id == id))
+            cal = result.scalars().first()
+            if not cal:
+                return None
+            if merge and value is not None:
+                value = {**((cal.data or {}).get(key) or {}), **value}
+            data = {**(cal.data or {}), key: value}
+            if value is None:
+                data.pop(key)
+            cal.data = data
+            cal.updated_at = int(time.time_ns())
+            await db.commit()
+            return await self._to_calendar_model(cal, db=db)
+
+    async def claim_due_subscriptions(
+        self, now_ns: int, step_ns: int, limit: int = 10, db: Optional[AsyncSession] = None
+    ) -> list[str]:
+        """Claim subscribed calendars due a refresh.
+
+        Moves source.next_sync_at forward by *step_ns* at once, so another
+        instance cannot claim the same calendar. On PostgreSQL, uses
+        FOR UPDATE SKIP LOCKED.
+        """
+        async with get_async_db_context(db) as db:
+            stmt = select(Calendar).where(Calendar.data[('source', 'url')].as_string().isnot(None))
+            if db.bind.dialect.name == 'postgresql':
+                stmt = stmt.with_for_update(skip_locked=True)
+            result = await db.execute(stmt)
+            due = [c for c in result.scalars().all() if (c.data['source'].get('next_sync_at') or 0) <= now_ns][:limit]
+            for cal in due:
+                cal.data = {**cal.data, 'source': {**cal.data['source'], 'next_sync_at': now_ns + step_ns}}
+            await db.commit()
+            return [c.id for c in due]
 
     async def set_default_calendar(
         self, user_id: str, calendar_id: str, db: Optional[AsyncSession] = None
@@ -395,8 +465,12 @@ class CalendarTable:
                 await db.execute(delete(CalendarEvent).filter(CalendarEvent.calendar_id == id))
 
                 # Delete calendar
+                from open_webui.models.notifications import delete_notifications
+
+                recipients = await delete_notifications(resource_type='calendar', resource_ids=[id], db=db)
                 await db.execute(delete(Calendar).filter(Calendar.id == id))
                 await db.commit()
+                await emit_changes(recipients)
 
             # Revoke access grants in a separate transaction to avoid
             # write-lock contention on SQLite when session sharing is off.
@@ -431,6 +505,7 @@ class CalendarEventTable:
     async def insert_new_event(
         self, user_id: str, form_data: CalendarEventForm, db: Optional[AsyncSession] = None
     ) -> Optional[CalendarEventModel]:
+        await validate_calendar_rrule(form_data.rrule)
         async with get_async_db_context(db) as db:
             now = int(time.time_ns())
             event = CalendarEvent(
@@ -448,6 +523,7 @@ class CalendarEventTable:
                 data=form_data.data,
                 meta=form_data.meta,
                 is_cancelled=False,
+                alert_at=event_alert_at(form_data.start_at, form_data.meta),
                 created_at=now,
                 updated_at=now,
             )
@@ -459,6 +535,74 @@ class CalendarEventTable:
                 await CalendarEventAttendees.set_attendees(event.id, form_data.attendees, db=db)
 
             return await self._to_event_model(event, db=db)
+
+    async def get_events_by_calendar(
+        self, calendar_id: str, db: Optional[AsyncSession] = None
+    ) -> list[CalendarEventModel]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(CalendarEvent)
+                .filter(CalendarEvent.calendar_id == calendar_id, CalendarEvent.is_cancelled == False)
+                .order_by(CalendarEvent.start_at.asc())
+            )
+            return [CalendarEventModel.model_validate(e) for e in result.scalars().all()]
+
+    async def sync_calendar_events(
+        self,
+        calendar_id: str,
+        user_id: str,
+        events: list[dict],
+        delete_missing: bool = False,
+        delete_ids: Optional[list[str]] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> None:
+        """Insert or update events by id in one transaction.
+
+        With *delete_missing*, the calendar's other events are deleted, so it
+        matches *events* exactly; *delete_ids* deletes only those. An existing
+        event keeps the rest of its meta, such as alerted_at.
+        """
+        fields = ('title', 'description', 'location', 'start_at', 'end_at', 'all_day', 'rrule', 'data')
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(CalendarEvent).filter(CalendarEvent.calendar_id == calendar_id))
+            existing = {e.id: e for e in result.scalars().all()}
+            now = int(time.time_ns())
+            for item in events:
+                row = existing.pop(item['id'], None)
+                if row is None:
+                    db.add(
+                        CalendarEvent(
+                            id=item['id'],
+                            calendar_id=calendar_id,
+                            user_id=user_id,
+                            meta=item['meta'],
+                            is_cancelled=False,
+                            alert_at=event_alert_at(item['start_at'], item['meta']),
+                            created_at=now,
+                            updated_at=now,
+                            **{field: item[field] for field in fields},
+                        )
+                    )
+                    continue
+                meta = {**(row.meta or {}), **item['meta']}
+                if meta != (row.meta or {}) or any(getattr(row, field) != item[field] for field in fields):
+                    for field in fields:
+                        setattr(row, field, item[field])
+                    row.meta = meta
+                    row.alert_at = event_alert_at(row.start_at, meta)
+                    row.updated_at = now
+
+            recipients = []
+            ids = list(existing) if delete_missing else [id for id in delete_ids or [] if id in existing]
+            if ids:
+                from open_webui.models.notifications import delete_notifications
+
+                await db.execute(delete(CalendarEventAttendee).filter(CalendarEventAttendee.event_id.in_(ids)))
+                recipients = await delete_notifications(object_type='calendar_event', object_ids=ids, db=db)
+                await db.execute(delete(CalendarEvent).filter(CalendarEvent.id.in_(ids)))
+            await db.commit()
+            if recipients:
+                await emit_changes(recipients)
 
     async def get_event_by_id(self, id: str, db: Optional[AsyncSession] = None) -> Optional[CalendarEventModel]:
         async with get_async_db_context(db) as db:
@@ -480,7 +624,7 @@ class CalendarEventTable:
         Recurring events are fetched if they have any rrule (expansion in Python).
         """
         async with get_async_db_context(db) as db:
-            user_groups = await Groups.get_groups_by_member_id(user_id, db=db)
+            user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
             user_group_ids = [g.id for g in user_groups]
 
             # Get calendar IDs accessible to user
@@ -500,9 +644,12 @@ class CalendarEventTable:
                 # Filter to requested calendars only
                 accessible_cal_ids = [c for c in accessible_cal_ids if c in calendar_ids]
 
-            # Also get event IDs where user is an attendee
+            # Also get event IDs where the user is an attendee, excluding invites they declined
             attendee_event_ids_result = await db.execute(
-                select(CalendarEventAttendee.event_id).filter(CalendarEventAttendee.user_id == user_id)
+                select(CalendarEventAttendee.event_id).filter(
+                    CalendarEventAttendee.user_id == user_id,
+                    CalendarEventAttendee.status != 'declined',
+                )
             )
             attendee_event_ids = [r[0] for r in attendee_event_ids_result.all()]
 
@@ -530,7 +677,8 @@ class CalendarEventTable:
                             & (CalendarEvent.start_at < end)
                             & or_(
                                 CalendarEvent.end_at.is_(None) & (CalendarEvent.start_at >= start),
-                                CalendarEvent.end_at.isnot(None) & (CalendarEvent.end_at > start),
+                                CalendarEvent.end_at.isnot(None)
+                                & ((CalendarEvent.end_at > start) | (CalendarEvent.start_at >= start)),
                             )
                         ),
                         # Recurring: fetch all (expansion in Python)
@@ -578,7 +726,7 @@ class CalendarEventTable:
         db: Optional[AsyncSession] = None,
     ) -> CalendarEventListResponse:
         async with get_async_db_context(db) as db:
-            user_groups = await Groups.get_groups_by_member_id(user_id, db=db)
+            user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
             user_group_ids = [g.id for g in user_groups]
 
             # Get accessible calendar IDs
@@ -615,7 +763,7 @@ class CalendarEventTable:
                     )
                 )
 
-            stmt = stmt.order_by(CalendarEvent.start_at.desc())
+            stmt = stmt.order_by(CalendarEvent.start_at.desc(), CalendarEvent.id)
 
             count_result = await db.execute(select(func.count()).select_from(stmt.subquery()))
             total = count_result.scalar()
@@ -657,6 +805,7 @@ class CalendarEventTable:
     async def update_event_by_id(
         self, id: str, form_data: CalendarEventUpdateForm, db: Optional[AsyncSession] = None
     ) -> Optional[CalendarEventModel]:
+        await validate_calendar_rrule(form_data.rrule)
         async with get_async_db_context(db) as db:
             result = await db.execute(select(CalendarEvent).filter(CalendarEvent.id == id))
             event = result.scalars().first()
@@ -687,6 +836,7 @@ class CalendarEventTable:
             if 'attendees' in update_data and update_data['attendees'] is not None:
                 await CalendarEventAttendees.set_attendees(id, update_data['attendees'], db=db)
 
+            event.alert_at = event_alert_at(event.start_at, event.meta)
             event.updated_at = int(time.time_ns())
             await db.commit()
             return await self._to_event_model(event, db=db)
@@ -694,67 +844,41 @@ class CalendarEventTable:
     async def get_upcoming_events(
         self,
         now_ns: int,
-        default_lookahead_ns: int,
         grace_ns: int = 0,
         db: Optional[AsyncSession] = None,
     ) -> list[tuple[CalendarEventModel, Optional[str]]]:
-        """Events starting between now and now + lookahead, for alert processing.
+        """Events whose reminder is due, for alert processing. Returns (event, user_timezone) pairs.
 
-        Per-event lookahead is read from meta.alert_minutes (falls back to
-        default_lookahead_ns).  Returns (event, user_timezone) pairs.
-
-        *grace_ns* widens the SQL lower bound so that events whose start_at
-        is up to *grace_ns* nanoseconds in the past are still fetched.  This
-        ensures "At time of event" alerts (alert_minutes=0) are not missed
-        when the scheduler polls a few seconds after the event's exact start
-        time.
+        An event that started more than *grace_ns* ago missed its reminder, which is
+        dropped rather than sent late. The grace covers a poll that lands a few seconds
+        after an "At time of event" reminder (alert_minutes=0) is due.
         """
         from open_webui.models.users import User as UserRow
 
-        # Use the maximum possible lookahead (60 min) to cast a wide net;
-        # per-event filtering happens in Python after fetching.
-        max_lookahead_ns = max(default_lookahead_ns, 60 * 60 * 1_000_000_000)
-        upper = now_ns + max_lookahead_ns
-
         async with get_async_db_context(db) as db:
+            await db.execute(
+                update(CalendarEvent)
+                .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.start_at < now_ns - grace_ns)
+                .values(alert_at=None)
+            )
+            await db.commit()
             result = await db.execute(
                 select(CalendarEvent, UserRow.timezone)
                 .outerjoin(UserRow, UserRow.id == CalendarEvent.user_id)
-                .filter(
-                    CalendarEvent.is_cancelled == False,
-                    CalendarEvent.start_at >= now_ns - grace_ns,
-                    CalendarEvent.start_at <= upper,
-                )
+                .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.is_cancelled == False)
             )
-            rows = result.all()
-
-        events = []
-        for event, tz in rows:
-            model = CalendarEventModel.model_validate(event)
-            # Determine per-event alert window
-            alert_minutes = None
-            if model.meta and 'alert_minutes' in model.meta:
-                alert_minutes = model.meta['alert_minutes']
-
-            if alert_minutes is not None:
-                if alert_minutes < 0:
-                    # alert_minutes < 0 means "no alert"
-                    continue
-                event_lookahead_ns = alert_minutes * 60 * 1_000_000_000
-            else:
-                event_lookahead_ns = default_lookahead_ns
-
-            if model.start_at <= now_ns + event_lookahead_ns:
-                events.append((model, tz))
-
-        return events
+            return [(CalendarEventModel.model_validate(event), tz) for event, tz in result.all()]
 
     async def delete_event_by_id(self, id: str, db: Optional[AsyncSession] = None) -> bool:
         try:
             async with get_async_db_context(db) as db:
                 await db.execute(delete(CalendarEventAttendee).filter(CalendarEventAttendee.event_id == id))
+                from open_webui.models.notifications import delete_notifications
+
+                recipients = await delete_notifications(object_type='calendar_event', object_ids=[id], db=db)
                 await db.execute(delete(CalendarEvent).filter(CalendarEvent.id == id))
                 await db.commit()
+                await emit_changes(recipients)
                 return True
         except Exception:
             return False
@@ -764,22 +888,32 @@ class CalendarEventAttendeeTable:
     async def set_attendees(
         self, event_id: str, attendees: list[dict], db: Optional[AsyncSession] = None
     ) -> list[CalendarEventAttendeeModel]:
-        """Replace all attendees for an event.
+        """Replace all attendees for an event ({user_id, meta?} per dict).
 
-        Each dict in attendees: {user_id: str, status?: str, meta?: dict}
+        RSVP status is the attendee's alone to set (via update_rsvp): an existing
+        attendee keeps their status, a newly added one starts 'pending'. A
+        caller-supplied status is ignored so an organiser cannot set it for others.
         """
         async with get_async_db_context(db) as db:
+            existing_status = {
+                row.user_id: row.status
+                for row in (
+                    await db.execute(select(CalendarEventAttendee).filter(CalendarEventAttendee.event_id == event_id))
+                ).scalars()
+            }
+
             # Remove existing
             await db.execute(delete(CalendarEventAttendee).filter(CalendarEventAttendee.event_id == event_id))
 
             now = int(time.time_ns())
             models = []
             for att in attendees:
+                user_id = att['user_id']
                 row = CalendarEventAttendee(
                     id=str(uuid4()),
                     event_id=event_id,
-                    user_id=att['user_id'],
-                    status=att.get('status', 'pending'),
+                    user_id=user_id,
+                    status=existing_status.get(user_id, 'pending'),
                     meta=att.get('meta'),
                     created_at=now,
                     updated_at=now,

@@ -17,7 +17,7 @@ def search_serply(
     limit: int = 10,
     device_type: str = 'desktop',
     proxy_location: str = 'US',
-    filter_list: list[str | None] = None,
+    filter_list: list[str] | None = None,
 ) -> list[SearchResult]:
     """Search using serper.dev's API and return the results as a list of SearchResult objects.
 
@@ -27,7 +27,7 @@ def search_serply(
         hl (str): Host Language code to display results in (reference https://developers.google.com/custom-search/docs/xml_results?hl=en#wsInterfaceLanguages)
         limit (int): The maximum number of results to return [10-100, defaults to 10]
     """
-    log.info('Searching with Serply')
+    log.debug('Searching with Serply')
 
     url = 'https://api.serply.io/v1/search/'
 
@@ -51,7 +51,7 @@ def search_serply(
     response.raise_for_status()
 
     json_response = response.json()
-    log.info(f'results from serply search: {json_response}')
+    log.debug('results from serply search: %s', json_response)
 
     results = sorted(json_response.get('results', []), key=lambda x: x.get('realPosition', 0))
     if filter_list:

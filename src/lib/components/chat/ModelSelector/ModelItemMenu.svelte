@@ -1,15 +1,20 @@
 <script lang="ts">
+	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
+	export let onComment: (request: CommentsRequest) => void;
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import CommentButton from '$lib/components/comments/CommentButton.svelte';
 	import Pin from '$lib/components/icons/Pin.svelte';
 	import PinSlash from '$lib/components/icons/PinSlash.svelte';
 	import Link from '$lib/components/icons/Link.svelte';
 	import Pencil from '$lib/components/icons/Pencil.svelte';
-	import { config, settings, user } from '$lib/stores';
+	import { config, pinnedModels, settings, showSettings, user, visibleControls } from '$lib/stores';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
+	import { isMachine } from '$lib/utils/machines';
 
 	const i18n = getContext('i18n');
 
@@ -19,14 +24,30 @@
 	export let pinModelHandler: (modelId: string) => void = () => {};
 	export let copyLinkHandler: Function = () => {};
 	export let deleteModelHandler: Function = () => {};
+	export let onEdit: () => void = () => {};
 
 	export let onClose: Function = () => {};
+
+	$: canEdit =
+		!isMachine(model?.owned_by) &&
+		(model?.preset || model?.info?.base_model_id
+			? model?.info?.user_id === $user?.id
+			: $user?.role === 'admin');
+	const providerSupportsDelete = (provider = '') => provider === 'llama.cpp';
+	$: showComments =
+		$config?.features?.enable_comments &&
+		$user &&
+		model?.id &&
+		!model?.owner_id &&
+		!model?.router &&
+		(model?.info || $user?.role === 'admin');
 </script>
 
 <Dropdown
 	bind:show
 	align="end"
 	sideOffset={-2}
+	contentClass="model-selector-child-menu"
 	onOpenChange={(state) => {
 		if (state === false) {
 			onClose();
@@ -37,40 +58,54 @@
 		content={$i18n.t('More')}
 		className={($settings?.highContrastMode ?? false)
 			? ''
-			: 'group-hover/item:opacity-100 opacity-0'}
+			: 'group-hover/item:opacity-100 group-focus-within/item:opacity-100 opacity-0'}
 	>
 		<slot />
 	</Tooltip>
 
 	<div slot="content">
-		<div
-			class="min-w-[210px] text-sm rounded-2xl p-1 z-[9999999] bg-white dark:bg-gray-850 dark:text-white shadow-lg border border-gray-100 dark:border-gray-800"
-		>
-			{#if model?.preset || model?.info?.base_model_id ? model?.info?.user_id === $user?.id : $user?.role === 'admin'}
+		<DropdownMenu className="min-w-[13.125rem] z-[9999999]">
+			{#if canEdit}
 				<button
 					type="button"
-					class="select-none flex rounded-xl py-1.5 px-3 w-full hover:bg-gray-50 dark:hover:bg-gray-800 transition items-center gap-2"
+					class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 transition"
 					on:click={(e) => {
 						e.stopPropagation();
 						e.preventDefault();
 
-						goto(
-							model?.preset || model?.info?.base_model_id
-								? `/workspace/models/edit?id=${encodeURIComponent(model?.id ?? '')}`
-								: `/admin/settings/models?id=${encodeURIComponent(model?.id ?? '')}`
-						);
+						if (model?.preset || model?.info?.base_model_id) {
+							goto(`/workspace/models/edit?id=${encodeURIComponent(model?.id ?? '')}`);
+						} else {
+							showSettings.set({ tab: 'admin:models', state: { id: model?.id ?? null } });
+						}
 						show = false;
+						onEdit();
 					}}
 				>
-					<Pencil className="size-4" />
+					<Pencil className="size-3.5" />
 
 					<div class="flex items-center">{$i18n.t('Edit')}</div>
 				</button>
+			{/if}
 
-				{#if $user?.role === 'admin' && model?.owned_by === 'ollama'}
+			{#if showComments}
+				<CommentButton
+					{onComment}
+					menu
+					resource={{ resource_type: 'model', resource_id: model?.id }}
+					className="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 transition"
+					onOpen={() => {
+						show = false;
+						onEdit();
+					}}
+				/>
+			{/if}
+
+			{#if canEdit}
+				{#if $user?.role === 'admin' && (model?.owned_by === 'ollama' || providerSupportsDelete(model?.provider))}
 					<button
 						type="button"
-						class="select-none flex rounded-xl py-1.5 px-3 w-full hover:bg-gray-50 dark:hover:bg-gray-800 transition items-center gap-2"
+						class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 transition"
 						on:click={(e) => {
 							e.stopPropagation();
 							e.preventDefault();
@@ -85,7 +120,7 @@
 							viewBox="0 0 24 24"
 							stroke-width="1.5"
 							stroke="currentColor"
-							class="size-4"
+							class="size-3.5"
 						>
 							<path
 								stroke-linecap="round"
@@ -98,39 +133,41 @@
 					</button>
 				{/if}
 
-				<hr class="border-gray-50 dark:border-gray-800/30 my-1" />
+				<hr class="border-base-50 dark:border-base-800/30 mx-1 my-0.5" />
+			{/if}
+
+			{#if $visibleControls['models.pin']}
+				<button
+					type="button"
+					aria-pressed={$pinnedModels.includes(model?.id)}
+					class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 transition"
+					on:click={(e) => {
+						e.stopPropagation();
+						e.preventDefault();
+
+						pinModelHandler(model?.id);
+						show = false;
+					}}
+				>
+					{#if $pinnedModels.includes(model?.id)}
+						<PinSlash className="size-3.5" />
+					{:else}
+						<Pin className="size-3.5" />
+					{/if}
+
+					<div class="flex items-center">
+						{#if $pinnedModels.includes(model?.id)}
+							{$i18n.t('Hide from Sidebar')}
+						{:else}
+							{$i18n.t('Keep in Sidebar')}
+						{/if}
+					</div>
+				</button>
 			{/if}
 
 			<button
 				type="button"
-				aria-pressed={($settings?.pinnedModels ?? []).includes(model?.id)}
-				class="select-none flex rounded-xl py-1.5 px-3 w-full hover:bg-gray-50 dark:hover:bg-gray-800 transition items-center gap-2"
-				on:click={(e) => {
-					e.stopPropagation();
-					e.preventDefault();
-
-					pinModelHandler(model?.id);
-					show = false;
-				}}
-			>
-				{#if ($settings?.pinnedModels ?? []).includes(model?.id)}
-					<PinSlash />
-				{:else}
-					<Pin />
-				{/if}
-
-				<div class="flex items-center">
-					{#if ($settings?.pinnedModels ?? []).includes(model?.id)}
-						{$i18n.t('Hide from Sidebar')}
-					{:else}
-						{$i18n.t('Keep in Sidebar')}
-					{/if}
-				</div>
-			</button>
-
-			<button
-				type="button"
-				class="select-none flex rounded-xl py-1.5 px-3 w-full hover:bg-gray-50 dark:hover:bg-gray-800 transition items-center gap-2"
+				class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 transition"
 				on:click={(e) => {
 					e.stopPropagation();
 					e.preventDefault();
@@ -139,17 +176,19 @@
 					show = false;
 				}}
 			>
-				<Link />
+				<Link className="size-3.5" />
 
 				<div class="flex items-center">{$i18n.t('Copy Link')}</div>
 			</button>
 
 			{#if $config?.features.enable_community_sharing}
-				<hr class="border-gray-50 dark:border-gray-800/30 my-1" />
+				<hr class="border-base-50 dark:border-base-800/30 mx-1 my-0.5" />
+			{/if}
 
+			{#if $config?.features.enable_community_sharing}
 				<button
 					type="button"
-					class="select-none flex rounded-xl py-1.5 px-3 w-full hover:bg-gray-50 dark:hover:bg-gray-800 transition items-center gap-2"
+					class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40 transition"
 					on:click={(e) => {
 						e.stopPropagation();
 						e.preventDefault();
@@ -161,11 +200,11 @@
 						show = false;
 					}}
 				>
-					<GlobeAlt className="size-4" />
+					<GlobeAlt className="size-3.5" />
 
 					<div class="flex items-center">{$i18n.t('Community Reviews')}</div>
 				</button>
 			{/if}
-		</div>
+		</DropdownMenu>
 	</div>
 </Dropdown>

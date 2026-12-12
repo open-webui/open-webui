@@ -7,71 +7,172 @@ for AI models to interact with knowledge bases using commands they already know.
 Re-exported through builtin.py for consistent imports.
 """
 
-import json
+import asyncio
+import contextvars
 import logging
 import re
 import shlex
 import time
+from collections.abc import Callable
+from contextlib import contextmanager
 from typing import Optional
 
+import re2
 from fastapi import Request
+
+from open_webui.env import (
+    KB_EXEC_MAX_GREP_FILES,
+    KB_EXEC_MAX_OUTPUT_CHARS,
+    KNOWLEDGE_GREP_MAX_MATCHES,
+)
 
 log = logging.getLogger(__name__)
 
-# Limits
-MAX_CAT_CHARS = 100_000
-DEFAULT_CAT_CHARS = 10_000
-MAX_GREP_FILES = 200
 DEFAULT_HEAD_LINES = 10
 DEFAULT_TAIL_LINES = 10
-MAX_GREP_MATCHES = 50
+
+# Total matching time allowed per tool call, checked between RE2's linear-time searches.
+MATCH_BUDGET_SECONDS = 2.0
+MAX_SEARCH_PATTERN_LENGTH = 4_096
 
 
-# =============================================================================
-# SHARED REGEX UTILITIES — also used by builtin.py grep_knowledge_files
-# =============================================================================
+class MatchBudgetExceeded(Exception):
+    """A tool call spent its whole matching budget, so the caller reports it."""
+
+
+class MatchBudget:
+    """Matching time remaining, counted only inside search() so awaits do not consume it."""
+
+    def __init__(self):
+        self.remaining = MATCH_BUDGET_SECONDS
+
+
+# Scoped to the running task, so one budget covers every matcher a command builds without
+# threading it through each handler.
+_active_budget: contextvars.ContextVar[MatchBudget | None] = contextvars.ContextVar('kb_match_budget', default=None)
+
+
+@contextmanager
+def match_budget():
+    """Bound the matching time of one tool call rather than of each search it runs."""
+    token = _active_budget.set(MatchBudget())
+    try:
+        yield
+    finally:
+        _active_budget.reset(token)
+
+
+# Shared regex utilities — also used by builtin.py grep_knowledge_files
 
 
 def is_regex_pattern(pattern: str) -> bool:
-    """Detect if a pattern looks like regex (\|, .*, .+, \d, \w, \s, [...])."""
+    r"""Detect if a pattern looks like regex (|, .*, .+, \d, \w, \s, escaped metacharacters, [...])."""
     return (
-        '\|' in pattern
+        '|' in pattern
         or '.*' in pattern
         or '.+' in pattern
         or '.?' in pattern
-        or '\d' in pattern
-        or '\w' in pattern
-        or '\s' in pattern
+        or r'\d' in pattern
+        or r'\w' in pattern
+        or r'\s' in pattern
         or bool(re.search(r'\[.+\]', pattern))
+        or bool(re.search(r'\\[.^$|?*+()\[\]{}]', pattern))
     )
 
 
 def normalize_regex(pattern: str) -> str:
-    """Normalize POSIX BRE patterns to Python regex (\| → |)."""
-    return pattern.replace('\\|', '|').replace('\|', '|')
+    r"""Normalize POSIX BRE patterns to Python regex (\| → |)."""
+    # Two passes: an escaped backslash in front of a pipe leaves a second escape behind.
+    return pattern.replace(r'\|', '|').replace(r'\|', '|')
+
+
+def _compile_search_regex(pattern: str, case_insensitive: bool, literal: bool = False) -> tuple:
+    try:
+        options = re2.Options()
+        options.case_sensitive = not case_insensitive
+        options.literal = literal
+        options.max_mem = 1 << 20  # Bound compiled programs and the engine's matching cache to 1 MiB.
+        options.log_errors = False
+        return re2.compile(pattern if literal else normalize_regex(pattern), options=options), None
+    except re2.error as e:
+        return None, f'Invalid or unsupported regex (RE2 syntax): {e}'
+
+
+def build_span_matcher(pattern: str, case_insensitive: bool = False, *, deadline: float | None = None) -> tuple:
+    """Yield non-empty, non-overlapping character spans against the original text."""
+    deadline = deadline if deadline is not None else time.monotonic() + MATCH_BUDGET_SECONDS
+    if len(pattern) > MAX_SEARCH_PATTERN_LENGTH:
+        return None, f'Search patterns over {MAX_SEARCH_PATTERN_LENGTH} characters are not supported'
+    if not pattern or not pattern.strip():
+        return None, 'Pattern is required'
+    regex = is_regex_pattern(pattern)
+    if regex or case_insensitive:
+        compiled, error = _compile_search_regex(pattern, case_insensitive, literal=not regex)
+        if error:
+            return None, error
+
+        def spans(line):
+            for match in compiled.finditer(line):
+                yield match.span()
+
+    else:
+
+        def spans(line):
+            offset = 0
+            while (start := line.find(pattern, offset)) != -1:
+                offset = start + len(pattern)
+                yield start, offset
+
+    def checked_spans(line):
+        if time.monotonic() >= deadline:
+            raise MatchBudgetExceeded(f'Search exceeded {MATCH_BUDGET_SECONDS:g}s, narrow the pattern')
+        for start, end in spans(line):
+            if time.monotonic() >= deadline:
+                raise MatchBudgetExceeded(f'Search exceeded {MATCH_BUDGET_SECONDS:g}s, narrow the pattern')
+            if end > start:
+                yield start, end
+        if time.monotonic() >= deadline:
+            raise MatchBudgetExceeded(f'Search exceeded {MATCH_BUDGET_SECONDS:g}s, narrow the pattern')
+
+    return checked_spans, None
 
 
 def build_matcher(pattern: str, case_insensitive: bool = False, use_regex: bool = False) -> tuple:
     """Build a matcher function. Returns (match_fn, error_str_or_None)."""
+    if len(pattern) > MAX_SEARCH_PATTERN_LENGTH:
+        return None, f'Search patterns over {MAX_SEARCH_PATTERN_LENGTH} characters are not supported'
+
     if not use_regex and is_regex_pattern(pattern):
         use_regex = True
 
     if use_regex:
-        normalized = normalize_regex(pattern)
-        try:
-            re_flags = re.IGNORECASE if case_insensitive else 0
-            compiled = re.compile(normalized, re_flags)
-        except re.error as e:
-            return None, f'Invalid regex: {e}'
-        return (lambda line: bool(compiled.search(line))), None
+        compiled, error = _compile_search_regex(pattern, case_insensitive)
+        if error:
+            return None, error
+
+        budget = _active_budget.get() or MatchBudget()
+
+        def matches(line: str) -> bool:
+            started = time.monotonic()
+            try:
+                if budget.remaining <= 0:
+                    raise TimeoutError
+                matched = bool(compiled.search(line))
+                if time.monotonic() - started >= budget.remaining:
+                    raise TimeoutError
+                return matched
+            except TimeoutError:
+                raise MatchBudgetExceeded(f'Search exceeded {MATCH_BUDGET_SECONDS:g}s, narrow the pattern') from None
+            finally:
+                budget.remaining -= time.monotonic() - started
+
+        return matches, None
     else:
         sp = pattern.lower() if case_insensitive else pattern
         return (lambda line: sp in (line.lower() if case_insensitive else line)), None
 
 
-# =============================================================================
-# COMMAND PARSING
-# =============================================================================
+# Command parsing
 
 
 def _parse_pipeline(command: str) -> list[list[str]]:
@@ -144,13 +245,11 @@ def _extract_numeric_flag(tokens: list[str]) -> tuple[Optional[int], list[str]]:
     return num, remaining
 
 
-# =============================================================================
-# DIRECTORY TREE & PATH RESOLUTION
-# =============================================================================
+# Directory tree & path resolution
 
 
 async def _build_directory_tree(knowledge_id: str) -> dict:
-    """Build an in-memory directory tree for a KB. Returns {dirs, files, path_to_dir_id, dir_id_to_path}."""
+    """Build an in-memory directory tree for a KB. Returns {dirs, files, path_to_dir_id, dir_id_to_path, parent_id_to_subdirs, dir_id_to_files}."""
     from open_webui.models.knowledge import Knowledges
 
     all_dirs = await Knowledges.get_all_directories(knowledge_id)
@@ -158,8 +257,10 @@ async def _build_directory_tree(knowledge_id: str) -> dict:
 
     # Build dir_id -> dir info map
     dir_map = {}
+    parent_id_to_subdirs = {}
     for d in all_dirs:
         dir_map[d.id] = {'name': d.name, 'parent_id': d.parent_id, 'id': d.id}
+        parent_id_to_subdirs.setdefault(d.parent_id, []).append(dir_map[d.id])
 
     # Compute full path for each directory
     dir_id_to_path = {}
@@ -202,11 +303,17 @@ async def _build_directory_tree(knowledge_id: str) -> dict:
             }
         )
 
+    dir_id_to_files = {}
+    for f in files:
+        dir_id_to_files.setdefault(f['directory_id'], []).append(f)
+
     return {
         'dirs': dir_map,
         'files': files,
         'path_to_dir_id': path_to_dir_id,
         'dir_id_to_path': dir_id_to_path,
+        'parent_id_to_subdirs': parent_id_to_subdirs,
+        'dir_id_to_files': dir_id_to_files,
     }
 
 
@@ -218,12 +325,12 @@ def _resolve_path(path: str, tree: dict) -> str | None:
 
 def _get_files_in_dir(tree: dict, dir_id: str | None) -> list[dict]:
     """Get files directly in a directory (None = root)."""
-    return [f for f in tree['files'] if f['directory_id'] == dir_id]
+    return tree['dir_id_to_files'].get(dir_id, [])
 
 
 def _get_subdirs(tree: dict, parent_id: str | None) -> list[dict]:
     """Get immediate child directories."""
-    return sorted([d for d in tree['dirs'].values() if d['parent_id'] == parent_id], key=lambda d: d['name'])
+    return sorted(tree['parent_id_to_subdirs'].get(parent_id, []), key=lambda d: d['name'])
 
 
 def _get_files_under_dir(tree: dict, dir_id: str) -> list[dict]:
@@ -240,9 +347,7 @@ def _get_files_under_dir(tree: dict, dir_id: str) -> list[dict]:
     return [f for f in tree['files'] if f['directory_id'] in target_ids]
 
 
-# =============================================================================
-# FILE RESOLUTION & ACCESS CONTROL
-# =============================================================================
+# File resolution & access control
 
 
 async def _get_accessible_kb_ids(
@@ -255,7 +360,7 @@ async def _get_accessible_kb_ids(
 
     user_id = user.get('id')
     user_role = user.get('role', 'user')
-    user_group_ids = [g.id for g in await Groups.get_groups_by_member_id(user_id)]
+    user_group_ids = [g.id for g in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
 
     async def _has_access(kb):
         return (
@@ -469,9 +574,7 @@ async def _get_file_content(file_id: str) -> str | None:
     return None
 
 
-# =============================================================================
-# COMMAND HANDLERS
-# =============================================================================
+# Command handlers
 
 
 async def _kb_ls(args: list[str], flags: set[str], user: dict, model_knowledge: list[dict] | None) -> str:
@@ -515,7 +618,7 @@ async def _kb_ls(args: list[str], flags: set[str], user: dict, model_knowledge: 
         if flat_mode:
             # Flat mode: build full tree (legitimate use)
             tree = await _build_directory_tree(kb_id)
-            for f in tree['files']:
+            for f in _sort_files(tree['files'], flags):
                 lines.append(f'  {f["id"]}  {f["path"]}  {_fmt_size(f)}  {_fmt_date(f)}')
             lines.append('')
             continue
@@ -538,7 +641,7 @@ async def _kb_ls(args: list[str], flags: set[str], user: dict, model_knowledge: 
         # Show files at this level (filter from accessible files)
         accessible = await _get_accessible_files(user, model_knowledge, knowledge_id=kb_id)
         dir_files = [f for f in accessible if f['directory_id'] == target_dir_id]
-        for f in dir_files:
+        for f in _sort_files(dir_files, flags):
             lines.append(f'  {f["id"]}  {f["filename"]}  {_fmt_size(f)}  {_fmt_date(f)}')
 
         if not subdirs and not dir_files:
@@ -547,11 +650,22 @@ async def _kb_ls(args: list[str], flags: set[str], user: dict, model_knowledge: 
 
     if direct_files and not target_kb_id and not dir_path:
         lines.append('Attached Files:')
-        for f in direct_files:
+        for f in _sort_files(direct_files, flags):
             lines.append(f'  {f["id"]}  {f["filename"]}  {_fmt_size(f)}  {_fmt_date(f)}')
         lines.append('')
 
     return '\n'.join(lines).rstrip()
+
+
+def _sort_files(files: list[dict], flags: set[str]) -> list[dict]:
+    """ls-style ordering: by name or path, -t newest first, -S largest first, -r reverses."""
+    if 't' in flags:
+        files = sorted(files, key=lambda f: f.get('updated_at') or 0, reverse=True)
+    elif 'S' in flags:
+        files = sorted(files, key=lambda f: f.get('size') or 0, reverse=True)
+    else:
+        files = sorted(files, key=lambda f: f.get('path') or f['filename'])
+    return files[::-1] if 'r' in flags else files
 
 
 def _fmt_size(f: dict) -> str:
@@ -579,20 +693,9 @@ async def _kb_cat(args: list[str], flags: set[str], user: dict, model_knowledge:
         return resolved['error']
 
     content = resolved['content']
-    show_numbers = 'n' in flags
-
-    if len(content) > MAX_CAT_CHARS:
-        content = content[:MAX_CAT_CHARS]
-        truncated = True
-    else:
-        truncated = False
-
-    if show_numbers:
+    if 'n' in flags:
         lines = content.split('\n')
         content = '\n'.join(f'{i}: {line}' for i, line in enumerate(lines, 1))
-
-    if truncated:
-        content += f'\n[truncated at {MAX_CAT_CHARS:,} chars — use head/tail/sed/grep to navigate]'
 
     return content
 
@@ -655,6 +758,10 @@ async def _kb_tail(
     return result
 
 
+def _match_lines(content: str, matches: Callable[[str], bool]) -> list[tuple[int, str]]:
+    return [(i, line) for i, line in enumerate(content.split('\n'), 1) if matches(line)]
+
+
 async def _kb_grep(
     args: list[str], flags: set[str], user: dict, model_knowledge: list[dict] | None, piped_input: str | None = None
 ) -> str:
@@ -680,18 +787,19 @@ async def _kb_grep(
     count_only = 'c' in flags
     use_regex = 'E' in flags
 
-    _matches, err = build_matcher(pattern, case_insensitive, use_regex)
+    _matches, err = await asyncio.to_thread(build_matcher, pattern, case_insensitive, use_regex)
     if err:
         return err
 
     # Grep on piped input
     if piped_input is not None:
-        lines = piped_input.split('\\n')
-        matched = []
-        for i, line in enumerate(lines, 1):
-            if _matches(line):
-                matched.append(f'{i}: {line}')
-        return '\\n'.join(matched) if matched else f'No matches for "{pattern}"'
+        found = await asyncio.to_thread(_match_lines, piped_input, _matches)
+        matched = [f'{i}: {line}' for i, line in found]
+        if count_only:
+            return str(len(matched))
+        if filenames_only:
+            return '(standard input)' if matched else f'No matches for "{pattern}"'
+        return '\n'.join(matched) if matched else f'No matches for "{pattern}"'
 
     # Single file grep
     if file_ref and not dir_scope:
@@ -702,11 +810,8 @@ async def _kb_grep(
         elif 'error' in resolved:
             return resolved['error']
         else:
-            lines = resolved['content'].split('\\n')
-            matched = []
-            for i, line in enumerate(lines, 1):
-                if _matches(line):
-                    matched.append(f'{i}: {line}')
+            found = await asyncio.to_thread(_match_lines, resolved['content'], _matches)
+            matched = [f'{i}: {line}' for i, line in found]
 
             if count_only:
                 return f'{resolved["id"]}  {resolved["filename"]}: {len(matched)}'
@@ -715,7 +820,7 @@ async def _kb_grep(
 
             if not matched:
                 return f'No matches for "{pattern}" in {resolved["filename"]}'
-            return '\\n'.join(matched)
+            return '\n'.join(matched)
 
     # Cross-file grep (optionally scoped to directory)
     accessible = await _get_accessible_files(user, model_knowledge)
@@ -738,7 +843,7 @@ async def _kb_grep(
     if ext_filter:
         accessible = [f for f in accessible if f['filename'].endswith(f'.{ext_filter}')]
 
-    if len(accessible) > MAX_GREP_FILES:
+    if len(accessible) > KB_EXEC_MAX_GREP_FILES:
         return f'Too many files ({len(accessible)}). Scope your search: grep "{pattern}" docs/ or grep "{pattern}" *.py'
 
     from open_webui.models.files import Files
@@ -757,11 +862,7 @@ async def _kb_grep(
         if not content:
             continue
 
-        lines = content.split('\n')
-        file_matches = []
-        for i, line in enumerate(lines, 1):
-            if _matches(line):
-                file_matches.append((i, line))
+        file_matches = await asyncio.to_thread(_match_lines, content, _matches)
 
         if file_matches:
             files_with_matches.append(file_info)
@@ -770,7 +871,7 @@ async def _kb_grep(
 
             if not count_only and not filenames_only:
                 for line_num, line_text in file_matches:
-                    if len(results) < MAX_GREP_MATCHES:
+                    if len(results) < KNOWLEDGE_GREP_MAX_MATCHES:
                         results.append(f'{file_info["id"]}  {file_info["filename"]}:{line_num}: {line_text.rstrip()}')
 
     if count_only:
@@ -789,8 +890,8 @@ async def _kb_grep(
         return f'No matches for "{pattern}" across {len(accessible)} files'
 
     output = '\n'.join(results)
-    if total_matches > MAX_GREP_MATCHES:
-        output += f'\n[showing {MAX_GREP_MATCHES} of {total_matches} matches]'
+    if total_matches > KNOWLEDGE_GREP_MAX_MATCHES:
+        output += f'\n[showing {KNOWLEDGE_GREP_MAX_MATCHES} of {total_matches} matches]'
     return output
 
 
@@ -828,7 +929,7 @@ async def _kb_find(args: list[str], flags: set[str], user: dict, model_knowledge
         return f'No files matching "{pattern}"{scope_str}'
 
     lines = []
-    for f in matched:
+    for f in _sort_files(matched, flags):
         kb_info = f' ({f["knowledge_name"]})' if f.get('knowledge_name') else ''
         lines.append(f'{f["id"]}  {f["filename"]}{kb_info}')
     return '\n'.join(lines)
@@ -961,9 +1062,7 @@ async def _kb_sed(
     return result
 
 
-# =============================================================================
-# PIPE EXECUTOR
-# =============================================================================
+# Pipe executor
 
 
 async def _kb_tree(args: list[str], flags: set[str], user: dict, model_knowledge: list[dict] | None) -> str:
@@ -997,13 +1096,16 @@ async def _kb_tree(args: list[str], flags: set[str], user: dict, model_knowledge
                 continue
             output.append(f'  {dir_scope}/')
 
+        entry_counts = {'dir': 0, 'file': 0}
+
         def _render_tree(parent_id, prefix='  '):
             items = []
             subdirs = _get_subdirs(tree, parent_id)
-            files = _get_files_in_dir(tree, parent_id)
+            files = _sort_files(_get_files_in_dir(tree, parent_id), flags)
             entries = [('dir', d) for d in subdirs] + [('file', f) for f in files]
 
             for idx, (etype, entry) in enumerate(entries):
+                entry_counts[etype] += 1
                 is_last = idx == len(entries) - 1
                 connector = '└── ' if is_last else '├── '
                 child_prefix = prefix + ('    ' if is_last else '│   ')
@@ -1018,14 +1120,14 @@ async def _kb_tree(args: list[str], flags: set[str], user: dict, model_knowledge
         output.extend(_render_tree(root_dir_id))
 
         # Summary
-        total_dirs = len(tree['dirs'])
-        total_files = len(tree['files'])
+        total_dirs = entry_counts['dir']
+        total_files = entry_counts['file']
         output.append(f'\n  {total_dirs} directories, {total_files} files')
         output.append('')
 
     if direct_files and not dir_scope:
         output.append('Attached Files:')
-        for idx, f in enumerate(direct_files):
+        for idx, f in enumerate(_sort_files(direct_files, flags)):
             connector = '└── ' if idx == len(direct_files) - 1 else '├── '
             output.append(f'  {connector}{f["filename"]}')
         output.append(f'\n  0 directories, {len(direct_files)} files')
@@ -1075,9 +1177,7 @@ async def _execute_pipeline(
     return piped_input or ''
 
 
-# =============================================================================
-# ENTRY POINT
-# =============================================================================
+# Entry point
 
 
 async def kb_exec(
@@ -1093,6 +1193,9 @@ async def kb_exec(
       ls                              — list root files and directories
       ls docs/                        — list contents of a directory
       ls -a                           — flat list of all files with full paths
+      ls -t                           — newest modified first
+      ls -S                           — largest first
+      ls -r                           — reverse file order
       tree                            — recursive directory tree view
       tree docs/                      — subtree from a directory
       cat -n <file>                   — read file with line numbers
@@ -1107,11 +1210,13 @@ async def kb_exec(
       grep "text" *.py                — filter by extension
       find "*.md"                     — find files by glob
       find docs/ "*.md"               — find within a directory
+      find -t "*.md", tree -t         — same sort flags as ls
       wc <file>                       — line/word/char counts
       stat <file>                     — file metadata
 
     Pipes:  grep "auth" | head -5
     Files:  reference by path (docs/api/auth.md), filename, or file ID
+    Regex: RE2 syntax; no lookarounds/backreferences. Shorthand character classes are ASCII-only.
 
     :param command: A filesystem command string
     :return: Command output as text
@@ -1127,7 +1232,15 @@ async def kb_exec(
         if not segments:
             return 'Could not parse command. Run kb_exec("ls") to start.'
 
-        return await _execute_pipeline(segments, __user__, __model_knowledge__)
+        # One budget for the whole command: a per-search budget would multiply by segment count.
+        with match_budget():
+            output = await _execute_pipeline(segments, __user__, __model_knowledge__)
+        if len(output) > KB_EXEC_MAX_OUTPUT_CHARS:
+            output = output[:KB_EXEC_MAX_OUTPUT_CHARS] + (
+                f'\n[output truncated at {KB_EXEC_MAX_OUTPUT_CHARS:,} chars'
+                ' — narrow the command with a path, glob, head/tail/sed or grep]'
+            )
+        return output
     except Exception as e:
         log.exception(f'kb_exec error: {e}')
         return f'Error: {e}'

@@ -10,6 +10,9 @@ export type CalendarModel = {
 	data: Record<string, any> | null;
 	meta: Record<string, any> | null;
 	access_grants: any[];
+	// Set when listed: the owner, and whether the current user can change the calendar.
+	user?: { id: string; name: string } | null;
+	write_access?: boolean;
 	created_at: number;
 	updated_at: number;
 };
@@ -53,7 +56,7 @@ export type CalendarEventForm = {
 	start_at: number;
 	end_at?: number;
 	all_day?: boolean;
-	rrule?: string;
+	rrule?: string | null;
 	color?: string;
 	location?: string | null;
 	data?: Record<string, any>;
@@ -69,7 +72,7 @@ export type CalendarForm = {
 	access_grants?: { target_type: string; target_id: string; permission: string }[];
 };
 
-// ── Calendars ─────────────────────────────────
+// Calendars
 
 export const getCalendars = async (token: string): Promise<CalendarModel[]> => {
 	let error = null;
@@ -131,7 +134,7 @@ export const createCalendar = async (token: string, form: CalendarForm): Promise
 export const updateCalendar = async (
 	token: string,
 	calendarId: string,
-	form: Partial<CalendarForm>
+	form: Partial<Omit<CalendarForm, 'access_grants'>>
 ): Promise<CalendarModel> => {
 	let error = null;
 
@@ -142,7 +145,7 @@ export const updateCalendar = async (
 			'Content-Type': 'application/json',
 			authorization: `Bearer ${token}`
 		},
-		body: JSON.stringify(form)
+		body: JSON.stringify({ ...form, access_grants: undefined })
 	})
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
@@ -220,7 +223,7 @@ export const setDefaultCalendar = async (
 	return res;
 };
 
-// ── Events ─────────────────────────────────
+// Events
 
 export const getCalendarEvents = async (
 	token: string,
@@ -456,3 +459,305 @@ export const searchCalendarEvents = async (
 
 	return res;
 };
+
+export const updateCalendarAccessGrants = async (
+	token: string,
+	id: string,
+	accessGrants: any[]
+) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/${id}/access/update`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify({ access_grants: accessGrants })
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+// Subscribed and published calendars
+
+export const subscribeCalendar = async (
+	token: string,
+	form: { url: string; name?: string; color?: string }
+): Promise<CalendarModel> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/subscribe`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify(form)
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export type CalDAVCalendar = {
+	url: string;
+	name: string;
+	color?: string | null;
+	connected?: boolean;
+};
+
+export const discoverCalDAVCalendars = async (
+	token: string,
+	form: { url: string; username: string; password: string }
+): Promise<CalDAVCalendar[]> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/caldav/discover`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify(form)
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const connectCalDAVCalendars = async (
+	token: string,
+	form: { url: string; username: string; password: string; calendars: CalDAVCalendar[] }
+): Promise<CalendarModel[]> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/caldav/connect`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify(form)
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const updateCalDAVPassword = async (
+	token: string,
+	calendarId: string,
+	password: string
+): Promise<CalendarModel> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/${calendarId}/password`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify({ password })
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const refreshCalendar = async (
+	token: string,
+	calendarId: string
+): Promise<CalendarModel> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/${calendarId}/refresh`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const importCalendarFile = async (
+	token: string,
+	calendarId: string,
+	file: File
+): Promise<{ count: number }> => {
+	let error = null;
+
+	const data = new FormData();
+	data.append('file', file);
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/${calendarId}/import`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		body: data
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const publishCalendar = async (
+	token: string,
+	calendarId: string
+): Promise<CalendarModel> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/${calendarId}/publish`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const unpublishCalendar = async (
+	token: string,
+	calendarId: string
+): Promise<CalendarModel> => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/${calendarId}/publish`, {
+		method: 'DELETE',
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const getPublishedCalendarUrl = (calendarId: string, publishToken: string): string =>
+	new URL(
+		`${WEBUI_API_BASE_URL}/calendars/${calendarId}/publish/${publishToken}.ics`,
+		window.location.origin
+	).href;

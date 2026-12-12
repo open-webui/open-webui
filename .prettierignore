@@ -5,6 +5,8 @@ yarn.lock
 
 # Local notes / docs — not subject to formatting
 TODO/
+# Written by backend/lock-licenses.py; CI checks it against the script's output
+backend/requirements-licenses.json
 
 # Copy of .gitignore
 .DS_Store
@@ -315,3 +317,6 @@ cypress/screenshots
 
 
 /static/*
+# Generated and checksum-verified crypto distribution
+src/lib/encryption/vendor/
+crypto/encryption/target/

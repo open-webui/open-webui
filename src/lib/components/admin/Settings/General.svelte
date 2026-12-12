@@ -1,42 +1,48 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
-	import { v4 as uuidv4 } from 'uuid';
 
 	import { getBackendConfig, getVersionUpdates } from '$lib/apis';
 	import { getAdminConfig, updateAdminConfig } from '$lib/apis/auths';
-	import { getBanners, setBanners } from '$lib/apis/configs';
-	import Switch from '$lib/components/common/Switch.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import { WEBUI_BUILD_HASH, WEBUI_VERSION } from '$lib/constants';
-	import { banners as _banners, config, showChangelog } from '$lib/stores';
-	import type { Banner } from '$lib/types';
-	import { compareVersion } from '$lib/utils';
-	import { onMount, getContext } from 'svelte';
+	import BuildVersion from '$lib/components/common/BuildVersion.svelte';
+	import { WEBUI_BUILD_CHANNEL, WEBUI_VERSION } from '$lib/constants';
+	import { config, showChangelog } from '$lib/stores';
+	import { compareVersion, getChangedKeys } from '$lib/utils';
+	import { onMount, getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import Textarea from '$lib/components/common/Textarea.svelte';
-	import Banners from './Interface/Banners.svelte';
 	import Events from './Events.svelte';
+	import AdminSettingField from './AdminSettingField.svelte';
+	import AdminSettingSection from './AdminSettingSection.svelte';
+	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
 
-	const i18n = getContext('i18n');
+	const i18n: any = getContext('i18n');
 
 	export let saveHandler: Function;
 
-	let updateAvailable = false;
+	let updateAvailable: boolean | null = null;
 	let version = {
 		current: WEBUI_VERSION,
-		latest: WEBUI_VERSION
+		latest: ''
 	};
 
-	let adminConfig = null;
+	let adminConfig: any = null;
+	let saving = false;
 
-	let banners: Banner[] = [];
+	let savedConfig: Record<string, any> | null = null;
 
+	export let dirty = false;
+	$: dirty = getChangedKeys(savedConfig, settings).length > 0;
+	$: settings = { WEBUI_URL: adminConfig?.WEBUI_URL };
+	$: settingLabels = {
+		WEBUI_URL: $i18n.t('settings.admin.general.webuiUrl.label')
+	};
+	const inputClass =
+		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 	const checkForVersionUpdates = async () => {
 		updateAvailable = null;
 		version = await getVersionUpdates(localStorage.token).catch((error) => {
 			return {
 				current: WEBUI_VERSION,
-				latest: WEBUI_VERSION
+				latest: null
 			};
 		});
 
@@ -46,394 +52,212 @@
 		console.info(updateAvailable);
 	};
 
-	const updateBanners = async () => {
-		_banners.set(await setBanners(localStorage.token, banners));
-	};
-
 	const updateHandler = async () => {
-		const res = await updateAdminConfig(localStorage.token, adminConfig);
-
-		await updateBanners();
-
-		await config.set(await getBackendConfig());
-
-		if (res) {
+		if (saving) return;
+		saving = true;
+		try {
+			const res = await updateAdminConfig(localStorage.token, adminConfig);
+			if (!res) throw new Error($i18n.t('Failed to update settings'));
+			if (res.sessions_revoked) {
+				localStorage.removeItem('token');
+				window.location.href = '/auth?state=logout&form=signin';
+				return;
+			}
+			savedConfig = structuredClone(settings);
+			await config.set(await getBackendConfig());
 			saveHandler();
-		} else {
-			toast.error($i18n.t('Failed to update settings'));
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: Array.isArray(error)
+						? error.map((entry) => entry.msg).join('\n')
+						: String(error)
+			);
+		} finally {
+			saving = false;
 		}
 	};
 
 	onMount(async () => {
 		adminConfig = await getAdminConfig(localStorage.token);
 
-		banners = [...$_banners];
+		await tick();
+		savedConfig = structuredClone(settings);
+
+		if (WEBUI_BUILD_CHANNEL === 'main' && $config?.features?.enable_version_update_check) {
+			checkForVersionUpdates();
+		}
 	});
 </script>
 
 <form
-	class="flex flex-col h-full justify-between space-y-3 text-sm"
+	class="flex h-full flex-col justify-between text-sm"
 	on:submit|preventDefault={async () => {
 		updateHandler();
 	}}
 >
-	<div class="space-y-3 overflow-y-scroll scrollbar-hidden h-full">
+	<div class="flex-1 min-h-0 overflow-y-auto scrollbar-hover pe-1.5">
 		{#if adminConfig !== null}
-			<div class="">
-				<div class="mb-3.5">
-					<div class=" mt-0.5 mb-2.5 text-base font-medium">{$i18n.t('General')}</div>
-
-					<hr class=" border-gray-100/30 dark:border-gray-850/30 my-2" />
-
-					<div class="mb-2.5">
-						<div class=" mb-1 text-xs font-medium flex space-x-2 items-center">
-							<div>
-								{$i18n.t('Version')}
-							</div>
+			<AdminSettingSection title={$i18n.t('settings.admin.general.title')} first>
+				<div class="flex items-start justify-between gap-4">
+					<div class="min-w-0 text-xs">
+						<div class="text-base-800 dark:text-base-200">
+							{$i18n.t('settings.admin.general.version.label')}
 						</div>
-						<div class="flex w-full justify-between items-center">
-							<div class="flex flex-col text-xs text-gray-700 dark:text-gray-200">
-								<div class="flex gap-1">
-									<Tooltip content={WEBUI_BUILD_HASH}>
-										v{WEBUI_VERSION}
-									</Tooltip>
+						<div class="mt-1 flex flex-wrap gap-x-1 text-base-700 dark:text-base-200">
+							<BuildVersion />
 
-									{#if $config?.features?.enable_version_update_check}
-										<a
-											href="https://github.com/open-webui/open-webui/releases/tag/v{version.latest}"
-											target="_blank"
-										>
-											{updateAvailable === null
-												? $i18n.t('Checking for updates...')
-												: updateAvailable
-													? `(v${version.latest} ${$i18n.t('available!')})`
-													: $i18n.t('(latest)')}
-										</a>
-									{/if}
-								</div>
-
-								<button
-									class=" underline flex items-center space-x-1 text-xs text-gray-500 dark:text-gray-500"
-									type="button"
-									on:click={() => {
-										showChangelog.set(true);
-									}}
-								>
-									<div>{$i18n.t("See what's new")}</div>
-								</button>
-							</div>
-
-							{#if $config?.features?.enable_version_update_check}
-								<button
-									class=" text-xs px-3 py-1.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-lg font-medium"
-									type="button"
-									on:click={() => {
-										checkForVersionUpdates();
-									}}
-								>
-									{$i18n.t('Check for updates')}
-								</button>
-							{/if}
-						</div>
-					</div>
-
-					<div class="mb-2.5">
-						<div class="flex w-full justify-between items-center">
-							<div class="text-xs pr-2">
-								<div class="">
-									{$i18n.t('Help')}
-								</div>
-								<div class=" text-xs text-gray-500">
-									{$i18n.t('Discover how to use Open WebUI and seek support from the community.')}
-								</div>
-							</div>
-
-							<a
-								class="flex-shrink-0 text-xs font-medium underline"
-								href="https://docs.openwebui.com/"
-								target="_blank"
-							>
-								{$i18n.t('Documentation')}
-							</a>
-						</div>
-
-						<div class="mt-1">
-							<div class="flex space-x-1 text-xs text-gray-500">
-								<a href="https://discord.gg/5rJgQTnV4s" target="_blank" class="underline">Discord</a
-								>
-								<span>·</span>
-								<a href="https://twitter.com/OpenWebUI" target="_blank" class="underline">Twitter</a
-								>
-								<span>·</span>
-								<a href="https://github.com/open-webui/open-webui" target="_blank" class="underline"
-									>GitHub</a
-								>
-							</div>
-						</div>
-					</div>
-
-					<div class="mb-2.5">
-						<div class="flex w-full justify-between items-center">
-							<div class="text-xs pr-2">
-								<div class="">
-									{$i18n.t('License')}
-								</div>
-
-								{#if $config?.license_metadata}
-									<a
-										href="https://docs.openwebui.com/enterprise"
-										target="_blank"
-										class="text-gray-500 mt-0.5"
+							{#if WEBUI_BUILD_CHANNEL === 'main' && $config?.features?.enable_version_update_check}
+								{#if version.latest === null}
+									<span class="text-base-500 dark:text-base-400"
+										>{$i18n.t('Could not check for updates')}</span
 									>
-										<span class=" capitalize text-black dark:text-white"
-											>{$config?.license_metadata?.type}
-											license</span
-										>
-										registered to
-										<span class=" capitalize text-black dark:text-white"
-											>{$config?.license_metadata?.organization_name}</span
-										>
-										for
-										<span class=" font-medium text-black dark:text-white"
-											>{$config?.license_metadata?.seats ?? 'Unlimited'} users.</span
-										>
-									</a>
-									{#if $config?.license_metadata?.html}
-										<div class="mt-0.5">
-											{@html DOMPurify.sanitize($config?.license_metadata?.html)}
-										</div>
-									{/if}
 								{:else}
 									<a
-										class=" text-xs hover:underline"
-										href="https://docs.openwebui.com/enterprise"
+										href="https://github.com/open-webui/open-webui/releases/tag/v{version.latest}"
 										target="_blank"
+										class="text-base-500 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
 									>
-										<span class="text-gray-500">
-											{$i18n.t(
-												'Upgrade to a licensed plan for enhanced capabilities, including custom theming and branding, and dedicated support.'
-											)}
-										</span>
+										{updateAvailable === null
+											? $i18n.t('Checking for updates...')
+											: updateAvailable
+												? `(v${version.latest} ${$i18n.t('available!')})`
+												: $i18n.t('(latest)')}
 									</a>
 								{/if}
-							</div>
-
-							<!-- <button
-								class="flex-shrink-0 text-xs px-3 py-1.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-lg font-medium"
-							>
-								{$i18n.t('Activate')}
-							</button> -->
+							{/if}
 						</div>
+
+						<button
+							class="mt-0.5 text-xs text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							type="button"
+							on:click={() => {
+								showChangelog.set(true);
+							}}
+						>
+							{$i18n.t('settings.admin.general.seeWhatSNew.label')}
+						</button>
+					</div>
+
+					{#if WEBUI_BUILD_CHANNEL === 'main' && $config?.features?.enable_version_update_check}
+						<button
+							class="shrink-0 text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
+							type="button"
+							on:click={() => {
+								checkForVersionUpdates();
+							}}
+						>
+							{$i18n.t('settings.admin.general.checkForUpdates.label')}
+						</button>
+					{/if}
+				</div>
+
+				<div class="text-xs">
+					<div class="flex items-start justify-between gap-4">
+						<div class="min-w-0">
+							<div class="text-base-800 dark:text-base-200">
+								{$i18n.t('settings.admin.general.help.label')}
+							</div>
+							<div class="mt-0.5 text-base-500 dark:text-base-400">
+								<!-- LICENSE covers this Open WebUI wordmark.
+								Do not alter, remove, obscure, or replace it except as LICENSE permits:
+								https://docs.openwebui.com/license. -->
+								{$i18n.t('settings.admin.general.help.description')}
+							</div>
+						</div>
+
+						<a
+							class="shrink-0 text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
+							href="https://docs.openwebui.com/"
+							target="_blank"
+						>
+							{$i18n.t('Documentation')}
+						</a>
+					</div>
+
+					<div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-base-500 dark:text-base-400">
+						<a
+							class="hover:text-base-700 dark:hover:text-base-300"
+							href="https://discord.gg/5rJgQTnV4s"
+							target="_blank">Discord</a
+						>
+						<a
+							class="hover:text-base-700 dark:hover:text-base-300"
+							href="https://twitter.com/OpenWebUI"
+							target="_blank">X</a
+						>
+						<a
+							class="hover:text-base-700 dark:hover:text-base-300"
+							href="https://github.com/open-webui/open-webui"
+							target="_blank">GitHub</a
+						>
 					</div>
 				</div>
 
-				<div class="mb-3">
-					<div class=" mt-0.5 mb-2.5 text-base font-medium">{$i18n.t('Features')}</div>
-
-					<hr class=" border-gray-100/30 dark:border-gray-850/30 my-2" />
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Enable Community Sharing')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_COMMUNITY_SHARING} />
+				<div class="text-xs">
+					<!-- LICENSE covers this Open WebUI license attribution.
+					Do not alter, remove, obscure, or replace it except as LICENSE permits:
+					https://docs.openwebui.com/license. -->
+					<div class="text-base-800 dark:text-base-200">
+						{$i18n.t('settings.admin.general.license.label')}
 					</div>
 
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">{$i18n.t('Enable Message Rating')}</div>
-
-						<Switch bind:state={adminConfig.ENABLE_MESSAGE_RATING} />
-					</div>
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Folders')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_FOLDERS} />
-					</div>
-
-					{#if adminConfig.ENABLE_FOLDERS}
-						<div class="mb-2.5 w-full justify-between">
-							<div class="flex w-full justify-between">
-								<div class=" self-center text-xs font-medium">
-									{$i18n.t('Folder Max File Count')}
-								</div>
+					{#if $config?.license_metadata}
+						<a
+							href="https://docs.openwebui.com/enterprise"
+							target="_blank"
+							class="mt-0.5 block text-base-500"
+						>
+							<span class="capitalize text-base-1000 dark:text-base-0"
+								>{$config?.license_metadata?.type} license</span
+							>
+							{$i18n.t('registered to')}
+							<span class="capitalize text-base-1000 dark:text-base-0"
+								>{$config?.license_metadata?.organization_name}</span
+							>
+							for
+							<span class="text-base-1000 dark:text-base-0"
+								>{$config?.license_metadata?.seats ?? 'Unlimited'} users.</span
+							>
+						</a>
+						{#if $config?.license_metadata?.html}
+							<div class="mt-0.5 text-base-500">
+								{@html DOMPurify.sanitize($config?.license_metadata?.html)}
 							</div>
-
-							<div class="flex mt-2 space-x-2">
-								<input
-									class="w-full rounded-lg py-2 px-4 text-sm bg-gray-50 dark:text-gray-300 dark:bg-gray-850 outline-hidden"
-									type="number"
-									min="0"
-									placeholder={$i18n.t('Leave empty for unlimited')}
-									bind:value={adminConfig.FOLDER_MAX_FILE_COUNT}
-								/>
-							</div>
-
-							<div class="mt-2 text-xs text-gray-400 dark:text-gray-500">
-								{$i18n.t('Maximum number of files allowed per folder.')}
-							</div>
-						</div>
-					{/if}
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Memories')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_MEMORIES} />
-					</div>
-
-					{#if adminConfig.ENABLE_MEMORIES}
-						<div class="mb-2.5 flex w-full items-center justify-between pr-2 pl-4">
-							<div class=" self-center text-xs font-medium text-gray-500 dark:text-gray-400">
-								{$i18n.t('Memory System Context')}
-							</div>
-
-							<Switch bind:state={adminConfig.ENABLE_MEMORY_SYSTEM_CONTEXT} />
-						</div>
-					{/if}
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Notes')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_NOTES} />
-					</div>
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Channels')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_CHANNELS} />
-					</div>
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Calendar')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_CALENDAR} />
-					</div>
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('Automations')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_AUTOMATIONS} />
-					</div>
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('User Webhooks')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_USER_WEBHOOKS} />
-					</div>
-
-					<div class="mb-2.5 flex w-full items-center justify-between pr-2">
-						<div class=" self-center text-xs font-medium">
-							{$i18n.t('User Status')}
-						</div>
-
-						<Switch bind:state={adminConfig.ENABLE_USER_STATUS} />
-					</div>
-
-					<div class="mb-2.5">
-						<div class=" self-center text-xs font-medium mb-2">
-							{$i18n.t('Response Watermark')}
-						</div>
-						<Textarea
-							placeholder={$i18n.t('Enter a watermark for the response. Leave empty for none.')}
-							bind:value={adminConfig.RESPONSE_WATERMARK}
-						/>
-					</div>
-
-					<div class="mb-2.5 w-full justify-between">
-						<div class="flex w-full justify-between">
-							<div class=" self-center text-xs font-medium">{$i18n.t('WebUI URL')}</div>
-						</div>
-
-						<div class="flex mt-2 space-x-2">
-							<input
-								class="w-full rounded-lg py-2 px-4 text-sm bg-gray-50 dark:text-gray-300 dark:bg-gray-850 outline-hidden"
-								type="text"
-								placeholder={`e.g.) "http://localhost:3000"`}
-								bind:value={adminConfig.WEBUI_URL}
-							/>
-						</div>
-
-						<div class="mt-2 text-xs text-gray-400 dark:text-gray-500">
+						{/if}
+					{:else}
+						<a
+							class="mt-0.5 block text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							href="https://docs.openwebui.com/enterprise"
+							target="_blank"
+						>
 							{$i18n.t(
-								'Enter the public URL of your WebUI. This URL will be used to generate links in the notifications.'
+								'Upgrade to a licensed plan for enhanced capabilities, including custom theming and branding, and dedicated support.'
 							)}
-						</div>
-					</div>
+						</a>
+					{/if}
 				</div>
+				<AdminSettingField
+					label={$i18n.t('settings.admin.general.webuiUrl.label')}
+					description={$i18n.t('settings.admin.general.webuiUrl.description')}
+					forId="webui-url"
+				>
+					<input
+						id="webui-url"
+						class={inputClass}
+						type="text"
+						placeholder={`e.g.) "http://localhost:3000"`}
+						bind:value={adminConfig.WEBUI_URL}
+					/>
+				</AdminSettingField>
+			</AdminSettingSection>
 
-				<Events />
-
-				<div class="mb-3.5">
-					<div class=" mt-0.5 mb-2.5 text-base font-medium">{$i18n.t('UI')}</div>
-
-					<hr class=" border-gray-100/30 dark:border-gray-850/30 my-2" />
-
-					<div class="mb-2.5">
-						<div class="flex w-full justify-between">
-							<div class=" self-center text-xs">
-								{$i18n.t('Banners')}
-							</div>
-
-							<button
-								class="p-1 px-3 text-xs flex rounded-sm transition"
-								type="button"
-								on:click={() => {
-									if (banners.length === 0 || banners.at(-1).content !== '') {
-										banners = [
-											...banners,
-											{
-												id: uuidv4(),
-												type: '',
-												title: '',
-												content: '',
-												dismissible: true,
-												timestamp: Math.floor(Date.now() / 1000)
-											}
-										];
-									}
-								}}
-							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									viewBox="0 0 20 20"
-									fill="currentColor"
-									class="w-4 h-4"
-								>
-									<path
-										d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"
-									/>
-								</svg>
-							</button>
-						</div>
-
-						<Banners bind:banners />
-					</div>
-				</div>
-			</div>
+			<Events />
 		{/if}
 	</div>
 
-	<div class="flex justify-end pt-3 text-sm font-medium">
-		<button
-			class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full"
-			type="submit"
-		>
-			{$i18n.t('Save')}
-		</button>
+	<div class="flex justify-end pt-3 text-sm font-normal">
+		<AdminSettingSaveButton {settings} {savedConfig} labels={settingLabels} disabled={saving} />
 	</div>
 </form>

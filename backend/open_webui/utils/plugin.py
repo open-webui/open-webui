@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ast
 import asyncio
+import inspect
 import logging
 import os
 import re
@@ -8,15 +10,20 @@ import subprocess
 import sys
 import tempfile
 import types
+import uuid
 from importlib import util
-from typing import Any
+from typing import Any, Callable
 
+from fastapi import HTTPException
 from open_webui.env import (
+    ENABLE_FUNCTIONS,
     ENABLE_PIP_INSTALL_FRONTMATTER_REQUIREMENTS,
+    ENABLE_TOOLS,
     OFFLINE_MODE,
     PIP_OPTIONS,
     PIP_PACKAGE_INDEX_OPTIONS,
 )
+from open_webui.models.config import Config
 from open_webui.models.functions import FunctionModel, Functions
 from open_webui.models.tools import Tools
 
@@ -183,9 +190,12 @@ def extract_frontmatter(content):
     return frontmatter
 
 
-def replace_imports(content):
+FUNCTION_HOOKS = ('pipe', 'pipes', 'inlet', 'request', 'outlet', 'stream', 'action', 'event')
+
+
+def upgrade_source(content):
     """
-    Replace the import paths in the content.
+    Replace the import paths in the content, and write plain def tool methods and function hooks as async def.
     """
     replacements = {
         'from utils': 'from open_webui.utils',
@@ -197,34 +207,96 @@ def replace_imports(content):
     for old, new in replacements.items():
         content = content.replace(old, new)
 
-    return content
+    try:
+        tree = ast.parse(content)
+    except SyntaxError:
+        return content
+
+    lines = content.split('\n')
+    methods = []
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name in ('Tools', 'Pipe', 'Filter', 'Action', 'Event'):
+            # A method the plugin calls as self.name() would hand it a coroutine, so it stays for the load error.
+            called = {
+                n.attr
+                for n in ast.walk(node)
+                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == 'self'
+            }
+            methods += [
+                n
+                for n in node.body
+                if isinstance(n, ast.FunctionDef)
+                and not n.decorator_list
+                and n.name not in called
+                and (n.name in FUNCTION_HOOKS if node.name != 'Tools' else not n.name.startswith('_'))
+                and lines[n.lineno - 1][n.col_offset :].startswith('def ')
+            ]
+
+    for node in methods:
+        line = lines[node.lineno - 1]
+        lines[node.lineno - 1] = f'{line[: node.col_offset]}async {line[node.col_offset :]}'
+
+    # A generator with `yield from` or a returned value cannot be async, so it keeps plain def.
+    try:
+        compile('\n'.join(lines), '<plugin>', 'exec')
+    except SyntaxError:
+        return content
+    return '\n'.join(lines)
 
 
-# May the intent of the one who wrote it survive every
-# import and transformation, as a deed survives the generations.
+def require_async_methods(methods: list[Callable]):
+    """Reject tools and functions whose entry points are not async def."""
+    sync_names = [
+        method.__name__
+        for method in methods
+        if not inspect.iscoroutinefunction(method) and not inspect.isasyncgenfunction(method)
+    ]
+    if sync_names:
+        raise HTTPException(400, f'Methods must be defined with async def: {", ".join(sync_names)}')
+
+
+# Let the care put into this work survive every
+# import and transformation, and serve those who carry it forward.
 async def load_tool_module_by_id(tool_id, content=None):
-    if content is None:
+    """Prepare a Tool instance, frontmatter, and Python module without changing the live cache."""
+    if not ENABLE_TOOLS:
+        raise RuntimeError('Tools are disabled by ENABLE_PLUGINS or ENABLE_TOOLS')
+
+    frontmatter = None
+    given = content is not None
+    if not given:
         tool = await Tools.get_tool_by_id(tool_id)
         if not tool:
             raise Exception(f'Toolkit not found: {tool_id}')
 
         content = tool.content
 
-        content = replace_imports(content)
-        await Tools.update_tool_by_id(tool_id, {'content': content})
-    else:
+    content = upgrade_source(content)
+    engine = await get_tool_sandbox_engine()
+    if engine == 'monty':
+        from open_webui.utils.tool_sandbox import load_sandboxed_tool
+
+        try:
+            return await load_sandboxed_tool(tool_id, content)
+        except Exception as e:
+            log.error(f'Error loading module: {tool_id}: {e}')
+            raise
+    # With the sandbox on, an unknown or empty engine must not fall back to exec.
+    if engine is not None:
+        raise RuntimeError(f'Unknown tool sandbox engine: {engine!r}')
+
+    if given:
         frontmatter = extract_frontmatter(content)
         # Install required packages found within the frontmatter.
         # Runs `pip install` via subprocess, which can take a long time;
         # offload to a thread so it doesn't block the event loop.
         await asyncio.to_thread(install_frontmatter_requirements, frontmatter.get('requirements', ''))
 
-    module_name = f'tool_{tool_id}'
+    module_name = f'tool_{tool_id}_{uuid.uuid4().hex}'
     module = types.ModuleType(module_name)
     sys.modules[module_name] = module
 
-    # Create a temporary file and use it to define `__file__` so
-    # that it works as expected from the module's perspective.
+    # Give the module a real __file__; even dynamically loaded code wants an address.
     temp_file = tempfile.NamedTemporaryFile(delete=False)
     temp_file.close()
     try:
@@ -234,42 +306,49 @@ async def load_tool_module_by_id(tool_id, content=None):
 
         # Executing the modified content in the created module's namespace
         exec(content, module.__dict__)
-        frontmatter = extract_frontmatter(content)
-        log.info(f'Loaded module: {module.__name__}')
+        if frontmatter is None:
+            frontmatter = extract_frontmatter(content)
+        log.info('Loaded module: %s', module.__name__)
 
-        # Create and return the object if the class 'Tools' is found in the module
+        # Look for the Tools class; the toolkit still needs someone to answer the door.
         if hasattr(module, 'Tools'):
-            return module.Tools(), frontmatter
+            from open_webui.utils.tools import get_functions_from_tool
+
+            tool_module = module.Tools()
+            require_async_methods(get_functions_from_tool(tool_module))
+            return tool_module, frontmatter, module
         else:
             raise Exception('No Tools class found in the module')
     except Exception as e:
         log.error(f'Error loading module: {tool_id}: {e}')
-        del sys.modules[module_name]  # Clean up
         raise e
     finally:
         os.unlink(temp_file.name)
+        sys.modules.pop(module_name, None)
 
 
 async def load_function_module_by_id(function_id: str, content: str | None = None):
+    """Prepare a Function instance, type, frontmatter, and Python module without publishing it."""
+    if not ENABLE_FUNCTIONS:
+        raise RuntimeError('Functions are disabled by ENABLE_PLUGINS or ENABLE_FUNCTIONS')
+
+    frontmatter = None
     if content is None:
         function = await Functions.get_function_by_id(function_id)
         if not function:
             raise Exception(f'Function not found: {function_id}')
         content = function.content
-
-        content = replace_imports(content)
-        await Functions.update_function_by_id(function_id, {'content': content})
     else:
         frontmatter = extract_frontmatter(content)
         # `pip install` via subprocess can block for a long time; offload it.
         await asyncio.to_thread(install_frontmatter_requirements, frontmatter.get('requirements', ''))
 
-    module_name = f'function_{function_id}'
+    content = upgrade_source(content)
+    module_name = f'function_{function_id}_{uuid.uuid4().hex}'
     module = types.ModuleType(module_name)
     sys.modules[module_name] = module
 
-    # Create a temporary file and use it to define `__file__` so
-    # that it works as expected from the module's perspective.
+    # Give the module a real __file__; even dynamically loaded code wants an address.
     temp_file = tempfile.NamedTemporaryFile(delete=False)
     temp_file.close()
     try:
@@ -279,29 +358,31 @@ async def load_function_module_by_id(function_id: str, content: str | None = Non
 
         # Execute the modified content in the created module's namespace
         exec(content, module.__dict__)
-        frontmatter = extract_frontmatter(content)
-        log.info(f'Loaded module: {module.__name__}')
+        if frontmatter is None:
+            frontmatter = extract_frontmatter(content)
+        log.info('Loaded module: %s', module.__name__)
 
         # Create appropriate object based on available class type in the module
         if hasattr(module, 'Pipe'):
-            return module.Pipe(), 'pipe', frontmatter
+            function_module, function_type = module.Pipe(), 'pipe'
         elif hasattr(module, 'Filter'):
-            return module.Filter(), 'filter', frontmatter
+            function_module, function_type = module.Filter(), 'filter'
         elif hasattr(module, 'Action'):
-            return module.Action(), 'action', frontmatter
+            function_module, function_type = module.Action(), 'action'
         elif hasattr(module, 'Event'):
-            return module.Event(), 'event', frontmatter
+            function_module, function_type = module.Event(), 'event'
         else:
             raise Exception('No Function class found in the module')
+
+        hooks = [getattr(function_module, name, None) for name in FUNCTION_HOOKS]
+        require_async_methods([hook for hook in hooks if callable(hook)])
+        return function_module, function_type, frontmatter, module
     except Exception as e:
         log.error(f'Error loading module: {function_id}: {e}')
-        # Cleanup by removing the module in case of error
-        del sys.modules[module_name]
-
-        await Functions.update_function_by_id(function_id, {'is_active': False})
         raise e
     finally:
         os.unlink(temp_file.name)
+        sys.modules.pop(module_name, None)
 
 
 def _state_cache(request, name: str) -> dict:
@@ -326,7 +407,45 @@ def get_function_contents_cache(request) -> dict:
     return _state_cache(request, 'FUNCTION_CONTENTS')
 
 
+async def get_tool_sandbox_engine() -> str | None:
+    """The engine workspace tools run in, or None when the sandbox is off and they run with exec."""
+    return await Config.get('tools.sandbox.engine') if await Config.get('tools.sandbox.enable') else None
+
+
+async def sync_tool_sandbox_engine(request):
+    """Empty this worker's tool caches when the sandbox engine changed, so no tool keeps its old runtime."""
+    engine = await get_tool_sandbox_engine()
+    if getattr(request.app.state, 'TOOL_SANDBOX_ENGINE', engine) != engine:
+        get_tools_cache(request).clear()
+        get_tool_contents_cache(request).clear()
+    request.app.state.TOOL_SANDBOX_ENGINE = engine
+
+
+def set_tool_module_in_cache(request, tool_id, content, tool_module, source_module):
+    previous = sys.modules.get(f'tool_{tool_id}')
+    if previous is not None:
+        sys.modules.pop(previous.__name__, None)
+    sys.modules[source_module.__name__] = source_module
+    sys.modules[f'tool_{tool_id}'] = source_module
+    get_tools_cache(request)[tool_id] = tool_module
+    get_tool_contents_cache(request)[tool_id] = content
+
+
+def set_function_module_in_cache(request, function_id, content, function_module, source_module):
+    previous = sys.modules.get(f'function_{function_id}')
+    if previous is not None:
+        sys.modules.pop(previous.__name__, None)
+    sys.modules[source_module.__name__] = source_module
+    sys.modules[f'function_{function_id}'] = source_module
+    get_functions_cache(request)[function_id] = function_module
+    get_function_contents_cache(request)[function_id] = content
+
+
 async def get_tool_module_from_cache(request, tool_id, load_from_db=True):
+    if not ENABLE_TOOLS:
+        raise RuntimeError('Tools are disabled by ENABLE_PLUGINS or ENABLE_TOOLS')
+
+    await sync_tool_sandbox_engine(request)
     tools_cache = get_tools_cache(request)
     tool_contents_cache = get_tool_contents_cache(request)
     content = None
@@ -338,25 +457,24 @@ async def get_tool_module_from_cache(request, tool_id, load_from_db=True):
             raise Exception(f'Tool not found: {tool_id}')
         content = tool.content
 
-        new_content = replace_imports(content)
-        if new_content != content:
-            content = new_content
-            # Update the tool content in the database
-            await Tools.update_tool_by_id(tool_id, {'content': content})
-
         if tool_id in tool_contents_cache and tool_id in tools_cache:
             if tool_contents_cache[tool_id] == content:
                 return tools_cache[tool_id], None
 
-        tool_module, frontmatter = await load_tool_module_by_id(tool_id, content)
     else:
         if tool_id in tools_cache:
             return tools_cache[tool_id], None
 
-        tool_module, frontmatter = await load_tool_module_by_id(tool_id)
+    try:
+        tool_module, frontmatter, source_module = await load_tool_module_by_id(tool_id, content)
+    except Exception as e:
+        await Tools.update_tool_by_id(tool_id, {'is_active': False})
+        if isinstance(e, HTTPException):
+            raise
+        # The error can carry anything the tool's code put in it, so only the log gets it.
+        raise HTTPException(400, f'Tool failed to load: {tool_id}') from e
 
-    tools_cache[tool_id] = tool_module
-    tool_contents_cache[tool_id] = content
+    set_tool_module_in_cache(request, tool_id, content, tool_module, source_module)
 
     return tool_module, frontmatter
 
@@ -364,6 +482,9 @@ async def get_tool_module_from_cache(request, tool_id, load_from_db=True):
 async def get_function_module_from_cache(
     request, function_id, function: FunctionModel | None = None, load_from_db=True
 ):
+    if not ENABLE_FUNCTIONS:
+        raise RuntimeError('Functions are disabled by ENABLE_PLUGINS or ENABLE_FUNCTIONS')
+
     functions_cache = get_functions_cache(request)
     function_contents_cache = get_function_contents_cache(request)
     content = None
@@ -379,17 +500,10 @@ async def get_function_module_from_cache(
             raise Exception(f'Function not found: {function_id}')
         content = function.content
 
-        new_content = replace_imports(content)
-        if new_content != content:
-            content = new_content
-            # Update the function content in the database
-            await Functions.update_function_by_id(function_id, {'content': content})
-
         if function_id in function_contents_cache and function_id in functions_cache:
             if function_contents_cache[function_id] == content:
                 return functions_cache[function_id], None, None
 
-        function_module, function_type, frontmatter = await load_function_module_by_id(function_id, content)
     else:
         # Load from cache (e.g. "stream" hook)
         # This is useful for performance reasons
@@ -397,10 +511,18 @@ async def get_function_module_from_cache(
         if function_id in functions_cache:
             return functions_cache[function_id], None, None
 
-        function_module, function_type, frontmatter = await load_function_module_by_id(function_id)
+    try:
+        function_module, function_type, frontmatter, source_module = await load_function_module_by_id(
+            function_id, content
+        )
+    except Exception as e:
+        await Functions.update_function_by_id(function_id, {'is_active': False})
+        if isinstance(e, HTTPException):
+            raise
+        # The error can carry anything the function's code put in it, so only the log gets it.
+        raise HTTPException(400, f'Function failed to load: {function_id}') from e
 
-    functions_cache[function_id] = function_module
-    function_contents_cache[function_id] = content
+    set_function_module_in_cache(request, function_id, content, function_module, source_module)
 
     return function_module, function_type, frontmatter
 
@@ -426,7 +548,7 @@ def install_frontmatter_requirements(requirements: str):
             if not new_reqs:
                 return
 
-            log.info(f'Installing requirements: {" ".join(new_reqs)}')
+            log.info('Installing requirements: %s', ' '.join(new_reqs))
             subprocess.check_call(
                 [sys.executable, '-m', 'pip', 'install'] + PIP_OPTIONS + new_reqs + PIP_PACKAGE_INDEX_OPTIONS
             )
@@ -447,19 +569,26 @@ async def install_tool_and_function_dependencies():
     and then installing them using pip. Duplicates or similar version specifications are
     handled by pip as much as possible.
     """
-    function_list = await Functions.get_functions(active_only=True)
-    tool_list = await Tools.get_tools()
+    if not ENABLE_TOOLS and not ENABLE_FUNCTIONS:
+        log.info('Tools and Functions are disabled, skipping their dependencies.')
+        return
+
+    function_list = await Functions.get_functions(active_only=True) if ENABLE_FUNCTIONS else []
+    # Sandboxed tools cannot use packages, so install none for them.
+    tool_list = (
+        await Tools.get_tools(active_only=True) if ENABLE_TOOLS and await get_tool_sandbox_engine() is None else []
+    )
 
     all_dependencies = ''
     try:
         for function in function_list:
-            frontmatter = extract_frontmatter(replace_imports(function.content))
+            frontmatter = extract_frontmatter(upgrade_source(function.content))
             if dependencies := frontmatter.get('requirements'):
                 all_dependencies += f'{dependencies}, '
         for tool in tool_list:
             # Only install requirements for admin tools
             if tool.user and tool.user.role == 'admin':
-                frontmatter = extract_frontmatter(replace_imports(tool.content))
+                frontmatter = extract_frontmatter(upgrade_source(tool.content))
                 if dependencies := frontmatter.get('requirements'):
                     all_dependencies += f'{dependencies}, '
 

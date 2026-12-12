@@ -2,18 +2,32 @@
 	import DOMPurify from 'dompurify';
 	import { toast } from 'svelte-sonner';
 
-	import type { Token } from 'marked';
+	import type { Token, Tokens } from 'marked';
+	import type { AppLayoutContext } from '$lib/types';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 
 	const i18n = getContext('i18n');
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
+	const machineDocument = getContext<
+		| {
+				localPath: (ref: string) => string | null;
+				resolveImage: (ref: string) => Promise<string | null>;
+		  }
+		| undefined
+	>('machine-document');
+	const markdown = getContext<
+		| { allowRemoteContent: boolean; document?: boolean; parseInline?: (tokens: Token[]) => string }
+		| undefined
+	>('markdown');
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
-	import { copyToClipboard, unescapeHtml } from '$lib/utils';
+	import { skills, machineSkills } from '$lib/stores';
+	import { copyToClipboard, safeLinkUrl, unescapeHtml } from '$lib/utils';
 
 	import Image from '$lib/components/common/Image.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
-	import Source from './Source.svelte';
 	import HtmlToken from './HTMLToken.svelte';
 	import TextToken from './MarkdownInlineTokens/TextToken.svelte';
 	import CodespanToken from './MarkdownInlineTokens/CodespanToken.svelte';
@@ -45,68 +59,101 @@
 		return null;
 	};
 
+	const getLinkToken = (token: Tokens.Link | Tokens.Generic) => {
+		const isAutolink = !token.raw.startsWith('[');
+		const isBracketed = token.raw.startsWith('<');
+		// Use the source URL: decoding marked's escaped text also changes literal entities.
+		const text = isBracketed ? token.raw.slice(1, -1) : token.raw;
+		const href = isBracketed ? token.href.replace(token.text, () => text) : token.href;
+		return {
+			isAutolink,
+			href,
+			safeHref: safeLinkUrl(href),
+			noteId: getNoteIdFromHref(href),
+			text: isAutolink ? text : token.text
+		};
+	};
+
 	/**
 	 * Handle link clicks - intercept same-origin app URLs for in-app navigation
 	 */
 	const handleLinkClick = (e: MouseEvent, href: string) => {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		try {
 			const url = new URL(href, window.location.origin);
+			const folderId = url.pathname.match(/^\/folders\/([^/]+)\/?$/)?.[1];
 			// Check if same origin and an in-app route
-			if (
-				url.origin === window.location.origin &&
-				(url.pathname.startsWith('/notes/') ||
-					url.pathname.startsWith('/c/') ||
-					url.pathname.startsWith('/channels/'))
-			) {
+			if (url.origin === window.location.origin && (folderId || pageTabKey(url))) {
 				e.preventDefault();
-				goto(url.pathname + url.search + url.hash);
+				if (!folderId && appLayout?.openPageTab && !url.pathname.startsWith('/c/'))
+					appLayout.openPageTab({ href: url.pathname + url.search + url.hash, label: '' });
+				else goto(url.pathname + url.search + url.hash);
 			}
 		} catch {
 			// Invalid URL, let browser handle it
 		}
 	};
+	$: inlineHtml =
+		markdown?.document && tokens.some((token) => token.type === 'html')
+			? DOMPurify.sanitize(markdown.parseInline?.(tokens) ?? '')
+			: null;
 </script>
 
-{#each tokens as token, tokenIdx (tokenIdx)}
+<!-- Keep paired inline HTML tags together; sanitizing individual tags loses their contents. -->
+{#if inlineHtml !== null}
+	{@html inlineHtml}
+{/if}{#each inlineHtml === null ? tokens : [] as token, tokenIdx (tokenIdx)}
 	{#if token.type === 'escape'}
 		{unescapeHtml(token.text)}
 	{:else if token.type === 'html'}
 		<HtmlToken {id} {token} {onSourceClick} />
 	{:else if token.type === 'link'}
-		{@const noteId = getNoteIdFromHref(token.href)}
-		{#if noteId}
-			<NoteLinkToken {noteId} href={token.href} />
-		{:else if token.tokens}
+		{@const linkToken = getLinkToken(token)}
+		{#if linkToken.noteId && !markdown?.document && markdown?.allowRemoteContent !== false}
+			<NoteLinkToken noteId={linkToken.noteId} href={linkToken.href} />
+		{:else if token.tokens && !linkToken.isAutolink}
 			<a
-				href={token.href}
+				href={linkToken.safeHref}
 				target="_blank"
 				rel="nofollow"
 				title={token.title}
-				on:click={(e) => handleLinkClick(e, token.href)}
+				on:click={(e) => handleLinkClick(e, linkToken.href)}
 			>
-				<svelte:self id={`${id}-a`} tokens={token.tokens} {onSourceClick} {done} />
+				<svelte:self id={`${id}-a`} tokens={token.tokens} {sourceIds} {onSourceClick} {done} />
 			</a>
 		{:else}
 			<a
-				href={token.href}
+				href={linkToken.safeHref}
 				target="_blank"
 				rel="nofollow"
 				title={token.title}
-				on:click={(e) => handleLinkClick(e, token.href)}>{token.text}</a
+				on:click={(e) => handleLinkClick(e, linkToken.href)}>{linkToken.text}</a
 			>
 		{/if}
 	{:else if token.type === 'image'}
-		<Image src={token.href} alt={token.text} />
+		{#if machineDocument?.localPath(token.href)}
+			{#await machineDocument.resolveImage(token.href)}
+				<span class="text-xs text-base-400">{token.text}</span>
+			{:then url}
+				{#if url}<img src={url} alt={token.text} data-machine-resolved="true" />{:else}<span
+						class="text-xs text-base-400">Image unavailable: {token.text}</span
+					>{/if}
+			{/await}
+		{:else}<Image src={token.href} alt={token.text} allowExternal={true} />{/if}
 	{:else if token.type === 'strong'}
-		<strong><svelte:self id={`${id}-strong`} tokens={token.tokens} {onSourceClick} /></strong>
+		<strong
+			><svelte:self id={`${id}-strong`} tokens={token.tokens} {sourceIds} {onSourceClick} /></strong
+		>
 	{:else if token.type === 'em'}
-		<em><svelte:self id={`${id}-em`} tokens={token.tokens} {onSourceClick} /></em>
+		<em><svelte:self id={`${id}-em`} tokens={token.tokens} {sourceIds} {onSourceClick} /></em>
 	{:else if token.type === 'codespan'}
 		<CodespanToken {token} {done} />
 	{:else if token.type === 'br'}
 		<br />
 	{:else if token.type === 'del'}
-		<del><svelte:self id={`${id}-del`} tokens={token.tokens} {onSourceClick} /></del>
+		<del><svelte:self id={`${id}-del`} tokens={token.tokens} {sourceIds} {onSourceClick} /></del>
+	{:else if token.type === 'underline'}
+		<u><svelte:self id={`${id}-underline`} tokens={token.tokens} {sourceIds} {onSourceClick} /></u>
 	{:else if token.type === 'inlineKatex'}
 		{#if token.text}
 			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />
@@ -125,18 +172,31 @@
 			}}
 		></iframe>
 	{:else if token.type === 'mention'}
-		<MentionToken {token} />
+		{#if token.triggerChar === '$' && ![...($skills ?? []), ...($machineSkills ?? [])].some((skill) => skill.id === token.id && skill.is_active)}
+			{token.raw}
+		{:else}
+			<MentionToken {token} />
+		{/if}
+	{:else if token.type === 'ruby'}
+		<ruby
+			>{#each token.pairs as pair}{unescapeHtml(pair.base)}<rt>{unescapeHtml(pair.rt)}</rt
+				>{/each}</ruby
+		>
 	{:else if token.type === 'footnote'}
 		{@html DOMPurify.sanitize(
 			`<sup class="footnote-ref footnote-ref-text">${token.escapedText}</sup>`
 		) || ''}
 	{:else if token.type === 'citation'}
 		{#if (sourceIds ?? []).length > 0}
-			<SourceToken {id} {token} {sourceIds} onClick={onSourceClick} />
+			<SourceToken {token} onClick={onSourceClick} />
 		{:else}
 			<TextToken {token} {done} />
 		{/if}
 	{:else if token.type === 'text'}
-		<TextToken {token} {done} />
+		{#if markdown?.document}
+			{unescapeHtml(token.text)}
+		{:else}
+			<TextToken {token} {done} />
+		{/if}
 	{/if}
 {/each}

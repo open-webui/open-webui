@@ -1,22 +1,28 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	import { flyAndScale } from '$lib/utils/transitions';
 	import * as FocusTrap from 'focus-trap';
+	import { settings } from '$lib/stores';
+	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	export let show = true;
 	export let size = 'md';
 	export let containerClassName = 'p-3';
-	export let className = 'bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm rounded-4xl';
+	export let className = 'bg-base-0 dark:bg-base-900 rounded-3xl';
+	export let onRequestClose: (() => void) | null = null;
+	export let ariaLabel: string | undefined = undefined;
+	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
 
-	let modalElement = null;
-	let mounted = false;
+	let modalElement: HTMLDivElement | null = null;
+	let previousOverflow: string | null = null;
 	// Create focus trap to trap user tabs inside modal
 	// https://www.w3.org/WAI/WCAG21/Understanding/focus-order.html
 	// https://www.w3.org/WAI/WCAG21/Understanding/keyboard.html
 	let focusTrap: FocusTrap.FocusTrap | null = null;
+	let returnFocusTarget: HTMLElement | null = null;
 
-	const sizeToWidth = (size) => {
+	const sizeToWidth = (size: string) => {
 		if (size === 'full') {
 			return 'w-full';
 		}
@@ -40,40 +46,96 @@
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
-		if (event.key === 'Escape' && isTopModal()) {
-			console.log('Escape');
-			show = false;
+		if (event.isComposing || event.keyCode === 229) return;
+		if (
+			(event.key === 'Escape' ||
+				($settings?.keyboardShortcuts !== false &&
+					matchKeybinding(event) === Shortcut.CLOSE_MODAL)) &&
+			!(
+				event.target instanceof Element &&
+				event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
+			) &&
+			isTopModal()
+		) {
+			requestClose();
 		}
 	};
+
+	const handleFocusOutside = (event: FocusEvent) => {
+		if (
+			event.target instanceof HTMLElement &&
+			!modalElement?.contains(event.target) &&
+			!event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
+		) {
+			returnFocusTarget = event.target;
+		}
+	};
+
+	const getReturnFocus = (previous: HTMLElement | SVGElement) =>
+		previous.isConnected ? previous : (returnFocusTarget ?? previous);
 
 	const isTopModal = () => {
 		const modals = document.getElementsByClassName('modal');
 		return modals.length && modals[modals.length - 1] === modalElement;
 	};
 
-	onMount(() => {
-		mounted = true;
-	});
-
-	let handleOutsidePointerDown;
-	let handleModalFocusIn;
+	let handleOutsideInteraction: ((event: Event) => void) | undefined;
+	let handleModalFocusIn: (() => void) | undefined;
+	const release = () => {
+		if (typeof document === 'undefined') return;
+		focusTrap?.deactivate();
+		focusTrap = null;
+		if (handleOutsideInteraction) {
+			document.removeEventListener('pointerdown', handleOutsideInteraction, true);
+			window.removeEventListener('focusin', handleOutsideInteraction, true);
+		}
+		if (handleModalFocusIn) modalElement?.removeEventListener('focusin', handleModalFocusIn);
+		window.removeEventListener('focusin', handleFocusOutside, true);
+		window.removeEventListener('keydown', handleKeyDown);
+		if (previousOverflow !== null) {
+			document.body.style.overflow = previousOverflow;
+			previousOverflow = null;
+		}
+	};
 
 	$: if (show && modalElement) {
 		document.body.appendChild(modalElement);
+		returnFocusTarget = null;
 		focusTrap = FocusTrap.createFocusTrap(modalElement, {
+			escapeDeactivates: false,
+			setReturnFocus: getReturnFocus,
 			allowOutsideClick: (e) => {
 				return (
-					e.target.closest('[data-sonner-toast]') !== null ||
-					e.target.closest('.modal-content') === null
+					e.target instanceof Element &&
+					(e.target.closest('[data-sonner-toast]') !== null ||
+						e.target.closest('.modal-content') === null)
 				);
 			}
 		});
 		focusTrap.activate();
 
-		// Auto-pause focus trap when interacting with portaled content (e.g. Dropdown)
-		handleOutsidePointerDown = (e) => {
-			if (focusTrap && modalElement && !modalElement.contains(e.target)) {
+		// Portaled menus need keyboard focus as well as pointer interaction.
+		handleOutsideInteraction = (e) => {
+			if (
+				focusTrap &&
+				modalElement &&
+				e.target instanceof Node &&
+				!modalElement.contains(e.target) &&
+				(e.type === 'pointerdown' ||
+					(e.target instanceof Element &&
+						e.target.closest(
+							'[role="menu"], [role="listbox"], [role="combobox"], [data-dropdown]'
+						)))
+			) {
 				focusTrap.pause();
+			} else if (
+				focusTrap &&
+				modalElement &&
+				e.target instanceof Element &&
+				modalElement.compareDocumentPosition(e.target) & Node.DOCUMENT_POSITION_PRECEDING &&
+				!e.target.closest('[data-sonner-toast]')
+			) {
+				focusTrap.unpause();
 			}
 		};
 		handleModalFocusIn = () => {
@@ -81,33 +143,23 @@
 				focusTrap.unpause();
 			}
 		};
-		document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+		document.addEventListener('pointerdown', handleOutsideInteraction, true);
+		window.addEventListener('focusin', handleOutsideInteraction, true);
 		modalElement.addEventListener('focusin', handleModalFocusIn);
+		window.addEventListener('focusin', handleFocusOutside, true);
 
 		window.addEventListener('keydown', handleKeyDown);
+		previousOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 	} else if (modalElement) {
-		if (focusTrap) {
-			focusTrap.deactivate();
-			focusTrap = null;
-		}
-		if (handleOutsidePointerDown) {
-			document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
-		}
-		if (handleModalFocusIn) {
-			modalElement.removeEventListener('focusin', handleModalFocusIn);
-		}
-		window.removeEventListener('keydown', handleKeyDown);
-		document.body.removeChild(modalElement);
-		document.body.style.overflow = 'unset';
+		release();
+		modalElement.remove();
 	}
 
 	onDestroy(() => {
 		show = false;
-		if (focusTrap) {
-			focusTrap.deactivate();
-		}
-		if (modalElement) {
+		release();
+		if (modalElement && modalElement.parentNode === document.body) {
 			document.body.removeChild(modalElement);
 		}
 	});
@@ -120,18 +172,18 @@
 	<div
 		bind:this={modalElement}
 		aria-modal="true"
+		aria-label={ariaLabel}
 		role="dialog"
-		class="modal fixed top-0 right-0 left-0 bottom-0 bg-black/30 dark:bg-black/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
+		tabindex="-1"
+		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/45 dark:bg-base-1000/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
 		style="scrollbar-gutter: stable;"
 		in:fade={{ duration: 10 }}
-		on:mousedown={() => {
-			show = false;
-		}}
+		on:mousedown={requestClose}
 	>
 		<div
 			class="m-auto max-w-full {sizeToWidth(size)} {size !== 'full'
 				? 'mx-2'
-				: ''} shadow-3xl min-h-fit scrollbar-hidden {className} border border-white dark:border-gray-850"
+				: ''} shadow-3xl min-h-fit scrollbar-hidden {className} border border-base-0 dark:border-base-850"
 			in:flyAndScale
 			on:mousedown={(e) => {
 				e.stopPropagation();

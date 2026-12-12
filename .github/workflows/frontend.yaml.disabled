@@ -4,6 +4,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 name: Frontend Build
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main, dev]
@@ -16,6 +19,9 @@ concurrency:
   group: frontend-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   # ── Format, i18n, and production build ────────────────────────────────────
   format-and-build:
@@ -23,9 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5.0.0
         with:
           node-version: '22'
 
@@ -43,6 +49,8 @@ jobs:
 
       - name: Production build
         run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
 
   # ── Vitest unit tests ────────────────────────────────────────────────────
   unit-tests:
@@ -50,9 +58,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5.1.0
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v5.0.0
         with:
           node-version: '22'
 

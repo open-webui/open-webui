@@ -4,7 +4,7 @@ NOTE: This vector database integration is community-supported and maintained on 
 
 import logging
 import requests
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 from open_webui.retrieval.vector.main import (
@@ -13,6 +13,7 @@ from open_webui.retrieval.vector.main import (
     VectorDBBase,
     VectorItem,
 )
+from open_webui.retrieval.vector.utils import iter_filter_conditions, process_metadata
 from qdrant_client import QdrantClient as Qclient
 from qdrant_client.http.models import PointStruct
 from qdrant_client.models import models
@@ -42,6 +43,7 @@ from open_webui.config import (
 NO_LIMIT = 999999999
 DENSE_VECTOR_NAME = 'dense'
 SPARSE_VECTOR_NAME = 'sparse'
+SCROLL_PAGE_SIZE = 1000
 
 log = logging.getLogger(__name__)
 
@@ -123,6 +125,11 @@ def _generate_sparse_vectors_batch(texts: list[str]) -> list[Optional[models.Spa
         return [None] * len(texts)
 
 
+def _metadata_filter(key: str, op: str, value: Any) -> models.FieldCondition:
+    match = models.MatchAny(any=value) if op == '$in' else models.MatchValue(value=value)
+    return models.FieldCondition(key=f'metadata.{key}', match=match)
+
+
 class QdrantClient(VectorDBBase):
     def __init__(self):
         self.collection_prefix = QDRANT_COLLECTION_PREFIX
@@ -157,9 +164,9 @@ class QdrantClient(VectorDBBase):
                 port=http_port,
                 grpc_port=self.GRPC_PORT,
                 prefer_grpc=self.PREFER_GRPC,
+                https=(self.GRPC_HTTPS if parsed.scheme not in ('http', 'https') else parsed.scheme == 'https'),
                 api_key=self.QDRANT_API_KEY,
                 timeout=self.QDRANT_TIMEOUT,
-                https=self.GRPC_HTTPS,
             )
         else:
             self.client = Qclient(
@@ -212,6 +219,24 @@ class QdrantClient(VectorDBBase):
                 )
             case _:
                 return None
+
+    def _scroll_points(
+        self, collection_name: str, scroll_filter: Optional[models.Filter] = None, limit: Optional[int] = None
+    ) -> list:
+        # Paged so a strict-mode max_query_limit does not reject the read
+        points = []
+        offset = None
+        while True:
+            page_size = SCROLL_PAGE_SIZE if limit is None else min(SCROLL_PAGE_SIZE, limit - len(points))
+            page, offset = self.client.scroll(
+                collection_name=f'{self.collection_prefix}_{collection_name}',
+                scroll_filter=scroll_filter,
+                limit=page_size,
+                offset=offset,
+            )
+            points.extend(page)
+            if offset is None or len(points) == limit:
+                return points
 
     def _create_collection(self, collection_name: str, dimension: int):
         collection_name_with_prefix = f'{self.collection_prefix}_{collection_name}'
@@ -266,7 +291,7 @@ class QdrantClient(VectorDBBase):
                 on_disk=self.QDRANT_ON_DISK,
             ),
         )
-        log.info(f'collection {collection_name_with_prefix} successfully created!')
+        log.info('collection %s successfully created!', collection_name_with_prefix)
 
     def _create_collection_if_not_exists(self, collection_name, dimension):
         if not self.has_collection(collection_name=collection_name):
@@ -285,7 +310,7 @@ class QdrantClient(VectorDBBase):
                     PointStruct(
                         id=item['id'],
                         vector=vector,
-                        payload={'text': item['text'], 'metadata': item['metadata']},
+                        payload={'text': item['text'], 'metadata': process_metadata(item['metadata'])},
                     )
                 )
             return points
@@ -294,7 +319,7 @@ class QdrantClient(VectorDBBase):
                 PointStruct(
                     id=item['id'],
                     vector=item['vector'],
-                    payload={'text': item['text'], 'metadata': item['metadata']},
+                    payload={'text': item['text'], 'metadata': process_metadata(item['metadata'])},
                 )
                 for item in items
             ]
@@ -319,6 +344,8 @@ class QdrantClient(VectorDBBase):
 
         collection = f'{self.collection_prefix}_{collection_name}'
         query_text = kwargs.get('query_text')
+        conditions = [_metadata_filter(key, op, value) for key, op, value in iter_filter_conditions(filter)]
+        query_filter = models.Filter(must=conditions) if conditions else None
 
         # Hybrid search: prefetch dense + sparse, fuse with RRF
         if self.HYBRID_SEARCH and query_text:
@@ -332,11 +359,13 @@ class QdrantClient(VectorDBBase):
                             query=vectors[0],
                             using=DENSE_VECTOR_NAME,
                             limit=prefetch_limit,
+                            filter=query_filter,
                         ),
                         models.Prefetch(
                             query=sparse_vector,
                             using=SPARSE_VECTOR_NAME,
                             limit=prefetch_limit,
+                            filter=query_filter,
                         ),
                     ],
                     query=models.FusionQuery(fusion=models.Fusion.RRF),
@@ -355,6 +384,7 @@ class QdrantClient(VectorDBBase):
             'collection_name': collection,
             'query': vectors[0],
             'limit': limit,
+            'query_filter': query_filter,
         }
         if self.HYBRID_SEARCH:
             query_args['using'] = DENSE_VECTOR_NAME
@@ -374,38 +404,28 @@ class QdrantClient(VectorDBBase):
         if not self.has_collection(collection_name):
             return None
         try:
-            if limit is None:
-                limit = NO_LIMIT  # otherwise qdrant would set limit to 10!
-
             field_conditions = []
             for key, value in filter.items():
                 field_conditions.append(
                     models.FieldCondition(key=f'metadata.{key}', match=models.MatchValue(value=value))
                 )
 
-            points = self.client.scroll(
-                collection_name=f'{self.collection_prefix}_{collection_name}',
-                scroll_filter=models.Filter(should=field_conditions),
-                limit=limit,
-            )
-            return self._result_to_get_result(points[0])
+            points = self._scroll_points(collection_name, models.Filter(should=field_conditions), limit)
+            return self._result_to_get_result(points)
         except Exception as e:
             log.exception(f"Error querying a collection '{collection_name}': {e}")
             return None
 
     def get(self, collection_name: str) -> Optional[GetResult]:
         # Get all the items in the collection.
-        points = self.client.scroll(
-            collection_name=f'{self.collection_prefix}_{collection_name}',
-            limit=NO_LIMIT,  # otherwise qdrant would set limit to 10!
-        )
-        return self._result_to_get_result(points[0])
+        points = self._scroll_points(collection_name)
+        return self._result_to_get_result(points)
 
     def insert(self, collection_name: str, items: list[VectorItem]):
         # Insert the items into the collection, if the collection does not exist, it will be created.
         self._create_collection_if_not_exists(collection_name, len(items[0]['vector']))
         points = self._create_points(items)
-        self.client.upload_points(f'{self.collection_prefix}_{collection_name}', points)
+        self.client.upload_points(f'{self.collection_prefix}_{collection_name}', points, wait=True)
 
     def upsert(self, collection_name: str, items: list[VectorItem]):
         # Update the items in the collection, if the items are not present, insert them. If the collection does not exist, it will be created.

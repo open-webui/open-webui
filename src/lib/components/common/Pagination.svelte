@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Pagination } from 'bits-ui';
-	import { createEventDispatcher } from 'svelte';
+	import { createEventDispatcher, getContext, tick } from 'svelte';
 
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
@@ -8,25 +8,43 @@
 	export let page = 0;
 	export let count = 0;
 	export let perPage = 20;
+
+	const i18n = getContext('i18n');
+
+	let paginationElement: HTMLDivElement;
+
+	const pageChangeHandler = async () => {
+		const refocus = paginationElement?.contains(document.activeElement);
+
+		await tick();
+		if (
+			refocus &&
+			(document.activeElement === document.body || document.activeElement?.matches(':disabled'))
+		) {
+			paginationElement.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+		}
+	};
 </script>
 
-<div class="flex justify-center">
-	<Pagination.Root bind:page {count} {perPage}>
-		{#snippet children({ pages })}
-			<div class="my-2 flex items-center">
+<div class="flex justify-center" bind:this={paginationElement}>
+	<Pagination.Root bind:page {count} {perPage} onPageChange={pageChangeHandler}>
+		{#snippet children({ pages, currentPage })}
+			<div class="my-1.5 flex items-center">
 				<Pagination.PrevButton
-					class="mr-[25px] inline-flex size-8 items-center justify-center rounded-[9px] bg-transparent hover:bg-gray-50 dark:hover:bg-gray-850 active:scale-98 disabled:cursor-not-allowed disabled:text-gray-400 dark:disabled:text-gray-700 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent"
+					aria-label={$i18n.t('Previous page')}
+					class="me-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
 				>
-					<ChevronLeft className="size-4" strokeWidth="2" />
+					<ChevronLeft className="size-3.5" strokeWidth="2" />
 				</Pagination.PrevButton>
-				<div class="flex items-center gap-2.5">
+				<div class="flex items-center gap-0.5">
 					{#each pages as page (page.key)}
 						{#if page.type === 'ellipsis'}
-							<div class="text-sm font-medium text-foreground-alt">...</div>
+							<div class="px-1 text-xs text-base-400 dark:text-base-500">…</div>
 						{:else}
 							<Pagination.Page
 								{page}
-								class="inline-flex size-8 items-center justify-center rounded-[9px] bg-transparent hover:bg-gray-50 dark:hover:bg-gray-850 text-sm font-medium hover:bg-dark-10 active:scale-98 disabled:cursor-not-allowed disabled:opacity-50 hover:disabled:bg-transparent data-selected:bg-gray-50 data-selected:text-gray-700 data-selected:hover:bg-gray-100 dark:data-selected:bg-gray-850 dark:data-selected:text-gray-50 dark:data-selected:hover:bg-gray-800 transition"
+								aria-current={page.value === currentPage ? 'page' : undefined}
+								class="inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1.5 text-xs tabular-nums text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:opacity-50 data-selected:bg-base-1000/[0.04] data-selected:text-base-900 dark:text-base-400 dark:hover:text-base-0 dark:data-selected:bg-base-0/[0.06] dark:data-selected:text-base-0"
 							>
 								{page.value}
 							</Pagination.Page>
@@ -34,9 +52,10 @@
 					{/each}
 				</div>
 				<Pagination.NextButton
-					class="ml-[25px]  inline-flex size-8 items-center justify-center rounded-[9px] bg-transparent hover:bg-gray-50 dark:hover:bg-gray-850 active:scale-98 disabled:cursor-not-allowed disabled:text-gray-400 dark:disabled:text-gray-700 hover:disabled:bg-transparent dark:hover:disabled:bg-transparent"
+					aria-label={$i18n.t('Next page')}
+					class="ms-1.5 inline-flex size-6 items-center justify-center rounded-lg text-base-500 transition-colors hover:text-base-900 disabled:cursor-not-allowed disabled:text-base-300 dark:text-base-400 dark:hover:text-base-0 dark:disabled:text-base-700"
 				>
-					<ChevronRight className="size-4" strokeWidth="2" />
+					<ChevronRight className="size-3.5" strokeWidth="2" />
 				</Pagination.NextButton>
 			</div>
 		{/snippet}

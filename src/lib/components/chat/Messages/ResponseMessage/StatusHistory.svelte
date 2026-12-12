@@ -29,19 +29,20 @@
 
 {#if history && history.length > 0}
 	{#if status?.hidden !== true}
-		<div class="text-sm flex flex-col w-full">
-			<button
-				class="w-full"
-				aria-label={$i18n.t('Toggle status history')}
-				aria-expanded={showHistory}
-				on:click={() => {
-					showHistory = !showHistory;
-				}}
-			>
-				<div class="flex items-start gap-2">
-					<StatusItem {status} />
+		<div class="text-[0.90625rem] flex flex-col w-full">
+			<div class="relative w-full">
+				<button
+					class="absolute inset-0"
+					aria-label={$i18n.t('Toggle status history')}
+					aria-expanded={showHistory}
+					on:click={() => {
+						showHistory = !showHistory;
+					}}
+				></button>
+				<div class="relative pointer-events-none flex items-start gap-2">
+					<StatusItem {status} clamp={!showHistory || history.length > 1} />
 				</div>
-			</button>
+			</div>
 
 			{#if showHistory}
 				<div class="flex flex-row">
@@ -53,18 +54,18 @@
 										<div class="pt-3 px-1 mb-1.5">
 											<span class="relative flex size-1.5 rounded-full justify-center items-center">
 												<span
-													class="relative inline-flex size-1.5 rounded-full bg-gray-500 dark:bg-gray-400"
+													class="relative inline-flex size-1.5 rounded-full bg-base-500 dark:bg-base-400"
 												></span>
 											</span>
 										</div>
 										{#if idx !== history.length - 1}
 											<div
-												class="w-[0.5px] ml-[6.5px] h-[calc(100%-14px)] bg-gray-300 dark:bg-gray-700"
+												class="w-[0.03125rem] ms-[0.40625rem] h-[calc(100%-14px)] bg-base-300 dark:bg-base-700"
 											/>
 										{/if}
 									</div>
 
-									<StatusItem {status} done={true} />
+									<StatusItem {status} done={true} clamp={false} />
 								</div>
 							{/each}
 						</div>

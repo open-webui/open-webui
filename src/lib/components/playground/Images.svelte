@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { getPageContext } from '$lib/utils/page';
+	const { goto } = getPageContext();
+
 	import { toast } from 'svelte-sonner';
 	import { onMount, getContext } from 'svelte';
-	import { goto } from '$app/navigation';
 
 	import { user } from '$lib/stores';
 	import { imageGenerations, imageEdits } from '$lib/apis/images';
@@ -123,7 +125,7 @@
 
 <div class=" flex flex-col justify-between w-full overflow-y-auto h-full">
 	<div class="mx-auto w-full md:px-0 h-full">
-		<div class=" flex flex-col h-full px-4">
+		<div class=" flex flex-col h-full px-2.5">
 			<!-- Results Area -->
 			<div
 				class=" pt-0.5 pb-2.5 flex flex-col justify-between w-full flex-auto overflow-auto h-0"
@@ -135,16 +137,17 @@
 							<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
 								{#each generatedImages as image, index}
 									<button
+										aria-label={$i18n.t('Download')}
 										class="relative group cursor-pointer"
 										on:click={() => downloadImage(image.url, index)}
 									>
 										<img
 											src={image.url}
 											alt=""
-											class="w-full aspect-square object-cover rounded-lg border border-gray-100/30 dark:border-gray-850/30"
+											class="w-full aspect-square object-cover rounded-lg border border-base-100/30 dark:border-base-850/30"
 										/>
 										<div
-											class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition rounded-lg flex items-center justify-center"
+											class="absolute inset-0 bg-base-1000/40 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition rounded-lg flex items-center justify-center"
 										>
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
@@ -164,7 +167,7 @@
 							</div>
 						{:else}
 							<div
-								class="h-full flex items-center justify-center text-gray-400 dark:text-gray-600 text-sm"
+								class="h-full flex items-center justify-center text-base-400 dark:text-base-600 text-sm"
 							>
 								{$i18n.t('Generated images will appear here')}
 							</div>
@@ -176,7 +179,7 @@
 			<!-- Input Area -->
 			<div class="pb-3">
 				<div
-					class="border border-gray-100/30 dark:border-gray-850/30 w-full px-3 py-2.5 rounded-xl"
+					class="border border-base-100/30 dark:border-base-850/30 w-full px-3 py-2.5 rounded-xl"
 				>
 					<!-- Source Images -->
 					{#if sourceImages.length > 0}
@@ -186,10 +189,11 @@
 									<div class="relative flex items-center">
 										<img src={image} alt="" class="size-10 rounded-xl object-cover" />
 									</div>
-									<div class=" absolute -top-1 -right-1">
+									<div class=" absolute -top-1 -end-1">
 										<button
-											class=" bg-white text-black border border-white rounded-full group-hover:visible invisible transition"
+											class=" bg-base-0 text-base-1000 border border-base-0 rounded-full hover-reveal transition"
 											type="button"
+											aria-label={$i18n.t('Remove image')}
 											on:click={() => removeImage(index)}
 										>
 											<svg
@@ -219,6 +223,9 @@
 							placeholder={sourceImages.length > 0
 								? $i18n.t('Describe the edit...')
 								: $i18n.t('Describe the image...')}
+							aria-label={sourceImages.length > 0
+								? $i18n.t('Describe the edit...')
+								: $i18n.t('Describe the image...')}
 							on:input={resizePromptTextarea}
 							on:focus={resizePromptTextarea}
 							on:keydown={(e) => {
@@ -244,7 +251,7 @@
 							/>
 							<button
 								type="button"
-								class="px-3.5 py-1.5 text-sm font-medium bg-gray-50 hover:bg-gray-100 text-gray-900 dark:bg-gray-850 dark:hover:bg-gray-800 dark:text-gray-200 transition rounded-lg"
+								class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 disabled:opacity-60 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60"
 								on:click={() => fileInputElement?.click()}
 								on:dragover|preventDefault
 								on:drop={handleDrop}
@@ -257,14 +264,14 @@
 							{#if !loading}
 								<button
 									disabled={prompt.trim() === ''}
-									class="px-3.5 py-1.5 text-sm font-medium bg-black hover:bg-gray-900 text-white dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+									class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0 disabled:cursor-not-allowed"
 									on:click={submitHandler}
 								>
 									{$i18n.t('Run')}
 								</button>
 							{:else}
 								<button
-									class="px-3.5 py-1.5 text-sm font-medium bg-gray-300 text-black transition rounded-lg flex items-center gap-2"
+									class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-normal text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"
 									disabled
 								>
 									<Spinner className="size-4" />

@@ -64,14 +64,15 @@
 </script>
 
 {#if filteredItems.length > 0}
-	<div class="px-2 text-xs text-gray-500 py-1">
+	<div class="app-muted mb-0.5 px-2 pt-1 pb-0.5 text-[0.625rem] leading-none">
 		{$i18n.t('Emojis')}
 	</div>
 
 	{#each filteredItems as emoji, emojiIdx}
 		<button
-			class="px-2.5 py-1.5 rounded-xl w-full text-left {emojiIdx === selectedIdx
-				? 'bg-gray-50 dark:bg-gray-800 selected-command-option-button'
+			class="flex h-6 w-full items-center rounded-xl px-2 text-start text-[0.8125rem] transition-colors duration-75 hover:bg-base-50/40 dark:hover:bg-base-800/40 {emojiIdx ===
+			selectedIdx
+				? 'app-interactive-active selected-command-option-button'
 				: ''}"
 			type="button"
 			on:click={() => {
@@ -83,14 +84,16 @@
 			on:focus={() => {}}
 			data-selected={emojiIdx === selectedIdx}
 		>
-			<div class="flex items-center gap-2 text-black dark:text-gray-100">
-				<img
-					src="{WEBUI_BASE_URL}/assets/emojis/{emoji.name.toLowerCase()}.svg"
-					alt={emoji.name}
-					class="size-5 flex-shrink-0"
-					loading="lazy"
-				/>
-				<div class="truncate text-sm">
+			<div class="flex w-full min-w-0 items-center gap-2">
+				<div class="flex w-4 shrink-0 items-center justify-center">
+					<img
+						src="{WEBUI_BASE_URL}/assets/emojis/{emoji.name.toLowerCase()}.svg"
+						alt={emoji.name}
+						class="size-3.5"
+						loading="lazy"
+					/>
+				</div>
+				<div class="truncate min-w-0 flex-1">
 					:{emoji.shortCodes[0]}:
 				</div>
 			</div>

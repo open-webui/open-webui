@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
 	import { toast } from 'svelte-sonner';
 
-	import { config, functions, models, settings, tools, user } from '$lib/stores';
+	import { config, functions, settings, tools, user } from '$lib/stores';
 	import { createEventDispatcher, onMount, getContext, tick } from 'svelte';
 
 	import {
@@ -20,6 +21,9 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Valves from '$lib/components/common/Valves.svelte';
+	import { getChatContext } from '$lib/components/chat/context';
+
+	const { models } = getChatContext();
 
 	const dispatch = createEventDispatcher();
 
@@ -27,7 +31,7 @@
 
 	export let show = false;
 
-	let tab = 'tools';
+	let tab = $config?.features?.enable_tools ? 'tools' : 'functions';
 	let selectedId = '';
 
 	let loading = false;
@@ -62,7 +66,14 @@
 			// Convert array to string
 			for (const property in valvesSpec.properties) {
 				if (valvesSpec.properties[property]?.type === 'array') {
-					valves[property] = (valves[property] ?? []).join(',');
+					if (valvesSpec.properties[property]?.input?.type === 'multiselect') {
+						continue;
+					}
+					if (valves[property] != null) {
+						valves[property] = (Array.isArray(valves[property]) ? valves[property] : []).join(',');
+					} else {
+						valves[property] = null;
+					}
 				}
 			}
 		}
@@ -75,7 +86,19 @@
 			// Convert string to array
 			for (const property in valvesSpec.properties) {
 				if (valvesSpec.properties[property]?.type === 'array') {
-					valves[property] = (valves[property] ?? '').split(',').map((v) => v.trim());
+					if (typeof valves[property] === 'string') {
+						valves[property] = (valves[property] ?? '')
+							.split(',')
+							.map((v) => v.trim())
+							.filter((v) => v.length > 0);
+					} else if (valves[property] == null) {
+						valves[property] = null;
+					}
+				} else if (valves[property] === '') {
+					const types = (valvesSpec.properties[property]?.anyOf ?? []).map((inner) => inner.type);
+					if (types.includes('null') && !types.includes('string')) {
+						valves[property] = null;
+					}
 				}
 			}
 
@@ -137,7 +160,7 @@
 
 {#if show && !loading}
 	<form
-		class="flex flex-col h-full justify-between space-y-3 text-sm"
+		class="flex flex-col h-full justify-between space-y-2 text-xs"
 		on:submit|preventDefault={() => {
 			submitHandler();
 			dispatch('save');
@@ -148,42 +171,54 @@
 				<div class="flex gap-2">
 					<div class="flex-1">
 						<select
-							class="  w-full rounded-sm text-xs py-2 px-1 bg-transparent outline-hidden"
+							class="w-full rounded-sm py-1 px-1 text-xs bg-transparent outline-hidden"
+							aria-label={$i18n.t('Type')}
 							bind:value={tab}
 							placeholder={$i18n.t('Select')}
 						>
-							<option value="tools" class="bg-gray-100 dark:bg-gray-800">{$i18n.t('Tools')}</option>
-							<option value="functions" class="bg-gray-100 dark:bg-gray-800"
-								>{$i18n.t('Functions')}</option
-							>
+							{#if $config?.features?.enable_tools}
+								<option value="tools" class="bg-base-100 dark:bg-base-800"
+									>{$i18n.t('Tools')}</option
+								>
+							{/if}
+							{#if $config?.features?.enable_functions}
+								<option value="functions" class="bg-base-100 dark:bg-base-800"
+									>{$i18n.t('Functions')}</option
+								>
+							{/if}
 						</select>
 					</div>
 
 					<div class="flex-1">
 						<select
-							class="w-full rounded-sm py-2 px-1 text-xs bg-transparent outline-hidden"
+							class="w-full rounded-sm py-1 px-1 text-xs bg-transparent outline-hidden"
+							aria-label={tab === 'tools' ? $i18n.t('Select a tool') : $i18n.t('Select a function')}
 							bind:value={selectedId}
 							on:change={async () => {
 								await tick();
 							}}
 						>
 							{#if tab === 'tools'}
-								<option value="" selected disabled class="bg-gray-100 dark:bg-gray-800"
+								<option value="" selected disabled class="bg-base-100 dark:bg-base-800"
 									>{$i18n.t('Select a tool')}</option
 								>
 
 								{#each $tools
 									.filter((tool) => !tool?.id?.startsWith('server:'))
 									.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')) as tool, toolIdx}
-									<option value={tool.id} class="bg-gray-100 dark:bg-gray-800">{tool.name}</option>
+									<option value={tool.id} class="bg-base-100 dark:bg-base-800"
+										>{resolveLocalizedResource(tool, $i18n.language)}</option
+									>
 								{/each}
 							{:else if tab === 'functions'}
-								<option value="" selected disabled class="bg-gray-100 dark:bg-gray-800"
+								<option value="" selected disabled class="bg-base-100 dark:bg-base-800"
 									>{$i18n.t('Select a function')}</option
 								>
 
 								{#each $functions.sort( (a, b) => (a.name ?? '').localeCompare(b.name ?? '') ) as func, funcIdx}
-									<option value={func.id} class="bg-gray-100 dark:bg-gray-800">{func.name}</option>
+									<option value={func.id} class="bg-base-100 dark:bg-base-800"
+										>{resolveLocalizedResource(func, $i18n.language)}</option
+									>
 								{/each}
 							{/if}
 						</select>
@@ -192,17 +227,21 @@
 			</div>
 
 			{#if selectedId}
-				<hr class="border-gray-50/30 dark:border-gray-800/30 my-1 w-full" />
-
-				<div class="my-2 text-xs">
+				<div class="my-1 text-xs">
 					{#if !loading}
-						<Valves
-							{valvesSpec}
-							bind:valves
-							on:change={() => {
-								debounceSubmitHandler();
-							}}
-						/>
+						<div class="chat-control-valves">
+							<Valves
+								{valvesSpec}
+								meta={(tab === 'tools' ? $tools : $functions)?.find(
+									(item) => item.id === selectedId
+								)?.meta}
+								userValves
+								bind:valves
+								on:change={() => {
+									debounceSubmitHandler();
+								}}
+							/>
+						</div>
 					{:else}
 						<Spinner className="size-5" />
 					{/if}
@@ -213,3 +252,12 @@
 {:else}
 	<Spinner className="size-4" />
 {/if}
+
+<style>
+	.chat-control-valves :global(input),
+	.chat-control-valves :global(select),
+	.chat-control-valves :global(textarea) {
+		font-size: 0.75rem;
+		line-height: 1rem;
+	}
+</style>

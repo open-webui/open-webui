@@ -1,13 +1,37 @@
-import copy
-import json
+import logging
+from copy import deepcopy
 from typing import Callable, Optional
 
+from fastapi import HTTPException
+
+from open_webui.utils.chat_variables import render_chat_variables, render_user_variables
+from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import (
     add_or_update_system_message,
+    convert_logit_bias_input_to_json,
     deep_update,
     replace_system_message_content,
 )
 from open_webui.utils.task import prompt_template, prompt_variables_template
+
+log = logging.getLogger(__name__)
+
+
+def apply_model_controls(params: dict, controls: dict, model_options: dict) -> dict:
+    """Expand approved choices into ordinary Custom Params before normal request processing."""
+    if not isinstance(model_options, dict):
+        raise HTTPException(400, 'Model control options must be an object.')
+    for key, choice in model_options.items():
+        # Picks for removed controls are skipped: the user has no menu left to clear them.
+        if key in controls and (not isinstance(choice, str) or choice not in controls[key]['options']):
+            raise HTTPException(400, f'Model control {key}: the selected option is no longer available.')
+    for key, control in controls.items():
+        choice = model_options.get(key, control.get('default'))
+        if choice is not None:
+            params['custom_params'] = deep_update(
+                deepcopy(params.get('custom_params') or {}), deepcopy(control['options'][choice]['params'])
+            )
+    return params
 
 
 async def resolve_system_prompt(
@@ -17,6 +41,15 @@ async def resolve_system_prompt(
 ) -> str:
     if not system:
         return ''
+
+    if metadata:
+        system = render_chat_variables(
+            system,
+            metadata.get('chat_variables', {}),
+            required=False,
+        )
+
+    system = render_user_variables(system, getattr(user, 'variables', {}) if user else {})
 
     # Metadata (WebUI Usage)
     if metadata:
@@ -32,7 +65,7 @@ async def resolve_system_prompt(
 
 # What goes out cannot be taken back. Let it be shaped
 # well before it leaves this place.
-# inplace function: form_data is modified
+# Mutates form_data in place.
 async def apply_system_prompt_to_body(
     system: Optional[str],
     form_data: dict,
@@ -58,13 +91,64 @@ def apply_model_params_to_body(params: dict, form_data: dict, mappings: dict[str
         return form_data
 
     for key, value in params.items():
-        if value is not None:
+        if value is not None and key not in form_data:
             if key in mappings:
                 cast_func = mappings[key]
                 if isinstance(cast_func, Callable):
                     form_data[key] = cast_func(value)
             else:
                 form_data[key] = value
+
+    return form_data
+
+
+def apply_params_to_form_data(form_data: dict, model: dict, params: dict | None = None) -> dict:
+    payload_params = form_data.pop('params', {}) or {}
+    params = payload_params if params is None else dict(params)
+    custom_params = params.pop('custom_params', {})
+
+    open_webui_params = {
+        'stream_response': bool,
+        'stream_delta_chunk_size': int,
+        'function_calling': str,
+        'reasoning_tags': list,
+        'compact_token_threshold': int,
+        'system': str,
+        'note_id': str,
+        'tool_approval_mode': str,
+        'model_controls': dict,
+    }
+
+    for key in list(params.keys()):
+        if key in open_webui_params:
+            del params[key]
+
+    if custom_params:
+        for key, value in custom_params.items():
+            if isinstance(value, str):
+                try:
+                    custom_params[key] = JSONCodec.loads(value)
+                except JSONCodec.JSONDecodeError:
+                    pass
+
+        params = deep_update(params, custom_params)
+
+    if model.get('owned_by') == 'ollama':
+        form_data['options'] = {**params, **(form_data.get('options') or {})}
+    else:
+        if isinstance(params, dict):
+            for key, value in params.items():
+                if value is not None and key not in form_data:
+                    form_data[key] = value
+
+        if 'logit_bias' in params and params['logit_bias'] is not None and 'logit_bias' not in form_data:
+            try:
+                logit_bias = convert_logit_bias_input_to_json(params['logit_bias'])
+
+                if logit_bias:
+                    form_data['logit_bias'] = JSONCodec.loads(logit_bias)
+            except Exception as e:
+                log.exception(f'Error parsing logit_bias: {e}')
 
     return form_data
 
@@ -86,6 +170,9 @@ def remove_open_webui_params(params: dict) -> dict:
         'reasoning_tags': list,
         'compact_token_threshold': int,
         'system': str,
+        'note_id': str,
+        'tool_approval_mode': str,
+        'model_controls': dict,
     }
 
     for key in list(params.keys()):
@@ -106,8 +193,8 @@ def apply_model_params_to_body_openai(params: dict, form_data: dict) -> dict:
             if isinstance(value, str):
                 try:
                     # Attempt to parse the string as JSON
-                    custom_params[key] = json.loads(value)
-                except json.JSONDecodeError:
+                    custom_params[key] = JSONCodec.loads(value)
+                except JSONCodec.JSONDecodeError:
                     # If it fails, keep the original string
                     pass
 
@@ -123,7 +210,7 @@ def apply_model_params_to_body_openai(params: dict, form_data: dict) -> dict:
         'presence_penalty': float,
         'reasoning_effort': str,
         'seed': lambda x: x,
-        'stop': lambda x: [bytes(s, 'utf-8').decode('unicode_escape') for s in x],
+        'stop': lambda x: [stop.encode('latin-1', 'backslashreplace').decode('unicode_escape') for stop in x],
         'logit_bias': lambda x: x,
         'response_format': dict,
     }
@@ -140,8 +227,8 @@ def apply_model_params_to_body_ollama(params: dict, form_data: dict) -> dict:
             if isinstance(value, str):
                 try:
                     # Attempt to parse the string as JSON
-                    custom_params[key] = json.loads(value)
-                except json.JSONDecodeError:
+                    custom_params[key] = JSONCodec.loads(value)
+                except JSONCodec.JSONDecodeError:
                     # If it fails, keep the original string
                     pass
 
@@ -155,7 +242,7 @@ def apply_model_params_to_body_ollama(params: dict, form_data: dict) -> dict:
 
     for key, value in name_differences.items():
         if (param := params.get(key, None)) is not None:
-            # Copy the parameter to new name then delete it, to prevent Ollama warning of invalid option provided
+            # Move this parameter to the payload root so it is not also sent as a generation option.
             params[value] = params[key]
             del params[key]
 
@@ -177,7 +264,7 @@ def apply_model_params_to_body_ollama(params: dict, form_data: dict) -> dict:
         'repeat_penalty': float,
         'presence_penalty': float,
         'frequency_penalty': float,
-        'stop': lambda x: [bytes(s, 'utf-8').decode('unicode_escape') for s in x],
+        'stop': lambda x: [stop.encode('latin-1', 'backslashreplace').decode('unicode_escape') for stop in x],
         'num_gpu': int,
         'use_mmap': bool,
         'use_mlock': bool,
@@ -189,7 +276,7 @@ def apply_model_params_to_body_ollama(params: dict, form_data: dict) -> dict:
         Parses a JSON string into a dictionary, handling potential JSONDecodeError.
         """
         try:
-            return json.loads(value)
+            return JSONCodec.loads(value)
         except Exception as e:
             return value
 
@@ -205,33 +292,35 @@ def apply_model_params_to_body_ollama(params: dict, form_data: dict) -> dict:
             form_data[key] = value(param)
             del params[key]
 
-    # Unlike OpenAI, Ollama does not support params directly in the body
+    # Map the remaining generation parameters into options; root-level parameters were handled above.
     form_data['options'] = apply_model_params_to_body(params, (form_data.get('options', {}) or {}), mappings)
     return form_data
 
 
-def convert_messages_openai_to_ollama(messages: list[dict]) -> list[dict]:
+def convert_chat_completions_messages_to_ollama(messages: list[dict]) -> list[dict]:
     ollama_messages = []
 
     for message in messages:
-        # Initialize the new message structure with the role
+        # New envelope, same speaker: carry the role across first.
         new_message = {'role': message['role']}
 
         # Preserve Ollama-native 'thinking' field (used by reasoning models,
         # may be injected by filter inlet functions).
         if 'thinking' in message:
             new_message['thinking'] = message['thinking']
+        elif reasoning_content := (message.get('reasoning_content') or message.get('reasoning')):
+            new_message['thinking'] = reasoning_content
 
         content = message.get('content', [])
         tool_calls = message.get('tool_calls', None)
         tool_call_id = message.get('tool_call_id', None)
 
-        # Check if the content is a string (just a simple message)
+        # Plain text without tool calls gets the express lane.
         if isinstance(content, str) and not tool_calls:
             # If the content is a string, it's pure text
             new_message['content'] = content
 
-            # If message is a tool call, add the tool call id to the message
+            # Preserve the tool response's link to the call it answers.
             if tool_call_id:
                 new_message['tool_call_id'] = tool_call_id
 
@@ -239,18 +328,25 @@ def convert_messages_openai_to_ollama(messages: list[dict]) -> list[dict]:
             # If tool calls are present, add them to the message
             ollama_tool_calls = []
             for tool_call in tool_calls:
+                arguments = tool_call.get('function', {}).get('arguments')
+                if isinstance(arguments, str):
+                    try:
+                        arguments = JSONCodec.loads(arguments)
+                    except JSONCodec.JSONDecodeError:
+                        arguments = {}
+
                 ollama_tool_call = {
                     'index': tool_call.get('index', 0),
                     'id': tool_call.get('id', None),
                     'function': {
                         'name': tool_call.get('function', {}).get('name', ''),
-                        'arguments': json.loads(tool_call.get('function', {}).get('arguments', {})),
+                        'arguments': arguments if isinstance(arguments, dict) else {},
                     },
                 }
                 ollama_tool_calls.append(ollama_tool_call)
             new_message['tool_calls'] = ollama_tool_calls
 
-            # Put the content to empty string (Ollama requires an empty string for tool calls)
+            # Tool calls get an empty content string; Ollama insists on the blank name tag.
             new_message['content'] = ''
 
         else:
@@ -268,7 +364,7 @@ def convert_messages_openai_to_ollama(messages: list[dict]) -> list[dict]:
                 elif item.get('type') == 'image_url':
                     img_url = item.get('image_url', {}).get('url', '')
                     if img_url:
-                        # If the image url starts with data:, it's a base64 image and should be trimmed
+                        # Peel the data-URL label off the base64 image before packing it for Ollama.
                         if img_url.startswith('data:'):
                             img_url = img_url.split(',')[-1]
                         images.append(img_url)
@@ -281,13 +377,13 @@ def convert_messages_openai_to_ollama(messages: list[dict]) -> list[dict]:
             if images:
                 new_message['images'] = images
 
-        # Append the new formatted message to the result
+        # Add the repacked message to the outgoing mail.
         ollama_messages.append(new_message)
 
     return ollama_messages
 
 
-def convert_payload_openai_to_ollama(openai_payload: dict) -> dict:
+def convert_chat_completions_payload_to_ollama(openai_payload: dict) -> dict:
     """
     Converts a payload formatted for OpenAI's API to be compatible with Ollama's API endpoint for chat completions.
 
@@ -297,35 +393,33 @@ def convert_payload_openai_to_ollama(openai_payload: dict) -> dict:
     Returns:
         dict: A modified payload compatible with the Ollama API.
     """
-    # Shallow copy metadata separately (may contain non-picklable objects)
+    # Only the top-level dict and the nested options dict are mutated below, so
+    # shallow copies suffice; deepcopy walked the entire message tree per call.
     metadata = openai_payload.get('metadata')
-    openai_payload = copy.deepcopy({k: v for k, v in openai_payload.items() if k != 'metadata'})
+    openai_payload = {k: v for k, v in openai_payload.items() if k != 'metadata'}
     if metadata is not None:
         openai_payload['metadata'] = dict(metadata)
     ollama_payload = {}
 
     # Mapping basic model and message details
     ollama_payload['model'] = openai_payload.get('model')
-    ollama_payload['messages'] = convert_messages_openai_to_ollama(openai_payload.get('messages'))
+    ollama_payload['messages'] = convert_chat_completions_messages_to_ollama(openai_payload.get('messages'))
     ollama_payload['stream'] = openai_payload.get('stream', False)
-    if 'tools' in openai_payload:
+    if 'tools' in openai_payload and openai_payload.get('tool_choice') != 'none':
         ollama_payload['tools'] = openai_payload['tools']
-
-    if 'max_tokens' in openai_payload:
-        ollama_payload['num_predict'] = openai_payload['max_tokens']
-        del openai_payload['max_tokens']
 
     # If there are advanced parameters in the payload, format them in Ollama's options field
     if openai_payload.get('options'):
-        ollama_payload['options'] = openai_payload['options']
-        ollama_options = openai_payload['options']
+        # Copied before key deletions below so the caller's options stay intact
+        ollama_options = dict(openai_payload['options'])
+        ollama_payload['options'] = ollama_options
 
         def parse_json(value: str) -> dict:
             """
             Parses a JSON string into a dictionary, handling potential JSONDecodeError.
             """
             try:
-                return json.loads(value)
+                return JSONCodec.loads(value)
             except Exception as e:
                 return value
 
@@ -338,7 +432,7 @@ def convert_payload_openai_to_ollama(openai_payload: dict) -> dict:
         # Ollama's options field can contain parameters that should be at the root level.
         for key, value in ollama_root_params.items():
             if (param := ollama_options.get(key, None)) is not None:
-                # Copy the parameter to new name then delete it, to prevent Ollama warning of invalid option provided
+                # Move this parameter to the payload root so it is not also sent as a generation option.
                 ollama_payload[key] = value(param)
                 del ollama_options[key]
 
@@ -347,8 +441,7 @@ def convert_payload_openai_to_ollama(openai_payload: dict) -> dict:
             ollama_options['num_predict'] = ollama_options['max_tokens']
             del ollama_options['max_tokens']
 
-        # Ollama lacks a "system" prompt option. It has to be provided as a direct parameter, so we copy it down.
-        # Comment: Not sure why this is needed, but we'll keep it for compatibility.
+        # Preserve legacy options.system input by moving it to the payload root.
         if 'system' in ollama_options:
             ollama_payload['system'] = ollama_options['system']
             del ollama_options['system']
@@ -360,6 +453,23 @@ def convert_payload_openai_to_ollama(openai_payload: dict) -> dict:
         ollama_options = ollama_payload.get('options', {})
         ollama_options['stop'] = openai_payload.get('stop')
         ollama_payload['options'] = ollama_options
+
+    if 'max_tokens' in openai_payload:
+        ollama_options = ollama_payload.get('options', {})
+        ollama_options['num_predict'] = openai_payload['max_tokens']
+        ollama_payload['options'] = ollama_options
+
+    if openai_payload.get('max_completion_tokens') is not None:
+        ollama_options = ollama_payload.get('options', {})
+        ollama_options['num_predict'] = openai_payload['max_completion_tokens']
+        ollama_payload['options'] = ollama_options
+
+    # Sent values override the model's saved params, which arrive in options.
+    for param in ('temperature', 'top_p', 'top_k', 'seed', 'frequency_penalty', 'presence_penalty'):
+        if openai_payload.get(param) is not None:
+            ollama_options = ollama_payload.get('options', {})
+            ollama_options[param] = openai_payload[param]
+            ollama_payload['options'] = ollama_options
 
     if 'metadata' in openai_payload:
         ollama_payload['metadata'] = openai_payload['metadata']

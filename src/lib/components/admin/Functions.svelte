@@ -1,12 +1,17 @@
 <script lang="ts">
+	import { withListFocus } from '$lib/utils/listFocus';
+	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
+	import dayjs from 'dayjs';
+	import relativeTime from 'dayjs/plugin/relativeTime';
 	import { toast } from 'svelte-sonner';
 	import fileSaver from 'file-saver';
 	const { saveAs } = fileSaver;
 
+	dayjs.extend(relativeTime);
+
 	import { WEBUI_NAME, config, functions as _functions, models, settings, user } from '$lib/stores';
 	import { onMount, getContext, tick, onDestroy } from 'svelte';
 
-	import { goto } from '$app/navigation';
 	import {
 		createNewFunction,
 		deleteFunctionById,
@@ -16,11 +21,14 @@
 		getFunctions,
 		loadFunctionByUrl,
 		toggleFunctionById,
-		toggleGlobalById
+		toggleGlobalById,
+		updateFunctionById
 	} from '$lib/apis/functions';
 
-	import Download from '../icons/Download.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
+	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
+	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
 	import { getModels } from '$lib/apis';
 	import FunctionMenu from './Functions/FunctionMenu.svelte';
@@ -32,27 +40,35 @@
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
 	import Search from '../icons/Search.svelte';
-	import Plus from '../icons/Plus.svelte';
-	import ChevronRight from '../icons/ChevronRight.svelte';
 	import XMark from '../icons/XMark.svelte';
-	import AddFunctionMenu from './Functions/AddFunctionMenu.svelte';
 	import ImportModal from '../ImportModal.svelte';
-	import ViewSelector from '../workspace/common/ViewSelector.svelte';
-	import TagSelector from '../workspace/common/TagSelector.svelte';
-	import { capitalizeFirstLetter } from '$lib/utils';
+	import CommunityDiscover from '../workspace/common/CommunityDiscover.svelte';
+	import FunctionEditor from './Functions/FunctionEditor.svelte';
+	import { capitalizeFirstLetter, compareVersion, extractFrontmatter } from '$lib/utils';
+	import { COMMUNITY_ORIGINS, WEBUI_VERSION } from '$lib/constants';
 	import Spinner from '../common/Spinner.svelte';
+	import SplitCreateButton from '../common/SplitCreateButton.svelte';
+	import ChevronDown from '../icons/ChevronDown.svelte';
+	import ChevronUp from '../icons/ChevronUp.svelte';
 
-	const i18n = getContext('i18n');
+	// The function an address asks for: an id, or 'create' for a new one.
+	export let openFunctionId = '';
+
+	let listElement: HTMLElement;
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	let shiftKey = false;
 
 	let functionsImportInputElement: HTMLInputElement;
 	let importFiles;
 
-	let tagsContainerElement: HTMLDivElement;
 	let viewOption = '';
+	let sortKey = 'updated_at';
+	let sortDirection = 'desc';
+	let openFunctionMenuId: string | null = null;
 
 	let query = '';
+	let searchInput: HTMLInputElement;
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let selectedTag = '';
 	let selectedType = '';
@@ -78,7 +94,27 @@
 		}, 300);
 	};
 
-	$: if (functions && selectedType !== undefined && viewOption !== undefined) {
+	const downloadFunctions = async () => {
+		const _functions = await exportFunctions(localStorage.token).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+
+		if (_functions) {
+			let blob = new Blob([JSON.stringify(_functions)], {
+				type: 'application/json'
+			});
+			saveAs(blob, `functions-export-${Date.now()}.json`);
+		}
+	};
+
+	$: if (
+		functions &&
+		selectedType !== undefined &&
+		viewOption !== undefined &&
+		sortKey !== undefined &&
+		sortDirection !== undefined
+	) {
 		setFilteredItems();
 	}
 
@@ -89,6 +125,9 @@
 					(selectedType !== '' ? f.type === selectedType : true) &&
 					(query === '' ||
 						f.name.toLowerCase().includes(query.toLowerCase()) ||
+						resolveLocalizedResource(f, $i18n.language)
+							.toLowerCase()
+							.includes(query.toLowerCase()) ||
 						f.id.toLowerCase().includes(query.toLowerCase()) ||
 						(f.user?.name || '').toLowerCase().includes(query.toLowerCase()) ||
 						(f.user?.email || '').toLowerCase().includes(query.toLowerCase()) ||
@@ -97,7 +136,100 @@
 						(viewOption === 'created' && f.user_id === $user?.id) ||
 						(viewOption === 'shared' && f.user_id !== $user?.id))
 			)
-			.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+			.sort((a, b) => {
+				const direction = sortDirection === 'asc' ? 1 : -1;
+
+				if (sortKey === 'name') {
+					return direction * (a.name ?? '').localeCompare(b.name ?? '');
+				}
+
+				return direction * ((a.updated_at ?? 0) - (b.updated_at ?? 0));
+			});
+	};
+
+	const setSortKey = (key: string) => {
+		if (sortKey === key) {
+			sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+		} else {
+			sortKey = key;
+			sortDirection = key === 'updated_at' ? 'desc' : 'asc';
+		}
+	};
+
+	// The editor opens in place of the list, for a new function, a copy or an existing one.
+	let editor: { func: any; edit: boolean; clone: boolean } | null = null;
+
+	const openFunction = async (func: { id: string }) => {
+		const item = await getFunctionById(localStorage.token, func.id).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (item) editor = { func: item, edit: true, clone: false };
+	};
+
+	const refreshFunctions = async () => {
+		functions = await getFunctionList(localStorage.token).catch(() => functions);
+		_functions.set(await getFunctions(localStorage.token));
+		models.set(await getModels(localStorage.token, false, true));
+	};
+
+	const saveHandler = async (data: any) => {
+		const manifest: Record<string, string> = extractFrontmatter(data.content);
+		if (compareVersion(manifest?.required_open_webui_version ?? '0.0.0', WEBUI_VERSION)) {
+			// LICENSE covers this Open WebUI wordmark.
+			// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+			// https://docs.openwebui.com/license.
+			toast.error(
+				$i18n.t(
+					'Open WebUI version (v{{OPEN_WEBUI_VERSION}}) is lower than required version (v{{REQUIRED_VERSION}})',
+					{
+						OPEN_WEBUI_VERSION: WEBUI_VERSION,
+						REQUIRED_VERSION: manifest?.required_open_webui_version ?? '0.0.0'
+					}
+				)
+			);
+			return;
+		}
+
+		const editingId = editor?.edit ? editor.func.id : null;
+		const body = {
+			id: data.id,
+			name: data.name,
+			meta: data.meta,
+			content: data.content,
+			commit_message: data.commit_message
+		};
+		const res = await (
+			editingId
+				? updateFunctionById(localStorage.token, editingId, body)
+				: createNewFunction(localStorage.token, body)
+		).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+
+		if (res) {
+			toast.success(
+				editingId
+					? $i18n.t('Function updated successfully')
+					: $i18n.t('Function created successfully')
+			);
+			await refreshFunctions();
+			// A new function goes back to the list; an edit stays open.
+			if (!editingId) editor = null;
+		}
+		return res;
+	};
+
+	// openwebui.com opens the create address in a new window and posts the function it shares.
+	const receiveCommunityFunction = (event: MessageEvent) => {
+		// 'loaded' is the site answering a share, not a function.
+		if (!COMMUNITY_ORIGINS.includes(event.origin) || event.data === 'loaded') return;
+		editor = { func: JSON.parse(event.data), edit: false, clone: false };
+	};
+
+	const shouldIgnoreRowClick = (target: EventTarget | null) => {
+		return target instanceof Element && !!target.closest('button, a, input, [role="menu"]');
 	};
 	const shareHandler = async (func) => {
 		const item = await getFunctionById(localStorage.token, func.id).catch((error) => {
@@ -105,6 +237,9 @@
 			return null;
 		});
 
+		// LICENSE covers this Open WebUI Community wordmark.
+		// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+		// https://docs.openwebui.com/license.
 		toast.success($i18n.t('Redirecting you to Open WebUI Community'));
 
 		const url = 'https://openwebui.com';
@@ -133,12 +268,15 @@
 		});
 
 		if (_function) {
-			sessionStorage.function = JSON.stringify({
-				..._function,
-				id: `${_function.id}_clone`,
-				name: `${_function.name} (${$i18n.t('Clone')})`
-			});
-			goto('/admin/functions/create');
+			editor = {
+				func: {
+					..._function,
+					id: `${_function.id}_clone`,
+					name: `${_function.name} (${$i18n.t('Clone')})`
+				},
+				edit: false,
+				clone: true
+			};
 		}
 	};
 
@@ -167,14 +305,7 @@
 			functions = functions.filter((f) => f.id !== func.id);
 
 			_functions.set(await getFunctions(localStorage.token));
-			models.set(
-				await getModels(
-					localStorage.token,
-					$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null),
-					false,
-					true
-				)
-			);
+			models.set(await getModels(localStorage.token, false, true));
 		}
 	};
 
@@ -195,16 +326,38 @@
 			}
 
 			_functions.set(await getFunctions(localStorage.token));
-			models.set(
-				await getModels(
-					localStorage.token,
-					$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null),
-					false,
-					true
-				)
-			);
+			models.set(await getModels(localStorage.token, false, true));
 		}
 	};
+
+	$: createActions = [
+		{
+			id: 'functions-new',
+			label: $i18n.t('Create'),
+			onClick: () => {
+				editor = { func: null, edit: false, clone: false };
+			}
+		},
+		{
+			id: 'functions-import-link',
+			label: $i18n.t('Import from URL'),
+			onClick: () => {
+				showImportModal = true;
+			}
+		},
+		{
+			id: 'functions-import',
+			label: $i18n.t('Import JSON'),
+			onClick: () => functionsImportInputElement?.click(),
+			visible: $user?.role === 'admin'
+		},
+		{
+			id: 'functions-export',
+			label: $i18n.t('Export JSON'),
+			onClick: downloadFunctions,
+			visible: $user?.role === 'admin' && (functions ?? []).length > 0
+		}
+	];
 
 	onMount(async () => {
 		viewOption = localStorage?.workspaceViewOption || '';
@@ -215,6 +368,14 @@
 
 		await tick();
 		loaded = true;
+
+		if (openFunctionId === 'create') {
+			editor = { func: null, edit: false, clone: false };
+			window.addEventListener('message', receiveCommunityFunction);
+			window.opener?.postMessage('loaded', '*');
+		} else if (openFunctionId) {
+			openFunction({ id: openFunctionId });
+		}
 
 		const onKeyDown = (event) => {
 			if (event.key === 'Shift') {
@@ -245,12 +406,16 @@
 
 	onDestroy(() => {
 		clearTimeout(searchDebounceTimer);
+		window.removeEventListener('message', receiveCommunityFunction);
 	});
 </script>
 
 <svelte:head>
+	<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
 	<title>
-		{$i18n.t('Functions')} • {$WEBUI_NAME}
+		{$i18n.t('Functions')} / {$WEBUI_NAME}
 	</title>
 </svelte:head>
 
@@ -260,120 +425,67 @@
 		return await loadFunctionByUrl(localStorage.token, url);
 	}}
 	onImport={(func) => {
-		sessionStorage.function = JSON.stringify({
-			...func
-		});
-		goto('/admin/functions/create');
+		editor = { func, edit: false, clone: true };
 	}}
 />
 
-{#if loaded}
-	<div class="px-4.5 w-full">
-		<div class="flex flex-col gap-1 px-1 mt-2.5 mb-2">
-			<div class="flex justify-between items-center mb-1 w-full">
-				<input
-					id="documents-import-input"
-					bind:this={functionsImportInputElement}
-					bind:files={importFiles}
-					type="file"
-					accept=".json"
-					hidden
-					on:change={() => {
-						console.log(importFiles);
-						showConfirm = true;
-					}}
-				/>
+{#if loaded && editor}
+	{#key editor}
+		<FunctionEditor
+			edit={editor.edit}
+			clone={editor.clone}
+			id={editor.func?.id ?? ''}
+			name={editor.func?.name ?? ''}
+			meta={editor.func?.meta ?? { description: '' }}
+			content={editor.func?.content ?? ''}
+			version_id={editor.func?.version_id ?? null}
+			onProduction={refreshFunctions}
+			onSave={saveHandler}
+			onBack={() => {
+				editor = null;
+			}}
+		/>
+	{/key}
+{:else if loaded}
+	<div class="w-full">
+		<input
+			id="documents-import-input"
+			bind:this={functionsImportInputElement}
+			bind:files={importFiles}
+			type="file"
+			accept=".json"
+			hidden
+			on:change={() => {
+				console.log(importFiles);
+				showConfirm = true;
+			}}
+		/>
 
-				<div class="flex justify-between items-center w-full">
-					<div class="flex items-center md:self-center text-xl font-medium px-0.5 gap-2 shrink-0">
-						<div>
-							{$i18n.t('Functions')}
-						</div>
-
-						<div class="text-lg font-medium text-gray-500 dark:text-gray-500">
-							{filteredItems.length}
-						</div>
-					</div>
-
-					<div class="flex w-full justify-end gap-1.5">
-						{#if $user?.role === 'admin'}
-							<button
-								class="flex text-xs items-center space-x-1 px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 dark:text-gray-200 transition"
-								on:click={() => {
-									functionsImportInputElement.click();
-								}}
-							>
-								<div class=" self-center font-medium line-clamp-1">
-									{$i18n.t('Import')}
-								</div>
-							</button>
-
-							{#if functions.length}
-								<button
-									class="flex text-xs items-center space-x-1 px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 dark:text-gray-200 transition"
-									on:click={async () => {
-										const _functions = await exportFunctions(localStorage.token).catch((error) => {
-											toast.error(`${error}`);
-											return null;
-										});
-
-										if (_functions) {
-											let blob = new Blob([JSON.stringify(_functions)], {
-												type: 'application/json'
-											});
-											saveAs(blob, `functions-export-${Date.now()}.json`);
-										}
-									}}
-								>
-									<div class=" self-center font-medium line-clamp-1">
-										{$i18n.t('Export')}
-									</div>
-								</button>
-							{/if}
-						{/if}
-						<AddFunctionMenu
-							createHandler={() => {
-								goto('/admin/functions/create');
-							}}
-							importFromLinkHandler={() => {
-								showImportModal = true;
-							}}
-						>
-							<div
-								class="cursor-pointer px-2 py-1.5 rounded-xl bg-black text-white dark:bg-white dark:text-black transition font-medium text-sm flex items-center"
-							>
-								<Plus className="size-3" strokeWidth="2.5" />
-
-								<div class=" hidden md:block md:ml-1 text-xs">{$i18n.t('New Function')}</div>
-							</div>
-						</AddFunctionMenu>
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<div
-			class="py-2 bg-white dark:bg-gray-900 rounded-3xl border border-gray-100/30 dark:border-gray-850/30"
-		>
-			<div class="px-3.5 flex flex-1 items-center w-full space-x-2 py-0.5 pb-2">
-				<div class="flex flex-1">
-					<div class=" self-center ml-1 mr-3">
+		<div bind:this={listElement} class="space-y-1">
+			<div class="flex h-8 flex-1 items-center w-full gap-2">
+				<div class="flex min-w-0 flex-1">
+					<div class=" self-center ms-1 me-3">
 						<Search className="size-3.5" />
 					</div>
 					<input
-						class=" w-full text-sm pr-4 py-1 rounded-r-xl outline-hidden bg-transparent"
+						bind:this={searchInput}
+						class=" w-full text-sm pe-4 py-1 rounded-e-xl outline-hidden bg-transparent"
+						data-focus-fallback
 						bind:value={query}
 						on:input={handleSearchInput}
 						placeholder={$i18n.t('Search Functions')}
+						aria-label={$i18n.t('Search Functions')}
 					/>
 
 					{#if query}
-						<div class="self-center pl-1.5 translate-y-[0.5px] rounded-l-xl bg-transparent">
+						<div class="self-center ps-1.5 translate-y-[0.5px] rounded-s-xl bg-transparent">
 							<button
-								class="p-0.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-900 transition"
+								class="py-0.5 rounded-full transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
+								aria-label={$i18n.t('Clear search')}
 								on:click={() => {
 									query = '';
 									handleSearchInput();
+									searchInput?.focus();
 								}}
 							>
 								<XMark className="size-3" strokeWidth="2" />
@@ -381,217 +493,308 @@
 						</div>
 					{/if}
 				</div>
-			</div>
 
-			<div
-				class="px-3 flex w-full bg-transparent overflow-x-auto scrollbar-none"
-				on:wheel={(e) => {
-					if (e.deltaY !== 0) {
-						e.preventDefault();
-						e.currentTarget.scrollLeft += e.deltaY;
-					}
-				}}
-			>
-				<div
-					class="flex gap-0.5 w-fit text-center text-sm rounded-full bg-transparent px-0.5 whitespace-nowrap"
-					bind:this={tagsContainerElement}
-				>
-					<ViewSelector
-						bind:value={viewOption}
-						onChange={async (value) => {
-							localStorage.workspaceViewOption = value;
-
-							await tick();
-						}}
-					/>
-
-					<TagSelector
-						bind:value={selectedType}
-						items={[
-							{ value: 'pipe', label: $i18n.t('Pipe') },
-							{ value: 'filter', label: $i18n.t('Filter') },
-							{ value: 'action', label: $i18n.t('Action') },
-							{ value: 'event', label: $i18n.t('Event') }
+				<div class="flex shrink-0 items-center gap-1">
+					<FilterMenu
+						sections={[
+							{
+								label: $i18n.t('Owner'),
+								value: viewOption,
+								items: [
+									{ value: 'created', label: $i18n.t('Created by you') },
+									{ value: 'shared', label: $i18n.t('Shared with you') }
+								],
+								onChange: (value) => {
+									viewOption = value;
+									localStorage.workspaceViewOption = value;
+								}
+							},
+							{
+								label: $i18n.t('Type'),
+								value: selectedType,
+								items: [
+									{ value: 'pipe', label: $i18n.t('Pipe') },
+									{ value: 'filter', label: $i18n.t('Filter') },
+									{ value: 'action', label: $i18n.t('Action') },
+									{ value: 'event', label: $i18n.t('Event') }
+								],
+								onChange: (value) => (selectedType = value)
+							}
 						]}
 					/>
+					<SplitCreateButton actions={createActions} />
 				</div>
 			</div>
 
 			{#if (filteredItems ?? []).length !== 0}
-				<div class="px-3 my-2 gap-1 lg:gap-2 grid lg:grid-cols-2">
-					{#each filteredItems as func (func.id)}
-						<div
-							class=" flex space-x-4 cursor-pointer w-full px-2 py-2 dark:hover:bg-white/5 hover:bg-black/5 rounded-xl"
+				<div class="my-1">
+					<div
+						class="flex w-full items-center gap-2 px-1.5 pb-0.5 text-xs text-base-400 dark:text-base-600"
+					>
+						<button
+							class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
+							type="button"
+							on:click={() => setSortKey('name')}
 						>
-							<a
-								class=" flex flex-1 space-x-3.5 cursor-pointer w-full"
-								href={`/admin/functions/edit?id=${encodeURIComponent(func.id)}`}
+							{$i18n.t('Title')}
+							{#if sortKey === 'name'}
+								{#if sortDirection === 'asc'}
+									<ChevronUp className="size-2" />
+								{:else}
+									<ChevronDown className="size-2" />
+								{/if}
+							{/if}
+						</button>
+
+						<div class="hidden w-44 shrink-0 md:block"></div>
+
+						<button
+							class="flex w-36 shrink-0 items-center justify-end gap-1 py-0.5 text-end"
+							type="button"
+							on:click={() => setSortKey('updated_at')}
+						>
+							{$i18n.t('Updated at')}
+							{#if sortKey === 'updated_at'}
+								{#if sortDirection === 'asc'}
+									<ChevronUp className="size-2" />
+								{:else}
+									<ChevronDown className="size-2" />
+								{/if}
+							{/if}
+						</button>
+					</div>
+
+					<div class="grid gap-y-0.5">
+						{#each filteredItems as func (func.id)}
+							<div
+								class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-start"
+								role="presentation"
+								on:click={(e) => {
+									if (shouldIgnoreRowClick(e.target)) return;
+									openFunction(func);
+								}}
 							>
-								<div class="flex items-center text-left">
-									<div class=" flex-1 self-center pl-1">
-										<Tooltip content={func.id} placement="top-start">
-											<div class=" flex items-center gap-1.5">
+								<div class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+									<div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+										<div class="flex min-w-0 items-center gap-2 overflow-hidden">
+											<div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
 												<div
-													class=" text-xs font-semibold px-1 rounded-sm uppercase line-clamp-1 bg-gray-500/20 text-gray-700 dark:text-gray-200"
+													class="shrink-0 rounded-sm bg-base-500/20 px-1 text-[0.625rem] uppercase leading-4 text-base-700 dark:text-base-200"
 												>
 													{func.type}
 												</div>
 
-												<div class="line-clamp-1 text-sm">
-													{func.name}
-												</div>
+												<Tooltip content={func.id} className="min-w-0" placement="top-start">
+													<button
+														type="button"
+														class="focus-ring block truncate rounded text-start text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+														on:click={() => openFunction(func)}
+														>{resolveLocalizedResource(func, $i18n.language)}</button
+													>
+												</Tooltip>
+
 												{#if func?.meta?.manifest?.version}
-													<div class=" text-gray-500 text-xs font-medium shrink-0">
+													<div
+														class="min-w-0 max-w-[40%] shrink-0 truncate text-[0.6875rem] leading-5 text-base-500"
+													>
 														v{func?.meta?.manifest?.version ?? ''}
 													</div>
 												{/if}
-											</div>
-										</Tooltip>
 
-										<div class="flex gap-1.5 px-1">
-											<div class="text-xs text-gray-500 shrink-0">
 												<Tooltip
-													content={func?.user?.email ?? $i18n.t('Deleted User')}
-													className="flex shrink-0"
-													placement="top-start"
+													content={dayjs(func.updated_at * 1000)
+														.locale($i18n.language)
+														.format('LLLL')}
 												>
-													{$i18n.t('By {{name}}', {
-														name: capitalizeFirstLetter(
-															func?.user?.name ?? func?.user?.email ?? $i18n.t('Deleted User')
-														)
-													})}
+													<div
+														class="shrink-0 truncate text-[0.6875rem] leading-5 text-base-400 dark:text-base-600"
+													>
+														{dayjs(func.updated_at * 1000)
+															.locale($i18n.language)
+															.fromNow()}
+													</div>
 												</Tooltip>
 											</div>
-											<div class=" text-xs overflow-hidden text-ellipsis line-clamp-1">
-												{func.meta.description}
-											</div>
 										</div>
+
+										{#if resolveLocalizedResource(func, $i18n.language, 'description')}
+											<Tooltip
+												content={resolveLocalizedResource(func, $i18n.language, 'description')}
+												className="min-w-0"
+												placement="top-start"
+											>
+												<div
+													class="mt-0.5 truncate text-[0.6875rem] leading-4 text-base-400 dark:text-base-600"
+												>
+													{resolveLocalizedResource(func, $i18n.language, 'description')}
+												</div>
+											</Tooltip>
+										{/if}
 									</div>
 								</div>
-							</a>
-							<div class="flex flex-row gap-0.5 self-center">
-								{#if shiftKey}
-									<Tooltip content={$i18n.t('Delete')}>
-										<button
-											class="self-center w-fit text-sm px-2 py-2 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
-											type="button"
-											on:click={() => {
-												deleteHandler(func);
-											}}
-										>
-											<GarbageBin />
-										</button>
-									</Tooltip>
-								{:else}
-									{#if func?.meta?.manifest?.funding_url ?? false}
-										<Tooltip content={$i18n.t('Support')}>
+
+								<div
+									class="hidden max-w-44 shrink-0 self-center truncate text-end text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
+								>
+									<ProfilePreview user={func?.user ?? null} side="left">
+										<span class="flex max-w-44 items-center gap-1.75">
+											<ProfileImage
+												src={func?.user?.id
+													? `/api/v1/users/${func.user.id}/profile/image`
+													: '/user.png'}
+												className="size-4 shrink-0 rounded-full!"
+											/>
+											<span class="min-w-0 max-w-24 truncate">
+												{capitalizeFirstLetter(
+													func?.user?.name ?? func?.user?.email ?? $i18n.t('Deleted User')
+												)}
+											</span>
+										</span>
+									</ProfilePreview>
+								</div>
+
+								<div class="ms-2 flex shrink-0 flex-row items-center gap-1.5 self-center">
+									{#if shiftKey}
+										<Tooltip content={$i18n.t('Delete')}>
 											<button
-												class="self-center w-fit text-sm px-2 py-2 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
+												class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 												type="button"
-												on:click={() => {
-													selectedFunction = func;
-													showManifestModal = true;
+												aria-label={$i18n.t('Delete')}
+												on:click={(e) => {
+													e.preventDefault();
+													e.stopPropagation();
+													deleteHandler(func);
 												}}
 											>
-												<Heart />
+												<GarbageBin className="size-4" />
 											</button>
 										</Tooltip>
-									{/if}
+									{:else}
+										{#if func?.meta?.manifest?.funding_url ?? false}
+											<Tooltip content={$i18n.t('Support')}>
+												<button
+													class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
+													type="button"
+													aria-label={$i18n.t('Support')}
+													on:click={(e) => {
+														e.preventDefault();
+														e.stopPropagation();
+														selectedFunction = func;
+														showManifestModal = true;
+													}}
+												>
+													<Heart className="size-4" />
+												</button>
+											</Tooltip>
+										{/if}
 
-									<Tooltip content={$i18n.t('Valves')}>
-										<button
-											class="self-center w-fit text-sm px-2 py-2 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
-											type="button"
-											on:click={() => {
-												selectedFunction = func;
-												showValvesModal = true;
-											}}
-										>
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												fill="none"
-												viewBox="0 0 24 24"
-												stroke-width="1.5"
-												stroke="currentColor"
-												class="size-4"
+										<Tooltip content={$i18n.t('Valves')}>
+											<button
+												class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
+												type="button"
+												aria-label={$i18n.t('Valves')}
+												on:click={(e) => {
+													e.preventDefault();
+													e.stopPropagation();
+													selectedFunction = func;
+													showValvesModal = true;
+												}}
 											>
-												<path
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"
-												/>
-												<path
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-												/>
-											</svg>
-										</button>
-									</Tooltip>
+												<svg
+													xmlns="http://www.w3.org/2000/svg"
+													fill="none"
+													viewBox="0 0 24 24"
+													stroke-width="1.5"
+													stroke="currentColor"
+													class="size-4"
+												>
+													<path
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														d="M9.594 3.94c.09-.542.56-.940 1.11-.940h2.593c.55 0 1.02.398 1.11.940l.213 1.281c.063.374.313.686.645.870.074.040.147.083.220.127.325.196.720.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.370.490l1.296 2.247a1.125 1.125 0 0 1-.260 1.431l-1.003.827c-.293.241-.438.613-.430.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.750.430.991l1.004.827c.424.350.534.955.260 1.430l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.750-.072-1.076.124a6.47 6.47 0 0 1-.220.128c-.331.183-.581.495-.644.869l-.213 1.281c-.090.543-.560.940-1.110.940h-2.594c-.550 0-1.019-.398-1.110-.940l-.213-1.281c-.062-.374-.312-.686-.644-.870a6.52 6.52 0 0 1-.220-.127c-.325-.196-.720-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.490l-1.297-2.247a1.125 1.125 0 0 1 .260-1.431l1.004-.827c.292-.240.437-.613.430-.991a6.932 6.932 0 0 1 0-.255c.007-.380-.138-.751-.430-.992l-1.004-.827a1.125 1.125 0 0 1-.260-1.430l1.297-2.247a1.125 1.125 0 0 1 1.370-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.220-.128.332-.183.582-.495.644-.869l.214-1.280Z"
+													/>
+													<path
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+													/>
+												</svg>
+											</button>
+										</Tooltip>
 
-									<FunctionMenu
-										{func}
-										editHandler={() => {
-											goto(`/admin/functions/edit?id=${encodeURIComponent(func.id)}`);
-										}}
-										shareHandler={() => {
-											shareHandler(func);
-										}}
-										cloneHandler={() => {
-											cloneHandler(func);
-										}}
-										exportHandler={() => {
-											exportHandler(func);
-										}}
-										deleteHandler={async () => {
-											selectedFunction = func;
-											showDeleteConfirm = true;
-										}}
-										toggleGlobalHandler={() => {
-											if (['filter', 'action'].includes(func.type)) {
-												toggleGlobalHandler(func);
-											}
-										}}
-										onClose={() => {}}
-									>
-										<button
-											class="self-center w-fit text-sm p-1.5 dark:text-gray-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl"
-											type="button"
-										>
-											<EllipsisHorizontal className="size-5" />
-										</button>
-									</FunctionMenu>
-								{/if}
-
-								<div class=" self-center mx-1">
-									<Tooltip content={func.is_active ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
-										<Switch
-											bind:state={func.is_active}
-											on:change={async (e) => {
-												toggleFunctionById(localStorage.token, func.id);
-												models.set(
-													await getModels(
-														localStorage.token,
-														$config?.features?.enable_direct_connections &&
-															($settings?.directConnections ?? null),
-														false,
-														true
-													)
-												);
+										<FunctionMenu
+											{func}
+											show={openFunctionMenuId === func.id}
+											editHandler={() => {
+												openFunction(func);
 											}}
-										/>
-									</Tooltip>
+											shareHandler={() => {
+												shareHandler(func);
+											}}
+											cloneHandler={() => {
+												cloneHandler(func);
+											}}
+											exportHandler={() => {
+												exportHandler(func);
+											}}
+											deleteHandler={async () => {
+												selectedFunction = func;
+												showDeleteConfirm = true;
+											}}
+											toggleGlobalHandler={() => {
+												if (['filter', 'action'].includes(func.type)) {
+													toggleGlobalHandler(func);
+												}
+											}}
+											onClose={() => {
+												openFunctionMenuId = null;
+											}}
+										>
+											<button
+												class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
+												type="button"
+												data-focus-row={func.id}
+												aria-label={$i18n.t('Function Menu')}
+												on:click={(e) => {
+													e.preventDefault();
+													e.stopPropagation();
+													openFunctionMenuId = openFunctionMenuId === func.id ? null : func.id;
+												}}
+											>
+												<EllipsisHorizontal className="size-4" />
+											</button>
+										</FunctionMenu>
+
+										<div
+											class="flex h-6 items-center"
+											role="presentation"
+											on:click={(e) => {
+												e.stopPropagation();
+												e.preventDefault();
+											}}
+										>
+											<Tooltip content={func.is_active ? $i18n.t('Enabled') : $i18n.t('Disabled')}>
+												<Switch
+													bind:state={func.is_active}
+													ariaLabel={$i18n.t('Enabled')}
+													on:change={async () => {
+														toggleFunctionById(localStorage.token, func.id);
+														models.set(await getModels(localStorage.token, false, true));
+													}}
+												/>
+											</Tooltip>
+										</div>
+									{/if}
 								</div>
 							</div>
-						</div>
-					{/each}
+						{/each}
+					</div>
 				</div>
 			{:else}
-				<div class=" w-full h-full flex flex-col justify-center items-center my-16 mb-24">
-					<div class="max-w-md text-center">
-						<div class=" text-3xl mb-3">😕</div>
-						<div class=" text-lg font-medium mb-1">{$i18n.t('No functions found')}</div>
-						<div class=" text-gray-500 text-center text-xs">
+				<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
+					<div class="max-w-sm text-center text-base-900 dark:text-base-100">
+						<div class="mb-1.5 text-sm">{$i18n.t('No functions found')}</div>
+						<div class="text-center text-xs leading-5 text-base-500">
 							{$i18n.t('Try adjusting your search or filter to find what you are looking for.')}
 						</div>
 					</div>
@@ -599,49 +802,30 @@
 			{/if}
 		</div>
 
-		<!-- <div class=" text-gray-500 text-xs mt-1 mb-2">
+		<!-- <div class=" text-base-500 text-xs mt-1 mb-2">
 	ⓘ {$i18n.t(
 		'Admins have access to all tools at all times; users need tools assigned per model in the workspace.'
 	)}
 </div> -->
 
 		{#if $config?.features.enable_community_sharing}
-			<div class=" my-16">
-				<div class=" text-xl font-medium mb-1 line-clamp-1">
-					{$i18n.t('Made by Open WebUI Community')}
-				</div>
-
-				<a
-					class=" flex cursor-pointer items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-850 w-full mb-2 px-3.5 py-1.5 rounded-xl transition"
-					href="https://openwebui.com/functions"
-					target="_blank"
-				>
-					<div class=" self-center">
-						<div class=" font-semibold line-clamp-1">{$i18n.t('Discover a function')}</div>
-						<div class=" text-sm line-clamp-1">
-							{$i18n.t('Discover, download, and explore custom functions')}
-						</div>
-					</div>
-
-					<div>
-						<div>
-							<ChevronRight />
-						</div>
-					</div>
-				</a>
-			</div>
+			<CommunityDiscover
+				href="https://openwebui.com/search?type=function"
+				title={$i18n.t('Discover a function')}
+				description={$i18n.t('Discover, download, and explore custom functions')}
+			/>
 		{/if}
 	</div>
 
 	<DeleteConfirmDialog
 		bind:show={showDeleteConfirm}
 		title={$i18n.t('Delete function?')}
-		on:confirm={() => {
-			deleteHandler(selectedFunction);
-		}}
+		on:confirm={() => withListFocus(listElement, selectedFunction, deleteHandler)}
 	>
-		<div class=" text-sm text-gray-500 truncate">
-			{$i18n.t('This will delete')} <span class="  font-semibold">{selectedFunction.name}</span>.
+		<div class=" text-sm text-base-500 truncate">
+			{$i18n.t('This will delete')}
+			<span class="  font-normal">{resolveLocalizedResource(selectedFunction, $i18n.language)}</span
+			>.
 		</div>
 	</DeleteConfirmDialog>
 
@@ -650,16 +834,10 @@
 		bind:show={showValvesModal}
 		type="function"
 		id={selectedFunction?.id ?? null}
+		meta={selectedFunction?.meta}
 		on:save={async () => {
 			await tick();
-			models.set(
-				await getModels(
-					localStorage.token,
-					$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null),
-					false,
-					true
-				)
-			);
+			models.set(await getModels(localStorage.token, false, true));
 		}}
 	/>
 
@@ -671,6 +849,7 @@
 				const _functions = JSON.parse(event.target.result);
 				console.log(_functions);
 
+				let imported = false;
 				for (let func of _functions) {
 					if ('function' in func) {
 						// Required for Community JSON import
@@ -681,19 +860,13 @@
 						toast.error(`${error}`);
 						return null;
 					});
+					if (res) imported = true;
 				}
 
-				toast.success($i18n.t('Functions imported successfully'));
+				if (imported) toast.success($i18n.t('Functions imported successfully'));
 				functions = await getFunctionList(localStorage.token);
 				_functions.set(await getFunctions(localStorage.token));
-				models.set(
-					await getModels(
-						localStorage.token,
-						$config?.features?.enable_direct_connections && ($settings?.directConnections ?? null),
-						false,
-						true
-					)
-				);
+				models.set(await getModels(localStorage.token, false, true));
 				importFiles = null;
 				functionsImportInputElement.value = '';
 			};
@@ -701,11 +874,11 @@
 			reader.readAsText(importFiles[0]);
 		}}
 	>
-		<div class="text-sm text-gray-500">
+		<div class="text-sm text-base-500">
 			<div class=" bg-yellow-500/20 text-yellow-700 dark:text-yellow-200 rounded-lg px-4 py-3">
 				<div>{$i18n.t('Please carefully review the following warnings:')}</div>
 
-				<ul class=" mt-1 list-disc pl-4 text-xs">
+				<ul class=" mt-1 list-disc ps-4 text-xs">
 					<li>{$i18n.t('Functions allow arbitrary code execution.')}</li>
 					<li>{$i18n.t('Do not install functions from sources you do not fully trust.')}</li>
 				</ul>

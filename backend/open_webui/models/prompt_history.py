@@ -1,20 +1,17 @@
 """Prompt history model for version tracking."""
 
-import difflib
-import json
 import time
 import uuid
 from typing import Optional
 
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.users import UserResponse, Users
+from open_webui.utils.misc import unified_text_diff
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-####################
 # PromptHistory DB Schema
-####################
 
 
 class PromptHistory(Base):
@@ -70,7 +67,6 @@ class PromptHistoryTable:
             )
             db.add(history)
             await db.commit()
-            await db.refresh(history)
             return PromptHistoryModel.model_validate(history)
 
     async def get_history_by_prompt_id(
@@ -85,7 +81,7 @@ class PromptHistoryTable:
             result = await db.execute(
                 select(PromptHistory)
                 .filter(PromptHistory.prompt_id == prompt_id)
-                .order_by(PromptHistory.created_at.desc())
+                .order_by(PromptHistory.created_at.desc(), PromptHistory.id.desc())
                 .offset(offset)
                 .limit(limit)
             )
@@ -176,15 +172,7 @@ class PromptHistoryTable:
             from_content = from_snapshot.get('content', '')
             to_content = to_snapshot.get('content', '')
 
-            diff_lines = list(
-                difflib.unified_diff(
-                    from_content.splitlines(keepends=True),
-                    to_content.splitlines(keepends=True),
-                    fromfile=f'v{from_id[:8]}',
-                    tofile=f'v{to_id[:8]}',
-                    lineterm='',
-                )
-            )
+            diff_lines = unified_text_diff(from_content, to_content, f'v{from_id[:8]}', f'v{to_id[:8]}')
 
             return {
                 'from_id': from_id,
@@ -192,6 +180,7 @@ class PromptHistoryTable:
                 'from_snapshot': from_snapshot,
                 'to_snapshot': to_snapshot,
                 'content_diff': diff_lines,
+                'line_endings_only': not diff_lines and from_content != to_content,
                 'name_changed': from_snapshot.get('name') != to_snapshot.get('name'),
             }
 

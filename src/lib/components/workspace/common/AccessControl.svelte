@@ -1,22 +1,31 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
 
-	const i18n = getContext('i18n');
+	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
 	import { getGroups, getGroupById, getGroupInfoById } from '$lib/apis/groups';
+	import { getTeams, getTeamInfoById } from '$lib/apis/teams';
+	import { config, user } from '$lib/stores';
+	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import { getUserInfoById } from '$lib/apis/users';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import LockClosed from '$lib/components/icons/LockClosed.svelte';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
+	import Check from '$lib/components/icons/Check.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Badge from '$lib/components/common/Badge.svelte';
 	import GlobeAlt from '$lib/components/icons/GlobeAlt.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import AddAccessModal from './AddAccessModal.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 
 	type AccessGrant = {
 		id?: string;
-		principal_type: 'user' | 'group';
+		principal_type: 'user' | 'group' | 'team' | 'anyone';
 		principal_id: string;
 		permission: 'read' | 'write';
 	};
@@ -27,21 +36,49 @@
 	};
 
 	export let onChange: Function = () => {};
+	let saving = false;
 
 	export let accessRoles = ['read'];
+	export let labels: Partial<
+		Record<'title' | 'public' | 'private' | 'read' | 'write' | 'empty', string>
+	> = {};
 	export let accessGrants: AccessGrant[] | any = [];
 	export let accessControl: any = undefined;
 
 	export let share = true;
 	export let sharePublic = true;
+	export let shareOpen = false;
 	export let shareUsers = true;
+	export let allowGroups = true;
+	// Admin-configured resources (connections, tool servers, machines) are checked against groups only.
+	export let allowTeams = true;
+	export let defaultPermission: 'read' | 'write' = 'read';
 
 	let groups: any[] = [];
 	const resolvingGroupIds = new Set<string>();
+	let teams: any[] = [];
+	const resolvingTeamIds = new Set<string>();
+
+	// The legacy access_control shape has no place for teams, so teams need the grant list.
+	$: shareTeams =
+		allowTeams &&
+		accessControl === undefined &&
+		($config?.features?.enable_teams ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.access_grants?.allow_teams ?? true));
 	let userById: Record<string, any> = {};
 	const resolvingUserIds = new Set<string>();
 
 	let showAddAccessModal = false;
+	$: visibility = getVisibility(accessGrants ?? []);
+	$: visibilityOptions = [
+		{ value: 'private' as const, label: labels.private ?? $i18n.t('Private') },
+		...((share && sharePublic) || hasPublicReadGrant(accessGrants ?? [])
+			? [{ value: 'public' as const, label: labels.public ?? $i18n.t('Public') }]
+			: []),
+		...((share && shareOpen) || hasAnyoneReadGrant(accessGrants ?? [])
+			? [{ value: 'open' as const, label: $i18n.t('Open') }]
+			: [])
+	];
 
 	const dedupeAccessGrants = (grants: AccessGrant[] | null | undefined): AccessGrant[] => {
 		if (!Array.isArray(grants)) return [];
@@ -160,6 +197,14 @@
 				grant.principal_type === 'user' && grant.principal_id === '*' && grant.permission === 'read'
 		);
 
+	const hasAnyoneReadGrant = (grants: AccessGrant[]): boolean =>
+		grants.some(
+			(grant) =>
+				grant.principal_type === 'anyone' &&
+				grant.principal_id === '*' &&
+				grant.permission === 'read'
+		);
+
 	const hasPublicWriteGrant = (grants: AccessGrant[]): boolean =>
 		grants.some(
 			(grant) =>
@@ -168,16 +213,17 @@
 				grant.permission === 'write'
 		);
 
-	const currentGrants = (): AccessGrant[] =>
-		Array.isArray(accessGrants) ? (accessGrants as AccessGrant[]) : [];
+	const currentGrants = (grants: AccessGrant[] | any = accessGrants): AccessGrant[] =>
+		Array.isArray(grants) ? (grants as AccessGrant[]) : [];
 
 	const getPrincipalIdsByPermission = (
-		principalType: 'user' | 'group',
-		permission: 'read' | 'write'
+		principalType: 'user' | 'group' | 'team',
+		permission: 'read' | 'write',
+		grants: AccessGrant[] | any = accessGrants
 	): string[] =>
 		Array.from(
 			new Set(
-				currentGrants()
+				currentGrants(grants)
 					.filter(
 						(grant) => grant.principal_type === principalType && grant.permission === permission
 					)
@@ -186,7 +232,7 @@
 		);
 
 	const hasPrincipalGrant = (
-		principalType: 'user' | 'group',
+		principalType: 'user' | 'group' | 'team' | 'anyone',
 		principalId: string,
 		permission: 'read' | 'write'
 	): boolean =>
@@ -197,19 +243,40 @@
 				grant.permission === permission
 		);
 
-	const commitAccessGrants = (nextGrants: AccessGrant[]) => {
+	const commitAccessGrants = async (nextGrants: AccessGrant[]) => {
+		if (saving) return;
+		saving = true;
 		accessGrants = dedupeAccessGrants(nextGrants);
-		onChange(accessGrants);
+		try {
+			await onChange(accessGrants);
+		} finally {
+			saving = false;
+		}
 	};
 
-	const setPublic = (isPublic: boolean) => {
-		// Remove all user:* grants
+	const getVisibility = (grants: AccessGrant[]): 'private' | 'public' | 'open' => {
+		if (hasAnyoneReadGrant(grants)) return 'open';
+		if (hasPublicReadGrant(grants)) return 'public';
+		return 'private';
+	};
+
+	const setVisibility = (visibility: 'private' | 'public' | 'open') => {
 		const filtered = currentGrants().filter(
-			(grant) => !(grant.principal_type === 'user' && grant.principal_id === '*')
+			(grant) =>
+				!(
+					(grant.principal_type === 'user' || grant.principal_type === 'anyone') &&
+					grant.principal_id === '*'
+				)
 		);
-		if (isPublic) {
+		if (visibility === 'public') {
 			filtered.push({
 				principal_type: 'user',
+				principal_id: '*',
+				permission: 'read'
+			});
+		} else if (visibility === 'open') {
+			filtered.push({
+				principal_type: 'anyone',
 				principal_id: '*',
 				permission: 'read'
 			});
@@ -235,7 +302,7 @@
 	};
 
 	const upsertPrincipalGrant = (
-		principalType: 'user' | 'group',
+		principalType: 'user' | 'group' | 'team' | 'anyone',
 		principalId: string,
 		permission: 'read' | 'write',
 		grants: AccessGrant[]
@@ -261,7 +328,7 @@
 	};
 
 	const removePrincipalGrant = (
-		principalType: 'user' | 'group',
+		principalType: 'user' | 'group' | 'team' | 'anyone',
 		principalId: string,
 		permission: 'read' | 'write',
 		grants: AccessGrant[]
@@ -275,14 +342,20 @@
 				)
 		);
 
-	const removePrincipal = (principalType: 'user' | 'group', principalId: string) => {
+	const removePrincipal = (
+		principalType: 'user' | 'group' | 'team' | 'anyone',
+		principalId: string
+	) => {
 		let next = [...currentGrants()];
 		next = removePrincipalGrant(principalType, principalId, 'read', next);
 		next = removePrincipalGrant(principalType, principalId, 'write', next);
 		commitAccessGrants(next);
 	};
 
-	const togglePrincipalWrite = (principalType: 'user' | 'group', principalId: string) => {
+	const togglePrincipalWrite = (
+		principalType: 'user' | 'group' | 'team' | 'anyone',
+		principalId: string
+	) => {
 		let next = [...currentGrants()];
 		const hasWrite = hasPrincipalGrant(principalType, principalId, 'write');
 		if (hasWrite) {
@@ -322,14 +395,34 @@
 		userById = nextUserById;
 	};
 
-	const handleAddAccess = ({ userIds, groupIds }: { userIds: string[]; groupIds: string[] }) => {
+	const handleAddAccess = ({
+		userIds,
+		groupIds,
+		teamIds = []
+	}: {
+		userIds: string[];
+		groupIds: string[];
+		teamIds?: string[];
+	}) => {
 		let next = [...currentGrants()];
 
+		for (const teamId of teamIds) {
+			if (defaultPermission === 'write') {
+				next = upsertPrincipalGrant('team', teamId, 'read', next);
+			}
+			next = upsertPrincipalGrant('team', teamId, defaultPermission, next);
+		}
 		for (const groupId of groupIds) {
-			next = upsertPrincipalGrant('group', groupId, 'read', next);
+			if (defaultPermission === 'write') {
+				next = upsertPrincipalGrant('group', groupId, 'read', next);
+			}
+			next = upsertPrincipalGrant('group', groupId, defaultPermission, next);
 		}
 		for (const userId of userIds) {
-			next = upsertPrincipalGrant('user', userId, 'read', next);
+			if (defaultPermission === 'write') {
+				next = upsertPrincipalGrant('user', userId, 'read', next);
+			}
+			next = upsertPrincipalGrant('user', userId, defaultPermission, next);
 		}
 		commitAccessGrants(next);
 	};
@@ -368,15 +461,39 @@
 		}
 	};
 
+	const ensureTeamsByIds = async (teamIds: string[]) => {
+		const pendingIds = teamIds.filter(
+			(id) => !teams.find((team) => team.id === id) && !resolvingTeamIds.has(id)
+		);
+		if (!pendingIds.length) return;
+		pendingIds.forEach((id) => resolvingTeamIds.add(id));
+		const fetched = await Promise.all(
+			pendingIds.map((id) => getTeamInfoById(localStorage.token, id).catch(() => null))
+		);
+		teams = [...teams, ...fetched.filter((team) => team && !teams.some((t) => t.id === team.id))];
+		pendingIds.forEach((id) => resolvingTeamIds.delete(id));
+	};
+
+	$: readTeamIds = getPrincipalIdsByPermission('team', 'read', accessGrants);
+	$: writeTeamIds = getPrincipalIdsByPermission('team', 'write', accessGrants);
+	$: if (readTeamIds.length > 0 || writeTeamIds.length > 0) {
+		void ensureTeamsByIds([...readTeamIds, ...writeTeamIds]);
+	}
+	$: accessTeams = Array.from(new Set([...readTeamIds, ...writeTeamIds]))
+		.map((id) => teams.find((team) => team.id === id) ?? { id, name: id })
+		.sort((a, b) => a.name.localeCompare(b.name));
+
 	$: if (readGroupIds.length > 0 || writeGroupIds.length > 0) {
 		void ensureGroupsByIds([...readGroupIds, ...writeGroupIds]);
 	}
-	$: readGroupIds = (accessGrants, getPrincipalIdsByPermission('group', 'read'));
-	$: writeGroupIds = (accessGrants, getPrincipalIdsByPermission('group', 'write'));
-	$: readUserIds =
-		(accessGrants, getPrincipalIdsByPermission('user', 'read').filter((id) => id !== '*'));
-	$: writeUserIds =
-		(accessGrants, getPrincipalIdsByPermission('user', 'write').filter((id) => id !== '*'));
+	$: readGroupIds = getPrincipalIdsByPermission('group', 'read', accessGrants);
+	$: writeGroupIds = getPrincipalIdsByPermission('group', 'write', accessGrants);
+	$: readUserIds = getPrincipalIdsByPermission('user', 'read', accessGrants).filter(
+		(id) => id !== '*'
+	);
+	$: writeUserIds = getPrincipalIdsByPermission('user', 'write', accessGrants).filter(
+		(id) => id !== '*'
+	);
 
 	$: selectedUserIds = Array.from(new Set([...readUserIds, ...writeUserIds]));
 
@@ -386,8 +503,8 @@
 		})
 		.sort((a, b) => a.name.localeCompare(b.name));
 
-	$: accessGroups = groups
-		.filter((group) => readGroupIds.includes(group.id) || writeGroupIds.includes(group.id))
+	$: accessGroups = Array.from(new Set([...readGroupIds, ...writeGroupIds]))
+		.map((id) => groups.find((group) => group.id === id) ?? { id, name: id })
 		.sort((a, b) => a.name.localeCompare(b.name));
 
 	$: if (selectedUserIds.length > 0) {
@@ -418,109 +535,93 @@
 	}
 
 	onMount(async () => {
-		console.log('AccessControl mounted', { accessGrants, accessControl });
 		const res = await getGroups(localStorage.token, true).catch((error) => {
 			console.error(error);
 			return [];
 		});
 
-		console.log('getGroups res', res);
-
 		groups = [...groups, ...res].filter(
 			(g, index, self) => index === self.findIndex((t) => t.id === g.id)
 		);
-	});
 
-	$: console.log('AccessControl state', {
-		accessGrants,
-		readGroupIds,
-		writeGroupIds,
-		selectedUserIds,
-		groups,
-		accessGroups,
-		selectedUsers
+		if ($config?.features?.enable_teams) {
+			const mine = await getTeams(localStorage.token).catch(() => []);
+			teams = [...mine, ...teams.filter((team) => !mine.some((t) => t.id === team.id))];
+		}
 	});
 </script>
 
-<AddAccessModal bind:show={showAddAccessModal} {shareUsers} onAdd={handleAddAccess} />
+<AddAccessModal
+	bind:show={showAddAccessModal}
+	{shareUsers}
+	{allowGroups}
+	allowTeams={shareTeams}
+	{accessGrants}
+	onAdd={handleAddAccess}
+/>
 
-<div class=" rounded-lg flex flex-col gap-1">
-	<div class="py-2">
-		<div class="flex gap-2.5 items-center">
-			<div>
-				<div class=" p-2 bg-black/5 dark:bg-white/5 rounded-full">
-					{#if !hasPublicReadGrant(accessGrants ?? [])}
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke-width="1.5"
-							stroke="currentColor"
-							class="w-5 h-5"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"
-							/>
-						</svg>
-					{:else}
-						<svg
-							xmlns="http://www.w3.org/2000/svg"
-							fill="none"
-							viewBox="0 0 24 24"
-							stroke-width="1.5"
-							stroke="currentColor"
-							class="w-5 h-5"
-						>
-							<path
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								d="M6.115 5.19l.319 1.913A6 6 0 008.11 10.36L9.75 12l-.387.775c-.217.433-.132.956.21 1.298l1.348 1.348c.21.21.329.497.329.795v1.089c0 .426.24.815.622 1.006l.153.076c.433.217.956.132 1.298-.21l.723-.723a8.7 8.7 0 002.288-4.042 1.087 1.087 0 00-.358-1.099l-1.33-1.108c-.251-.21-.582-.299-.905-.245l-1.17.195a1.125 1.125 0 01-.98-.314l-.295-.295a1.125 1.125 0 010-1.591l.13-.132a1.125 1.125 0 011.3-.21l.603.302a.809.809 0 001.086-1.086L14.25 7.5l1.256-.837a4.5 4.5 0 001.528-1.732l.146-.292M6.115 5.19A9 9 0 1017.18 4.64M6.115 5.19A8.965 8.965 0 0112 3c1.929 0 3.716.607 5.18 1.64"
-							/>
-						</svg>
-					{/if}
-				</div>
-			</div>
-
-			<div>
-				<Tooltip
-					content={!(share && sharePublic) && !hasPublicReadGrant(accessGrants ?? [])
-						? $i18n.t('You do not have permission to make this public')
-						: ''}
+<div class="flex flex-col gap-2" inert={saving} aria-busy={saving}>
+	<div class="-mx-1 rounded-xl bg-base-50/60 px-3 py-2 dark:bg-base-0/[0.03]">
+		<Tooltip
+			content={!(share && sharePublic) && visibility === 'private'
+				? $i18n.t('You do not have permission to make this public')
+				: ''}
+		>
+			<Dropdown closeOnSelect>
+				<button
+					type="button"
+					class="flex h-6 items-center gap-2 rounded-md text-[0.8125rem] font-medium text-base-800 transition hover:text-base-950 dark:text-base-200 dark:hover:text-base-0"
 				>
-					<select
-						id="models"
-						class="outline-none bg-transparent text-sm font-medium block w-fit pr-10 max-w-full placeholder-gray-400"
-						value={!hasPublicReadGrant(accessGrants ?? []) ? 'private' : 'public'}
-						on:change={(e) => {
-							setPublic((e.target as HTMLSelectElement).value === 'public');
-						}}
-					>
-						<option class=" text-gray-700" value="private">{$i18n.t('Private')}</option>
-						{#if (share && sharePublic) || hasPublicReadGrant(accessGrants ?? [])}
-							<option class=" text-gray-700" value="public">{$i18n.t('Public')}</option>
-						{/if}
-					</select>
-				</Tooltip>
-
-				<div class=" text-xs text-gray-400 font-medium">
-					{#if !hasPublicReadGrant(accessGrants ?? [])}
-						{$i18n.t('Only select users and groups with permission can access')}
+					{#if visibility === 'private'}
+						<LockClosed className="size-3.5 text-base-500 dark:text-base-400" />
 					{:else}
-						{$i18n.t('Accessible to all users')}
+						<GlobeAlt className="size-3.5 text-base-500 dark:text-base-400" />
 					{/if}
+					<span class="sr-only">{labels.title ?? $i18n.t('Visibility')}</span>
+					<span>{visibilityOptions.find((option) => option.value === visibility)?.label}</span>
+					<ChevronDown className="size-3 text-base-400 dark:text-base-500" strokeWidth="2" />
+				</button>
+				<div slot="content">
+					<DropdownMenu className="min-w-40">
+						{#each visibilityOptions as option}
+							<button
+								type="button"
+								role="menuitemradio"
+								aria-checked={visibility === option.value}
+								on:click={() => {
+									if (visibility !== option.value) setVisibility(option.value);
+								}}
+							>
+								{#if option.value === 'private'}<LockClosed className="size-3.5" />
+								{:else}<GlobeAlt className="size-3.5" />{/if}
+								<span class="flex-1 text-start">{option.label}</span>
+								{#if visibility === option.value}<Check className="size-3.5 text-blue-500" />{/if}
+							</button>
+						{/each}
+					</DropdownMenu>
 				</div>
-			</div>
-		</div>
+			</Dropdown>
+		</Tooltip>
+		<p class="mt-0.5 text-xs leading-5 text-base-500 dark:text-base-400">
+			{#if visibility === 'private'}
+				{$i18n.t('Only select users and groups with permission can access')}
+			{:else if visibility === 'public'}
+				{$i18n.t('Accessible to all users')}
+			{:else}
+				{$i18n.t('Anyone with the link can view')}
+			{/if}
+		</p>
 
-		{#if hasPublicReadGrant(accessGrants ?? []) && accessRoles.includes('write')}
-			<div class="flex w-full justify-between mt-2 ml-0.5">
+		{#if hasPublicReadGrant(accessGrants ?? []) && !hasAnyoneReadGrant(accessGrants ?? []) && accessRoles.includes('write')}
+			<div
+				class="flex w-full items-center justify-between gap-3 border-t border-base-100/70 pt-2 mt-2 dark:border-base-0/5"
+			>
 				<div class="self-center text-xs">
 					{$i18n.t('Allow public write access')}
 				</div>
 				<Switch
 					state={hasPublicWriteGrant(accessGrants ?? [])}
+					ariaLabel={$i18n.t('Allow public write access')}
 					on:change={() => {
 						togglePublicWrite();
 					}}
@@ -529,14 +630,16 @@
 		{/if}
 	</div>
 
+	<slot />
+
 	{#if share}
-		<div class="flex items-center justify-between text-xs font-medium text-gray-500 my-1">
+		<div class="flex items-center justify-between text-xs font-normal text-base-500 my-0.5">
 			<div>
 				{$i18n.t('Access List')}
 			</div>
 			<div class="flex gap-1">
 				<button
-					class="px-2 py-1 bg-transparent hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition text-xs font-medium flex items-center gap-1"
+					class="px-2 py-1 bg-transparent hover:bg-base-100 dark:hover:bg-base-800 rounded-lg transition text-xs font-normal flex items-center gap-1"
 					type="button"
 					on:click={() => {
 						showAddAccessModal = true;
@@ -549,47 +652,68 @@
 		</div>
 
 		<!-- List -->
-		<div class="flex flex-col gap-2">
-			<!-- Groups -->
-			{#each accessGroups as group}
-				<div class="flex items-center gap-3 justify-between text-sm w-full transition pb-1">
-					<div class="flex items-center gap-2 w-full flex-1">
-						<!-- Placeholder for group icon vs user icon -->
-						<div
-							class="size-5 rounded-full bg-gray-100 dark:bg-gray-850 flex items-center justify-center text-xs"
-						>
-							{group.name.charAt(0).toUpperCase()}
-						</div>
+		<div class="flex flex-col gap-1">
+			<!-- Teams, then groups -->
+			{#each [...accessTeams.map( (team) => ({ ...team, principalType: 'team' as const }) ), ...accessGroups.map( (group) => ({ ...group, principalType: 'group' as const }) )] as group (`${group.principalType}:${group.id}`)}
+				<div class="flex items-center gap-2 justify-between text-sm w-full transition pb-1">
+					<div class="flex items-center gap-2 min-w-0 flex-1">
+						{#if group.principalType === 'team'}
+							<span
+								class="flex size-5 items-center justify-center rounded-full bg-base-100 text-base-500 dark:bg-base-850 dark:text-base-400"
+								><TeamIcon team={group} className="size-3" /></span
+							>
+						{:else}
+							<div
+								class="size-5 rounded-full bg-base-100 dark:bg-base-850 flex items-center justify-center text-xs"
+							>
+								{group.name.charAt(0).toUpperCase()}
+							</div>
+						{/if}
 
 						<div class="truncate text-sm flex items-center gap-2">
 							{group.name}
-							<span class="text-xs text-gray-400 font-normal"
-								>{group?.member_count} {$i18n.t('members')}</span
-							>
+							{#if group.member_count != null}
+								<span class="text-xs text-base-400 font-normal"
+									>{group.member_count} {$i18n.t('members')}</span
+								>
+							{/if}
 						</div>
 					</div>
 
-					<div class="w-full flex justify-end items-center gap-2">
-						<button
-							type="button"
-							on:click={() => {
-								if (accessRoles.includes('write')) {
-									togglePrincipalWrite('group', group.id);
-								}
-							}}
-						>
-							{#if writeGroupIds.includes(group.id)}
-								<Badge type={'success'} content={$i18n.t('Write')} />
-							{:else}
-								<Badge type={'info'} content={$i18n.t('Read')} />
-							{/if}
-						</button>
+					<div class="flex justify-end items-center gap-1.5 shrink-0">
+						{#if accessRoles.includes('write')}
+							<select
+								aria-label={$i18n.t('Access level')}
+								class="bg-transparent text-sm outline-none pe-5"
+								value={(group.principalType === 'team' ? writeTeamIds : writeGroupIds).includes(
+									group.id
+								)
+									? 'write'
+									: 'read'}
+								on:change={(e) => {
+									if (
+										((e.target as HTMLSelectElement).value === 'write') !==
+										(group.principalType === 'team' ? writeTeamIds : writeGroupIds).includes(
+											group.id
+										)
+									) {
+										togglePrincipalWrite(group.principalType, group.id);
+									}
+								}}
+							>
+								<option value="read">{labels.read ?? $i18n.t('Read')}</option>
+								<option value="write">{labels.write ?? $i18n.t('Write')}</option>
+							</select>
+						{:else}
+							<Badge type={'info'} content={labels.read ?? $i18n.t('Read')} />
+						{/if}
 
 						<button
-							class=" rounded-full p-1 hover:bg-gray-100 dark:hover:bg-gray-850 transition"
+							aria-label={$i18n.t('Remove {{name}}', { name: group.name })}
+							class="rounded-full py-1 transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 							type="button"
 							on:click={() => {
-								removePrincipal('group', group.id);
+								removePrincipal(group.principalType, group.id);
 							}}
 						>
 							<XMark className="size-4" />
@@ -602,39 +726,44 @@
 			{#if shareUsers}
 				{#each selectedUsers as user}
 					<div
-						class="flex items-center gap-3 justify-between text-sm w-full transition border-b border-gray-50 dark:border-gray-850 pb-2 last:border-0"
+						class="flex items-center gap-2 justify-between text-sm w-full transition border-b border-base-50/50 dark:border-base-850/50 pb-1.5 last:border-0"
 					>
-						<div class="flex items-center gap-2 w-full flex-1">
-							<img
-								class="rounded-full size-5 object-cover"
-								src={`${WEBUI_API_BASE_URL}/users/${user.id}/profile/image`}
-								alt={user.name ?? user.id}
-							/>
-							<div class="w-full">
-								<Tooltip content={user.email} placement="top-start">
-									<div class="truncate text-sm">{user.name ?? user.id}</div>
-								</Tooltip>
-							</div>
+						<div class="flex items-center gap-2 min-w-0 flex-1">
+							<ProfilePreview {user}>
+								<img
+									class="rounded-full size-5 object-cover shrink-0"
+									src={`${WEBUI_API_BASE_URL}/users/${user.id}/profile/image`}
+									alt=""
+								/>
+							</ProfilePreview>
+							<span class="min-w-0 truncate text-sm">{user.name ?? user.id}</span>
 						</div>
 
-						<div class="w-full flex justify-end items-center gap-2">
-							<button
-								type="button"
-								on:click={() => {
-									if (accessRoles.includes('write')) {
-										togglePrincipalWrite('user', user.id);
-									}
-								}}
-							>
-								{#if writeUserIds.includes(user.id)}
-									<Badge type={'success'} content={$i18n.t('Write')} />
-								{:else}
-									<Badge type={'info'} content={$i18n.t('Read')} />
-								{/if}
-							</button>
+						<div class="flex justify-end items-center gap-1.5 shrink-0">
+							{#if accessRoles.includes('write')}
+								<select
+									aria-label={$i18n.t('Access level')}
+									class="bg-transparent text-sm outline-none pe-5"
+									value={writeUserIds.includes(user.id) ? 'write' : 'read'}
+									on:change={(e) => {
+										if (
+											((e.target as HTMLSelectElement).value === 'write') !==
+											writeUserIds.includes(user.id)
+										) {
+											togglePrincipalWrite('user', user.id);
+										}
+									}}
+								>
+									<option value="read">{labels.read ?? $i18n.t('Read')}</option>
+									<option value="write">{labels.write ?? $i18n.t('Write')}</option>
+								</select>
+							{:else}
+								<Badge type={'info'} content={labels.read ?? $i18n.t('Read')} />
+							{/if}
 
 							<button
-								class=" rounded-full p-1 hover:bg-gray-100 dark:hover:bg-gray-850 transition"
+								aria-label={$i18n.t('Remove {{name}}', { name: user.name ?? user.id })}
+								class="rounded-full py-1 transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 								type="button"
 								on:click={() => {
 									removePrincipal('user', user.id);
@@ -647,9 +776,9 @@
 				{/each}
 			{/if}
 
-			{#if !hasPublicReadGrant(accessGrants ?? []) && accessGroups.length === 0 && selectedUsers.length === 0}
-				<div class="text-xs text-gray-500 text-center py-4">
-					{$i18n.t('No access grants. Private to you.')}
+			{#if getVisibility(accessGrants ?? []) === 'private' && accessGroups.length === 0 && accessTeams.length === 0 && selectedUsers.length === 0}
+				<div class="text-xs text-base-500 text-center py-3">
+					{labels.empty ?? $i18n.t('No access grants. Private to you.')}
 				</div>
 			{/if}
 		</div>

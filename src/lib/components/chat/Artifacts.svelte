@@ -1,32 +1,39 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { onMount, getContext, createEventDispatcher } from 'svelte';
-	const i18n = getContext('i18n');
-	const dispatch = createEventDispatcher();
+	import { getContext } from 'svelte';
+	import type { Readable } from 'svelte/store';
+	const i18n: any = getContext('i18n');
 
-	import {
-		artifactCode,
-		chatId,
-		config,
-		settings,
-		showArtifacts,
-		showControls,
-		artifactContents
-	} from '$lib/stores';
-	import { copyToClipboard, createMessagesList } from '$lib/utils';
+	import { config, settings } from '$lib/stores';
+	import { copyToClipboard } from '$lib/utils';
 	import { injectCsp } from '$lib/utils/csp';
 
-	import XMark from '../icons/XMark.svelte';
-	import ArrowsPointingOut from '../icons/ArrowsPointingOut.svelte';
+	import Icon from './FileNav/Icon.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
 	import SvgPanZoom from '../common/SVGPanZoom.svelte';
-	import ArrowLeft from '../icons/ArrowLeft.svelte';
-	import Download from '../icons/Download.svelte';
 
 	export let overlay = false;
+	export let artifacts: Readable<{ type: string; content: string }[]>;
+	/** The code block to show; a new object selects it again. */
+	export let selection: { code: string } | null = null;
+	export let chatId = '';
 
-	let contents: Array<{ type: string; content: string }> = [];
+	let contents: { type: string; content: string }[] = [];
 	let selectedContentIdx = 0;
+	let appliedSelection: typeof selection = null;
+
+	const updateContents = (next: { type: string; content: string }[]) => {
+		if (next.length === 0) selectedContentIdx = 0;
+		else if (next.length > contents.length) selectedContentIdx = next.length - 1;
+		else if (selectedContentIdx > next.length - 1) selectedContentIdx = next.length - 1;
+		return next;
+	};
+	$: contents = updateContents($artifacts ?? []);
+	$: if (selection && selection !== appliedSelection && contents.length > 0) {
+		appliedSelection = selection;
+		const codeIdx = contents.findIndex((content) => content.content.includes(selection.code));
+		if (codeIdx !== -1) selectedContentIdx = codeIdx;
+	}
 
 	let copied = false;
 	let iframeElement: HTMLIFrameElement;
@@ -80,176 +87,106 @@
 	};
 
 	const downloadArtifact = () => {
-		const blob = new Blob([contents[selectedContentIdx].content], { type: 'text/html' });
+		const isSvg = contents[selectedContentIdx].type === 'svg';
+		const blob = new Blob([contents[selectedContentIdx].content], {
+			type: isSvg ? 'image/svg+xml' : 'text/html'
+		});
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `artifact-${$chatId}-${selectedContentIdx}.html`;
+		a.download = `artifact-${chatId}-${selectedContentIdx}.${isSvg ? 'svg' : 'html'}`;
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
 		URL.revokeObjectURL(url);
 	};
-
-	onMount(() => {
-		const unsubscribeArtifactCode = artifactCode.subscribe((value) => {
-			if (contents) {
-				const codeIdx = contents.findIndex((content) => content.content.includes(value));
-				selectedContentIdx = codeIdx !== -1 ? codeIdx : 0;
-			}
-		});
-
-		const unsubscribeArtifactContents = artifactContents.subscribe((value) => {
-			const newContents = value ?? [];
-			console.log('Artifact contents updated:', newContents);
-
-			if (newContents.length === 0) {
-				showControls.set(false);
-				showArtifacts.set(false);
-				selectedContentIdx = 0;
-			} else if (newContents.length > contents.length) {
-				selectedContentIdx = newContents.length - 1;
-			}
-
-			contents = newContents;
-		});
-
-		return () => {
-			unsubscribeArtifactCode();
-			unsubscribeArtifactContents();
-		};
-	});
 </script>
 
-<div
-	class=" w-full h-full relative flex flex-col bg-white dark:bg-gray-850"
-	id="artifacts-container"
->
-	<div class="w-full h-full flex flex-col flex-1 relative">
+<div class="w-full h-full relative flex flex-col">
+	<div class="w-full min-h-0 flex flex-col flex-1 relative">
 		{#if contents.length > 0}
 			<div
-				class="pointer-events-auto z-20 flex justify-between items-center p-2.5 font-primar text-gray-900 dark:text-white"
+				class="pointer-events-auto z-20 shrink-0 flex items-center justify-between gap-2 px-2 pb-1.5"
 			>
-				<div class="flex-1 flex items-center justify-between pr-1">
-					<div class="flex items-center space-x-2">
-						<div class="flex items-center gap-0.5 self-center min-w-fit" dir="ltr">
-							<button
-								class="self-center p-1 hover:bg-black/5 dark:hover:bg-white/5 dark:hover:text-white hover:text-black rounded-md transition disabled:cursor-not-allowed"
-								on:click={() => navigateContent('prev')}
-								disabled={contents.length <= 1}
-							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									fill="none"
-									viewBox="0 0 24 24"
-									stroke="currentColor"
-									stroke-width="2.5"
-									class="size-3.5"
-								>
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										d="M15.75 19.5 8.25 12l7.5-7.5"
-									/>
-								</svg>
-							</button>
-
-							<div class="text-xs self-center dark:text-gray-100 min-w-fit">
-								{$i18n.t('Version {{selectedVersion}} of {{totalVersions}}', {
-									selectedVersion: selectedContentIdx + 1,
-									totalVersions: contents.length
-								})}
-							</div>
-
-							<button
-								class="self-center p-1 hover:bg-black/5 dark:hover:bg-white/5 dark:hover:text-white hover:text-black rounded-md transition disabled:cursor-not-allowed"
-								on:click={() => navigateContent('next')}
-								disabled={contents.length <= 1}
-							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									fill="none"
-									viewBox="0 0 24 24"
-									stroke="currentColor"
-									stroke-width="2.5"
-									class="size-3.5"
-								>
-									<path
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										d="m8.25 4.5 7.5 7.5-7.5 7.5"
-									/>
-								</svg>
-							</button>
-						</div>
-					</div>
-
-					<div class="flex items-center gap-1.5">
+				<div class="flex min-w-0 items-center gap-0.5" dir="ltr">
+					<button
+						aria-label={$i18n.t('Previous version')}
+						class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 disabled:text-base-200 dark:text-base-500 dark:hover:text-base-300 dark:disabled:text-base-700"
+						on:click={() => navigateContent('prev')}
+						disabled={selectedContentIdx === 0}
+						><Icon name="chevron-left" size={11} strokeWidth={1.5} /></button
+					>
+					<span class="truncate text-xs text-base-500 dark:text-base-400">
+						{$i18n.t('Version {{selectedVersion}} of {{totalVersions}}', {
+							selectedVersion: selectedContentIdx + 1,
+							totalVersions: contents.length
+						})}
+					</span>
+					<button
+						aria-label={$i18n.t('Next version')}
+						class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 disabled:text-base-200 dark:text-base-500 dark:hover:text-base-300 dark:disabled:text-base-700"
+						on:click={() => navigateContent('next')}
+						disabled={selectedContentIdx === contents.length - 1}
+						><Icon name="chevron-right" size={11} strokeWidth={1.5} /></button
+					>
+				</div>
+				<div class="flex shrink-0 items-center gap-0.5">
+					<Tooltip content={copied ? $i18n.t('Copied') : $i18n.t('Copy')}>
 						<button
-							class="copy-code-button bg-none border-none text-xs bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-md px-1.5 py-0.5"
+							aria-label={copied ? $i18n.t('Copied') : $i18n.t('Copy')}
+							class="flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
 							on:click={() => {
 								copyToClipboard(contents[selectedContentIdx].content);
 								copied = true;
-
 								setTimeout(() => {
 									copied = false;
 								}, 2000);
-							}}>{copied ? $i18n.t('Copied') : $i18n.t('Copy')}</button
+							}}><Icon name={copied ? 'check' : 'copy'} size={11} strokeWidth={1.4} /></button
 						>
-
-						<Tooltip content={$i18n.t('Download')}>
+					</Tooltip>
+					<Tooltip content={$i18n.t('Download')}>
+						<button
+							aria-label={$i18n.t('Download')}
+							class="flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
+							on:click={downloadArtifact}
+							><Icon name="download" size={11} strokeWidth={1.4} /></button
+						>
+					</Tooltip>
+					{#if contents[selectedContentIdx].type === 'iframe'}
+						<Tooltip content={$i18n.t('Open in full screen')}>
 							<button
-								class=" bg-none border-none text-xs bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-md p-0.5"
-								on:click={downloadArtifact}
+								aria-label={$i18n.t('Open in full screen')}
+								class="flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
+								on:click={showFullScreen}><Icon name="expand" size={11} strokeWidth={1.4} /></button
 							>
-								<Download className="size-3.5" />
-							</button>
 						</Tooltip>
-
-						{#if contents[selectedContentIdx].type === 'iframe'}
-							<Tooltip content={$i18n.t('Open in full screen')}>
-								<button
-									class=" bg-none border-none text-xs bg-gray-50 hover:bg-gray-100 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-md p-0.5"
-									on:click={showFullScreen}
-								>
-									<ArrowsPointingOut className="size-3.5" />
-								</button>
-							</Tooltip>
-						{/if}
-					</div>
+					{/if}
 				</div>
-
-				<button
-					class="self-center pointer-events-auto p-1 rounded-full bg-white dark:bg-gray-850"
-					on:click={() => {
-						dispatch('close');
-						showControls.set(false);
-						showArtifacts.set(false);
-					}}
-				>
-					<XMark className="size-3.5 text-gray-900 dark:text-white" />
-				</button>
 			</div>
 		{/if}
 
 		{#if overlay}
-			<div class=" absolute top-0 left-0 right-0 bottom-0 z-10"></div>
+			<div class=" absolute top-0 start-0 end-0 bottom-0 z-10"></div>
 		{/if}
 
-		<div class="flex-1 w-full h-full">
+		<div class="flex-1 w-full min-h-0 bg-base-0 dark:bg-base-850">
 			<div class=" h-full flex flex-col">
 				{#if contents.length > 0}
 					<div class="max-w-full w-full h-full">
 						{#if contents[selectedContentIdx].type === 'iframe'}
 							<iframe
 								bind:this={iframeElement}
-								title="Content"
+								title={$i18n.t('Content')}
 								srcdoc={injectCsp(
 									contents[selectedContentIdx].content,
 									$config?.ui?.iframe_csp ?? ''
 								)}
 								class="w-full border-0 h-full rounded-none"
-								sandbox="allow-scripts allow-downloads{($settings?.iframeSandboxAllowForms ?? false)
+								sandbox="{($settings?.iframeSandboxAllowScripts ?? true)
+									? 'allow-scripts'
+									: ''}{($settings?.iframeSandboxAllowDownloads ?? true)
+									? ' allow-downloads'
+									: ''}{($settings?.iframeSandboxAllowForms ?? true)
 									? ' allow-forms'
 									: ''}{($settings?.iframeSandboxAllowSameOrigin ?? false)
 									? ' allow-same-origin'
@@ -264,7 +201,7 @@
 						{/if}
 					</div>
 				{:else}
-					<div class="m-auto font-medium text-xs text-gray-900 dark:text-white">
+					<div class="m-auto p-6 text-center font-normal text-xs text-base-900 dark:text-base-0">
 						{$i18n.t('No HTML, CSS, or JavaScript content found.')}
 					</div>
 				{/if}

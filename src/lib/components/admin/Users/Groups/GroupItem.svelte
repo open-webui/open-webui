@@ -7,19 +7,35 @@
 
 	import { deleteGroupById, updateGroupById } from '$lib/apis/groups';
 
-	import Pencil from '$lib/components/icons/Pencil.svelte';
+	/** @type {import('../Groups.svelte').GroupListItem[]} */
+	export let groups = [];
+	/** @type {() => Promise<void>} */
+	export let onDeleted;
+	export let open = false;
+	export let draggable = false;
+	/** @type {(event: DragEvent) => void} */
+	export let onDragStart = () => {};
+	export let onDragEnd = () => {};
 	import EditGroupModal from './EditGroupModal.svelte';
 
 	export let group = {
+		id: '',
 		name: 'Admins',
-		user_ids: [1, 2, 3]
+		path: 'Admins',
+		description: '',
+		permissions: {},
+		user_ids: [1, 2, 3],
+		member_count: 0
 	};
 	export let defaultPermissions = {};
 
 	export let setGroups = () => {};
+	/** @type {(group: any) => void} */
+	export let updateGroup = () => {};
 
 	let showEdit = false;
 
+	/** @param {any} _group */
 	const updateHandler = async (_group) => {
 		const res = await updateGroupById(localStorage.token, group.id, _group).catch((error) => {
 			toast.error(`${error}`);
@@ -28,8 +44,9 @@
 
 		if (res) {
 			toast.success($i18n.t('Group updated successfully'));
-			setGroups();
+			await setGroups();
 		}
+		return !!res;
 	};
 
 	const deleteHandler = async () => {
@@ -40,13 +57,17 @@
 
 		if (res) {
 			toast.success($i18n.t('Group deleted successfully'));
-			setGroups();
+			await onDeleted();
 		}
+		return !!res;
 	};
+
+	// The table row opens the editor too.
+	export const edit = () => (showEdit = true);
 
 	onMount(() => {
 		const groupId = $page.url.searchParams.get('id');
-		if (groupId && groupId === group.id) {
+		if (open || (groupId && groupId === group.id)) {
 			showEdit = true;
 		}
 	});
@@ -56,41 +77,28 @@
 	bind:show={showEdit}
 	edit
 	{group}
+	{groups}
 	{defaultPermissions}
 	tabs={['general', 'permissions', 'users', 'preview']}
 	onSubmit={updateHandler}
 	onDelete={deleteHandler}
+	onMemberChange={updateGroup}
 />
 
+<!-- The name cell of the Groups table; the row's other cells show members and permissions. -->
 <button
-	class="flex space-x-4 cursor-pointer text-left w-full px-3.5 py-2.5 dark:hover:bg-gray-850/50 hover:bg-gray-50 transition rounded-2xl"
-	on:click={() => {
-		showEdit = true;
-	}}
+	type="button"
+	data-focus-row={group.id}
+	class="group flex min-w-0 cursor-pointer items-center gap-2 px-1.5 text-start"
+	{draggable}
+	on:dragstart={onDragStart}
+	on:dragend={onDragEnd}
+	title={group.path}
+	on:click|stopPropagation={edit}
 >
-	<div class="w-full">
-		<div class="flex items-center justify-between">
-			<div class="flex-1">
-				<div class="flex items-center gap-2">
-					<div class="text-sm font-medium line-clamp-1">{group.name}</div>
-				</div>
-
-				<div class="flex items-center gap-2 mt-0.5 line-clamp-1">
-					<div class="text-xs text-gray-500 shrink-0">
-						{$i18n.t('{{COUNT}} members', { COUNT: group?.member_count ?? 0 })}
-					</div>
-
-					{#if group?.description}
-						<div class="text-xs text-gray-500 line-clamp-1">
-							{group.description}
-						</div>
-					{/if}
-				</div>
-			</div>
-
-			<div class="flex self-center ml-2">
-				<Pencil className="size-3.5" />
-			</div>
-		</div>
-	</div>
+	<span class="line-clamp-1 text-base-900 group-hover:underline dark:text-base-0">{group.name}</span
+	>
+	{#if group?.description}
+		<span class="hidden min-w-0 truncate sm:block">{group.description}</span>
+	{/if}
 </button>

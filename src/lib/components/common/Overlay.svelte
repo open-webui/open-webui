@@ -17,11 +17,11 @@
 
 			<div class="flex w-full flex-col justify-center">
 				<div class=" py-3">
-					<Spinner className="ml-2" />
+					<Spinner className="ms-2" />
 				</div>
 
 				{#if content !== ''}
-					<div class="text-center text-gray-100 text-xs font-medium z-50">
+					<div class="text-center text-base-100 text-xs font-normal z-50">
 						{content}
 					</div>
 				{/if}

@@ -1,25 +1,40 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import type { Writable } from 'svelte/store';
 	import Tooltip from '../common/Tooltip.svelte';
+	import KeyPill from '../common/KeyPill.svelte';
+	import { formatChord, isConfigurableShortcut, keybindings, shortcuts } from '$lib/shortcuts';
 	import type { Shortcut } from '$lib/shortcuts';
 
-	export let shortcut: Shortcut;
-	export let isMac: boolean;
+	type ShortcutDefinition = NonNullable<(typeof shortcuts)[keyof typeof shortcuts]>;
+	type I18nStore = Writable<{
+		t: (key: string, options?: Record<string, unknown>) => string;
+	}>;
 
-	const i18n = getContext('i18n');
+	export let id: Shortcut | undefined = undefined;
+	export let shortcut: ShortcutDefinition;
+	export let isMac: boolean;
+	export let compact = false;
+	export let keysOnly = false;
+
+	const i18n: I18nStore = getContext('i18n');
 	let keyboardLayoutMap: Map<string, string> | undefined;
 
 	onMount(async () => {
-		if (navigator.keyboard && 'getLayoutMap' in navigator.keyboard) {
+		const nav = navigator as Navigator & {
+			keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> };
+		};
+
+		if (nav.keyboard?.getLayoutMap) {
 			try {
-				keyboardLayoutMap = await navigator.keyboard.getLayoutMap();
+				keyboardLayoutMap = await nav.keyboard.getLayoutMap();
 			} catch (error) {
 				console.error('Failed to get keyboard layout map:', error);
 			}
 		}
 	});
 
-	function formatKey(key: string): string {
+	function formatKey(key: string, isMac: boolean, keyboardLayoutMap?: Map<string, string>): string {
 		// First, handle special modifier keys which are defined in lowercase
 		switch (key) {
 			case 'mod':
@@ -70,27 +85,57 @@
 				return key.toUpperCase();
 		}
 	}
+
+	function visibleKeys(keys: string[]): string[] {
+		return keys.filter((key) => !(key.toLowerCase() === 'delete' && keys.includes('Backspace')));
+	}
+
+	function formatKeys(
+		keys: string[],
+		isMac: boolean,
+		keyboardLayoutMap?: Map<string, string>
+	): string {
+		return visibleKeys(keys)
+			.map((key) => formatKey(key, isMac, keyboardLayoutMap))
+			.join(isMac ? '' : ' + ');
+	}
+
+	$: displayKeys =
+		id && isConfigurableShortcut(id)
+			? formatChord($keybindings[id]) || $i18n.t('Unassigned')
+			: formatKeys(shortcut.keys, isMac, keyboardLayoutMap);
 </script>
 
-<div class="w-full flex justify-between">
-	<div class="text-sm whitespace-pre-line">
-		{#if shortcut.tooltip}
-			<Tooltip content={$i18n.t(shortcut.tooltip)}>
-				<span class="whitespace-nowrap">
-					{$i18n.t(shortcut.name)}<span class="text-xs">&nbsp;*</span>
-				</span>
-			</Tooltip>
-		{:else}
-			{$i18n.t(shortcut.name)}
+{#if keysOnly}
+	<KeyPill text={displayKeys} className="max-w-[9.5rem] text-center" />
+{:else}
+	<div
+		class={compact
+			? 'min-w-0 flex-1 text-xs text-base-800 dark:text-base-200'
+			: 'flex min-h-8 w-full items-center gap-3 px-1 py-1.5'}
+	>
+		<div
+			class={compact
+				? ''
+				: 'min-w-0 flex-1 text-[0.71875rem] leading-tight text-base-700 dark:text-base-300'}
+		>
+			{#if shortcut.tooltip && !compact}
+				<Tooltip content={$i18n.t(shortcut.tooltip)}>
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<span class="relative inline-flex max-w-full items-baseline gap-1" tabindex="0">
+						<span class="truncate whitespace-pre-line">{shortcut.name($i18n.t)}</span>
+						<span class="text-[0.625rem] text-base-500 dark:text-base-400" aria-hidden="true"
+							>*</span
+						>
+						<span class="sr-only">{$i18n.t(shortcut.tooltip)}</span>
+					</span>
+				</Tooltip>
+			{:else}
+				<span class="whitespace-pre-line">{shortcut.name($i18n.t)}</span>
+			{/if}
+		</div>
+		{#if !compact}
+			<KeyPill text={displayKeys} className="max-w-[9.5rem] text-center" />
 		{/if}
 	</div>
-	<div class="flex-shrink-0 flex justify-end self-start h-full space-x-1 text-xs">
-		{#each shortcut.keys.filter((key) => !(key.toLowerCase() === 'delete' && shortcut.keys.includes('Backspace'))) as key}
-			<div
-				class="h-fit px-1 py-0.5 flex items-start justify-center rounded-sm border border-black/10 capitalize text-gray-600 dark:border-white/10 dark:text-gray-300"
-			>
-				{formatKey(key)}
-			</div>
-		{/each}
-	</div>
-</div>
+{/if}
