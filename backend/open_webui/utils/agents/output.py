@@ -57,13 +57,14 @@ class Output:
             for event in events:
                 await self.emitter({'type': 'response:completion', 'data': event})
             return
+        if not done:
+            self.sequence += 1
         if persist or done:
             # Approval cards must exist in the DB before users can answer them.
             await self.save(done=done)
             await clear_response_stream(self.redis, self.metadata.get('run_id'))
             self.stream_size = 0
         else:
-            self.sequence += 1
             await self.save_stream()
         self.sent = copy.deepcopy(self.items)
         await self.emitter(
