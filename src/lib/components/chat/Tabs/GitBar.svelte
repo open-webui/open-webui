@@ -138,7 +138,7 @@
 	$: deletions = status?.files.reduce((sum, file) => sum + file.deletions, 0) ?? 0;
 	$: branchLabel = status?.branch === '(detached)' ? status.head?.slice(0, 7) : status?.branch;
 	$: remoteWebUrl = gitRemoteWebUrl(status?.remote_url);
-	$: remoteHost = remoteWebUrl ? new URL(remoteWebUrl).hostname : '';
+	$: remoteHost = remoteWebUrl ? new URL(remoteWebUrl).hostname : (gitHost?.host ?? '');
 	$: remotePlatform = gitHost?.provider
 		? { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea', forgejo: 'Forgejo' }[gitHost.provider]
 		: remoteHost === 'github.com'
@@ -147,7 +147,7 @@
 				? 'GitLab'
 				: remoteHost === 'bitbucket.org'
 					? 'Bitbucket'
-					: remoteHost;
+					: remoteHost || 'GitHub';
 	$: syncAction = !status?.upstream
 		? 'publish'
 		: status.behind > 0
