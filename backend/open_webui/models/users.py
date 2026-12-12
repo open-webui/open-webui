@@ -973,7 +973,8 @@ class UsersTable:
 
     async def get_super_admin_user(self, db: AsyncSession | None = None) -> UserModel | None:
         async with get_async_db_context(db) as session:
-            row = (await session.execute(select(User).where(User.role == 'admin').limit(1))).scalars().first()
+            stmt = select(User).where(User.role == 'admin', User.archived_at.is_(None)).limit(1)
+            row = (await session.execute(stmt)).scalars().first()
             return UserModel.model_validate(row) if row else None
 
     async def get_active_user_count(self, db: AsyncSession | None = None) -> int:
