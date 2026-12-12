@@ -3,7 +3,7 @@
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
-	import { slide } from 'svelte/transition';
+	import { fly, slide } from 'svelte/transition';
 	import { quintOut } from 'svelte/easing';
 
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
@@ -322,7 +322,9 @@
 		pendingToolTokens.length === 0 &&
 		codeInterpreterCount === 0 &&
 		toolLabels.some(Boolean)
-			? toolLabels.map((label, index) => label || toolNames[index]).join(', ')
+			? messageDone
+				? toolLabels.map((label, index) => label || toolNames[index]).join(', ')
+				: toolLabels.at(-1) || toolNames.at(-1)
 			: '';
 </script>
 
@@ -373,10 +375,20 @@
 				<!-- Summary text -->
 				<div class="flex-1 line-clamp-1">
 					{#if groupLabel}
-						<span
-							class="text-base-400 dark:text-base-500 {hasActiveDetails ? 'shimmer' : ''}"
-							title={`${prefixText} ${summaryText}`}>{groupLabel}</span
-						>
+						<div class="grid">
+							{#key toolCallCount}
+								<div
+									class="col-start-1 row-start-1 line-clamp-1"
+									in:fly={{ y: '100%', duration: 300, easing: quintOut }}
+									out:fly={{ y: '-100%', duration: 300, easing: quintOut }}
+								>
+									<span
+										class="text-base-400 dark:text-base-500 {hasActiveDetails ? 'shimmer' : ''}"
+										title={`${prefixText} ${summaryText}`}>{groupLabel}</span
+									>
+								</div>
+							{/key}
+						</div>
 					{:else if actionText}
 						<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{actionText}</span>
 						{#if summaryText}
