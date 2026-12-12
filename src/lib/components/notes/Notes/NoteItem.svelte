@@ -265,7 +265,7 @@
 								: 'size-5'} shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
 							type="button"
 							data-focus-row={note.id}
-							aria-label={$i18n.t('Note Menu')}
+							aria-label={$i18n.t('More')}
 							on:click={(e) => {
 								e.preventDefault();
 								e.stopPropagation();

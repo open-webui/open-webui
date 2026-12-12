@@ -984,7 +984,7 @@
 							bind:this={menuButtonElement}
 							id="sidebar-chat-menu-{id}"
 							name="sidebar-chat-menu"
-							aria-label={$i18n.t('Chat Menu')}
+							aria-label={$i18n.t('More')}
 							class="flex {($settings?.highContrastMode ?? false)
 								? 'size-6'
 								: 'size-5'} items-center justify-center self-center dark:hover:text-base-0 transition m-0"

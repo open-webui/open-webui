@@ -1306,7 +1306,7 @@
 																: 'opacity-0'}"
 															type="button"
 															data-focus-row={note.id}
-															aria-label={$i18n.t('Note Menu')}
+															aria-label={$i18n.t('More')}
 														>
 															<FileNavIcon name="three-dots" size={12} strokeWidth={1.4} />
 														</button>
