@@ -27,6 +27,7 @@
 
 	$: if (disabled && show) show = false;
 	let query = '';
+	let resultsMessage = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 
 	let noteItems = [];
@@ -51,10 +52,16 @@
 		clearTimeout(searchDebounceTimer);
 	});
 
-	const getItems = () => {
-		getNoteItems();
-		getKnowledgeItems();
-		getKnowledgeFileItems();
+	const getItems = async () => {
+		await Promise.all([getNoteItems(), getKnowledgeItems(), getKnowledgeFileItems()]);
+		await tick();
+		resultsMessage = !query
+			? ''
+			: items.length === 0
+				? $i18n.t('No knowledge found')
+				: items.length === 1
+					? $i18n.t('1 item')
+					: $i18n.t('{{count}} items', { count: items.length });
 	};
 
 	const getNoteItems = async () => {
@@ -137,6 +144,7 @@
 	>
 		<div class="flex items-center gap-2 px-2 py-1">
 			<Search className="size-3.5 text-base-500" />
+			<div class="sr-only" aria-live="polite" aria-atomic="true">{resultsMessage}</div>
 			<input
 				bind:this={inputElement}
 				bind:value={query}

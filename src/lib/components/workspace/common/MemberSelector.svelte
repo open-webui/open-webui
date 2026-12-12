@@ -291,6 +291,29 @@
 		{/if}
 		<div class="mb-1 flex items-center gap-1.5 px-1 py-1 text-base-400">
 			<Search className="size-3.5 shrink-0" />
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if query && users !== null}
+					{(includeUsers ? filteredUsers.length : 0) +
+						(includeGroups ? filteredGroups.length : 0) +
+						filteredTeams.length +
+						filteredApps.length ===
+					0
+						? $i18n.t('No users were found.')
+						: (includeUsers ? filteredUsers.length : 0) +
+									(includeGroups ? filteredGroups.length : 0) +
+									filteredTeams.length +
+									filteredApps.length ===
+							  1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', {
+									count:
+										(includeUsers ? filteredUsers.length : 0) +
+										(includeGroups ? filteredGroups.length : 0) +
+										filteredTeams.length +
+										filteredApps.length
+								})}
+				{/if}
+			</div>
 			<input
 				class="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-base-900 shadow-none outline-none placeholder:text-base-400 focus:ring-0 dark:text-base-100"
 				bind:value={query}
