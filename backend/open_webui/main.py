@@ -2386,12 +2386,7 @@ async def get_app_config(request: Request):
                 detail='Invalid token',
             )
         if data is not None and 'id' in data:
-            try:
-                user = await get_token_user(data, request.app.state.redis)
-            except HTTPException as e:
-                # A deleted or deactivated account gets the public config
-                if e.status_code != status.HTTP_401_UNAUTHORIZED:
-                    raise
+            user = await get_token_user(data, request.app.state.redis)
 
     group_defaults = None
     if user is not None and user.role in ('admin', 'user'):

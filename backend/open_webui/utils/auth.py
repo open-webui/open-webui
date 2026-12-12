@@ -285,11 +285,8 @@ async def get_token_user(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail='Authentication is temporarily unavailable.',
         ) from None
-    if auth is None or (user and user.archived_at):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail='Invalid authentication request.',
-        )
+    if auth is None or user is None or user.archived_at:
+        return None
 
     if decoded.get('session_stamp') != auth.session_stamp:
         return None
