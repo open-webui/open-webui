@@ -105,6 +105,13 @@ async def apply_tool_search(
     )
 
     metadata['deferred_tools'] = deferred
+    listing = (
+        f"The list below shows names and summaries only; call `{SEARCH_TOOL_NAME}` with a tool's exact name "
+        f'for its full definition before calling it via `{CALL_TOOL_NAME}`.\n'
+        f'{build_deferred_tools_listing(tools_dict, deferred)}'
+        if config['list_tools']
+        else ''
+    )
     form_data['messages'] = add_or_update_system_message(
         '<available_tools>\n'
         f'Use `{SEARCH_TOOL_NAME}` to discover available capabilities with a short keyword query or an exact '
@@ -113,8 +120,8 @@ async def apply_tool_search(
         'set to the exact tool name and `params` set to a JSON-encoded object containing its arguments. '
         'Batch independent calls together; wait for results before calling tools that depend on them. '
         'Do not call deferred tools directly. '
-        'Never tell the user a capability is unavailable without searching first.\n'
-        f'{build_deferred_tools_listing(tools_dict, deferred) if config["list_tools"] else ""}'
+        f'Never tell the user information or a capability is unavailable without checking `{SEARCH_TOOL_NAME}` first.\n'
+        f'{listing}'
         '</available_tools>',
         form_data['messages'],
         append=True,
