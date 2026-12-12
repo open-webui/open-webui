@@ -402,12 +402,29 @@ class DocumentSession {
 										socket_id: this.socket.id,
 										update: Array.from(Y.encodeStateAsUpdate(this.doc))
 									});
+									if (!this.contentSnapshotTimer) this.sendContentSnapshot();
 								} else {
 									console.warn('Yjs document is empty, not sending state.');
 								}
 							}
 						} else {
+							const serverStateVector = Y.encodeStateVectorFromUpdate(state);
+							const serverClients = Y.decodeStateVector(serverStateVector);
+							const localClients = Y.decodeStateVector(Y.encodeStateVector(this.doc));
+							// A replaced document shares no history, and resending would duplicate it.
+							const sharesHistory = [...localClients.keys()].some((client) =>
+								serverClients.has(client)
+							);
 							Y.applyUpdate(this.doc, state, 'server');
+							if (sharesHistory) {
+								this.socket.emit('ydoc:document:update', {
+									document_id: this.documentId,
+									user_id: this.user?.id,
+									socket_id: this.socket.id,
+									update: Array.from(Y.encodeStateAsUpdate(this.doc, serverStateVector))
+								});
+								if (!this.contentSnapshotTimer) this.sendContentSnapshot();
+							}
 						}
 					}
 					this.markSynced();
