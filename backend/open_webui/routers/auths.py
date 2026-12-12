@@ -647,6 +647,8 @@ async def ldap_auth(
             user = await Auths.authenticate_user_by_email(email, db=db)
 
             if user:
+                if user.archived_at:
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
                 if ENABLE_LDAP_GROUP_MANAGEMENT and user_groups:
                     try:
                         if ENABLE_LDAP_GROUP_CREATION:
@@ -718,6 +720,8 @@ async def signin(
 
         user = await Auths.authenticate_user_by_email(email, db=db)
         if user:
+            if user.archived_at:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
             if WEBUI_AUTH_TRUSTED_GROUPS_HEADER:
                 group_names = request.headers.get(WEBUI_AUTH_TRUSTED_GROUPS_HEADER, '').split(',')
                 group_names = [name.strip() for name in group_names if name.strip()]
@@ -1774,9 +1778,15 @@ async def token_exchange(
     if not user and await Config.get('oauth.merge_accounts_by_email'):
         # Try to find by email if merge is enabled
         user = await Users.get_user_by_email(email, db=db)
-        if user:
+        if user and not user.archived_at:
             # Link the OAuth sub to this user
             user = await Users.update_user_oauth_by_id(user.id, provider, sub, db=db) or user
+
+    if user and user.archived_at:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+        )
 
     if user:
         provider_oauth = (user.oauth or {}).get(provider) if isinstance(user.oauth, dict) else None

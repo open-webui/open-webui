@@ -2211,18 +2211,18 @@ class OAuthManager(OAuthSessionRefresher):
                 if auth_config.OAUTH_MERGE_ACCOUNTS_BY_EMAIL:
                     # Check if the user exists by email
                     user = await Users.get_user_by_email(email, db=db)
-                    if user:
+                    if user and not user.archived_at:
                         # Update the user with the new oauth sub
                         user = await Users.update_user_oauth_by_id(user.id, provider, sub, db=db) or user
+
+            if user and user.archived_at:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
             if user:
                 provider_oauth = (user.oauth or {}).get(provider) if isinstance(user.oauth, dict) else None
                 # Lazy repair for legacy rows that stored numeric provider ids as JSON numbers.
                 if isinstance(provider_oauth, dict) and provider_oauth.get('sub') != sub:
                     user = await Users.update_user_oauth_by_id(user.id, provider, sub, db=db) or user
-
-            if user and user.archived_at:
-                raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
 
             if user:
                 user = await self.update_user_role_from_oauth(
