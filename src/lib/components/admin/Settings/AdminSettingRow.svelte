@@ -20,7 +20,7 @@
 		<slot name="label">{label}</slot>
 	</label>
 
-	<div class="min-w-0">
+	<div class="min-w-0 max-w-full shrink-0">
 		<slot {labelId} />
 	</div>
 </div>

@@ -141,17 +141,25 @@ def merge_usage(current: dict | None, incoming: dict | None) -> dict:
                     incoming_value if _is_numeric_usage_value(incoming_value) else 0
                 )
 
-    for key in USAGE_DETAIL_KEYS:
-        if isinstance(current_usage.get(key), dict) or isinstance(incoming_usage.get(key), dict):
-            result[key] = _merge_numeric_usage_map(
-                current_usage.get(key) if isinstance(current_usage.get(key), dict) else {},
-                incoming_usage.get(key) if isinstance(incoming_usage.get(key), dict) else {},
+    # Whole-turn detail counts sit beside the summed canonical fields.
+    for alias, canonical in (
+        ('prompt_tokens_details', 'input_tokens_details'),
+        ('completion_tokens_details', 'output_tokens_details'),
+    ):
+        details = [record.get(canonical, record.get(alias)) for record in (current_usage, incoming_usage)]
+        if any(isinstance(value, dict) for value in details):
+            result[canonical] = _merge_numeric_usage_map(
+                *(value if isinstance(value, dict) else {} for value in details)
             )
 
-    # Aliases keep the latest call's size, which context compaction reads.
+    # Aliases keep the latest call's size, which context compaction reads; their details follow them.
     for alias, canonical in (('prompt_tokens', 'input_tokens'), ('completion_tokens', 'output_tokens')):
         if canonical in incoming_usage:
             result[alias] = incoming_usage[canonical]
+            if isinstance(incoming_usage.get(alias + '_details'), dict):
+                result[alias + '_details'] = incoming_usage[alias + '_details']
+            else:
+                result.pop(alias + '_details', None)
 
     return result
 

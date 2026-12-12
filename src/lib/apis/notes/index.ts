@@ -133,6 +133,7 @@ export const searchNotes = async (
 	page: number | null = null,
 	direction: string | null = null,
 	tagIds: string[] = [],
+	ownerIds: string[] = [],
 	signal?: AbortSignal
 ) => {
 	let error = null;
@@ -143,6 +144,7 @@ export const searchNotes = async (
 	}
 
 	for (const tag of tagIds) searchParams.append('tag_ids', tag);
+	for (const owner of ownerIds) searchParams.append('owner_ids', owner);
 
 	if (viewOption !== null) {
 		searchParams.append('view_option', viewOption);
@@ -509,6 +511,39 @@ export const getNoteTags = async (token: string, permission: string | null = nul
 		})
 		.then((json) => {
 			return json;
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const getNoteOwners = async (token: string, permission: string | null = null) => {
+	let error = null;
+	const searchParams = new URLSearchParams();
+
+	if (permission !== null) {
+		searchParams.append('permission', permission);
+	}
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/owners?${searchParams.toString()}`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
 		})
 		.catch((err) => {
 			error = err.detail;

@@ -29,8 +29,9 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
+from open_webui.models.files import Files
 from open_webui.retrieval.web.utils import assert_identity_encoding, get_ssrf_safe_session, validate_url
-from open_webui.routers.files import get_file_content_by_id, upload_file_handler
+from open_webui.routers.files import get_file_content_by_id, get_max_file_size_bytes, upload_file_handler
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -85,7 +86,6 @@ IMAGE_CONFIG_KEYS = {
     'IMAGE_GENERATION_DEFAULT_MODEL': IMAGE_GENERATION_DEFAULT_MODEL_CONFIG_KEY,
     'IMAGE_EDIT_DEFAULT_MODEL': IMAGE_EDIT_DEFAULT_MODEL_CONFIG_KEY,
     'IMAGE_CONNECTIONS': IMAGE_CONNECTIONS_CONFIG_KEY,
-    'USER_PERMISSIONS': 'user.permissions',
 }
 
 
@@ -139,6 +139,34 @@ def normalize_openai_edit_image_data_url(data_url: str) -> str:
         log.debug('Image edit normalization skipped: %s', e)
 
     return data_url
+
+
+def get_masked_image(image_url: str, mask_url: str, painted: bool = True) -> str:
+    """The image as a PNG that is transparent over the area to edit.
+
+    A *painted* mask (the image editor's) is opaque over that area; otherwise the mask is in
+    OpenAI's format, already transparent there.
+    """
+    with Image.open(io.BytesIO(base64.b64decode(image_url.split(',', 1)[1]))) as image:
+        image = ImageOps.exif_transpose(image).convert('RGB')
+    with Image.open(io.BytesIO(base64.b64decode(mask_url.split(',', 1)[1]))) as mask:
+        alpha = mask.convert('RGBA').getchannel('A').resize(image.size)
+        image.putalpha(ImageOps.invert(alpha) if painted else alpha)
+    output = io.BytesIO()
+    image.save(output, format='PNG')
+    return f'data:image/png;base64,{base64.b64encode(output.getvalue()).decode("utf-8")}'
+
+
+def get_unmasked_image(masked_url: str, highlight: bool = False) -> str:
+    """A masked image without its alpha, with the masked area tinted red when *highlight* is set."""
+    with Image.open(io.BytesIO(base64.b64decode(masked_url.split(',', 1)[1]))) as masked:
+        image = masked.convert('RGB')
+        if highlight:
+            tinted = Image.blend(image, Image.new('RGB', image.size, (255, 0, 0)), 0.5)
+            image = Image.composite(tinted, image, ImageOps.invert(masked.getchannel('A')))
+    output = io.BytesIO()
+    image.save(output, format='PNG')
+    return f'data:image/png;base64,{base64.b64encode(output.getvalue()).decode("utf-8")}'
 
 
 def get_image_data_url(data: bytes) -> str:
@@ -370,12 +398,15 @@ async def get_models(request: Request, user=Depends(get_verified_user)):
         return []
 
     if user.role != 'admin' and not await has_permission(
-        user.id, 'features.image_generation', image_config.USER_PERMISSIONS
+        user.id, 'features.image_generation', await Config.get('user.permissions')
     ):
         return []
 
     return [
-        {key: value for key, value in model.items() if key != 'connection'}
+        {
+            **{key: value for key, value in model.items() if key != 'connection'},
+            'image_edit': model['image_edit'] and image_config.ENABLE_IMAGE_EDIT,
+        }
         for model in await get_image_models(request, user)
     ]
 
@@ -551,7 +582,7 @@ async def generate_images(request: Request, form_data: CreateImageForm, user=Dep
         )
 
     if user.role != 'admin' and not await has_permission(
-        user.id, 'features.image_generation', image_config.USER_PERMISSIONS
+        user.id, 'features.image_generation', await Config.get('user.permissions')
     ):
         raise HTTPException(
             status_code=403,
@@ -838,6 +869,8 @@ async def load_url_image(data: str, user) -> str:
         if parsed.path.startswith('/api/v1/files/') and '/content' in parsed.path:
             return await load_url_image(parsed.path, user)
 
+        max_bytes = await get_max_file_size_bytes()
+
         # Validate URL to prevent SSRF attacks against local/private networks.
         # allow_redirects=False prevents redirect-based SSRF: validate_url() is
         # called only on the originally-submitted URL; following 3xx redirects
@@ -856,7 +889,21 @@ async def load_url_image(data: str, user) -> str:
                 r.raise_for_status()
                 assert_identity_encoding(r.headers.getall('Content-Encoding', ()))
 
-                image_data = base64.b64encode(await r.read()).decode('utf-8')
+                if max_bytes is not None and r.content_length and r.content_length > max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+                    )
+
+                body_bytes = bytearray()
+                async for chunk in r.content.iter_chunked(64 * 1024):
+                    if max_bytes is not None and len(body_bytes) + len(chunk) > max_bytes:
+                        raise HTTPException(
+                            status_code=413,
+                            detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+                        )
+                    body_bytes.extend(chunk)
+                image_data = base64.b64encode(body_bytes).decode('utf-8')
                 return f'data:{r.headers["content-type"]};base64,{image_data}'
 
     else:
@@ -869,6 +916,12 @@ async def load_url_image(data: str, user) -> str:
         file_response = await get_file_content_by_id(file_id, user)
         if isinstance(file_response, FileResponse):
             file_path = file_response.path
+            max_bytes = await get_max_file_size_bytes()
+            if max_bytes is not None and (await asyncio.to_thread(Path(file_path).stat)).st_size > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+                )
 
             async with aiofiles.open(file_path, 'rb') as f:
                 file_bytes = await f.read()
@@ -879,6 +932,20 @@ async def load_url_image(data: str, user) -> str:
     return data
 
 
+async def get_image_file_data(data: str) -> dict:
+    """The metadata an Open WebUI image file was uploaded with (meta.data): its mask or original."""
+    if data.startswith('http://') or data.startswith('https://'):
+        data = urlparse(data).path
+        if not data.startswith('/api/v1/files/') or '/content' not in data:
+            return {}
+    if data.startswith('data:'):
+        return {}
+    file_id = data.split('/api/v1/files/')[1].split('/content')[0] if data.startswith('/api/v1/files') else data
+
+    file = await Files.get_file_by_id(file_id)
+    return ((file.meta or {}).get('data') or {}) if file else {}
+
+
 class EditImageForm(BaseModel):
     image: str | list[str]  # base64-encoded image(s) or URL(s)
     prompt: str
@@ -887,6 +954,8 @@ class EditImageForm(BaseModel):
     n: int | None = None
     negative_prompt: str | None = None
     background: str | None = None
+    # Applied to the first image, in OpenAI's format: a PNG the image's size, transparent where to edit.
+    mask: str | None = None  # base64-encoded image, URL or file ID
 
 
 @router.post('/edit')
@@ -903,7 +972,7 @@ async def edit_images(request: Request, form_data: EditImageForm, user=Depends(g
         )
 
     if user.role != 'admin' and not await has_permission(
-        user.id, 'features.image_generation', image_config.USER_PERMISSIONS
+        user.id, 'features.image_generation', await Config.get('user.permissions')
     ):
         raise HTTPException(
             status_code=403,
@@ -947,12 +1016,39 @@ async def image_edits(
         width, height = tuple(map(int, size.split('x')))
 
     try:
+        mask = await load_url_image(form_data.mask, user) if form_data.mask else None
+        original = None
+        images = form_data.image if isinstance(form_data.image, list) else [form_data.image]
+        # Without a mask in the request, look for one (or a markup original) on an image's file.
+        for idx, image in enumerate(images if not mask else []):
+            file_data = await get_image_file_data(image)
+            if isinstance(file_data.get('mask'), str):
+                mask = await load_url_image(file_data['mask'], user)
+            elif isinstance(file_data.get('original'), str):
+                original = await load_url_image(file_data['original'], user)
+            else:
+                continue
+            # Providers apply a mask to the first image; a marked-up image follows its original.
+            images.insert(0, images.pop(idx))
+            break
+
         # Load image(s) from URL(s) if necessary
         if isinstance(form_data.image, str):
             form_data.image = await load_url_image(form_data.image, user)
         elif isinstance(form_data.image, list):
             # Load all images in parallel for better performance
             form_data.image = list(await asyncio.gather(*[load_url_image(img, user) for img in form_data.image]))
+
+        masked_image = None
+        if mask:
+            first_image = form_data.image if isinstance(form_data.image, str) else form_data.image[0]
+            masked_image = await asyncio.to_thread(get_masked_image, first_image, mask, not form_data.mask)
+        if original:
+            form_data.image = [original, *([form_data.image] if isinstance(form_data.image, str) else form_data.image)]
+            form_data.prompt += (
+                '\n\nThe second image is the first with marks drawn on it to show what to change. '
+                'Apply the change to the first image and return it without the marks.'
+            )
     except HTTPException:
         raise
     except Exception as e:
@@ -960,6 +1056,9 @@ async def image_edits(
             status_code=400,
             detail=ERROR_MESSAGES.DEFAULT(e, 'Error loading image'),
         )
+
+    def with_first_image(image: str) -> str | list[str]:
+        return image if isinstance(form_data.image, str) else [image, *form_data.image[1:]]
 
     try:
         if connection['type'] == 'openai':
@@ -986,6 +1085,9 @@ async def image_edits(
                 ),
             }
 
+            if masked_image:
+                form_data.image = with_first_image(await asyncio.to_thread(get_unmasked_image, masked_image))
+
             files = []
             if isinstance(form_data.image, str):
                 image = form_data.image
@@ -997,6 +1099,8 @@ async def image_edits(
                     if ENABLE_OPENAI_IMAGE_EDIT_NORMALIZATION:
                         img = await asyncio.to_thread(normalize_openai_edit_image_data_url, img)
                     files.append(get_image_file_item(img, 'image[]'))
+            if masked_image:
+                files.append(get_image_file_item(masked_image, 'mask'))
 
             url_search_params = ''
             if connection_config.get('api_version'):
@@ -1050,8 +1154,21 @@ async def image_edits(
                 'x-goog-api-key': connection['key'],
             }
 
+            prompt = form_data.prompt
+            if masked_image:
+                # Gemini takes no mask: send the image and a copy with the area to change tinted.
+                form_data.image = [
+                    await asyncio.to_thread(get_unmasked_image, masked_image),
+                    await asyncio.to_thread(get_unmasked_image, masked_image, True),
+                    *([] if isinstance(form_data.image, str) else form_data.image[1:]),
+                ]
+                prompt += (
+                    '\n\nThe second image is the first with the area to change tinted red. '
+                    'Change only that area, and return the first image with the change and without the tint.'
+                )
+
             model = f'{model}:generateContent'
-            data = {'contents': [{'parts': [{'text': form_data.prompt}]}]}
+            data = {'contents': [{'parts': [{'text': prompt}]}]}
 
             if isinstance(form_data.image, str):
                 data['contents'][0]['parts'].append(
@@ -1102,6 +1219,10 @@ async def image_edits(
             return images
 
         elif connection['type'] == 'comfyui':
+            if masked_image:
+                # LoadImage outputs the alpha channel as its MASK.
+                form_data.image = with_first_image(masked_image)
+
             try:
                 files = []
                 if isinstance(form_data.image, str):

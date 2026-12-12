@@ -34,6 +34,8 @@ export type Tab = {
 	sourceTabId?: string;
 	machineId?: string;
 	terminalNumber?: number;
+	/** Typed into a new terminal once it connects; only set by in-app actions. */
+	initialCommand?: string;
 	path?: string;
 	page?: number | null;
 	sessionId?: string;
@@ -351,7 +353,7 @@ export const fileTabId = (machineId: string, path: string) =>
 export function pageTabKey(url: URL): string | null {
 	if (url.pathname.startsWith('/workspace/functions')) return null;
 	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$)|home(?:\/|$))/.test(
+		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$))/.test(
 			url.pathname
 		)
 	)

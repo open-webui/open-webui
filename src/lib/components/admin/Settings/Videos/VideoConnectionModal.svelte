@@ -30,12 +30,15 @@
 
 	export let connection: any = null;
 
-	// Input keys of the usual nodes in a Wan, LTX-Video or HunyuanVideo workflow.
+	// Input keys of the usual nodes in a Wan, LTX-Video or HunyuanVideo workflow; video and audio are the
+	// Load Video and Load Audio nodes a reference-to-video workflow takes.
 	const VIDEO_WORKFLOW_NODES: WorkflowNode[] = [
 		{ type: 'prompt', key: 'text', node_ids: '' },
 		{ type: 'negative_prompt', key: 'text', node_ids: '' },
 		{ type: 'model', key: 'unet_name', node_ids: '' },
 		{ type: 'image', key: 'image', node_ids: '' },
+		{ type: 'video', key: 'file', node_ids: '' },
+		{ type: 'audio', key: 'audio', node_ids: '' },
 		{ type: 'width', key: 'width', node_ids: '' },
 		{ type: 'height', key: 'height', node_ids: '' },
 		{ type: 'length', key: 'length', node_ids: '' },
@@ -563,7 +566,7 @@
 								bind:nodes
 								requiredTypes={['prompt']}
 								requiredNote={$i18n.t(
-									'*Prompt node ID(s) are required. Length is set in frames; the image node takes the starting frame.'
+									'*Prompt node ID(s) are required. Length is set in frames. Image, video and audio fill their Load nodes in order (starting frame or references); Load nodes a request leaves empty are removed.'
 								)}
 							/>
 						{/if}

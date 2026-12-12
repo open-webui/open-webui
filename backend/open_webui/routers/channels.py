@@ -481,7 +481,7 @@ async def get_channel_by_id(
             db=db,
         )
 
-        filter = {'roles': ['!pending']}
+        filter = {'roles': ['!pending'], 'archived': False}
         member_user_ids = await get_channel_member_user_ids(channel, db=db)
         if member_user_ids is not None:
             filter['user_ids'] = member_user_ids
@@ -596,6 +596,7 @@ async def get_channel_members_by_id(
             filter['channel_id'] = channel.id
         else:
             filter['roles'] = ['!pending']
+            filter['archived'] = False
             member_user_ids = await get_channel_member_user_ids(channel, db=db)
             if member_user_ids is not None:
                 filter['user_ids'] = member_user_ids

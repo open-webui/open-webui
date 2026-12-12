@@ -74,16 +74,36 @@ async def get_skills(
 # Get Skill List
 
 
+@router.get('/owners', response_model=list[dict])
+async def get_skill_owners(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Who owns the skills the workspace list shows, you first, for its owner filter."""
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    owners = await Skills.get_owners(filter, db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
+
+
 @router.get('/list', response_model=SkillAccessListResponse)
 async def get_skill_list(
     query: Optional[str] = None,
     view_option: Optional[str] = None,
+    owner_ids: list[str] = Query(default=[]),
+    permission: Optional[str] = None,
     order_by: Optional[str] = None,
     direction: Optional[str] = None,
     page: Optional[int] = 1,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    if len(owner_ids) > 50:
+        raise HTTPException(status_code=422, detail='Too many filters')
+
     limit = PAGE_ITEM_COUNT
 
     page = max(1, page)
@@ -94,6 +114,10 @@ async def get_skill_list(
         filter['query'] = query
     if view_option:
         filter['view_option'] = view_option
+    if owner_ids:
+        filter['owner_ids'] = owner_ids
+    if permission in ('write', 'read_only'):
+        filter['permission'] = permission
     if order_by:
         filter['order_by'] = order_by
     if direction:

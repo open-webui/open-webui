@@ -336,6 +336,15 @@
 	<div class="flex h-8 w-full shrink-0 items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
 			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if query && total !== null}
+					{total === 0
+						? $i18n.t('No users were found.')
+						: total === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total })}
+				{/if}
+			</div>
 			<input
 				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
 				data-focus-fallback

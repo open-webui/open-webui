@@ -34,6 +34,10 @@
 
 	let languages: Awaited<ReturnType<typeof getLanguages>> = [];
 	let lang = $i18n.language;
+	let langByKey = false;
+	const applyLanguage = () => {
+		if (lang !== $i18n.language) changeLanguage(lang);
+	};
 	let layoutDirection = localStorage.getItem('layoutDirection') ?? '';
 
 	let interfaceSettings: any;
@@ -119,9 +123,15 @@
 					id={`${labelId}-control`}
 					bind:value={lang}
 					placeholder={$i18n.t('Select a language')}
-					on:change={(e) => {
-						changeLanguage(lang);
+					on:pointerdown={() => (langByKey = false)}
+					on:keydown={(e) => {
+						if (e.key === 'Enter') applyLanguage();
+						else langByKey = true;
 					}}
+					on:change={() => {
+						if (!langByKey) applyLanguage();
+					}}
+					on:blur={applyLanguage}
 				>
 					{#each languages as language}
 						<option value={language['code']}>{language['title']}</option>

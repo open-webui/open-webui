@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 from xml.etree.ElementTree import ParseError
 
 import requests
-from langchain_core.documents import Document
+from open_webui.retrieval.loaders.base import Document
 
 log = logging.getLogger(__name__)
 

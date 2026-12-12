@@ -26,6 +26,7 @@
 	import { WEBUI_NAME, user } from '$lib/stores';
 	import {
 		deleteKnowledgeById,
+		getKnowledgeOwners,
 		searchKnowledgeBases,
 		exportKnowledgeById
 	} from '$lib/apis/knowledge';
@@ -42,7 +43,11 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
-	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
@@ -76,10 +81,32 @@
 	let query = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let searchController: AbortController;
-	let viewOption = '';
+	let owners: { id: string; name: string }[] = [];
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
 	// $i18n.t('All Sources')
 	let sourceOption = '';
-	$: hasFilters = Boolean(query || viewOption || sourceOption);
+	let filterMenu: FilterMenu;
+	$: filterSections = [
+		...workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
+			filters = { ...filters, ...change };
+		}),
+		{
+			label: $i18n.t('Source'),
+			icon: 'plug',
+			value: sourceOption,
+			items: [
+				{ value: 'local', label: $i18n.t('Local') },
+				{ value: 'external', label: $i18n.t('Connected') }
+			],
+			onChange: (value: string) => {
+				sourceOption = value;
+				localStorage.workspaceKnowledgeSourceOption = value;
+			}
+		}
+	];
+	$: hasFilters = Boolean(
+		query || filters.viewOption || filters.permission || filters.owners.length || sourceOption
+	);
 
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -116,7 +143,7 @@
 
 	$: if (
 		loaded &&
-		viewOption !== undefined &&
+		filters !== undefined &&
 		sourceOption !== undefined &&
 		sortKey !== undefined &&
 		sortDirection !== undefined
@@ -149,6 +176,9 @@
 		if (!loaded) return;
 
 		reset();
+		getKnowledgeOwners(localStorage.token)
+			.then((res) => (owners = res))
+			.catch(() => {});
 		await getItemsPage();
 	};
 
@@ -162,12 +192,14 @@
 		const res = await searchKnowledgeBases(
 			localStorage.token,
 			query,
-			viewOption,
+			filters.viewOption,
 			page,
 			sourceOption,
 			sortKey,
 			sortDirection,
-			signal
+			signal,
+			filters.owners,
+			filters.permission
 		).catch(() => {
 			return [];
 		});
@@ -293,7 +325,7 @@
 	};
 
 	onMount(async () => {
-		viewOption = localStorage?.workspaceViewOption || '';
+		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		sourceOption = localStorage?.workspaceKnowledgeSourceOption || '';
 		loaded = true;
 		await tick();
@@ -335,6 +367,15 @@
 
 	<div bind:this={listElement} class="space-y-0">
 		<div class="flex h-8 w-full items-center gap-2 pb-1">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if hasFilters && total !== null}
+					{total === 0
+						? $i18n.t('No knowledge found')
+						: total === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total })}
+				{/if}
+			</div>
 			<!-- The same search as the Tasks and Chats lists. -->
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
@@ -367,37 +408,16 @@
 			</label>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<FilterMenu
-					sections={[
-						{
-							label: $i18n.t('Owner'),
-							value: viewOption,
-							items: [
-								{ value: 'created', label: $i18n.t('Created by you') },
-								{ value: 'shared', label: $i18n.t('Shared with you') }
-							],
-							onChange: (value) => {
-								viewOption = value;
-								localStorage.workspaceViewOption = value;
-							}
-						},
-						{
-							label: $i18n.t('Source'),
-							value: sourceOption,
-							items: [
-								{ value: 'local', label: $i18n.t('Local') },
-								{ value: 'external', label: $i18n.t('Connected') }
-							],
-							onChange: (value) => {
-								sourceOption = value;
-								localStorage.workspaceKnowledgeSourceOption = value;
-							}
-						}
-					]}
-				/>
+				<FilterMenu bind:this={filterMenu} sections={filterSections} />
 				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
+
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if items !== null && total !== null}
 			{#if (items ?? []).length !== 0}

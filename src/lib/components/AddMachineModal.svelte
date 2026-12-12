@@ -56,6 +56,8 @@
 	let forwardCookies = false;
 	let chatUploads = 'filesystem';
 	let workingDirectoryContext = true;
+	let contentExtraction = false;
+	let openWebUIAccess = true;
 	let userShellTools = 'auto';
 	let path = '/openapi.json';
 	let serverType: string | null = null;
@@ -156,6 +158,8 @@
 				.catch(() => {});
 		}
 		workingDirectoryContext = connection?.config?.working_directory_context ?? true;
+		contentExtraction = connection?.config?.content_extraction ?? false;
+		openWebUIAccess = connection?.config?.open_webui_access ?? true;
 		userShellTools = connection?.config?.user_shell_tools ?? 'auto';
 		error = '';
 		signIn = 'password';
@@ -235,6 +239,8 @@
 			...(connection?.config ?? {}),
 			chat_uploads: chatUploads,
 			working_directory_context: workingDirectoryContext,
+			content_extraction: contentExtraction,
+			open_webui_access: openWebUIAccess,
 			user_shell_tools: userShellTools
 		};
 		delete result.contexts;
@@ -980,6 +986,44 @@
 						bind:state={workingDirectoryContext}
 					/>
 				</div>
+				<div class="flex items-center justify-between gap-3">
+					<div>
+						<label for="open-webui-access" class="text-xs font-medium"
+							>{$i18n.t('Open WebUI Access')}</label
+						>
+						<p class="text-xs text-base-500">
+							{#if openWebUIAccess}
+								{$i18n.t('Commands and coding agents on the machine can use Open WebUI as you.')}
+							{:else}
+								{$i18n.t('Commands and coding agents on the machine cannot reach Open WebUI.')}
+							{/if}
+						</p>
+					</div>
+					<Switch
+						id="open-webui-access"
+						ariaLabel={$i18n.t('Open WebUI Access')}
+						bind:state={openWebUIAccess}
+					/>
+				</div>
+				{#if openWebUIAccess}
+					<div class="flex items-center justify-between gap-3">
+						<div>
+							<label for="content-extraction" class="text-xs font-medium"
+								>{$i18n.t('Content Extraction')}</label
+							>
+							<p class="text-xs text-base-500">
+								{$i18n.t(
+									'Read documents with the Content Extraction Engine from Documents settings.'
+								)}
+							</p>
+						</div>
+						<Switch
+							id="content-extraction"
+							ariaLabel={$i18n.t('Content Extraction')}
+							bind:state={contentExtraction}
+						/>
+					</div>
+				{/if}
 				<div class="flex items-center justify-between gap-3">
 					<div>
 						<label for="user-shell-tools" class="text-xs font-medium"

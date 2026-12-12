@@ -27,7 +27,7 @@
 	export let includeGroups = true;
 	export let includeTeams = false;
 	export let includeUsers = true;
-	export let pagination = false;
+	export let pagination = true;
 	export let includeSessionUser = false;
 	export let accessGrants: { principal_type: string; principal_id: string }[] = [];
 
@@ -99,19 +99,28 @@
 
 	let query = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
+	let searchController: AbortController;
 	let orderBy = 'name'; // default sort key
 	let direction = 'asc'; // default sort order
 
 	const getUserList = async () => {
+		searchController?.abort();
+		searchController = new AbortController();
+		const { signal } = searchController;
 		try {
-			const res = await searchUsers(localStorage.token, query, orderBy, direction, page).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			const res = await searchUsers(
+				localStorage.token,
+				query,
+				orderBy,
+				direction,
+				page,
+				signal
+			).catch((error) => {
+				if (!signal.aborted) toast.error(`${error}`);
+				return null;
+			});
 
-			if (res) {
+			if (res && !signal.aborted) {
 				users = res.users;
 				total = res.total;
 			}
@@ -121,19 +130,28 @@
 	};
 
 	const handleSearchInput = () => {
+		searchController?.abort();
 		clearTimeout(searchDebounceTimer);
 		searchDebounceTimer = setTimeout(() => {
-			if (includeUsers) getUserList();
+			if (includeUsers) {
+				if (page !== 1) {
+					page = 1;
+				} else {
+					getUserList();
+				}
+			}
 		}, 300);
 	};
 
 	onDestroy(() => {
+		searchController?.abort();
 		clearTimeout(searchDebounceTimer);
 	});
 
 	$: if (includeUsers && page !== null && orderBy !== null && direction !== null) {
 		getUserList();
 	} else if (!includeUsers) {
+		searchController?.abort();
 		users = [];
 		total = 0;
 	}
@@ -273,6 +291,29 @@
 		{/if}
 		<div class="mb-1 flex items-center gap-1.5 px-1 py-1 text-base-400">
 			<Search className="size-3.5 shrink-0" />
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if query && users !== null}
+					{(includeUsers ? filteredUsers.length : 0) +
+						(includeGroups ? filteredGroups.length : 0) +
+						filteredTeams.length +
+						filteredApps.length ===
+					0
+						? $i18n.t('No users were found.')
+						: (includeUsers ? filteredUsers.length : 0) +
+									(includeGroups ? filteredGroups.length : 0) +
+									filteredTeams.length +
+									filteredApps.length ===
+							  1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', {
+									count:
+										(includeUsers ? filteredUsers.length : 0) +
+										(includeGroups ? filteredGroups.length : 0) +
+										filteredTeams.length +
+										filteredApps.length
+								})}
+				{/if}
+			</div>
 			<input
 				class="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-base-900 shadow-none outline-none placeholder:text-base-400 focus:ring-0 dark:text-base-100"
 				bind:value={query}
@@ -389,7 +430,7 @@
 													<div>
 														<span class="relative flex size-1.5">
 															<span
-																class="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75"
+																class="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-green-400 opacity-75"
 															></span>
 															<span class="relative inline-flex size-1.5 rounded-full bg-green-500"
 															></span>
@@ -462,6 +503,10 @@
 			<div class="text-base-500 text-xs text-center py-5 px-10">
 				{$i18n.t('No users were found.')}
 			</div>
+		{/if}
+
+		{#if pagination && includeUsers && total > 30}
+			<Pagination bind:page count={total} perPage={30} />
 		{/if}
 	{/if}
 </div>

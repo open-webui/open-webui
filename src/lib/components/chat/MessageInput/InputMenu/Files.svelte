@@ -23,6 +23,7 @@
 	let page = 0;
 	let limit = 50;
 	let itemsLoading = false;
+	let resultsMessage = '';
 	let allItemsLoaded = false;
 	let initialized = false;
 	let searchedQuery = '';
@@ -82,6 +83,7 @@
 		];
 
 		itemsLoading = false;
+		resultsMessage = query.trim() && items.length === 0 ? $i18n.t('No files found') : '';
 		return res;
 	};
 
@@ -99,6 +101,7 @@
 
 {#if loaded}
 	<div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">{resultsMessage}</div>
 		<SearchInput bind:value={query} placeholder={$i18n.t('Search Files')} />
 
 		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">

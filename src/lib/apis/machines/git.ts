@@ -37,6 +37,18 @@ export type GitCommit = {
 	message: string;
 };
 export type GitBranch = { name: string; current: boolean; upstream: string; is_local?: boolean };
+// The repository's host as Open Terminal sees it: which forge, who is signed in, and its counts.
+export type GitHost = {
+	available: boolean;
+	provider?: 'github' | 'gitlab' | 'gitea' | 'forgejo' | null;
+	host?: string | null;
+	base?: string | null;
+	account?: string | null;
+	default_branch?: string;
+	issues?: boolean;
+	open_pull_requests?: number | null;
+	open_issues?: number | null;
+};
 
 export function gitRemoteWebUrl(remote = ''): string {
 	const scp = remote.match(/^[^/@:\s]+@([^/:\s]+):(.+)$/);
@@ -178,3 +190,36 @@ export async function cloneRepository(
 	}
 	return joinMachinePath(directory, name);
 }
+
+// A host's sign-in on the machine: who is signed in, how to sign in, and a browser sign-in
+// waiting for approval. `hosts` lists every host the machine has a sign-in for.
+export type GitAccount = {
+	provider: 'github' | 'gitlab' | 'gitea' | 'forgejo';
+	host: string;
+	base: string;
+	methods: ('device' | 'token')[];
+	token_url: string;
+	account: string | null;
+	login: { code?: string; url?: string; error?: string } | null;
+	hosts: string[];
+};
+
+// `host` is a host name or a clone URL; sign-ins belong to the machine, not a repository.
+export const getGitAccount = (target: MachineTarget, host: string, wait?: number) =>
+	gitRequest<GitAccount>(target, '.', 'account', { host, ...(wait ? { wait: String(wait) } : {}) });
+
+export const connectGitHost = (
+	target: MachineTarget,
+	host: string,
+	method: 'device' | 'token',
+	token = ''
+) => gitRequest<GitAccount>(target, '.', 'account', {}, { host, method, token });
+
+export const disconnectGitHost = (target: MachineTarget, host: string) =>
+	gitRequest<{ message: string }>(target, '.', 'account', {}, { host }, 'DELETE');
+
+// Git's own messages when a host wants a sign-in it doesn't have.
+export const needsGitSignIn = (message: string) =>
+	/could not read (username|password)|authentication failed|invalid username or password|repository not found|returned error: 40[13]/i.test(
+		message
+	);

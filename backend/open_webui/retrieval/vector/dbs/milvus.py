@@ -413,6 +413,14 @@ class MilvusClient(VectorDBBase):
         collection_name = collection_name.replace('-', '_')
         return self.client.has_collection(collection_name=f'{self.collection_prefix}_{collection_name}')
 
+    def list_collections(self) -> list[str]:
+        prefix = f'{self.collection_prefix}_'
+        return [
+            collection_name_full[len(prefix) :]
+            for collection_name_full in self.client.list_collections()
+            if collection_name_full.startswith(prefix) and not collection_name_full.endswith(BM25_STAGING_SUFFIX)
+        ]
+
     def delete_collection(self, collection_name: str):
         # Delete the collection based on the collection name.
         collection_name = collection_name.replace('-', '_')

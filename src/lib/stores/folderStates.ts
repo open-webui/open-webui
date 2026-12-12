@@ -268,7 +268,7 @@ export function sortFolderChats(
 				? String(a.title ?? '').localeCompare(String(b.title ?? ''))
 				: (sortBy === 'unread_updated_at' ? Number(unread(a)) - Number(unread(b)) : 0) ||
 					Number(a.updated_at ?? 0) - Number(b.updated_at ?? 0);
-		return sortDir === 'asc' ? order : -order;
+		return (sortDir === 'asc' ? order : -order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 	});
 }
 

@@ -30,6 +30,7 @@
 	import {
 		getSkills,
 		getSkillItems,
+		getSkillOwners,
 		exportSkills,
 		deleteSkillById,
 		toggleSkillById
@@ -38,7 +39,11 @@
 	import TagInput from '$lib/components/common/Tags/TagInput.svelte';
 
 	import Tooltip from '../common/Tooltip.svelte';
-	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
@@ -112,8 +117,16 @@
 	let filteredItems = null;
 	let total = null;
 
-	let viewOption = '';
-	$: hasFilters = Boolean(query || viewOption);
+	let owners: { id: string; name: string }[] = [];
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let filterMenu: FilterMenu;
+	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
+		filters = { ...filters, ...change };
+		page = 1;
+	});
+	$: hasFilters = Boolean(
+		query || filters.viewOption || filters.permission || filters.owners.length
+	);
 
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -190,11 +203,13 @@
 			const res = await getSkillItems(
 				localStorage.token,
 				query,
-				viewOption,
+				filters.viewOption,
 				page,
 				sortKey,
 				sortDirection,
-				signal
+				signal,
+				filters.owners,
+				filters.permission
 			).catch((error) => {
 				if (!signal.aborted) toast.error(`${error}`);
 				return null;
@@ -206,6 +221,7 @@
 				filteredItems = res.items;
 				total = res.total;
 				workspaceCounts.update((counts) => ({ ...counts, skills: total }));
+				owners = await getSkillOwners(localStorage.token).catch(() => owners);
 			}
 		} catch (err) {
 			console.error(err);
@@ -228,7 +244,7 @@
 	$: if (
 		loaded &&
 		page &&
-		viewOption !== undefined &&
+		filters !== undefined &&
 		sortKey !== undefined &&
 		sortDirection !== undefined
 	) {
@@ -295,7 +311,7 @@
 	};
 
 	onMount(async () => {
-		viewOption = localStorage?.workspaceViewOption || '';
+		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		loaded = true;
 
 		let keyboardFocusedElement: Element | null = null;
@@ -405,6 +421,15 @@
 
 	<div bind:this={listElement} class="space-y-0">
 		<div class="flex h-8 w-full items-center gap-2 pb-1">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if hasFilters && total !== null}
+					{total === 0
+						? $i18n.t('No skills found')
+						: total === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total })}
+				{/if}
+			</div>
 			<!-- The same search as the Tasks and Chats lists. -->
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
@@ -437,26 +462,16 @@
 			</label>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<FilterMenu
-					sections={[
-						{
-							label: $i18n.t('Owner'),
-							value: viewOption,
-							items: [
-								{ value: 'created', label: $i18n.t('Created by you') },
-								{ value: 'shared', label: $i18n.t('Shared with you') }
-							],
-							onChange: (value) => {
-								viewOption = value;
-								localStorage.workspaceViewOption = value;
-								page = 1;
-							}
-						}
-					]}
-				/>
+				<FilterMenu bind:this={filterMenu} sections={filterSections} />
 				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
+
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if filteredItems === null}
 			<div class="w-full h-full flex justify-center items-center my-16 mb-24">
@@ -633,7 +648,7 @@
 														class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 														type="button"
 														data-focus-row={skill.id}
-														aria-label={$i18n.t('Skill Menu')}
+														aria-label={$i18n.t('More')}
 														on:click={(e) => {
 															e.preventDefault();
 															e.stopPropagation();

@@ -35,6 +35,13 @@ export function applyThemeColors(): void {
 		root.style.removeProperty('--app-bg');
 		root.style.removeProperty('--app-fg');
 	}
+
+	for (const edge of ['top', 'bottom']) {
+		const fixedElement = document.createElement('div');
+		fixedElement.style.cssText = `position: fixed; ${edge}: 0; left: 0; right: 0; height: 16px; z-index: 2147483647; background: ${getComputedStyle(document.body).backgroundColor};`;
+		document.body.appendChild(fixedElement);
+		requestAnimationFrame(() => requestAnimationFrame(() => fixedElement.remove()));
+	}
 }
 
 export function setTheme(value: string): void {

@@ -24,6 +24,7 @@
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
 	import { getChangedKeys } from '$lib/utils';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
 	const i18n: Writable<i18nType> = getContext('i18n');
 
@@ -42,6 +43,7 @@
 	let valves: any = null;
 	let valves_spec: any = null;
 	let selectedPipelineIdx = 0;
+	let showDeleteConfirm = false;
 
 	let savedConfig: Record<string, any> | null = null;
 
@@ -376,7 +378,7 @@
 									<button
 										class={actionButtonClass}
 										on:click={() => {
-											deletePipelineHandler();
+											showDeleteConfirm = true;
 										}}
 										type="button"
 									>
@@ -486,3 +488,10 @@
 		</div>
 	{/if}
 </form>
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	title={$i18n.t('Delete {{name}}?', { name: pipelines?.[selectedPipelineIdx]?.name ?? '' })}
+	confirmLabel={$i18n.t('Delete')}
+	on:confirm={deletePipelineHandler}
+/>

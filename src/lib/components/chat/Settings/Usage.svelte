@@ -10,6 +10,7 @@
 		type UserUsageResponse
 	} from '$lib/apis/users';
 	import { models } from '$lib/stores';
+	import { modelNameFromId } from '$lib/utils/machines';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { formatNumber } from '$lib/utils';
@@ -302,7 +303,7 @@
 		return `${minutes}m`;
 	};
 
-	const modelName = (id: string | null) => (id ? (modelNames.get(id) ?? id) : '-');
+	const modelName = (id: string | null) => (id ? (modelNames.get(id) ?? modelNameFromId(id)) : '-');
 
 	onMount(loadUsage);
 </script>

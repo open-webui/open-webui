@@ -196,6 +196,7 @@ def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
     None when the reminder is off (a negative alert_minutes) or was already sent for this start.
     """
     from open_webui.utils.automations import CALENDAR_ALERT_LOOKAHEAD_MINUTES
+    from open_webui.utils.calendar import MIN_EVENT_NS
 
     meta = meta or {}
     minutes = meta.get('alert_minutes')
@@ -203,7 +204,8 @@ def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
         minutes = CALENDAR_ALERT_LOOKAHEAD_MINUTES
     if minutes < 0 or meta.get('alerted_at') == start_at:
         return None
-    return start_at - int(minutes * 60 * 1_000_000_000)
+    alert_at = start_at - int(minutes * 60 * 1_000_000_000)
+    return alert_at if alert_at >= MIN_EVENT_NS else None
 
 
 class CalendarEventForm(BaseModel):

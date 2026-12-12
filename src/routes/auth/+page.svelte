@@ -15,6 +15,8 @@
 	import { page } from '$app/stores';
 
 	import { getBackendConfig } from '$lib/apis';
+	import { getUserSettings } from '$lib/apis/users';
+	import { setAppFontFamily, setTextScale } from '$lib/utils/text-scale';
 	import {
 		ldapUserSignIn,
 		getSessionUser,
@@ -80,6 +82,15 @@
 				} catch (error) {
 					toast.error(String(error));
 					return;
+				}
+			}
+			if (sessionUser.token) {
+				try {
+					const userSettings = await getUserSettings(sessionUser.token);
+					setTextScale(userSettings?.ui?.textScale ?? 1);
+					setAppFontFamily(userSettings?.ui?.fontFamily ?? null);
+				} catch (error) {
+					console.error('Failed to load Interface settings:', error);
 				}
 			}
 			toast.success($i18n.t(`You're now logged in.`));
@@ -299,12 +310,12 @@
 						/>
 					</div>
 				{:else if pendingApproval}
-					<p class="my-auto text-center text-xs text-base-500 dark:text-base-400">
+					<p class="my-auto text-center text-xs text-base-600 dark:text-base-400">
 						{$i18n.t('Your account is awaiting administrator approval.')}
 					</p>
 				{:else if ($config?.features.auth_trusted_header ?? false) || $config?.features.auth === false}
 					<div
-						class="my-auto flex items-center justify-center gap-2 text-xs text-base-500 dark:text-base-400"
+						class="my-auto flex items-center justify-center gap-2 text-xs text-base-600 dark:text-base-400"
 					>
 						{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
 						<Spinner className="size-3" />
@@ -347,7 +358,7 @@
 									</h1>
 
 									{#if $config?.onboarding ?? false}
-										<p class="mt-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+										<p class="mt-1 text-[0.6875rem] text-base-600 dark:text-base-400">
 											{$WEBUI_NAME}
 											{$i18n.t(
 												'does not make any external connections, and your data stays securely on your locally hosted server.'
@@ -467,7 +478,7 @@
 							{#if Object.keys($config?.oauth?.providers ?? {}).length > 0}
 								{#if $config?.features.enable_login_form || $config?.features.enable_ldap || form}
 									<div
-										class="my-4 flex items-center gap-3 text-[0.6875rem] text-base-400 dark:text-base-500"
+										class="my-4 flex items-center gap-3 text-[0.6875rem] text-base-600 dark:text-base-500"
 									>
 										<hr class="flex-1 h-px border-0 bg-base-100/50 dark:bg-base-0/[0.04]" />
 										{$i18n.t('or')}
@@ -589,6 +600,36 @@
 											>
 										</button>
 									{/if}
+									{#if $config?.oauth?.providers?.saml}
+										<button
+											class={secondaryButtonClass}
+											on:click={() => {
+												window.location.href = `${WEBUI_BASE_URL}/oauth/saml/login`;
+											}}
+										>
+											<svg
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke-width="1.5"
+												stroke="currentColor"
+												class="size-3.5 shrink-0"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z"
+												/>
+											</svg>
+
+											<span
+												>{$i18n.t('Continue with {{provider}}', {
+													provider: $config?.oauth?.providers?.saml ?? 'SSO'
+												})}</span
+											>
+										</button>
+									{/if}
 									{#if $config?.oauth?.providers?.feishu}
 										<button
 											class={secondaryButtonClass}
@@ -603,7 +644,7 @@
 							{/if}
 
 							<div
-								class="mt-4 flex flex-col items-center gap-1.5 text-[0.6875rem] text-base-500 dark:text-base-400"
+								class="mt-4 flex flex-col items-center gap-1.5 text-[0.6875rem] text-base-600 dark:text-base-400"
 							>
 								{#if ($config?.features.enable_login_form || $config?.features.enable_ldap || form) && mode !== 'ldap' && $config?.features.enable_signup && !($config?.onboarding ?? false)}
 									<div>
@@ -611,7 +652,7 @@
 											? $i18n.t("Don't have an account?")
 											: $i18n.t('Already have an account?')}
 										<button
-											class={linkClass}
+											class="{linkClass} font-medium"
 											type="button"
 											on:click={() => {
 												mode = mode === 'signin' ? 'signup' : 'signin';
@@ -641,7 +682,7 @@
 						</div>
 						{#if $config?.metadata?.login_footer}
 							<div class="max-w-3xl mx-auto text-center">
-								<div class="mt-2 text-[0.6875rem] text-base-500 dark:text-base-400 marked">
+								<div class="mt-2 text-[0.6875rem] text-base-600 dark:text-base-400 marked">
 									{@html DOMPurify.sanitize(marked($config?.metadata?.login_footer))}
 								</div>
 							</div>

@@ -70,9 +70,12 @@
 	export let items: ActivityItem[] = [];
 	// Shown when there are no suggestions either, as the suggestions list would.
 	export let showIdentifier = false;
+	// Off for someone else's feed, as an admin sees it under its own heading: no heading or view
+	// menu here, and nothing is marked seen.
+	export let own = true;
 
 	// "45s", "12m", "3h", "5d" for the last week, then a short date.
-	const formatTime = (seconds: number) =>
+	$: formatTime = (seconds: number) =>
 		Date.now() / 1000 - seconds < 7 * 86400
 			? formatElapsedShort(seconds)
 			: formatShortDate(seconds, $i18n.language);
@@ -80,17 +83,20 @@
 	// New since the last visit: one timestamp for the whole list, read before this visit moves it.
 	const seenAt = Number(localStorage.getItem('activitySeenAt') ?? 0);
 	$: newest = Math.max(0, ...items.map((item) => item.created_at ?? 0));
-	$: if (newest > Number(localStorage.getItem('activitySeenAt') ?? 0))
+	$: if (own && newest > Number(localStorage.getItem('activitySeenAt') ?? 0))
 		localStorage.setItem('activitySeenAt', String(newest));
 	const isNew = (item: ActivityItem) =>
-		!!seenAt && !['chat.waiting', 'chat.updated'].includes(item.type) && item.created_at > seenAt;
+		own &&
+		!!seenAt &&
+		!['chat.waiting', 'chat.updated'].includes(item.type) &&
+		item.created_at > seenAt;
 
-	const actorName = (item: ActivityItem) =>
+	$: actorName = (item: ActivityItem) =>
 		item.actor.type === 'user' && item.actor.id === $user?.id
 			? $i18n.t('You')
 			: item.actor.name || $i18n.t('Unknown User');
 
-	const objectTitle = (item: ActivityItem) =>
+	$: objectTitle = (item: ActivityItem) =>
 		item.object.type === 'task' && item.object.number
 			? `#${item.object.number} ${item.object.title}`
 			: item.object.title || $i18n.t('Untitled');
@@ -100,7 +106,7 @@
 	const SLOT = '\u2063';
 	const slots = { actor: `${SLOT}actor${SLOT}`, object: `${SLOT}object${SLOT}` };
 
-	const sentence = (item: ActivityItem): string => {
+	$: sentence = (item: ActivityItem): string => {
 		const data = item.data;
 		const name = data.member?.name || data.name || '';
 		switch (item.type) {
@@ -172,7 +178,7 @@
 	};
 
 	// Text, then 'actor' or 'object', then text, and so on.
-	const parts = (item: ActivityItem) =>
+	$: parts = (item: ActivityItem) =>
 		sentence(item).split(new RegExp(`${SLOT}(actor|object)${SLOT}`));
 
 	const link = (item: ActivityItem) => {
@@ -204,69 +210,71 @@
 </script>
 
 <div class="w-full px-1 text-left">
-	<div class="mb-1 -mx-1 flex items-center justify-between">
-		<h3 id="activity-heading" class="text-xs text-base-400 dark:text-base-500">
-			{$i18n.t('Activity')}
-		</h3>
+	{#if own}
+		<div class="mb-1 -mx-1 flex items-center justify-between">
+			<h3 id="activity-heading" class="text-xs text-base-400 dark:text-base-500">
+				{$i18n.t('Activity')}
+			</h3>
 
-		<Dropdown bind:show={showMenu} align="end">
-			<Tooltip content={$i18n.t('More')}>
-				<button
-					type="button"
-					class="flex items-center justify-center size-5 rounded-lg transition-colors duration-100 {$activityView.show ||
-					$activityView.actor
-						? 'text-base-500 dark:text-base-400'
-						: 'text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400'}"
-					aria-label={$i18n.t('More')}
-				>
-					<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
-				</button>
-			</Tooltip>
+			<Dropdown bind:show={showMenu} align="end">
+				<Tooltip content={$i18n.t('More')}>
+					<button
+						type="button"
+						class="flex items-center justify-center size-5 rounded-lg transition-colors duration-100 {$activityView.show ||
+						$activityView.actor
+							? 'text-base-500 dark:text-base-400'
+							: 'text-base-300 hover:text-base-500 dark:text-base-600 dark:hover:text-base-400'}"
+						aria-label={$i18n.t('More')}
+					>
+						<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
+					</button>
+				</Tooltip>
 
-			<div slot="content">
-				<DropdownMenu className="min-w-[10.625rem]">
-					{#each menus as menu (menu.key)}
-						{@const current =
-							menu.choices.find((choice) => choice.value === $activityView[menu.key]) ??
-							menu.choices[0]}
-						<DropdownSub
-							contentClass="select-none z-50 max-h-80 overflow-y-auto"
-							maxWidth={320}
-							sideOffset={6}
-						>
-							<button
-								slot="trigger"
-								type="button"
-								class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
+				<div slot="content">
+					<DropdownMenu className="min-w-[10.625rem]">
+						{#each menus as menu (menu.key)}
+							{@const current =
+								menu.choices.find((choice) => choice.value === $activityView[menu.key]) ??
+								menu.choices[0]}
+							<DropdownSub
+								contentClass="select-none z-50 max-h-80 overflow-y-auto"
+								maxWidth={320}
+								sideOffset={6}
 							>
-								<span class="min-w-0 flex-1 truncate text-start">{menu.label}</span>
-								<span class="truncate text-base-500 dark:text-base-400">{current.label}</span>
-								<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
-							</button>
-							{#each menu.choices as choice (choice.value)}
 								<button
+									slot="trigger"
 									type="button"
-									role="menuitemradio"
-									aria-checked={choice.value === current.value}
-									on:click={() => {
-										showMenu = false;
-										if (choice.value !== current.value) {
-											setActivityView(localStorage.token, { [menu.key]: choice.value });
-										}
-									}}
+									class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] outline-hidden"
 								>
-									<span class="flex-1 text-start">{choice.label}</span>
-									{#if choice.value === current.value}<CheckIcon
-											className="size-3! shrink-0"
-										/>{/if}
+									<span class="min-w-0 flex-1 truncate text-start">{menu.label}</span>
+									<span class="truncate text-base-500 dark:text-base-400">{current.label}</span>
+									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 								</button>
-							{/each}
-						</DropdownSub>
-					{/each}
-				</DropdownMenu>
-			</div>
-		</Dropdown>
-	</div>
+								{#each menu.choices as choice (choice.value)}
+									<button
+										type="button"
+										role="menuitemradio"
+										aria-checked={choice.value === current.value}
+										on:click={() => {
+											showMenu = false;
+											if (choice.value !== current.value) {
+												setActivityView(localStorage.token, { [menu.key]: choice.value });
+											}
+										}}
+									>
+										<span class="flex-1 text-start">{choice.label}</span>
+										{#if choice.value === current.value}<CheckIcon
+												className="size-3! shrink-0"
+											/>{/if}
+									</button>
+								{/each}
+							</DropdownSub>
+						{/each}
+					</DropdownMenu>
+				</div>
+			</Dropdown>
+		</div>
+	{/if}
 
 	{#if !items.length}
 		<p class="h-[1.6875rem] flex items-center text-[0.8125rem] text-base-400 dark:text-base-500">
@@ -274,7 +282,7 @@
 		</p>
 	{/if}
 
-	<ul aria-labelledby="activity-heading">
+	<ul aria-labelledby={own ? 'activity-heading' : undefined}>
 		{#each items as item (item.id)}
 			{@const fresh = item.data.unread ?? isNew(item)}
 			<li>
@@ -346,7 +354,7 @@
 		{/each}
 	</ul>
 
-	{#if $activityMoreWaiting}
+	{#if own && $activityMoreWaiting}
 		<p
 			class="h-[1.6875rem] flex items-center gap-2 text-[0.8125rem] text-base-400 dark:text-base-500"
 		>

@@ -10,7 +10,15 @@
 	import { getContext, onMount, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
-	import { config, mobile, settings, sidebarWidth, user, visibleControls } from '$lib/stores';
+	import {
+		config,
+		mobile,
+		settings,
+		sidebarWidth,
+		user,
+		visibleControls,
+		WEBUI_NAME
+	} from '$lib/stores';
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
 	import { getBackendConfig } from '$lib/apis';
@@ -728,6 +736,17 @@
 
 <svelte:window on:resize={updateTabsFade} />
 
+<svelte:head>
+	<!-- LICENSE covers this Open WebUI browser-title identifier.
+	Do not alter, remove, obscure, or replace it except as LICENSE permits:
+	https://docs.openwebui.com/license. -->
+	{#if modalShow}
+		<title
+			>{availableSettings.find((tab) => tab.id === selectedTab)?.title ?? $i18n.t('Settings')} / {$WEBUI_NAME}</title
+		>
+	{/if}
+</svelte:head>
+
 <Modal
 	size="full"
 	containerClassName="p-0 [scrollbar-gutter:auto]!"
@@ -797,6 +816,12 @@
 			<div
 				bind:this={tabsElement}
 				on:scroll={updateTabsFade}
+				on:wheel={(e) => {
+					if ($mobile && e.deltaY !== 0 && !e.ctrlKey) {
+						e.preventDefault();
+						e.currentTarget.scrollLeft += e.deltaY;
+					}
+				}}
 				class="tabs scrollbar-none max-h-32 md:max-h-none flex min-w-0 flex-1 min-h-0 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-col p-1 ps-0 md:px-2 gap-px"
 			>
 				{#if listedPersonalSettings.length > 0}

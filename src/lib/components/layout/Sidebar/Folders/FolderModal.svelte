@@ -377,7 +377,6 @@
 							ariaLabel={$i18n.t('Description')}
 							className="w-full text-sm bg-transparent placeholder:text-base-300 dark:placeholder:text-base-700 outline-hidden"
 							placeholder={$i18n.t('Enter description')}
-							maxSize={200}
 							bind:value={data.description}
 						/>
 					</div>

@@ -311,13 +311,16 @@ class KnowledgeTable:
                             )
                         )
 
+                    if filter.get('owner_ids'):
+                        stmt = stmt.filter(Knowledge.user_id.in_(filter['owner_ids']))
+
                     stmt = AccessGrants.has_permission_filter(
                         db=db,
                         query=stmt,
                         DocumentModel=Knowledge,
                         filter=filter,
                         resource_type='knowledge',
-                        permission='read',
+                        permission=filter.get('permission', 'read'),
                     )
 
                 order_by = (filter or {}).get('order_by')
@@ -533,6 +536,13 @@ class KnowledgeTable:
                 return await self._to_knowledge_model(knowledge, db=db) if knowledge else None
         except Exception:
             return None
+
+    async def get_knowledge_names_by_ids(self, ids: list[str], db: Optional[AsyncSession] = None) -> dict[str, str]:
+        if not ids:
+            return {}
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Knowledge.id, Knowledge.name).filter(Knowledge.id.in_(ids)))
+            return dict(result.all())
 
     async def get_knowledges_by_file_id(self, file_id: str, db: Optional[AsyncSession] = None) -> list[KnowledgeModel]:
         try:
@@ -1238,6 +1248,24 @@ class KnowledgeTable:
             except Exception as e:
                 log.exception(e)
                 return False
+
+    async def get_owners(self, filter: dict, db: AsyncSession | None = None) -> list[dict]:
+        """Who owns the knowledge bases the workspace list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            ids = AccessGrants.has_permission_filter(
+                db=db,
+                query=select(Knowledge.id),
+                DocumentModel=Knowledge,
+                filter=filter,
+                resource_type='knowledge',
+                permission='read',
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Knowledge.user_id).where(Knowledge.id.in_(ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
 
 Knowledges = KnowledgeTable()

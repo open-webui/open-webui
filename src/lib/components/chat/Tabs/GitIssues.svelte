@@ -23,6 +23,9 @@
 	export let maxListWidth = 240;
 	export let onResizeList: (width: number) => void = () => {};
 	export let onChange: () => void = () => {};
+	export let platform = 'GitHub';
+	// Gitea and Forgejo close issues without a reason.
+	export let closeReasons = true;
 	// Drafts text into the chat composer; the chat actions are hidden without it.
 	export let onDraft: ((text: string) => void) | null = null;
 	type Issue = {
@@ -44,7 +47,7 @@
 	let selected: Issue | null = null;
 	let state = 'open';
 	let search = '';
-	// The search GitHub ran for the loaded list. Servers that can't search leave it empty.
+	// The search the host ran for the loaded list. Servers that can't search leave it empty.
 	let searched = '';
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let listLoading = false;
@@ -65,7 +68,7 @@
 		{ value: 'closed', label: $i18n.t('Closed') },
 		{ value: 'all', label: $i18n.t('All') }
 	];
-	// Filter what's loaded right away; GitHub's results replace it once they arrive.
+	// Filter what's loaded right away; the host's results replace it once they arrive.
 	$: filtered =
 		search.trim() === searched
 			? issues
@@ -218,6 +221,15 @@
 		<div
 			class="flex min-w-0 items-center gap-1.5 h-7 ps-2.5 pe-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if search.trim() && !listLoading}
+					{filtered.length === 0
+						? $i18n.t('No results found')
+						: filtered.length === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: filtered.length })}
+				{/if}
+			</div>
 			<Icon name="search" size={12} class="shrink-0 text-base-300 dark:text-base-600" /><input
 				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
 				aria-label={$i18n.t('Search issues')}
@@ -323,14 +335,20 @@
 								{#if selected.state === 'OPEN'}<button
 										disabled={busy}
 										on:click={() => mutate('close', 'completed')}
-										><Icon name="check" size={13} />{$i18n.t('Close as completed')}</button
-									><button disabled={busy} on:click={() => mutate('close', 'not planned')}
-										><Icon name="xmark" size={13} />{$i18n.t('Close as not planned')}</button
-									>{:else}<button disabled={busy} on:click={() => mutate('reopen')}
+										><Icon name="check" size={13} />{closeReasons
+											? $i18n.t('Close as completed')
+											: $i18n.t('Close')}</button
+									>{#if closeReasons}<button
+											disabled={busy}
+											on:click={() => mutate('close', 'not planned')}
+											><Icon name="xmark" size={13} />{$i18n.t('Close as not planned')}</button
+										>{/if}{:else}<button disabled={busy} on:click={() => mutate('reopen')}
 										><Icon name="undo" size={13} />{$i18n.t('Reopen')}</button
 									>{/if}
 								<a href={selected.url} target="_blank" rel="noopener noreferrer"
-									><Icon name="external-link" size={13} />{$i18n.t('Open in GitHub')}</a
+									><Icon name="external-link" size={13} />{$i18n.t('Open in {{platform}}', {
+										platform
+									})}</a
 								>
 								<button on:click={() => selected && copy(selected.url)}
 									><Icon name="copy" size={13} />{$i18n.t('Copy link')}</button

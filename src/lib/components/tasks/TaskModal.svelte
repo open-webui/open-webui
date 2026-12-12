@@ -63,6 +63,10 @@
 		if (next) {
 			const details = await getFolderById(localStorage.token, next.id).catch(() => null);
 			if (target?.id !== next.id) return;
+			if (!details) {
+				target = null;
+				if (lastFolder()?.id === next.id) localStorage.removeItem(LAST_FOLDER_KEY);
+			}
 			statuses = details?.meta?.statuses ?? [];
 		}
 		status = defaultStatus();

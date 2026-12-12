@@ -2,7 +2,7 @@
 	import { decode } from 'html-entities';
 	import { v4 as uuidv4 } from 'uuid';
 
-	import { getContext } from 'svelte';
+	import { getContext, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	const i18n = getContext<Writable<i18nType>>('i18n');
@@ -13,6 +13,9 @@
 	import ChevronUp from '../icons/ChevronUp.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
 	import Spinner from './Spinner.svelte';
+	import Tooltip from './Tooltip.svelte';
+	import Modal from './Modal.svelte';
+	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import WrenchSolid from '../icons/WrenchSolid.svelte';
 	import CheckCircle from '../icons/CheckCircle.svelte';
 	import XMark from '../icons/XMark.svelte';
@@ -26,7 +29,10 @@
 		type AgentView
 	} from '$lib/components/chat/Messages/agentViews';
 	import { toolCallLabel } from '$lib/components/chat/Messages/builtinToolLabels';
-	import { settings } from '$lib/stores';
+	import { machines, settings } from '$lib/stores';
+	import { resolveMachineTarget, type MachineProcessOutput } from '$lib/apis/machines';
+	import { readTerminalStream } from '$lib/apis/machines/socket';
+	import { getChatContext } from '$lib/components/chat/context';
 
 	export let id: string = '';
 	export let attributes: {
@@ -166,7 +172,79 @@
 		attributes?.status === 'incomplete';
 	$: isExecuting = !isDone && !isRejected && attributes?.status === 'completed';
 	$: isPreparing = !isDone && !isRejected && !needsApproval && !needsInput && !isExecuting;
-	$: isActive = isPreparing || isExecuting;
+	// A command left running in the background follows its process on the machine.
+	const { chatId } = getChatContext();
+	let live: { status: string; exitCode: number | null; output: string } | null = null;
+	let showTerminal = false;
+	let liveKey = '';
+	let stopLive: (() => void) | undefined;
+	$: background = view?.kind === 'command' ? view.background : undefined;
+	$: liveTarget = background
+		? resolveMachineTarget(background.machineId, $machines ?? [], localStorage.token, {
+				chatId: $chatId
+			})
+		: null;
+	$: listen(liveTarget, background);
+	const listen = (target: typeof liveTarget, process: typeof background) => {
+		const key = target && process ? `${target.baseUrl}\n${process.processId}` : '';
+		if (key === liveKey) return;
+		liveKey = key;
+		stopLive?.();
+		stopLive = undefined;
+		live = null;
+		if (!target || !process) return;
+		let offset = process.offset;
+		stopLive = readTerminalStream<MachineProcessOutput>(
+			target,
+			() => `/execute/${encodeURIComponent(process.processId)}/status?offset=${offset}`,
+			(result) => {
+				offset = result.next_offset;
+				live = {
+					status: result.status,
+					exitCode: result.exit_code,
+					output: (live?.output ?? '') + result.output.map((entry) => entry.data).join('')
+				};
+				if (result.status !== 'running') stopLive?.();
+			},
+			() => {},
+			() => {}
+		);
+	};
+	// The session window replays the command's whole output, like the terminal dock.
+	let terminal: { write: (output: string) => void } | undefined;
+	let stopTerminal: (() => void) | undefined;
+	const streamTerminal = () => {
+		if (!liveTarget || !background || view?.kind !== 'command') return;
+		const { processId } = background;
+		let offset = 0;
+		terminal?.write(`$ ${view.command.replace(/\r?\n/g, '\r\n')}\r\n`);
+		stopTerminal = readTerminalStream<MachineProcessOutput>(
+			liveTarget,
+			() => `/execute/${encodeURIComponent(processId)}/status?offset=${offset}&tail=1000`,
+			(result) => {
+				if (result.truncated) terminal?.write('\r\n[Earlier output omitted]\r\n');
+				terminal?.write(result.output.map((entry) => entry.data).join(''));
+				offset = result.next_offset;
+				if (result.status !== 'running') stopTerminal?.();
+			},
+			() => {},
+			() => {}
+		);
+	};
+	const closeTerminal = () => {
+		showTerminal = false;
+		stopTerminal?.();
+	};
+	onDestroy(() => {
+		stopLive?.();
+		stopTerminal?.();
+	});
+	$: liveRunning = live?.status === 'running';
+	$: shownView =
+		view?.kind === 'command' && live
+			? { ...view, output: view.output + live.output, exitCode: live.exitCode }
+			: view;
+	$: isActive = isPreparing || isExecuting || liveRunning;
 	$: isError = attributes?.status === 'failed' || (isDone && isToolResultError(result));
 	$: toolName = view ? agentViewName(view) : attributes.name;
 	// Literal keys so the i18n parser picks them up.
@@ -203,7 +281,7 @@
 		!needsApproval &&
 		!isRejected &&
 		!['pending', 'queued'].includes(attributes.status ?? '')
-			? viewText(view.kind, isDone, toolName)
+			? viewText(view.kind, isDone && !liveRunning, toolName)
 			: '';
 	$: displayLabel =
 		viewLabel ||
@@ -212,7 +290,7 @@
 		!['pending', 'queued', 'requires_approval', 'incomplete'].includes(attributes.status ?? '')
 			? toolCallLabel(attributes, isDone, isError, $i18n.t)
 			: '');
-	$: viewOutput = view ? agentViewOutput(view) : '';
+	$: viewOutput = shownView ? agentViewOutput(shownView) : '';
 	$: editStats =
 		view?.kind === 'edit'
 			? view.files
@@ -369,6 +447,18 @@
 						</button>
 					</span>
 				{:else}
+					{#if live}
+						<Tooltip content={$i18n.t('View session')} className="flex shrink-0">
+							<button
+								type="button"
+								aria-label={$i18n.t('View session')}
+								class="text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100"
+								on:click|stopPropagation={() => (showTerminal = true)}
+							>
+								<Icon name="terminal" size={14} />
+							</button>
+						</Tooltip>
+					{/if}
 					<!-- Chevron -->
 					<div class="flex shrink-0 self-center translate-y-[1px]">
 						{#if open}
@@ -420,9 +510,9 @@
 								})}
 							</button>
 						{/if}
-						{#if view.kind === 'command' && view.exitCode != null && view.exitCode !== 0}
+						{#if shownView?.kind === 'command' && shownView.exitCode != null && shownView.exitCode !== 0}
 							<div class="text-xs text-red-500 dark:text-red-400">
-								{$i18n.t('Exit code {{CODE}}', { CODE: view.exitCode })}
+								{$i18n.t('Exit code {{CODE}}', { CODE: shownView.exitCode })}
 							</div>
 						{/if}
 						{#if view.kind === 'program' && view.error}
@@ -549,3 +639,24 @@
 		{/if}
 	{/if}
 </div>
+
+{#if showTerminal && liveTarget && view?.kind === 'command'}
+	<Modal size="lg" ariaLabel={view.command} onRequestClose={closeTerminal}>
+		<div class="p-4 text-base-900 dark:text-base-100">
+			<div class="mb-3 flex items-center justify-between gap-2">
+				<h2 class="min-w-0 truncate font-mono text-sm" title={view.command}>{view.command}</h2>
+				<button
+					type="button"
+					aria-label={$i18n.t('Close')}
+					class="shrink-0 text-base-500 hover:text-base-900 dark:hover:text-base-100"
+					on:click={closeTerminal}><XMark className="size-4" /></button
+				>
+			</div>
+			<div class="h-[60dvh] min-h-0">
+				{#await import('$lib/components/chat/XTerminal.svelte') then { default: XTerminal }}
+					<XTerminal bind:this={terminal} target={liveTarget} readOnly onReady={streamTerminal} />
+				{/await}
+			</div>
+		</div>
+	</Modal>
+{/if}

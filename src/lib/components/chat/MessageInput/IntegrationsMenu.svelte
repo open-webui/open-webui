@@ -709,6 +709,15 @@
 			{/if}
 		</div>
 
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if toolQuery.trim() && toolQuery === searchedToolQuery && tools !== null}
+				{toolIds.length === 0
+					? $i18n.t('No tools found')
+					: toolIds.length === 1
+						? $i18n.t('1 item')
+						: $i18n.t('{{count}} items', { count: toolIds.length })}
+			{/if}
+		</div>
 		<SearchInput bind:value={toolQuery} placeholder={$i18n.t('Search tools')} />
 
 		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
@@ -746,6 +755,7 @@
 										<Tooltip
 											content={resolveLocalizedResource(tools?.[toolId], $i18n.language, 'name')}
 											placement="top"
+											className="flex shrink-0"
 										>
 											<div class="shrink-0">
 												{#if tools?.[toolId]?.meta?.profile_image_url}
@@ -768,6 +778,7 @@
 												'description'
 											)}
 											placement="top-start"
+											className="flex min-w-0"
 										>
 											<div class=" truncate">
 												{resolveLocalizedResource(tools?.[toolId], $i18n.language, 'name')}
@@ -862,6 +873,15 @@
 			</div>
 		</button>
 
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if skillQuery.trim() && skillQuery === searchedSkillQuery && skills !== null}
+				{skillIds.length === 0
+					? $i18n.t('No skills found')
+					: skillIds.length === 1
+						? $i18n.t('1 item')
+						: $i18n.t('{{count}} items', { count: skillIds.length })}
+			{/if}
+		</div>
 		<SearchInput bind:value={skillQuery} placeholder={$i18n.t('Search skills')} />
 
 		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
@@ -889,6 +909,7 @@
 										<Tooltip
 											content={resolveLocalizedResource(skills?.[skillId], $i18n.language, 'name')}
 											placement="top"
+											className="flex shrink-0"
 										>
 											<div class="shrink-0">
 												<Cube className="size-3.5" strokeWidth="1.75" />
@@ -901,6 +922,7 @@
 												'description'
 											)}
 											placement="top-start"
+											className="flex min-w-0"
 										>
 											<div class=" truncate">
 												{resolveLocalizedResource(skills?.[skillId], $i18n.language, 'name')}
@@ -939,6 +961,17 @@
 			</div>
 		</button>
 
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if imageModelQuery.trim()}
+				{imageModelGroups.reduce((n, [, models]) => n + models.length, 0) === 0
+					? $i18n.t('No image models found')
+					: imageModelGroups.reduce((n, [, models]) => n + models.length, 0) === 1
+						? $i18n.t('1 item')
+						: $i18n.t('{{count}} items', {
+								count: imageModelGroups.reduce((n, [, models]) => n + models.length, 0)
+							})}
+			{/if}
+		</div>
 		{#if imageModelOptions.length > 6}
 			<SearchInput bind:value={imageModelQuery} placeholder={$i18n.t('Search image models')} />
 		{/if}

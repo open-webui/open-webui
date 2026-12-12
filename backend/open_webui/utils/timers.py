@@ -18,13 +18,12 @@ from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chat, ChatForm, Chats
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import has_active_runs
-from open_webui.utils.auth import VERIFIED_USER_ROLES
+from open_webui.utils.auth import is_verified_user
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_message_list
 from open_webui.utils.tool_calling import strip_tool_approval_prompt
 from open_webui.utils.tool_search import strip_deferred_tools_manifest
 from sqlalchemy import select
-from starlette.datastructures import Headers
 
 log = logging.getLogger(__name__)
 
@@ -233,7 +232,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
     lock = _timer_locks.setdefault(timer_id, asyncio.Lock())
     async with lock:
         from open_webui.socket.main import sio
-        from open_webui.utils.subagents import _parent_locks
+        from open_webui.utils.subagents import _parent_locks, build_internal_request
 
         timer = await Chats.get_chat_by_id(timer_id)
         if not timer:
@@ -256,8 +255,8 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
             await _set_timer_state(timer_id, 'error', timer_error='timer user no longer exists')
             return
 
-        # Re-gate the rehydrated owner: a demoted owner must not run.
-        if user.role not in VERIFIED_USER_ROLES:
+        # Re-gate the rehydrated owner: an archived or demoted owner must not run.
+        if not is_verified_user(user):
             await _set_timer_state(timer_id, 'error', timer_error='owner no longer permitted to run timers')
             return
 
@@ -362,15 +361,6 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                     timer_row.updated_at = int(time.time())
                 await db.commit()
 
-        await sio.emit(
-            'events',
-            {
-                'chat_id': parent_chat_id,
-                'message_id': assistant_message_id,
-                'data': {'type': 'chat:reload'},
-            },
-            room=f'user:{timer.user_id}',
-        )
         chat_context = copy.deepcopy(run.get('chat_context') or {})
         # Timers saved before chat_context was introduced only have the assembled prompt.
         if run.get('chat_context') is None and run.get('system_prompt'):
@@ -405,20 +395,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
         }
         if machine_id_of(run):
             form_data['machine_id'] = machine_id_of(run)
-        request = Request(
-            {
-                'type': 'http',
-                'asgi': {'version': '3.0', 'spec_version': '2.0'},
-                'method': 'POST',
-                'path': '/api/v1/timers/internal',
-                'query_string': b'',
-                'headers': Headers({}).raw,
-                'client': ('', 0),
-                'server': ('127.0.0.1', 80),
-                'scheme': 'http',
-                'app': app,
-            }
-        )
+        request = await build_internal_request(app, '/api/v1/timers/internal')
         request.state.token = None
         request.state.enable_api_keys = False
         request.state.chat_context = chat_context
@@ -440,6 +417,15 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                 },
                 room=f'user:{timer.user_id}',
             )
+        await sio.emit(
+            'events',
+            {
+                'chat_id': parent_chat_id,
+                'message_id': assistant_message_id,
+                'data': {'type': 'chat:reload'},
+            },
+            room=f'user:{timer.user_id}',
+        )
 
 
 async def _set_timer_state(timer_id: str, status: str, **fields) -> None:

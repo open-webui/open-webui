@@ -313,7 +313,7 @@
 		const section = { id: uuidv4(), name: $i18n.t('New section'), folderIds: [] };
 		showFolders = true;
 		await saveFolderListSettings({ folderSections: [...folderSections, section] });
-		renamingSectionId = section.id;
+		if (showFolders) renamingSectionId = section.id;
 	};
 
 	// Machines with top-level folders, the only ones worth filtering by
@@ -541,6 +541,8 @@
 
 	$: hiddenSections = $settings?.sidebarSectionHidden ?? [];
 	$: visibleSections = availableSections.filter((id) => !hiddenSections.includes(id));
+	$: if (!visibleSections.includes('folders')) showFoldersMenu = false;
+	$: if (!visibleSections.includes('chats')) showChatsMenu = false;
 
 	const toggleSection = async (id: string) => {
 		const next = hiddenSections.includes(id)
@@ -1131,6 +1133,7 @@
 			}),
 			showSidebar.subscribe(async (value) => {
 				localStorage.sidebar = value;
+				if ($mobile && value && $showTabs) showTabs.set(false);
 
 				// nav element is not available on the first render
 				const navElement = document.getElementsByTagName('nav')[0];
@@ -2052,6 +2055,9 @@
 										id="sidebar-folders"
 										bind:open={showFolders}
 										name={$i18n.t('Folders')}
+										on:change={(e) => {
+											if (!e.detail) renamingSectionId = null;
+										}}
 										onAdd={directoryMachines.length
 											? null
 											: () => {

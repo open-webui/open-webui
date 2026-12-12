@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from open_webui.models.chats import Chats
 from open_webui.socket.main import get_event_emitter
-from open_webui.runs import clear_response_stream, save_response_stream
+from open_webui.runs import append_response_stream, clear_response_stream, save_response_stream
 from open_webui.utils.auth import create_token
 from open_webui.utils.misc import sanitize_data_for_db
 from open_webui.utils.redis import get_redis_client
@@ -29,7 +29,12 @@ class Output:
         self.usage = None
         self.emitter = None
         self.last_flush = 0
-        self.last_save = 0
+        # What the page was last sent, and the stream event number, so only changes go out.
+        self.sent = []
+        self.sequence = 0
+        # Byte sizes of the live copy in Redis and of its last full write; zero means rewrite it.
+        self.stream_size = 0
+        self.snapshot_size = 0
         self.redis: Redis | None = get_redis_client(async_mode=True)
         self.lock = asyncio.Lock()
         # Set by agents that take messages while they work.
@@ -38,33 +43,103 @@ class Output:
     async def flush(self, done=False, force=False, persist=False):
         if not force and not done and time.monotonic() - self.last_flush < 0.05:
             return
+        if self.emitter is None:
+            self.emitter = await get_event_emitter(self.metadata, update_db=False)
+        self.last_flush = time.monotonic()
+        events = None if persist or done else self.changes()
+        if events is not None:
+            if not events:
+                return
+            for event in events:
+                self.sequence += 1
+                event['sequence'] = self.sequence
+            await self.save_stream(events)
+            for event in events:
+                await self.emitter({'type': 'response:completion', 'data': event})
+            return
         if persist or done:
             # Approval cards must exist in the DB before users can answer them.
             await self.save(done=done)
             await clear_response_stream(self.redis, self.metadata.get('run_id'))
-        if self.emitter is None:
-            self.emitter = await get_event_emitter(self.metadata, update_db=False)
+            self.stream_size = 0
+        else:
+            self.sequence += 1
+            await self.save_stream()
+        self.sent = copy.deepcopy(self.items)
         await self.emitter(
             {
                 'type': 'chat:completion',
                 'data': {
                     'content': self.content,
-                    'output': copy.deepcopy(self.items),
+                    'output': list(self.sent),
                     'done': done,
                     'usage': self.usage,
+                    **({} if done else {'sequence': self.sequence}),
                 },
             }
         )
-        self.last_flush = time.monotonic()
-        if not (persist or done) and time.monotonic() - self.last_save >= 1:
-            await save_response_stream(
-                self.redis,
-                self.metadata.get('run_id'),
-                self.metadata['chat_id'],
-                self.metadata['message_id'],
-                sanitize_data_for_db(self.items),
+
+    def changes(self):
+        """Record and return the stream events that bring the page up to date, or None if items moved."""
+        if len(self.items) < len(self.sent) or any(
+            item['id'] != sent['id'] for item, sent in zip(self.items, self.sent)
+        ):
+            return None
+        events = []
+        for index, item in enumerate(self.items):
+            sent = self.sent[index] if index < len(self.sent) else None
+            if item == sent:
+                continue
+            snapshot = copy.deepcopy(item)
+            if sent is None:
+                self.sent.append(snapshot)
+            else:
+                self.sent[index] = snapshot
+            if item['type'] in {'message', 'reasoning'}:
+                # Text only grows: open the item empty, then send what was added.
+                part = item['content'][0]
+                if sent is None:
+                    sent = {**item, 'content': [{**part, 'text': ''}]}
+                    events.append({'type': 'response.output_item.added', 'output_index': index, 'item': sent})
+                text = sent['content'][0]['text']
+                if part['text'].startswith(text) and {**sent, 'content': None} == {**item, 'content': None}:
+                    if part['text'] != text:
+                        events.append(
+                            {
+                                'type': f'response.{part["type"]}.delta',
+                                'item_id': item['id'],
+                                'output_index': index,
+                                'content_index': 0,
+                                'delta': part['text'][len(text) :],
+                            }
+                        )
+                    continue
+            events.append(
+                {
+                    'type': 'response.output_item.added' if sent is None else 'response.output_item.done',
+                    'output_index': index,
+                    'item': snapshot,
+                }
             )
-            self.last_save = time.monotonic()
+        return events
+
+    async def save_stream(self, events=()):
+        """Keep the copy a reloaded page reads in step with what was sent."""
+        run_id = self.metadata.get('run_id')
+        if events and self.stream_size:
+            size = await append_response_stream(self.redis, run_id, events, self.stream_size)
+            # Rewrite it once the appended events outgrow it, as chat streaming does.
+            if size and (not self.redis or size <= max(self.snapshot_size * 2, 4096)):
+                self.stream_size = size
+                return
+        self.stream_size = self.snapshot_size = await save_response_stream(
+            self.redis,
+            run_id,
+            self.metadata['chat_id'],
+            self.metadata['message_id'],
+            sanitize_data_for_db(self.items),
+            self.sequence,
+        )
 
     async def save(self, done=False):
         async with self.lock:
@@ -91,7 +166,6 @@ class Output:
                 if done:
                     meta['response_ended_at'] = time.time()
                 message['meta'] = meta
-            self.last_save = time.monotonic()
 
     def running_from(self):
         """Where the steps still running begin, with the approvals asked for them."""
@@ -158,7 +232,8 @@ class Output:
 
     async def tool(self, call_id, name, arguments, provider_data=None, result=None, done=False):
         item = next((i for i in self.items if i.get('call_id') == call_id and i['type'] == 'function_call'), None)
-        if item is None:
+        started = item is None
+        if started:
             item = {'type': 'function_call', 'id': call_id, 'call_id': call_id}
             self.items.append(item)
         item.update(
@@ -182,7 +257,8 @@ class Output:
                     'status': 'completed',
                 }
             )
-        await self.flush(force=True)
+        # Progress updates wait like text; a step's start and end show at once.
+        await self.flush(force=started or done)
 
     async def approve(self, name, arguments, provider_data, timeout=None):
         call_id = f'approval_{uuid4().hex}'

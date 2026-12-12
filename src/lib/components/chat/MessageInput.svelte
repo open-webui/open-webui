@@ -2277,6 +2277,14 @@
 														src={fileUrl}
 														alt=""
 														imageClassName=" size-10 rounded-xl object-cover"
+														mask={file.file?.meta?.data?.mask
+															? `${WEBUI_API_BASE_URL}/files/${file.file.meta.data.mask}/content`
+															: ''}
+														onEdit={(item) => {
+															files[fileIdx] = item;
+															imageGenerationEnabled = true;
+															focus();
+														}}
 													/>
 													{#if selectedModelIds.length !== visionCapableModels.length}
 														<Tooltip

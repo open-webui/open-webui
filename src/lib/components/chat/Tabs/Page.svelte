@@ -9,7 +9,6 @@
 	import Workspace from '$lib/components/workspace/Workspace.svelte';
 	import AutomationsLayout from '$lib/components/automations/AutomationsLayout.svelte';
 	import Playground from '$lib/components/playground/Playground.svelte';
-	import HomeLayout from '$lib/components/home/HomeLayout.svelte';
 
 	export let href: string;
 	export let active = false;
@@ -93,8 +92,7 @@
 		'/workspace/skills/edit': () => import('$lib/components/workspace/Skills/EditSkill.svelte'),
 		'/playground': () => import('$lib/components/playground/Chat.svelte'),
 		'/playground/completions': () => import('$lib/components/playground/Completions.svelte'),
-		'/playground/images': () => import('$lib/components/playground/Images.svelte'),
-		'/home': () => import('$lib/components/home/Home.svelte')
+		'/playground/images': () => import('$lib/components/playground/Images.svelte')
 	};
 	$: path = $url.pathname.replace(/\/$/, '');
 	$: parts = path.split('/');
@@ -165,8 +163,6 @@
 		<AutomationsLayout>{@render content()}</AutomationsLayout>
 	{:else if parts[1] === 'playground'}
 		<Playground>{@render content()}</Playground>
-	{:else if parts[1] === 'home'}
-		<HomeLayout>{@render content()}</HomeLayout>
 	{:else}
 		{@render content()}
 	{/if}

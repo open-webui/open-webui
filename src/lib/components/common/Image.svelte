@@ -22,6 +22,12 @@
 	/** Called when the image fails to load, e.g. its file has since been deleted. */
 	export let onError: () => void = () => {};
 
+	/** The area marked for an edit, shown tinted over the image. */
+	export let mask = '';
+
+	/** Takes the image with a painted mask; inside a chat it defaults to attaching it to the composer. */
+	export let onEdit: ((file: object) => void) | null = getContext('edit-image') ?? null;
+
 	const i18n = getContext('i18n');
 
 	let _src = '';
@@ -45,7 +51,7 @@
 </script>
 
 {#if !failed}
-	<ImagePreview bind:show={showImagePreview} src={_src} {alt} />
+	<ImagePreview bind:show={showImagePreview} src={_src} {alt} {mask} {onEdit} />
 {/if}
 
 <div class=" relative group w-fit flex items-center">
@@ -79,6 +85,14 @@
 				on:error={handleError}
 			/>
 		</button>
+		{#if mask}
+			<img
+				src={mask}
+				alt=""
+				class="{imageClassName} absolute inset-0 size-full opacity-50 pointer-events-none"
+				draggable="false"
+			/>
+		{/if}
 	{/if}
 
 	{#if dismissible}

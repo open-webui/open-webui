@@ -68,6 +68,7 @@ from open_webui.config import (
     ONEDRIVE_CLIENT_ID_PERSONAL,
     ONEDRIVE_SHAREPOINT_TENANT_ID,
     ONEDRIVE_SHAREPOINT_URL,
+    SAML_IDP_METADATA_URL,
     STATIC_DIR,
     THREAD_POOL_SIZE,
     THREAD_POOL_THREAD_NAME_PREFIX,
@@ -264,7 +265,7 @@ from open_webui.utils.embeddings import generate_embeddings
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.images.connections import migrate_legacy_image_config
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.json_response import apply_orjson_http_json
+from open_webui.utils.json_response import apply_jiter_request_json
 from open_webui.utils.logger import start_logger
 from open_webui.utils.middleware import (
     background_tasks_handler,
@@ -589,9 +590,8 @@ async def lifespan(app: FastAPI):
     await publish_event(request, EVENTS.SYSTEM_SHUTDOWN_COMPLETED, source='system')
 
 
-# ENABLE_ORJSON: orjson for request-body parsing and JSONResponse bodies;
-# response_model routes keep FastAPI's Pydantic fast path either way.
-apply_orjson_http_json()
+# ENABLE_JITER: jiter for request-body parsing; responses keep starlette's and FastAPI's own encoders.
+apply_jiter_request_json()
 
 # LICENSE covers this Open WebUI API metadata identifier.
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
@@ -839,6 +839,12 @@ app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars
 # SCIM 2.0 API for identity management
 if ENABLE_SCIM:
     app.include_router(scim.router, prefix='/api/v1/scim/v2', tags=['scim'])
+
+# SAML 2.0 sign-in; imported only when configured, and mounted before /oauth/{provider}/login
+if SAML_IDP_METADATA_URL:
+    from open_webui.routers import saml
+
+    app.include_router(saml.router, prefix='/oauth/saml', tags=['saml'])
 
 
 # Chat Endpoints
@@ -1362,6 +1368,7 @@ async def chat_completion(
         elif is_new_chat and agent_model:
             initial_title_generation = False  # Still give agent chats a first-message title.
 
+        reload_chat = False
         if metadata.get('chat_id') and user:
             chat_id = metadata['chat_id']
 
@@ -1607,8 +1614,8 @@ async def chat_completion(
                             for mid, message in turn['messages'].items()
                         }
                         await event_emitter({'type': 'chat:messages', 'data': turn})
-                        if queue and user_message.get('parentId') != parent_id:
-                            await event_emitter({'type': 'chat:reload'})
+                        if (queue and user_message.get('parentId') != parent_id) or metadata.get('automation_id'):
+                            reload_chat = True
                         user_message_id = user_message.get('id')
                         await emit_chat_list_event({**metadata, 'message_id': user_message_id}, chat_id)
                         for message_id, message in turn['messages'].items():
@@ -1964,6 +1971,8 @@ async def chat_completion(
             if event_emitter:
                 folder_id = metadata.get('folder_id') or await Chats.get_chat_folder_id(chat_id, user.id)
                 await event_emitter({'type': 'chat:active', 'data': {'active': True, 'folder_id': folder_id}})
+                if reload_chat:
+                    await event_emitter({'type': 'chat:reload'})
 
         # Automation chat runs must finish before their caller records success.
         if metadata.get('automation_id'):
@@ -1999,9 +2008,8 @@ async def resolve_chat_message_tool_call(
     message_id: str,
     form_data: ResolveToolCallForm,
     user=Depends(get_verified_user),
-    db: AsyncSession = Depends(get_async_session),
 ):
-    resolution = await resolve_tool_call_output(id, message_id, form_data, user, db=db)
+    resolution = await resolve_tool_call_output(id, message_id, form_data, user)
     if resolution['resume'] is None:
         return {'status': True, 'chat_id': id, 'message_id': message_id, 'run_ids': []}
     request.state.tool_approval_resume = (id, message_id, resolution['resume'])

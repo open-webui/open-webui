@@ -832,7 +832,9 @@
 			>{status ||
 				((oversizedRange ?? usedRange)
 					? `${t('Used range')}: ${oversizedRange ?? usedRange}`
-					: t('Empty sheet'))}</span
+					: oversizedRange === null
+						? t('Empty sheet')
+						: '')}</span
 		>
 		<div class="flex shrink-0 items-center gap-0.5 text-base-500 dark:text-base-400">
 			{#if editor}

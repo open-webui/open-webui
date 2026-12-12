@@ -115,6 +115,10 @@ class OpenSearchClient(VectorDBBase):
         # We are simply adapting to the norms of the other DBs.
         return self.client.indices.exists(index=self._get_index_name(collection_name))
 
+    def list_collections(self) -> list[str]:
+        prefix = f'{self.index_prefix}_'
+        return [index[len(prefix) :] for index in self.client.indices.get(index=f'{prefix}*')]
+
     def delete_collection(self, collection_name: str):
         # delete_collection here means delete index.
         # We are simply adapting to the norms of the other DBs.

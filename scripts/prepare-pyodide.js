@@ -12,7 +12,6 @@ const packages = [
 	'sympy',
 	'tiktoken',
 	'pytz',
-	'black',
 	'openai',
 	'lxml'
 ];
@@ -23,10 +22,6 @@ const packages = [
 // typing_extensions, etc.) do NOT need to be listed here.
 // Spell them canonically (dashed): that is the only form pyodide resolves lock entries by.
 const pypiPackages = [
-	'black',
-	'pathspec',
-	'mypy-extensions',
-	'pytokens',
 	'openpyxl',
 	'et-xmlfile',
 	'seaborn',
@@ -36,7 +31,6 @@ const pypiPackages = [
 ];
 
 const pypiDepends = {
-	black: ['click', 'mypy-extensions', 'packaging', 'pathspec', 'platformdirs', 'pytokens'],
 	openpyxl: ['et-xmlfile'],
 	seaborn: ['matplotlib', 'numpy', 'pandas'],
 	'python-pptx': ['lxml', 'pillow', 'xlsxwriter', 'typing-extensions'],

@@ -66,34 +66,34 @@
 		class:opacity-50={!(config?.enable ?? true)}
 	/>
 	<Tooltip
-		className="w-full"
+		className="min-w-0 flex-1"
 		content={$i18n.t(`WebUI will make requests to "{{url}}/chat/completions"`, {
 			url
 		})}
 		placement="top-start"
 	>
-		<div class="flex w-full gap-2" class:opacity-50={!(config?.enable ?? true)}>
-			<div class="flex-1 relative">
+		<div class="flex w-full min-w-0 gap-2" class:opacity-50={!(config?.enable ?? true)}>
+			<div class="relative min-w-0 flex-1">
 				<button
 					type="button"
-					class="flex min-w-0 items-center gap-1.5 text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white outline-hidden w-full bg-transparent {pipeline
+					class="flex min-w-0 flex-wrap items-center gap-1.5 text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white outline-hidden w-full bg-transparent {pipeline
 						? 'pe-8'
 						: ''}"
 					on:click={() => (showConfigModal = true)}
 				>
-					<span class="truncate">{url || $i18n.t('API Base URL')}</span>
+					<span class="min-w-[6rem] max-w-full truncate">{url || $i18n.t('API Base URL')}</span>
 					<span
-						class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+						class="max-w-full shrink-0 truncate rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
 						>{$i18n.t('settings.admin.connections.openaiApi.label')}</span
 					>
 					{#if providerLabels[provider]}
 						<span
-							class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+							class="max-w-full shrink-0 truncate rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
 							>{$i18n.t(providerLabels[provider])}</span
 						>
 					{/if}
 					<span
-						class="shrink-0 rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
+						class="max-w-full shrink-0 truncate rounded-full bg-base-100 px-1.5 py-0.5 text-[0.625rem] leading-none text-base-500 dark:bg-base-0/6 dark:text-base-400"
 						>{config?.api_type === 'responses'
 							? $i18n.t('Responses')
 							: $i18n.t('Chat Completions')}</span
@@ -126,7 +126,7 @@
 		</div>
 	</Tooltip>
 
-	<div class="flex gap-1 items-center">
+	<div class="flex shrink-0 gap-1 items-center">
 		<Tooltip content={$i18n.t('Configure')} className="self-start">
 			<button
 				aria-label={$i18n.t('Configure')}

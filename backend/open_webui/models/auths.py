@@ -13,7 +13,7 @@ from open_webui.models.auth_sessions import AuthSession, AuthSessionModel
 from open_webui.models.users import User, UserModel, UserProfileImageResponse, Users, UserStatus
 from open_webui.utils.validate import validate_image_url
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
-from sqlalchemy import JSON, Boolean, Column, String, Text, delete, func, select, update
+from sqlalchemy import JSON, Column, String, Text, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,14 +26,13 @@ PLACEHOLDER_HASH = bcrypt.hashpw(b'placeholder', bcrypt.gensalt()).decode('utf-8
 
 
 class Auth(Base):  # credential ↔ user linkage
-    """Maps a user ID to an email/password pair with an active flag."""
+    """Maps a user ID to an email/password pair."""
 
     __tablename__ = 'auth'
 
     id = Column(String, primary_key=True, unique=True)  # mirrors User.id
     email = Column(String)  # login address, kept in sync with User.email
     password = Column(Text)  # argon2 / bcrypt hash
-    active = Column(Boolean)  # account soft-disable toggle
     mfa = Column(JSON, nullable=True)
     session_stamp = Column(Text, nullable=True)
 
@@ -83,7 +82,6 @@ class AuthModel(BaseModel):
     id: str
     email: str
     password: str
-    active: bool = True
     mfa: MfaData | None = None
     session_stamp: str | None = None
 
@@ -265,7 +263,6 @@ class AuthsTable:
             update(Auth)
             .where(
                 Auth.id == auth.id,
-                Auth.active.is_(True),
                 Auth.password == auth.password,
                 Auth.session_stamp == auth.session_stamp,
                 revision == expected if expected is not None else revision.is_(None),
@@ -327,7 +324,6 @@ class AuthsTable:
                 id=new_id,
                 email=email,
                 password=password,
-                active=True,
                 session_stamp=str(uuid.uuid4()),
             )
             session.add(credential)
@@ -363,7 +359,7 @@ class AuthsTable:
         # load the credential row and verify the password hash
         async with get_async_db_context(db) as session:
             credential = await session.get(Auth, resolved.id)
-            if not credential or not credential.active:
+            if not credential:
                 await verify_password(PLACEHOLDER_HASH)
                 return
             if not await verify_password(credential.password):
@@ -375,14 +371,12 @@ class AuthsTable:
         email: str,
         db: AsyncSession | None = None,
     ) -> UserModel | None:
-        """Single-query auth via JOIN on Auth ↔ User, filtered by active flag."""
+        """Single-query auth via JOIN on Auth ↔ User."""
         log.debug('authenticate_user_by_email: %s', email)
         # single JOIN avoids N+1 — returns (Auth, User) tuple or None
         async with get_async_db_context(db) as session:
             joined_query = (
-                select(Auth, User)
-                .join(User, Auth.id == User.id)
-                .where(func.lower(User.email) == email.lower(), Auth.active.is_(True))
+                select(Auth, User).join(User, Auth.id == User.id).where(func.lower(User.email) == email.lower())
             )
             match = (await session.execute(joined_query)).first()
             if not match:

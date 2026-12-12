@@ -892,6 +892,7 @@ async def get_user_chat_list_by_user_id(
     query: str | None = None,
     order_by: str | None = None,
     direction: str | None = None,
+    archived: bool | None = None,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -910,6 +911,8 @@ async def get_user_chat_list_by_user_id(
         filter['order_by'] = order_by
     if direction:
         filter['direction'] = direction
+    if archived is not None:
+        filter['archived'] = archived
 
     chats = await Chats.get_chat_list_by_user_id(
         user_id, include_archived=True, filter=filter, skip=skip, limit=limit, db=db

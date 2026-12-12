@@ -894,6 +894,55 @@ async def get_machine_file(request, user, metadata: dict, path: str, *, max_byte
     return bytes(data)
 
 
+def needs_content_extraction(path: str) -> bool:
+    """Whether read_file on this machine path goes to the Content Extraction Engine: not text or an image."""
+    import mimetypes
+
+    from open_webui.retrieval.loaders.main import known_source_ext
+
+    name = posixpath.basename(path.replace('\\', '/'))
+    extension = posixpath.splitext(name)[1][1:].lower()
+    content_type = mimetypes.guess_type(name)[0] or ''
+    # No extension (Dockerfile, LICENSE) is nearly always text.
+    return bool(extension) and extension not in known_source_ext and not content_type.startswith(('text/', 'image/'))
+
+
+async def parse_machine_document(request, user, metadata: dict, path: str) -> str:
+    """A machine file's text, as Open Terminal's read_file would give it but extracted by the Content Extraction Engine."""
+    import mimetypes
+    import tempfile
+
+    from open_webui.models.config import Config
+    from open_webui.retrieval.utils import build_loader_from_config
+    from open_webui.routers.retrieval import RETRIEVAL_CONFIG_KEYS
+
+    config = await Config.get_many(*RETRIEVAL_CONFIG_KEYS.values())
+    max_size = config['rag.file.max_size']
+    data = await get_machine_file(
+        request, user, metadata, path, max_bytes=int(max_size) * 1024 * 1024 if max_size else float('inf')
+    )
+    # Like read_file, a file that is text under an unfamiliar extension is read as it is.
+    try:
+        return data.decode('utf-8')
+    except UnicodeDecodeError:
+        pass
+    name = posixpath.basename(path.replace('\\', '/'))
+    extension = posixpath.splitext(name)[1].lower()
+    allowed = [ext for ext in config['rag.file.allowed_extensions'] or [] if ext]
+    if allowed and extension[1:] not in allowed:
+        raise ValueError(f'File type {extension[1:]} is not allowed')
+    fd, temporary = tempfile.mkstemp(suffix=extension)
+    try:
+        with open(fd, 'wb') as f:
+            f.write(data)
+        loader = build_loader_from_config(config)
+        loader.user = user
+        docs = await loader.aload(name, mimetypes.guess_type(name)[0], temporary)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+    return '\n\n'.join(doc.page_content for doc in docs)
+
+
 async def get_chat_folder_directory(metadata: dict) -> str | None:
     """The directory of the chat's folder, when the chat runs on the folder's machine."""
     from open_webui.models.chats import Chats

@@ -52,6 +52,10 @@
 	let resolvedMaxHeight = maxHeight ?? DEFAULT_MAX_HEIGHT;
 	let lastContentHeight = 0;
 	let heightConstrained = false;
+	$: if (show) {
+		resolvedMaxHeight = effectiveMaxHeight;
+		if (contentEl) schedulePositionUpdate();
+	}
 
 	/** Svelte action: moves the node to document.body and keeps it positioned as it resizes */
 	function portal(node: HTMLElement) {
@@ -64,6 +68,9 @@
 			schedulePositionUpdate();
 		});
 		resizeObserver.observe(node);
+
+		const triggerResizeObserver = new ResizeObserver(positionContent);
+		if (triggerEl) triggerResizeObserver.observe(anchorElement ?? triggerEl);
 
 		// Items can render after the menu opens, e.g. an async list.
 		const mutationObserver = role === 'menu' ? new MutationObserver(markMenuItems) : null;
@@ -79,6 +86,7 @@
 		return {
 			destroy() {
 				resizeObserver.disconnect();
+				triggerResizeObserver.disconnect();
 				mutationObserver?.disconnect();
 				window.removeEventListener('click', handleOutsideInteraction, true);
 				window.removeEventListener('dragstart', handleOutsideInteraction, true);
@@ -133,7 +141,11 @@
 	 */
 	function naturalContentHeight() {
 		if (!contentEl) return 0;
-		return Math.max(contentEl.scrollHeight || 0, contentEl.offsetHeight || 0);
+		const previousMaxHeight = contentEl.style.maxHeight;
+		contentEl.style.maxHeight = effectiveMaxHeight;
+		const height = Math.max(contentEl.scrollHeight || 0, contentEl.offsetHeight || 0);
+		contentEl.style.maxHeight = previousMaxHeight;
+		return height;
 	}
 
 	function visualViewportRect() {
@@ -232,7 +244,10 @@
 		const preferredTop = openAbove
 			? rect.top - constrainedHeight - sideOffset
 			: rect.bottom + sideOffset;
-		const contentWidth = Math.max(contentEl.scrollWidth || 0, contentEl.offsetWidth || 0);
+		const contentWidth = Math.max(
+			contentEl.scrollWidth || 0,
+			parseFloat(getComputedStyle(contentEl).width) || 0
+		);
 		const alignRight = (align === 'end') !== (document.documentElement.dir === 'rtl');
 		const preferredLeft = alignRight && contentWidth ? rect.right - contentWidth : rect.left;
 		const maxLeft = contentWidth ? viewportRight - contentWidth - pad : preferredLeft;
@@ -258,6 +273,7 @@
 	}
 
 	function positionContent() {
+		if (!show) return;
 		if (visualViewportAware) {
 			positionContentVisualViewport();
 		} else {

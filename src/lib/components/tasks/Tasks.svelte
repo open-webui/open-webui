@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { socket, user } from '$lib/stores';
+	import { settings, socket, user } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
 	import {
@@ -154,6 +155,7 @@
 
 	let filterShow = false;
 	let filterDropdown: Dropdown;
+	let filterButton: HTMLButtonElement;
 	let filterQuery = '';
 
 	let tasks: Task[] = [];
@@ -526,6 +528,7 @@
 		else if (id === 'folder') folderFilter = [];
 		else selectUpdated(updatedRange);
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function clear() {
@@ -538,6 +541,7 @@
 		updatedRange = '';
 		updatedAtGte = undefined;
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function openFilter() {
@@ -548,6 +552,7 @@
 	// c writes a task, / searches and f filters while the list is on screen, unless you're typing or a dialog is open.
 	let root: HTMLElement;
 	const keys = (event: KeyboardEvent) => {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (
 			event.defaultPrevented ||
 			event.metaKey ||
@@ -711,6 +716,15 @@
 <div bind:this={root} class="flex h-full min-h-0 flex-col">
 	<!-- Search across the row, with filters and display beside it, as on the Chats tab. -->
 	<div class="flex h-8 shrink-0 items-center gap-1 px-3 pb-1">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if (query || filterCount) && loaded && !loading && !(tasks.length && hasMore)}
+				{tasks.length === 0
+					? $i18n.t('No tasks found')
+					: tasks.length === 1
+						? $i18n.t('1 item')
+						: $i18n.t('{{count}} items', { count: tasks.length })}
+			{/if}
+		</div>
 		<label
 			class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 		>
@@ -759,6 +773,7 @@
 				onOpenChange={() => (filterQuery = '')}
 			>
 				<button
+					bind:this={filterButton}
 					type="button"
 					class="{iconButton} {filterCount ? 'text-base-800 dark:text-base-100' : ''}"
 					aria-label={$i18n.t('Filter')}
@@ -793,7 +808,8 @@
 								<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 							</button>
 
-							{#if searchable && facetOptions(item.id).length > 8}
+							<!-- People are always searchable, as Owner is in Notes and the workspace lists. -->
+							{#if item.id === 'assignee' || (searchable && facetOptions(item.id).length > 8)}
 								<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 									<Icon name="search" size={12} class="shrink-0 text-base-400 dark:text-base-500" />
 									<input
@@ -847,7 +863,13 @@
 					{/each}
 					{#if filterCount}
 						<hr class="border-base-50/30 dark:border-base-800/30" />
-						<button type="button" on:click={clear}>
+						<button
+							type="button"
+							on:click={() => {
+								filterDropdown?.close();
+								clear();
+							}}
+						>
 							<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 						</button>
 					{/if}

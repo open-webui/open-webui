@@ -15,6 +15,7 @@
 
 	import { config, settings, user } from '$lib/stores';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
@@ -65,6 +66,8 @@
 	let savingTarget = false;
 	let editingId: string | null = null;
 	let formOpen = false;
+	let showDeleteConfirm = false;
+	let deleteTargetId: string | null = null;
 	let form = {
 		id: '',
 		url: '',
@@ -378,9 +381,9 @@
 									<button
 										class="text-[0.625rem] text-base-400 transition-colors duration-100 hover:text-base-600 dark:hover:text-base-300"
 										type="button"
-										on:click={async () => {
-											await deleteNotificationTarget(localStorage.token, target.id);
-											await loadTargets();
+										on:click={() => {
+											deleteTargetId = target.id;
+											showDeleteConfirm = true;
 										}}
 									>
 										{$i18n.t('Remove')}
@@ -406,6 +409,16 @@
 		</UserSettingSection>
 	</div>
 </div>
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	confirmLabel={$i18n.t('Remove')}
+	on:confirm={async () => {
+		if (!deleteTargetId) return;
+		await deleteNotificationTarget(localStorage.token, deleteTargetId);
+		await loadTargets();
+	}}
+/>
 
 <Modal
 	ariaLabel={editingId

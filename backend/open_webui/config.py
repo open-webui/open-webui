@@ -2774,6 +2774,16 @@ FEISHU_OAUTH_SCOPE = os.getenv('FEISHU_OAUTH_SCOPE', 'contact:user.base:readonly
 
 FEISHU_REDIRECT_URI = os.getenv('FEISHU_REDIRECT_URI', '')
 
+SAML_IDP_METADATA_URL = os.getenv('SAML_IDP_METADATA_URL', '')
+
+SAML_SP_ENTITY_ID = os.getenv('SAML_SP_ENTITY_ID', '')
+
+SAML_SP_CERT = os.getenv('SAML_SP_CERT', '')
+
+SAML_SP_PRIVATE_KEY = os.getenv('SAML_SP_PRIVATE_KEY', '')
+
+SAML_PROVIDER_NAME = os.getenv('SAML_PROVIDER_NAME', 'SSO')
+
 ENABLE_OAUTH_ROLE_MANAGEMENT = os.getenv('ENABLE_OAUTH_ROLE_MANAGEMENT', 'False').lower() == 'true'
 
 ENABLE_OAUTH_GROUP_MANAGEMENT = os.getenv('ENABLE_OAUTH_GROUP_MANAGEMENT', 'False').lower() == 'true'
@@ -2978,6 +2988,13 @@ async def load_oauth_providers():
         OAUTH_PROVIDERS['feishu'] = {
             'register': feishu_oauth_register,
             'sub_claim': 'user_id',
+        }
+
+    # The SAML routes are mounted only when the env var is set (see main.py)
+    if SAML_IDP_METADATA_URL and config.get('oauth.saml.idp_metadata_url'):
+        OAUTH_PROVIDERS['saml'] = {
+            'name': config.get('oauth.saml.provider_name'),
+            'protocol': 'saml',
         }
 
     configured_providers = []
@@ -3490,6 +3507,11 @@ DEFAULT_CONFIG = {
     'oauth.feishu.client_secret': FEISHU_CLIENT_SECRET,
     'oauth.feishu.scope': FEISHU_OAUTH_SCOPE,
     'oauth.feishu.redirect_uri': FEISHU_REDIRECT_URI,
+    'oauth.saml.idp_metadata_url': SAML_IDP_METADATA_URL,
+    'oauth.saml.sp_entity_id': SAML_SP_ENTITY_ID,
+    'oauth.saml.sp_cert': SAML_SP_CERT,
+    'oauth.saml.sp_private_key': SAML_SP_PRIVATE_KEY,
+    'oauth.saml.provider_name': SAML_PROVIDER_NAME,
     'oauth.enable_role_mapping': ENABLE_OAUTH_ROLE_MANAGEMENT,
     'oauth.enable_group_mapping': ENABLE_OAUTH_GROUP_MANAGEMENT,
     'oauth.enable_group_creation': ENABLE_OAUTH_GROUP_CREATION,

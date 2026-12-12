@@ -20,6 +20,7 @@
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import { machineIdOf } from '$lib/utils/machines';
 	import { folderSessionId } from '$lib/utils/chatId';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import {
 		changeChatView,
 		chatViewChanges,
@@ -495,7 +496,7 @@
 		}
 	}
 
-	async function saveFolderData(data: Record<string, string>) {
+	async function saveFolderData(data: Record<string, unknown>) {
 		if (!folder?.id || readOnly) return;
 		const folderId = folder.id;
 		try {
@@ -602,6 +603,7 @@
 
 	let filterShow = false;
 	let filterDropdown: Dropdown;
+	let filterButton: HTMLButtonElement;
 	let tagQuery = '';
 
 	$: groupByLabel = (value: GroupBy) =>
@@ -1081,6 +1083,7 @@
 			updatedAtGte = undefined;
 		}
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function clear() {
@@ -1093,6 +1096,7 @@
 		updatedRange = '';
 		updatedAtGte = undefined;
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function openFilter() {
@@ -1198,6 +1202,7 @@
 
 	// Linear-style single-key shortcuts while the workspace is on screen.
 	function shortcuts(event: KeyboardEvent) {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (!section?.offsetParent) return;
 		// The task list has its own keys.
@@ -1573,6 +1578,7 @@
 					onOpenChange={() => (tagQuery = '')}
 				>
 					<button
+						bind:this={filterButton}
 						type="button"
 						class="{iconButton} {filterCount ? 'text-base-800 dark:text-base-100' : ''}"
 						aria-label={$i18n.t('Filter')}
@@ -1605,7 +1611,8 @@
 									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 								</button>
 
-								{#if (item.id === 'tags' && options.length > 8) || (item.id === 'users' && folderUsers.length > 8)}
+								<!-- People are always searchable, as Owner is in Notes and the workspace lists. -->
+								{#if (item.id === 'tags' && options.length > 8) || item.id === 'users'}
 									<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 										<Icon
 											name="search"
@@ -1673,7 +1680,13 @@
 						{/each}
 						{#if filterCount}
 							<hr class="border-base-50/30 dark:border-base-800/30" />
-							<button type="button" on:click={clear}>
+							<button
+								type="button"
+								on:click={() => {
+									filterDropdown?.close();
+									clear();
+								}}
+							>
 								<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 							</button>
 						{/if}

@@ -41,6 +41,7 @@
 		deleteModelById,
 		getModelById,
 		getModelItems as getWorkspaceModels,
+		getModelOwners,
 		getModelTags,
 		toggleModelById,
 		updateModelById
@@ -62,7 +63,11 @@
 	import ModelMenu from './Models/ModelMenu.svelte';
 	import ModelDeleteConfirmDialog from '../common/ConfirmDialog.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
-	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
@@ -95,11 +100,22 @@
 	let updatingModels: Record<string, boolean> = {};
 
 	let tags = [];
-	let selectedTag = '';
+	let owners: { id: string; name: string }[] = [];
 
 	let query = '';
-	let viewOption = '';
-	$: hasFilters = Boolean(query || viewOption || selectedTag);
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let filterMenu: FilterMenu;
+	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, tags, (change) => {
+		filters = { ...filters, ...change };
+		page = 1;
+	});
+	$: hasFilters = Boolean(
+		query ||
+		filters.viewOption ||
+		filters.permission ||
+		filters.owners.length ||
+		filters.tags.length
+	);
 
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -141,8 +157,7 @@
 	$: if (
 		loaded &&
 		page !== undefined &&
-		selectedTag !== undefined &&
-		viewOption !== undefined &&
+		filters !== undefined &&
 		sortKey !== undefined &&
 		sortDirection !== undefined
 	) {
@@ -211,12 +226,14 @@
 			const res = await getWorkspaceModels(
 				localStorage.token,
 				query,
-				viewOption,
-				selectedTag,
+				filters.viewOption,
+				filters.tags,
 				sortKey,
 				sortDirection,
 				page,
-				signal
+				signal,
+				filters.owners,
+				filters.permission
 			).catch((error) => {
 				if (!signal.aborted) toast.error(`${error}`);
 				return null;
@@ -229,12 +246,18 @@
 				total = res.total;
 				workspaceCounts.update((counts) => ({ ...counts, models: total }));
 
-				// get tags
-				const fetchedTags = await getModelTags(localStorage.token).catch((error) => {
-					if (!signal.aborted) toast.error(`${error}`);
-					return [];
-				});
-				if (!signal.aborted) tags = fetchedTags;
+				// get tags and owners
+				const [fetchedTags, fetchedOwners] = await Promise.all([
+					getModelTags(localStorage.token).catch((error) => {
+						if (!signal.aborted) toast.error(`${error}`);
+						return [];
+					}),
+					getModelOwners(localStorage.token).catch(() => owners)
+				]);
+				if (!signal.aborted) {
+					tags = fetchedTags;
+					owners = fetchedOwners;
+				}
 			}
 		} catch (err) {
 			console.error(err);
@@ -379,11 +402,14 @@
 			const res = await getWorkspaceModels(
 				localStorage.token,
 				query,
-				viewOption,
-				selectedTag,
+				filters.viewOption,
+				filters.tags,
 				null,
 				null,
-				currentPage
+				currentPage,
+				undefined,
+				filters.owners,
+				filters.permission
 			);
 			if (!res || !res.items || res.items.length === 0) break;
 			allModels.push(...res.items);
@@ -462,7 +488,7 @@
 	};
 
 	onMount(async () => {
-		viewOption = localStorage.workspaceViewOption ?? '';
+		filters = { ...filters, viewOption: localStorage.workspaceViewOption ?? '' };
 		page = 1;
 
 		await tick();
@@ -569,6 +595,15 @@
 
 	<div bind:this={listElement} class="space-y-0">
 		<div class="flex h-8 flex-1 items-center w-full gap-2 pb-1">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if hasFilters && total !== null}
+					{total === 0
+						? $i18n.t('No models found')
+						: total === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total })}
+				{/if}
+			</div>
 			<!-- The same search as the Tasks and Chats lists. -->
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
@@ -610,36 +645,7 @@
 			</label>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<FilterMenu
-					sections={[
-						{
-							label: $i18n.t('Owner'),
-							value: viewOption,
-							items: [
-								{ value: 'created', label: $i18n.t('Created by you') },
-								{ value: 'shared', label: $i18n.t('Shared with you') }
-							],
-							onChange: (value) => {
-								viewOption = value;
-								localStorage.workspaceViewOption = value;
-								page = 1;
-							}
-						},
-						...((tags ?? []).length > 0
-							? [
-									{
-										label: $i18n.t('Tags'),
-										value: selectedTag,
-										items: tags.map((tag) => ({ value: tag, label: tag })),
-										onChange: (value: string) => {
-											selectedTag = value;
-											page = 1;
-										}
-									}
-								]
-							: [])
-					]}
-				/>
+				<FilterMenu bind:this={filterMenu} sections={filterSections} />
 				<Dropdown align="end">
 					<button
 						type="button"
@@ -703,6 +709,12 @@
 				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
+
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
 
 		{#if models !== null}
 			{#if (models ?? []).length !== 0}

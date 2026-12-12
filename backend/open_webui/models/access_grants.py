@@ -720,7 +720,7 @@ class AccessGrantsTable:
                     continue
                 if grant.principal_type == PRINCIPAL_TYPE_USER:
                     if grant.principal_id == WILDCARD_PRINCIPAL_ID:
-                        result = await Users.get_users(filter={'roles': ['!pending']}, db=db)
+                        result = await Users.get_users(filter={'roles': ['!pending'], 'archived': False}, db=db)
                         return {user.id for user in result.get('users', [])}
                     user_ids.add(grant.principal_id)
                 elif grant.principal_type == PRINCIPAL_TYPE_GROUP:
@@ -823,6 +823,9 @@ class AccessGrantsTable:
         """
         group_ids = filter.get('group_ids', [])
         user_id = filter.get('user_id')
+        # No principal means an access-control bypass: everything is writable.
+        if not group_ids and not user_id:
+            return query.filter(false())
 
         read_grant_exists = self.has_grant_expression(user_id, resource_type, DocumentModel.id, 'read', group_ids)
         write_grant_exists = self.has_grant_expression(user_id, resource_type, DocumentModel.id, 'write', group_ids)

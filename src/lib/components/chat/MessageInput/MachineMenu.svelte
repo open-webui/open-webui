@@ -6,9 +6,8 @@
 	import UserMachinesModal from '../UserMachinesModal.svelte';
 	import { updateChatById } from '$lib/apis/chats';
 	import { toast } from 'svelte-sonner';
-	import MachineSystemInfoModal from '../MachineSystemInfoModal.svelte';
+	import MachineSettingsModal from '../MachineSettingsModal.svelte';
 	import MachineFilesModal from '../MachineFilesModal.svelte';
-	import MachineSessionsModal from '../MachineSessionsModal.svelte';
 	import WorkingDirectoryMenu from './WorkingDirectoryMenu.svelte';
 	import type { MachineContext } from '$lib/types';
 
@@ -159,7 +158,6 @@
 	};
 	let info: { target: MachineTarget; label: string } | null = null;
 	let files: { target: MachineTarget; label: string } | null = null;
-	let sessions: { target: MachineTarget; label: string } | null = null;
 	const openTargetModal = async (
 		selector: string,
 		label: string,
@@ -176,8 +174,6 @@
 	};
 	const openFiles = (selector: string, label: string) =>
 		openTargetModal(selector, label, (opened) => (files = opened));
-	const openSessions = (selector: string, label: string) =>
-		openTargetModal(selector, label, (opened) => (sessions = opened));
 	const openInfo = async (selector: string, label: string) => {
 		if (
 			systemMachines.find((t) => !!selector && t.id === selector)?.scope === 'chat' &&
@@ -326,7 +322,6 @@
 						onStart={() => runLifecycle(machine.id, label, 'start')}
 						onInfo={reachable ? () => openInfo(machine.id, label) : null}
 						onFiles={reachable ? () => openFiles(machine.id, label) : null}
-						onSessions={reachable ? () => openSessions(machine.id, label) : null}
 						onSettings={owned && !locked ? () => openMachineDialog(machine.id) : null}
 					/>
 				</div>
@@ -450,7 +445,7 @@
 
 {#if info}
 	{#key info}
-		<MachineSystemInfoModal target={info.target} label={info.label} onClose={() => (info = null)} />
+		<MachineSettingsModal target={info.target} label={info.label} onClose={() => (info = null)} />
 	{/key}
 {/if}
 
@@ -485,16 +480,6 @@
 {#if files}
 	{#key files}
 		<MachineFilesModal target={files.target} label={files.label} onClose={() => (files = null)} />
-	{/key}
-{/if}
-
-{#if sessions}
-	{#key sessions}
-		<MachineSessionsModal
-			target={sessions.target}
-			label={sessions.label}
-			onClose={() => (sessions = null)}
-		/>
 	{/key}
 {/if}
 

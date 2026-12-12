@@ -149,6 +149,15 @@
 			<div
 				class="flex w-96 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-base-200 bg-base-0 p-1 text-base-900 shadow-lg dark:border-base-800 dark:bg-base-850 dark:text-base-100"
 			>
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if query}
+						{matchedItems.length === 0
+							? emptyLabel || placeholder
+							: matchedItems.length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: matchedItems.length })}
+					{/if}
+				</div>
 				<div class="flex items-center gap-2 px-2 py-1">
 					<Search className="size-3.5 text-base-500" />
 					<input
@@ -196,7 +205,8 @@
 								type="button"
 								class="flex min-h-7 w-full items-center justify-between gap-2 rounded-xl px-2 py-1 text-start text-xs hover:bg-base-50 dark:hover:bg-base-800 selected-command-option-button"
 								disabled={disabled || item.is_global}
-								aria-pressed={item.is_global || (selectedIds?.includes(item.id) ?? false)}
+								role="menuitemcheckbox"
+								aria-checked={item.is_global || (selectedIds?.includes(item.id) ?? false)}
 								on:click={() => {
 									selectItem(item);
 								}}

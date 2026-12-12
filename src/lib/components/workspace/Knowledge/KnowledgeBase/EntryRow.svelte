@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 	import { formatFileSize } from '$lib/utils';
+	import { settings } from '$lib/stores';
 	import FileTypeIcon from '$lib/components/chat/FileNav/FileTypeIcon.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -171,7 +172,9 @@
 			><button
 				type="button"
 				aria-label={$i18n.t('More')}
-				class="me-1 flex size-5 shrink-0 items-center justify-center text-base-400"
+				class="me-1 flex {($settings?.highContrastMode ?? false)
+					? 'size-6'
+					: 'size-5'} shrink-0 items-center justify-center text-base-400"
 				><Icon name="three-dots" size={12} /></button
 			>
 			<div slot="content">

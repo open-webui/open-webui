@@ -38,6 +38,7 @@
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import VectorCollectionsModal from './Documents/VectorCollectionsModal.svelte';
 	import { getChangedKeys } from '$lib/utils';
 
 	const i18n: any = getContext('i18n');
@@ -48,6 +49,7 @@
 	let showResetConfirm = false;
 	let showResetUploadDirConfirm = false;
 	let showReindexConfirm = false;
+	let showVectorCollections = false;
 	// The running reindex, as its last progress event reported it.
 	let reindex: { stage: string | null; done: number; total: number; failed: number } | null = null;
 	let showEmbeddingAdvanced = false;
@@ -633,6 +635,8 @@
 		}
 	}}
 />
+
+<VectorCollectionsModal bind:show={showVectorCollections} />
 
 <ReindexEmbeddingDataConfirmDialog
 	bind:show={showReindexConfirm}
@@ -1514,7 +1518,7 @@
 							id={`${labelId}-control`}
 							bind:value={RAG_EMBEDDING_BATCH_SIZE}
 							type="number"
-							class="w-14 bg-transparent text-center text-xs outline-none"
+							class="{inputClass} w-28!"
 							min="-2"
 							max="16000"
 							step="1"
@@ -1540,7 +1544,7 @@
 								id={`${labelId}-control`}
 								bind:value={RAG_EMBEDDING_CONCURRENT_REQUESTS}
 								type="number"
-								class="w-14 bg-transparent text-center text-xs outline-none"
+								class="{inputClass} w-28!"
 								min="0"
 								step="1"
 							/>
@@ -1738,7 +1742,7 @@
 								id={`${labelId}-control`}
 								bind:value={RAGConfig.RAG_RERANKING_BATCH_SIZE}
 								type="number"
-								class="w-14 bg-transparent text-center text-xs outline-none"
+								class="{inputClass} w-28!"
 								min="1"
 								max="16000"
 								step="1"
@@ -1878,6 +1882,22 @@
 						</div>
 					{/if}
 				</AdminSettingField>
+				<AdminSettingRow
+					let:labelId
+					label={$i18n.t('settings.admin.documents.vectorDatabase.label')}
+					description={$i18n.t('settings.admin.documents.vectorDatabase.description')}
+				>
+					<button
+						id={`${labelId}-control`}
+						class={actionButtonClass}
+						type="button"
+						on:click={() => {
+							showVectorCollections = true;
+						}}
+					>
+						{$i18n.t('View')}
+					</button>
+				</AdminSettingRow>
 			</AdminSettingSection>
 
 			<AdminSettingSection title={$i18n.t('settings.admin.documents.sections.files.title')}>

@@ -377,24 +377,33 @@
 	};
 
 	// Plain-text mode still preserves mention identities from the clipboard's HTML.
-	const plainMentionPaste = (slice: Slice, schema: Schema): Fragment | null => {
-		const nodes: Node[] = [];
+	const plainMentionPaste = (slice: Slice, schema: Schema): Slice | null => {
+		const lines: Node[][] = [[]];
 		let hasMention = false;
 		let firstBlock = true;
 		slice.content.descendants((node) => {
 			if (node.isTextblock) {
-				if (!firstBlock) nodes.push(schema.nodes.hardBreak.create());
+				if (!firstBlock) lines.push([]);
 				firstBlock = false;
 			}
 			if (node.type.name === 'mention') {
 				hasMention = true;
-				nodes.push(node.mark([]));
+				lines[lines.length - 1].push(node.mark([]));
 				return false;
 			}
-			if (node.isText) nodes.push(schema.text(node.text!));
-			else if (node.type.name === 'hardBreak') nodes.push(node.mark([]));
+			if (node.isText) lines[lines.length - 1].push(schema.text(node.text!));
+			else if (node.type.name === 'hardBreak') lines.push([]);
 		});
-		return hasMention ? Fragment.fromArray(nodes) : null;
+		if (!hasMention) return null;
+		const paragraphs = lines.map((nodes) => schema.nodes.paragraph.create(null, nodes));
+		return new Slice(Fragment.fromArray(paragraphs), 1, 1);
+	};
+
+	const plainTextPaste = (text: string, schema: Schema): Slice => {
+		const paragraphs = text
+			.split('\n')
+			.map((line) => schema.nodes.paragraph.create(null, line ? schema.text(line) : undefined));
+		return new Slice(Fragment.fromArray(paragraphs), 1, 1);
 	};
 
 	export let onSelectionUpdate = (e) => {};
@@ -1239,31 +1248,13 @@
 
 						const mentions = plainMentionPaste(slice, state.schema);
 						if (mentions) {
-							dispatch(
-								state.tr
-									.replaceWith(state.selection.from, state.selection.to, mentions)
-									.setMeta('paste', true)
-									.scrollIntoView()
-							);
+							dispatch(state.tr.replaceSelection(mentions).setMeta('paste', true).scrollIntoView());
 							return true;
 						}
 
-						const lines = plainText.split('\n');
-						const nodes = [];
-
-						lines.forEach((line, index) => {
-							if (index > 0) {
-								nodes.push(state.schema.nodes.hardBreak.create());
-							}
-							if (line.length > 0) {
-								nodes.push(state.schema.text(line));
-							}
-						});
-
-						const fragment = Fragment.fromArray(nodes);
 						dispatch(
 							state.tr
-								.replaceWith(state.selection.from, state.selection.to, fragment)
+								.replaceSelection(plainTextPaste(plainText, state.schema))
 								.setMeta('paste', true)
 								.scrollIntoView()
 						);
@@ -1285,27 +1276,16 @@
 					beforeinput: (view, event) => {
 						// Workaround for Gboard's clipboard suggestion strip which sends
 						// multi-line pastes as 'insertText' rather than a standard paste event.
-						// Manually insert with hard breaks to preserve multi-line formatting.
 						const isAndroid = /Android/i.test(navigator.userAgent);
 						if (isAndroid && event.inputType === 'insertText' && event.data?.includes('\n')) {
 							event.preventDefault();
 
 							const { state, dispatch } = view;
-							const { from, to } = state.selection;
-							const lines = event.data.split('\n');
-							const nodes = [];
-
-							lines.forEach((line, index) => {
-								if (index > 0) {
-									nodes.push(state.schema.nodes.hardBreak.create());
-								}
-								if (line.length > 0) {
-									nodes.push(state.schema.text(line));
-								}
-							});
-
-							const fragment = Fragment.fromArray(nodes);
-							dispatch(state.tr.replaceWith(from, to, fragment).scrollIntoView());
+							const plainText = event.data.replace(/\r\n/g, '\n');
+							const tr = state.selection.$from.parent.type.spec.code
+								? state.tr.insertText(plainText)
+								: state.tr.replaceSelection(plainTextPaste(plainText, state.schema));
+							dispatch(tr.scrollIntoView());
 							return true;
 						}
 						return false;
@@ -1432,25 +1412,13 @@
 											!navigator.userAgent.includes('Version'))); // iOS WebView (in-app browsers)
 
 								if (isMobile && isWebView && plainText.includes('\n')) {
-									// Manually deconstruct the pasted text and insert it with hard breaks
-									// to preserve the multi-line formatting.
 									const { state, dispatch } = view;
-									const { from, to } = state.selection;
-
-									const lines = plainText.split('\n');
-									const nodes = [];
-
-									lines.forEach((line, index) => {
-										if (index > 0) {
-											nodes.push(state.schema.nodes.hardBreak.create());
-										}
-										if (line.length > 0) {
-											nodes.push(state.schema.text(line));
-										}
-									});
-
-									const fragment = Fragment.fromArray(nodes);
-									const tr = state.tr.replaceWith(from, to, fragment).setMeta('paste', true);
+									const normalizedText = plainText.replace(/\r\n/g, '\n');
+									const tr = (
+										state.selection.$from.parent.type.spec.code
+											? state.tr.insertText(normalizedText)
+											: state.tr.replaceSelection(plainTextPaste(normalizedText, state.schema))
+									).setMeta('paste', true);
 									dispatch(tr.scrollIntoView());
 									event.preventDefault();
 									return true;

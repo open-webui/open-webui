@@ -63,6 +63,7 @@
 	// Default profile image for every model served from this connection.
 	let profileImageUrl = '';
 	let profileImageInput: HTMLInputElement;
+	let profileImageButton: HTMLButtonElement;
 	const profileImageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 	// Stored as a link to the uploaded file, like model profile images.
 	$: profileImageSrc = profileImageUrl
@@ -445,6 +446,7 @@
 								/>
 								<Tooltip content={$i18n.t('Upload')}>
 									<button
+										bind:this={profileImageButton}
 										class="block size-7 overflow-hidden rounded-lg"
 										type="button"
 										aria-label={$i18n.t('Upload')}
@@ -458,7 +460,10 @@
 										class="absolute -end-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-base-0 text-base-500 shadow-sm hover:text-base-900 dark:bg-base-850 dark:text-base-400 dark:hover:text-base-0"
 										type="button"
 										aria-label={$i18n.t('Remove')}
-										on:click={() => (profileImageUrl = '')}
+										on:click={() => {
+											profileImageUrl = '';
+											profileImageButton.focus();
+										}}
 									>
 										<XMark className="size-2.5" strokeWidth="2.5" />
 									</button>

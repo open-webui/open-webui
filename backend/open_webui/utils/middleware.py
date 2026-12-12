@@ -17,7 +17,6 @@ from typing import Any, Optional
 from urllib.parse import unquote
 from uuid import uuid4
 
-from aiocache import cached
 from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
@@ -97,6 +96,7 @@ from open_webui.utils.context_compaction import (
     split_messages,
 )
 from open_webui.utils.files import (
+    FILE_CONTENT_URL_PATTERN,
     convert_markdown_base64_images,
     get_file_url_from_base64,
     get_image_base64_from_url,
@@ -2063,6 +2063,7 @@ async def chat_completion_files_handler(
 
 async def convert_url_images_to_base64(form_data, user=None):
     messages = form_data.get('messages', [])
+    image_cache: dict[tuple[str, str], str | None] = {}
 
     for message in messages:
         content = message.get('content')
@@ -2083,12 +2084,23 @@ async def convert_url_images_to_base64(form_data, user=None):
                 image_url = image_url_data
             else:
                 image_url = ''
-            if image_url.startswith('data:image/'):
+            if not image_url or image_url.startswith('data:image/'):
                 new_content.append(item)
                 continue
 
+            if image_url.startswith('http'):
+                cache_key = ('url', image_url)
+            else:
+                file_id_match = FILE_CONTENT_URL_PATTERN.match(image_url)
+                cache_key = ('file', file_id_match.group(1) if file_id_match else image_url)
+
             try:
-                base64_data = await get_image_base64_from_url(image_url, user=user)
+                if cache_key in image_cache:
+                    base64_data = image_cache[cache_key]
+                else:
+                    base64_data = await get_image_base64_from_url(image_url, user=user)
+                    image_cache[cache_key] = base64_data
+
                 if base64_data and isinstance(image_url_data, str):
                     new_content.append({**item, 'image_url': base64_data})
                 elif base64_data:
@@ -4101,9 +4113,9 @@ async def background_tasks_handler(ctx):
 
             if is_saved_chat_id(metadata.get('chat_id')):  # Only update titles and tags for saved chats
                 if TASKS.TITLE_GENERATION in tasks:
-                    user_message = get_last_user_message(messages)
-                    if user_message and len(user_message) > 100:
-                        user_message = user_message[:100] + '...'
+                    user_message = replace_skill_mentions_with_labels(get_last_user_message(messages) or '').strip()
+                    if len(user_message) > 100:
+                        user_message = user_message[:100].rstrip() + '...'
 
                     title = None
                     expected_title = None
@@ -4151,16 +4163,13 @@ async def background_tasks_handler(ctx):
                             except Exception as e:
                                 title = ''
 
-                            if not title:
-                                title = expected_title or replace_skill_mentions_with_labels(
-                                    messages[0].get('content', user_message)
+                            if not isinstance(title, str) or not title.strip():
+                                title = expected_title or user_message
+                            updated = None
+                            if title:
+                                updated = await Chats.update_chat_title_by_id(
+                                    metadata['chat_id'], title, expected_title=expected_title
                                 )
-
-                            if expected_title is not None and (not isinstance(title, str) or not title.strip()):
-                                title = expected_title
-                            updated = await Chats.update_chat_title_by_id(
-                                metadata['chat_id'], title, expected_title=expected_title
-                            )
 
                             if updated:
                                 await event_emitter(
@@ -4170,8 +4179,13 @@ async def background_tasks_handler(ctx):
                                     }
                                 )
 
-                    if title == None and len(messages) == 2 and (not messages_map or len(messages_map) <= 2):
-                        title = replace_skill_mentions_with_labels(messages[0].get('content', user_message))
+                    if (
+                        title is None
+                        and user_message
+                        and len(messages) == 2
+                        and (not messages_map or len(messages_map) <= 2)
+                    ):
+                        title = user_message
 
                         await Chats.update_chat_title_by_id(metadata['chat_id'], title)
 

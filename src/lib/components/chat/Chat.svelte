@@ -11,7 +11,7 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
 
-	import { getContext, onDestroy, onMount, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, setContext, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	const i18n: Writable<i18nType> = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -64,6 +64,7 @@
 	import { refreshChatList, refreshFolderChatLists, setChatTitle } from '$lib/stores/chatList';
 	import { updateFolderById } from '$lib/apis/folders';
 	import {
+		folderStates,
 		loadFolderDetails,
 		findFolderChat,
 		getFolderAgentModels,
@@ -194,6 +195,7 @@
 	import EmbeddedChatHistoryDropdown from './EmbeddedChatHistoryDropdown.svelte';
 	import ChatMenu from '$lib/components/layout/Navbar/Menu.svelte';
 	import ShareChatModal from './ShareChatModal.svelte';
+	import ChatCheck from '../icons/ChatCheck.svelte';
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import InputVariablesModal from './MessageInput/InputVariablesModal.svelte';
 	import {
@@ -201,7 +203,8 @@
 		isMachineRef,
 		machineEventName,
 		machineIdOf,
-		metaMachineIdOf
+		metaMachineIdOf,
+		modelNameFromId
 	} from '$lib/utils/machines';
 
 	export let chatIdProp = '';
@@ -256,7 +259,7 @@
 		params: Record<string, any>;
 		history: typeof history;
 		chatFiles: any[];
-		temporary: boolean;
+		temporary?: boolean;
 		prompt: string;
 		files: any[];
 	} | null = null;
@@ -503,6 +506,14 @@
 
 	let imageGenerationEnabled = false;
 	let selectedImageModelId = '';
+
+	// An image opened in this chat comes back from the mask editor as a composer attachment to edit.
+	setContext('edit-image', (file: object) => {
+		files = [...files, file];
+		imageGenerationEnabled = true;
+		messageInput?.focus();
+	});
+
 	let videoGenerationEnabled = false;
 	let selectedVideoModelId = '';
 	let webSearchEnabled = false;
@@ -573,17 +584,21 @@
 	$: canOpenArtifacts = !embedded || !!onOpenArtifacts;
 
 	let chat: any = null;
-	// A folder on a machine fixes it for its chats. One per chat or model is only suggested.
-	let machineFixed = false;
-	const checkFolderMachine = async (id: string | null) => {
-		machineFixed = false;
-		const folder = id ? await loadFolderDetails(localStorage.token, id).catch(() => null) : null;
-		const machineId = machineIdOf(folder?.data);
-		const scope = ($machines ?? []).find((machine) => machine.id === machineId)?.scope;
-		if (id === chatFolderId) machineFixed = !!machineId && scope !== 'chat' && scope !== 'model';
-	};
 	$: chatFolderId = (chat ? chat.folder_id : (draftFolderId ?? $selectedFolder?.id)) ?? null;
-	$: if ($machines) void checkFolderMachine(chatFolderId);
+	$: if ($machines && chatFolderId)
+		void loadFolderDetails(localStorage.token, chatFolderId).catch(() => null);
+	$: chatFolder = chatFolderId ? ($folderStates[chatFolderId]?.details ?? null) : null;
+	$: folderMachineId = machineIdOf(chatFolder?.data);
+	$: folderWorkingDirectory = chatFolder?.data?.working_directory ?? '';
+	$: folderMachine = folderMachineId
+		? ($machines ?? []).find((machine) => machine.id === folderMachineId)
+		: undefined;
+	// A folder on a machine fixes it for its chats. One per chat or model is only suggested.
+	$: machineFixed =
+		!!$machines &&
+		!!folderMachineId &&
+		folderMachine?.scope !== 'chat' &&
+		folderMachine?.scope !== 'model';
 
 	// Non-owners may reply when the sharing mode allows it, but cannot save chat edits.
 	$: isShared = chat != null && chat.user_id !== $user?.id;
@@ -592,6 +607,20 @@
 	$: canOpenChatTab =
 		$user?.role === 'admin' ||
 		($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false));
+	// Open folder chats follow a replacement machine; the folder page updates through selectedFolder.
+	$: if (
+		!loading &&
+		$config?.features?.enable_tool_servers &&
+		machineFixed &&
+		!isShared &&
+		$machines &&
+		$selectedMachineId &&
+		!$machines.some((machine) => machine.id === $selectedMachineId) &&
+		folderMachine &&
+		($chatId || embedded)
+	) {
+		void switchFolderMachine(folderMachine.id, folderWorkingDirectory);
+	}
 	// A fixed machine has to be reachable. Replies in someone else's chat may run on its owner's access.
 	$: canUseMachine =
 		!$config?.features?.enable_tool_servers ||
@@ -1203,7 +1232,11 @@
 		if (embeddedDraft) {
 			({ selectedModels, params, history, chatFiles, prompt, files } = embeddedDraft);
 			branchPointMessageId = history.currentId;
-			await temporaryChat.set(isTemporaryEnforced() || embeddedDraft.temporary);
+			temporaryChat.set(
+				isTemporaryEnforced() ||
+					(!!canUseTemporaryChats({ user: $user, config: $config }) &&
+						(embeddedDraft.temporary ?? !!$settings?.temporaryChatByDefault))
+			);
 		}
 
 		if (embeddedDraft?.controls) {
@@ -1429,6 +1462,45 @@
 		if (!machineId || !$config?.features?.enable_tool_servers) return;
 		selectedMachineId.set(machineId);
 		machineContext = { machineId, currentDirectory: folder.data?.working_directory ?? '' };
+	};
+
+	let pendingMachineSwitch: { chatId: string; machineId: string; signal: AbortSignal } | null =
+		null;
+	const switchFolderMachine = async (machineId: string, workingDirectory: string) => {
+		const id = $chatId;
+		const isSaved = isSavedChatId(id) && !$temporaryChat;
+		if (
+			isSaved &&
+			pendingMachineSwitch?.chatId === id &&
+			pendingMachineSwitch.machineId === machineId &&
+			!pendingMachineSwitch.signal.aborted
+		)
+			return;
+		const signal = chatLoadController.signal;
+		const machineSwitch = isSaved ? { chatId: id, machineId, signal } : null;
+		if (machineSwitch) pendingMachineSwitch = machineSwitch;
+		try {
+			if (isSaved) {
+				const updatedChat = await updateChatById(localStorage.token, id, {
+					machine_id: machineId,
+					working_directory: workingDirectory
+				});
+				if (signal.aborted || $chatId !== id || folderMachineId !== machineId) return;
+				if (updatedChat) chat = updatedChat;
+				cachedHistory = null;
+			}
+			selectedMachineId.set(machineId);
+			machineContext = { machineId, currentDirectory: workingDirectory };
+			if (!id) return;
+			if (initializedMachineChatId === id) initializedMachineChatId = null;
+			await initializeMachineDirectory(id, machineContext);
+		} catch (error) {
+			if (!signal.aborted && $chatId === id && folderMachineId === machineId) {
+				toast.error(getErrorMessage(error));
+			}
+		} finally {
+			if (machineSwitch && pendingMachineSwitch === machineSwitch) pendingMachineSwitch = null;
+		}
 	};
 
 	let defaultsModelIds: string[] = [];
@@ -2523,9 +2595,15 @@
 				equal(appliedFolderDefaults, folder.data)
 			)
 				return;
+			const appliedMachineId = machineIdOf(appliedFolderDefaults);
 			appliedFolderDefaults = folder.data;
-			applyFolderMachine(folder);
-			if (machineIdOf(folder.data)) await refreshAgentModels(folder);
+			if (machineIdOf(folder.data)) {
+				applyFolderMachine(folder);
+				await refreshAgentModels(folder);
+			} else if (appliedMachineId && $selectedMachineId === appliedMachineId) {
+				selectedMachineId.set(null);
+				machineContext = null;
+			}
 			if (
 				history.currentId ||
 				$selectedFolder?.id !== folder.id ||
@@ -3474,9 +3552,9 @@
 				$config?.features?.enable_tool_servers ? (localStorage.selectedMachineId ?? null) : null
 			);
 		}
+		chatIdProp = '';
+		loadedChatIdProp = '';
 		if (preserveTabs) {
-			chatIdProp = '';
-			loadedChatIdProp = '';
 			chat = null;
 			serverContextUsage = null;
 		}
@@ -4821,7 +4899,7 @@
 	$: tabTitleEditor = editingTitle ? renderTitleEditor : undefined;
 	/** A chat's actions on its tab: the Navbar's for the main chat, the chat menu for a side chat. */
 	export let tabActions: import('svelte').Snippet | undefined = undefined;
-	/** The tab bar's actions while this chat is focused: the Navbar's for the main chat, the status for a side chat. */
+	/** The tab bar's actions while this chat is focused: the Navbar's for the main chat, Status or Save for a side chat. */
 	export let tabBarActions: import('svelte').Snippet | undefined = undefined;
 	let showShareModal = false;
 	$: showChatMenu =
@@ -4836,7 +4914,20 @@
 	$: chatMenu = showChatMenu && !editingTitle ? renderChatMenu : undefined;
 	$: chatStatus = showChatMenu && !$temporaryChat && !isShared ? renderChatStatus : undefined;
 	$: if (embedded && tabbed) tabActions = chatMenu;
-	$: if (embedded && tabbed) tabBarActions = chatStatus;
+	// A temporary chat's Save takes the place Status has on a saved chat.
+	$: saveChat =
+		!loading &&
+		!streaming &&
+		!!$chatId &&
+		!!history.currentId &&
+		$temporaryChat &&
+		($user?.role === 'user'
+			? ($user?.permissions?.chat?.temporary ?? true) &&
+				!($user?.permissions?.chat?.temporary_enforced ?? false)
+			: true)
+			? renderSaveChat
+			: undefined;
+	$: if (embedded && tabbed) tabBarActions = chatStatus ?? saveChat;
 
 	export const getOverview = () => ({ history, chatUser: chatOwner, showMessage });
 
@@ -5232,7 +5323,7 @@
 	// Agent ids are checked by the backend, so an unlisted one can still be sent.
 	const getModel = (id: string) =>
 		($models ?? []).find((model) => model.id === id) ??
-		(id.startsWith('agent:') ? { id, name: id.split(':').slice(2).join('/') } : undefined);
+		(id.startsWith('agent:') ? { id, name: modelNameFromId(id) } : undefined);
 
 	const sendMessage = async (
 		_history,
@@ -5784,8 +5875,9 @@
 							file.session_id = res.chat_id;
 					await chatId.set(res.chat_id);
 					if (!$temporaryChat && !embedded) {
-						// Carry the picks made on the new-chat page over to this chat
+						// Move the picks made on the new-chat page over to this chat, so the next new chat starts empty
 						saveDraft(getChatInputDraft(), res.chat_id, false);
+						sessionStorage.removeItem(getChatInputKey());
 						if (!initialPage)
 							window.history.replaceState(window.history.state, '', `/c/${res.chat_id}`);
 						await refreshChatList(localStorage.token);
@@ -6037,6 +6129,79 @@
 		}
 	};
 
+	const saveTemporaryChat = async () => {
+		if (!history?.currentId || !Object.keys(history.messages).length) {
+			toast.error($i18n.t('No conversation to save'));
+			return;
+		}
+		try {
+			const messages = createMessagesList(history, history.currentId);
+			const title = messages.find((m) => m.role === 'user')?.content ?? $i18n.t('New Chat');
+			const selectedFolderId = $selectedFolder?.id ?? draftFolderId;
+			const context = machineContext?.machineId === $selectedMachineId ? machineContext : null;
+
+			const savedChat = await createNewChat(
+				localStorage.token,
+				{
+					id: uuidv4(),
+					title: title.length > 50 ? `${title.slice(0, 50)}...` : title,
+					...(parentChatId && { originalChatId: parentChatId, branchPointMessageId }),
+					models: selectedModels,
+					machine_id: $selectedMachineId,
+					working_directory: context ? context.currentDirectory : '',
+					system: $settings.system ?? undefined,
+					params: params,
+					history: history,
+					files: chatFiles,
+					messages: messages,
+					timestamp: Date.now()
+				},
+				selectedFolderId,
+				chatVariables
+			);
+			if (!savedChat) return;
+
+			temporaryChat.set(false);
+			await chatId.set(savedChat.id);
+			if (embedded) {
+				const savedTitle = savedChat.chat?.title ?? savedChat.title;
+				chat = savedChat;
+				loadedChatIdProp = savedChat.id;
+				chatTitle.set(savedTitle);
+				await onEmbeddedChatTitle?.(savedChat.id, savedTitle);
+				await initializeMachineDirectory(savedChat.id, context).catch(() => {});
+			} else {
+				await goto(`/c/${savedChat.id}`);
+			}
+			await refreshChatList(localStorage.token);
+			if (selectedFolderId) void refreshFolderChatLists(selectedFolderId, savedChat);
+			toast.success($i18n.t('Conversation saved successfully'));
+
+			if ($settings?.title?.auto ?? true) {
+				const generatedTitle = await generateTitle(
+					localStorage.token,
+					selectedModels.find((modelId) => modelId) ?? '',
+					messages.map((message) => ({
+						role: message.role,
+						content: getOutputText(message.output) || message.content || ''
+					})),
+					savedChat.id
+				).catch(() => null);
+				if (generatedTitle) {
+					await updateChatById(localStorage.token, savedChat.id, { title: generatedTitle });
+					if ($chatId === savedChat.id) {
+						chatTitle.set(generatedTitle);
+						if (embedded) await onEmbeddedChatTitle?.(savedChat.id, generatedTitle);
+					}
+					await refreshChatList(localStorage.token);
+				}
+			}
+		} catch (error) {
+			console.error('Failed to save temporary chat:', error);
+			toast.error($i18n.t('Failed to save conversation'));
+		}
+	};
+
 	const initChatHandler = async (_history: typeof history) => {
 		let _chatId = $chatId;
 		const selectedFolderId = $selectedFolder?.id ?? draftFolderId;
@@ -6088,6 +6253,7 @@
 
 			if (!embedded) {
 				saveDraft(getChatInputDraft(), _chatId, false);
+				sessionStorage.removeItem(getChatInputKey());
 				if (!initialPage) window.history.replaceState(window.history.state, '', `/c/${_chatId}`);
 			}
 
@@ -6389,6 +6555,20 @@
 	/>
 {/snippet}
 
+{#snippet renderSaveChat()}
+	<Tooltip content={$i18n.t('Save Chat')}>
+		<button
+			type="button"
+			class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+			id={embedded ? undefined : 'save-temporary-chat-button'}
+			on:click={saveTemporaryChat}
+			aria-label={$i18n.t('Save Chat')}
+		>
+			<ChatCheck className="size-4.5" strokeWidth="1.5" />
+		</button>
+	</Tooltip>
+{/snippet}
+
 {#snippet renderTitleEditor()}
 	<input
 		bind:this={titleInput}
@@ -6684,6 +6864,7 @@
 							{tabTitleEditor}
 							{chatMenu}
 							{chatStatus}
+							{saveChat}
 							bind:tabActions
 							bind:tabBarActions
 							{liveParticipants}
@@ -6706,68 +6887,6 @@
 							initNewChat={startNewChat}
 							{onTemporaryChange}
 							{deleteChatHandler}
-							onSaveTempChat={async () => {
-								try {
-									if (!history?.currentId || !Object.keys(history.messages).length) {
-										toast.error($i18n.t('No conversation to save'));
-										return;
-									}
-									const messages = createMessagesList(history, history.currentId);
-									const title =
-										messages.find((m) => m.role === 'user')?.content ?? $i18n.t('New Chat');
-
-									const savedChat = await createNewChat(
-										localStorage.token,
-										{
-											id: uuidv4(),
-											title: title.length > 50 ? `${title.slice(0, 50)}...` : title,
-											models: selectedModels,
-											machine_id: $selectedMachineId,
-											working_directory:
-												machineContext?.machineId === $selectedMachineId
-													? machineContext.currentDirectory
-													: '',
-											params: params,
-											history: history,
-											messages: messages,
-											timestamp: Date.now()
-										},
-										null,
-										chatVariables
-									);
-
-									if (savedChat) {
-										temporaryChat.set(false);
-										chatId.set(savedChat.id);
-										await refreshChatList(localStorage.token);
-
-										await goto(`/c/${savedChat.id}`);
-										toast.success($i18n.t('Conversation saved successfully'));
-
-										if ($settings?.title?.auto ?? true) {
-											const generatedTitle = await generateTitle(
-												localStorage.token,
-												selectedModels.find((modelId) => modelId) ?? '',
-												messages.map((message) => ({
-													role: message.role,
-													content: getOutputText(message.output) || message.content || ''
-												})),
-												savedChat.id
-											).catch(() => null);
-											if (generatedTitle) {
-												await updateChatById(localStorage.token, savedChat.id, {
-													title: generatedTitle
-												});
-												if ($chatId === savedChat.id) chatTitle.set(generatedTitle);
-												await refreshChatList(localStorage.token);
-											}
-										}
-									}
-								} catch (error) {
-									console.error('Failed to save temporary chat:', error);
-									toast.error($i18n.t('Failed to save conversation'));
-								}
-							}}
 						/>
 					{/if}
 					<div

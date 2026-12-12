@@ -7,7 +7,9 @@ IMPORTANT: DO NOT IMPORT THIS MODULE DIRECTLY IN OTHER PARTS OF THE CODEBASE.
 """
 
 import asyncio
+import base64
 import logging
+import mimetypes
 import ntpath
 import time
 from collections.abc import Callable
@@ -423,7 +425,9 @@ async def generate_video(
     prompt: str,
     seconds: Optional[int] = None,
     size: Optional[str] = None,
-    image_url: Optional[str] = None,
+    image_urls: Optional[list[str]] = None,
+    video_urls: Optional[list[str]] = None,
+    audio_urls: Optional[list[str]] = None,
     __request__: Request = None,
     __user__: dict = None,
     __event_emitter__: callable = None,
@@ -433,14 +437,19 @@ async def generate_video(
     __event_call__: callable = None,
 ) -> str:
     """
-    Generate a video based on a text prompt.
+    Generate a video based on a text prompt, optionally from reference images, videos and audio.
 
     :param prompt: A detailed description of the video to generate
     :param seconds: Optional length in seconds (e.g. 8), supported by the configured video model.
         Omit to use the configured default.
     :param size: Optional output size in WIDTHxHEIGHT pixels (e.g. "1280x720"), supported by the configured video model.
         Omit to use the configured default.
-    :param image_url: Optional image to start the video from, as a URL from the conversation or a terminal path.
+    :param image_urls: Optional images to start the video from or to use as references (e.g. a character and
+        a background), as URLs from the conversation or terminal paths. Most models use only the first.
+    :param video_urls: Optional reference videos, as URLs from the conversation or terminal paths.
+        Only reference-to-video models use them.
+    :param audio_urls: Optional reference audio (e.g. a character's voice), as URLs from the conversation or
+        terminal paths. Only reference-to-video models use them.
     :return: Video URLs and, when a terminal is selected, machine_path for display_file or further processing.
     """
     if __request__ is None:
@@ -449,13 +458,21 @@ async def generate_video(
     try:
         user = UserModel(**__user__) if __user__ else None
 
-        if (
-            image_url
-            and (image_url.startswith('/') or ntpath.isabs(image_url))
-            and not image_url.startswith('/api/v1/files/')
-        ):
-            data = await get_machine_file(__request__, user, __metadata__ or {}, image_url, max_bytes=50 * 1024 * 1024)
-            image_url = await asyncio.to_thread(get_image_data_url, data)
+        async def resolve(urls: list[str] | None, image: bool = False) -> list[str]:
+            """Terminal paths become data URLs; other URLs pass through."""
+            resolved = []
+            for url in urls or []:
+                if (url.startswith('/') or ntpath.isabs(url)) and not url.startswith('/api/v1/files/'):
+                    data = await get_machine_file(
+                        __request__, user, __metadata__ or {}, url, max_bytes=50 * 1024 * 1024
+                    )
+                    if image:
+                        url = await asyncio.to_thread(get_image_data_url, data)
+                    else:
+                        mime_type = mimetypes.guess_type(url)[0] or 'application/octet-stream'
+                        url = f'data:{mime_type};base64,{base64.b64encode(data).decode()}'
+                resolved.append(url)
+            return resolved
 
         videos = await video_generations(
             request=__request__,
@@ -463,7 +480,9 @@ async def generate_video(
                 prompt=prompt,
                 seconds=seconds,
                 size=size,
-                image=image_url,
+                image=await resolve(image_urls, image=True),
+                video=await resolve(video_urls),
+                audio=await resolve(audio_urls),
                 model=get_requested_video_model(__metadata__),
             ),
             metadata=(
@@ -1222,6 +1241,10 @@ async def search_notes(
         return JSONCodec.dumps({'error': str(e)})
 
 
+def _note_pages(data: dict) -> list[dict]:
+    return [{'id': page['id'], 'title': page['title'], 'parent_id': page.get('parent_id')} for page in data['pages']]
+
+
 async def view_note(
     note_id: str,
     page_id: Optional[str] = None,
@@ -1252,7 +1275,10 @@ async def view_note(
         if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'read'):
             return JSONCodec.dumps({'error': 'Access denied'})
 
-        page = get_page(note.data, page_id) if page_id or len(note.data['pages']) == 1 else None
+        try:
+            page = get_page(note.data, page_id or None) if page_id or len(note.data['pages']) == 1 else None
+        except NotePageConflict:
+            return JSONCodec.dumps({'error': 'Page not found', 'pages': _note_pages(note.data)}, ensure_ascii=False)
         content = page['content'].get('md', '') if page else note.data['content'].get('md', '')
         # Keep the version read by this tool run out of the model-facing interface.
         if not hasattr(__request__.state, 'note_page_revisions'):
@@ -1267,9 +1293,7 @@ async def view_note(
                 'content': content,
                 'page_id': page['id'] if page else None,
                 'page_title': page['title'] if page else None,
-                'pages': [
-                    {'id': p['id'], 'title': p['title'], 'parent_id': p.get('parent_id')} for p in note.data['pages']
-                ],
+                'pages': _note_pages(note.data),
                 'updated_at': note.updated_at,
                 'created_at': note.created_at,
             },
@@ -1293,8 +1317,9 @@ async def manage_note(
     """
     Create a note, or update one by replacing the whole markdown content, exact text, or character ranges.
 
-    create makes a new private note from title and content.
-    For update, read the note with view_note before editing. If it changes meanwhile, read it again before retrying.
+    create makes a new standalone private note from title and content, never a page inside an existing note.
+    update edits one existing page returned by view_note. Read the note with view_note before editing, and read again if it changes meanwhile.
+    This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
     find is non-empty, literal, and case-sensitive.
     Text matches are non-overlapping. Multiple matches require a 0-indexed occurrence or replace_all=true;
@@ -1308,14 +1333,14 @@ async def manage_note(
     "replace_range" is a deprecated alias for the start/end form of "replace_text".
 
     :param method: create or update
-    :param note_id: The ID of the note to update
+    :param note_id: The ID of the note to update. Not for create.
     :param content: The markdown content: the new note, or the whole note for a whole-note update
     :param operations: Optional note operations:
     - {"action": "replace", "content": "..."}
     - {"action": "replace_text", "start": 0, "end": 10, "content": "...", "expected": "..."}
     - {"action": "replace_text", "find": "old text", "content": "new text", "occurrence": 0, "replace_all": false}
-    :param title: The new note's title, or a new title on update (optional)
-    :param page_id: Page to edit; required for notes with multiple pages. Use the active page_id supplied in the request unless the user selects another page
+    :param title: The new note's title, or a new note title on update (optional)
+    :param page_id: Existing page ID from view_note; required for notes with multiple pages. Not for create. Use the active page_id supplied in the request unless the user selects another page
     :return: JSON with success status and updated note info
     """
     if __request__ is None:
@@ -1329,6 +1354,13 @@ async def manage_note(
 
         user_id = __user__.get('id')
         if method == 'create':
+            if note_id or page_id:
+                return JSONCodec.dumps(
+                    {
+                        'error': 'note_id and page_id are only for update; create makes a new standalone note and cannot add pages to an existing note',
+                        'code': 'invalid_arguments',
+                    }
+                )
             if not title or content is None:
                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
             # Private by default - only owner can access
@@ -1344,6 +1376,14 @@ async def manage_note(
                 ensure_ascii=False,
             )
 
+        if method != 'update':
+            return JSONCodec.dumps(
+                {
+                    'error': 'method must be create or update; manage_note cannot create, rename, or delete pages',
+                    'code': 'invalid_method',
+                }
+            )
+
         note = await Notes.get_note_by_id(note_id) if note_id else None
 
         if not note:
@@ -1352,7 +1392,20 @@ async def manage_note(
         if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'write'):
             return JSONCodec.dumps({'error': 'Write access denied', 'code': 'write_access_denied'})
 
-        page = get_page(note.data, page_id)
+        page_id = page_id or None
+        try:
+            page = get_page(note.data, page_id)
+        except NotePageConflict:
+            if page_id is None:
+                raise
+            return JSONCodec.dumps(
+                {
+                    'error': 'Page not found. manage_note can only update existing pages and cannot create new pages',
+                    'code': 'page_not_found',
+                    'pages': _note_pages(note.data),
+                },
+                ensure_ascii=False,
+            )
         page_id = page['id']
         read_revisions = getattr(__request__.state, 'note_page_revisions', {})
         read_key = (user_id, note.id, page_id)
@@ -1578,7 +1631,7 @@ async def search_users(
 
     try:
         result = await Users.get_users(
-            filter={'query': query, 'roles': ['user', 'admin']},
+            filter={'query': query, 'roles': ['user', 'admin'], 'archived': False},
             sort={'order_by': 'name', 'direction': 'asc'},
             limit=max(1, min(count, 20)),
         )
@@ -3705,47 +3758,6 @@ async def grep_skill_files(
         return result
 
 
-async def create_tool(
-    id: str,
-    name: str,
-    description: str,
-    content: str,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """Create a private Python tool in the workspace.
-    Source must define a Tools class with public methods, type hints, and descriptive docstrings.
-    Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
-
-    :param id: Unique lowercase Python identifier for the toolkit.
-    :param name: Display name.
-    :param description: Short description of what the tool does.
-    :param content: Complete Python source, without Markdown fences.
-    """
-    try:
-        from types import SimpleNamespace
-
-        from open_webui.models.tools import ToolForm
-        from open_webui.routers.tools import create_new_tools
-        from open_webui.utils.access_control import has_permission
-
-        if __request__ is None or not __user__:
-            raise ValueError('Request and user context required')
-        if __user__.get('role') != 'admin' and not await has_permission(
-            __user__['id'], 'workspace.tools', await Config.get('user.permissions')
-        ):
-            raise ValueError('Tool authoring permission required')
-        result = await create_new_tools(
-            __request__,
-            ToolForm(id=id, name=name, content=content, meta={'description': description}, access_grants=[]),
-            SimpleNamespace(**__user__),
-            None,
-        )
-        return JSONCodec.dumps({'id': result.id, 'url': '/workspace/tools/edit?id=' + result.id})
-    except Exception as error:
-        return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
-
-
 async def create_skill(
     id: str,
     name: str,
@@ -4129,6 +4141,102 @@ async def manage_model(
         return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
 
 
+class ToolFields(BaseModel):
+    name: str | None = Field(None, description='Display name.')
+    description: str | None = Field(None, description='Short description of what the tool does.')
+    content: str | None = Field(None, description='Complete Python source, without Markdown fences.')
+
+
+async def manage_tool(
+    method: Literal['view', 'create', 'update'],
+    id: str,
+    tool: ToolFields = None,
+    commit_message: str = None,
+    __request__: Request = None,
+    __user__: dict = None,
+    __metadata__: dict = None,
+) -> str:
+    """View, create or update a private Python tool in the workspace.
+    Source must define a Tools class with public methods, type hints, and descriptive docstrings.
+    Use Valves or UserValves for credentials; do not embed secrets. Saving executes the Python module on the server.
+    view: read the tool, including its source. Do this before update and edit from its text.
+    create: a private tool from id and tool (name, description and content).
+    update: save the fields given as a new version. If it changed since view, view it again.
+
+    :param method: view, create or update.
+    :param id: Toolkit ID; for create a unique lowercase Python identifier.
+    :param tool: Fields to set on create or update. Only the fields given change.
+    :param commit_message: Optional description of an update.
+    """
+    try:
+        from types import SimpleNamespace
+
+        from open_webui.models.tools import ToolForm, ToolMeta
+        from open_webui.routers.tools import create_new_tools, get_tools_by_id, update_tools_by_id
+
+        if __request__ is None or not __user__:
+            raise ValueError('Request and user context required')
+        if id.startswith('server:'):
+            raise ValueError("Tool servers are connections, not workspace tools; they can't be viewed or edited here.")
+        user = SimpleNamespace(**__user__)
+        metadata = __metadata__ if __metadata__ is not None else {}
+        versions = metadata.setdefault('chat_context', {}).setdefault('tool_versions', {})
+        tool = ToolFields.model_validate(tool or {})
+
+        if method == 'create':
+            result = await create_new_tools(
+                __request__,
+                ToolForm(
+                    id=id,
+                    name=tool.name,
+                    content=tool.content,
+                    meta={'description': tool.description},
+                    access_grants=[],
+                ),
+                user,
+                None,
+            )
+            return JSONCodec.dumps({'id': result.id, 'url': '/workspace/tools/edit?id=' + quote(result.id)})
+
+        saved = await get_tools_by_id(id, user, None)
+        if not saved.write_access:
+            raise ValueError('Write access to this tool required')
+
+        if method == 'view':
+            versions[saved.id] = saved.version_id
+            return JSONCodec.dumps(
+                {
+                    'id': saved.id,
+                    'tool': {'name': saved.name, 'description': saved.meta.description, 'content': saved.content},
+                },
+                ensure_ascii=False,
+            )
+
+        if versions.get(saved.id, saved.version_id) != saved.version_id:
+            raise ValueError('Tool changed. View it again and reapply the edit.')
+        meta = saved.meta.model_dump(exclude_none=True)
+        if tool.description is not None:
+            meta['description'] = tool.description
+        # The router checks write access and the permission to change code.
+        result = await update_tools_by_id(
+            __request__,
+            saved.id,
+            ToolForm(
+                id=saved.id,
+                name=tool.name or saved.name,
+                content=tool.content or saved.content,
+                meta=ToolMeta(**meta),
+                commit_message=commit_message,
+            ),
+            user,
+            None,
+        )
+        versions[saved.id] = result.version_id
+        return JSONCodec.dumps({'id': saved.id, 'url': '/workspace/tools/edit?id=' + quote(saved.id)})
+    except Exception as error:
+        return JSONCodec.dumps({'error': getattr(error, 'detail', str(error))})
+
+
 # Automation tools
 
 
@@ -4157,7 +4265,7 @@ class AutomationCodeForm(BaseModel):
             'Python run without a model on every trigger, in a sandbox: no generators (yield), and only some of the standard '
             'library (json, re, datetime and hashlib work). Call tools from this chat as '
             '`await call_tool("namespace.name", {arguments})` with a literal path: the namespace is the MCP server id, '
-            'the tool id, "machine" for the machine\'s tools, or "builtin" for fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
+            'the tool id, "machine" for the machine\'s tools, or "builtin" for built-ins such as notify, search_web and fetch_url, e.g. "gmail.search_emails". Receives `state` (the state the '
             'last run returned, first None), `args`, `now`, `trigger` ({"type": "schedule" | "webhook" | "manual"}) and '
             '`event` (a webhook\'s body). Return nothing to stay quiet, or {"state", "done", "next_run_at", "prompt"}: '
             '`prompt` runs with the current model, `done` turns the automation off, `next_run_at` ("20m", '
@@ -4618,11 +4726,11 @@ async def _match_assignee(folder, value: str, user) -> str | None:
         return user.id
     writers = await folder_user_ids(folder, 'write')
     if writers is None:
-        result = await Users.get_users(filter={'query': value.strip()}, limit=10)
+        result = await Users.get_users(filter={'query': value.strip(), 'archived': False}, limit=10)
         candidates = result['users']
     else:
         candidates = await Users.get_users_by_user_ids(list(writers))
-    matches = [u for u in candidates if text in (u.name.lower(), (u.email or '').lower())]
+    matches = [u for u in candidates if not u.archived_at and text in (u.name.lower(), (u.email or '').lower())]
     if len(matches) != 1:
         raise ValueError(f'No single person named "{value}" can edit this folder')
     return matches[0].id

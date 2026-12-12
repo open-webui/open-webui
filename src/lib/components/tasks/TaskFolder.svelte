@@ -74,6 +74,15 @@
 		</button>
 		<DropdownMenu slot="content" className="w-56 max-h-72 overflow-y-auto">
 			<div class="flex h-[1.6875rem] items-center gap-2 px-2">
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if query && options}
+						{matches.length === 0
+							? $i18n.t('No folders found')
+							: matches.length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: matches.length })}
+					{/if}
+				</div>
 				<input
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
 					aria-label={$i18n.t('Search Folders')}

@@ -243,13 +243,18 @@ PAGE_ITEM_COUNT = 30
 async def get_models(
     query: str | None = None,
     view_option: str | None = None,
-    tag: str | None = None,
+    tag: list[str] = Query(default=[]),
+    owner_ids: list[str] = Query(default=[]),
+    permission: str | None = None,
     order_by: str | None = None,
     direction: str | None = None,
     page: int | None = 1,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    if len(tag) > 50 or len(owner_ids) > 50:
+        raise HTTPException(status_code=422, detail='Too many filters')
+
     limit = PAGE_ITEM_COUNT
 
     page = max(1, page)
@@ -261,7 +266,11 @@ async def get_models(
     if view_option:
         filter['view_option'] = view_option
     if tag:
-        filter['tag'] = tag
+        filter['tags'] = tag
+    if owner_ids:
+        filter['owner_ids'] = owner_ids
+    if permission in ('write', 'read_only'):
+        filter['permission'] = permission
     if order_by:
         filter['order_by'] = order_by
     if direction:
@@ -347,6 +356,21 @@ async def get_model_tags(user=Depends(get_verified_user), db: AsyncSession = Dep
         db=db,
     )
     return sorted(tags)
+
+
+@router.get('/owners', response_model=list[dict])
+async def get_model_owners(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Who owns the models the workspace list shows, you first, for its owner filter."""
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    owners = await Models.get_owners(filter, db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
 
 
 # Create New Model

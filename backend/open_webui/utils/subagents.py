@@ -6,7 +6,8 @@ import logging
 import time
 import weakref
 from datetime import timedelta
-from urllib.parse import quote, urlencode
+from typing import Any
+from urllib.parse import quote, urlencode, urlsplit
 from uuid import uuid4
 
 import aiohttp
@@ -21,7 +22,7 @@ from open_webui.models.config import Config
 from open_webui.models.auths import Auths
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run, has_active_runs, list_run_ids_by_item_id
-from open_webui.utils.auth import VERIFIED_USER_ROLES, create_token
+from open_webui.utils.auth import create_token, is_verified_user
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import (
@@ -73,23 +74,56 @@ async def get_subagent_models(request: Request, user: UserModel, model: dict) ->
     ]
 
 
+async def build_internal_request(app: Any, path: str, *, source: Request | None = None) -> Request:
+    """Build an internal ASGI Request carrying the browser origin from source or webui.url."""
+    scheme, server, root_path, headers = 'http', ('127.0.0.1', 80), '', Headers({}).raw
+    origins = [str(source.base_url)] if source is not None and source.headers.get('host') else []
+    origins.append(None)
+    for origin in origins:
+        if origin is None:
+            origin = await Config.get('webui.url')
+        if not origin:
+            continue
+        try:
+            parsed = urlsplit(origin.strip())
+            port = parsed.port
+            if parsed.scheme in ('http', 'https') and parsed.hostname:
+                default_port = 443 if parsed.scheme == 'https' else 80
+                port = default_port if port is None else port
+                host = f'[{parsed.hostname}]' if ':' in parsed.hostname else parsed.hostname
+                parsed_headers = Headers({'host': f'{host}:{port}' if port != default_port else host}).raw
+                scheme, server, root_path, headers = (
+                    parsed.scheme,
+                    (parsed.hostname, port),
+                    parsed.path.rstrip('/'),
+                    parsed_headers,
+                )
+                break
+        except ValueError:
+            pass
+
+    return Request(
+        {
+            'type': 'http',
+            'asgi': {'version': '3.0', 'spec_version': '2.0'},
+            'method': 'POST',
+            'path': f'{root_path}{path}',
+            'root_path': root_path,
+            'query_string': b'',
+            'headers': headers,
+            'client': ('', 0),
+            'server': server,
+            'scheme': scheme,
+            'app': app,
+        }
+    )
+
+
 async def _build_request(source: Request, user_id: str, *, internal: bool) -> Request:
-    scope = {
-        'type': 'http',
-        'asgi': {'version': '3.0', 'spec_version': '2.0'},
-        'method': 'POST',
-        'path': '/api/v1/subagents/internal',
-        'query_string': b'',
-        'headers': Headers({}).raw,
-        'client': ('', 0),
-        'server': ('127.0.0.1', 80),
-        'scheme': 'http',
-        'app': source.app,
-    }
-    request = Request(scope)
+    request = await build_internal_request(source.app, '/api/v1/subagents/internal', source=source)
     auth = await Auths.get_auth_by_id(user_id)
-    if auth is None or not auth.active:
-        raise ValueError('Subagent owner is no longer active')
+    if auth is None:
+        raise ValueError('Subagent owner no longer exists')
     token = create_token(
         data={'id': user_id, 'typ': 'subagent', 'session_stamp': auth.session_stamp},
         expires_delta=timedelta(hours=1),
@@ -276,7 +310,7 @@ async def process_pending_internal_messages(
             return
 
         user = await Users.get_user_by_id(user_id)
-        if not user or user.role not in VERIFIED_USER_ROLES:
+        if not is_verified_user(user):
             return
 
         async with Chats._chat_transaction(parent_chat_id) as (session, chat):
@@ -459,18 +493,6 @@ async def process_pending_internal_messages(
                         message_id, parent_chat_id, user_id, messages[message_id], db=session
                     )
 
-        from open_webui.socket.main import sio
-
-        await sio.emit(
-            'events',
-            {
-                'chat_id': parent_chat_id,
-                'message_id': assistant_message_id,
-                'data': {'type': 'chat:reload'},
-            },
-            room=f'user:{user.id}',
-        )
-
         chat_context = copy.deepcopy(run.get('chat_context') or {})
         # Runs saved before chat_context was introduced only have the assembled prompt.
         if run.get('chat_context') is None and run.get('system_prompt'):
@@ -518,6 +540,18 @@ async def process_pending_internal_messages(
         request = await _build_request(source_request, user.id, internal=False)
         request.state.chat_context = chat_context
         await source_request.app.state.CHAT_COMPLETION_HANDLER(request, form_data, user=user)
+
+        from open_webui.socket.main import sio
+
+        await sio.emit(
+            'events',
+            {
+                'chat_id': parent_chat_id,
+                'message_id': assistant_message_id,
+                'data': {'type': 'chat:reload'},
+            },
+            room=f'user:{user.id}',
+        )
 
 
 async def insert_internal_message(

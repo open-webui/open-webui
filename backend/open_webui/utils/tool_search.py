@@ -19,7 +19,7 @@ import regex
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import add_or_update_system_message
+from open_webui.utils.misc import add_or_update_system_message, bm25_scores
 from open_webui.utils.tool_calling import parse_arguments
 
 SEARCH_TOOL_NAME = 'search_tools'
@@ -219,14 +219,19 @@ def resolve_tool_call(tool_call: dict, tools: dict[str, dict]) -> str | None:
         arguments = parse_arguments(function.get('arguments', ''))
         if not isinstance(arguments, dict) or set(arguments) != {'tool_name', 'params'}:
             raise ValueError('call_tool requires tool_name and params.')
-        name = arguments['tool_name']
+        name, params = arguments['tool_name'], arguments['params']
+        if name == CALL_TOOL_NAME:
+            # Some models wrap a call in a second call_tool; unwrap that one layer.
+            inner = parse_arguments(params)
+            if isinstance(inner, dict) and set(inner) == {'tool_name', 'params'}:
+                name, params = inner['tool_name'], inner['params']
         if not isinstance(name, str) or not name.strip():
             raise ValueError('tool_name must be a non-empty string.')
         if name in {SEARCH_TOOL_NAME, CALL_TOOL_NAME}:
             raise ValueError('call_tool cannot invoke search_tools or itself.')
         if name not in tools:
             raise ValueError(f'Tool "{name}" is not available. Search for an available tool.')
-        params = parse_arguments(arguments['params'])
+        params = parse_arguments(params)
         if not isinstance(params, dict):
             raise ValueError('params must decode to a JSON object.')
     except (TypeError, ValueError) as error:
@@ -272,8 +277,6 @@ def _document_text(name: str, spec: dict) -> str:
 
 def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = DEFAULT_SEARCH_COUNT) -> list[str]:
     """Rank candidate tools (name -> spec) against the query; an exact tool name wins outright."""
-    from rank_bm25 import BM25Okapi
-
     query = (query or '').strip()
     if query in candidates:
         return [query]
@@ -286,7 +289,7 @@ def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = 
     documents = [tokenize(_document_text(name, candidates[name])) or ['_'] for name in names]
     # BM25 IDF is zero for a term found in half the corpus, common with small tool sets,
     # so raw token overlap keeps every matching term rankable.
-    bm25 = BM25Okapi(documents).get_scores(query_tokens)
+    bm25 = bm25_scores(documents, query_tokens)
     scores = {
         name: max(0.0, float(bm25[index])) + len(set(query_tokens) & set(documents[index]))
         for index, name in enumerate(names)

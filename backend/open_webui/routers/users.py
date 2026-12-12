@@ -93,6 +93,7 @@ async def get_users(
     page: int | None = 1,
     role: str | None = None,
     group_id: str | None = None,
+    archived: bool | None = None,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -109,6 +110,9 @@ async def get_users(
     if group_id:
         # Includes members inherited from sub-groups, as the group page lists them.
         filter['group_ids'] = [group_id]
+    elif archived is not None:
+        # Active or archived users only; without it, both. A group's members include both.
+        filter['archived'] = archived
 
     result = await Users.get_users(
         filter=filter,
@@ -181,7 +185,7 @@ async def search_users(
     page = max(1, page)
     skip = (page - 1) * limit
 
-    filter = {}
+    filter = {'archived': False}
     if query:
         filter['query'] = query
 
@@ -1261,6 +1265,42 @@ async def delete_user_by_id(
         status_code=status.HTTP_403_FORBIDDEN,
         detail=ERROR_MESSAGES.ACTION_PROHIBITED,
     )
+
+
+# Archive / Restore User By Id
+
+
+async def set_user_archived(request: Request, user_id: str, user, db, archived: bool):
+    # The primary admin and the caller stay, as with delete.
+    first_user = await Users.get_first_user(db=db)
+    if user_id == user.id or (first_user and user_id == first_user.id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACTION_PROHIBITED)
+
+    updated = await Users.set_archived(user_id, user.id if archived else None, db=db)
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
+
+    await publish_event(
+        request,
+        EVENTS.USER_ARCHIVED if archived else EVENTS.USER_RESTORED,
+        actor=user,
+        subject_id=user_id,
+    )
+    return updated
+
+
+@router.post('/{user_id}/archive', response_model=UserModel)
+async def archive_user_by_id(
+    request: Request, user_id: str, user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)
+):
+    return await set_user_archived(request, user_id, user, db, archived=True)
+
+
+@router.post('/{user_id}/restore', response_model=UserModel)
+async def restore_user_by_id(
+    request: Request, user_id: str, user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)
+):
+    return await set_user_archived(request, user_id, user, db, archived=False)
 
 
 # Get User Groups By Id

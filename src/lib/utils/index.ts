@@ -581,11 +581,12 @@ export const formatMessageTimestamp = (inputDate, locale: string) =>
 		minute: '2-digit'
 	}) ?? '';
 
-// Compact list date: the time today, "Nov 3" this year, "Nov 3, 2024" before.
+// Compact list date: the time today, "Nov 3" this year, "Nov 2024" before.
 export const formatShortDate = (seconds: number, locale: string) => {
 	const date = dayjs(seconds * 1000).locale(locale);
 	if (date.isSame(dayjs(), 'day')) return date.format('LT');
-	return date.format(date.isSame(dayjs(), 'year') ? 'MMM D' : 'll');
+	if (date.isSame(dayjs(), 'year')) return date.format('MMM D');
+	return date.toDate().toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 };
 
 // Hover detail for a short date: "3 days ago · Monday, November 3, 2025, 2:32 PM".
@@ -2655,4 +2656,25 @@ export const catalogLogoImage = async (url: string) => {
 	const logoData = `data:${logo.type};base64,${toBase64(new Uint8Array(await logo.arrayBuffer()))}`;
 	const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#fff"/><image x="6" y="6" width="20" height="20" href="${logoData}"/></svg>`;
 	return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(tile))}`;
+};
+
+export const autoResizeTextarea = (textarea: HTMLTextAreaElement) => {
+	const scrolledAncestors: { element: HTMLElement; top: number }[] = [];
+	let parent = textarea.parentElement;
+	while (parent) {
+		if (parent.scrollTop > 0) {
+			scrolledAncestors.push({ element: parent, top: parent.scrollTop });
+		}
+		parent = parent.parentElement;
+	}
+
+	textarea.style.height = '';
+	const height = textarea.scrollHeight;
+	if (height > 0) {
+		textarea.style.height = `${height}px`;
+	}
+
+	for (const { element, top } of scrolledAncestors) {
+		if (element.scrollTop !== top) element.scrollTop = top;
+	}
 };
