@@ -1276,6 +1276,12 @@ async def set_user_archived(request: Request, user_id: str, user, db, archived: 
     if user_id == user.id or (first_user and user_id == first_user.id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACTION_PROHIBITED)
 
+    target = await Users.get_user_by_id(user_id, db=db)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
+    if (target.archived_at is not None) == archived:
+        return target
+
     updated = await Users.set_archived(user_id, user.id if archived else None, db=db)
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)

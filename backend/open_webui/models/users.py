@@ -894,6 +894,8 @@ class UsersTable:
             user = await session.get(User, id)
             if not user:
                 return None
+            if (user.archived_at is not None) == bool(archived_by):
+                return UserModel.model_validate(user)
             now = int(time.time())
             user.archived_at = now if archived_by else None
             user.archived_by = archived_by
