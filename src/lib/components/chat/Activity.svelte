@@ -72,7 +72,7 @@
 	export let showIdentifier = false;
 
 	// "45s", "12m", "3h", "5d" for the last week, then a short date.
-	const formatTime = (seconds: number) =>
+	$: formatTime = (seconds: number) =>
 		Date.now() / 1000 - seconds < 7 * 86400
 			? formatElapsedShort(seconds)
 			: formatShortDate(seconds, $i18n.language);
@@ -85,12 +85,12 @@
 	const isNew = (item: ActivityItem) =>
 		!!seenAt && !['chat.waiting', 'chat.updated'].includes(item.type) && item.created_at > seenAt;
 
-	const actorName = (item: ActivityItem) =>
+	$: actorName = (item: ActivityItem) =>
 		item.actor.type === 'user' && item.actor.id === $user?.id
 			? $i18n.t('You')
 			: item.actor.name || $i18n.t('Unknown User');
 
-	const objectTitle = (item: ActivityItem) =>
+	$: objectTitle = (item: ActivityItem) =>
 		item.object.type === 'task' && item.object.number
 			? `#${item.object.number} ${item.object.title}`
 			: item.object.title || $i18n.t('Untitled');
@@ -100,7 +100,7 @@
 	const SLOT = '\u2063';
 	const slots = { actor: `${SLOT}actor${SLOT}`, object: `${SLOT}object${SLOT}` };
 
-	const sentence = (item: ActivityItem): string => {
+	$: sentence = (item: ActivityItem): string => {
 		const data = item.data;
 		const name = data.member?.name || data.name || '';
 		switch (item.type) {
@@ -172,7 +172,7 @@
 	};
 
 	// Text, then 'actor' or 'object', then text, and so on.
-	const parts = (item: ActivityItem) =>
+	$: parts = (item: ActivityItem) =>
 		sentence(item).split(new RegExp(`${SLOT}(actor|object)${SLOT}`));
 
 	const link = (item: ActivityItem) => {
