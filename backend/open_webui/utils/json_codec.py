@@ -6,7 +6,7 @@ these are stdlib ``json`` and engineio's codec verbatim. With it on, ``loads`` p
 with jiter, which matches stdlib's output (big ints, ``NaN``/``Infinity``, last
 duplicate key wins); anything jiter rejects, and any call with extra arguments, goes
 to stdlib, so errors are stdlib's ``JSONDecodeError``. ``dumps`` is stdlib either way.
-``dumps_bytes`` returns UTF-8 bytes for sinks that re-parse the payload.
+``dumps_bytes`` returns compact UTF-8 bytes for sinks that re-parse the payload.
 """
 
 from __future__ import annotations
@@ -42,7 +42,13 @@ else:
     JSONCodec = stdlib_json
     SOCKETIO_JSON = engineio_json
 
+_COMPACT_ENCODER = stdlib_json.JSONEncoder(ensure_ascii=False, separators=(',', ':'))
+
 
 def dumps_bytes(obj) -> bytes:
-    """JSON as UTF-8 bytes."""
-    return stdlib_json.dumps(obj).encode('utf-8')
+    """Compact JSON as UTF-8 bytes."""
+    try:
+        return _COMPACT_ENCODER.encode(obj).encode('utf-8')
+    except UnicodeEncodeError:
+        # Surrogates cannot be encoded as UTF-8.
+        return stdlib_json.dumps(obj, separators=(',', ':')).encode('utf-8')
