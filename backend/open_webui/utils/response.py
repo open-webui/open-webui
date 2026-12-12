@@ -8,6 +8,8 @@ from open_webui.utils.misc import (
     chat_completion_message_template,
 )
 
+DEFAULT_PROVIDER_ERROR = 'The provider returned an error.'
+
 
 def usage_counter(value):
     if value is None or isinstance(value, bool):
@@ -258,8 +260,20 @@ def convert_responses_usage_to_chat_completions(usage: dict | None) -> dict:
     return result
 
 
+def has_error_value(error: object) -> bool:
+    """Return True if an error payload contains any non-empty value."""
+    if isinstance(error, dict):
+        return any(has_error_value(value) for value in error.values())
+    if isinstance(error, str):
+        return bool(error.strip())
+    return bool(error)
+
+
 def get_responses_finish_reason(response: dict, has_tool_calls: bool = False) -> str:
-    if response.get('status') == 'incomplete':
+    status = response.get('status')
+    if status in ('error', 'failed') or response.get('type') == 'error' or has_error_value(response.get('error')):
+        return 'error'
+    if status == 'incomplete':
         reason = (response.get('incomplete_details') or {}).get('reason')
         return 'content_filter' if reason == 'content_filter' else 'length'
     return 'tool_calls' if has_tool_calls else 'stop'
@@ -331,6 +345,23 @@ async def convert_ollama_stream_to_chat_completions(ollama_streaming_response):
     yield 'data: [DONE]\n\n'
 
 
+def _normalize_error(error: object) -> dict | None:
+    if not has_error_value(error):
+        return None
+    return error if isinstance(error, dict) else {'message': str(error).strip()}
+
+
+def get_responses_error(data: dict) -> dict | None:
+    """Extract a non-empty Responses API error payload as a dict."""
+    if data.get('type') != 'error':
+        return _normalize_error((data.get('response') or {}).get('error')) or _normalize_error(data.get('error'))
+    nested_error = data.get('error')
+    fields = {key: value for key, value in data.items() if key not in ('type', 'error', 'sequence_number', 'event_id')}
+    if has_error_value(fields) and has_error_value(nested_error):
+        return {**fields, 'error': nested_error}
+    return _normalize_error(fields) or _normalize_error(nested_error)
+
+
 async def convert_responses_stream_to_chat_completions(body_iterator):
     """Convert line-framed Responses SSE after internal filters; pass other streams through."""
     completion_id = f'chatcmpl-{uuid4()}'
@@ -340,11 +371,21 @@ async def convert_responses_stream_to_chat_completions(body_iterator):
     first = True
     is_responses_stream = False
     done = False
+    pending_event_lines = []
     async for line in body_iterator:
         text = line.decode('utf-8', 'replace') if isinstance(line, bytes) else line
-        if text.startswith('event:') and (
-            is_responses_stream or text.removeprefix('event:').strip().startswith('response.')
-        ):
+        if text.startswith('event:'):
+            event_name = text.removeprefix('event:').strip()
+            if is_responses_stream or event_name.startswith('response.'):
+                pending_event_lines.clear()
+                continue
+            if event_name == 'error':
+                for pending in pending_event_lines:
+                    yield pending
+                pending_event_lines = [line]
+                continue
+        if pending_event_lines and text.startswith((':', 'id:', 'retry:')):
+            pending_event_lines.append(line)
             continue
         if done and text.strip() == 'data: [DONE]':
             continue
@@ -353,14 +394,18 @@ async def convert_responses_stream_to_chat_completions(body_iterator):
         except JSONCodec.JSONDecodeError:
             data = None
         event_type = data.get('type', '') if isinstance(data, dict) else ''
-        if not event_type.startswith('response.') and not (event_type == 'error' and is_responses_stream):
+        if not event_type.startswith('response.') and event_type != 'error':
+            for pending in pending_event_lines:
+                yield pending
+            pending_event_lines.clear()
             yield line
             continue
 
+        pending_event_lines.clear()
         is_responses_stream = True
         if event_type in ('response.failed', 'error'):
-            error = data.get('response', {}).get('error') if event_type == 'response.failed' else data
-            yield f'data: {JSONCodec.dumps({"error": error})}\n\n'
+            error = get_responses_error(data)
+            yield f'data: {JSONCodec.dumps({"error": error or {"message": DEFAULT_PROVIDER_ERROR}})}\n\n'
             done = True
             continue
         if event_type == 'response.created':
@@ -407,16 +452,29 @@ async def convert_responses_stream_to_chat_completions(body_iterator):
             delta['role'] = 'assistant'
             first = False
         if is_final:
-            response = data.get('response', {})
+            response = data.get('response') or {}
+            status = response.get('status')
+            if event_type == 'response.incomplete':
+                status = 'failed' if status in ('error', 'failed') else 'incomplete'
+            response_error = get_responses_error(data)
             chunk['choices'][0]['finish_reason'] = get_responses_finish_reason(
-                {**response, 'status': event_type.removeprefix('response.')}, bool(tool_call_indexes)
+                {
+                    **response,
+                    'status': status or event_type.removeprefix('response.'),
+                    **({'error': response_error} if response_error else {}),
+                },
+                bool(tool_call_indexes),
             )
+            if response_error:
+                chunk['error'] = response_error
             usage = convert_responses_usage_to_chat_completions(response.get('usage'))
             if usage:
                 chunk['usage'] = usage
             done = True
         yield f'data: {JSONCodec.dumps(chunk)}\n\n'
 
+    for pending in pending_event_lines:
+        yield pending
     # Let the wrapped stream finish outlet filters and usage logging before clients disconnect.
     if done:
         yield 'data: [DONE]\n\n'
@@ -855,14 +913,16 @@ def handle_responses_streaming_event(
 
     elif event_type in ('response.completed', 'response.incomplete'):
         # State Machine Event: Completed
-        response_data = data.get('response', {})
+        response_data = data.get('response') or {}
         final_output = response_data.get('output')
 
         # Some providers send an empty output on response.completed despite having streamed items
         new_output = final_output if final_output else current_output
 
+        response_error = get_responses_error(data)
+
         # Ensure reasoning items are marked as completed in the final output
-        if new_output:
+        if new_output and response_data.get('status') not in ('error', 'failed') and not response_error:
             for item in new_output:
                 if item.get('type') == 'reasoning' and item.get('status') != 'completed':
                     item['status'] = 'completed'
@@ -871,6 +931,7 @@ def handle_responses_streaming_event(
             'usage': response_data.get('usage'),
             'done': True,
             'response_id': response_data.get('id'),
+            **({'error': response_error} if response_error else {}),
         }
 
     elif event_type == 'response.in_progress':
@@ -878,13 +939,10 @@ def handle_responses_streaming_event(
         # We could extract metadata if needed, but for now just acknowledge iteration
         return current_output, None
 
-    elif event_type == 'response.failed':
+    elif event_type in ('response.failed', 'error'):
         # State Machine Event: Failed
-        error = data.get('response', {}).get('error', {})
-        return current_output, {'error': error}
-
-    elif event_type == 'error':
-        return current_output, {'error': data}
+        error = get_responses_error(data)
+        return current_output, ({'error': error} if error else None)
 
     else:
         return current_output, None
