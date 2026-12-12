@@ -31,7 +31,7 @@ from open_webui.models.chats import Chats
 from open_webui.models.config import Config
 from open_webui.models.files import Files
 from open_webui.retrieval.web.utils import assert_identity_encoding, get_ssrf_safe_session, validate_url
-from open_webui.routers.files import get_file_content_by_id, upload_file_handler
+from open_webui.routers.files import get_file_content_by_id, get_max_file_size_bytes, upload_file_handler
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -869,6 +869,8 @@ async def load_url_image(data: str, user) -> str:
         if parsed.path.startswith('/api/v1/files/') and '/content' in parsed.path:
             return await load_url_image(parsed.path, user)
 
+        max_bytes = await get_max_file_size_bytes()
+
         # Validate URL to prevent SSRF attacks against local/private networks.
         # allow_redirects=False prevents redirect-based SSRF: validate_url() is
         # called only on the originally-submitted URL; following 3xx redirects
@@ -887,7 +889,21 @@ async def load_url_image(data: str, user) -> str:
                 r.raise_for_status()
                 assert_identity_encoding(r.headers.getall('Content-Encoding', ()))
 
-                image_data = base64.b64encode(await r.read()).decode('utf-8')
+                if max_bytes is not None and r.content_length and r.content_length > max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+                    )
+
+                body_bytes = bytearray()
+                async for chunk in r.content.iter_chunked(64 * 1024):
+                    if max_bytes is not None and len(body_bytes) + len(chunk) > max_bytes:
+                        raise HTTPException(
+                            status_code=413,
+                            detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+                        )
+                    body_bytes.extend(chunk)
+                image_data = base64.b64encode(body_bytes).decode('utf-8')
                 return f'data:{r.headers["content-type"]};base64,{image_data}'
 
     else:
@@ -900,6 +916,12 @@ async def load_url_image(data: str, user) -> str:
         file_response = await get_file_content_by_id(file_id, user)
         if isinstance(file_response, FileResponse):
             file_path = file_response.path
+            max_bytes = await get_max_file_size_bytes()
+            if max_bytes is not None and (await asyncio.to_thread(Path(file_path).stat)).st_size > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+                )
 
             async with aiofiles.open(file_path, 'rb') as f:
                 file_bytes = await f.read()

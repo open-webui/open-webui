@@ -75,6 +75,14 @@ _knowledge_processing_semaphore: asyncio.Semaphore = asyncio.Semaphore(
 # be returned the same way, whole and undiminished.
 
 
+async def get_max_file_size_bytes() -> int | None:
+    try:
+        max_size_mb = int(await Config.get('rag.file.max_size') or 0)
+    except (TypeError, ValueError):
+        return None
+    return max_size_mb * 1024 * 1024 if max_size_mb > 0 else None
+
+
 def _is_text_file(file_path: str, chunk_size: int = 8192) -> bool:
     """Check if a file is likely a text file by reading a chunk and decoding it.
 
@@ -381,6 +389,17 @@ async def upload_file_handler(
                     detail=ERROR_MESSAGES.DEFAULT(f'File type {file_extension} is not allowed'),
                 )
 
+        file_size = file.size
+        if file_size is None:
+
+            def _read_size() -> int:
+                file.file.seek(0, os.SEEK_END)
+                size = file.file.tell()
+                file.file.seek(0)
+                return size
+
+            file_size = await asyncio.to_thread(_read_size)
+
         knowledge_id = file_metadata.get('knowledge_id')
         if knowledge_id:
             knowledge = await Knowledges.get_knowledge_by_id(knowledge_id, db=db)
@@ -392,7 +411,14 @@ async def upload_file_handler(
                 )
             ):
                 raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
-            await check_knowledge_upload_limits(knowledge_id, 1, batch=True, file_size=file.size, db=db)
+            await check_knowledge_upload_limits(knowledge_id, 1, batch=True, file_size=file_size, db=db)
+
+        max_bytes = await get_max_file_size_bytes()
+        if max_bytes is not None and file_size > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_bytes // (1024 * 1024)} MB'),
+            )
 
         # Prefer readable storage names for admins, but fall back if the filesystem rejects it.
         id = str(uuid.uuid4())
@@ -405,7 +431,7 @@ async def upload_file_handler(
             'OpenWebUI-File-Id': id,
         }
         try:
-            contents, file_path = await asyncio.to_thread(Storage.upload_file, file.file, filename, tags)
+            file_size, file_path = await asyncio.to_thread(Storage.upload_file, file.file, filename, tags)
         except OSError as e:
             if e.errno != errno.ENAMETOOLONG:
                 log.exception(e)
@@ -417,33 +443,31 @@ async def upload_file_handler(
             file.file.seek(0)
             filename = f'{id}.{file_extension}' if file_extension else id
             try:
-                contents, file_path = await asyncio.to_thread(Storage.upload_file, file.file, filename, tags)
+                file_size, file_path = await asyncio.to_thread(Storage.upload_file, file.file, filename, tags)
             except OSError as e:
                 log.exception(e)
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=ERROR_MESSAGES.DEFAULT(e.strerror or 'Error uploading file'),
                 )
-        max_size = await Config.get('rag.file.max_size')
-        if max_size and len(contents) > int(max_size) * 1024 * 1024:
-            await asyncio.to_thread(Storage.delete_file, file_path)
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_size} MB'),
-            )
 
         if knowledge_id:
             try:
-                await check_knowledge_upload_limits(knowledge_id, 0, file_size=len(contents), db=db)
+                await check_knowledge_upload_limits(knowledge_id, 0, file_size=file_size, db=db)
             except HTTPException:
                 await asyncio.to_thread(Storage.delete_file, file_path)
                 raise
 
         # SHA-256 of raw uploaded bytes for incremental sync diffing.
         # If the client pre-computed and sent file_hash, use that.
-        file_hash = file_metadata.get('file_hash') or await asyncio.to_thread(
-            lambda: hashlib.sha256(contents).hexdigest()
-        )
+        def _compute_hash() -> str:
+            file.file.seek(0)
+            digest = hashlib.sha256()
+            while chunk := file.file.read(64 * 1024):
+                digest.update(chunk)
+            return digest.hexdigest()
+
+        file_hash = file_metadata.get('file_hash') or await asyncio.to_thread(_compute_hash)
 
         file_item = await Files.insert_new_file(
             user.id,
@@ -458,7 +482,7 @@ async def upload_file_handler(
                     'meta': {
                         'name': name,
                         'content_type': (file.content_type if isinstance(file.content_type, str) else None),
-                        'size': len(contents),
+                        'size': file_size,
                         'file_hash': file_hash,
                         'data': file_metadata,
                     },
