@@ -6,7 +6,8 @@
 	import { searchFiles } from '$lib/apis/files';
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import DocumentPage from '$lib/components/icons/DocumentPage.svelte';
+	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
+	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
 	import SearchInput from './SearchInput.svelte';
@@ -137,7 +138,7 @@
 								class="text-base-1000 dark:text-base-100 flex items-center gap-1.5 overflow-hidden"
 							>
 								<Tooltip content={$i18n.t('File')} placement="top">
-									<DocumentPage className="size-3.5 shrink-0" />
+									<Icon name={fileIconName(item?.name)} class="size-3.5" />
 								</Tooltip>
 
 								<Tooltip content={item?.name} placement="top-start">
