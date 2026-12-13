@@ -839,6 +839,10 @@ async def join_channel(sid, data):
     if not user:
         return
 
+    # Track the socket like a sign-in, so archiving the user also closes it.
+    if not await user_join(sid, data):
+        return
+
     await join_user_channels(sid, user.id, user.role)
 
 
@@ -860,6 +864,9 @@ async def join_note(sid, data):
     redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
     user = await get_verified_user_by_token(auth['token'], redis)
     if not user:
+        return
+
+    if not await user_join(sid, data):
         return
 
     if not await has_notes_access(user.id, user.role):
