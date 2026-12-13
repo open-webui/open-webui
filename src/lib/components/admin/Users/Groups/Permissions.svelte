@@ -1324,6 +1324,24 @@
 				{/if}
 			</div>
 		{/if}
+
+		{#if $config?.features?.tether}
+			<div class="flex flex-col w-full">
+				<div class="my-1 flex min-h-7 w-full items-center justify-between gap-2.5">
+					<div class="min-w-0 text-xs text-base-800 dark:text-base-200">
+						{$i18n.t('Tether')}
+					</div>
+					<Switch bind:state={permissions.features.tether} ariaLabel={$i18n.t('Tether')} />
+				</div>
+				{#if defaultPermissions?.features?.tether && !permissions.features.tether}
+					<div>
+						<div class="pb-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+							{$i18n.t('This is a default user permission and will remain enabled.')}
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</div>
 
 	<div>

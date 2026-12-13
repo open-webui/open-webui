@@ -310,6 +310,7 @@ class FeaturesPermissions(BaseModel):
     automations: bool = False
     calendar: bool = True
     webhooks: bool = False
+    tether: bool = True
 
 
 class SettingsPermissions(BaseModel):

@@ -2020,6 +2020,8 @@ USER_PERMISSIONS_FEATURES_USER_WEBHOOKS = (
     os.getenv('USER_PERMISSIONS_FEATURES_USER_WEBHOOKS', 'False').lower() == 'true'
 )
 
+USER_PERMISSIONS_FEATURES_TETHER = os.getenv('USER_PERMISSIONS_FEATURES_TETHER', 'True').lower() == 'true'
+
 
 USER_PERMISSIONS_SETTINGS_INTERFACE = os.getenv('USER_PERMISSIONS_SETTINGS_INTERFACE', 'True').lower() == 'true'
 
@@ -2107,6 +2109,7 @@ DEFAULT_USER_PERMISSIONS = {
         'automations': USER_PERMISSIONS_FEATURES_AUTOMATIONS,
         'calendar': USER_PERMISSIONS_FEATURES_CALENDAR,
         'webhooks': USER_PERMISSIONS_FEATURES_USER_WEBHOOKS,
+        'tether': USER_PERMISSIONS_FEATURES_TETHER,
     },
     'settings': {
         'interface': USER_PERMISSIONS_SETTINGS_INTERFACE,
@@ -2164,6 +2167,8 @@ ENABLE_CALENDAR_CALDAV = os.getenv('ENABLE_CALENDAR_CALDAV', 'True').lower() == 
 
 ENABLE_AUTOMATIONS = os.getenv('ENABLE_AUTOMATIONS', 'True').lower() == 'true'
 ENABLE_AUTOMATION_WEBHOOKS = os.getenv('ENABLE_AUTOMATION_WEBHOOKS', 'True').lower() == 'true'
+
+ENABLE_TETHER = os.getenv('ENABLE_TETHER', 'True').lower() == 'true'
 
 ENABLE_SUBAGENTS = os.getenv('ENABLE_SUBAGENTS', 'False').lower() == 'true'
 # Leave empty for unlimited.
@@ -3382,6 +3387,7 @@ DEFAULT_CONFIG = {
     'calendar.caldav.enable': ENABLE_CALENDAR_CALDAV,
     'automations.enable': ENABLE_AUTOMATIONS,
     'automations.webhooks.enable': ENABLE_AUTOMATION_WEBHOOKS,
+    'tether.enable': ENABLE_TETHER,
     'subagents.enable': ENABLE_SUBAGENTS,
     'subagents.max_concurrent': SUBAGENTS_MAX_CONCURRENT,
     'subagents.max_async': SUBAGENTS_MAX_ASYNC,

@@ -78,7 +78,8 @@ export const DEFAULT_PERMISSIONS = {
 		subagents: true,
 		automations: false,
 		calendar: true,
-		webhooks: false
+		webhooks: false,
+		tether: true
 	},
 	settings: {
 		interface: true
