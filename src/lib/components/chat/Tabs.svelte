@@ -1153,6 +1153,7 @@
 		)
 			return null;
 		if (!internal && event.target.closest('[data-composer-id]')) return null;
+		if (event.target.closest('[role="separator"]')?.parentElement === paneCanvas) return null;
 		const group = event.target.closest<HTMLElement>('[data-panel-group]');
 		const panel = event.target.closest('#controls-container');
 		const main = !group && !panel;
