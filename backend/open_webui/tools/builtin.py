@@ -4349,7 +4349,7 @@ class AutomationFields(BaseModel):
 
 
 async def manage_automation(
-    method: Literal['create', 'update', 'delete'],
+    method: Literal['view', 'create', 'update', 'delete'],
     id: str = None,
     automation: AutomationFields = None,
     __request__: Request = None,
@@ -4357,9 +4357,10 @@ async def manage_automation(
     __metadata__: dict = None,
 ) -> str:
     """
-    Create, update or delete an automation: what it does (action) and when it runs (triggers).
+    View, create, update or delete an automation: what it does (action) and when it runs (triggers).
+    view reads it, including its full prompt or code. Do this before update and edit from its text.
     Use create when the user asks to schedule, remind, repeat, watch or check back on something, instead of waiting or polling.
-    update changes only the fields given; is_active pauses or resumes it. In a run of an automation, omit id to update that automation, and use next_run_at to decide when it runs next.
+    update changes only the fields given; is_active pauses or resumes it. In a run of an automation, omit id to view or update that automation, and use next_run_at to decide when it runs next.
     delete removes it and all its run history.
 
     A prompt action asks the current model on every run. A code action checks something without a model and sends a prompt
@@ -4372,8 +4373,8 @@ async def manage_automation(
     - Every 30 minutes: "RRULE:FREQ=MINUTELY;INTERVAL=30"
     - Once at a specific time: "DTSTART:20250415T140000\nRRULE:FREQ=DAILY;COUNT=1"
 
-    :param method: create, update or delete
-    :param id: The automation's ID, for update and delete
+    :param method: view, create, update or delete
+    :param id: The automation's ID, for view, update and delete
     :param automation: Fields to set on create or update; create needs name and action
     :return: JSON with the automation, its next runs, and for new code its preview result
     """
@@ -4410,13 +4411,29 @@ async def manage_automation(
 
         saved = None
         if method != 'create':
-            if method == 'update':
+            if method in ('view', 'update'):
                 id = id or metadata.get('automation_id')
             if not id:
                 return JSONCodec.dumps({'error': 'id is required outside a run of an automation'})
             saved = await Automations.get_by_id(id)
             if not saved:
                 return JSONCodec.dumps({'error': 'Automation not found'})
+            if method == 'view':
+                if not await has_automation_access(user, saved, 'read'):
+                    return JSONCodec.dumps({'error': 'Automation not found'})
+                return JSONCodec.dumps(
+                    {
+                        'id': saved.id,
+                        'name': saved.name,
+                        'folder_id': saved.folder_id,
+                        'triggers': [trigger for trigger in saved.data['triggers'] if trigger['type'] == 'schedule'],
+                        'action': {key: value for key, value in saved.data['action'].items() if key != 'tools'},
+                        'is_active': saved.is_active,
+                        'next_run_at': saved.next_run_at,
+                        'expires_at': saved.expires_at,
+                    },
+                    ensure_ascii=False,
+                )
             # Anyone it's shared with for editing may pause or resume it; everything else is the owner's.
             if saved.user_id != user_id and (
                 method == 'delete'
