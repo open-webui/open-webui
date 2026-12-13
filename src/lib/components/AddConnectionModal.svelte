@@ -30,6 +30,7 @@
 	export let edit = false;
 
 	export let ollama = false;
+	export let managed = false;
 	// Adding from the Open Responses-Compatible choice starts on the Responses API.
 	export let responses = false;
 
@@ -479,6 +480,7 @@
 										class={`w-full text-sm ${inputClass}`}
 										type="text"
 										bind:value={url}
+										readonly={managed}
 										on:input={handleUrlInput}
 										placeholder={$i18n.t('API Base URL')}
 										autocomplete="off"
@@ -932,7 +934,7 @@
 
 					<div class="flex justify-between items-center pt-3 text-xs">
 						<div>
-							{#if edit}
+							{#if edit && !managed}
 								<button
 									class="px-1 py-1.5 text-xs text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 hover:underline transition"
 									type="button"

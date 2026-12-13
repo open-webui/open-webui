@@ -99,6 +99,7 @@ from open_webui.env import (
     ENABLE_PLUGINS,
     ENABLE_PUBLIC_ACTIVE_USERS_COUNT,
     ENABLE_PYODIDE_FILE_PERSISTENCE,
+    ENABLE_RUNTIMES,
     # SCIM
     ENABLE_SCIM,
     ENABLE_SIGNUP_PASSWORD_CONFIRMATION,
@@ -187,6 +188,7 @@ from open_webui.routers import (
     pipelines,
     prompts,
     retrieval,
+    runtimes,
     scim,
     search,
     skills,
@@ -834,6 +836,8 @@ if ENABLE_ADMIN_ANALYTICS:
     app.include_router(analytics.router, prefix='/api/v1/analytics', tags=['analytics'])
 app.include_router(utils.router, prefix='/api/v1/utils', tags=['utils'])
 app.include_router(machines.router, prefix='/api/v1/machines', tags=['machines'])
+if ENABLE_RUNTIMES:
+    app.include_router(runtimes.router, prefix='/api/v1/runtimes', tags=['runtimes'])
 app.include_router(automations.router, prefix='/api/v1/automations', tags=['automations'])
 app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars'])
 
@@ -2533,6 +2537,7 @@ async def get_app_config(request: Request):
                     'enable_tools': ENABLE_TOOLS,
                     'enable_functions': ENABLE_FUNCTIONS,
                     'enable_tool_servers': ENABLE_TOOL_SERVERS,
+                    'enable_runtimes': ENABLE_RUNTIMES,
                     'enable_machines': ENABLE_TOOL_SERVERS
                     and any(connection.get('enabled', True) for connection in config.get('machines.connections') or []),
                     'enable_folders': config.get('folders.enable'),

@@ -26,7 +26,7 @@
 		'w-fit py-1 text-[0.9375rem] text-base-500 hover:text-base-700 dark:hover:text-base-300 transition';
 
 	export let id = '';
-	export let title = null;
+	export let title: string | null = null;
 	export let attributes = null;
 	export let chevronClassName = 'size-3';
 	export let chevronStrokeWidth = '2.75';

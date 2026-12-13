@@ -82,7 +82,11 @@ class LocalHost:
             '-I',
             '-S',
             '-c',
-            "import os\nos.closerange(3, os.sysconf('SC_OPEN_MAX'))\nos.execlp('sh', 'sh', '-s')\n",
+            # uvloop leaves inherited descriptors open: close the ones that are open (SC_OPEN_MAX can be
+            # unlimited, far past what closerange takes), as subprocess does.
+            "import os\nfor fd in [int(f) for f in os.listdir('/dev/fd') if int(f) > 2]:\n"
+            '    try:\n        os.close(fd)\n    except OSError:\n        pass\n'
+            "os.execlp('sh', 'sh', '-s')\n",
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
