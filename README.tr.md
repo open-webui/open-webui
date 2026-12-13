@@ -43,9 +43,11 @@
 
 #### Python
 
-Python 3.12 gerektirir.
-
 ```bash
+# uv yüklüyse (macOS/Linux)
+DATA_DIR=~/.open-webui uvx --python 3.12 open-webui@latest serve
+
+# Veya pip ile yükleyip çalıştırın (Python 3.12)
 pip install open-webui
 open-webui serve
 ```
