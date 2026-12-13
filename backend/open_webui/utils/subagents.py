@@ -672,6 +672,7 @@ async def delegate(
     *,
     title: str = '',
     file_ids: list[str] | None = None,
+    background: bool = True,
     model_id: str | None = None,
     request: Request,
     user_data: dict,
@@ -713,7 +714,7 @@ async def delegate(
         max_async = max(1, max_async)
 
     # A channel can't be continued later, and an automation's run ends with its reply.
-    background = is_saved_chat_id(parent_chat_id) and not metadata.get('automation_id')
+    background = background and is_saved_chat_id(parent_chat_id) and not metadata.get('automation_id')
 
     features = copy.deepcopy(metadata.get('features') or {})
     if (

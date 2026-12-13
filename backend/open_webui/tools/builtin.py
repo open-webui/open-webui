@@ -1844,6 +1844,7 @@ async def delegate_task(
     title: str = '',
     context: str = '',
     file_ids: list[str] | None = None,
+    background: bool = True,
     model_id: str | None = None,
     __request__: Request = None,
     __user__: dict = None,
@@ -1860,8 +1861,10 @@ async def delegate_task(
     :param context: Relevant context, decisions, or file paths for the task
     :param file_ids: Attached file IDs the sub-agent needs. Use this for images or files;
         do not put file IDs only in context.
+    :param background: Return immediately; the report comes back to this chat by itself.
+        Set to false only when this reply cannot go on without the result
     :param model_id: ID of an available sub-agent model. Omit to use the current model
-    :return: The sub-agent's chat ID
+    :return: The sub-agent's result, or a dispatch handle when it runs in the background
     """
     if __request__ is None:
         return 'Error: request context not available.'
@@ -1875,6 +1878,7 @@ async def delegate_task(
         context,
         title=title,
         file_ids=file_ids,
+        background=background,
         model_id=model_id,
         request=__request__,
         user_data=__user__ or {},
