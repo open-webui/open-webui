@@ -469,12 +469,13 @@
 						.replace(/<p><\/p>/g, '<br/>')
 						// Replace multiple spaces with non-breaking spaces
 						.replace(/ {2,}/g, (m) => m.replace(/ /g, '\u00a0'))
-						// Replace tabs with non-breaking spaces (preserve indentation)
-						.replace(/\t/g, '\u00a0\u00a0\u00a0\u00a0') // 1 tab = 4 spaces
+						// Hide tabs in a private-use character; turndown collapses them otherwise.
+						.replace(/\t/g, '\ue000')
 				)
 				.replace(/^ {2}$/gm, '')
 				// Convert non-breaking spaces back to regular spaces for markdown
-				.replace(/\u00a0/g, ' ');
+				.replace(/\u00a0/g, ' ')
+				.replace(/\ue000/g, '\t');
 		}
 	};
 
