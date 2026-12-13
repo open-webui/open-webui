@@ -66,7 +66,7 @@
 						'Default to segmented retrieval for focused and relevant content extraction, this is recommended for most cases.'
 					)}
 	>
-		<div class="flex items-center gap-1.5 text-xs">
+		<div class="flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap">
 			{$i18n.t('Full text')}
 			{#if !automaticFullContent}
 				<Switch
