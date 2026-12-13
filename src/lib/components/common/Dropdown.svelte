@@ -192,11 +192,15 @@
 			resolvedMaxHeight = `min(${effectiveMaxHeight}, ${availableHeight}px)`;
 		}
 
+		const contentWidth = Math.max(
+			contentEl.scrollWidth || 0,
+			parseFloat(getComputedStyle(contentEl).width) || 0
+		);
+
 		// `align` is logical: in RTL, start is the trigger's right edge.
 		if ((align === 'end') !== (document.documentElement.dir === 'rtl')) {
 			let right = window.innerWidth - rect.right;
 			// Shift if overflowing left edge
-			const contentWidth = contentEl.offsetWidth || 0;
 			if (right + contentWidth > window.innerWidth) {
 				right = window.innerWidth - contentWidth - 16;
 			}
@@ -205,7 +209,6 @@
 		} else {
 			let left = rect.left;
 			// Shift if overflowing right edge
-			const contentWidth = contentEl.offsetWidth || 0;
 			if (left + contentWidth + 16 > window.innerWidth) {
 				left = window.innerWidth - contentWidth - 16;
 			}
