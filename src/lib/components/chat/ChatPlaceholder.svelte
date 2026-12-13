@@ -96,7 +96,8 @@
 						<Tooltip
 							content={DOMPurify.sanitize(
 								marked.parse(
-									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
+									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
+									{ async: false }
 								)
 							)}
 							allowHTML={true}
@@ -154,7 +155,8 @@
 						>
 							{@html DOMPurify.sanitize(
 								marked.parse(
-									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
+									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
+									{ async: false }
 								)
 							)}
 						</div>

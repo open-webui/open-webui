@@ -178,7 +178,7 @@
 				<slot>
 					<div class=" text-sm text-base-500 flex-1">
 						{#if message !== ''}
-							{@const html = DOMPurify.sanitize(marked.parse(message))}
+							{@const html = DOMPurify.sanitize(marked.parse(message, { async: false }))}
 							{@html html}
 						{:else}
 							{$i18n.t('This action cannot be undone. Do you wish to continue?')}

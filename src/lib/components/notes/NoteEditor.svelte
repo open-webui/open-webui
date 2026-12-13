@@ -432,7 +432,7 @@
 	// Computed HTML for editor: fall back to markdown if HTML is missing
 	$: editorHtml =
 		activePage?.content?.html ||
-		(activePage?.content?.md ? marked.parse(activePage.content.md) : '');
+		(activePage?.content?.md ? marked.parse(activePage.content.md, { async: false }) : '');
 
 	const init = async () => {
 		const generation = ++loadGeneration;

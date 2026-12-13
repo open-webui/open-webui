@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { copyToClipboard, unescapeHtml } from '$lib/utils';
+	import { copyToClipboard } from '$lib/utils';
 	import { toast } from 'svelte-sonner';
 
 	import { getContext } from 'svelte';
@@ -20,14 +20,14 @@
 		? 'fade-in-token'
 		: ''}"
 	on:click={() => {
-		copyToClipboard(unescapeHtml(token.text));
+		copyToClipboard(token.text);
 		toast.success($i18n.t('Copied to clipboard'));
 	}}
 	on:keydown={(event) => {
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
-			copyToClipboard(unescapeHtml(token.text));
+			copyToClipboard(token.text);
 			toast.success($i18n.t('Copied to clipboard'));
 		}
-	}}>{unescapeHtml(token.text)}</code
+	}}>{token.text}</code
 >

@@ -106,6 +106,8 @@
 		};
 
 		for (const token of tokenList) {
+			// List items render their own task checkbox.
+			if (token.type === 'checkbox') continue;
 			if (
 				token.type === 'details' &&
 				token.attributes?.type === 'tool_calls' &&
@@ -168,21 +170,15 @@
 		(displayTokens[0]?.type === 'paragraph' || displayTokens[0]?.type === 'text');
 
 	const exportTableToCSVHandler = (token, tokenIdx = 0) => {
-		// Extract header row text, decode HTML entities, and escape for CSV.
-		const header = token.header.map(
-			(headerCell) =>
-				`"${decode(headerCell.tokens.map((token) => token.text).join('')).replace(/"/g, '""')}"`
-		);
+		// Decode HTML entities outside code spans, escape double quotes, wrap in double quotes.
+		const csvCell = (cell) =>
+			`"${cell.tokens
+				.map((token) => (token.type === 'codespan' ? token.text : decode(token.text)))
+				.join('')
+				.replace(/"/g, '""')}"`;
 
-		// Create an array for rows that will hold the mapped cell text.
-		const rows = token.rows.map((row) =>
-			row.map((cell) => {
-				// Map tokens into a single text
-				const cellContent = cell.tokens.map((token) => token.text).join('');
-				// Decode HTML entities and escape double quotes, wrap in double quotes
-				return `"${decode(cellContent).replace(/"/g, '""')}"`;
-			})
-		);
+		const header = token.header.map(csvCell);
+		const rows = token.rows.map((row) => row.map(csvCell));
 
 		// Combine header and rows
 		const csvData = [header, ...rows];

@@ -695,7 +695,9 @@
 						{#if $config?.metadata?.login_footer}
 							<div class="max-w-3xl mx-auto text-center">
 								<div class="mt-2 text-[0.6875rem] text-base-600 dark:text-base-400 marked">
-									{@html DOMPurify.sanitize(marked($config?.metadata?.login_footer))}
+									{@html DOMPurify.sanitize(
+										marked($config?.metadata?.login_footer, { async: false })
+									)}
 								</div>
 							</div>
 						{/if}

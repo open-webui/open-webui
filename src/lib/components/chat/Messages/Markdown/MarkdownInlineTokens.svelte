@@ -59,20 +59,13 @@
 		return null;
 	};
 
-	const getLinkToken = (token: Tokens.Link | Tokens.Generic) => {
-		const isAutolink = !token.raw.startsWith('[');
-		const isBracketed = token.raw.startsWith('<');
-		// Use the source URL: decoding marked's escaped text also changes literal entities.
-		const text = isBracketed ? token.raw.slice(1, -1) : token.raw;
-		const href = isBracketed ? token.href.replace(token.text, () => text) : token.href;
-		return {
-			isAutolink,
-			href,
-			safeHref: safeLinkUrl(href),
-			noteId: getNoteIdFromHref(href),
-			text: isAutolink ? text : token.text
-		};
-	};
+	const getLinkToken = (token: Tokens.Link | Tokens.Generic) => ({
+		isAutolink: !token.raw.startsWith('['),
+		href: token.href,
+		safeHref: safeLinkUrl(token.href),
+		noteId: getNoteIdFromHref(token.href),
+		text: token.text
+	});
 
 	/**
 	 * Handle link clicks - intercept same-origin app URLs for in-app navigation
@@ -95,7 +88,10 @@
 	};
 	$: inlineHtml =
 		markdown?.document && tokens.some((token) => token.type === 'html')
-			? DOMPurify.sanitize(markdown.parseInline?.(tokens) ?? '')
+			? DOMPurify.sanitize(
+					// The list item already renders its own task checkbox.
+					markdown.parseInline?.(tokens.filter((token) => token.type !== 'checkbox')) ?? ''
+				)
 			: null;
 </script>
 
@@ -104,7 +100,7 @@
 	{@html inlineHtml}
 {/if}{#each inlineHtml === null ? tokens : [] as token, tokenIdx (tokenIdx)}
 	{#if token.type === 'escape'}
-		{unescapeHtml(token.text)}
+		{token.text}
 	{:else if token.type === 'html'}
 		<HtmlToken {id} {token} {onSourceClick} />
 	{:else if token.type === 'link'}

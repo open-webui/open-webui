@@ -105,7 +105,9 @@
 		{/if}
 
 		<div class="line-clamp-2 text-xs text-base-500 dark:text-base-400">
-			{@html DOMPurify.sanitize(marked(DOMPurify.sanitize(content, { ALLOWED_TAGS: [] })))}
+			{@html DOMPurify.sanitize(
+				marked(DOMPurify.sanitize(content, { ALLOWED_TAGS: [] }), { async: false })
+			)}
 		</div>
 	</div>
 

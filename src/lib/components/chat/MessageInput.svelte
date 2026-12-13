@@ -670,6 +670,7 @@
 			const htmlContent = DOMPurify.sanitize(
 				marked
 					.parse(text, {
+						async: false,
 						breaks: true,
 						gfm: true
 					})
@@ -3213,7 +3214,9 @@
 
 						{#if $config?.license_metadata?.input_footer}
 							<div class=" text-xs text-base-500 text-center line-clamp-1 marked">
-								{@html DOMPurify.sanitize(marked($config?.license_metadata?.input_footer))}
+								{@html DOMPurify.sanitize(
+									marked($config?.license_metadata?.input_footer, { async: false })
+								)}
 							</div>
 						{:else}
 							<div class="mb-0.5" />

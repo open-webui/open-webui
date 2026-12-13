@@ -5,12 +5,15 @@
 	import { copyToClipboard } from '$lib/utils';
 	import { equalEditorJSON } from '$lib/utils/editorJson';
 	import { mobile, voiceCall, skills, machineSkills } from '$lib/stores';
+	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
 
 	marked.use({
+		...emptyTaskExtension,
 		breaks: true,
 		gfm: true,
 		renderer: {
-			list(body, ordered, start) {
+			list({ items, ordered, start }) {
+				const body = items.map((item) => this.listitem(item)).join('');
 				const isTaskList = body.includes('data-checked=');
 
 				if (isTaskList) {
@@ -22,7 +25,8 @@
 				return `<${type}${startatt}>${body}</${type}>`;
 			},
 
-			listitem(text, task, checked) {
+			listitem({ tokens, task, checked }) {
+				const text = this.parser.parse(tokens);
 				if (task) {
 					const checkedAttr = checked ? 'true' : 'false';
 					return `<li data-type="taskItem" data-checked="${checkedAttr}">${text}</li>`;
@@ -574,6 +578,7 @@
 			const htmlContent = DOMPurify.sanitize(
 				marked
 					.parse(text, {
+						async: false,
 						breaks: true,
 						gfm: true
 					})
