@@ -537,6 +537,7 @@ type Config = {
 		enable_tools?: boolean;
 		enable_functions?: boolean;
 		enable_tool_servers?: boolean;
+		enable_runtimes?: boolean;
 		enable_machines?: boolean;
 		// The user's own machines, models and tool servers come from their Tether.
 		tether?: boolean;
