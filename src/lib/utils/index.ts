@@ -1101,6 +1101,69 @@ export const removeEmojis = (str: string) => {
 	return str.replace(emojiRegex, '');
 };
 
+const nativeEmojiUrls = new Map<string, string | null>();
+let emojiCanvasContext: CanvasRenderingContext2D | null = null;
+
+// Draws the emoji off-screen with the page font and returns the drawn pixels, cropped
+// to the glyph, as an image URL; null when it comes out as tofu, an outline or split
+// parts. An image rather than live text because browsers place colour emoji text
+// differently at small sizes, so a frame measured here would not fit there.
+export const getNativeEmojiUrl = (emoji: string) => {
+	if (nativeEmojiUrls.has(emoji)) return nativeEmojiUrls.get(emoji);
+
+	if (!emojiCanvasContext) {
+		const canvas = document.createElement('canvas');
+		// Two ems each way at Twemoji's 36px, in device pixels so the image stays sharp.
+		canvas.width = canvas.height = 72 * devicePixelRatio;
+		emojiCanvasContext = canvas.getContext('2d', { willReadFrequently: true });
+		if (!emojiCanvasContext) return null;
+		emojiCanvasContext.font = `${canvas.width / 2}px ${getComputedStyle(document.body).fontFamily}`;
+	}
+
+	const ctx = emojiCanvasContext;
+	const size = ctx.canvas.width;
+
+	ctx.clearRect(0, 0, size, size);
+	// Half an em in from the left, baseline half an em up from the bottom: the glyph fits whole.
+	ctx.fillText(emoji, size / 4, (size * 3) / 4);
+
+	const pixels = ctx.getImageData(0, 0, size, size).data;
+	let coloured = false;
+	let minX = size;
+	let minY = size;
+	let maxX = -1;
+	let maxY = -1;
+	for (let i = 0; i < pixels.length; i += 4) {
+		if (pixels[i + 3] === 0) continue;
+
+		const x = (i / 4) % size;
+		const y = Math.floor(i / 4 / size);
+		minX = Math.min(minX, x);
+		minY = Math.min(minY, y);
+		maxX = Math.max(maxX, x);
+		maxY = Math.max(maxY, y);
+
+		if (pixels[i] !== pixels[i + 1] || pixels[i + 1] !== pixels[i + 2]) coloured = true;
+	}
+
+	let url: string | null = null;
+	if (
+		coloured &&
+		Math.round(ctx.measureText(emoji).width) <= Math.round(ctx.measureText('😀').width)
+	) {
+		const crop = document.createElement('canvas');
+		crop.width = maxX - minX + 1;
+		crop.height = maxY - minY + 1;
+		crop
+			.getContext('2d')
+			?.drawImage(ctx.canvas, minX, minY, crop.width, crop.height, 0, 0, crop.width, crop.height);
+		url = crop.toDataURL();
+	}
+
+	nativeEmojiUrls.set(emoji, url);
+	return url;
+};
+
 export const removeFormattings = (str: string) => {
 	return (
 		str

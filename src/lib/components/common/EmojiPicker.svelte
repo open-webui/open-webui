@@ -3,9 +3,8 @@
 
 	import { getContext } from 'svelte';
 
-	import { WEBUI_BASE_URL } from '$lib/constants';
-
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import Emoji from '$lib/components/common/Emoji.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 
@@ -221,12 +220,7 @@
 														: ''}"
 													on:click={() => selectEmoji(emojiItem)}
 												>
-													<img
-														src="{WEBUI_BASE_URL}/assets/emojis/{emojiItem.name.toLowerCase()}.svg"
-														alt={emojiItem.name}
-														class="size-5"
-														loading="lazy"
-													/>
+													<Emoji shortCode={emojiItem.shortCodes[0]} className="size-5" />
 												</button>
 											</Tooltip>
 										{/each}
