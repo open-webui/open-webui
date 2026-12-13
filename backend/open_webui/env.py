@@ -1232,6 +1232,8 @@ if OFFLINE_MODE:
     os.environ['HF_HUB_OFFLINE'] = '1'
     ENABLE_VERSION_UPDATE_CHECK = False
 
+ENABLE_RUNTIMES = os.getenv('ENABLE_RUNTIMES', 'False' if OFFLINE_MODE else 'True').lower() == 'true'
+
 # Pyodide file persistence
 
 ENABLE_PYODIDE_FILE_PERSISTENCE = os.getenv('ENABLE_PYODIDE_FILE_PERSISTENCE', 'false').lower() == 'true'
