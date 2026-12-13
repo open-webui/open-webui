@@ -2732,6 +2732,11 @@
 						data-panel-tab={tab.id}
 						use:activateFilesOnDrag={tab}
 						on:click={() => selectTab(tab.id)}
+						on:auxclick|stopPropagation|preventDefault={(event) => {
+							// Middle-click closes a tab (like a browser tab bar). Voice
+							// calls are excluded since a stray middle-click would hang up.
+							if (event.button === 1 && tab.kind !== 'voice') void closeTab(tab.id);
+						}}
 						class="panel-tab flex cursor-pointer items-center gap-1.5 ps-2.5 pe-2 h-7 rounded-lg text-sm font-normal whitespace-nowrap shrink-0 transition {group.activeId ===
 						tab.id
 							? 'bg-base-1000/[0.03] dark:bg-base-0/[0.045] text-base-700 dark:text-base-200'
@@ -2844,7 +2849,8 @@
 									: 'w-4 h-4'} rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0"
 								title={[
 									$i18n.t('Close'),
-									$settings?.keyboardShortcuts !== false ? formatChord($keybindings.closeTab) : ''
+									$settings?.keyboardShortcuts !== false ? formatChord($keybindings.closeTab) : '',
+									tab.kind !== 'voice' ? $i18n.t('Middle-click to close') : ''
 								]
 									.filter(Boolean)
 									.join(' · ')}
