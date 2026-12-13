@@ -167,7 +167,7 @@
 	import { uploadFile } from '$lib/apis/files';
 	import { createOpenAITextStream } from '$lib/apis/streaming';
 	import { getFunctions } from '$lib/apis/functions';
-	import { initiateOAuthRedirect } from '$lib/apis/configs';
+	import { getOAuthClientAuthorizationUrl, initiateOAuthRedirect } from '$lib/apis/configs';
 
 	import Banner from '../common/Banner.svelte';
 	import MessageInput from '$lib/components/chat/MessageInput.svelte';
@@ -6397,7 +6397,18 @@
 		},
 		draft = getChatInputDraft()
 	) => {
-		if (tabbed) return;
+		// A tab can't navigate away without losing the other tabs, so sign in from a new browser tab.
+		// Stays before any await so the browser counts it as part of the click and doesn't block it.
+		if (tabbed) {
+			if (!isSystemOAuthTool(tool.id)) {
+				window.open(
+					getOAuthClientAuthorizationUrl(tool.serverId, tool.authType ?? 'mcp'),
+					'_blank',
+					'noopener'
+				);
+			}
+			return;
+		}
 		await tick();
 		saveSessionSelectedModels();
 		await saveDraft(draft, null, false);
