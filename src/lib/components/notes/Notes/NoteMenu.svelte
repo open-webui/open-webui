@@ -68,18 +68,27 @@
 	<slot />
 
 	<div slot="content">
-		<DropdownMenu className="min-w-[11.25rem]">
-			{#if onAccess}
+		<!-- One divider between groups; hidden when a group is absent, so none lead, trail or double. -->
+		<DropdownMenu
+			className="min-w-[11.25rem] [&>hr:first-child]:hidden [&>hr:last-child]:hidden [&>hr+hr]:hidden"
+		>
+			<!-- Grouped: organise, share, content, editing, export, then delete. -->
+			{#if onPin}
 				<button
-					type="button"
 					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-					on:click={() => onAccess?.()}
+					on:click={() => {
+						onPin();
+					}}
 				>
-					<LockClosed className="size-3.5" />
-					<div class="flex items-center">{$i18n.t('Access')}</div>
+					{#if isPinned}
+						<PinSlash className="size-3.5" />
+						<div class="flex items-center">{$i18n.t('Unpin')}</div>
+					{:else}
+						<Pin className="size-3.5" />
+						<div class="flex items-center">{$i18n.t('Pin to Sidebar')}</div>
+					{/if}
 				</button>
 			{/if}
-
 			{#if onRename}
 				<button
 					type="button"
@@ -90,7 +99,6 @@
 					<div class="flex items-center">{$i18n.t('Rename')}</div>
 				</button>
 			{/if}
-
 			{#if onMove && (folderId || $folders.length > 0)}
 				<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 					<button
@@ -128,7 +136,55 @@
 					{/each}
 				</DropdownSub>
 			{/if}
+			<hr class="border-base-100 dark:border-base-800" />
+			{#if onAccess}
+				<button
+					type="button"
+					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					on:click={() => onAccess?.()}
+				>
+					<LockClosed className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Access')}</div>
+				</button>
+			{/if}
+			{#if onCopyLink || onCopyToClipboard}
+				<DropdownSub contentClass="select-none z-50">
+					<button
+						slot="trigger"
+						class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					>
+						<Share className="size-3.5" strokeWidth="2" />
+						<div class="flex items-center">{$i18n.t('Share')}</div>
+					</button>
 
+					{#if onCopyLink}
+						<button
+							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+							on:click={() => {
+								dropdown.close();
+								onCopyLink();
+							}}
+						>
+							<Link className="size-3.5" />
+							<div class="flex items-center">{$i18n.t('Copy link')}</div>
+						</button>
+					{/if}
+
+					{#if onCopyToClipboard}
+						<button
+							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+							on:click={() => {
+								dropdown.close();
+								onCopyToClipboard();
+							}}
+						>
+							<DocumentDuplicate className="size-3.5" strokeWidth="2" />
+							<div class="flex items-center">{$i18n.t('Copy to clipboard')}</div>
+						</button>
+					{/if}
+				</DropdownSub>
+			{/if}
+			<hr class="border-base-100 dark:border-base-800" />
 			{#if onAddProperty}
 				<button
 					type="button"
@@ -139,7 +195,17 @@
 					<div class="flex items-center">{$i18n.t('Add property')}</div>
 				</button>
 			{/if}
-
+			{#if onUploadFiles}
+				<button
+					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					on:click={() => {
+						onUploadFiles();
+					}}
+				>
+					<CloudArrowUp className="size-3.5" strokeWidth="2" />
+					<div class="flex items-center">{$i18n.t('Upload files')}</div>
+				</button>
+			{/if}
 			{#if onHistory}
 				<button
 					type="button"
@@ -150,7 +216,7 @@
 					<div class="flex items-center">{$i18n.t('Version history')}</div>
 				</button>
 			{/if}
-
+			<hr class="border-base-100 dark:border-base-800" />
 			{#if showAutoFormat}
 				<Tooltip
 					className="w-full"
@@ -180,9 +246,7 @@
 					<Switch bind:state={source} ariaLabel={$i18n.t('Markdown')} />
 				</div>
 			{/if}
-			{#if showAutoFormat || showSourceToggle}
-				<hr class="border-base-100 dark:border-base-800" />
-			{/if}
+			<hr class="border-base-100 dark:border-base-800" />
 			<DropdownSub contentClass="select-none z-50">
 				<button
 					slot="trigger"
@@ -222,74 +286,7 @@
 					<div class="flex items-center line-clamp-1">{$i18n.t('PDF document (.pdf)')}</div>
 				</button>
 			</DropdownSub>
-
-			{#if onUploadFiles}
-				<button
-					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-					on:click={() => {
-						onUploadFiles();
-					}}
-				>
-					<CloudArrowUp className="size-3.5" strokeWidth="2" />
-					<div class="flex items-center">{$i18n.t('Upload files')}</div>
-				</button>
-			{/if}
-
-			{#if onCopyLink || onCopyToClipboard}
-				<DropdownSub contentClass="select-none z-50">
-					<button
-						slot="trigger"
-						class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-					>
-						<Share className="size-3.5" strokeWidth="2" />
-						<div class="flex items-center">{$i18n.t('Share')}</div>
-					</button>
-
-					{#if onCopyLink}
-						<button
-							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-							on:click={() => {
-								dropdown.close();
-								onCopyLink();
-							}}
-						>
-							<Link className="size-3.5" />
-							<div class="flex items-center">{$i18n.t('Copy link')}</div>
-						</button>
-					{/if}
-
-					{#if onCopyToClipboard}
-						<button
-							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-							on:click={() => {
-								dropdown.close();
-								onCopyToClipboard();
-							}}
-						>
-							<DocumentDuplicate className="size-3.5" strokeWidth="2" />
-							<div class="flex items-center">{$i18n.t('Copy to clipboard')}</div>
-						</button>
-					{/if}
-				</DropdownSub>
-			{/if}
-
-			{#if onPin}
-				<button
-					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-					on:click={() => {
-						onPin();
-					}}
-				>
-					{#if isPinned}
-						<PinSlash className="size-3.5" />
-						<div class="flex items-center">{$i18n.t('Unpin')}</div>
-					{:else}
-						<Pin className="size-3.5" />
-						<div class="flex items-center">{$i18n.t('Pin to Sidebar')}</div>
-					{/if}
-				</button>
-			{/if}
-
+			<hr class="border-base-100 dark:border-base-800" />
 			{#if onDelete}
 				<button
 					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"

@@ -37,6 +37,7 @@
 					>{$i18n.t('Rename page')}</button
 				>
 				{#if page.id !== 'main'}
+					<hr class="border-base-100 dark:border-base-800" />
 					<button
 						class="w-full text-start px-3 py-1.5 disabled:opacity-40"
 						disabled={index === 0 || siblings[index - 1]?.id === 'main'}
@@ -51,11 +52,12 @@
 						>{$i18n.t('Move page…')}</button
 					>
 				{/if}
+				<hr class="border-base-100 dark:border-base-800" />
 			{/if}
-			<hr class="border-base-100 dark:border-base-800" />
 			<button class="w-full text-start px-3 py-1.5" on:click={() => onCopyLink(page.id)}
 				>{$i18n.t('Copy page link')}</button
 			>
+			<hr class="border-base-100 dark:border-base-800" />
 			{#each ['md', 'txt', 'pdf'] as format}
 				<button class="w-full text-start px-3 py-1.5" on:click={() => onDownload(page.id, format)}
 					>{$i18n.t('Download page')} (.{format})</button

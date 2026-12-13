@@ -334,7 +334,8 @@
 
 	const newNoteHandler = async () => {
 		const res = await createNoteHandler(dayjs().locale($i18n.language).format('YYYY-MM-DD'));
-		if (res) goto(`/notes/${res.id}`);
+		// A new note opens in its own tab, like opening one from the list; the list stays put.
+		if (res) open(`/notes/${res.id}`);
 	};
 
 	let showGraph = false;
@@ -1016,6 +1017,7 @@
 								<FileNavIcon name="graph" size={14} />
 								<span class="flex-1 text-start">{$i18n.t('Graph view')}</span>
 							</button>
+							<hr class="border-base-50/30 dark:border-base-800/30" />
 							<button type="button" on:click={() => notesImportInputElement?.click()}>
 								<FileNavIcon name="upload" size={14} />
 								<span class="flex-1 text-start">{$i18n.t('Import txt/md')}</span>

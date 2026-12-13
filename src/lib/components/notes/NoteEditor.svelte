@@ -23,7 +23,8 @@
 		socket,
 		user,
 		WEBUI_NAME,
-		pinnedNotes
+		pinnedNotes,
+		folders
 	} from '$lib/stores';
 	import CommentsPanel, {
 		type CommentsRequest
@@ -66,6 +67,9 @@
 	import NoteTabs from './NoteTabs.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
 	import ChevronLeft from '../icons/ChevronLeft.svelte';
+	import ChevronRight from '../icons/ChevronRight.svelte';
+	import FolderIcon from '../icons/Folder.svelte';
+	import Emoji from '$lib/components/common/Emoji.svelte';
 	import type { NotePage, NotePageOperation } from '$lib/apis/notes';
 
 	import Chat from '$lib/components/chat/Chat.svelte';
@@ -113,7 +117,6 @@
 	import Spinner from '../common/Spinner.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
-	import AccessButton from '../common/AccessButton.svelte';
 	import ChatParticipants from '../common/ChatParticipants.svelte';
 
 	import FilesOverlay from '../chat/MessageInput/FilesOverlay.svelte';
@@ -154,6 +157,12 @@
 		}
 	}
 	let autoFormat = true;
+	$: noteFolder = note?.folder_id
+		? ($folders as { id: string; name: string; meta?: { icon?: string | null } }[]).find(
+				(folder) => folder.id === note.folder_id
+			)
+		: null;
+	$: folderName = noteFolder?.name;
 	let note = null;
 	let activePageId = '';
 	let activePage: NotePage;
@@ -1565,18 +1574,39 @@ ${content}
 								</Tooltip>
 							{/if}
 
-							<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ms-px md:-ms-1">
-								<button
-									class="flex h-6 {($settings?.highContrastMode ?? false)
-										? 'w-6'
-										: 'w-4'} items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-									aria-label={$i18n.t('Back')}
-									type="button"
-									on:click={() => goto('/notes')}
+							{#if folderName}
+								<!-- A note in a folder shows its folder as the folder's tab title does, then › and the title. -->
+								<a
+									href={`/folders/${note.folder_id}`}
+									class="ms-1.5 flex max-w-48 shrink-0 items-center gap-1.5 text-sm md:ms-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
+									on:click|preventDefault={() => goto(`/folders/${note.folder_id}`)}
 								>
-									<ChevronLeft className="size-3" strokeWidth="2" />
-								</button>
-							</Tooltip>
+									<!-- The folder tab's icon: its emoji, or the folder glyph. -->
+									{#if noteFolder?.meta?.icon}
+										<Emoji shortCode={noteFolder.meta.icon} className="size-3.5" />
+									{:else}
+										<FolderIcon className="size-3.5 shrink-0" strokeWidth="2" />
+									{/if}
+									<span class="truncate">{folderName}</span>
+								</a>
+								<ChevronRight
+									className="mx-1 size-3.5 shrink-0 text-base-400 rtl:rotate-180 dark:text-base-500"
+									strokeWidth="2"
+								/>
+							{:else}
+								<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ms-px md:-ms-1">
+									<button
+										class="flex h-6 {($settings?.highContrastMode ?? false)
+											? 'w-6'
+											: 'w-4'} items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+										aria-label={$i18n.t('Back')}
+										type="button"
+										on:click={() => goto('/notes')}
+									>
+										<ChevronLeft className="size-3" strokeWidth="2" />
+									</button>
+								</Tooltip>
+							{/if}
 
 							<input
 								class="w-full min-w-0 ms-0.5 text-sm font-normal bg-transparent outline-hidden"
@@ -1713,6 +1743,14 @@ ${content}
 									showSourceToggle={!!editor}
 									onUploadFiles={note?.write_access ? uploadNoteFilesHandler : null}
 									onAddProperty={note?.write_access ? addProperty : null}
+									onAccess={note?.write_access &&
+									($user?.permissions?.sharing?.notes || $user?.role === 'admin') &&
+									(note?.user_id === $user?.id || $user?.role === 'admin')
+										? () => {
+												savedAccessGrants = structuredClone(note.access_grants ?? []);
+												showAccessControlModal = true;
+											}
+										: null}
 									onHistory={() => (showHistory = true)}
 									folderId={note?.folder_id}
 									onMove={note?.user_id === $user?.id ? moveHandler : null}
@@ -1773,19 +1811,7 @@ ${content}
 									</div>
 								{/if}
 
-								{#if note?.write_access}
-									{#if $user?.permissions?.sharing?.notes || $user?.role === 'admin'}
-										<div class="ms-1.5">
-											<AccessButton
-												on:click={() => {
-													savedAccessGrants = structuredClone(note.access_grants ?? []);
-													showAccessControlModal = true;
-												}}
-												disabled={note?.user_id !== $user?.id && $user?.role !== 'admin'}
-											/>
-										</div>
-									{/if}
-								{:else}
+								{#if !note?.write_access}
 									<div class="shrink-0 text-xs text-base-500 px-2 py-1">
 										{$i18n.t('Read-Only Access')}
 									</div>

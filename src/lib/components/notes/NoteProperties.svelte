@@ -194,6 +194,7 @@
 											</button>
 										{/each}
 									</DropdownSub>
+									<hr class="border-base-50/30 dark:border-base-800/30" />
 									<button type="button" on:click={() => onChange({ [name]: null })}>
 										<GarbageBin className="size-3.5" />
 										<span class="flex-1 text-start">{$i18n.t('Remove')}</span>
