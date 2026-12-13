@@ -876,12 +876,17 @@ async def delete_model(
 
 
 @router.post('/api/show')
+@router.post('/api/show/{url_idx}')
 async def show_model_info(
     request: Request,
     form_data: ModelNameForm,
+    url_idx: int | None = None,
     user=Depends(get_verified_user),
 ):
-    """Retrieve model metadata from the Ollama backend."""
+    """Retrieve model metadata from the Ollama backend, or from the given one (admins only)."""
+    if url_idx is not None and user.role != 'admin':
+        raise HTTPException(status_code=401, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+
     if not await Config.get('ollama.enable'):
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
@@ -889,15 +894,16 @@ async def show_model_info(
     payload['model'] = payload.get('model', payload.get('name'))
     model = payload.get('model')
 
-    await check_model_access(user, await Models.get_model_by_id(model), BYPASS_MODEL_ACCESS_CONTROL)
+    if url_idx is None:
+        await check_model_access(user, await Models.get_model_by_id(model), BYPASS_MODEL_ACCESS_CONTROL)
 
-    await get_all_models(request, user=user)
-    models = request.app.state.OLLAMA_MODELS
+        await get_all_models(request, user=user)
+        models = request.app.state.OLLAMA_MODELS
 
-    if model not in models:
-        raise HTTPException(status_code=400, detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model))
+        if model not in models:
+            raise HTTPException(status_code=400, detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model))
 
-    url_idx = random.choice(models[model]['urls'])
+        url_idx = random.choice(models[model]['urls'])
     url, api_config, key = await get_ollama_connection(url_idx)
 
     prefix_id = api_config.get('prefix_id')
