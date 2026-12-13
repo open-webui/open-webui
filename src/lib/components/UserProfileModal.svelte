@@ -41,12 +41,13 @@
 	$: canMessage =
 		!!user &&
 		!isSelf &&
+		!user.archived_at &&
 		$config?.features?.enable_channels &&
 		($sessionUser?.role === 'admin' || ($sessionUser?.permissions?.features?.channels ?? true));
 	$: groups = ((user?.groups ?? []) as { name: string }[]).map((group) => group.name).join(', ');
 	$: localTime = getLocalTime(user?.timezone, $i18n.language);
 	$: lastSeen =
-		!user?.is_active && user?.last_active_at
+		(user?.archived_at || !user?.is_active) && user?.last_active_at
 			? dayjs(user.last_active_at * 1000)
 					.locale(getDayjsLocale($i18n.language) ?? 'en')
 					.fromNow()
@@ -144,12 +145,16 @@
 						</div>
 						<div class="flex items-center gap-1.5 py-0.5 text-xs text-base-500">
 							<span
-								class="size-1.5 shrink-0 rounded-full {user.is_active
+								class="size-1.5 shrink-0 rounded-full {!user.archived_at && user.is_active
 									? 'bg-green-500'
 									: 'bg-base-400'}"
 								aria-hidden="true"
 							></span>
-							{user.is_active ? $i18n.t('Active') : $i18n.t('Away')}
+							{user.archived_at
+								? $i18n.t('Archived')
+								: user.is_active
+									? $i18n.t('Active')
+									: $i18n.t('Away')}
 						</div>
 					</div>
 

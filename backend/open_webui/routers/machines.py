@@ -25,6 +25,7 @@ from multidict import CIMultiDict
 from open_webui.config import MACHINE_PROXY_HEADERS
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, ENABLE_TOOL_SERVERS
 from open_webui.events import EVENTS, publish_event
+from open_webui.models.auths import Auths
 from open_webui.models.groups import Groups
 from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
@@ -692,6 +693,17 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     if content_type:
         headers['Content-Type'] = content_type
 
+    if (connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST') or (
+        safe_path.startswith('browser/sessions') and request.method in ('GET', 'POST', 'PATCH')
+    ):
+        if getattr(request.state, 'auth_type', None) == 'jwt':
+            session_stamp = request.state.claims.get('session_stamp')
+        else:
+            auth = await Auths.get_auth_by_id(user.id)
+            if auth is None:
+                return JSONResponse({'error': 'Invalid token'}, status_code=401)
+            session_stamp = auth.session_stamp
+
     if connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST':
         browser_token = create_browser_token(
             server_id,
@@ -702,6 +714,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             headers,
             cookies,
             resource='files',
+            session_stamp=session_stamp,
         )
         base = request.url.path.removesuffix('/files/preview')
         return {'url': f'{base}/browser/view/files/{quote(browser_token, safe="")}/'}
@@ -785,6 +798,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
                     browser_session,
                     headers,
                     cookies,
+                    session_stamp=session_stamp,
                 )
                 response_body = json.dumps(browser_session).encode()
         if port_prefix and 'text/html' in upstream_content_type:

@@ -203,8 +203,17 @@ def resource_queries(user, user_groups, config, admin_access=True):
 async def eligible_recipients(recipients, resource_type, resource_id, actor_id, db):
     from open_webui.models.chats import Chats
     from open_webui.models.users import User, UserModel
+    from open_webui.utils.auth import VERIFIED_USER_ROLES
 
-    users = (await db.scalars(select(User).where(User.id.in_(recipients), User.role.in_(['user', 'admin'])))).all()
+    users = (
+        await db.scalars(
+            select(User).where(
+                User.id.in_(recipients),
+                User.archived_at.is_(None),
+                User.role.in_(VERIFIED_USER_ROLES),
+            )
+        )
+    ).all()
     config, groups = await resource_access([row.id for row in users], db)
     eligible = {}
     for row in users:
@@ -229,6 +238,8 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
 
 
 async def visible_clause(user, db):
+    from open_webui.utils.auth import is_verified_user
+
     config, groups = await resource_access([user.id], db)
     queries = resource_queries(user, groups[user.id], config)
     comments_enabled = config.get('comments.enable')
@@ -277,7 +288,7 @@ async def visible_clause(user, db):
                 and_(resources, or_(*objects)),
             ),
         )
-        if user.role in {'user', 'admin'}
+        if is_verified_user(user)
         else false()
     )
 

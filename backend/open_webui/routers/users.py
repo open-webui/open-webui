@@ -1038,6 +1038,9 @@ async def rotate_user_api_key_by_id(
     if target_user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
 
+    if target_user.archived_at:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACTION_PROHIBITED)
+
     first_user = await Users.get_first_user(db=db)
     if first_user and first_user.id == user_id and session_user.id != user_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACTION_PROHIBITED)
@@ -1282,7 +1285,10 @@ async def set_user_archived(request: Request, user_id: str, user, db, archived: 
     if (target.archived_at is not None) == archived:
         return target
 
-    updated = await Users.set_archived(user_id, user.id if archived else None, db=db)
+    try:
+        updated = await Users.set_archived(user_id, user.id if archived else None, db=db)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from None
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
 

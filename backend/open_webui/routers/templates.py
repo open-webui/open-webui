@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
 from open_webui.utils.access_control import validate_access_grants
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils.auth import get_verified_user, get_verified_user_by_id
 from open_webui.utils.machines import (
     has_connection_write_access,
     get_connection,
@@ -189,6 +189,17 @@ async def list_instances(machine_id: str, user=Depends(get_verified_user)):
 async def instance_action(machine_id, action, body, user):
     connection, template = await template_connection(user, machine_id, 'write')
     context = get_machine_context(template, body.user_id or user.id, body.model_dump(exclude_none=True))
+    if action in ('start', 'restart', 'reset'):
+        if body.user_id and body.user_id != user.id and not await get_verified_user_by_id(body.user_id):
+            raise HTTPException(403, 'Instance access denied')
+        if (template.get('data') or {}).get('scope') == 'chat':
+            from open_webui.models.chats import Chats
+
+            chat = await Chats.get_chat_metadata_by_id(context['chat_id'])
+            if chat is None:
+                raise HTTPException(403, 'Chat access denied')
+            if not await get_verified_user_by_id(chat.user_id):
+                raise HTTPException(403, 'Chat owner is unavailable')
     result = await server_request(
         connection,
         path(template['id'], '/instance' if action == 'delete' else '/' + action),

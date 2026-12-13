@@ -8,8 +8,9 @@ from urllib.parse import urlparse, quote
 
 from open_webui.events import EVENT_DEFINITIONS_BY_NAME, LEGACY_EVENT_NAMES, NOTIFICATION_EVENTS
 from open_webui.models.config import Config
-from open_webui.models.users import Users
+from open_webui.models.users import UserModel, Users
 from open_webui.retrieval.web.utils import validate_url
+from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.webhook import post_webhook
 
 
@@ -94,11 +95,7 @@ def _public_target(target: dict[str, Any], default_target_id: str | None = None)
     return {**target, 'config': config, 'is_default': target.get('id') == default_target_id}
 
 
-async def _load_notifications(user_id: str) -> dict[str, Any]:
-    user = await Users.get_user_by_id(user_id)
-    if not user:
-        raise ValueError('User not found')
-
+async def _notifications_for_user(user: UserModel) -> dict[str, Any]:
     settings = getattr(user, 'settings', None)
     settings = settings.model_dump(exclude_none=True) if hasattr(settings, 'model_dump') else dict(settings or {})
     notifications = dict(settings.get('notifications') or {})
@@ -126,7 +123,7 @@ async def _load_notifications(user_id: str) -> dict[str, Any]:
                 'default_target_id': DEFAULT_TARGET_ID,
                 'legacy_notification_events_migrated': True,
             }
-            await Users.update_user_settings_by_id(user_id, {'notifications': notifications})
+            await Users.update_user_settings_by_id(user.id, {'notifications': notifications})
     else:
         notifications['targets'] = [target for target in targets if isinstance(target, dict)]
         if not notifications.get('default_target_id'):
@@ -145,9 +142,16 @@ async def _load_notifications(user_id: str) -> dict[str, Any]:
                     changed = True
             notifications['legacy_notification_events_migrated'] = True
             if changed:
-                await Users.update_user_settings_by_id(user_id, {'notifications': notifications})
+                await Users.update_user_settings_by_id(user.id, {'notifications': notifications})
 
     return notifications
+
+
+async def _load_notifications(user_id: str) -> dict[str, Any]:
+    user = await get_verified_user_by_id(user_id)
+    if not user:
+        raise ValueError('User not found')
+    return await _notifications_for_user(user)
 
 
 async def list_targets(user_id: str) -> dict[str, Any]:
@@ -417,7 +421,10 @@ async def dispatch_notification_event(app: Any, event: Any) -> None:
     app_name = getattr(getattr(app, 'state', None), 'WEBUI_NAME', 'Open WebUI')
     for user_id in event_user_ids(event):
         try:
-            notifications = await _load_notifications(user_id)
+            user = await get_verified_user_by_id(user_id)
+            if not user:
+                continue
+            notifications = await _notifications_for_user(user)
             is_active = False if event.event == CHANNEL_MESSAGE_EVENT else await Users.is_user_active(user_id)
 
             for target in notifications.get('targets') or []:

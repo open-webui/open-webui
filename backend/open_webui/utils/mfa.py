@@ -380,6 +380,8 @@ async def reset_mfa(email: str, reason: str) -> str:
     user = await Users.get_user_by_email(email.strip().lower())
     if user is None:
         raise ValueError('User not found.')
+    if user.archived_at:
+        raise ValueError('User is archived.')
     if not reason.strip():
         raise ValueError('A nonempty reason is required.')
     await record_mfa_event('auth.mfa.reset_requested', user.id, reason=reason)

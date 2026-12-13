@@ -279,23 +279,32 @@ class ChannelTable:
 
     async def _collect_unique_user_ids(
         self,
-        invited_by: str,
         user_ids: Optional[list[str]] = None,
         group_ids: Optional[list[str]] = None,
+        db: Optional[AsyncSession] = None,
     ) -> set[str]:
         """
         Collect unique user ids from:
-        - invited_by
         - user_ids
         - each group in group_ids
         Returns a set for efficient SQL diffing.
         """
         users = set(user_ids or [])
-        users.add(invited_by)
 
         for group_id in group_ids or []:
-            group_user_ids = await Groups.get_group_user_ids_by_id(group_id, include_inherited=True)
+            group_user_ids = await Groups.get_group_user_ids_by_id(group_id, include_inherited=True, db=db)
             users.update(group_user_ids)
+
+        if users:
+            async with get_async_db_context(db) as db:
+                result = await db.execute(
+                    select(User.id).where(
+                        User.id.in_(users),
+                        User.archived_at.is_(None),
+                        User.role.in_(['user', 'admin']),
+                    )
+                )
+                users = set(result.scalars().all())
 
         return users
 
@@ -365,10 +374,11 @@ class ChannelTable:
 
             if form_data.type in ['group', 'dm']:
                 users = await self._collect_unique_user_ids(
-                    invited_by=user_id,
                     user_ids=form_data.user_ids,
                     group_ids=form_data.group_ids,
+                    db=db,
                 )
+                users.add(user_id)
                 memberships = self._create_membership_models(
                     channel_id=new_channel.id,
                     invited_by=user_id,
@@ -481,8 +491,8 @@ class ChannelTable:
         db: Optional[AsyncSession] = None,
     ) -> list[ChannelMemberModel]:
         async with get_async_db_context(db) as db:
-            # 1. Collect all user_ids including groups + inviter
-            requested_users = await self._collect_unique_user_ids(invited_by, user_ids, group_ids)
+            # 1. Collect all user_ids including groups
+            requested_users = await self._collect_unique_user_ids(user_ids=user_ids, group_ids=group_ids, db=db)
 
             result = await db.execute(select(ChannelMember.user_id).filter(ChannelMember.channel_id == channel_id))
             existing_users = {row[0] for row in result.all()}

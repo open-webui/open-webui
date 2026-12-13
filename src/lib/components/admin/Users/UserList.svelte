@@ -12,6 +12,7 @@
 
 	import { toast } from 'svelte-sonner';
 
+	import { getBackendConfig } from '$lib/apis';
 	import { getUsers, deleteUserById, archiveUserById } from '$lib/apis/users';
 	import { getGroups } from '$lib/apis/groups';
 
@@ -67,6 +68,11 @@
 
 	let showEditUserModal = false;
 
+	const refreshConfig = async () => {
+		const res = await getBackendConfig(localStorage.token).catch(() => null);
+		if (res) config.set(res);
+	};
+
 	const deleteUserHandler = async (id) => {
 		const res = await deleteUserById(localStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
@@ -79,7 +85,7 @@
 		}
 
 		if (res) {
-			await getUserList();
+			await Promise.all([getUserList(), refreshConfig()]);
 		}
 	};
 
@@ -93,7 +99,7 @@
 			if (users.length === 1 && page > 1) {
 				page -= 1;
 			}
-			await getUserList();
+			await Promise.all([getUserList(), refreshConfig()]);
 		}
 	};
 
@@ -140,7 +146,7 @@
 				groupFilter,
 				page,
 				signal,
-				show ? show === 'archived' : null
+				show === 'all' ? null : show === 'archived'
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;
@@ -185,6 +191,7 @@
 	}
 
 	onMount(async () => {
+		refreshConfig();
 		groups = (await getGroups(localStorage.token).catch(() => null)) ?? [];
 	});
 
@@ -203,6 +210,7 @@
 	bind:show={showAddUserModal}
 	on:save={async () => {
 		getUserList();
+		refreshConfig();
 	}}
 />
 
@@ -215,7 +223,7 @@
 	}}
 />
 
-{#if ($config?.license_metadata?.seats ?? null) !== null && show === 'active' && total && total > $config?.license_metadata?.seats}
+{#if ($config?.license_metadata?.seats ?? null) !== null && ($config?.user_count ?? 0) > $config?.license_metadata?.seats}
 	<div class=" mt-1 mb-2 text-xs text-red-500">
 		<Banner
 			className="mx-0"
@@ -279,13 +287,14 @@
 					sections={[
 						{
 							label: $i18n.t('Show'),
-							value: show,
+							value: show === 'active' ? '' : show,
 							items: [
-								{ value: 'active', label: $i18n.t('Active') },
-								{ value: 'archived', label: $i18n.t('Archived') }
+								{ value: '', label: $i18n.t('Active') },
+								{ value: 'archived', label: $i18n.t('Archived') },
+								{ value: 'all', label: $i18n.t('All') }
 							],
 							onChange: (value: string) => {
-								show = value;
+								show = value || 'active';
 								applyFilters();
 							}
 						},
@@ -528,7 +537,11 @@
 
 								<div class="font-normal truncate">{user.name}</div>
 
-								{#if user?.last_active_at && Date.now() / 1000 - user.last_active_at < 180}
+								{#if user.archived_at}
+									<span class="shrink-0 text-base-500 dark:text-base-400"
+										>{$i18n.t('Archived')}</span
+									>
+								{:else if user?.last_active_at && Date.now() / 1000 - user.last_active_at < 180}
 									<div>
 										<span class="relative flex size-1.5">
 											<span

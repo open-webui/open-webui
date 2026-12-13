@@ -39,6 +39,7 @@
 		role: string;
 		last_active_at: number;
 		group_ids?: string[];
+		archived_at?: number | null;
 	};
 
 	type CsvImportRow = {
@@ -489,6 +490,11 @@
 								class="min-w-0 shrink truncate text-[0.8125rem] leading-5 text-base-800 dark:text-base-200"
 								>{user.name}</span
 							>
+							{#if user.archived_at}
+								<span class="shrink-0 text-[0.6875rem] leading-5 text-base-500 dark:text-base-400"
+									>{$i18n.t('Archived')}</span
+								>
+							{/if}
 							<span
 								class="min-w-0 flex-1 truncate text-[0.6875rem] leading-5 text-base-400 dark:text-base-500"
 								>{user.email}</span

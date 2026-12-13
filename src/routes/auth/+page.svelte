@@ -51,6 +51,7 @@
 	let ldapUsername = '';
 
 	let submitting = false;
+	let signInError = '';
 
 	const labelClass = 'mb-1 block text-xs text-base-800 dark:text-base-200';
 	const inputClass =
@@ -81,6 +82,7 @@
 					await applyTetherToken(access);
 				} catch (error) {
 					toast.error(String(error));
+					signInError = String(error);
 					return;
 				}
 			}
@@ -120,6 +122,7 @@
 	const signInHandler = async () => {
 		const sessionUser = await userSignIn(email, password).catch((error) => {
 			toast.error(`${error}`);
+			signInError = `${error}`;
 			return null;
 		});
 
@@ -314,12 +317,21 @@
 						{$i18n.t('Your account is awaiting administrator approval.')}
 					</p>
 				{:else if ($config?.features.auth_trusted_header ?? false) || $config?.features.auth === false}
-					<div
-						class="my-auto flex items-center justify-center gap-2 text-xs text-base-600 dark:text-base-400"
-					>
-						{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
-						<Spinner className="size-3" />
-					</div>
+					{#if signInError}
+						<p
+							role="alert"
+							class="my-auto mx-auto max-w-md text-center text-xs text-red-600 dark:text-red-400"
+						>
+							{signInError}
+						</p>
+					{:else}
+						<div
+							class="my-auto flex items-center justify-center gap-2 text-xs text-base-600 dark:text-base-400"
+						>
+							{$i18n.t('Signing in to {{WEBUI_NAME}}', { WEBUI_NAME: $WEBUI_NAME })}
+							<Spinner className="size-3" />
+						</div>
+					{/if}
 				{:else}
 					<div class="my-auto flex flex-col justify-center items-center">
 						<div id="auth-login-card" class="my-auto w-full sm:max-w-xs">

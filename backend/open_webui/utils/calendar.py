@@ -536,6 +536,7 @@ async def refresh_subscribed_calendar(calendar_id: str):
     from open_webui.models.calendar import CalendarEvents, Calendars
     from open_webui.models.config import Config
     from open_webui.models.users import Users
+    from open_webui.utils.auth import is_verified_user
 
     cal = await Calendars.get_calendar_by_id(calendar_id)
     source = (cal.data or {}).get('source') if cal else None
@@ -544,12 +545,14 @@ async def refresh_subscribed_calendar(calendar_id: str):
     caldav = source.get('type') == 'caldav'
     if not await Config.get('calendar.caldav.enable' if caldav else 'calendar.subscriptions.enable'):
         return cal
+    owner = await Users.get_user_by_id(cal.user_id)
+    if not is_verified_user(owner):
+        return cal
 
     now = time.time_ns()
     synced = {}
     try:
-        owner = await Users.get_user_by_id(cal.user_id)
-        tz = owner.timezone if owner else None
+        tz = owner.timezone
         if caldav:
             synced = await _sync_caldav_calendar(cal, source, tz)
         else:
@@ -820,6 +823,7 @@ async def _caldav_calendar(calendar_id: str):
     from open_webui.models.calendar import Calendars
     from open_webui.models.config import Config
     from open_webui.models.users import Users
+    from open_webui.utils.auth import is_verified_user
 
     cal = await Calendars.get_calendar_by_id(calendar_id)
     source = (cal.data or {}).get('source') if cal else None
@@ -828,8 +832,10 @@ async def _caldav_calendar(calendar_id: str):
     if not await Config.get('calendar.caldav.enable'):
         raise ValueError('CalDAV calendars are turned off')
     owner = await Users.get_user_by_id(cal.user_id)
+    if not is_verified_user(owner):
+        raise ValueError('Calendar owner is not active')
     auth = (source['username'], _decrypt_password(source['password']))
-    return cal, source, auth, owner.timezone if owner else None
+    return cal, source, auth, owner.timezone
 
 
 async def _caldav_put(cal, url: str, auth, content: bytes, etag: Optional[str] = None) -> Optional[str]:

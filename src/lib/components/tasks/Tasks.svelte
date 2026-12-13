@@ -204,7 +204,16 @@
 				.catch(() => {});
 			if (folder)
 				getTaskAssignees(localStorage.token, folder.id)
-					.then((people) => (assigneeOptions = people))
+					// Archived assignees can't be picked, but stay in the filter.
+					.then(
+						(people) =>
+							(assigneeOptions = [
+								...people,
+								...assigneeOptions.filter(
+									(person) => person.archived_at && !people.some((p) => p.id === person.id)
+								)
+							])
+					)
 					.catch(() => {});
 		}
 		const result = await getTasks(localStorage.token, {
@@ -241,12 +250,9 @@
 		for (const task of result.tasks)
 			if (task.folder) knownFolders.set(task.folder_id, task.folder.name);
 		knownFolders = knownFolders;
-		if (!folder) {
-			const people = new Map(assigneeOptions.map((person) => [person.id, person]));
-			for (const task of result.tasks)
-				if (task.assignee) people.set(task.assignee.id, task.assignee);
-			assigneeOptions = [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
-		}
+		const people = new Map(assigneeOptions.map((person) => [person.id, person]));
+		for (const task of result.tasks) if (task.assignee) people.set(task.assignee.id, task.assignee);
+		assigneeOptions = [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
 	};
 
 	// Reload when the scope changes; filters, ordering and search reload through `apply`.
@@ -447,7 +453,7 @@
 		...assigneeOptions.map((person) => ({
 			facet: 'assignee' as Facet,
 			value: person.id,
-			label: person.name,
+			label: person.archived_at ? `${person.name} (${$i18n.t('Archived')})` : person.name,
 			checked: assigneeFilter.includes(person.id),
 			avatar: `${WEBUI_API_BASE_URL}/users/${person.id}/profile/image`
 		})),

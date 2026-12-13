@@ -343,13 +343,15 @@
 
 						<UserSettingRow label={$i18n.t('API Key')}>
 							<div class="flex items-center gap-3">
-								<button
-									type="button"
-									class={actionButtonClass}
-									on:click={() => {
-										showRotateAPIKeyConfirmation = true;
-									}}>{$i18n.t('Rotate')}</button
-								>
+								{#if !selectedUser.archived_at}
+									<button
+										type="button"
+										class={actionButtonClass}
+										on:click={() => {
+											showRotateAPIKeyConfirmation = true;
+										}}>{$i18n.t('Rotate')}</button
+									>
+								{/if}
 								<button
 									type="button"
 									class={actionButtonClass}

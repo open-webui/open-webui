@@ -213,7 +213,9 @@
 			{@const multiple = Array.isArray(section.value)}
 			{@const items = multiple
 				? matches(section, queries[section.label])
-				: [{ value: '', label: $i18n.t('All') }, ...section.items]}
+				: section.items.some((item) => item.value === '')
+					? section.items
+					: [{ value: '', label: $i18n.t('All') }, ...section.items]}
 			<DropdownSub
 				contentClass="select-none z-50 max-h-80 overflow-y-auto"
 				maxWidth={multiple ? 224 : 320}

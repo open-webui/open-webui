@@ -85,6 +85,7 @@
 	$: if (tab !== queriedTab) {
 		queriedTab = tab;
 		query = '';
+		membersPage = 1;
 	}
 	let searchTimer: ReturnType<typeof setTimeout>;
 	onDestroy(() => clearTimeout(searchTimer));
@@ -142,6 +143,7 @@
 	};
 	$: sharedGroups = sharedKinds.filter(({ kind }) => (items?.[kind].length ?? 0) > 0);
 	$: overviewEmpty = items !== null && sharedGroups.length === 0 && !items.team.length;
+	$: activeMembers = (members ?? []).filter((member) => !member.archived_at);
 
 	const load = async (teamId: string) => {
 		notFound = false;
@@ -554,6 +556,9 @@
 										{#if member.id === $user?.id}
 											<span class={listMeta}>{$i18n.t('You')}</span>
 										{/if}
+										{#if member.archived_at}
+											<span class={listMeta}>{$i18n.t('Archived')}</span>
+										{/if}
 									</div>
 									<div class="hidden w-64 shrink-0 truncate md:block {listMeta}">
 										{member.email}
@@ -769,15 +774,17 @@
 							<div>
 								<div class={railLabel}>{$i18n.t('Members')}</div>
 								<a href={tabHref('members')} class={overviewRow}>
-									<span class="flex -space-x-1.5">
-										{#each (members ?? []).slice(0, 5) as member (member.id)}
-											<img
-												class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
-												src={`${WEBUI_API_BASE_URL}/users/${member.id}/profile/image`}
-												alt=""
-											/>
-										{/each}
-									</span>
+									{#if activeMembers.length > 0}
+										<span class="flex -space-x-1.5">
+											{#each activeMembers.slice(0, 5) as member (member.id)}
+												<img
+													class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
+													src={`${WEBUI_API_BASE_URL}/users/${member.id}/profile/image`}
+													alt=""
+												/>
+											{/each}
+										</span>
+									{/if}
 									<span class="text-base-500 dark:text-base-400">{team.member_count}</span>
 								</a>
 								{#if canManageMembers}

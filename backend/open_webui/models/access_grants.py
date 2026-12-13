@@ -469,14 +469,34 @@ class AccessGrantsTable:
 
     async def replace_access_grants(self, db, resource_type, resource_id, access_grants):
         """Replace grants in the caller's transaction without committing."""
+        from open_webui.models.users import User
+
+        normalized_grants = normalize_access_grants(access_grants)
+
+        # Archived users keep the grants they had, but get no new ones.
+        user_ids = {g['principal_id'] for g in normalized_grants if g['principal_type'] == PRINCIPAL_TYPE_USER}
+        if user_ids:
+            archived = set(await db.scalars(select(User.id).where(User.id.in_(user_ids), User.archived_at.isnot(None))))
+            if archived:
+                kept = set(
+                    await db.scalars(
+                        select(AccessGrant.principal_id).filter_by(
+                            resource_type=resource_type, resource_id=resource_id, principal_type=PRINCIPAL_TYPE_USER
+                        )
+                    )
+                )
+                normalized_grants = [
+                    g
+                    for g in normalized_grants
+                    if not (g['principal_type'] == PRINCIPAL_TYPE_USER and g['principal_id'] in archived - kept)
+                ]
+
         await db.execute(
             delete(AccessGrant).filter_by(
                 resource_type=resource_type,
                 resource_id=resource_id,
             )
         )
-
-        normalized_grants = normalize_access_grants(access_grants)
 
         results = []
         for grant_dict in normalized_grants:

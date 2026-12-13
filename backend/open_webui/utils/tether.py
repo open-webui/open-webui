@@ -513,6 +513,7 @@ hub = Hub()
 async def notify(user_id, notification_id, title, body, path):
     """Deliver only to authenticated background clients that opted into notifications."""
     from open_webui.models.users import Users
+    from open_webui.utils.auth import is_verified_user
 
     if not user_id:
         return
@@ -521,8 +522,7 @@ async def notify(user_id, notification_id, title, body, path):
         return
     user = await Users.get_user_by_id(user_id)
     if (
-        not user
-        or user.role == 'pending'
+        not is_verified_user(user)
         or not user.settings
         or not (user.settings.ui or {}).get('notificationEnabled', False)
     ):

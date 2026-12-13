@@ -41,7 +41,11 @@
 		if ((person?.id ?? null) !== (assignee?.id ?? null)) onChange(person);
 	};
 
-	$: label = assignee?.name ?? $i18n.t('Unassigned');
+	$: label = assignee
+		? assignee.archived_at
+			? `${assignee.name} (${$i18n.t('Archived')})`
+			: assignee.name
+		: $i18n.t('Unassigned');
 </script>
 
 {#snippet avatar(person: TaskPerson | null)}

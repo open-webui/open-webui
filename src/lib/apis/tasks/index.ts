@@ -4,7 +4,7 @@ import type { FolderTag } from '$lib/utils/tags';
 
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
-export type TaskPerson = { id: string; name: string };
+export type TaskPerson = { id: string; name: string; archived_at?: number | null };
 
 export type Task = {
 	id: string;

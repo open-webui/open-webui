@@ -272,6 +272,8 @@ class AuthsTable:
         )
         if result.rowcount != 1:
             return None
+        if revoke:
+            await db.execute(delete(AuthSession).where(AuthSession.user_id == auth.id))
         return auth.model_copy(update={'mfa': mfa, 'session_stamp': stamp})
 
     async def revoke_sessions_by_user_id(self, user_id: str, *, db: AsyncSession) -> bool:
@@ -296,6 +298,7 @@ class AuthsTable:
         )
         if result.rowcount != 1:
             raise ValueError('Authentication changed in another request. Please try again.')
+        await db.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
         return True
 
     async def revoke_all_sessions(self, *, db: AsyncSession) -> list[str]:

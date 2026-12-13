@@ -69,6 +69,7 @@
 		openProfile: (userId) => (profileUserId = userId)
 	});
 
+	let ready = false;
 	let loaded = false;
 	// Settings (including the admin panels) mount on first open, then stay mounted.
 	let settingsRequested = false;
@@ -144,7 +145,20 @@
 	const refreshAccess = async () => {
 		if (!localStorage.token) return;
 		try {
-			user.set(await getSessionUser(localStorage.token));
+			const sessionUser = await getSessionUser(localStorage.token);
+			if (!sessionUser || !localStorage.token) return;
+
+			const hadAccess = ['user', 'admin'].includes($user?.role);
+			const hasAccess = ['user', 'admin'].includes(sessionUser.role);
+			if (hadAccess !== hasAccess) {
+				location.href = '/';
+				return;
+			}
+
+			user.set(sessionUser);
+			if (!hasAccess) {
+				return;
+			}
 			if (
 				$user?.role !== 'admin' &&
 				$user?.permissions?.chat?.temporary &&
@@ -324,6 +338,7 @@
 			await gotoAuth();
 			return;
 		}
+		ready = true;
 		if (!['user', 'admin'].includes($user?.role)) {
 			return;
 		}
@@ -520,7 +535,7 @@
 		void openSettingsFromUrl();
 	}
 
-	$: if (loaded && ($user === undefined || $user === null)) {
+	$: if (ready && ($user === undefined || $user === null)) {
 		void gotoAuth();
 	}
 

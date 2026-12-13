@@ -693,6 +693,8 @@ class GroupTable:
             group = await session.get(Group, id)
             if group is None:
                 raise GroupHierarchyError('Group not found.', 404)
+            if not user_ids:
+                return GroupModel.model_validate(group)
             previous = set(
                 (await session.execute(select(GroupMember.user_id).where(GroupMember.group_id == id))).scalars()
             )

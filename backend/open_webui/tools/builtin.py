@@ -4388,6 +4388,7 @@ async def manage_automation(
         from open_webui.models.users import Users
         from open_webui.routers.automations import check_automation_expiry, check_automation_limits
         from open_webui.utils.access_control.automations import has_automation_access
+        from open_webui.utils.auth import is_verified_user
         from open_webui.utils.timers import parse_timer_at
         from open_webui.utils.automations import (
             execute_automation_code,
@@ -4400,7 +4401,7 @@ async def manage_automation(
 
         user_id = __user__.get('id')
         user = await Users.get_user_by_id(user_id)
-        if not user:
+        if not is_verified_user(user):
             return JSONCodec.dumps({'error': 'User not found'})
         metadata = __metadata__ or {}
         automation = AutomationFields.model_validate(automation or {})
@@ -4718,19 +4719,24 @@ def _match_status(statuses: list[dict], value: str) -> str:
 
 async def _match_assignee(folder, value: str, user) -> str | None:
     from open_webui.utils.access_control.tasks import folder_user_ids
+    from open_webui.utils.auth import is_verified_user
 
     text = value.strip().lower()
     if text in ('', 'none', 'nobody', 'unassigned'):
         return None
     if text in ('me', 'myself'):
+        if not is_verified_user(user):
+            raise ValueError('You cannot be assigned to this task')
         return user.id
     writers = await folder_user_ids(folder, 'write')
     if writers is None:
-        result = await Users.get_users(filter={'query': value.strip(), 'archived': False}, limit=10)
+        result = await Users.get_users(
+            filter={'query': value.strip(), 'archived': False, 'roles': ['user', 'admin']}, limit=10
+        )
         candidates = result['users']
     else:
         candidates = await Users.get_users_by_user_ids(list(writers))
-    matches = [u for u in candidates if not u.archived_at and text in (u.name.lower(), (u.email or '').lower())]
+    matches = [u for u in candidates if is_verified_user(u) and text in (u.name.lower(), (u.email or '').lower())]
     if len(matches) != 1:
         raise ValueError(f'No single person named "{value}" can edit this folder')
     return matches[0].id

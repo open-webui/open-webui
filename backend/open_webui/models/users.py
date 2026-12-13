@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime
 import hashlib
 import time
-import uuid
 from typing import Literal, Optional
 from open_webui.env import DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL
 from open_webui.internal.db import Base, JSONField, get_async_db_context
@@ -343,6 +342,7 @@ class UserInfoResponse(UserStatus):
     timezone: str | None = None
     groups: list | None = []
     is_active: bool = False
+    archived_at: int | None = None
 
 
 class UserIdNameResponse(BaseModel):
@@ -354,6 +354,7 @@ class UserIdNameStatusResponse(UserStatus):
     id: str
     name: str
     is_active: bool | None = None
+    archived_at: int | None = None
 
 
 class UserInfoListResponse(BaseModel):
@@ -734,9 +735,12 @@ class UsersTable:
             return [UserModel.model_validate(user) for user in users]
 
     # count registered accounts: archived ones hold no seat
-    async def get_num_users(self, db: AsyncSession | None = None) -> int | None:
+    async def get_num_users(self, db: AsyncSession | None = None, *, include_archived: bool = False) -> int | None:
         async with get_async_db_context(db) as session:
-            result = await session.execute(select(func.count()).select_from(User).where(User.archived_at.is_(None)))
+            stmt = select(func.count()).select_from(User)
+            if not include_archived:
+                stmt = stmt.where(User.archived_at.is_(None))
+            result = await session.execute(stmt)
             return result.scalar()
 
     # check user existence
@@ -759,7 +763,9 @@ class UsersTable:
             current_timestamp = int(time.time())
             today_midnight_timestamp = current_timestamp - (current_timestamp % 86400)
             result = await session.execute(
-                select(func.count()).select_from(User).where(User.last_active_at > today_midnight_timestamp)
+                select(func.count())
+                .select_from(User)
+                .where(User.archived_at.is_(None), User.last_active_at > today_midnight_timestamp)
             )
             return result.scalar()
 
@@ -888,20 +894,22 @@ class UsersTable:
     async def set_archived(self, id: str, archived_by: str | None, db: AsyncSession | None = None) -> UserModel | None:
         """Archive a user (archived_by set) or restore them (None). Sign-in and session checks refuse an archived
         user, and a new session stamp keeps their old sessions dead after a restore."""
-        from open_webui.models.auths import Auth
-
         async with get_async_db_context(db) as session:
             user = await session.get(User, id)
             if not user:
                 return None
             if (user.archived_at is not None) == bool(archived_by):
                 return UserModel.model_validate(user)
+            if archived_by:
+                from open_webui.models.auths import Auths
+                from open_webui.models.oauth_sessions import OAuthSession
+
+                await Auths.revoke_sessions_by_user_id(id, db=session)
+                await session.execute(delete(OAuthSession).where(OAuthSession.user_id == id))
             now = int(time.time())
             user.archived_at = now if archived_by else None
             user.archived_by = archived_by
             user.updated_at = now
-            if archived_by:
-                await session.execute(update(Auth).where(Auth.id == id).values(session_stamp=str(uuid.uuid4())))
             await session.commit()
             return UserModel.model_validate(user)
 
@@ -984,21 +992,25 @@ class UsersTable:
             # Consider user active if last_active_at within the last 3 minutes
             three_minutes_ago = int(time.time()) - 180
             result = await session.execute(
-                select(func.count()).select_from(User).where(User.last_active_at >= three_minutes_ago)
+                select(func.count())
+                .select_from(User)
+                .where(User.archived_at.is_(None), User.last_active_at >= three_minutes_ago)
             )
             return result.scalar()
 
     @staticmethod
     def is_active(user: UserModel) -> bool:
         """Compute active status from an already-loaded UserModel (no DB hit)."""
-        if user.last_active_at:
+        if not user.archived_at and user.last_active_at:
             three_minutes_ago = int(time.time()) - 180
             return user.last_active_at >= three_minutes_ago
         return False
 
     async def is_user_active(self, user_id: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as session:
-            last_active_at = await session.scalar(select(User.last_active_at).where(User.id == user_id))
+            last_active_at = await session.scalar(
+                select(User.last_active_at).where(User.id == user_id, User.archived_at.is_(None))
+            )
             if last_active_at:
                 # Consider user active if last_active_at within the last 3 minutes
                 three_minutes_ago = int(time.time()) - 180

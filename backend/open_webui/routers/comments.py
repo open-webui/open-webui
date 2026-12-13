@@ -98,6 +98,7 @@ async def mentions(
             select(User)
             .where(
                 User.role.in_(['user', 'admin']),
+                User.archived_at.is_(None),
                 User.name.ilike(
                     '%' + query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%', escape='\\'
                 ),

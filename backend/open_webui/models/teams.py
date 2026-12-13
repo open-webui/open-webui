@@ -17,6 +17,7 @@ from sqlalchemy import (
     Index,
     Text,
     UniqueConstraint,
+    and_,
     delete,
     func,
     or_,
@@ -122,6 +123,8 @@ class TeamMemberModel(BaseModel):
 # Invited rows never count: not for access, roles, lists or counts.
 JOINED = or_(TeamMember.status.is_(None), TeamMember.status != 'invited')
 
+ACTIVE_USER = and_(User.archived_at.is_(None), User.role != 'pending')
+
 # Forms
 
 TeamRole = Literal['member', 'owner']
@@ -216,6 +219,7 @@ class TeamMemberUserResponse(BaseModel):
     name: str
     email: str
     role: str
+    archived_at: Optional[int] = None
 
 
 class TeamMemberListResponse(BaseModel):
@@ -230,7 +234,8 @@ class TeamMembershipError(ValueError):
 def member_count():
     return (
         select(func.count(TeamMember.id))
-        .where(TeamMember.team_id == Team.id, JOINED)
+        .join(User, User.id == TeamMember.user_id)
+        .where(TeamMember.team_id == Team.id, JOINED, User.archived_at.is_(None))
         .correlate(Team)
         .scalar_subquery()
         .label('member_count')
@@ -249,6 +254,14 @@ def descendant_teams(team_ids):
     return chain.union(select(Team.id).join(chain, Team.parent_id == chain.c.team_id))
 
 
+def active_owners(team_ids: list[str]):
+    return (
+        select(TeamMember.team_id, TeamMember.user_id)
+        .join(User, User.id == TeamMember.user_id)
+        .where(TeamMember.team_id.in_(team_ids), TeamMember.role == 'owner', JOINED, ACTIVE_USER)
+    )
+
+
 async def check_owner_remains(
     db, team_id: str, removed: frozenset[str] = frozenset(), demoted: frozenset[str] = frozenset()
 ) -> None:
@@ -257,10 +270,8 @@ async def check_owner_remains(
     team = await db.get(Team, team_id)
     if team is None or team.parent_id:
         return
-    rows = (
-        await db.execute(select(TeamMember.user_id, TeamMember.role).where(TeamMember.team_id == team_id, JOINED))
-    ).all()
-    if not any(role == 'owner' and user_id not in removed | demoted for user_id, role in rows):
+    owners = {user_id for _, user_id in await db.execute(active_owners([team_id]))}
+    if owners and owners <= (removed | demoted):
         raise TeamMembershipError('A team needs at least one owner. Make someone else an owner first.')
 
 
@@ -531,7 +542,7 @@ class TeamsTable:
         db: Optional[AsyncSession] = None,
     ) -> TeamMemberListResponse:
         async with get_async_db_context(db) as db:
-            stmt = select(User.id, User.name, User.email, TeamMember.role).join(
+            stmt = select(User.id, User.name, User.email, TeamMember.role, User.archived_at).join(
                 TeamMember, TeamMember.user_id == User.id
             )
             stmt = stmt.where(TeamMember.team_id == team_id, JOINED)
@@ -539,11 +550,16 @@ class TeamsTable:
                 stmt = stmt.where(or_(User.name.ilike(f'%{query}%'), User.email.ilike(f'%{query}%')))
             total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
             rows = await db.execute(
-                stmt.order_by((TeamMember.role == 'owner').desc(), User.name, User.id).offset((page - 1) * 30).limit(30)
+                stmt.order_by(
+                    User.archived_at.is_(None).desc(), (TeamMember.role == 'owner').desc(), User.name, User.id
+                )
+                .offset((page - 1) * 30)
+                .limit(30)
             )
             return TeamMemberListResponse(
                 items=[
-                    TeamMemberUserResponse(id=id, name=name, email=email, role=role) for id, name, email, role in rows
+                    TeamMemberUserResponse(id=id, name=name, email=email, role=role, archived_at=archived_at)
+                    for id, name, email, role, archived_at in rows
                 ],
                 total=total,
             )
@@ -559,9 +575,7 @@ class TeamsTable:
         Returns the IDs newly added to this team."""
         now = int(time.time())
         async with get_async_db_context(db) as db:
-            valid = set(
-                (await db.execute(select(User.id).where(User.id.in_(user_ids or []), User.role != 'pending'))).scalars()
-            )
+            valid = set((await db.execute(select(User.id).where(User.id.in_(user_ids or []), ACTIVE_USER))).scalars())
             previous = set(
                 (await db.execute(select(TeamMember.user_id).where(TeamMember.team_id == team_id, JOINED))).scalars()
             )
@@ -613,6 +627,15 @@ class TeamsTable:
                 .scalars()
                 .all()
             )
+            if not members:
+                return []
+            if role == 'owner':
+                member_ids = {member.user_id for member in members}
+                active_ids = set(
+                    (await db.execute(select(User.id).where(User.id.in_(member_ids), ACTIVE_USER))).scalars()
+                )
+                if active_ids != member_ids:
+                    raise TeamMembershipError('Archived or pending users cannot be team owners.')
             if role == 'member':
                 await check_owner_remains(db, team_id, demoted=frozenset(member.user_id for member in members))
             for member in members:
@@ -646,13 +669,7 @@ class TeamsTable:
                     )
                     joined = await add_to_teams(db, await team_chain_ids(db, parent_id), members, now)
                 else:
-                    owner = (
-                        await db.execute(
-                            select(TeamMember.id)
-                            .where(TeamMember.team_id == id, TeamMember.role == 'owner', JOINED)
-                            .limit(1)
-                        )
-                    ).first()
+                    owner = (await db.execute(active_owners([id]).limit(1))).first()
                     if owner is None:
                         raise TeamMembershipError('Make someone an owner of this team before moving it to the top.')
                 team.parent_id = parent_id
@@ -719,31 +736,16 @@ class TeamsTable:
             )
             children = list((await db.execute(select(Team.id).where(Team.parent_id == id))).scalars())
             if children and team.parent_id is None:
-                owners = set(
-                    (
+                owners = {user_id for _, user_id in await db.execute(active_owners([id]))}
+                if owners:
+                    owned = {team_id for team_id, _ in await db.execute(active_owners(children))}
+                    for child_id in set(children) - owned:
                         await db.execute(
-                            select(TeamMember.user_id).where(
-                                TeamMember.team_id == id, TeamMember.role == 'owner', JOINED
-                            )
+                            update(TeamMember)
+                            .where(TeamMember.team_id == child_id, TeamMember.user_id.in_(owners))
+                            .values(role='owner', updated_at=now)
                         )
-                    ).scalars()
-                )
-                owned = set(
-                    (
-                        await db.execute(
-                            select(TeamMember.team_id).where(
-                                TeamMember.team_id.in_(children), TeamMember.role == 'owner', JOINED
-                            )
-                        )
-                    ).scalars()
-                )
-                for child_id in set(children) - owned:
-                    await db.execute(
-                        update(TeamMember)
-                        .where(TeamMember.team_id == child_id, TeamMember.user_id.in_(owners))
-                        .values(role='owner', updated_at=now)
-                    )
-                    await add_to_teams(db, [child_id], owners, now, role='owner')
+                        await add_to_teams(db, [child_id], owners, now, role='owner')
             await db.execute(update(Team).where(Team.parent_id == id).values(parent_id=team.parent_id, updated_at=now))
             await db.execute(delete(AccessGrant).filter_by(principal_type='team', principal_id=id))
             await db.execute(delete(TeamMember).where(TeamMember.team_id == id))

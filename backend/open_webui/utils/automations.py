@@ -41,7 +41,7 @@ from open_webui.models.folders import Folders
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.models.messages import MessageForm
 from open_webui.models.users import Users
-from open_webui.utils.auth import create_token, is_verified_user
+from open_webui.utils.auth import create_token, get_verified_user_by_id, is_verified_user
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.models import get_all_models
 from open_webui.utils.recurrence import (
@@ -867,6 +867,9 @@ async def execute_automation_code(
     }
 
     async def call_tool(path: str, arguments: Optional[dict] = None):
+        # The owner may be archived while the program runs; stop acting as them.
+        if not await get_verified_user_by_id(user.id):
+            raise ValueError('Owner no longer permitted to run automations')
         source = approved.get(path)
         if source is None:
             raise ValueError(f'Tool "{path}" was not approved for this automation.')

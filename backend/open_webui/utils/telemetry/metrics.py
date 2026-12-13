@@ -61,7 +61,7 @@ logger = logging.getLogger(__name__)
 def _count_total_users(db_engine: Engine) -> Optional[int]:
     """Return the total number of registered users (sync)."""
     with Session(db_engine) as session:
-        return session.execute(select(func.count()).select_from(User)).scalar()
+        return session.execute(select(func.count()).select_from(User).filter(User.archived_at.is_(None))).scalar()
 
 
 def _count_active_users(db_engine: Engine) -> Optional[int]:
@@ -69,7 +69,9 @@ def _count_active_users(db_engine: Engine) -> Optional[int]:
     three_minutes_ago = int(time.time()) - 180
     with Session(db_engine) as session:
         return session.execute(
-            select(func.count()).select_from(User).filter(User.last_active_at >= three_minutes_ago)
+            select(func.count())
+            .select_from(User)
+            .filter(User.archived_at.is_(None), User.last_active_at >= three_minutes_ago)
         ).scalar()
 
 
@@ -79,7 +81,9 @@ def _count_users_active_today(db_engine: Engine) -> Optional[int]:
     today_midnight = now - (now % 86400)
     with Session(db_engine) as session:
         return session.execute(
-            select(func.count()).select_from(User).filter(User.last_active_at > today_midnight)
+            select(func.count())
+            .select_from(User)
+            .filter(User.archived_at.is_(None), User.last_active_at > today_midnight)
         ).scalar()
 
 

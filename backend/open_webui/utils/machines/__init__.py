@@ -210,16 +210,20 @@ async def has_machine_access(principal_type: str, principal_id: str, machine_id:
     from open_webui.models.access_grants import AccessGrants
     from open_webui.models.config import Config
     from open_webui.models.groups import Groups
-    from open_webui.models.users import Users
     from open_webui.utils.access_control import has_access
+    from open_webui.utils.auth import get_verified_user_by_id
 
     # A personal machine is only ever its owner's.
     if machine_id.startswith('tether:'):
-        return principal_type == 'user' and principal_id == owner_id
+        return (
+            principal_type == 'user'
+            and principal_id == owner_id
+            and await get_verified_user_by_id(principal_id) is not None
+        )
 
     is_admin = False
     if principal_type == 'user':
-        target = await Users.get_user_by_id(principal_id)
+        target = await get_verified_user_by_id(principal_id)
         if not target:
             return False
         if target.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL:
@@ -419,20 +423,24 @@ def machine_headers(connection):
 
 async def find_machine_connection(user, machine_id, metadata=None, request=None):
     from open_webui.models.chats import Chats
-    from open_webui.models.users import UserModel, Users
     from open_webui.utils.access_control import has_connection_access
+    from open_webui.utils.auth import get_verified_user_by_id
     from open_webui.utils.tether import get_machine_connections
 
     if not ENABLE_TOOL_SERVERS:
         raise HTTPException(403, 'Tool servers are disabled')
-    if not isinstance(user, UserModel):
-        user = UserModel(**user)
+    user_id = user['id'] if isinstance(user, dict) else user.id
+    user = await get_verified_user_by_id(user_id)
+    if user is None:
+        raise HTTPException(403, 'Machine access denied')
     metadata = dict(metadata or {})
 
     async def find_instance_user_connection(instance_user_id):
         # Another person's instance is reached as they would reach it, by whoever manages the machine.
         instance_user = (
-            await Users.get_user_by_id(instance_user_id) if await has_machine_write_access(user, machine_id) else None
+            await get_verified_user_by_id(instance_user_id)
+            if await has_machine_write_access(user, machine_id)
+            else None
         )
         if instance_user is None:
             raise HTTPException(403, 'Instance access denied')
@@ -480,7 +488,7 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
         if shared_session:
             metadata['model_id'] = model_id(shared_session)
             instance_user_id = shared_session.get('instance_user_id') or shared_session['user']
-            instance_user = user if instance_user_id == user.id else await Users.get_user_by_id(instance_user_id)
+            instance_user = user if instance_user_id == user.id else await get_verified_user_by_id(instance_user_id)
             if instance_user is None:
                 raise HTTPException(403, 'Agent machine owner is unavailable')
 
@@ -535,7 +543,7 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
 
     principal = instance_user
     if not shared_session and scope == 'chat' and chat:
-        owner = user if chat.user_id == user.id else await Users.get_user_by_id(chat.user_id)
+        owner = user if chat.user_id == user.id else await get_verified_user_by_id(chat.user_id)
         if owner is None:
             raise HTTPException(403, 'Chat owner is unavailable')
         if (
@@ -545,6 +553,13 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
         ):
             raise HTTPException(403, 'Machine connection access denied')
         principal = owner
+    elif (
+        scope == 'chat'
+        and chat
+        and chat.user_id not in (user.id, instance_user.id)
+        and not await get_verified_user_by_id(chat.user_id)
+    ):
+        raise HTTPException(403, 'Chat owner is unavailable')
     if not await has_connection_write_access(principal, connection):
         await require_machine_access(principal, machine_id)
 
@@ -697,11 +712,13 @@ async def get_folder_machine_mismatch(folder_id, machine_id):
         return None
     if folder_machine['machine_id'].startswith('template:'):
         # A machine per chat or model is not one place, so the folder only suggests it.
-        from open_webui.models.users import Users
         from open_webui.models.folders import Folders
+        from open_webui.utils.auth import get_verified_user_by_id
 
         folder = await Folders.get_folder_by_id(folder_id)
-        owner = await Users.get_user_by_id(folder.user_id)
+        owner = await get_verified_user_by_id(folder.user_id)
+        if not owner:
+            return None
         try:
             _, template = await template_connection(owner, folder_machine['machine_id'])
         except HTTPException:

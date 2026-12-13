@@ -1,5 +1,7 @@
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.folders import Folders
+from open_webui.models.users import Users
+from open_webui.utils.auth import is_verified_user
 from open_webui.utils.access_control.folders import has_folder_access
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +14,9 @@ async def has_automation_access(user, automation, permission: str = 'read', db: 
     """
     if not automation or not user:
         return False
+    if permission == 'write' and automation.user_id != user.id:
+        if not is_verified_user(await Users.get_user_by_id(automation.user_id, db=db)):
+            return False
     if user.role == 'admin' or automation.user_id == user.id:
         return True
     if await AccessGrants.has_access(

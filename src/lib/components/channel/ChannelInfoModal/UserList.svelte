@@ -290,7 +290,9 @@
 											<div class="font-normal truncate">{user.name}</div>
 										</Tooltip>
 
-										{#if user?.is_active}
+										{#if user?.archived_at}
+											<Badge type="muted" content={$i18n.t('Archived')} />
+										{:else if user?.is_active}
 											<div>
 												<span class="relative flex size-1.5">
 													<span
