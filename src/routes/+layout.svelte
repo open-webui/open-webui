@@ -181,7 +181,12 @@
 		disconnectToastTimer = setTimeout(() => {
 			disconnectToastTimer = null;
 
-			if ($socket?.connected || !pageIsVisible || isLikelyResumeDisconnect(disconnectReason)) {
+			if (
+				!$socket?.active ||
+				$socket.connected ||
+				!pageIsVisible ||
+				isLikelyResumeDisconnect(disconnectReason)
+			) {
 				return;
 			}
 
@@ -192,6 +197,7 @@
 
 	const setupSocket = async (enableWebsocket) => {
 		const _socket = io(`${WEBUI_BASE_URL}` || undefined, {
+			autoConnect: false,
 			reconnection: true,
 			reconnectionDelay: 1000,
 			reconnectionDelayMax: 5000,
@@ -1103,12 +1109,15 @@
 				$socket?.on('events', chatEventHandler);
 				$socket?.on('events:channel', channelEventHandler);
 
+				$socket?.connect();
+
 				// Set up the token expiry check
 				if (tokenTimer) {
 					clearInterval(tokenTimer);
 				}
 				tokenTimer = setInterval(checkTokenExpiry, 15000);
 			} else {
+				$socket?.disconnect();
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('events:channel', channelEventHandler);
 			}
