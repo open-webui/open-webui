@@ -3687,6 +3687,8 @@
 		} else if (searchParams.get('q')) {
 			const q = searchParams.get('q') ?? '';
 
+			// A task's New chat can find its folder open on a section that hides the message box.
+			if (!['overview', 'chats', 'files'].includes(folderSection)) folderSection = 'overview';
 			messageInput?.setTextHandler(q);
 		}
 
