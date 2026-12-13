@@ -344,6 +344,8 @@ async def remove_document_session(sid: str):
     for document_id in await YDOC_MANAGER.remove_user_from_all_documents(sid):
         async with YDOC_MANAGER.lock(document_id):
             await sio.leave_room(sid, f'doc_{document_id}')
+            if document_id.startswith('note:') and not await YDOC_MANAGER.get_users(document_id):
+                await Notes.insert_history_for_document(document_id)
 
 
 async def periodic_session_pool_cleanup():
@@ -1477,6 +1479,10 @@ async def yjs_document_leave(sid, data):
             {'document_id': document_id, 'user_id': user['id']},
             room=f'doc_{document_id}',
         )
+
+        if document_id.startswith('note:') and not await YDOC_MANAGER.get_users(document_id):
+            # The editing session ended: keep the page as it stands in its history.
+            await Notes.insert_history_for_document(document_id)
 
         if not await YDOC_MANAGER.get_users(document_id) and not await has_active_runs(REDIS, document_id):
             log.debug('Cleaning up document %s as no users are left', document_id)

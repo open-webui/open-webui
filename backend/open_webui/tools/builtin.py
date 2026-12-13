@@ -32,7 +32,14 @@ from open_webui.models.chats import Chats, chat_search_content_query, chat_searc
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.messages import Message, Messages
-from open_webui.models.notes import NotePageConflict, Notes, get_content_files, get_page, matching_page
+from open_webui.models.notes import (
+    NotePageConflict,
+    Notes,
+    get_content_files,
+    get_content_links,
+    get_page,
+    matching_page,
+)
 from open_webui.models.users import UserModel, Users, UserSettings
 from open_webui.retrieval.utils import filter_source_metadata, get_app_reranking_function, get_content_from_url
 from open_webui.routers.images import (
@@ -1286,6 +1293,10 @@ async def view_note(
         for read_page in [page] if page else note.data['pages']:
             __request__.state.note_page_revisions[(user_id, note.id, read_page['id'])] = read_page.get('revision', 0)
 
+        # Links and backlinks let the model walk the note graph with this same tool.
+        groups = await Groups.get_groups_by_member_id(user_id, include_inherited=True)
+        filter = {'user_id': user_id, 'group_ids': [group.id for group in groups]}
+        backlinks = await Notes.get_backlinks(note.id, page['id'] if page else None, filter)
         return JSONCodec.dumps(
             {
                 'id': note.id,
@@ -1294,6 +1305,16 @@ async def view_note(
                 'page_id': page['id'] if page else None,
                 'page_title': page['title'] if page else None,
                 'pages': _note_pages(note.data),
+                'properties': (note.meta or {}).get('properties') or {},
+                'links': [
+                    {k: link[k] for k in ('target_note_id', 'target_page_id', 'target_block_id', 'kind')}
+                    for read_page in ([page] if page else note.data['pages'])
+                    for link in get_content_links(read_page['content'])
+                ],
+                'backlinks': [
+                    {k: link[k] for k in ('note_id', 'note_title', 'page_id', 'page_title', 'context')}
+                    for link in backlinks
+                ],
                 'updated_at': note.updated_at,
                 'created_at': note.created_at,
             },

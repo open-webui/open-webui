@@ -29,6 +29,10 @@
 	export let onCopyLink: (id: string) => void;
 	export let onDownload: (id: string, type: string) => void;
 	export let onClose: () => void;
+	/** A page row let go over the open page's text: link it there. */
+	export let onLinkDrop: ((id: string, x: number, y: number) => void) | null = null;
+	/** False while the panel shows another view (outline, links, graph) in its default slot. */
+	export let showTree = true;
 	let collapsed = new Set<string>();
 	$: rows = tabRows(pages, collapsed);
 	$: allRows = tabRows(pages);
@@ -143,7 +147,8 @@
 			fallbackOnBody: true,
 			fallbackTolerance: 4,
 			ghostClass: 'opacity-40',
-			draggable: '[data-page-id]:not([data-page-id="main"])',
+			// The first page cannot move, but it can be dragged into the text as a link.
+			draggable: '[data-page-id]',
 			handle: '[role="treeitem"]',
 			delay: 200,
 			delayOnTouchOnly: true,
@@ -152,6 +157,22 @@
 				cancelled = false;
 			},
 			onEnd: (event: { originalEvent?: MouseEvent | TouchEvent }) => {
+				const original = event.originalEvent;
+				const point =
+					original && ('changedTouches' in original ? original.changedTouches[0] : original);
+				if (
+					point &&
+					onLinkDrop &&
+					!cancelled &&
+					document
+						.elementFromPoint(point.clientX, point.clientY)
+						?.closest('#note-content-container .ProseMirror')
+				) {
+					onLinkDrop(draggedId, point.clientX, point.clientY);
+					draggedId = '';
+					dropTarget = null;
+					return;
+				}
 				if (event.originalEvent) trackDrop(event.originalEvent);
 				const target = dropTarget;
 				const operation =
@@ -210,7 +231,7 @@
 
 <section id="note-tabs-panel" aria-label={$i18n.t('Pages')} class="flex h-full min-h-0 flex-col">
 	<div class="flex h-8 shrink-0 items-center justify-between px-3 text-xs text-base-500">
-		<span>{$i18n.t('Pages')}</span>
+		<slot name="title"><span>{$i18n.t('Pages')}</span></slot>
 
 		<button
 			class="flex size-5 items-center justify-center rounded-lg hover:text-base-900 dark:hover:text-base-0"
@@ -219,7 +240,10 @@
 		>
 	</div>
 
-	<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+	{#if !showTree}
+		<div class="min-h-0 flex-1"><slot /></div>
+	{/if}
+	<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" class:hidden={!showTree}>
 		<div role="tree" aria-label={$i18n.t('Pages')} use:sortable={!editable || busy || !!renaming}>
 			{#each rows as { page, depth, hasChildren, position, siblings, path } (page.id)}
 				<div

@@ -283,6 +283,27 @@ async def get_note_owners(
     return sorted(owners, key=lambda owner: owner['id'] != user.id)
 
 
+async def get_read_filter(user, db: AsyncSession) -> dict:
+    """The access filter for notes this user can read, as the list endpoints build it."""
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+        filter['user_id'] = user.id
+    return filter
+
+
+@router.get('/graph', response_model=dict)
+async def get_note_graph(
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Pages the user can read and the links between them, for the graph view."""
+    await check_notes_access(user, db=db)
+    return await Notes.get_graph(await get_read_filter(user, db), db=db)
+
+
 class NoteTagForm(BaseModel):
     name: str = Field(min_length=1, max_length=64)
 
@@ -450,6 +471,71 @@ async def get_note_by_id(
     return NoteResponse(
         **{**note.model_dump(), 'is_pinned': note.id in pinned_note_ids},
         write_access=write_access,
+    )
+
+
+async def get_readable_note(id: str, user, db: AsyncSession) -> NoteModel:
+    await check_notes_access(user, db=db)
+    note = await Notes.get_note_by_id(id, db=db)
+    if not note:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+    return note
+
+
+@router.get('/{id}/backlinks', response_model=list[dict])
+async def get_note_backlinks(
+    id: str,
+    page_id: Optional[str] = None,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Links into this page from notes the user can read."""
+    await get_readable_note(id, user, db)
+    return await Notes.get_backlinks(id, page_id, await get_read_filter(user, db), db=db)
+
+
+@router.get('/{id}/history', response_model=list[dict])
+async def get_note_history(
+    id: str,
+    page_id: str,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """A page's history, newest first, without the snapshots."""
+    await get_readable_note(id, user, db)
+    return await Notes.get_history(id, page_id, db=db)
+
+
+@router.get('/{id}/history/{history_id}', response_model=dict)
+async def get_note_history_by_id(
+    id: str,
+    history_id: str,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    await get_readable_note(id, user, db)
+    history = await Notes.get_history_by_id(id, history_id, db=db)
+    if not history:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    return history
+
+
+@router.post('/{id}/history/{history_id}/restore', response_model=Optional[NoteModel])
+async def restore_note_history_by_id(
+    request: Request,
+    id: str,
+    history_id: str,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Replace the page with a snapshot; the current content is kept in history first."""
+    history = await Notes.get_history_by_id(id, history_id, db=db)
+    if not history:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    return await update_note_by_id(
+        request, id, NoteUpdateForm(data={'content': history['snapshot']}, page_id=history['page_id']), user, db
     )
 
 

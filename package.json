@@ -110,6 +110,7 @@
 		"codemirror-lang-elixir": "^4.0.0",
 		"codemirror-lang-hcl": "^0.1.0",
 		"crc-32": "^1.2.2",
+		"d3-force": "^3.0.0",
 		"dayjs": "^1.11.10",
 		"diff": "^9.0.0",
 		"docx-preview": "0.4.0",

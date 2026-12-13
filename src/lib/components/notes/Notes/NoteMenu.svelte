@@ -19,6 +19,8 @@
 	import Hashtag from '$lib/components/icons/Hashtag.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
+	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
 	import { folders } from '$lib/stores';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 
@@ -41,6 +43,9 @@
 	export let autoFormat = true;
 	export let showSourceToggle = false;
 	export let source = false;
+
+	export let onAddProperty: (() => void) | null = null;
+	export let onHistory: (() => void) | null = null;
 
 	export let onCopyLink = null;
 	export let onCopyToClipboard = null;
@@ -122,6 +127,28 @@
 						</button>
 					{/each}
 				</DropdownSub>
+			{/if}
+
+			{#if onAddProperty}
+				<button
+					type="button"
+					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					on:click={() => onAddProperty?.()}
+				>
+					<Plus className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Add property')}</div>
+				</button>
+			{/if}
+
+			{#if onHistory}
+				<button
+					type="button"
+					class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+					on:click={() => onHistory?.()}
+				>
+					<ClockRotateRight className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Version history')}</div>
+				</button>
 			{/if}
 
 			{#if showAutoFormat}

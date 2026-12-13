@@ -417,6 +417,7 @@
 				image={true}
 				allowExternalImages={true}
 				editable={!readOnly}
+				floatingMenu={false}
 				className="document-markdown prose prose-sm dark:prose-invert min-w-0 max-w-none p-3 min-h-[12rem]"
 				placeholder={$i18n.t('Markdown editor')}
 				on:editor={(event) => attach(event.detail)}

@@ -60,11 +60,14 @@
 	import TagIcon from '../icons/Tag.svelte';
 	import { tagDot, type FolderTag } from '$lib/utils/tags';
 	import FileNavIcon from '../chat/FileNav/Icon.svelte';
+	import NoteGraphModal from './NoteGraphModal.svelte';
+	import { noteHref } from './links';
 	import Dropdown from '../common/Dropdown.svelte';
 	import DropdownMenu from '../common/DropdownMenu.svelte';
 	import DropdownSub from '../common/DropdownSub.svelte';
 	import Check from '../icons/Check.svelte';
 	import Plus from '../icons/Plus.svelte';
+	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
 	import AdjustmentsHorizontal from '../icons/AdjustmentsHorizontal.svelte';
 	import FilesOverlay from '../chat/MessageInput/FilesOverlay.svelte';
@@ -89,7 +92,8 @@
 	let items = null;
 	let total = null;
 
-	let query = '';
+	// A clicked #tag or a search link opens the list already filtered, e.g. ?query=tag:work.
+	let query = new URLSearchParams(window.location.search).get('query') ?? '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let searchController: AbortController;
 
@@ -332,6 +336,8 @@
 		const res = await createNoteHandler(dayjs().locale($i18n.language).format('YYYY-MM-DD'));
 		if (res) goto(`/notes/${res.id}`);
 	};
+
+	let showGraph = false;
 
 	const menuLabel = 'px-2 pt-1.5 pb-0.5 text-xs text-base-400 dark:text-base-500';
 	const subRow =
@@ -616,6 +622,8 @@
 <PageTitle title={$i18n.t('Notes') + ' / ' + $WEBUI_NAME} />
 
 <FilesOverlay show={dragged} />
+
+<NoteGraphModal bind:show={showGraph} onOpen={(target) => open(noteHref(target))} />
 
 <div id="notes-container" bind:this={containerElement} class="w-full min-h-full h-full">
 	{#if loaded && items !== null && total !== null}
@@ -997,16 +1005,16 @@
 						<button
 							type="button"
 							class={iconButton}
-							aria-label={$i18n.t('New Note')}
-							title={$i18n.t('New Note')}
+							aria-label={$i18n.t('Actions')}
+							title={$i18n.t('Actions')}
 						>
-							<Plus className="size-3.5" strokeWidth="2" />
+							<EllipsisHorizontal className="size-3.5" />
 						</button>
 
-						<DropdownMenu slot="content" className="w-44">
-							<button type="button" on:click={newNoteHandler}>
-								<FileNavIcon name="file-plus" size={14} />
-								<span class="flex-1 text-start">{$i18n.t('New Note')}</span>
+						<DropdownMenu slot="content" className="w-52">
+							<button type="button" on:click={() => (showGraph = true)}>
+								<FileNavIcon name="graph" size={14} />
+								<span class="flex-1 text-start">{$i18n.t('Graph view')}</span>
 							</button>
 							<button type="button" on:click={() => notesImportInputElement?.click()}>
 								<FileNavIcon name="upload" size={14} />
@@ -1014,6 +1022,16 @@
 							</button>
 						</DropdownMenu>
 					</Dropdown>
+
+					<button
+						type="button"
+						class={iconButton}
+						aria-label={$i18n.t('New Note')}
+						title={$i18n.t('New Note')}
+						on:click={newNoteHandler}
+					>
+						<Plus className="size-3.5" strokeWidth="2" />
+					</button>
 				</div>
 			</div>
 
