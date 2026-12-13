@@ -1840,7 +1840,7 @@
 								{@const meta = getMenuItemMeta(itemId)}
 								{#if itemId === 'newChat'}
 									<div
-										class="px-1 flex justify-center text-base-700 dark:text-base-300"
+										class="@container px-1 flex justify-center text-base-700 dark:text-base-300"
 										data-id={itemId}
 									>
 										<a
@@ -1861,12 +1861,12 @@
 												</div>
 											</div>
 
-											<HotkeyHint name="newChat" className=" hover-reveal " />
+											<HotkeyHint name="newChat" className=" hover-reveal @max-[11.5rem]:hidden " />
 										</a>
 									</div>
 								{:else if itemId === 'search'}
 									<div
-										class="px-1 flex justify-center text-base-700 dark:text-base-300"
+										class="@container px-1 flex justify-center text-base-700 dark:text-base-300"
 										data-id={itemId}
 									>
 										<button
@@ -1887,7 +1887,7 @@
 													{$i18n.t('Search')}
 												</div>
 											</div>
-											<HotkeyHint name="search" className=" hover-reveal " />
+											<HotkeyHint name="search" className=" hover-reveal @max-[8.5rem]:hidden " />
 										</button>
 									</div>
 								{:else if meta && isMenuItemVisible(itemId)}
