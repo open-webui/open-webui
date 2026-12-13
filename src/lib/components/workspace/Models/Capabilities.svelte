@@ -64,6 +64,21 @@
 			description: $i18n.t('settings.admin.models.capabilities.memory.description'),
 			enabled: $config?.features?.enable_memories
 		},
+		follow_up_generation: {
+			label: $i18n.t('settings.admin.models.capabilities.followUpGeneration.label'),
+			description: $i18n.t('settings.admin.models.capabilities.followUpGeneration.description'),
+			enabled: $config?.features?.enable_follow_up_generation
+		},
+		title_generation: {
+			label: $i18n.t('settings.admin.models.capabilities.titleGeneration.label'),
+			description: $i18n.t('settings.admin.models.capabilities.titleGeneration.description'),
+			enabled: $config?.features?.enable_title_generation
+		},
+		tags_generation: {
+			label: $i18n.t('settings.admin.models.capabilities.tagsGeneration.label'),
+			description: $i18n.t('settings.admin.models.capabilities.tagsGeneration.description'),
+			enabled: $config?.features?.enable_tags_generation
+		},
 		builtin_tools: {
 			label: $i18n.t('settings.admin.models.capabilities.builtinTools.label'),
 			description: $i18n.t('settings.admin.models.capabilities.builtinTools.description')

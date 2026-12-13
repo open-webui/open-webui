@@ -1192,6 +1192,9 @@ async def chat_completion(
 
         # Read before the fallback below can rebind model to a different one.
         model_capabilities = ((model.get('info') or {}).get('meta') or {}).get('capabilities') or {}
+        # A model can turn off its chats' background tasks; capability keys are the task names.
+        if tasks:
+            tasks = {key: value and model_capabilities.get(key, True) for key, value in tasks.items()}
 
         # Model params: global defaults as base, per-model overrides win
         default_model_params = copy.deepcopy(await Config.get('models.default_params', {}) or {})

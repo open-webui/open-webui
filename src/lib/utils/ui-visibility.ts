@@ -16,6 +16,12 @@ export const CONTROL_LABELS = {
 	'model_editor.capabilities.status_updates':
 		'settings.admin.models.capabilities.statusUpdates.label',
 	'model_editor.capabilities.memory': 'settings.admin.models.capabilities.memory.label',
+	'model_editor.capabilities.follow_up_generation':
+		'settings.admin.models.capabilities.followUpGeneration.label',
+	'model_editor.capabilities.title_generation':
+		'settings.admin.models.capabilities.titleGeneration.label',
+	'model_editor.capabilities.tags_generation':
+		'settings.admin.models.capabilities.tagsGeneration.label',
 	'model_editor.capabilities.builtin_tools':
 		'settings.admin.models.capabilities.builtinTools.label',
 	'model_editor.defaults.web_search': 'settings.admin.models.capabilities.webSearch.label',

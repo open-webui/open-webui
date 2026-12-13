@@ -127,6 +127,9 @@ export const DEFAULT_CAPABILITIES = {
 	status_updates: true,
 	usage: undefined,
 	memory: true,
+	follow_up_generation: true,
+	title_generation: true,
+	tags_generation: true,
 	builtin_tools: true
 };
 
