@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { autoUpdate } from '@floating-ui/dom';
 	import { flyAndScale } from '$lib/utils/transitions';
 	import { tick } from 'svelte';
 	import { mobile } from '$lib/stores';
@@ -59,8 +60,10 @@
 	/** Svelte action: moves the node to document.body (portal) */
 	function portal(node) {
 		document.body.appendChild(node);
+		const cleanup = autoUpdate(triggerEl, node, positionContent);
 		return {
 			destroy() {
+				cleanup();
 				if (node.parentNode) {
 					node.parentNode.removeChild(node);
 				}
@@ -163,8 +166,6 @@
 	on:click={handleWindowClick}
 	on:dragstart|capture={handleWindowClick}
 	on:keydown={handleKeydown}
-	on:scroll|capture={positionContent}
-	on:resize={positionContent}
 />
 
 <button
