@@ -1324,7 +1324,8 @@
 		selectedFolder.set(null);
 		closeMobileSidebar();
 
-		if (appLayout?.initNewChat) await appLayout.initNewChat({ preserveTabs: true });
+		if (appLayout?.initNewChat && !$page.url.pathname.startsWith('/teams/'))
+			await appLayout.initNewChat({ preserveTabs: true });
 		else await goto('/');
 	};
 
