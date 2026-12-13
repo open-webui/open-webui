@@ -166,6 +166,7 @@
 			for (const delay of [0, 50, 150]) {
 				window.setTimeout(focusSearchInput, delay);
 			}
+			models.set(await getModels(localStorage.token));
 		} else {
 			triggerElement?.blur();
 		}
@@ -913,9 +914,6 @@
 			false)
 				? 'dark:placeholder-base-100 placeholder-base-800'
 				: 'placeholder-base-400'}"
-			on:mouseenter={async () => {
-				models.set(await getModels(localStorage.token));
-			}}
 		>
 			<span class="min-w-0 flex-1 truncate">{triggerLabel}</span>
 			<ChevronDown className="ms-1 size-2.5 shrink-0 self-center" strokeWidth="2.5" />
