@@ -181,6 +181,44 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         for point_id in [id for id, node in nodes.items() if node.get('type') == 'point' and id not in used]:
             del nodes[point_id]
 
+    def relayout(ids: list[str] | None, direction: str | None) -> list[str]:
+        """Lay nodes out again as one diagram: boxes, refs and groups, or the ones named."""
+        _check_value('direction', direction, ('TB', 'LR'), 'Layout')
+        movable = [
+            id
+            for id, node in nodes.items()
+            if node.get('type') in ('text', 'ref', 'group') and node.get('shape') != 'lifeline'
+        ]
+        ids = ids or movable
+        for id in ids:
+            if id not in movable:
+                raise CanvasOperationError(f'"{id}" is not a box or group that can be laid out')
+        batch = _new_id(())
+        # A group keeps what is inside it now as its members, so it wraps them again where they land.
+        boxes = {id: _box(nodes[id]) for id in ids}
+        laid_out = {}
+        for id in ids:
+            node = nodes[id]
+            layout = {'batch': batch, 'direction': direction or 'TB'}
+            if node.get('type') == 'group' and boxes[id]:
+                outer = boxes[id]
+                layout['members'] = [
+                    other
+                    for other in ids
+                    if other != id
+                    and boxes[other]
+                    and nodes[other].get('type') != 'group'
+                    and outer[0] <= boxes[other][0]
+                    and outer[1] <= boxes[other][1]
+                    and boxes[other][2] <= outer[2]
+                    and boxes[other][3] <= outer[3]
+                ]
+            # Boxes keep their measured size; a group's comes from what it wraps.
+            dropped = ('x', 'y', 'width', 'height') if node.get('type') == 'group' else ('x', 'y')
+            laid_out[id] = {**{k: v for k, v in node.items() if k not in dropped}, 'layout': layout, **stamp}
+        nodes.update(laid_out)
+        return ids
+
     for index, operation in enumerate(operations):
         try:
             if not isinstance(operation, dict):
@@ -223,8 +261,12 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
                         edge = item['edge']
                         add_edge({**edge, 'fromNode': created[edge['fromNode']], 'toNode': created[edge['toNode']]})
                 applied.append({'action': action, 'ids': created})
+            elif action == 'layout':
+                applied.append({'action': action, 'ids': relayout(operation.get('ids'), operation.get('direction'))})
             else:
-                raise CanvasOperationError('action must be add_node, add_edge, update, remove, clear or mermaid')
+                raise CanvasOperationError(
+                    'action must be add_node, add_edge, update, remove, clear, mermaid or layout'
+                )
         except CanvasOperationError as e:
             raise CanvasOperationError(f'Operation {index}: {e}') from None
 
@@ -301,7 +343,8 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
         members = [(id, node) for id, node in batch if node.get('type') != 'group']
         if not members:
             continue
-        gap = max([sizes[id][1] for id, _ in members] + [SEQUENCE_ROW])
+        # The tallest node plus two rows, one for an arrow's label and one of clear space, as the browser spaces them.
+        gap = max(sizes[id][1] for id, _ in members) + 2 * SEQUENCE_ROW
         origin_x += gap if placed or origin_x > right else 0
         boxes: dict[str, tuple] = {}
 

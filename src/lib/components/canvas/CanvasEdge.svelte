@@ -17,6 +17,8 @@
 	type $$Props = EdgeProps;
 	export let id: $$Props['id'];
 	export let type: $$Props['type'] = 'canvas';
+	export let source: $$Props['source'];
+	export let target: $$Props['target'];
 	export let sourceX: $$Props['sourceX'];
 	export let sourceY: $$Props['sourceY'];
 	export let targetX: $$Props['targetX'];
@@ -64,8 +66,48 @@
 	let endDrag: { end: 'from' | 'to'; x: number; y: number } | null = null;
 	let bendDrag: number | null = null;
 
-	$: start = message ? { x: sourceX, y: row } : { x: sourceX, y: sourceY };
-	$: finish = message ? { x: targetX, y: row } : { x: targetX, y: targetY };
+	// Boxes that overlap across the arrow's way get a straight arrow through the middle of the overlap, not an
+	// elbow with a small jog; a bend someone set keeps its elbow.
+	const box = (nodeId: string) => {
+		const node = flow.getInternalNode(nodeId);
+		const at = node?.internals.positionAbsolute;
+		const { width, height } = node?.measured ?? {};
+		return at && width && height ? { x: at.x, y: at.y, width, height } : null;
+	};
+	$: straight = (() => {
+		// Positions change as the boxes move, so this runs again then.
+		void [sourceX, sourceY, targetX, targetY];
+		if (message || edge?.bend !== undefined) return null;
+		const from = box(source);
+		const to = box(target);
+		if (!from || !to) return null;
+		const down =
+			sourcePosition === Position.Bottom && targetPosition === Position.Top && targetY > sourceY;
+		const up =
+			sourcePosition === Position.Top && targetPosition === Position.Bottom && targetY < sourceY;
+		const right =
+			sourcePosition === Position.Right && targetPosition === Position.Left && targetX > sourceX;
+		const left =
+			sourcePosition === Position.Left && targetPosition === Position.Right && targetX < sourceX;
+		if (down || up) {
+			const low = Math.max(from.x, to.x);
+			const high = Math.min(from.x + from.width, to.x + to.width);
+			if (low > high) return null;
+			const x = (low + high) / 2;
+			return { from: { x, y: sourceY }, to: { x, y: targetY } };
+		}
+		if (right || left) {
+			const low = Math.max(from.y, to.y);
+			const high = Math.min(from.y + from.height, to.y + to.height);
+			if (low > high) return null;
+			const y = (low + high) / 2;
+			return { from: { x: sourceX, y }, to: { x: targetX, y } };
+		}
+		return null;
+	})();
+
+	$: start = message ? { x: sourceX, y: row } : (straight?.from ?? { x: sourceX, y: sourceY });
+	$: finish = message ? { x: targetX, y: row } : (straight?.to ?? { x: targetX, y: targetY });
 
 	$: [path, labelX, labelY] = endDrag
 		? [
@@ -83,17 +125,23 @@
 						row - SEQUENCE_ROW / 4
 					]
 				: [`M${sourceX} ${row} L${targetX} ${row}`, (sourceX + targetX) / 2, row - SEQUENCE_ROW / 4]
-			: getSmoothStepPath({
-					sourceX,
-					sourceY,
-					targetX,
-					targetY,
-					sourcePosition,
-					targetPosition,
-					borderRadius: 8,
-					centerX,
-					centerY
-				});
+			: straight
+				? [
+						`M${straight.from.x} ${straight.from.y} L${straight.to.x} ${straight.to.y}`,
+						(straight.from.x + straight.to.x) / 2,
+						(straight.from.y + straight.to.y) / 2
+					]
+				: getSmoothStepPath({
+						sourceX,
+						sourceY,
+						targetX,
+						targetY,
+						sourcePosition,
+						targetPosition,
+						borderRadius: 8,
+						centerX,
+						centerY
+					});
 
 	$: style = [
 		`stroke: ${endDrag || bendDrag !== null || selected ? 'var(--canvas-selection)' : (data?.color ?? 'var(--canvas-edge, #9ca3af)')}`,
@@ -164,8 +212,9 @@
 	// Hovering the end dots keeps them up after the pointer leaves the line itself.
 	let overHandles = false;
 	$: if (overHandles) hoveredEdge.set(id);
-	$: bendPoint =
-		middle === 'across'
+	$: bendPoint = straight
+		? null
+		: middle === 'across'
 			? { x: (sourceX + targetX) / 2, y: sourceY + (targetY - sourceY) * bend }
 			: middle === 'upright'
 				? { x: sourceX + (targetX - sourceX) * bend, y: (sourceY + targetY) / 2 }

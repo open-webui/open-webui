@@ -206,8 +206,9 @@ export const layoutNodes = (
 	let originX = right;
 	for (const batch of batches.values()) {
 		const members = batch.filter(([, node]) => node.type !== 'group');
-		// The gap between nodes is the tallest node in the batch: spacing scales with what is drawn.
-		const gap = Math.max(...members.map(([id]) => sizes[id]?.height ?? 0), SEQUENCE_ROW);
+		// The gap between nodes is the tallest node in the batch plus two rows, the row a sequence message takes:
+		// one for an arrow's label and one of clear space around it. Spacing scales with what is drawn.
+		const gap = Math.max(0, ...members.map(([id]) => sizes[id]?.height ?? 0)) + 2 * SEQUENCE_ROW;
 		originX += placed.length || originX > right ? gap : 0;
 		const boxes: Record<string, Box> = {};
 
