@@ -867,7 +867,8 @@
 			if (
 				existing.kind === 'page' &&
 				existing.href !== request.href &&
-				url.pathname !== '/workspace'
+				url.pathname !== '/workspace' &&
+				url.pathname !== '/library'
 			)
 				void navigatePageTab(existing.id, request.href);
 		} else openPanel(createPageTab(request), request.inSplit);
