@@ -16,7 +16,14 @@ from urllib.parse import unquote
 import aiohttp
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
-from open_webui.utils.machines import get_machine_client, get_machine_url, machine_headers, resolve_machine_connection
+from open_webui.models.config import Config
+from open_webui.utils.machines import (
+    get_machine_client,
+    get_machine_url,
+    machine_headers,
+    resolve_machine_connection,
+    split_template_id,
+)
 
 log = logging.getLogger(__name__)
 
@@ -46,8 +53,9 @@ def decode(raw):
 
 
 class Tunnel:
-    def __init__(self, user_id):
+    def __init__(self, user_id, connection_id: str):
         self.user_id = user_id
+        self.connection_id = connection_id
         self.id = self.url = self.ws = None
         # Keeps other OS users on the machine out of the local port. Open WebUI never accepts it.
         self.token = secrets.token_urlsafe(32)
@@ -122,6 +130,15 @@ class Tunnel:
         # Decoded, as ASGI's `path` is.
         path = unquote(header.get('path', ''))
         try:
+            connections = await Config.get('machines.connections', []) or []
+            connection = next((c for c in connections if c.get('id') == self.connection_id), {})
+            if not (connection.get('config') or {}).get('open_webui_access', True):
+                # Turned off after the tunnel opened, maybe on another worker.
+                while (await queue.get())[0]['type'] == 'data':
+                    pass
+                await self.send(stream, 'http-response', status=403, headers=[['content-length', '0']])
+                await self.send(stream, 'end')
+                return
             from open_webui.main import app
 
             async def receive():
@@ -206,7 +223,8 @@ async def get_tunnel(request, user, metadata):
         return None
     tunnel = tunnels.get(key)
     if tunnel is None or tunnel.task.done():
-        tunnel = tunnels[key] = Tunnel(user_id)
+        connection_id = split_template_id(connection['id'])[0] if connection.get('template_id') else connection['id']
+        tunnel = tunnels[key] = Tunnel(user_id, connection_id)
         tunnel.task = asyncio.create_task(tunnel.run(url, headers, cookies, connection.get('service', 'open_terminal')))
         tunnel.task.add_done_callback(lambda _: tunnels.get(key) is tunnel and tunnels.pop(key))
     try:
