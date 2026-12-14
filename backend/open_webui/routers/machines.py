@@ -433,10 +433,7 @@ async def browser_http(request: Request, server_id: str, sid: str, browser_token
             raise HTTPException(400, 'Invalid file path')
         path = f'files/serve/{file_path}'
     else:
-        page_path = _sanitize_proxy_path(path) if path else ''
-        if page_path is None:
-            raise HTTPException(400, 'Invalid path')
-        path = f'browser/view/{sid}/{data["capability"]}/{page_path}'
+        raise HTTPException(403, 'Browser access denied')
     return await _proxy_machine(
         server_id,
         path,
@@ -485,7 +482,7 @@ async def browser_ws(ws: WebSocket, server_id: str, sid: str, browser_token: str
         user, data = await browser_access(server_id, sid, browser_token)
         connection = await find_machine_connection(user, server_id, browser_context(data), request=ws)
         if (
-            kind not in ('ws', 'stream', 'vnc')
+            kind not in ('stream', 'vnc')
             or data.get('resource') == 'files'
             or not ENABLE_TOOL_SERVERS
             or not connection
