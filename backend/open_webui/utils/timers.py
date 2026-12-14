@@ -314,6 +314,7 @@ async def execute_due_timer(app, timer_id: str, claim_id: str | None = None) -> 
                     if done_assistants
                     else meta.get('parent_message_id')
                 )
+                model_id = (messages.get(parent_id) or {}).get('model') or model_id
                 message_list = get_message_list(messages, parent_id)
 
                 user_message = {

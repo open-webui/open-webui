@@ -568,7 +568,6 @@ async def insert_internal_message(
         'childrenIds': [],
         'role': 'user',
         'content': content,
-        'model': run['model_id'],
         'meta': {'internal': True, **meta},
         'timestamp': int(time.time()),
     }
@@ -588,6 +587,8 @@ async def insert_internal_message(
             ]
             if replies:
                 message['parentId'] = max(replies, key=lambda reply: reply.get('timestamp', 0))['id']
+            # The reply keeps the model the user picked, so a router model routes this turn again.
+            message['model'] = (messages.get(message['parentId']) or {}).get('model') or run['model_id']
             if is_active:
                 message['meta']['status'] = 'pending'
             if message['parentId'] in messages:
