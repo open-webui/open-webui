@@ -23,7 +23,7 @@
 	export let threads: ChatChild[] = [];
 	export let onReload: () => Promise<void> = async () => {};
 
-	let show = false;
+	export let show = false;
 
 	let showDone = false;
 	const order = ['waiting', 'running', 'scheduled'];
@@ -66,7 +66,7 @@
 				<Spinner className="size-3 shrink-0" />
 			{/if}
 			{#if child.type === 'process'}
-				<code class="truncate">{child.title}</code>
+				<span class="truncate font-mono">{child.title}</span>
 			{:else}
 				<span dir="auto" class="truncate">{child.title}</span>
 			{/if}

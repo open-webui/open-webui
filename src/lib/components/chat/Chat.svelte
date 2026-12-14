@@ -4961,6 +4961,7 @@
 	$: chatMenu = showChatMenu && !editingTitle ? renderChatMenu : undefined;
 	$: chatStatus = showChatMenu && !$temporaryChat && !isShared ? renderChatStatus : undefined;
 	$: chatThreads = $chatId && !$temporaryChat && !isShared ? createChatThreads($chatId) : null;
+	let showChatStatus = false;
 	$: if (embedded && tabbed) tabActions = chatMenu;
 	// A temporary chat's Save takes the place Status has on a saved chat.
 	$: saveChat =
@@ -6618,6 +6619,7 @@
 		onCompact={contextCompactionEnabled && !streaming ? handleManualCompact : undefined}
 		threads={$chatThreads ?? []}
 		onReload={chatThreads?.reload}
+		bind:show={showChatStatus}
 	/>
 {/snippet}
 
@@ -7022,6 +7024,7 @@
 										onOpenArtifacts={canOpenArtifacts ? openArtifacts : null}
 										onOpenPath={canOpenPath ? openPath : null}
 										threads={$chatThreads ?? []}
+										onOpenThreads={chatStatus ? () => (showChatStatus = true) : null}
 									/>
 								</div>
 							</div>

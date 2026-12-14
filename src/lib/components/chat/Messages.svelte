@@ -65,6 +65,7 @@
 	export let onOpenArtifacts: ((code?: string) => void) | null = null;
 	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
 	export let threads: ChatChild[] = [];
+	export let onOpenThreads: (() => void) | null = null;
 
 	export let messagesCount: number | null = 8;
 	let messagesLoading = false;
@@ -582,7 +583,7 @@
 							/>
 						{/each}
 					</ul>
-					<BackgroundWork {threads} />
+					<BackgroundWork {threads} onOpen={onOpenThreads} />
 				</section>
 				<div class="pb-18" />
 				{#if bottomPadding}
