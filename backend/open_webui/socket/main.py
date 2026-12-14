@@ -35,7 +35,7 @@ from open_webui.env import (
     WEBSOCKET_SERVER_PING_INTERVAL,
     WEBSOCKET_SERVER_PING_TIMEOUT,
 )
-from open_webui.models.canvases import Canvases, CanvasModel
+from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel
 from open_webui.models.channels import Channels
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
@@ -1249,6 +1249,11 @@ async def ydoc_document_join(sid, data):
         updates = await YDOC_MANAGER.get_updates(document_id)
         for update in updates:
             ydoc.apply_update(bytes(update))
+        if document_id.startswith('canvas:') and not updates:
+            # Seed from the saved canvas, as a reader's own seed is refused.
+            for key in CANVAS_MAPS:
+                ydoc.get(key, type=Y.Map).update(canvas.data[key])
+            await YDOC_MANAGER.append_to_updates(document_id=document_id, update=list(ydoc.get_update()))
 
         # Encode the entire document state as an update
         state_update = ydoc.get_update()
