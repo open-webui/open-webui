@@ -4874,7 +4874,7 @@
 		const forkedMessage = history.messages?.[messageId ?? history.currentId];
 		if (
 			generating ||
-			runIds?.length ||
+			(runIds?.length && streaming) ||
 			(forkedMessage?.role === 'assistant' && !forkedMessage.done)
 		) {
 			toast.warning($i18n.t('Wait for the current response to finish before forking.'));

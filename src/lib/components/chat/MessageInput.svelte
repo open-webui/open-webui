@@ -216,6 +216,16 @@
 			generating);
 	const isActiveStore = writable(false);
 	$: isActiveStore.set(isActive);
+	const forkDisabledStore = writable(false);
+	$: forkDisabledStore.set(
+		generating ||
+			(!!runIds?.length &&
+				Object.values(history.messages).some(
+					(message: any) => message.role === 'assistant' && message.done === false
+				)) ||
+			(history.messages[history.currentId]?.role === 'assistant' &&
+				!history.messages[history.currentId].done)
+	);
 	$: canCompact = !!history?.currentId;
 	$: canSide =
 		($_user?.role === 'admin' ||
@@ -1759,7 +1769,7 @@
 						!!history?.currentId &&
 						!$temporary &&
 						($_user?.role === 'admin' || ($_user?.permissions?.chat?.import ?? true)),
-					forkDisabled: isActiveStore,
+					forkDisabled: forkDisabledStore,
 					canTemporary: () => canToggleTemporary,
 					hasChatContent: hasChatContent,
 					canCreateSkill: () => canCreateSkill,

@@ -2057,7 +2057,11 @@ async def fork_chat_by_id(
     is_snapshot = chat.id == chat.share_id
     is_owner = chat.user_id == user.id
 
-    if not is_snapshot and await has_active_runs(request.app.state.redis, chat.id):
+    if (
+        not is_snapshot
+        and await has_active_runs(request.app.state.redis, chat.id)
+        and chat.id in await ChatMessages.get_in_progress_chats([chat.id], db=db)
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before forking.',
