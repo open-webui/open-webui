@@ -29,7 +29,7 @@
 	>('markdown');
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
-	import { skills, machineSkills } from '$lib/stores';
+	import { config, skills, machineSkills, user } from '$lib/stores';
 	import { safeLinkUrl, unescapeHtml } from '$lib/utils';
 
 	import Image from '$lib/components/common/Image.svelte';
@@ -49,6 +49,9 @@
 	export let onSourceClick: Function = () => {};
 	$: displayTokens = onOpenPath ? tokens.flatMap(linkMachinePaths) : tokens;
 	$: inlineProps = { sourceIds, onSourceClick, onOpenPath };
+	$: canUseNotes =
+		($config?.features?.enable_notes ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
 
 	/**
 	 * Check if a URL is a same-origin note link and return the note ID if so.
@@ -121,7 +124,7 @@
 		<HtmlToken {id} {token} {onSourceClick} />
 	{:else if token.type === 'link'}
 		{@const linkToken = getLinkToken(token)}
-		{#if linkToken.noteId && !markdown?.document && markdown?.allowRemoteContent !== false}
+		{#if linkToken.noteId && canUseNotes && !markdown?.document && markdown?.allowRemoteContent !== false}
 			<NoteLinkToken noteId={linkToken.noteId} href={linkToken.href} />
 		{:else if token.tokens && !linkToken.isAutolink}
 			<a
