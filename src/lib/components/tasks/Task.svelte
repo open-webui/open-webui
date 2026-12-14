@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import dayjs from 'dayjs';
+	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
 	import { WEBUI_NAME, settings, socket, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
@@ -23,7 +24,8 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import Textarea from '$lib/components/common/Textarea.svelte';
+	import RichTextInput from '$lib/components/common/RichTextInput.svelte';
+	import Markdown from '$lib/components/chat/Messages/Markdown.svelte';
 	import CommentsPanel from '$lib/components/comments/CommentsPanel.svelte';
 	import FileNavIcon from '$lib/components/chat/FileNav/Icon.svelte';
 	import MoreHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
@@ -46,6 +48,9 @@
 	let chats: TaskChat[] = [];
 	let title = '';
 	let description = '';
+	// What the editor opens with, and its own copy of what's typed.
+	let descriptionStart: string | Record<string, unknown> = '';
+	let descriptionCopy: { json: Record<string, unknown>; html: string } | null = null;
 	let showDelete = false;
 	let showStatuses = false;
 	// The picker a key opened: s status, p priority, a assignee.
@@ -66,11 +71,22 @@
 			getTaskChats(localStorage.token, id).catch(() => chats)
 		]);
 	};
+	// The editor's own copy, as a note's content is, unless the description was changed elsewhere (a model, the API).
+	const descriptionSource = (next: Task) => {
+		const saved = next.data?.description;
+		return saved && saved.md === (next.description ?? '')
+			? saved.json
+			: (marked.parse(next.description ?? '') as string);
+	};
+
 	const setTask = (next: Task) => {
 		const writeAccess = next.write_access ?? task?.write_access;
 		// Keep what's being typed; take everything else from the server.
 		if (!task || title === task.title) title = next.title;
-		if (!task || description === (task.description ?? '')) description = next.description ?? '';
+		if (!task || description === (task.description ?? '')) {
+			description = next.description ?? '';
+			descriptionStart = descriptionSource(next);
+		}
 		task = { ...next, write_access: writeAccess };
 	};
 	$: if (id) void load();
@@ -95,7 +111,11 @@
 	};
 	const saveDescription = () => {
 		if (!task || description === (task.description ?? '')) return;
-		void update({ description: description.trim() ? description : null });
+		const md = description.trim() ? description : null;
+		void update({
+			description: md,
+			data: { ...task.data, description: md && descriptionCopy ? { ...descriptionCopy, md } : null }
+		});
 	};
 
 	const remove = async () => {
@@ -253,22 +273,34 @@
 							if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
 						}}
 					/>
-					<Textarea
-						className="mt-3 w-full bg-transparent text-[0.8125rem] leading-relaxed text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-200 dark:placeholder:text-base-700"
-						placeholder={$i18n.t('Add description…')}
-						ariaLabel={$i18n.t('Description')}
-						minSize={60}
-						bind:value={description}
-						onBlur={saveDescription}
-					/>
+					<div class="mt-3" on:focusout={saveDescription}>
+						<RichTextInput
+							id="task-description"
+							className="input-prose min-h-[60px] text-[0.8125rem]! leading-relaxed! text-base-700 dark:text-base-200"
+							placeholder={$i18n.t('Add description…')}
+							autofocus={false}
+							json={true}
+							value={descriptionStart as string}
+							onChange={(content) => {
+								description = content.md;
+								descriptionCopy = { json: content.json, html: content.html };
+							}}
+						/>
+					</div>
 				{:else}
 					<h2 class="mt-2 text-xl font-medium text-base-900 dark:text-base-0">{task.title}</h2>
 					{#if task.description}
-						<p
-							class="mt-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-base-700 dark:text-base-200"
+						<div
+							class="markdown-prose mt-3 text-[0.8125rem] leading-relaxed text-base-700 dark:text-base-200"
 						>
-							{task.description}
-						</p>
+							<Markdown
+								id={`task-description-${task.id}`}
+								content={task.description}
+								allowEmbeds={false}
+								allowHtml={false}
+								editCodeBlock={false}
+							/>
+						</div>
 					{/if}
 				{/if}
 

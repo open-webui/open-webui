@@ -198,6 +198,8 @@ class TaskForm(BaseModel):
     priority: Optional[TaskPriority] = None
     assignee_id: Optional[str] = None
     due_date: Optional[str] = None
+    # data.description is the editor's own copy of the description ({json, html, md}), as a note's content is.
+    data: Optional[dict] = None
     # Tag names; they're kept in the folder owner's tags, as a shared note's are in its owner's.
     tags: list[str] = Field(default_factory=list, max_length=50)
 
@@ -235,6 +237,7 @@ class TaskUpdateForm(BaseModel):
     priority: Optional[TaskPriority] = None
     assignee_id: Optional[str] = None
     due_date: Optional[str] = None
+    data: Optional[dict] = None
 
     @field_validator('title')
     @classmethod
@@ -366,6 +369,7 @@ class TasksTable:
                 priority=form.priority,
                 assignee_id=form.assignee_id,
                 due_date=form.due_date,
+                data=form.data,
                 status_durations={},
                 created_at=now,
                 updated_at=now,
@@ -500,10 +504,10 @@ class TasksTable:
                     set_status(task, value, statuses, now)
                 else:
                     setattr(task, field, value)
-                # The description has no history of its own; its changes aren't listed.
-                if field != 'description':
+                # The description and its editor copy in data have no history of their own; their changes aren't listed.
+                if field not in ('description', 'data'):
                     recorded[field] = [previous, value]
-            if recorded or 'description' in changes:
+            if recorded or 'description' in changes or 'data' in changes:
                 task.updated_at = now
             if recorded and not (task.user_id == user_id and now - task.created_at < HISTORY_GRACE_SECONDS):
                 db.add_all(await history_rows(db, id, user_id, recorded, statuses, now))
