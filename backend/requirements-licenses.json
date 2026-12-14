@@ -1327,7 +1327,7 @@
  },
  {
   "name": "SQLAlchemy",
-  "version": "2.0.50",
+  "version": "2.0.59",
   "license": "MIT",
   "url": "https://pypi.org/project/sqlalchemy/"
  },
