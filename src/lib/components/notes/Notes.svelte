@@ -1216,7 +1216,7 @@
 															{#if note.data?.content?.md?.trim()}
 																<span
 																	dir="auto"
-																	class="absolute start-0 top-0 block w-full whitespace-pre-line break-words p-1.5 [text-align:match-parent] text-[10px] leading-[13px] text-base-500 dark:text-base-400"
+																	class="absolute start-0 top-0 block w-full whitespace-pre-line break-words p-1.5 text-start text-[10px] leading-[13px] text-base-500 dark:text-base-400"
 																	><span class="block text-base-800 dark:text-base-200"
 																		>{note.title}</span
 																	>{note.data.content.md.slice(0, 600)}</span
