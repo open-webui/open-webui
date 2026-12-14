@@ -159,6 +159,8 @@ ENABLE_JITER = os.getenv('ENABLE_JITER', 'True').lower() == 'true'
 # Function to parse each section
 def parse_section(section):
     items = []
+    if section is None:
+        return items
     for li in section.find_all('li'):
         # Extract raw HTML string
         raw_html = str(li)
@@ -182,6 +184,9 @@ try:
 
 except Exception:
     changelog_content = (pkgutil.get_data('open_webui', 'CHANGELOG.md') or b'').decode()
+
+# Keep the file header and the five versions the popup shows
+changelog_content = '\n## ['.join(changelog_content.split('\n## [', 6)[:6])
 
 # Convert markdown content to HTML
 html_content = markdown.markdown(changelog_content)
