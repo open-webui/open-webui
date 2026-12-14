@@ -816,13 +816,13 @@
 			count: undefined
 		}))
 	];
-	const facetOptions = (id: Facet, query = '') =>
+	$: facetOptions = (id: Facet, query = '') =>
 		filterOptions.filter(
 			(option) =>
 				option.facet === id && option.label.toLowerCase().includes(query.trim().toLowerCase())
 		);
 
-	const facetCount = (id: Facet) =>
+	$: facetCount = (id: Facet) =>
 		id === 'status'
 			? statusFilter.length
 			: id === 'priority'
