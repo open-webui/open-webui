@@ -2253,6 +2253,10 @@
 					message.files = isTemporaryChatId(event.chat_id)
 						? [...(message.files ?? []), ...data.files]
 						: data.files;
+				} else if (type === 'chat:tab:open') {
+					// A side tab needs room beside the chat; narrow screens keep the chat in view.
+					if (!$mobile && typeof data?.href === 'string')
+						tabs?.openPageTab({ href: data.href, label: '', inSplit: true });
 				} else if (type === 'chat:message:todos') {
 					chatTodos = data.todos;
 				} else if (type === 'chat:message:embeds' || type === 'embeds') {

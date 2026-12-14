@@ -1252,117 +1252,48 @@ def _note_pages(data: dict) -> list[dict]:
     return [{'id': page['id'], 'title': page['title'], 'parent_id': page.get('parent_id')} for page in data['pages']]
 
 
-async def view_note(
-    note_id: str,
-    page_id: Optional[str] = None,
-    __request__: Request = None,
-    __user__: dict = None,
-) -> str:
-    """
-    Get the full content of a note by its ID.
-
-    :param note_id: The ID of the note to retrieve
-    :param page_id: Page to read; omit to inspect the complete note and its page directory
-    :return: JSON with the note's id, title, and full markdown content
-    """
-    if __request__ is None:
-        return JSONCodec.dumps({'error': 'Request context not available'})
-
-    if not __user__:
-        return JSONCodec.dumps({'error': 'User context not available'})
-
-    try:
-        note = await Notes.get_note_by_id(note_id)
-
-        if not note:
-            return JSONCodec.dumps({'error': 'Note not found'})
-
-        # Check access permission
-        user_id = __user__.get('id')
-        if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'read'):
-            return JSONCodec.dumps({'error': 'Access denied'})
-
-        try:
-            page = get_page(note.data, page_id or None) if page_id or len(note.data['pages']) == 1 else None
-        except NotePageConflict:
-            return JSONCodec.dumps({'error': 'Page not found', 'pages': _note_pages(note.data)}, ensure_ascii=False)
-        content = page['content'].get('md', '') if page else note.data['content'].get('md', '')
-        # Keep the version read by this tool run out of the model-facing interface.
-        if not hasattr(__request__.state, 'note_page_revisions'):
-            __request__.state.note_page_revisions = {}
-        for read_page in [page] if page else note.data['pages']:
-            __request__.state.note_page_revisions[(user_id, note.id, read_page['id'])] = read_page.get('revision', 0)
-
-        # Links and backlinks let the model walk the note graph with this same tool.
-        groups = await Groups.get_groups_by_member_id(user_id, include_inherited=True)
-        filter = {'user_id': user_id, 'group_ids': [group.id for group in groups]}
-        backlinks = await Notes.get_backlinks(note.id, page['id'] if page else None, filter)
-        return JSONCodec.dumps(
-            {
-                'id': note.id,
-                'title': note.title,
-                'content': content,
-                'page_id': page['id'] if page else None,
-                'page_title': page['title'] if page else None,
-                'pages': _note_pages(note.data),
-                'properties': (note.meta or {}).get('properties') or {},
-                'links': [
-                    {k: link[k] for k in ('target_note_id', 'target_page_id', 'target_block_id', 'kind')}
-                    for read_page in ([page] if page else note.data['pages'])
-                    for link in get_content_links(read_page['content'])
-                ],
-                'backlinks': [
-                    {k: link[k] for k in ('note_id', 'note_title', 'page_id', 'page_title', 'context')}
-                    for link in backlinks
-                ],
-                'updated_at': note.updated_at,
-                'created_at': note.created_at,
-            },
-            ensure_ascii=False,
-        )
-    except Exception as e:
-        log.exception(f'view_note error: {e}')
-        return JSONCodec.dumps({'error': str(e)})
-
-
 async def manage_note(
-    method: Literal['create', 'update'],
+    method: Literal['view', 'create', 'update'],
     note_id: Optional[str] = None,
     content: Optional[str] = None,
     operations: Optional[list[dict]] = None,
     title: Optional[str] = None,
     page_id: Optional[str] = None,
+    open: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
+    __event_emitter__: callable = None,
 ) -> str:
     """
-    Create a note, or update one by replacing the whole markdown content, exact text, or character ranges.
+    View, create, or update a note.
 
+    view reads a note: its markdown content, pages, properties, links, and backlinks. Omit page_id to see the complete note and its page directory.
     create makes a new standalone private note from title and content, never a page inside an existing note.
-    update edits one existing page returned by view_note. Read the note with view_note before editing, and read again if it changes meanwhile.
+    update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing, and read again if it changes meanwhile.
     This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
     find is non-empty, literal, and case-sensitive.
     Text matches are non-overlapping. Multiple matches require a 0-indexed occurrence or replace_all=true;
     otherwise nothing is changed and match offsets and context are returned.
     A "replace" operation must be the only operation in the request.
-    start and end are 0-indexed character offsets into the markdown content from view_note.
+    start and end are 0-indexed character offsets into the markdown content from view.
     end is exclusive.
     Offsets never shift as operations are applied.
     Ranges must not overlap.
     expected is optional. When set, the request is rejected if the range's current text does not match it.
     "replace_range" is a deprecated alias for the start/end form of "replace_text".
 
-    :param method: create or update
-    :param note_id: The ID of the note to update. Not for create.
+    :param method: view, create or update
+    :param note_id: The ID of the note to view or update. Not for create.
     :param content: The markdown content: the new note, or the whole note for a whole-note update
     :param operations: Optional note operations:
     - {"action": "replace", "content": "..."}
     - {"action": "replace_text", "start": 0, "end": 10, "content": "...", "expected": "..."}
     - {"action": "replace_text", "find": "old text", "content": "new text", "occurrence": 0, "replace_all": false}
     :param title: The new note's title, or a new note title on update (optional)
-    :param page_id: Existing page ID from view_note; required for notes with multiple pages. Not for create. Use the active page_id supplied in the request unless the user selects another page
-    :return: JSON with success status and updated note info
+    :param page_id: Existing page ID from view; required to update notes with multiple pages. Not for create. Use the active page_id supplied in the request unless the user selects another page
+    :param open: Open the note beside the chat. Create and update open it unless this is false; view opens it only when true
+    :return: JSON with the note, or success status and updated note info
     """
     if __request__ is None:
         return JSONCodec.dumps({'error': 'Request context not available'})
@@ -1374,6 +1305,56 @@ async def manage_note(
         from open_webui.models.notes import NoteForm, NoteUpdateForm
 
         user_id = __user__.get('id')
+        if method == 'view':
+            note = await Notes.get_note_by_id(note_id) if note_id else None
+            if not note:
+                return JSONCodec.dumps({'error': 'Note not found', 'code': 'not_found'})
+            if __user__.get('role') != 'admin' and not await has_note_access(user_id, note, 'read'):
+                return JSONCodec.dumps({'error': 'Access denied'})
+            if open and __event_emitter__:
+                await __event_emitter__({'type': 'chat:tab:open', 'data': {'href': f'/notes/{note.id}'}})
+
+            try:
+                page = get_page(note.data, page_id or None) if page_id or len(note.data['pages']) == 1 else None
+            except NotePageConflict:
+                return JSONCodec.dumps({'error': 'Page not found', 'pages': _note_pages(note.data)}, ensure_ascii=False)
+            content = page['content'].get('md', '') if page else note.data['content'].get('md', '')
+            # Keep the version read by this tool run out of the model-facing interface.
+            if not hasattr(__request__.state, 'note_page_revisions'):
+                __request__.state.note_page_revisions = {}
+            for read_page in [page] if page else note.data['pages']:
+                __request__.state.note_page_revisions[(user_id, note.id, read_page['id'])] = read_page.get(
+                    'revision', 0
+                )
+
+            # Links and backlinks let the model walk the note graph with this same tool.
+            groups = await Groups.get_groups_by_member_id(user_id, include_inherited=True)
+            filter = {'user_id': user_id, 'group_ids': [group.id for group in groups]}
+            backlinks = await Notes.get_backlinks(note.id, page['id'] if page else None, filter)
+            return JSONCodec.dumps(
+                {
+                    'id': note.id,
+                    'title': note.title,
+                    'content': content,
+                    'page_id': page['id'] if page else None,
+                    'page_title': page['title'] if page else None,
+                    'pages': _note_pages(note.data),
+                    'properties': (note.meta or {}).get('properties') or {},
+                    'links': [
+                        {k: link[k] for k in ('target_note_id', 'target_page_id', 'target_block_id', 'kind')}
+                        for read_page in ([page] if page else note.data['pages'])
+                        for link in get_content_links(read_page['content'])
+                    ],
+                    'backlinks': [
+                        {k: link[k] for k in ('note_id', 'note_title', 'page_id', 'page_title', 'context')}
+                        for link in backlinks
+                    ],
+                    'updated_at': note.updated_at,
+                    'created_at': note.created_at,
+                },
+                ensure_ascii=False,
+            )
+
         if method == 'create':
             if note_id or page_id:
                 return JSONCodec.dumps(
@@ -1392,6 +1373,8 @@ async def manage_note(
             new_note = await Notes.insert_new_note(user_id, form)
             if not new_note:
                 return JSONCodec.dumps({'error': 'Failed to create note'})
+            if open is not False and __event_emitter__:
+                await __event_emitter__({'type': 'chat:tab:open', 'data': {'href': f'/notes/{new_note.id}'}})
             return JSONCodec.dumps(
                 {'status': 'success', 'id': new_note.id, 'title': new_note.title, 'created_at': new_note.created_at},
                 ensure_ascii=False,
@@ -1400,7 +1383,7 @@ async def manage_note(
         if method != 'update':
             return JSONCodec.dumps(
                 {
-                    'error': 'method must be create or update; manage_note cannot create, rename, or delete pages',
+                    'error': 'method must be view, create or update; manage_note cannot create, rename, or delete pages',
                     'code': 'invalid_method',
                 }
             )
@@ -1431,10 +1414,10 @@ async def manage_note(
         read_revisions = getattr(__request__.state, 'note_page_revisions', {})
         read_key = (user_id, note.id, page_id)
         if read_key not in read_revisions:
-            return JSONCodec.dumps({'error': 'Read this page with view_note before editing', 'code': 'read_required'})
+            return JSONCodec.dumps({'error': 'View this page with manage_note before editing', 'code': 'read_required'})
         read_revision = read_revisions[read_key]
         if read_revision != page.get('revision', 0):
-            raise NotePageConflict('Page changed since you read it. Use view_note again before editing')
+            raise NotePageConflict('Page changed since you read it. View it again before editing')
         current_content = page['content'].get('md') or ''
         applied_operation_count = 0
         range_operations = []
@@ -1611,6 +1594,10 @@ async def manage_note(
         read_revisions[read_key] = get_page(updated_note.data, page_id).get('revision', 0)
         await close_changed_note_documents(note, updated_note)
         await _emit_note_updated(__request__, __user__, updated_note)
+        if open is not False and __event_emitter__:
+            await __event_emitter__(
+                {'type': 'chat:tab:open', 'data': {'href': f'/notes/{updated_note.id}?page={quote(page_id)}'}}
+            )
 
         return JSONCodec.dumps(
             {

@@ -568,7 +568,7 @@ async def get_note_chat_by_id(
         system = (
             f'CONTEXT:\nCurrent note id: {note.id}\n'
             'This chat is attached to the current note.\n'
-            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call manage_note with view, then with update.\n'
             'Do not say an edit is done unless manage_note succeeds.'
         )
         if params.get('system') != system:
@@ -595,7 +595,7 @@ async def get_note_chat_by_id(
                     'system': (
                         f'CONTEXT:\nCurrent note id: {note.id}\n'
                         'This chat is attached to the current note.\n'
-                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call manage_note with view, then with update.\n'
                         'Do not say an edit is done unless manage_note succeeds.'
                     )
                 },
@@ -643,7 +643,7 @@ async def get_note_chats_by_id(
         system = (
             f'CONTEXT:\nCurrent note id: {note.id}\n'
             'This chat is attached to the current note.\n'
-            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+            'For edit requests like make this concise, rewrite, enhance, shorten, or update: call manage_note with view, then with update.\n'
             'Do not say an edit is done unless manage_note succeeds.'
         )
         if params.get('system') != system:
@@ -687,7 +687,7 @@ async def create_note_chat_by_id(
                     'system': (
                         f'CONTEXT:\nCurrent note id: {note.id}\n'
                         'This chat is attached to the current note.\n'
-                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call view_note then manage_note with update.\n'
+                        'For edit requests like make this concise, rewrite, enhance, shorten, or update: call manage_note with view, then with update.\n'
                         'Do not say an edit is done unless manage_note succeeds.'
                     )
                 },

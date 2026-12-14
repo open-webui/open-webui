@@ -60,7 +60,7 @@ const labels = (t: Translate, name: string): Labels | null => {
 		case 'view_note':
 			return [t('Reading note'), t('Read note'), t('Failed to read note')];
 		case 'manage_note':
-			return [t('Saving note'), t('Saved note'), t('Failed to save note')];
+			return [t('Managing note'), t('Managed note'), t('Failed to manage note')];
 
 		// Knowledge
 		case 'list_knowledge':

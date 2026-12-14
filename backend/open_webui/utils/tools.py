@@ -93,7 +93,6 @@ from open_webui.tools.builtin import (
     view_channel_message,
     view_chat,
     view_file,
-    view_note,
     view_skill,
     read_skill_file,
     grep_skill_files,
@@ -841,11 +840,11 @@ async def get_builtin_tools(
             builtin_functions.append(kb_exec)
             builtin_functions.append(query_knowledge_files)
             builtin_functions.append(display_file)
-            # Notes attached to the model need view_note since kb_exec is file-only
+            # Notes attached to the model need manage_note's view since kb_exec is file-only
             if model_knowledge:
                 knowledge_types = {item.get('type') for item in model_knowledge}
                 if 'note' in knowledge_types:
-                    builtin_functions.append(view_note)
+                    builtin_functions.append(manage_note)
             if not model_knowledge:
                 builtin_functions.append(query_knowledge_bases)
                 builtin_functions.append(search_knowledge_bases)
@@ -858,7 +857,7 @@ async def get_builtin_tools(
             if 'file' in knowledge_types or 'collection' in knowledge_types:
                 builtin_functions.extend([view_file, display_file])
             if 'note' in knowledge_types:
-                builtin_functions.append(view_note)
+                builtin_functions.append(manage_note)
         else:
             builtin_functions.extend(
                 [
@@ -962,7 +961,7 @@ async def get_builtin_tools(
         and config.get('notes.enable')
         and await has_user_permission('notes')
     ):
-        builtin_functions.extend([search_notes, view_note, manage_note])
+        builtin_functions.extend([search_notes, manage_note])
 
     # Channels tools - search channels and messages
     if is_builtin_tool_enabled('channels') and config.get('channels.enable') and await has_user_permission('channels'):
@@ -1038,7 +1037,7 @@ async def get_builtin_tools(
 
         builtin_functions = [func for func in builtin_functions if func.__name__ not in MUTATING_MEMORY_TOOLS]
 
-    for func in builtin_functions:
+    for func in dict.fromkeys(builtin_functions):
         callable = await get_async_tool_function_and_apply_extra_params(
             func,
             {
@@ -1065,6 +1064,16 @@ async def get_builtin_tools(
                 spec['parameters']['properties'].pop('image_urls', None)
             elif not config.get('image_generation.enable'):
                 spec['parameters'].setdefault('required', []).append('image_urls')
+        if func.__name__ == 'manage_note' and search_notes not in builtin_functions:
+            # Without the notes tools, manage_note is here only for notes attached as knowledge: view only.
+            spec['parameters']['properties']['method']['enum'] = ['view']
+            view_only = callable
+
+            async def callable(method: str = 'view', _view_only=view_only, **kwargs):
+                if method != 'view':
+                    return JSONCodec.dumps({'error': 'Notes are read-only in this chat', 'code': 'read_only'})
+                return await _view_only(method=method, **kwargs)
+
         if func.__name__ == 'delegate_task':
             from open_webui.utils.subagents import get_subagent_models
 
