@@ -54,7 +54,7 @@
 	let heightConstrained = false;
 	$: if (show) {
 		resolvedMaxHeight = effectiveMaxHeight;
-		if (contentEl) schedulePositionUpdate();
+		schedulePositionUpdate();
 	}
 
 	/** Svelte action: moves the node to document.body and keeps it positioned as it resizes */
