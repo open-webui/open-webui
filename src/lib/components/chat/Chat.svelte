@@ -1772,6 +1772,7 @@
 			data: { type: 'last_read_at' }
 		});
 	};
+	$: if (tabbed && tabActive && $chatId && !$temporaryChat) updateLastReadAt($chatId);
 
 	const machineEventHandler = (type: string, data: any, message: any) => {
 		const attachment = history.messages[message?.parentId]?.files?.find(
@@ -2238,7 +2239,7 @@
 							// The message copy is stale after the reload.
 							message = history.messages[event.message_id];
 						}
-						if ($chatId && !$temporaryChat) {
+						if ($chatId && !$temporaryChat && tabActive) {
 							updateLastReadAt($chatId);
 						}
 					}
@@ -2693,7 +2694,7 @@
 				cancelBrowserInteractions();
 				clearTimeout(saveControlsTimer);
 				saveControls();
-				if (chatIdProp && !$temporaryChat) {
+				if (chatIdProp && !$temporaryChat && tabActive) {
 					updateLastReadAt(chatIdProp);
 				}
 				if (appLayout?.initNewChat === startNewChat) delete appLayout.initNewChat;
@@ -3971,7 +3972,7 @@
 
 				if (signal.aborted) return;
 				if (loading) {
-					if (chatIdProp && !$temporaryChat) updateLastReadAt(chatIdProp);
+					if (chatIdProp && !$temporaryChat && tabActive) updateLastReadAt(chatIdProp);
 
 					const lastMessage = history.currentId ? history.messages[history.currentId] : null;
 					if (!lastMessage || lastMessage.role !== 'assistant' || lastMessage.done) {
