@@ -8,7 +8,6 @@ const MAPS = ['nodes', 'edges', 'selection'] as const;
 const isEmptyState = (state: Uint8Array) => state.length === 2 && state[0] === 0 && state[1] === 0;
 
 // One canvas's live document over the same socket events notes use (ydoc:document:*).
-// The first to open it seeds it from the saved canvas; the server keeps the first seed.
 export class CanvasSession {
 	public readonly doc = new Y.Doc();
 	public readonly nodes = this.doc.getMap<any>('nodes');
@@ -34,9 +33,10 @@ export class CanvasSession {
 				this.seed(data.content ?? this.saved);
 				return;
 			}
+			const hadState = !isEmptyState(Y.encodeStateAsUpdate(this.doc));
 			Y.applyUpdate(this.doc, state, 'server');
 			// Edits made while disconnected go back up; Yjs drops what the server already has.
-			if (this.nodes.size || this.edges.size) this.send(Y.encodeStateAsUpdate(this.doc));
+			if (hadState) this.send(Y.encodeStateAsUpdate(this.doc));
 			this.markSynced();
 		});
 		this.listen('ydoc:document:update', (data) => {

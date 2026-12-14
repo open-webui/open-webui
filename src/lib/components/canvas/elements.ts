@@ -1,6 +1,7 @@
 import type { Edge, Node } from '@xyflow/svelte';
 import { MarkerType } from '@xyflow/svelte';
 import dagre, { type Point } from '@dagrejs/dagre';
+import { v4 as uuidv4 } from 'uuid';
 
 import type { Readable, Writable } from 'svelte/store';
 
@@ -54,7 +55,7 @@ export const COLORS: Record<string, string> = {
 	'6': '#a882ff'
 };
 
-export const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 8);
+export const newId = () => uuidv4().replaceAll('-', '').slice(0, 8);
 
 // A sequence diagram's row: one message per row under the lifeline header, the header's own height.
 export const SEQUENCE_ROW = 40;

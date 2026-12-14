@@ -171,8 +171,8 @@ async def update_canvas_access_by_id(
     grants = await validate_access_grants(
         await Config.get('user.permissions'), user.id, user.role, form_data.access_grants, resource_type='canvas'
     )
-    revoked = await AccessGrants.get_revoked_user_ids_by_resource('canvas', id, canvas.access_grants, db=db)
     await AccessGrants.set_access_grants('canvas', id, grants, db=db)
+    revoked = await AccessGrants.get_revoked_user_ids_by_resource('canvas', id, canvas.access_grants, db=db)
     canvas = await Canvases.get_canvas_by_id(id, db=db)
     # Whoever lost access leaves the open canvas.
     revoked.discard(canvas.user_id)
