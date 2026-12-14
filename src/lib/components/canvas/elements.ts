@@ -128,7 +128,7 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node): Node 
 		// Boxes sit above arrows: ink, groups and lifelines only take clicks on what they draw, so the
 		// arrows under them stay clickable.
 		style: node.layout
-			? 'visibility: hidden;'
+			? 'opacity: 0; pointer-events: none;'
 			: type === 'ink' || type === 'group' || type === 'point' || node.shape === 'lifeline'
 				? 'pointer-events: none;'
 				: undefined,

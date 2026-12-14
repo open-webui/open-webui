@@ -10,6 +10,7 @@
 		ConnectionMode,
 		Controls,
 		SvelteFlow,
+		useNodesInitialized,
 		useSvelteFlow,
 		type ColorMode,
 		type Connection,
@@ -62,6 +63,9 @@
 
 	const i18n: typeof i18nType = getContext('i18n');
 	const flow = useSvelteFlow();
+	// Nodes are measured after they render; once they all are, place and size them.
+	const nodesInitialized = useNodesInitialized();
+	$: if ($nodesInitialized && synced) requestAnimationFrame(measure);
 	const { viewport } = flow;
 
 	type Tool =
