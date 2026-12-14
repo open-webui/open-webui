@@ -1452,13 +1452,9 @@ def convert_openapi_to_tool_payload(openapi_spec):
                     if param_schema.get('enum') and isinstance(param_schema.get('enum'), list):
                         description += f'. Possible values: {", ".join(str(v) for v in param_schema.get("enum"))}'
                     param_property = {
-                        'type': param_schema.get('type') or 'string',
+                        **resolve_schema(param_schema, openapi_spec.get('components', {})),
                         'description': description,
                     }
-
-                    # Include items property for array types (required by OpenAI)
-                    if param_schema.get('type') == 'array' and 'items' in param_schema:
-                        param_property['items'] = param_schema['items']
 
                     # Filter out None values to prevent schema validation errors
                     param_property = {k: v for k, v in param_property.items() if v is not None}
