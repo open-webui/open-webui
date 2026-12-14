@@ -28,6 +28,8 @@ export const DEFAULT_PERMISSIONS = {
 		public_skills: false,
 		notes: false,
 		public_notes: false,
+		canvas: false,
+		public_canvas: false,
 		folders: false,
 		automations: false,
 		public_chats: false,
@@ -66,6 +68,7 @@ export const DEFAULT_PERMISSIONS = {
 	features: {
 		api_keys: false,
 		notes: true,
+		canvas: true,
 		channels: true,
 		encrypted_channels: false,
 		teams: false,

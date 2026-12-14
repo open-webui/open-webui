@@ -2,7 +2,7 @@
 	import { getContext, setContext, type ComponentType, type SvelteComponent } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { goto } from '$app/navigation';
-	import { config, user, WEBUI_NAME } from '$lib/stores';
+	import { canUseCanvas, config, user, WEBUI_NAME } from '$lib/stores';
 	import { type PageContext } from '$lib/utils/page';
 	import { pageTabKey } from './tabs';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -129,9 +129,9 @@
 		(parts[1] !== 'notes' ||
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
-		(parts[1] !== 'canvases' || $config?.features?.enable_canvas) &&
+		(parts[1] !== 'canvases' || $canUseCanvas) &&
 		(parts[1] !== 'library' ||
-			$config?.features?.enable_canvas ||
+			$canUseCanvas ||
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
 		(parts[1] !== 'tasks' ||

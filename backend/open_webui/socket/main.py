@@ -35,7 +35,7 @@ from open_webui.env import (
     WEBSOCKET_SERVER_PING_INTERVAL,
     WEBSOCKET_SERVER_PING_TIMEOUT,
 )
-from open_webui.models.canvases import Canvases
+from open_webui.models.canvases import Canvases, CanvasModel
 from open_webui.models.channels import Channels
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
@@ -1147,6 +1147,19 @@ async def close_canvas(canvas_id: str):
         await YDOC_MANAGER.clear_document(document_id)
 
 
+async def get_canvas_for_document(document_id: str, user: dict, permission: str) -> CanvasModel | None:
+    config = await Config.get_many('canvas.enable', 'user.permissions')
+    if not config.get('canvas.enable'):
+        return None
+    is_admin = user.get('role') == 'admin'
+    if not is_admin and not await has_permission(user['id'], 'features.canvas', config.get('user.permissions')):
+        return None
+    canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1])
+    if canvas and (is_admin or await has_canvas_access(user['id'], canvas, permission)):
+        return canvas
+    return None
+
+
 def with_document_lock(handler):
     @wraps(handler)
     async def wrapped(sid, data):
@@ -1185,12 +1198,8 @@ async def ydoc_document_join(sid, data):
                 log.error(f'User {user.get("id")} does not have access to note {note_id}')
                 return
         elif document_id.startswith('canvas:'):
-            canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1])
-            if (
-                not canvas
-                or not await Config.get('canvas.enable')
-                or (user.get('role') != 'admin' and not await has_canvas_access(user.get('id'), canvas, 'read'))
-            ):
+            canvas = await get_canvas_for_document(document_id, user, 'read')
+            if not canvas:
                 return
         else:
             # Only notes and canvases have access checks, so no other document gets a room.
@@ -1320,10 +1329,9 @@ async def document_save_handler(document_id, data, user):
             )
         return saved
 
-
     if document_id.startswith('canvas:'):
-        canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1])
-        if not canvas or (user.get('role') != 'admin' and not await has_canvas_access(user.get('id'), canvas, 'write')):
+        canvas = await get_canvas_for_document(document_id, user, 'write')
+        if not canvas:
             return None
         content = data.get('content')
         if not isinstance(content, dict):
@@ -1420,10 +1428,7 @@ async def yjs_document_update(sid, data):
                     await sio.emit('error', {'message': 'Cannot attach files you cannot access'}, room=sid)
                     return
         elif document_id.startswith('canvas:'):
-            canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1])
-            if not canvas or (
-                user.get('role') != 'admin' and not await has_canvas_access(user.get('id'), canvas, 'write')
-            ):
+            if not await get_canvas_for_document(document_id, user, 'write'):
                 log.warning(f'User {user.get("id")} cannot write to {document_id}. Rejecting update.')
                 return
 

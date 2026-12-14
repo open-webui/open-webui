@@ -337,6 +337,34 @@
 				{/if}
 			{/if}
 		{/if}
+		{#if $config?.features?.enable_canvas}
+			<AdminSettingRow
+				label={$i18n.t('Canvas Sharing')}
+				description={$i18n.t('Allow users to share their canvases with other users and groups.')}
+				let:labelId
+			>
+				<Switch bind:state={permissions.sharing.canvas} ariaLabelledbyId={labelId} />
+			</AdminSettingRow>
+			{#if defaultPermissions?.sharing?.canvas && !permissions.sharing.canvas}
+				<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+					{$i18n.t('This is a default user permission and will remain enabled.')}
+				</p>
+			{/if}
+			{#if permissions.sharing.canvas}
+				<AdminSettingRow
+					label={$i18n.t('Canvas Public Sharing')}
+					description={$i18n.t('Allow users to make their canvases visible to all users.')}
+					let:labelId
+				>
+					<Switch bind:state={permissions.sharing.public_canvas} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				{#if defaultPermissions?.sharing?.public_canvas && !permissions.sharing.public_canvas}
+					<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+						{$i18n.t('This is a default user permission and will remain enabled.')}
+					</p>
+				{/if}
+			{/if}
+		{/if}
 		{#if $config?.features?.enable_folders}
 			<AdminSettingRow
 				label={$i18n.t('Folders Sharing')}
@@ -744,6 +772,20 @@
 				<Switch bind:state={permissions.features.notes} ariaLabelledbyId={labelId} />
 			</AdminSettingRow>
 			{#if defaultPermissions?.features?.notes && !permissions.features.notes}
+				<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+					{$i18n.t('This is a default user permission and will remain enabled.')}
+				</p>
+			{/if}
+		{/if}
+		{#if $config?.features?.enable_canvas}
+			<AdminSettingRow
+				label={$i18n.t('Canvas')}
+				description={$i18n.t('Allow users to use Canvas.')}
+				let:labelId
+			>
+				<Switch bind:state={permissions.features.canvas} ariaLabelledbyId={labelId} />
+			</AdminSettingRow>
+			{#if defaultPermissions?.features?.canvas && !permissions.features.canvas}
 				<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('This is a default user permission and will remain enabled.')}
 				</p>

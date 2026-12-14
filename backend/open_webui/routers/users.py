@@ -253,6 +253,8 @@ class SharingPermissions(BaseModel):
     public_skills: bool = False
     notes: bool = False
     public_notes: bool = False
+    canvas: bool = False
+    public_canvas: bool = False
     folders: bool = False
     automations: bool = False
     public_chats: bool = False
@@ -296,6 +298,7 @@ class ChatPermissions(BaseModel):
 class FeaturesPermissions(BaseModel):
     api_keys: bool = False
     notes: bool = True
+    canvas: bool = True
     channels: bool = True
     encrypted_channels: bool = False
     teams: bool = False

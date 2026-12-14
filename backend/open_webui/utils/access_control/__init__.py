@@ -223,8 +223,7 @@ _SHARING_PERMISSION_KEYS = {
     'tool': ('sharing.tools', 'sharing.public_tools', None),
     'skill': ('sharing.skills', 'sharing.public_skills', None),
     'note': ('sharing.notes', 'sharing.public_notes', None),
-    # A canvas sits beside notes and is shared under the same permissions.
-    'canvas': ('sharing.notes', 'sharing.public_notes', None),
+    'canvas': ('sharing.canvas', 'sharing.public_canvas', None),
     'folder': ('sharing.folders', None, None),
     'automation': ('sharing.automations', None, None),
     'channel': (None, 'sharing.public_channels', None),

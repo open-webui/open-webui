@@ -10,7 +10,15 @@
 	import { getUsage } from '$lib/apis';
 	import { getLogoutRedirectUrl, getSessionUser, userSignOut } from '$lib/apis/auths';
 
-	import { showSettings, mobile, showSidebar, user, config, settings } from '$lib/stores';
+	import {
+		showSettings,
+		mobile,
+		showSidebar,
+		user,
+		config,
+		settings,
+		canUseCanvas
+	} from '$lib/stores';
 
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
@@ -323,7 +331,7 @@
 				</div>
 			{/if}
 
-			{#if (($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) || ($config?.features?.enable_canvas ?? false)}
+			{#if (($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) || $canUseCanvas}
 				<div
 					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
 				>

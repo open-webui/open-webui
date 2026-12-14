@@ -26,6 +26,7 @@
 		onSocketRestored,
 		config,
 		machines,
+		canUseCanvas,
 		visiblePinnedModels,
 		visibleControls,
 		selectedFolder,
@@ -465,7 +466,7 @@
 				return (
 					(($config?.features?.enable_notes ?? false) &&
 						($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) ||
-					($config?.features?.enable_canvas ?? false)
+					$canUseCanvas
 				);
 			case 'workspace':
 				return (

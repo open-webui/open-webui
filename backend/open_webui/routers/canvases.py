@@ -10,7 +10,7 @@ from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel
 from open_webui.socket.main import close_canvas, leave_room_for_users
-from open_webui.utils.access_control import filter_allowed_access_grants, validate_access_grants
+from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.auth import get_verified_user
@@ -23,9 +23,14 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 
-async def check_canvas_enabled(user=Depends(get_verified_user)):
-    if not await Config.get('canvas.enable'):
+async def check_canvas_enabled(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    config = await Config.get_many('canvas.enable', 'user.permissions', db=db)
+    if not config.get('canvas.enable'):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.FEATURE_DISABLED('Canvas'))
+    if user.role != 'admin' and not await has_permission(
+        user.id, 'features.canvas', config.get('user.permissions'), db=db
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.UNAUTHORIZED)
 
 
 async def get_canvas_with_access(id: str, user: UserModel, permission: str, db: AsyncSession) -> CanvasModel:

@@ -47,7 +47,10 @@
 	let editingTitle = false;
 	let titleInput: HTMLInputElement;
 
-	$: canShare = canvas && (canvas.user_id === $user?.id || $user?.role === 'admin');
+	$: canDelete = canvas && (canvas.user_id === $user?.id || $user?.role === 'admin');
+	$: canShare =
+		$user?.role === 'admin' ||
+		(canvas?.user_id === $user?.id && $user?.permissions?.sharing?.canvas);
 	$: if (canvas) pageTab?.setTitle(canvas.title);
 
 	const saveTitle = async () => {
@@ -117,8 +120,8 @@
 		bind:show={showAccessControlModal}
 		bind:accessGrants={canvas.access_grants}
 		accessRoles={['read', 'write']}
-		share={$user?.permissions?.sharing?.notes || $user?.role === 'admin'}
-		sharePublic={$user?.permissions?.sharing?.public_notes || $user?.role === 'admin'}
+		share={canShare}
+		sharePublic={$user?.permissions?.sharing?.public_canvas || $user?.role === 'admin'}
 		shareUsers={($user?.permissions?.access_grants?.allow_users ?? true) || $user?.role === 'admin'}
 		allowGroups={($user?.permissions?.access_grants?.allow_groups ?? true) ||
 			$user?.role === 'admin'}
@@ -271,7 +274,7 @@
 						<span class="flex-1 text-start">{$i18n.t('Import JSON Canvas')}</span>
 					</button>
 				{/if}
-				{#if canShare}
+				{#if canDelete}
 					<hr class="border-base-50/30 dark:border-base-800/30" />
 					<button type="button" on:click={() => (showDeleteConfirm = true)}>
 						<GarbageBin className="size-3.5" />

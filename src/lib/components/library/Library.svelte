@@ -6,7 +6,15 @@
 	import { onMount, getContext, setContext } from 'svelte';
 	import { writable, type Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
-	import { WEBUI_NAME, config, showSidebar, user, mobile, settings } from '$lib/stores';
+	import {
+		WEBUI_NAME,
+		canUseCanvas,
+		config,
+		showSidebar,
+		user,
+		mobile,
+		settings
+	} from '$lib/stores';
 
 	import { searchNotes } from '$lib/apis/notes';
 	import { searchCanvases } from '$lib/apis/canvases';
@@ -27,30 +35,29 @@
 	$: canViewNotes =
 		($config?.features?.enable_notes ?? false) &&
 		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
-	$: canViewCanvases = $config?.features?.enable_canvas ?? false;
 
 	let loaded = false;
 	$: activeSection = $pageUrl.pathname.split('/')[2] ?? '';
 
-	$: if (loaded && $pageUrl.pathname.startsWith('/library')) loadLibraryCounts();
+	$: allowed =
+		(activeSection !== 'notes' || canViewNotes) && (activeSection !== 'canvases' || $canUseCanvas);
+
+	$: if (loaded && $pageUrl.pathname.startsWith('/library')) {
+		if (allowed) loadLibraryCounts();
+		else goto('/', { replaceState: true });
+	}
 
 	const loadLibraryCounts = async () => {
 		const [notes, canvases] = await Promise.all([
 			canViewNotes
 				? searchNotes(localStorage.token, null, null, null, null, 1).catch(() => null)
 				: null,
-			canViewCanvases ? searchCanvases(localStorage.token, { page: 1 }).catch(() => null) : null
+			$canUseCanvas ? searchCanvases(localStorage.token, { page: 1 }).catch(() => null) : null
 		]);
 		libraryCounts.set({ notes: notes?.total ?? null, canvases: canvases?.total ?? null });
 	};
 
 	onMount(() => {
-		if (
-			($pageUrl.pathname.startsWith('/library/notes') && !canViewNotes) ||
-			($pageUrl.pathname.startsWith('/library/canvases') && !canViewCanvases)
-		) {
-			goto('/', { replaceState: true });
-		}
 		loaded = true;
 	});
 
@@ -58,7 +65,7 @@
 		...(canViewNotes
 			? [{ id: 'notes', label: $i18n.t('Notes'), count: $libraryCounts.notes }]
 			: []),
-		...(canViewCanvases
+		...($canUseCanvas
 			? [{ id: 'canvases', label: $i18n.t('Canvas'), count: $libraryCounts.canvases }]
 			: [])
 	];
@@ -69,7 +76,7 @@
 	https://docs.openwebui.com/license. -->
 <PageTitle title={$i18n.t('Library') + ' / ' + $WEBUI_NAME} />
 
-{#if loaded}
+{#if loaded && allowed}
 	<div
 		class="flex flex-1 min-w-0 w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
 		!pageTab

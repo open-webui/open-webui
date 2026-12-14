@@ -967,7 +967,7 @@ async def get_builtin_tools(
         builtin_functions.extend([search_notes, manage_note])
 
     # Canvas tools - find, read and draw on canvases
-    if is_builtin_tool_enabled('canvas') and config.get('canvas.enable'):
+    if is_builtin_tool_enabled('canvas') and config.get('canvas.enable') and await has_user_permission('canvas'):
         builtin_functions.extend([search_canvases, manage_canvas])
 
     # Channels tools - search channels and messages
