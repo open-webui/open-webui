@@ -831,6 +831,11 @@ class NoteTable:
                 if filter.get('folder_id'):
                     stmt = stmt.filter(Note.folder_id == filter['folder_id'])
 
+                if filter.get('start_timestamp'):
+                    stmt = stmt.filter(Note.updated_at >= filter['start_timestamp'])
+                if filter.get('end_timestamp'):
+                    stmt = stmt.filter(Note.updated_at <= filter['end_timestamp'])
+
                 view_option = filter.get('view_option')
                 if view_option == 'created':
                     stmt = stmt.filter(Note.user_id == user_id)
