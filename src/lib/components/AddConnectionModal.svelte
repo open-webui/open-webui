@@ -803,31 +803,25 @@
 
 									<div class="flex-1 mt-0.5">
 										<Tooltip
-											content={$i18n.t(
-												'Only these models are listed from this connection - leave empty to include all models'
-											)}
+											content={ollama
+												? $i18n.t(
+														'Leave empty to include all models from "{{url}}/api/tags" endpoint',
+														{ url }
+													)
+												: azure
+													? $i18n.t('Deployment names are required for Azure OpenAI')
+													: $i18n.t(
+															'Leave empty to include all models from "{{url}}/models" endpoint',
+															{ url }
+														)}
 										>
 											<Tags
 												tags={modelIds.map((id) => ({ name: id }))}
 												suggestionTags={availableModelIds}
-												ariaLabel={$i18n.t('Add a model ID')}
-												placeholder={modelIds.length > 0
-													? $i18n.t('Add a model ID')
-													: ollama
-														? $i18n.t(
-																'Leave empty to include all models from "{{url}}/api/tags" endpoint',
-																{
-																	url: url
-																}
-															)
-														: azure
-															? $i18n.t('Deployment names are required for Azure OpenAI')
-															: $i18n.t(
-																	'Leave empty to include all models from "{{url}}/models" endpoint',
-																	{
-																		url: url
-																	}
-																)}
+												ariaLabel={$i18n.t('Add model')}
+												placeholder={modelIds.length === 0 && !azure
+													? $i18n.t('Leave empty to include all models')
+													: $i18n.t('Add model')}
 												on:add={(e) => {
 													modelIds = [...modelIds, e.detail];
 												}}

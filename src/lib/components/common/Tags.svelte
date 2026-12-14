@@ -98,7 +98,7 @@
 				bind:value={inputValue}
 				class="w-full {tags.length > 0
 					? 'px-0.5'
-					: ''} text-xs bg-transparent outline-hidden placeholder:text-base-400 dark:placeholder:text-base-500"
+					: ''} text-xs bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 				placeholder={placeholder || $i18n.t('Add a tag...')}
 				aria-label={ariaLabel || $i18n.t('Add a tag')}
 				role="combobox"
