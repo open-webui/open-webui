@@ -661,106 +661,6 @@
 
 						{#if showAdvanced}
 							{#if !ollama}
-								<div class="flex items-center justify-between gap-3 mt-2">
-									<div>
-										<label for="forward-cookies" class="text-xs text-base-500">
-											{$i18n.t('Forward cookies')}
-										</label>
-										<p class="text-xs text-base-500">
-											{$i18n.t('Forward cookies from your Open WebUI request to this server.')}
-										</p>
-									</div>
-									<Switch
-										id="forward-cookies"
-										ariaLabel={$i18n.t('Forward cookies')}
-										bind:state={forwardCookies}
-									/>
-								</div>
-							{/if}
-
-							<div class="flex gap-2 mt-2">
-								<div class="flex flex-col w-full">
-									<label
-										for="headers-input"
-										class={`mb-0.5 text-xs text-base-500
-							`}>{$i18n.t('Headers')}</label
-									>
-
-									<div class="flex-1">
-										<Tooltip
-											content={$i18n.t(
-												'Enter additional headers in JSON format (e.g. {"X-Custom-Header": "value"}'
-											)}
-										>
-											<Textarea
-												className="w-full text-sm outline-hidden"
-												bind:value={headers}
-												placeholder={$i18n.t('Enter additional headers in JSON format')}
-												required={false}
-												minSize={30}
-											/>
-										</Tooltip>
-									</div>
-								</div>
-							</div>
-
-							{#if !ollama}
-								<div class="flex gap-2 mt-2">
-									<div class="flex flex-col w-full">
-										<label
-											for="allowed-passthrough-params-input"
-											class={`mb-0.5 text-xs text-base-500
-								`}>{$i18n.t('Passthrough params')}</label
-										>
-
-										<div class="flex-1">
-											<Tooltip
-												content={$i18n.t(
-													'Comma-separated top-level request parameters this upstream may receive without translation. Use * to allow all captured passthrough params.'
-												)}
-											>
-												<input
-													class={`w-full text-sm ${inputClass}`}
-													type="text"
-													id="allowed-passthrough-params-input"
-													bind:value={passthroughParams}
-													placeholder={$i18n.t('thinking, output_config')}
-													autocomplete="off"
-												/>
-											</Tooltip>
-										</div>
-									</div>
-								</div>
-							{/if}
-
-							<div class="flex gap-2 mt-2">
-								<div class="flex flex-col w-full">
-									<label
-										for="prefix-id-input"
-										class={`mb-0.5 text-xs text-base-500
-								`}>{$i18n.t('Prefix ID')}</label
-									>
-
-									<div class="flex-1">
-										<Tooltip
-											content={$i18n.t(
-												'Prefix ID is used to avoid conflicts with other connections by adding a prefix to the model IDs - leave empty to disable'
-											)}
-										>
-											<input
-												class={`w-full text-sm ${inputClass}`}
-												type="text"
-												id="prefix-id-input"
-												bind:value={prefixId}
-												placeholder={$i18n.t('Prefix ID')}
-												autocomplete="off"
-											/>
-										</Tooltip>
-									</div>
-								</div>
-							</div>
-
-							{#if !ollama}
 								<div class="flex flex-row justify-between items-center w-full mt-2">
 									<label
 										for="provider-select"
@@ -809,6 +709,106 @@
 									</div>
 								</div>
 							{/if}
+
+							<div class="flex gap-2 mt-2">
+								<div class="flex flex-col w-full">
+									<label
+										for="prefix-id-input"
+										class={`mb-0.5 text-xs text-base-500
+								`}>{$i18n.t('Prefix ID')}</label
+									>
+
+									<div class="flex-1">
+										<Tooltip
+											content={$i18n.t(
+												'Prefix ID is used to avoid conflicts with other connections by adding a prefix to the model IDs - leave empty to disable'
+											)}
+										>
+											<input
+												class={`w-full text-sm ${inputClass}`}
+												type="text"
+												id="prefix-id-input"
+												bind:value={prefixId}
+												placeholder={$i18n.t('Prefix ID')}
+												autocomplete="off"
+											/>
+										</Tooltip>
+									</div>
+								</div>
+							</div>
+
+							{#if !ollama}
+								<div class="flex gap-2 mt-2">
+									<div class="flex flex-col w-full">
+										<label
+											for="allowed-passthrough-params-input"
+											class={`mb-0.5 text-xs text-base-500
+								`}>{$i18n.t('Passthrough params')}</label
+										>
+
+										<div class="flex-1">
+											<Tooltip
+												content={$i18n.t(
+													'Comma-separated top-level request parameters this upstream may receive without translation. Use * to allow all captured passthrough params.'
+												)}
+											>
+												<input
+													class={`w-full text-sm ${inputClass}`}
+													type="text"
+													id="allowed-passthrough-params-input"
+													bind:value={passthroughParams}
+													placeholder={$i18n.t('thinking, output_config')}
+													autocomplete="off"
+												/>
+											</Tooltip>
+										</div>
+									</div>
+								</div>
+							{/if}
+
+							{#if !ollama}
+								<div class="flex items-center justify-between gap-3 mt-2">
+									<div>
+										<label for="forward-cookies" class="text-xs text-base-500">
+											{$i18n.t('Forward cookies')}
+										</label>
+										<p class="text-xs text-base-500">
+											{$i18n.t('Forward cookies from your Open WebUI request to this server.')}
+										</p>
+									</div>
+									<Switch
+										id="forward-cookies"
+										ariaLabel={$i18n.t('Forward cookies')}
+										bind:state={forwardCookies}
+									/>
+								</div>
+							{/if}
+
+							<div class="flex gap-2 mt-2">
+								<div class="flex flex-col w-full">
+									<label
+										for="headers-input"
+										class={`mb-0.5 text-xs text-base-500
+							`}>{$i18n.t('Headers')}</label
+									>
+
+									<div class="flex-1">
+										<Tooltip
+											content={$i18n.t(
+												'Enter additional headers in JSON format (e.g. {"X-Custom-Header": "value"}'
+											)}
+										>
+											<Textarea
+												className="w-full text-sm outline-hidden"
+												bind:value={headers}
+												placeholder={$i18n.t('Enter additional headers in JSON format')}
+												required={false}
+												minSize={30}
+											/>
+										</Tooltip>
+									</div>
+								</div>
+							</div>
 
 							<div class="flex flex-col w-full mt-2">
 								<div class="mb-1 flex justify-between">
