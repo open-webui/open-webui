@@ -374,40 +374,43 @@ class DocumentSession {
 				try {
 					if (data.state) {
 						const state = new Uint8Array(data.state);
+						const serverVector = Y.encodeStateVectorFromUpdate(state);
+						const serverClients = Y.decodeStateVector(serverVector);
+						const localClients = [...this.doc.store.clients.keys()];
+						const editor = this.primary?.editor;
 
-						if (state.length === 2 && state[0] === 0 && state[1] === 0) {
-							const editor = this.primary?.editor;
-							if (
-								editor &&
-								!editor.getText().trim() &&
-								this.doc.getXmlFragment('prosemirror').length === 0
-							) {
-								if (data.content || this.initialContent) {
-									// The HTTP snapshot may predate the last socket save.
-									this.initializeContent(
-										data.content
-											? data.content.json ||
-													data.content.html ||
-													marked.parse(data.content.md ?? '', { async: false })
-											: this.initialContent
-									);
-									return;
-								}
-							} else {
-								// If the editor already has content, we don't need to send an empty state
-								if (this.doc.getXmlFragment('prosemirror').length > 0) {
-									this.socket.emit('ydoc:document:update', {
-										document_id: this.documentId,
-										user_id: this.user?.id,
-										socket_id: this.socket.id,
-										update: Array.from(Y.encodeStateAsUpdate(this.doc))
-									});
-								} else {
-									console.warn('Yjs document is empty, not sending state.');
-								}
-							}
-						} else {
-							Y.applyUpdate(this.doc, state, 'server');
+						if (
+							!serverClients.size &&
+							editor &&
+							!editor.getText().trim() &&
+							this.doc.getXmlFragment('prosemirror').length === 0 &&
+							(data.content || this.initialContent)
+						) {
+							// The HTTP snapshot may predate the last socket save.
+							this.initializeContent(
+								data.content
+									? data.content.json ||
+											data.content.html ||
+											marked.parse(data.content.md ?? '', { async: false })
+									: this.initialContent
+							);
+							return;
+						}
+
+						Y.applyUpdate(this.doc, state, 'server');
+						// Send what the server missed while this tab was away. A replaced document
+						// shares no history with ours, and resending ours would duplicate it.
+						if (
+							localClients.length &&
+							(!serverClients.size || localClients.some((client) => serverClients.has(client)))
+						) {
+							this.socket.emit('ydoc:document:update', {
+								document_id: this.documentId,
+								user_id: this.user?.id,
+								socket_id: this.socket.id,
+								update: Array.from(Y.encodeStateAsUpdate(this.doc, serverVector))
+							});
+							this.sendContentSnapshot();
 						}
 					}
 					this.markSynced();
