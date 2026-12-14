@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Canvases from '$lib/components/canvas/Canvases.svelte';
+	import LibraryRedirect from '$lib/components/library/LibraryRedirect.svelte';
 </script>
 
-<Canvases />
+<LibraryRedirect />

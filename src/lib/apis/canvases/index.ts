@@ -117,11 +117,27 @@ async function request<T>(token: string, path: string, method = 'GET', body?: ob
 	return json;
 }
 
-export const searchCanvases = (token: string, query = '', page = 1) =>
-	request<{ items: Canvas[]; total: number }>(
-		token,
-		`/search?${new URLSearchParams({ query, page: String(page) })}`
-	);
+export type CanvasQuery = {
+	query?: string;
+	page?: number;
+	view_option?: string;
+	permission?: string;
+	owner_ids?: string[];
+	order_by?: 'name' | 'updated_at' | 'created_at';
+	direction?: 'asc' | 'desc';
+};
+
+export const searchCanvases = (token: string, options: CanvasQuery = {}) => {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(options)) {
+		if (Array.isArray(value)) value.forEach((item) => params.append(key, item));
+		else if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+	}
+	return request<{ items: Canvas[]; total: number }>(token, `/search?${params}`);
+};
+
+export const getCanvasOwners = (token: string) =>
+	request<{ id: string; name: string }[]>(token, '/owners');
 
 export const createCanvas = (token: string, title: string) =>
 	request<Canvas>(token, '/create', 'POST', { title });

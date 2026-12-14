@@ -33,6 +33,7 @@
 		isInk,
 		layoutNodes,
 		newId,
+		OUTLINES,
 		placedSize,
 		toFlowEdge,
 		toFlowNode,
@@ -824,11 +825,19 @@
 		pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
 	}}
 >
-	{#if placingTool && pointer}
+	{#if placingTool && pointer && !drawing}
 		<!-- A click places the new item centered here, at the canvas's zoom. -->
+		{@const outline = tool === 'shape' && shape in OUTLINES}
 		<div
-			class="pointer-events-none absolute z-10 flex items-center justify-center border border-dashed border-base-400 text-base-400 dark:border-base-600 dark:text-base-500
-				{tool === 'sticky' ? 'rounded-md' : tool === 'text' ? '' : 'rounded-lg'}"
+			class="pointer-events-none absolute z-10 flex items-center justify-center text-base-400 dark:text-base-500
+				{outline ? '' : 'border border-dashed border-base-400 dark:border-base-600'}
+				{tool === 'sticky'
+				? 'rounded-md'
+				: tool === 'text'
+					? ''
+					: tool === 'shape' && (shape === 'ellipse' || shape === 'pill')
+						? 'rounded-full'
+						: 'rounded-lg'}"
 			style="left: {pointer.x}px; top: {pointer.y}px; transform: translate(-50%, -50%);
 				width: {placedSize(tool).width * $viewport.zoom}px;
 				height: {placedSize(tool).height * $viewport.zoom}px;
@@ -836,8 +845,24 @@
 				? `background: ${COLORS[color ?? '3']}2e; border-color: ${COLORS[color ?? '3']};`
 				: ''}"
 		>
-			{#if tool === 'shape'}
-				<CanvasToolIcon name={shape} />
+			{#if outline}
+				<!-- The outline of the shape a click would place. -->
+				<svg
+					class="absolute inset-0 size-full overflow-visible"
+					viewBox="0 0 100 100"
+					preserveAspectRatio="none"
+					aria-hidden="true"
+				>
+					<path
+						d={OUTLINES[shape]}
+						fill="none"
+						stroke="currentColor"
+						stroke-dasharray="4 4"
+						vector-effect="non-scaling-stroke"
+					/>
+				</svg>
+			{:else if tool === 'shape' && shape === 'person'}
+				<CanvasToolIcon name="person" />
 			{:else if tool === 'text'}
 				<CanvasToolIcon name="text" />
 			{/if}
@@ -920,7 +945,43 @@
 				<svg
 					class="pointer-events-none absolute inset-0 size-full text-base-800 dark:text-base-200"
 				>
-					{#if tool === 'group' || placingTool}
+					{#if tool === 'shape' && (shape in OUTLINES || shape === 'ellipse' || shape === 'pill')}
+						<!-- Dragging out a shape previews that shape. -->
+						{@const x = Math.min(draft[0].x, draft[1].x)}
+						{@const y = Math.min(draft[0].y, draft[1].y)}
+						{@const w = Math.abs(draft[1].x - draft[0].x)}
+						{@const h = Math.abs(draft[1].y - draft[0].y)}
+						{#if shape in OUTLINES}
+							<svg
+								{x}
+								{y}
+								width={w}
+								height={h}
+								viewBox="0 0 100 100"
+								preserveAspectRatio="none"
+								overflow="visible"
+							>
+								<path
+									d={OUTLINES[shape]}
+									fill={color ? `${COLORS[color]}14` : 'none'}
+									stroke={color ? COLORS[color] : 'currentColor'}
+									vector-effect="non-scaling-stroke"
+								/>
+							</svg>
+						{:else}
+							<rect
+								{x}
+								{y}
+								width={w}
+								height={h}
+								rx={shape === 'pill' ? Math.min(w, h) / 2 : undefined}
+								ry={shape === 'ellipse' ? h / 2 : shape === 'pill' ? Math.min(w, h) / 2 : undefined}
+								style={shape === 'ellipse' ? `rx: ${w / 2}px;` : ''}
+								fill={color ? `${COLORS[color]}14` : 'none'}
+								stroke={color ? COLORS[color] : 'currentColor'}
+							/>
+						{/if}
+					{:else if tool === 'group' || placingTool}
 						<rect
 							x={Math.min(draft[0].x, draft[1].x)}
 							y={Math.min(draft[0].y, draft[1].y)}

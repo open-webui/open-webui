@@ -148,7 +148,7 @@
 				toast.error(`${e}`);
 				return false;
 			});
-			if (ok) goto('/canvases');
+			if (ok) goto('/library/canvases');
 		}}
 	>
 		<div class="text-sm text-base-500 truncate">

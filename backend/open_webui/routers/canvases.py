@@ -1,6 +1,7 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.models.access_grants import AccessGrants, has_public_write_access_grant
@@ -38,24 +39,66 @@ async def get_canvas_with_access(id: str, user: UserModel, permission: str, db: 
 
 @router.get('/search', response_model=CanvasListResponse, dependencies=[Depends(check_canvas_enabled)])
 async def search_canvases(
-    query: str = '',
-    page: int = 1,
+    query: str | None = None,
+    view_option: str | None = None,
+    permission: str | None = None,
+    order_by: str | None = None,
+    direction: str | None = None,
+    page: int | None = 1,
+    owner_ids: list[str] = Query(default=[]),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
-    result = await Canvases.search_canvases(
-        user.id,
-        [group.id for group in groups],
-        query=query,
-        skip=(max(page, 1) - 1) * 60,
-        limit=60,
-        db=db,
-    )
+    if len(owner_ids) > 50:
+        raise HTTPException(status_code=422, detail='Too many filters')
+
+    limit = None
+    skip = None
+    if page is not None:
+        limit = 60
+        skip = (page - 1) * limit
+
+    filter = {}
+    if query:
+        filter['query'] = query
+    if owner_ids:
+        filter['owner_ids'] = owner_ids
+    if view_option:
+        filter['view_option'] = view_option
+    if permission:
+        filter['permission'] = permission
+    if order_by:
+        filter['order_by'] = order_by
+    if direction:
+        filter['direction'] = direction
+
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    result = await Canvases.search_canvases(user.id, filter, skip=skip, limit=limit, db=db)
     # A list shows titles and owners; the elements come with the canvas itself.
     for canvas in result.items:
         canvas.data = None
     return result
+
+
+@router.get('/owners', response_model=list[dict], dependencies=[Depends(check_canvas_enabled)])
+async def get_canvas_owners(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Who owns the canvases the list shows, you first, for its owner filter."""
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    owners = await Canvases.get_owners(filter, db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
 
 
 @router.post('/create', response_model=CanvasModel, dependencies=[Depends(check_canvas_enabled)])

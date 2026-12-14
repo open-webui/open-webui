@@ -1640,7 +1640,11 @@ async def search_canvases(
 
         user_id = __user__.get('id')
         group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
-        result = await Canvases.search_canvases(user_id, group_ids, query=query, limit=max(1, min(count, 50)))
+        result = await Canvases.search_canvases(
+            user_id,
+            {'query': query, 'user_id': user_id, 'group_ids': group_ids, 'permission': 'read'},
+            limit=max(1, min(count, 50)),
+        )
         return JSONCodec.dumps(
             [
                 {

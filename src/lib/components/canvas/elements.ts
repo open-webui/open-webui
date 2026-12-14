@@ -75,6 +75,18 @@ export const focusWhenVisible = (field: HTMLInputElement | HTMLTextAreaElement) 
 	return { destroy: () => cancelAnimationFrame(frame) };
 };
 
+// Shapes CSS can't draw are outlines in a 100 by 100 box, stretched to fit the text.
+export const OUTLINES: Record<string, string> = {
+	diamond: 'M50 0 L100 50 L50 100 L0 50 Z',
+	hexagon: 'M18 0 H82 L100 50 L82 100 H18 L0 50 Z',
+	parallelogram: 'M15 0 H100 L85 100 H0 Z',
+	cylinder: 'M0 12 A50 12 0 0 1 100 12 V88 A50 12 0 0 1 0 88 Z M0 12 A50 12 0 0 0 100 12',
+	speech:
+		'M6 0 H94 A6 6 0 0 1 100 6 V70 A6 6 0 0 1 94 76 H36 L20 100 L24 76 H6 A6 6 0 0 1 0 70 V6 A6 6 0 0 1 6 0 Z',
+	cloud:
+		'M26 92 C10 92 0 80 3 66 C5 55 14 49 24 51 C22 33 38 20 54 25 C62 9 86 11 90 31 C102 34 104 54 95 63 C103 76 92 92 78 92 Z'
+};
+
 export const isInk = (node: CanvasNode) => node.type === 'drawing' || node.type === 'line';
 
 const center = (node: CanvasNode) => ({

@@ -102,19 +102,33 @@ class CanvasTable:
         )
         return model
 
-    def _readable(self, query, user_id: str, group_ids: list[str], permission: str = 'read'):
+    def _has_permission(self, db, query, filter: dict, permission: str = 'read'):
         from open_webui.utils.access_control.folders import accessible_folder_ids
 
-        return query.filter(
-            or_(
-                Canvas.user_id == user_id,
+        user_id = filter.get('user_id')
+        group_ids = filter.get('group_ids', [])
+        if not user_id:
+            return AccessGrants.has_permission_filter(
+                db=db,
+                query=query,
+                DocumentModel=Canvas,
+                filter=filter,
+                resource_type='canvas',
+                permission=permission,
+            )
+
+        def allowed(permission):
+            return or_(
                 AccessGrants.has_grant_expression(user_id, 'canvas', Canvas.id, permission, group_ids),
                 and_(
                     Canvas.folder_id.is_not(None),
                     Canvas.folder_id.in_(accessible_folder_ids(user_id, group_ids, permission)),
                 ),
             )
-        )
+
+        if permission == 'read_only':
+            return query.filter(Canvas.user_id != user_id, allowed('read'), ~allowed('write'))
+        return query.filter(or_(Canvas.user_id == user_id, allowed(permission)))
 
     async def insert_new_canvas(
         self, user_id: str, form_data: CanvasForm, db: AsyncSession | None = None
@@ -145,26 +159,37 @@ class CanvasTable:
     async def search_canvases(
         self,
         user_id: str,
-        group_ids: list[str] | None,
-        query: str = '',
+        filter: dict = {},
         skip: int = 0,
         limit: int | None = 60,
-        bypass_access: bool = False,
         db: AsyncSession | None = None,
     ) -> CanvasListResponse:
         async with get_async_db_context(db) as db:
             stmt = select(Canvas, User).outerjoin(User, User.id == Canvas.user_id)
-            if not bypass_access:
-                stmt = self._readable(stmt, user_id, group_ids or [])
             # Every word must match the title or the canvas text.
-            for word in query.split():
+            for word in (filter.get('query') or '').split():
                 stmt = stmt.filter(
                     or_(
                         Canvas.title.ilike(f'%{word}%'),
                         Canvas.data['search_text'].as_string().ilike(f'%{word}%'),
                     )
                 )
-            stmt = stmt.order_by(Canvas.updated_at.desc(), Canvas.id)
+
+            view_option = filter.get('view_option')
+            if view_option == 'created':
+                stmt = stmt.filter(Canvas.user_id == user_id)
+            elif view_option == 'shared':
+                stmt = stmt.filter(Canvas.user_id != user_id)
+
+            if filter.get('owner_ids'):
+                stmt = stmt.filter(Canvas.user_id.in_(filter['owner_ids']))
+
+            stmt = self._has_permission(db, stmt, filter, permission=filter.get('permission') or 'read')
+
+            order_by = {'name': Canvas.title, 'created_at': Canvas.created_at}.get(
+                filter.get('order_by'), Canvas.updated_at
+            )
+            stmt = stmt.order_by(order_by.asc() if filter.get('direction') == 'asc' else order_by.desc(), Canvas.id)
 
             total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar()
             if skip:
@@ -183,6 +208,17 @@ class CanvasTable:
                 ],
                 total=total,
             )
+
+    async def get_owners(self, filter: dict, db: AsyncSession | None = None) -> list[dict]:
+        """Who owns the canvases the list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            canvas_ids = self._has_permission(db, select(Canvas.id), filter, permission='read')
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Canvas.user_id).where(Canvas.id.in_(canvas_ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def update_canvas_by_id(
         self,

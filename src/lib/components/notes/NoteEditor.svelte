@@ -1325,7 +1325,7 @@ ${content}
 			note = null;
 			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
 			toast.success($i18n.t('Note deleted successfully'));
-			goto('/notes');
+			goto('/library/notes');
 		} else {
 			toast.error($i18n.t('Failed to delete note'));
 		}
@@ -1601,7 +1601,7 @@ ${content}
 											: 'w-4'} items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 										aria-label={$i18n.t('Back')}
 										type="button"
-										on:click={() => goto('/notes')}
+										on:click={() => goto('/library/notes')}
 									>
 										<ChevronLeft className="size-3" strokeWidth="2" />
 									</button>

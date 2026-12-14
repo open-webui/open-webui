@@ -2,7 +2,7 @@
 	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
-	const { goto, tab: pageTab, active } = getPageContext();
+	const { goto, active } = getPageContext();
 
 	import WorkspaceAccessModal from '$lib/components/workspace/common/WorkspaceAccessModal.svelte';
 	let accessModal: WorkspaceAccessModal;
@@ -25,15 +25,7 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
-	import {
-		WEBUI_NAME,
-		config,
-		user,
-		pinnedNotes,
-		mobile,
-		showSidebar,
-		settings
-	} from '$lib/stores';
+	import { WEBUI_NAME, config, user, pinnedNotes, settings } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import {
 		createNewNote,
@@ -73,7 +65,6 @@
 	import FilesOverlay from '../chat/MessageInput/FilesOverlay.svelte';
 	import XMark from '../icons/XMark.svelte';
 	import Loader from '../common/Loader.svelte';
-	import SidebarIcon from '../icons/Sidebar.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
 	import ChevronUp from '../icons/ChevronUp.svelte';
 
@@ -662,30 +653,9 @@
 			</div>
 		</DeleteConfirmDialog>
 
-		<div class="space-y-1">
-			<div class="flex h-8 items-center gap-1">
-				{#if $mobile && !pageTab}
-					<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
-						<Tooltip
-							content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-							interactive={true}
-						>
-							<button
-								id="sidebar-toggle-button"
-								class="cursor-pointer flex rounded-lg hover:bg-base-100 dark:hover:bg-base-850 transition"
-								aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-								on:click={() => {
-									showSidebar.set(!$showSidebar);
-								}}
-							>
-								<div class="self-center p-1.5">
-									<SidebarIcon className="size-4" />
-								</div>
-							</button>
-						</Tooltip>
-					</div>
-				{/if}
-
+		<!-- The same row as the Workspace lists and Canvas, under the Library tab row. -->
+		<div class="space-y-0">
+			<div class="flex h-8 w-full items-center gap-2 pb-1">
 				<div class="sr-only" aria-live="polite" aria-atomic="true">
 					{#if (query || filterCount) && total !== null}
 						{total === 0

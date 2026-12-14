@@ -1,13 +1,20 @@
 <script lang="ts">
 	import type i18nType from '$lib/i18n';
+	import type { LibraryContext } from '$lib/types';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import dayjs from '$lib/dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
 
-	import { WEBUI_NAME, mobile, showSidebar, user } from '$lib/stores';
+	import { WEBUI_NAME, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
-	import { createCanvas, deleteCanvasById, searchCanvases, type Canvas } from '$lib/apis/canvases';
+	import {
+		createCanvas,
+		deleteCanvasById,
+		getCanvasOwners,
+		searchCanvases,
+		type Canvas
+	} from '$lib/apis/canvases';
 
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -18,16 +25,23 @@
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
+	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
-	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
 
 	dayjs.extend(relativeTime);
 
 	const i18n: typeof i18nType = getContext('i18n');
-	const { goto, active, tab: pageTab } = getPageContext();
+	const { goto, active } = getPageContext();
+	const { libraryCounts } = getContext<LibraryContext>('library');
 
 	const iconButton =
 		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
@@ -44,18 +58,51 @@
 	let deleteTarget: Canvas | null = null;
 	let showDeleteConfirm = false;
 
+	// The same filter menu and sortable columns as the Workspace lists; canvases have no tags.
+	let owners: { id: string; name: string }[] = [];
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let filterMenu: FilterMenu;
+	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
+		filters = { ...filters, ...change };
+		page = 1;
+	});
+	$: hasFilters = Boolean(
+		query || filters.viewOption || filters.permission || filters.owners.length
+	);
+
+	let sortKey: 'name' | 'updated_at' = 'updated_at';
+	let sortDirection: 'asc' | 'desc' = 'desc';
+	const setSortKey = (key: typeof sortKey) => {
+		if (sortKey === key) sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+		else {
+			sortKey = key;
+			sortDirection = key === 'updated_at' ? 'desc' : 'asc';
+		}
+		page = 1;
+	};
+
 	const load = async () => {
-		const res = await searchCanvases(localStorage.token, query, page).catch((error) => {
+		const res = await searchCanvases(localStorage.token, {
+			query,
+			page,
+			view_option: filters.viewOption,
+			permission: filters.permission,
+			owner_ids: filters.owners,
+			order_by: sortKey,
+			direction: sortDirection
+		}).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (res) {
 			canvases = res.items;
 			total = res.total;
+			if (!hasFilters) libraryCounts.update((counts) => ({ ...counts, canvases: total }));
+			owners = await getCanvasOwners(localStorage.token).catch(() => owners);
 		}
 	};
 
-	$: if ($active && page) load();
+	$: if ($active && page && filters && sortKey && sortDirection) load();
 
 	const onSearch = () => {
 		clearTimeout(searchTimer);
@@ -98,59 +145,56 @@
 	</div>
 </ConfirmDialog>
 
-<div class="h-full overflow-y-auto px-2.5 pb-1">
-	<div class="space-y-1">
-		<div class="flex h-8 items-center gap-1">
-			{#if $mobile && !pageTab}
-				<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
-					<Tooltip content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}>
-						<button
-							class="flex size-7 items-center justify-center text-base-400 transition"
-							aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
-							on:click={() => showSidebar.set(!$showSidebar)}
-							type="button"
-						>
-							<SidebarIcon className="size-4" />
-						</button>
-					</Tooltip>
-				</div>
+<div class="space-y-0">
+	<div class="flex h-8 w-full items-center gap-2 pb-1">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{#if hasFilters && canvases !== null}
+				{total === 0
+					? $i18n.t('No results found')
+					: total === 1
+						? $i18n.t('1 item')
+						: $i18n.t('{{count}} items', { count: total })}
 			{/if}
-
-			<label
-				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
-			>
-				<Icon name="search" size={14} class="shrink-0" />
-				<input
-					bind:this={searchInput}
-					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
-					bind:value={query}
-					on:input={onSearch}
-					on:keydown={(event) => {
-						if (event.key === 'Escape' && query) {
-							query = '';
-							onSearch();
-						}
+		</div>
+		<label
+			class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
+		>
+			<Icon name="search" size={14} class="shrink-0" />
+			<input
+				bind:this={searchInput}
+				class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
+				data-focus-fallback
+				bind:value={query}
+				on:input={onSearch}
+				on:keydown={(event) => {
+					if (event.key === 'Escape' && query) {
+						query = '';
+						onSearch();
+					}
+				}}
+				aria-label={$i18n.t('Search canvases')}
+				placeholder={$i18n.t('Search canvases')}
+				maxlength="500"
+			/>
+			{#if query}
+				<button
+					type="button"
+					class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
+					aria-label={$i18n.t('Clear search')}
+					on:mousedown|preventDefault
+					on:click={() => {
+						query = '';
+						onSearch();
+						searchInput?.focus();
 					}}
-					aria-label={$i18n.t('Search canvases')}
-					placeholder={$i18n.t('Search canvases')}
-					maxlength="500"
-				/>
-				{#if query}
-					<button
-						type="button"
-						class="flex size-4 shrink-0 items-center justify-center rounded-full hover:text-base-700 dark:hover:text-base-200"
-						aria-label={$i18n.t('Clear search')}
-						on:click={() => {
-							query = '';
-							onSearch();
-							searchInput?.focus();
-						}}
-					>
-						<XMark className="size-3" strokeWidth="2" />
-					</button>
-				{/if}
-			</label>
+				>
+					<XMark className="size-3" strokeWidth="2" />
+				</button>
+			{/if}
+		</label>
 
+		<div class="flex shrink-0 items-center gap-1">
+			<FilterMenu bind:this={filterMenu} sections={filterSections} />
 			<Tooltip content={$i18n.t('New canvas')}>
 				<button
 					type="button"
@@ -162,62 +206,105 @@
 				</button>
 			</Tooltip>
 		</div>
+	</div>
 
-		{#if canvases === null}
-			<div class="flex min-h-[calc(100dvh-13rem)] w-full items-center justify-center">
-				<Spinner className="size-5" />
-			</div>
-		{:else if canvases.length === 0}
-			<div class="flex min-h-[calc(100dvh-13rem)] w-full flex-col items-center justify-center">
-				<div class="max-w-sm text-center text-base-900 dark:text-base-100">
-					<div class="mb-1.5 text-sm">
-						{query ? $i18n.t('No results found') : $i18n.t('No canvases yet')}
-					</div>
-					<div class="text-center text-xs leading-5 text-base-500">
-						{query
-							? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
-							: $i18n.t(
-									'Draw boxes, arrows and sketches with your team and your models, on one shared whiteboard.'
-								)}
-					</div>
+	<FilterChips
+		sections={filterSections}
+		onOpen={() => filterMenu?.open()}
+		onClear={() => filterMenu?.focus()}
+	/>
+
+	{#if canvases === null}
+		<div class="w-full h-full flex justify-center items-center my-16 mb-24">
+			<Spinner className="size-5" />
+		</div>
+	{:else if canvases.length === 0}
+		<div class="flex min-h-[calc(100dvh-13rem)] w-full flex-col items-center justify-center">
+			<div class="max-w-sm text-center text-base-900 dark:text-base-100">
+				<div class="mb-1.5 text-sm">
+					{hasFilters ? $i18n.t('No results found') : $i18n.t('No canvases yet')}
+				</div>
+				<div class="text-center text-xs leading-5 text-base-500">
+					{hasFilters
+						? $i18n.t('Try adjusting your search or filter to find what you are looking for.')
+						: $i18n.t(
+								'Draw boxes, arrows and sketches with your team and your models, on one shared whiteboard.'
+							)}
 				</div>
 			</div>
-		{:else}
-			<div class="gap-y-0.5 grid my-1">
+		</div>
+	{:else}
+		<div class="@container">
+			<div
+				class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_1.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_8rem_1.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_1.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
+			>
+				<button
+					class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
+					type="button"
+					on:click={() => setSortKey('name')}
+				>
+					{$i18n.t('Name')}
+					{#if sortKey === 'name'}
+						{#if sortDirection === 'asc'}
+							<ChevronUp className="size-2" />
+						{:else}
+							<ChevronDown className="size-2" />
+						{/if}
+					{/if}
+				</button>
+
+				<div class="@max-[48rem]:hidden">{$i18n.t('Owner')}</div>
+
+				<button
+					class="@max-[36rem]:hidden flex min-w-0 items-center gap-1 py-0.5 text-start"
+					type="button"
+					on:click={() => setSortKey('updated_at')}
+				>
+					{$i18n.t('Updated at')}
+					{#if sortKey === 'updated_at'}
+						{#if sortDirection === 'asc'}
+							<ChevronUp className="size-2" />
+						{:else}
+							<ChevronDown className="size-2" />
+						{/if}
+					{/if}
+				</button>
+				<span class="sr-only">{$i18n.t('Actions')}</span>
+			</div>
+
+			<div class="grid gap-y-0.5">
 				{#each canvases as canvas (canvas.id)}
 					<div
 						role="presentation"
-						class="group flex min-h-8 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2 py-1 text-start"
+						class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_1.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_8rem_1.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_1.5rem] @max-[36rem]:gap-x-2 min-h-10 rounded-lg py-1 group cursor-pointer text-start"
 						on:click={(e) => {
-							if (e.target instanceof Element && e.target.closest('a, button')) return;
+							if (e.target instanceof Element && e.target.closest('a, button, [role="menu"]'))
+								return;
 							goto(`/canvases/${canvas.id}`);
 						}}
 					>
-						<div class="flex min-w-0 flex-1 items-center overflow-hidden">
-							<a
-								href={`/canvases/${canvas.id}`}
-								class="focus-ring block truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
-								on:click|preventDefault={() => goto(`/canvases/${canvas.id}`)}>{canvas.title}</a
-							>
+						<a
+							href={`/canvases/${canvas.id}`}
+							class="focus-ring block min-w-0 truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+							on:click|preventDefault={() => goto(`/canvases/${canvas.id}`)}>{canvas.title}</a
+						>
+
+						<div class="@max-[48rem]:hidden flex min-w-0">
+							<ChatParticipants owner={{ id: canvas.user_id, name: canvas.user?.name ?? null }} />
 						</div>
 
-						<div class="flex w-28 shrink-0 items-center justify-end gap-2 self-center">
-							<div class="hidden shrink-0 md:flex">
-								<ChatParticipants owner={{ id: canvas.user_id, name: canvas.user?.name ?? null }} />
-							</div>
-							<Tooltip
-								content={dayjs(canvas.updated_at / 1000000)
+						<Tooltip
+							content={dayjs(canvas.updated_at / 1000000)
+								.locale($i18n.language)
+								.format('LLLL')}
+							className="@max-[36rem]:hidden min-w-0"
+						>
+							<div class="truncate text-[0.6875rem] leading-5 text-base-500">
+								{dayjs(canvas.updated_at / 1000000)
 									.locale($i18n.language)
-									.format('LLLL')}
-								className="min-w-0"
-							>
-								<div class="truncate text-[0.6875rem] leading-5 text-base-500">
-									{dayjs(canvas.updated_at / 1000000)
-										.locale($i18n.language)
-										.fromNow()}
-								</div>
-							</Tooltip>
-						</div>
+									.fromNow()}
+							</div>
+						</Tooltip>
 
 						{#if canvas.user_id === $user?.id || $user?.role === 'admin'}
 							<Dropdown align="end" closeOnSelect>
@@ -247,12 +334,12 @@
 					</div>
 				{/each}
 			</div>
+		</div>
 
-			{#if total > PER_PAGE}
-				<div class="flex justify-center mt-4 mb-2">
-					<Pagination bind:page count={total} perPage={PER_PAGE} />
-				</div>
-			{/if}
+		{#if total > PER_PAGE}
+			<div class="flex justify-center mt-4 mb-2">
+				<Pagination bind:page count={total} perPage={PER_PAGE} />
+			</div>
 		{/if}
-	</div>
+	{/if}
 </div>

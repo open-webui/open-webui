@@ -107,6 +107,7 @@
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
+	import LibraryIcon from '$lib/components/icons/Library.svelte';
 	import WorkspaceIcon from '$lib/components/layout/Sidebar/icons/Workspace.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
@@ -690,6 +691,7 @@
 		notes: NotesIcon,
 		tasks: TaskListIcon,
 		canvases: CanvasIcon,
+		library: LibraryIcon,
 		workspace: WorkspaceIcon,
 		automations: ClockIcon,
 		calendar: CalendarIcon,
@@ -837,7 +839,8 @@
 			(tab) =>
 				(tab.href && pageTabKey(new URL(tab.href, location.origin)) === pageTabKey(url)) ||
 				(tab.kind === 'chat' && tab.chatId && url.pathname === `/c/${tab.chatId}`) ||
-				(url.pathname === '/workspace' && tab.href?.startsWith('/workspace/'))
+				(url.pathname === '/workspace' && tab.href?.startsWith('/workspace/')) ||
+				(url.pathname === '/library' && tab.href?.startsWith('/library/'))
 		);
 	// A folder's tabs are not there yet while the chat being left is still shown.
 	const isPanelViewReady = (id: string | null, entry: ChatViewEntry | null) =>

@@ -30,7 +30,7 @@
 	bind:show={showConfirm}
 	title={$i18n.t('Create a new note')}
 	on:confirm={createNote}
-	on:cancel={() => goto('/notes', { replaceState: true })}
+	on:cancel={() => goto('/library/notes', { replaceState: true })}
 >
 	<div class="text-sm text-base-500 whitespace-pre-wrap break-words max-h-60 overflow-auto">
 		<div class="font-medium">{title}</div>

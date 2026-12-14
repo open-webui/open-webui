@@ -44,6 +44,10 @@ export type ChatContext = {
 	getCurrentDirectory?: (machineId: string | null) => string | undefined;
 };
 
+export type LibraryContext = {
+	libraryCounts: import('svelte/store').Writable<{ notes: number | null; canvases: number | null }>;
+};
+
 export type WorkspaceContext = {
 	workspaceCounts: import('svelte/store').Writable<
 		Record<import('$lib/stores').WorkspaceSection, number | null>

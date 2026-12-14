@@ -21,14 +21,13 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import CalendarIcon from './icons/Calendar.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
-	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
+	import LibraryIcon from '$lib/components/icons/Library.svelte';
 	import ClockIcon from './icons/Clock.svelte';
 	import CodeIcon from './icons/Code.svelte';
 	import EmojiFaceIcon from './icons/EmojiFace.svelte';
 	import HelpCircleIcon from './icons/HelpCircle.svelte';
 	import LogOutIcon from './icons/LogOut.svelte';
 	import MapIcon from './icons/Map.svelte';
-	import NotesIcon from './icons/Notes.svelte';
 	import PinIcon from './icons/Pin.svelte';
 	import PinSlashIcon from './icons/PinSlash.svelte';
 	import Settings from '$lib/components/icons/Settings.svelte';
@@ -66,9 +65,16 @@
 
 	const dispatch = createEventDispatcher();
 
-	const DEFAULT_PINNED_ITEMS = ['notes', 'workspace'];
+	const DEFAULT_PINNED_ITEMS = ['library', 'workspace'];
 
-	$: pinnedItems = $settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS;
+	// Notes and Canvas became one Library item: a saved pin of either is a pin of Library.
+	$: pinnedItems = [
+		...new Set(
+			($settings?.pinnedMenuItems ?? DEFAULT_PINNED_ITEMS).map((id) =>
+				id === 'notes' || id === 'canvas' ? 'library' : id
+			)
+		)
+	];
 
 	const isPinned = (id: string) => {
 		return pinnedItems.includes(id);
@@ -317,13 +323,13 @@
 				</div>
 			{/if}
 
-			{#if ($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))}
+			{#if (($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) || ($config?.features?.enable_canvas ?? false)}
 				<div
 					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
 				>
 					<a
 						role="menuitem"
-						href="/notes"
+						href="/library"
 						draggable="false"
 						class="flex flex-1 min-w-0 h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none"
 						on:click={async (e) => {
@@ -331,8 +337,8 @@
 							e.preventDefault();
 							show = false;
 							if (appLayout?.openPageTab)
-								appLayout.openPageTab({ href: '/notes', label: $i18n.t('Notes') });
-							else goto('/notes');
+								appLayout.openPageTab({ href: '/library', label: $i18n.t('Library') });
+							else goto('/library');
 							if ($mobile) {
 								await tick();
 								showSidebar.set(false);
@@ -340,26 +346,26 @@
 						}}
 					>
 						<div class="self-center">
-							<NotesIcon className="size-3.5" strokeWidth="1.5" />
+							<LibraryIcon className="size-3.5" />
 						</div>
-						<div class="self-center truncate">{$i18n.t('Notes')}</div>
+						<div class="self-center truncate">{$i18n.t('Library')}</div>
 					</a>
 					{#if shiftKey}
 						<Tooltip
-							content={pinnedItems.includes('notes')
+							content={pinnedItems.includes('library')
 								? $i18n.t('Unpin from Sidebar')
 								: $i18n.t('Pin to Sidebar')}
 						>
 							<button
-								aria-label={pinnedItems.includes('notes')
+								aria-label={pinnedItems.includes('library')
 									? $i18n.t('Unpin from Sidebar')
 									: $i18n.t('Pin to Sidebar')}
 								role="menuitem"
 								type="button"
 								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
-								on:click|preventDefault|stopPropagation={() => togglePin('notes')}
+								on:click|preventDefault|stopPropagation={() => togglePin('library')}
 							>
-								{#if pinnedItems.includes('notes')}
+								{#if pinnedItems.includes('library')}
 									<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
 								{:else}
 									<PinIcon className="size-3.5" strokeWidth="1.5" />
@@ -519,59 +525,6 @@
 								on:click|preventDefault|stopPropagation={() => togglePin('tasks')}
 							>
 								{#if pinnedItems.includes('tasks')}
-									<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
-								{:else}
-									<PinIcon className="size-3.5" strokeWidth="1.5" />
-								{/if}
-							</button>
-						</Tooltip>
-					{/if}
-				</div>
-			{/if}
-
-			{#if $config?.features?.enable_canvas}
-				<div
-					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
-				>
-					<a
-						role="menuitem"
-						href="/canvases"
-						draggable="false"
-						class="flex flex-1 min-w-0 h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none"
-						on:click={async (e) => {
-							if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-							e.preventDefault();
-							show = false;
-							if (appLayout?.openPageTab)
-								appLayout.openPageTab({ href: '/canvases', label: $i18n.t('Canvas') });
-							else goto('/canvases');
-							if ($mobile) {
-								await tick();
-								showSidebar.set(false);
-							}
-						}}
-					>
-						<div class="self-center">
-							<CanvasIcon className="size-3.5" />
-						</div>
-						<div class="self-center truncate">{$i18n.t('Canvas')}</div>
-					</a>
-					{#if shiftKey}
-						<Tooltip
-							content={pinnedItems.includes('canvas')
-								? $i18n.t('Unpin from Sidebar')
-								: $i18n.t('Pin to Sidebar')}
-						>
-							<button
-								aria-label={pinnedItems.includes('canvas')
-									? $i18n.t('Unpin from Sidebar')
-									: $i18n.t('Pin to Sidebar')}
-								role="menuitem"
-								type="button"
-								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
-								on:click|preventDefault|stopPropagation={() => togglePin('canvas')}
-							>
-								{#if pinnedItems.includes('canvas')}
 									<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
 								{:else}
 									<PinIcon className="size-3.5" strokeWidth="1.5" />
