@@ -619,7 +619,7 @@ def get_response_completion_event_data(event: dict) -> dict:
     }
 
 
-# The key in source_ids for the last paragraph numbers. No source has it: an empty id becomes 'N/A'
+# The key in source_ids for each document's paragraph numbers. No source has it: an empty id becomes 'N/A'
 PARAGRAPH_IDS_KEY = ''
 
 
@@ -629,8 +629,8 @@ def get_citation_ids(source: dict, source_ids: dict) -> list[int]:
 
     source_ids holds the numbers the chat has used so far, so a document keeps its
     number across turns and a new one takes the next. A number saved earlier wins:
-    it is the one the model was shown. It also holds the last paragraph number used
-    for each citation, so a paragraph number is never given twice in a chat.
+    it is the one the model was shown. It also holds the paragraph numbers each
+    document was given, so a paragraph number is never given to two different paragraphs in a chat.
     """
     saved_ids = source.get('citation_ids')
     saved_ids = saved_ids if isinstance(saved_ids, list) else []
@@ -645,11 +645,17 @@ def get_citation_ids(source: dict, source_ids: dict) -> list[int]:
         citation_ids.append(source_ids[source_id])
     source['citation_ids'] = citation_ids
 
-    last_paragraphs = source_ids.setdefault(PARAGRAPH_IDS_KEY, {})
-    for citation_id, doc_paragraphs in zip(citation_ids, source.get('paragraphs') or []):
-        for paragraph in doc_paragraphs or []:
-            if isinstance(paragraph, dict) and type(paragraph.get('id')) is int:
-                last_paragraphs[citation_id] = max(last_paragraphs.get(citation_id, 0), paragraph['id'])
+    numbered_docs = source_ids.setdefault(PARAGRAPH_IDS_KEY, {})
+    for citation_id, doc, doc_paragraphs in zip(
+        citation_ids, source.get('document', []), source.get('paragraphs') or []
+    ):
+        doc_numbered = [
+            (paragraph['id'], paragraph.get('start'), paragraph.get('end'))
+            for paragraph in doc_paragraphs or []
+            if isinstance(paragraph, dict) and type(paragraph.get('id')) is int
+        ]
+        if doc_numbered and isinstance(doc, str):
+            numbered_docs.setdefault(citation_id, {})[doc] = doc_numbered
     return citation_ids
 
 
@@ -728,6 +734,7 @@ def get_source_paragraphs(
     source_ids says the chat has used. A source with a single paragraph gets none, so it
     is cited as [N]. Each source saves its paragraphs, so a citation like [1#3] can be
     shown from the message later.
+    A document keeps the numbers it was given earlier in the chat while its text is unchanged.
     """
     spans = [
         [split_paragraphs(doc, max_size) if isinstance(doc, str) else [] for doc in source.get('document', [])]
@@ -738,16 +745,25 @@ def get_source_paragraphs(
         for citation_id, doc_spans in zip(source['citation_ids'], source_spans):
             totals[citation_id] = totals.get(citation_id, 0) + len(doc_spans)
 
-    numbers = source_ids.setdefault(PARAGRAPH_IDS_KEY, {}) if source_ids is not None else {}
+    numbered_docs = source_ids.setdefault(PARAGRAPH_IDS_KEY, {}) if source_ids is not None else {}
+    numbers = {
+        citation_id: max((number for doc_numbered in docs.values() for number, _, _ in doc_numbered), default=0)
+        for citation_id, docs in numbered_docs.items()
+    }
     numbered = []
     for source, source_spans in zip(sources, spans):
         source_numbered = []
-        for citation_id, doc_spans in zip(source['citation_ids'], source_spans):
+        for citation_id, doc, doc_spans in zip(source['citation_ids'], source.get('document', []), source_spans):
             doc_numbered = []
-            if totals[citation_id] > 1:
-                for start, end in doc_spans:
-                    numbers[citation_id] = numbers.get(citation_id, 0) + 1
-                    doc_numbered.append((numbers[citation_id], start, end))
+            if totals[citation_id] > 1 and doc_spans:
+                citation_docs = numbered_docs.setdefault(citation_id, {})
+                doc_numbered = citation_docs.get(doc, [])
+                if [(start, end) for _, start, end in doc_numbered] != doc_spans:
+                    doc_numbered = []
+                    for start, end in doc_spans:
+                        numbers[citation_id] = numbers.get(citation_id, 0) + 1
+                        doc_numbered.append((numbers[citation_id], start, end))
+                    citation_docs[doc] = doc_numbered
             source_numbered.append(doc_numbered)
         numbered.append(source_numbered)
 
