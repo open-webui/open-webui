@@ -31,7 +31,7 @@ def normalize_ask_user_request(arguments: dict) -> dict:
 
     normalized_questions = []
     seen_ids = set()
-    allow_other = bool(arguments.get('allow_other', True))
+    allow_other = arguments.get('allow_other') is not False
     for index, question in enumerate(questions):
         if not isinstance(question, dict):
             raise ValueError('Each question must be an object.')
@@ -67,7 +67,7 @@ def normalize_ask_user_request(arguments: dict) -> dict:
                 'header': str(question.get('header') or '').strip()[:48] or f'Question {index + 1}',
                 'question': question_text,
                 'options': normalized_options,
-                'allow_other': bool(question.get('allow_other', allow_other)),
+                'allow_other': bool(allow_other if question.get('allow_other') is None else question['allow_other']),
             }
         )
 

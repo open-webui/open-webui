@@ -28,6 +28,10 @@ DESCRIPTION_DEFAULT = object()
 log = logging.getLogger(__name__)
 
 
+def _normalize_target_id(target_id: str) -> str:
+    return re.sub(r'[^a-zA-Z0-9_-]+', '-', target_id).strip('-').lower()
+
+
 async def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = None) -> dict[str, Any]:
     existing = existing or {}
     now = int(time.time())
@@ -49,7 +53,7 @@ async def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | N
     target_id = str(target.get('id') or existing.get('id') or '').strip()
     if not target_id:
         target_id = urlparse(url).hostname or 'webhook'
-    target_id = re.sub(r'[^a-zA-Z0-9_-]+', '-', target_id).strip('-').lower() or 'target'
+    target_id = _normalize_target_id(target_id) or 'target'
 
     events = target['events'] if 'events' in target else existing.get('events', [])
     if events is None:
@@ -246,6 +250,11 @@ def _find_target(notifications: dict[str, Any], target: str = '') -> dict[str, A
         return None
     for item in targets:
         if str(item.get('id', '')).lower() == target_id.lower():
+            return item
+    # Older releases saved IDs as typed, and models send IDs spelled like "Ops Alerts".
+    normalized_id = _normalize_target_id(target_id)
+    for item in targets:
+        if normalized_id and _normalize_target_id(str(item.get('id', ''))) == normalized_id:
             return item
     return None
 
