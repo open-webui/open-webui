@@ -3,7 +3,8 @@
 	import dayjs from 'dayjs';
 	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
-	import { WEBUI_NAME, settings, socket, user } from '$lib/stores';
+	import { page } from '$app/stores';
+	import { WEBUI_NAME, chatTabRequest, selectedFolder, settings, socket, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteTaskById,
@@ -128,14 +129,15 @@
 		if (ok) await goto(`/folders/${folderId}`);
 	};
 
-	// A new chat opens in the task's folder with the task written into the message box.
-	const newChat = () => {
+	const newChat = async () => {
 		if (!task) return;
+		const { folder_id: folderId, id: taskId } = task;
 		const prompt = [`#${task.number} ${task.title}`, task.description ?? '']
 			.filter(Boolean)
 			.join('\n\n');
-		const query = new URLSearchParams({ q: prompt, task: task.id });
-		void goto(`/folders/${task.folder_id}?${query}`);
+		if ($selectedFolder?.id !== folderId) await goto(`/folders/${folderId}`);
+		if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
+			chatTabRequest.set({ folderId, draft: { prompt, taskId } });
 	};
 
 	const onEvent = (event: { data?: { type?: string; data?: any } }) => {
@@ -308,13 +310,15 @@
 				<section class="mt-8">
 					<div class="flex items-center justify-between">
 						<h3 class={groupLabel}>{$i18n.t('Chats')}</h3>
-						<button
-							type="button"
-							class="flex h-6 items-center gap-1 rounded-lg px-1 text-xs text-base-500 transition-colors hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-							on:click={newChat}
-						>
-							<Plus className="size-3.5" />{$i18n.t('New Chat')}
-						</button>
+						{#if editable}
+							<button
+								type="button"
+								class="flex h-6 items-center gap-1 rounded-lg px-1 text-xs text-base-500 transition-colors hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
+								on:click={newChat}
+							>
+								<Plus className="size-3.5" />{$i18n.t('New Chat')}
+							</button>
+						{/if}
 					</div>
 					{#if chats.length}
 						<ul class="flex flex-col">

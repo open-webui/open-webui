@@ -244,7 +244,9 @@ export const activeChatTabId = writable<string | null>(null);
 /** A prompt the next new main chat sends. Set only by in-app actions, never from the URL. */
 export const newChatPrompt = writable<string | null>(null);
 export const chatTabRequest = writable<
-	{ parentChatId: string; prompt: string } | { folderId: string; chatId?: string } | null
+	| { parentChatId: string; prompt: string }
+	| { folderId: string; chatId?: string; draft?: { prompt: string; taskId: string } }
+	| null
 >(null);
 
 export type QueryData = {

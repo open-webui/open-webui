@@ -3423,7 +3423,7 @@
 		const searchParams = url?.searchParams ?? new URLSearchParams();
 		const queuedPrompt = embedded ? null : $newChatPrompt;
 		if (queuedPrompt) newChatPrompt.set(null);
-		// A task's New chat opens its folder with ?task=, so the chat is linked to the task.
+		// Older folder links may include the task alongside the prompt.
 		draftTaskId = embedded ? null : searchParams.get('task');
 		mainChatHref = '/';
 		if (url?.pathname === '/') {
@@ -4673,7 +4673,7 @@
 	) => {
 		if (selectedModels.includes('')) throw new Error($i18n.t('Model not selected'));
 		if ($selectedFolder && !$chatId && !bridgeRequest && !($voiceCall && callMode === 'current')) {
-			if (tabs?.openFeatureTab('chat', false, inputContent, inputFiles)) {
+			if (tabs?.openFeatureTab('chat', false, getEmbeddedDraft(inputContent, inputFiles))) {
 				atSelectedModel = undefined;
 				draftTaskId = null;
 				return { status: 'submitted' as const };

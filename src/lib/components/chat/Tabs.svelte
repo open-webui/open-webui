@@ -223,10 +223,7 @@
 	$: mainTabLabel = mainTabSection ? `${mainTabTitle} › ${mainTabSection}` : mainTabTitle;
 	/** What the open tabs belong to: the folder on screen, or the chat. */
 	$: panelChatId = mainTabFolder && $user ? folderSessionId(mainTabFolder.id, $user.id) : chatId;
-	export let getEmbeddedDraft: (
-		text?: string,
-		files?: any[]
-	) => NonNullable<ComponentProps<Chat>['embeddedDraft']>;
+	export let getEmbeddedDraft: () => NonNullable<ComponentProps<Chat>['embeddedDraft']>;
 	$: if (
 		viewReady &&
 		!chatLoading &&
@@ -235,7 +232,7 @@
 		'folderId' in $chatTabRequest &&
 		$chatTabRequest.folderId === mainTabFolder?.id
 	) {
-		const savedId = $chatTabRequest.chatId;
+		const { chatId: savedId, draft } = $chatTabRequest;
 		chatTabRequest.set(null);
 		if (savedId) {
 			// A chat in this folder opens among the folder's tabs, or shows the tab it already has.
@@ -246,7 +243,9 @@
 				label: $i18n.t('Chat'),
 				chatId: savedId
 			});
-		} else if (mainTabFolder?.canEdit) openFeatureTab('chat');
+		} else if (mainTabFolder?.canEdit) {
+			openFeatureTab('chat', false, { ...getEmbeddedDraft(), ...draft });
+		}
 	}
 	export let mainChatHref = '/';
 	export let tabTitleEditor: import('svelte').Snippet | undefined = undefined;
@@ -1065,8 +1064,7 @@
 	export const openFeatureTab = (
 		kind: 'artifacts' | 'preview' | 'voice' | 'comments' | 'chat',
 		inSplit = false,
-		text?: string,
-		files?: any[]
+		draft?: ReturnType<typeof getEmbeddedDraft>
 	) => {
 		if (!availableViews.some((view) => view.kind === kind && view.available)) return;
 		if (kind === 'artifacts') return openArtifacts(undefined, mainChatTabId, inSplit);
@@ -1076,7 +1074,7 @@
 			if (!viewReady || !viewEntry) return false;
 			const id = uuidv4();
 			if (mainTabFolder?.canEdit) {
-				viewEntry.transient[`chat:${id}`] = { embeddedDraft: getEmbeddedDraft(text, files) };
+				viewEntry.transient[`chat:${id}`] = { embeddedDraft: draft ?? getEmbeddedDraft() };
 			}
 			let chatNumber = 1;
 			while (tabs.tabs.some((tab) => tab.kind === 'chat' && tab.chatNumber === chatNumber))

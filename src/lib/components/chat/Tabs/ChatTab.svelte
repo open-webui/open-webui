@@ -18,6 +18,7 @@
 	export let initialView: any = null;
 	export const captureView = () => ({
 		draft,
+		taskId: chatId ? null : embeddedDraft.taskId,
 		files,
 		context,
 		temporary: chatView?.isTemporary() ?? embeddedDraft.temporary
@@ -102,6 +103,7 @@
 		history: convertMessagesToHistory(context),
 		chatFiles: contextFiles(),
 		temporary: initialView?.temporary,
+		taskId: initialView?.taskId,
 		prompt: draft,
 		files
 	};
