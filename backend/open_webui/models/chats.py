@@ -494,6 +494,8 @@ class ChatTable:
             yield message
             message = self._clean_null_bytes(message)
             await ChatMessages.upsert_message(message_id, chat_id, row.user_id, message, db=session)
+            if message.get('done') and row.done is False:
+                chat.updated_at = int(time.time())
 
     def _clean_null_bytes(self, obj):
         """Recursively remove null bytes from strings in dict/list structures."""
