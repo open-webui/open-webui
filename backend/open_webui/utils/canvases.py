@@ -228,7 +228,145 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         except CanvasOperationError as e:
             raise CanvasOperationError(f'Operation {index}: {e}') from None
 
+    place_unplaced(nodes, edges)
     return {**data, 'nodes': nodes, 'edges': edges}, applied
+
+
+# Layout
+#
+# The same layout the browser runs (layoutNodes in src/lib/components/canvas/elements.ts), so nodes a model adds
+# have places as soon as they are saved. The server can't measure text, so it sizes boxes at their smallest, as the
+# CSS draws them; nodes keep their layout marker, and the browser lays them out again with measured sizes.
+
+# Keep in step with SEQUENCE_ROW and placedSize in elements.ts.
+SEQUENCE_ROW = 40
+SMALLEST = {'sticky': (96, 96)}
+SMALLEST_BOX = (64, 36)
+
+
+def _rank(ids: list[str], edges: dict) -> dict[str, int]:
+    """Longest path from the sources, so arrows point down the ranks; edges back up a cycle are skipped."""
+    in_batch = set(ids)
+    out: dict[str, list[str]] = {}
+    for edge in edges.values():
+        if edge['fromNode'] in in_batch and edge['toNode'] in in_batch and edge['fromNode'] != edge['toNode']:
+            out.setdefault(edge['fromNode'], []).append(edge['toNode'])
+    state: dict[str, str] = {}
+    order: list[str] = []
+
+    def visit(id: str):
+        if id in state:
+            return
+        state[id] = 'visiting'
+        for next in out.get(id, []):
+            if state.get(next) != 'visiting':
+                visit(next)
+        state[id] = 'done'
+        order.append(id)
+
+    for id in ids:
+        visit(id)
+    position = {id: index for index, id in enumerate(order)}
+    rank: dict[str, int] = {}
+    for id in reversed(order):
+        rank.setdefault(id, 0)
+        for next in out.get(id, []):
+            if position[next] < position[id]:
+                rank[next] = max(rank.get(next, 0), rank[id] + 1)
+    return rank
+
+
+def place_unplaced(nodes: dict, edges: dict) -> None:
+    """Give every node still waiting for a place one, beside what is already placed."""
+    pending = [(id, node) for id, node in nodes.items() if node.get('layout') and node.get('x') is None]
+    if not pending:
+        return
+    sizes = {
+        id: (
+            node.get('width') or SMALLEST.get(node.get('shape'), SMALLEST_BOX)[0],
+            node.get('height') or SMALLEST.get(node.get('shape'), SMALLEST_BOX)[1],
+        )
+        for id, node in pending
+    }
+    placed = [node for node in nodes.values() if node.get('x') is not None and node.get('y') is not None]
+    right = max((node['x'] + (node.get('width') or 0) for node in placed), default=0)
+    top = min((node['y'] for node in placed), default=0)
+    origin_x = right
+
+    batches: dict[str, list] = {}
+    for id, node in pending:
+        batches.setdefault(node['layout']['batch'], []).append((id, node))
+
+    for batch in batches.values():
+        members = [(id, node) for id, node in batch if node.get('type') != 'group']
+        if not members:
+            continue
+        gap = max([sizes[id][1] for id, _ in members] + [SEQUENCE_ROW])
+        origin_x += gap if placed or origin_x > right else 0
+        boxes: dict[str, tuple] = {}
+
+        if any(node['layout'].get('sequence') for _, node in members):
+            width = max(sizes[id][0] for id, _ in members)
+            x = origin_x
+            for id, node in sorted(members, key=lambda item: item[1]['layout'].get('order', 0)):
+                boxes[id] = (x, top, width, SEQUENCE_ROW * (node['layout'].get('messages', 0) + 2))
+                x += width + gap
+        else:
+            across_first = members[0][1]['layout'].get('direction', 'TB') == 'TB'
+            ids = [id for id, _ in members]
+            rank = _rank(ids, edges)
+            ranks: dict[int, list[str]] = {}
+            for id in ids:
+                ranks.setdefault(rank[id], []).append(id)
+
+            def across(id):
+                return sizes[id][0] if across_first else sizes[id][1]
+
+            def along(id):
+                return sizes[id][1] if across_first else sizes[id][0]
+
+            def row_width(row):
+                return sum(across(id) for id in row) + gap * (len(row) - 1)
+
+            widest = max(row_width(row) for row in ranks.values())
+            offset = 0
+            for level in sorted(ranks):
+                row = ranks[level]
+                cursor = (widest - row_width(row)) / 2
+                depth = max(along(id) for id in row)
+                for id in row:
+                    a, b = cursor, offset + (depth - along(id)) / 2
+                    boxes[id] = (
+                        origin_x + (a if across_first else b),
+                        top + (b if across_first else a),
+                        *sizes[id],
+                    )
+                    cursor += across(id) + gap
+                offset += depth + gap
+
+        for id, (x, y, width, height) in boxes.items():
+            nodes[id] = {**nodes[id], 'x': round(x), 'y': round(y), 'width': round(width), 'height': round(height)}
+
+        # A group wraps its members, with its title above them.
+        for id, node in batch:
+            if node.get('type') != 'group':
+                continue
+            inside = [boxes[member] for member in node['layout'].get('members', []) if member in boxes]
+            if not inside:
+                nodes[id] = {**node, 'x': round(origin_x), 'y': round(top), 'width': gap * 4, 'height': gap * 2}
+                continue
+            pad = gap / 2
+            x = min(box[0] for box in inside) - pad
+            y = min(box[1] for box in inside) - pad - gap / 2
+            nodes[id] = {
+                **node,
+                'x': round(x),
+                'y': round(y),
+                'width': round(max(box[0] + box[2] for box in inside) + pad - x),
+                'height': round(max(box[1] + box[3] for box in inside) + pad - y),
+            }
+
+        origin_x = max([origin_x] + [node['x'] + node['width'] for id, node in nodes.items() if id in dict(batch)])
 
 
 # Mermaid
@@ -615,7 +753,8 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
         if id in refs:
             shown['state'] = refs[id]
         if 'layout' in node:
-            shown['laid_out'] = False
+            # Placed by the server at the smallest box sizes; the canvas refines it once opened.
+            shown['laid_out'] = 'roughly'
         return shown
 
     elements = {**nodes, **edges}

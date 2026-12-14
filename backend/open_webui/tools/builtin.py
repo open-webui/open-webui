@@ -1685,7 +1685,7 @@ async def manage_canvas(
     - {"action": "remove", "ids": ["auth"]}: removing a node removes its edges
     - {"action": "clear"}
     Node fields: type (text, group, ref, point; default text; a point is an arrow's free end and needs x and y), text, shape (rectangle, ellipse, pill, diamond, hexagon, parallelogram, cylinder for data stores, speech, cloud, person, sticky, none), color ("1" red, "2" orange, "3" yellow, "4" green, "5" cyan, "6" purple), label (groups), ref ({"type": "task" | "note" | "chat" | "user", "id": ...} on type ref, shown with its live state).
-    Leave out x, y, width and height: nodes fit their text and unplaced nodes are laid out when the canvas is open. Give x and y only to place a node by other nodes.
+    Leave out x, y, width and height: nodes fit their text, and nodes without a place are laid out as soon as they are saved (refined to their text once the canvas is open). Give x and y only to place a node by other nodes.
     Edge fields: fromNode, toNode, label, color, dashed, fromEnd and toEnd ("none" or "arrow"; toEnd defaults to an arrow), fromSide and toSide (top, right, bottom, left; chosen for you when left out).
 
     :param method: view, create, update or delete

@@ -126,7 +126,7 @@
 	import CodeIcon from './Sidebar/icons/Code.svelte';
 	import EditPencilIcon from './Sidebar/icons/EditPencil.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
-	import LibraryIcon from '$lib/components/icons/Library.svelte';
+	import NotesIcon from './Sidebar/icons/Notes.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
 	import WorkspaceIcon from './Sidebar/icons/Workspace.svelte';
@@ -1657,7 +1657,7 @@
 											class="self-center flex size-[calc(30px*var(--app-text-scale,1))] items-center justify-center rounded-xl transition group-hover:bg-base-100 dark:group-hover:bg-base-900"
 										>
 											{#if itemId === 'library'}
-												<LibraryIcon className="size-3.75" />
+												<NotesIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'workspace'}
 												<WorkspaceIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'automations'}
@@ -1910,7 +1910,7 @@
 										>
 											<div class="self-center flex size-4 shrink-0 items-center justify-center">
 												{#if itemId === 'library'}
-													<LibraryIcon className="size-3.75" />
+													<NotesIcon className="size-3.75" strokeWidth="1.5" />
 												{:else if itemId === 'workspace'}
 													<WorkspaceIcon className="size-3.75" strokeWidth="1.5" />
 												{:else if itemId === 'automations'}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type i18nType from '$lib/i18n';
-	import type { LibraryContext } from '$lib/types';
+	import type { AppLayoutContext, LibraryContext } from '$lib/types';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import dayjs from '$lib/dayjs';
@@ -23,7 +23,9 @@
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
-	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
+	import { capitalizeFirstLetter, formatDateDetails, formatShortDate } from '$lib/utils';
+	import { groupNotes } from '$lib/components/notes/utils';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import FilterMenu, {
 		workspaceSections,
@@ -81,6 +83,11 @@
 		page = 1;
 	};
 
+	// As the note list does: a canvas opens in its own tab beside the list, or here when there are no tabs.
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
+	const open = (href: string) =>
+		appLayout?.openPageTab ? appLayout.openPageTab({ href, label: '' }) : goto(href);
+
 	const load = async () => {
 		const res = await searchCanvases(localStorage.token, {
 			query,
@@ -116,7 +123,7 @@
 				return null;
 			}
 		);
-		if (canvas) goto(`/canvases/${canvas.id}`);
+		if (canvas) open(`/canvases/${canvas.id}`);
 	};
 
 	const remove = async (canvas: Canvas) => {
@@ -234,29 +241,29 @@
 			</div>
 		</div>
 	{:else}
-		<div class="@container">
+		<!-- Laid out like the note list: a quiet header, rows grouped by when they changed. -->
+		<div class="@container h-full my-1">
 			<div
-				class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_1.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_8rem_1.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_1.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
+				class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
 			>
-				<button
-					class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
-					type="button"
-					on:click={() => setSortKey('name')}
-				>
-					{$i18n.t('Name')}
-					{#if sortKey === 'name'}
-						{#if sortDirection === 'asc'}
-							<ChevronUp className="size-2" />
-						{:else}
-							<ChevronDown className="size-2" />
+				<div class="flex min-w-0 flex-1 items-center">
+					<button
+						class="flex min-w-0 items-center gap-1 py-0.5 text-start"
+						type="button"
+						on:click={() => setSortKey('name')}
+					>
+						{$i18n.t('Title')}
+						{#if sortKey === 'name'}
+							{#if sortDirection === 'asc'}
+								<ChevronUp className="size-2" />
+							{:else}
+								<ChevronDown className="size-2" />
+							{/if}
 						{/if}
-					{/if}
-				</button>
-
-				<div class="@max-[48rem]:hidden">{$i18n.t('Owner')}</div>
-
+					</button>
+				</div>
 				<button
-					class="@max-[36rem]:hidden flex min-w-0 items-center gap-1 py-0.5 text-start"
+					class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-end"
 					type="button"
 					on:click={() => setSortKey('updated_at')}
 				>
@@ -269,71 +276,100 @@
 						{/if}
 					{/if}
 				</button>
-				<span class="sr-only">{$i18n.t('Actions')}</span>
 			</div>
 
-			<div class="grid gap-y-0.5">
-				{#each canvases as canvas (canvas.id)}
-					<div
-						role="presentation"
-						class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_1.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_8rem_1.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_1.5rem] @max-[36rem]:gap-x-2 min-h-10 rounded-lg py-1 group cursor-pointer text-start"
-						on:click={(e) => {
-							if (e.target instanceof Element && e.target.closest('a, button, [role="menu"]'))
-								return;
-							goto(`/canvases/${canvas.id}`);
-						}}
-					>
-						<a
-							href={`/canvases/${canvas.id}`}
-							class="focus-ring block min-w-0 truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
-							on:click|preventDefault={() => goto(`/canvases/${canvas.id}`)}>{canvas.title}</a
+			{#each groupNotes(canvases) as [timeRange, group], idx (timeRange)}
+				<div class="w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500">
+					{$i18n.t(timeRange)}
+				</div>
+				<ul
+					class="{idx < groupNotes(canvases).length - 1 ? 'mb-3' : ''} flex flex-col gap-y-0.5"
+					aria-label={$i18n.t(timeRange)}
+				>
+					{#each group as canvas (canvas.id)}
+						<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+						<li
+							data-canvas-item
+							class="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
+							on:click={(e) => {
+								if (e.target instanceof Element && e.target.closest('a, button, [role="menu"]'))
+									return;
+								open(`/canvases/${canvas.id}`);
+							}}
 						>
-
-						<div class="@max-[48rem]:hidden flex min-w-0">
-							<ChatParticipants owner={{ id: canvas.user_id, name: canvas.user?.name ?? null }} />
-						</div>
-
-						<Tooltip
-							content={dayjs(canvas.updated_at / 1000000)
-								.locale($i18n.language)
-								.format('LLLL')}
-							className="@max-[36rem]:hidden min-w-0"
-						>
-							<div class="truncate text-[0.6875rem] leading-5 text-base-500">
-								{dayjs(canvas.updated_at / 1000000)
-									.locale($i18n.language)
-									.fromNow()}
-							</div>
-						</Tooltip>
-
-						{#if canvas.user_id === $user?.id || $user?.role === 'admin'}
-							<Dropdown align="end" closeOnSelect>
-								<button
-									class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
-									type="button"
-									aria-label={$i18n.t('More')}
-								>
-									<EllipsisHorizontal className="size-4" />
-								</button>
-								<DropdownMenu slot="content" className="w-40">
-									<button
-										type="button"
-										on:click={() => {
-											deleteTarget = canvas;
-											showDeleteConfirm = true;
-										}}
+							<div class="flex min-w-0 flex-1 items-center gap-2">
+								<Tooltip content={canvas.title} className="min-w-0" placement="top-start">
+									<a
+										href={`/canvases/${canvas.id}`}
+										dir="auto"
+										class="focus-ring block h-[1.25rem] truncate rounded text-[0.8125rem] leading-5 text-base-800 group-hover:underline focus-visible:underline dark:text-base-200"
+										on:click|preventDefault={() => open(`/canvases/${canvas.id}`)}>{canvas.title}</a
 									>
-										<GarbageBin className="size-3.5" />
-										<span class="flex-1 text-start">{$i18n.t('Delete')}</span>
-									</button>
-								</DropdownMenu>
-							</Dropdown>
-						{:else}
-							<div class="size-6"></div>
-						{/if}
-					</div>
-				{/each}
-			</div>
+								</Tooltip>
+							</div>
+
+							<div class="ms-2 flex shrink-0 items-center justify-end gap-3">
+								<div
+									class="hidden max-w-44 shrink-0 truncate text-end text-[0.6875rem] leading-5 text-base-500 dark:text-base-500 md:block"
+								>
+									<span class="flex min-w-0 max-w-44 items-center gap-1.75">
+										<ProfileImage
+											src={canvas.user?.id
+												? `/api/v1/users/${canvas.user.id}/profile/image`
+												: '/user.png'}
+											className="size-4 shrink-0 rounded-full!"
+										/>
+										<span class="min-w-0 max-w-24 truncate">
+											{capitalizeFirstLetter(canvas.user?.name ?? $i18n.t('Deleted User'))}
+										</span>
+									</span>
+								</div>
+
+								<!-- The menu takes the date's place on hover, so nothing shifts. -->
+								<div class="date-slot relative flex w-14 shrink-0 items-center justify-end">
+									<Tooltip
+										as="span"
+										className="row-date flex shrink-0"
+										placement="top-end"
+										content={formatDateDetails(canvas.updated_at / 1000000000, $i18n.language)}
+									>
+										<time
+											class="w-14 text-end text-[0.6875rem] whitespace-nowrap tabular-nums text-base-400 dark:text-base-500"
+											datetime={dayjs(canvas.updated_at / 1000000).toISOString()}
+											>{formatShortDate(canvas.updated_at / 1000000000, $i18n.language)}</time
+										>
+									</Tooltip>
+									{#if canvas.user_id === $user?.id || $user?.role === 'admin'}
+										<div class="row-menu absolute inset-y-0 end-0 flex items-center">
+											<Dropdown align="end" closeOnSelect>
+												<button
+													class="flex size-5 shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
+													type="button"
+													aria-label={$i18n.t('More')}
+												>
+													<EllipsisHorizontal className="size-3.5" />
+												</button>
+												<DropdownMenu slot="content" className="w-40">
+													<button
+														type="button"
+														on:click={() => {
+															deleteTarget = canvas;
+															showDeleteConfirm = true;
+														}}
+													>
+														<GarbageBin className="size-3.5" />
+														<span class="flex-1 text-start">{$i18n.t('Delete')}</span>
+													</button>
+												</DropdownMenu>
+											</Dropdown>
+										</div>
+									{/if}
+								</div>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/each}
 		</div>
 
 		{#if total > PER_PAGE}
@@ -343,3 +379,22 @@
 		{/if}
 	{/if}
 </div>
+
+<style>
+	/* As in the note list: the menu replaces the date on hover or focus; touch shows the menu. */
+	@media (hover: hover) {
+		.date-slot .row-menu {
+			opacity: 0;
+			pointer-events: none;
+		}
+		:global([data-canvas-item]:hover) .date-slot .row-menu,
+		:global([data-canvas-item]:focus-within) .date-slot .row-menu {
+			opacity: 1;
+			pointer-events: auto;
+		}
+		:global([data-canvas-item]:hover) .date-slot :global(.row-date),
+		:global([data-canvas-item]:focus-within) .date-slot :global(.row-date) {
+			opacity: 0;
+		}
+	}
+</style>

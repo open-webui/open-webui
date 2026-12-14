@@ -21,7 +21,7 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import CalendarIcon from './icons/Calendar.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
-	import LibraryIcon from '$lib/components/icons/Library.svelte';
+	import NotesIcon from './icons/Notes.svelte';
 	import ClockIcon from './icons/Clock.svelte';
 	import CodeIcon from './icons/Code.svelte';
 	import EmojiFaceIcon from './icons/EmojiFace.svelte';
@@ -346,7 +346,7 @@
 						}}
 					>
 						<div class="self-center">
-							<LibraryIcon className="size-3.5" />
+							<NotesIcon className="size-3.5" strokeWidth="1.5" />
 						</div>
 						<div class="self-center truncate">{$i18n.t('Library')}</div>
 					</a>

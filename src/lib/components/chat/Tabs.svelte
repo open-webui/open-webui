@@ -107,7 +107,6 @@
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
-	import LibraryIcon from '$lib/components/icons/Library.svelte';
 	import WorkspaceIcon from '$lib/components/layout/Sidebar/icons/Workspace.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
@@ -691,7 +690,7 @@
 		notes: NotesIcon,
 		tasks: TaskListIcon,
 		canvases: CanvasIcon,
-		library: LibraryIcon,
+		library: NotesIcon,
 		workspace: WorkspaceIcon,
 		automations: ClockIcon,
 		calendar: CalendarIcon,

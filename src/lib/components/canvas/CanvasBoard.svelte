@@ -879,7 +879,9 @@
 		</div>
 	{/if}
 
+	<!-- Its own id, so its dot pattern isn't shared with a canvas open in another tab. -->
 	<SvelteFlow
+		id={`canvas-${canvas.id}`}
 		{nodes}
 		{edges}
 		{nodeTypes}
@@ -1221,6 +1223,11 @@
 		transform: translate(-50%, -50%);
 		opacity: 0;
 		pointer-events: none;
+	}
+	/* An uncolored arrow's tip takes the line's color; xyflow leaves it to the SVG default, black. */
+	.canvas-board :global(.svelte-flow__arrowhead polyline:not([stroke])) {
+		stroke: var(--canvas-edge);
+		fill: var(--canvas-edge);
 	}
 	/* An arrow's ends move it to another box; the pill on its middle segment moves the bend. */
 	.canvas-board :global(.canvas-edge-end) {
