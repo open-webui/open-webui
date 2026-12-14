@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	const i18n = getContext<any>('i18n');
 
 	import { verifyOpenAIConnection } from '$lib/apis/openai';
 	import { verifyOllamaConnection } from '$lib/apis/ollama';
 
 	import Modal from '$lib/components/common/Modal.svelte';
-	import Plus from '$lib/components/icons/Plus.svelte';
-	import Minus from '$lib/components/icons/Minus.svelte';
 	import PencilSolid from '$lib/components/icons/PencilSolid.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -53,8 +51,7 @@
 
 	let tags = [];
 
-	let modelId = '';
-	let modelIds = [];
+	let modelIds: string[] = [];
 	let availableModelIds: string[] = [];
 
 	let loading = false;
@@ -137,7 +134,8 @@
 		}
 	};
 
-	const verifyOpenAIHandler = async () => {
+	// silent: fill model suggestions when an edit opens, without toasts.
+	const verifyOpenAIHandler = async (silent = false) => {
 		availableModelIds = [];
 		// remove trailing slash from url
 		url = url.replace(/\/$/, '');
@@ -153,7 +151,7 @@
 				}
 				headers = JSON.stringify(_headers, null, 2);
 			} catch (error) {
-				toast.error($i18n.t('Headers must be a valid JSON object'));
+				if (!silent) toast.error($i18n.t('Headers must be a valid JSON object'));
 				return;
 			}
 		}
@@ -171,7 +169,7 @@
 				...(_headers ? { headers: _headers } : {})
 			}
 		}).catch((error) => {
-			toast.error(`${error}`);
+			if (!silent) toast.error(`${error}`);
 		});
 
 		const models = Array.isArray(res) ? res : res?.data;
@@ -183,7 +181,7 @@
 			];
 		}
 
-		if (res) {
+		if (res && !silent) {
 			toast.success($i18n.t('Server connection verified'));
 		}
 	};
@@ -194,22 +192,6 @@
 		} else {
 			verifyOpenAIHandler();
 		}
-	};
-
-	const addModelHandler = () => {
-		const newModelId = modelId.trim();
-
-		if (!newModelId) {
-			return;
-		}
-
-		if (modelIds.includes(newModelId)) {
-			toast.error($i18n.t('Model ID is already added'));
-			return;
-		}
-
-		modelIds = [...modelIds, newModelId];
-		modelId = '';
 	};
 
 	const submitHandler = async () => {
@@ -356,6 +338,9 @@
 				apiType = connection.config?.api_type ?? '';
 			}
 		}
+
+		// Fill model suggestions once azure has updated from the new url.
+		if (show && connection && !ollama) tick().then(() => verifyOpenAIHandler(true));
 	};
 
 	$: if (show) {
@@ -772,7 +757,7 @@
 										<label for="forward-cookies" class="text-xs text-base-500">
 											{$i18n.t('Forward cookies')}
 										</label>
-										<p class="text-xs text-base-500">
+										<p class="text-xs text-base-400 dark:text-base-600">
 											{$i18n.t('Forward cookies from your Open WebUI request to this server.')}
 										</p>
 									</div>
@@ -799,7 +784,7 @@
 											)}
 										>
 											<Textarea
-												className="w-full text-sm outline-hidden"
+												className={`w-full text-sm ${inputClass}`}
 												bind:value={headers}
 												placeholder={$i18n.t('Enter additional headers in JSON format')}
 												required={false}
@@ -810,95 +795,48 @@
 								</div>
 							</div>
 
-							<div class="flex flex-col w-full mt-2">
-								<div class="mb-1 flex justify-between">
-									<div
-										class={`mb-0.5 text-xs text-base-500
-								`}
-									>
+							<div class="flex gap-2 mt-2">
+								<div class="flex flex-col w-full">
+									<div class="mb-0.5 text-xs text-base-500">
 										{$i18n.t('Model IDs')}
 									</div>
-								</div>
 
-								{#if modelIds.length > 0}
-									<ul class="flex flex-col">
-										{#each modelIds as modelId, modelIdx}
-											<li class=" flex gap-2 w-full justify-between items-center">
-												<div class=" text-sm flex-1 py-1 rounded-lg">
-													{modelId}
-												</div>
-												<div class="shrink-0">
-													<button
-														aria-label={$i18n.t(`Remove {{MODELID}} from list.`, {
-															MODELID: modelId
-														})}
-														type="button"
-														on:click={() => {
-															modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
-														}}
-													>
-														<Minus strokeWidth="2" className="size-3.5" />
-													</button>
-												</div>
-											</li>
-										{/each}
-									</ul>
-								{:else}
-									<div
-										class={`text-base-500 text-xs text-center py-2 px-10
-								`}
-									>
-										{#if ollama}
-											{$i18n.t(
-												'Leave empty to include all models from "{{url}}/api/tags" endpoint',
-												{
-													url: url
-												}
+									<div class="flex-1 mt-0.5">
+										<Tooltip
+											content={$i18n.t(
+												'Only these models are listed from this connection - leave empty to include all models'
 											)}
-										{:else if azure}
-											{$i18n.t('Deployment names are required for Azure OpenAI')}
-											<!-- {$i18n.t('Leave empty to include all models from "{{url}}" endpoint', {
-											url: `${url}/openai/deployments`
-										})} -->
-										{:else}
-											{$i18n.t('Leave empty to include all models from "{{url}}/models" endpoint', {
-												url: url
-											})}
-										{/if}
+										>
+											<Tags
+												tags={modelIds.map((id) => ({ name: id }))}
+												suggestionTags={availableModelIds}
+												ariaLabel={$i18n.t('Add a model ID')}
+												placeholder={modelIds.length > 0
+													? $i18n.t('Add a model ID')
+													: ollama
+														? $i18n.t(
+																'Leave empty to include all models from "{{url}}/api/tags" endpoint',
+																{
+																	url: url
+																}
+															)
+														: azure
+															? $i18n.t('Deployment names are required for Azure OpenAI')
+															: $i18n.t(
+																	'Leave empty to include all models from "{{url}}/models" endpoint',
+																	{
+																		url: url
+																	}
+																)}
+												on:add={(e) => {
+													modelIds = [...modelIds, e.detail];
+												}}
+												on:delete={(e) => {
+													modelIds = modelIds.filter((id) => id !== e.detail);
+												}}
+											/>
+										</Tooltip>
 									</div>
-								{/if}
-							</div>
-
-							<div class="flex items-center">
-								<label class="sr-only" for="add-model-id-input">{$i18n.t('Add a model ID')}</label>
-								<input
-									class={`w-full text-sm ${inputClass} ${modelId ? '' : 'text-base-500'}`}
-									bind:value={modelId}
-									id="add-model-id-input"
-									placeholder={$i18n.t('Add a model ID')}
-									list={availableModelIds.length ? 'model-id-suggestions' : undefined}
-									on:keydown={(event) => {
-										if (event.key === 'Enter') event.preventDefault();
-									}}
-								/>
-								{#if availableModelIds.length}
-									<datalist id="model-id-suggestions">
-										{#each availableModelIds.filter((id) => !modelIds.includes(id)) as id}
-											<option value={id}></option>
-										{/each}
-									</datalist>
-								{/if}
-
-								<div>
-									<button
-										type="button"
-										aria-label={$i18n.t('Add')}
-										on:click={() => {
-											addModelHandler();
-										}}
-									>
-										<Plus className="size-3.5" strokeWidth="2" />
-									</button>
 								</div>
 							</div>
 
