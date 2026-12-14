@@ -143,7 +143,7 @@
 		if (!contentEl) return 0;
 		const previousMaxHeight = contentEl.style.maxHeight;
 		contentEl.style.maxHeight = effectiveMaxHeight;
-		const height = Math.max(contentEl.scrollHeight || 0, contentEl.offsetHeight || 0);
+		const height = Math.max(contentEl.scrollHeight || 0, contentEl.getBoundingClientRect().height);
 		contentEl.style.maxHeight = previousMaxHeight;
 		return height;
 	}
