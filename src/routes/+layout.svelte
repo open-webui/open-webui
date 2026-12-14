@@ -1109,7 +1109,7 @@
 				$socket?.on('events', chatEventHandler);
 				$socket?.on('events:channel', channelEventHandler);
 
-				$socket?.connect();
+				if (!$socket?.active) $socket?.connect();
 
 				// Set up the token expiry check
 				if (tokenTimer) {
