@@ -4233,7 +4233,7 @@
 	"settings.admin.models.capabilities.memory.label": "Mémoire",
 	"settings.admin.models.capabilities.statusUpdates.description": "Affiche les mises à jour de statut (p. ex. la progression de la recherche Web) dans la réponse",
 	"settings.admin.models.capabilities.statusUpdates.label": "Mises à jour de statut",
-	"settings.admin.models.capabilities.tagsGeneration.description": "Crée des tags de conversation à partir de la conversation",
+	"settings.admin.models.capabilities.tagsGeneration.description": "Crée des tags de conversation à partir du contenu de la conversation",
 	"settings.admin.models.capabilities.tagsGeneration.label": "Génération de tags",
 	"settings.admin.models.capabilities.terminal.description": "Le modèle peut accéder à Open Terminal pour exécuter des commandes et gérer des fichiers",
 	"settings.admin.models.capabilities.terminal.label": "Terminal",
