@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
@@ -27,7 +28,7 @@ DESCRIPTION_DEFAULT = object()
 log = logging.getLogger(__name__)
 
 
-def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = None) -> dict[str, Any]:
+async def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = None) -> dict[str, Any]:
     existing = existing or {}
     now = int(time.time())
 
@@ -42,7 +43,7 @@ def _normalize_target(target: dict[str, Any], existing: dict[str, Any] | None = 
         raise ValueError('Webhook URL is required')
     if '...' in url:
         url = str((existing.get('config') or {}).get('url') or '').strip()
-    validate_url(url)
+    await asyncio.to_thread(validate_url, url)
     config['url'] = url
 
     target_id = str(target.get('id') or existing.get('id') or '').strip()
@@ -107,7 +108,7 @@ async def _notifications_for_user(user: UserModel) -> dict[str, Any]:
 
     if not isinstance(targets, list) or not targets:
         if legacy_url and not notifications.get('legacy_notification_events_migrated'):
-            target = _normalize_target(
+            target = await _normalize_target(
                 {
                     'id': DEFAULT_TARGET_ID,
                     'type': 'webhook',
@@ -166,7 +167,7 @@ async def create_target(user_id: str, payload: dict[str, Any]) -> dict[str, Any]
     notifications = await _load_notifications(user_id)
     targets = notifications.get('targets') or []
     has_explicit_id = bool(str(payload.get('id') or '').strip())
-    target = _normalize_target(payload)
+    target = await _normalize_target(payload)
     if any(str(existing.get('id', '')).lower() == target['id'].lower() for existing in targets):
         if has_explicit_id:
             raise ValueError('notification target id already exists')
@@ -188,7 +189,7 @@ async def update_target(user_id: str, target_id: str, payload: dict[str, Any]) -
     targets = notifications.get('targets') or []
     for index, existing in enumerate(targets):
         if str(existing.get('id', '')).lower() == target_id.lower():
-            updated = _normalize_target({'id': target_id, **payload}, existing=existing)
+            updated = await _normalize_target({'id': target_id, **payload}, existing=existing)
             if any(
                 idx != index and str(target.get('id', '')).lower() == updated['id'].lower()
                 for idx, target in enumerate(targets)

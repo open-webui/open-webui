@@ -1014,7 +1014,7 @@ async def upsert_event_webhook(webhook: dict[str, Any]) -> dict[str, Any]:
     webhooks = await get_event_webhooks()
     url = str(webhook.get('url') or '').strip()
     if url:
-        validate_url(url)
+        await asyncio.to_thread(validate_url, url)
 
     normalized = normalize_event_webhook(webhook, create=True)
     replaced = False
