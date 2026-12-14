@@ -30,7 +30,7 @@
 			() => []
 		);
 		if (id !== request) return;
-		people = result;
+		people = result.filter((person) => !person.archived_at);
 		loading = false;
 	};
 	$: if (show) void (query, load());
