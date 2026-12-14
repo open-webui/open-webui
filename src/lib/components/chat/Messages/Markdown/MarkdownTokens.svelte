@@ -74,6 +74,7 @@
 
 	export let onTaskClick: Function = () => {};
 	export let onSourceClick: Function = () => {};
+	export let onOpenPath: ((path: string) => void) | null = null;
 	export let onToolCallResolved: Function = () => {};
 
 	const taskId = `task-${uuidv4()}`;
@@ -212,6 +213,7 @@
 				{done}
 				{sourceIds}
 				{onSourceClick}
+				{onOpenPath}
 			/>
 		</svelte:element>
 	{:else if token.type === 'code'}
@@ -267,6 +269,7 @@
 												{done}
 												{sourceIds}
 												{onSourceClick}
+												{onOpenPath}
 											/>
 										</div>
 									</div>
@@ -293,6 +296,7 @@
 												{done}
 												{sourceIds}
 												{onSourceClick}
+												{onOpenPath}
 											/>
 										</div>
 									</td>
@@ -352,6 +356,7 @@
 					{onTaskClick}
 					{sourceIds}
 					{onSourceClick}
+					{onOpenPath}
 					{onToolCallResolved}
 				/>
 			</blockquote>
@@ -402,6 +407,7 @@
 							{onTaskClick}
 							{sourceIds}
 							{onSourceClick}
+							{onOpenPath}
 						/>
 					</li>
 				{/each}
@@ -451,6 +457,7 @@
 									{onTaskClick}
 									{sourceIds}
 									{onSourceClick}
+									{onOpenPath}
 								/>
 							</div>
 						{:else}
@@ -470,6 +477,7 @@
 								{onTaskClick}
 								{sourceIds}
 								{onSourceClick}
+								{onOpenPath}
 							/>
 						{/if}
 					</li>
@@ -531,6 +539,7 @@
 									{onTaskClick}
 									{sourceIds}
 									{onSourceClick}
+									{onOpenPath}
 								/>
 							</div>
 						</Collapsible>
@@ -593,6 +602,7 @@
 						{onTaskClick}
 						{sourceIds}
 						{onSourceClick}
+						{onOpenPath}
 					/>
 				</div>
 			</Collapsible>
@@ -632,6 +642,7 @@
 					{done}
 					{sourceIds}
 					{onSourceClick}
+					{onOpenPath}
 				/>
 			</span>
 		{:else}
@@ -642,6 +653,7 @@
 					{done}
 					{sourceIds}
 					{onSourceClick}
+					{onOpenPath}
 				/>
 			</p>
 		{/if}
@@ -655,6 +667,7 @@
 						{done}
 						{sourceIds}
 						{onSourceClick}
+						{onOpenPath}
 					/>
 				{:else}
 					{unescapeHtml(token.text)}
@@ -667,6 +680,7 @@
 				{done}
 				{sourceIds}
 				{onSourceClick}
+				{onOpenPath}
 			/>
 		{:else}
 			{unescapeHtml(token.text)}

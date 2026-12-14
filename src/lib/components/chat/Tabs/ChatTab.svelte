@@ -5,6 +5,7 @@
 	import { user } from '$lib/stores';
 	import { convertMessagesToHistory, isRasterImageContentType } from '$lib/utils';
 	import Chat from '../Chat.svelte';
+	import type { OpenMachineEntry } from '../Messages/machinePaths';
 	let chatView: Chat | undefined;
 	export const startRename = () => chatView?.startRename();
 	export const getOverview = () => chatView?.getOverview();
@@ -26,6 +27,7 @@
 	export let streaming = false;
 	export let artifacts: Writable<{ type: string; content: string }[]> = writable([]);
 	export let onOpenArtifacts: (code?: string) => void = () => {};
+	export let onOpenMachineEntry: OpenMachineEntry;
 	export let onChatUpdate: (chat: { id: string; title?: string }) => void = () => {};
 	export let parentChatId = '';
 	export let parentFolderId: string | null = null;
@@ -127,6 +129,7 @@
 		bind:files
 		{artifacts}
 		{onOpenArtifacts}
+		{onOpenMachineEntry}
 		draftTitle={title}
 		draftFolderId={parentFolderId}
 		onSelectEmbeddedChat={(id) => onChatUpdate({ id, title })}

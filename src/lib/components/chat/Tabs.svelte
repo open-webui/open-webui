@@ -25,6 +25,7 @@
 	import { beforeNavigate, pushState } from '$app/navigation';
 	import { WEBUI_NAME } from '$lib/stores';
 	import type Chat from './Chat.svelte';
+	import type { OpenMachineEntry } from './Messages/machinePaths';
 	import { pageTabKey } from './Tabs/tabs';
 	import Page from './Tabs/Page.svelte';
 	let pageViews: Record<string, Page> = {};
@@ -524,14 +525,15 @@
 		captureView();
 		// A returning component must read disk before restoring its cached draft.
 		for (const tab of tabs.tabs) {
-			if (tab.machineId && !isMachineReachable(tab.machineId)) delete dirtyFiles[tab.id];
+			if (tab.machineId && !isMachineReachable(tab.machineId, tab.chatId))
+				delete dirtyFiles[tab.id];
 		}
 		dirtyFiles = { ...dirtyFiles };
 	};
 	$: if (isMounted && viewReady)
 		forgetDraftsForUnreachableMachines($machines, $settings, $config, $user);
 	const resolveTabConnection = (tab: Tab) => {
-		if (!tab.machineId || !isMachineReachable(tab.machineId)) return null;
+		if (!tab.machineId || !isMachineReachable(tab.machineId, tab.chatId)) return null;
 		const target = resolveMachineTarget(
 			tab.machineId,
 			$machines ?? [],
@@ -927,82 +929,67 @@
 		if (duplicate) void closeTab(duplicate.id);
 	}
 
-	const openFiles = (
-		machineId = $selectedMachineId,
-		directory?: string,
-		newTab = false,
-		sourceModelId = modelId
-	) => {
-		if (!machineId && !showFilesTab)
-			return askForMachine(() => openFiles($selectedMachineId, directory, newTab, sourceModelId));
-		if (machineId ? !isMachineReachable(machineId) : !showFilesTab) return;
-		const target = resolveMachineTarget(machineId, $machines ?? [], localStorage.token, {
-			chatId: panelChatId,
-			modelId: sourceModelId ?? null
-		});
-		const pinnedModel = target?.context.modelId ?? null;
+	// Keep a side chat's files on the connection that produced them.
+	const fileChatId = (target: MachineTarget | null) =>
+		target?.context.chatId && target.context.chatId !== panelChatId
+			? target.context.chatId
+			: undefined;
+	const sameFileTarget = (tab: Tab, target: MachineTarget | null) =>
+		tab.machineId === target?.selector &&
+		(tab.chatId ?? undefined) === fileChatId(target) &&
+		(tab.target?.context.modelId ?? null) === (target?.context.modelId ?? null);
+
+	export const openMachineEntry: OpenMachineEntry = (target, path, type) => {
+		if (type === 'directory') openFiles(target, path);
+		else openFile(path, target);
+	};
+
+	const openFiles = (target = selectedConnection, directory?: string, newTab = false) => {
+		if (!target && !showFilesTab)
+			return askForMachine(() => openFiles(selectedConnection, directory, newTab));
+		const machineId = target?.selector;
+		const matches = (tab: Tab) => tab.kind === 'files' && sameFileTarget(tab, target);
 		const existing = newTab
 			? undefined
-			: (tabs.tabs.find(
-					(tab) =>
-						tab.id === tabs.activeId &&
-						tab.kind === 'files' &&
-						(tab.machineId ?? null) === machineId &&
-						(tab.target?.context.modelId ?? null) === pinnedModel
-				) ??
-				tabs.tabs.find(
-					(tab) =>
-						tab.kind === 'files' &&
-						(tab.machineId ?? null) === machineId &&
-						(tab.target?.context.modelId ?? null) === pinnedModel
-				));
+			: (tabs.tabs.find((tab) => tab.id === tabs.activeId && matches(tab)) ??
+				tabs.tabs.find(matches));
 		if (!existing && machineContext?.machineId === machineId)
-			directory ??= machineContext.currentDirectory || undefined;
+			directory ??= machineContext?.currentDirectory || undefined;
 		const id = existing?.id ?? uuidv4();
 		openPanel({
 			id,
 			kind: 'files',
 			label: $i18n.t('Files'),
-			machineId: machineId ?? undefined,
+			machineId,
 			target: target ?? undefined,
+			chatId: fileChatId(target),
 			path: directory
 		});
 		const view = fileViews[id];
 		if (
 			directory &&
-			view &&
-			view.captureView()?.directory?.replace(/\/+$/, '') !== directory.replace(/\/+$/, '')
+			view?.captureView?.()?.directory?.replace(/\/+$/, '') !== directory.replace(/\/+$/, '')
 		)
-			void view.browseDirectory(directory);
+			void view?.browseDirectory?.(directory);
 	};
-	const openFile = (
-		path: string,
-		machineId: string,
-		page?: number | null,
-		sourceModelId = modelId
-	) => {
-		if (!isMachineReachable(machineId)) return;
-		const target = resolveMachineTarget(machineId, $machines ?? [], localStorage.token, {
-			chatId: panelChatId,
-			modelId: sourceModelId ?? null
-		});
-		const pinnedModel = target?.context.modelId ?? null;
+	const openFile = (path: string, target = selectedConnection, page?: number | null) => {
+		if (!target) return;
+		const { selector: machineId, context } = target;
+		const sourceChatId = fileChatId(target);
 		path = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+		const existing = tabs.tabs.find(
+			(tab) =>
+				tab.kind === 'file' && !tab.untitled && tab.path === path && sameFileTarget(tab, target)
+		);
 		const id =
-			tabs.tabs.find(
-				(tab) =>
-					tab.kind === 'file' &&
-					!tab.untitled &&
-					tab.machineId === machineId &&
-					(tab.target?.context.modelId ?? null) === pinnedModel &&
-					tab.path === path
-			)?.id ?? fileTabId(JSON.stringify([machineId, pinnedModel]), path);
+			existing?.id ?? fileTabId(JSON.stringify([machineId, context.modelId, sourceChatId]), path);
 		openPanel({
 			id,
 			kind: 'file',
 			label: path.split('/').pop() || path,
-			machineId: machineId,
-			target: target ?? undefined,
+			machineId,
+			target,
+			chatId: sourceChatId,
 			path,
 			page
 		});
@@ -1838,10 +1825,12 @@
 		action();
 	};
 
-	const isMachineReachable = (machineId: string) => {
+	const isMachineReachable = (machineId: string, sourceChatId?: string) => {
 		if (!$config?.features?.enable_tool_servers) return false;
 		const system = ($machines ?? []).find((machine) => !!machineId && machine.id === machineId);
-		return !!system && !(chatContextNeedsSavedChat(system) && !isSavedChatId(chatId));
+		return (
+			!!system && !(chatContextNeedsSavedChat(system) && !isSavedChatId(sourceChatId ?? chatId))
+		);
 	};
 	$: selectedConnection =
 		supportsMachineFiles && isMounted
@@ -1962,14 +1951,20 @@
 	$: if (viewReady && $showFileNav) {
 		const request = $showFileNav;
 		showFileNav.set(null);
-		if (request.chatId === chatId) openFiles(request.machineId, request.directory, true);
+		if (request.chatId === chatId && isMachineReachable(request.machineId)) {
+			const target = resolveMachineTarget(request.machineId, $machines ?? [], localStorage.token, {
+				chatId: panelChatId,
+				modelId
+			});
+			if (target) openFiles(target, request.directory, true);
+		}
 	}
-	$: if (viewReady && $showFileNavPath && supportsMachineFiles && $selectedMachineId) {
+	$: if (viewReady && $showFileNavPath && selectedConnection) {
 		const request = $showFileNavPath;
 		showFileNavPath.set(null);
 		openFile(
 			typeof request === 'string' ? request : request.path,
-			$selectedMachineId,
+			selectedConnection,
 			typeof request === 'string' ? null : request.page
 		);
 	}
@@ -2205,7 +2200,7 @@
 		onclose={() => {
 			voiceNoteDestination = null;
 		}}
-		onsaved={(path) => openFile(path, target.target.selector)}
+		onsaved={(path) => openFile(path, target.target)}
 	/>
 {/if}
 
@@ -2217,7 +2212,7 @@
 			onclose={() => {
 				showQuickOpen = false;
 			}}
-			onselect={(path) => openFile(path, selectedConnection!.selector)}
+			onselect={(path) => openFile(path)}
 		/>
 	{/key}
 {/if}
@@ -2448,6 +2443,7 @@
 						bind:tabBarActions={chatTabBarActions[tab.id]}
 						artifacts={getChatArtifacts(tab.id)}
 						onOpenArtifacts={(code) => openArtifacts(code, tab.id)}
+						onOpenMachineEntry={openMachineEntry}
 						initialView={chatView.transient[`chat:${tab.id}`]}
 						chatId={tab.chatId ?? ''}
 						onChatUpdate={(chat) =>
@@ -2602,9 +2598,8 @@
 						chatId={chatView.chatId}
 						directory={tab.directory ?? '.'}
 						active={panelVisible && visibleTabIds.has(tab.id)}
-						onOpenFile={(path) => openFile(path, tab.machineId!, null, target.context.modelId)}
-						onOpenDirectory={(path) =>
-							openFiles(tab.machineId, path, false, target.context.modelId)}
+						onOpenFile={(path) => openFile(path, target)}
+						onOpenDirectory={(path) => openFiles(target, path)}
 						{onDraftPrompt}
 					/>
 				{:else if (tab.kind === 'files' || tab.kind === 'file') && tab.machineId}
@@ -2659,13 +2654,11 @@
 										active={panelVisible && visibleTabIds.has(tab.id)}
 										manageFileRequests={false}
 										showTerminalDock={tab.kind === 'files'}
-										onOpenFile={(path, page) =>
-											openFile(path, tab.machineId!, page, fileTarget?.context.modelId)}
-										onBrowseDirectory={(path) =>
-											openFiles(tab.machineId, path, false, fileTarget?.context.modelId)}
+										onOpenFile={(path, page) => openFile(path, fileTarget, page)}
+										onBrowseDirectory={(path) => openFiles(fileTarget, path)}
 										{onAskFile}
 										overlay={isDragging}
-										chatId={chatView.chatId}
+										chatId={tab.chatId ?? chatView.chatId}
 										bind:machineContext={fileContexts[tab.id]}
 									/>
 								{/await}
@@ -2685,10 +2678,8 @@
 									tab.path ??
 									'.'}
 								active={panelVisible && visibleTabIds.has(tab.id)}
-								onOpenFile={(path) =>
-									openFile(path, tab.machineId!, null, fileTarget?.context.modelId)}
-								onOpenDirectory={(path) =>
-									openFiles(tab.machineId, path, false, fileTarget?.context.modelId)}
+								onOpenFile={(path) => openFile(path, fileTarget)}
+								onOpenDirectory={(path) => openFiles(fileTarget, path)}
 								onOpenTab={(root) => openGit(tab.machineId!, root, fileTarget?.context.modelId)}
 								{onDraftPrompt}
 							/>
@@ -2891,7 +2882,7 @@
 					<div slot="content">
 						<DropdownMenu className="min-w-56">
 							{#if showFilesTab || canSelectMachine}
-								<button on:click={() => openFiles($selectedMachineId, undefined, true)}
+								<button on:click={() => openFiles(selectedConnection, undefined, true)}
 									><Icon name="folder" size={14} /><span class="flex-1 text-start"
 										>{$i18n.t('Files')}</span
 									><HotkeyHint name="openFiles" className="ms-auto" /></button

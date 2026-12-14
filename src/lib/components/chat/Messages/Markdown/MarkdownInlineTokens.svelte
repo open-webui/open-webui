@@ -1,14 +1,16 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
-	import { toast } from 'svelte-sonner';
+	import type { i18n as I18n } from 'i18next';
 
 	import type { Token, Tokens } from 'marked';
+	import type { Readable } from 'svelte/store';
+	import { isMachinePath, linkMachinePaths } from '../machinePaths';
 	import type { AppLayoutContext } from '$lib/types';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 
-	const i18n = getContext('i18n');
+	const i18n = getContext<Readable<I18n>>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 	const machineDocument = getContext<
 		| {
@@ -18,13 +20,17 @@
 		| undefined
 	>('machine-document');
 	const markdown = getContext<
-		| { allowRemoteContent: boolean; document?: boolean; parseInline?: (tokens: Token[]) => string }
+		| {
+				allowRemoteContent: boolean;
+				document?: boolean;
+				parseInline?: (tokens: Token[]) => string;
+		  }
 		| undefined
 	>('markdown');
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { skills, machineSkills } from '$lib/stores';
-	import { copyToClipboard, safeLinkUrl, unescapeHtml } from '$lib/utils';
+	import { safeLinkUrl, unescapeHtml } from '$lib/utils';
 
 	import Image from '$lib/components/common/Image.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
@@ -37,9 +43,12 @@
 
 	export let id: string;
 	export let done = true;
+	export let onOpenPath: ((path: string) => void) | null = null;
 	export let tokens: Token[];
 	export let sourceIds = [];
 	export let onSourceClick: Function = () => {};
+	$: displayTokens = onOpenPath ? tokens.flatMap(linkMachinePaths) : tokens;
+	$: inlineProps = { sourceIds, onSourceClick, onOpenPath };
 
 	/**
 	 * Check if a URL is a same-origin note link and return the note ID if so.
@@ -98,8 +107,15 @@
 <!-- Keep paired inline HTML tags together; sanitizing individual tags loses their contents. -->
 {#if inlineHtml !== null}
 	{@html inlineHtml}
-{/if}{#each inlineHtml === null ? tokens : [] as token, tokenIdx (tokenIdx)}
-	{#if token.type === 'escape'}
+{/if}{#each inlineHtml === null ? displayTokens : [] as token, tokenIdx (tokenIdx)}
+	{#if token.type === 'machinePath'}
+		<button
+			type="button"
+			class="max-w-full cursor-pointer text-start break-all hover:opacity-75"
+			title={$i18n.t('Open')}
+			on:click={() => onOpenPath?.(token.path)}>{token.path}</button
+		>
+	{:else if token.type === 'escape'}
 		{token.text}
 	{:else if token.type === 'html'}
 		<HtmlToken {id} {token} {onSourceClick} />
@@ -137,19 +153,21 @@
 			{/await}
 		{:else}<Image src={token.href} alt={token.text} allowExternal={true} />{/if}
 	{:else if token.type === 'strong'}
-		<strong
-			><svelte:self id={`${id}-strong`} tokens={token.tokens} {sourceIds} {onSourceClick} /></strong
-		>
+		<strong><svelte:self id={`${id}-strong`} tokens={token.tokens} {...inlineProps} /></strong>
 	{:else if token.type === 'em'}
-		<em><svelte:self id={`${id}-em`} tokens={token.tokens} {sourceIds} {onSourceClick} /></em>
+		<em><svelte:self id={`${id}-em`} tokens={token.tokens} {...inlineProps} /></em>
 	{:else if token.type === 'codespan'}
-		<CodespanToken {token} {done} />
+		<CodespanToken
+			{token}
+			{done}
+			onOpenPath={onOpenPath && isMachinePath(token.text) ? onOpenPath : null}
+		/>
 	{:else if token.type === 'br'}
 		<br />
 	{:else if token.type === 'del'}
-		<del><svelte:self id={`${id}-del`} tokens={token.tokens} {sourceIds} {onSourceClick} /></del>
+		<del><svelte:self id={`${id}-del`} tokens={token.tokens} {...inlineProps} /></del>
 	{:else if token.type === 'underline'}
-		<u><svelte:self id={`${id}-underline`} tokens={token.tokens} {sourceIds} {onSourceClick} /></u>
+		<u><svelte:self id={`${id}-underline`} tokens={token.tokens} {...inlineProps} /></u>
 	{:else if token.type === 'inlineKatex'}
 		{#if token.text}
 			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />

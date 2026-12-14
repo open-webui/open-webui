@@ -43,6 +43,7 @@
 	export let formatMessageContent: (content: string) => string = (content) => content;
 	export let onSave: any = () => {};
 	export let onSourceClick: any = () => {};
+	export let onOpenPath: ((path: string) => void) | null = null;
 	export let onTaskClick: any = () => {};
 	export let onUpdate: any = () => {};
 	export let onPreview: any = () => {};
@@ -132,6 +133,7 @@
 					{chatId}
 					{messageId}
 					content={formatMessageContent(displayItem.text)}
+					{onOpenPath}
 					{model}
 					{save}
 					{preview}
@@ -282,6 +284,7 @@
 					{allowToolApproval}
 					{sourceIds}
 					{formatMessageContent}
+					{onOpenPath}
 					{onSave}
 					{onSourceClick}
 					{onTaskClick}

@@ -52,6 +52,7 @@
 	export let topPadding = false;
 	export let onInsertToNote: ((content: string) => void) | null = null;
 	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
 
 	// Shown at the top of the reply to it.
 	$: shownInReply =
@@ -171,6 +172,7 @@
 				{topPadding}
 				{onInsertToNote}
 				{onOpenArtifacts}
+				{onOpenPath}
 				{writeAccess}
 			/>
 		{:else}
@@ -204,6 +206,7 @@
 					{topPadding}
 					{onInsertToNote}
 					{onOpenArtifacts}
+					{onOpenPath}
 					{writeAccess}
 				/>
 			{/key}

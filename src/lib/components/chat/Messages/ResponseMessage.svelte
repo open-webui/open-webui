@@ -208,6 +208,7 @@
 	export let topPadding = false;
 	export let onInsertToNote: ((content: string) => void) | null = null;
 	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
 
 	let citationsElement: HTMLDivElement;
 
@@ -958,6 +959,9 @@
 									id={`${chatId}-${message.id}`}
 									{chatId}
 									{onOpenArtifacts}
+									onOpenPath={onOpenPath && !readOnly && !compactPreview
+										? (path) => onOpenPath?.(path, message.model)
+										: null}
 									messageId={message.id}
 									content={message.content ?? ''}
 									output={message.output}

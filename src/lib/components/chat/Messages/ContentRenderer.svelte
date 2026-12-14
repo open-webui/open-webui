@@ -105,6 +105,8 @@
 	/** Opens the chat's artifacts; null where messages render outside a chat. */
 	/** @type {((code?: string) => void) | null} */
 	export let onOpenArtifacts = null;
+	/** @type {((path: string) => void) | null} */
+	export let onOpenPath = null;
 
 	/** @type {HTMLDivElement | undefined} */
 	let contentContainerElement;
@@ -304,6 +306,7 @@
 			{onSave}
 			onUpdate={markdownUpdateHandler}
 			onPreview={previewHandler}
+			{onOpenPath}
 		/>
 	{:else if $settings?.renderMarkdownInAssistantMessages ?? true}
 		<div
@@ -324,6 +327,7 @@
 				{chatId}
 				{messageId}
 				content={formatMessageContent(content)}
+				{onOpenPath}
 				{model}
 				{save}
 				{preview}

@@ -46,6 +46,7 @@
 	export let messageId = '';
 	export let content;
 	export let done = true;
+	/** @type {{id?: string, name?: string} | null} */
 	export let model = null;
 	export let save = false;
 	export let preview = false;
@@ -57,6 +58,8 @@
 	export let allowEmbeds = false;
 	export let allowHtml = true;
 	export let allowRemoteContent = true;
+	/** @type {((path: string) => void) | null} */
+	export let onOpenPath = null;
 
 	setContext('markdown', {
 		get allowRemoteContent() {
@@ -145,6 +148,7 @@
 		{allowEmbeds}
 		{onTaskClick}
 		{onSourceClick}
+		onOpenPath={allowRemoteContent ? onOpenPath : null}
 		{onToolCallResolved}
 		{onSave}
 		{onUpdate}
