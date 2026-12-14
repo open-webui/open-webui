@@ -181,6 +181,7 @@
 
 	export let autoScroll = false;
 	export let generating = false;
+	export let streaming = false;
 
 	export let atSelectedModel: Model | undefined = undefined;
 	export let selectedModels: string[];
@@ -199,7 +200,7 @@
 	);
 
 	export let history;
-	export let runIds = null;
+	export let runIds: string[] | null = null;
 	export let askUser: AskUserPrompt = {
 		show: false,
 		questions: [],
@@ -215,7 +216,7 @@
 			(history.currentId && history.messages[history.currentId]?.done != true) ||
 			generating);
 	const isActiveStore = writable(false);
-	$: isActiveStore.set(isActive);
+	$: isActiveStore.set(streaming);
 	$: canCompact = !!history?.currentId;
 	$: canSide =
 		($_user?.role === 'admin' ||

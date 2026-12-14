@@ -720,24 +720,28 @@
 	$: contextOnly = !!branchPointMessageId && history.currentId === branchPointMessageId;
 	$: inputHistory = contextOnly ? { messages: {}, currentId: null } : history;
 
-	let runIds = null;
+	let runIds: string[] | null = null;
 	let liveStatus = '';
 	export let streaming = false;
 
-	$: streaming =
-		!loading &&
-		(generating ||
-			Object.values(history.messages).some(
-				(message) => message.role === 'assistant' && message.done === false
-			));
+	// An interrupted reply can stay unfinished on another branch long after its run ends.
+	const hasLiveReply = (
+		messages: typeof history.messages,
+		runs: string[] | null,
+		streams: typeof messageStreams
+	) =>
+		Object.values(messages).some(
+			(message) =>
+				message.role === 'assistant' &&
+				message.done === false &&
+				(Object.hasOwn(streams, message.id) || runs?.includes(message.meta?.run_id))
+		);
+
+	$: streaming = !loading && (generating || hasLiveReply(history.messages, runIds, messageStreams));
 
 	$: if (loading || !history.currentId) {
 		liveStatus = '';
-	} else if (
-		Object.values(history.messages).some(
-			(message) => message.role === 'assistant' && message.done === false
-		)
-	) {
+	} else if (streaming) {
 		liveStatus = $i18n.t('Generating...');
 	} else if (liveStatus) {
 		liveStatus = $i18n.t('Response complete');
@@ -1060,6 +1064,8 @@
 	const onToolCallResolved = (res) => {
 		const newRunIds = res?.run_ids ?? (res?.run_id ? [res.run_id] : []);
 		if (newRunIds.length > 0) {
+			if (res.message_id && history.messages[res.message_id]?.done === false)
+				getMessageStream($chatId, res.message_id);
 			runIds = [...(runIds ?? []), ...newRunIds];
 		}
 	};
@@ -1802,8 +1808,12 @@
 	// Per streaming message: its chat, the last event number applied, and events waiting to be applied.
 	let messageStreams: Record<string, { chatId: string; sequence?: number; queue: any[] }> = {};
 
-	const getMessageStream = (chatId: string, messageId: string) =>
-		(messageStreams[messageId] ??= { chatId, queue: [] });
+	const getMessageStream = (chatId: string, messageId: string) => {
+		const stream = (messageStreams[messageId] ??= { chatId, queue: [] });
+		// A local reply may start before the server assigns the chat ID.
+		stream.chatId ||= chatId;
+		return stream;
+	};
 
 	const applySequencedCompletionEvent = async (
 		event: any,
@@ -1847,6 +1857,8 @@
 				getMessageStream(event.chat_id, messageId).sequence = sequence;
 			} else {
 				delete messageStreams[messageId]?.sequence;
+				// An approval pause drops the live stream but leaves the reply unfinished.
+				if (!messageStreams[messageId]?.queue.length) delete messageStreams[messageId];
 			}
 		}
 		await chatCompletionEventHandler(data, message, event.chat_id, event.shared);
@@ -1937,6 +1949,8 @@
 			Object.keys(next).some((id) => !history.messages[id]);
 		for (const [id, message] of Object.entries(next) as [string, any][]) {
 			const local = history.messages[id];
+			if (!baseline && !local && message.role === 'assistant' && message.done === false)
+				getMessageStream($chatId, id);
 			const incomingSequence = incomingSequences?.[id];
 			const localSequence = messageStreams[id]?.sequence;
 			const ownActive =
@@ -3949,10 +3963,11 @@
 					pendingTaskCount: pendingRunIds.length,
 					hasCurrentMessage: !!currentMessage
 				});
-				const responseComplete = currentMessage?.role === 'assistant' && currentMessage?.done;
-
 				if (runIds === activeRunIds) {
-					if (pendingRunIds.length > 0 && !responseComplete) {
+					if (
+						pendingRunIds.length &&
+						hasLiveReply(history.messages, pendingRunIds, messageStreams)
+					) {
 						runIds = pendingRunIds;
 					} else {
 						runIds = null;
@@ -4776,11 +4791,7 @@
 		}
 
 		const currentMessage = history.messages?.[history.currentId];
-		if (
-			generating ||
-			runIds?.length ||
-			(currentMessage?.role === 'assistant' && !currentMessage.done)
-		) {
+		if (streaming || (currentMessage?.role === 'assistant' && !currentMessage.done)) {
 			toast.warning($i18n.t('Wait for the current response to finish before compacting.'));
 			return;
 		}
@@ -4872,11 +4883,7 @@
 		}
 
 		const forkedMessage = history.messages?.[messageId ?? history.currentId];
-		if (
-			generating ||
-			runIds?.length ||
-			(forkedMessage?.role === 'assistant' && !forkedMessage.done)
-		) {
+		if (streaming || (forkedMessage?.role === 'assistant' && !forkedMessage.done)) {
 			toast.warning($i18n.t('Wait for the current response to finish before forking.'));
 			return;
 		}
@@ -5443,6 +5450,7 @@
 				};
 
 				// Add message to history and Set currentId to messageId
+				if (!queued) getMessageStream(_chatId, responseMessageId);
 				target.messages[responseMessageId] = responseMessage;
 				target.currentId = responseMessageId;
 
@@ -5841,11 +5849,14 @@
 			return null;
 		});
 
-		if (filesystemAttachment && (!res || res.error))
-			throw new Error('File request failed. Retry from the message or queue.');
 		const placeholderIds = (messageIdsList ?? [{ message_id: responseMessageId }]).map(
 			({ message_id }) => message_id
 		);
+		if (!res || res.error || res.queued) {
+			for (const id of placeholderIds) delete messageStreams[id];
+		}
+		if (filesystemAttachment && (!res || res.error))
+			throw new Error('File request failed. Retry from the message or queue.');
 		const sentMessage = history.messages[userMessage.id];
 		if (res?.queued && sentMessage) {
 			// Queued for the running reply, which ends at its next step; the answer arrives with a chat reload.
@@ -5863,6 +5874,7 @@
 			sentMessage.meta = { ...sentMessage.meta, status: undefined };
 			for (const id of placeholderIds) {
 				if (!_history.messages[id]) continue;
+				getMessageStream(_chatId, id);
 				history.messages[id] = _history.messages[id];
 				if (!sentMessage.childrenIds.includes(id)) sentMessage.childrenIds.push(id);
 			}
@@ -5975,7 +5987,7 @@
 					return null;
 				});
 			} else {
-				for (const runId of runIds) {
+				for (const runId of runIds ?? []) {
 					const res = await cancelRun(localStorage.token, runId).catch((error) => {
 						toast.error(`${error}`);
 						return null;
@@ -6096,7 +6108,7 @@
 				.at(0);
 
 			if (model) {
-				delete messageStreams[responseMessage.id]?.sequence;
+				delete getMessageStream(_chatId, responseMessage.id).sequence;
 				responseMessage.done = false;
 				responseMessage.error = null;
 				await tick();
@@ -6601,9 +6613,7 @@
 		{contextUsage}
 		queuedCount={messageQueue.length}
 		todoCount={chatTodos.length}
-		onCompact={contextCompactionEnabled && !streaming && !runIds?.length
-			? handleManualCompact
-			: undefined}
+		onCompact={contextCompactionEnabled && !streaming ? handleManualCompact : undefined}
 	/>
 {/snippet}
 
@@ -7086,6 +7096,7 @@
 										{toolApprovalMode}
 										onToolApprovalModeChange={handleToolApprovalModeChange}
 										{generating}
+										{streaming}
 										{stopResponse}
 										{createMessagePair}
 										{onUpload}
@@ -7218,6 +7229,7 @@
 										{toolApprovalMode}
 										onToolApprovalModeChange={handleToolApprovalModeChange}
 										{generating}
+										{streaming}
 										{stopResponse}
 										{createMessagePair}
 										{onUpload}
