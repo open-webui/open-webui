@@ -1152,6 +1152,11 @@ class SafeWebBaseLoader(BaseLoader):
 
         parser = 'xml' if url.endswith('.xml') else self.default_parser
         soup = BeautifulSoup(html, parser, **self.bs_kwargs)
+        # get_text runs adjacent table cells together
+        for cell in soup.find_all(['td', 'th']):
+            cell.append('\t')
+        for tag in soup.find_all(['caption', 'tr']):
+            tag.append('\n')
         return Document(
             page_content=soup.get_text(**self.bs_get_text_kwargs),
             metadata=extract_metadata(soup, url),
