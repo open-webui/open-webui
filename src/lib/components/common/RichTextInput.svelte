@@ -492,7 +492,7 @@
 	export let floatingMenu = true;
 
 	// Avoid opening the mobile keyboard, stealing focus from the call overlay, or focusing an input that opts out.
-	$: suppressAutoFocus = messageInput && ($mobile || $voiceCall || !autofocus);
+	$: suppressAutoFocus = (messageInput && ($mobile || $voiceCall)) || !autofocus;
 
 	let content = null;
 	let htmlValue = '';
