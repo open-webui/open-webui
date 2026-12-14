@@ -236,7 +236,7 @@
 			if ('nodeId' in to) {
 				session!.edges.set(
 					edgeId,
-					clean({ ...edge, [nodeKey]: to.nodeId, [sideKey]: to.side, ...stamp() })
+					clean({ ...edge, [nodeKey]: to.nodeId, [sideKey]: to.side, route: undefined, ...stamp() })
 				);
 				prunePoints();
 			} else if (current?.type === 'point') {
@@ -250,7 +250,7 @@
 				const pointId = addPoint(to);
 				session!.edges.set(
 					edgeId,
-					clean({ ...edge, [nodeKey]: pointId, [sideKey]: undefined, ...stamp() })
+					clean({ ...edge, [nodeKey]: pointId, [sideKey]: undefined, route: undefined, ...stamp() })
 				);
 			}
 		});
@@ -309,7 +309,18 @@
 				sizes[id] = { width: Math.round(measured.width), height: Math.round(measured.height) };
 		}
 
-		const placed = layoutNodes(canvasNodes, canvasEdges, sizes);
+		// Arrow labels take room between the rows, so the layout measures them too, in canvas units.
+		const labelSizes: Record<string, { width: number; height: number }> = {};
+		const zoom = flow.getZoom();
+		for (const label of container.querySelectorAll<HTMLElement>('[data-canvas-edge-label]')) {
+			const { width, height } = label.getBoundingClientRect();
+			labelSizes[label.dataset.canvasEdgeLabel!] = {
+				width: Math.round(width / zoom),
+				height: Math.round(height / zoom)
+			};
+		}
+		const laidOut = layoutNodes(canvasNodes, canvasEdges, sizes, labelSizes);
+		const placed = laidOut?.nodes;
 		const centered = [...pendingCenter].filter(([id]) => sizes[id]);
 		for (const [id] of centered) pendingCenter.delete(id);
 		const resized = Object.entries(canvasNodes).filter(
@@ -343,6 +354,10 @@
 				if (node) session!.nodes.set(id, clean({ ...node, ...changes }));
 			}
 			for (const [id, node] of resized) session!.nodes.set(id, { ...node, ...sizes[id] });
+			for (const [id, changes] of Object.entries(laidOut?.edges ?? {})) {
+				const edge = session!.edges.get(id);
+				if (edge) session!.edges.set(id, clean({ ...edge, ...changes }));
+			}
 		}, 'layout');
 		if (placed) requestAnimationFrame(() => flow.fitView({ duration: 200, maxZoom: 1 }));
 	};

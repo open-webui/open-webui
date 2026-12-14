@@ -4,6 +4,7 @@
 		BaseEdge,
 		EdgeLabelRenderer,
 		Position,
+		getBezierPath,
 		getSmoothStepPath,
 		useSvelteFlow,
 		type EdgeProps
@@ -66,6 +67,30 @@
 	let endDrag: { end: 'from' | 'to'; x: number; y: number } | null = null;
 	let bendDrag: number | null = null;
 
+	// The route the layout found, while both boxes are still where they were routed, even mid-drag.
+	$: route = (() => {
+		void [sourceX, sourceY, targetX, targetY];
+		const saved = data?.route as CanvasEdge['route'];
+		if (message || !saved) return null;
+		const key = (at: ReturnType<typeof box>) =>
+			at ? [at.x, at.y, at.width, at.height].map((value) => Math.round(value)).join() : '';
+		return key(box(source)) === saved.from.join() && key(box(target)) === saved.to.join()
+			? saved
+			: null;
+	})();
+
+	// Through a route's points with the corners rounded: straight halfway to each turn, curving through it.
+	const throughPoints = (points: [number, number][]) => {
+		const [first, ...rest] = points;
+		const last = rest.pop()!;
+		let d = `M${first[0]} ${first[1]}`;
+		rest.forEach(([x, y], index) => {
+			const [nx, ny] = rest[index + 1] ?? last;
+			d += ` Q${x} ${y} ${(x + nx) / 2} ${(y + ny) / 2}`;
+		});
+		return `${d} L${last[0]} ${last[1]}`;
+	};
+
 	// Boxes that overlap across the arrow's way get a straight arrow through the middle of the overlap, not an
 	// elbow with a small jog; a bend someone set keeps its elbow.
 	const box = (nodeId: string) => {
@@ -77,7 +102,7 @@
 	$: straight = (() => {
 		// Positions change as the boxes move, so this runs again then.
 		void [sourceX, sourceY, targetX, targetY];
-		if (message || edge?.bend !== undefined) return null;
+		if (message || route || edge?.bend !== undefined) return null;
 		const from = box(source);
 		const to = box(target);
 		if (!from || !to) return null;
@@ -106,8 +131,16 @@
 		return null;
 	})();
 
-	$: start = message ? { x: sourceX, y: row } : (straight?.from ?? { x: sourceX, y: sourceY });
-	$: finish = message ? { x: targetX, y: row } : (straight?.to ?? { x: targetX, y: targetY });
+	$: start = message
+		? { x: sourceX, y: row }
+		: route
+			? { x: route.points[0][0], y: route.points[0][1] }
+			: (straight?.from ?? { x: sourceX, y: sourceY });
+	$: finish = message
+		? { x: targetX, y: row }
+		: route
+			? { x: route.points[route.points.length - 1][0], y: route.points[route.points.length - 1][1] }
+			: (straight?.to ?? { x: targetX, y: targetY });
 
 	$: [path, labelX, labelY] = endDrag
 		? [
@@ -117,31 +150,51 @@
 				(start.x + finish.x) / 2,
 				(start.y + finish.y) / 2
 			]
-		: message
-			? selfLoop
-				? [
-						`M${sourceX} ${row} h${SEQUENCE_ROW} v${SEQUENCE_ROW / 2} h-${SEQUENCE_ROW}`,
-						sourceX + SEQUENCE_ROW,
-						row - SEQUENCE_ROW / 4
-					]
-				: [`M${sourceX} ${row} L${targetX} ${row}`, (sourceX + targetX) / 2, row - SEQUENCE_ROW / 4]
-			: straight
-				? [
-						`M${straight.from.x} ${straight.from.y} L${straight.to.x} ${straight.to.y}`,
-						(straight.from.x + straight.to.x) / 2,
-						(straight.from.y + straight.to.y) / 2
-					]
-				: getSmoothStepPath({
-						sourceX,
-						sourceY,
-						targetX,
-						targetY,
-						sourcePosition,
-						targetPosition,
-						borderRadius: 8,
-						centerX,
-						centerY
-					});
+		: route
+			? [
+					throughPoints(route.points),
+					...(route.label ?? route.points[Math.floor(route.points.length / 2)])
+				]
+			: message
+				? selfLoop
+					? [
+							`M${sourceX} ${row} h${SEQUENCE_ROW} v${SEQUENCE_ROW / 2} h-${SEQUENCE_ROW}`,
+							sourceX + SEQUENCE_ROW,
+							row - SEQUENCE_ROW / 4
+						]
+					: [
+							`M${sourceX} ${row} L${targetX} ${row}`,
+							(sourceX + targetX) / 2,
+							row - SEQUENCE_ROW / 4
+						]
+				: straight
+					? [
+							`M${straight.from.x} ${straight.from.y} L${straight.to.x} ${straight.to.y}`,
+							(straight.from.x + straight.to.x) / 2,
+							(straight.from.y + straight.to.y) / 2
+						]
+					: // Someone bent it with the pill: an elbow at that bend. Otherwise a smooth curve, the same
+						// look as a routed arrow, so moving a box doesn't turn a curve into corners.
+						edge?.bend !== undefined || bendDrag !== null
+						? getSmoothStepPath({
+								sourceX,
+								sourceY,
+								targetX,
+								targetY,
+								sourcePosition,
+								targetPosition,
+								borderRadius: 8,
+								centerX,
+								centerY
+							})
+						: getBezierPath({
+								sourceX,
+								sourceY,
+								targetX,
+								targetY,
+								sourcePosition,
+								targetPosition
+							});
 
 	$: style = [
 		`stroke: ${endDrag || bendDrag !== null || selected ? 'var(--canvas-selection)' : (data?.color ?? 'var(--canvas-edge, #9ca3af)')}`,
@@ -212,13 +265,14 @@
 	// Hovering the end dots keeps them up after the pointer leaves the line itself.
 	let overHandles = false;
 	$: if (overHandles) hoveredEdge.set(id);
-	$: bendPoint = straight
-		? null
-		: middle === 'across'
-			? { x: (sourceX + targetX) / 2, y: sourceY + (targetY - sourceY) * bend }
-			: middle === 'upright'
-				? { x: sourceX + (targetX - sourceX) * bend, y: (sourceY + targetY) / 2 }
-				: null;
+	$: bendPoint =
+		straight || route
+			? null
+			: middle === 'across'
+				? { x: (sourceX + targetX) / 2, y: sourceY + (targetY - sourceY) * bend }
+				: middle === 'upright'
+					? { x: sourceX + (targetX - sourceX) * bend, y: (sourceY + targetY) / 2 }
+					: null;
 </script>
 
 <!-- An arrow takes clicks as far out as a box's edge would, whatever the zoom. -->
@@ -227,6 +281,7 @@
 {#if edge?.label || $editing === id}
 	<EdgeLabelRenderer>
 		<div
+			data-canvas-edge-label={id}
 			class="nodrag nopan absolute rounded bg-base-0/90 px-1 text-[0.75rem] leading-4 whitespace-pre text-base-700 dark:bg-base-950/90 dark:text-base-300"
 			style="transform: translate(-50%, -50%) translate({labelX}px, {labelY}px); pointer-events: all;"
 		>

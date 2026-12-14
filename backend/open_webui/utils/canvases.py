@@ -68,6 +68,8 @@ EDGE_FIELDS = {
     'order': int,
     # Where the elbow's middle segment sits, as a share of the way from start to end; 0.5 when left out.
     'bend': (int, float),
+    # The path the browser's layout found around other boxes; it holds while both boxes stay where they were.
+    'route': dict,
 }
 # Who and when ride on every element; they are not part of what it looks like.
 STAMP_FIELDS = ('updated_by', 'updated_at')
@@ -153,11 +155,17 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
     stamp = {'updated_by': user_id, 'updated_at': int(time.time() * 1000)}
     applied = []
 
+    # Nodes added without a place in one request are laid out together, as one diagram.
+    added_batch = _new_id(())
+
     def add_node(node: dict) -> str:
         id = node.get('id') or _new_id(nodes.keys() | edges.keys())
         if not isinstance(id, str) or id in nodes or id in edges:
             raise CanvasOperationError(f'Id "{id}" is already used on this canvas')
-        nodes[id] = {**_clean_node(node), **stamp}
+        node = _clean_node(node)
+        if needs_place(node) and 'layout' not in node:
+            node['layout'] = {'batch': added_batch, 'direction': 'TB'}
+        nodes[id] = {**node, **stamp}
         return id
 
     def add_edge(edge: dict) -> str:
@@ -318,8 +326,17 @@ def _rank(ids: list[str], edges: dict) -> dict[str, int]:
     return rank
 
 
+def needs_place(node: dict) -> bool:
+    """A box, ref or group with no position yet; ink and free arrow ends always have one."""
+    return node.get('type') in ('text', 'ref', 'group') and node.get('x') is None
+
+
 def place_unplaced(nodes: dict, edges: dict) -> None:
     """Give every node still waiting for a place one, beside what is already placed."""
+    # A box someone added without a place, before boxes were marked for layout, is laid out too.
+    for id, node in nodes.items():
+        if needs_place(node) and 'layout' not in node:
+            nodes[id] = {**node, 'layout': {'batch': 'unplaced', 'direction': 'TB'}}
     pending = [(id, node) for id, node in nodes.items() if node.get('layout') and node.get('x') is None]
     if not pending:
         return
@@ -343,8 +360,8 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
         members = [(id, node) for id, node in batch if node.get('type') != 'group']
         if not members:
             continue
-        # The tallest node plus two rows, one for an arrow's label and one of clear space, as the browser spaces them.
-        gap = max(sizes[id][1] for id, _ in members) + 2 * SEQUENCE_ROW
+        # The tallest node plus a row for an arrow's label, as the browser spaces them.
+        gap = max(sizes[id][1] for id, _ in members) + SEQUENCE_ROW
         origin_x += gap if placed or origin_x > right else 0
         boxes: dict[str, tuple] = {}
 
@@ -672,7 +689,8 @@ async def write_canvas(canvas_id: str, operations: list[dict], user_id: str) -> 
 
 def _fingerprint(element: dict) -> dict:
     """What an element looks like, without who changed it; long point lists become a hash."""
-    shown = {key: value for key, value in element.items() if key not in STAMP_FIELDS}
+    # A route is the layout's, not anyone's edit, and is redrawn whenever boxes move.
+    shown = {key: value for key, value in element.items() if key not in (*STAMP_FIELDS, 'route')}
     if 'points' in shown:
         shown['points'] = hashlib.sha1(json.dumps(shown['points']).encode()).hexdigest()[:12]
     return shown
@@ -859,7 +877,10 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
         'id': canvas.id,
         'title': canvas.title,
         'nodes': [shown_node(id, node) for id, node in nodes.items()],
-        'edges': [{'id': id, **{k: v for k, v in edge.items() if k not in STAMP_FIELDS}} for id, edge in edges.items()],
+        'edges': [
+            {'id': id, **{k: v for k, v in edge.items() if k not in (*STAMP_FIELDS, 'route')}}
+            for id, edge in edges.items()
+        ],
         'changes_since_last_view': changes if changes is not None else 'first view in this chat',
         'selection': [id for id in selection if id in elements],
     }

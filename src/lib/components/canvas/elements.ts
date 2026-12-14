@@ -1,5 +1,6 @@
 import type { Edge, Node } from '@xyflow/svelte';
 import { MarkerType } from '@xyflow/svelte';
+import dagre, { type Point } from '@dagrejs/dagre';
 
 import type { Readable, Writable } from 'svelte/store';
 
@@ -94,13 +95,58 @@ const center = (node: CanvasNode) => ({
 	y: (node.y ?? 0) + (node.height ?? 0) / 2
 });
 
-// Without a side, an arrow leaves and enters on the sides facing each other.
-const facingSides = (from: CanvasNode, to: CanvasNode): [Side, Side] => {
+// Does the straight line from a to b pass through this box?
+const crosses = (
+	a: { x: number; y: number },
+	b: { x: number; y: number },
+	box: { x: number; y: number; width: number; height: number }
+) => {
+	// Clip the segment against the box, one axis at a time.
+	let low = 0;
+	let high = 1;
+	for (const [start, delta, min, max] of [
+		[a.x, b.x - a.x, box.x, box.x + box.width],
+		[a.y, b.y - a.y, box.y, box.y + box.height]
+	]) {
+		if (delta === 0) {
+			if (start < min || start > max) return false;
+			continue;
+		}
+		const t1 = (min - start) / delta;
+		const t2 = (max - start) / delta;
+		low = Math.max(low, Math.min(t1, t2));
+		high = Math.min(high, Math.max(t1, t2));
+		if (low > high) return false;
+	}
+	return true;
+};
+
+// Without a side, an arrow leaves and enters on the sides facing each other. If another box stands in the
+// way, it goes around instead: out and back in on the right for arrows that run up or down, on the bottom
+// for arrows that run sideways, so a long arrow or a loop back never runs through the boxes between.
+const facingSides = (
+	from: CanvasNode,
+	to: CanvasNode,
+	nodes: Record<string, CanvasNode>
+): [Side, Side] => {
 	const a = center(from);
 	const b = center(to);
 	const dx = b.x - a.x;
 	const dy = b.y - a.y;
-	if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? ['right', 'left'] : ['left', 'right'];
+	const sideways = Math.abs(dx) > Math.abs(dy);
+	const blocked = Object.values(nodes).some(
+		(node) =>
+			node !== from &&
+			node !== to &&
+			(node.type === 'text' || node.type === 'ref') &&
+			node.x !== undefined &&
+			node.y !== undefined &&
+			node.width &&
+			node.height &&
+			crosses(a, b, { x: node.x, y: node.y, width: node.width, height: node.height })
+	);
+	if (blocked) return sideways ? ['bottom', 'bottom'] : ['right', 'right'];
+	if (sideways) return dx > 0 ? ['right', 'left'] : ['left', 'right'];
 	return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom'];
 };
 
@@ -127,11 +173,13 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node): Node 
 		hidden: false,
 		// Boxes sit above arrows: ink, groups and lifelines only take clicks on what they draw, so the
 		// arrows under them stay clickable.
-		style: node.layout
-			? 'opacity: 0; pointer-events: none;'
-			: type === 'ink' || type === 'group' || type === 'point' || node.shape === 'lifeline'
-				? 'pointer-events: none;'
-				: undefined,
+		style:
+			node.layout ||
+			(type !== 'ink' && type !== 'point' && (node.x === undefined || node.y === undefined))
+				? 'opacity: 0; pointer-events: none;'
+				: type === 'ink' || type === 'group' || type === 'point' || node.shape === 'lifeline'
+					? 'pointer-events: none;'
+					: undefined,
 		...(sized && node.width && node.height ? { width: node.width, height: node.height } : {}),
 		// A point's x and y are its center.
 		...(type === 'point' ? { origin: [0.5, 0.5] as [number, number] } : {}),
@@ -154,7 +202,7 @@ export const toFlowEdge = (
 		? (['top', 'top'] as [Side, Side])
 		: [edge.fromSide, edge.toSide].every(Boolean)
 			? [edge.fromSide as Side, edge.toSide as Side]
-			: facingSides(from, to);
+			: facingSides(from, to, nodes);
 	const color = edge.color ? COLORS[edge.color] : undefined;
 	const marker = (end?: string) =>
 		end === 'arrow' ? { type: MarkerType.ArrowClosed, color, width: 16, height: 16 } : undefined;
@@ -170,27 +218,56 @@ export const toFlowEdge = (
 		markerStart: marker(edge.fromEnd),
 		// JSON Canvas: an edge ends in an arrow unless it says otherwise.
 		markerEnd: marker(edge.toEnd ?? 'arrow'),
-		data: { edge, color }
+		data: { edge, color, route: routeHolds(edge, from, to) ? edge.route : undefined }
 	};
 };
 
-// Layout for nodes the model added without a place: measured sizes in, positions out.
+const routeHolds = (edge: CanvasEdge, from: CanvasNode, to: CanvasNode) =>
+	!!edge.route &&
+	edge.route.points.length > 1 &&
+	routeKey(from).join() === edge.route.from.join() &&
+	routeKey(to).join() === edge.route.to.join();
+
+// Layout for nodes the model added without a place: measured sizes in, positions and arrow routes out.
+// Flowcharts go through dagre, as Mermaid lays them out, with Mermaid's flowchart spacing defaults; dagre orders
+// each row to cross fewer arrows and gives long arrows their own lanes. Sequence diagrams keep their rows.
 
 type Box = { x: number; y: number; width: number; height: number };
+
+// Mermaid's flowchart defaults (nodeSpacing, rankSpacing).
+const NODE_SPACING = 50;
+const RANK_SPACING = 50;
+
+// Where a routed arrow's boxes were when it was routed: while both are still there, the route holds.
+export const routeKey = (node?: CanvasNode) =>
+	node ? [node.x, node.y, node.width, node.height].map((value) => Math.round(value ?? 0)) : [];
 
 export const layoutNodes = (
 	nodes: Record<string, CanvasNode>,
 	edges: Record<string, CanvasEdge>,
-	sizes: Record<string, { width: number; height: number }>
-): Record<string, Partial<CanvasNode>> | null => {
-	const pending = Object.entries(nodes).filter(([, node]) => node.layout);
+	sizes: Record<string, { width: number; height: number }>,
+	labelSizes: Record<string, { width: number; height: number }>
+): {
+	nodes: Record<string, Partial<CanvasNode>>;
+	edges: Record<string, Partial<CanvasEdge>>;
+} | null => {
+	// Nodes marked for layout, and any box still without a place (added before boxes were marked).
+	const unplaced = (node: CanvasNode) =>
+		['text', 'ref', 'group'].includes(node.type) && (node.x === undefined || node.y === undefined);
+	const pending = Object.entries(nodes)
+		.filter(([, node]) => node.layout || unplaced(node))
+		.map(
+			([id, node]) =>
+				[id, node.layout ? node : { ...node, layout: { batch: 'unplaced', direction: 'TB' } }] as [
+					string,
+					CanvasNode
+				]
+		);
 	if (!pending.length) return null;
 	// Wait until every node to place has been measured.
 	if (pending.some(([id, node]) => node.type !== 'group' && !sizes[id])) return null;
 
-	const placed = Object.values(nodes).filter(
-		(node) => !node.layout && node.x !== undefined && node.y !== undefined
-	);
+	const placed = Object.values(nodes).filter((node) => !node.layout && !unplaced(node));
 	const right = placed.length
 		? Math.max(...placed.map((node) => (node.x ?? 0) + (node.width ?? 0)))
 		: 0;
@@ -203,14 +280,14 @@ export const layoutNodes = (
 	}
 
 	const changes: Record<string, Partial<CanvasNode>> = {};
+	const edgeChanges: Record<string, Partial<CanvasEdge>> = {};
 	let originX = right;
 	for (const batch of batches.values()) {
 		const members = batch.filter(([, node]) => node.type !== 'group');
-		// The gap between nodes is the tallest node in the batch plus two rows, the row a sequence message takes:
-		// one for an arrow's label and one of clear space around it. Spacing scales with what is drawn.
-		const gap = Math.max(0, ...members.map(([id]) => sizes[id]?.height ?? 0)) + 2 * SEQUENCE_ROW;
-		originX += placed.length || originX > right ? gap : 0;
+		if (!members.length) continue;
+		originX += placed.length || originX > right ? NODE_SPACING : 0;
 		const boxes: Record<string, Box> = {};
+		const routes: Record<string, { points: [number, number][]; label?: [number, number] }> = {};
 
 		if (members.some(([, node]) => node.layout?.sequence)) {
 			let x = originX;
@@ -222,53 +299,88 @@ export const layoutNodes = (
 				// The header row, then a row per message and one to spare below the last.
 				const height = SEQUENCE_ROW * ((node.layout?.messages ?? 0) + 2);
 				boxes[id] = { x, y: top, width, height };
-				x += width + gap;
+				x += width + NODE_SPACING;
 			}
 		} else {
-			const direction = members[0][1].layout?.direction ?? 'TB';
-			const ids = members.map(([id]) => id);
-			const rank = rankNodes(ids, edges);
-			const ranks: string[][] = [];
-			for (const id of ids) (ranks[rank[id]] ??= []).push(id);
-			const across = (id: string) => (direction === 'TB' ? sizes[id].width : sizes[id].height);
-			const along = (id: string) => (direction === 'TB' ? sizes[id].height : sizes[id].width);
-			const widest = Math.max(
-				...ranks.map((row) => row.reduce((sum, id) => sum + across(id) + gap, -gap))
+			const ids = new Set(members.map(([id]) => id));
+			const graph = new dagre.graphlib.Graph({ multigraph: true });
+			graph.setGraph({
+				rankdir: members[0][1].layout?.direction ?? 'TB',
+				nodesep: NODE_SPACING,
+				ranksep: RANK_SPACING,
+				marginx: 0,
+				marginy: 0
+			});
+			graph.setDefaultEdgeLabel(() => ({}));
+			for (const id of ids) graph.setNode(id, { ...sizes[id] });
+			const routed = Object.entries(edges).filter(
+				([, edge]) => ids.has(edge.fromNode) && ids.has(edge.toNode) && edge.order === undefined
 			);
-			let offset = 0;
-			for (const row of ranks.filter(Boolean)) {
-				const rowWidth = row.reduce((sum, id) => sum + across(id) + gap, -gap);
-				let cursor = (widest - rowWidth) / 2;
-				const depth = Math.max(...row.map(along));
-				for (const id of row) {
-					const a = cursor;
-					const b = offset + (depth - along(id)) / 2;
-					boxes[id] = {
-						x: originX + (direction === 'TB' ? a : b),
-						y: top + (direction === 'TB' ? b : a),
-						width: sizes[id].width,
-						height: sizes[id].height
-					};
-					cursor += across(id) + gap;
-				}
-				offset += depth + gap;
+			for (const [edgeId, edge] of routed) {
+				// A label takes room between the rows, so dagre spaces the rows around it.
+				graph.setEdge(
+					edge.fromNode,
+					edge.toNode,
+					{ ...(labelSizes[edgeId] ?? { width: 0, height: 0 }), labelpos: 'c' },
+					edgeId
+				);
+			}
+			dagre.layout(graph);
+
+			// dagre gives centers from its own origin; the batch goes beside what is already placed.
+			const centers = [...ids].map((id) => graph.node(id));
+			const left = Math.min(...centers.map((node) => (node.x ?? 0) - node.width / 2));
+			const upper = Math.min(...centers.map((node) => (node.y ?? 0) - node.height / 2));
+			const shift = (x: number, y: number): [number, number] => [
+				Math.round(x - left + originX),
+				Math.round(y - upper + top)
+			];
+			for (const id of ids) {
+				const node = graph.node(id);
+				const [x, y] = shift((node.x ?? 0) - node.width / 2, (node.y ?? 0) - node.height / 2);
+				boxes[id] = { x, y, width: sizes[id].width, height: sizes[id].height };
+			}
+			for (const [edgeId, edge] of routed) {
+				const label = graph.edge({ v: edge.fromNode, w: edge.toNode, name: edgeId });
+				routes[edgeId] = {
+					points: (label.points ?? []).map((point: Point) => shift(point.x, point.y)),
+					...(edge.label && label.x !== undefined && label.y !== undefined
+						? { label: shift(label.x, label.y) }
+						: {})
+				};
 			}
 		}
 
 		for (const [id, box] of Object.entries(boxes)) {
 			changes[id] = { ...box, layout: undefined };
 		}
+		for (const [edgeId, route] of Object.entries(routes)) {
+			const edge = edges[edgeId];
+			edgeChanges[edgeId] = {
+				route: {
+					...route,
+					from: routeKey({ ...nodes[edge.fromNode], ...boxes[edge.fromNode] }),
+					to: routeKey({ ...nodes[edge.toNode], ...boxes[edge.toNode] })
+				}
+			};
+		}
 
 		// A group wraps its members, with its title above them.
 		for (const [id, node] of batch.filter(([, node]) => node.type === 'group')) {
 			const inside = (node.layout?.members ?? []).map((member) => boxes[member]).filter(Boolean);
 			if (!inside.length) {
-				changes[id] = { x: originX, y: top, width: gap * 4, height: gap * 2, layout: undefined };
+				changes[id] = {
+					x: originX,
+					y: top,
+					width: NODE_SPACING * 4,
+					height: NODE_SPACING * 2,
+					layout: undefined
+				};
 				continue;
 			}
-			const pad = gap / 2;
+			const pad = NODE_SPACING / 2;
 			const x = Math.min(...inside.map((b) => b.x)) - pad;
-			const y = Math.min(...inside.map((b) => b.y)) - pad - gap / 2;
+			const y = Math.min(...inside.map((b) => b.y)) - pad - SEQUENCE_ROW / 2;
 			changes[id] = {
 				x,
 				y,
@@ -281,40 +393,7 @@ export const layoutNodes = (
 		const all = Object.values(changes);
 		originX = Math.max(originX, ...all.map((box) => (box.x ?? 0) + (box.width ?? 0)));
 	}
-	return changes;
-};
-
-// Longest path from the sources, so arrows point down the ranks; edges back up a cycle are skipped.
-const rankNodes = (ids: string[], edges: Record<string, CanvasEdge>) => {
-	const inBatch = new Set(ids);
-	const out = new Map<string, string[]>();
-	for (const edge of Object.values(edges)) {
-		if (inBatch.has(edge.fromNode) && inBatch.has(edge.toNode) && edge.fromNode !== edge.toNode) {
-			out.set(edge.fromNode, [...(out.get(edge.fromNode) ?? []), edge.toNode]);
-		}
-	}
-	const rank: Record<string, number> = {};
-	const state: Record<string, 'visiting' | 'done'> = {};
-	const order: string[] = [];
-	const visit = (id: string) => {
-		if (state[id]) return;
-		state[id] = 'visiting';
-		for (const next of out.get(id) ?? []) if (state[next] !== 'visiting') visit(next);
-		state[id] = 'done';
-		order.push(id);
-	};
-	ids.forEach(visit);
-	const back = new Set<string>();
-	const position = Object.fromEntries(order.map((id, index) => [id, index]));
-	for (const [from, targets] of out)
-		for (const to of targets) if (position[to] > position[from]) back.add(`${from}>${to}`);
-	for (const id of [...order].reverse()) {
-		rank[id] ??= 0;
-		for (const next of out.get(id) ?? []) {
-			if (!back.has(`${id}>${next}`)) rank[next] = Math.max(rank[next] ?? 0, rank[id] + 1);
-		}
-	}
-	return rank;
+	return { nodes: changes, edges: edgeChanges };
 };
 
 // Ink

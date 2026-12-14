@@ -60,6 +60,14 @@ export type CanvasEdge = {
 	order?: number;
 	// Where the elbow's middle segment sits, as a share of the way from start to end; 0.5 when left out.
 	bend?: number;
+	// The path the layout found around other boxes, with its label's place. It holds while both boxes are
+	// where they were when it was routed (x, y, width, height); once either moves, the arrow is an elbow again.
+	route?: {
+		points: [number, number][];
+		label?: [number, number];
+		from: number[];
+		to: number[];
+	};
 	updated_by?: string;
 	updated_at?: number;
 };
