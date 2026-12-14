@@ -14,6 +14,7 @@
 	export let stopResponse: Function;
 	export let modelId: string;
 	export let chatId: string;
+	export let chatStreaming = false;
 	export let eventTarget: EventTarget;
 	let started = false;
 	const dispatch = createEventDispatcher();
@@ -58,6 +59,7 @@
 			{stopResponse}
 			{modelId}
 			{chatId}
+			{chatStreaming}
 			{eventTarget}
 			on:close
 		/>
