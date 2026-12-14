@@ -21,6 +21,7 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import CalendarIcon from './icons/Calendar.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
+	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
 	import ClockIcon from './icons/Clock.svelte';
 	import CodeIcon from './icons/Code.svelte';
 	import EmojiFaceIcon from './icons/EmojiFace.svelte';
@@ -518,6 +519,59 @@
 								on:click|preventDefault|stopPropagation={() => togglePin('tasks')}
 							>
 								{#if pinnedItems.includes('tasks')}
+									<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
+								{:else}
+									<PinIcon className="size-3.5" strokeWidth="1.5" />
+								{/if}
+							</button>
+						</Tooltip>
+					{/if}
+				</div>
+			{/if}
+
+			{#if $config?.features?.enable_canvas}
+				<div
+					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
+				>
+					<a
+						role="menuitem"
+						href="/canvases"
+						draggable="false"
+						class="flex flex-1 min-w-0 h-[1.6875rem] items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none"
+						on:click={async (e) => {
+							if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+							e.preventDefault();
+							show = false;
+							if (appLayout?.openPageTab)
+								appLayout.openPageTab({ href: '/canvases', label: $i18n.t('Canvas') });
+							else goto('/canvases');
+							if ($mobile) {
+								await tick();
+								showSidebar.set(false);
+							}
+						}}
+					>
+						<div class="self-center">
+							<CanvasIcon className="size-3.5" />
+						</div>
+						<div class="self-center truncate">{$i18n.t('Canvas')}</div>
+					</a>
+					{#if shiftKey}
+						<Tooltip
+							content={pinnedItems.includes('canvas')
+								? $i18n.t('Unpin from Sidebar')
+								: $i18n.t('Pin to Sidebar')}
+						>
+							<button
+								aria-label={pinnedItems.includes('canvas')
+									? $i18n.t('Unpin from Sidebar')
+									: $i18n.t('Pin to Sidebar')}
+								role="menuitem"
+								type="button"
+								class="p-1 me-1 rounded-lg hover:bg-base-100/60 dark:hover:bg-base-700/60 transition"
+								on:click|preventDefault|stopPropagation={() => togglePin('canvas')}
+							>
+								{#if pinnedItems.includes('canvas')}
 									<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
 								{:else}
 									<PinIcon className="size-3.5" strokeWidth="1.5" />

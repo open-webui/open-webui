@@ -99,6 +99,8 @@ from open_webui.tools.builtin import (
     create_skill,
     update_skill_files,
     manage_note,
+    search_canvases,
+    manage_canvas,
     write_todos,
 )
 from open_webui.tools.visualizations import DEFAULT_VISUALIZATION_PROMPT_TEMPLATE
@@ -742,6 +744,7 @@ async def get_builtin_tools(
         'channels.enable',
         'automations.enable',
         'tasks.enable',
+        'canvas.enable',
         'folders.enable',
         'calendar.enable',
         'ui.enable_user_webhooks',
@@ -962,6 +965,10 @@ async def get_builtin_tools(
         and await has_user_permission('notes')
     ):
         builtin_functions.extend([search_notes, manage_note])
+
+    # Canvas tools - find, read and draw on canvases
+    if is_builtin_tool_enabled('canvas') and config.get('canvas.enable'):
+        builtin_functions.extend([search_canvases, manage_canvas])
 
     # Channels tools - search channels and messages
     if is_builtin_tool_enabled('channels') and config.get('channels.enable') and await has_user_permission('channels'):

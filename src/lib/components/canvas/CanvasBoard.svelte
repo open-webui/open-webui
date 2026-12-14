@@ -1,0 +1,1179 @@
+<script lang="ts">
+	import type i18nType from '$lib/i18n';
+	import { getContext, onDestroy, onMount, setContext, tick } from 'svelte';
+	import { get, writable } from 'svelte/store';
+	import { toast } from 'svelte-sonner';
+	import * as Y from 'yjs';
+	import {
+		Background,
+		BackgroundVariant,
+		ConnectionMode,
+		Controls,
+		SvelteFlow,
+		useSvelteFlow,
+		type ColorMode,
+		type Connection,
+		type Edge,
+		type Node
+	} from '@xyflow/svelte';
+	import '@xyflow/svelte/dist/style.css';
+	// @ts-ignore file-saver ships without local typings in this repo.
+	import fileSaver from 'file-saver';
+
+	import { socket, theme, user } from '$lib/stores';
+	import { getCanvasRefs, type Canvas, type CanvasEdge, type CanvasNode } from '$lib/apis/canvases';
+	import { CanvasSession } from './session';
+	import {
+		COLORS,
+		INK_WIDTH,
+		distanceToInk,
+		fromJsonCanvas,
+		inkBounds,
+		inkPath,
+		isInk,
+		layoutNodes,
+		newId,
+		placedSize,
+		toFlowEdge,
+		toFlowNode,
+		toJsonCanvas,
+		type CanvasContext,
+		type Snap
+	} from './elements';
+
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import ArrowUturnLeft from '$lib/components/icons/ArrowUturnLeft.svelte';
+	import ArrowUturnRight from '$lib/components/icons/ArrowUturnRight.svelte';
+	import CanvasShapeNode from './CanvasShapeNode.svelte';
+	import CanvasGroupNode from './CanvasGroupNode.svelte';
+	import CanvasInkNode from './CanvasInkNode.svelte';
+	import CanvasEdgeComponent from './CanvasEdge.svelte';
+	import CanvasToolIcon from './CanvasToolIcon.svelte';
+	import CanvasPointNode from './CanvasPointNode.svelte';
+	import CanvasToolPicker from './CanvasToolPicker.svelte';
+
+	const { saveAs } = fileSaver;
+
+	export let canvas: Canvas;
+	export let open: (href: string) => void;
+
+	const i18n: typeof i18nType = getContext('i18n');
+	const flow = useSvelteFlow();
+	const { viewport } = flow;
+
+	type Tool =
+		| 'select'
+		| 'hand'
+		| 'text'
+		| 'sticky'
+		| 'shape'
+		| 'group'
+		| 'arrow'
+		| 'line'
+		| 'pen'
+		| 'highlighter'
+		| 'eraser';
+
+	const nodeTypes = {
+		shape: CanvasShapeNode,
+		group: CanvasGroupNode,
+		ink: CanvasInkNode,
+		point: CanvasPointNode
+	};
+	const edgeTypes = { canvas: CanvasEdgeComponent, message: CanvasEdgeComponent };
+
+	const nodes = writable<Node[]>([]);
+	const edges = writable<Edge[]>([]);
+	const refs = writable({});
+	const others = writable<Record<string, { name: string; color: string }[]>>({});
+	const editing = writable<string | null>(null);
+	const hoveredEdge = writable<string | null>(null);
+	const joined = writable(new Set<string>());
+
+	const me = { id: $user?.id ?? '', name: $user?.name ?? '' };
+	// Each person keeps one of the canvas colors, picked from their id.
+	const myColor =
+		Object.values(COLORS)[
+			[...me.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % Object.keys(COLORS).length
+		];
+
+	let session: CanvasSession | null = null;
+	let undoManager: Y.UndoManager | null = null;
+	let synced = false;
+	let canUndo = false;
+	let canRedo = false;
+	let tool: Tool = 'select';
+	// The shape the shape tool places, and the last pen picked, for their toolbar buttons.
+	let shape: NonNullable<CanvasNode['shape']> = 'rectangle';
+	let penTool: Tool = 'pen';
+	let color: string | null = null;
+	let dashed = false;
+	let container: HTMLDivElement;
+	let hovering = false;
+	// Where the pointer is on the board, for the preview of what a click would place.
+	let pointer: { x: number; y: number } | null = null;
+
+	let canvasNodes: Record<string, CanvasNode> = {};
+	let canvasEdges: Record<string, CanvasEdge> = {};
+
+	const stamp = () => ({ updated_by: me.id, updated_at: Date.now() });
+
+	// Yjs holds plain JSON: no undefined values.
+	const clean = <T extends object>(value: T): T =>
+		Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
+
+	const transact = (fn: () => void, origin: string | null = null) => {
+		session?.doc.transact(fn, origin);
+	};
+
+	const updateNode = (id: string, changes: Partial<CanvasNode>) => {
+		const node = session?.nodes.get(id);
+		if (!node || !ctx.canEdit) return;
+		transact(() => session!.nodes.set(id, clean({ ...node, ...changes, ...stamp() })));
+	};
+
+	const updateEdge = (id: string, changes: Partial<CanvasEdge>) => {
+		const edge = session?.edges.get(id);
+		if (!edge || !ctx.canEdit) return;
+		transact(() => session!.edges.set(id, clean({ ...edge, ...changes, ...stamp() })));
+	};
+
+	const addNode = (node: CanvasNode) => {
+		const id = newId();
+		transact(() => session!.nodes.set(id, clean({ ...node, ...stamp() })));
+		return id;
+	};
+
+	const removeIds = (ids: string[]) => {
+		transact(() => {
+			for (const id of ids) {
+				session!.nodes.delete(id);
+				session!.edges.delete(id);
+			}
+			// Arrows go with the nodes they connect.
+			for (const [edgeId, edge] of session!.edges.entries()) {
+				if (!session!.nodes.has(edge.fromNode) || !session!.nodes.has(edge.toNode))
+					session!.edges.delete(edgeId);
+			}
+			prunePoints();
+		});
+	};
+
+	// A free end goes with the last arrow that used it.
+	const prunePoints = () => {
+		const used = new Set(
+			[...session!.edges.values()].flatMap((edge) => [edge.fromNode, edge.toNode])
+		);
+		for (const [id, node] of session!.nodes.entries())
+			if (node.type === 'point' && !used.has(id)) session!.nodes.delete(id);
+	};
+
+	const addPoint = (at: { x: number; y: number }) => {
+		const id = newId();
+		session!.nodes.set(id, { type: 'point', x: Math.round(at.x), y: Math.round(at.y), ...stamp() });
+		return id;
+	};
+
+	// The innermost box containing a canvas point, by geometry, so groups and lifelines count too;
+	// free ends and ink are not boxes.
+	const boxAt: CanvasContext['boxAt'] = (at, exclude = []) => {
+		let best: { id: string; area: number } | null = null;
+		for (const node of flow.getNodes()) {
+			if (node.type === 'point' || node.type === 'ink' || exclude.includes(node.id)) continue;
+			const internal = flow.getInternalNode(node.id);
+			const width = internal?.measured.width;
+			const height = internal?.measured.height;
+			const origin = internal?.internals.positionAbsolute;
+			if (!width || !height || !origin) continue;
+			const inside =
+				at.x >= origin.x &&
+				at.x <= origin.x + width &&
+				at.y >= origin.y &&
+				at.y <= origin.y + height;
+			if (inside && (!best || width * height < best.area))
+				best = { id: node.id, area: width * height };
+		}
+		return best?.id ?? null;
+	};
+
+	const snap = writable<Snap | null>(null);
+	const snapAt: CanvasContext['snapAt'] = (at, exclude = []) => {
+		const nodeId = boxAt(at, exclude);
+		const internal = nodeId ? flow.getInternalNode(nodeId) : null;
+		if (!nodeId || !internal?.measured.width || !internal.measured.height) return null;
+		const { x, y } = internal.internals.positionAbsolute;
+		const { width, height } = internal.measured;
+		const sides = {
+			top: { x: x + width / 2, y },
+			right: { x: x + width, y: y + height / 2 },
+			bottom: { x: x + width / 2, y: y + height },
+			left: { x, y: y + height / 2 }
+		};
+		const [side, point] = Object.entries(sides).reduce((best, entry) =>
+			Math.hypot(entry[1].x - at.x, entry[1].y - at.y) <
+			Math.hypot(best[1].x - at.x, best[1].y - at.y)
+				? entry
+				: best
+		);
+		return { nodeId, side: side as Snap['side'], point };
+	};
+
+	const moveEnd: CanvasContext['moveEnd'] = (edgeId, end, to) => {
+		const edge = session?.edges.get(edgeId);
+		if (!edge || !ctx.canEdit) return;
+		const nodeKey = end === 'from' ? 'fromNode' : 'toNode';
+		const sideKey = end === 'from' ? 'fromSide' : 'toSide';
+		const current = session!.nodes.get(edge[nodeKey]);
+		transact(() => {
+			if ('nodeId' in to) {
+				session!.edges.set(
+					edgeId,
+					clean({ ...edge, [nodeKey]: to.nodeId, [sideKey]: to.side, ...stamp() })
+				);
+				prunePoints();
+			} else if (current?.type === 'point') {
+				session!.nodes.set(edge[nodeKey], {
+					...current,
+					x: Math.round(to.x),
+					y: Math.round(to.y),
+					...stamp()
+				});
+			} else {
+				const pointId = addPoint(to);
+				session!.edges.set(
+					edgeId,
+					clean({ ...edge, [nodeKey]: pointId, [sideKey]: undefined, ...stamp() })
+				);
+			}
+		});
+	};
+
+	const ctx: CanvasContext = {
+		canEdit: !!canvas.write_access,
+		refs,
+		others,
+		editing,
+		hoveredEdge,
+		joined,
+		removeIds,
+		moveEnd,
+		boxAt,
+		snapAt,
+		snap,
+		updateNode,
+		updateEdge,
+		open
+	};
+	setContext('canvas', ctx);
+
+	// Yjs to the flow
+
+	let frame = 0;
+	const rebuild = () => {
+		if (!session) return;
+		canvasNodes = session.nodes.toJSON();
+		canvasEdges = session.edges.toJSON();
+		const previousNodes = new Map(get(nodes).map((node) => [node.id, node]));
+		const previousEdges = new Map(get(edges).map((edge) => [edge.id, edge]));
+		nodes.set(
+			Object.entries(canvasNodes).map(([id, node]) => toFlowNode(id, node, previousNodes.get(id)))
+		);
+		edges.set(
+			Object.entries(canvasEdges)
+				.map(([id, edge]) => toFlowEdge(id, edge, canvasNodes, previousEdges.get(id)))
+				.filter((edge): edge is Edge => !!edge)
+		);
+		updateOthers();
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(() => tick().then(measure));
+		canUndo = !!undoManager?.canUndo();
+		canRedo = !!undoManager?.canRedo();
+	};
+
+	// Sizes the browser measured go back into the canvas, so the model knows where things are,
+	// and nodes the model added without a place get one.
+	const measure = () => {
+		if (!session || !ctx.canEdit) return;
+		const sizes: Record<string, { width: number; height: number }> = {};
+		for (const id of Object.keys(canvasNodes)) {
+			const measured = flow.getInternalNode(id)?.measured;
+			if (measured?.width && measured?.height)
+				sizes[id] = { width: Math.round(measured.width), height: Math.round(measured.height) };
+		}
+
+		const placed = layoutNodes(canvasNodes, canvasEdges, sizes);
+		const centered = [...pendingCenter].filter(([id]) => sizes[id]);
+		for (const [id] of centered) pendingCenter.delete(id);
+		const resized = Object.entries(canvasNodes).filter(
+			([id, node]) =>
+				!placed?.[id] &&
+				!centered.some(([centeredId]) => centeredId === id) &&
+				!node.layout &&
+				node.type !== 'group' &&
+				!isInk(node) &&
+				node.shape !== 'lifeline' &&
+				node.type !== 'point' &&
+				sizes[id] &&
+				// Whoever last edited a node measures it, so two screens never trade sizes back and forth.
+				(node.width === undefined || node.updated_by === me.id) &&
+				(node.width !== sizes[id].width || node.height !== sizes[id].height)
+		);
+		if (!placed && !resized.length && !centered.length) return;
+		transact(() => {
+			for (const [id, center] of centered) {
+				const node = session!.nodes.get(id);
+				if (node)
+					session!.nodes.set(id, {
+						...node,
+						...sizes[id],
+						x: Math.round(center.x - sizes[id].width / 2),
+						y: Math.round(center.y - sizes[id].height / 2)
+					});
+			}
+			for (const [id, changes] of Object.entries(placed ?? {})) {
+				const node = session!.nodes.get(id);
+				if (node) session!.nodes.set(id, clean({ ...node, ...changes }));
+			}
+			for (const [id, node] of resized) session!.nodes.set(id, { ...node, ...sizes[id] });
+		}, 'layout');
+		if (placed) requestAnimationFrame(() => flow.fitView({ duration: 200 }));
+	};
+
+	// Selection: mine goes into the canvas for the model and for others; theirs shows on the elements.
+
+	let lastSelection = '';
+	const publishSelection = () => {
+		if (!session || !synced || !ctx.canEdit) return;
+		const ids = [
+			...get(nodes)
+				.filter((node) => node.selected)
+				.map((node) => node.id),
+			...get(edges)
+				.filter((edge) => edge.selected)
+				.map((edge) => edge.id)
+		];
+		const key = ids.join(',');
+		if (key === lastSelection) return;
+		lastSelection = key;
+		transact(() => {
+			if (ids.length)
+				session!.selection.set(me.id, { ids, at: Date.now(), name: me.name, color: myColor });
+			else session!.selection.delete(me.id);
+		}, 'presence');
+	};
+
+	const updateOthers = () => {
+		if (!session) return;
+		const byElement: Record<string, { name: string; color: string }[]> = {};
+		for (const [userId, entry] of session.selection.entries()) {
+			if (userId === me.id) continue;
+			for (const id of entry?.ids ?? [])
+				(byElement[id] ??= []).push({ name: entry.name, color: entry.color });
+		}
+		others.set(byElement);
+	};
+
+	const unsubscribeNodes = nodes.subscribe(() => publishSelection());
+	const unsubscribeEdges = edges.subscribe(() => publishSelection());
+
+	// The boxes a selected arrow joins show their side dots, to start another arrow from them.
+	$: joined.set(
+		new Set($edges.filter((edge) => edge.selected).flatMap((edge) => [edge.source, edge.target]))
+	);
+
+	// Refs show the live state of what they point at.
+
+	let refKey = '';
+	const loadRefs = async (force = false) => {
+		const key = Object.entries(canvasNodes)
+			.filter(([, node]) => node.type === 'ref')
+			.map(([id, node]) => `${id}:${node.ref?.type}:${node.ref?.id}`)
+			.join(',');
+		if (!key || (key === refKey && !force)) return;
+		refKey = key;
+		refs.set(await getCanvasRefs(localStorage.token, canvas.id).catch(() => ({})));
+	};
+	$: if (synced && canvasNodes) loadRefs();
+
+	// Editing from the flow
+
+	let dragStart = new Map<string, { x: number; y: number }>();
+
+	const onDragStart = (event: CustomEvent) => {
+		dragStart = new Map(
+			(event.detail.nodes as Node[]).map((node) => [node.id, { ...node.position }])
+		);
+	};
+
+	const onDragStop = (event: CustomEvent) => {
+		const moved = event.detail.nodes as Node[];
+		transact(() => {
+			for (const node of moved) {
+				const canvasNode = session!.nodes.get(node.id);
+				if (!canvasNode) continue;
+				const x = Math.round(node.position.x);
+				const y = Math.round(node.position.y);
+				session!.nodes.set(node.id, { ...canvasNode, x, y, ...stamp() });
+
+				// A group carries what was inside it.
+				const start = dragStart.get(node.id);
+				if (canvasNode.type !== 'group' || !start || !canvasNode.width || !canvasNode.height)
+					continue;
+				const dx = x - start.x;
+				const dy = y - start.y;
+				for (const [id, other] of session!.nodes.entries()) {
+					if (id === node.id || moved.some((m) => m.id === id) || other.x === undefined) continue;
+					const inside =
+						other.x >= start.x &&
+						(other.y ?? 0) >= start.y &&
+						other.x + (other.width ?? 0) <= start.x + canvasNode.width &&
+						(other.y ?? 0) + (other.height ?? 0) <= start.y + canvasNode.height;
+					if (inside)
+						session!.nodes.set(id, {
+							...other,
+							x: other.x + dx,
+							y: (other.y ?? 0) + dy,
+							...stamp()
+						});
+				}
+			}
+		});
+	};
+
+	const onConnect = (connection: Connection) => {
+		if (!ctx.canEdit || connection.source === connection.target) return;
+		const id = newId();
+		transact(() =>
+			session!.edges.set(
+				id,
+				clean({
+					fromNode: connection.source,
+					toNode: connection.target,
+					fromSide: (connection.sourceHandle ?? undefined) as CanvasEdge['fromSide'],
+					toSide: (connection.targetHandle ?? undefined) as CanvasEdge['toSide'],
+					color: color ?? undefined,
+					dashed: dashed || undefined,
+					...stamp()
+				})
+			)
+		);
+	};
+
+	// A click places a new item centered on it; a drag places it filling the dragged box.
+	const place = (at: { x: number; y: number }, box?: { width: number; height: number }) => {
+		const size = box ?? placedSize(tool);
+		const id: string = addNode({
+			type: 'text',
+			shape: tool === 'text' ? 'none' : tool === 'sticky' ? 'sticky' : shape,
+			text: '',
+			x: Math.round(box ? at.x : at.x - size.width / 2),
+			y: Math.round(box ? at.y : at.y - size.height / 2),
+			...(box ? { width: Math.round(box.width), height: Math.round(box.height) } : {}),
+			color: color ?? undefined
+		});
+		if (!box) pendingCenter.set(id, at);
+		tool = 'select';
+		tick().then(() => editing.set(id));
+	};
+
+	// New items keep their click point as their center once their real size is known.
+	const pendingCenter = new Map<string, { x: number; y: number }>();
+
+	// Drawing tools take the pointer over the whole board.
+
+	let draft: { x: number; y: number }[] = [];
+	let drawing = false;
+
+	const local = (event: PointerEvent) => {
+		const rect = container.getBoundingClientRect();
+		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	};
+
+	const toFlow = (point: { x: number; y: number }) => {
+		const rect = container.getBoundingClientRect();
+		return flow.screenToFlowPosition({ x: point.x + rect.left, y: point.y + rect.top });
+	};
+
+	const eraseAt = (event: PointerEvent) => {
+		const at = toFlow(local(event));
+		const hit = Object.entries(canvasNodes)
+			.filter(([, node]) => isInk(node) && node.points && node.x !== undefined)
+			.filter(
+				([, node]) =>
+					distanceToInk({ x: at.x - node.x!, y: at.y - node.y! }, node.points!) <=
+					INK_WIDTH[node.tool ?? 'pen']
+			)
+			.map(([id]) => id);
+		if (hit.length) removeIds(hit);
+	};
+
+	const onPointerDown = (event: PointerEvent) => {
+		if (event.button !== 0) return;
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		drawing = true;
+		draft = [local(event)];
+		if (tool === 'eraser') eraseAt(event);
+	};
+
+	const onPointerMove = (event: PointerEvent) => {
+		if (!drawing) return;
+		if (tool === 'eraser') return eraseAt(event);
+		const point = local(event);
+		draft = tool === 'pen' || tool === 'highlighter' ? [...draft, point] : [draft[0], point];
+		if (tool === 'arrow' || tool === 'line') snap.set(snapAt(toFlow(point)));
+	};
+
+	const onPointerUp = () => {
+		if (!drawing) return;
+		drawing = false;
+		const points = draft.map(toFlow);
+		const [ends0, ends1] = [draft[0], draft[draft.length - 1]];
+		draft = [];
+		if (placingTool) {
+			const [a, b] = [points[0], points[points.length - 1]];
+			const moved = points.length > 1 && (a.x !== b.x || a.y !== b.y);
+			return moved
+				? place(
+						{ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+						{ width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }
+					)
+				: place(a);
+		}
+		if (tool === 'eraser' || points.length < 2) return;
+
+		const bounds = inkBounds(points.map(({ x, y }) => [x, y]));
+		if (bounds.right === bounds.x && bounds.bottom === bounds.y) return;
+		const origin = { x: Math.round(bounds.x), y: Math.round(bounds.y) };
+		const relative = points.map(
+			({ x, y }) => [Math.round(x - origin.x), Math.round(y - origin.y)] as [number, number]
+		);
+		const size = {
+			width: Math.max(1, Math.round(bounds.right - bounds.x)),
+			height: Math.max(1, Math.round(bounds.bottom - bounds.y))
+		};
+
+		if (tool === 'group') {
+			const id = addNode({
+				type: 'group',
+				label: '',
+				...origin,
+				...size,
+				color: color ?? undefined
+			});
+			tool = 'select';
+			tick().then(() => editing.set(id));
+		} else if (tool === 'arrow' || tool === 'line') {
+			// An arrow attaches to the box it starts or ends on, and is free where there is none.
+			const start = boxAt(toFlow(ends0));
+			const end = snapAt(toFlow(ends1));
+			snap.set(null);
+			transact(() => {
+				const fromNode = start ?? addPoint(points[0]);
+				const toNode = end?.nodeId ?? addPoint(points[points.length - 1]);
+				if (fromNode === toNode) return prunePoints();
+				session!.edges.set(
+					newId(),
+					clean({
+						fromNode,
+						toNode,
+						toSide: end?.side,
+						toEnd: tool === 'arrow' ? 'arrow' : 'none',
+						dashed: dashed || undefined,
+						color: color ?? undefined,
+						...stamp()
+					})
+				);
+			});
+		} else {
+			addNode({
+				type: 'drawing',
+				tool: tool === 'highlighter' ? 'highlighter' : 'pen',
+				...origin,
+				...size,
+				points: relative,
+				color: color ?? (tool === 'highlighter' ? '3' : undefined)
+			});
+		}
+	};
+
+	// The style controls change what is selected, and what comes next.
+
+	const selectedIds = () => [
+		...get(nodes)
+			.filter((node) => node.selected)
+			.map((node) => node.id),
+		...get(edges)
+			.filter((edge) => edge.selected)
+			.map((edge) => edge.id)
+	];
+
+	const applyStyle = (changes: { color?: string | undefined; dashed?: boolean | undefined }) => {
+		transact(() => {
+			for (const id of selectedIds()) {
+				const target = session!.nodes.has(id) ? session!.nodes : session!.edges;
+				const element = target.get(id);
+				if (element) target.set(id, clean({ ...element, ...changes, ...stamp() }));
+			}
+		});
+	};
+
+	const undo = () => undoManager?.undo();
+	const redo = () => undoManager?.redo();
+
+	const isTyping = (target: EventTarget | null) =>
+		target instanceof HTMLElement &&
+		(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+	const onKeydown = (event: KeyboardEvent) => {
+		if (!hovering || isTyping(event.target) || !ctx.canEdit) return;
+		const mod = event.metaKey || event.ctrlKey;
+		if (mod && event.key.toLowerCase() === 'z') {
+			event.preventDefault();
+			event.shiftKey ? redo() : undo();
+		} else if (mod && event.key.toLowerCase() === 'y') {
+			event.preventDefault();
+			redo();
+		} else if (event.key === 'Escape') {
+			tool = 'select';
+		} else if (!mod && !event.altKey && event.key.length === 1) {
+			// One letter per tool, as in other whiteboards.
+			const next = (
+				{
+					v: 'select',
+					h: 'hand',
+					t: 'text',
+					s: 'sticky',
+					r: 'shape',
+					a: 'arrow',
+					l: 'line',
+					p: 'pen',
+					e: 'eraser'
+				} as Record<string, Tool>
+			)[event.key.toLowerCase()];
+			if (next) tool = next;
+		}
+	};
+
+	// Pasting a link to a task, note or chat adds it with its live state; other text becomes a note on the canvas.
+	const onPaste = (event: ClipboardEvent) => {
+		if (!hovering || isTyping(event.target) || !ctx.canEdit) return;
+		const text = event.clipboardData?.getData('text/plain')?.trim();
+		if (!text) return;
+		event.preventDefault();
+		const rect = container.getBoundingClientRect();
+		const { x, y } = flow.screenToFlowPosition({
+			x: rect.left + rect.width / 2,
+			y: rect.top + rect.height / 2
+		});
+		const link = text.match(/^(?:https?:\/\/[^/]+)?\/(tasks|notes|c)\/([\w-]+)\/?$/);
+		const sameSite = !text.startsWith('http') || text.startsWith(location.origin);
+		if (link && sameSite) {
+			const type = ({ tasks: 'task', notes: 'note', c: 'chat' } as const)[
+				link[1] as 'tasks' | 'notes' | 'c'
+			];
+			addNode({ type: 'ref', ref: { type, id: link[2] }, x: Math.round(x), y: Math.round(y) });
+		} else {
+			addNode({ type: 'text', shape: 'sticky', text, x: Math.round(x), y: Math.round(y) });
+		}
+	};
+
+	// Export and import
+
+	export const exportJsonCanvas = () => {
+		const data = toJsonCanvas(canvasNodes, canvasEdges, (node) => {
+			const href = (get(refs) as Record<string, { href?: string }>)[
+				Object.entries(canvasNodes).find(([, other]) => other === node)?.[0] ?? ''
+			]?.href;
+			return href ? `${location.origin}${href}` : undefined;
+		});
+		saveAs(
+			new Blob([JSON.stringify(data, null, '\t')], { type: 'application/json' }),
+			`${canvas.title}.canvas`
+		);
+	};
+
+	export const exportPng = async () => {
+		await flow.fitView({ duration: 0 });
+		await tick();
+		const target = container.querySelector<HTMLElement>('.svelte-flow');
+		if (!target) return;
+		const { default: html2canvas } = await import('html2canvas-pro');
+		const image = await html2canvas(target, {
+			backgroundColor: getComputedStyle(container).backgroundColor,
+			scale: 2,
+			logging: false,
+			ignoreElements: (element) =>
+				element.classList.contains('svelte-flow__controls') ||
+				element.classList.contains('canvas-toolbar')
+		});
+		image.toBlob((blob) => blob && saveAs(blob, `${canvas.title}.png`));
+	};
+
+	export const importJsonCanvas = async (file: File) => {
+		try {
+			const parsed = fromJsonCanvas(
+				JSON.parse(await file.text()),
+				new Set([...Object.keys(canvasNodes), ...Object.keys(canvasEdges)])
+			);
+			transact(() => {
+				for (const [id, node] of Object.entries(parsed.nodes))
+					session!.nodes.set(id, clean({ ...node, ...stamp() }));
+				for (const [id, edge] of Object.entries(parsed.edges))
+					session!.edges.set(id, clean({ ...edge, ...stamp() }));
+			});
+			requestAnimationFrame(() => flow.fitView({ duration: 200 }));
+		} catch (error) {
+			toast.error(`${error}`);
+		}
+	};
+
+	const onFocus = () => loadRefs(true);
+
+	onMount(() => {
+		if (!$socket) return;
+		session = new CanvasSession(canvas.id, $socket, me, canvas.data, () => {
+			synced = true;
+			rebuild();
+			requestAnimationFrame(() => flow.fitView());
+		});
+		undoManager = new Y.UndoManager([session.nodes, session.edges]);
+		session.doc.on('update', () => synced && rebuild());
+		window.addEventListener('keydown', onKeydown);
+		window.addEventListener('paste', onPaste);
+		window.addEventListener('focus', onFocus);
+	});
+
+	onDestroy(() => {
+		unsubscribeNodes();
+		unsubscribeEdges();
+		cancelAnimationFrame(frame);
+		if (session && ctx.canEdit && session.synced) {
+			transact(() => session!.selection.delete(me.id), 'presence');
+		}
+		undoManager?.destroy();
+		session?.destroy();
+		window.removeEventListener('keydown', onKeydown);
+		window.removeEventListener('paste', onPaste);
+		window.removeEventListener('focus', onFocus);
+	});
+
+	let colorMode: ColorMode;
+	$: colorMode = $theme.includes('dark')
+		? 'dark'
+		: $theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches
+			? 'dark'
+			: 'light';
+
+	$: drawingTool =
+		['pen', 'highlighter', 'arrow', 'line', 'group', 'eraser'].includes(tool) || placingTool;
+	$: placingTool = ['text', 'sticky', 'shape'].includes(tool);
+
+	const buttonClass =
+		'inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md p-1.5 transition disabled:opacity-30';
+	const idleClass = 'text-base-500 hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-800';
+	const activeClass = 'bg-base-100 text-base-900 dark:bg-base-800 dark:text-base-0';
+
+	$: shapeOptions = [
+		{ id: 'rectangle', label: $i18n.t('Rectangle') },
+		{ id: 'ellipse', label: $i18n.t('Ellipse') },
+		{ id: 'pill', label: $i18n.t('Pill') },
+		{ id: 'diamond', label: $i18n.t('Diamond') },
+		{ id: 'hexagon', label: $i18n.t('Hexagon') },
+		{ id: 'parallelogram', label: $i18n.t('Parallelogram') },
+		{ id: 'cylinder', label: $i18n.t('Database') },
+		{ id: 'speech', label: $i18n.t('Speech bubble') },
+		{ id: 'cloud', label: $i18n.t('Cloud') },
+		{ id: 'person', label: $i18n.t('Person') },
+		{ id: 'group', label: $i18n.t('Group') },
+		{ id: 'arrow', label: $i18n.t('Arrow') },
+		{ id: 'line', label: $i18n.t('Line') }
+	];
+	$: penOptions = [
+		{ id: 'pen', label: $i18n.t('Pen') },
+		{ id: 'highlighter', label: $i18n.t('Highlighter') },
+		{ id: 'eraser', label: $i18n.t('Eraser') }
+	];
+
+	const pickShape = (id: string) => {
+		if (id === 'group' || id === 'arrow' || id === 'line') tool = id;
+		else {
+			shape = id as typeof shape;
+			tool = 'shape';
+		}
+	};
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	bind:this={container}
+	class="canvas-board relative size-full bg-base-0 dark:bg-base-1000"
+	style="--canvas-edge: {colorMode === 'dark'
+		? '#9ca3af'
+		: '#6b7280'}; --canvas-selection: #3b82f6; --canvas-handle-fill: {colorMode === 'dark'
+		? '#0b0b0b'
+		: '#ffffff'};"
+	on:pointerenter={() => (hovering = true)}
+	on:pointerleave={() => {
+		hovering = false;
+		pointer = null;
+	}}
+	on:pointermove={(event) => {
+		const rect = container.getBoundingClientRect();
+		pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	}}
+>
+	{#if placingTool && pointer}
+		<!-- A click places the new item centered here, at the canvas's zoom. -->
+		<div
+			class="pointer-events-none absolute z-10 flex items-center justify-center border border-dashed border-base-400 text-base-400 dark:border-base-600 dark:text-base-500
+				{tool === 'sticky' ? 'rounded-md' : tool === 'text' ? '' : 'rounded-lg'}"
+			style="left: {pointer.x}px; top: {pointer.y}px; transform: translate(-50%, -50%);
+				width: {placedSize(tool).width * $viewport.zoom}px;
+				height: {placedSize(tool).height * $viewport.zoom}px;
+				{tool === 'sticky'
+				? `background: ${COLORS[color ?? '3']}2e; border-color: ${COLORS[color ?? '3']};`
+				: ''}"
+		>
+			{#if tool === 'shape'}
+				<CanvasToolIcon name={shape} />
+			{:else if tool === 'text'}
+				<CanvasToolIcon name="text" />
+			{/if}
+		</div>
+	{/if}
+
+	{#if !synced}
+		<div class="absolute inset-0 z-20 flex items-center justify-center">
+			<Spinner className="size-5" />
+		</div>
+	{/if}
+
+	<SvelteFlow
+		{nodes}
+		{edges}
+		{nodeTypes}
+		{edgeTypes}
+		{colorMode}
+		connectionMode={ConnectionMode.Loose}
+		minZoom={0.05}
+		maxZoom={4}
+		nodesDraggable={ctx.canEdit && tool === 'select'}
+		elementsSelectable={tool !== 'hand'}
+		nodesConnectable={ctx.canEdit}
+		deleteKey={ctx.canEdit ? ['Backspace', 'Delete'] : null}
+		selectionOnDrag={tool === 'select'}
+		panOnDrag={tool === 'hand' ? true : [1]}
+		panOnScroll
+		zoomOnDoubleClick={false}
+		onconnect={onConnect}
+		onconnectend={(event, state) => {
+			if (!ctx.canEdit || state.toNode || !state.fromNode) return;
+			const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+			const at = flow.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+			transact(() => {
+				const toNode = addPoint(at);
+				session!.edges.set(
+					newId(),
+					clean({
+						fromNode: state.fromNode!.id,
+						toNode,
+						fromSide: (state.fromHandle?.id ?? undefined) as CanvasEdge['fromSide'],
+						color: color ?? undefined,
+						dashed: dashed || undefined,
+						...stamp()
+					})
+				);
+			});
+		}}
+		ondelete={({ nodes: deletedNodes, edges: deletedEdges }) =>
+			removeIds([...deletedNodes.map((node) => node.id), ...deletedEdges.map((edge) => edge.id)])}
+		on:nodedragstart={onDragStart}
+		on:nodedragstop={onDragStop}
+		on:edgemouseenter={(event) => hoveredEdge.set(event.detail.edge.id)}
+		on:edgemouseleave={(event) => {
+			const next = event.detail.event.relatedTarget;
+			if (next instanceof Element && next.closest('.canvas-edge-end, .canvas-edge-bend')) return;
+			if ($hoveredEdge === event.detail.edge.id) hoveredEdge.set(null);
+		}}
+		on:edgeclick={(event) => {
+			if (ctx.canEdit && event.detail.event.detail === 2) editing.set(event.detail.edge.id);
+		}}
+	>
+		<Controls showLock={false} position="bottom-right" />
+		<Background variant={BackgroundVariant.Dots} />
+	</SvelteFlow>
+
+	{#if drawingTool}
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class="absolute inset-0 z-10 touch-none {tool === 'eraser'
+				? 'cursor-cell'
+				: 'cursor-crosshair'}"
+			on:pointerdown={onPointerDown}
+			on:pointermove={onPointerMove}
+			on:pointerup={onPointerUp}
+			on:pointercancel={onPointerUp}
+		>
+			{#if draft.length > 1}
+				<svg
+					class="pointer-events-none absolute inset-0 size-full text-base-800 dark:text-base-200"
+				>
+					{#if tool === 'group' || placingTool}
+						<rect
+							x={Math.min(draft[0].x, draft[1].x)}
+							y={Math.min(draft[0].y, draft[1].y)}
+							width={Math.abs(draft[1].x - draft[0].x)}
+							height={Math.abs(draft[1].y - draft[0].y)}
+							rx="12"
+							fill="none"
+							stroke="currentColor"
+							stroke-dasharray="4 4"
+						/>
+					{:else}
+						<path
+							d={inkPath(draft.map(({ x, y }) => [x, y]))}
+							fill="none"
+							stroke={color ? COLORS[color] : tool === 'highlighter' ? COLORS['3'] : 'currentColor'}
+							stroke-width={tool === 'highlighter' ? INK_WIDTH.highlighter : INK_WIDTH.pen}
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-dasharray={dashed && (tool === 'arrow' || tool === 'line') ? '8 6' : undefined}
+							opacity={tool === 'highlighter' ? 0.35 : 1}
+						/>
+					{/if}
+				</svg>
+			{/if}
+		</div>
+	{/if}
+
+	{#if ctx.canEdit}
+		<div
+			class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
+		>
+			{#each [{ id: 'select', label: $i18n.t('Select') }, { id: 'hand', label: $i18n.t('Hand') }] as item (item.id)}
+				<Tooltip content={item.label}>
+					<button
+						type="button"
+						class="{buttonClass} {tool === item.id ? activeClass : idleClass}"
+						aria-label={item.label}
+						aria-pressed={tool === item.id}
+						on:click={() => (tool = item.id as Tool)}
+					>
+						<CanvasToolIcon name={item.id} />
+					</button>
+				</Tooltip>
+			{/each}
+
+			<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+
+			{#each [{ id: 'text', label: $i18n.t('Text') }, { id: 'sticky', label: $i18n.t('Sticky note') }] as item (item.id)}
+				<Tooltip content={item.label}>
+					<button
+						type="button"
+						class="{buttonClass} {tool === item.id ? activeClass : idleClass}"
+						aria-label={item.label}
+						aria-pressed={tool === item.id}
+						on:click={() => (tool = item.id as Tool)}
+					>
+						<CanvasToolIcon name={item.id} />
+					</button>
+				</Tooltip>
+			{/each}
+			<CanvasToolPicker
+				options={shapeOptions}
+				value={['group', 'arrow', 'line'].includes(tool) ? tool : shape}
+				active={['shape', 'group', 'arrow', 'line'].includes(tool)}
+				columns={4}
+				label={$i18n.t('Shapes')}
+				onPick={pickShape}
+				{buttonClass}
+				{idleClass}
+				{activeClass}
+			/>
+			<CanvasToolPicker
+				options={penOptions}
+				value={penTool}
+				active={tool === 'pen' || tool === 'highlighter' || tool === 'eraser'}
+				label={$i18n.t('Pens')}
+				onPick={(id) => (tool = penTool = id as Tool)}
+				{buttonClass}
+				{idleClass}
+				{activeClass}
+			/>
+
+			<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+
+			<!-- One color button; its swatches open above it. -->
+			<Dropdown side="top" align="center" sideOffset={8} closeOnSelect>
+				<Tooltip content={$i18n.t('Color')}>
+					<button type="button" class="{buttonClass} {idleClass}" aria-label={$i18n.t('Color')}>
+						<span
+							class="size-3 rounded-full {color ? '' : 'border border-base-400'}"
+							style={color ? `background: ${COLORS[color]};` : ''}
+						></span>
+					</button>
+				</Tooltip>
+				<div
+					slot="content"
+					class="flex items-center gap-0.5 rounded-xl border border-base-100 bg-base-0 p-1 dark:border-base-850 dark:bg-base-950"
+				>
+					<button
+						type="button"
+						class="{buttonClass} {color === null ? activeClass : idleClass}"
+						aria-label={$i18n.t('No color')}
+						on:click={() => {
+							color = null;
+							applyStyle({ color: undefined });
+						}}
+					>
+						<span class="size-3 rounded-full border border-base-400"></span>
+					</button>
+					{#each Object.entries(COLORS) as [key, value] (key)}
+						<button
+							type="button"
+							class="{buttonClass} {color === key ? activeClass : idleClass}"
+							aria-label={$i18n.t('Color')}
+							on:click={() => {
+								color = key;
+								applyStyle({ color: key });
+							}}
+						>
+							<span class="size-3 rounded-full" style="background: {value};"></span>
+						</button>
+					{/each}
+				</div>
+			</Dropdown>
+
+			<Tooltip content={$i18n.t('Dashed')}>
+				<button
+					type="button"
+					class="{buttonClass} {dashed ? activeClass : idleClass}"
+					aria-label={$i18n.t('Dashed')}
+					aria-pressed={dashed}
+					on:click={() => {
+						dashed = !dashed;
+						applyStyle({ dashed: dashed || undefined });
+					}}
+				>
+					<svg
+						class="size-3.5"
+						viewBox="0 0 24 24"
+						stroke="currentColor"
+						stroke-width="2"
+						aria-hidden="true"
+					>
+						<path d="M3 12h4 M10 12h4 M17 12h4" />
+					</svg>
+				</button>
+			</Tooltip>
+
+			<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+
+			<Tooltip content={$i18n.t('Undo')}>
+				<button
+					type="button"
+					class="{buttonClass} {idleClass}"
+					aria-label={$i18n.t('Undo')}
+					disabled={!canUndo}
+					on:click={undo}
+				>
+					<ArrowUturnLeft className="size-3.5" />
+				</button>
+			</Tooltip>
+			<Tooltip content={$i18n.t('Redo')}>
+				<button
+					type="button"
+					class="{buttonClass} {idleClass}"
+					aria-label={$i18n.t('Redo')}
+					disabled={!canRedo}
+					on:click={redo}
+				>
+					<ArrowUturnRight className="size-3.5" />
+				</button>
+			</Tooltip>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.canvas-board :global(.svelte-flow) {
+		background: transparent;
+	}
+	.canvas-board :global(.svelte-flow__node) {
+		background: transparent;
+		border: none;
+		padding: 0;
+		border-radius: 0;
+		box-shadow: none;
+		width: auto;
+	}
+	.canvas-board :global(.canvas-handle) {
+		opacity: 0;
+		width: 8px;
+		height: 8px;
+		min-width: 0;
+		min-height: 0;
+		border: none;
+		background: var(--canvas-selection);
+		transition: opacity 0.15s;
+	}
+	/* Corners resize; the outline shows what is selected. */
+	.canvas-board :global(.svelte-flow__resize-control.handle) {
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+		border: 1.5px solid var(--canvas-selection);
+		background: var(--canvas-handle-fill);
+	}
+	/* The box a dragged arrow end would attach to, and the side it would take. */
+	.canvas-board :global(.canvas-snap) {
+		outline: 2px solid var(--canvas-selection);
+		outline-offset: 2px;
+		border-radius: 8px;
+	}
+	.canvas-board :global(.canvas-snap .canvas-handle) {
+		opacity: 1;
+	}
+	.canvas-board :global(.canvas-snap-side) {
+		transform: translate(-50%, -50%) scale(1.75) !important;
+	}
+	/* Arrow labels and end dots sit over the boxes, so an end attached to a box can be grabbed. */
+	.canvas-board :global(.svelte-flow__edgelabel-renderer) {
+		z-index: 5;
+	}
+	/* Handles and resize corners stay usable on nodes that otherwise let clicks through. */
+	.canvas-board :global(.svelte-flow__resize-control),
+	.canvas-board :global(.svelte-flow__handle) {
+		pointer-events: all;
+	}
+	.canvas-board :global(.canvas-point-handle) {
+		top: 50%;
+		left: 50%;
+		right: auto;
+		bottom: auto;
+		transform: translate(-50%, -50%);
+		opacity: 0;
+		pointer-events: none;
+	}
+	/* An arrow's ends move it to another box; the pill on its middle segment moves the bend. */
+	.canvas-board :global(.canvas-edge-end) {
+		border: 1.5px solid var(--canvas-selection);
+		background: var(--canvas-handle-fill);
+	}
+	.canvas-board :global(.canvas-edge-bend) {
+		border: 1.5px solid var(--canvas-handle-fill);
+		background: var(--canvas-selection);
+	}
+	.canvas-board :global(.svelte-flow__resize-control.line) {
+		border-color: var(--canvas-selection);
+	}
+	.canvas-board :global(.canvas-joined .canvas-handle),
+	.canvas-board :global(.svelte-flow__node:hover .canvas-handle),
+	.canvas-board :global(.svelte-flow__node.selected .canvas-handle),
+	.canvas-board :global(.svelte-flow__handle.connectingfrom),
+	.canvas-board :global(.svelte-flow__handle.connectingto) {
+		opacity: 1;
+	}
+</style>

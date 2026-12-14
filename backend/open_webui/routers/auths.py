@@ -137,6 +137,7 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_CHANNELS': 'channels.enable',
     'ENABLE_TEAMS': 'teams.enable',
     'ENABLE_TASKS': 'tasks.enable',
+    'ENABLE_CANVAS': 'canvas.enable',
     'ENABLE_COMMENTS': 'comments.enable',
     'ENABLE_NOTIFICATIONS': 'notifications.enable',
     'ENABLE_ENCRYPTED_CHANNELS': 'channels.encryption.enable',
@@ -1219,6 +1220,7 @@ class AdminConfig(MfaConfigForm):
     ENABLE_CHANNELS: bool
     ENABLE_TEAMS: bool = False
     ENABLE_TASKS: bool = False
+    ENABLE_CANVAS: bool = False
     ENABLE_COMMENTS: bool = False
     ENABLE_NOTIFICATIONS: bool = True
     ENABLE_ENCRYPTED_CHANNELS: bool = False

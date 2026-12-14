@@ -126,6 +126,7 @@
 	import CodeIcon from './Sidebar/icons/Code.svelte';
 	import EditPencilIcon from './Sidebar/icons/EditPencil.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
+	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
 	import NotesIcon from './Sidebar/icons/Notes.svelte';
 	import SearchIcon from './Sidebar/icons/Search.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
@@ -483,6 +484,8 @@
 				);
 			case 'tasks':
 				return canUseTasks;
+			case 'canvas':
+				return $config?.features?.enable_canvas ?? false;
 			case 'playground':
 				return $user?.role === 'admin';
 			default:
@@ -498,6 +501,7 @@
 			automations: { label: $i18n.t('Automations'), href: '/automations', iconType: 'automations' },
 			calendar: { label: $i18n.t('Calendar'), href: '/calendar', iconType: 'calendar' },
 			tasks: { label: $i18n.t('Tasks'), href: '/tasks', iconType: 'tasks' },
+			canvas: { label: $i18n.t('Canvas'), href: '/canvases', iconType: 'canvas' },
 			playground: { label: $i18n.t('Playground'), href: '/playground', iconType: 'playground' }
 		};
 		return items[id];
@@ -1661,6 +1665,8 @@
 												<CalendarIcon className="size-3.75" strokeWidth="1.5" />
 											{:else if itemId === 'tasks'}
 												<TaskListIcon className="size-3.75" />
+											{:else if itemId === 'canvas'}
+												<CanvasIcon className="size-3.75" />
 											{:else if itemId === 'playground'}
 												<CodeIcon className="size-3.75" strokeWidth="1.5" />
 											{/if}
@@ -1914,6 +1920,8 @@
 													<CalendarIcon className="size-3.75" strokeWidth="1.5" />
 												{:else if itemId === 'tasks'}
 													<TaskListIcon className="size-3.75" />
+												{:else if itemId === 'canvas'}
+													<CanvasIcon className="size-3.75" />
 												{:else if itemId === 'playground'}
 													<CodeIcon className="size-3.75" strokeWidth="1.5" />
 												{/if}

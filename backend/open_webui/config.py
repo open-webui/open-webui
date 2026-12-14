@@ -2154,6 +2154,8 @@ ENABLE_TEAMS = os.getenv('ENABLE_TEAMS', 'False').lower() == 'true'
 
 ENABLE_TASKS = os.getenv('ENABLE_TASKS', 'False').lower() == 'true'
 
+ENABLE_CANVAS = os.getenv('ENABLE_CANVAS', 'False').lower() == 'true'
+
 ENABLE_ENCRYPTED_CHANNELS = os.getenv('ENABLE_ENCRYPTED_CHANNELS', 'False').lower() == 'true'
 
 ENABLE_APPS = os.getenv('ENABLE_APPS', 'False').lower() == 'true'
@@ -3378,6 +3380,7 @@ DEFAULT_CONFIG = {
     'channels.enable': ENABLE_CHANNELS,
     'teams.enable': ENABLE_TEAMS,
     'tasks.enable': ENABLE_TASKS,
+    'canvas.enable': ENABLE_CANVAS,
     'channels.encryption.enable': ENABLE_ENCRYPTED_CHANNELS,
     'apps.enable': ENABLE_APPS,
     'channels.model_response_mode': CHANNEL_MODEL_RESPONSE_MODE,

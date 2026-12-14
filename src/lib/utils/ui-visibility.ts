@@ -47,6 +47,7 @@ export const CONTROL_LABELS = {
 	'model_editor.tools.code_interpreter': 'settings.admin.models.builtinTools.codeInterpreter.label',
 	'model_editor.tools.todos': 'settings.admin.models.builtinTools.todos.label',
 	'model_editor.tools.tasks': 'settings.admin.models.builtinTools.tasks.label',
+	'model_editor.tools.canvas': 'settings.admin.models.builtinTools.canvas.label',
 	'model_editor.tools.automations': 'settings.admin.models.builtinTools.automations.label',
 	'model_editor.tools.calendar': 'settings.admin.models.builtinTools.calendar.label',
 	'model_editor.tools.subagents': 'settings.admin.models.builtinTools.subagents.label',

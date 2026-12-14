@@ -1,0 +1,144 @@
+import { WEBUI_API_BASE_URL } from '$lib/constants';
+
+// Elements follow JSON Canvas (jsoncanvas.org) with our own fields: shapes, ink, refs and layout hints.
+export type CanvasNode = {
+	// A point is an arrow's free end.
+	type: 'text' | 'group' | 'drawing' | 'line' | 'ref' | 'point';
+	x?: number;
+	y?: number;
+	width?: number;
+	height?: number;
+	// A JSON Canvas preset: '1' red, '2' orange, '3' yellow, '4' green, '5' cyan, '6' purple.
+	color?: string;
+	text?: string;
+	// A group's title.
+	label?: string;
+	shape?:
+		| 'rectangle'
+		| 'ellipse'
+		| 'pill'
+		| 'diamond'
+		| 'hexagon'
+		| 'parallelogram'
+		| 'cylinder'
+		| 'speech'
+		| 'cloud'
+		| 'person'
+		| 'sticky'
+		| 'lifeline'
+		| 'none';
+	ref?: { type: 'task' | 'note' | 'chat' | 'user'; id: string };
+	// Drawings and lines: points relative to x, y.
+	points?: [number, number][];
+	tool?: 'pen' | 'highlighter';
+	dashed?: boolean;
+	toEnd?: 'none' | 'arrow';
+	// Set on nodes that still need a place; whoever has the canvas open lays them out.
+	layout?: {
+		batch: string;
+		direction?: 'TB' | 'LR';
+		members?: string[];
+		sequence?: boolean;
+		order?: number;
+		messages?: number;
+	};
+	updated_by?: string;
+	updated_at?: number;
+};
+
+export type CanvasEdge = {
+	fromNode: string;
+	toNode: string;
+	fromSide?: 'top' | 'right' | 'bottom' | 'left';
+	toSide?: 'top' | 'right' | 'bottom' | 'left';
+	fromEnd?: 'none' | 'arrow';
+	toEnd?: 'none' | 'arrow';
+	color?: string;
+	label?: string;
+	dashed?: boolean;
+	// A sequence diagram message: its row on the lifelines.
+	order?: number;
+	// Where the elbow's middle segment sits, as a share of the way from start to end; 0.5 when left out.
+	bend?: number;
+	updated_by?: string;
+	updated_at?: number;
+};
+
+export type CanvasData = {
+	nodes: Record<string, CanvasNode>;
+	edges: Record<string, CanvasEdge>;
+	selection: Record<string, { ids: string[]; at: number }>;
+};
+
+export type Canvas = {
+	id: string;
+	user_id: string;
+	title: string;
+	data: CanvasData | null;
+	meta: Record<string, unknown> | null;
+	folder_id: string | null;
+	access_grants: {
+		id?: string;
+		principal_type: 'user' | 'group' | 'team' | 'anyone';
+		principal_id: string;
+		permission: 'read' | 'write';
+	}[];
+	created_at: number;
+	updated_at: number;
+	write_access?: boolean;
+	user?: { id: string; name: string } | null;
+};
+
+export type CanvasRefState = {
+	title?: string;
+	number?: number;
+	status?: string;
+	assignee?: string | null;
+	href?: string;
+	unavailable?: boolean;
+};
+
+// Throws the server's `detail`, as the other API clients do, so callers can toast it.
+async function request<T>(token: string, path: string, method = 'GET', body?: object): Promise<T> {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/canvases${path}`, {
+		method,
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		},
+		...(body ? { body: JSON.stringify(body) } : {})
+	});
+	const json = await res.json().catch(() => null);
+	if (!res.ok) {
+		console.error(json);
+		throw json?.detail ?? `${res.status}`;
+	}
+	return json;
+}
+
+export const searchCanvases = (token: string, query = '', page = 1) =>
+	request<{ items: Canvas[]; total: number }>(
+		token,
+		`/search?${new URLSearchParams({ query, page: String(page) })}`
+	);
+
+export const createCanvas = (token: string, title: string) =>
+	request<Canvas>(token, '/create', 'POST', { title });
+
+export const getCanvasById = (token: string, id: string) => request<Canvas>(token, `/${id}`);
+
+export const getCanvasRefs = (token: string, id: string) =>
+	request<Record<string, CanvasRefState>>(token, `/${id}/refs`);
+
+export const updateCanvasTitle = (token: string, id: string, title: string) =>
+	request<Canvas>(token, `/${id}/update`, 'POST', { title });
+
+export const updateCanvasAccessGrants = (
+	token: string,
+	id: string,
+	accessGrants: Canvas['access_grants']
+) => request<Canvas>(token, `/${id}/access/update`, 'POST', { access_grants: accessGrants });
+
+export const deleteCanvasById = (token: string, id: string) =>
+	request<boolean>(token, `/${id}/delete`, 'DELETE');

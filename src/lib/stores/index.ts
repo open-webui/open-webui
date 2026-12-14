@@ -523,6 +523,7 @@ type Config = {
 		enable_channels?: boolean;
 		enable_teams?: boolean;
 		enable_tasks?: boolean;
+		enable_canvas?: boolean;
 		enable_folders?: boolean;
 		enable_user_webhooks?: boolean;
 		enable_automations?: boolean;

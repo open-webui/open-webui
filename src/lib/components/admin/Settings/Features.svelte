@@ -81,6 +81,7 @@
 		ENABLE_CHANNELS: $i18n.t('settings.admin.general.channels.label'),
 		ENABLE_TEAMS: $i18n.t('settings.admin.general.teams.label'),
 		ENABLE_TASKS: $i18n.t('settings.admin.general.tasks.label'),
+		ENABLE_CANVAS: $i18n.t('settings.admin.general.canvas.label'),
 		ENABLE_ENCRYPTED_CHANNELS: $i18n.t('settings.admin.general.encryptedChannels.label'),
 		CHANNEL_MODEL_RESPONSE_MODE: $i18n.t('settings.admin.general.modelResponseMode.label'),
 		ENABLE_APPS: $i18n.t('settings.admin.general.apps.label'),
@@ -329,6 +330,13 @@
 					let:labelId
 				>
 					<Switch bind:state={adminConfig.ENABLE_TASKS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.canvas.label')}
+					description={$i18n.t('settings.admin.general.canvas.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_CANVAS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.userStatus.label')}

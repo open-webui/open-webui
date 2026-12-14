@@ -1,0 +1,221 @@
+import time
+import uuid
+
+from open_webui.internal.db import Base, get_async_db_context
+from open_webui.models.access_grants import AccessGrantModel, AccessGrants
+from open_webui.models.comments import delete_resource_comments
+from open_webui.models.notifications import emit_changes
+from open_webui.models.tags import delete_resource_tags
+from open_webui.models.users import User, UserModel, UserResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import JSON, BigInteger, Column, Index, Text, and_, delete, func, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# The live document's shared maps: elements keyed by id, so edits to different elements merge.
+CANVAS_MAPS = ('nodes', 'edges', 'selection')
+
+
+def normalize_canvas_data(data: dict | None) -> dict:
+    """The canvas maps, with the text search reads: node text and labels, edge labels."""
+    data = data if isinstance(data, dict) else {}
+    canvas = {key: data[key] if isinstance(data.get(key), dict) else {} for key in CANVAS_MAPS}
+    words = [
+        element.get(field)
+        for key in ('nodes', 'edges')
+        for element in canvas[key].values()
+        if isinstance(element, dict)
+        for field in ('text', 'label')
+        if isinstance(element.get(field), str)
+    ]
+    canvas['search_text'] = '\n'.join(word for word in words if word.strip())
+    return canvas
+
+
+class Canvas(Base):
+    __tablename__ = 'canvas'
+
+    id = Column(Text, primary_key=True, unique=True)
+    user_id = Column(Text, nullable=False)
+
+    title = Column(Text, nullable=False)
+    data = Column(JSON, nullable=True)
+    meta = Column(JSON, nullable=True)
+    folder_id = Column(Text, nullable=True)
+
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)
+
+    __table_args__ = (
+        Index('ix_canvas_user_id', 'user_id'),
+        Index('ix_canvas_folder_id', 'folder_id'),
+    )
+
+
+class CanvasModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+
+    title: str
+    data: dict | None = None
+    meta: dict | None = None
+    folder_id: str | None = None
+
+    access_grants: list[AccessGrantModel] = Field(default_factory=list)
+
+    created_at: int  # timestamp in epoch nanoseconds
+    updated_at: int  # timestamp in epoch nanoseconds
+
+
+class CanvasForm(BaseModel):
+    title: str
+    data: dict | None = None
+    folder_id: str | None = None
+    access_grants: list[dict] | None = None
+
+
+class CanvasUpdateForm(BaseModel):
+    title: str | None = None
+    data: dict | None = None
+
+
+class CanvasUserResponse(CanvasModel):
+    user: UserResponse | None = None
+
+
+class CanvasListResponse(BaseModel):
+    items: list[CanvasUserResponse]
+    total: int
+
+
+class CanvasTable:
+    async def _to_model(
+        self, canvas: Canvas, access_grants: list[AccessGrantModel] | None = None, db: AsyncSession | None = None
+    ) -> CanvasModel:
+        model = CanvasModel.model_validate(canvas)
+        model.data = normalize_canvas_data(model.data)
+        model.access_grants = (
+            access_grants
+            if access_grants is not None
+            else await AccessGrants.get_grants_by_resource('canvas', model.id, db=db)
+        )
+        return model
+
+    def _readable(self, query, user_id: str, group_ids: list[str], permission: str = 'read'):
+        from open_webui.utils.access_control.folders import accessible_folder_ids
+
+        return query.filter(
+            or_(
+                Canvas.user_id == user_id,
+                AccessGrants.has_grant_expression(user_id, 'canvas', Canvas.id, permission, group_ids),
+                and_(
+                    Canvas.folder_id.is_not(None),
+                    Canvas.folder_id.in_(accessible_folder_ids(user_id, group_ids, permission)),
+                ),
+            )
+        )
+
+    async def insert_new_canvas(
+        self, user_id: str, form_data: CanvasForm, db: AsyncSession | None = None
+    ) -> CanvasModel | None:
+        async with get_async_db_context(db) as db:
+            now = time.time_ns()
+            canvas = Canvas(
+                id=str(uuid.uuid4()),
+                user_id=user_id,
+                title=form_data.title,
+                data=normalize_canvas_data(form_data.data),
+                meta={},
+                folder_id=form_data.folder_id,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(canvas)
+            await db.commit()
+            await AccessGrants.set_access_grants('canvas', canvas.id, form_data.access_grants, db=db)
+            return await self._to_model(canvas, db=db)
+
+    async def get_canvas_by_id(self, id: str, db: AsyncSession | None = None) -> CanvasModel | None:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Canvas).filter(Canvas.id == id).execution_options(populate_existing=True))
+            canvas = result.scalars().first()
+            return await self._to_model(canvas, db=db) if canvas else None
+
+    async def search_canvases(
+        self,
+        user_id: str,
+        group_ids: list[str] | None,
+        query: str = '',
+        skip: int = 0,
+        limit: int | None = 60,
+        bypass_access: bool = False,
+        db: AsyncSession | None = None,
+    ) -> CanvasListResponse:
+        async with get_async_db_context(db) as db:
+            stmt = select(Canvas, User).outerjoin(User, User.id == Canvas.user_id)
+            if not bypass_access:
+                stmt = self._readable(stmt, user_id, group_ids or [])
+            # Every word must match the title or the canvas text.
+            for word in query.split():
+                stmt = stmt.filter(
+                    or_(
+                        Canvas.title.ilike(f'%{word}%'),
+                        Canvas.data['search_text'].as_string().ilike(f'%{word}%'),
+                    )
+                )
+            stmt = stmt.order_by(Canvas.updated_at.desc(), Canvas.id)
+
+            total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar()
+            if skip:
+                stmt = stmt.offset(skip)
+            if limit:
+                stmt = stmt.limit(limit)
+            rows = (await db.execute(stmt)).all()
+            grants = await AccessGrants.get_grants_by_resources('canvas', [canvas.id for canvas, _ in rows], db=db)
+            return CanvasListResponse(
+                items=[
+                    CanvasUserResponse(
+                        **(await self._to_model(canvas, access_grants=grants.get(canvas.id, []), db=db)).model_dump(),
+                        user=UserResponse(**UserModel.model_validate(user).model_dump()) if user else None,
+                    )
+                    for canvas, user in rows
+                ],
+                total=total,
+            )
+
+    async def update_canvas_by_id(
+        self,
+        id: str,
+        title: str | None = None,
+        data: dict | None = None,
+        meta: dict | None = None,
+        db: AsyncSession | None = None,
+    ) -> CanvasModel | None:
+        async with get_async_db_context(db) as db:
+            canvas = await db.get(Canvas, id)
+            if not canvas:
+                return None
+            values = {'updated_at': max(time.time_ns(), canvas.updated_at + 1)}
+            if title is not None:
+                values['title'] = title
+            if data is not None:
+                values['data'] = normalize_canvas_data(data)
+            if meta is not None:
+                values['meta'] = {**(canvas.meta or {}), **meta}
+            await db.execute(update(Canvas).where(Canvas.id == id).values(**values))
+            await db.commit()
+            return await self.get_canvas_by_id(id, db=db)
+
+    async def delete_canvas_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
+        async with get_async_db_context(db) as db:
+            await AccessGrants.revoke_all_access('canvas', id, db=db)
+            recipients = await delete_resource_comments('canvas', [id], db=db)
+            await delete_resource_tags('canvas', [id], db)
+            await db.execute(delete(Canvas).filter(Canvas.id == id))
+            await db.commit()
+            await emit_changes(recipients)
+            return True
+
+
+Canvases = CanvasTable()

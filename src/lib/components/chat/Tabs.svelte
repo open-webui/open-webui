@@ -105,6 +105,7 @@
 	import HashtagIcon from '$lib/components/icons/Hashtag.svelte';
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
+	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
 	import WorkspaceIcon from '$lib/components/layout/Sidebar/icons/Workspace.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
@@ -277,6 +278,9 @@
 	let gitViews: Record<string, GitBar> = {};
 	let chatViews: Record<string, ChatTab> = {};
 	let chatTitleEditors: Record<string, import('svelte').Snippet | undefined> = {};
+	// A page tab's own buttons and rename field, as a chat's.
+	let pageTabActions: Record<string, import('svelte').Snippet | undefined> = {};
+	let pageTitleEditors: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatTabActions: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatTabBarActions: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatStreamingStates: Record<string, boolean> = {};
@@ -683,6 +687,7 @@
 	const pageIcons: Record<string, typeof NotesIcon> = {
 		notes: NotesIcon,
 		tasks: TaskListIcon,
+		canvases: CanvasIcon,
 		workspace: WorkspaceIcon,
 		automations: ClockIcon,
 		calendar: CalendarIcon,
@@ -1461,6 +1466,8 @@
 				delete fileContexts[id];
 				delete chatStreamingStates[id];
 				delete chatTitleEditors[id];
+				delete pageTabActions[id];
+				delete pageTitleEditors[id];
 				delete chatTabActions[id];
 				delete chatTabBarActions[id];
 				delete artifactSelections[id];
@@ -2366,6 +2373,8 @@
 				{:else if tab.kind === 'page' && tab.href}
 					<Page
 						bind:this={pageViews[tab.id]}
+						bind:actions={pageTabActions[tab.id]}
+						bind:titleEditor={pageTitleEditors[tab.id]}
 						href={tab.href}
 						active={visibleTabIds.has(tab.id)}
 						onNavigate={(href, replace) => navigatePageTab(tab.id, href, !replace)}
@@ -2737,7 +2746,7 @@
 							? mainTabFolder
 								? undefined
 								: tabTitleEditor
-							: chatTitleEditors[tab.id]}
+							: (chatTitleEditors[tab.id] ?? pageTitleEditors[tab.id])}
 					{@const PageIcon =
 						tab.kind === 'page' ? pageIcons[tab.href?.split(/[/?#]/)[1] ?? ''] : null}
 					<div
@@ -2766,6 +2775,7 @@
 							class="flex h-full items-center gap-1.5 min-w-0"
 							on:dblclick={() => {
 								if (tab.kind === 'chat') void chatViews[tab.id]?.startRename();
+								if (tab.kind === 'page') pageViews[tab.id]?.startRename();
 								if (tab.id !== mainChatTabId) return;
 								if (mainTabFolder) void startFolderRename();
 								else if (!mainTabTeam) onRenameMainTab?.();
@@ -2848,8 +2858,9 @@
 								/>
 							{/if}
 							{@render tabActions?.()}
-						{:else if !titleEditor}{#if chatTabActions[tab.id]}<span class="-me-1 flex"
-									>{@render chatTabActions[tab.id]?.()}</span
+						{:else if !titleEditor}{#if chatTabActions[tab.id] ?? pageTabActions[tab.id]}<span
+									class="-me-1 flex"
+									>{@render (chatTabActions[tab.id] ?? pageTabActions[tab.id])?.()}</span
 								>{/if}<button
 								type="button"
 								class="flex items-center justify-center {($settings?.highContrastMode ?? false)

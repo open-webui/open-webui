@@ -16,6 +16,10 @@
 	$: visible.set(active);
 	export let onNavigate: (href: string, replace: boolean) => Promise<void>;
 	export let onTitleChange: (title: string) => void;
+	export let actions: import('svelte').Snippet | undefined = undefined;
+	export let titleEditor: import('svelte').Snippet | undefined = undefined;
+	let rename: (() => void) | undefined;
+	export const startRename = () => rename?.();
 	const i18n = getContext<any>('i18n');
 	const url = writable(new URL(href, location.origin));
 	$: url.set(new URL(href, location.origin));
@@ -35,6 +39,9 @@
 		active: visible,
 		goto: navigate,
 		beforeLeave,
+		setActions: (snippet) => (actions = snippet),
+		setTitleEditor: (snippet) => (titleEditor = snippet),
+		setRename: (handler) => (rename = handler),
 		setTitle: (title) => {
 			for (const brand of [$WEBUI_NAME, 'Open WebUI']) {
 				for (const separator of [' / ', ' · ']) {
@@ -69,6 +76,8 @@
 		'/notes/new': () => import('$lib/components/notes/CreateNote.svelte'),
 		'/notes/:id': () => import('$lib/components/notes/NoteEditor.svelte'),
 		'/tasks': () => import('$lib/components/tasks/MyTasks.svelte'),
+		'/canvases': () => import('$lib/components/canvas/Canvases.svelte'),
+		'/canvases/:id': () => import('$lib/components/canvas/CanvasEditor.svelte'),
 		'/tasks/:id': () => import('$lib/components/tasks/Task.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
@@ -116,6 +125,7 @@
 		(parts[1] !== 'notes' ||
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
+		(parts[1] !== 'canvases' || $config?.features?.enable_canvas) &&
 		(parts[1] !== 'tasks' ||
 			($config?.features?.enable_tasks &&
 				($config?.features?.enable_folders ?? true) &&

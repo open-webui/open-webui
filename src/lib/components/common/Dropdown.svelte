@@ -197,8 +197,13 @@
 			parseFloat(getComputedStyle(contentEl).width) || 0
 		);
 
-		// `align` is logical: in RTL, start is the trigger's right edge.
-		if ((align === 'end') !== (document.documentElement.dir === 'rtl')) {
+		if (align === 'center') {
+			// Centered on the trigger, kept on screen.
+			const left = rect.left + rect.width / 2 - contentWidth / 2;
+			contentEl.style.left = `${Math.max(16, Math.min(left, window.innerWidth - contentWidth - 16))}px`;
+			contentEl.style.right = 'auto';
+		} else if ((align === 'end') !== (document.documentElement.dir === 'rtl')) {
+			// `align` is logical: in RTL, start is the trigger's right edge.
 			let right = window.innerWidth - rect.right;
 			// Shift if overflowing left edge
 			if (right + contentWidth > window.innerWidth) {
