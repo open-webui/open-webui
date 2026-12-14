@@ -4760,9 +4760,9 @@ qrcode==8.2 \
 rapidocr==3.10.0 \
     --hash=sha256:2fc34e26cd0f48514804a94f8832283039c7334076bff60768b1fed9ad068050
     # via -r requirements.txt
-redis==8.2.0 \
-    --hash=sha256:4ff649f10fae5e7e97798fb2a84e84a0a66e98310d75cad2b5a572ce0f9f15a7 \
-    --hash=sha256:58b1493d83ba8f0e3ffe6bd781194ca5c01c91267ae03d29c1087b0b3c7d79c9
+redis==8.2.1 \
+    --hash=sha256:5006c60d5f9d2e907cd8e6c6c86353cac4e98373a3325f12bbfca8d160c5f9c7 \
+    --hash=sha256:950fa56fe0e16d12f82ab793875f7516dcb3d0d42151accbdfed5a8775c971b1
     # via
     #   -r requirements.txt
     #   starsessions

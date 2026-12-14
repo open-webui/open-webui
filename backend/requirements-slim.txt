@@ -42,7 +42,7 @@ psycopg[binary]==3.3.4
 alembic==1.18.4
 
 pycrdt==0.14.8
-redis==8.2.0
+redis==8.2.1
 hiredis==3.4.2
 
 python-dateutil==2.9.0.post0

@@ -1195,7 +1195,7 @@
  },
  {
   "name": "redis",
-  "version": "8.2.0",
+  "version": "8.2.1",
   "license": "MIT",
   "url": "https://pypi.org/project/redis/"
  },
