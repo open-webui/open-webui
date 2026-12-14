@@ -2383,6 +2383,7 @@
 						{stopResponse}
 						{modelId}
 						chatId={chatId ?? ''}
+						{chatStreaming}
 						{eventTarget}
 						on:close={() => closeTab(tab.id)}
 					/>
