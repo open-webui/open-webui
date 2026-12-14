@@ -204,16 +204,7 @@
 				.catch(() => {});
 			if (folder)
 				getTaskAssignees(localStorage.token, folder.id)
-					// Archived assignees can't be picked, but stay in the filter.
-					.then(
-						(people) =>
-							(assigneeOptions = [
-								...people,
-								...assigneeOptions.filter(
-									(person) => person.archived_at && !people.some((p) => p.id === person.id)
-								)
-							])
-					)
+					.then((people) => (assigneeOptions = people))
 					.catch(() => {});
 		}
 		const result = await getTasks(localStorage.token, {

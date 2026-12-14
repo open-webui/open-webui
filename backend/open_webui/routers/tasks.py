@@ -242,7 +242,7 @@ async def get_task_assignees(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Who a task in this folder can be assigned to: everyone who can edit the folder."""
+    """Everyone who can edit the folder, plus archived people still holding tasks here when there is no search."""
     folder = await Folders.get_folder_by_id(folder_id, db=db)
     if folder is None or not await has_folder_access(user.id, folder, 'read', db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
@@ -261,8 +261,11 @@ async def get_task_assignees(
             for u in users
             if is_verified_user(u) and (not text or text in u.name.lower() or text in (u.email or '').lower())
         ]
+    if not query:
+        assignee_ids = await db.scalars(select(Task.assignee_id).where(Task.folder_id == folder_id).distinct())
+        users += [u for u in await Users.get_users_by_user_ids(list(assignee_ids), db=db) if u.archived_at]
     return sorted(
-        [{'id': u.id, 'name': u.name} for u in users],
+        [{'id': u.id, 'name': u.name, 'archived_at': u.archived_at} for u in users],
         key=lambda entry: (entry['id'] != user.id, entry['name'].casefold()),
     )
 
