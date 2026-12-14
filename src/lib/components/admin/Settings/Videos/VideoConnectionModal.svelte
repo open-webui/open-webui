@@ -5,6 +5,7 @@
 
 	import { verifyVideoConnection } from '$lib/apis/videos';
 
+	import { settings } from '$lib/stores';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Minus from '$lib/components/icons/Minus.svelte';
@@ -546,6 +547,9 @@
 								<button
 									type="button"
 									aria-label={$i18n.t('Add')}
+									class={($settings?.highContrastMode ?? false)
+										? 'flex size-6 items-center justify-center'
+										: ''}
 									on:click={() => {
 										addModelHandler();
 									}}
