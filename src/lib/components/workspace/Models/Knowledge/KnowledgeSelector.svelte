@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, getContext, createEventDispatcher, tick } from 'svelte';
+	import { config, user } from '$lib/stores';
 	import { searchNotes } from '$lib/apis/notes';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
 
@@ -34,6 +35,10 @@
 	let knowledgeItems = [];
 	let fileItems = [];
 
+	$: canUseNotes =
+		($config?.features?.enable_notes ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
+
 	let items = [];
 
 	$: items = [...noteItems, ...knowledgeItems, ...fileItems].filter(
@@ -65,6 +70,7 @@
 	};
 
 	const getNoteItems = async () => {
+		if (!canUseNotes) return;
 		const res = await searchNotes(localStorage.token, query).catch(() => {
 			return null;
 		});
