@@ -80,9 +80,9 @@ async def search_canvases(
         filter['user_id'] = user.id
 
     result = await Canvases.search_canvases(user.id, filter, skip=skip, limit=limit, db=db)
-    # A list shows titles and owners; the elements come with the canvas itself.
+    # A list shows titles, owners and a small preview; the elements come with the canvas itself.
     for canvas in result.items:
-        canvas.data = None
+        canvas.data = {'preview': (canvas.data or {}).get('preview')}
     return result
 
 

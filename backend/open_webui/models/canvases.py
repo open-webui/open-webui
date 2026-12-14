@@ -28,7 +28,52 @@ def normalize_canvas_data(data: dict | None) -> dict:
         if isinstance(element.get(field), str)
     ]
     canvas['search_text'] = '\n'.join(word for word in words if word.strip())
+    canvas['preview'] = canvas_preview(canvas['nodes'], canvas['edges'])
     return canvas
+
+
+def canvas_preview(nodes: dict, edges: dict) -> dict:
+    """What a list tile draws: boxes by position, size and color, arrows from center to center, strokes as lines."""
+
+    def number(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    boxes, lines = [], []
+    centers = {}
+    for id, node in nodes.items():
+        if not isinstance(node, dict) or not (number(node.get('x')) and number(node.get('y'))):
+            continue
+        x, y = round(node['x']), round(node['y'])
+        if node.get('type') in ('drawing', 'line'):
+            points = [
+                [x + round(p[0]), y + round(p[1])]
+                for p in node.get('points') or []
+                if isinstance(p, list) and len(p) == 2 and number(p[0]) and number(p[1])
+            ]
+            if len(points) > 1:
+                lines.append({'points': points, 'color': node.get('color')})
+            continue
+        if node.get('type') == 'point':
+            centers[id] = [x, y]
+            continue
+        if not (number(node.get('width')) and number(node.get('height'))):
+            continue
+        width, height = round(node['width']), round(node['height'])
+        centers[id] = [x + width // 2, y + height // 2]
+        boxes.append(
+            {
+                'x': x,
+                'y': y,
+                'width': width,
+                'height': height,
+                'shape': 'group' if node.get('type') == 'group' else node.get('shape'),
+                'color': node.get('color'),
+            }
+        )
+    for edge in edges.values():
+        if isinstance(edge, dict) and edge.get('fromNode') in centers and edge.get('toNode') in centers:
+            lines.append({'points': [centers[edge['fromNode']], centers[edge['toNode']]], 'color': edge.get('color')})
+    return {'boxes': boxes, 'lines': lines}
 
 
 class Canvas(Base):

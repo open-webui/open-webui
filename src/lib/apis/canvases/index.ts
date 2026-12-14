@@ -64,10 +64,24 @@ export type CanvasEdge = {
 	updated_at?: number;
 };
 
+// What a list tile draws: boxes and lines in canvas coordinates.
+export type CanvasPreview = {
+	boxes: {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+		shape?: string | null;
+		color?: string | null;
+	}[];
+	lines: { points: [number, number][]; color?: string | null }[];
+};
+
 export type CanvasData = {
 	nodes: Record<string, CanvasNode>;
 	edges: Record<string, CanvasEdge>;
 	selection: Record<string, { ids: string[]; at: number }>;
+	preview?: CanvasPreview;
 };
 
 export type Canvas = {
