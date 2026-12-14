@@ -63,6 +63,7 @@
 
 	const i18n: typeof i18nType = getContext('i18n');
 	const flow = useSvelteFlow();
+	// Fitting the view never zooms past 100%: one small item shouldn't fill the screen.
 	// Nodes are measured after they render; once they all are, place and size them.
 	const nodesInitialized = useNodesInitialized();
 	$: if ($nodesInitialized && synced) requestAnimationFrame(measure);
@@ -343,7 +344,7 @@
 			}
 			for (const [id, node] of resized) session!.nodes.set(id, { ...node, ...sizes[id] });
 		}, 'layout');
-		if (placed) requestAnimationFrame(() => flow.fitView({ duration: 200 }));
+		if (placed) requestAnimationFrame(() => flow.fitView({ duration: 200, maxZoom: 1 }));
 	};
 
 	// Selection: mine goes into the canvas for the model and for others; theirs shows on the elements.
@@ -728,7 +729,7 @@
 				for (const [id, edge] of Object.entries(parsed.edges))
 					session!.edges.set(id, clean({ ...edge, ...stamp() }));
 			});
-			requestAnimationFrame(() => flow.fitView({ duration: 200 }));
+			requestAnimationFrame(() => flow.fitView({ duration: 200, maxZoom: 1 }));
 		} catch (error) {
 			toast.error(`${error}`);
 		}
@@ -741,7 +742,7 @@
 		session = new CanvasSession(canvas.id, $socket, me, canvas.data, () => {
 			synced = true;
 			rebuild();
-			requestAnimationFrame(() => flow.fitView());
+			requestAnimationFrame(() => flow.fitView({ maxZoom: 1 }));
 		});
 		undoManager = new Y.UndoManager([session.nodes, session.edges]);
 		session.doc.on('update', () => synced && rebuild());

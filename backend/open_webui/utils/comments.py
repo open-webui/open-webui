@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 
 def resource_models():
+    from open_webui.models.canvases import Canvas
     from open_webui.models.chats import Chat
     from open_webui.models.knowledge import Knowledge
     from open_webui.models.models import Model
@@ -31,6 +32,7 @@ def resource_models():
         note=Note,
         chat=Chat,
         task=Task,
+        canvas=Canvas,
     )
 
 
