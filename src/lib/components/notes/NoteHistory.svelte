@@ -98,7 +98,7 @@
 							<RichTextInput
 								className="input-prose-sm min-h-[12rem]"
 								json={true}
-								value={selected.snapshot.json}
+								value={selected.snapshot.json ?? null}
 								html={selected.snapshot.html || noteMarkdownToHtml(selected.snapshot.md ?? '')}
 								editable={false}
 								link={true}
