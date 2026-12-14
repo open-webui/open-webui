@@ -33,6 +33,7 @@
 		inkPath,
 		isInk,
 		layoutNodes,
+		needsPlace,
 		newId,
 		OUTLINES,
 		placedSize,
@@ -284,7 +285,9 @@
 		const previousNodes = new Map(get(nodes).map((node) => [node.id, node]));
 		const previousEdges = new Map(get(edges).map((edge) => [edge.id, edge]));
 		nodes.set(
-			Object.entries(canvasNodes).map(([id, node]) => toFlowNode(id, node, previousNodes.get(id)))
+			Object.entries(canvasNodes).map(([id, node]) =>
+				toFlowNode(id, node, previousNodes.get(id), ctx.canEdit)
+			)
 		);
 		edges.set(
 			Object.entries(canvasEdges)
@@ -321,6 +324,12 @@
 		}
 		const laidOut = layoutNodes(canvasNodes, canvasEdges, sizes, labelSizes);
 		const placed = laidOut?.nodes;
+		// Boxes waiting for a place are measured a frame or more after they arrive: try again until they are,
+		// or they stay hidden until something else changes the canvas.
+		if (!laidOut && Object.values(canvasNodes).some(needsPlace)) {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		}
 		const centered = [...pendingCenter].filter(([id]) => sizes[id]);
 		for (const [id] of centered) pendingCenter.delete(id);
 		const resized = Object.entries(canvasNodes).filter(

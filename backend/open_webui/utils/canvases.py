@@ -105,6 +105,10 @@ def _clean(element: dict, fields: dict, kind: str) -> dict:
 def _clean_node(node: dict) -> dict:
     node = _clean(node, NODE_FIELDS, 'Node')
     node.setdefault('type', 'text')
+    # Models write HTML line breaks into box text; a canvas box breaks lines on newlines.
+    for field in ('text', 'label'):
+        if field in node:
+            node[field] = re.sub(r'<br\s*/?>', '\n', node[field], flags=re.IGNORECASE)
     _check_value('type', node['type'], NODE_TYPES, 'Node')
     _check_value('shape', node.get('shape'), SHAPES, 'Node')
     _check_value('color', node.get('color'), COLORS, 'Node')

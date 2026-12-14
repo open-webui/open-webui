@@ -150,7 +150,9 @@ const facingSides = (
 	return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom'];
 };
 
-export const toFlowNode = (id: string, node: CanvasNode, previous?: Node): Node => {
+// `laysOut`: this screen will place nodes waiting for a place, so it keeps them out of sight until it has.
+// A screen that can't edit shows the server's placement instead.
+export const toFlowNode = (id: string, node: CanvasNode, previous?: Node, laysOut = true): Node => {
 	const type =
 		node.type === 'group'
 			? 'group'
@@ -174,7 +176,7 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node): Node 
 		// Boxes sit above arrows: ink, groups and lifelines only take clicks on what they draw, so the
 		// arrows under them stay clickable.
 		style:
-			node.layout ||
+			(laysOut && node.layout) ||
 			(type !== 'ink' && type !== 'point' && (node.x === undefined || node.y === undefined))
 				? 'opacity: 0; pointer-events: none;'
 				: type === 'ink' || type === 'group' || type === 'point' || node.shape === 'lifeline'
@@ -242,6 +244,11 @@ const RANK_SPACING = 50;
 export const routeKey = (node?: CanvasNode) =>
 	node ? [node.x, node.y, node.width, node.height].map((value) => Math.round(value ?? 0)) : [];
 
+// A box waiting for a place: marked for layout, or added with no position at all.
+const unplaced = (node: CanvasNode) =>
+	['text', 'ref', 'group'].includes(node.type) && (node.x === undefined || node.y === undefined);
+export const needsPlace = (node: CanvasNode) => !!node.layout || unplaced(node);
+
 export const layoutNodes = (
 	nodes: Record<string, CanvasNode>,
 	edges: Record<string, CanvasEdge>,
@@ -251,11 +258,8 @@ export const layoutNodes = (
 	nodes: Record<string, Partial<CanvasNode>>;
 	edges: Record<string, Partial<CanvasEdge>>;
 } | null => {
-	// Nodes marked for layout, and any box still without a place (added before boxes were marked).
-	const unplaced = (node: CanvasNode) =>
-		['text', 'ref', 'group'].includes(node.type) && (node.x === undefined || node.y === undefined);
 	const pending = Object.entries(nodes)
-		.filter(([, node]) => node.layout || unplaced(node))
+		.filter(([, node]) => needsPlace(node))
 		.map(
 			([id, node]) =>
 				[id, node.layout ? node : { ...node, layout: { batch: 'unplaced', direction: 'TB' } }] as [
@@ -267,7 +271,7 @@ export const layoutNodes = (
 	// Wait until every node to place has been measured.
 	if (pending.some(([id, node]) => node.type !== 'group' && !sizes[id])) return null;
 
-	const placed = Object.values(nodes).filter((node) => !node.layout && !unplaced(node));
+	const placed = Object.values(nodes).filter((node) => !needsPlace(node));
 	const right = placed.length
 		? Math.max(...placed.map((node) => (node.x ?? 0) + (node.width ?? 0)))
 		: 0;
@@ -313,8 +317,37 @@ export const layoutNodes = (
 			});
 			graph.setDefaultEdgeLabel(() => ({}));
 			for (const id of ids) graph.setNode(id, { ...sizes[id] });
+
+			// New boxes joined to one already on the canvas are laid out around it and placed next to it,
+			// not beside everything else: that box goes into the layout too, and stays where it is.
+			const anchor = Object.values(edges)
+				.flatMap((edge) =>
+					ids.has(edge.fromNode) ? [edge.toNode] : ids.has(edge.toNode) ? [edge.fromNode] : []
+				)
+				.find((id) => {
+					const node = nodes[id];
+					return (
+						node &&
+						!ids.has(id) &&
+						!needsPlace(node) &&
+						(node.type === 'text' || node.type === 'ref') &&
+						node.x !== undefined &&
+						node.y !== undefined
+					);
+				});
+			const anchorNode = anchor ? nodes[anchor] : undefined;
+			if (anchor && anchorNode)
+				graph.setNode(anchor, {
+					width: sizes[anchor]?.width ?? anchorNode.width ?? 0,
+					height: sizes[anchor]?.height ?? anchorNode.height ?? 0
+				});
+			const inLayout = (id: string) => ids.has(id) || id === anchor;
 			const routed = Object.entries(edges).filter(
-				([, edge]) => ids.has(edge.fromNode) && ids.has(edge.toNode) && edge.order === undefined
+				([, edge]) =>
+					inLayout(edge.fromNode) &&
+					inLayout(edge.toNode) &&
+					(ids.has(edge.fromNode) || ids.has(edge.toNode)) &&
+					edge.order === undefined
 			);
 			for (const [edgeId, edge] of routed) {
 				// A label takes room between the rows, so dagre spaces the rows around it.
@@ -327,25 +360,61 @@ export const layoutNodes = (
 			}
 			dagre.layout(graph);
 
-			// dagre gives centers from its own origin; the batch goes beside what is already placed.
+			// dagre gives centers from its own origin: move the batch so the box it joins lands where that box
+			// is. If that would put new boxes on top of ones already there, or it joins nothing, the batch
+			// goes beside what is already placed, and arrows to the joined box get no route.
 			const centers = [...ids].map((id) => graph.node(id));
-			const left = Math.min(...centers.map((node) => (node.x ?? 0) - node.width / 2));
-			const upper = Math.min(...centers.map((node) => (node.y ?? 0) - node.height / 2));
-			const shift = (x: number, y: number): [number, number] => [
-				Math.round(x - left + originX),
-				Math.round(y - upper + top)
+			const corner = (node: { x?: number; y?: number; width: number; height: number }) => [
+				(node.x ?? 0) - node.width / 2,
+				(node.y ?? 0) - node.height / 2
 			];
-			for (const id of ids) {
-				const node = graph.node(id);
-				const [x, y] = shift((node.x ?? 0) - node.width / 2, (node.y ?? 0) - node.height / 2);
-				boxes[id] = { x, y, width: sizes[id].width, height: sizes[id].height };
-			}
+			const place = (left: number, upper: number, toX: number, toY: number) => {
+				const shift = (x: number, y: number): [number, number] => [
+					Math.round(x - left + toX),
+					Math.round(y - upper + toY)
+				];
+				const placedBoxes: Record<string, Box> = {};
+				for (const id of ids) {
+					const [x, y] = shift(...(corner(graph.node(id)) as [number, number]));
+					placedBoxes[id] = { x, y, width: sizes[id].width, height: sizes[id].height };
+				}
+				return { shift, placedBoxes };
+			};
+			const besideEverything = () =>
+				place(
+					Math.min(...centers.map((node) => corner(node)[0])),
+					Math.min(...centers.map((node) => corner(node)[1])),
+					originX,
+					top
+				);
+			const laidAnchor = anchor ? graph.node(anchor) : undefined;
+			let result =
+				laidAnchor && anchorNode
+					? place(...(corner(laidAnchor) as [number, number]), anchorNode.x ?? 0, anchorNode.y ?? 0)
+					: besideEverything();
+			const lands =
+				laidAnchor &&
+				!Object.values(result.placedBoxes).some((box) =>
+					placed.some(
+						(other) =>
+							other !== anchorNode &&
+							other.x !== undefined &&
+							other.y !== undefined &&
+							box.x < other.x + (other.width ?? 0) &&
+							other.x < box.x + box.width &&
+							box.y < other.y + (other.height ?? 0) &&
+							other.y < box.y + box.height
+					)
+				);
+			if (laidAnchor && !lands) result = besideEverything();
+			Object.assign(boxes, result.placedBoxes);
 			for (const [edgeId, edge] of routed) {
+				if (!lands && !(ids.has(edge.fromNode) && ids.has(edge.toNode))) continue;
 				const label = graph.edge({ v: edge.fromNode, w: edge.toNode, name: edgeId });
 				routes[edgeId] = {
-					points: (label.points ?? []).map((point: Point) => shift(point.x, point.y)),
+					points: (label.points ?? []).map((point: Point) => result.shift(point.x, point.y)),
 					...(edge.label && label.x !== undefined && label.y !== undefined
-						? { label: shift(label.x, label.y) }
+						? { label: result.shift(label.x, label.y) }
 						: {})
 				};
 			}
