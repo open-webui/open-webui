@@ -8,7 +8,6 @@
 		getBrowserSession,
 		updateBrowserSession,
 		browserViewUrl,
-		browserFrameUrl,
 		type BrowserSession
 	} from '$lib/apis/machines/browser';
 	import { getPortProxyUrl, MachineRequestError, type MachineTarget } from '$lib/apis/machines';
@@ -36,18 +35,15 @@
 	}
 	export let overlay = false;
 	export let onNavigate: (url: string, label: string) => void = () => {};
-	export let onOpenBrowser: (url: string) => void = () => {};
 	export let onClose: (() => void) | null = null;
 	let session: BrowserSession | null = null;
 	let sessionTarget = target;
 	let chrome: ChromeBrowser;
-	let switching = false;
 	let deviceMode: 'desktop' | 'mobile' = 'desktop';
 	let optionsOpen = false;
 	let quality: 'low' | 'balanced' | 'crisp' = 'balanced';
 	let chromeBack = false;
 	let chromeForward = false;
-	let frameReady = false;
 	$: viewUrl = session && sessionTarget ? browserViewUrl(sessionTarget, session) : '';
 	$: if (session && sessionTarget) {
 		void updateBrowserSession(sessionTarget, session.id, { active }).catch(() => {});
@@ -57,51 +53,7 @@
 		if (session && sessionTarget)
 			void updateBrowserSession(sessionTarget, session.id, { url, title }).catch(() => {});
 	};
-	const switchMode = async (mode: 'proxy' | 'chrome', force = false) => {
-		if (!session || !sessionTarget || switching || (!force && session.mode === mode)) return;
-		switching = true;
-		try {
-			session = await updateBrowserSession(sessionTarget, session.id, {
-				mode,
-				url: currentUrl
-			});
-			frameReady = false;
-			if (session.mode === 'proxy') {
-				history = [];
-				historyIndex = -1;
-				if (currentUrl)
-					frameUrl = browserFrameUrl(browserViewUrl(sessionTarget, session), currentUrl);
-			}
-			error = '';
-			return true;
-		} catch (reason) {
-			error = reason instanceof Error ? reason.message : String(reason);
-			if (mode === 'chrome') {
-				switching = false;
-				await fallbackToProxy(error);
-			}
-		} finally {
-			switching = false;
-		}
-	};
-	const fallbackToProxy = async (message: string) => {
-		if (!session || !sessionTarget || switching) return;
-		// The server may already be in Chrome mode even if its startup request failed.
-		const switched = await switchMode('proxy', true);
-		connectionStatus = '';
-		if (switched) {
-			loading = false;
-			error = `${$i18n.t('Chrome failed. Switched to Proxy.')} ${message}`;
-		}
-	};
-	const frameCommand = (command: string, url?: string) =>
-		iframe?.contentWindow?.postMessage({ type: 'terminal-browser-command', command, url }, '*');
-	const reload = () =>
-		session?.mode === 'chrome'
-			? chrome?.command('reload')
-			: session
-				? frameCommand('reload')
-				: navigate(currentUrl, false);
+	const reload = () => (session ? chrome?.command('reload') : navigate(currentUrl, false));
 	let urlInput = initialUrl;
 	let currentUrl = '';
 	let frameUrl = '';
@@ -110,12 +62,11 @@
 	let addressInput: HTMLInputElement;
 	let history: string[] = [];
 	let historyIndex = -1;
-	let replaceHistory = false;
 	let error = '';
 	let connectionStatus = '';
 	let loading = false;
-	$: canGoBack = session?.mode === 'chrome' ? chromeBack : historyIndex > 0;
-	$: canGoForward = session?.mode === 'chrome' ? chromeForward : historyIndex < history.length - 1;
+	$: canGoBack = session ? chromeBack : historyIndex > 0;
+	$: canGoForward = session ? chromeForward : historyIndex < history.length - 1;
 
 	const address = (value: string): URL => {
 		const input = value.trim();
@@ -134,8 +85,6 @@
 			? Number(url.port || (url.protocol === 'https:' ? 443 : 80))
 			: null;
 	const source = (url: URL) => {
-		if (session && sessionTarget)
-			return browserFrameUrl(browserViewUrl(sessionTarget, session), url.href);
 		const port = localPort(url);
 		if (port === null) return url.href;
 		if (!baseUrl) throw new Error($i18n.t('Select a machine to open localhost URLs.'));
@@ -158,9 +107,7 @@
 			currentUrl = url.href;
 			urlInput = url.href;
 			if (!session && addHistory) remember(url.href);
-			if (session?.mode === 'proxy') replaceHistory = !addHistory;
-			if (session?.mode === 'chrome') chrome?.command('navigate', { url: url.href });
-			else if (session && frameReady) frameCommand(addHistory ? 'navigate' : 'replace', url.href);
+			if (session) chrome?.command('navigate', { url: url.href });
 			else {
 				frameUrl = src;
 				frameKey++;
@@ -174,24 +121,17 @@
 		}
 	};
 	const move = (step: number) => {
-		if (session?.mode === 'chrome') {
+		if (session) {
 			chrome?.command(step < 0 ? 'back' : 'forward');
 			return;
 		}
 		const next = historyIndex + step;
 		if (next < 0 || next >= history.length) return;
-		if (session) {
-			historyIndex = next;
-			frameCommand(step < 0 ? 'back' : 'forward');
-			return;
-		}
 		historyIndex = next;
 		navigate(history[next], false);
 	};
 	const loaded = () => {
 		loading = false;
-		frameReady = true;
-		if (session) return;
 		try {
 			const location = iframe.contentWindow?.location;
 			if (!location || location.href === 'about:blank') return;
@@ -223,18 +163,13 @@
 		if (!data || typeof data.url !== 'string') return;
 		try {
 			const url = address(data.url);
-			if (data.type === 'terminal-browser-popup') {
-				onOpenBrowser(url.href);
-				return;
-			}
 			if (data.type === 'terminal-browser-navigate') {
 				navigate(url.href, !data.replace);
 			} else if (data.type === 'terminal-browser-state') {
 				if (!session && url.origin !== new URL(currentUrl).origin) return;
 				if (currentUrl !== url.href || document.activeElement !== addressInput) urlInput = url.href;
 				currentUrl = url.href;
-				remember(url.href, replaceHistory || data.replace === true);
-				replaceHistory = false;
+				remember(url.href, data.replace === true);
 				persist(url.href, typeof data.title === 'string' ? data.title : url.host);
 				onNavigate(
 					url.href,
@@ -262,15 +197,14 @@
 		ready = (async () => {
 			try {
 				if (!sessionTarget || !sessionId) throw new Error('Session no longer available');
-				const restored = await getBrowserSession(sessionTarget, sessionId);
+				let restored = await getBrowserSession(sessionTarget, sessionId);
+				// Older Open Terminal releases open tabs in Proxy mode.
+				if (restored.mode !== 'chrome')
+					restored = await updateBrowserSession(sessionTarget, sessionId, { mode: 'chrome' });
 				if (disposed) return;
 				session = restored;
 				currentUrl = restored.url;
 				urlInput = restored.url;
-				if (restored.mode === 'proxy' && restored.url) {
-					frameUrl = browserFrameUrl(browserViewUrl(sessionTarget, restored), restored.url);
-					remember(restored.url);
-				}
 				onNavigate(restored.url, restored.title || restored.url || 'Browser');
 			} catch (reason) {
 				if (disposed) return;
@@ -324,11 +258,7 @@
 					class="absolute top-1/2 end-1 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-full text-xs text-base-500 hover:bg-base-200/60 disabled:pointer-events-none disabled:opacity-35 dark:hover:bg-base-0/8"
 					on:click={() =>
 						window.open(
-							session
-								? localPort(new URL(currentUrl)) !== null
-									? browserFrameUrl(viewUrl, currentUrl)
-									: currentUrl
-								: frameUrl,
+							session ? source(new URL(currentUrl)) : frameUrl,
 							'_blank',
 							'noopener,noreferrer'
 						)}>↗</button
@@ -345,55 +275,34 @@
 				>
 				<div slot="content">
 					<DropdownMenu className="w-48 font-normal">
-						{#each session.chrome_available ? ['chrome', 'proxy'] : ['proxy'] as mode}
+						{#each [{ value: 'low', label: 'Low' }, { value: 'balanced', label: 'Balanced' }, { value: 'crisp', label: 'Crisp' }] as item}
 							<button
 								type="button"
 								role="menuitemradio"
-								aria-checked={session.mode === mode}
-								disabled={switching}
+								aria-checked={quality === item.value}
 								on:click={() => {
+									quality = item.value as typeof quality;
 									optionsOpen = false;
-									void switchMode(mode as 'proxy' | 'chrome');
 								}}
-								class="font-normal disabled:opacity-40"
+								class="font-normal"
 							>
-								<span class="flex-1 text-start"
-									>{mode === 'chrome' ? 'Chrome' : $i18n.t('Proxy')}</span
-								>
-								{#if session.mode === mode}<Icon name="check" size={12} />{/if}
+								<span class="flex-1 text-start">{$i18n.t(item.label)}</span>
+								{#if quality === item.value}<Icon name="check" size={12} />{/if}
 							</button>
 						{/each}
-						{#if session.mode === 'chrome'}
-							<hr class="border-base-100 dark:border-base-800" />
-							{#each [{ value: 'low', label: 'Low' }, { value: 'balanced', label: 'Balanced' }, { value: 'crisp', label: 'Crisp' }] as item}
-								<button
-									type="button"
-									role="menuitemradio"
-									aria-checked={quality === item.value}
-									on:click={() => {
-										quality = item.value as typeof quality;
-										optionsOpen = false;
-									}}
-									class="font-normal"
-								>
-									<span class="flex-1 text-start">{$i18n.t(item.label)}</span>
-									{#if quality === item.value}<Icon name="check" size={12} />{/if}
-								</button>
-							{/each}
-							<hr class="border-base-100 dark:border-base-800" />
-							<button
-								type="button"
-								role="menuitemcheckbox"
-								aria-checked={deviceMode === 'mobile'}
-								class="font-normal"
-								on:click={() => (deviceMode = deviceMode === 'mobile' ? 'desktop' : 'mobile')}
-							>
-								<span class="flex-1 whitespace-nowrap text-start">{$i18n.t('Mobile view')}</span>
-								<div class="shrink-0" inert>
-									<Switch state={deviceMode === 'mobile'} />
-								</div>
-							</button>
-						{/if}
+						<hr class="border-base-100 dark:border-base-800" />
+						<button
+							type="button"
+							role="menuitemcheckbox"
+							aria-checked={deviceMode === 'mobile'}
+							class="font-normal"
+							on:click={() => (deviceMode = deviceMode === 'mobile' ? 'desktop' : 'mobile')}
+						>
+							<span class="flex-1 whitespace-nowrap text-start">{$i18n.t('Mobile view')}</span>
+							<div class="shrink-0" inert>
+								<Switch state={deviceMode === 'mobile'} />
+							</div>
+						</button>
 					</DropdownMenu>
 				</div>
 			</Dropdown>
@@ -415,7 +324,7 @@
 	{/if}
 	<div class="relative min-h-0 flex-1">
 		{#if overlay}<div class="absolute inset-0 z-10"></div>{/if}
-		{#if session?.mode === 'chrome'}
+		{#if session}
 			<div class="h-full" class:hidden={!currentUrl}>
 				<ChromeBrowser
 					bind:this={chrome}
@@ -424,7 +333,6 @@
 					mobile={deviceMode === 'mobile'}
 					{quality}
 					onError={(message) => (error = message)}
-					onFailure={(message) => void fallbackToProxy(message)}
 					onStatus={(message) => (connectionStatus = message)}
 					onState={(state) => {
 						if (!state.url) return;

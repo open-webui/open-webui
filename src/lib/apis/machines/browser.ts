@@ -6,26 +6,17 @@ export type BrowserSession = {
 	url: string;
 	title: string;
 	mode: 'proxy' | 'chrome';
-	chrome_available: boolean;
 };
 
 export const getBrowserSession = (target: MachineTarget, id: string) =>
 	machineRequest<BrowserSession>(target, `/browser/sessions/${encodeURIComponent(id)}`);
 
-export const createBrowserSession = async (target: MachineTarget, url = '') => {
-	const session = await machineRequest<BrowserSession>(target, '/browser/sessions', {
+export const createBrowserSession = (target: MachineTarget, url = '') =>
+	machineRequest<BrowserSession>(target, '/browser/sessions', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ url })
 	});
-	if (!session.chrome_available || session.mode === 'chrome') return session;
-	try {
-		return await updateBrowserSession(target, session.id, { mode: 'chrome' });
-	} catch {
-		// Reset the server too: Chrome startup may have failed after changing the mode.
-		return updateBrowserSession(target, session.id, { mode: 'proxy' });
-	}
-};
 
 export const updateBrowserSession = (
 	target: MachineTarget,
@@ -49,8 +40,3 @@ export const closeBrowserSession = (target: MachineTarget, id: string) =>
 
 export const browserViewUrl = (target: MachineTarget, session: BrowserSession) =>
 	`${target.baseUrl.replace(/\/$/, '')}/browser/view/${encodeURIComponent(session.id)}/${encodeURIComponent(session.token)}`;
-
-export function browserFrameUrl(prefix: string, value: string) {
-	const url = new URL(value);
-	return `${prefix}/frame/${url.protocol.slice(0, -1)}/${encodeURIComponent(url.host)}${url.pathname}${url.search}${url.hash}`;
-}
