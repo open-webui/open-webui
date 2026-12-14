@@ -1446,6 +1446,7 @@ def convert_responses_result(response: dict) -> dict:
         'object': 'chat.completion',
         'created': response.get('created_at') or int(time.time()),
         'model': response.get('model', ''),
+        **({'error': response['error']} if response.get('error') else {}),
         'choices': [
             {
                 'index': 0,
