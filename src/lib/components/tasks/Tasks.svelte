@@ -450,13 +450,15 @@
 			checked: assigneeFilter.includes('none'),
 			dot: 'border border-dashed border-base-400 dark:border-base-500'
 		},
-		...assigneeOptions.map((person) => ({
-			facet: 'assignee' as Facet,
-			value: person.id,
-			label: person.archived_at ? `${person.name} (${$i18n.t('Archived')})` : person.name,
-			checked: assigneeFilter.includes(person.id),
-			avatar: `${WEBUI_API_BASE_URL}/users/${person.id}/profile/image`
-		})),
+		...[...assigneeOptions]
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map((person) => ({
+				facet: 'assignee' as Facet,
+				value: person.id,
+				label: person.archived_at ? `${person.name} (${$i18n.t('Archived')})` : person.name,
+				checked: assigneeFilter.includes(person.id),
+				avatar: `${WEBUI_API_BASE_URL}/users/${person.id}/profile/image`
+			})),
 		...[...knownFolders]
 			.sort(([, a], [, b]) => a.localeCompare(b))
 			.map(([id, name]) => ({
@@ -472,7 +474,7 @@
 			checked: updatedRange === value
 		}))
 	];
-	const facetOptions = (id: Facet, search = '') =>
+	$: facetOptions = (id: Facet, search = '') =>
 		filterOptions.filter(
 			(option) =>
 				option.facet === id && option.label.toLowerCase().includes(search.trim().toLowerCase())
