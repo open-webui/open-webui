@@ -15,10 +15,25 @@ from open_webui.models.groups import Groups
 from open_webui.models.model_history import ModelHistories, ModelHistory, model_snapshot
 from open_webui.models.users import User, UserModel, UserResponse, Users
 from open_webui.utils.chat_variables import is_nested_too_deep
-from open_webui.utils.misc import json_text_variants
 from open_webui.utils.validate import validate_image_url
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, field_validator, model_validator
-from sqlalchemy import JSON, BigInteger, Boolean, Column, String, Text, case, cast, delete, func, or_, select, update
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Column,
+    String,
+    Text,
+    bindparam,
+    case,
+    cast,
+    delete,
+    func,
+    or_,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -512,14 +527,19 @@ class ModelsTable:
                 return func.coalesce(func.json_array_length(Model.meta, '$.tags'), 0) == 0
             tags = cast(Model.meta, JSON)['tags']
             return case((func.json_typeof(tags) == 'array', func.json_array_length(tags)), else_=0) == 0
-        if sqlite and not tag.isascii():
-            # SQLite's LOWER() is ASCII-only, so match non-ASCII tags exact-case.
-            meta_text = cast(Model.meta, String)
-            variants = json_text_variants(tag)
-        else:
-            meta_text = func.lower(cast(Model.meta, String))
-            variants = json_text_variants(tag.lower())
-        return or_(*(meta_text.contains(f'"{variant}"', autoescape=True) for variant in variants))
+        # Older rows may store a tag as a plain string instead of {"name": ...}.
+        if sqlite:
+            value = tag.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            return text(
+                "EXISTS (SELECT 1 FROM json_each(model.meta, '$.tags') t "
+                "WHERE json_type(model.meta, '$.tags') = 'array' "
+                "AND COALESCE(t.atom, json_extract(t.value, '$.name')) LIKE :tag_val ESCAPE '\\')"
+            ).bindparams(bindparam('tag_val', value, unique=True))
+        tags = "CAST(model.meta AS json) -> 'tags'"
+        return text(
+            f"EXISTS (SELECT 1 FROM json_array_elements(CASE WHEN json_typeof({tags}) = 'array' THEN {tags} END) t "
+            "WHERE LOWER(COALESCE(t ->> 'name', t #>> '{}')) = LOWER(:tag_val))"
+        ).bindparams(bindparam('tag_val', tag, unique=True))
 
     async def search_models(
         self,
