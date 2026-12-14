@@ -123,6 +123,7 @@
 	import NoteMenu from './Notes/NoteMenu.svelte';
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import Sparkles from '../icons/Sparkles.svelte';
+	import Spark from '../icons/Spark.svelte';
 	import Tooltip from '../common/Tooltip.svelte';
 	import ArrowUturnLeft from '../icons/ArrowUturnLeft.svelte';
 	import ArrowUturnRight from '../icons/ArrowUturnRight.svelte';
@@ -826,6 +827,12 @@
 	let noteChatExpanded = false;
 	let noteChatExpandButtonElement: HTMLButtonElement;
 	let noteChatMessageInput = null;
+	// Folded to a pill until hovered or used; a draft or open conversation keeps it out.
+	let noteChatPrompt = '';
+	let noteChatHovered = false;
+	let noteChatEngaged = false;
+	$: noteChatOpen =
+		noteChatExpanded || noteChatHovered || noteChatEngaged || noteChatPrompt.trim() !== '';
 	// The chat composer records audio; in a note chat it lands in the note instead of the message.
 	$: noteAudioHandler = note?.write_access ? (file: File) => inputFileHandler(file) : null;
 	// Opening a note lands in its body; the docked chat composer no longer takes focus.
@@ -1224,6 +1231,7 @@ ${content}
 		noteChats = [];
 		noteChatDraftKey = '';
 		noteChatExpanded = false;
+		noteChatEngaged = false;
 		noteChatLoading = true;
 		const chats = await getNoteChatsById(localStorage.token, noteId).catch((error) => {
 			console.error('[note-chat] history failed', { noteId, error });
@@ -1540,6 +1548,12 @@ ${content}
 		{$i18n.t('This will delete')} <span class="  font-normal">{note?.title}</span>.
 	</div>
 </DeleteConfirmDialog>
+
+<svelte:window
+	on:pointerdown={(event) => {
+		if (noteContent?.contains(event.target as Node)) noteChatEngaged = false;
+	}}
+/>
 
 <div bind:this={noteRoot} class="w-full h-full flex">
 	<div class="h-full flex flex-col min-w-0 flex-1 relative">
@@ -2132,96 +2146,128 @@ ${content}
 							<div
 								class="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col {noteChatExpanded
 									? ''
-									: 'bg-linear-to-t from-base-0 from-40% to-transparent pt-8 dark:from-base-900'}"
+									: 'pt-8'}"
 							>
 								{#if noteChatExpanded}
 									<!-- The fade stays at the composer's height, so text beside the open chat stays readable. -->
 									<div
 										class="absolute inset-x-0 bottom-0 h-36 bg-linear-to-t from-base-0 from-40% to-transparent dark:from-base-900"
 									></div>
+								{:else}
+									<div
+										class="absolute inset-0 bg-linear-to-t from-base-0 from-40% to-transparent transition-opacity duration-200 dark:from-base-900 {noteChatOpen
+											? ''
+											: 'opacity-0'}"
+									></div>
 								{/if}
 								<div class="relative flex justify-center">
 									<!-- Side padding lives on the column so the composer keeps its box in both states. -->
+									<!-- Folded, only the pill takes the pointer; the composer stays mounted underneath it. -->
 									<div
-										class="pointer-events-auto flex w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 {noteChatExpanded
+										role="presentation"
+										class="relative flex w-full max-w-3xl flex-col rounded-t-3xl border border-b-0 {noteChatExpanded
 											? 'h-[min(60dvh,36rem)] border-base-100/40 bg-base-0 pt-1.5 dark:border-base-800/25 dark:bg-base-900'
-											: 'border-transparent'}"
+											: 'border-transparent'} {noteChatOpen ? 'pointer-events-auto' : ''}"
+										on:mouseenter={() => (noteChatHovered = true)}
+										on:mouseleave={() => (noteChatHovered = false)}
+										on:focusin={() => (noteChatEngaged = true)}
 									>
-										{#if !noteChatExpanded}
+										{#if !noteChatOpen}
 											<button
 												type="button"
-												class="mb-0.5 ms-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-												aria-expanded="false"
-												bind:this={noteChatExpandButtonElement}
+												class="pointer-events-auto absolute bottom-3.5 left-1/2 z-10 flex h-6 w-32 -translate-x-1/2 items-center justify-center rounded-full bg-base-100/70 text-base-500 backdrop-blur-sm transition hover:text-base-800 dark:bg-base-800/60 dark:text-base-400 dark:hover:text-base-100"
 												on:click={async () => {
-													noteChatExpanded = true;
+													noteChatEngaged = true;
 													await tick();
-													if (!$mobile && document.activeElement === document.body)
-														noteChatMessageInput?.focus({ preventScroll: true });
+													noteChatMessageInput?.focus({ preventScroll: true });
 												}}
 											>
-												<ChevronUp className="size-3 shrink-0" strokeWidth="2" />
-												<span class="truncate"
-													>{noteChats.find((chat) => chat.id === noteChatId)?.title ||
-														$i18n.t('Chat')}</span
-												>
-												<span class="sr-only">{$i18n.t('Expand')}</span></button
-											>
+												<Spark className="size-3" strokeWidth="2" />
+												<span class="sr-only">{$i18n.t('Chat')}</span>
+											</button>
 										{/if}
-										<div class="flex min-h-0 flex-1 flex-col">
-											{#if !noteChatLoading && (noteChatId || noteChatDraftKey)}
-												{#key note.id}
-													<Chat
-														embedded={true}
-														chatIdProp={noteChatId ?? ''}
-														embeddedChats={noteChats}
-														embeddedDraftKey={noteChatDraftKey}
-														suggestedPrompts={noteChatSuggestedPrompts}
-														selectedText={selectedContent?.text ?? ''}
-														notePageId={activePageId}
-														noteFiles={noteAttachmentFiles}
-														embeddedCollapsed={!noteChatExpanded}
-														embeddedInset
-														onRecordedAudio={noteAudioHandler}
-														bind:messageInput={noteChatMessageInput}
-														onCollapseEmbedded={async () => {
-															noteChatExpanded = false;
-															await tick();
-															if (document.activeElement === document.body)
-																noteChatExpandButtonElement?.focus();
-														}}
-														onBeforeNoteSubmit={async () => {
-															noteChatExpanded = true;
-															await flushActivePage();
-														}}
-														onInsertToNote={note?.write_access
-															? (content) => inputElement?.insertContent(content)
-															: null}
-														onNewEmbeddedChat={createNoteChat}
-														onCreateEmbeddedChat={createNoteChatOnFirstMessage}
-														onSelectEmbeddedChat={(chatId) => {
-															if (!chatId || chatId === noteChatId) return;
-															noteChatId = chatId;
-															noteChatDraftKey = '';
-														}}
-														onDeleteEmbeddedChat={deleteNoteChat}
-														onEmbeddedChatTitle={(chatId, title) => {
-															noteChats = noteChats.map((chat) =>
-																chat.id === chatId
-																	? {
-																			...chat,
-																			title,
-																			chat: {
-																				...(chat.chat ?? {}),
-																				title
-																			}
-																		}
-																	: chat
-															);
-														}}
-													/>
-												{/key}
+										<div
+											class="flex min-h-0 flex-1 flex-col transition-[opacity,translate,visibility] duration-200 {noteChatOpen
+												? ''
+												: 'invisible translate-y-2 opacity-0'}"
+										>
+											{#if !noteChatExpanded}
+												<button
+													type="button"
+													class="mb-0.5 ms-3 flex max-w-full items-center gap-1 self-start rounded-lg px-1.5 py-0.5 text-xs text-base-500 transition hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
+													aria-expanded="false"
+													bind:this={noteChatExpandButtonElement}
+													on:click={async () => {
+														noteChatExpanded = true;
+														await tick();
+														if (!$mobile && document.activeElement === document.body)
+															noteChatMessageInput?.focus({ preventScroll: true });
+													}}
+												>
+													<ChevronUp className="size-3 shrink-0" strokeWidth="2" />
+													<span class="truncate"
+														>{noteChats.find((chat) => chat.id === noteChatId)?.title ||
+															$i18n.t('Chat')}</span
+													>
+													<span class="sr-only">{$i18n.t('Expand')}</span></button
+												>
 											{/if}
+											<div class="flex min-h-0 flex-1 flex-col">
+												{#if !noteChatLoading && (noteChatId || noteChatDraftKey)}
+													{#key note.id}
+														<Chat
+															embedded={true}
+															chatIdProp={noteChatId ?? ''}
+															embeddedChats={noteChats}
+															embeddedDraftKey={noteChatDraftKey}
+															suggestedPrompts={noteChatSuggestedPrompts}
+															selectedText={selectedContent?.text ?? ''}
+															notePageId={activePageId}
+															noteFiles={noteAttachmentFiles}
+															embeddedCollapsed={!noteChatExpanded}
+															embeddedInset
+															onRecordedAudio={noteAudioHandler}
+															bind:messageInput={noteChatMessageInput}
+															bind:prompt={noteChatPrompt}
+															onCollapseEmbedded={async () => {
+																noteChatExpanded = false;
+																await tick();
+																if (document.activeElement === document.body)
+																	noteChatExpandButtonElement?.focus();
+															}}
+															onBeforeNoteSubmit={async () => {
+																noteChatExpanded = true;
+																await flushActivePage();
+															}}
+															onInsertToNote={note?.write_access
+																? (content) => inputElement?.insertContent(content)
+																: null}
+															onNewEmbeddedChat={createNoteChat}
+															onCreateEmbeddedChat={createNoteChatOnFirstMessage}
+															onSelectEmbeddedChat={(chatId) => {
+																if (!chatId || chatId === noteChatId) return;
+																noteChatId = chatId;
+																noteChatDraftKey = '';
+															}}
+															onDeleteEmbeddedChat={deleteNoteChat}
+															onEmbeddedChatTitle={(chatId, title) => {
+																noteChats = noteChats.map((chat) =>
+																	chat.id === chatId
+																		? {
+																				...chat,
+																				title,
+																				chat: {
+																					...(chat.chat ?? {}),
+																					title
+																				}
+																			}
+																		: chat
+																);
+															}}
+														/>
+													{/key}
+												{/if}
+											</div>
 										</div>
 									</div>
 								</div>
