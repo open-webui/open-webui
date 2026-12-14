@@ -222,7 +222,10 @@
 	}
 </script>
 
-<svelte:window on:scroll|capture={positionContent} on:resize={positionContent} />
+<svelte:window
+	on:scroll|capture={() => requestAnimationFrame(positionContent)}
+	on:resize={positionContent}
+/>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <div
