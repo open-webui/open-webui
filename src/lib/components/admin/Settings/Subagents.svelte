@@ -119,7 +119,7 @@
 				<AdminSettingRow
 					label={$i18n.t('settings.admin.subagents.enableSubAgents.label')}
 					description={$i18n.t(
-						'Allow the AI to delegate tasks to sub-agents. Each sub-agent creates a real chat with full tool access. Uses additional LLM calls.'
+						'Allow the AI to delegate tasks to subagents. Each subagent creates a real chat with full tool access. Uses additional LLM calls.'
 					)}
 					let:labelId
 				>
@@ -240,7 +240,7 @@
 						<Textarea
 							id="subagents-system-prompt"
 							className={textareaClass}
-							placeholder={$i18n.t('You are a sub-agent...')}
+							placeholder={$i18n.t('You are a subagent...')}
 							bind:value={systemPrompt}
 							minSize={100}
 						/>

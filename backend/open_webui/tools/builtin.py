@@ -1989,23 +1989,23 @@ async def delegate_task(
     __message_id__: str = None,
 ) -> str:
     """
-    Delegate focused work to a parallel sub-agent using the current tools. Do not redo that work yourself; answer once
+    Delegate focused work to a parallel subagent using the current tools. Do not redo that work yourself; answer once
     its report is in.
 
-    :param task: The specific task for the sub-agent to complete
+    :param task: The specific task for the subagent to complete
     :param title: A short name for the task, 3 to 6 words
     :param context: Relevant context, decisions, or file paths for the task
-    :param file_ids: Attached file IDs the sub-agent needs. Use this for images or files;
+    :param file_ids: Attached file IDs the subagent needs. Use this for images or files;
         do not put file IDs only in context.
     :param background: Return immediately; the report comes back to this chat by itself.
         Set to false only when this reply cannot go on without the result
-    :param model_id: ID of an available sub-agent model. Omit to use the current model
-    :return: The sub-agent's result, or a dispatch handle when it runs in the background
+    :param model_id: ID of an available subagent model. Omit to use the current model
+    :return: The subagent's result, or a dispatch handle when it runs in the background
     """
     if __request__ is None:
         return 'Error: request context not available.'
     if getattr(__request__.state, 'internal', False) is True:
-        return 'Error: sub-agents cannot delegate recursively.'
+        return 'Error: subagents cannot delegate recursively.'
 
     from open_webui.utils.subagents import delegate
 
@@ -2032,7 +2032,7 @@ async def send_message(
     __chat_id__: str = None,
 ) -> str:
     """
-    Send a message to another of the user's chats, a sub-agent or the lead agent. It reads the message between tool
+    Send a message to another of the user's chats, a subagent or the lead agent. It reads the message between tool
     calls if it is working and wakes up if it is idle. A message you receive shows the chat it is from. Answer it only
     if it asks for something; never send thanks or acknowledgements.
 

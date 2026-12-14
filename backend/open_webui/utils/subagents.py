@@ -13,7 +13,7 @@ from uuid import uuid4
 import aiohttp
 from fastapi import Request
 from fastapi.security import HTTPAuthorizationCredentials
-from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
+from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, REDIS_KEY_PREFIX
 from open_webui.utils.headers import normalize_bearer_token
 from open_webui.utils.machines import get_machine_client, get_machine_url, machine_headers, machine_id_of
 from open_webui.models.chat_messages import ChatMessages
@@ -37,7 +37,7 @@ from open_webui.utils.tool_calling import strip_tool_approval_prompt
 from open_webui.utils.tool_search import strip_deferred_tools_manifest
 from starlette.datastructures import Headers
 
-DEFAULT_SUBAGENT_SYSTEM_PROMPT = """You are a sub-agent working on a specific task assigned by the lead agent.
+DEFAULT_SUBAGENT_SYSTEM_PROMPT = """You are a subagent working on a specific task assigned by the lead agent.
 
 You have full access to the workspace — you can read, write, edit files, and run commands.
 Focus exclusively on your assigned task. Do NOT work on anything outside your scope.
@@ -56,6 +56,10 @@ _background_active: set[str] = set()
 _background_lock = asyncio.Lock()
 _foreground_semaphore: asyncio.Semaphore | None = None
 _parent_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+
+REDIS_PROCESSES_KEY = f'{REDIS_KEY_PREFIX}:processes'
+# Commands that outlasted their call, by chat, without Redis.
+_processes: dict[str, dict[str, dict]] = {}
 
 
 async def get_subagent_models(request: Request, user: UserModel, model: dict) -> list[dict]:
@@ -204,8 +208,8 @@ async def get_queued_messages(chat_id: str, user_id: str, reply_id: str) -> list
 
 
 async def has_upcoming_reply(request: Request, user_id: str, chat_id: str, message_id: str) -> bool:
-    """Whether this reply is followed by another without the user writing: a sub-agent has yet to report, or a
-    message is waiting."""
+    """Whether this reply is followed by another without the user writing: a subagent or a command has yet to
+    report, or a message is waiting."""
     # A sub-agent's task lasts until its report is added, so checking the tasks first can't miss one in between.
     # Replies after its report run as other tasks.
     for child in await Chats.get_children_by_parent_id(chat_id, user_id):
@@ -214,6 +218,8 @@ async def has_upcoming_reply(request: Request, user_id: str, chat_id: str, messa
             request.app.state.redis, child.id
         ):
             return True
+    if await list_processes(request.app.state.redis, chat_id):
+        return True
     return bool(await ChatMessages.get_pending_message_metas(chat_id, message_id))
 
 
@@ -611,7 +617,44 @@ async def insert_internal_message(
         await process_pending_internal_messages(request, chat_id, user.id, run)
 
 
-async def insert_process_message(request, user, metadata: dict, connection: dict, process: dict) -> None:
+async def watch_process(request, user, metadata: dict, connection: dict, process: dict) -> None:
+    """List a command that outlasted its call under its chat until insert_process_message posts its result."""
+    redis = request.app.state.redis
+    chat_id = metadata['chat_id']
+    run_id = str(uuid4())
+    entry = {'id': run_id, 'command': process.get('command', ''), 'created_at': int(time.time())}
+    if redis:
+        await redis.hset(f'{REDIS_PROCESSES_KEY}:{chat_id}', run_id, JSONCodec.dumps(entry))
+    else:
+        _processes.setdefault(chat_id, {})[run_id] = entry
+    # A run, so an entry whose instance went down drops out of list_processes.
+    await create_run(
+        redis,
+        insert_process_message(request, user, metadata, connection, process, run_id),
+        id=f'{chat_id}:processes',
+        run_id=run_id,
+    )
+    from open_webui.socket.main import sio
+
+    await sio.emit('events', {'chat_id': chat_id, 'data': {'type': 'chat:children'}}, room=f'user:{user.id}')
+
+
+async def list_processes(redis, chat_id: str) -> list[dict]:
+    """The commands a chat is waiting on, oldest first."""
+    live = set(await list_run_ids_by_item_id(redis, f'{chat_id}:processes'))
+    if redis:
+        entries = [JSONCodec.loads(value) for value in await redis.hvals(f'{REDIS_PROCESSES_KEY}:{chat_id}')]
+        if stale := [entry['id'] for entry in entries if entry['id'] not in live]:
+            await redis.hdel(f'{REDIS_PROCESSES_KEY}:{chat_id}', *stale)
+    else:
+        entries = list(_processes.get(chat_id, {}).values())
+        for entry in entries:
+            if entry['id'] not in live:
+                _processes[chat_id].pop(entry['id'], None)
+    return sorted((entry for entry in entries if entry['id'] in live), key=lambda entry: entry['created_at'])
+
+
+async def insert_process_message(request, user, metadata: dict, connection: dict, process: dict, run_id: str) -> None:
     """Post a command that outlasted its call to the chat once it exits, which starts the chat's next reply."""
     base_url = get_machine_url(connection)
     user_id = connection.get('instance_user_id', user.id)
@@ -640,6 +683,13 @@ async def insert_process_message(request, user, metadata: dict, connection: dict
                         output, truncated = output[-max_chars:], True
     except Exception as error:
         log.warning('Lost the stream of process %s (%s)', process['id'], type(error).__name__)
+
+    # The chat stops waiting on it here, before its result starts the next reply.
+    redis = request.app.state.redis
+    if redis:
+        await redis.hdel(f'{REDIS_PROCESSES_KEY}:{metadata["chat_id"]}', run_id)
+    else:
+        _processes.get(metadata['chat_id'], {}).pop(run_id, None)
 
     status = frame.get('status')
     # Whoever stopped it already knows.
@@ -749,7 +799,7 @@ async def delegate(
         available_ids = [model['id'] for model in available_models]
         if model_id not in available_ids:
             return (
-                f'Error: model {model_id} is not available for sub-agents. '
+                f'Error: model {model_id} is not available for subagents. '
                 f'Available models: {", ".join(available_ids) or "none"}. '
                 'Omit model_id to use the current model.'
             )
@@ -883,7 +933,7 @@ async def delegate(
             },
         )
         if not chat:
-            raise RuntimeError('Failed to create sub-agent chat')
+            raise RuntimeError('Failed to create subagent chat')
     except Exception as exc:
         if background:
             async with _background_lock:
@@ -891,7 +941,7 @@ async def delegate(
         elif foreground_semaphore:
             foreground_semaphore.release()
         prefix = 'background ' if background else ''
-        return f'Error: failed to create {prefix}sub-agent: {exc}'
+        return f'Error: failed to create {prefix}subagent: {exc}'
 
     async def run_reserved() -> dict:
         from open_webui.socket.main import sio
@@ -942,7 +992,7 @@ async def delegate(
                 return {
                     'status': 'error',
                     'summary': '',
-                    'error': 'Sub-agent chat or completion message no longer exists.',
+                    'error': 'Subagent chat or completion message no longer exists.',
                 }
 
             summary = message.get('content') or ''
@@ -964,7 +1014,7 @@ async def delegate(
                 summary = f'{summary[:max_output]}\n\n[output truncated]'
             error = message.get('error')
             if isinstance(error, dict):
-                error = error.get('content') or 'Sub-agent failed.'
+                error = error.get('content') or 'Subagent failed.'
             # Still paused: an automation has no one to approve it.
             pending = next(
                 (item for item in message.get('output') or [] if item.get('status') == 'pending'),
@@ -974,18 +1024,18 @@ async def delegate(
                 return {
                     'status': 'waiting',
                     'summary': summary,
-                    'error': f'Sub-agent has not finished. It is waiting for the user to approve {pending.get("name")}',
+                    'error': f'Subagent has not finished. It is waiting for the user to approve {pending.get("name")}',
                 }
             return {
                 'status': 'error' if error else 'completed',
-                'summary': summary or ('Sub-agent produced no output.' if not error else ''),
+                'summary': summary or ('Subagent produced no output.' if not error else ''),
                 'error': error,
             }
         except asyncio.CancelledError:
             await Chats.upsert_message_to_chat_by_id_and_message_id(
                 chat_id,
                 reply_id,
-                {'done': True, 'error': {'content': 'Sub-agent cancelled.'}},
+                {'done': True, 'error': {'content': 'Subagent cancelled.'}},
             )
             raise
         except Exception as exc:
@@ -1028,7 +1078,7 @@ async def delegate(
             f'[ASYNC SUBAGENT COMPLETE - {delegation_id}]',
             (
                 'A background subagent you dispatched earlier has finished. '
-                'If other sub-agents are still running, reply with one line. '
+                'If other subagents are still running, reply with one line. '
                 'Otherwise answer in full using every report.'
             ),
             '',
@@ -1104,13 +1154,13 @@ async def delegate(
     except asyncio.CancelledError:
         if asyncio.current_task() and asyncio.current_task().cancelling():
             raise
-        return 'Error: sub-agent was cancelled.'
+        return 'Error: subagent was cancelled.'
     except Exception as exc:
         return f'Error: {exc}'
 
     if result.get('status') != 'completed':
-        error_text = f'Error: {result.get("error") or "sub-agent failed."}\nSubagent chat: {chat_id}'
+        error_text = f'Error: {result.get("error") or "subagent failed."}\nSubagent chat: {chat_id}'
         if result.get('summary'):
             return f'{error_text}\nPartial output:\n{result["summary"]}'
         return error_text
-    return f'Subagent chat: {chat_id}\n\n{result.get("summary") or "Sub-agent produced no output."}'
+    return f'Subagent chat: {chat_id}\n\n{result.get("summary") or "Subagent produced no output."}'

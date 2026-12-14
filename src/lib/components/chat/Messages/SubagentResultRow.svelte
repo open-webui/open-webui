@@ -31,9 +31,9 @@
 
 	const label = (status: string) =>
 		({
-			completed: $i18n.t('Sub-agent finished'),
-			interrupted: $i18n.t('Sub-agent stopped')
-		})[status] ?? $i18n.t('Sub-agent failed');
+			completed: $i18n.t('Subagent finished'),
+			interrupted: $i18n.t('Subagent stopped')
+		})[status] ?? $i18n.t('Subagent failed');
 </script>
 
 <div class="w-full min-w-0 text-[0.90625rem]">

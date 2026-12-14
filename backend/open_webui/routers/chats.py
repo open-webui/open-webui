@@ -1524,7 +1524,7 @@ async def compact_chat_by_id(
 class ChatChildResponse(BaseModel):
     id: str
     title: str
-    type: Literal['subagent', 'timer']
+    type: Literal['subagent', 'process', 'timer']
     status: Literal['waiting', 'running', 'scheduled', 'done']
     created_at: int
     due_at: int | None = None
@@ -1532,7 +1532,7 @@ class ChatChildResponse(BaseModel):
 
 @router.get('/{id}/children', response_model=list[ChatChildResponse])
 async def get_chat_children(request: Request, id: str, user=Depends(get_verified_user)):
-    """The user's sub-agents and scheduled timers of a chat."""
+    """The user's subagents, background commands and scheduled timers of a chat."""
     children = await Chats.get_children_by_parent_id(id, user.id)
     in_progress_chats = await ChatMessages.get_in_progress_chats([child.id for child in children])
     results = []
@@ -1560,6 +1560,19 @@ async def get_chat_children(request: Request, id: str, user=Depends(get_verified
                 due_at=meta['timer_at'] // 1_000_000_000 if meta.get('timer_at') else None,
             )
         )
+    if await Chats.is_chat_owner(id, user.id):
+        from open_webui.utils.subagents import list_processes
+
+        for process in await list_processes(request.app.state.redis, id):
+            results.append(
+                ChatChildResponse(
+                    id=process['id'],
+                    title=process['command'],
+                    type='process',
+                    status='running',
+                    created_at=process['created_at'],
+                )
+            )
     return results
 
 

@@ -1502,7 +1502,7 @@ export const resolveChatMessageToolCall = async (
 export type ChatChild = {
 	id: string;
 	title: string;
-	type: 'subagent' | 'timer';
+	type: 'subagent' | 'process' | 'timer';
 	status: 'waiting' | 'running' | 'scheduled' | 'done';
 	created_at: number;
 	due_at: number | null;

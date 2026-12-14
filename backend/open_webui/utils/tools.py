@@ -1906,9 +1906,9 @@ async def get_machine_tools(
                     and isinstance(process, dict)
                     and process.get('status') == 'running'
                 ):
-                    from open_webui.utils.subagents import insert_process_message
+                    from open_webui.utils.subagents import watch_process
 
-                    asyncio.create_task(insert_process_message(request, user, metadata, current, process))
+                    await watch_process(request, user, metadata, current, process)
                     process['note'] = (
                         'Still running. Its result starts your next reply when it exits. Do only other work, then '
                         'end this reply with one line on what is running. Do not poll it with get_process_status '

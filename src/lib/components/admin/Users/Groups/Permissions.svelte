@@ -919,8 +919,8 @@
 		{/if}
 		{#if $config?.features?.enable_subagents}
 			<AdminSettingRow
-				label={$i18n.t('Sub-agents')}
-				description={$i18n.t('Allow users to have models hand work to sub-agents.')}
+				label={$i18n.t('Subagents')}
+				description={$i18n.t('Allow users to have models hand work to subagents.')}
 				let:labelId
 			>
 				<Switch bind:state={permissions.features.subagents} ariaLabelledbyId={labelId} />

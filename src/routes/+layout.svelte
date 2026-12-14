@@ -587,7 +587,7 @@
 				const displayTitle = title || $i18n.t('New Chat');
 				const contentPreview = cleanText(removeAllDetails(getOutputText(output) || content || ''));
 
-				// Another reply follows, e.g. once a sub-agent reports back.
+				// Another reply follows, e.g. once a subagent reports back.
 				if (done && !has_upcoming_reply) {
 					if (
 						($settings?.notificationSound ?? true) &&

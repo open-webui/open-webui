@@ -243,9 +243,9 @@ export function buildToolCallToken(
 				typeof item.arguments === 'string'
 					? JSON.parse(item.arguments || '{}')
 					: (item.arguments ?? {});
-			name = String(args.title || args.task || 'Sub-agent').slice(0, 60);
+			name = String(args.title || args.task || 'Subagent').slice(0, 60);
 		} catch {
-			name = 'Sub-agent';
+			name = 'Subagent';
 		}
 	}
 
