@@ -25,7 +25,7 @@
 	import { beforeNavigate, pushState } from '$app/navigation';
 	import { WEBUI_NAME } from '$lib/stores';
 	import type Chat from './Chat.svelte';
-	import type { OpenMachineEntry } from './Messages/machinePaths';
+	import type { OpenMachinePath } from './Messages/machinePaths';
 	import { pageTabKey } from './Tabs/tabs';
 	import Page from './Tabs/Page.svelte';
 	let pageViews: Record<string, Page> = {};
@@ -939,7 +939,7 @@
 		(tab.chatId ?? undefined) === fileChatId(target) &&
 		(tab.target?.context.modelId ?? null) === (target?.context.modelId ?? null);
 
-	export const openMachineEntry: OpenMachineEntry = (target, path, type) => {
+	export const openMachinePath: OpenMachinePath = (target, path, type) => {
 		if (type === 'directory') openFiles(target, path);
 		else openFile(path, target);
 	};
@@ -2443,7 +2443,7 @@
 						bind:tabBarActions={chatTabBarActions[tab.id]}
 						artifacts={getChatArtifacts(tab.id)}
 						onOpenArtifacts={(code) => openArtifacts(code, tab.id)}
-						onOpenMachineEntry={openMachineEntry}
+						onOpenMachinePath={openMachinePath}
 						initialView={chatView.transient[`chat:${tab.id}`]}
 						chatId={tab.chatId ?? ''}
 						onChatUpdate={(chat) =>

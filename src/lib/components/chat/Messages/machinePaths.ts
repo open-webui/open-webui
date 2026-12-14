@@ -1,7 +1,7 @@
 import type { Token } from 'marked';
 import type { FileEntry, MachineTarget } from '$lib/apis/machines';
 
-export type OpenMachineEntry = (
+export type OpenMachinePath = (
 	target: MachineTarget,
 	path: string,
 	type: FileEntry['type']

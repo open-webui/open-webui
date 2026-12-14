@@ -145,7 +145,7 @@
 		setCwd,
 		type FilesystemFile
 	} from '$lib/apis/machines';
-	import type { OpenMachineEntry } from './Messages/machinePaths';
+	import type { OpenMachinePath } from './Messages/machinePaths';
 	import { generateOpenAIChatCompletion, getErrorMessage } from '$lib/apis/openai';
 	import { processUrl, processWebSearch } from '$lib/apis/retrieval';
 	import {
@@ -299,7 +299,7 @@
 	// through onOpenArtifacts; the main chat opens them in its own tabs.
 	export let artifacts: Writable<{ type: string; content: string }[]> = writable([]);
 	export let onOpenArtifacts: ((code?: string) => void) | null = null;
-	export let onOpenMachineEntry: OpenMachineEntry | null = null;
+	export let onOpenMachinePath: OpenMachinePath | null = null;
 
 	let loading = true;
 	const instanceId = uuidv4();
@@ -588,7 +588,7 @@
 
 	$: pathMachine = $machines?.find((machine) => machine.id === $selectedMachineId);
 	$: canOpenPath =
-		(!embedded || onOpenMachineEntry) &&
+		(!embedded || onOpenMachinePath) &&
 		$config?.features?.enable_tool_servers &&
 		pathMachine &&
 		(pathMachine.scope !== 'chat' || isSavedChatId($chatId));
@@ -613,8 +613,8 @@
 		);
 		if (!entry) return toast.error($i18n.t('File not found.'));
 
-		if (embedded) onOpenMachineEntry?.(target, path, entry.type);
-		else tabs?.openMachineEntry(target, path, entry.type);
+		if (embedded) onOpenMachinePath?.(target, path, entry.type);
+		else tabs?.openMachinePath(target, path, entry.type);
 	};
 
 	let chat: any = null;
