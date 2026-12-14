@@ -127,7 +127,6 @@ if WEBSOCKET_MANAGER == 'redis':
         serializer=JSONOnlyPacket,
         transports=(['websocket'] if ENABLE_WEBSOCKET_SUPPORT else ['polling']),
         allow_upgrades=ENABLE_WEBSOCKET_SUPPORT,
-        always_connect=True,
         client_manager=redis_manager,
         logger=WEBSOCKET_SERVER_LOGGING,
         ping_interval=WEBSOCKET_SERVER_PING_INTERVAL,
@@ -143,7 +142,6 @@ else:
         serializer=JSONOnlyPacket,
         transports=(['websocket'] if ENABLE_WEBSOCKET_SUPPORT else ['polling']),
         allow_upgrades=ENABLE_WEBSOCKET_SUPPORT,
-        always_connect=True,
         logger=WEBSOCKET_SERVER_LOGGING,
         ping_interval=WEBSOCKET_SERVER_PING_INTERVAL,
         ping_timeout=WEBSOCKET_SERVER_PING_TIMEOUT,
@@ -682,26 +680,30 @@ async def connect(sid, environ, auth):
         scope = (environ or {}).get('asgi.scope') or {}
         fastapi_app = scope.get('app')
         redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
-        user = await get_verified_user_by_token(auth['token'], redis)
+        # An error here would leave the client waiting for its connect answer forever.
+        try:
+            user = await get_verified_user_by_token(auth['token'], redis)
 
-        if user:
-            socket_user = {
-                **user.model_dump(
-                    exclude=[
-                        'profile_image_url',
-                        'profile_banner_image_url',
-                        'date_of_birth',
-                        'bio',
-                        'gender',
-                    ]
-                ),
-                'last_seen_at': int(time.time()),
-            }
-            await asyncio.to_thread(SESSION_POOL.update, {sid: socket_user})
-            await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
-            LOCAL_AUTHENTICATED_SIDS.add(sid)
-            await sio.enter_room(sid, f'user:{user.id}')
-            await join_user_channels(sid, user.id, user.role)
+            if user:
+                socket_user = {
+                    **user.model_dump(
+                        exclude=[
+                            'profile_image_url',
+                            'profile_banner_image_url',
+                            'date_of_birth',
+                            'bio',
+                            'gender',
+                        ]
+                    ),
+                    'last_seen_at': int(time.time()),
+                }
+                await asyncio.to_thread(SESSION_POOL.update, {sid: socket_user})
+                await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
+                LOCAL_AUTHENTICATED_SIDS.add(sid)
+                await sio.enter_room(sid, f'user:{user.id}')
+                await join_user_channels(sid, user.id, user.role)
+        except Exception:
+            log.exception('Socket connect failed for %s', sid)
 
 
 @sio.on('user-join')
