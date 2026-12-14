@@ -17,6 +17,7 @@ from typing import Any, Literal, Optional, Union
 from urllib.parse import quote, unquote
 
 from fastapi import HTTPException, Request
+from sqlalchemy import and_
 
 from open_webui.models.automations import AutomationSchedule
 from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
@@ -28,7 +29,7 @@ from open_webui.env import (
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.channels import Channel, ChannelMember, Channels
 from open_webui.models.chat_messages import ChatMessages
-from open_webui.models.chats import Chats, chat_search_content_query, chat_search_terms
+from open_webui.models.chats import Chat, Chats, chat_search_content_query, chat_search_terms
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.messages import Message, Messages
@@ -1174,6 +1175,10 @@ async def search_notes(
         user_id = __user__.get('id')
         user_group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
 
+        # Convert timestamps to nanoseconds for comparison
+        start_ts = start_timestamp * 1_000_000_000 if start_timestamp else None
+        end_ts = end_timestamp * 1_000_000_000 if end_timestamp else None
+
         result = await Notes.search_notes(
             user_id=user_id,
             filter={
@@ -1181,23 +1186,15 @@ async def search_notes(
                 'user_id': user_id,
                 'group_ids': user_group_ids,
                 'permission': 'read',
+                'start_timestamp': start_ts,
+                'end_timestamp': end_ts,
             },
             skip=0,
-            limit=count * 3,  # Fetch more for filtering
+            limit=count,
         )
-
-        # Convert timestamps to nanoseconds for comparison
-        start_ts = start_timestamp * 1_000_000_000 if start_timestamp else None
-        end_ts = end_timestamp * 1_000_000_000 if end_timestamp else None
 
         notes = []
         for note in result.items:
-            # Apply date filters (updated_at is in nanoseconds)
-            if start_ts and note.updated_at < start_ts:
-                continue
-            if end_ts and note.updated_at > end_ts:
-                continue
-
             # Extract a snippet from the matching page.
             page = matching_page(note.data, query)
             content_snippet = ''
@@ -1238,9 +1235,6 @@ async def search_notes(
                     'updated_at': note.updated_at,
                 }
             )
-
-            if len(notes) >= count:
-                break
 
         return JSONCodec.dumps(notes, ensure_ascii=False)
     except Exception as e:
@@ -1840,25 +1834,25 @@ async def search_chats(
     try:
         user_id = __user__.get('id')
 
+        where = await get_chat_search_condition(UserModel(**__user__), getattr(__request__.state, 'metadata', None))
+        if start_timestamp:
+            where = and_(where, Chat.updated_at >= start_timestamp)
+        if end_timestamp:
+            where = and_(where, Chat.updated_at <= end_timestamp)
+
         chats = await Chats.get_chats_by_user_id_and_search_text(
             user_id=user_id,
             search_text=query,
             include_archived=False,
             skip=0,
             limit=count * 3,  # Fetch more for filtering
-            where=await get_chat_search_condition(UserModel(**__user__), getattr(__request__.state, 'metadata', None)),
+            where=where,
         )
 
         matched = []
         for chat in chats:
             # Skip the current chat to avoid showing it in search results
             if __chat_id__ and chat.id == __chat_id__:
-                continue
-
-            # Apply date filters (updated_at is in seconds)
-            if start_timestamp and chat.updated_at < start_timestamp:
-                continue
-            if end_timestamp and chat.updated_at > end_timestamp:
                 continue
 
             matched.append(chat)
