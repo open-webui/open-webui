@@ -353,7 +353,7 @@ export const fileTabId = (machineId: string, path: string) =>
 export function pageTabKey(url: URL): string | null {
 	if (url.pathname.startsWith('/workspace/functions')) return null;
 	if (
-		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|canvases(?:\/|$)|library(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$))/.test(
+		!/^\/(?:$|c\/|channels\/|notes(?:\/|$)|canvases(?:\/|$)|artifacts(?:\/|$)|library(?:\/|$)|tasks(?:\/|$)|automations(?:\/|$)|calendar(?:\/|$)|workspace(?:\/|$)|playground(?:\/|$))/.test(
 			url.pathname
 		)
 	)

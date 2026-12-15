@@ -961,6 +961,36 @@ async def leave_note(sid, data):
             await publish_note_presence(note_id)
 
 
+@sio.on('artifact:join')
+async def join_artifact(sid, data):
+    from open_webui.models.artifacts import Artifacts
+    from open_webui.utils.artifacts import can_use_artifacts
+    from open_webui.utils.access_control.artifacts import has_artifact_access
+
+    session = await get_socket_session_user(sid)
+    artifact_id = data.get('artifact_id')
+    if not session or not isinstance(artifact_id, str):
+        return False
+    user = await Users.get_user_by_id(session['id'])
+    artifact = await Artifacts.get_artifact_by_id(artifact_id)
+    if (
+        not user
+        or not artifact
+        or not await can_use_artifacts(user)
+        or (user.role != 'admin' and not await has_artifact_access(user.id, artifact, 'read'))
+    ):
+        return False
+    await sio.enter_room(sid, f'artifact:{artifact.id}')
+    return True
+
+
+@sio.on('artifact:leave')
+async def leave_artifact(sid, data):
+    artifact_id = data.get('artifact_id')
+    if isinstance(artifact_id, str):
+        await sio.leave_room(sid, f'artifact:{artifact_id}')
+
+
 @sio.on('events:channel')
 async def channel_events(sid, data):
     room = f'channel:{data["channel_id"]}'

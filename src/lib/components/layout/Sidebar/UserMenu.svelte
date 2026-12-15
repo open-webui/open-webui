@@ -17,6 +17,7 @@
 		user,
 		config,
 		settings,
+		canUseArtifacts,
 		canUseCanvas
 	} from '$lib/stores';
 
@@ -331,7 +332,7 @@
 				</div>
 			{/if}
 
-			{#if (($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) || $canUseCanvas}
+			{#if (($config?.features?.enable_notes ?? false) && ($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) || $canUseCanvas || $canUseArtifacts}
 				<div
 					class="user-menu-row flex items-center w-full rounded-xl hover:bg-base-50/60 dark:hover:bg-base-800/60 transition-colors"
 				>

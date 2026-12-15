@@ -1836,6 +1836,192 @@ async def manage_canvas(
         return JSONCodec.dumps({'error': str(e), 'code': 'unexpected_error'})
 
 
+# Artifact tools
+
+
+async def search_artifacts(
+    query: str = '',
+    count: int = 10,
+    __user__: dict = None,
+) -> str:
+    """
+    Find artifacts (saved pages and small apps) the user can open, by title.
+
+    :param query: Words to match in an artifact's title; empty lists the most recently changed
+    :param count: Maximum number of artifacts to return (default: 10)
+    :return: JSON list of artifacts with id, title and when they last changed
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    try:
+        from open_webui.models.artifacts import Artifacts
+
+        user_id = __user__.get('id')
+        group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
+        result = await Artifacts.search_artifacts(
+            user_id,
+            {'query': query, 'user_id': user_id, 'group_ids': group_ids, 'permission': 'read'},
+            limit=max(1, min(count, 50)),
+        )
+        return JSONCodec.dumps(
+            [
+                {
+                    'id': artifact.id,
+                    'title': artifact.title,
+                    'url': f'/artifacts/{artifact.id}',
+                    'updated_at': artifact.updated_at,
+                }
+                for artifact in result.items
+            ],
+            ensure_ascii=False,
+        )
+    except Exception as e:
+        log.exception(f'search_artifacts error: {e}')
+        return JSONCodec.dumps({'error': str(e)})
+
+
+async def manage_artifact(
+    method: Literal['view', 'create', 'update', 'delete'],
+    id: Optional[str] = None,
+    title: Optional[str] = None,
+    operations: Optional[list[dict]] = None,
+    tools: Optional[list[str]] = None,
+    state: Optional[dict] = None,
+    path: Optional[str] = None,
+    open: Optional[bool] = None,
+    __request__: Request = None,
+    __user__: dict = None,
+    __metadata__: dict = None,
+    __event_emitter__: callable = None,
+) -> str | dict:
+    """
+    View, create, update or delete an artifact: a saved page or small app (tracker, dashboard, game, tool) the user keeps, shares and opens again.
+
+    Use it when the user wants something to keep using. For a chart or explainer inside the answer, do not.
+    create makes a new private artifact from title and operations. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
+    Operations apply all or none, in order:
+    - {"op": "put", "path": "index.html", "content": "<!doctype html>..."}: write a file. With "encoding": "base64" for a binary one.
+    - {"op": "put", "source": "/home/user/app/dist"}: copy a folder from the chat's machine; path is where it goes, the top when left out. It replaces what was there. source may also be one machine file, or an uploaded file's /api/v1/files/.../content.
+    - {"op": "edit", "path": "index.html", "old_text": "...", "new_text": "..."}: replace text that occurs exactly once. Prefer this to writing a file again.
+    - {"op": "delete", "path": "old.js"}: remove a file or folder.
+    The page is index.html. It may use other files by relative path, such as "assets/app.js"; build with relative paths too (vite build --base=./).
+    The page runs in a sandbox without localStorage, cookies or access to Open WebUI. Scripts get window.openwebui instead:
+    - await openwebui.get(key), await openwebui.set(key, value): JSON values saved with the artifact, the same for everyone who opens it; null removes a key. Only people who can edit the artifact can set, so handle a rejected set.
+    - openwebui.watch(key, callback): calls back with the value now and whenever it changes, from anyone or from you.
+    - await openwebui.call("connector.tool", args): calls one of the artifact's tools as the person viewing, who approves them first; one that changes something asks every time. It rejects when refused or unavailable, so show that.
+    - openwebui.context.theme is "light" or "dark", also on <html data-theme>; the openwebui:contextchange event tells of a change. Support both.
+    tools lists every tool the page calls, such as ["gmail.search_emails"], and replaces the earlier list. Call a tool yourself first to see what it returns. A page with tools can reach only its own files: no CDN, outside image or fetch, so include libraries as files. A page without tools may load scripts from a CDN.
+    Start workers from a blob, not a file. Put text from tools or people in the page with textContent, never innerHTML.
+
+    :param method: view, create, update or delete
+    :param id: The artifact id from search_artifacts or create. Not for create.
+    :param title: The artifact title: required for create, renames on update
+    :param operations: File operations for create or update
+    :param tools: The tools the page may call, as connector.tool
+    :param state: Data to save for the page, by key; null removes a key. Other keys stay as they are
+    :param path: For view: return this file's text
+    :param open: Open the artifact beside the chat. Create and update open it unless this is false; view opens it only when true
+    :return: JSON with the artifact, or what was saved
+    """
+    if not __user__:
+        return JSONCodec.dumps({'error': 'User context not available'})
+    try:
+        from open_webui.models.artifacts import Artifacts
+        from open_webui.utils.access_control.artifacts import has_artifact_access
+        from open_webui.utils.artifacts import (
+            ArtifactOperationError,
+            create_artifact,
+            delete_artifact,
+            read_file,
+            set_artifact_state,
+            tool_summary,
+            update_artifact,
+        )
+
+        user = await Users.get_user_by_id(__user__.get('id'))
+        if not user:
+            return JSONCodec.dumps({'error': 'User not found'})
+
+        async def respond(artifact, opens: bool):
+            if opens and __event_emitter__:
+                await __event_emitter__({'type': 'chat:tab:open', 'data': {'href': f'/artifacts/{artifact.id}'}})
+            return JSONCodec.dumps(
+                {
+                    'status': 'success',
+                    'id': artifact.id,
+                    'title': artifact.title,
+                    'files': [{'path': file['path'], 'size': file['size']} for file in artifact.data['files']],
+                    'tools': [tool_summary(tool) for tool in artifact.data['tools']],
+                },
+                ensure_ascii=False,
+            )
+
+        if method == 'create':
+            if not title or not title.strip():
+                return JSONCodec.dumps({'error': 'title is required to create an artifact'})
+            artifact = await create_artifact(
+                __request__, user, title.strip(), operations or [], tools, metadata=__metadata__
+            )
+            if state:
+                await set_artifact_state(artifact.id, state)
+            return await respond(artifact, open is not False)
+
+        artifact = await Artifacts.get_artifact_by_id(id) if id else None
+        if not artifact:
+            return JSONCodec.dumps({'error': 'Artifact not found', 'code': 'not_found'})
+        permission = 'read' if method == 'view' else 'write'
+        if user.role != 'admin' and not await has_artifact_access(user.id, artifact, permission):
+            return JSONCodec.dumps({'error': 'Access denied'})
+
+        if method == 'view':
+            if path:
+                file = next((file for file in artifact.data['files'] if file['path'] == path), None)
+                if not file:
+                    return JSONCodec.dumps({'error': f'{path} was not found', 'code': 'not_found'})
+                try:
+                    return (await read_file(file)).decode('utf-8')
+                except UnicodeDecodeError:
+                    return JSONCodec.dumps({'error': f'{path} is not a text file'})
+            viewed = JSONCodec.loads(await respond(artifact, bool(open)))
+            return JSONCodec.dumps({**viewed, 'state': artifact.state or {}}, ensure_ascii=False)
+
+        if method == 'update':
+            if not operations and not title and tools is None and not state:
+                return JSONCodec.dumps({'error': 'Give operations, tools, state or a new title'})
+            if operations or title or tools is not None:
+                artifact = await update_artifact(
+                    __request__,
+                    user,
+                    artifact,
+                    title=title.strip() if title and title.strip() else None,
+                    operations=operations,
+                    tools=tools,
+                    metadata=__metadata__,
+                )
+            if state:
+                await set_artifact_state(artifact.id, state)
+            return await respond(artifact, open is not False)
+
+        if method == 'delete':
+            if user.role != 'admin' and artifact.user_id != user.id:
+                return JSONCodec.dumps({'error': 'Only the owner can delete an artifact'})
+            await delete_artifact(artifact)
+            return JSONCodec.dumps({'status': 'success', 'id': artifact.id})
+
+        return JSONCodec.dumps({'error': 'method must be view, create, update or delete'})
+    except ArtifactOperationError as e:
+        return JSONCodec.dumps({'error': str(e), 'code': 'invalid_operation'})
+    except HTTPException as e:
+        if e.status_code == 409:
+            return JSONCodec.dumps(
+                {'error': 'Someone changed it meanwhile. View it and try again.', 'code': 'conflict'}
+            )
+        return JSONCodec.dumps({'error': str(e.detail)})
+    except Exception as e:
+        log.exception(f'manage_artifact error: {e}')
+        return JSONCodec.dumps({'error': str(e), 'code': 'unexpected_error'})
+
+
 # Chats tools
 
 

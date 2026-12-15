@@ -26,6 +26,7 @@
 		onSocketRestored,
 		config,
 		machines,
+		canUseArtifacts,
 		canUseCanvas,
 		visiblePinnedModels,
 		visibleControls,
@@ -466,7 +467,8 @@
 				return (
 					(($config?.features?.enable_notes ?? false) &&
 						($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))) ||
-					$canUseCanvas
+					$canUseCanvas ||
+					$canUseArtifacts
 				);
 			case 'workspace':
 				return (

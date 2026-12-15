@@ -796,7 +796,7 @@ async def get_automation_tools(
         path = path.value
         if path not in available and request is not None:
             from open_webui.utils.oauth import get_system_oauth_token
-            from open_webui.utils.tools import connect_mcp_server, get_tools
+            from open_webui.utils.tools import find_tool
 
             extra_params = {
                 '__user__': user.model_dump(),
@@ -806,26 +806,15 @@ async def get_automation_tools(
                 '__event_call__': None,
                 '__oauth_token__': await get_system_oauth_token(request, user),
             }
-            # A namespace may itself contain dots, so try each split, shortest namespace first.
-            parts = path.split('.')
-            for i in range(1, len(parts)):
-                namespace, name = '.'.join(parts[:i]), '.'.join(parts[i:])
-                source = None
-                if namespace == 'machine':
-                    source = {'type': 'machine'}
-                elif namespace == 'builtin':
+            if path.startswith('machine.'):
+                name = path.removeprefix('machine.')
+                found = {'namespace': 'machine', 'name': name, 'source': {'type': 'machine', 'name': name}}
+            else:
+                if path.startswith('builtin.'):
                     builtins = builtins or await get_automation_builtins(request, extra_params)
-                    source = {'type': 'builtin'} if name in builtins else None
-                elif name in await get_tools(request, [namespace], user, extra_params):
-                    source = {'type': 'tool', 'tool_id': namespace}
-                elif connected := await connect_mcp_server(request, namespace, user, extra_params):
-                    client, _ = connected
-                    if name in client.tool_definitions:
-                        source = {'type': 'mcp', 'server_id': namespace}
-                    await client.disconnect()
-                if source:
-                    available[path] = {'namespace': namespace, 'name': name, 'source': {**source, 'name': name}}
-                    break
+                found, _ = await find_tool(request, user, path, extra_params, builtins or {})
+            if found:
+                available[path] = found
         if path not in available and request is not None:
             raise ValueError(f'No tool "{path}" you can use.')
         if path not in available:
@@ -848,7 +837,7 @@ async def execute_automation_code(
     What the program prints is appended to `prints`, kept even when the run fails.
     """
     from open_webui.utils.oauth import get_system_oauth_token
-    from open_webui.utils.tools import connect_mcp_server, get_machine_tools, get_tools
+    from open_webui.utils.tools import call_tool_source, get_machine_tools
 
     action = automation.data['action']
     approved = {f'{t["namespace"]}.{t["name"]}': t['source'] for t in action.get('tools', [])}
@@ -874,49 +863,33 @@ async def execute_automation_code(
         if source is None:
             raise ValueError(f'Tool "{path}" was not approved for this automation.')
         arguments = arguments or {}
-        if source['type'] == 'mcp':
-            connected = await connect_mcp_server(request, source['server_id'], user, extra_params)
-            if not connected:
-                raise ValueError(f'MCP server {source["server_id"]} is not available.')
-            client, _ = connected
-            try:
-                raw = await client.call_tool_raw(source['name'], arguments)
-            finally:
-                await client.disconnect()
-            texts = [item['text'] for item in raw.get('content', []) if item.get('type') == 'text']
-            if raw.get('isError'):
-                raise ValueError('\n'.join(texts) or 'The MCP tool returned an error.')
-            if raw.get('structuredContent') is not None:
-                return raw['structuredContent']
-            result = '\n'.join(texts)
-        else:
-            if source['type'] == 'machine':
-                if not machine.get('server_id'):
-                    raise ValueError(f'Tool "{path}" needs a machine; choose one in the automation\'s Machine row.')
-                tools = await get_machine_tools(request, machine.get('server_id'), user, extra_params)
-                tools = tools[0] if isinstance(tools, tuple) else tools
-            elif source['type'] == 'builtin':
+        if source['type'] != 'machine':
+            builtins = {}
+            if source['type'] == 'builtin':
                 model = getattr(request.app.state, 'MODELS', {}).get(action['model_id'])
-                tools = await get_automation_builtins(request, extra_params, model)
-            else:
-                tools = await get_tools(request, [source['tool_id']], user, extra_params)
-            if not tools or source['name'] not in tools:
-                raise ValueError(f'Tool "{path}" is not available.')
-            # A machine runs commands in the background unless asked to wait. Like OpenCode's shell in an
-            # automation, wait for the output; a command still running when the run's time is up fails the call.
-            if source['type'] == 'machine' and source['name'] == 'run_command':
-                arguments = {'wait': min(timeout, 300), **arguments}
-            result = await tools[source['name']]['callable'](**arguments)
-            result = result[0] if isinstance(result, tuple) else result
-            if source['type'] == 'machine' and source['name'] == 'run_command':
-                if result.get('status') == 'running':
-                    await tools['kill_process']['callable'](process_id=result['id'])
-                    raise ValueError(f'Command still running after {arguments["wait"]:g}s; stopped.')
-                # The shape of OpenCode's shell result: one output string with stdout and stderr together.
-                result = {
-                    'output': ''.join(item.get('data', '') for item in result.get('output', [])),
-                    'exit_code': result.get('exit_code'),
-                }
+                builtins = await get_automation_builtins(request, extra_params, model)
+            return await call_tool_source(request, user, source, arguments, extra_params, builtins)
+        if not machine.get('server_id'):
+            raise ValueError(f'Tool "{path}" needs a machine; choose one in the automation\'s Machine row.')
+        tools = await get_machine_tools(request, machine.get('server_id'), user, extra_params)
+        tools = tools[0] if isinstance(tools, tuple) else tools
+        if not tools or source['name'] not in tools:
+            raise ValueError(f'Tool "{path}" is not available.')
+        # A machine runs commands in the background unless asked to wait. Like OpenCode's shell in an
+        # automation, wait for the output; a command still running when the run's time is up fails the call.
+        if source['name'] == 'run_command':
+            arguments = {'wait': min(timeout, 300), **arguments}
+        result = await tools[source['name']]['callable'](**arguments)
+        result = result[0] if isinstance(result, tuple) else result
+        if source['name'] == 'run_command':
+            if result.get('status') == 'running':
+                await tools['kill_process']['callable'](process_id=result['id'])
+                raise ValueError(f'Command still running after {arguments["wait"]:g}s; stopped.')
+            # The shape of OpenCode's shell result: one output string with stdout and stderr together.
+            result = {
+                'output': ''.join(item.get('data', '') for item in result.get('output', [])),
+                'exit_code': result.get('exit_code'),
+            }
         if isinstance(result, str):
             try:
                 return json.loads(result)

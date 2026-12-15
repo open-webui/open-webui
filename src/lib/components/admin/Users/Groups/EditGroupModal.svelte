@@ -134,8 +134,13 @@
 				sharing: { ...DEFAULT_PERMISSIONS.sharing, ...loadedPermissions.sharing },
 				access_grants: { ...DEFAULT_PERMISSIONS.access_grants, ...loadedPermissions.access_grants },
 				chat: { ...DEFAULT_PERMISSIONS.chat, ...loadedPermissions.chat },
-				// Saving a group created before Canvas permissions must not grant access.
-				features: { ...DEFAULT_PERMISSIONS.features, canvas: false, ...loadedPermissions.features },
+				// Saving a group created before these permissions must not grant access.
+				features: {
+					...DEFAULT_PERMISSIONS.features,
+					canvas: false,
+					artifacts: false,
+					...loadedPermissions.features
+				},
 				settings: { ...DEFAULT_PERMISSIONS.settings, ...loadedPermissions.settings }
 			};
 			data = structuredClone(group?.data ?? {});

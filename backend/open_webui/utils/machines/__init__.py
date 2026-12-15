@@ -879,6 +879,21 @@ async def save_tool_result_to_machine(request, user, metadata: dict | None, cont
 
 async def get_machine_file(request, user, metadata: dict, path: str, *, max_bytes: int) -> bytes:
     """Read a bounded file through the authorized terminal connection."""
+    return await _read_from_machine(
+        request, user, metadata, 'GET', f'/files/view?path={quote(path, safe="")}', path, max_bytes=max_bytes
+    )
+
+
+async def get_machine_archive(request, user, metadata: dict, path: str, *, max_bytes: int) -> bytes:
+    """Read a file or a whole folder as one bounded zip, through the authorized terminal connection."""
+    return await _read_from_machine(
+        request, user, metadata, 'POST', '/files/archive', path, body={'paths': [path]}, max_bytes=max_bytes
+    )
+
+
+async def _read_from_machine(
+    request, user, metadata: dict, method: str, endpoint: str, path: str, *, body: dict | None = None, max_bytes: int
+) -> bytes:
     import aiohttp
     from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
 
@@ -894,10 +909,12 @@ async def get_machine_file(request, user, metadata: dict, path: str, *, max_byte
         timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MACHINE),
         trust_env=True,
     ) as session:
-        async with session.get(
-            f'{base_url}/files/view?path={quote(path, safe="")}',
+        async with session.request(
+            method,
+            f'{base_url}{endpoint}',
             headers=headers,
             cookies=cookies,
+            json=body,
             ssl=AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL,
             allow_redirects=False,
         ) as response:

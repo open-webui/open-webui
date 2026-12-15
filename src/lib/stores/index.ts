@@ -180,6 +180,13 @@ export const canUseCanvas = derived(
 		($user?.role === 'admin' || ($user?.permissions?.features?.canvas ?? true))
 );
 
+export const canUseArtifacts = derived(
+	[config, user],
+	([$config, $user]) =>
+		($config?.features?.enable_artifacts ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.artifacts ?? true))
+);
+
 export const visibleControls = derived(
 	[config, user],
 	([$config, $user]) =>
@@ -350,6 +357,8 @@ type Settings = {
 	pinnedModels?: string[];
 	temporaryChatByDefault?: boolean;
 	detectArtifacts?: boolean;
+	/** The tools each artifact may call as this person, by artifact id. */
+	artifactTools?: Record<string, string[]>;
 	showUpdateToast?: boolean;
 	showChangelog?: boolean;
 	showEmojiInCall?: boolean;
@@ -540,6 +549,7 @@ type Config = {
 		enable_teams?: boolean;
 		enable_tasks?: boolean;
 		enable_canvas?: boolean;
+		enable_artifacts?: boolean;
 		enable_folders?: boolean;
 		enable_user_webhooks?: boolean;
 		enable_automations?: boolean;

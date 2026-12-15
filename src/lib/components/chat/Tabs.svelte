@@ -113,6 +113,7 @@
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import TaskListIcon from '$lib/components/icons/TaskList.svelte';
 	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
+	import AppWindowIcon from '$lib/components/icons/AppWindow.svelte';
 	import WorkspaceIcon from '$lib/components/layout/Sidebar/icons/Workspace.svelte';
 	import ClockIcon from '$lib/components/layout/Sidebar/icons/Clock.svelte';
 	import CalendarIcon from '$lib/components/layout/Sidebar/icons/Calendar.svelte';
@@ -695,6 +696,7 @@
 		notes: NotesIcon,
 		tasks: TaskListIcon,
 		canvases: CanvasIcon,
+		artifacts: AppWindowIcon,
 		library: NotesIcon,
 		workspace: WorkspaceIcon,
 		automations: ClockIcon,
@@ -2464,6 +2466,8 @@
 								updateViewTab(chatView, tab.id, { label });
 						}}
 					/>
+					<!-- A page may hold a frame, which would swallow the drag. -->
+					{#if isDragging}<div class="absolute inset-0 z-10"></div>{/if}
 				{:else if tab.kind === 'voice' && bridge}
 					<CallPanel
 						{bridge}

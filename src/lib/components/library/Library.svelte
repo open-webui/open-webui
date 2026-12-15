@@ -8,6 +8,7 @@
 	import type { i18n as i18nType } from 'i18next';
 	import {
 		WEBUI_NAME,
+		canUseArtifacts,
 		canUseCanvas,
 		config,
 		showSidebar,
@@ -18,6 +19,7 @@
 
 	import { searchNotes } from '$lib/apis/notes';
 	import { searchCanvases } from '$lib/apis/canvases';
+	import { searchArtifacts } from '$lib/apis/artifacts';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Sidebar from '$lib/components/icons/Sidebar.svelte';
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
@@ -25,10 +27,11 @@
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
-	// Notes and Canvas share one page, as the Workspace sections do: a tab row with counts above each list.
-	const libraryCounts = writable<{ notes: number | null; canvases: number | null }>({
+	// Notes, Canvas and Artifacts share one page, as the Workspace sections do: a tab row with counts above each list.
+	const libraryCounts: LibraryContext['libraryCounts'] = writable({
 		notes: null,
-		canvases: null
+		canvases: null,
+		artifacts: null
 	});
 	setContext<LibraryContext>('library', { libraryCounts });
 
@@ -40,7 +43,9 @@
 	$: activeSection = $pageUrl.pathname.split('/')[2] ?? '';
 
 	$: allowed =
-		(activeSection !== 'notes' || canViewNotes) && (activeSection !== 'canvases' || $canUseCanvas);
+		(activeSection !== 'notes' || canViewNotes) &&
+		(activeSection !== 'canvases' || $canUseCanvas) &&
+		(activeSection !== 'artifacts' || $canUseArtifacts);
 
 	$: if (loaded && $pageUrl.pathname.startsWith('/library')) {
 		if (allowed) loadLibraryCounts();
@@ -48,13 +53,18 @@
 	}
 
 	const loadLibraryCounts = async () => {
-		const [notes, canvases] = await Promise.all([
+		const [notes, canvases, artifacts] = await Promise.all([
 			canViewNotes
 				? searchNotes(localStorage.token, null, null, null, null, 1).catch(() => null)
 				: null,
-			$canUseCanvas ? searchCanvases(localStorage.token, { page: 1 }).catch(() => null) : null
+			$canUseCanvas ? searchCanvases(localStorage.token, { page: 1 }).catch(() => null) : null,
+			$canUseArtifacts ? searchArtifacts(localStorage.token, { page: 1 }).catch(() => null) : null
 		]);
-		libraryCounts.set({ notes: notes?.total ?? null, canvases: canvases?.total ?? null });
+		libraryCounts.set({
+			notes: notes?.total ?? null,
+			canvases: canvases?.total ?? null,
+			artifacts: artifacts?.total ?? null
+		});
 	};
 
 	onMount(() => {
@@ -67,6 +77,9 @@
 			: []),
 		...($canUseCanvas
 			? [{ id: 'canvases', label: $i18n.t('Canvas'), count: $libraryCounts.canvases }]
+			: []),
+		...($canUseArtifacts
+			? [{ id: 'artifacts', label: $i18n.t('Artifacts'), count: $libraryCounts.artifacts }]
 			: [])
 	];
 </script>

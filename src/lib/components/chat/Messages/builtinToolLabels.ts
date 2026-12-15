@@ -67,6 +67,11 @@ const labels = (t: Translate, name: string): Labels | null => {
 			return [t('Searching canvases'), t('Searched canvases'), t('Failed to search canvases')];
 		case 'manage_canvas':
 			return [t('Managing canvas'), t('Managed canvas'), t('Failed to manage canvas')];
+		// Artifacts
+		case 'search_artifacts':
+			return [t('Searching artifacts'), t('Searched artifacts'), t('Failed to search artifacts')];
+		case 'manage_artifact':
+			return [t('Managing artifact'), t('Managed artifact'), t('Failed to manage artifact')];
 
 		// Knowledge
 		case 'list_knowledge':

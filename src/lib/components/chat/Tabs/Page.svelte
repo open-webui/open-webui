@@ -2,7 +2,7 @@
 	import { getContext, setContext, type ComponentType, type SvelteComponent } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { goto } from '$app/navigation';
-	import { canUseCanvas, config, user, WEBUI_NAME } from '$lib/stores';
+	import { canUseArtifacts, canUseCanvas, config, user, WEBUI_NAME } from '$lib/stores';
 	import { type PageContext } from '$lib/utils/page';
 	import { pageTabKey } from './tabs';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -77,11 +77,14 @@
 		'/library': () => import('$lib/components/library/LibraryRedirect.svelte'),
 		'/library/notes': () => import('$lib/components/notes/NotesPage.svelte'),
 		'/library/canvases': () => import('$lib/components/canvas/Canvases.svelte'),
+		'/library/artifacts': () => import('$lib/components/artifacts/Artifacts.svelte'),
 		'/notes/new': () => import('$lib/components/notes/CreateNote.svelte'),
 		'/notes/:id': () => import('$lib/components/notes/NoteEditor.svelte'),
 		'/tasks': () => import('$lib/components/tasks/MyTasks.svelte'),
 		'/canvases': () => import('$lib/components/library/LibraryRedirect.svelte'),
 		'/canvases/:id': () => import('$lib/components/canvas/CanvasEditor.svelte'),
+		'/artifacts': () => import('$lib/components/library/LibraryRedirect.svelte'),
+		'/artifacts/:id': () => import('$lib/components/artifacts/Artifact.svelte'),
 		'/tasks/:id': () => import('$lib/components/tasks/Task.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
@@ -130,8 +133,10 @@
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
 		(parts[1] !== 'canvases' || $canUseCanvas) &&
+		(parts[1] !== 'artifacts' || $canUseArtifacts) &&
 		(parts[1] !== 'library' ||
 			$canUseCanvas ||
+			$canUseArtifacts ||
 			($config?.features?.enable_notes &&
 				($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)))) &&
 		(parts[1] !== 'tasks' ||

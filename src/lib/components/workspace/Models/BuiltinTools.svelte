@@ -92,6 +92,11 @@
 			description: $i18n.t('settings.admin.models.builtinTools.canvas.description'),
 			enabled: $config?.features?.enable_canvas
 		},
+		artifacts: {
+			label: $i18n.t('settings.admin.models.builtinTools.artifacts.label'),
+			description: $i18n.t('settings.admin.models.builtinTools.artifacts.description'),
+			enabled: $config?.features?.enable_artifacts
+		},
 		automations: {
 			label: $i18n.t('settings.admin.models.builtinTools.automations.label'),
 			description: $i18n.t('settings.admin.models.builtinTools.automations.description'),

@@ -4,7 +4,10 @@
 	import type { Readable } from 'svelte/store';
 	const i18n: any = getContext('i18n');
 
-	import { config, settings } from '$lib/stores';
+	import type { AppLayoutContext } from '$lib/types';
+	import { goto } from '$app/navigation';
+	import { createArtifact } from '$lib/apis/artifacts';
+	import { canUseArtifacts, config, settings } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
 	import { injectCsp } from '$lib/utils/csp';
 
@@ -86,6 +89,29 @@
 		}
 	};
 
+	// A preview lives only in its chat. Saved, it has its own page, versions and data.
+	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
+	let saving = false;
+	const saveArtifact = async () => {
+		if (saving) return;
+		saving = true;
+		const { content } = contents[selectedContentIdx];
+		const title = new DOMParser().parseFromString(content, 'text/html').title.trim();
+		try {
+			const artifact = await createArtifact(localStorage.token, {
+				title: title || $i18n.t('Untitled artifact'),
+				operations: [{ op: 'put', path: 'index.html', content: content.trim() }]
+			});
+			const href = `/artifacts/${artifact.id}`;
+			if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: artifact.title });
+			else goto(href);
+		} catch (e) {
+			toast.error(`${e}`);
+		} finally {
+			saving = false;
+		}
+	};
+
 	const downloadArtifact = () => {
 		const isSvg = contents[selectedContentIdx].type === 'svg';
 		const blob = new Blob([contents[selectedContentIdx].content], {
@@ -131,6 +157,14 @@
 					>
 				</div>
 				<div class="flex shrink-0 items-center gap-0.5">
+					{#if $canUseArtifacts && contents[selectedContentIdx].type === 'iframe'}
+						<button
+							type="button"
+							class="px-1 text-xs text-base-400 transition-colors duration-100 hover:text-base-600 disabled:opacity-50 dark:text-base-500 dark:hover:text-base-300"
+							disabled={saving}
+							on:click={saveArtifact}>{$i18n.t('Save')}</button
+						>
+					{/if}
 					<Tooltip content={copied ? $i18n.t('Copied') : $i18n.t('Copy')}>
 						<button
 							aria-label={copied ? $i18n.t('Copied') : $i18n.t('Copy')}

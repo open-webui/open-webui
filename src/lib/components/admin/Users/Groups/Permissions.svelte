@@ -365,6 +365,34 @@
 				{/if}
 			{/if}
 		{/if}
+		{#if $config?.features?.enable_artifacts}
+			<AdminSettingRow
+				label={$i18n.t('Artifacts Sharing')}
+				description={$i18n.t('Allow users to share their artifacts with other users and groups.')}
+				let:labelId
+			>
+				<Switch bind:state={permissions.sharing.artifacts} ariaLabelledbyId={labelId} />
+			</AdminSettingRow>
+			{#if defaultPermissions?.sharing?.artifacts && !permissions.sharing.artifacts}
+				<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+					{$i18n.t('This is a default user permission and will remain enabled.')}
+				</p>
+			{/if}
+			{#if permissions.sharing.artifacts}
+				<AdminSettingRow
+					label={$i18n.t('Artifacts Public Sharing')}
+					description={$i18n.t('Allow users to make their artifacts visible to all users.')}
+					let:labelId
+				>
+					<Switch bind:state={permissions.sharing.public_artifacts} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				{#if defaultPermissions?.sharing?.public_artifacts && !permissions.sharing.public_artifacts}
+					<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+						{$i18n.t('This is a default user permission and will remain enabled.')}
+					</p>
+				{/if}
+			{/if}
+		{/if}
 		{#if $config?.features?.enable_folders}
 			<AdminSettingRow
 				label={$i18n.t('Folders Sharing')}
@@ -786,6 +814,20 @@
 				<Switch bind:state={permissions.features.canvas} ariaLabelledbyId={labelId} />
 			</AdminSettingRow>
 			{#if defaultPermissions?.features?.canvas && !permissions.features.canvas}
+				<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
+					{$i18n.t('This is a default user permission and will remain enabled.')}
+				</p>
+			{/if}
+		{/if}
+		{#if $config?.features?.enable_artifacts}
+			<AdminSettingRow
+				label={$i18n.t('Artifacts')}
+				description={$i18n.t('Allow users to use artifacts.')}
+				let:labelId
+			>
+				<Switch bind:state={permissions.features.artifacts} ariaLabelledbyId={labelId} />
+			</AdminSettingRow>
+			{#if defaultPermissions?.features?.artifacts && !permissions.features.artifacts}
 				<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('This is a default user permission and will remain enabled.')}
 				</p>

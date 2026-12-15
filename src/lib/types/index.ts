@@ -54,7 +54,11 @@ export type ChatContext = {
 };
 
 export type LibraryContext = {
-	libraryCounts: import('svelte/store').Writable<{ notes: number | null; canvases: number | null }>;
+	libraryCounts: import('svelte/store').Writable<{
+		notes: number | null;
+		canvases: number | null;
+		artifacts: number | null;
+	}>;
 };
 
 export type WorkspaceContext = {
