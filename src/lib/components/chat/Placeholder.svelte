@@ -420,7 +420,7 @@
 				</div>
 			</div>
 
-			{#if !$temporary && $canUseArtifacts && !hiddenSections.has('widgets')}
+			{#if $canUseArtifacts && !hiddenSections.has('widgets')}
 				<div
 					class="mx-auto w-full max-w-3xl px-2"
 					style="order: {homeOrder.widgets}"
