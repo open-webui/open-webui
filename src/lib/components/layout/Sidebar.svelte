@@ -943,7 +943,9 @@
 				const content = e.target.result;
 
 				try {
-					const chatItems = JSON.parse(content);
+					let chatItems = JSON.parse(content);
+					if (chatItems?.chat) chatItems = [chatItems];
+					if (!Array.isArray(chatItems)) throw new Error('Expected a chat or a list of chats');
 					importChatHandler(chatItems);
 				} catch {
 					toast.error($i18n.t(`Invalid file format.`));
