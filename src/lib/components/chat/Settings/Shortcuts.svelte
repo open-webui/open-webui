@@ -15,7 +15,7 @@
 		shortcuts
 	} from '$lib/shortcuts';
 	import type { KeybindingsMap, ShortcutDefinition } from '$lib/shortcuts';
-	import { settings, user } from '$lib/stores';
+	import { canUseCanvas, canUseNotes, settings, user } from '$lib/stores';
 	import { canManageChats, canUseTemporaryChats } from '$lib/utils/settings-access';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -49,6 +49,8 @@
 
 	$: {
 		const allShortcuts = Object.entries(shortcuts).filter(([id, shortcut]) => {
+			if (id === Shortcut.NEW_NOTE && !$canUseNotes) return false;
+			if (id === Shortcut.NEW_CANVAS && !$canUseCanvas) return false;
 			if (
 				id === Shortcut.NEW_TEMPORARY_CHAT &&
 				!canUseTemporaryChats({ user: $user, config: null })

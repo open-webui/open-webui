@@ -161,8 +161,8 @@ export const searchCanvases = (token: string, options: CanvasQuery = {}) => {
 export const getCanvasOwners = (token: string) =>
 	request<{ id: string; name: string }[]>(token, '/owners');
 
-export const createCanvas = (token: string, title: string) =>
-	request<Canvas>(token, '/create', 'POST', { title });
+export const createCanvas = (token: string, title: string, folderId?: string) =>
+	request<Canvas>(token, '/create', 'POST', { title, folder_id: folderId });
 
 export const getCanvasById = (token: string, id: string) => request<Canvas>(token, `/${id}`);
 

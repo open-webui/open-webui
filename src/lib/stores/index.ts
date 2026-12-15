@@ -166,6 +166,13 @@ export const visiblePinnedModels = derived([pinnedModels, models], ([$pinnedMode
 	)
 );
 
+export const canUseNotes = derived(
+	[config, user],
+	([$config, $user]) =>
+		($config?.features?.enable_notes ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
+);
+
 export const canUseCanvas = derived(
 	[config, user],
 	([$config, $user]) =>

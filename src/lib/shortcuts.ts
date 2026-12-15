@@ -25,6 +25,8 @@ export enum Shortcut {
 	OPEN_DESKTOP = 'openDesktop',
 	OPEN_GIT = 'openGit',
 	NEW_CHAT_TAB = 'newChatTab',
+	NEW_NOTE = 'newNote',
+	NEW_CANVAS = 'newCanvas',
 	OPEN_COMMENTS = 'openComments',
 	NEW_FILE = 'newFile',
 	NEW_TERMINAL = 'newTerminal',
@@ -81,6 +83,8 @@ export const CONFIGURABLE_SHORTCUTS = [
 	Shortcut.OPEN_DESKTOP,
 	Shortcut.OPEN_GIT,
 	Shortcut.NEW_CHAT_TAB,
+	Shortcut.NEW_NOTE,
+	Shortcut.NEW_CANVAS,
 	Shortcut.OPEN_COMMENTS,
 
 	Shortcut.NEW_FILE,
@@ -125,6 +129,8 @@ export const DEFAULT_KEYBINDINGS: KeybindingsMap = {
 	// VS Code's Source Control shortcut.
 	[Shortcut.OPEN_GIT]: 'Ctrl+Shift+G',
 	[Shortcut.NEW_CHAT_TAB]: 'Cmd+Alt+O',
+	[Shortcut.NEW_NOTE]: 'Cmd+Alt+Shift+N',
+	[Shortcut.NEW_CANVAS]: 'Cmd+Alt+Shift+C',
 	[Shortcut.OPEN_COMMENTS]: 'Cmd+Shift+Y',
 
 	[Shortcut.NEW_FILE]: 'Cmd+Alt+N',
@@ -306,6 +312,20 @@ export const shortcuts: ShortcutRegistry = {
 	[Shortcut.NEW_CHAT_TAB]: {
 		name: (t) => t('settings.personal.shortcuts.newChatTab.label'),
 		description: (t) => t('settings.personal.shortcuts.newChatTab.description'),
+		keys: [],
+		category: 'Global',
+		configurable: true
+	},
+	[Shortcut.NEW_NOTE]: {
+		name: (t) => t('settings.personal.shortcuts.newNote.label'),
+		description: (t) => t('settings.personal.shortcuts.newNote.description'),
+		keys: [],
+		category: 'Global',
+		configurable: true
+	},
+	[Shortcut.NEW_CANVAS]: {
+		name: (t) => t('settings.personal.shortcuts.newCanvas.label'),
+		description: (t) => t('settings.personal.shortcuts.newCanvas.description'),
 		keys: [],
 		category: 'Global',
 		configurable: true

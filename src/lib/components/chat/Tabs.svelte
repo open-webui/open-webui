@@ -24,6 +24,10 @@
 	import Sortable from 'sortablejs';
 	import { beforeNavigate, pushState } from '$app/navigation';
 	import { WEBUI_NAME } from '$lib/stores';
+	import dayjs from '$lib/dayjs';
+	import { createCanvas } from '$lib/apis/canvases';
+	import { createNoteHandler } from '$lib/components/notes/utils';
+	import { refreshFolderChatLists } from '$lib/stores/chatList';
 	import type Chat from './Chat.svelte';
 	import type { OpenMachinePath } from './Messages/machinePaths';
 	import { pageTabKey } from './Tabs/tabs';
@@ -36,6 +40,8 @@
 		replace?: boolean;
 	} | null = null;
 	import {
+		canUseCanvas,
+		canUseNotes,
 		config,
 		embed,
 		temporaryChat,
@@ -873,6 +879,29 @@
 				void navigatePageTab(existing.id, request.href);
 		} else openPanel(createPageTab(request), request.inSplit);
 	};
+	const openNewNote = async () => {
+		const folderId = mainTabFolder?.id;
+		const note = await createNoteHandler(
+			dayjs().locale($i18n.language).format('YYYY-MM-DD'),
+			'',
+			'',
+			folderId
+		);
+		if (!note) return;
+		openPageTab({ href: `/notes/${note.id}`, label: note.title });
+		if (folderId) void refreshFolderChatLists(folderId);
+	};
+	const openNewCanvas = async () => {
+		const canvas = await createCanvas(
+			localStorage.token,
+			$i18n.t('Untitled canvas'),
+			mainTabFolder?.id
+		).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (canvas) openPageTab({ href: `/canvases/${canvas.id}`, label: canvas.title });
+	};
 	/** Brings the live shells and browsers of a chat into its folder's tabs. */
 	export const joinChatSessions = async (id: string) => {
 		const saved = await getChatView(id).catch(() => null);
@@ -1701,14 +1730,11 @@
 					: undefined))
 			: undefined;
 	$: showPreviewTab = !!$embed && ($embed.chatId === chatId || !!embedSourceTab);
+	// New chats, notes and canvases are saved in the current folder.
+	$: canCreate = canOpenChat && (!mainTabFolder || !!mainTabFolder.canEdit);
 	$: availableViews = [
 		{ kind: 'files', label: $i18n.t('Files'), available: showFilesTab },
-		{
-			kind: 'chat',
-			label: $i18n.t('New Chat'),
-			// A new chat here is saved into the folder, which a read-only folder refuses
-			available: canOpenChat && (!mainTabFolder || !!mainTabFolder.canEdit)
-		},
+		{ kind: 'chat', label: $i18n.t('New Chat'), available: canCreate },
 		{ kind: 'artifacts', label: $i18n.t('Artifacts'), available: showArtifactsTab },
 		{ kind: 'preview', label: $i18n.t('Preview'), available: showPreviewTab },
 		{ kind: 'voice', label: $i18n.t('Voice'), available: !!bridge && $voiceCall },
@@ -1780,6 +1806,12 @@
 				break;
 			case Shortcut.NEW_CHAT_TAB:
 				if (canOpenChat) action = () => openFeatureTab('chat');
+				break;
+			case Shortcut.NEW_NOTE:
+				if (viewReady && !chatLoading && canCreate && $canUseNotes) action = openNewNote;
+				break;
+			case Shortcut.NEW_CANVAS:
+				if (viewReady && !chatLoading && canCreate && $canUseCanvas) action = openNewCanvas;
 				break;
 			case Shortcut.OPEN_COMMENTS:
 				if (showCommentsTab) action = () => openFeatureTab('comments');
@@ -2907,13 +2939,6 @@
 										>{$i18n.t('New Terminal')}</span
 									><HotkeyHint name="newTerminal" className="ms-auto" /></button
 								>{/if}
-							{#if canVoiceNote || canSelectMachine}
-								<button on:click={openVoiceNote}>
-									<Icon name="microphone" size={14} />
-									<span class="flex-1 text-start">{$i18n.t('Voice Note')}</span>
-									<HotkeyHint name="voiceNote" className="ms-auto" />
-								</button>
-							{/if}
 							{#if supportsBrowser || canSelectMachine}<button on:click={() => openBrowser()}
 									><Icon name="browser" size={14} /><span class="flex-1 text-start"
 										>{$i18n.t('Browser')}</span
@@ -2924,6 +2949,13 @@
 										>{$i18n.t('Desktop')}</span
 									><HotkeyHint name="openDesktop" className="ms-auto" /></button
 								>{/if}
+							{#if canVoiceNote || canSelectMachine}
+								<button on:click={openVoiceNote}>
+									<Icon name="microphone" size={14} />
+									<span class="flex-1 text-start">{$i18n.t('Voice Note')}</span>
+									<HotkeyHint name="voiceNote" className="ms-auto" />
+								</button>
+							{/if}
 							{#each newTabViews.filter((view) => view.kind !== 'artifacts') as view}
 								<button
 									on:click={() =>
@@ -2942,6 +2974,24 @@
 										<HotkeyHint name="openComments" className="ms-auto" />
 									{/if}
 								</button>
+								{#if view.kind === 'chat'}
+									{#if $canUseNotes}
+										<button on:click={openNewNote}>
+											<NotesIcon className="size-3.5 shrink-0" />
+											<span class="flex-1 text-start">{$i18n.t('New Note')}</span>
+											<HotkeyHint name="newNote" className="ms-auto" />
+										</button>
+									{/if}
+									{#if $canUseCanvas}
+										<button on:click={openNewCanvas}>
+											<CanvasIcon className="size-3.5 shrink-0" />
+											<span class="flex-1 text-start"
+												>{$i18n.t('settings.personal.shortcuts.newCanvas.label')}</span
+											>
+											<HotkeyHint name="newCanvas" className="ms-auto" />
+										</button>
+									{/if}
+								{/if}
 							{/each}
 							{#if groupChatOverview(group) ? Object.keys(groupChatOverview(group)?.history?.messages ?? {}).length > 0 : hasMessages}
 								<button on:click={() => openOverview(groupChatTabId(group))}>
