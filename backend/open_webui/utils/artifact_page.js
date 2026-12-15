@@ -60,7 +60,8 @@
 		context: Object.freeze({
 			theme: params.get('theme') ?? 'light',
 			language: params.get('language') ?? 'en',
-			font: params.get('font') ?? ''
+			font: params.get('font') ?? '',
+			fontSize: params.get('fontSize') ?? ''
 		}),
 		async get(key) {
 			await connected;
@@ -87,17 +88,20 @@
 	};
 	document.documentElement.dataset.theme = window.openwebui.context.theme;
 
-	// The app's own font, always: it passes the name here and the files once connected, as a sandboxed page can't
+	// The app's own font, always, and never bold: it passes the name here and the files once connected, as a sandboxed page can't
 	// fetch them. Only code keeps its own.
 	const applyFont = () => {
-		const { font } = window.openwebui.context;
+		const { font, fontSize } = window.openwebui.context;
+		// rem follows the app's text size setting.
+		if (fontSize) document.documentElement.style.fontSize = fontSize;
 		if (font) document.documentElement.style.setProperty('--owui-font', font);
 	};
 	applyFont();
 	const fontStyle = document.createElement('style');
 	fontStyle.textContent = `
 		:root{font-family:var(--owui-font,system-ui,sans-serif)!important}
-		body,body :not(code,pre,kbd,samp,code *,pre *){font-family:inherit!important}`;
+		body,body :not(code,pre,kbd,samp,code *,pre *){font-family:inherit!important}
+		*,::before,::after{font-weight:400!important}`;
 	document.head.prepend(fontStyle);
 	const loadFonts = (fonts) =>
 		fonts.forEach(({ family, data }) => document.fonts.add(new FontFace(family, data)));
@@ -111,51 +115,56 @@
 			:where(*){box-sizing:border-box}
 			:where(html,body){height:100%;margin:0;overflow:hidden}
 			:where(html,body){background:transparent}
-			:where(body){display:flex;flex-direction:column;padding:8px 10px;font-size:13px;line-height:1.45;color:var(--owui-text);cursor:pointer}
-			:where(h1,h2,h3,h4,p,ul,ol){margin:0;padding:0;font-size:inherit;font-weight:400;list-style:none}
-			:where(header){display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}
-			:where(h1,h2,h3,header,small){font-size:12px;color:var(--owui-muted);white-space:nowrap}
-			:where(strong){display:block;font-size:30px;font-weight:500;line-height:1.1;letter-spacing:-.02em}
-			:where(footer){margin-top:auto;font-size:12px;color:var(--owui-muted)}
-			:where(li){display:flex;align-items:center;gap:10px;height:28px}
-			:where(li>span){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-			:where(li>i){flex:none;width:7px;height:7px;border-radius:4px;background:var(--owui-accent)}
-			:where(button,input,select){font:inherit;color:inherit;border:0;border-radius:8px;padding:4px 10px;background:var(--owui-surface)}
+			:where(body){padding:.5rem .625rem;font-size:.75rem;line-height:1.4;color:var(--owui-text);cursor:pointer}
+			:where(h1,h2,h3,h4,p,ul,ol){margin:0;padding:0;font-size:inherit;list-style:none}
+			:where(h1,h2,h3,small){font-size:.6875rem;color:var(--owui-muted)}
+			:where(button,input,select){font:inherit;color:inherit;border:0;border-radius:99px;padding:.1875rem .5625rem;background:var(--owui-surface)}
 			:where(button){cursor:pointer}`;
 		document.head.prepend(style);
 	} else {
 		// A full page starts out looking like the app. The column is a margin, so a page that sets margin: 0 is full width.
 		const style = document.createElement('style');
 		style.textContent = `
-			:root{--owui-background:#fff;--owui-surface:#f5f5f5;--owui-text:#262626;--owui-muted:#737373;--owui-border:#e8e8e8;--owui-accent:#2563eb}
-			:root[data-owui-tone=dark]{--owui-background:#171717;--owui-surface:#262626;--owui-text:#ededed;--owui-muted:#a3a3a3;--owui-border:#333;--owui-accent:#60a5fa}
+			:root{--owui-background:#fff;--owui-surface:#f6f6f6;--owui-text:#262626;--owui-muted:#8f8f8f;--owui-border:#f0f0f0;--owui-track:#e3e3e3;--owui-accent:#4c8dff;--owui-green:#22a06b;--owui-amber:#e5a000;--owui-red:#e5484d}
+			:root[data-owui-tone=dark]{--owui-background:#171717;--owui-surface:#202020;--owui-text:#e5e5e5;--owui-muted:#7d7d7d;--owui-border:#232323;--owui-track:#333}
 			:where(html){color-scheme:light}
 			:where(html[data-owui-tone=dark]){color-scheme:dark}
 			:where(*){box-sizing:border-box}
-			:where(body){margin:32px max(20px,calc((100% - 760px)/2));background:var(--owui-background);font-size:14px;line-height:1.55;color:var(--owui-text)}
+			:where(body){margin:2rem max(1.25rem,calc((100% - 37.5rem)/2));background:var(--owui-background);font-size:.8125rem;line-height:1.45;color:var(--owui-text)}
 			:where(html[data-owui-own-background] body){background:none}
-			:where(h1,h2,h3,h4,th,strong,b){font-weight:500}
-			:where(h1,h2,h3,h4){line-height:1.3;margin:1.6em 0 .5em}
-			:where(h1){font-size:22px;margin-top:0}
-			:where(h2){font-size:16px}
-			:where(h3,h4){font-size:14px}
-			:where(p){margin:.5em 0}
-			:where(small,figcaption){font-size:12px;color:var(--owui-muted)}
-			:where(a){color:var(--owui-accent);text-underline-offset:2px}
-			:where(hr){border:0;border-top:1px solid var(--owui-border);margin:24px 0}
+			:where(h1){font-size:1rem;line-height:1.3;margin:0 0 .625rem}
+			:where(h2,h3,h4,label,small,figcaption,th){font-size:.6875rem;color:var(--owui-muted)}
+			:where(h2,h3,h4){margin:1.25rem 0 .125rem}
+			:where(p){margin:.25rem 0}
+			:where(a){color:inherit;text-decoration-color:var(--owui-track);text-underline-offset:.1875rem}
+			:where(hr){border:0;border-top:1px solid var(--owui-border);margin:1.25rem 0}
 			:where(img){max-width:100%}
-			:where(button,input,select,textarea){font:inherit;color:inherit;border:1px solid var(--owui-border);border-radius:8px;padding:5px 11px;background:transparent;accent-color:var(--owui-accent)}
-			:where(button){cursor:pointer;background:var(--owui-surface);border-color:transparent}
-			:where(button[type=submit]){background:var(--owui-text);color:var(--owui-background)}
-			:where(button:hover){opacity:.85}
+			:where(ul,ol){margin:.25rem 0;padding-inline-start:1.125rem}
+			:where(input,select,textarea){min-width:0;font:inherit;color:inherit;border:0;padding:.25rem 0;background:transparent;outline:0;accent-color:var(--owui-text)}
+			:where(label>input:not([type=checkbox],[type=radio]),label>select,label>textarea){display:block;width:100%;font-size:.8125rem;color:var(--owui-text)}
+			:where(input,textarea)::placeholder{color:var(--owui-muted);opacity:.7}
+			:where(button){font:inherit;color:var(--owui-muted);border:0;padding:.25rem 0;background:none;cursor:pointer;transition:color .15s}
+			:where(button:hover,button[aria-pressed=true],button[aria-selected=true],button[aria-current]){color:var(--owui-text)}
+			:where(button[type=submit]){flex:none;font-size:.75rem;color:var(--owui-background);background:var(--owui-text);border-radius:99px;padding:.25rem .75rem}
+			:where(button[type=submit]:hover){color:var(--owui-background);opacity:.85}
 			:where(button:disabled){opacity:.4;cursor:default}
-			:where(input,textarea)::placeholder{color:var(--owui-muted)}
-			:where(:focus-visible){outline:2px solid var(--owui-accent);outline-offset:1px}
+			:where(:focus-visible:not(input:not([type=checkbox],[type=radio]),select,textarea)){outline:1.5px solid var(--owui-muted);outline-offset:.125rem;border-radius:.25rem}
+			:where(input[type=checkbox]){appearance:none;flex:none;display:grid;place-content:center;width:.875rem;height:.875rem;margin:0;padding:0;border:1px solid var(--owui-muted);border-radius:.25rem;cursor:pointer}
+			:where(input[type=checkbox]:checked){background:var(--owui-text);border-color:var(--owui-text)}
+			:where(input[type=checkbox]:not([role=switch]):checked)::after{content:'';width:.25rem;height:.4375rem;margin-top:-.125rem;border:solid var(--owui-background);border-width:0 1.5px 1.5px 0;rotate:45deg}
+			:where(input[role=switch]){width:1.625rem;height:.9375rem;justify-content:start;border:0;border-radius:.5rem;padding:.125rem;background:var(--owui-track)}
+			:where(input[role=switch]:checked){justify-content:end;background:var(--owui-text)}
+			:where(input[role=switch])::after{content:'';width:.6875rem;height:.6875rem;border-radius:.375rem;background:var(--owui-background)}
+			:where(progress){appearance:none;display:block;width:100%;height:.1875rem;border:0;border-radius:.125rem;overflow:hidden;background:var(--owui-track)}
+			:where(progress)::-webkit-progress-bar{background:var(--owui-track)}
+			:where(progress)::-webkit-progress-value{background:var(--owui-text);border-radius:.125rem}
+			:where(progress)::-moz-progress-bar{background:var(--owui-text)}
 			:where(table){width:100%;border-collapse:collapse}
-			:where(th,td){text-align:start;padding:8px 10px 8px 0;border-bottom:1px solid var(--owui-border)}
-			:where(th){font-size:12px;color:var(--owui-muted)}
-			:where(code,pre){font:12.5px/1.5 ui-monospace,monospace}
-			:where(pre){padding:12px 14px;border-radius:10px;background:var(--owui-surface);overflow:auto}`;
+			:where(th,td){text-align:start;padding:.3125rem .75rem .3125rem 0}
+			:where(:is(th,td):last-child){padding-inline-end:0}
+			:where(tbody tr){border-top:1px solid var(--owui-border)}
+			:where(code,pre){font:.75rem/1.5 ui-monospace,monospace}
+			:where(pre){padding:.75rem .875rem;border-radius:.75rem;background:var(--owui-surface);overflow:auto}`;
 		document.head.prepend(style);
 
 		// The colors follow the background the page ends up with: one that only sets white must not get light text.

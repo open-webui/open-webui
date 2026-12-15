@@ -59,6 +59,7 @@
 
 	const getContextOfPage = () => ({
 		font: getComputedStyle(document.documentElement).fontFamily,
+		fontSize: getComputedStyle(document.documentElement).fontSize,
 		theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
 		language: $i18n.language,
 		...(widget && { widget: 'true' })
@@ -268,7 +269,7 @@
 		window.addEventListener('message', onMessage);
 		themeObserver.observe(document.documentElement, {
 			attributes: true,
-			attributeFilter: ['class']
+			attributeFilter: ['class', 'style']
 		});
 		$socket?.on('events', onEvent);
 		$socket?.on('connect', rejoin);

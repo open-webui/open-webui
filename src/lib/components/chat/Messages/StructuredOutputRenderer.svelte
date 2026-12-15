@@ -2,6 +2,7 @@
 	import { commentSurface, contentHash } from '$lib/components/comments/anchors';
 	import { getContext, onDestroy } from 'svelte';
 	import Collapsible from '$lib/components/common/Collapsible.svelte';
+	import FileItem from '$lib/components/common/FileItem.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import ToolCallDisplay from '$lib/components/common/ToolCallDisplay.svelte';
 	import ToolOutputFile from './ToolOutputFile.svelte';
@@ -256,6 +257,16 @@
 		{#if displayItem.item?.displayed || ($settings?.machineFileDisplay ?? $settings?.terminalFileDisplay) === 'inline'}
 			<ToolOutputFile item={displayItem.item} {chatId} modelId={model?.id ?? null} />
 		{/if}
+	{:else if displayItem.type === 'resource'}
+		<div class="my-1.5 max-w-full">
+			<FileItem
+				item={displayItem.item}
+				name={displayItem.item.name}
+				type={displayItem.item.type}
+				size={0}
+				small={true}
+			/>
+		</div>
 	{:else if displayItem.type === 'steps'}
 		<Collapsible
 			title={stepsTitle}

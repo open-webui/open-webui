@@ -84,6 +84,11 @@ export type OutputDisplayItem =
 			item: Record<string, unknown>;
 	  }
 	| {
+			type: 'resource';
+			id: string;
+			item: { type: string; id: string; name: string };
+	  }
+	| {
 			type: 'context_compaction';
 			id: string;
 			summary: string;
@@ -224,6 +229,36 @@ function getInlineFileFromToolOutput(callItem?: OutputItem, resultItem?: OutputI
 	return result.page === undefined && args.page !== undefined
 		? { ...result, page: args.page }
 		: result;
+}
+
+const RESOURCE_TOOLS: Record<string, string> = {
+	manage_note: 'note',
+	manage_canvas: 'canvas',
+	manage_artifact: 'artifact'
+};
+
+/** The note, canvas or artifact a tool call created, changed or deleted. */
+function getResourceFromToolOutput(callItem?: OutputItem, resultItem?: OutputItem) {
+	const type = RESOURCE_TOOLS[callItem?.name ?? ''];
+	if (!type) return null;
+
+	const args = parseJSONStringValue(callItem?.arguments) as Record<string, unknown> | null;
+	const result = parseJSONStringValue(getToolResultText(resultItem)) as Record<
+		string,
+		unknown
+	> | null;
+	const method = String(args?.method ?? '');
+	if (
+		!['create', 'update', 'delete'].includes(method) ||
+		result?.status !== 'success' ||
+		!result.id
+	) {
+		return null;
+	}
+	return {
+		deleted: method === 'delete',
+		item: { type, id: String(result.id), name: String(result.title ?? '') }
+	};
 }
 
 export function buildToolCallToken(
@@ -407,6 +442,9 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 	const currentDetailTokens: OutputDetailToken[] = [];
 	const toolOutputByCallId: Record<string, OutputItem> = {};
 	const toolCallByCallId: Record<string, OutputItem> = {};
+	// Shown after the group of calls that made them, and once per reply: where each was last changed.
+	const currentResources: OutputDisplayItem[] = [];
+	const latestResources = new Map<string, OutputDisplayItem>();
 
 	for (const item of output) {
 		if (item?.type === 'function_call_output' && item.call_id) {
@@ -431,6 +469,7 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 			});
 		}
 		currentDetailTokens.length = 0;
+		displayItems.push(...currentResources.splice(0));
 	};
 
 	output.forEach((item, index) => {
@@ -458,6 +497,21 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 					id: item.id ?? `file-${index}`,
 					item: inlineFile
 				});
+			}
+			const resource = getResourceFromToolOutput(call, item);
+			if (resource) {
+				const key = `${resource.item.type}:${resource.item.id}`;
+				if (resource.deleted) {
+					latestResources.delete(key);
+				} else {
+					const displayItem: OutputDisplayItem = {
+						type: 'resource',
+						id: `resource:${item.call_id}`,
+						item: resource.item
+					};
+					currentResources.push(displayItem);
+					latestResources.set(key, displayItem);
+				}
 			}
 			return;
 		}
@@ -546,16 +600,19 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 
 	flushDetails();
 
+	const resources = new Set(latestResources.values());
+	const shownItems = displayItems.filter((item) => item.type !== 'resource' || resources.has(item));
+
 	// Providers can reuse item ids across tool-call rounds.
 	const seenIds = new Set<string>();
-	displayItems.forEach((displayItem, index) => {
+	shownItems.forEach((displayItem, index) => {
 		if (seenIds.has(displayItem.id)) {
 			displayItem.id = `${displayItem.id}-${index}`;
 		}
 		seenIds.add(displayItem.id);
 	});
 
-	return displayItems;
+	return shownItems;
 }
 
 // Folds a reply's work into one row so only the text after its last tool call stays open,
@@ -566,7 +623,10 @@ export function foldOutputSteps(displayItems: OutputDisplayItem[]): OutputDispla
 		answerStart--;
 	}
 
-	const steps = displayItems.slice(0, answerStart);
+	// What the reply made stays in view below the folded work.
+	const work = displayItems.slice(0, answerStart);
+	const resources = work.filter((item) => item.type === 'resource');
+	const steps = work.filter((item) => item.type !== 'resource');
 	const tokens = steps.flatMap((item) =>
 		item.type === 'detail_group' ? item.tokens : item.type === 'detail_single' ? [item.token] : []
 	);
@@ -582,7 +642,11 @@ export function foldOutputSteps(displayItems: OutputDisplayItem[]): OutputDispla
 		return displayItems;
 	}
 
-	return [{ type: 'steps', id: 'steps', items: steps }, ...displayItems.slice(answerStart)];
+	return [
+		{ type: 'steps', id: 'steps', items: steps },
+		...resources,
+		...displayItems.slice(answerStart)
+	];
 }
 
 export function getOutputText(output?: OutputItem[] | null): string {
