@@ -1266,6 +1266,7 @@ async def manage_note(
     title: Optional[str] = None,
     page_id: Optional[str] = None,
     open: Optional[bool] = None,
+    in_folder: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
     __metadata__: dict = None,
@@ -1275,7 +1276,7 @@ async def manage_note(
     View, create, or update a note.
 
     view reads a note: its markdown content, pages, properties, links, and backlinks. Omit page_id to see the complete note and its page directory.
-    create makes a new standalone note from title and content, never a page inside an existing note. In a chat inside a folder, the note goes in that folder and everyone who can open the folder can see it; otherwise it is private.
+    create makes a new standalone note from title and content, never a page inside an existing note. In a chat inside a folder, the note goes in that folder and everyone who can open the folder can see it, unless in_folder is false; otherwise it is private.
     update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing, and read again if it changes meanwhile.
     This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
@@ -1300,6 +1301,7 @@ async def manage_note(
     :param title: The new note's title, or a new note title on update (optional)
     :param page_id: Existing page ID from view; required to update notes with multiple pages. Not for create. Use the active page_id supplied in the request unless the user selects another page
     :param open: Open the note beside the chat. Create and update open it unless this is false; view opens it only when true
+    :param in_folder: false creates the note outside the chat's folder. Only for create
     :return: JSON with the note, or success status and updated note info
     """
     if __request__ is None:
@@ -1372,7 +1374,7 @@ async def manage_note(
                 )
             if not title or content is None:
                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
-            folder_id = await _new_item_folder_id(__metadata__, user_id)
+            folder_id = None if in_folder is False else await _new_item_folder_id(__metadata__, user_id)
             # No grants of its own - only the owner and the folder's members can access
             form = NoteForm(title=title, data={'content': {'md': content}}, folder_id=folder_id, access_grants=[])
             editor = await Users.get_user_by_id(user_id)
