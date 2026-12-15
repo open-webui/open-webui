@@ -1093,7 +1093,7 @@
  },
  {
   "name": "pymilvus",
-  "version": "2.6.14",
+  "version": "2.6.19",
   "license": "Apache Software License",
   "url": "https://pypi.org/project/pymilvus/"
  },

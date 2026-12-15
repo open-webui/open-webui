@@ -2524,7 +2524,7 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.13.4" },
     { name = "pydantic-monty", specifier = "==1.6.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = "==2.13.0" },
-    { name = "pymilvus", marker = "extra == 'all'", specifier = "==2.6.14" },
+    { name = "pymilvus", marker = "extra == 'all'", specifier = "==2.6.19" },
     { name = "pyotp", specifier = "==2.9.0" },
     { name = "pypdf", specifier = "==6.21.4" },
     { name = "python-calamine", specifier = "==0.10.0" },
@@ -3503,21 +3503,19 @@ crypto = [
 
 [[package]]
 name = "pymilvus"
-version = "2.6.14"
+version = "2.6.19"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
     { name = "grpcio" },
-    { name = "orjson" },
     { name = "pandas" },
     { name = "protobuf" },
     { name = "python-dotenv" },
     { name = "requests" },
-    { name = "setuptools" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/8c/ad0277685b6f7bc63a626ab77973e31f38e77e0d8a2af99733cf6b6cf138/pymilvus-2.6.14.tar.gz", hash = "sha256:078fb16731569b2fd8b82436e295f70ee2a682c8892ed0e9c919c9cbc9d0dfbd", size = 1604893 }
+sdist = { url = "https://files.pythonhosted.org/packages/74/48/5cf7a8dbb5d36a573958b0b644e624acc3aafbbd21e9a7d32321a9c99880/pymilvus-2.6.19.tar.gz", hash = "sha256:4634004007984a4f3a746888bfdc3d2da31bea0a4ae96fd98ea057e3ed0af066", size = 320847 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/df/0e/2807bf330edb41537caabf483fa4128e429b8fa5bcfa9bf67effcafa722e/pymilvus-2.6.14-py3-none-any.whl", hash = "sha256:01694978c2bbbf4bcc5ef29dc788e480245154a38eae32da7184959ea4b501fb", size = 340221 },
+    { url = "https://files.pythonhosted.org/packages/57/a6/11a1dd6c27a5c36b080005afe0def505949c7f122a81e5fac544598dcdfd/pymilvus-2.6.19-py3-none-any.whl", hash = "sha256:137819f2912716dea3afcfd84ad9dad54a11f4c6c2afb00d7eab7cf7548c6d11", size = 357133 },
 ]
 
 [[package]]
