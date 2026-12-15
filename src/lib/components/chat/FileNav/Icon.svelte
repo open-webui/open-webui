@@ -1,21 +1,18 @@
 <script lang="ts">
 	/**
 	 * Unified icon component using iconoir SVG paths.
-	 * Usage: <Icon name="folder" size={16} />
+	 * Usage: <Icon name="folder" class="size-4" />
 	 */
 	interface Props {
 		name: string;
-		size?: number;
 		strokeWidth?: number;
 		class?: string;
 	}
 
-	let { name, size = 16, strokeWidth = 1.5, class: className = '' }: Props = $props();
+	let { name, strokeWidth = 1.5, class: className = 'size-4' }: Props = $props();
 </script>
 
 <svg
-	width={size}
-	height={size}
 	viewBox="0 0 24 24"
 	fill="none"
 	stroke="currentColor"

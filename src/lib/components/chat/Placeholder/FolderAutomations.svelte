@@ -102,7 +102,7 @@
 				class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 transition-colors hover:bg-base-50 dark:hover:bg-base-850/50"
 				on:click={() => edit(automation)}
 			>
-				<Icon name="clock" size={14} class="text-base-400 dark:text-base-500" />
+				<Icon name="clock" class="size-3.5 text-base-400 dark:text-base-500" />
 				<a
 					href={`/automations/${automation.id}`}
 					class="min-w-0 shrink truncate rounded text-[0.8125rem] leading-5 text-base-700 dark:text-base-200"

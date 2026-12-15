@@ -136,7 +136,7 @@
 			on:click={refresh}
 			class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 disabled:opacity-50"
 		>
-			<Icon name="refresh" size={12} />
+			<Icon name="refresh" class="size-3" />
 		</button>
 	</div>
 	<div class="flex flex-1 flex-col px-2 pb-3">
@@ -150,7 +150,7 @@
 			<div
 				class="flex flex-1 flex-col items-center justify-center gap-1 px-4 pb-10 text-center text-base-500"
 			>
-				<Icon name="terminal" size={18} />
+				<Icon name="terminal" class="size-4.5" />
 				<div class="mt-1 text-sm text-base-700 dark:text-base-300">
 					{$i18n.t('Nothing running')}
 				</div>
@@ -177,7 +177,7 @@
 							<span class="shrink-0 text-base-500"
 								><Icon
 									name={terminalIconName((session.command ?? '').trim().split(/\s+/)[0])}
-									size={14}
+									class="size-3.5"
 								/></span
 							>
 							<span

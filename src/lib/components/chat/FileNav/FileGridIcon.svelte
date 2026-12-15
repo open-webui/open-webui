@@ -90,15 +90,14 @@
 			></span>
 			<Icon
 				name={iconName}
-				size={20}
 				strokeWidth={1.2}
-				class={['image', 'svg-format', 'play', 'speaker'].includes(iconName)
+				class="size-5 {['image', 'svg-format', 'play', 'speaker'].includes(iconName)
 					? 'text-violet-500 dark:text-violet-300'
 					: ['pdf-logo', 'pptx-logo'].includes(iconName)
 						? 'text-rose-500 dark:text-rose-300'
 						: ['xlsx-logo', 'csv-logo'].includes(iconName)
 							? 'text-emerald-600 dark:text-emerald-400'
-							: 'text-slate-500 dark:text-slate-300'}
+							: 'text-slate-500 dark:text-slate-300'}"
 			/>
 		</span>
 	{/if}

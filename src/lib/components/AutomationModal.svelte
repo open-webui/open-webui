@@ -445,7 +445,7 @@
 
 				<div class={rowClass}>
 					<span class={labelClass}
-						><Icon name="terminal" size={12} class="shrink-0" />{$i18n.t('Machine')}</span
+						><Icon name="terminal" class="size-3 shrink-0" />{$i18n.t('Machine')}</span
 					>
 					<div class="min-w-0 flex-1">
 						<MachineDropdown

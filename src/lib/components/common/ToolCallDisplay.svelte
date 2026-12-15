@@ -452,7 +452,7 @@
 								class="text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100"
 								on:click|stopPropagation={() => (showTerminal = true)}
 							>
-								<Icon name="terminal" size={14} />
+								<Icon name="terminal" class="size-3.5" />
 							</button>
 						</Tooltip>
 					{/if}

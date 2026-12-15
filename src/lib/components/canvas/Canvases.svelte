@@ -195,7 +195,7 @@
 		<label
 			class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 		>
-			<Icon name="search" size={14} class="shrink-0" />
+			<Icon name="search" class="size-3.5 shrink-0" />
 			<input
 				bind:this={searchInput}
 				class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
@@ -249,7 +249,7 @@
 							aria-checked={displayOption === value}
 							on:click={() => setDisplayOption(value)}
 						>
-							<Icon name={icon} size={14} />
+							<Icon name={icon} class="size-3.5" />
 							<span class="flex-1 text-start">{label}</span>
 							{#if displayOption === value}<Check className="size-3! shrink-0" />{/if}
 						</button>

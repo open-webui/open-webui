@@ -122,13 +122,13 @@
 			if (!renaming && item.id && status !== 'uploading') onOpen();
 		}}
 	>
-		{#if directory}<Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />{:else}<span
-				class="w-3 shrink-0"
-			></span>{/if}
+		{#if directory}<Icon
+				name={expanded ? 'chevron-down' : 'chevron-right'}
+				class="size-3"
+			/>{:else}<span class="w-3 shrink-0"></span>{/if}
 		{#if pending}<Spinner className="size-3.5 shrink-0" />{:else}<FileTypeIcon
 				{name}
 				type={directory ? 'directory' : 'file'}
-				size={14}
 			/>{/if}
 		{#if renaming}<input
 				bind:this={input}
@@ -175,7 +175,7 @@
 				class="me-1 flex {($settings?.highContrastMode ?? false)
 					? 'size-6'
 					: 'size-5'} shrink-0 items-center justify-center text-base-400"
-				><Icon name="three-dots" size={12} /></button
+				><Icon name="three-dots" class="size-3" /></button
 			>
 			<div slot="content">
 				<DropdownMenu className="min-w-36">

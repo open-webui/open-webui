@@ -118,6 +118,6 @@
 	title={audio ? $i18n.t('Mute') : $i18n.t('Unmute')}
 	on:click={toggle}
 >
-	<Icon name="speaker" size={12} />
+	<Icon name="speaker" class="size-3" />
 	{#if !audio}<span class="absolute h-px w-4 -rotate-45 bg-current"></span>{/if}
 </button>

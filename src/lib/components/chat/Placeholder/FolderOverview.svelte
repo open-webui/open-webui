@@ -345,7 +345,7 @@
 	{#if folder.meta?.icon}
 		<Emoji shortCode={folder.meta.icon} {className} />
 	{:else}
-		<Icon name="folder" size={15} />
+		<Icon name="folder" class="size-3.75" />
 	{/if}
 {/snippet}
 
@@ -388,7 +388,7 @@
 			{#if row.kind === 'groups'}
 				<Group className="size-3.5" strokeWidth="1.5" />
 			{:else}
-				<Icon name="globe" size={14} />
+				<Icon name="globe" class="size-3.5" />
 			{/if}
 		</span>
 	{/if}
@@ -476,7 +476,7 @@
 									<ul class="py-0.5">
 										{#each chats as chat (chat.id)}
 											<li class={groupRow}>
-												<span class={railIcon}><Icon name="chat-bubble" size={14} /></span>
+												<span class={railIcon}><Icon name="chat-bubble" class="size-3.5" /></span>
 												<FolderChatLink
 													chatId={chat.id}
 													title={chat.title}
@@ -539,7 +539,7 @@
 													on:click={(event) =>
 														openPage(event, `/automations/${automation.id}`, automation.name)}
 												>
-													<span class={railIcon}><Icon name="clock" size={14} /></span>
+													<span class={railIcon}><Icon name="clock" class="size-3.5" /></span>
 													<span class="min-w-0 truncate">{automation.name}</span>
 												</a>
 											</li>
@@ -566,7 +566,7 @@
 															item={{ id: item.id, name: item.name ?? '' }}
 														/>
 													{:else}
-														<span class={railIcon}><Icon name="page" size={14} /></span>
+														<span class={railIcon}><Icon name="page" class="size-3.5" /></span>
 													{/if}
 													<span class="min-w-0 truncate">{item.name}</span>
 												</button>
@@ -617,12 +617,12 @@
 						<div class={railLabel}>{$i18n.t('Working Directory')}</div>
 						{#if onFiles}
 							<button type="button" class="{railRow} w-full" title={directory} on:click={onFiles}>
-								<span class={railIcon}><Icon name="folder" size={14} /></span>
+								<span class={railIcon}><Icon name="folder" class="size-3.5" /></span>
 								<span class="min-w-0 truncate">{directory}</span>
 							</button>
 						{:else}
 							<div class="{railPlain} -mx-2 px-2" title={directory}>
-								<span class={railIcon}><Icon name="folder" size={14} /></span>
+								<span class={railIcon}><Icon name="folder" class="size-3.5" /></span>
 								<span class="min-w-0 truncate">{directory}</span>
 							</div>
 						{/if}
@@ -632,7 +632,7 @@
 				<div>
 					<div class={railLabel}>{$i18n.t('Go to')}</div>
 					<button type="button" class="{railRow} w-full" on:click={onChats}>
-						<span class={railIcon}><Icon name="chat-bubble" size={14} /></span>
+						<span class={railIcon}><Icon name="chat-bubble" class="size-3.5" /></span>
 						{$i18n.t('Chats')}
 					</button>
 					{#if !readOnly}

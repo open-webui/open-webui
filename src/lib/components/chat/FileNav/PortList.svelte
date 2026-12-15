@@ -97,7 +97,11 @@
 					disabled={loading}
 					aria-label={$i18n.t('Refresh')}
 				>
-					<Icon name="refresh" size={11} strokeWidth={1.4} class={loading ? 'animate-spin' : ''} />
+					<Icon
+						name="refresh"
+						strokeWidth={1.4}
+						class="size-2.75 {loading ? 'animate-spin' : ''}"
+					/>
 				</button>
 			</Tooltip>
 		</span>
@@ -130,7 +134,7 @@
 							aria-label={$i18n.t('Open in new tab')}
 							on:click={() => openPortExternal(port.port)}
 						>
-							<Icon name="external-link" size={12} strokeWidth={1.4} />
+							<Icon name="external-link" class="size-3" strokeWidth={1.4} />
 						</button>
 					</Tooltip>
 				</div>

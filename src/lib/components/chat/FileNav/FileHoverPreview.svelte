@@ -89,7 +89,7 @@
 		<div
 			class="flex items-center gap-1.5 border-b border-base-50/60 px-2 py-1.5 dark:border-base-800/25"
 		>
-			<FileTypeIcon name={entry.name} size={12} />
+			<FileTypeIcon name={entry.name} class="size-3" />
 			<div class="min-w-0 flex-1 truncate text-xs font-normal leading-4" title={path}>
 				{entry.name}
 			</div>

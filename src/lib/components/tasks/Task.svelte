@@ -253,11 +253,11 @@
 										toast.success($i18n.t('Copied link to clipboard'));
 									}}
 								>
-									<FileNavIcon name="copy" size={14} />{$i18n.t('Copy link')}
+									<FileNavIcon name="copy" class="size-3.5" />{$i18n.t('Copy link')}
 								</button>
 								{#if $user?.role === 'admin' || task.user_id === $user?.id || task.folder?.user_id === $user?.id}
 									<button type="button" on:click={() => (showDelete = true)}>
-										<FileNavIcon name="trash" size={14} />{$i18n.t('Delete')}
+										<FileNavIcon name="trash" class="size-3.5" />{$i18n.t('Delete')}
 									</button>
 								{/if}
 							</DropdownMenu>
@@ -341,7 +341,7 @@
 													><Spinner className="size-3" /></span
 												>
 											{:else}
-												<FileNavIcon name="chat-lines" size={14} />
+												<FileNavIcon name="chat-lines" class="size-3.5" />
 											{/if}
 										</span>
 										<span class="min-w-0 flex-1 truncate">{chat.title}</span>

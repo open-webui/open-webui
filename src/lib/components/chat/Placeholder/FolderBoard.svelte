@@ -369,7 +369,7 @@
 				<span
 					class="mt-1 flex shrink-0 text-base-400 dark:text-base-500"
 					title={$i18n.t('Made by an automation')}
-					aria-label={$i18n.t('Made by an automation')}><Icon name="clock" size={12} /></span
+					aria-label={$i18n.t('Made by an automation')}><Icon name="clock" class="size-3" /></span
 				>
 			{/if}
 		</div>

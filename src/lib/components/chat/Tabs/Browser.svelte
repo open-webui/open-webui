@@ -234,8 +234,7 @@
 					on:click={button.action}
 					><Icon
 						name={button.icon}
-						size={12}
-						class={button.icon === 'refresh' && loading ? 'animate-spin' : ''}
+						class="size-3 {button.icon === 'refresh' && loading ? 'animate-spin' : ''}"
 					/></button
 				></Tooltip
 			>
@@ -271,7 +270,7 @@
 					type="button"
 					aria-label={$i18n.t('Browser options')}
 					class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-500 transition-colors hover:bg-base-100 hover:text-base-700 disabled:pointer-events-none disabled:opacity-35 dark:hover:bg-base-0/6 dark:hover:text-base-300"
-					><Icon name="three-dots" size={12} /></button
+					><Icon name="three-dots" class="size-3" /></button
 				>
 				<div slot="content">
 					<DropdownMenu className="w-48 font-normal">
@@ -287,7 +286,7 @@
 								class="font-normal"
 							>
 								<span class="flex-1 text-start">{$i18n.t(item.label)}</span>
-								{#if quality === item.value}<Icon name="check" size={12} />{/if}
+								{#if quality === item.value}<Icon name="check" class="size-3" />{/if}
 							</button>
 						{/each}
 						<hr class="border-base-100 dark:border-base-800" />
@@ -312,7 +311,7 @@
 				type="button"
 				aria-label={$i18n.t('Close')}
 				class="flex size-5 shrink-0 items-center justify-center text-base-500 dark:text-base-400"
-				on:click={onClose}><Icon name="xmark" size={11} /></button
+				on:click={onClose}><Icon name="xmark" class="size-2.75" /></button
 			>{/if}
 	</div>
 	{#if error}
@@ -364,7 +363,7 @@
 		{#if !currentUrl && !frameUrl}<div class="flex h-full overflow-y-auto p-6">
 				<div class="m-auto w-full max-w-xs">
 					<div class="flex items-center gap-2 text-sm text-base-700 dark:text-base-200">
-						<Icon name="browser" size={18} strokeWidth={1.4} class="text-base-400" />
+						<Icon name="browser" strokeWidth={1.4} class="size-4.5 text-base-400" />
 						{$i18n.t('Browser')}
 					</div>
 					{#if target}

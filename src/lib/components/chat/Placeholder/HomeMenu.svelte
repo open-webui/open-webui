@@ -157,7 +157,7 @@
 		aria-label={$i18n.t('Edit Home')}
 		title={$i18n.t('Edit Home')}
 	>
-		<Icon name="pencil" size={14} />
+		<Icon name="pencil" class="size-3.5" />
 	</button>
 
 	<DropdownMenu slot="content" className="w-48">
@@ -178,10 +178,10 @@
 						move(index, index + (event.key === 'ArrowUp' ? -1 : 1));
 					}}
 				>
-					<Icon name="menu" size={12} class="cursor-grab text-base-300 dark:text-base-600" />
+					<Icon name="menu" class="size-3 cursor-grab text-base-300 dark:text-base-600" />
 					<span class="flex-1 truncate">{labels[section.id]}</span>
 					{#if section.id !== 'composer' && !section.hidden}
-						<Icon name="check" size={12} />
+						<Icon name="check" class="size-3" />
 					{/if}
 				</button>
 			{/each}
@@ -197,7 +197,7 @@
 		>
 			<span class="flex-1 truncate">{$i18n.t('Activity')}</span>
 			{#if !activityHidden}
-				<Icon name="check" size={12} />
+				<Icon name="check" class="size-3" />
 			{/if}
 		</button>
 
@@ -210,7 +210,7 @@
 			>
 				<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
 					<span class="flex-1">{$i18n.t('Add widget')}</span>
-					<Icon name="chevron-right" size={14} class="text-base-400 rtl:rotate-180" />
+					<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
 				</button>
 
 				<SearchInput bind:value={query} placeholder={$i18n.t('Search artifacts')} />

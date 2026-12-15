@@ -634,11 +634,11 @@
 	{:else if id === 'tags'}
 		<TagIcon className="size-3.5" strokeWidth="1.5" />
 	{:else if id === 'assignee'}
-		<Icon name="user" size={14} />
+		<Icon name="user" class="size-3.5" />
 	{:else if id === 'folder'}
-		<Icon name="folder" size={14} />
+		<Icon name="folder" class="size-3.5" />
 	{:else}
-		<Icon name="clock" size={14} />
+		<Icon name="clock" class="size-3.5" />
 	{/if}
 {/snippet}
 
@@ -727,7 +727,7 @@
 		<label
 			class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 		>
-			<Icon name="search" size={14} class="shrink-0" />
+			<Icon name="search" class="size-3.5 shrink-0" />
 			<input
 				class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 				bind:this={searchInput}
@@ -810,7 +810,7 @@
 							<!-- People are always searchable, as Owner is in Notes and the workspace lists. -->
 							{#if item.id === 'assignee' || (searchable && facetOptions(item.id).length > 8)}
 								<div class="flex h-[1.6875rem] items-center gap-2 px-2">
-									<Icon name="search" size={12} class="shrink-0 text-base-400 dark:text-base-500" />
+									<Icon name="search" class="size-3 shrink-0 text-base-400 dark:text-base-500" />
 									<input
 										class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
 										aria-label={item.id === 'assignee'
@@ -896,7 +896,7 @@
 							aria-checked={view === value}
 							on:click={() => setView(value)}
 						>
-							<Icon name={icon} size={14} />
+							<Icon name={icon} class="size-3.5" />
 							<span class="flex-1 text-start">{label}</span>
 							{#if view === value}<Check className="size-3! shrink-0" />{/if}
 						</button>

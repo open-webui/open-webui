@@ -371,7 +371,7 @@
 				aria-label={$i18n.t('Cancel')}
 				title={`${$i18n.t('Cancel')} (Esc)`}
 				aria-disabled={busy}
-				on:click={close}><Icon name="xmark" size={14} /></button
+				on:click={close}><Icon name="xmark" class="size-3.5" /></button
 			>
 			<button
 				class="voice-note-pill relative flex h-14 w-56 items-center justify-center touch-none select-none cursor-grab active:cursor-grabbing rounded-full border border-base-100 bg-base-0 shadow-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-base-400 dark:border-base-800 dark:bg-base-850"
@@ -500,7 +500,7 @@
 								stroke-width="1.5"
 								stroke-linecap="round"
 								aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg
-							>{:else}<Icon name="play" size={14} />{/if}
+							>{:else}<Icon name="play" class="size-3.5" />{/if}
 					</button>
 					<span class="text-xs leading-4 tabular-nums text-base-500 dark:text-base-400"
 						>{duration(draft.duration)}</span
@@ -511,7 +511,7 @@
 								disabled={busy}
 								aria-label={$i18n.t('Transcribe')}
 								title={$i18n.t('Transcribe')}
-								on:click={transcribe}><Icon name="page-text" size={14} /></button
+								on:click={transcribe}><Icon name="page-text" class="size-3.5" /></button
 							>{/if}
 						<a
 							class={buttonClass}
@@ -519,7 +519,7 @@
 							aria-label={$i18n.t('Download')}
 							title={$i18n.t('Download')}
 							download={`${draft.name || 'recording'}.${voiceNoteExtension(draft.audio.type)}`}
-							><Icon name="download" size={14} /></a
+							><Icon name="download" class="size-3.5" /></a
 						>
 					</div>
 					<div class="ms-1 flex items-center gap-1.5">

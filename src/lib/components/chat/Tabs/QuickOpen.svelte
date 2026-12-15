@@ -94,7 +94,9 @@
 	className="bg-base-0 dark:bg-base-850 rounded-xl overflow-hidden !border-base-100 dark:!border-base-800 text-base-700 dark:text-base-100 font-normal"
 >
 	<div class="flex h-10 items-center gap-2 px-3">
-		<span class="shrink-0 text-base-500 dark:text-base-400"><Icon name="search" size={14} /></span>
+		<span class="shrink-0 text-base-500 dark:text-base-400"
+			><Icon name="search" class="size-3.5" /></span
+		>
 		<input
 			bind:value={query}
 			role="combobox"
@@ -134,7 +136,7 @@
 				on:click={() => selectResult(result)}
 			>
 				<span class="shrink-0 text-base-500 dark:text-base-400"
-					><Icon name={fileIconName(result.name)} size={14} /></span
+					><Icon name={fileIconName(result.name)} class="size-3.5" /></span
 				>
 				<span class="min-w-0 flex-1 truncate">{result.name}</span>
 				<span

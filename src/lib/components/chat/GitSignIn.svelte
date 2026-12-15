@@ -75,7 +75,7 @@
 						rel="noopener noreferrer"
 						>{$i18n.t('Open {{host}}', { host: new URL(device.url).host })}<Icon
 							name="external-link"
-							size={10}
+							class="size-2.5"
 						/></a
 					>
 				</div>
@@ -100,7 +100,7 @@
 					href={account.token_url}
 					target="_blank"
 					rel="noopener noreferrer"
-					>{$i18n.t('Create a token')}<Icon name="external-link" size={10} /></a
+					>{$i18n.t('Create a token')}<Icon name="external-link" class="size-2.5" /></a
 				>
 			</div>
 		{/if}

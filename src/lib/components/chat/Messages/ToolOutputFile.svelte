@@ -237,7 +237,7 @@
 			<div
 				class="flex size-5 shrink-0 items-center justify-center text-base-500 dark:text-base-400"
 			>
-				<Icon name={fileIconName(name || path || '', 'file')} size={14} />
+				<Icon name={fileIconName(name || path || '', 'file')} class="size-3.5" />
 			</div>
 			<div class="min-w-0 flex-1 truncate text-xs font-medium text-base-800 dark:text-base-100">
 				{name}
@@ -251,7 +251,7 @@
 			on:click|stopPropagation={downloadFile}
 			aria-label={t('Download')}
 		>
-			<Icon name="download" size={13} />
+			<Icon name="download" class="size-3.25" />
 		</button>
 		{#if !fileId}
 			<button
@@ -261,7 +261,7 @@
 				on:click|stopPropagation={openInFiles}
 				aria-label={t('Open')}
 			>
-				<Icon name="external-link" size={13} />
+				<Icon name="external-link" class="size-3.25" />
 			</button>
 		{/if}
 	</div>

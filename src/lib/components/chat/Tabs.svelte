@@ -2273,7 +2273,7 @@
 		<div
 			class="absolute left-1/2 top-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-lg bg-base-0/95 px-2.5 py-1.5 text-xs text-base-600 shadow-sm ring-1 ring-base-1000/5 dark:bg-base-850/95 dark:text-base-300 dark:ring-base-0/10"
 		>
-			<Icon name="split-horizontal" size={14} strokeWidth={1.5} />
+			<Icon name="split-horizontal" class="size-3.5" strokeWidth={1.5} />
 			<span class="truncate">{$i18n.t('Open in side panel')}</span>
 		</div>
 	</div>
@@ -2877,14 +2877,14 @@
 							{:else if tab.kind === 'source' && tab.embed?.file?.knowledgeId}
 								<Database className="size-3.5 shrink-0" />
 							{:else if tab.kind === 'file' || (tab.kind === 'source' && tab.embed?.file)}
-								<Icon name={fileIconName(tabLabel(tab))} size={14} strokeWidth={1.4} />
+								<Icon name={fileIconName(tabLabel(tab))} class="size-3.5" strokeWidth={1.4} />
 							{:else if tab.kind === 'terminal'}
 								<Icon
 									name={terminalIconName(
 										terminalProcesses[tab.sessionId ?? ''] ?? '',
 										tabLabel(tab)
 									)}
-									size={14}
+									class="size-3.5"
 								/>
 							{:else if tab.kind === 'comments'}
 								<Annotation className="size-3.5 shrink-0" />
@@ -2893,7 +2893,7 @@
 							{:else if PageIcon}
 								<svelte:component this={PageIcon} className="size-3.5 shrink-0" />
 							{:else}
-								<Icon name={getTabIcon(tab.kind)} size={14} />
+								<Icon name={getTabIcon(tab.kind)} class="size-3.5" />
 							{/if}
 							{#if !titleEditor && !(tab.id === mainChatTabId && mainTabFolder && isRenamingFolder)}
 								<span class="max-w-30 overflow-hidden text-ellipsis"
@@ -2956,7 +2956,7 @@
 									? $i18n.t('End call')
 									: `${$i18n.t('Close')} ${tabLabel(tab)}`}
 								on:click|stopPropagation={() => closeTab(tab.id)}
-								><Icon name="xmark" size={12} /></button
+								><Icon name="xmark" class="size-3" /></button
 							>{/if}
 					</div>
 				{/each}
@@ -2966,13 +2966,13 @@
 					<button
 						type="button"
 						class="flex items-center justify-center w-7 h-7 rounded-lg text-base-400 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 shrink-0"
-						aria-label={$i18n.t('New tab')}><Icon name="plus" size={14} /></button
+						aria-label={$i18n.t('New tab')}><Icon name="plus" class="size-3.5" /></button
 					>
 					<div slot="content">
 						<DropdownMenu className="min-w-56">
 							{#if showFilesTab || canSelectMachine}
 								<button on:click={() => openFiles(selectedConnection, undefined, true)}
-									><Icon name="folder" size={14} /><span class="flex-1 text-start"
+									><Icon name="folder" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('Files')}</span
 									><HotkeyHint name="openFiles" className="ms-auto" /></button
 								>
@@ -2981,34 +2981,34 @@
 								{@const root = gitRoot}
 								{@const connection = selectedConnection}
 								<button on:click={() => openGit(connection.selector, root)}
-									><Icon name="git-branch" size={14} /><span class="flex-1 text-start"
+									><Icon name="git-branch" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('Git')}</span
 									><HotkeyHint name="openGit" className="ms-auto" /></button
 								>
 							{/if}
 							{#if supportsMachineFiles || canSelectMachine}<button on:click={openNewFileTab}
-									><Icon name="page" size={14} /><span class="flex-1 text-start"
+									><Icon name="page" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('New File')}</span
 									><HotkeyHint name="newFile" className="ms-auto" /></button
 								>{/if}
 							{#if supportsMachine || canSelectMachine}<button on:click={() => openNewTerminalTab()}
-									><Icon name="terminal" size={14} /><span class="flex-1 text-start"
+									><Icon name="terminal" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('New Terminal')}</span
 									><HotkeyHint name="newTerminal" className="ms-auto" /></button
 								>{/if}
 							{#if supportsBrowser || canSelectMachine}<button on:click={() => openBrowser()}
-									><Icon name="browser" size={14} /><span class="flex-1 text-start"
+									><Icon name="browser" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('Browser')}</span
 									><HotkeyHint name="newBrowser" className="ms-auto" /></button
 								>{/if}
 							{#if supportsDesktop || canSelectMachine}<button on:click={openDesktop}
-									><Icon name="monitor" size={14} /><span class="flex-1 text-start"
+									><Icon name="monitor" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('Desktop')}</span
 									><HotkeyHint name="openDesktop" className="ms-auto" /></button
 								>{/if}
 							{#if canVoiceNote || canSelectMachine}
 								<button on:click={openVoiceNote}>
-									<Icon name="microphone" size={14} />
+									<Icon name="microphone" class="size-3.5" />
 									<span class="flex-1 text-start">{$i18n.t('Voice Note')}</span>
 									<HotkeyHint name="voiceNote" className="ms-auto" />
 								</button>
@@ -3023,7 +3023,7 @@
 									{#if view.kind === 'comments'}
 										<Annotation className="size-3.5 shrink-0" />
 									{:else}
-										<Icon name={getTabIcon(view.kind as Tab['kind'])} size={14} />
+										<Icon name={getTabIcon(view.kind as Tab['kind'])} class="size-3.5" />
 									{/if}<span class="flex-1 text-start">{view.label}</span>
 									{#if view.kind === 'chat'}
 										<HotkeyHint name="newChatTab" className="ms-auto" />
@@ -3058,7 +3058,7 @@
 							{/if}
 							{#if showPreviewTab}
 								<button on:click={() => openFeatureTab('preview')}>
-									<Icon name={getTabIcon('preview')} size={14} />
+									<Icon name={getTabIcon('preview')} class="size-3.5" />
 									<span class="flex-1 text-start">{$i18n.t('Preview')}</span>
 								</button>
 							{/if}
@@ -3081,7 +3081,7 @@
 				type="button"
 				class="flex items-center justify-center w-7 h-7 rounded-lg text-base-400 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 shrink-0"
 				on:click={() => showTabs.set(false)}
-				aria-label={$i18n.t('Hide tabs')}><Icon name="xmark" size={12} /></button
+				aria-label={$i18n.t('Hide tabs')}><Icon name="xmark" class="size-3" /></button
 			>
 		{/if}
 	</div>

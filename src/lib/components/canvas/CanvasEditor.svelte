@@ -233,7 +233,7 @@
 							aria-label={$i18n.t('Share')}
 							on:click={() => (showAccessControlModal = true)}
 						>
-							<Icon name="share" size={14} />
+							<Icon name="share" class="size-3.5" />
 						</button>
 					</Tooltip>
 				{/if}
@@ -302,27 +302,27 @@
 			<DropdownMenu slot="content" className="w-48">
 				{#if canvas.write_access && pageTab}
 					<button type="button" on:click={startRename}>
-						<Icon name="pencil" size={14} />
+						<Icon name="pencil" class="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Rename')}</span>
 					</button>
 				{/if}
 				{#if canShare && pageTab}
 					<button type="button" on:click={() => (showAccessControlModal = true)}>
-						<Icon name="share" size={14} />
+						<Icon name="share" class="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
 				<button type="button" on:click={() => board?.exportPng()}>
-					<Icon name="download" size={14} />
+					<Icon name="download" class="size-3.5" />
 					<span class="flex-1 text-start">{$i18n.t('Export PNG')}</span>
 				</button>
 				<button type="button" on:click={() => board?.exportJsonCanvas()}>
-					<Icon name="download" size={14} />
+					<Icon name="download" class="size-3.5" />
 					<span class="flex-1 text-start">{$i18n.t('Export JSON Canvas')}</span>
 				</button>
 				{#if canvas.write_access}
 					<button type="button" on:click={() => importInput?.click()}>
-						<Icon name="upload" size={14} />
+						<Icon name="upload" class="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Import JSON Canvas')}</span>
 					</button>
 				{/if}

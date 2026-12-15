@@ -125,8 +125,7 @@
 				class="flex items-center gap-1 px-1 text-base-500"
 				><Icon
 					name={mode === 'split' ? 'split-horizontal' : 'list'}
-					size={13}
-					class="shrink-0"
+					class="size-3.25 shrink-0"
 				/>{mode === 'split' ? $i18n.t('Split') : $i18n.t('Unified')}<ChevronDown
 					className="size-3"
 				/></button
@@ -147,8 +146,7 @@
 							}}
 							><Icon
 								name={option === 'split' ? 'split-horizontal' : 'list'}
-								size={13}
-								class="shrink-0 text-base-500"
+								class="size-3.25 shrink-0 text-base-500"
 							/><span class="flex-1 text-start"
 								>{option === 'split' ? $i18n.t('Split') : $i18n.t('Unified')}</span
 							>{#if mode === option}<Check className="size-3" />{/if}</button

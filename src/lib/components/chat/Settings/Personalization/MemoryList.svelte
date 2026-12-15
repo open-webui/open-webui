@@ -78,10 +78,10 @@
 					class="me-1.5 flex w-3 shrink-0 justify-center text-base-400 dark:text-base-600"
 					style="margin-inline-start: {indent(depth)};"
 				>
-					<Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} strokeWidth={1.5} />
+					<Icon name={open ? 'chevron-down' : 'chevron-right'} class="size-3" strokeWidth={1.5} />
 				</span>
 				<span class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pe-2">
-					<FileTypeIcon name={child.name} type="directory" size={14} />
+					<FileTypeIcon name={child.name} type="directory" />
 					<span class="flex-1 truncate text-xs text-base-800 dark:text-base-200">{child.name}</span>
 					<span class="shrink-0 text-xs text-base-400">{child.count}</span>
 				</span>
@@ -104,7 +104,7 @@
 					title={memory.content}
 					on:click={() => onEdit(memory)}
 				>
-					<FileTypeIcon name="memory.md" type="file" size={14} />
+					<FileTypeIcon name="memory.md" type="file" />
 					<span class="flex-1 truncate text-xs text-base-800 dark:text-base-200">
 						{memory.content.split('\n')[0]}
 					</span>
@@ -124,7 +124,7 @@
 							aria-label={$i18n.t('Edit')}
 							on:click={() => onEdit(memory)}
 						>
-							<Icon name="pencil" size={12} strokeWidth={1.5} />
+							<Icon name="pencil" class="size-3" strokeWidth={1.5} />
 						</button>
 					</Tooltip>
 					<Tooltip content={$i18n.t('Delete')}>
@@ -135,7 +135,7 @@
 							aria-label={$i18n.t('Delete')}
 							on:click={() => onRemove(memory)}
 						>
-							<Icon name="trash" size={12} strokeWidth={1.5} />
+							<Icon name="trash" class="size-3" strokeWidth={1.5} />
 						</button>
 					</Tooltip>
 				</div>

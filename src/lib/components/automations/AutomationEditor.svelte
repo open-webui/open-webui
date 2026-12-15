@@ -972,7 +972,7 @@
 
 						<div class={rowClass}>
 							<span class={labelClass}
-								><Icon name="terminal" size={12} class="shrink-0" />{$i18n.t('Machine')}</span
+								><Icon name="terminal" class="size-3 shrink-0" />{$i18n.t('Machine')}</span
 							>
 							<div class="min-w-0 flex-1" inert={!canEdit || undefined}>
 								<MachineDropdown
@@ -995,7 +995,7 @@
 							{#if action_type === 'code' && automation.data.action.type === 'code'}
 								<div class={rowClass}>
 									<span class={labelClass}
-										><Icon name="tools" size={12} class="shrink-0" />{$i18n.t('Tools')}</span
+										><Icon name="tools" class="size-3 shrink-0" />{$i18n.t('Tools')}</span
 									>
 									<span class="min-w-0 truncate {valueClass}"
 										>{automation.data.action.tools
@@ -1120,7 +1120,7 @@
 					<label
 						class="flex h-full min-w-0 flex-1 items-center gap-2 text-base-400 dark:text-base-500"
 					>
-						<Icon name="search" size={14} class="shrink-0" />
+						<Icon name="search" class="size-3.5 shrink-0" />
 						<input
 							bind:this={searchInput}
 							class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
@@ -1196,7 +1196,7 @@
 					<Dropdown bind:show={runsSortMenuOpen} align="end" sideOffset={4}>
 						<Tooltip content={$i18n.t('Sort')}>
 							<button type="button" class={iconButton} aria-label={$i18n.t('Sort')}>
-								<Icon name="sort" size={13} strokeWidth={1.4} />
+								<Icon name="sort" class="size-3.25" strokeWidth={1.4} />
 							</button>
 						</Tooltip>
 

@@ -66,7 +66,10 @@
 					on:click={() => (tab = item.id)}
 				>
 					{#if item.id === 'info'}<Activity className="size-3.5" strokeWidth="2" />
-					{:else}<Icon name={item.id === 'sessions' ? 'terminal' : 'git-branch'} size={14} />{/if}
+					{:else}<Icon
+							name={item.id === 'sessions' ? 'terminal' : 'git-branch'}
+							class="size-3.5"
+						/>{/if}
 					<span>{item.name}</span>
 				</button>
 			{/each}

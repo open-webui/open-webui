@@ -126,7 +126,7 @@
 		>
 			{#if cloning}<Spinner className="size-4 shrink-0" />{:else}<Icon
 					name="git-branch"
-					size={14}
+					class="size-3.5"
 				/>{/if}
 			{cloning ? $i18n.t('Cloning…') : $i18n.t('Clone repository')}
 		</button>

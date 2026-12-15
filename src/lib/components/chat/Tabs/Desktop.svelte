@@ -231,7 +231,7 @@
 			title={fullscreen ? $i18n.t('Exit full screen') : $i18n.t('Open in full screen')}
 			on:click={toggleFullscreen}
 		>
-			<Icon name={fullscreen ? 'collapse' : 'expand'} size={12} />
+			<Icon name={fullscreen ? 'collapse' : 'expand'} class="size-3" />
 		</button>
 	{/if}
 	{#if overlay}<div class="absolute inset-0"></div>{/if}

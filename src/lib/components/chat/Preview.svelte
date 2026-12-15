@@ -140,7 +140,7 @@
 						class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 disabled:text-base-200 dark:text-base-500 dark:hover:text-base-300 dark:disabled:text-base-700"
 						on:click={() => navigateContent('prev')}
 						disabled={selectedContentIdx === 0}
-						><Icon name="chevron-left" size={11} strokeWidth={1.5} /></button
+						><Icon name="chevron-left" class="size-2.75" strokeWidth={1.5} /></button
 					>
 					<span class="truncate text-xs text-base-500 dark:text-base-400">
 						{$i18n.t('Version {{selectedVersion}} of {{totalVersions}}', {
@@ -153,7 +153,7 @@
 						class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 disabled:text-base-200 dark:text-base-500 dark:hover:text-base-300 dark:disabled:text-base-700"
 						on:click={() => navigateContent('next')}
 						disabled={selectedContentIdx === contents.length - 1}
-						><Icon name="chevron-right" size={11} strokeWidth={1.5} /></button
+						><Icon name="chevron-right" class="size-2.75" strokeWidth={1.5} /></button
 					>
 				</div>
 				<div class="flex shrink-0 items-center gap-0.5">
@@ -175,7 +175,8 @@
 								setTimeout(() => {
 									copied = false;
 								}, 2000);
-							}}><Icon name={copied ? 'check' : 'copy'} size={11} strokeWidth={1.4} /></button
+							}}
+							><Icon name={copied ? 'check' : 'copy'} class="size-2.75" strokeWidth={1.4} /></button
 						>
 					</Tooltip>
 					<Tooltip content={$i18n.t('Download')}>
@@ -183,7 +184,7 @@
 							aria-label={$i18n.t('Download')}
 							class="flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
 							on:click={downloadPreview}
-							><Icon name="download" size={11} strokeWidth={1.4} /></button
+							><Icon name="download" class="size-2.75" strokeWidth={1.4} /></button
 						>
 					</Tooltip>
 					{#if contents[selectedContentIdx].type === 'iframe'}
@@ -191,7 +192,8 @@
 							<button
 								aria-label={$i18n.t('Open in full screen')}
 								class="flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
-								on:click={showFullScreen}><Icon name="expand" size={11} strokeWidth={1.4} /></button
+								on:click={showFullScreen}
+								><Icon name="expand" class="size-2.75" strokeWidth={1.4} /></button
 							>
 						</Tooltip>
 					{/if}

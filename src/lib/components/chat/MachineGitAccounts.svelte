@@ -206,7 +206,7 @@
 						on:submit|preventDefault={() => addServer()}
 					>
 						<span class="flex size-1.5 shrink-0 items-center justify-center text-base-400"
-							><Icon name="plus" size={10} /></span
+							><Icon name="plus" class="size-2.5" /></span
 						>
 						<!-- svelte-ignore a11y_autofocus -->
 						<input
@@ -268,7 +268,7 @@
 							server = addError = '';
 						}}
 						><span class="flex size-1.5 shrink-0 items-center justify-center"
-							><Icon name="plus" size={10} /></span
+							><Icon name="plus" class="size-2.5" /></span
 						>{$i18n.t('Add server')}</button
 					>
 				{/if}

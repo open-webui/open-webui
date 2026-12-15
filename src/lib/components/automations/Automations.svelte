@@ -549,7 +549,7 @@
 				<label
 					class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 				>
-					<Icon name="search" size={14} class="shrink-0" />
+					<Icon name="search" class="size-3.5 shrink-0" />
 					<input
 						bind:this={searchInput}
 						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
@@ -607,11 +607,11 @@
 							</button>
 							<hr class="border-base-50/30 dark:border-base-800/30" />
 							<button type="button" on:click={() => automationsImportInputElement?.click()}>
-								<Icon name="upload" size={14} />
+								<Icon name="upload" class="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Import JSON')}</span>
 							</button>
 							<button type="button" on:click={exportAutomations}>
-								<Icon name="download" size={14} />
+								<Icon name="download" class="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Export JSON')}</span>
 							</button>
 						</DropdownMenu>
@@ -640,11 +640,11 @@
 									await gotoApp('/');
 								}}
 							>
-								<Icon name="chat-bubble" size={14} />
+								<Icon name="chat-bubble" class="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Create with chat')}</span>
 							</button>
 							<button type="button" on:click={newAutomationHandler}>
-								<Icon name="pencil" size={14} />
+								<Icon name="pencil" class="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Create manually')}</span>
 							</button>
 						</DropdownMenu>

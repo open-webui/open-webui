@@ -668,7 +668,7 @@
 				<label
 					class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 				>
-					<FileNavIcon name="search" size={14} class="shrink-0" />
+					<FileNavIcon name="search" class="size-3.5 shrink-0" />
 					<input
 						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 						bind:this={searchInputElement}
@@ -726,7 +726,7 @@
 							<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
 								<button slot="trigger" type="button" class={subRow}>
 									<span class="text-base-500 dark:text-base-400"
-										><FileNavIcon name="eye" size={14} /></span
+										><FileNavIcon name="eye" class="size-3.5" /></span
 									>
 									<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Show')}</span>
 									<span class="max-w-24 truncate text-base-500 dark:text-base-400"
@@ -753,7 +753,7 @@
 								<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
 									<button slot="trigger" type="button" class={subRow}>
 										<span class="text-base-500 dark:text-base-400"
-											><FileNavIcon name="lock" size={14} /></span
+											><FileNavIcon name="lock" class="size-3.5" /></span
 										>
 										<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Access')}</span>
 										<span class="max-w-24 truncate text-base-500 dark:text-base-400"
@@ -783,7 +783,7 @@
 								>
 									<button slot="trigger" type="button" class={subRow}>
 										<span class="text-base-500 dark:text-base-400"
-											><FileNavIcon name="user" size={14} /></span
+											><FileNavIcon name="user" class="size-3.5" /></span
 										>
 										<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Owner')}</span>
 										{#if selectedOwners.length}<span class="text-xs tabular-nums text-base-400"
@@ -795,8 +795,7 @@
 									<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 										<FileNavIcon
 											name="search"
-											size={12}
-											class="shrink-0 text-base-400 dark:text-base-500"
+											class="size-3 shrink-0 text-base-400 dark:text-base-500"
 										/>
 										<input
 											class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
@@ -852,8 +851,7 @@
 									<div class="flex h-[1.6875rem] items-center gap-2 px-2">
 										<FileNavIcon
 											name="search"
-											size={12}
-											class="shrink-0 text-base-400 dark:text-base-500"
+											class="size-3 shrink-0 text-base-400 dark:text-base-500"
 										/>
 										<input
 											class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
@@ -927,7 +925,7 @@
 									aria-checked={displayOption === value}
 									on:click={() => setDisplayOption(value)}
 								>
-									<FileNavIcon name={icon} size={14} />
+									<FileNavIcon name={icon} class="size-3.5" />
 									<span class="flex-1 text-start">{$i18n.t(label)}</span>
 									{#if displayOption === value}<Check className="size-3! shrink-0" />{/if}
 								</button>
@@ -984,12 +982,12 @@
 
 						<DropdownMenu slot="content" className="w-52">
 							<button type="button" on:click={() => (showGraph = true)}>
-								<FileNavIcon name="graph" size={14} />
+								<FileNavIcon name="graph" class="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Graph view')}</span>
 							</button>
 							<hr class="border-base-50/30 dark:border-base-800/30" />
 							<button type="button" on:click={() => notesImportInputElement?.click()}>
-								<FileNavIcon name="upload" size={14} />
+								<FileNavIcon name="upload" class="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Import txt/md')}</span>
 							</button>
 						</DropdownMenu>
@@ -1198,9 +1196,8 @@
 																<span class="flex h-full w-full items-center justify-center">
 																	<FileNavIcon
 																		name="page-text"
-																		size={20}
 																		strokeWidth={1.2}
-																		class="text-base-400 dark:text-base-500"
+																		class="size-5 text-base-400 dark:text-base-500"
 																	/>
 																</span>
 															{/if}
@@ -1298,7 +1295,7 @@
 															data-focus-row={note.id}
 															aria-label={$i18n.t('More')}
 														>
-															<FileNavIcon name="three-dots" size={12} strokeWidth={1.4} />
+															<FileNavIcon name="three-dots" class="size-3" strokeWidth={1.4} />
 														</button>
 													</NoteMenu>
 												{/if}

@@ -246,7 +246,7 @@
 							aria-label={$i18n.t('Share')}
 							on:click={() => (showAccessControlModal = true)}
 						>
-							<Icon name="share" size={14} />
+							<Icon name="share" class="size-3.5" />
 						</button>
 					</Tooltip>
 				{/if}
@@ -291,13 +291,13 @@
 			<DropdownMenu slot="content" className="w-48">
 				{#if artifact.write_access && pageTab}
 					<button type="button" on:click={startRename}>
-						<Icon name="pencil" size={14} />
+						<Icon name="pencil" class="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Rename')}</span>
 					</button>
 				{/if}
 				{#if canShare && pageTab}
 					<button type="button" on:click={() => (showAccessControlModal = true)}>
-						<Icon name="share" size={14} />
+						<Icon name="share" class="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
@@ -308,7 +308,7 @@
 					</span>
 				</button>
 				<button type="button" on:click={() => (showHistory = true)}>
-					<Icon name="clock" size={14} />
+					<Icon name="clock" class="size-3.5" />
 					<span class="flex-1 text-start">{$i18n.t('History')}</span>
 				</button>
 				{#if canDelete}

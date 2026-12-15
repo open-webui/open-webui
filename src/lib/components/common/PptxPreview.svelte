@@ -327,7 +327,7 @@
 							style:top={`${comment.location.y !== undefined ? Math.max(0, Math.min(slideHeight - 24, comment.location.y * fitScale)) : 8 + index * 28}px`}
 							aria-label={`${$i18n.t('Comment')}: ${comment.author || $i18n.t('Unknown author')}`}
 							on:click={() => onCommentSelect?.(comment)}
-							><Icon name="chat-bubble" size={12} strokeWidth={1.5} /></button
+							><Icon name="chat-bubble" class="size-3" strokeWidth={1.5} /></button
 						>
 					{/if}
 				{/each}
