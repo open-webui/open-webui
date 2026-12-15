@@ -53,11 +53,11 @@
 	let bannerUrl: string | null = null;
 	let bannerFile: File | null = null;
 	let name = $user?.name ?? '';
-	let bio = '';
+	let bio = $user?.bio ?? '';
 
-	let _gender = '';
-	let gender = '';
-	let dateOfBirth = '';
+	let gender = $user?.gender ?? '';
+	let _gender = ['', 'male', 'female'].includes(gender) ? gender : 'custom';
+	let dateOfBirth = $user?.date_of_birth ?? '';
 
 	let showAPIKeys = false;
 
