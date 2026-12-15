@@ -105,6 +105,14 @@ const labels = (t: Translate, name: string): Labels | null => {
 		case 'display_file':
 			return [t('Showing file'), t('Showed file'), t('Failed to show file')];
 
+		// Machine tabs
+		case 'manage_browser':
+			return [t('Managing browser'), t('Managed browser'), t('Failed to manage browser')];
+		case 'manage_terminal':
+			return [t('Managing terminal'), t('Managed terminal'), t('Failed to manage terminal')];
+		case 'manage_desktop':
+			return [t('Managing desktop'), t('Managed desktop'), t('Failed to manage desktop')];
+
 		// Channels
 		case 'search_channels':
 			return [t('Searching channels'), t('Searched channels'), t('Failed to search channels')];

@@ -1361,14 +1361,18 @@
 		resizingSplit = null;
 		isDragging = false;
 	};
-	const openNewTerminalTab = (initialCommand?: string) => {
-		if (!selectedConnection) return askForMachine(() => openNewTerminalTab(initialCommand));
+	const nextTerminalNumber = () => {
 		let terminalNumber = 1;
 		while (
 			tabs.tabs.some((tab) => tab.kind === 'terminal' && tab.terminalNumber === terminalNumber)
 		) {
 			terminalNumber++;
 		}
+		return terminalNumber;
+	};
+	const openNewTerminalTab = (initialCommand?: string) => {
+		if (!selectedConnection) return askForMachine(() => openNewTerminalTab(initialCommand));
+		const terminalNumber = nextTerminalNumber();
 		const id = uuidv4();
 		openPanel({
 			id,
@@ -1444,6 +1448,42 @@
 			target: target ?? undefined
 		});
 		if (viewEntry && viewReady) startSession(viewEntry, tabs.tabs.find((tab) => tab.id === id)!);
+	};
+	/** Shows a browser, terminal or desktop that a model opened on a machine, beside its chat. */
+	export const openSessionTab: NonNullable<AppLayoutContext['openSessionTab']> = ({
+		kind,
+		machineId,
+		sessionId,
+		url,
+		chatId: sourceChatId
+	}) => {
+		if (!viewReady) return;
+		const terminalNumber = kind === 'terminal' ? nextTerminalNumber() : undefined;
+		const tab: Tab = {
+			id: `${kind}:${sessionId}`,
+			kind,
+			label:
+				kind === 'terminal'
+					? `${$i18n.t('Terminal')} ${terminalNumber}`
+					: $i18n.t(kind === 'browser' ? 'Browser' : 'Desktop'),
+			terminalNumber,
+			path: url,
+			machineId,
+			sessionId,
+			chatId: sourceChatId === panelChatId ? undefined : sourceChatId
+		};
+		const target = resolveTabConnection(tab);
+		if (!target) return;
+		if (kind === 'desktop') tab.id = JSON.stringify(['desktop', target.baseUrl]);
+		const existing = tabs.tabs.find((item) =>
+			sessionId ? item.sessionId === sessionId : item.id === tab.id
+		);
+		const chatTab = tabs.tabs.find((item) => item.kind === 'chat' && item.chatId === sourceChatId);
+		if (chatTab && !visibleTabIds.has(chatTab.id)) {
+			// The user is looking at something else: add the tab without switching to it.
+			if (!existing) tabs = activateTab(openTab(tabs, tab), tabs.activeId);
+		} else if (existing) selectTab(existing.id);
+		else openPanel(tab, true, chatTab?.id);
 	};
 	const closeTab = async (id: string) => {
 		if (id === mainChatTabId) return;
@@ -2057,6 +2097,7 @@
 	onMount(() => {
 		if (appLayout) {
 			appLayout.openPageTab = openPageTab;
+			appLayout.openSessionTab = openSessionTab;
 			appLayout.runInTerminal = openNewTerminalTab;
 		}
 		const unregisterCapture = registerChatViewCapture(captureView);
@@ -2090,6 +2131,7 @@
 
 		return () => {
 			if (appLayout?.openPageTab === openPageTab) delete appLayout.openPageTab;
+			if (appLayout?.openSessionTab === openSessionTab) delete appLayout.openSessionTab;
 			if (appLayout?.runInTerminal === openNewTerminalTab) delete appLayout.runInTerminal;
 			unregisterCapture();
 			unsubscribeViews();

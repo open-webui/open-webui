@@ -1740,6 +1740,10 @@ async def get_machines(request: Request):
     return machines
 
 
+# Machine tools whose session the user can watch in a tab beside the chat.
+MACHINE_TAB_TOOLS = {'manage_browser': 'browser', 'manage_terminal': 'terminal', 'manage_desktop': 'desktop'}
+
+
 async def get_machine_tools(
     request: Request,
     machine_id: str,
@@ -1854,6 +1858,9 @@ async def get_machine_tools(
     tools_dict = {}
     for spec in specs:
         function_name = spec['name']
+        # The user's own shells stay out of automation and sub-agent runs, which have run_command.
+        if function_name == 'manage_terminal' and (metadata.get('automation_id') or metadata.get('internal')):
+            continue
         tool_spec = clean_openai_tool_schema(
             get_builtin_tool_spec(display_file) if function_name == 'display_file' else spec
         )
@@ -1868,6 +1875,18 @@ async def get_machine_tools(
                 + '\n\nA command still running when the call returns keeps running, and its result starts your '
                 'next reply when it exits.'
             )
+        if function_name in MACHINE_TAB_TOOLS:
+            tool_spec['parameters']['properties']['open'] = {
+                'type': 'boolean',
+                'description': (
+                    'Show it in a tab beside the chat. '
+                    + (
+                        'Set it when the user asks to see the desktop.'
+                        if function_name == 'manage_desktop'
+                        else 'create shows it unless this is false; view and update show it only when true.'
+                    )
+                ),
+            }
 
         async def make_tool_function(fn_name, srv_data, hdrs, cks):
             async def tool_function(**kwargs):
@@ -1883,6 +1902,9 @@ async def get_machine_tools(
                 params = dict(kwargs)
                 if fn_name == 'display_file':
                     params.pop('page', None)
+                open_tab = params.pop('open', None) if fn_name in MACHINE_TAB_TOOLS else False
+                if open_tab is None:
+                    open_tab = params.get('method') == 'create'
                 path = params.get('path') or ''
                 if (
                     fn_name == 'read_file'
@@ -1934,6 +1956,25 @@ async def get_machine_tools(
                         'Still running. Its result starts your next reply when it exits. Do only other work, then '
                         'end this reply with one line on what is running. Do not poll it with get_process_status '
                         'or set a timer for it.'
+                    )
+                # A desktop is one per machine and its tools return a picture, so only an error is a dict.
+                session = process if isinstance(process, dict) else {}
+                emitter = extra_params.get('__event_emitter__')
+                if (
+                    open_tab
+                    and emitter
+                    and (session.get('session_id') or (fn_name == 'manage_desktop' and 'error' not in session))
+                ):
+                    await emitter(
+                        {
+                            'type': 'chat:tab:open',
+                            'data': {
+                                'kind': MACHINE_TAB_TOOLS[fn_name],
+                                'machine_id': machine_id,
+                                'session_id': session.get('session_id'),
+                                'url': session.get('url'),
+                            },
+                        }
                     )
                 return result
 

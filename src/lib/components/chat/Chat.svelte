@@ -2305,6 +2305,14 @@
 					// A side tab needs room beside the chat; narrow screens keep the chat in view.
 					if (!$mobile && typeof data?.href === 'string')
 						tabs?.openPageTab({ href: data.href, label: '', inSplit: true });
+					else if (!$mobile && data?.machine_id)
+						(tabs ?? appLayout)?.openSessionTab?.({
+							kind: data.kind,
+							machineId: data.machine_id,
+							sessionId: data.session_id ?? undefined,
+							url: data.url ?? undefined,
+							chatId: event.chat_id
+						});
 				} else if (type === 'chat:message:todos') {
 					chatTodos = data.todos;
 				} else if (type === 'chat:message:embeds' || type === 'embeds') {

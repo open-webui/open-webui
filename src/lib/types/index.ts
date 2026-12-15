@@ -23,6 +23,13 @@ export type MachineContext = {
 
 export type AppLayoutContext = {
 	openPageTab?: (tab: { href: string; label: string; inSplit?: boolean }) => void;
+	openSessionTab?: (session: {
+		kind: 'browser' | 'terminal' | 'desktop';
+		machineId: string;
+		sessionId?: string;
+		url?: string;
+		chatId: string;
+	}) => void;
 	openProfile?: (userId: string) => void;
 	runInTerminal?: (command: string) => void;
 	initNewChat?: (options?: {
