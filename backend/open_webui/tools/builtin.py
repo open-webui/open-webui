@@ -1669,7 +1669,7 @@ async def manage_canvas(
     """
     View, create, update or delete a canvas: a shared whiteboard of nodes (boxes, sticky notes, groups, ink) and edges (arrows) that people edit live.
 
-    view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch.
+    view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
     create makes a new private canvas from title and optional operations. update applies operations to an existing canvas. delete removes it.
     Operations apply all or none, in order, and the result says what each one did. Ids are short strings; give your own (like "auth") to refer to them later in the same request.
     - {"action": "mermaid", "source": "flowchart TD\n A[Client] --> B{Auth?}"}: a Mermaid flowchart (graph) or sequenceDiagram becomes editable nodes and edges, laid out for you. Prefer this for diagrams.

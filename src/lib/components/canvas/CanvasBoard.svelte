@@ -21,7 +21,7 @@
 	// @ts-ignore file-saver ships without local typings in this repo.
 	import fileSaver from 'file-saver';
 
-	import { socket, theme, user } from '$lib/stores';
+	import { config, socket, theme, user } from '$lib/stores';
 	import { getCanvasRefs, type Canvas, type CanvasEdge, type CanvasNode } from '$lib/apis/canvases';
 	import { CanvasSession, type CanvasPerson } from './session';
 	import {
@@ -48,7 +48,8 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
-	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import type { ResourceComment } from '$lib/apis/comments';
+	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	import ArrowUturnLeft from '$lib/components/icons/ArrowUturnLeft.svelte';
 	import ArrowUturnRight from '$lib/components/icons/ArrowUturnRight.svelte';
 	import CanvasShapeNode from './CanvasShapeNode.svelte';
@@ -56,6 +57,7 @@
 	import CanvasInkNode from './CanvasInkNode.svelte';
 	import CanvasEdgeComponent from './CanvasEdge.svelte';
 	import CanvasCursors from './CanvasCursors.svelte';
+	import CanvasComments from './CanvasComments.svelte';
 	import CanvasToolIcon from './CanvasToolIcon.svelte';
 	import CanvasPointNode from './CanvasPointNode.svelte';
 	import CanvasToolPicker from './CanvasToolPicker.svelte';
@@ -64,6 +66,9 @@
 
 	export let canvas: Canvas;
 	export let open: (href: string) => void;
+	// Who else has the canvas open, and the list of every comment; the page shows both.
+	export let people: CanvasPerson[] = [];
+	export let commentsView: CommentsRequest | null = null;
 
 	const i18n: typeof i18nType = getContext('i18n');
 	const flow = useSvelteFlow();
@@ -76,6 +81,7 @@
 	type Tool =
 		| 'select'
 		| 'hand'
+		| 'comment'
 		| 'text'
 		| 'sticky'
 		| 'shape'
@@ -105,8 +111,7 @@
 	const me = { id: $user?.id ?? '', name: $user?.name ?? '' };
 	const myColor = colorOf(me.id);
 
-	// Who else has the canvas open, and their pointers.
-	let people: CanvasPerson[] = [];
+	// The others' pointers.
 	let cursors: Record<string, { x: number; y: number }> = {};
 
 	let session: CanvasSession | null = null;
@@ -124,6 +129,13 @@
 	let hovering = false;
 	// Where the pointer is on the board, for the preview of what a click would place.
 	let pointer: { x: number; y: number } | null = null;
+
+	// Anyone who can open the canvas can comment on it.
+	$: commentsEnabled = !!($config?.features?.enable_comments && $user);
+	const commentResource = { resource_type: 'canvas' as const, resource_id: canvas.id };
+	let comments: CanvasComments;
+	export const showComment = (comment: ResourceComment) => comments.show(comment);
+	let ready = false;
 
 	let canvasNodes: Record<string, CanvasNode> = {};
 	let canvasEdges: Record<string, CanvasEdge> = {};
@@ -554,6 +566,7 @@
 	const onPointerMove = (event: PointerEvent) => {
 		if (!drawing) return;
 		if (tool === 'eraser') return eraseAt(event);
+		if (tool === 'comment') return;
 		const point = local(event);
 		draft = tool === 'pen' || tool === 'highlighter' ? [...draft, point] : [draft[0], point];
 		if (tool === 'arrow' || tool === 'line') snap.set(snapAt(toFlow(point)));
@@ -565,6 +578,11 @@
 		const points = draft.map(toFlow);
 		const [ends0, ends1] = [draft[0], draft[draft.length - 1]];
 		draft = [];
+		if (tool === 'comment') {
+			comments.start(points[0], boxAt(points[0]));
+			tool = 'select';
+			return;
+		}
 		if (placingTool) {
 			const [a, b] = [points[0], points[points.length - 1]];
 			const moved = points.length > 1 && (a.x !== b.x || a.y !== b.y);
@@ -661,8 +679,9 @@
 		(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 	const onKeydown = (event: KeyboardEvent) => {
-		if (!hovering || isTyping(event.target) || !ctx.canEdit) return;
+		if (!hovering || isTyping(event.target)) return;
 		const mod = event.metaKey || event.ctrlKey;
+		if (mod && !ctx.canEdit) return;
 		if (mod && event.key.toLowerCase() === 'z') {
 			event.preventDefault();
 			event.shiftKey ? redo() : undo();
@@ -677,6 +696,7 @@
 				{
 					v: 'select',
 					h: 'hand',
+					c: 'comment',
 					t: 'text',
 					s: 'sticky',
 					r: 'shape',
@@ -686,7 +706,9 @@
 					e: 'eraser'
 				} as Record<string, Tool>
 			)[event.key.toLowerCase()];
-			if (next) tool = next;
+			const allowed =
+				next === 'comment' ? commentsEnabled : ctx.canEdit || next === 'select' || next === 'hand';
+			if (next && allowed) tool = next;
 		}
 	};
 
@@ -740,6 +762,7 @@
 			logging: false,
 			ignoreElements: (element) =>
 				element.classList.contains('svelte-flow__controls') ||
+				element.classList.contains('canvas-comments') ||
 				element.classList.contains('canvas-toolbar')
 		});
 		image.toBlob((blob) => blob && saveAs(blob, `${canvas.title}.png`));
@@ -770,7 +793,10 @@
 		session = new CanvasSession(canvas.id, $socket, me, canvas.data, () => {
 			synced = true;
 			rebuild();
-			requestAnimationFrame(() => flow.fitView({ maxZoom: 1 }));
+			requestAnimationFrame(async () => {
+				await flow.fitView({ maxZoom: 1 });
+				ready = true;
+			});
 		});
 		// The session is this board's own, so these end with it.
 		session.people.subscribe((value) => {
@@ -807,7 +833,8 @@
 			: 'light';
 
 	$: drawingTool =
-		['pen', 'highlighter', 'arrow', 'line', 'group', 'eraser'].includes(tool) || placingTool;
+		['comment', 'pen', 'highlighter', 'arrow', 'line', 'group', 'eraser'].includes(tool) ||
+		placingTool;
 	$: placingTool = ['text', 'sticky', 'shape'].includes(tool);
 
 	const buttonClass =
@@ -974,6 +1001,16 @@
 		<Controls showLock={false} position="bottom-right" />
 		<Background variant={BackgroundVariant.Dots} />
 
+		{#if commentsEnabled}
+			<CanvasComments
+				bind:this={comments}
+				bind:list={commentsView}
+				resource={commentResource}
+				{ready}
+				onTop={tool === 'comment'}
+			/>
+		{/if}
+
 		<!-- Over the board but under the zoom buttons, so they work with any tool. -->
 		{#if drawingTool}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1067,22 +1104,11 @@
 
 	<CanvasCursors {people} {cursors} />
 
-	{#if people.length || !ctx.canEdit}
-		<div class="absolute top-3 right-3 z-20 flex items-center gap-2">
-			{#if !ctx.canEdit}
-				<span class="text-xs text-base-500">{$i18n.t('Read only')}</span>
-			{/if}
-			{#if people.length}
-				<ChatParticipants participants={people} mode="presence" avatarClass="size-5" />
-			{/if}
-		</div>
-	{/if}
-
-	{#if ctx.canEdit}
+	{#if ctx.canEdit || commentsEnabled}
 		<div
 			class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
 		>
-			{#each [{ id: 'select', label: $i18n.t('Select') }, { id: 'hand', label: $i18n.t('Hand') }] as item (item.id)}
+			{#each [{ id: 'select', label: $i18n.t('Select') }, { id: 'hand', label: $i18n.t('Hand') }, ...(commentsEnabled ? [{ id: 'comment', label: $i18n.t('Comment') }] : [])] as item (item.id)}
 				<Tooltip content={item.label}>
 					<button
 						type="button"
@@ -1096,133 +1122,135 @@
 				</Tooltip>
 			{/each}
 
-			<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+			{#if ctx.canEdit}
+				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
 
-			{#each [{ id: 'text', label: $i18n.t('Text') }, { id: 'sticky', label: $i18n.t('Sticky note') }] as item (item.id)}
-				<Tooltip content={item.label}>
-					<button
-						type="button"
-						class="{buttonClass} {tool === item.id ? activeClass : idleClass}"
-						aria-label={item.label}
-						aria-pressed={tool === item.id}
-						on:click={() => (tool = item.id as Tool)}
-					>
-						<CanvasToolIcon name={item.id} />
-					</button>
-				</Tooltip>
-			{/each}
-			<CanvasToolPicker
-				options={shapeOptions}
-				value={['group', 'arrow', 'line'].includes(tool) ? tool : shape}
-				active={['shape', 'group', 'arrow', 'line'].includes(tool)}
-				columns={4}
-				label={$i18n.t('Shapes')}
-				onPick={pickShape}
-				{buttonClass}
-				{idleClass}
-				{activeClass}
-			/>
-			<CanvasToolPicker
-				options={penOptions}
-				value={penTool}
-				active={tool === 'pen' || tool === 'highlighter' || tool === 'eraser'}
-				label={$i18n.t('Pens')}
-				onPick={(id) => (tool = penTool = id as Tool)}
-				{buttonClass}
-				{idleClass}
-				{activeClass}
-			/>
-
-			<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
-
-			<!-- One color button; its swatches open above it. -->
-			<Dropdown side="top" align="center" sideOffset={8} closeOnSelect>
-				<Tooltip content={$i18n.t('Color')}>
-					<button type="button" class="{buttonClass} {idleClass}" aria-label={$i18n.t('Color')}>
-						<span
-							class="size-3 rounded-full {color ? '' : 'border border-base-400'}"
-							style={color ? `background: ${COLORS[color]};` : ''}
-						></span>
-					</button>
-				</Tooltip>
-				<div
-					slot="content"
-					class="flex items-center gap-0.5 rounded-xl border border-base-100 bg-base-0 p-1 dark:border-base-850 dark:bg-base-950"
-				>
-					<button
-						type="button"
-						class="{buttonClass} {color === null ? activeClass : idleClass}"
-						aria-label={$i18n.t('No color')}
-						on:click={() => {
-							color = null;
-							applyStyle({ color: undefined });
-						}}
-					>
-						<span class="size-3 rounded-full border border-base-400"></span>
-					</button>
-					{#each Object.entries(COLORS) as [key, value] (key)}
+				{#each [{ id: 'text', label: $i18n.t('Text') }, { id: 'sticky', label: $i18n.t('Sticky note') }] as item (item.id)}
+					<Tooltip content={item.label}>
 						<button
 							type="button"
-							class="{buttonClass} {color === key ? activeClass : idleClass}"
-							aria-label={$i18n.t('Color')}
+							class="{buttonClass} {tool === item.id ? activeClass : idleClass}"
+							aria-label={item.label}
+							aria-pressed={tool === item.id}
+							on:click={() => (tool = item.id as Tool)}
+						>
+							<CanvasToolIcon name={item.id} />
+						</button>
+					</Tooltip>
+				{/each}
+				<CanvasToolPicker
+					options={shapeOptions}
+					value={['group', 'arrow', 'line'].includes(tool) ? tool : shape}
+					active={['shape', 'group', 'arrow', 'line'].includes(tool)}
+					columns={4}
+					label={$i18n.t('Shapes')}
+					onPick={pickShape}
+					{buttonClass}
+					{idleClass}
+					{activeClass}
+				/>
+				<CanvasToolPicker
+					options={penOptions}
+					value={penTool}
+					active={tool === 'pen' || tool === 'highlighter' || tool === 'eraser'}
+					label={$i18n.t('Pens')}
+					onPick={(id) => (tool = penTool = id as Tool)}
+					{buttonClass}
+					{idleClass}
+					{activeClass}
+				/>
+
+				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+
+				<!-- One color button; its swatches open above it. -->
+				<Dropdown side="top" align="center" sideOffset={8} closeOnSelect>
+					<Tooltip content={$i18n.t('Color')}>
+						<button type="button" class="{buttonClass} {idleClass}" aria-label={$i18n.t('Color')}>
+							<span
+								class="size-3 rounded-full {color ? '' : 'border border-base-400'}"
+								style={color ? `background: ${COLORS[color]};` : ''}
+							></span>
+						</button>
+					</Tooltip>
+					<div
+						slot="content"
+						class="flex items-center gap-0.5 rounded-xl border border-base-100 bg-base-0 p-1 dark:border-base-850 dark:bg-base-950"
+					>
+						<button
+							type="button"
+							class="{buttonClass} {color === null ? activeClass : idleClass}"
+							aria-label={$i18n.t('No color')}
 							on:click={() => {
-								color = key;
-								applyStyle({ color: key });
+								color = null;
+								applyStyle({ color: undefined });
 							}}
 						>
-							<span class="size-3 rounded-full" style="background: {value};"></span>
+							<span class="size-3 rounded-full border border-base-400"></span>
 						</button>
-					{/each}
-				</div>
-			</Dropdown>
+						{#each Object.entries(COLORS) as [key, value] (key)}
+							<button
+								type="button"
+								class="{buttonClass} {color === key ? activeClass : idleClass}"
+								aria-label={$i18n.t('Color')}
+								on:click={() => {
+									color = key;
+									applyStyle({ color: key });
+								}}
+							>
+								<span class="size-3 rounded-full" style="background: {value};"></span>
+							</button>
+						{/each}
+					</div>
+				</Dropdown>
 
-			<Tooltip content={$i18n.t('Dashed')}>
-				<button
-					type="button"
-					class="{buttonClass} {dashed ? activeClass : idleClass}"
-					aria-label={$i18n.t('Dashed')}
-					aria-pressed={dashed}
-					on:click={() => {
-						dashed = !dashed;
-						applyStyle({ dashed: dashed || undefined });
-					}}
-				>
-					<svg
-						class="size-3.5"
-						viewBox="0 0 24 24"
-						stroke="currentColor"
-						stroke-width="2"
-						aria-hidden="true"
+				<Tooltip content={$i18n.t('Dashed')}>
+					<button
+						type="button"
+						class="{buttonClass} {dashed ? activeClass : idleClass}"
+						aria-label={$i18n.t('Dashed')}
+						aria-pressed={dashed}
+						on:click={() => {
+							dashed = !dashed;
+							applyStyle({ dashed: dashed || undefined });
+						}}
 					>
-						<path d="M3 12h4 M10 12h4 M17 12h4" />
-					</svg>
-				</button>
-			</Tooltip>
+						<svg
+							class="size-3.5"
+							viewBox="0 0 24 24"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<path d="M3 12h4 M10 12h4 M17 12h4" />
+						</svg>
+					</button>
+				</Tooltip>
 
-			<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
 
-			<Tooltip content={$i18n.t('Undo')}>
-				<button
-					type="button"
-					class="{buttonClass} {idleClass}"
-					aria-label={$i18n.t('Undo')}
-					disabled={!canUndo}
-					on:click={undo}
-				>
-					<ArrowUturnLeft className="size-3.5" />
-				</button>
-			</Tooltip>
-			<Tooltip content={$i18n.t('Redo')}>
-				<button
-					type="button"
-					class="{buttonClass} {idleClass}"
-					aria-label={$i18n.t('Redo')}
-					disabled={!canRedo}
-					on:click={redo}
-				>
-					<ArrowUturnRight className="size-3.5" />
-				</button>
-			</Tooltip>
+				<Tooltip content={$i18n.t('Undo')}>
+					<button
+						type="button"
+						class="{buttonClass} {idleClass}"
+						aria-label={$i18n.t('Undo')}
+						disabled={!canUndo}
+						on:click={undo}
+					>
+						<ArrowUturnLeft className="size-3.5" />
+					</button>
+				</Tooltip>
+				<Tooltip content={$i18n.t('Redo')}>
+					<button
+						type="button"
+						class="{buttonClass} {idleClass}"
+						aria-label={$i18n.t('Redo')}
+						disabled={!canRedo}
+						on:click={redo}
+					>
+						<ArrowUturnRight className="size-3.5" />
+					</button>
+				</Tooltip>
+			{/if}
 		</div>
 	{/if}
 </div>

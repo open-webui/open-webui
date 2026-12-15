@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, UniqueConstraint, case, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-ResourceType = Literal['model', 'knowledge', 'prompt', 'skill', 'tool', 'note', 'chat', 'task']
+ResourceType = Literal['model', 'knowledge', 'prompt', 'skill', 'tool', 'note', 'chat', 'task', 'canvas']
 
 
 class Comment(Base):
@@ -56,6 +56,14 @@ class CommentAnchor(BaseModel):
     content_hash: str = Field(pattern=r'^[0-9a-f]{64}$')
 
 
+class CommentPosition(BaseModel):
+    """A spot on a canvas: canvas coordinates, or shares of the width and height of the node it targets."""
+
+    model_config = ConfigDict(extra='forbid')
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
+
+
 class CommentContentForm(BaseModel):
     model_config = ConfigDict(extra='forbid')
     content: str = Field(min_length=1, max_length=20000)
@@ -72,9 +80,10 @@ class CommentForm(CommentContentForm):
     temp_id: UUID | None = None
     resource_type: ResourceType
     resource_id: str = Field(min_length=1, max_length=512)
-    target_type: Literal['note_page', 'chat_message'] | None = None
+    target_type: Literal['note_page', 'chat_message', 'canvas_node'] | None = None
     target_id: str | None = Field(default=None, max_length=256)
     anchor: CommentAnchor | None = None
+    position: CommentPosition | None = None
 
 
 class CommentReplyForm(CommentContentForm):

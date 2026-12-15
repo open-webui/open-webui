@@ -1,7 +1,16 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 export type CommentResource = {
-	resource_type: 'model' | 'knowledge' | 'prompt' | 'skill' | 'tool' | 'note' | 'chat' | 'task';
+	resource_type:
+		| 'model'
+		| 'knowledge'
+		| 'prompt'
+		| 'skill'
+		| 'tool'
+		| 'note'
+		| 'chat'
+		| 'task'
+		| 'canvas';
 	resource_id: string;
 };
 export type CommentAnchor = {
@@ -14,8 +23,10 @@ export type CommentAnchor = {
 	source: string;
 	content_hash: string;
 };
+// A spot on a canvas: canvas coordinates, or shares of the width and height of the node it targets.
+export type CommentPosition = { x: number; y: number };
 export type CommentTarget = {
-	target_type?: 'note_page' | 'chat_message';
+	target_type?: 'note_page' | 'chat_message' | 'canvas_node';
 	target_id?: string;
 	anchor?: CommentAnchor;
 };
@@ -26,7 +37,7 @@ export type ResourceComment = CommentResource & {
 	content: string;
 	target_type: string | null;
 	target_id: string | null;
-	meta: { anchor?: CommentAnchor } | null;
+	meta: { anchor?: CommentAnchor; position?: CommentPosition } | null;
 	user: { id: string; name: string; profile_image_url?: string } | null;
 	created_at: number;
 	updated_at: number;
@@ -72,7 +83,7 @@ export const resourceQuery = (resource: CommentResource) =>
 		resource_type: resource.resource_type,
 		resource_id: resource.resource_id
 	}).toString();
-export const getComments = (resource: CommentResource, cursor?: string) =>
+export const getComments = (resource: CommentResource, cursor?: string, anchored = false) =>
 	commentsRequest<{ items: ResourceComment[]; next_cursor: string | null; total: number }>(
-		`/?${resourceQuery(resource)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+		`/?${resourceQuery(resource)}${anchored ? '&anchored=true&limit=50' : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
 	);

@@ -363,7 +363,7 @@ async def get_activity(
 
     if config.get('comments.enable'):
         parents = source_models()
-        for kind in ('chat', 'task', 'note', 'model', 'knowledge', 'prompt', 'skill', 'tool'):
+        for kind in ('chat', 'task', 'note', 'model', 'knowledge', 'prompt', 'skill', 'tool', 'canvas'):
             # By last activity a chat's row is the chat itself, with its state.
             if kind not in queries or (kind == 'chat' and sort == 'last_activity'):
                 continue

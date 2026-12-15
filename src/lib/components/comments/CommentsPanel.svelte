@@ -28,6 +28,7 @@
 	export let inline = false;
 	export let modal = false;
 	export let onClose: () => void = () => {};
+	export let onLocate: ((comment: ResourceComment) => boolean) | undefined = undefined;
 	export let onCountChange: (count: number) => void = () => {};
 	let total: number | null = null;
 	const i18n = getContext<any>('i18n');
@@ -40,7 +41,8 @@
 		note: 'Note',
 		chat: 'Chat',
 		// $i18n.t('Task')
-		task: 'Task'
+		task: 'Task',
+		canvas: 'Canvas'
 	};
 	let resource: CommentResource | null = null;
 	const subscriptionId = uuidv4();
@@ -291,7 +293,7 @@
 			{#each visibleItems as comment (comment.id)}
 				<!-- Inline in a page, comments line up with the text around them. -->
 				<div class="{inline ? '-mx-0.5' : 'mx-1.5'} my-0.5">
-					<CommentItem {comment} onReply={reply} onChange={refresh} />
+					<CommentItem {comment} onReply={reply} onChange={refresh} {onLocate} />
 
 					{#if replyTo?.id === comment.id}
 						<div class="ms-4">

@@ -124,7 +124,13 @@ async def list_comments(db, user, resource, resource_type, resource_id, parent_i
         Comment.resource_type == resource_type, Comment.resource_id == resource_id, Comment.parent_id == parent_id
     )
     if anchored:
-        query = query.where(Comment.meta['anchor'].as_string().is_not(None), Comment.deleted_at.is_(None))
+        query = query.where(
+            or_(
+                Comment.meta['anchor'].as_string().is_not(None),
+                Comment.meta['position'].as_string().is_not(None),
+            ),
+            Comment.deleted_at.is_(None),
+        )
     if cursor:
         try:
             timestamp, id = cursor.split(':', 1)
@@ -184,7 +190,7 @@ async def create_comment(
         content=form.content,
         target_type=form.target_type,
         target_id=form.target_id,
-        meta={'anchor': form.anchor.model_dump()} if form.anchor else None,
+        meta=form.model_dump(include={'anchor', 'position'}, exclude_none=True) or None,
         created_at=now,
         updated_at=now,
     )

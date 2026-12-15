@@ -91,6 +91,7 @@ async def resource_access(user_ids, db):
     config = await Config.get_many(
         'comments.enable',
         'notes.enable',
+        'canvas.enable',
         'channels.enable',
         'calendar.enable',
         'automations.enable',
@@ -140,16 +141,17 @@ def resource_queries(user, user_groups, config, admin_access=True):
     folders = folders.union(select(Folder.id).join(folders, Folder.parent_id == folders.c.id))
     queries = {}
     # Comment rows check comments.enable themselves, so these also serve the activity feed.
-    for kind in ('model', 'knowledge', 'prompt', 'skill', 'tool', 'note'):
-        if kind == 'note' and not enabled('notes'):
+    for kind in ('model', 'knowledge', 'prompt', 'skill', 'tool', 'note', 'canvas'):
+        feature = {'note': 'notes', 'canvas': 'canvas'}.get(kind)
+        if feature and not enabled(feature):
             continue
         model = models[kind]
         allowed = (
             true()
-            if admin and (kind == 'note' or BYPASS_ADMIN_ACCESS_CONTROL)
+            if admin and (feature or BYPASS_ADMIN_ACCESS_CONTROL)
             else or_(model.user_id == user.id, grant(kind, model.id))
         )
-        if kind == 'note':
+        if feature:
             allowed = or_(allowed, model.folder_id.in_(select(folders.c.id)))
         queries[kind] = select(model.id).where(allowed)
     chat = models['chat']

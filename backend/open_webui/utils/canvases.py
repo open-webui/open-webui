@@ -799,6 +799,43 @@ async def resolve_refs(nodes: dict, user) -> dict:
     return states
 
 
+async def canvas_comments(canvas_id: str, nodes: dict) -> list[dict]:
+    """The canvas's comment threads, oldest first, each with the node or the spot it is pinned to."""
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.comments import Comment
+    from open_webui.models.config import Config
+    from open_webui.models.users import User
+    from open_webui.utils.channels import replace_mentions
+    from sqlalchemy import select
+
+    if not await Config.get('comments.enable'):
+        return []
+    async with get_async_db_context() as db:
+        rows = (
+            await db.execute(
+                select(Comment, User.name)
+                .outerjoin(User, User.id == Comment.user_id)
+                .where(
+                    Comment.resource_type == 'canvas', Comment.resource_id == canvas_id, Comment.deleted_at.is_(None)
+                )
+                .order_by(Comment.created_at, Comment.id)
+            )
+        ).all()
+    threads = {}
+    for comment, name in rows:
+        shown = {'by': name, 'text': replace_mentions(comment.content)}
+        if comment.parent_id:
+            # Replies outlive a deleted first comment.
+            threads.setdefault(comment.parent_id, {}).setdefault('replies', []).append(shown)
+            continue
+        if comment.target_id in nodes:
+            shown['node'] = comment.target_id
+        elif not comment.target_id and (position := (comment.meta or {}).get('position')):
+            shown['at'] = position
+        threads[comment.id] = shown
+    return list(threads.values())
+
+
 async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
     """The canvas for a model: its elements, what changed since this view last looked, and the user's selection."""
     from open_webui.models.users import Users
@@ -887,4 +924,5 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
         ],
         'changes_since_last_view': changes if changes is not None else 'first view in this chat',
         'selection': [id for id in selection if id in elements],
+        'comments': await canvas_comments(canvas.id, nodes),
     }
