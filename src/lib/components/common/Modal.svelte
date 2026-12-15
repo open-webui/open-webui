@@ -14,6 +14,7 @@
 	export let ariaLabel: string | undefined = undefined;
 	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
 
+	let backdropClick = false;
 	let modalElement: HTMLDivElement | null = null;
 	let previousOverflow: string | null = null;
 	// Create focus trap to trap user tabs inside modal
@@ -178,7 +179,17 @@
 		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/45 dark:bg-base-1000/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
 		style="scrollbar-gutter: stable;"
 		in:fade={{ duration: 10 }}
-		on:mousedown={requestClose}
+		on:mousedown|capture={(e) => {
+			backdropClick = e.button === 0 && e.target === e.currentTarget;
+		}}
+		on:mouseup|capture={(e) => {
+			backdropClick =
+				backdropClick && document.elementFromPoint(e.clientX, e.clientY) === e.currentTarget;
+		}}
+		on:click|self={() => {
+			if (backdropClick) requestClose();
+			backdropClick = false;
+		}}
 	>
 		<div
 			class="m-auto max-w-full {sizeToWidth(size)} {size !== 'full'

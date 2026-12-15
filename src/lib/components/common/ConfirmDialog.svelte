@@ -39,6 +39,7 @@
 		init();
 	}
 
+	let backdropClick = false;
 	let modalElement = null;
 	let mounted = false;
 
@@ -151,8 +152,16 @@
 		bind:this={modalElement}
 		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/60 w-full h-screen max-h-[100dvh] flex justify-center z-99999999 overflow-hidden overscroll-contain"
 		in:fade={{ duration: 10 }}
-		on:mousedown={() => {
-			cancelHandler();
+		on:mousedown|capture={(e) => {
+			backdropClick = e.button === 0 && e.target === e.currentTarget;
+		}}
+		on:mouseup|capture={(e) => {
+			backdropClick =
+				backdropClick && document.elementFromPoint(e.clientX, e.clientY) === e.currentTarget;
+		}}
+		on:click|self={() => {
+			if (backdropClick) cancelHandler();
+			backdropClick = false;
 		}}
 	>
 		<div
