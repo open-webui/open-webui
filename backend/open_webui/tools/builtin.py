@@ -77,6 +77,7 @@ from open_webui.socket.main import close_changed_note_documents, sio
 from open_webui.tools.visualizations import render_visualization  # noqa: F401 — re-exported
 from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 — re-exported
 from open_webui.utils.access_control.files import has_access_to_note_files
+from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
@@ -1256,13 +1257,14 @@ async def manage_note(
     open: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,
     __event_emitter__: callable = None,
 ) -> str:
     """
     View, create, or update a note.
 
     view reads a note: its markdown content, pages, properties, links, and backlinks. Omit page_id to see the complete note and its page directory.
-    create makes a new standalone private note from title and content, never a page inside an existing note.
+    create makes a new standalone note from title and content, never a page inside an existing note. In a chat inside a folder, the note goes in that folder and everyone who can open the folder can see it; otherwise it is private.
     update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing, and read again if it changes meanwhile.
     This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
@@ -1359,8 +1361,15 @@ async def manage_note(
                 )
             if not title or content is None:
                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
-            # Private by default - only owner can access
-            form = NoteForm(title=title, data={'content': {'md': content}}, access_grants=[])
+            metadata = __metadata__ or {}
+            chat_id = metadata.get('chat_id')
+            chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
+            # Temporary and sub-agent chats have no saved folder; theirs comes with the request.
+            folder_id = (chat and chat.folder_id) or metadata.get('folder_id')
+            if folder_id and not await has_folder_write_access(user_id, folder_id):
+                folder_id = None
+            # No grants of its own - only the owner and the folder's members can access
+            form = NoteForm(title=title, data={'content': {'md': content}}, folder_id=folder_id, access_grants=[])
             editor = await Users.get_user_by_id(user_id)
             if not editor or not await has_access_to_note_files(None, get_content_files(form.data['content']), editor):
                 return JSONCodec.dumps({'error': 'Cannot attach files you cannot access'})
@@ -1370,7 +1379,13 @@ async def manage_note(
             if open is not False and __event_emitter__:
                 await __event_emitter__({'type': 'chat:tab:open', 'data': {'href': f'/notes/{new_note.id}'}})
             return JSONCodec.dumps(
-                {'status': 'success', 'id': new_note.id, 'title': new_note.title, 'created_at': new_note.created_at},
+                {
+                    'status': 'success',
+                    'id': new_note.id,
+                    'title': new_note.title,
+                    'folder_id': new_note.folder_id,
+                    'created_at': new_note.created_at,
+                },
                 ensure_ascii=False,
             )
 
