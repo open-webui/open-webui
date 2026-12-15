@@ -587,8 +587,8 @@ async def get_async_db():
 
 @asynccontextmanager
 async def get_async_db_context(db: AsyncSession | None = None):
-    """Async context manager that reuses an existing session if provided and session sharing is enabled."""
-    if isinstance(db, AsyncSession) and DATABASE_ENABLE_SESSION_SHARING:
+    """Reuse an existing session when session sharing is enabled or a transaction is open, to avoid pool deadlocks."""
+    if isinstance(db, AsyncSession) and (DATABASE_ENABLE_SESSION_SHARING or db.in_transaction()):
         yield db
     else:
         async with get_async_db() as session:
