@@ -231,12 +231,7 @@
 	/>
 {/snippet}
 
-{#snippet activityList(
-	limit: number,
-	tileMenu: Snippet<[(() => void)?]>,
-	onDragStart: (event: DragEvent) => void,
-	onDragEnd: () => void
-)}
+{#snippet activityList(limit: number)}
 	<!-- Folders lead back to saved work, so a temporary chat leaves them out. They take half the rows at most. -->
 	{@const folderCount = $temporary ? 0 : Math.min($activeFolders.length, Math.floor(limit / 2))}
 	{#snippet folders()}
@@ -249,9 +244,6 @@
 				showIdentifier={!selectedSuggestionPrompts?.length}
 				limit={limit - folderCount}
 				top={folderCount ? folders : undefined}
-				{tileMenu}
-				{onDragStart}
-				{onDragEnd}
 			/>
 		</div>
 	{:else if !waitingForActivity}
@@ -316,7 +308,8 @@
 			{/if}
 		</div>
 	{:else}
-		<div class="flex flex-col">
+		<!-- People choose the order, so the space between sections is set here and never by a section itself. -->
+		<div class="flex flex-col gap-6">
 			<div
 				class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
 				class:hidden={hiddenSections.has('greeting')}
@@ -324,7 +317,7 @@
 			>
 				<div class="w-full flex flex-col justify-center items-center">
 					{#if showGreeting}
-						<h2 class="px-5 max-w-xl mb-1 text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
+						<h2 class="px-5 max-w-xl text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
 							{greeting}
 						</h2>
 					{:else}
@@ -389,9 +382,9 @@
 						</div>
 					{/if}
 
-					<div class="flex mt-1 mb-2">
-						<div in:fade={{ duration: 100, delay: 50 }}>
-							{#if selectedModelDescription}
+					{#if selectedModelDescription}
+						<div class="mt-1 flex">
+							<div in:fade={{ duration: 100, delay: 50 }}>
 								<Tooltip
 									className=" w-fit"
 									content={DOMPurify.sanitize(
@@ -431,16 +424,16 @@
 										{/if}
 									</div>
 								{/if}
-							{/if}
+							</div>
 						</div>
-					</div>
+					{/if}
 				</div>
 			</div>
 
 			<div
-				class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
+				class="relative text-base font-normal mx-auto @md:max-w-3xl w-full {atSelectedModel
 					? 'mt-2'
-					: ''} mb-3"
+					: ''}"
 				style="order: {homeOrder.composer}"
 			>
 				<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
@@ -455,11 +448,11 @@
 
 			{#if !hiddenSections.has('widgets')}
 				<div
-					class="mx-auto w-full max-w-3xl px-2"
+					class="mx-auto w-full max-w-3xl px-2 empty:hidden"
 					style="order: {homeOrder.widgets}"
 					in:fade={{ duration: 200, delay: 200 }}
 				>
-					<HomeWidgets activity={activityList} activityHasMenu={showActivity} />
+					<HomeWidgets activity={activityList} />
 				</div>
 			{/if}
 		</div>

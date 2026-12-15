@@ -78,10 +78,6 @@
 	$: fill = limit !== Infinity;
 	/** Rows of another kind at the top of the list, not counted in the limit. */
 	export let top: Snippet | undefined = undefined;
-	/** On Home this menu is also the tile's: it holds the tile's actions, and its button drags the tile. */
-	export let tileMenu: Snippet<[(() => void)?]> | undefined = undefined;
-	export let onDragStart: ((event: DragEvent) => void) | undefined = undefined;
-	export let onDragEnd: (() => void) | undefined = undefined;
 
 	$: shown = items.slice(
 		0,
@@ -234,9 +230,6 @@
 				<Tooltip content={$i18n.t('More')}>
 					<button
 						type="button"
-						draggable={!!onDragStart}
-						on:dragstart={onDragStart}
-						on:dragend={onDragEnd}
 						class="flex items-center justify-center size-5 rounded-lg transition-colors duration-100 {$activityView.show ||
 						$activityView.actor
 							? 'text-base-500 dark:text-base-400'
@@ -287,10 +280,6 @@
 								{/each}
 							</DropdownSub>
 						{/each}
-						{#if tileMenu}
-							<hr class="border-base-50/30 dark:border-base-800/30" />
-							{@render tileMenu(() => (showMenu = false))}
-						{/if}
 					</DropdownMenu>
 				</div>
 			</Dropdown>

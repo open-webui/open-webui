@@ -15,11 +15,8 @@
 	import { updateUserSettings } from '$lib/apis/users';
 	import HomeWidget from './HomeWidget.svelte';
 
-	/** The Activity list, given how many rows fit and what its menu needs to act for the tile. */
-	export let activity: Snippet<
-		[number, Snippet<[(() => void)?]>, (event: DragEvent) => void, () => void]
-	>;
-	export let activityHasMenu = false;
+	/** The Activity list, given how many rows fit. */
+	export let activity: Snippet<[number]>;
 
 	const i18n: typeof i18nType = getContext('i18n');
 
@@ -101,10 +98,10 @@
 		const widget = widgets.find(({ id }) => id === draggedId);
 		if (!widget || steps < STEPS) return;
 		const tileWidth = spanOf(widget) * step - GAP;
-		// The pointer holds the tile by its top right corner (HomeWidget.svelte).
+		// The pointer holds the tile by the middle of its top (HomeWidget.svelte).
 		const x = Math.max(
 			0,
-			Math.min(columnAt(event.clientX + 16 - tileWidth, tileWidth), STEPS - spanOf(widget))
+			Math.min(columnAt(event.clientX - tileWidth / 2, tileWidth), STEPS - spanOf(widget))
 		);
 		if (x !== widget.x)
 			show($homeWidgets.map((item) => (item.id === draggedId ? { ...item, x } : item)));
@@ -197,24 +194,15 @@
 	};
 </script>
 
-{#snippet activityList(
-	actions: Snippet<[(() => void)?]>,
-	onDragStart: (event: DragEvent) => void,
-	onDragEnd: () => void
-)}
+{#snippet activityList()}
 	<div class="h-full px-2.5 py-2">
-		{@render activity(
-			rowsIn(widgets.find(({ id }) => id === HOME_ACTIVITY)!),
-			actions,
-			onDragStart,
-			onDragEnd
-		)}
+		{@render activity(rowsIn(widgets.find(({ id }) => id === HOME_ACTIVITY)!))}
 	</div>
 {/snippet}
 
 {#if widgets.length}
-	<!-- Widgets have padding of their own, so the section sits closer to what is above it. -->
-	<div class="-mt-3 mb-5 text-start" bind:clientWidth={width}>
+	<!-- Tiles have this much padding of their own, so without it the section would look further away than the others. -->
+	<div class="-my-2 text-start" bind:clientWidth={width}>
 		<ul
 			bind:this={grid}
 			class="grid"
@@ -240,7 +228,6 @@
 						{widget}
 						list={isList(widget.id) ? activityList : undefined}
 						name={isList(widget.id) ? $i18n.t('Activity') : ''}
-						hasMenu={isList(widget.id) && activityHasMenu}
 						added={!opened.has(widget.id)}
 						onRemove={() => save(removed(widget.id))}
 						onEarlier={position > 0
