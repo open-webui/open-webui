@@ -89,7 +89,7 @@ export const CONTROL_LABELS = {
 	'chat.merge': 'Merge Responses',
 	'chat.code_preview': 'Preview',
 	'chat.fork': 'Fork chat',
-	'chat.artifacts': 'Artifacts',
+	'chat.artifacts': 'Previews',
 	'chat.archive': 'Archive',
 	'chat.tags': 'Tags',
 	'models.set_default': 'Set as default',

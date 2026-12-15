@@ -207,7 +207,7 @@
 	export let editCodeBlock = true;
 	export let topPadding = false;
 	export let onInsertToNote: ((content: string) => void) | null = null;
-	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	export let onOpenPreview: ((code?: string) => void) | null = null;
 	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
 
 	let citationsElement: HTMLDivElement;
@@ -952,13 +952,13 @@
 							id="response-content-container"
 						>
 							{#if message.error !== true}
-								<!-- Mount before the first chunk so artifact detection can recognize new content. -->
+								<!-- Mount before the first chunk so preview detection can recognize new content. -->
 								<!-- always show message contents even if there's an error -->
 								<!-- unless message.error === true which is legacy error handling, where the error message is stored in message.content -->
 								<ContentRenderer
 									id={`${chatId}-${message.id}`}
 									{chatId}
-									{onOpenArtifacts}
+									{onOpenPreview}
 									onOpenPath={onOpenPath && !readOnly && !compactPreview
 										? (path) => onOpenPath?.(path, message.model)
 										: null}

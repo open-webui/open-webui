@@ -12,8 +12,8 @@ export type TabKind =
 	| 'terminal'
 	| 'browser'
 	| 'desktop'
-	| 'artifacts'
 	| 'preview'
+	| 'source'
 	| 'voice'
 	| 'comments'
 	| 'overview';
@@ -30,7 +30,7 @@ export type Tab = {
 	chatNumber?: number;
 	/** Set only when a new conversation explicitly inherits another chat's context. */
 	parentChatId?: string;
-	/** For an artifacts or Overview tab: the tab of the chat it shows. */
+	/** For a preview or Overview tab: the tab of the chat it shows. */
 	sourceTabId?: string;
 	machineId?: string;
 	terminalNumber?: number;
@@ -45,7 +45,7 @@ export type Tab = {
 	target?: MachineTarget;
 	browserBaseUrl?: string;
 	context?: MachineContext | null;
-	/** For a preview tab: the cited source it shows. */
+	/** For a source tab: the cited source it shows. */
 	embed?: any;
 };
 export type TabGroup = { id: string; tabIds: string[]; activeId: string };

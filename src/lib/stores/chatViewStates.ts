@@ -66,7 +66,7 @@ export function serializeChatView(state: ChatViewState): ChatViewState {
 	for (const tab of panels.tabs) {
 		if (
 			tab.untitled ||
-			['voice', 'artifacts', 'preview'].includes(tab.kind) ||
+			['voice', 'preview', 'source'].includes(tab.kind) ||
 			(tab.kind === 'chat' && tab.id !== mainChatTabId && !isSavedChatId(tab.chatId))
 		)
 			panels = removeTab(panels, tab.id);

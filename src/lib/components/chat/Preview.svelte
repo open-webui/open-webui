@@ -16,7 +16,7 @@
 	import SvgPanZoom from '../common/SVGPanZoom.svelte';
 
 	export let overlay = false;
-	export let artifacts: Readable<{ type: string; content: string }[]>;
+	export let previews: Readable<{ type: string; content: string }[]>;
 	/** The code block to show; a new object selects it again. */
 	export let selection: { code: string } | null = null;
 	export let chatId = '';
@@ -31,7 +31,7 @@
 		else if (selectedContentIdx > next.length - 1) selectedContentIdx = next.length - 1;
 		return next;
 	};
-	$: contents = updateContents($artifacts ?? []);
+	$: contents = updateContents($previews ?? []);
 	$: if (selection && selection !== appliedSelection && contents.length > 0) {
 		appliedSelection = selection;
 		const codeIdx = contents.findIndex((content) => content.content.includes(selection.code));
@@ -112,7 +112,7 @@
 		}
 	};
 
-	const downloadArtifact = () => {
+	const downloadPreview = () => {
 		const isSvg = contents[selectedContentIdx].type === 'svg';
 		const blob = new Blob([contents[selectedContentIdx].content], {
 			type: isSvg ? 'image/svg+xml' : 'text/html'
@@ -120,7 +120,7 @@
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `artifact-${chatId}-${selectedContentIdx}.${isSvg ? 'svg' : 'html'}`;
+		a.download = `preview-${chatId}-${selectedContentIdx}.${isSvg ? 'svg' : 'html'}`;
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
@@ -182,7 +182,7 @@
 						<button
 							aria-label={$i18n.t('Download')}
 							class="flex h-5 w-5 items-center justify-center rounded text-base-400 transition-colors duration-100 hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
-							on:click={downloadArtifact}
+							on:click={downloadPreview}
 							><Icon name="download" size={11} strokeWidth={1.4} /></button
 						>
 					</Tooltip>

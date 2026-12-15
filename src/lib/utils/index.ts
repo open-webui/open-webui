@@ -2530,14 +2530,14 @@ export const renderVegaVisualization = async (spec: string, lang: string = '', i
 
 export const getCodeBlockContents = (content: string): object => {
 	// Strip thinking/reasoning and other detail blocks before extracting code
-	// to prevent code inside <details type="reasoning"> from being treated as artifacts
+	// to prevent code inside <details type="reasoning"> from being previewed
 	content = removeAllDetails(content);
 
 	const codeBlockContents = content.match(/```[\s\S]*?```/g);
 
 	let codeBlocks = [];
 
-	// Each HTML block starts an artifact; subsequent CSS and JS join the most recent group.
+	// Each HTML block starts a preview; subsequent CSS and JS join the most recent group.
 	let htmlGroups: Array<{ html: string; css: string; js: string }> = [];
 
 	const initDefaultGroup = () => {

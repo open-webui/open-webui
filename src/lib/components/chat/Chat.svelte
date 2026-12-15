@@ -302,9 +302,9 @@
 	export let onEmbeddedChatTitle: ((chatId: string, title: string) => void | Promise<void>) | null =
 		null;
 	// The HTML and SVG found in this chat's answers. An embedded chat can open them only
-	// through onOpenArtifacts; the main chat opens them in its own tabs.
-	export let artifacts: Writable<{ type: string; content: string }[]> = writable([]);
-	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	// through onOpenPreview; the main chat opens them in its own tabs.
+	export let previews: Writable<{ type: string; content: string }[]> = writable([]);
+	export let onOpenPreview: ((code?: string) => void) | null = null;
 	export let onOpenMachinePath: OpenMachinePath | null = null;
 
 	let loading = true;
@@ -576,14 +576,14 @@
 	let generating = false;
 	let dragged = false;
 	let generationController = null;
-	const openArtifacts = (code?: string) => {
+	const openPreview = (code?: string) => {
 		// the list is rebuilt after a debounce, so it can lag behind the block being opened
 		getContents();
-		if (embedded) onOpenArtifacts?.(code);
-		else tabs?.openArtifacts(code);
+		if (embedded) onOpenPreview?.(code);
+		else tabs?.openPreview(code);
 	};
 	// a notes chat has nowhere to show them
-	$: canOpenArtifacts = !embedded || !!onOpenArtifacts;
+	$: canOpenPreview = !embedded || !!onOpenPreview;
 
 	$: pathMachine = $machines?.find((machine) => machine.id === $selectedMachineId);
 	$: canOpenPath =
@@ -3004,7 +3004,7 @@
 				contentsRAF = null;
 			}, 0);
 		} else {
-			artifacts.set([]);
+			previews.set([]);
 		}
 	};
 
@@ -3389,7 +3389,7 @@
 			}
 		});
 
-		artifacts.set(contents);
+		previews.set(contents);
 	};
 
 	// Web functions
@@ -7034,7 +7034,7 @@
 										bottomPadding={files.length > 0}
 										{onSelect}
 										{onInsertToNote}
-										onOpenArtifacts={canOpenArtifacts ? openArtifacts : null}
+										onOpenPreview={canOpenPreview ? openPreview : null}
 										onOpenPath={canOpenPath ? openPath : null}
 										threads={$chatThreads ?? []}
 										onOpenThreads={chatStatus ? () => (showChatStatus = true) : null}
@@ -7409,7 +7409,7 @@
 					bind:chatHistory={history}
 					bind:files
 					chatId={$chatId}
-					mainArtifacts={artifacts}
+					mainPreviews={previews}
 					bind:this={tabs}
 					folderId={chat ? (chat.folder_id ?? null) : ($selectedFolder?.id ?? null)}
 					chatUser={chatOwner}

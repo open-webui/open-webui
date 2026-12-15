@@ -66,7 +66,7 @@
 
 	export let topPadding = false;
 	export let onInsertToNote: ((content: string) => void) | null = null;
-	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	export let onOpenPreview: ((code?: string) => void) | null = null;
 	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
 
 	const dispatch = createEventDispatcher();
@@ -325,7 +325,7 @@
 									{compactPreview}
 									{topPadding}
 									{onInsertToNote}
-									{onOpenArtifacts}
+									{onOpenPreview}
 									{onOpenPath}
 									{writeAccess}
 								/>
@@ -403,7 +403,7 @@
 										{editCodeBlock}
 										{topPadding}
 										{onInsertToNote}
-										{onOpenArtifacts}
+										{onOpenPreview}
 										{onOpenPath}
 										{writeAccess}
 									/>

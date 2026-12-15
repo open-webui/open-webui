@@ -62,7 +62,7 @@
 
 	export let onSelect = (e) => {};
 	export let onInsertToNote: ((content: string) => void) | null = null;
-	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	export let onOpenPreview: ((code?: string) => void) | null = null;
 	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
 	export let threads: ChatChild[] = [];
 	export let onOpenThreads: (() => void) | null = null;
@@ -577,7 +577,7 @@
 								{editCodeBlock}
 								{topPadding}
 								{onInsertToNote}
-								{onOpenArtifacts}
+								{onOpenPreview}
 								{onOpenPath}
 								{writeAccess}
 							/>
