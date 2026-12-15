@@ -249,7 +249,7 @@
 						on:keydown={(event) => onResizeKeydown(event, widget)}
 					>
 						<span
-							class="size-2 shrink-0 rounded-ee-[0.5rem] border-e-[1.5px] border-b-[1.5px] border-current"
+							class="size-2.5 shrink-0 rounded-ee-[0.625rem] border-e-[1.5px] border-b-[1.5px] border-current"
 						></span>
 					</button>
 				</li>
