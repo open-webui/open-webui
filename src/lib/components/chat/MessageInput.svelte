@@ -1064,9 +1064,12 @@
 			fileItem.status = 'uploaded';
 			fileItem.session_id = sessionId;
 			fileItem.name = uploadedFile.path.split('/').pop() || fileItem.name;
-			fileItem.id = uploadedFile.path;
 			fileItem.path = uploadedFile.path;
-			fileItem.url = uploadedFile.path;
+			// An image keeps the id of its Open WebUI copy.
+			if (!isRasterImageContentType(fileItem.content_type)) {
+				fileItem.id = uploadedFile.path;
+				fileItem.url = uploadedFile.path;
+			}
 			fileItem.size = uploadedFile.size ?? fileItem.size;
 			fileItem.file = uploadedFile;
 			showFileNavDir.set(uploadedFile.path);
@@ -1176,6 +1179,20 @@
 			fileItem.type = 'filesystem';
 			fileItem.file = file;
 			fileItem.machine_id = $selectedMachineId;
+			// Images are also saved to Open WebUI, which shows them, edits them and sends them to the model.
+			if (isRasterImageContentType(file.type)) {
+				try {
+					const uploadedImage = await uploadFile(localStorage.token, file, null, false);
+					if (!uploadedImage) throw new Error($i18n.t('Failed to upload file.'));
+					fileItem.id = uploadedImage.id;
+					fileItem.url = uploadedImage.id;
+					fileItem.content_type = uploadedImage.meta?.content_type || file.type;
+				} catch (error) {
+					toast.error(`${error}`);
+					files = files.filter((item) => item?.itemId !== tempItemId);
+					return;
+				}
+			}
 			fileItem.session_id = chatId || null;
 			if (!chatId && filesystemUploadMachine.scope === 'chat') {
 				fileItem.status = 'pending';

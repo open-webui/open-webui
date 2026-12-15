@@ -1550,7 +1550,7 @@ async def chat_completion(
                                 [
                                     file_item.get('id')
                                     for file_item in user_message_files
-                                    if file_item.get('type') == 'file'
+                                    if file_item.get('type') in ('file', 'filesystem')
                                 ],
                                 user.id,
                             )
@@ -1673,7 +1673,11 @@ async def chat_completion(
                         await Chats.insert_chat_files(
                             chat_id,
                             user_message.get('id'),
-                            [file.get('id') for file in user_message_files if file.get('type') == 'file'],
+                            [
+                                file.get('id')
+                                for file in user_message_files
+                                if file.get('type') in ('file', 'filesystem')
+                            ],
                             user.id,
                         )
 

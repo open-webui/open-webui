@@ -1695,7 +1695,7 @@ def add_file_context(messages: list) -> list:
 
     def format_file_tag(file):
         attrs = {'type': file.get('type', 'file'), 'id': file.get('id') or file.get('url')}
-        attrs.update({key: file[key] for key in ('url', 'content_type', 'name') if file.get(key)})
+        attrs.update({key: file[key] for key in ('url', 'path', 'content_type', 'name') if file.get(key)})
         return (
             '<file ' + ' '.join(f'{key}="{html.escape(str(value), quote=True)}"' for key, value in attrs.items()) + '/>'
         )
