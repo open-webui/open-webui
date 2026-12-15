@@ -85,7 +85,9 @@
 			.flatMap((message: any) => message.files ?? [])
 			.filter(
 				(item: any) =>
-					['doc', 'text', 'note', 'canvas', 'chat', 'folder', 'collection'].includes(item.type) ||
+					['doc', 'text', 'note', 'canvas', 'artifact', 'chat', 'folder', 'collection'].includes(
+						item.type
+					) ||
 					(item.type === 'file' && !isRasterImageContentType(item?.content_type))
 			);
 	const embeddedDraft = initialView?.embeddedDraft ?? {

@@ -3,6 +3,7 @@
 	import { fly } from 'svelte/transition';
 
 	import {
+		canUseArtifacts,
 		canUseCanvas,
 		canUseNotes,
 		config,
@@ -91,7 +92,8 @@
 	$: showAddContext =
 		$visibleControls['chat.attach_webpage'] ||
 		$visibleControls['chat.attach_files'] ||
-		(($canUseNotes || $canUseCanvas) && $visibleControls['chat.attach_notes']) ||
+		(($canUseNotes || $canUseCanvas || $canUseArtifacts) &&
+			$visibleControls['chat.attach_notes']) ||
 		$visibleControls['chat.attach_knowledge'] ||
 		$visibleControls['chat.reference_chats'] ||
 		(fileUploadEnabled &&
@@ -459,7 +461,7 @@
 						</Tooltip>
 					{/if}
 
-					{#if ($canUseNotes || $canUseCanvas) && $visibleControls['chat.attach_notes']}
+					{#if ($canUseNotes || $canUseCanvas || $canUseArtifacts) && $visibleControls['chat.attach_notes']}
 						<Tooltip
 							content={fileUploadCapableModels.length !== selectedModels.length
 								? $i18n.t('Model(s) do not support file upload')

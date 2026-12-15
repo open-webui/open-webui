@@ -2678,13 +2678,14 @@ export function commentLink(
 	return resourceLink(comment.resource_type, comment.resource_id, query);
 }
 
-// The page of a chat, note, task, canvas or workspace item, with any extra query.
+// The page of a chat, note, task, canvas, artifact or workspace item, with any extra query.
 export function resourceLink(type: string, id: string, query = new URLSearchParams()) {
 	let path = '/';
 	if (type === 'chat') path = `/c/${encodeURIComponent(id)}`;
 	if (type === 'note') path = `/notes/${encodeURIComponent(id)}`;
 	if (type === 'task') path = `/tasks/${encodeURIComponent(id)}`;
 	if (type === 'canvas') path = `/canvases/${encodeURIComponent(id)}`;
+	if (type === 'artifact') path = `/artifacts/${encodeURIComponent(id)}`;
 	if (['model', 'skill', 'tool'].includes(type)) {
 		path = `/workspace/${type}s/edit`;
 		query.set('id', id);

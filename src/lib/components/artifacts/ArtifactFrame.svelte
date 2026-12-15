@@ -284,7 +284,7 @@
 			<p>
 				{$i18n.t(
 					'{{name}} and anyone else who can edit this artifact can change what it does with the results.',
-					{ name: artifact.user?.name ?? $i18n.t('Its owner') }
+					{ name: artifact.user?.name ?? $i18n.t('Deleted User') }
 				)}
 			</p>
 		</div>

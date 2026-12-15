@@ -1888,6 +1888,7 @@ async def manage_artifact(
     tools: Optional[list[str]] = None,
     state: Optional[dict] = None,
     path: Optional[str] = None,
+    commit_message: Optional[str] = None,
     open: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
@@ -1914,12 +1915,13 @@ async def manage_artifact(
     Start workers from a blob, not a file. Put text from tools or people in the page with textContent, never innerHTML.
 
     :param method: view, create, update or delete
-    :param id: The artifact id from search_artifacts or create. Not for create.
+    :param id: The artifact id from an attached artifact, search_artifacts or create. Not for create.
     :param title: The artifact title: required for create, renames on update
     :param operations: File operations for create or update
     :param tools: The tools the page may call, as connector.tool
     :param state: Data to save for the page, by key; null removes a key. Other keys stay as they are
     :param path: For view: return this file's text
+    :param commit_message: A few words on what changed, shown in the history
     :param open: Open the artifact beside the chat. Create and update open it unless this is false; view opens it only when true
     :return: JSON with the artifact, or what was saved
     """
@@ -1960,7 +1962,13 @@ async def manage_artifact(
             if not title or not title.strip():
                 return JSONCodec.dumps({'error': 'title is required to create an artifact'})
             artifact = await create_artifact(
-                __request__, user, title.strip(), operations or [], tools, metadata=__metadata__
+                __request__,
+                user,
+                title.strip(),
+                operations or [],
+                tools,
+                metadata=__metadata__,
+                commit_message=commit_message,
             )
             if state:
                 await set_artifact_state(artifact.id, state)
@@ -1996,6 +2004,7 @@ async def manage_artifact(
                     title=title.strip() if title and title.strip() else None,
                     operations=operations,
                     tools=tools,
+                    commit_message=commit_message,
                     metadata=__metadata__,
                 )
             if state:

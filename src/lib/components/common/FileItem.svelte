@@ -41,6 +41,7 @@
 	import Database from '../icons/Database.svelte';
 	import PageEdit from '../icons/PageEdit.svelte';
 	import Canvas from '../icons/Canvas.svelte';
+	import Cube from '../icons/Cube.svelte';
 	import ChatBubble from '../icons/ChatBubble.svelte';
 	import Folder from '../icons/Folder.svelte';
 	let showModal = false;
@@ -105,7 +106,7 @@
 
 			if (filesystemPath) {
 				showFileNavPath.set(filesystemPath);
-			} else if (['note', 'canvas'].includes(item?.type) && item.id) {
+			} else if (['note', 'canvas', 'artifact'].includes(item?.type) && item.id) {
 				const href = resourceLink(item.type, item.id);
 				if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: name, inSplit: true });
 				else window.open(href, '_blank');
@@ -172,13 +173,15 @@
 								? $i18n.t('Note')
 								: type === 'canvas'
 									? $i18n.t('Canvas')
-									: type === 'chat'
-										? $i18n.t('Chat')
-										: type === 'folder'
-											? $i18n.t('Folder')
-											: type === 'file' || type === 'filesystem'
-												? $i18n.t('File')
-												: $i18n.t('Document')}
+									: type === 'artifact'
+										? $i18n.t('Artifact')
+										: type === 'chat'
+											? $i18n.t('Chat')
+											: type === 'folder'
+												? $i18n.t('Folder')
+												: type === 'file' || type === 'filesystem'
+													? $i18n.t('File')
+													: $i18n.t('Document')}
 						placement="top"
 					>
 						{#if type === 'collection'}
@@ -187,6 +190,8 @@
 							<PageEdit className="size-3.5" />
 						{:else if type === 'canvas'}
 							<Canvas className="size-3.5" />
+						{:else if type === 'artifact'}
+							<Cube className="size-3.5" />
 						{:else if type === 'chat'}
 							<ChatBubble className="size-3.5" />
 						{:else if type === 'folder'}
@@ -218,6 +223,8 @@
 						{$i18n.t('Note')}
 					{:else if type === 'canvas'}
 						{$i18n.t('Canvas')}
+					{:else if type === 'artifact'}
+						{$i18n.t('Artifact')}
 					{:else if type === 'chat'}
 						{$i18n.t('Chat')}
 					{:else if type === 'folder'}
@@ -255,6 +262,8 @@
 									{$i18n.t('Note')}
 								{:else if type === 'canvas'}
 									{$i18n.t('Canvas')}
+								{:else if type === 'artifact'}
+									{$i18n.t('Artifact')}
 								{:else if type === 'chat'}
 									{$i18n.t('Chat')}
 								{:else if type === 'folder'}

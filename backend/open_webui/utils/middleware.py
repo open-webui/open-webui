@@ -1703,14 +1703,14 @@ def add_file_context(messages: list) -> list:
     for message in messages:
         if message.get('role') != 'user':
             continue
-        # Notes, canvases, collections, and chats can be addressed by ID without a URL.
+        # Notes, canvases, artifacts, collections, and chats can be addressed by ID without a URL.
         attached_files = [
             file
             for file in message.get('files') or []
             if isinstance(file, dict)
             and (
                 (isinstance(file.get('url'), str) and file['url'] and not file['url'].startswith('data:'))
-                or (file.get('type') in ('chat', 'note', 'canvas', 'collection') and file.get('id'))
+                or (file.get('type') in ('chat', 'note', 'canvas', 'artifact', 'collection') and file.get('id'))
             )
         ]
         if not attached_files:
