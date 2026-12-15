@@ -3148,9 +3148,7 @@ orjson==3.11.9 \
     --hash=sha256:f36b7f32c7c0db4a719f1fc5824db4a9c6f8bd1a354debb91faf26ebf3a4c71e \
     --hash=sha256:f5d89a2ed90731df3be64bab0aa44f78bff39fdc9d71c291f4a8023aa46425b7 \
     --hash=sha256:ffe02797b5e9f3a9d8292ddcd289b474ad13e81ad83cd1891a240811f1d2cb81
-    # via
-    #   chromadb
-    #   pymilvus
+    # via chromadb
 overrides==7.7.0 \
     --hash=sha256:55158fa3d93b98cc75299b1e67078ad9003ca27945c76162c1c0766d6f91820a \
     --hash=sha256:c7ed9d062f78b8e4c1a7b70bd8796b35ead4d9f510227ef9c5dc7626c60d7e49
@@ -4459,9 +4457,9 @@ pyjwt==2.13.0 \
     #   -r requirements.txt
     #   mcp
     #   msal
-pymilvus==2.6.14 \
-    --hash=sha256:01694978c2bbbf4bcc5ef29dc788e480245154a38eae32da7184959ea4b501fb \
-    --hash=sha256:078fb16731569b2fd8b82436e295f70ee2a682c8892ed0e9c919c9cbc9d0dfbd
+pymilvus==2.6.19 \
+    --hash=sha256:137819f2912716dea3afcfd84ad9dad54a11f4c6c2afb00d7eab7cf7548c6d11 \
+    --hash=sha256:4634004007984a4f3a746888bfdc3d2da31bea0a4ae96fd98ea057e3ed0af066
     # via -r requirements.txt
 pyotp==2.9.0 \
     --hash=sha256:346b6642e0dbdde3b4ff5a930b664ca82abfa116356ed48cc42c7d6590d36f63 \
@@ -5262,7 +5260,7 @@ sentencepiece==0.2.1 \
 setuptools==84.2.1 \
     --hash=sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc \
     --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
-    # via pymilvus
+    # via -r requirements.txt
 shapely==2.2.0 \
     --hash=sha256:000c0ce2a3ba49427e6288b7add9de5d8525d4e65d6ebc8840103040d4d57b86 \
     --hash=sha256:0a63e6b68ec785ef3aae3935c4aa9fb8edccced94e23c79d5d85276442c60859 \

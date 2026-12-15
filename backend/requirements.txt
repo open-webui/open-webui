@@ -56,6 +56,7 @@ opensearch-py==3.2.0
 transformers==5.5.4
 sentence-transformers==5.5.1
 accelerate==1.13.0
+setuptools==84.2.1 # torch from the PyTorch index otherwise installs an older setuptools with known CVEs
 datasets==4.0.0
 pyarrow==20.0.0 # fix: pin pyarrow version to 20 for rpi compatibility #15897
 einops==0.8.2 
@@ -101,7 +102,7 @@ boto3==1.42.62
 # mariadb==1.1.14 should be added if you want to support MariaDB
 # valkey-glide-sync==2.5.2 # optional: install manually if VECTOR_DB=valkey
 
-pymilvus==2.6.14
+pymilvus==2.6.19
 qdrant-client==1.20.0
 playwright==1.60.0 # Caution: version must match docker-compose.playwright.yaml - Update the docker-compose.yaml if necessary
 elasticsearch==9.4.1
