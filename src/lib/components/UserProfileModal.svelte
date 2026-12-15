@@ -79,8 +79,8 @@
 
 		const href = `/channels/${channel.id}`;
 		close();
-		showSettings.set(false);
-		if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: '' });
+		// Navigating away closes settings; a tab would open behind it.
+		if (appLayout?.openPageTab && !$showSettings) appLayout.openPageTab({ href, label: '' });
 		else goto(href);
 	};
 

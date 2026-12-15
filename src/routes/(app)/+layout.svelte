@@ -265,6 +265,11 @@
 	$: onSettingsEntry(!!$page.state.settings);
 	const onSettingsEntry = (entry: boolean) => {
 		if (entry === settingsEntry) return;
+		// A page that was still loading when settings opened has now arrived under it: stay open.
+		if (!entry && $showSettings && parseSettingsPath(location.pathname)) {
+			replaceState('', { ...$page.state, settings: true });
+			return;
+		}
 		settingsEntry = entry;
 		if (!entry) {
 			// Left the settings entry: Back, or the step back taken when settings closed.
@@ -294,7 +299,8 @@
 
 	// Following a link out of settings keeps the settings entry behind it in history.
 	beforeNavigate((navigation) => {
-		if (navigation.type !== 'popstate' && settingsEntry) leavingSettings = true;
+		if (navigation.type !== 'popstate' && !navigation.willUnload && settingsEntry)
+			leavingSettings = true;
 	});
 	afterNavigate(() => {
 		leavingSettings = false;
