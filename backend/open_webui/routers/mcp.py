@@ -227,11 +227,22 @@ async def handle_tools(request: Request, turn: str | None = None, user=Depends(g
         _, result, _, tool_type = await execute_tool_call(
             {'messages': []}, metadata, extra_params['__event_call__'], tool_call
         )
-        result, _, _ = await process_tool_result(request, name, result, tool_type, metadata, user)
+        result, files, _ = await process_tool_result(request, name, result, tool_type, metadata, user)
+        images = [file['url'] for file in files if file['type'] == 'image' and (file['url'] or '').startswith('data:')]
         return reply(
             message,
             {
-                'content': [{'type': 'text', 'text': result if isinstance(result, str) else json.dumps(result)}],
+                'content': [
+                    {'type': 'text', 'text': result if isinstance(result, str) else json.dumps(result)},
+                    *(
+                        {
+                            'type': 'image',
+                            'data': url.partition(',')[2],
+                            'mimeType': url.removeprefix('data:').partition(';')[0],
+                        }
+                        for url in images
+                    ),
+                ],
                 'isError': tool_call.get('status') == 'failed',
             },
         )

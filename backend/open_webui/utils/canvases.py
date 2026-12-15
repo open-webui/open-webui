@@ -5,7 +5,9 @@ the live Yjs document as one more peer, so their work merges with it and they se
 saved either way, and the caller gets back what was applied.
 """
 
+import base64
 import hashlib
+import io
 import json
 import math
 import re
@@ -13,7 +15,9 @@ import time
 import uuid
 
 import pycrdt as Y
+from open_webui.env import FRONTEND_BUILD_DIR
 from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel, normalize_canvas_data
+from PIL import Image, ImageDraw, ImageFont
 
 # A point is an arrow's free end: a place on the canvas, not a box.
 NODE_TYPES = ('text', 'group', 'drawing', 'line', 'ref', 'point')
@@ -926,3 +930,285 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
         'selection': [id for id in selection if id in elements],
         'comments': await canvas_comments(canvas.id, nodes),
     }
+
+
+# Drawing a canvas, for when no browser shows it
+
+
+# Keep these in step with elements.ts.
+COLOR_VALUES = dict(zip(COLORS, ('#fb464c', '#e9973f', '#e0de71', '#44cf6e', '#53dfdd', '#a882ff')))
+INK_WIDTH = {'pen': 2, 'highlighter': 14}
+SIDE_DIRECTIONS = {'top': (0, -1), 'right': (1, 0), 'bottom': (0, 1), 'left': (-1, 0)}
+
+
+def _curve(*control: tuple[float, float]) -> list[tuple[float, float]]:
+    """A Bézier curve with these control points, as short straight steps."""
+    line = []
+    for step in range(25):
+        points = control
+        while len(points) > 1:
+            points = [
+                (ax + (bx - ax) * step / 24, ay + (by - ay) * step / 24)
+                for (ax, ay), (bx, by) in zip(points, points[1:])
+            ]
+        line.append(points[0])
+    return line
+
+
+def _arc(y: float, up: int, start: float, end: float) -> list[tuple[float, float]]:
+    """Half of a cylinder's rim, from one side to the other."""
+    return [
+        (start + (end - start) * (1 - math.cos(math.pi * step / 24)) / 2, y - up * 12 * math.sin(math.pi * step / 24))
+        for step in range(25)
+    ]
+
+
+# In a 100 by 100 box, stretched to the node's.
+OUTLINES = {
+    'diamond': [(50, 0), (100, 50), (50, 100), (0, 50)],
+    'hexagon': [(18, 0), (82, 0), (100, 50), (82, 100), (18, 100), (0, 50)],
+    'parallelogram': [(15, 0), (100, 0), (85, 100), (0, 100)],
+    'cylinder': [*_arc(12, 1, 0, 100), *_arc(88, -1, 100, 0)],
+    'speech': [(0, 0), (100, 0), (100, 76), (36, 76), (20, 100), (24, 76), (0, 76)],
+    'cloud': [
+        *_curve((26, 92), (10, 92), (0, 80), (3, 66)),
+        *_curve((3, 66), (5, 55), (14, 49), (24, 51)),
+        *_curve((24, 51), (22, 33), (38, 20), (54, 25)),
+        *_curve((54, 25), (62, 9), (86, 11), (90, 31)),
+        *_curve((90, 31), (102, 34), (104, 54), (95, 63)),
+        *_curve((95, 63), (103, 76), (92, 92), (78, 92)),
+    ],
+}
+
+
+def _edge_line(edge: dict, start: tuple, end: tuple) -> tuple[list, tuple]:
+    """An arrow's path between two boxes and where its label sits, as CanvasEdge.svelte draws them."""
+    (ax, ay), (bx, by) = (((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) for box in (start, end))
+    if edge.get('order') is not None:
+        y = start[1] + SEQUENCE_ROW * (edge['order'] + 1.5)
+        if ax == bx:
+            right, below = ax + SEQUENCE_ROW, y + SEQUENCE_ROW / 2
+            return [(ax, y), (right, y), (right, below), (ax, below)], (right, y - SEQUENCE_ROW / 4)
+        return [(ax, y), (bx, y)], ((ax + bx) / 2, y - SEQUENCE_ROW / 4)
+
+    route = edge.get('route')
+    if route and all(
+        key == [round(box[0]), round(box[1]), round(box[2] - box[0]), round(box[3] - box[1])]
+        for key, box in ((route['from'], start), (route['to'], end))
+    ):
+        points = [tuple(point) for point in route['points']]
+        line = points[:1]
+        for turn, after in zip(points[1:-1], points[2:]):
+            line += _curve(line[-1], turn, ((turn[0] + after[0]) / 2, (turn[1] + after[1]) / 2))
+        return [*line, points[-1]], tuple(route.get('label') or points[len(points) // 2])
+
+    if abs(bx - ax) > abs(by - ay):
+        facing = ('right', 'left') if bx > ax else ('left', 'right')
+    else:
+        facing = ('bottom', 'top') if by > ay else ('top', 'bottom')
+    ends = []
+    for box, (x, y), side in (
+        (start, (ax, ay), edge.get('fromSide') or facing[0]),
+        (end, (bx, by), edge.get('toSide') or facing[1]),
+    ):
+        dx, dy = SIDE_DIRECTIONS[side]
+        ends.append(((x + dx * (box[2] - box[0]) / 2, y + dy * (box[3] - box[1]) / 2), (dx, dy)))
+    controls = []
+    for ((x, y), (dx, dy)), ((to_x, to_y), _) in (ends, ends[::-1]):
+        ahead = (to_x - x) * dx + (to_y - y) * dy
+        reach = ahead / 2 if ahead >= 0 else 6.25 * math.sqrt(-ahead)
+        controls.append((x + dx * reach, y + dy * reach))
+    line = _curve(ends[0][0], *controls, ends[1][0])
+    return line, line[len(line) // 2]
+
+
+def draw_canvas(nodes: dict, edges: dict, refs: dict) -> str | None:
+    """The saved canvas as a PNG data URI; None when nothing is on it."""
+
+    def font(size):
+        try:
+            return ImageFont.truetype(FRONTEND_BUILD_DIR / 'assets/fonts/Inter-Variable.ttf', size)
+        except OSError:
+            return ImageFont.load_default(size)
+
+    boxes = {}
+    measure = font(13).getlength
+    for id, node in nodes.items():
+        if node.get('x') is None or node.get('y') is None:
+            continue
+        smallest = (0, 0) if node['type'] == 'point' else SMALLEST.get(node.get('shape'), SMALLEST_BOX)
+        width, height = node.get('width') or smallest[0], node.get('height') or smallest[1]
+        # A box no browser has laid out yet is at its smallest: widen it to its text.
+        spill = 0
+        if 'layout' in node and node['type'] == 'text':
+            text_width = max(measure(line) for line in (node.get('text') or '').split('\n')) + 24
+            spill = max(0, text_width - width) / 2
+        boxes[id] = (node['x'] - spill, node['y'], node['x'] + width + spill, node['y'] + height)
+    if not boxes:
+        return None
+
+    lines = {
+        id: _edge_line(edge, boxes[edge['fromNode']], boxes[edge['toNode']])
+        for id, edge in edges.items()
+        if edge['fromNode'] in boxes and edge['toNode'] in boxes
+    }
+    ink = {
+        id: [(node['x'] + x, node['y'] + y) for x, y in node['points']]
+        for id, node in nodes.items()
+        if id in boxes and node['type'] in ('drawing', 'line') and len(node.get('points') or []) > 1
+    }
+    corners = [corner for box in boxes.values() for corner in (box[:2], box[2:])]
+    corners += [point for line, label in lines.values() for point in (*line, label)]
+    corners += [point for line in ink.values() for point in line]
+    # A group's title sits above it.
+    corners += [(box[0], box[1] - 24) for id, box in boxes.items() if nodes[id]['type'] == 'group']
+    margin = 20
+    left, top = min(x for x, _ in corners) - margin, min(y for _, y in corners) - margin
+    width = max(x for x, _ in corners) + margin - left
+    height = max(y for _, y in corners) + margin - top
+    # As in the browser: sharp, but no bigger than a screen, here a 4K one.
+    scale = min(2, 3840 / width, 2160 / height)
+
+    image = Image.new('RGB', (math.ceil(width * scale), math.ceil(height * scale)), 'white')
+    draw = ImageDraw.Draw(image, 'RGBA')
+
+    def at(points):
+        return [((x - left) * scale, (y - top) * scale) for x, y in points]
+
+    def thick(size):
+        return max(1, round(size * scale))
+
+    text_font, label_font = font(thick(13)), font(thick(12))
+
+    def stroke(points, color, size, dash=None):
+        points = at(points)
+        if not dash:
+            draw.line(points, fill=color, width=thick(size), joint='curve')
+            return
+        on, off = (thick(part) for part in dash)
+        walked = 0
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            length = math.dist((ax, ay), (bx, by))
+            # Dashes carry on around corners.
+            mark = -(walked % (on + off))
+            while mark < length:
+                a, b = max(mark, 0), min(mark + on, length)
+                if a < b:
+                    ends = [(ax + (bx - ax) * part / length, ay + (by - ay) * part / length) for part in (a, b)]
+                    draw.line(ends, fill=color, width=thick(size))
+                mark += on + off
+            walked += length
+
+    def tip(line, color):
+        (x, y) = line[-1]
+        before = next((point for point in reversed(line) if point != line[-1]), None)
+        if before:
+            length = math.dist(before, (x, y))
+            dx, dy = (x - before[0]) / length, (y - before[1]) / length
+            back = (x - dx * 8, y - dy * 8)
+            draw.polygon(
+                at([(x, y), (back[0] - dy * 5, back[1] + dx * 5), (back[0] + dy * 5, back[1] - dx * 5)]), color
+            )
+
+    def write(text, x, y, color='#171717'):
+        draw.multiline_text(
+            at([(x, y)])[0], text, fill=color, font=text_font, anchor='mm', align='center', spacing=7 * scale
+        )
+
+    for id, node in nodes.items():
+        if id in boxes and node['type'] == 'group':
+            color = COLOR_VALUES.get(node.get('color'))
+            x, y = boxes[id][:2]
+            draw.rounded_rectangle(
+                [value for point in at([boxes[id][:2], boxes[id][2:]]) for value in point],
+                radius=12 * scale,
+                fill=f'{color}0d' if color else None,
+                outline=color or '#d4d4d4',
+                width=thick(1),
+            )
+            draw.text(at([(x + 4, y - 22)])[0], node.get('label') or '', fill='#525252', font=text_font)
+
+    for id, (line, _) in lines.items():
+        edge = edges[id]
+        color = COLOR_VALUES.get(edge.get('color'), '#6b7280')
+        stroke(line, color, 1.5, (6, 4) if edge.get('dashed') else None)
+        if edge.get('toEnd', 'arrow') == 'arrow':
+            tip(line, color)
+        if edge.get('fromEnd') == 'arrow':
+            tip(line[::-1], color)
+
+    for id, node in nodes.items():
+        if id not in boxes or node['type'] not in ('text', 'ref'):
+            continue
+        shape = node.get('shape') or 'rectangle'
+        text = node.get('text') or ''
+        if node['type'] == 'ref':
+            state = refs.get(id) or {}
+            shape = 'rectangle'
+            kind = node['ref']['type'].capitalize() + (f' #{state["number"]}' if state.get('number') else '')
+            details = ' · '.join(part for part in (state.get('status'), state.get('assignee')) if part)
+            text = '\n'.join(part for part in (kind, state.get('title') or 'Not available', details) if part)
+        color = COLOR_VALUES.get(node.get('color'))
+        x0, y0, x1, y1 = boxes[id]
+        x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        if shape == 'lifeline':
+            stroke([(x, y0 + SEQUENCE_ROW), (x, y1)], '#a3a3a3', 1, (3, 3))
+            y1 = y0 + SEQUENCE_ROW
+            y = (y0 + y1) / 2
+        corners = [value for point in at([(x0, y0), (x1, y1)]) for value in point]
+
+        if shape in OUTLINES:
+            outline = [(x0 + px * (x1 - x0) / 100, y0 + py * (y1 - y0) / 100) for px, py in OUTLINES[shape]]
+            draw.polygon(at(outline), fill=f'{color}14' if color else 'white')
+            stroke([*outline, outline[0]], color or '#d4d4d4', 1)
+            if shape == 'cylinder':
+                rim = [(x0 + px * (x1 - x0) / 100, y0 + py * (y1 - y0) / 100) for px, py in _arc(12, -1, 0, 100)]
+                stroke(rim, color or '#d4d4d4', 1)
+            # The text keeps clear of the rim, the tail and the cloud's top.
+            y += {'cylinder': 4, 'speech': -10, 'cloud': 4}.get(shape, 0)
+        elif shape == 'person':
+            ink_color = color or '#171717'
+            head = at([(x - 5, y0 + 5), (x + 5, y0 + 15)])
+            draw.ellipse([value for point in head for value in point], outline=ink_color, width=thick(1.5))
+            shoulders = _curve((x - 9, y0 + 27), (x - 9, y0 + 12), (x + 9, y0 + 12), (x + 9, y0 + 27))
+            stroke(shoulders, ink_color, 1.5)
+            y = y0 + 46
+        elif shape != 'none':
+            if shape == 'sticky':
+                color = color or COLOR_VALUES['3']
+            fill = f'{color}{"2e" if shape == "sticky" else "14"}' if color else 'white'
+            border = {'fill': fill, 'outline': color or '#d4d4d4', 'width': thick(1)}
+            if shape == 'ellipse':
+                draw.ellipse(corners, **border)
+            else:
+                radius = min(x1 - x0, y1 - y0) / 2 if shape == 'pill' else 8
+                draw.rounded_rectangle(corners, radius=radius * scale, **border)
+        write(text, x, y)
+
+    # Highlighters of one color share a mask, so a stroke crossing itself stays see-through.
+    highlights = {}
+    for id, line in ink.items():
+        node = nodes[id]
+        color = COLOR_VALUES.get(node.get('color'), '#262626')
+        size = INK_WIDTH[node.get('tool') or 'pen']
+        if node.get('tool') == 'highlighter':
+            if color not in highlights:
+                highlights[color] = Image.new('L', image.size)
+            ImageDraw.Draw(highlights[color]).line(at(line), fill=round(255 * 0.35), width=thick(size), joint='curve')
+            continue
+        stroke(line, color, size, (size * 4, size * 3) if node.get('dashed') else None)
+        if node.get('toEnd') == 'arrow':
+            tip(line, color)
+    for color, mask in highlights.items():
+        image.paste(color, (0, 0, *image.size), mask)
+
+    for id, (_, (x, y)) in lines.items():
+        if label := edges[id].get('label'):
+            place = at([(x, y)])[0]
+            x0, y0, x1, y1 = draw.multiline_textbbox(place, label, font=label_font, anchor='mm')
+            draw.rectangle((x0 - 4 * scale, y0 - 2 * scale, x1 + 4 * scale, y1 + 2 * scale), fill='#ffffffe6')
+            draw.multiline_text(place, label, fill='#404040', font=label_font, anchor='mm', align='center')
+
+    buffer = io.BytesIO()
+    image.save(buffer, 'PNG')
+    return f'data:image/png;base64,{base64.b64encode(buffer.getvalue()).decode()}'

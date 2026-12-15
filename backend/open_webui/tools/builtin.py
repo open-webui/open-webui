@@ -1672,7 +1672,7 @@ async def search_canvases(
 
 
 async def manage_canvas(
-    method: Literal['view', 'create', 'update', 'delete'],
+    method: Literal['view', 'screenshot', 'create', 'update', 'delete'],
     id: Optional[str] = None,
     title: Optional[str] = None,
     operations: Optional[list[dict]] = None,
@@ -1680,11 +1680,13 @@ async def manage_canvas(
     __user__: dict = None,
     __metadata__: dict = None,
     __event_emitter__: callable = None,
-) -> str:
+    __event_call__: callable = None,
+) -> str | dict:
     """
-    View, create, update or delete a canvas: a shared whiteboard of nodes (boxes, sticky notes, groups, ink) and edges (arrows) that people edit live.
+    View, screenshot, create, update or delete a canvas: a shared whiteboard of nodes (boxes, sticky notes, groups, ink) and edges (arrows) that people edit live.
 
     view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
+    screenshot returns a picture of the whole canvas. Use it to check how your changes look, or to read handwriting and sketches. It is exact while the canvas is open in the user's browser, and drawn from the saved canvas otherwise.
     create makes a new private canvas from title and optional operations. update applies operations to an existing canvas. delete removes it.
     Operations apply all or none, in order, and the result says what each one did. Ids are short strings; give your own (like "auth") to refer to them later in the same request.
     - {"action": "mermaid", "source": "flowchart TD\n A[Client] --> B{Auth?}"}: a Mermaid flowchart (graph) or sequenceDiagram becomes editable nodes and edges, laid out for you. Prefer this for diagrams.
@@ -1698,19 +1700,26 @@ async def manage_canvas(
     Leave out x, y, width and height: nodes fit their text, and nodes without a place are laid out as soon as they are saved (refined to their text once the canvas is open). Give x and y only to place a node by other nodes; a node shown as laid_out is already being placed, so leave it, and use the layout action rather than moving nodes to tidy or space them.
     Edge fields: fromNode, toNode, label, color, dashed, fromEnd and toEnd ("none" or "arrow"; toEnd defaults to an arrow), fromSide and toSide (top, right, bottom, left; chosen for you when left out).
 
-    :param method: view, create, update or delete
+    :param method: view, screenshot, create, update or delete
     :param id: The canvas id from search_canvases or create. Not for create.
     :param title: The canvas title: required for create, renames on update
     :param operations: Element operations for create or update
     :param open: Open the canvas beside the chat. Create and update open it unless this is false; view opens it only when true
-    :return: JSON with the canvas, or what was applied
+    :return: JSON with the canvas, or what was applied; an image for screenshot
     """
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
     try:
         from open_webui.models.canvases import CanvasForm, Canvases
         from open_webui.utils.access_control.canvases import has_canvas_access
-        from open_webui.utils.canvases import CanvasOperationError, view_canvas, write_canvas
+        from open_webui.utils.canvases import (
+            CanvasOperationError,
+            draw_canvas,
+            read_canvas_data,
+            resolve_refs,
+            view_canvas,
+            write_canvas,
+        )
 
         user = await Users.get_user_by_id(__user__.get('id'))
         if not user:
@@ -1740,7 +1749,7 @@ async def manage_canvas(
         canvas = await Canvases.get_canvas_by_id(id) if id else None
         if not canvas:
             return JSONCodec.dumps({'error': 'Canvas not found', 'code': 'not_found'})
-        permission = 'read' if method == 'view' else 'write'
+        permission = 'read' if method in ('view', 'screenshot') else 'write'
         if user.role != 'admin' and not await has_canvas_access(user.id, canvas, permission):
             return JSONCodec.dumps({'error': 'Access denied'})
 
@@ -1749,6 +1758,34 @@ async def manage_canvas(
                 await open_beside_chat(canvas.id)
             view_key = (__metadata__ or {}).get('chat_id') or f'user:{user.id}'
             return JSONCodec.dumps(await view_canvas(canvas, user, view_key), ensure_ascii=False)
+
+        if method == 'screenshot':
+            image = None
+            if __event_call__:
+                image = await __event_call__(
+                    {
+                        'type': 'canvas:screenshot',
+                        'data': {'id': canvas.id, 'session_id': (__metadata__ or {}).get('session_id')},
+                    }
+                )
+            if isinstance(image, str) and image:
+                return image
+
+            data = await read_canvas_data(canvas)
+            nodes, edges = data['nodes'], data['edges']
+            image = await asyncio.to_thread(draw_canvas, nodes, edges, await resolve_refs(nodes, user))
+            if not image:
+                return JSONCodec.dumps({'error': 'The canvas is empty'})
+            note = (
+                "Drawn from the saved canvas because the user's browser is not showing it, "
+                'so fonts and arrow curves differ a little.'
+            )
+            if any('layout' in node for node in nodes.values()):
+                note += (
+                    ' Boxes that view shows as laid_out are only placed roughly: opening the canvas fits them to '
+                    'their text and lays them out, so do not fix their size or spacing.'
+                )
+            return {'image': image, 'note': note}
 
         if method == 'delete':
             from open_webui.socket.main import close_canvas
@@ -1776,7 +1813,7 @@ async def manage_canvas(
                 {'status': 'success', 'id': canvas.id, 'title': canvas.title, 'applied': applied}, ensure_ascii=False
             )
 
-        return JSONCodec.dumps({'error': 'method must be view, create, update or delete'})
+        return JSONCodec.dumps({'error': 'method must be view, screenshot, create, update or delete'})
     except Exception as e:
         log.exception(f'manage_canvas error: {e}')
         return JSONCodec.dumps({'error': str(e), 'code': 'unexpected_error'})

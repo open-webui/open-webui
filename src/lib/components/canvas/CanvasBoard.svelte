@@ -750,22 +750,82 @@
 		);
 	};
 
-	export const exportPng = async () => {
-		await flow.fitView({ duration: 0 });
-		await tick();
-		const target = container.querySelector<HTMLElement>('.svelte-flow');
-		if (!target) return;
+	// The whole canvas at full size, wherever the view is: only the copy html2canvas draws from changes.
+	const drawImage = async () => {
+		const target = container.querySelector<HTMLElement>('.svelte-flow')!;
+		const rects = [
+			...target.querySelectorAll(
+				'.svelte-flow__node, .svelte-flow__edge-path, [data-canvas-edge-label]'
+			)
+		].map((element) => element.getBoundingClientRect());
+		if (!rects.length) return null;
+		const from = flow.screenToFlowPosition({
+			x: Math.min(...rects.map((rect) => rect.left)),
+			y: Math.min(...rects.map((rect) => rect.top))
+		});
+		const to = flow.screenToFlowPosition({
+			x: Math.max(...rects.map((rect) => rect.right)),
+			y: Math.max(...rects.map((rect) => rect.bottom))
+		});
+		const margin = 20;
+		const x = from.x - margin;
+		const y = from.y - margin;
+		const width = to.x - from.x + margin * 2;
+		const height = to.y - from.y + margin * 2;
 		const { default: html2canvas } = await import('html2canvas-pro');
-		const image = await html2canvas(target, {
+		return html2canvas(target, {
 			backgroundColor: getComputedStyle(container).backgroundColor,
-			scale: 2,
+			// Sharp, but a large canvas is no bigger than the screen.
+			scale: Math.min(
+				2,
+				(screen.width * devicePixelRatio) / width,
+				(screen.height * devicePixelRatio) / height
+			),
 			logging: false,
 			ignoreElements: (element) =>
 				element.classList.contains('svelte-flow__controls') ||
+				element.classList.contains('svelte-flow__background') ||
 				element.classList.contains('canvas-comments') ||
-				element.classList.contains('canvas-toolbar')
+				element.classList.contains('canvas-toolbar'),
+			onclone: (_, clone) => {
+				clone.style.width = `${width}px`;
+				clone.style.height = `${height}px`;
+				clone.querySelector<HTMLElement>('.svelte-flow__viewport')!.style.transform =
+					`translate(${-x}px, ${-y}px)`;
+				// html2canvas cuts each SVG to its box, and an arrow's is neither around it nor the one that
+				// holds its tip: put them all in one SVG that covers the canvas.
+				const arrows = clone.querySelector<HTMLElement>('.svelte-flow__edges')!;
+				const svg = arrows.querySelector('.svelte-flow__marker')!;
+				svg.append(...arrows.querySelectorAll('.svelte-flow__edge'));
+				svg.setAttribute('viewBox', `${x} ${y} ${width} ${height}`);
+				svg.setAttribute('style', `width: ${width}px; height: ${height}px;`);
+				arrows.replaceChildren(svg);
+				arrows.style.left = `${x}px`;
+				arrows.style.top = `${y}px`;
+			}
 		});
-		image.toBlob((blob) => blob && saveAs(blob, `${canvas.title}.png`));
+	};
+
+	export const exportPng = async () => {
+		const image = await drawImage();
+		image?.toBlob((blob) => blob && saveAs(blob, `${canvas.title}.png`));
+	};
+
+	// Answers the model's request for a picture, once every box has its place.
+	const onScreenshot = async (event: Event) => {
+		const answer = (event as CustomEvent).detail;
+		try {
+			do await new Promise(requestAnimationFrame);
+			while (container && (!ready || (ctx.canEdit && Object.values(canvasNodes).some(needsPlace))));
+			// Arrows follow their boxes a frame later.
+			await new Promise(requestAnimationFrame);
+			await tick();
+			const image = await drawImage();
+			answer(image?.toDataURL() ?? null);
+		} catch (error) {
+			console.error('Could not draw the canvas', error);
+			answer(null);
+		}
 	};
 
 	export const importJsonCanvas = async (file: File) => {
@@ -806,6 +866,7 @@
 		session.cursors.subscribe((value) => (cursors = value));
 		undoManager = new Y.UndoManager([session.nodes, session.edges]);
 		session.doc.on('update', () => synced && rebuild());
+		container.addEventListener('screenshot', onScreenshot);
 		window.addEventListener('keydown', onKeydown);
 		window.addEventListener('paste', onPaste);
 		window.addEventListener('focus', onFocus);
@@ -875,6 +936,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={container}
+	data-canvas-id={canvas.id}
 	class="canvas-board relative size-full bg-base-0 dark:bg-base-1000"
 	style="--canvas-edge: {colorMode === 'dark'
 		? '#9ca3af'
