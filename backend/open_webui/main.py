@@ -1768,6 +1768,8 @@ async def chat_completion(
 
                     asyncio.create_task(run_router_title_generation())
 
+                if model.get('owned_by') == 'router':
+                    model = request.app.state.MODELS.get(metadata.get('selected_model_id') or form_data['model'], model)
                 response = await chat_completion_handler(request, form_data, user)
 
                 if isinstance(response, Response) and response.status_code >= 400:
@@ -1779,7 +1781,7 @@ async def chat_completion(
                 if ctx is None:
                     ctx = await build_chat_response_context(request, form_data, user, model, metadata, tasks, events)
                 else:
-                    ctx.update(form_data=form_data, metadata=metadata, events=events)
+                    ctx.update(form_data=form_data, metadata=metadata, events=events, model=model)
 
                 return await process_chat_response(response, ctx)
             except asyncio.CancelledError:
