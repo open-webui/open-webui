@@ -81,8 +81,6 @@
 
 	type ModelListItem = { id: string; name?: string; owned_by?: string };
 
-	let shiftKey = false;
-
 	export let tabState: Record<string, unknown> | null = null;
 
 	let modelsImportInProgress = false;
@@ -120,7 +118,6 @@
 	// One pick per section, '' being "All".
 	let filters: Record<string, string> = {};
 
-	let hoveredModelId: string | null = null;
 	let selectedModelIds = new Set<string>();
 	let selectionAnchor: string | null = null;
 	let selectionBusy = false;
@@ -334,6 +331,21 @@
 			selectionBusy = false;
 		}
 	};
+
+	$: selectionActions = [
+		{ label: $i18n.t('Enable'), icon: CheckCircle, run: (list) => setModelsActive(list, true) },
+		{ label: $i18n.t('Disable'), icon: Minus, run: (list) => setModelsActive(list, false) },
+		{ label: $i18n.t('Show'), icon: Eye, run: (list) => setModelsHidden(list, false) },
+		{ label: $i18n.t('Hide'), icon: EyeSlash, run: (list) => setModelsHidden(list, true) },
+		{ label: $i18n.t('Make Public'), icon: GlobeAlt, run: (list) => setModelsPublic(list, true) },
+		{
+			label: $i18n.t('Make Private'),
+			icon: LockClosed,
+			run: (list) => setModelsPublic(list, false)
+		},
+		{ label: $i18n.t('Export'), icon: Download, run: (list) => downloadModels(list) },
+		{ label: $i18n.t('Clear selection'), icon: XMark, run: null }
+	];
 
 	const downloadModels = async (models) => {
 		try {
@@ -812,32 +824,6 @@
 				.catch((error) => console.error(error));
 		}
 		await init();
-
-		const onKeyDown = (event) => {
-			if (event.key === 'Shift') {
-				shiftKey = true;
-			}
-		};
-
-		const onKeyUp = (event) => {
-			if (event.key === 'Shift') {
-				shiftKey = false;
-			}
-		};
-
-		const onBlur = () => {
-			shiftKey = false;
-		};
-
-		window.addEventListener('keydown', onKeyDown);
-		window.addEventListener('keyup', onKeyUp);
-		window.addEventListener('blur', onBlur);
-
-		return () => {
-			window.removeEventListener('keydown', onKeyDown);
-			window.removeEventListener('keyup', onKeyUp);
-			window.removeEventListener('blur', onBlur);
-		};
 	});
 
 	onDestroy(() => {
@@ -1152,7 +1138,7 @@
 
 				<div
 					class="my-0.5 min-h-0 flex-1 space-y-px {filteredModels.length > 0
-						? 'overflow-y-auto scrollbar-hover pe-1.5'
+						? 'overflow-y-auto scrollbar-hover -ms-2.5 pe-1.5'
 						: 'overflow-hidden'}"
 					id="model-list"
 					bind:this={modelListElement}
@@ -1160,41 +1146,40 @@
 					{#if filteredModels.length > 0}
 						{#each filteredModels as model, modelIdx (`${model.id}-${modelIdx}`)}
 							<div
-								class="group/setting-row flex cursor-pointer transition w-full py-0.5 rounded-lg hover:bg-base-50/70 dark:hover:bg-base-850/50 {selectedModelIds.has(
+								class="group/setting-row flex cursor-pointer transition w-full py-0.5 ps-3.5 rounded-lg hover:bg-base-50/70 dark:hover:bg-base-850/50 {selectedModelIds.has(
 									model.id
 								)
 									? 'bg-base-50/70 dark:bg-base-850/50'
 									: ''} {model?.meta?.hidden ? 'opacity-50 dark:opacity-50' : ''}"
 								id="model-item-{model.id}"
-								on:mouseenter={() => (hoveredModelId = model.id)}
-								on:mouseleave={() => (hoveredModelId = null)}
 							>
-								{#if selectedModelIds.size > 0}
-									<button
-										type="button"
-										role="checkbox"
-										aria-checked={selectedModelIds.has(model.id)}
-										disabled={selectionBusy}
-										aria-label={$i18n.t('Select {{name}}', { name: model.name })}
-										class="me-1.5 flex size-3.5 shrink-0 self-center items-center justify-center rounded border disabled:opacity-40 {selectedModelIds.has(
-											model.id
-										)
-											? 'border-base-900 bg-base-900 text-base-0 dark:border-base-200 dark:bg-base-200 dark:text-base-900'
-											: 'border-base-300 dark:border-base-600'}"
-										on:click={(event) => selectModel(model.id, event.shiftKey)}
-									>
-										{#if selectedModelIds.has(model.id)}<Check
-												className="size-2.5"
-												strokeWidth="2"
-											/>{/if}
-									</button>
-								{:else}
-									<div class="self-center pe-1 text-base-400 dark:text-base-600">
+								<!-- The checkbox sits nearer the start but fills the handle's width, so selecting moves nothing. -->
+								<div class="self-center pe-1 text-base-400 dark:text-base-600">
+									{#if selectedModelIds.size > 0}
+										<button
+											type="button"
+											role="checkbox"
+											aria-checked={selectedModelIds.has(model.id)}
+											disabled={selectionBusy}
+											aria-label={$i18n.t('Select {{name}}', { name: model.name })}
+											class="-ms-1 me-1 flex size-3.5 items-center justify-center rounded border disabled:opacity-40 {selectedModelIds.has(
+												model.id
+											)
+												? 'border-base-900 bg-base-900 text-base-0 dark:border-base-200 dark:bg-base-200 dark:text-base-900'
+												: 'border-base-300 dark:border-base-600'}"
+											on:click={(event) => selectModel(model.id, event.shiftKey)}
+										>
+											{#if selectedModelIds.has(model.id)}<Check
+													className="size-2.5"
+													strokeWidth="2"
+												/>{/if}
+										</button>
+									{:else}
 										<Tooltip content={$i18n.t('Drag to reorder')}>
 											<EllipsisVertical className="size-3.5 cursor-move model-item-handle" />
 										</Tooltip>
-									</div>
-								{/if}
+									{/if}
+								</div>
 
 								<button
 									class="flex group/item gap-2.5 w-full min-w-0 flex-1 select-none text-start cursor-pointer"
@@ -1287,98 +1272,6 @@
 									</div>
 								</button>
 								<div class="flex shrink-0 flex-row gap-0.5 items-center self-center">
-									{#if shiftKey && hoveredModelId === model.id && selectedModelIds.size === 0}
-										<Tooltip content={model?.meta?.hidden ? $i18n.t('Show') : $i18n.t('Hide')}>
-											<button
-												aria-label={model?.meta?.hidden ? $i18n.t('Show') : $i18n.t('Hide')}
-												class="self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
-												type="button"
-												on:click={() => {
-													hideModelHandler(model);
-												}}
-											>
-												{#if model?.meta?.hidden}
-													<EyeSlash />
-												{:else}
-													<Eye />
-												{/if}
-											</button>
-										</Tooltip>
-
-										<Tooltip
-											content={defaultModelIdSet.has(model.id)
-												? $i18n.t('Remove Selected Model')
-												: $i18n.t('Set as Selected Model')}
-										>
-											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-base-1000/5 dark:hover:bg-base-0/5 {defaultModelIdSet.has(
-													model.id
-												)
-													? 'text-base-900 dark:text-base-0'
-													: 'text-base-500 dark:text-base-400 dark:hover:text-base-0'}"
-												type="button"
-												aria-label={defaultModelIdSet.has(model.id)
-													? $i18n.t('Remove Selected Model')
-													: $i18n.t('Set as Selected Model')}
-												on:click={() => {
-													toggleDefaultModelHandler(model);
-												}}
-											>
-												<Check className="size-3.5" />
-											</button>
-										</Tooltip>
-
-										<Tooltip
-											content={defaultPinnedModelIdSet.has(model.id)
-												? $i18n.t('Remove Pinned Model')
-												: $i18n.t('Set as Pinned Model')}
-										>
-											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-base-1000/5 dark:hover:bg-base-0/5 {defaultPinnedModelIdSet.has(
-													model.id
-												)
-													? 'text-base-900 dark:text-base-0'
-													: 'text-base-500 dark:text-base-400 dark:hover:text-base-0'}"
-												type="button"
-												aria-label={defaultPinnedModelIdSet.has(model.id)
-													? $i18n.t('Remove Pinned Model')
-													: $i18n.t('Set as Pinned Model')}
-												on:click={() => {
-													toggleDefaultPinnedModelHandler(model);
-												}}
-											>
-												{#if defaultPinnedModelIdSet.has(model.id)}
-													<PinSlash className="size-3.5" />
-												{:else}
-													<Pin className="size-3.5" />
-												{/if}
-											</button>
-										</Tooltip>
-
-										<Tooltip
-											content={isPublicModel(model)
-												? $i18n.t('Make Private')
-												: $i18n.t('Make Public')}
-										>
-											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl text-base-500 hover:bg-base-1000/5 dark:text-base-400 dark:hover:bg-base-0/5 dark:hover:text-base-0"
-												type="button"
-												aria-label={isPublicModel(model)
-													? $i18n.t('Make Private')
-													: $i18n.t('Make Public')}
-												on:click={() => {
-													toggleModelPrivacyHandler(model);
-												}}
-											>
-												{#if isPublicModel(model)}
-													<LockClosed className="size-3.5" />
-												{:else}
-													<GlobeAlt className="size-3.5" />
-												{/if}
-											</button>
-										</Tooltip>
-									{/if}
-
 									<button
 										class="hidden sm:flex self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
 										type="button"
@@ -1483,102 +1376,32 @@
 				</div>
 
 				{#if selectedModelIds.size > 0}
-					<div
-						class="flex shrink-0 items-center justify-between gap-1 px-2 py-0.5 text-[0.6875rem] text-base-500 dark:text-base-400"
-						aria-busy={selectionBusy}
-					>
-						<span role="status"
-							>{$i18n.t('{{count}} selected', { count: selectedModelIds.size })}</span
-						>
-						<div class="flex items-center gap-0.5">
-							<Tooltip content={$i18n.t('Enable')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Enable')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected((list) => setModelsActive(list, true))}
+					<!-- The file browser's selection pill: floats over the list without moving the rows. -->
+					<div class="relative z-20 m-0 h-0 shrink-0">
+						<div class="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-2">
+							<div
+								class="pointer-events-auto flex h-6 min-w-0 items-center gap-1 rounded-full bg-base-0 ps-3 pe-2 shadow-sm ring-1 ring-base-100 dark:bg-base-850 dark:ring-base-800"
+								aria-busy={selectionBusy}
+							>
+								<span
+									role="status"
+									class="flex-1 truncate text-[0.6875rem] font-normal text-base-600 dark:text-base-400"
+									>{$i18n.t('{{count}} selected', { count: selectedModelIds.size })}</span
 								>
-									<CheckCircle className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Disable')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Disable')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected((list) => setModelsActive(list, false))}
-								>
-									<Minus className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Show')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Show')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected((list) => setModelsHidden(list, false))}
-								>
-									<Eye className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Hide')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Hide')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected((list) => setModelsHidden(list, true))}
-								>
-									<EyeSlash className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Make Public')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Make Public')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected((list) => setModelsPublic(list, true))}
-								>
-									<GlobeAlt className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Make Private')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Make Private')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected((list) => setModelsPublic(list, false))}
-								>
-									<LockClosed className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Export')}>
-								<button
-									type="button"
-									aria-label={$i18n.t('Export')}
-									disabled={selectionBusy}
-									class="flex size-6 items-center justify-center rounded-md hover:bg-base-100 hover:text-base-900 dark:hover:bg-base-850 dark:hover:text-base-100 disabled:opacity-40"
-									on:click={() => applyToSelected(downloadModels)}
-								>
-									<Download className="size-3.5" />
-								</button>
-							</Tooltip>
-							<Tooltip content={$i18n.t('Clear selection')}>
-								<button
-									type="button"
-									disabled={selectionBusy}
-									class="flex h-6 items-center justify-center rounded-md hover:text-base-900 dark:hover:text-base-100 disabled:opacity-40 text-base-500 dark:text-base-400 px-0"
-									aria-label={$i18n.t('Clear selection')}
-									on:click={clearSelection}
-								>
-									<XMark className="size-3.5" strokeWidth="1.7" />
-								</button>
-							</Tooltip>
+								{#each selectionActions as action (action.label)}
+									<Tooltip content={action.label}>
+										<button
+											type="button"
+											aria-label={action.label}
+											disabled={selectionBusy}
+											class="flex h-5 w-5 items-center justify-center rounded transition-colors duration-100 text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-300 disabled:opacity-30"
+											on:click={() => (action.run ? applyToSelected(action.run) : clearSelection())}
+										>
+											<svelte:component this={action.icon} className="size-3" />
+										</button>
+									</Tooltip>
+								{/each}
+							</div>
 						</div>
 					</div>
 				{/if}
