@@ -32,6 +32,12 @@ def normalize_canvas_data(data: dict | None) -> dict:
     return canvas
 
 
+def strokes_of(node: dict) -> list[list]:
+    """A drawing's strokes; a line, and a drawing from before drawings held several, has its one in points."""
+    strokes = node.get('strokes') if node.get('strokes') is not None else [node.get('points')]
+    return [stroke for stroke in strokes if isinstance(stroke, list)] if isinstance(strokes, list) else []
+
+
 def canvas_preview(nodes: dict, edges: dict) -> dict:
     """What a list tile draws: boxes by position, size and color, arrows from center to center, strokes as lines."""
 
@@ -45,13 +51,14 @@ def canvas_preview(nodes: dict, edges: dict) -> dict:
             continue
         x, y = round(node['x']), round(node['y'])
         if node.get('type') in ('drawing', 'line'):
-            points = [
-                [x + round(p[0]), y + round(p[1])]
-                for p in node.get('points') or []
-                if isinstance(p, list) and len(p) == 2 and number(p[0]) and number(p[1])
-            ]
-            if len(points) > 1:
-                lines.append({'points': points, 'color': node.get('color')})
+            for stroke in strokes_of(node):
+                points = [
+                    [x + round(p[0]), y + round(p[1])]
+                    for p in stroke
+                    if isinstance(p, list) and len(p) in (2, 3) and number(p[0]) and number(p[1])
+                ]
+                if len(points) > 1:
+                    lines.append({'points': points, 'color': node.get('color')})
             continue
         if node.get('type') == 'point':
             centers[id] = [x, y]

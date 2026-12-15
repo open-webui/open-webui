@@ -22,22 +22,38 @@
 	import fileSaver from 'file-saver';
 
 	import { config, socket, theme, user } from '$lib/stores';
-	import { getCanvasRefs, type Canvas, type CanvasEdge, type CanvasNode } from '$lib/apis/canvases';
+	import { uploadFile } from '$lib/apis/files';
+	import {
+		getCanvasRefs,
+		type Canvas,
+		type CanvasEdge,
+		type CanvasNode,
+		type CanvasStroke
+	} from '$lib/apis/canvases';
+	import { convertHeicToJpeg, isHeicImage } from '$lib/utils';
 	import { CanvasSession, type CanvasPerson } from './session';
 	import {
 		COLORS,
 		INK_WIDTH,
+		MAX_ZOOM,
 		colorOf,
+		colorValue,
 		distanceToInk,
 		fromJsonCanvas,
-		inkBounds,
+		imageUnder,
+		inkNode,
 		inkPath,
+		inkWidth,
 		isInk,
 		layoutNodes,
 		needsPlace,
 		newId,
 		OUTLINES,
 		placedSize,
+		placedStrokes,
+		refitInk,
+		strokeOutline,
+		strokesOf,
 		toFlowEdge,
 		toFlowNode,
 		toJsonCanvas,
@@ -55,6 +71,7 @@
 	import CanvasShapeNode from './CanvasShapeNode.svelte';
 	import CanvasGroupNode from './CanvasGroupNode.svelte';
 	import CanvasInkNode from './CanvasInkNode.svelte';
+	import CanvasFileNode from './CanvasFileNode.svelte';
 	import CanvasEdgeComponent from './CanvasEdge.svelte';
 	import CanvasCursors from './CanvasCursors.svelte';
 	import CanvasComments from './CanvasComments.svelte';
@@ -96,6 +113,7 @@
 		shape: CanvasShapeNode,
 		group: CanvasGroupNode,
 		ink: CanvasInkNode,
+		file: CanvasFileNode,
 		point: CanvasPointNode
 	};
 	const edgeTypes = { canvas: CanvasEdgeComponent, message: CanvasEdgeComponent };
@@ -107,6 +125,7 @@
 	const editing = writable<string | null>(null);
 	const hoveredEdge = writable<string | null>(null);
 	const joined = writable(new Set<string>());
+	const reveals = writable<string[]>([]);
 
 	const me = { id: $user?.id ?? '', name: $user?.name ?? '' };
 	const myColor = colorOf(me.id);
@@ -125,6 +144,10 @@
 	let penTool: Tool = 'pen';
 	let color: string | null = null;
 	let dashed = false;
+	// How many times its tool's own width a pen draws.
+	let widthScale = 1;
+	let imageInput: HTMLInputElement;
+	let colorInput: HTMLInputElement;
 	let container: HTMLDivElement;
 	let hovering = false;
 	// Where the pointer is on the board, for the preview of what a click would place.
@@ -174,6 +197,9 @@
 				session!.nodes.delete(id);
 				session!.edges.delete(id);
 			}
+			// What was drawn on an element goes with it.
+			for (const [id, node] of session!.nodes.entries())
+				if (node.on && !session!.nodes.has(node.on.id)) session!.nodes.delete(id);
 			// Arrows go with the nodes they connect.
 			for (const [edgeId, edge] of session!.edges.entries()) {
 				if (!session!.nodes.has(edge.fromNode) || !session!.nodes.has(edge.toNode))
@@ -284,6 +310,8 @@
 		boxAt,
 		snapAt,
 		snap,
+		reveals,
+		revealed: (id) => reveals.update((ids) => ids.filter((other) => other !== id)),
 		updateNode,
 		updateEdge,
 		open
@@ -339,6 +367,10 @@
 		}
 		const laidOut = layoutNodes(canvasNodes, canvasEdges, sizes, labelSizes);
 		const placed = laidOut?.nodes;
+		const refitted = Object.entries(canvasNodes).flatMap(([id, node]) => {
+			const changes = node.on && refitInk(node, canvasNodes[node.on.id]);
+			return changes ? [[id, changes] as const] : [];
+		});
 		// Boxes waiting for a place are measured a frame or more after they arrive: try again until they are,
 		// or they stay hidden until something else changes the canvas.
 		if (!laidOut && Object.values(canvasNodes).some(needsPlace)) {
@@ -354,6 +386,8 @@
 				!node.layout &&
 				node.type !== 'group' &&
 				!isInk(node) &&
+				// An image has its size from the start; one that lost it takes the picture's own.
+				(node.type !== 'file' || !node.width) &&
 				node.shape !== 'lifeline' &&
 				node.type !== 'point' &&
 				sizes[id] &&
@@ -361,7 +395,7 @@
 				(node.width === undefined || node.updated_by === me.id) &&
 				(node.width !== sizes[id].width || node.height !== sizes[id].height)
 		);
-		if (!placed && !resized.length && !centered.length) return;
+		if (!placed && !resized.length && !centered.length && !refitted.length) return;
 		transact(() => {
 			for (const [id, center] of centered) {
 				const node = session!.nodes.get(id);
@@ -378,6 +412,8 @@
 				if (node) session!.nodes.set(id, clean({ ...node, ...changes }));
 			}
 			for (const [id, node] of resized) session!.nodes.set(id, { ...node, ...sizes[id] });
+			for (const [id, changes] of refitted)
+				session!.nodes.set(id, clean({ ...canvasNodes[id], ...changes }));
 			for (const [id, changes] of Object.entries(laidOut?.edges ?? {})) {
 				const edge = session!.edges.get(id);
 				if (edge) session!.edges.set(id, clean({ ...edge, ...changes }));
@@ -459,9 +495,14 @@
 			for (const node of moved) {
 				const canvasNode = session!.nodes.get(node.id);
 				if (!canvasNode) continue;
+				// Dragged along with what it marks, a drawing follows that.
+				if (moved.some((other) => other.id === canvasNode.on?.id)) continue;
 				const x = Math.round(node.position.x);
 				const y = Math.round(node.position.y);
-				session!.nodes.set(node.id, { ...canvasNode, x, y, ...stamp() });
+				const place = { ...canvasNode, x, y, ...stamp() };
+				// Dragged on its own, it stays on an image it still lies on, and follows nothing else.
+				if (isInk(canvasNode)) place.on = imageUnder(place, canvasNodes);
+				session!.nodes.set(node.id, clean(place));
 
 				// A group carries what was inside it.
 				const start = dragStart.get(node.id);
@@ -471,6 +512,7 @@
 				const dy = y - start.y;
 				for (const [id, other] of session!.nodes.entries()) {
 					if (id === node.id || moved.some((m) => m.id === id) || other.x === undefined) continue;
+					if (other.on) continue;
 					const inside =
 						other.x >= start.x &&
 						(other.y ?? 0) >= start.y &&
@@ -529,13 +571,22 @@
 
 	// Drawing tools take the pointer over the whole board.
 
-	let draft: { x: number; y: number }[] = [];
+	type DraftPoint = { x: number; y: number; pressure?: number };
+	let draft: DraftPoint[] = [];
 	let drawing = false;
 
-	const local = (event: PointerEvent) => {
+	const local = (event: PointerEvent): DraftPoint => {
 		const rect = container.getBoundingClientRect();
-		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+		return {
+			x: event.clientX - rect.left,
+			y: event.clientY - rect.top,
+			// A mouse or a finger reports no real pressure.
+			...(event.pointerType === 'pen' ? { pressure: Math.round(event.pressure * 100) / 100 } : {})
+		};
 	};
+
+	const toStroke = (points: DraftPoint[]): CanvasStroke =>
+		points.map(({ x, y, pressure }) => (pressure === undefined ? [x, y] : [x, y, pressure]));
 
 	const toFlow = (point: { x: number; y: number }) => {
 		const rect = container.getBoundingClientRect();
@@ -544,15 +595,20 @@
 
 	const eraseAt = (event: PointerEvent) => {
 		const at = toFlow(local(event));
-		const hit = Object.entries(canvasNodes)
-			.filter(([, node]) => isInk(node) && node.points && node.x !== undefined)
-			.filter(
-				([, node]) =>
-					distanceToInk({ x: at.x - node.x!, y: at.y - node.y! }, node.points!) <=
-					INK_WIDTH[node.tool ?? 'pen']
-			)
-			.map(([id]) => id);
-		if (hit.length) removeIds(hit);
+		const gone: string[] = [];
+		for (const [id, node] of Object.entries(canvasNodes)) {
+			if (!isInk(node) || node.x === undefined || node.y === undefined) continue;
+			const near = { x: at.x - node.x, y: at.y - node.y };
+			const strokes = strokesOf(node);
+			const kept = strokes.filter((stroke) => distanceToInk(near, stroke) > inkWidth(node));
+			if (!kept.length) gone.push(id);
+			else if (kept.length < strokes.length)
+				updateNode(id, {
+					...inkNode(placedStrokes({ ...node, strokes: kept })),
+					points: undefined
+				});
+		}
+		if (gone.length) removeIds(gone);
 	};
 
 	const onPointerDown = (event: PointerEvent) => {
@@ -568,7 +624,11 @@
 		if (tool === 'eraser') return eraseAt(event);
 		if (tool === 'comment') return;
 		const point = local(event);
-		draft = tool === 'pen' || tool === 'highlighter' ? [...draft, point] : [draft[0], point];
+		// The browser groups the moves between two frames; a pen stroke keeps each of them.
+		draft =
+			tool === 'pen' || tool === 'highlighter'
+				? [...draft, ...(event.getCoalescedEvents?.().map(local) ?? []), point]
+				: [draft[0], point];
 		if (tool === 'arrow' || tool === 'line') snap.set(snapAt(toFlow(point)));
 	};
 
@@ -576,6 +636,7 @@
 		if (!drawing) return;
 		drawing = false;
 		const points = draft.map(toFlow);
+		const ends = draft;
 		const [ends0, ends1] = [draft[0], draft[draft.length - 1]];
 		draft = [];
 		if (tool === 'comment') {
@@ -593,25 +654,33 @@
 					)
 				: place(a);
 		}
-		if (tool === 'eraser' || points.length < 2) return;
+		if (tool === 'eraser') return;
+		if (tool === 'pen' || tool === 'highlighter') {
+			const stroke = toStroke(ends.map((point, index) => ({ ...point, ...points[index] })));
+			const node: CanvasNode = {
+				type: 'drawing',
+				tool,
+				// A tap is a dot: a stroke that stays where it began.
+				...inkNode([stroke.length > 1 ? stroke : [stroke[0], stroke[0]]]),
+				strokeWidth: widthScale === 1 ? undefined : INK_WIDTH[tool] * widthScale,
+				color: color ?? (tool === 'highlighter' ? '3' : undefined)
+			};
+			addNode({ ...node, on: imageUnder(node, canvasNodes) });
+			return;
+		}
+		if (points.length < 2) return;
 
-		const bounds = inkBounds(points.map(({ x, y }) => [x, y]));
-		if (bounds.right === bounds.x && bounds.bottom === bounds.y) return;
-		const origin = { x: Math.round(bounds.x), y: Math.round(bounds.y) };
-		const relative = points.map(
-			({ x, y }) => [Math.round(x - origin.x), Math.round(y - origin.y)] as [number, number]
-		);
-		const size = {
-			width: Math.max(1, Math.round(bounds.right - bounds.x)),
-			height: Math.max(1, Math.round(bounds.bottom - bounds.y))
-		};
+		const { x, y, width, height } = inkNode([toStroke(points)]);
+		if (ends0.x === ends1.x && ends0.y === ends1.y) return;
 
 		if (tool === 'group') {
 			const id = addNode({
 				type: 'group',
 				label: '',
-				...origin,
-				...size,
+				x,
+				y,
+				width,
+				height,
 				color: color ?? undefined
 			});
 			tool = 'select';
@@ -638,15 +707,6 @@
 					})
 				);
 			});
-		} else {
-			addNode({
-				type: 'drawing',
-				tool: tool === 'highlighter' ? 'highlighter' : 'pen',
-				...origin,
-				...size,
-				points: relative,
-				color: color ?? (tool === 'highlighter' ? '3' : undefined)
-			});
 		}
 	};
 
@@ -668,6 +728,79 @@
 				const element = target.get(id);
 				if (element) target.set(id, clean({ ...element, ...changes, ...stamp() }));
 			}
+		});
+	};
+
+	const pickWidth = (scale: number) => {
+		widthScale = scale;
+		transact(() => {
+			for (const id of selectedIds()) {
+				const node = session!.nodes.get(id);
+				if (node?.type === 'drawing')
+					updateNode(id, { strokeWidth: INK_WIDTH[(node as CanvasNode).tool ?? 'pen'] * scale });
+			}
+		});
+	};
+
+	const pickColor = (value: string) => {
+		color = value;
+		applyStyle({ color: value });
+	};
+
+	// Images are uploaded to the canvas, so whoever can open it can see them.
+
+	const addImage = async (file: File, at: { x: number; y: number }) => {
+		const image = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+		const picture = new Image();
+		picture.src = URL.createObjectURL(image);
+		try {
+			await picture.decode();
+		} finally {
+			URL.revokeObjectURL(picture.src);
+		}
+		const uploaded = await uploadFile(localStorage.token, image, { canvas_id: canvas.id }, false);
+		// Full size, or as much as fits the view.
+		const zoom = flow.getZoom();
+		const scale = Math.min(
+			1,
+			container.clientWidth / zoom / picture.naturalWidth,
+			container.clientHeight / zoom / picture.naturalHeight
+		);
+		const width = Math.round(picture.naturalWidth * scale);
+		const height = Math.round(picture.naturalHeight * scale);
+		return addNode({
+			type: 'file',
+			file: uploaded.id,
+			label: image.name,
+			x: Math.round(at.x - width / 2),
+			y: Math.round(at.y - height / 2),
+			width,
+			height
+		});
+	};
+
+	const addImages = async (files: File[], at: { x: number; y: number }) => {
+		tool = 'select';
+		for (const file of files) {
+			try {
+				const id = await addImage(file, at);
+				const node = session!.nodes.get(id);
+				// The next one goes beside it.
+				at = { x: at.x + (node?.width ?? 0), y: at.y };
+			} catch (error) {
+				toast.error(`${error}`);
+			}
+		}
+	};
+
+	const imagesIn = (data?: DataTransfer | null) =>
+		[...(data?.files ?? [])].filter((file) => file.type.startsWith('image/') || isHeicImage(file));
+
+	const viewCenter = () => {
+		const rect = container.getBoundingClientRect();
+		return flow.screenToFlowPosition({
+			x: rect.left + rect.width / 2,
+			y: rect.top + rect.height / 2
 		});
 	};
 
@@ -712,17 +845,20 @@
 		}
 	};
 
-	// Pasting a link to a task, note or chat adds it with its live state; other text becomes a note on the canvas.
+	// Pasting a link to a task, note or chat adds it with its live state; other text becomes a note on the canvas,
+	// and images go on it as they are.
 	const onPaste = (event: ClipboardEvent) => {
 		if (!hovering || isTyping(event.target) || !ctx.canEdit) return;
+		const images = imagesIn(event.clipboardData);
+		if (images.length) {
+			event.preventDefault();
+			addImages(images, viewCenter());
+			return;
+		}
 		const text = event.clipboardData?.getData('text/plain')?.trim();
 		if (!text) return;
 		event.preventDefault();
-		const rect = container.getBoundingClientRect();
-		const { x, y } = flow.screenToFlowPosition({
-			x: rect.left + rect.width / 2,
-			y: rect.top + rect.height / 2
-		});
+		const { x, y } = viewCenter();
 		const link = text.match(/^(?:https?:\/\/[^/]+)?\/(tasks|notes|c)\/([\w-]+)\/?$/);
 		const sameSite = !text.startsWith('http') || text.startsWith(location.origin);
 		if (link && sameSite) {
@@ -750,12 +886,25 @@
 		);
 	};
 
-	// The whole canvas at full size, wherever the view is: only the copy html2canvas draws from changes.
-	const drawImage = async () => {
+	// The whole canvas at full size, wherever the view is, or a close look at the area some elements take up: only
+	// the copy html2canvas draws from changes.
+	const drawImage = async (ids?: string[]) => {
 		const target = container.querySelector<HTMLElement>('.svelte-flow')!;
+		// Every drawing is there in full, and every image has loaded.
+		reveals.set([]);
+		await tick();
+		await Promise.allSettled([...target.querySelectorAll('img')].map((image) => image.decode()));
 		const rects = [
 			...target.querySelectorAll(
-				'.svelte-flow__node, .svelte-flow__edge-path, [data-canvas-edge-label]'
+				ids?.length
+					? ids
+							.map((id) => CSS.escape(id))
+							.map(
+								(id) =>
+									`.svelte-flow__node[data-id="${id}"], .svelte-flow__edge[data-id="${id}"] .svelte-flow__edge-path, [data-canvas-edge-label="${id}"]`
+							)
+							.join()
+					: '.svelte-flow__node, .svelte-flow__edge-path, [data-canvas-edge-label]'
 			)
 		].map((element) => element.getBoundingClientRect());
 		if (!rects.length) return null;
@@ -777,7 +926,7 @@
 			backgroundColor: getComputedStyle(container).backgroundColor,
 			// Sharp, but a large canvas is no bigger than the screen.
 			scale: Math.min(
-				2,
+				ids?.length ? MAX_ZOOM : 2,
 				(screen.width * devicePixelRatio) / width,
 				(screen.height * devicePixelRatio) / height
 			),
@@ -813,14 +962,14 @@
 
 	// Answers the model's request for a picture, once every box has its place.
 	const onScreenshot = async (event: Event) => {
-		const answer = (event as CustomEvent).detail;
+		const { ids, answer } = (event as CustomEvent).detail;
 		try {
 			do await new Promise(requestAnimationFrame);
 			while (container && (!ready || (ctx.canEdit && Object.values(canvasNodes).some(needsPlace))));
 			// Arrows follow their boxes a frame later.
 			await new Promise(requestAnimationFrame);
 			await tick();
-			const image = await drawImage();
+			const image = await drawImage(ids);
 			answer(image?.toDataURL() ?? null);
 		} catch (error) {
 			console.error('Could not draw the canvas', error);
@@ -834,6 +983,26 @@
 				JSON.parse(await file.text()),
 				new Set([...Object.keys(canvasNodes), ...Object.keys(canvasEdges)])
 			);
+			// This canvas gets its own copy of each image; one that can't be read stays as its address.
+			for (const node of Object.values(parsed.nodes)) {
+				if (node.type !== 'file' || !node.file) continue;
+				try {
+					const res = await fetch(node.file);
+					const blob = await res.blob();
+					if (!res.ok || !blob.type.startsWith('image/')) throw new Error(res.statusText);
+					const copy = new File([blob], node.label || 'image', { type: blob.type });
+					const metadata = { canvas_id: canvas.id };
+					node.file = (await uploadFile(localStorage.token, copy, metadata, false)).id;
+				} catch {
+					Object.assign(node, {
+						type: 'text',
+						shape: 'rectangle',
+						text: node.file,
+						file: undefined,
+						label: undefined
+					});
+				}
+			}
 			transact(() => {
 				for (const [id, node] of Object.entries(parsed.nodes))
 					session!.nodes.set(id, clean({ ...node, ...stamp() }));
@@ -864,8 +1033,24 @@
 			updateOthers();
 		});
 		session.cursors.subscribe((value) => (cursors = value));
+		// A model's new drawings are shown being drawn, one after the other.
+		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		session.nodes.observe((event, transaction) => {
+			if (still || transaction.origin !== 'model') return;
+			const drawings = [...event.changes.keys]
+				.filter(([id, { action }]) => action === 'add' && event.target.get(id)?.type === 'drawing')
+				.map(([id]) => id);
+			reveals.update((ids) => [...ids, ...drawings]);
+		});
 		undoManager = new Y.UndoManager([session.nodes, session.edges]);
-		session.doc.on('update', () => synced && rebuild());
+		session.doc.on('update', (_update, _origin, _doc, { changed }) => {
+			if (!synced) return;
+			// Rebuilt boxes are measured again, and until then the flow counts every one of them as inside a
+			// selection: a click on empty space, which only changes who selects what, must not rebuild them.
+			const maps = changed as Map<unknown, unknown>;
+			if (maps.has(session!.nodes) || maps.has(session!.edges)) rebuild();
+			else updateOthers();
+		});
 		container.addEventListener('screenshot', onScreenshot);
 		window.addEventListener('keydown', onKeydown);
 		window.addEventListener('paste', onPaste);
@@ -949,6 +1134,16 @@
 		pointer = null;
 		if (people.length) session?.moveCursor(null);
 	}}
+	on:dragover={(event) => {
+		if (ctx.canEdit && event.dataTransfer?.types.includes('Files')) event.preventDefault();
+	}}
+	on:drop={(event) => {
+		const images = imagesIn(event.dataTransfer);
+		if (!ctx.canEdit || !images.length) return;
+		event.preventDefault();
+		event.stopPropagation();
+		addImages(images, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+	}}
 	on:pointermove={(event) => {
 		const rect = container.getBoundingClientRect();
 		pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -974,7 +1169,7 @@
 				width: {placedSize(tool).width * $viewport.zoom}px;
 				height: {placedSize(tool).height * $viewport.zoom}px;
 				{tool === 'sticky'
-				? `background: ${COLORS[color ?? '3']}2e; border-color: ${COLORS[color ?? '3']};`
+				? `background: ${colorValue(color ?? '3')}2e; border-color: ${colorValue(color ?? '3')};`
 				: ''}"
 		>
 			{#if outline}
@@ -1017,7 +1212,7 @@
 		{colorMode}
 		connectionMode={ConnectionMode.Loose}
 		minZoom={0.05}
-		maxZoom={4}
+		maxZoom={MAX_ZOOM}
 		nodesDraggable={ctx.canEdit && tool === 'select'}
 		elementsSelectable={tool !== 'hand'}
 		nodesConnectable={ctx.canEdit}
@@ -1107,8 +1302,8 @@
 								>
 									<path
 										d={OUTLINES[shape]}
-										fill={color ? `${COLORS[color]}14` : 'none'}
-										stroke={color ? COLORS[color] : 'currentColor'}
+										fill={color ? `${colorValue(color)}14` : 'none'}
+										stroke={colorValue(color) ?? 'currentColor'}
 										vector-effect="non-scaling-stroke"
 									/>
 								</svg>
@@ -1125,8 +1320,8 @@
 											? Math.min(w, h) / 2
 											: undefined}
 									style={shape === 'ellipse' ? `rx: ${w / 2}px;` : ''}
-									fill={color ? `${COLORS[color]}14` : 'none'}
-									stroke={color ? COLORS[color] : 'currentColor'}
+									fill={color ? `${colorValue(color)}14` : 'none'}
+									stroke={colorValue(color) ?? 'currentColor'}
 								/>
 							{/if}
 						{:else if tool === 'group' || placingTool}
@@ -1140,22 +1335,25 @@
 								stroke="currentColor"
 								stroke-dasharray="4 4"
 							/>
+						{:else if tool === 'pen' || tool === 'highlighter'}
+							<path
+								d={strokeOutline(
+									toStroke(draft),
+									INK_WIDTH[tool] * widthScale * $viewport.zoom,
+									tool
+								)}
+								fill={colorValue(color) ?? (tool === 'highlighter' ? COLORS['3'] : 'currentColor')}
+								opacity={tool === 'highlighter' ? 0.35 : 1}
+							/>
 						{:else}
 							<path
-								d={inkPath(draft.map(({ x, y }) => [x, y]))}
+								d={inkPath(toStroke(draft))}
 								fill="none"
-								stroke={color
-									? COLORS[color]
-									: tool === 'highlighter'
-										? COLORS['3']
-										: 'currentColor'}
-								stroke-width={tool === 'highlighter' ? INK_WIDTH.highlighter : INK_WIDTH.pen}
+								stroke={colorValue(color) ?? 'currentColor'}
+								stroke-width={INK_WIDTH.pen}
 								stroke-linecap="round"
 								stroke-linejoin="round"
-								stroke-dasharray={dashed && (tool === 'arrow' || tool === 'line')
-									? '8 6'
-									: undefined}
-								opacity={tool === 'highlighter' ? 0.35 : 1}
+								stroke-dasharray={dashed ? '8 6' : undefined}
 							/>
 						{/if}
 					</svg>
@@ -1222,6 +1420,28 @@
 					{activeClass}
 				/>
 
+				<Tooltip content={$i18n.t('Image')}>
+					<button
+						type="button"
+						class="{buttonClass} {idleClass}"
+						aria-label={$i18n.t('Image')}
+						on:click={() => imageInput.click()}
+					>
+						<CanvasToolIcon name="image" />
+					</button>
+				</Tooltip>
+				<input
+					bind:this={imageInput}
+					type="file"
+					accept="image/*"
+					multiple
+					hidden
+					on:change={() => {
+						addImages([...(imageInput.files ?? [])], viewCenter());
+						imageInput.value = '';
+					}}
+				/>
+
 				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
 
 				<!-- One color button; its swatches open above it. -->
@@ -1230,7 +1450,7 @@
 						<button type="button" class="{buttonClass} {idleClass}" aria-label={$i18n.t('Color')}>
 							<span
 								class="size-3 rounded-full {color ? '' : 'border border-base-400'}"
-								style={color ? `background: ${COLORS[color]};` : ''}
+								style={color ? `background: ${colorValue(color)};` : ''}
 							></span>
 						</button>
 					</Tooltip>
@@ -1254,12 +1474,65 @@
 								type="button"
 								class="{buttonClass} {color === key ? activeClass : idleClass}"
 								aria-label={$i18n.t('Color')}
-								on:click={() => {
-									color = key;
-									applyStyle({ color: key });
-								}}
+								on:click={() => pickColor(key)}
 							>
 								<span class="size-3 rounded-full" style="background: {value};"></span>
+							</button>
+						{/each}
+						<!-- Any other color, from the browser's own picker; the menu stays open for it. -->
+						<button
+							type="button"
+							class="{buttonClass} {color && !(color in COLORS) ? activeClass : idleClass}"
+							aria-label={$i18n.t('Custom color')}
+							title={$i18n.t('Custom color')}
+							on:click|stopPropagation={() => colorInput.click()}
+						>
+							<span
+								class="size-3 rounded-full"
+								style="background: conic-gradient({[
+									...Object.values(COLORS),
+									COLORS['1']
+								].join()});"
+							></span>
+						</button>
+						<input
+							bind:this={colorInput}
+							type="color"
+							class="sr-only"
+							tabindex="-1"
+							value={colorValue(color) ?? '#000000'}
+							aria-label={$i18n.t('Custom color')}
+							on:click|stopPropagation
+							on:change={(event) => pickColor(event.currentTarget.value)}
+						/>
+					</div>
+				</Dropdown>
+
+				<Dropdown side="top" align="center" sideOffset={8} closeOnSelect>
+					<Tooltip content={$i18n.t('Pen width')}>
+						<button
+							type="button"
+							class="{buttonClass} {idleClass}"
+							aria-label={$i18n.t('Pen width')}
+						>
+							<span class="w-3.5 rounded-full bg-current" style="height: {widthScale * 2}px;"
+							></span>
+						</button>
+					</Tooltip>
+					<div
+						slot="content"
+						class="flex items-center gap-0.5 rounded-xl border border-base-100 bg-base-0 p-1 dark:border-base-850 dark:bg-base-950"
+					>
+						{#each [{ scale: 1, label: $i18n.t('Thin') }, { scale: 2, label: $i18n.t('Medium') }, { scale: 4, label: $i18n.t('Thick') }] as option (option.scale)}
+							<button
+								type="button"
+								class="{buttonClass} {widthScale === option.scale ? activeClass : idleClass}"
+								aria-label={option.label}
+								title={option.label}
+								on:click={() => pickWidth(option.scale)}
+							>
+								<span class="w-3.5 rounded-full bg-current" style="height: {option.scale * 2}px;"
+								></span>
 							</button>
 						{/each}
 					</div>

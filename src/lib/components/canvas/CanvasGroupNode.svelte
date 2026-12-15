@@ -3,7 +3,7 @@
 	import { NodeResizer, type NodeProps } from '@xyflow/svelte';
 
 	import type { CanvasNode } from '$lib/apis/canvases';
-	import { COLORS, focusWhenVisible, type CanvasContext } from './elements';
+	import { colorValue, focusWhenVisible, type CanvasContext } from './elements';
 
 	type $$Props = NodeProps;
 	export let id: $$Props['id'];
@@ -18,7 +18,7 @@
 	let started = false;
 
 	$: node = data.node as CanvasNode;
-	$: color = node.color ? COLORS[node.color] : null;
+	$: color = colorValue(node.color);
 
 	$: if ($editing === id && !started) begin();
 	$: if ($editing !== id) started = false;

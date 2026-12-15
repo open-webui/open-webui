@@ -1,17 +1,19 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
+export type CanvasStroke = ([number, number] | [number, number, number])[];
+
 // Elements follow JSON Canvas (jsoncanvas.org) with our own fields: shapes, ink, refs and layout hints.
 export type CanvasNode = {
 	// A point is an arrow's free end.
-	type: 'text' | 'group' | 'drawing' | 'line' | 'ref' | 'point';
+	type: 'text' | 'group' | 'drawing' | 'line' | 'ref' | 'point' | 'file';
 	x?: number;
 	y?: number;
 	width?: number;
 	height?: number;
-	// A JSON Canvas preset: '1' red, '2' orange, '3' yellow, '4' green, '5' cyan, '6' purple.
+	// A JSON Canvas preset: '1' red, '2' orange, '3' yellow, '4' green, '5' cyan, '6' purple; or a hex color.
 	color?: string;
 	text?: string;
-	// A group's title.
+	// A group's title, or an image's name.
 	label?: string;
 	shape?:
 		| 'rectangle'
@@ -28,9 +30,17 @@ export type CanvasNode = {
 		| 'lifeline'
 		| 'none';
 	ref?: { type: 'task' | 'note' | 'chat' | 'user'; id: string };
-	// Drawings and lines: points relative to x, y.
-	points?: [number, number][];
+	// An image's file id.
+	file?: string;
+	// A drawing's strokes, relative to x, y; the third number is how hard a pen pressed, from 0 to 1.
+	strokes?: CanvasStroke[];
+	// The one stroke of a line, or of a drawing from before drawings held several.
+	points?: CanvasStroke;
+	strokeWidth?: number;
 	tool?: 'pen' | 'highlighter';
+	// The element a drawing marks, and that element's box (x, y, width, height) when it was drawn: the drawing
+	// follows it.
+	on?: { id: string; box: number[] };
 	dashed?: boolean;
 	toEnd?: 'none' | 'arrow';
 	// Set on nodes that still need a place; whoever has the canvas open lays them out.

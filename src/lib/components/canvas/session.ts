@@ -51,7 +51,12 @@ export class CanvasSession {
 		});
 		this.listen('ydoc:document:update', (data) => {
 			if (data.document_id !== this.documentId || data.socket_id === this.socket.id) return;
-			Y.applyUpdate(this.doc, new Uint8Array(data.update), 'server');
+			// An edit no browser sent is a model's.
+			Y.applyUpdate(
+				this.doc,
+				new Uint8Array(data.update),
+				data.socket_id === null ? 'model' : 'server'
+			);
 		});
 		this.listen('connect', () => this.join());
 		this.listen('disconnect', () => {
@@ -79,7 +84,7 @@ export class CanvasSession {
 		});
 
 		this.doc.on('update', (update: Uint8Array, origin: unknown) => {
-			if (origin !== 'server' && this.synced) this.send(update);
+			if (origin !== 'server' && origin !== 'model' && this.synced) this.send(update);
 		});
 
 		if (socket.connected) this.join();

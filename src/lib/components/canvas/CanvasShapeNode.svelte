@@ -4,7 +4,14 @@
 	import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/svelte';
 
 	import type { CanvasNode } from '$lib/apis/canvases';
-	import { COLORS, OUTLINES, SEQUENCE_ROW, focusWhenVisible, type CanvasContext } from './elements';
+	import {
+		COLORS,
+		OUTLINES,
+		SEQUENCE_ROW,
+		colorValue,
+		focusWhenVisible,
+		type CanvasContext
+	} from './elements';
 	import CanvasToolIcon from './CanvasToolIcon.svelte';
 
 	type $$Props = NodeProps;
@@ -24,7 +31,7 @@
 
 	$: node = data.node as CanvasNode;
 	$: shape = node.type === 'ref' ? 'rectangle' : (node.shape ?? 'rectangle');
-	$: color = node.color ? COLORS[node.color] : null;
+	$: color = colorValue(node.color);
 	$: ref = node.type === 'ref' ? $refs[id] : null;
 	$: seenBy = $others[id] ?? [];
 	$: sizeStyle =

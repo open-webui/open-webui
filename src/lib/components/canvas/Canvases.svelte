@@ -42,7 +42,7 @@
 	import Check from '$lib/components/icons/Check.svelte';
 	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
 	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
-	import { COLORS } from './elements';
+	import { colorValue } from './elements';
 
 	dayjs.extend(relativeTime);
 
@@ -377,8 +377,8 @@
 														: Math.min(box.width, box.height) / 6}
 													vector-effect="non-scaling-stroke"
 													stroke-dasharray={box.shape === 'group' ? '2 2' : undefined}
-													style={box.color
-														? `stroke: ${COLORS[box.color]}; fill: ${COLORS[box.color]}26;`
+													style={colorValue(box.color)
+														? `stroke: ${colorValue(box.color)}; fill: ${colorValue(box.color)}26;`
 														: ''}
 												/>
 											{/each}
@@ -388,7 +388,7 @@
 														.map((point: [number, number]) => point.join(','))
 														.join(' ')}
 													vector-effect="non-scaling-stroke"
-													style={line.color ? `stroke: ${COLORS[line.color]};` : ''}
+													style={colorValue(line.color) ? `stroke: ${colorValue(line.color)};` : ''}
 												/>
 											{/each}
 										</svg>

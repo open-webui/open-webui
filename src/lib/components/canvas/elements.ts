@@ -1,11 +1,13 @@
 import type { Edge, Node } from '@xyflow/svelte';
 import { MarkerType } from '@xyflow/svelte';
 import dagre, { type Point } from '@dagrejs/dagre';
+import { getStroke } from 'perfect-freehand';
 import { v4 as uuidv4 } from 'uuid';
 
 import type { Readable, Writable } from 'svelte/store';
 
-import type { CanvasEdge, CanvasNode, CanvasRefState } from '$lib/apis/canvases';
+import { WEBUI_BASE_URL } from '$lib/constants';
+import type { CanvasEdge, CanvasNode, CanvasRefState, CanvasStroke } from '$lib/apis/canvases';
 
 export type Snap = {
 	nodeId: string;
@@ -29,6 +31,9 @@ export type CanvasContext = {
 	// side's dot as the point to draw to. `snap` holds it while dragging, for the box to show.
 	snapAt: (at: { x: number; y: number }, exclude?: string[]) => Snap | null;
 	snap: Writable<Snap | null>;
+	// Drawings a model just made, in the order they are being drawn; the first is under way.
+	reveals: Readable<string[]>;
+	revealed: (id: string) => void;
 	// Boxes joined by a selected arrow, which show their side dots.
 	joined: Readable<Set<string>>;
 	removeIds: (ids: string[]) => void;
@@ -55,11 +60,20 @@ export const COLORS: Record<string, string> = {
 	'6': '#a882ff'
 };
 
+// A preset or hex color as hex; undefined for no color, or for anything a client made up.
+export const colorValue = (color?: string | null): string | undefined => {
+	if (!color) return undefined;
+	if (Object.hasOwn(COLORS, color)) return COLORS[color];
+	return /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
+};
+
 // Each person keeps one of the canvas colors, picked from their id.
 export const colorOf = (userId: string): string => {
 	const colors = Object.values(COLORS);
 	return colors[[...userId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % colors.length];
 };
+
+export const MAX_ZOOM = 4;
 
 export const newId = () => uuidv4().replaceAll('-', '').slice(0, 8);
 
@@ -96,6 +110,9 @@ export const OUTLINES: Record<string, string> = {
 };
 
 export const isInk = (node: CanvasNode) => node.type === 'drawing' || node.type === 'line';
+
+// Nodes that stand on their own place: arrows go around them, and the layout places them.
+const isBox = (node: CanvasNode) => ['text', 'ref', 'file'].includes(node.type);
 
 const center = (node: CanvasNode) => ({
 	x: (node.x ?? 0) + (node.width ?? 0) / 2,
@@ -145,7 +162,7 @@ const facingSides = (
 		(node) =>
 			node !== from &&
 			node !== to &&
-			(node.type === 'text' || node.type === 'ref') &&
+			isBox(node) &&
 			node.x !== undefined &&
 			node.y !== undefined &&
 			node.width &&
@@ -165,9 +182,11 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node, laysOu
 			? 'group'
 			: node.type === 'point'
 				? 'point'
-				: isInk(node)
-					? 'ink'
-					: 'shape';
+				: node.type === 'file'
+					? 'file'
+					: isInk(node)
+						? 'ink'
+						: 'shape';
 	const sized = type !== 'shape' || node.shape === 'lifeline';
 	return {
 		id,
@@ -175,7 +194,8 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node, laysOu
 		position:
 			previous?.dragging && previous.position
 				? previous.position
-				: { x: node.x ?? 0, y: node.y ?? 0 },
+				: // Not ??: a place that is no number (NaN) would spread to everything dragged with it.
+					{ x: node.x || 0, y: node.y || 0 },
 		data: { node },
 		selected: previous?.selected ?? false,
 		// Unplaced nodes are measured where they are, out of sight, until the layout places them.
@@ -189,11 +209,15 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node, laysOu
 				: type === 'ink' || type === 'group' || type === 'point' || node.shape === 'lifeline'
 					? 'pointer-events: none;'
 					: undefined,
-		...(sized && node.width && node.height ? { width: node.width, height: node.height } : {}),
+		// The flow measures a node with a size only once: without its measurement, resizing starts from zero.
+		...(sized && node.width && node.height
+			? { width: node.width, height: node.height, measured: previous?.measured }
+			: {}),
 		// A point's x and y are its center.
 		...(type === 'point' ? { origin: [0.5, 0.5] as [number, number] } : {}),
-		// Groups sit under what they hold; free arrow ends sit over everything, to be grabbed.
-		zIndex: type === 'group' ? -1 : type === 'ink' ? 1 : type === 'point' ? 2 : 0
+		// Groups sit under what they hold, and images under arrows and ink; free arrow ends sit over everything,
+		// to be grabbed.
+		zIndex: type === 'group' || type === 'file' ? -1 : type === 'ink' ? 1 : type === 'point' ? 2 : 0
 	};
 };
 
@@ -212,7 +236,7 @@ export const toFlowEdge = (
 		: [edge.fromSide, edge.toSide].every(Boolean)
 			? [edge.fromSide as Side, edge.toSide as Side]
 			: facingSides(from, to, nodes);
-	const color = edge.color ? COLORS[edge.color] : undefined;
+	const color = colorValue(edge.color);
 	const marker = (end?: string) =>
 		end === 'arrow' ? { type: MarkerType.ArrowClosed, color, width: 16, height: 16 } : undefined;
 	return {
@@ -253,7 +277,7 @@ export const routeKey = (node?: CanvasNode) =>
 
 // A box waiting for a place: marked for layout, or added with no position at all.
 const unplaced = (node: CanvasNode) =>
-	['text', 'ref', 'group'].includes(node.type) && (node.x === undefined || node.y === undefined);
+	(isBox(node) || node.type === 'group') && (node.x === undefined || node.y === undefined);
 export const needsPlace = (node: CanvasNode) => !!node.layout || unplaced(node);
 
 export const layoutNodes = (
@@ -337,7 +361,7 @@ export const layoutNodes = (
 						node &&
 						!ids.has(id) &&
 						!needsPlace(node) &&
-						(node.type === 'text' || node.type === 'ref') &&
+						isBox(node) &&
 						node.x !== undefined &&
 						node.y !== undefined
 					);
@@ -474,22 +498,120 @@ export const layoutNodes = (
 
 // Ink
 
-export const inkPath = (points: [number, number][]) =>
-	points.map(([x, y], index) => `${index ? 'L' : 'M'}${x} ${y}`).join(' ');
+export const INK_WIDTH = { pen: 2, highlighter: 14 };
 
-export const inkBounds = (points: [number, number][]) => {
-	const xs = points.map(([x]) => x);
-	const ys = points.map(([, y]) => y);
+export const inkWidth = (node: Pick<CanvasNode, 'tool' | 'strokeWidth'>) =>
+	node.strokeWidth ?? INK_WIDTH[node.tool ?? 'pen'];
+
+export const strokesOf = (node: CanvasNode): CanvasStroke[] =>
+	node.strokes ?? (node.points ? [node.points] : []);
+
+const tenth = (value: number) => Math.round(value * 10) / 10;
+
+const mapPoints = (
+	strokes: CanvasStroke[],
+	place: (x: number, y: number) => [number, number]
+): CanvasStroke[] =>
+	strokes.map((stroke) =>
+		stroke.map(([x, y, pressure]) => {
+			const at = place(x, y);
+			return pressure === undefined ? at : [...at, pressure];
+		})
+	);
+
+// Strokes in canvas coordinates, as a drawing's place and size and its strokes inside that.
+export const inkNode = (strokes: CanvasStroke[]) => {
+	const points = strokes.flat();
+	const left = Math.round(points.reduce((least, [x]) => Math.min(least, x), Infinity));
+	const top = Math.round(points.reduce((least, [, y]) => Math.min(least, y), Infinity));
+	const right = points.reduce((most, [x]) => Math.max(most, x), -Infinity);
+	const bottom = points.reduce((most, [, y]) => Math.max(most, y), -Infinity);
 	return {
-		x: Math.min(...xs),
-		y: Math.min(...ys),
-		right: Math.max(...xs),
-		bottom: Math.max(...ys)
+		x: left,
+		y: top,
+		width: Math.max(1, Math.round(right - left)),
+		height: Math.max(1, Math.round(bottom - top)),
+		strokes: mapPoints(strokes, (x, y) => [tenth(x - left), tenth(y - top)])
 	};
 };
 
+// A drawing's strokes in canvas coordinates, the other way around.
+export const placedStrokes = (node: CanvasNode) =>
+	mapPoints(strokesOf(node), (x, y) => [x + (node.x ?? 0), y + (node.y ?? 0)]);
+
+export const scaleStrokes = (strokes: CanvasStroke[], across: number, down: number) =>
+	mapPoints(strokes, (x, y) => [tenth(x * across), tenth(y * down)]);
+
+const boxOf = (node: CanvasNode) =>
+	[node.x ?? 0, node.y ?? 0, node.width ?? 0, node.height ?? 0].map(Math.round);
+
+// Where a drawing goes when the element it marks has moved or changed size; null when it is in place.
+// Keep in step with refit_ink in utils/canvases.py.
+export const refitInk = (node: CanvasNode, target?: CanvasNode): Partial<CanvasNode> | null => {
+	if (!node.on || !target?.width || !target.height || target.x === undefined) return null;
+	const box = boxOf(target);
+	const [oldX, oldY, oldWidth, oldHeight] = node.on.box;
+	if (box.join() === node.on.box.join() || !oldWidth || !oldHeight) return null;
+	const across = box[2] / oldWidth;
+	const down = box[3] / oldHeight;
+	return {
+		x: Math.round(box[0] + ((node.x ?? 0) - oldX) * across),
+		y: Math.round(box[1] + ((node.y ?? 0) - oldY) * down),
+		width: Math.max(1, Math.round((node.width ?? 1) * across)),
+		height: Math.max(1, Math.round((node.height ?? 1) * down)),
+		strokes: scaleStrokes(strokesOf(node), across, down),
+		points: undefined,
+		on: { id: node.on.id, box }
+	};
+};
+
+// The topmost image a drawing lies on, for it to follow.
+export const imageUnder = (
+	ink: CanvasNode,
+	nodes: Record<string, CanvasNode>
+): CanvasNode['on'] => {
+	const [x, y, width, height] = boxOf(ink);
+	const image = Object.entries(nodes).findLast(([, node]) => {
+		const [left, top, across, down] = boxOf(node);
+		return (
+			node.type === 'file' &&
+			x >= left &&
+			y >= top &&
+			x + width <= left + across &&
+			y + height <= top + down
+		);
+	});
+	return image && { id: image[0], box: boxOf(image[1]) };
+};
+
+export const inkPath = (points: CanvasStroke) =>
+	points.map(([x, y], index) => `${index ? 'L' : 'M'}${x} ${y}`).join(' ');
+
+// A stroke's outline, to fill: thinner where the pen moves fast or presses lightly. A highlighter keeps its width.
+export const strokeOutline = (stroke: CanvasStroke, width: number, tool?: CanvasNode['tool']) => {
+	const outline = getStroke(stroke, {
+		size: width,
+		simulatePressure: stroke.every(([, , pressure]) => pressure === undefined),
+		...(tool === 'highlighter' ? { thinning: 0 } : {}),
+		last: true
+	});
+	if (!outline.length) return '';
+	// Curves through the middle of each side, with the corners as their control points.
+	const middle = (index: number) => {
+		const [ax, ay] = outline[index % outline.length];
+		const [bx, by] = outline[(index + 1) % outline.length];
+		return `${tenth((ax + bx) / 2)} ${tenth((ay + by) / 2)}`;
+	};
+	return `M${middle(0)} ${outline
+		.map((_, index) => {
+			const [x, y] = outline[(index + 1) % outline.length];
+			return `Q${tenth(x)} ${tenth(y)} ${middle(index + 1)}`;
+		})
+		.join(' ')} Z`;
+};
+
 // How far a point is from a polyline: the eraser takes strokes within their own width of it.
-export const distanceToInk = (point: { x: number; y: number }, points: [number, number][]) => {
+export const distanceToInk = (point: { x: number; y: number }, points: CanvasStroke) => {
 	let best = Infinity;
 	for (let i = 0; i < points.length; i++) {
 		const [ax, ay] = points[i];
@@ -505,9 +627,11 @@ export const distanceToInk = (point: { x: number; y: number }, points: [number, 
 	return best;
 };
 
-export const INK_WIDTH = { pen: 2, highlighter: 14 };
-
 // JSON Canvas (jsoncanvas.org) export and import
+
+export const fileUrl = (id?: string) =>
+	new URL(`${WEBUI_BASE_URL}/api/v1/files/${encodeURIComponent(id ?? '')}/content`, location.origin)
+		.href;
 
 export const toJsonCanvas = (
 	nodes: Record<string, CanvasNode>,
@@ -526,6 +650,7 @@ export const toJsonCanvas = (
 				...(node.color ? { color: node.color } : {})
 			};
 			if (node.type === 'group') return { ...base, type: 'group', label: node.label ?? '' };
+			if (node.type === 'file') return { ...base, type: 'file', file: fileUrl(node.file) };
 			const url = node.type === 'ref' ? refHref(node) : undefined;
 			if (url) return { ...base, type: 'link', url };
 			return { ...base, type: 'text', text: node.text ?? '' };
@@ -561,7 +686,7 @@ export const fromJsonCanvas = (
 		return next;
 	};
 	const color = (value: unknown) =>
-		typeof value === 'string' && value in COLORS ? value : undefined;
+		typeof value === 'string' && colorValue(value) ? value : undefined;
 	const nodes: Record<string, CanvasNode> = {};
 	for (const node of Array.isArray(file?.nodes) ? file.nodes : []) {
 		if (!node || typeof node.x !== 'number' || typeof node.y !== 'number') continue;
@@ -574,6 +699,9 @@ export const fromJsonCanvas = (
 		};
 		const id = fresh(node.id);
 		if (node.type === 'group') nodes[id] = { ...base, type: 'group', label: node.label ?? '' };
+		else if (node.type === 'file' && node.file)
+			// Still the address in the file: the canvas it is added to makes its own copy.
+			nodes[id] = { ...base, type: 'file', file: String(node.file) };
 		else
 			nodes[id] = {
 				...base,
