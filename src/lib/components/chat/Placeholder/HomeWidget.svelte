@@ -19,9 +19,6 @@
 	/** Just added, so this is the moment to ask about its tools. */
 	export let added = false;
 	export let onRemove: () => void;
-	/** For keyboards and touch; unset at that end. */
-	export let onEarlier: (() => void) | undefined = undefined;
-	export let onLater: (() => void) | undefined = undefined;
 	export let onDrag: (dragging: boolean) => void;
 
 	const i18n: typeof i18nType = getContext('i18n');
@@ -114,17 +111,11 @@
 					on:dragend={() => onDrag(false)}
 				>
 					<span
-						class="h-[3px] w-6 rounded-full bg-base-900/15 transition-colors group-hover/grip:bg-base-900/35 group-aria-expanded/grip:bg-base-900/35 dark:bg-base-0/20 dark:group-hover/grip:bg-base-0/40 dark:group-aria-expanded/grip:bg-base-0/40"
+						class="h-[2px] w-6 rounded-full bg-base-900/15 transition-colors group-hover/grip:bg-base-900/35 group-aria-expanded/grip:bg-base-900/35 dark:bg-base-0/20 dark:group-hover/grip:bg-base-0/40 dark:group-aria-expanded/grip:bg-base-0/40"
 					></span>
 				</button>
 			</Tooltip>
 			<DropdownMenu slot="content" className="w-40">
-				{#if onEarlier}
-					<button type="button" on:click={onEarlier}>{$i18n.t('Move earlier')}</button>
-				{/if}
-				{#if onLater}
-					<button type="button" on:click={onLater}>{$i18n.t('Move later')}</button>
-				{/if}
 				<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
 			</DropdownMenu>
 		</Dropdown>

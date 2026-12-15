@@ -212,12 +212,11 @@
 			aria-label={$i18n.t('Widgets')}
 		>
 			{#each tiles as widget (widget.id)}
-				{@const position = widgets.indexOf(widget)}
 				<li
 					data-id={widget.id}
 					class="group/tile relative transition-opacity"
 					class:opacity-40={draggedId === widget.id}
-					style="order: {position}; grid-column: {columnOf(widget)}span {spanOf(
+					style="order: {widgets.indexOf(widget)}; grid-column: {columnOf(widget)}span {spanOf(
 						widget
 					)}; grid-row: span {widget.h}"
 					on:dragenter={() => {
@@ -230,12 +229,6 @@
 						name={isList(widget.id) ? $i18n.t('Activity') : ''}
 						added={!opened.has(widget.id)}
 						onRemove={() => save(removed(widget.id))}
-						onEarlier={position > 0
-							? () => save(moved(widget.id, widgets[position - 1].id))
-							: undefined}
-						onLater={position < widgets.length - 1
-							? () => save(moved(widget.id, widgets[position + 1].id))
-							: undefined}
 						onDrag={(dragging) => {
 							if (dragging) show(pinned());
 							draggedId = dragging ? widget.id : null;
