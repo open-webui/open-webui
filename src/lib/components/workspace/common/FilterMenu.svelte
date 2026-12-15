@@ -2,7 +2,13 @@
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { tagDot } from '$lib/utils/tags';
 
-	export type FilterItem = { value: string; label: string; image?: string; dot?: string };
+	export type FilterItem = {
+		value: string;
+		label: string;
+		image?: string;
+		dot?: string;
+		count?: number;
+	};
 
 	// A string value picks one item, '' being "All"; an array picks several.
 	export type FilterSection = {
@@ -276,6 +282,9 @@
 							>
 						{/if}
 						<span class="min-w-0 flex-1 truncate text-start" title={item.label}>{item.label}</span>
+						{#if item.count !== undefined}<span class="text-xs tabular-nums text-base-400"
+								>{item.count}</span
+							>{/if}
 						{#if checked}<Check className="size-3! shrink-0" />{/if}
 					</button>
 				{:else}

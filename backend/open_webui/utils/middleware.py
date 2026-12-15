@@ -2420,10 +2420,10 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     pending_assistant_message = None
     chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
     is_note_chat = bool(chat and (chat.meta or {}).get('internal') is True and (chat.meta or {}).get('type') == 'note')
-    use_builtin_tools = is_note_chat or (
-        bool(metadata.get('session_id'))
-        and metadata.get('params', {}).get('function_calling') != 'legacy'
-        and (model.get('info', {}).get('meta', {}).get('capabilities') or {}).get('builtin_tools', True)
+    model_capabilities = model.get('info', {}).get('meta', {}).get('capabilities') or {}
+    use_builtin_tools = model_capabilities.get('builtin_tools', True) and (
+        is_note_chat
+        or (bool(metadata.get('session_id')) and metadata.get('params', {}).get('function_calling') != 'legacy')
     )
     metadata['include_file_context'] = bool(
         chat and chat.user_id == user.id and payload_tools is None and use_builtin_tools
@@ -3171,11 +3171,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             if agents_md:
                 form_data['messages'] = add_machine_agents_md(form_data['messages'], agents_md)
 
-        # Inject builtin tools for native function calling based on enabled features and model capability.
-        # Only inject when the request originates from the UI (identified by session_id).
-        # API callers don't expect hidden tools; they can explicitly request tools via tool_ids.
-        if use_builtin_tools:
-            if model_builtin_tools.get('knowledge', True):
+        # Note chats can request just the note tools even when general built-ins are off.
+        if use_builtin_tools or is_note_chat:
+            if use_builtin_tools and model_builtin_tools.get('knowledge', True):
                 from html import escape
 
                 knowledge_tags = []
@@ -3228,9 +3226,12 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             metadata['tools'] = tools_dict
 
             if metadata.get('params', {}).get('function_calling') != 'legacy':
-                deferred = await apply_tool_search(
-                    form_data, metadata, tools_dict, inlet_filter_tools, extra_params=extra_params
-                )
+                # Keep note tools directly available without adding search_tools and call_tool.
+                deferred = set()
+                if use_builtin_tools or not is_note_chat:
+                    deferred = await apply_tool_search(
+                        form_data, metadata, tools_dict, inlet_filter_tools, extra_params=extra_params
+                    )
 
                 settings = await Config.get_many(
                     'chat.tool_call_labels.enable',

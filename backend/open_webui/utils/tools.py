@@ -714,7 +714,7 @@ async def get_builtin_tools(
 ) -> dict[str, dict]:
     """
     Get built-in tools for native function calling.
-    Only returns tools when BOTH the global config is enabled AND the model capability allows it.
+    Note chats can still use permitted note tools when the model disables built-ins.
     """
     tools_dict = {}
     builtin_functions = []
@@ -767,6 +767,16 @@ async def get_builtin_tools(
 
     async def has_user_chat_permission(permission_key: str) -> bool:
         return await has_user_permission(f'chat.{permission_key}')
+
+    notes_allowed = (
+        (is_note_chat or is_builtin_tool_enabled('notes'))
+        and config.get('notes.enable')
+        and await has_user_permission('notes')
+    )
+    note_functions = [search_notes, manage_note] if notes_allowed else []
+    if is_note_chat and not get_model_capability('builtin_tools'):
+        # Keep the note editor functional without opting into any other built-ins.
+        return await _build_builtin_tools(request, extra_params, note_functions, config, model)
 
     gestures = (model.get('info', {}).get('meta', {}).get('voice_avatar') or {}).get('gestures', [])
     event_call = extra_params.get('__event_call__')
@@ -958,13 +968,7 @@ async def get_builtin_tools(
     if config.get('chat.programmatic_tool_calling.enable'):
         builtin_functions.append(run_program)
 
-    # Notes tools - search, view, create, and update user's notes
-    if (
-        (is_note_chat or is_builtin_tool_enabled('notes'))
-        and config.get('notes.enable')
-        and await has_user_permission('notes')
-    ):
-        builtin_functions.extend([search_notes, manage_note])
+    builtin_functions.extend(note_functions)
 
     # Canvas tools - find, read and draw on canvases
     if is_builtin_tool_enabled('canvas') and config.get('canvas.enable') and await has_user_permission('canvas'):
@@ -1044,12 +1048,29 @@ async def get_builtin_tools(
 
         builtin_functions = [func for func in builtin_functions if func.__name__ not in MUTATING_MEMORY_TOOLS]
 
+    tools_dict.update(
+        await _build_builtin_tools(request, extra_params, builtin_functions, config, model, chat_files, model_knowledge)
+    )
+    return tools_dict
+
+
+async def _build_builtin_tools(
+    request: Request,
+    extra_params: dict,
+    builtin_functions: list[Callable],
+    config: dict,
+    model: dict,
+    chat_files: list | None = None,
+    model_knowledge: list | None = None,
+) -> dict[str, dict]:
+    tools_dict = {}
+    user = extra_params.get('__user__', {})
     for func in dict.fromkeys(builtin_functions):
         callable = await get_async_tool_function_and_apply_extra_params(
             func,
             {
                 '__request__': request,
-                '__user__': extra_params.get('__user__', {}),
+                '__user__': user,
                 '__event_emitter__': extra_params.get('__event_emitter__'),
                 '__event_call__': extra_params.get('__event_call__'),
                 '__metadata__': extra_params.get('__metadata__'),
