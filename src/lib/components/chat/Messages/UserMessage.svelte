@@ -175,7 +175,7 @@
 					src={authorId
 						? `${WEBUI_API_BASE_URL}/users/${authorId}/profile/image`
 						: `${WEBUI_BASE_URL}/static/favicon.png`}
-					className={'size-7 user-message-profile-image'}
+					className={'size-6 user-message-profile-image'}
 				/>
 			</ProfilePreview>
 		</div>
