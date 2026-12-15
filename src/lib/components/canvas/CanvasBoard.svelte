@@ -23,10 +23,11 @@
 
 	import { socket, theme, user } from '$lib/stores';
 	import { getCanvasRefs, type Canvas, type CanvasEdge, type CanvasNode } from '$lib/apis/canvases';
-	import { CanvasSession } from './session';
+	import { CanvasSession, type CanvasPerson } from './session';
 	import {
 		COLORS,
 		INK_WIDTH,
+		colorOf,
 		distanceToInk,
 		fromJsonCanvas,
 		inkBounds,
@@ -47,12 +48,14 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import ArrowUturnLeft from '$lib/components/icons/ArrowUturnLeft.svelte';
 	import ArrowUturnRight from '$lib/components/icons/ArrowUturnRight.svelte';
 	import CanvasShapeNode from './CanvasShapeNode.svelte';
 	import CanvasGroupNode from './CanvasGroupNode.svelte';
 	import CanvasInkNode from './CanvasInkNode.svelte';
 	import CanvasEdgeComponent from './CanvasEdge.svelte';
+	import CanvasCursors from './CanvasCursors.svelte';
 	import CanvasToolIcon from './CanvasToolIcon.svelte';
 	import CanvasPointNode from './CanvasPointNode.svelte';
 	import CanvasToolPicker from './CanvasToolPicker.svelte';
@@ -100,11 +103,11 @@
 	const joined = writable(new Set<string>());
 
 	const me = { id: $user?.id ?? '', name: $user?.name ?? '' };
-	// Each person keeps one of the canvas colors, picked from their id.
-	const myColor =
-		Object.values(COLORS)[
-			[...me.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % Object.keys(COLORS).length
-		];
+	const myColor = colorOf(me.id);
+
+	// Who else has the canvas open, and their pointers.
+	let people: CanvasPerson[] = [];
+	let cursors: Record<string, { x: number; y: number }> = {};
 
 	let session: CanvasSession | null = null;
 	let undoManager: Y.UndoManager | null = null;
@@ -398,7 +401,8 @@
 		if (!session) return;
 		const byElement: Record<string, { name: string; color: string }[]> = {};
 		for (const [userId, entry] of session.selection.entries()) {
-			if (userId === me.id) continue;
+			// A selection stays behind when its owner's connection drops.
+			if (!people.some((person) => person.id === userId)) continue;
 			for (const id of entry?.ids ?? [])
 				(byElement[id] ??= []).push({ name: entry.name, color: entry.color });
 		}
@@ -768,6 +772,12 @@
 			rebuild();
 			requestAnimationFrame(() => flow.fitView({ maxZoom: 1 }));
 		});
+		// The session is this board's own, so these end with it.
+		session.people.subscribe((value) => {
+			people = value;
+			updateOthers();
+		});
+		session.cursors.subscribe((value) => (cursors = value));
 		undoManager = new Y.UndoManager([session.nodes, session.edges]);
 		session.doc.on('update', () => synced && rebuild());
 		window.addEventListener('keydown', onKeydown);
@@ -848,10 +858,14 @@
 	on:pointerleave={() => {
 		hovering = false;
 		pointer = null;
+		if (people.length) session?.moveCursor(null);
 	}}
 	on:pointermove={(event) => {
 		const rect = container.getBoundingClientRect();
 		pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+		if (people.length) {
+			session?.moveCursor(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+		}
 	}}
 >
 	{#if placingTool && pointer && !drawing}
@@ -1050,6 +1064,19 @@
 			</div>
 		{/if}
 	</SvelteFlow>
+
+	<CanvasCursors {people} {cursors} />
+
+	{#if people.length || !ctx.canEdit}
+		<div class="absolute top-3 right-3 z-20 flex items-center gap-2">
+			{#if !ctx.canEdit}
+				<span class="text-xs text-base-500">{$i18n.t('Read only')}</span>
+			{/if}
+			{#if people.length}
+				<ChatParticipants participants={people} mode="presence" avatarClass="size-5" />
+			{/if}
+		</div>
+	{/if}
 
 	{#if ctx.canEdit}
 		<div
@@ -1281,9 +1308,9 @@
 	.canvas-board :global(.svelte-flow__resize-control.line) {
 		border-color: var(--canvas-selection);
 	}
-	.canvas-board :global(.canvas-joined .canvas-handle),
-	.canvas-board :global(.svelte-flow__node:hover .canvas-handle),
-	.canvas-board :global(.svelte-flow__node.selected .canvas-handle),
+	.canvas-board :global(.canvas-joined .canvas-handle.connectable),
+	.canvas-board :global(.svelte-flow__node:hover .canvas-handle.connectable),
+	.canvas-board :global(.svelte-flow__node.selected .canvas-handle.connectable),
 	.canvas-board :global(.svelte-flow__handle.connectingfrom),
 	.canvas-board :global(.svelte-flow__handle.connectingto) {
 		opacity: 1;

@@ -1,7 +1,11 @@
+import { writable } from 'svelte/store';
 import * as Y from 'yjs';
 import type { Socket } from 'socket.io-client';
 
 import type { CanvasData } from '$lib/apis/canvases';
+
+export type CanvasPerson = { id: string; name: string };
+type Point = { x: number; y: number };
 
 const MAPS = ['nodes', 'edges', 'selection'] as const;
 
@@ -14,8 +18,14 @@ export class CanvasSession {
 	public readonly edges = this.doc.getMap<any>('edges');
 	public readonly selection = this.doc.getMap<any>('selection');
 	public synced = false;
+	// Who else has the canvas open, and where their pointers are on it, by user id.
+	public readonly people = writable<CanvasPerson[]>([]);
+	public readonly cursors = writable<Record<string, Point>>({});
 
 	private readonly documentId: string;
+	// My pointer's latest place, until it is sent; null once it leaves the canvas.
+	private cursor: Point | null | undefined;
+	private sendingCursor = false;
 	private listeners: Array<[string, (...args: any[]) => void]> = [];
 
 	constructor(
@@ -44,7 +54,29 @@ export class CanvasSession {
 			Y.applyUpdate(this.doc, new Uint8Array(data.update), 'server');
 		});
 		this.listen('connect', () => this.join());
-		this.listen('disconnect', () => (this.synced = false));
+		this.listen('disconnect', () => {
+			this.synced = false;
+			this.sendingCursor = false;
+			this.people.set([]);
+			this.cursors.set({});
+		});
+		this.listen('events', (event) => {
+			const { type, data } = event?.data ?? {};
+			if (type !== 'canvas:presence' || data.canvas_id !== canvasId) return;
+			const people = (data.users as CanvasPerson[]).filter((person) => person.id !== this.user.id);
+			this.people.set(people);
+			this.cursors.update((cursors) =>
+				Object.fromEntries(
+					Object.entries(cursors).filter(([id]) => people.some((person) => person.id === id))
+				)
+			);
+		});
+		this.listen('ydoc:awareness:update', (data) => {
+			if (data.document_id !== this.documentId || data.user_id === this.user.id) return;
+			this.cursors.update(({ [data.user_id]: _, ...cursors }) =>
+				data.update ? { ...cursors, [data.user_id]: data.update } : cursors
+			);
+		});
 
 		this.doc.on('update', (update: Uint8Array, origin: unknown) => {
 			if (origin !== 'server' && this.synced) this.send(update);
@@ -97,6 +129,23 @@ export class CanvasSession {
 			edges: this.edges.toJSON(),
 			selection: this.selection.toJSON()
 		};
+	}
+
+	public moveCursor(cursor: Point | null) {
+		this.cursor = cursor;
+		this.sendCursor();
+	}
+
+	// One at a time: the server's answer sends the latest place, so a slow connection skips the ones between.
+	private sendCursor() {
+		if (this.cursor === undefined || this.sendingCursor || !this.socket.connected) return;
+		const update = this.cursor;
+		this.cursor = undefined;
+		this.sendingCursor = true;
+		this.socket.emit('ydoc:awareness:update', { document_id: this.documentId, update }, () => {
+			this.sendingCursor = false;
+			this.sendCursor();
+		});
 	}
 
 	private send(update: Uint8Array) {

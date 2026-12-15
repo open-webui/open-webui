@@ -55,6 +55,12 @@ export const COLORS: Record<string, string> = {
 	'6': '#a882ff'
 };
 
+// Each person keeps one of the canvas colors, picked from their id.
+export const colorOf = (userId: string): string => {
+	const colors = Object.values(COLORS);
+	return colors[[...userId].reduce((sum, char) => sum + char.charCodeAt(0), 0) % colors.length];
+};
+
 export const newId = () => uuidv4().replaceAll('-', '').slice(0, 8);
 
 // A sequence diagram's row: one message per row under the lifeline header, the header's own height.

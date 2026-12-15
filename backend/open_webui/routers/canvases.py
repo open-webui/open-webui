@@ -9,7 +9,7 @@ from open_webui.models.canvases import Canvases, CanvasForm, CanvasListResponse,
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel
-from open_webui.socket.main import close_canvas, leave_room_for_users
+from open_webui.socket.main import close_canvas, leave_room_for_users, sio
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.folders import has_folder_write_access
@@ -174,6 +174,8 @@ async def update_canvas_access_by_id(
     await AccessGrants.set_access_grants('canvas', id, grants, db=db)
     revoked = await AccessGrants.get_revoked_user_ids_by_resource('canvas', id, canvas.access_grants, db=db)
     canvas = await Canvases.get_canvas_by_id(id, db=db)
+    # Open boards check again what their user may do.
+    await sio.emit('events', {'data': {'type': 'canvas:access:updated', 'data': {'id': id}}}, room=f'doc_canvas:{id}')
     # Whoever lost access leaves the open canvas.
     revoked.discard(canvas.user_id)
     from open_webui.models.users import Users

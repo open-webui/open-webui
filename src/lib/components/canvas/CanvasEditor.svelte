@@ -5,7 +5,7 @@
 	import { SvelteFlowProvider } from '@xyflow/svelte';
 
 	import { goto as gotoApp } from '$app/navigation';
-	import { WEBUI_NAME, mobile, showSidebar, user } from '$lib/stores';
+	import { WEBUI_NAME, mobile, showSidebar, socket, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteCanvasById,
@@ -101,6 +101,20 @@
 		if (pageTab) goto(href);
 		else gotoApp(href);
 	};
+
+	// Someone changed who can open or edit this canvas, or the server refused an edit.
+	const onEvent = async (event: { data?: { type?: string; data?: { id?: string } } }) => {
+		if (event?.data?.type !== 'canvas:access:updated' || event.data.data?.id !== id) return;
+		try {
+			const { write_access } = await getCanvasById(localStorage.token, id);
+			if (canvas) canvas.write_access = write_access;
+		} catch (e) {
+			canvas = null;
+			error = `${e}`;
+		}
+	};
+	onMount(() => $socket?.on('events', onEvent));
+	onDestroy(() => $socket?.off('events', onEvent));
 
 	onMount(async () => {
 		try {
@@ -203,10 +217,6 @@
 					}}
 				/>
 
-				{#if !canvas.write_access}
-					<span class="shrink-0 text-xs text-base-500">{$i18n.t('Read only')}</span>
-				{/if}
-
 				{#if canShare}
 					<Tooltip content={$i18n.t('Share')}>
 						<button
@@ -225,9 +235,12 @@
 		{/if}
 
 		<div class="min-h-0 flex-1">
-			<SvelteFlowProvider>
-				<CanvasBoard bind:this={board} {canvas} {open} />
-			</SvelteFlowProvider>
+			<!-- What someone may do is fixed when the board opens, so it opens again when that changes. -->
+			{#key canvas.write_access}
+				<SvelteFlowProvider>
+					<CanvasBoard bind:this={board} {canvas} {open} />
+				</SvelteFlowProvider>
+			{/key}
 		</div>
 	{:else if error}
 		<div class="p-4 text-sm text-base-500">{error}</div>

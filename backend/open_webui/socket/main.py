@@ -340,10 +340,32 @@ async def publish_note_presence(note_id: str):
         )
 
 
+async def publish_canvas_presence(document_id: str):
+    """Tell everyone on a canvas who has it open. Call with the document locked, so the newest list arrives last."""
+    session_ids = list(await YDOC_MANAGER.get_users(document_id))
+    sessions = await asyncio.to_thread(lambda: [SESSION_POOL.get(sid) for sid in session_ids])
+    people = {session['id']: {'id': session['id'], 'name': session.get('name', '')} for session in sessions if session}
+    await sio.emit(
+        'events',
+        {
+            'data': {
+                'type': 'canvas:presence',
+                'data': {
+                    'canvas_id': document_id.removeprefix('canvas:'),
+                    'users': sorted(people.values(), key=lambda person: person['id']),
+                },
+            }
+        },
+        room=f'doc_{document_id}',
+    )
+
+
 async def remove_document_session(sid: str):
     for document_id in await YDOC_MANAGER.remove_user_from_all_documents(sid):
         async with YDOC_MANAGER.lock(document_id):
             await sio.leave_room(sid, f'doc_{document_id}')
+            if document_id.startswith('canvas:'):
+                await publish_canvas_presence(document_id)
             if document_id.startswith('note:') and not await YDOC_MANAGER.get_users(document_id):
                 await Notes.insert_history_for_document(document_id)
 
@@ -600,6 +622,8 @@ async def leave_room_for_users(room: str, user_ids: list[str]):
                 async with YDOC_MANAGER.lock(document_id):
                     await sio.leave_room(sid, room)
                     await YDOC_MANAGER.remove_user(document_id, sid)
+                    if document_id.startswith('canvas:'):
+                        await publish_canvas_presence(document_id)
             elif room.startswith('note:'):
                 await leave_note(sid, {'note_id': room.removeprefix('note:')})
             else:
@@ -1280,6 +1304,9 @@ async def ydoc_document_join(sid, data):
             skip_sid=sid,
         )
 
+        if document_id.startswith('canvas:'):
+            await publish_canvas_presence(document_id)
+
         log.debug('User %s successfully joined document %s', user_id, document_id)
 
     except Exception as e:
@@ -1435,6 +1462,12 @@ async def yjs_document_update(sid, data):
         elif document_id.startswith('canvas:'):
             if not await get_canvas_for_document(document_id, user, 'write'):
                 log.warning(f'User {user.get("id")} cannot write to {document_id}. Rejecting update.')
+                # Their board shows the edit, so it checks what they may do and starts over.
+                await sio.emit(
+                    'events',
+                    {'data': {'type': 'canvas:access:updated', 'data': {'id': document_id.removeprefix('canvas:')}}},
+                    room=sid,
+                )
                 return
 
         update = data.get('update')  # List of bytes from frontend
@@ -1531,6 +1564,8 @@ async def yjs_document_leave(sid, data):
             {'document_id': document_id, 'user_id': user['id']},
             room=f'doc_{document_id}',
         )
+        if document_id.startswith('canvas:'):
+            await publish_canvas_presence(document_id)
 
         if document_id.startswith('note:') and not await YDOC_MANAGER.get_users(document_id):
             # The editing session ended: keep the page as it stands in its history.
