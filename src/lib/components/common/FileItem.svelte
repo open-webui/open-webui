@@ -2,7 +2,7 @@
 	import { createEventDispatcher, getContext } from 'svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
-	import { formatFileSize, safeLinkUrl } from '$lib/utils';
+	import { formatFileSize, resourceLink, safeLinkUrl } from '$lib/utils';
 	import type { AppLayoutContext } from '$lib/types';
 	import { embed, settings, showEmbeds, showFileNavPath, showTabs, user } from '$lib/stores';
 
@@ -105,6 +105,10 @@
 
 			if (filesystemPath) {
 				showFileNavPath.set(filesystemPath);
+			} else if (['note', 'canvas'].includes(item?.type) && item.id) {
+				const href = resourceLink(item.type, item.id);
+				if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: name, inSplit: true });
+				else window.open(href, '_blank');
 			} else if (item?.type === 'collection' && openInTab()) {
 				// Browsed beside the chat
 			} else if (canOpenKnowledge()) {
