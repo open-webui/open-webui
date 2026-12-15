@@ -959,86 +959,97 @@
 	>
 		<Controls showLock={false} position="bottom-right" />
 		<Background variant={BackgroundVariant.Dots} />
-	</SvelteFlow>
 
-	{#if drawingTool}
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div
-			class="absolute inset-0 z-10 touch-none {tool === 'eraser'
-				? 'cursor-cell'
-				: 'cursor-crosshair'}"
-			on:pointerdown={onPointerDown}
-			on:pointermove={onPointerMove}
-			on:pointerup={onPointerUp}
-			on:pointercancel={onPointerUp}
-		>
-			{#if draft.length > 1}
-				<svg
-					class="pointer-events-none absolute inset-0 size-full text-base-800 dark:text-base-200"
-				>
-					{#if tool === 'shape' && (shape in OUTLINES || shape === 'ellipse' || shape === 'pill')}
-						<!-- Dragging out a shape previews that shape. -->
-						{@const x = Math.min(draft[0].x, draft[1].x)}
-						{@const y = Math.min(draft[0].y, draft[1].y)}
-						{@const w = Math.abs(draft[1].x - draft[0].x)}
-						{@const h = Math.abs(draft[1].y - draft[0].y)}
-						{#if shape in OUTLINES}
-							<svg
-								{x}
-								{y}
-								width={w}
-								height={h}
-								viewBox="0 0 100 100"
-								preserveAspectRatio="none"
-								overflow="visible"
-							>
-								<path
-									d={OUTLINES[shape]}
+		<!-- Over the board but under the zoom buttons, so they work with any tool. -->
+		{#if drawingTool}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class="absolute inset-0 z-[4] touch-none {tool === 'eraser'
+					? 'cursor-cell'
+					: 'cursor-crosshair'}"
+				on:pointerdown={onPointerDown}
+				on:pointermove={onPointerMove}
+				on:pointerup={onPointerUp}
+				on:pointercancel={onPointerUp}
+			>
+				{#if draft.length > 1}
+					<svg
+						class="pointer-events-none absolute inset-0 size-full text-base-800 dark:text-base-200"
+					>
+						{#if tool === 'shape' && (shape in OUTLINES || shape === 'ellipse' || shape === 'pill')}
+							<!-- Dragging out a shape previews that shape. -->
+							{@const x = Math.min(draft[0].x, draft[1].x)}
+							{@const y = Math.min(draft[0].y, draft[1].y)}
+							{@const w = Math.abs(draft[1].x - draft[0].x)}
+							{@const h = Math.abs(draft[1].y - draft[0].y)}
+							{#if shape in OUTLINES}
+								<svg
+									{x}
+									{y}
+									width={w}
+									height={h}
+									viewBox="0 0 100 100"
+									preserveAspectRatio="none"
+									overflow="visible"
+								>
+									<path
+										d={OUTLINES[shape]}
+										fill={color ? `${COLORS[color]}14` : 'none'}
+										stroke={color ? COLORS[color] : 'currentColor'}
+										vector-effect="non-scaling-stroke"
+									/>
+								</svg>
+							{:else}
+								<rect
+									{x}
+									{y}
+									width={w}
+									height={h}
+									rx={shape === 'pill' ? Math.min(w, h) / 2 : undefined}
+									ry={shape === 'ellipse'
+										? h / 2
+										: shape === 'pill'
+											? Math.min(w, h) / 2
+											: undefined}
+									style={shape === 'ellipse' ? `rx: ${w / 2}px;` : ''}
 									fill={color ? `${COLORS[color]}14` : 'none'}
 									stroke={color ? COLORS[color] : 'currentColor'}
-									vector-effect="non-scaling-stroke"
 								/>
-							</svg>
-						{:else}
+							{/if}
+						{:else if tool === 'group' || placingTool}
 							<rect
-								{x}
-								{y}
-								width={w}
-								height={h}
-								rx={shape === 'pill' ? Math.min(w, h) / 2 : undefined}
-								ry={shape === 'ellipse' ? h / 2 : shape === 'pill' ? Math.min(w, h) / 2 : undefined}
-								style={shape === 'ellipse' ? `rx: ${w / 2}px;` : ''}
-								fill={color ? `${COLORS[color]}14` : 'none'}
-								stroke={color ? COLORS[color] : 'currentColor'}
+								x={Math.min(draft[0].x, draft[1].x)}
+								y={Math.min(draft[0].y, draft[1].y)}
+								width={Math.abs(draft[1].x - draft[0].x)}
+								height={Math.abs(draft[1].y - draft[0].y)}
+								rx="12"
+								fill="none"
+								stroke="currentColor"
+								stroke-dasharray="4 4"
+							/>
+						{:else}
+							<path
+								d={inkPath(draft.map(({ x, y }) => [x, y]))}
+								fill="none"
+								stroke={color
+									? COLORS[color]
+									: tool === 'highlighter'
+										? COLORS['3']
+										: 'currentColor'}
+								stroke-width={tool === 'highlighter' ? INK_WIDTH.highlighter : INK_WIDTH.pen}
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-dasharray={dashed && (tool === 'arrow' || tool === 'line')
+									? '8 6'
+									: undefined}
+								opacity={tool === 'highlighter' ? 0.35 : 1}
 							/>
 						{/if}
-					{:else if tool === 'group' || placingTool}
-						<rect
-							x={Math.min(draft[0].x, draft[1].x)}
-							y={Math.min(draft[0].y, draft[1].y)}
-							width={Math.abs(draft[1].x - draft[0].x)}
-							height={Math.abs(draft[1].y - draft[0].y)}
-							rx="12"
-							fill="none"
-							stroke="currentColor"
-							stroke-dasharray="4 4"
-						/>
-					{:else}
-						<path
-							d={inkPath(draft.map(({ x, y }) => [x, y]))}
-							fill="none"
-							stroke={color ? COLORS[color] : tool === 'highlighter' ? COLORS['3'] : 'currentColor'}
-							stroke-width={tool === 'highlighter' ? INK_WIDTH.highlighter : INK_WIDTH.pen}
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							stroke-dasharray={dashed && (tool === 'arrow' || tool === 'line') ? '8 6' : undefined}
-							opacity={tool === 'highlighter' ? 0.35 : 1}
-						/>
-					{/if}
-				</svg>
-			{/if}
-		</div>
-	{/if}
+					</svg>
+				{/if}
+			</div>
+		{/if}
+	</SvelteFlow>
 
 	{#if ctx.canEdit}
 		<div
@@ -1238,6 +1249,10 @@
 	/* Handles and resize corners stay usable on nodes that otherwise let clicks through. */
 	.canvas-board :global(.svelte-flow__resize-control),
 	.canvas-board :global(.svelte-flow__handle) {
+		pointer-events: all;
+	}
+	/* xyflow turns its panels off during a box selection and, with selectionOnDrag, never back on. */
+	.canvas-board :global(.svelte-flow__controls-button) {
 		pointer-events: all;
 	}
 	.canvas-board :global(.canvas-point-handle) {
