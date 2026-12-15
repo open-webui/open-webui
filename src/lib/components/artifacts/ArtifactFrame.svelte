@@ -1,3 +1,22 @@
+<script context="module" lang="ts">
+	// The same artifact may show in several places at once, all on one connection. Only the last to close leaves.
+	const frames = new Map<string, number>();
+
+	// The app's fonts (app.css), read once for every page: a sandboxed page can't fetch them itself.
+	let fonts: Promise<{ family: string; data: ArrayBuffer }[]> | null = null;
+	const loadFonts = () =>
+		(fonts ??= Promise.all(
+			['Inter', 'Vazirmatn'].map(async (family) => {
+				const res = await fetch(`/assets/fonts/${family}-Variable.ttf`);
+				if (!res.ok) throw new Error(`Could not load ${family}`);
+				return { family, data: await res.arrayBuffer() };
+			})
+		).catch((error) => {
+			fonts = null;
+			throw error;
+		}));
+</script>
+
 <script lang="ts">
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount } from 'svelte';
@@ -19,6 +38,12 @@
 	export let artifact: Artifact;
 	/** An earlier version to look at. It shows the saved data but can't change it or call tools. */
 	export let versionId: string | null = null;
+	/** Shown as a widget on Home: its compact page, without questions of its own. */
+	export let widget = false;
+	/** A widget was clicked where it has nothing to use. */
+	export let onOpen: () => void = () => {};
+	/** The page's tools are known, so it can be asked about. */
+	export let onReady: () => void = () => {};
 
 	const i18n: typeof i18nType = getContext('i18n');
 	// Changes this page sent come back to it from the server; it already has them.
@@ -33,21 +58,25 @@
 	let approving: Promise<boolean> | null = null;
 
 	const getContextOfPage = () => ({
+		font: getComputedStyle(document.documentElement).fontFamily,
 		theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-		language: $i18n.language
+		language: $i18n.language,
+		...(widget && { widget: 'true' })
 	});
+	$: hasWidgetPage = !!artifact.data.files?.some((file) => file.path === 'widget.html');
 
 	// The page has no origin of its own and runs inside this wrapper. A page's policy can't stop it from
 	// navigating itself, which would carry what it read to another site; the frame around it can.
 	const wrap = (view: ArtifactView) => {
 		const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 		const base = new URL(view.path, window.location.href).href;
+		const page = widget && hasWidgetPage ? 'widget.html' : '';
 		const csp = `default-src 'none'; style-src 'unsafe-inline'; frame-src ${base}`;
 		return `<!doctype html>${
 			view.closed ? `<meta http-equiv="Content-Security-Policy" content="${escape(csp)}">` : ''
 		}<style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style><iframe title="${escape(
 			artifact.title
-		)}" src="${escape(`${base}?${new URLSearchParams(getContextOfPage())}`)}" sandbox="${
+		)}" src="${escape(`${base}${page}?${new URLSearchParams(getContextOfPage())}`)}" sandbox="${
 			view.sandbox
 		}" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`;
 	};
@@ -64,6 +93,7 @@
 			port = null;
 			state = next.state;
 			view = next;
+			onReady();
 		} catch (e) {
 			view = null;
 			error = `${e}`;
@@ -118,11 +148,21 @@
 			return accepted;
 		})());
 
+	/** Ask now about tools this person has not allowed yet, as when adding the widget. */
+	export const allowTools = async () => {
+		const tools = view?.tools ?? [];
+		if (tools.every((tool) => isApproved(tool.name))) return;
+		approving = null;
+		// A widget's calls have failed by now, so it starts over.
+		if ((await approve(tools)) && widget) await load(versionId);
+	};
+
 	const call = async (name: string, args: Record<string, unknown>) => {
 		const tools = view?.tools ?? [];
 		const tool = tools.find((tool) => tool.name === name);
 		if (!tool) throw new Error(`This artifact may not call "${name}".`);
 		if (versionId) throw new Error('An earlier version cannot call tools.');
+		if (widget && !isApproved(name)) throw new Error('Open this artifact to allow its tools.');
 		if (!isApproved(name) && !(await approve(tools)))
 			throw new Error('The tools of this artifact were not allowed.');
 		if (
@@ -166,6 +206,7 @@
 
 	const onPageMessage = async ({ data }: MessageEvent, from: MessagePort) => {
 		const { id, type } = data ?? {};
+		if (type === 'open') return onOpen();
 		try {
 			let value: unknown = null;
 			if (type === 'set') await set(String(data.key), data.value);
@@ -195,6 +236,9 @@
 		port = channel.port1;
 		port.onmessage = (message) => onPageMessage(message, channel.port1);
 		page.postMessage({ type: 'artifact:connected', state }, '*', [channel.port2]);
+		loadFonts()
+			.then((fonts) => channel.port1.postMessage({ type: 'fonts', fonts }))
+			.catch(console.error);
 	};
 
 	const onEvent = (event: {
@@ -228,6 +272,7 @@
 		});
 		$socket?.on('events', onEvent);
 		$socket?.on('connect', rejoin);
+		frames.set(artifact.id, (frames.get(artifact.id) ?? 0) + 1);
 		join();
 	});
 
@@ -239,7 +284,12 @@
 		themeObserver.disconnect();
 		$socket?.off('events', onEvent);
 		$socket?.off('connect', rejoin);
-		$socket?.emit('artifact:leave', { artifact_id: artifact.id });
+		const left = (frames.get(artifact.id) ?? 1) - 1;
+		if (left) frames.set(artifact.id, left);
+		else {
+			frames.delete(artifact.id);
+			$socket?.emit('artifact:leave', { artifact_id: artifact.id });
+		}
 	});
 </script>
 
@@ -252,7 +302,12 @@
 		<iframe
 			bind:this={frame}
 			title={artifact.title}
-			class="block h-full w-full border-0 bg-base-0"
+			class="block border-0 {!widget
+				? 'h-full w-full bg-base-0'
+				: hasWidgetPage
+					? 'h-full w-full'
+					: 'h-[200%] w-[200%] origin-top-left scale-50 rounded-[2rem] bg-base-0 rtl:origin-top-right'}"
+			style={widget ? 'color-scheme: light' : ''}
 			sandbox={view.sandbox}
 			srcdoc={wrap(view)}
 			referrerpolicy="no-referrer"

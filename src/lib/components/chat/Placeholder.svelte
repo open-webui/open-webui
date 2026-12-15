@@ -14,12 +14,15 @@
 	import { updateFolderById } from '$lib/apis/folders';
 
 	import {
+		canUseArtifacts,
 		config,
 		user,
 		selectedFolder,
 		activity,
 		activityView,
-		refreshActivity
+		homeSections,
+		refreshActivity,
+		type HomeSection
 	} from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
@@ -38,6 +41,8 @@
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
 	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';
+	import HomeMenu from './Placeholder/HomeMenu.svelte';
+	import HomeWidgets from './Placeholder/HomeWidgets.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 
 	const { models: _models, temporary } = getChatContext();
@@ -159,6 +164,13 @@
 		refreshActivity(localStorage.token);
 	});
 
+	// Sections keep their place in the document and only their order changes, so nothing being typed or shown in
+	// them starts over.
+	$: homeOrder = Object.fromEntries(
+		$homeSections.map((section, index) => [section.id, index])
+	) as Record<HomeSection['id'], number>;
+	$: hiddenSections = new Set($homeSections.filter(({ hidden }) => hidden).map(({ id }) => id));
+
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
 		$selectedFolder != null &&
@@ -271,159 +283,195 @@
 			{/if}
 		</div>
 	{:else}
-		<div
-			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
-		>
-			<div class="w-full flex flex-col justify-center items-center">
-				{#if showGreeting}
-					<h2 class="px-5 max-w-xl mb-1 text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
-						{greeting}
-					</h2>
-				{:else}
-					<div class="flex flex-row justify-center gap-2.5 @sm:gap-3 w-fit px-5 max-w-xl">
-						<div class="flex shrink-0 justify-center">
-							<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
-								{#each models as model, modelIdx}
-									<Tooltip
-										content={(models[modelIdx]?.info?.meta?.tags ?? [])
-											.map((tag) => tag.name.toUpperCase())
-											.join(', ')}
-										placement="top"
-									>
-										<button
-											aria-hidden={models.length <= 1}
-											tabindex={models.length > 1 ? 0 : -1}
-											aria-label={$i18n.t('Get information on {{name}} in the UI', {
-												name: models[modelIdx]?.name
-											})}
-											on:click={() => {
-												selectedModelIdx = modelIdx;
-											}}
-										>
-											<img
-												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-												class=" size-9 @sm:size-10 rounded-[25%]"
-												aria-hidden="true"
-												draggable="false"
-												on:error={(e) => {
-													// LICENSE covers this Open WebUI fallback logo.
-													// Do not alter, remove, obscure, or replace it except as LICENSE permits:
-													// https://docs.openwebui.com/license.
-													if (!e.currentTarget.src.endsWith('/favicon.png'))
-														e.currentTarget.src = '/favicon.png';
-												}}
-											/>
-										</button>
-									</Tooltip>
-								{/each}
-							</div>
-						</div>
-
-						<h2
-							class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
-							in:fade={{ duration: 100 }}
-						>
-							{#if selectedModelName}
-								<Tooltip
-									as="span"
-									content={selectedModelName}
-									placement="top"
-									className=" flex items-center "
-								>
-									<span class="line-clamp-1">
-										{selectedModelName}
-									</span>
-								</Tooltip>
-							{:else}
-								{$i18n.t('Hello, {{name}}', { name: $user?.name })}
-							{/if}
+		<div class="flex flex-col">
+			<div
+				class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
+				class:hidden={hiddenSections.has('greeting')}
+				style="order: {homeOrder.greeting}"
+			>
+				<div class="w-full flex flex-col justify-center items-center">
+					{#if showGreeting}
+						<h2 class="px-5 max-w-xl mb-1 text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
+							{greeting}
 						</h2>
-					</div>
-				{/if}
+					{:else}
+						<div class="flex flex-row justify-center gap-2.5 @sm:gap-3 w-fit px-5 max-w-xl">
+							<div class="flex shrink-0 justify-center">
+								<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
+									{#each models as model, modelIdx}
+										<Tooltip
+											content={(models[modelIdx]?.info?.meta?.tags ?? [])
+												.map((tag) => tag.name.toUpperCase())
+												.join(', ')}
+											placement="top"
+										>
+											<button
+												aria-hidden={models.length <= 1}
+												tabindex={models.length > 1 ? 0 : -1}
+												aria-label={$i18n.t('Get information on {{name}} in the UI', {
+													name: models[modelIdx]?.name
+												})}
+												on:click={() => {
+													selectedModelIdx = modelIdx;
+												}}
+											>
+												<img
+													src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
+													class=" size-9 @sm:size-10 rounded-[25%]"
+													aria-hidden="true"
+													draggable="false"
+													on:error={(e) => {
+														// LICENSE covers this Open WebUI fallback logo.
+														// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+														// https://docs.openwebui.com/license.
+														if (!e.currentTarget.src.endsWith('/favicon.png'))
+															e.currentTarget.src = '/favicon.png';
+													}}
+												/>
+											</button>
+										</Tooltip>
+									{/each}
+								</div>
+							</div>
 
-				<div class="flex mt-1 mb-2">
-					<div in:fade={{ duration: 100, delay: 50 }}>
-						{#if selectedModelDescription}
-							<Tooltip
-								className=" w-fit"
-								content={DOMPurify.sanitize(
-									marked.parse(
-										sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
-										{ async: false }
-									)
-								)}
-								allowHTML={true}
-								placement="top"
+							<h2
+								class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
+								in:fade={{ duration: 100 }}
 							>
-								<div
-									class="mt-0.5 px-2 text-sm font-normal text-base-500 dark:text-base-400 line-clamp-2 max-w-xl markdown"
-								>
-									{@html DOMPurify.sanitize(
+								{#if selectedModelName}
+									<Tooltip
+										as="span"
+										content={selectedModelName}
+										placement="top"
+										className=" flex items-center "
+									>
+										<span class="line-clamp-1">
+											{selectedModelName}
+										</span>
+									</Tooltip>
+								{:else}
+									{$i18n.t('Hello, {{name}}', { name: $user?.name })}
+								{/if}
+							</h2>
+						</div>
+					{/if}
+
+					<div class="flex mt-1 mb-2">
+						<div in:fade={{ duration: 100, delay: 50 }}>
+							{#if selectedModelDescription}
+								<Tooltip
+									className=" w-fit"
+									content={DOMPurify.sanitize(
 										marked.parse(
 											sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
 											{ async: false }
 										)
 									)}
-								</div>
-							</Tooltip>
+									allowHTML={true}
+									placement="top"
+								>
+									<div
+										class="mt-0.5 px-2 text-sm font-normal text-base-500 dark:text-base-400 line-clamp-2 max-w-xl markdown"
+									>
+										{@html DOMPurify.sanitize(
+											marked.parse(
+												sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
+												{ async: false }
+											)
+										)}
+									</div>
+								</Tooltip>
 
-							{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
-								<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
-									{$i18n.t('By')}
-									{#if models[selectedModelIdx]?.info?.meta?.user.community}
-										<a
-											href="https://openwebui.com/m/{models[selectedModelIdx]?.info?.meta?.user
-												.username}"
-											>{models[selectedModelIdx]?.info?.meta?.user.name
-												? models[selectedModelIdx]?.info?.meta?.user.name
-												: `@${models[selectedModelIdx]?.info?.meta?.user.username}`}</a
-										>
-									{:else}
-										{models[selectedModelIdx]?.info?.meta?.user.name}
-									{/if}
-								</div>
+								{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
+									<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
+										{$i18n.t('By')}
+										{#if models[selectedModelIdx]?.info?.meta?.user.community}
+											<a
+												href="https://openwebui.com/m/{models[selectedModelIdx]?.info?.meta?.user
+													.username}"
+												>{models[selectedModelIdx]?.info?.meta?.user.name
+													? models[selectedModelIdx]?.info?.meta?.user.name
+													: `@${models[selectedModelIdx]?.info?.meta?.user.username}`}</a
+											>
+										{:else}
+											{models[selectedModelIdx]?.info?.meta?.user.name}
+										{/if}
+									</div>
+								{/if}
 							{/if}
-						{/if}
+						</div>
 					</div>
 				</div>
 			</div>
-		</div>
 
-		<div
-			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
-				? 'mt-2'
-				: ''}"
-		>
-			<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
 			<div
-				aria-hidden="true"
-				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:hidden"
-			></div>
-			<div class="relative">
-				{@render composer($i18n.t('How can I help you today?'))}
+				class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
+					? 'mt-2'
+					: ''} mb-3"
+				style="order: {homeOrder.composer}"
+			>
+				<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
+				<div
+					aria-hidden="true"
+					class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:hidden"
+				></div>
+				<div class="relative">
+					{@render composer($i18n.t('How can I help you today?'))}
+				</div>
 			</div>
+
+			{#if !$temporary && $canUseArtifacts && !hiddenSections.has('widgets')}
+				<div
+					class="mx-auto w-full max-w-3xl px-2"
+					style="order: {homeOrder.widgets}"
+					in:fade={{ duration: 200, delay: 200 }}
+				>
+					<HomeWidgets />
+				</div>
+			{/if}
+
+			{#if !$temporary && !hiddenSections.has('continue')}
+				<div
+					class="mx-auto w-full max-w-2xl px-5"
+					style="order: {homeOrder.continue}"
+					in:fade={{ duration: 200, delay: 200 }}
+				>
+					<ContinueFolders />
+				</div>
+			{/if}
+
+			{#if !hiddenSections.has('activity')}
+				<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
+				<div
+					class="mx-auto min-h-[10.5rem] w-full max-w-2xl px-5"
+					style="order: {homeOrder.activity}"
+					in:fade={{ duration: 200, delay: 200 }}
+				>
+					{#if showActivity}
+						<div in:fade={{ duration: 150 }}>
+							<Activity
+								items={$activity ?? []}
+								showIdentifier={!selectedSuggestionPrompts?.length}
+							/>
+						</div>
+					{:else if !waitingForActivity}
+						<div in:fade={{ duration: 150 }}>
+							<Suggestions
+								suggestionPrompts={selectedSuggestionPrompts}
+								inputValue={prompt}
+								{onSelect}
+							/>
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</div>
 
-		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
-			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
-			<div class="mx-5 min-h-[10.5rem]">
-				{#if !$temporary}
-					<ContinueFolders />
-				{/if}
-				{#if showActivity}
-					<div in:fade={{ duration: 150 }}>
-						<Activity items={$activity ?? []} showIdentifier={!selectedSuggestionPrompts?.length} />
-					</div>
-				{:else if !waitingForActivity}
-					<div in:fade={{ duration: 150 }}>
-						<Suggestions
-							suggestionPrompts={selectedSuggestionPrompts}
-							inputValue={prompt}
-							{onSelect}
-						/>
-					</div>
-				{/if}
+		{#if !$temporary}
+			<!-- In the corner of a wide pane, away from everything; below the content of a narrow one. -->
+			<div class="mt-4 flex justify-center @3xl:absolute @3xl:end-3 @3xl:bottom-3 @3xl:mt-0">
+				<HomeMenu onAsk={(text) => messageInput?.setText(text)} />
 			</div>
-		</div>
+		{/if}
 	{/if}
 </div>

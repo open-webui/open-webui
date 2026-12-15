@@ -180,6 +180,24 @@ export const canUseCanvas = derived(
 		($user?.role === 'admin' || ($user?.permissions?.features?.canvas ?? true))
 );
 
+// Home's sections in this person's order. One they have never placed goes last.
+const HOME_SECTIONS: HomeSection['id'][] = [
+	'greeting',
+	'composer',
+	'widgets',
+	'continue',
+	'activity'
+];
+export const homeSections = derived(settings, ($settings): HomeSection[] => {
+	const saved = ($settings?.homeSections ?? []).filter(({ id }) => HOME_SECTIONS.includes(id));
+	return [
+		...saved,
+		...HOME_SECTIONS.filter((id) => !saved.some((section) => section.id === id)).map((id) => ({
+			id
+		}))
+	];
+});
+
 export const canUseArtifacts = derived(
 	[config, user],
 	([$config, $user]) =>
@@ -217,6 +235,13 @@ export type ChannelQueuedMessage = {
 export const channelRequestQueues = writable<Record<string, ChannelQueuedMessage[]>>({});
 
 export const sidebarWidth = writable(245);
+
+export type HomeSection = {
+	id: 'greeting' | 'composer' | 'widgets' | 'continue' | 'activity';
+	hidden?: boolean;
+};
+/** An artifact on Home. Once resized, w and h are its size in grid steps (HomeWidgets.svelte). */
+export type HomeWidget = { id: string; w?: number; h?: number };
 
 export type SettingsModalRequest = {
 	tab: string;
@@ -359,6 +384,10 @@ type Settings = {
 	detectArtifacts?: boolean;
 	/** The tools each artifact may call as this person, by artifact id. */
 	artifactTools?: Record<string, string[]>;
+	/** Home's sections, in order. */
+	homeSections?: HomeSection[];
+	/** The artifacts shown on Home, in order. */
+	homeWidgets?: HomeWidget[];
 	showUpdateToast?: boolean;
 	showChangelog?: boolean;
 	showEmojiInCall?: boolean;

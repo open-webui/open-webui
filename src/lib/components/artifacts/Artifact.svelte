@@ -4,7 +4,8 @@
 	import { toast } from 'svelte-sonner';
 
 	import { goto as gotoApp } from '$app/navigation';
-	import { WEBUI_NAME, mobile, showSidebar, socket, user } from '$lib/stores';
+	import { WEBUI_NAME, mobile, settings, showSidebar, socket, user } from '$lib/stores';
+	import { updateUserSettings } from '$lib/apis/users';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteArtifactById,
@@ -25,6 +26,7 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import HomeIcon from '$lib/components/icons/Home.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
 	import ArtifactFrame from './ArtifactFrame.svelte';
 	import ArtifactHistory from './ArtifactHistory.svelte';
@@ -47,6 +49,7 @@
 	let savedAccessGrants: Artifact['access_grants'] = [];
 	let editingTitle = false;
 	let titleInput: HTMLInputElement;
+	let frame: ArtifactFrame;
 
 	$: canDelete = artifact && (artifact.user_id === $user?.id || $user?.role === 'admin');
 	$: canShare =
@@ -99,6 +102,24 @@
 		pageTab?.setTitleEditor(undefined);
 		pageTab?.setRename(undefined);
 	});
+
+	$: isOnHome = ($settings?.homeWidgets ?? []).some((widget) => widget.id === id);
+	const toggleHome = async () => {
+		const widgets = $settings?.homeWidgets ?? [];
+		const homeWidgets = isOnHome
+			? widgets.filter((widget) => widget.id !== id)
+			: [...widgets, { id }];
+		const added = !isOnHome;
+		settings.set({ ...$settings, homeWidgets });
+		try {
+			await updateUserSettings(localStorage.token, { ui: { homeWidgets } });
+			toast.success(added ? $i18n.t('Added to Home') : $i18n.t('Removed from Home'));
+		} catch (e) {
+			toast.error(`${e}`);
+		}
+		// A widget never asks by itself, so ask about its tools here.
+		if (added) await frame?.allowTools();
+	};
 
 	const load = async () => {
 		try {
@@ -239,7 +260,7 @@
 		{/if}
 
 		<div class="min-h-0 flex-1">
-			<ArtifactFrame {artifact} versionId={selectedVersion?.id ?? null} />
+			<ArtifactFrame bind:this={frame} {artifact} versionId={selectedVersion?.id ?? null} />
 		</div>
 	{:else if error}
 		<div class="p-4 text-sm text-base-500">{error}</div>
@@ -272,6 +293,12 @@
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
+				<button type="button" on:click={toggleHome}>
+					<HomeIcon className="size-3.5" />
+					<span class="flex-1 text-start">
+						{isOnHome ? $i18n.t('Remove from Home') : $i18n.t('Add to Home')}
+					</span>
+				</button>
 				<button type="button" on:click={() => (showHistory = true)}>
 					<Icon name="clock" size={14} />
 					<span class="flex-1 text-start">{$i18n.t('History')}</span>
