@@ -8,7 +8,6 @@
 
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
-	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Sparkles from '$lib/components/icons/Sparkles.svelte';
 	import CheckCircle from '$lib/components/icons/CheckCircle.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -351,9 +350,7 @@
 			<div class="flex items-center gap-1.5 min-w-0">
 				<!-- Status icon -->
 				{#if hasActiveDetails}
-					<div>
-						<Spinner className="size-4" />
-					</div>
+					<!-- The shimmer alone shows activity -->
 				{:else if hasRejected}
 					<div class="text-red-400 dark:text-red-500">
 						<XMark className="size-4" strokeWidth="2.5" />

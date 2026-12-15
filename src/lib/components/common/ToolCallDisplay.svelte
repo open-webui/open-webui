@@ -12,7 +12,6 @@
 
 	import ChevronUp from '../icons/ChevronUp.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
-	import Spinner from './Spinner.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import Modal from './Modal.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
@@ -365,9 +364,7 @@
 			>
 				<!-- Status icon -->
 				{#if isActive}
-					<div>
-						<Spinner className="size-4" />
-					</div>
+					<!-- The shimmer alone shows activity -->
 				{:else if isRejected}
 					<div class="text-red-400 dark:text-red-500">
 						<XMark className="size-4" strokeWidth="2.5" />
