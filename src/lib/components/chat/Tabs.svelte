@@ -747,11 +747,19 @@
 	};
 	let historyEntry = `${get(page).state.tab} ${get(page).url.pathname}`;
 	let poppedHref = '';
+	// An open chat keeps its URL while other tabs are in front. A folder's chats are tabs too.
+	const canChangeUrl = (href: string) =>
+		href === mainChatHref ||
+		(!chatId &&
+			(href.startsWith('/c/') ||
+				!tabs.tabs.some((tab) => tab.chatId && location.pathname === `/c/${tab.chatId}`)));
 	const addHistoryEntry = (href: string) => {
 		if (new URL(href, location.origin).pathname === location.pathname) return;
+		// One entry is enough for Back to return to the chat.
+		if (!canChangeUrl(href) && activeTab?.kind === 'page') return;
 		const tab = uuidv4();
 		historyEntry = `${tab} ${get(page).url.pathname}`;
-		pushState(href, { ...get(page).state, tab });
+		pushState(canChangeUrl(href) ? href : '', { ...get(page).state, tab });
 	};
 	const showAddressed = () => {
 		if (location.pathname !== new URL(mainChatHref, location.origin).pathname) {
@@ -2010,7 +2018,10 @@
 				to &&
 				(location.pathname !== to.url.pathname ||
 					tabs.tabs.some(
-						(tab) => tab.id === tabs.activeId && tab.id !== mainChatTabId && tab.kind === 'chat'
+						(tab) =>
+							tab.id === tabs.activeId &&
+							tab.id !== mainChatTabId &&
+							(tab.kind === 'chat' || tab.kind === 'page')
 					))
 			) {
 				// A folder's chats are tabs, opened again by the route.
@@ -2135,7 +2146,7 @@
 							: active.href
 						: null;
 		// Settings keeps its own address while it is open over the page.
-		if (href && !get(page).state.settings) {
+		if (href && canChangeUrl(href) && !get(page).state.settings) {
 			const url = new URL(href, location.origin);
 			if (active?.id === mainChatTabId && !isSavedChatId(chatId)) {
 				// delete() re-encodes the other parameters even when it removes nothing.

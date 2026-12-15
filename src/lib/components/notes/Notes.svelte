@@ -2,7 +2,7 @@
 	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
-	const { goto, active } = getPageContext();
+	const { goto, active, url: pageUrl } = getPageContext();
 
 	import WorkspaceAccessModal from '$lib/components/workspace/common/WorkspaceAccessModal.svelte';
 	let accessModal: WorkspaceAccessModal;
@@ -84,7 +84,7 @@
 	let total = null;
 
 	// A clicked #tag or a search link opens the list already filtered, e.g. ?query=tag:work.
-	let query = new URLSearchParams(window.location.search).get('query') ?? '';
+	let query = $pageUrl.searchParams.get('query') ?? '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 	let searchController: AbortController;
 
