@@ -2,9 +2,10 @@
 	import type i18nType from '$lib/i18n';
 	import type { AppLayoutContext } from '$lib/types';
 	import { getContext, onDestroy, onMount, type Snippet } from 'svelte';
+	import { fade } from 'svelte/transition';
 
 	import { goto } from '$app/navigation';
-	import { socket, type HomeWidget } from '$lib/stores';
+	import { fitsContent, isHomeOwn, socket, type HomeWidget } from '$lib/stores';
 	import { getArtifactById, type Artifact } from '$lib/apis/artifacts';
 
 	import ArtifactFrame from '$lib/components/artifacts/ArtifactFrame.svelte';
@@ -13,9 +14,9 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	export let widget: HomeWidget;
-	/** One of Home's own lists, shown in place of an artifact. */
-	export let list: Snippet | undefined = undefined;
+	/** What Home itself has is given with its name; an artifact brings its own. */
 	export let name = '';
+	export let children: Snippet | undefined = undefined;
 	/** Just added, so this is the moment to ask about its tools. */
 	export let added = false;
 	export let onRemove: () => void;
@@ -24,6 +25,7 @@
 	const i18n: typeof i18nType = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
+	const own = isHomeOwn(widget.id);
 	let artifact: Artifact | null = null;
 	let unavailable = false;
 	let frame: ArtifactFrame;
@@ -65,7 +67,7 @@
 	};
 
 	onMount(() => {
-		if (list) return;
+		if (own) return;
 		$socket?.on('events', onEvent);
 		load();
 	});
@@ -74,21 +76,23 @@
 
 <div bind:this={tile} class="group/widget relative h-full w-full">
 	<!-- Home draws nothing around a widget: its page decides how it looks. -->
-	<div class="h-full w-full overflow-hidden">
-		{#if list}
-			{@render list()}
+	<div class="h-full w-full {own ? '' : 'overflow-hidden'}">
+		{#if own}
+			{@render children?.()}
 		{:else if artifact}
-			<ArtifactFrame
-				bind:this={frame}
-				{artifact}
-				widget
-				onOpen={open}
-				onReady={() => {
-					if (!added || asked) return;
-					asked = true;
-					frame.allowTools();
-				}}
-			/>
+			<div class="h-full w-full" in:fade={{ duration: 200 }}>
+				<ArtifactFrame
+					bind:this={frame}
+					{artifact}
+					widget
+					onOpen={open}
+					onReady={() => {
+						if (!added || asked) return;
+						asked = true;
+						frame.allowTools();
+					}}
+				/>
+			</div>
 		{:else if unavailable}
 			<div class="flex h-full items-center justify-center p-3 text-center text-xs text-base-400">
 				{$i18n.t('Unavailable')}
@@ -96,30 +100,33 @@
 		{/if}
 	</div>
 
-	<!-- One control: click it for the menu, drag it to move the tile. -->
-	<div class="widget-menu absolute top-0 left-1/2 -translate-x-1/2">
-		<Dropdown align="center" closeOnSelect>
-			<Tooltip content={`${$i18n.t('Drag to move')} · ${$i18n.t('Click for options')}`}>
-				<button
-					type="button"
-					draggable="true"
-					class="group/grip flex h-3 w-12 cursor-grab items-center justify-center active:cursor-grabbing"
-					aria-label={$i18n.t('Options for {{name}}', {
-						name: name || (artifact?.title ?? $i18n.t('Artifact'))
-					})}
-					on:dragstart={onDragStart}
-					on:dragend={() => onDrag(false)}
-				>
-					<span
-						class="h-[2px] w-6 rounded-full bg-base-900/15 transition-colors group-hover/grip:bg-base-900/35 group-aria-expanded/grip:bg-base-900/35 dark:bg-base-0/20 dark:group-hover/grip:bg-base-0/40 dark:group-aria-expanded/grip:bg-base-0/40"
-					></span>
-				</button>
-			</Tooltip>
-			<DropdownMenu slot="content" className="w-40">
-				<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
-			</DropdownMenu>
-		</Dropdown>
-	</div>
+	<!-- One control: click it for the menu, drag it to move the tile. The greeting and the message box have none: other
+		tiles are moved around them, and the greeting is hidden in the Edit Home menu. -->
+	{#if !fitsContent(widget.id)}
+		<div class="widget-menu absolute top-0 left-1/2 -translate-x-1/2">
+			<Dropdown align="center" closeOnSelect>
+				<Tooltip content={`${$i18n.t('Drag to move')} · ${$i18n.t('Click for options')}`}>
+					<button
+						type="button"
+						draggable="true"
+						class="group/grip flex h-3 w-12 cursor-grab items-center justify-center active:cursor-grabbing"
+						aria-label={$i18n.t('Options for {{name}}', {
+							name: name || (artifact?.title ?? $i18n.t('Artifact'))
+						})}
+						on:dragstart={onDragStart}
+						on:dragend={() => onDrag(false)}
+					>
+						<span
+							class="h-[2px] w-6 rounded-full bg-base-900/15 transition-colors group-hover/grip:bg-base-900/35 group-aria-expanded/grip:bg-base-900/35 dark:bg-base-0/20 dark:group-hover/grip:bg-base-0/40 dark:group-aria-expanded/grip:bg-base-0/40"
+						></span>
+					</button>
+				</Tooltip>
+				<DropdownMenu slot="content" className="w-40">
+					<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
+				</DropdownMenu>
+			</Dropdown>
+		</div>
+	{/if}
 </div>
 
 <style>

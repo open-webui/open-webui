@@ -6,7 +6,11 @@
 	import {
 		canUseArtifacts,
 		HOME_ACTIVITY,
+		HOME_COMPOSER,
+		HOME_GREETING,
+		fitsContent,
 		homeWidgets,
+		isHomeOwn,
 		refreshActiveFolders,
 		refreshActivity,
 		settings,
@@ -15,6 +19,8 @@
 	import { updateUserSettings } from '$lib/apis/users';
 	import HomeWidget from './HomeWidget.svelte';
 
+	export let greeting: Snippet;
+	export let composer: Snippet;
 	/** The Activity list, given how many rows fit. */
 	export let activity: Snippet<[number]>;
 
@@ -27,7 +33,6 @@
 	const ROW = 69;
 
 	type Widget = Required<Pick<SavedWidget, 'id' | 'w' | 'h'>> & Pick<SavedWidget, 'x'>;
-	const isList = (id: string) => id === HOME_ACTIVITY;
 
 	// In rem, as the lists set them: the space above a list's rows, with the tile's padding, and one row.
 	const LIST_TOP = 2.75;
@@ -40,21 +45,22 @@
 	$: rowsIn = (widget: Widget) =>
 		Math.max(1, Math.round((heightOf(widget.h) / rem - LIST_TOP) / LIST_ROW));
 
-	// Until resized, an artifact takes half of Home's width. Activity takes all of it, at one height whatever it shows,
-	// so the centred composer doesn't jump when its rows arrive.
+	// Until resized, an artifact takes half of Home's width. Home's own take all of it, Activity at one height whatever
+	// it shows, so the centred composer doesn't jump when its rows arrive.
 	$: toSized = ({ id, x, w, h }: SavedWidget): Widget => ({
 		id,
 		x,
-		w: w ?? (isList(id) ? STEPS : STEPS / 2),
-		h: h ?? (isList(id) ? 3 : 2)
+		w: w ?? (isHomeOwn(id) ? STEPS : STEPS / 2),
+		h: h ?? (id === HOME_ACTIVITY ? 3 : 2)
 	});
 
 	let width = 0;
+	let contentHeights: Record<string, number> = {};
 	let draggedId: string | null = null;
 	let resizingId: string | null = null;
 
 	$: widgets = $homeWidgets
-		.filter(({ id, hidden }) => !hidden && (isList(id) || $canUseArtifacts))
+		.filter(({ id, hidden }) => !hidden && (isHomeOwn(id) || $canUseArtifacts))
 		.map(toSized);
 	// Moving a frame in the document loads its page again, so tiles stay put there and only their order changes.
 	$: tiles = [...widgets].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -137,13 +143,13 @@
 	};
 
 	const removed = (id: string) =>
-		isList(id)
+		isHomeOwn(id)
 			? $homeWidgets.map((widget) => (widget.id === id ? { ...widget, hidden: true } : widget))
 			: $homeWidgets.filter((widget) => widget.id !== id);
 
 	const resized = (widget: Widget, w: number, h: number) => {
-		// Half of Home is the least a list's titles can be read in.
-		const narrowest = isList(widget.id) ? STEPS / 2 : SMALLEST;
+		// Half of Home is the least a list's titles can be read in, or a message typed.
+		const narrowest = isHomeOwn(widget.id) ? STEPS / 2 : SMALLEST;
 		const span = Math.max(
 			narrowest,
 			Math.min(Math.round(w), steps < STEPS ? steps : STEPS - (widget.x ?? 0))
@@ -151,7 +157,7 @@
 		const size = {
 			// As wide as a narrow pane goes says nothing about how wide it is on a wide one.
 			w: span === steps && widget.w > steps ? widget.w : span,
-			h: Math.max(SMALLEST, Math.min(Math.round(h), STEPS))
+			...(!fitsContent(widget.id) && { h: Math.max(SMALLEST, Math.min(Math.round(h), STEPS)) })
 		};
 		return $homeWidgets.map((item) => (item.id === widget.id ? { ...item, ...size } : item));
 	};
@@ -200,63 +206,84 @@
 	</div>
 {/snippet}
 
-{#if widgets.length}
-	<!-- Tiles have this much padding of their own, so without it the section would look further away than the others. -->
-	<div class="-my-2 text-start" bind:clientWidth={width}>
-		<ul
-			bind:this={grid}
-			class="grid"
-			on:dragover={onDragOver}
-			on:drop|preventDefault
-			style="gap: {GAP}px; grid-auto-flow: dense; grid-auto-rows: {ROW}px; grid-template-columns: repeat({steps}, minmax(0, 1fr))"
-			aria-label={$i18n.t('Widgets')}
-		>
-			{#each tiles as widget (widget.id)}
-				<li
-					data-id={widget.id}
-					class="group/tile relative transition-opacity"
-					class:opacity-40={draggedId === widget.id}
-					style="order: {widgets.indexOf(widget)}; grid-column: {columnOf(widget)}span {spanOf(
-						widget
-					)}; grid-row: span {widget.h}"
-					on:dragenter={() => {
-						if (draggedId && draggedId !== widget.id) show(moved(draggedId, widget.id));
+<!-- Rows of a pixel let a tile be as tall as its content, with its gap as a margin. -->
+<div class="text-start" style="margin-bottom: -{GAP}px" bind:clientWidth={width}>
+	<!-- Not a <ul>: the app's styles for text in lists would reach the message box. -->
+	<div
+		bind:this={grid}
+		role="list"
+		class="grid"
+		on:dragover={onDragOver}
+		on:drop|preventDefault
+		style="column-gap: {GAP}px; grid-auto-flow: dense; grid-auto-rows: 1px; grid-template-columns: repeat({steps}, minmax(0, 1fr))"
+		aria-label={$i18n.t('Widgets')}
+	>
+		{#each tiles as widget (widget.id)}
+			{@const fits = fitsContent(widget.id)}
+			{@const height = fits ? Math.ceil(contentHeights[widget.id] ?? 0) : heightOf(widget.h)}
+			<!-- The message box's halo reaches past it, so it goes behind the other tiles. -->
+			<div
+				role="listitem"
+				data-id={widget.id}
+				class="tile group/tile relative transition-opacity"
+				class:opacity-40={draggedId === widget.id}
+				style="order: {widgets.indexOf(widget)}; z-index: {widget.id === HOME_COMPOSER
+					? 0
+					: 1}; margin-bottom: {GAP}px; grid-column: {columnOf(widget)}span {spanOf(
+					widget
+				)}; grid-row: span {height + GAP}"
+				on:dragenter={() => {
+					if (draggedId && draggedId !== widget.id) show(moved(draggedId, widget.id));
+				}}
+			>
+				<HomeWidget
+					{widget}
+					name={widget.id === HOME_ACTIVITY ? $i18n.t('Activity') : ''}
+					added={!opened.has(widget.id)}
+					onRemove={() => save(removed(widget.id))}
+					onDrag={(dragging) => {
+						if (dragging) show(pinned());
+						draggedId = dragging ? widget.id : null;
+						if (!dragging) save($homeWidgets);
 					}}
 				>
-					<HomeWidget
-						{widget}
-						list={isList(widget.id) ? activityList : undefined}
-						name={isList(widget.id) ? $i18n.t('Activity') : ''}
-						added={!opened.has(widget.id)}
-						onRemove={() => save(removed(widget.id))}
-						onDrag={(dragging) => {
-							if (dragging) show(pinned());
-							draggedId = dragging ? widget.id : null;
-							if (!dragging) save($homeWidgets);
-						}}
-					/>
-					<!-- A page in a frame would swallow the drag. Only now do tiles show where they end. -->
-					{#if draggedId || resizingId}<div
-							class="absolute inset-0 rounded-2xl border border-base-100/50 dark:border-base-800/40"
-						></div>{/if}
-					<button
-						type="button"
-						class="resize-handle absolute end-0 bottom-0 flex size-5 cursor-nwse-resize touch-none items-end justify-end p-1.5 text-base-300 transition hover:text-base-500 rtl:cursor-nesw-resize dark:text-base-600 dark:hover:text-base-400"
-						class:shown={resizingId === widget.id}
-						aria-label={$i18n.t('Resize')}
-						aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
-						on:pointerdown={(event) => onResizeStart(event, widget)}
-						on:keydown={(event) => onResizeKeydown(event, widget)}
-					>
-						<span
-							class="size-2.5 shrink-0 rounded-ee-[0.625rem] border-e-[1.5px] border-b-[1.5px] border-current"
-						></span>
-					</button>
-				</li>
-			{/each}
-		</ul>
+					{#if fits}
+						<div bind:clientHeight={contentHeights[widget.id]}>
+							{#if widget.id === HOME_GREETING}
+								{@render greeting()}
+							{:else}
+								{@render composer()}
+							{/if}
+						</div>
+					{:else if widget.id === HOME_ACTIVITY}
+						{@render activityList()}
+					{/if}
+				</HomeWidget>
+				<!-- A page in a frame would swallow the drag. Only now do tiles show where they end. -->
+				{#if draggedId || resizingId}<div
+						class="absolute inset-0 rounded-2xl border border-base-100/50 dark:border-base-800/40"
+					></div>{/if}
+				<button
+					type="button"
+					class="resize-handle absolute end-0 bottom-0 flex size-5 touch-none items-end justify-end p-1.5 text-base-300 transition hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 {fits
+						? 'cursor-ew-resize'
+						: 'cursor-nwse-resize rtl:cursor-nesw-resize'}"
+					class:shown={resizingId === widget.id}
+					aria-label={$i18n.t('Resize')}
+					aria-keyshortcuts={fits
+						? 'ArrowLeft ArrowRight'
+						: 'ArrowLeft ArrowRight ArrowUp ArrowDown'}
+					on:pointerdown={(event) => onResizeStart(event, widget)}
+					on:keydown={(event) => onResizeKeydown(event, widget)}
+				>
+					<span
+						class="size-2 shrink-0 rounded-ee-[0.5rem] border-e-[1.5px] border-b-[1.5px] border-current"
+					></span>
+				</button>
+			</div>
+		{/each}
 	</div>
-{/if}
+</div>
 
 <style>
 	/* Touch has no hover, so it always shows the handle. */
@@ -264,7 +291,7 @@
 		.resize-handle {
 			opacity: 0;
 		}
-		li:hover .resize-handle,
+		.tile:hover .resize-handle,
 		.resize-handle:focus-visible,
 		.resize-handle.shown {
 			opacity: 1;

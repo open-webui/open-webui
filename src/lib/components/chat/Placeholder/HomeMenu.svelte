@@ -2,16 +2,15 @@
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import Sortable from 'sortablejs';
 
 	import {
 		canUseArtifacts,
 		HOME_ACTIVITY,
-		homeSections,
+		HOME_GREETING,
 		homeWidgets,
+		isHomeOwn,
 		settings,
 		withHomeWidget,
-		type HomeSection,
 		type HomeWidget
 	} from '$lib/stores';
 	import { searchArtifacts, type Artifact } from '$lib/apis/artifacts';
@@ -34,76 +33,37 @@
 
 	let show = false;
 
-	$: labels = {
-		greeting: $i18n.t('Greeting'),
-		composer: $i18n.t('Message box'),
-		widgets: $i18n.t('Widgets')
-	};
-	$: widgetsHidden = $homeSections.some(({ id, hidden }) => id === 'widgets' && hidden);
+	// Home always has the message box, so it isn't here.
+	$: own = [
+		{ id: HOME_GREETING, label: $i18n.t('Greeting') },
+		{ id: HOME_ACTIVITY, label: $i18n.t('Activity') }
+	].map((item) => ({
+		...item,
+		hidden: !!$homeWidgets.find(({ id }) => id === item.id)?.hidden
+	}));
 
-	const save = async (ui: Pick<typeof $settings, 'homeSections' | 'homeWidgets'>) => {
-		settings.set({ ...$settings, ...ui });
-		await updateUserSettings(localStorage.token, { ui }).catch((error) => toast.error(`${error}`));
-	};
-
-	const move = (from: number, to: number) => {
-		if (to < 0 || to >= $homeSections.length) return;
-		const next = [...$homeSections];
-		next.splice(to, 0, ...next.splice(from, 1));
-		save({ homeSections: next });
-	};
-
-	// Home always has the message box.
-	const toggle = ({ id }: HomeSection) => {
-		if (id === 'composer') return;
-		save({
-			homeSections: $homeSections.map((section) =>
-				section.id === id ? { id, hidden: !section.hidden } : section
-			)
-		});
-	};
-
-	// Something was added to the widgets, so they show again if they were hidden.
-	const saveShown = (widgets: HomeWidget[]) =>
-		save({
-			homeWidgets: widgets,
-			homeSections: $homeSections.map((section) =>
-				section.id === 'widgets' ? { id: section.id } : section
-			)
-		});
-
-	$: activityHidden =
-		widgetsHidden || !!$homeWidgets.find(({ id }) => id === HOME_ACTIVITY)?.hidden;
-	const toggleActivity = () => {
-		const hidden = !activityHidden;
-		const next = $homeWidgets.map((widget) =>
-			widget.id === HOME_ACTIVITY ? { ...widget, hidden } : widget
+	const save = async (widgets: HomeWidget[]) => {
+		settings.set({ ...$settings, homeWidgets: widgets });
+		await updateUserSettings(localStorage.token, { ui: { homeWidgets: widgets } }).catch((error) =>
+			toast.error(`${error}`)
 		);
-		if (hidden) save({ homeWidgets: next });
-		else saveShown(next);
 	};
+
+	const toggle = (id: string) =>
+		save(
+			$homeWidgets.map((widget) =>
+				widget.id === id ? { ...widget, hidden: !widget.hidden } : widget
+			)
+		);
 
 	// Back to how Home starts out. Only widgets someone added are worth asking about: the rest is a click to redo.
 	let showResetConfirm = false;
-	$: changed = !!($settings?.homeSections?.length || $settings?.homeWidgets?.length);
-	const reset = () => save({ homeSections: [], homeWidgets: [] });
+	$: changed = !!$settings?.homeWidgets?.length;
+	const reset = () => save([]);
 	const requestReset = () => {
 		show = false;
-		if ($homeWidgets.some(({ id }) => id !== HOME_ACTIVITY)) showResetConfirm = true;
+		if ($homeWidgets.some(({ id }) => !isHomeOwn(id))) showResetConfirm = true;
 		else reset();
-	};
-
-	const sortable = (list: HTMLElement) => {
-		const instance = new Sortable(list, {
-			animation: 150,
-			onUpdate: ({ item, from, oldIndex, newIndex }: any) => {
-				// Svelte puts the rows in their new order, so give it back the one it knows.
-				item.remove();
-				from.insertBefore(item, from.children[oldIndex] ?? null);
-				move(oldIndex, newIndex);
-			}
-		});
-		return { destroy: () => instance.destroy() };
 	};
 
 	// Adding a widget
@@ -134,7 +94,7 @@
 
 	const add = (id: string) => {
 		show = false;
-		saveShown(withHomeWidget($homeWidgets, id));
+		save(withHomeWidget($homeWidgets, id));
 	};
 
 	onDestroy(() => clearTimeout(searchTimer));
@@ -161,45 +121,20 @@
 	</button>
 
 	<DropdownMenu slot="content" className="w-48">
-		<div use:sortable>
-			{#each $homeSections as section, index (section.id)}
-				<button
-					type="button"
-					role="menuitemcheckbox"
-					aria-checked={!section.hidden}
-					aria-disabled={section.id === 'composer'}
-					aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-					class="{row} {section.hidden ? 'text-base-400 dark:text-base-500' : ''} "
-					on:click={() => toggle(section)}
-					on:keydown={(event) => {
-						if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-						event.preventDefault();
-						event.stopPropagation();
-						move(index, index + (event.key === 'ArrowUp' ? -1 : 1));
-					}}
-				>
-					<Icon name="menu" class="size-3 cursor-grab text-base-300 dark:text-base-600" />
-					<span class="flex-1 truncate">{labels[section.id]}</span>
-					{#if section.id !== 'composer' && !section.hidden}
-						<Icon name="check" class="size-3" />
-					{/if}
-				</button>
-			{/each}
-		</div>
-
-		<hr class="border-base-50/30 dark:border-base-800/30" />
-		<button
-			type="button"
-			role="menuitemcheckbox"
-			aria-checked={!activityHidden}
-			class="{row} {activityHidden ? 'text-base-400 dark:text-base-500' : ''}"
-			on:click={toggleActivity}
-		>
-			<span class="flex-1 truncate">{$i18n.t('Activity')}</span>
-			{#if !activityHidden}
-				<Icon name="check" class="size-3" />
-			{/if}
-		</button>
+		{#each own as { id, label, hidden } (id)}
+			<button
+				type="button"
+				role="menuitemcheckbox"
+				aria-checked={!hidden}
+				class="{row} {hidden ? 'text-base-400 dark:text-base-500' : ''}"
+				on:click={() => toggle(id)}
+			>
+				<span class="flex-1 truncate">{label}</span>
+				{#if !hidden}
+					<Icon name="check" class="size-3" />
+				{/if}
+			</button>
+		{/each}
 
 		{#if $canUseArtifacts}
 			<hr class="border-base-50/30 dark:border-base-800/30" />

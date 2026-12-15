@@ -181,31 +181,20 @@ export const canUseCanvas = derived(
 		($user?.role === 'admin' || ($user?.permissions?.features?.canvas ?? true))
 );
 
-// Home's sections in this person's order. One they have never placed goes last.
-const HOME_SECTIONS: HomeSection['id'][] = ['greeting', 'composer', 'widgets'];
-export const homeSections = derived(settings, ($settings): HomeSection[] => {
-	const saved = ($settings?.homeSections ?? []).filter(({ id }) => HOME_SECTIONS.includes(id));
-	return [
-		...saved,
-		...HOME_SECTIONS.filter((id) => !saved.some((section) => section.id === id)).map((id) => ({
-			id
-		}))
-	];
-});
-
-// Home's tiles in order: artifacts, and the Activity list, which is always there but may be hidden.
+// Home is one grid of widgets in this person's order: what Home itself has, and artifacts. Its own are always in the
+// list, where all but the message box can be hidden. Ones never placed keep the order Home starts out with.
+export const HOME_GREETING = 'greeting';
+export const HOME_COMPOSER = 'composer';
 export const HOME_ACTIVITY = 'activity';
+export const isHomeOwn = (id: string) => [HOME_GREETING, HOME_COMPOSER, HOME_ACTIVITY].includes(id);
+/** As tall as what they hold, such as a message being typed, so only their width can be set. */
+export const fitsContent = (id: string) => [HOME_GREETING, HOME_COMPOSER].includes(id);
 export const homeWidgets = derived(settings, ($settings): HomeWidget[] => {
 	// Continue used to be a tile of its own; its folders are now the top of Activity.
 	const saved = ($settings?.homeWidgets ?? []).filter(({ id }) => id !== 'continue');
-	if (saved.some(({ id }) => id === HOME_ACTIVITY)) return saved;
-	// Activity used to be a section, so until it is placed here it stays where it was around the widgets.
-	const sections: { id: string; hidden?: boolean }[] = $settings?.homeSections ?? [];
-	const index = sections.findIndex(({ id }) => id === HOME_ACTIVITY);
-	const activity = { id: HOME_ACTIVITY, ...(sections[index]?.hidden && { hidden: true }) };
-	return index >= 0 && index < sections.findIndex(({ id }) => id === 'widgets')
-		? [activity, ...saved]
-		: [...saved, activity];
+	const unplaced = (...ids: string[]) =>
+		ids.filter((id) => !saved.some((widget) => widget.id === id)).map((id) => ({ id }));
+	return [...unplaced(HOME_GREETING, HOME_COMPOSER), ...saved, ...unplaced(HOME_ACTIVITY)];
 });
 /** A new artifact goes after the ones already there, ahead of Activity below them. */
 export const withHomeWidget = (widgets: HomeWidget[], id: string): HomeWidget[] => {
@@ -251,10 +240,6 @@ export const channelRequestQueues = writable<Record<string, ChannelQueuedMessage
 
 export const sidebarWidth = writable(245);
 
-export type HomeSection = {
-	id: 'greeting' | 'composer' | 'widgets';
-	hidden?: boolean;
-};
 /** An artifact on Home, or HOME_ACTIVITY. x is the column it was put in, w and h its size once resized, all in grid steps (HomeWidgets.svelte). */
 export type HomeWidget = { id: string; x?: number; w?: number; h?: number; hidden?: boolean };
 
@@ -399,8 +384,6 @@ type Settings = {
 	detectArtifacts?: boolean;
 	/** The tools each artifact may call as this person, by artifact id. */
 	artifactTools?: Record<string, string[]>;
-	/** Home's sections, in order. */
-	homeSections?: HomeSection[];
 	/** Home's tiles, in order. */
 	homeWidgets?: HomeWidget[];
 	showUpdateToast?: boolean;
