@@ -150,6 +150,10 @@
 			(key) => $i18n.t(key)
 		);
 
+	// Home's layout is being changed. A temporary chat has no menu to leave that from.
+	let editing = false;
+	$: if ($temporary) editing = false;
+
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
 		$selectedFolder != null &&
@@ -427,13 +431,18 @@
 	{:else}
 		<!-- Wider than the column by what the message box's padding leaves over, so the box keeps its width. -->
 		<div class="-mx-0.5">
-			<HomeWidgets greeting={greetingTile} composer={composerTile} activity={activityList} />
+			<HomeWidgets
+				{editing}
+				greeting={greetingTile}
+				composer={composerTile}
+				activity={activityList}
+			/>
 		</div>
 
 		{#if !$temporary}
 			<!-- Always in the pane's corner, away from everything. -->
 			<div class="absolute end-3 bottom-3">
-				<HomeMenu onAsk={(text) => messageInput?.setText(text)} />
+				<HomeMenu bind:editing onAsk={(text) => messageInput?.setText(text)} />
 			</div>
 		{/if}
 	{/if}

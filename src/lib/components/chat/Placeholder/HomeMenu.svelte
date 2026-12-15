@@ -23,6 +23,8 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import SearchInput from '$lib/components/chat/MessageInput/InputMenu/SearchInput.svelte';
 
+	/** Whether widgets are being moved and resized. */
+	export let editing = false;
 	/** Puts a request for a new widget in the message box. */
 	export let onAsk: (prompt: string) => void;
 
@@ -108,73 +110,104 @@
 	onConfirm={reset}
 />
 
-<Dropdown bind:show side="top" align="end">
+<svelte:window
+	on:keydown={(event) => {
+		if (editing && event.key === 'Escape' && !event.defaultPrevented) editing = false;
+	}}
+/>
+
+{#if editing}
 	<button
 		type="button"
-		class="flex size-7 items-center justify-center rounded-full transition hover:text-base-700 dark:hover:text-base-300 {show
-			? 'text-base-700 dark:text-base-300'
-			: 'text-base-300 dark:text-base-600'}"
-		aria-label={$i18n.t('Edit Home')}
-		title={$i18n.t('Edit Home')}
+		class="flex size-7 items-center justify-center rounded-full text-base-300 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+		aria-label={$i18n.t('Done')}
+		title={$i18n.t('Done')}
+		on:click={() => (editing = false)}
 	>
-		<Icon name="pencil" class="size-3.5" />
+		<Icon name="check" class="size-3.5" />
 	</button>
+{:else}
+	<Dropdown bind:show side="top" align="end">
+		<button
+			type="button"
+			class="flex size-7 items-center justify-center rounded-full transition hover:text-base-700 dark:hover:text-base-300 {show
+				? 'text-base-700 dark:text-base-300'
+				: 'text-base-300 dark:text-base-600'}"
+			aria-label={$i18n.t('Edit Home')}
+			title={$i18n.t('Edit Home')}
+		>
+			<Icon name="pencil" class="size-3.5" />
+		</button>
 
-	<DropdownMenu slot="content" className="w-48">
-		{#each own as { id, label, hidden } (id)}
+		<DropdownMenu slot="content" className="w-48">
 			<button
 				type="button"
-				role="menuitemcheckbox"
-				aria-checked={!hidden}
-				class="{row} {hidden ? 'text-base-400 dark:text-base-500' : ''}"
-				on:click={() => toggle(id)}
+				role="menuitem"
+				class={row}
+				on:click={() => {
+					show = false;
+					editing = true;
+				}}
 			>
-				<span class="flex-1 truncate">{label}</span>
-				{#if !hidden}
-					<Icon name="check" class="size-3" />
-				{/if}
+				<span class="flex-1 truncate">{$i18n.t('Edit layout')}</span>
 			</button>
-		{/each}
 
-		{#if $canUseArtifacts}
 			<hr class="border-base-50/30 dark:border-base-800/30" />
-			<DropdownSub
-				contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
-				maxWidth={240}
-				sideOffset={6}
-			>
-				<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
-					<span class="flex-1">{$i18n.t('Add widget')}</span>
-					<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
-				</button>
-
-				<SearchInput bind:value={query} placeholder={$i18n.t('Search artifacts')} />
-				{#if addable.length}
-					<div class="max-h-56 overflow-y-auto scrollbar-thin">
-						{#each addable as artifact (artifact.id)}
-							<button type="button" role="menuitem" class={row} on:click={() => add(artifact.id)}>
-								<span class="truncate" dir="auto">{artifact.title}</span>
-							</button>
-						{/each}
-					</div>
-				{/if}
-				<hr class="border-base-50/30 dark:border-base-800/30" />
+			{#each own as { id, label, hidden } (id)}
 				<button
 					type="button"
-					class={row}
-					on:click={() => {
-						show = false;
-						onAsk(`${$i18n.t('Make a widget for my Home that shows')} `);
-					}}>{$i18n.t('Ask a model for a new one')}</button
+					role="menuitemcheckbox"
+					aria-checked={!hidden}
+					class="{row} {hidden ? 'text-base-400 dark:text-base-500' : ''}"
+					on:click={() => toggle(id)}
 				>
-			</DropdownSub>
-		{/if}
+					<span class="flex-1 truncate">{label}</span>
+					{#if !hidden}
+						<Icon name="check" class="size-3" />
+					{/if}
+				</button>
+			{/each}
 
-		{#if changed}
-			<hr class="border-base-50/30 dark:border-base-800/30" />
-			<button type="button" role="menuitem" class={row} on:click={requestReset}>
-				<span class="flex-1 truncate">{$i18n.t('Reset to Defaults')}</span>
-			</button>
-		{/if}
-	</DropdownMenu>
-</Dropdown>
+			{#if $canUseArtifacts}
+				<hr class="border-base-50/30 dark:border-base-800/30" />
+				<DropdownSub
+					contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
+					maxWidth={240}
+					sideOffset={6}
+				>
+					<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
+						<span class="flex-1">{$i18n.t('Add widget')}</span>
+						<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
+					</button>
+
+					<SearchInput bind:value={query} placeholder={$i18n.t('Search artifacts')} />
+					{#if addable.length}
+						<div class="max-h-56 overflow-y-auto scrollbar-thin">
+							{#each addable as artifact (artifact.id)}
+								<button type="button" role="menuitem" class={row} on:click={() => add(artifact.id)}>
+									<span class="truncate" dir="auto">{artifact.title}</span>
+								</button>
+							{/each}
+						</div>
+					{/if}
+					<hr class="border-base-50/30 dark:border-base-800/30" />
+					<button
+						type="button"
+						class={row}
+						on:click={() => {
+							show = false;
+							onAsk(`${$i18n.t('Make a widget for my Home that shows')} `);
+						}}>{$i18n.t('Ask a model for a new one')}</button
+					>
+				</DropdownSub>
+			{/if}
+
+			{#if changed}
+				<hr class="border-base-50/30 dark:border-base-800/30" />
+				<button type="button" role="menuitem" class={row} on:click={requestReset}>
+					<span class="flex-1 truncate">{$i18n.t('Reset to Defaults')}</span>
+				</button>
+			{/if}
+		</DropdownMenu>
+	</Dropdown>
+{/if}

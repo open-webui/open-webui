@@ -5,7 +5,7 @@
 	import { fade } from 'svelte/transition';
 
 	import { goto } from '$app/navigation';
-	import { fitsContent, isHomeOwn, socket, type HomeWidget } from '$lib/stores';
+	import { isHomeOwn, socket, type HomeWidget } from '$lib/stores';
 	import { getArtifactById, type Artifact } from '$lib/apis/artifacts';
 
 	import ArtifactFrame from '$lib/components/artifacts/ArtifactFrame.svelte';
@@ -19,7 +19,10 @@
 	export let children: Snippet | undefined = undefined;
 	/** Just added, so this is the moment to ask about its tools. */
 	export let added = false;
-	export let onRemove: () => void;
+	/** Home is being edited: the tile can be moved and removed, and what is in it isn't used. */
+	export let editing = false;
+	/** Unset for what Home can't do without. */
+	export let onRemove: (() => void) | undefined = undefined;
 	export let onDrag: (dragging: boolean) => void;
 
 	const i18n: typeof i18nType = getContext('i18n');
@@ -76,7 +79,7 @@
 
 <div bind:this={tile} class="group/widget relative h-full w-full">
 	<!-- Home draws nothing around a widget: its page decides how it looks. -->
-	<div class="h-full w-full {own ? '' : 'overflow-hidden'}">
+	<div class="h-full w-full {own ? '' : 'overflow-hidden'}" inert={editing}>
 		{#if own}
 			{@render children?.()}
 		{:else if artifact}
@@ -100,44 +103,40 @@
 		{/if}
 	</div>
 
-	<!-- One control: click it for the menu, drag it to move the tile. The greeting and the message box have none: other
-		tiles are moved around them, and the greeting is hidden in the Edit Home menu. -->
-	{#if !fitsContent(widget.id)}
-		<div class="widget-menu absolute top-0 left-1/2 -translate-x-1/2">
-			<Dropdown align="center" closeOnSelect>
-				<Tooltip content={`${$i18n.t('Drag to move')} · ${$i18n.t('Click for options')}`}>
-					<button
-						type="button"
-						draggable="true"
-						class="group/grip flex h-3 w-12 cursor-grab items-center justify-center active:cursor-grabbing"
-						aria-label={$i18n.t('Options for {{name}}', {
-							name: name || (artifact?.title ?? $i18n.t('Artifact'))
-						})}
-						on:dragstart={onDragStart}
-						on:dragend={() => onDrag(false)}
-					>
-						<span
-							class="h-[2px] w-6 rounded-full bg-base-900/15 transition-colors group-hover/grip:bg-base-900/35 group-aria-expanded/grip:bg-base-900/35 dark:bg-base-0/20 dark:group-hover/grip:bg-base-0/40 dark:group-aria-expanded/grip:bg-base-0/40"
-						></span>
-					</button>
-				</Tooltip>
-				<DropdownMenu slot="content" className="w-40">
-					<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
-				</DropdownMenu>
-			</Dropdown>
+	<!-- One control: click it for the menu, drag it to move the tile. -->
+	{#if editing}
+		<div class="absolute top-0 left-1/2 -translate-x-1/2">
+			{#if onRemove}
+				<Dropdown align="center" closeOnSelect>
+					<Tooltip content={`${$i18n.t('Drag to move')} · ${$i18n.t('Click for options')}`}>
+						{@render grip(
+							$i18n.t('Options for {{name}}', {
+								name: name || (artifact?.title ?? $i18n.t('Artifact'))
+							})
+						)}
+					</Tooltip>
+					<DropdownMenu slot="content" className="w-40">
+						<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
+					</DropdownMenu>
+				</Dropdown>
+			{:else}
+				{@render grip($i18n.t('Drag to move'))}
+			{/if}
 		</div>
 	{/if}
 </div>
 
-<style>
-	/* Touch has no hover, so it always shows the menu. */
-	@media (hover: hover) {
-		.widget-menu {
-			opacity: 0;
-		}
-		.group\/widget:hover .widget-menu,
-		.group\/widget:focus-within .widget-menu {
-			opacity: 1;
-		}
-	}
-</style>
+{#snippet grip(label: string)}
+	<button
+		type="button"
+		draggable="true"
+		class="group/grip flex h-3 w-12 cursor-grab items-center justify-center active:cursor-grabbing"
+		aria-label={label}
+		on:dragstart={onDragStart}
+		on:dragend={() => onDrag(false)}
+	>
+		<span
+			class="h-[2px] w-6 rounded-full bg-base-900/15 transition-colors group-hover/grip:bg-base-900/35 group-aria-expanded/grip:bg-base-900/35 dark:bg-base-0/20 dark:group-hover/grip:bg-base-0/40 dark:group-aria-expanded/grip:bg-base-0/40"
+		></span>
+	</button>
+{/snippet}

@@ -19,6 +19,8 @@
 	import { updateUserSettings } from '$lib/apis/users';
 	import HomeWidget from './HomeWidget.svelte';
 
+	/** Widgets can be moved, resized and removed. */
+	export let editing = false;
 	export let greeting: Snippet;
 	export let composer: Snippet;
 	/** The Activity list, given how many rows fit. */
@@ -73,6 +75,11 @@
 		widget.x === undefined || steps < STEPS
 			? ''
 			: `${Math.min(widget.x, STEPS - spanOf(widget)) + 1} / `;
+
+	$: names = {
+		[HOME_GREETING]: $i18n.t('Greeting'),
+		[HOME_ACTIVITY]: $i18n.t('Activity')
+	} as Record<string, string>;
 
 	let grid: HTMLElement;
 
@@ -225,7 +232,7 @@
 			<div
 				role="listitem"
 				data-id={widget.id}
-				class="tile group/tile relative transition-opacity"
+				class="relative transition-opacity"
 				class:opacity-40={draggedId === widget.id}
 				style="order: {widgets.indexOf(widget)}; z-index: {widget.id === HOME_COMPOSER
 					? 0
@@ -238,9 +245,10 @@
 			>
 				<HomeWidget
 					{widget}
-					name={widget.id === HOME_ACTIVITY ? $i18n.t('Activity') : ''}
+					name={names[widget.id] ?? ''}
 					added={!opened.has(widget.id)}
-					onRemove={() => save(removed(widget.id))}
+					{editing}
+					onRemove={widget.id === HOME_COMPOSER ? undefined : () => save(removed(widget.id))}
 					onDrag={(dragging) => {
 						if (dragging) show(pinned());
 						draggedId = dragging ? widget.id : null;
@@ -259,42 +267,28 @@
 						{@render activityList()}
 					{/if}
 				</HomeWidget>
-				<!-- A page in a frame would swallow the drag. Only now do tiles show where they end. -->
-				{#if draggedId || resizingId}<div
-						class="absolute inset-0 rounded-2xl border border-base-100/50 dark:border-base-800/40"
-					></div>{/if}
-				<button
-					type="button"
-					class="resize-handle absolute end-0 bottom-0 flex size-5 touch-none items-end justify-end p-1.5 text-base-300 transition hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 {fits
-						? 'cursor-ew-resize'
-						: 'cursor-nwse-resize rtl:cursor-nesw-resize'}"
-					class:shown={resizingId === widget.id}
-					aria-label={$i18n.t('Resize')}
-					aria-keyshortcuts={fits
-						? 'ArrowLeft ArrowRight'
-						: 'ArrowLeft ArrowRight ArrowUp ArrowDown'}
-					on:pointerdown={(event) => onResizeStart(event, widget)}
-					on:keydown={(event) => onResizeKeydown(event, widget)}
-				>
-					<span
-						class="size-2 shrink-0 rounded-ee-[0.5rem] border-e-[1.5px] border-b-[1.5px] border-current"
-					></span>
-				</button>
+				{#if editing}
+					<div
+						class="pointer-events-none absolute inset-0 rounded-2xl border border-base-100/50 dark:border-base-800/40"
+					></div>
+					<button
+						type="button"
+						class="absolute end-0 bottom-0 flex size-5 touch-none items-end justify-end p-1.5 text-base-300 transition hover:text-base-500 dark:text-base-600 dark:hover:text-base-400 {fits
+							? 'cursor-ew-resize'
+							: 'cursor-nwse-resize rtl:cursor-nesw-resize'}"
+						aria-label={$i18n.t('Resize')}
+						aria-keyshortcuts={fits
+							? 'ArrowLeft ArrowRight'
+							: 'ArrowLeft ArrowRight ArrowUp ArrowDown'}
+						on:pointerdown={(event) => onResizeStart(event, widget)}
+						on:keydown={(event) => onResizeKeydown(event, widget)}
+					>
+						<span
+							class="size-2 shrink-0 rounded-ee-[0.5rem] border-e-[1.5px] border-b-[1.5px] border-current"
+						></span>
+					</button>
+				{/if}
 			</div>
 		{/each}
 	</div>
 </div>
-
-<style>
-	/* Touch has no hover, so it always shows the handle. */
-	@media (hover: hover) {
-		.resize-handle {
-			opacity: 0;
-		}
-		.tile:hover .resize-handle,
-		.resize-handle:focus-visible,
-		.resize-handle.shown {
-			opacity: 1;
-		}
-	}
-</style>
