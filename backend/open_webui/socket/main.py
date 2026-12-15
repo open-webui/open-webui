@@ -2015,8 +2015,6 @@ async def get_event_call(request_info):
             owner = await get_temporary_chat(redis, request_info['chat_id'])
             if owner and owner['user_id'] == request_info['user_id']:
                 session_id = request_info['session_id'] = owner['session_id']
-                if 'session_id' in (event_data.get('data') or {}):
-                    event_data = {**event_data, 'data': {**event_data['data'], 'session_id': session_id}}
 
         if request_info.get('internal') is True and 'session_id' not in (event_data.get('data') or {}):
             # The page only answers for its open chat.
@@ -2029,9 +2027,24 @@ async def get_event_call(request_info):
 
         # session_id is client-supplied; only the requesting user's own live session may be targeted.
         session = await asyncio.to_thread(SESSION_POOL.get, session_id)
+        if (
+            session is None
+            and isinstance(session_id, str)
+            and session_id
+            and ':' not in session_id  # Synthetic backend session IDs contain a colon.
+            and request_info.get('internal') is not True
+            and request_info.get('user_id')
+            and is_saved_chat_id(chat_id)
+        ):
+            next_session_id = await get_user_chat_session_id(request_info['user_id'], chat_id)
+            if next_session_id is not None:
+                session_id = request_info['session_id'] = next_session_id
+                session = await asyncio.to_thread(SESSION_POOL.get, session_id)
         if session is None or session.get('id') != request_info.get('user_id'):
             log.warning(f'Event caller: session {session_id} not owned by requesting user or disconnected')
             return {'error': 'Client session disconnected.'}
+        if 'session_id' in (event_data.get('data') or {}) and event_data['data']['session_id'] != session_id:
+            event_data = {**event_data, 'data': {**event_data['data'], 'session_id': session_id}}
 
         is_input_request = event_data.get('type') in {
             'confirmation',
