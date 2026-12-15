@@ -537,7 +537,7 @@ async def process_pending_internal_messages(
                 *[
                     file
                     for file in user_message.get('files') or []
-                    if file.get('type') in ('doc', 'text', 'note', 'chat', 'collection', 'folder')
+                    if file.get('type') in ('doc', 'text', 'note', 'canvas', 'chat', 'collection', 'folder')
                     or (file.get('type') == 'file' and not is_raster_image_content_type(file.get('content_type')))
                 ],
             ],

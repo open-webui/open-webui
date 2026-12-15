@@ -40,6 +40,7 @@
 	import DocumentPage from '../icons/DocumentPage.svelte';
 	import Database from '../icons/Database.svelte';
 	import PageEdit from '../icons/PageEdit.svelte';
+	import Canvas from '../icons/Canvas.svelte';
 	import ChatBubble from '../icons/ChatBubble.svelte';
 	import Folder from '../icons/Folder.svelte';
 	let showModal = false;
@@ -165,19 +166,23 @@
 							? $i18n.t('Knowledge Base')
 							: type === 'note'
 								? $i18n.t('Note')
-								: type === 'chat'
-									? $i18n.t('Chat')
-									: type === 'folder'
-										? $i18n.t('Folder')
-										: type === 'file' || type === 'filesystem'
-											? $i18n.t('File')
-											: $i18n.t('Document')}
+								: type === 'canvas'
+									? $i18n.t('Canvas')
+									: type === 'chat'
+										? $i18n.t('Chat')
+										: type === 'folder'
+											? $i18n.t('Folder')
+											: type === 'file' || type === 'filesystem'
+												? $i18n.t('File')
+												: $i18n.t('Document')}
 						placement="top"
 					>
 						{#if type === 'collection'}
 							<Database className="size-3.5" />
 						{:else if type === 'note'}
 							<PageEdit className="size-3.5" />
+						{:else if type === 'canvas'}
+							<Canvas className="size-3.5" />
 						{:else if type === 'chat'}
 							<ChatBubble className="size-3.5" />
 						{:else if type === 'folder'}
@@ -207,6 +212,8 @@
 						{$i18n.t('File')}
 					{:else if type === 'note'}
 						{$i18n.t('Note')}
+					{:else if type === 'canvas'}
+						{$i18n.t('Canvas')}
 					{:else if type === 'chat'}
 						{$i18n.t('Chat')}
 					{:else if type === 'folder'}
@@ -242,6 +249,8 @@
 									{$i18n.t('Knowledge')}
 								{:else if type === 'note'}
 									{$i18n.t('Note')}
+								{:else if type === 'canvas'}
+									{$i18n.t('Canvas')}
 								{:else if type === 'chat'}
 									{$i18n.t('Chat')}
 								{:else if type === 'folder'}

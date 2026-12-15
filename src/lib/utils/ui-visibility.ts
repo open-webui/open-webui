@@ -58,8 +58,9 @@ export const CONTROL_LABELS = {
 	'chat.capture': 'Capture',
 	'chat.compare': 'Compare text',
 	'chat.attach_webpage': 'Attach Webpage',
+	// Covers the whole Library; the id stays so saved visibility settings keep working.
+	'chat.attach_notes': 'Attach from Library',
 	'chat.attach_files': 'Attach Files',
-	'chat.attach_notes': 'Attach Notes',
 	'chat.attach_knowledge': 'Attach Knowledge',
 	'chat.reference_chats': 'Reference Chats',
 	// Extraction hints: these keys are translated through CONTROL_LABELS[id].

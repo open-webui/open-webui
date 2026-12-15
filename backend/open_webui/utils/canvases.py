@@ -1163,8 +1163,9 @@ async def canvas_comments(canvas_id: str, nodes: dict) -> list[dict]:
     return list(threads.values())
 
 
-async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
-    """The canvas for a model: its elements, what changed since this view last looked, and the user's selection."""
+async def view_canvas(canvas: CanvasModel, user, view_key: str | None = None) -> dict:
+    """The canvas for a model: its elements and the user's selection, and with a view_key, what changed since that
+    view last looked."""
     from open_webui.models.users import Users
 
     data = await read_canvas_data(canvas)
@@ -1233,18 +1234,19 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
                 changes.append(change)
         changes += [{'change': 'removed', 'id': id, 'was': seen[id]} for id in seen if id not in elements]
 
-    await Canvases.update_canvas_by_id(
-        canvas.id,
-        meta={
-            'views': {
-                **views,
-                view_key: {
-                    'at': int(time.time() * 1000),
-                    'elements': {id: _fingerprint(element) for id, element in elements.items()},
-                },
-            }
-        },
-    )
+    if view_key:
+        await Canvases.update_canvas_by_id(
+            canvas.id,
+            meta={
+                'views': {
+                    **views,
+                    view_key: {
+                        'at': int(time.time() * 1000),
+                        'elements': {id: _fingerprint(element) for id, element in elements.items()},
+                    },
+                }
+            },
+        )
 
     selection = (data['selection'].get(user.id) or {}).get('ids') or []
     return {
@@ -1255,7 +1257,11 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str) -> dict:
             {'id': id, **{k: v for k, v in edge.items() if k not in (*STAMP_FIELDS, 'route')}}
             for id, edge in edges.items()
         ],
-        'changes_since_last_view': changes if changes is not None else 'first view in this chat',
+        **(
+            {'changes_since_last_view': changes if changes is not None else 'first view in this chat'}
+            if view_key
+            else {}
+        ),
         'selection': [id for id in selection if id in elements],
         'comments': await canvas_comments(canvas.id, nodes),
     }

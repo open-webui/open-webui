@@ -1707,7 +1707,7 @@ async def manage_canvas(
     Edge fields: fromNode, toNode, label, color, dashed, fromEnd and toEnd ("none" or "arrow"; toEnd defaults to an arrow), fromSide and toSide (top, right, bottom, left; chosen for you when left out).
 
     :param method: view, screenshot, create, update or delete
-    :param id: The canvas id from search_canvases or create. Not for create.
+    :param id: The canvas id from an attached canvas, search_canvases or create. Not for create.
     :param title: The canvas title: required for create, renames on update
     :param operations: Element operations for create or update
     :param ids: For screenshot: show only the area these elements take up, close up

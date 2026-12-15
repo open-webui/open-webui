@@ -34,6 +34,7 @@ from open_webui.env import (
     USE_SLIM,
 )
 from open_webui.models.access_grants import AccessGrants
+from open_webui.models.canvases import Canvases
 from open_webui.models.chats import Chats
 from open_webui.models.files import Files
 from open_webui.models.folders import Folders
@@ -48,10 +49,13 @@ from open_webui.retrieval.external import retrieve_external_knowledge
 from open_webui.retrieval.vector.factory import get_vector_db_client
 from open_webui.retrieval.vector.main import GetResult, SearchResult
 from open_webui.retrieval.web.utils import get_web_loader
+from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.files import get_owner_accessible_folder_files, has_access_to_file
 from open_webui.utils.access_control.folders import has_folder_access
 from open_webui.utils.access_control.notes import has_note_access
+from open_webui.utils.canvases import view_canvas
 from open_webui.utils.headers import get_json_bearer_headers, include_user_info_headers
+from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import bm25_scores, get_content_from_message, get_message_list, strict_match_mime_type
 from open_webui.utils.session_pool import get_session
 from pydantic import BaseModel, ConfigDict
@@ -1543,6 +1547,17 @@ async def get_sources_from_items(
                             for page in note.data['pages']
                         ]
                     ],
+                }
+
+        elif item.get('type') == 'canvas':
+            # Canvas Attached
+            canvas = await Canvases.get_canvas_by_id(item.get('id'))
+
+            if canvas and (user.role == 'admin' or await has_canvas_access(user.id, canvas, 'read')):
+                # User has access to the canvas
+                query_result = {
+                    'documents': [[JSONCodec.dumps(await view_canvas(canvas, user), ensure_ascii=False)]],
+                    'metadatas': [[{'file_id': canvas.id, 'name': canvas.title, 'source': f'/canvases/{canvas.id}'}]],
                 }
 
         elif item.get('type') == 'chat':
