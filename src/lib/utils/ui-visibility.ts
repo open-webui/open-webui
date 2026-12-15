@@ -103,7 +103,7 @@ export const CONTROL_LABELS = {
 	'settings.floating_action_buttons': 'settings.personal.interface.floatingQuickActions.label',
 	'settings.rich_text_input': 'settings.personal.interface.richTextInputForChat.label',
 	'settings.large_text_as_file': 'settings.personal.interface.pasteLargeTextAsFile.label',
-	'settings.detect_artifacts': 'settings.personal.interface.detectArtifactsAutomatically.label',
+	'settings.detect_artifacts': 'settings.personal.interface.openPreviewsAutomatically.label',
 	'settings.iframe_sandbox_allow_scripts':
 		'settings.personal.interface.iframeSandboxAllowScripts.label',
 	'settings.iframe_sandbox_allow_same_origin':
