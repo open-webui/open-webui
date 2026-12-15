@@ -6,6 +6,7 @@ export type SettingsTab = {
 	titleKey: string;
 	title?: string;
 	searchPrefixes: string[];
+	searchKeys?: string[];
 };
 export type SettingsAccessContext = { user: any; config: any };
 export type SettingsSearchIndex = { id: string; entries: string[][] }[];
@@ -50,17 +51,22 @@ export function buildSettingsSearchIndex(
 			...variants(tab.titleKey),
 			...variants(tab.id.startsWith('admin:') ? 'Admin' : 'Personal')
 		];
-		const entries = keys
-			.filter(
-				(key) =>
-					tab.searchPrefixes.some((prefix) => key.startsWith(prefix)) &&
-					canSearchSetting(key, tab.id, context)
-			)
+		const tabKeys = new Set(
+			keys.filter((key) => tab.searchPrefixes.some((prefix) => key.startsWith(prefix)))
+		);
+		const entries = [...tabKeys]
+			.filter((key) => canSearchSetting(key, tab.id, context))
 			.map((key) => [
 				...variants(key),
 				...variants(key.replace(/\.(label|title)$/, '.description')),
 				...location
 			]);
+		// Shared controls may have a different description on their original page.
+		for (const key of new Set(tab.searchKeys)) {
+			if (!tabKeys.has(key) && canSearchSetting(key, tab.id, context)) {
+				entries.push([...variants(key), ...location]);
+			}
+		}
 		// The tab itself is always a destination, including panels with only dynamic records.
 		return { id: tab.id, entries: [location, ...entries] };
 	});
