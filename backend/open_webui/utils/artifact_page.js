@@ -130,10 +130,10 @@
 			:root{--owui-background:#fff;--owui-surface:#f5f5f5;--owui-text:#262626;--owui-muted:#737373;--owui-border:#e8e8e8;--owui-accent:#2563eb}
 			:root[data-owui-tone=dark]{--owui-background:#171717;--owui-surface:#262626;--owui-text:#ededed;--owui-muted:#a3a3a3;--owui-border:#333;--owui-accent:#60a5fa}
 			:where(html){color-scheme:light}
-			:where(html[data-owui-own-background] body){background:none}
 			:where(html[data-owui-tone=dark]){color-scheme:dark}
 			:where(*){box-sizing:border-box}
 			:where(body){margin:32px max(20px,calc((100% - 760px)/2));background:var(--owui-background);font-size:14px;line-height:1.55;color:var(--owui-text)}
+			:where(html[data-owui-own-background] body){background:none}
 			:where(h1,h2,h3,h4,th,strong,b){font-weight:500}
 			:where(h1,h2,h3,h4){line-height:1.3;margin:1.6em 0 .5em}
 			:where(h1){font-size:22px;margin-top:0}

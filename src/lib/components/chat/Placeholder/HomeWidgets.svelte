@@ -103,7 +103,8 @@
 </script>
 
 {#if widgets.length}
-	<div class="mb-5 text-start" bind:clientWidth={width}>
+	<!-- Widgets have padding of their own, so the section sits closer to its neighbours. -->
+	<div class="-mt-3 mb-2 text-start" bind:clientWidth={width}>
 		<ul
 			class="grid justify-center"
 			style="gap: {GAP}px; grid-auto-flow: dense; grid-auto-rows: {ROW}px; grid-template-columns: repeat({columns}, {(width -
@@ -140,7 +141,7 @@
 					/>
 					<!-- A page in a frame would swallow the drag. Only now do tiles show where they end. -->
 					{#if draggedId || resizingId}<div
-							class="absolute inset-0 rounded-2xl border border-base-100 dark:border-base-800"
+							class="absolute inset-0 rounded-2xl border border-base-100/50 dark:border-base-800/40"
 						></div>{/if}
 					<button
 						type="button"
