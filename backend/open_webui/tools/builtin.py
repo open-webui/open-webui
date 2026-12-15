@@ -1687,6 +1687,7 @@ async def manage_canvas(
     """
     View, screenshot, create, update or delete a canvas: a shared whiteboard of nodes (boxes, sticky notes, groups, images, drawings) and edges (arrows) that people edit live.
 
+    When the user says "this" or "here", or asks about something on the canvas, view it before you answer: they may have drawn on it or selected something since you last looked.
     view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch, and on an image by which part of it they mark. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
     screenshot returns a picture of the whole canvas, or a close look at the area of the elements in ids. Use it to check how your changes look, to see images, or to read handwriting and sketches. It is exact while the canvas is open in the user's browser, and drawn from the saved canvas otherwise.
     create makes a new private canvas from title and optional operations. update applies operations to an existing canvas. delete removes it.
