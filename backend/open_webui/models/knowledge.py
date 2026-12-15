@@ -1,6 +1,7 @@
 import logging
 import time
 import uuid
+from contextlib import nullcontext
 from typing import Optional
 
 from open_webui.models.notifications import emit_changes
@@ -576,7 +577,9 @@ class KnowledgeTable:
         db: Optional[AsyncSession] = None,
     ) -> KnowledgeFileListResponse:
         try:
-            async with get_async_db_context(db) as db:
+            # The caller may already hold a request connection. Reuse it for this
+            # read-only chain instead of waiting for another pooled connection.
+            async with nullcontext(db) if db is not None else get_async_db_context() as db:
                 stmt = (
                     select(File, User, KnowledgeFile.directory_id)
                     .join(KnowledgeFile, File.id == KnowledgeFile.file_id)
@@ -957,7 +960,7 @@ class KnowledgeTable:
         db: Optional[AsyncSession] = None,
     ) -> list[KnowledgeDirectoryModel]:
         """List directories at a given level (parent_id=None for root)."""
-        async with get_async_db_context(db) as db:
+        async with nullcontext(db) if db is not None else get_async_db_context() as db:
             stmt = select(KnowledgeDirectory).filter(KnowledgeDirectory.knowledge_id == knowledge_id)
             if parent_id:
                 stmt = stmt.filter(KnowledgeDirectory.parent_id == parent_id)
@@ -974,7 +977,7 @@ class KnowledgeTable:
         db: Optional[AsyncSession] = None,
     ) -> list[KnowledgeDirectoryModel]:
         """Get ALL directories for a KB (no parent filter). Used for tree building."""
-        async with get_async_db_context(db) as db:
+        async with nullcontext(db) if db is not None else get_async_db_context() as db:
             stmt = (
                 select(KnowledgeDirectory)
                 .filter(KnowledgeDirectory.knowledge_id == knowledge_id)
@@ -1044,7 +1047,7 @@ class KnowledgeTable:
         if not directory_id:
             return []
 
-        async with get_async_db_context(db) as db:
+        async with nullcontext(db) if db is not None else get_async_db_context() as db:
             breadcrumbs = []
             current_id = directory_id
             seen = set()
