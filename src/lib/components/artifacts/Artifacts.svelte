@@ -38,7 +38,7 @@
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
-	import ArtifactIcon from '$lib/components/icons/AppWindow.svelte';
+	import ArtifactIcon from '$lib/components/icons/Cube.svelte';
 
 	dayjs.extend(relativeTime);
 
