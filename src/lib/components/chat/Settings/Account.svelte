@@ -48,16 +48,16 @@
 	export let saveHandler: () => void | Promise<void>;
 	export let saveSettings: Function;
 
-	let profileImageUrl = '';
+	let profileImageUrl = $user?.profile_image_url ?? '';
 	let savedBannerUrl: string | null = null;
 	let bannerUrl: string | null = null;
 	let bannerFile: File | null = null;
-	let name = '';
-	let bio = '';
+	let name = $user?.name ?? '';
+	let bio = $user?.bio ?? '';
 
-	let _gender = '';
-	let gender = '';
-	let dateOfBirth = '';
+	let gender = $user?.gender ?? '';
+	let _gender = ['', 'male', 'female'].includes(gender) ? gender : 'custom';
+	let dateOfBirth = $user?.date_of_birth ?? '';
 
 	let showAPIKeys = false;
 
