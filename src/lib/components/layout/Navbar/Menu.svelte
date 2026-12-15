@@ -315,7 +315,7 @@
 			{#if !readOnly && !isTemporary && chat?.id}
 				<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 
-				{#if $folders.length > 0}
+				{#if chat?.folder_id || $folders.length > 0}
 					<DropdownSub contentClass="select-none z-50" maxWidth={200}>
 						<button
 							slot="trigger"
@@ -326,6 +326,18 @@
 
 							<div class="flex items-center">{$i18n.t('Move')}</div>
 						</button>
+						{#if chat?.folder_id}
+							<button
+								draggable="false"
+								class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40"
+								on:click={() => {
+									dropdown.close();
+									moveChatHandler(chat.id, null);
+								}}
+							>
+								<div class="flex items-center">{$i18n.t('No folder')}</div>
+							</button>
+						{/if}
 						{#each $folders.sort((a, b) => b.updated_at - a.updated_at) as folder}
 							{#if folder?.id}
 								<button

@@ -419,7 +419,7 @@
 	};
 
 	const moveChatHandler = async (chatId, folderId) => {
-		if (chatId && folderId) {
+		if (chatId) {
 			const res = await updateChatFolderIdById(localStorage.token, chatId, folderId).catch(
 				(error) => {
 					toast.error(`${error}`);
@@ -951,6 +951,7 @@
 						{readonly}
 						{archived}
 						chatId={id}
+						inFolder={!!folderId}
 						cloneChatHandler={() => {
 							cloneChatHandler(id);
 						}}
