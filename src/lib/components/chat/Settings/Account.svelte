@@ -48,11 +48,11 @@
 	export let saveHandler: () => void | Promise<void>;
 	export let saveSettings: Function;
 
-	let profileImageUrl = '';
+	let profileImageUrl = $user?.profile_image_url ?? '';
 	let savedBannerUrl: string | null = null;
 	let bannerUrl: string | null = null;
 	let bannerFile: File | null = null;
-	let name = '';
+	let name = $user?.name ?? '';
 	let bio = '';
 
 	let _gender = '';
