@@ -8,6 +8,8 @@
 
 	export let suggestionPrompts = [];
 	export let className = '';
+	/** Take the height there is instead of one of its own. */
+	export let fill = false;
 	export let inputValue = '';
 	export let onSelect = () => {};
 
@@ -80,12 +82,14 @@
 	{/if}
 </div>
 
-<div class="h-36 w-full">
+<div class="{fill ? 'min-h-0 flex-1' : 'h-36'} w-full">
 	{#if filteredPrompts.length > 0}
 		<div
 			role="list"
 			aria-labelledby="suggestions-heading"
-			class="max-h-36 overflow-auto scrollbar-none items-start {className}"
+			class="{fill
+				? 'max-h-full'
+				: 'max-h-36'} overflow-auto scrollbar-none items-start {className}"
 		>
 			{#each filteredPrompts as prompt, idx (prompt.id || `${prompt.content}-${idx}`)}
 				<div role="listitem" class="contents">

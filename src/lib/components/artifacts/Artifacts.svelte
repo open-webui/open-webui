@@ -11,6 +11,7 @@
 	import {
 		deleteArtifactById,
 		getArtifactOwners,
+		getArtifactPreviewUrl,
 		searchArtifacts,
 		type Artifact
 	} from '$lib/apis/artifacts';
@@ -298,7 +299,7 @@
 					{$i18n.t(timeRange)}
 				</div>
 				{#if displayOption === 'grid'}
-					<!-- The note grid's tiles, with the artifact mark where a note shows its text. -->
+					<!-- The note grid's tiles, with a picture of the page where a note shows its text. -->
 					<div
 						class="{idx < groupNotes(artifacts).length - 1
 							? 'mb-3'
@@ -316,10 +317,19 @@
 								aria-label={artifact.title}
 							>
 								<span
-									class="flex h-[5.75rem] w-[4.75rem] shrink-0 items-center justify-center rounded-lg border border-base-200 bg-base-0 text-base-400 shadow-xs dark:border-base-700 dark:bg-base-850 dark:text-base-500"
+									class="flex h-[5.75rem] w-[4.75rem] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-base-200 bg-base-0 text-base-400 shadow-xs dark:border-base-700 dark:bg-base-850 dark:text-base-500"
 									aria-hidden="true"
 								>
-									<ArtifactIcon className="size-5" strokeWidth="1.2" />
+									{#if getArtifactPreviewUrl(artifact)}
+										<img
+											src={getArtifactPreviewUrl(artifact)}
+											alt=""
+											loading="lazy"
+											class="size-full object-cover object-top"
+										/>
+									{:else}
+										<ArtifactIcon className="size-5" strokeWidth="1.2" />
+									{/if}
 								</span>
 								<Tooltip content={artifact.title} className="w-full min-w-0" placement="top">
 									<span

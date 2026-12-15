@@ -25,7 +25,9 @@ export const activity = readonly(activityStore);
 const activityMoreWaitingStore = writable(false);
 export const activityMoreWaiting = readonly(activityMoreWaitingStore);
 
-const ACTIVITY_LIMIT = 5;
+export const ACTIVITY_LIMIT = 5;
+// How many the landing on screen has room for, which every refresh then asks for.
+let activityLimit = ACTIVITY_LIMIT;
 
 // Which activity the landing shows; remembered per browser, as the sidebar's chat list view is.
 const activityViewStore = writable<ActivityView>({
@@ -42,8 +44,9 @@ const activityViewStore = writable<ActivityView>({
 });
 export const activityView = readonly(activityViewStore);
 
-export const refreshActivity = async (token: string = '') => {
-	const result = await getActivity(token, ACTIVITY_LIMIT, get(activityViewStore)).catch(() => ({
+export const refreshActivity = async (token: string = '', limit = activityLimit) => {
+	activityLimit = limit;
+	const result = await getActivity(token, limit, get(activityViewStore)).catch(() => ({
 		items: [],
 		more_waiting: false
 	}));

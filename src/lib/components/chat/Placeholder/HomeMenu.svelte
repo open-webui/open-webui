@@ -4,7 +4,16 @@
 	import { toast } from 'svelte-sonner';
 	import Sortable from 'sortablejs';
 
-	import { canUseArtifacts, homeSections, settings, type HomeSection } from '$lib/stores';
+	import {
+		canUseArtifacts,
+		HOME_ACTIVITY,
+		homeSections,
+		homeWidgets,
+		settings,
+		withHomeWidget,
+		type HomeSection,
+		type HomeWidget
+	} from '$lib/stores';
 	import { searchArtifacts, type Artifact } from '$lib/apis/artifacts';
 	import { updateUserSettings } from '$lib/apis/users';
 
@@ -27,10 +36,9 @@
 	$: labels = {
 		greeting: $i18n.t('Greeting'),
 		composer: $i18n.t('Message box'),
-		widgets: $i18n.t('Widgets'),
-		continue: $i18n.t('Continue'),
-		activity: $i18n.t('Activity')
+		widgets: $i18n.t('Widgets')
 	};
+	$: widgetsHidden = $homeSections.some(({ id, hidden }) => id === 'widgets' && hidden);
 
 	const save = async (ui: Pick<typeof $settings, 'homeSections' | 'homeWidgets'>) => {
 		settings.set({ ...$settings, ...ui });
@@ -52,6 +60,26 @@
 				section.id === id ? { id, hidden: !section.hidden } : section
 			)
 		});
+	};
+
+	// Something was added to the widgets, so they show again if they were hidden.
+	const saveShown = (widgets: HomeWidget[]) =>
+		save({
+			homeWidgets: widgets,
+			homeSections: $homeSections.map((section) =>
+				section.id === 'widgets' ? { id: section.id } : section
+			)
+		});
+
+	$: activityHidden =
+		widgetsHidden || !!$homeWidgets.find(({ id }) => id === HOME_ACTIVITY)?.hidden;
+	const toggleActivity = () => {
+		const hidden = !activityHidden;
+		const next = $homeWidgets.map((widget) =>
+			widget.id === HOME_ACTIVITY ? { ...widget, hidden } : widget
+		);
+		if (hidden) save({ homeWidgets: next });
+		else saveShown(next);
 	};
 
 	const sortable = (list: HTMLElement) => {
@@ -91,17 +119,11 @@
 		query = '';
 		found = null;
 	}
-	$: widgets = $settings?.homeWidgets ?? [];
-	$: addable = found?.filter(({ id }) => !widgets.some((widget) => widget.id === id)) ?? [];
+	$: addable = found?.filter(({ id }) => !$homeWidgets.some((widget) => widget.id === id)) ?? [];
 
 	const add = (id: string) => {
 		show = false;
-		save({
-			homeWidgets: [...widgets, { id }],
-			homeSections: $homeSections.map((section) =>
-				section.id === 'widgets' ? { id: section.id } : section
-			)
-		});
+		saveShown(withHomeWidget($homeWidgets, id));
 	};
 
 	onDestroy(() => clearTimeout(searchTimer));
@@ -128,10 +150,7 @@
 					aria-checked={!section.hidden}
 					aria-disabled={section.id === 'composer'}
 					aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-					class="{row} {section.hidden ? 'text-base-400 dark:text-base-500' : ''} {section.id ===
-						'widgets' && !$canUseArtifacts
-						? 'hidden!'
-						: ''}"
+					class="{row} {section.hidden ? 'text-base-400 dark:text-base-500' : ''} "
 					on:click={() => toggle(section)}
 					on:keydown={(event) => {
 						if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -148,6 +167,20 @@
 				</button>
 			{/each}
 		</div>
+
+		<hr class="border-base-50/30 dark:border-base-800/30" />
+		<button
+			type="button"
+			role="menuitemcheckbox"
+			aria-checked={!activityHidden}
+			class="{row} {activityHidden ? 'text-base-400 dark:text-base-500' : ''}"
+			on:click={toggleActivity}
+		>
+			<span class="flex-1 truncate">{$i18n.t('Activity')}</span>
+			{#if !activityHidden}
+				<Icon name="check" size={12} />
+			{/if}
+		</button>
 
 		{#if $canUseArtifacts}
 			<hr class="border-base-50/30 dark:border-base-800/30" />

@@ -26,6 +26,7 @@
 	import {
 		callArtifactTool,
 		getArtifactState,
+		updateArtifactPreview,
 		updateArtifactState,
 		viewArtifact,
 		type Artifact,
@@ -56,6 +57,9 @@
 	let state: Record<string, unknown> = {};
 	let closed = false;
 	let approving: Promise<boolean> | null = null;
+	// The version the page is being drawn for; none once it called a tool.
+	let picturing: string | null = null;
+	let called = false;
 
 	const getContextOfPage = () => ({
 		font: getComputedStyle(document.documentElement).fontFamily,
@@ -90,6 +94,8 @@
 			const next = await viewArtifact(localStorage.token, artifact.id, id ?? undefined);
 			if (closed || current !== opening) return;
 			approving = null;
+			picturing = null;
+			called = false;
 			port?.close();
 			port = null;
 			state = next.state;
@@ -174,6 +180,8 @@
 			}))
 		)
 			throw new Error('Tool call cancelled');
+		// Everyone who can open the artifact sees its picture, so it must never show what a tool gave this person.
+		called = true;
 		return (await callArtifactTool(localStorage.token, artifact.id, name, args)).result;
 	};
 
@@ -205,9 +213,34 @@
 		}
 	};
 
+	// The list shows a picture of the page. A version without one gets it here, from someone who may edit it.
+	// The list's tile (Artifacts.svelte) is 76 by 92, at up to three device pixels each.
+	const requestPreview = () => {
+		if (
+			widget ||
+			versionId ||
+			called ||
+			!artifact.write_access ||
+			artifact.meta?.preview?.version_id === artifact.version_id
+		)
+			return;
+		picturing = artifact.version_id;
+		port?.postMessage({ type: 'preview', width: 76 * 3, height: 92 * 3 });
+	};
+
+	const savePreview = async (image: unknown) => {
+		const version = picturing;
+		picturing = null;
+		if (!version || called || !(image instanceof Blob)) return;
+		await updateArtifactPreview(localStorage.token, artifact.id, version, image).catch(
+			console.error
+		);
+	};
+
 	const onPageMessage = async ({ data }: MessageEvent, from: MessagePort) => {
 		const { id, type } = data ?? {};
 		if (type === 'open') return onOpen();
+		if (type === 'preview') return savePreview(data.image);
 		try {
 			let value: unknown = null;
 			if (type === 'set') await set(String(data.key), data.value);
@@ -237,6 +270,7 @@
 		port = channel.port1;
 		port.onmessage = (message) => onPageMessage(message, channel.port1);
 		page.postMessage({ type: 'artifact:connected', state }, '*', [channel.port2]);
+		requestPreview();
 		loadFonts()
 			.then((fonts) => channel.port1.postMessage({ type: 'fonts', fonts }))
 			.catch(console.error);

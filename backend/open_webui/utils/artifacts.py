@@ -30,6 +30,7 @@ from open_webui.utils.auth import create_token, decode_token, is_verified_user
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
 from open_webui.utils.skill_files import MAX_FILES, MAX_IMPORT_BYTES, validate_path
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 log = logging.getLogger(__name__)
@@ -420,10 +421,58 @@ async def delete_artifact(artifact: ArtifactModel) -> None:
     from open_webui.socket.main import sio
 
     storage_paths = storage_paths_of(await ArtifactHistories.get_snapshots_by_artifact_id(artifact.id))
+    if preview := (artifact.meta or {}).get('preview'):
+        storage_paths.add(preview['storage_path'])
     await Artifacts.delete_artifact_by_id(artifact.id)
     await delete_contents(storage_paths)
     await emit_to_artifact(artifact.id, 'artifact:deleted', {})
     await sio.close_room(f'artifact:{artifact.id}')
+
+
+# The picture in the list
+#
+# The page draws it (artifact_page.js) when someone who can edit opens a version that has none. Everyone who can open
+# the artifact sees it, so the app never takes one after a page got a connector's result (ArtifactFrame.svelte).
+
+
+async def set_artifact_preview(artifact: ArtifactModel, version_id: str, data: bytes) -> bool:
+    def encode() -> bytes:
+        # Encoding it again makes sure that what is served is a picture.
+        with Image.open(io.BytesIO(data)) as image:
+            output = io.BytesIO()
+            image.convert('RGB').save(output, 'PNG', optimize=True)
+            return output.getvalue()
+
+    try:
+        encoded = await asyncio.to_thread(encode)
+    except Exception as e:
+        raise HTTPException(400, 'Not an image') from e
+    size, storage_path = await asyncio.to_thread(
+        Storage.upload_file, io.BytesIO(encoded), f'artifact_{artifact.id}_{uuid.uuid4()}', {}
+    )
+    try:
+        saved, previous = await Artifacts.update_artifact_preview_by_id(
+            artifact.id, {'version_id': version_id, 'size': size, 'storage_path': storage_path}
+        )
+    except BaseException:
+        await delete_contents([storage_path])
+        raise
+    # Either the picture before this one, or this one if the page changed meanwhile.
+    unused = previous if saved else {'storage_path': storage_path}
+    if unused:
+        await delete_contents([unused['storage_path']])
+    return saved
+
+
+async def get_artifact_preview(artifact: ArtifactModel) -> Response:
+    preview = (artifact.meta or {}).get('preview')
+    if not preview:
+        raise HTTPException(404, 'Not found')
+    return FileResponse(
+        await get_local_path(preview),
+        media_type='image/png',
+        headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store'},
+    )
 
 
 # The page

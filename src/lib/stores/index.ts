@@ -96,7 +96,8 @@ export {
 	activityView,
 	setActivityView,
 	activeFolders,
-	refreshActiveFolders
+	refreshActiveFolders,
+	ACTIVITY_LIMIT
 } from './chatList';
 export const pinnedNotes = writable([]);
 export const tags = writable([]);
@@ -181,13 +182,7 @@ export const canUseCanvas = derived(
 );
 
 // Home's sections in this person's order. One they have never placed goes last.
-const HOME_SECTIONS: HomeSection['id'][] = [
-	'greeting',
-	'composer',
-	'widgets',
-	'continue',
-	'activity'
-];
+const HOME_SECTIONS: HomeSection['id'][] = ['greeting', 'composer', 'widgets'];
 export const homeSections = derived(settings, ($settings): HomeSection[] => {
 	const saved = ($settings?.homeSections ?? []).filter(({ id }) => HOME_SECTIONS.includes(id));
 	return [
@@ -197,6 +192,26 @@ export const homeSections = derived(settings, ($settings): HomeSection[] => {
 		}))
 	];
 });
+
+// Home's tiles in order: artifacts, and the Activity list, which is always there but may be hidden.
+export const HOME_ACTIVITY = 'activity';
+export const homeWidgets = derived(settings, ($settings): HomeWidget[] => {
+	// Continue used to be a tile of its own; its folders are now the top of Activity.
+	const saved = ($settings?.homeWidgets ?? []).filter(({ id }) => id !== 'continue');
+	if (saved.some(({ id }) => id === HOME_ACTIVITY)) return saved;
+	// Activity used to be a section, so until it is placed here it stays where it was around the widgets.
+	const sections: { id: string; hidden?: boolean }[] = $settings?.homeSections ?? [];
+	const index = sections.findIndex(({ id }) => id === HOME_ACTIVITY);
+	const activity = { id: HOME_ACTIVITY, ...(sections[index]?.hidden && { hidden: true }) };
+	return index >= 0 && index < sections.findIndex(({ id }) => id === 'widgets')
+		? [activity, ...saved]
+		: [...saved, activity];
+});
+/** A new artifact goes after the ones already there, ahead of Activity below them. */
+export const withHomeWidget = (widgets: HomeWidget[], id: string): HomeWidget[] => {
+	const last = widgets.findLastIndex((widget) => widget.id !== HOME_ACTIVITY);
+	return widgets.toSpliced(last + 1, 0, { id });
+};
 
 export const canUseArtifacts = derived(
 	[config, user],
@@ -237,11 +252,11 @@ export const channelRequestQueues = writable<Record<string, ChannelQueuedMessage
 export const sidebarWidth = writable(245);
 
 export type HomeSection = {
-	id: 'greeting' | 'composer' | 'widgets' | 'continue' | 'activity';
+	id: 'greeting' | 'composer' | 'widgets';
 	hidden?: boolean;
 };
-/** An artifact on Home. Once resized, w and h are its size in grid steps (HomeWidgets.svelte). */
-export type HomeWidget = { id: string; w?: number; h?: number };
+/** An artifact on Home, or HOME_ACTIVITY. x is the column it was put in, w and h its size once resized, all in grid steps (HomeWidgets.svelte). */
+export type HomeWidget = { id: string; x?: number; w?: number; h?: number; hidden?: boolean };
 
 export type SettingsModalRequest = {
 	tab: string;
@@ -386,7 +401,7 @@ type Settings = {
 	artifactTools?: Record<string, string[]>;
 	/** Home's sections, in order. */
 	homeSections?: HomeSection[];
-	/** The artifacts shown on Home, in order. */
+	/** Home's tiles, in order. */
 	homeWidgets?: HomeWidget[];
 	showUpdateToast?: boolean;
 	showChangelog?: boolean;

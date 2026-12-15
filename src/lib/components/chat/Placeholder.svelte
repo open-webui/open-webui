@@ -6,7 +6,7 @@
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
-	import { onMount, getContext, tick, createEventDispatcher } from 'svelte';
+	import { getContext, tick, createEventDispatcher, type Snippet } from 'svelte';
 	import { blur, fade } from 'svelte/transition';
 
 	const dispatch = createEventDispatcher();
@@ -14,14 +14,13 @@
 	import { updateFolderById } from '$lib/apis/folders';
 
 	import {
-		canUseArtifacts,
 		config,
 		user,
 		selectedFolder,
+		activeFolders,
 		activity,
 		activityView,
 		homeSections,
-		refreshActivity,
 		type HomeSection
 	} from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
@@ -160,10 +159,6 @@
 			(key) => $i18n.t(key)
 		);
 
-	onMount(() => {
-		refreshActivity(localStorage.token);
-	});
-
 	// Sections keep their place in the document and only their order changes, so nothing being typed or shown in
 	// them starts over.
 	$: homeOrder = Object.fromEntries(
@@ -234,6 +229,44 @@
 			dispatch('submit', e.detail);
 		}}
 	/>
+{/snippet}
+
+{#snippet activityList(
+	limit: number,
+	tileMenu: Snippet<[(() => void)?]>,
+	onDragStart: (event: DragEvent) => void,
+	onDragEnd: () => void
+)}
+	<!-- Folders lead back to saved work, so a temporary chat leaves them out. They take half the rows at most. -->
+	{@const folderCount = $temporary ? 0 : Math.min($activeFolders.length, Math.floor(limit / 2))}
+	{#snippet folders()}
+		<ContinueFolders limit={folderCount} />
+	{/snippet}
+	{#if showActivity}
+		<div class="h-full" in:fade={{ duration: 150 }}>
+			<Activity
+				items={$activity ?? []}
+				showIdentifier={!selectedSuggestionPrompts?.length}
+				limit={limit - folderCount}
+				top={folderCount ? folders : undefined}
+				{tileMenu}
+				{onDragStart}
+				{onDragEnd}
+			/>
+		</div>
+	{:else if !waitingForActivity}
+		<div class="flex h-full flex-col" in:fade={{ duration: 150 }}>
+			{#if folderCount}
+				<div class="mb-2 px-1">{@render folders()}</div>
+			{/if}
+			<Suggestions
+				fill
+				suggestionPrompts={selectedSuggestionPrompts}
+				inputValue={prompt}
+				{onSelect}
+			/>
+		</div>
+	{/if}
 {/snippet}
 
 <div
@@ -420,56 +453,20 @@
 				</div>
 			</div>
 
-			{#if $canUseArtifacts && !hiddenSections.has('widgets')}
+			{#if !hiddenSections.has('widgets')}
 				<div
 					class="mx-auto w-full max-w-3xl px-2"
 					style="order: {homeOrder.widgets}"
 					in:fade={{ duration: 200, delay: 200 }}
 				>
-					<HomeWidgets />
-				</div>
-			{/if}
-
-			{#if !$temporary && !hiddenSections.has('continue')}
-				<div
-					class="mx-auto w-full max-w-2xl px-5"
-					style="order: {homeOrder.continue}"
-					in:fade={{ duration: 200, delay: 200 }}
-				>
-					<ContinueFolders />
-				</div>
-			{/if}
-
-			{#if !hiddenSections.has('activity')}
-				<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
-				<div
-					class="mx-auto min-h-[10.5rem] w-full max-w-2xl px-5"
-					style="order: {homeOrder.activity}"
-					in:fade={{ duration: 200, delay: 200 }}
-				>
-					{#if showActivity}
-						<div in:fade={{ duration: 150 }}>
-							<Activity
-								items={$activity ?? []}
-								showIdentifier={!selectedSuggestionPrompts?.length}
-							/>
-						</div>
-					{:else if !waitingForActivity}
-						<div in:fade={{ duration: 150 }}>
-							<Suggestions
-								suggestionPrompts={selectedSuggestionPrompts}
-								inputValue={prompt}
-								{onSelect}
-							/>
-						</div>
-					{/if}
+					<HomeWidgets activity={activityList} activityHasMenu={showActivity} />
 				</div>
 			{/if}
 		</div>
 
 		{#if !$temporary}
-			<!-- In the corner of a wide pane, away from everything; below the content of a narrow one. -->
-			<div class="mt-4 flex justify-center @3xl:absolute @3xl:end-3 @3xl:bottom-3 @3xl:mt-0">
+			<!-- Always in the pane's corner, away from everything. -->
+			<div class="absolute end-3 bottom-3">
 				<HomeMenu onAsk={(text) => messageInput?.setText(text)} />
 			</div>
 		{/if}

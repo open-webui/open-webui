@@ -175,7 +175,10 @@
 			if (!document.body) return;
 			// Where the page colors <html> itself, ours must not cover it.
 			const { backgroundColor: own, backgroundImage: image } = getComputedStyle(root);
-			root.toggleAttribute('data-owui-own-background', own !== 'rgba(0, 0, 0, 0)' || image !== 'none');
+			root.toggleAttribute(
+				'data-owui-own-background',
+				own !== 'rgba(0, 0, 0, 0)' || image !== 'none'
+			);
 			const backgrounds = [document.body, root].map((element) => getComputedStyle(element));
 			if (backgrounds.some(({ backgroundImage }) => backgroundImage !== 'none')) {
 				root.dataset.owuiTone = 'light';
@@ -198,6 +201,156 @@
 		addEventListener('openwebui:contextchange', () => setTimeout(setTone));
 	}
 
+	// A picture of the page for the artifacts list. Nothing outside can see into the sandbox, so the page draws itself:
+	// its elements with their computed styles, in an SVG image, on a canvas.
+
+	const toDataUrl = (blob) =>
+		new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(reader.result);
+			reader.onerror = () => reject(reader.error);
+			reader.readAsDataURL(blob);
+		});
+
+	const drawPage = async ({ width, height }) => {
+		// Hidden, as in a tab behind another one.
+		if (!innerWidth || !innerHeight) return null;
+		const loading = [];
+		const setStyle = (copy, style) =>
+			copy.setAttribute(
+				'style',
+				Array.from(style, (name) => `${name}:${style.getPropertyValue(name)}`).join(';')
+			);
+
+		const copyPseudo = (element, name) => {
+			const style = getComputedStyle(element, name);
+			if (['none', 'normal'].includes(style.content) || style.display === 'none') return null;
+			const copy = document.createElement('span');
+			setStyle(copy, style);
+			// The text of content: "…"; a counter or an image leaves the box empty.
+			const text = /^"(.*)"$/s.exec(style.content);
+			if (text) copy.textContent = text[1].replace(/\\(.)/gs, '$1');
+			return copy;
+		};
+
+		const copyNode = (node) => {
+			if (node.nodeType === Node.TEXT_NODE) return node.cloneNode();
+			if (
+				node.nodeType !== Node.ELEMENT_NODE ||
+				node.matches('script, style, link, meta, title, noscript, template, iframe')
+			)
+				return null;
+			const style = getComputedStyle(node);
+			if (style.display === 'none') return null;
+			// What is out of view is left out, so a long page costs no more than a short one.
+			const box = node.getBoundingClientRect();
+			if (box.width && box.height && (box.top >= innerHeight || box.bottom <= 0)) return null;
+
+			const before = copyPseudo(node, '::before');
+			const after = copyPseudo(node, '::after');
+			let copy;
+			if (node.tagName === 'CANVAS') {
+				copy = document.createElement('img');
+				try {
+					copy.src = node.toDataURL();
+				} catch {
+					// It holds another site's picture, which can't be read.
+				}
+			} else if (node.tagName === 'PROGRESS' || (node.tagName === 'INPUT' && (before || after))) {
+				// An image has none of the page's own rules, so a styled control becomes a plain box.
+				copy = document.createElement('span');
+			} else {
+				copy = node.cloneNode(false);
+				// Names like @click are fine in HTML but break the image.
+				for (const { name, namespaceURI } of Array.from(copy.attributes))
+					if (!namespaceURI && !/^[a-z_][\w.-]*$/i.test(name)) copy.removeAttribute(name);
+			}
+			setStyle(copy, style);
+
+			if (node.tagName === 'IMG') {
+				copy.removeAttribute('src');
+				copy.removeAttribute('srcset');
+				if (node.currentSrc)
+					loading.push(
+						fetch(node.currentSrc)
+							.then((response) => response.blob())
+							.then(toDataUrl)
+							.then((url) => (copy.src = url))
+							.catch(() => {})
+					);
+			} else if (node.tagName === 'PROGRESS') {
+				copy.style.display = 'block';
+				const bar = document.createElement('span');
+				bar.style.cssText = `display:block;height:100%;width:${Math.max(0, node.position) * 100}%;background:${style.color}`;
+				copy.append(bar);
+			} else if (node.tagName === 'INPUT') {
+				copy.setAttribute('value', node.value);
+				copy.toggleAttribute('checked', node.checked);
+			} else if (node.tagName === 'OPTION') copy.toggleAttribute('selected', node.selected);
+
+			if (before) copy.append(before);
+			if (node.tagName === 'TEXTAREA') copy.textContent = node.value;
+			else
+				for (const child of node.shadowRoot?.childNodes ??
+					(node.assignedNodes?.().length ? node.assignedNodes() : node.childNodes)) {
+					const childCopy = copyNode(child);
+					if (childCopy) copy.append(childCopy);
+				}
+			if (after) copy.append(after);
+			return copy;
+		};
+
+		const page = document.createElement('div');
+		// A page's background is its <html>'s or else its <body>'s, and fills the view whatever their size.
+		const background = [document.documentElement, document.body]
+			.map((element) => getComputedStyle(element))
+			.find(
+				(style) => style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none'
+			);
+		for (const name of ['color', 'image', 'size', 'position', 'repeat'])
+			if (background)
+				page.style.setProperty(
+					`background-${name}`,
+					background.getPropertyValue(`background-${name}`)
+				);
+		page.style.cssText += `;width:${innerWidth}px;height:${innerHeight}px;overflow:hidden`;
+		const body = copyNode(document.body);
+		if (body) page.append(body);
+		await Promise.all(loading);
+
+		const content = new XMLSerializer()
+			.serializeToString(page)
+			.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+		const image = new Image();
+		image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+			`<svg xmlns="http://www.w3.org/2000/svg" width="${innerWidth}" height="${innerHeight}"><foreignObject width="100%" height="100%">${content}</foreignObject></svg>`
+		)}`;
+		await image.decode();
+
+		const scale = Math.min(1, Math.max(width / innerWidth, height / innerHeight));
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.round(innerWidth * scale);
+		canvas.height = Math.round(innerHeight * scale);
+		const pen = canvas.getContext('2d', { willReadFrequently: true });
+		pen.fillStyle = '#fff';
+		pen.fillRect(0, 0, canvas.width, canvas.height);
+		pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+		// One color all over is a page that can't be drawn, such as a 3D one, or has nothing to show.
+		const pixels = new Uint32Array(pen.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+		if (pixels.every((pixel) => pixel === pixels[0])) return null;
+		return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+	};
+
+	const sendPreview = async (size) => {
+		if (document.readyState !== 'complete')
+			await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
+		// Pages draw what they saved and fade things in after loading.
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+		const image = await drawPage(size).catch(() => null);
+		if (image) port.postMessage({ type: 'preview', image });
+	};
+
 	const receive = ({ data }) => {
 		if (data.type === 'result') {
 			const pending = requests.get(data.id);
@@ -208,10 +361,12 @@
 		else if (data.type === 'change') change(data.changes);
 		else if (data.type === 'context') setContext(data.context);
 		else if (data.type === 'fonts') loadFonts(data.fonts);
+		else if (data.type === 'preview') sendPreview(data);
 	};
 
 	const connect = (event) => {
-		if (event.source !== app || event.data?.type !== 'artifact:connected' || !event.ports[0]) return;
+		if (event.source !== app || event.data?.type !== 'artifact:connected' || !event.ports[0])
+			return;
 		removeEventListener('message', connect);
 		port = event.ports[0];
 		port.onmessage = receive;

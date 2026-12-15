@@ -16,7 +16,8 @@ export type Artifact = {
 		tools?: ArtifactTool[];
 	};
 	version_id: string;
-	meta: Record<string, unknown> | null;
+	// The picture the list shows, and the version it is of.
+	meta: { preview?: { version_id: string } } | null;
 	folder_id: string | null;
 	access_grants: {
 		id?: string;
@@ -55,10 +56,11 @@ async function request<T>(token: string, path: string, method = 'GET', body?: ob
 		method,
 		headers: {
 			Accept: 'application/json',
-			'Content-Type': 'application/json',
+			// The browser names a form's own type.
+			...(!(body instanceof FormData) && { 'Content-Type': 'application/json' }),
 			authorization: `Bearer ${token}`
 		},
-		...(body ? { body: JSON.stringify(body) } : {})
+		...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {})
 	});
 	const json = await res.json().catch(() => null);
 	if (!res.ok) {
@@ -125,6 +127,23 @@ export const viewArtifact = (token: string, id: string, versionId?: string) =>
 		origin: new URL(WEBUI_API_BASE_URL, window.location.href).origin,
 		version_id: versionId
 	});
+
+export const getArtifactPreviewUrl = (artifact: Artifact) =>
+	artifact.meta?.preview
+		? `${WEBUI_API_BASE_URL}/artifacts/${artifact.id}/preview?version=${artifact.meta.preview.version_id}`
+		: null;
+
+export const updateArtifactPreview = (
+	token: string,
+	id: string,
+	versionId: string,
+	image: Blob
+) => {
+	const form = new FormData();
+	form.append('version_id', versionId);
+	form.append('file', image, 'preview.png');
+	return request<boolean>(token, `/${id}/preview`, 'POST', form);
+};
 
 export const getArtifactState = (token: string, id: string) =>
 	request<Record<string, unknown>>(token, `/${id}/state`);

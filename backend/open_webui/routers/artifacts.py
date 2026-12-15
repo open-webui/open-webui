@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
@@ -25,6 +25,8 @@ from open_webui.utils.artifacts import (
     delete_artifact_version,
     emit_to_artifact,
     get_artifact_page,
+    get_artifact_preview,
+    set_artifact_preview,
     set_artifact_state,
     set_artifact_version,
     update_artifact,
@@ -308,6 +310,23 @@ async def call_tool(
     except Exception as e:
         log.warning('Artifact %s could not call %s: %s', id, form_data.name, e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e) or type(e).__name__) from e
+
+
+@router.get('/{id}/preview', dependencies=[Depends(check_artifacts_enabled)])
+async def get_preview(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    return await get_artifact_preview(await get_artifact_with_access(id, user, 'read', db))
+
+
+@router.post('/{id}/preview', response_model=bool, dependencies=[Depends(check_artifacts_enabled)])
+async def set_preview(
+    id: str,
+    version_id: str = Form(...),
+    file: UploadFile = File(...),
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    artifact = await get_artifact_with_access(id, user, 'write', db)
+    return await set_artifact_preview(artifact, version_id, await file.read())
 
 
 # History

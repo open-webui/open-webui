@@ -4,7 +4,16 @@
 	import { toast } from 'svelte-sonner';
 
 	import { goto as gotoApp } from '$app/navigation';
-	import { WEBUI_NAME, mobile, settings, showSidebar, socket, user } from '$lib/stores';
+	import {
+		WEBUI_NAME,
+		homeWidgets,
+		mobile,
+		settings,
+		showSidebar,
+		socket,
+		user,
+		withHomeWidget
+	} from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
 	import { getPageContext } from '$lib/utils/page';
 	import {
@@ -103,16 +112,15 @@
 		pageTab?.setRename(undefined);
 	});
 
-	$: isOnHome = ($settings?.homeWidgets ?? []).some((widget) => widget.id === id);
+	$: isOnHome = $homeWidgets.some((widget) => widget.id === id);
 	const toggleHome = async () => {
-		const widgets = $settings?.homeWidgets ?? [];
-		const homeWidgets = isOnHome
-			? widgets.filter((widget) => widget.id !== id)
-			: [...widgets, { id }];
+		const next = isOnHome
+			? $homeWidgets.filter((widget) => widget.id !== id)
+			: withHomeWidget($homeWidgets, id);
 		const added = !isOnHome;
-		settings.set({ ...$settings, homeWidgets });
+		settings.set({ ...$settings, homeWidgets: next });
 		try {
-			await updateUserSettings(localStorage.token, { ui: { homeWidgets } });
+			await updateUserSettings(localStorage.token, { ui: { homeWidgets: next } });
 			toast.success(added ? $i18n.t('Added to Home') : $i18n.t('Removed from Home'));
 		} catch (e) {
 			toast.error(`${e}`);

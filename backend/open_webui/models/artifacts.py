@@ -5,7 +5,7 @@ from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.artifact_history import ArtifactHistories, ArtifactHistory
 from open_webui.models.users import User, UserModel, UserResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,6 +69,13 @@ class ArtifactResponse(BaseModel):
 
     created_at: int
     updated_at: int
+
+    @field_validator('meta')
+    @classmethod
+    def hide_storage_path(cls, meta: dict | None) -> dict | None:
+        if preview := (meta or {}).get('preview'):
+            return {**meta, 'preview': {'version_id': preview['version_id']}}
+        return meta
 
 
 class ArtifactListResponse(BaseModel):
@@ -313,6 +320,24 @@ class ArtifactTable:
                 artifact.state = {key: value for key, value in state.items() if value is not None}
                 await session.commit()
                 return artifact.state
+            except Exception:
+                await session.rollback()
+                raise
+
+    async def update_artifact_preview_by_id(
+        self, id: str, preview: dict, db: AsyncSession | None = None
+    ) -> tuple[bool, dict | None]:
+        """Set the picture of the live version, if it still is that. Returns whether it did, and the picture before it."""
+        async with get_async_db_context(db) as session:
+            try:
+                artifact = await self._lock(session, id)
+                if not artifact or artifact.version_id != preview['version_id']:
+                    await session.rollback()
+                    return False, None
+                previous = (artifact.meta or {}).get('preview')
+                artifact.meta = {**(artifact.meta or {}), 'preview': preview}
+                await session.commit()
+                return True, previous
             except Exception:
                 await session.rollback()
                 raise
