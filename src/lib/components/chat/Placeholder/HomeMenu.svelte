@@ -17,6 +17,7 @@
 	import { searchArtifacts, type Artifact } from '$lib/apis/artifacts';
 	import { updateUserSettings } from '$lib/apis/users';
 
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
@@ -82,6 +83,16 @@
 		else saveShown(next);
 	};
 
+	// Back to how Home starts out. Only widgets someone added are worth asking about: the rest is a click to redo.
+	let showResetConfirm = false;
+	$: changed = !!($settings?.homeSections?.length || $settings?.homeWidgets?.length);
+	const reset = () => save({ homeSections: [], homeWidgets: [] });
+	const requestReset = () => {
+		show = false;
+		if ($homeWidgets.some(({ id }) => id !== HOME_ACTIVITY)) showResetConfirm = true;
+		else reset();
+	};
+
 	const sortable = (list: HTMLElement) => {
 		const instance = new Sortable(list, {
 			animation: 150,
@@ -128,6 +139,14 @@
 
 	onDestroy(() => clearTimeout(searchTimer));
 </script>
+
+<ConfirmDialog
+	bind:show={showResetConfirm}
+	title={$i18n.t('Reset Home?')}
+	message={$i18n.t('The widgets you added will be removed from Home. Their artifacts are kept.')}
+	confirmLabel={$i18n.t('Reset')}
+	onConfirm={reset}
+/>
 
 <Dropdown bind:show side="top" align="end">
 	<button
@@ -214,6 +233,13 @@
 					}}>{$i18n.t('Ask a model for a new one')}</button
 				>
 			</DropdownSub>
+		{/if}
+
+		{#if changed}
+			<hr class="border-base-50/30 dark:border-base-800/30" />
+			<button type="button" role="menuitem" class={row} on:click={requestReset}>
+				<span class="flex-1 truncate">{$i18n.t('Reset to Defaults')}</span>
+			</button>
 		{/if}
 	</DropdownMenu>
 </Dropdown>

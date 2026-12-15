@@ -30,7 +30,7 @@
 	const isList = (id: string) => id === HOME_ACTIVITY;
 
 	// In rem, as the lists set them: the space above a list's rows, with the tile's padding, and one row.
-	const LIST_TOP = 2.5;
+	const LIST_TOP = 2.75;
 	const LIST_ROW = 1.6875;
 	const getRem = (_settings: unknown) =>
 		parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -195,7 +195,7 @@
 </script>
 
 {#snippet activityList()}
-	<div class="h-full px-2.5 py-2">
+	<div class="h-full px-5 py-2.5">
 		{@render activity(rowsIn(widgets.find(({ id }) => id === HOME_ACTIVITY)!))}
 	</div>
 {/snippet}
