@@ -115,7 +115,7 @@
 	let modelDefaultsDirty = false;
 
 	let tags: string[] = [];
-	// One pick per section, '' being "All".
+	// One pick per section, '' being the default.
 	let filters: Record<string, string> = {};
 
 	let selectedModelIds = new Set<string>();
@@ -174,7 +174,7 @@
 			router: (m) => m?.owned_by === 'router'
 		},
 		availability: {
-			available: (m) => availableModelIds.has(m.id) || isPresetModel(m),
+			'': (m) => availableModelIds.has(m.id) || isPresetModel(m),
 			unavailable: (m) => !availableModelIds.has(m.id) && !isPresetModel(m)
 		},
 		status: {
@@ -201,21 +201,26 @@
 		(searchValue === '' ||
 			m.name.toLowerCase().includes(searchValue.toLowerCase()) ||
 			m.id.toLowerCase().includes(searchValue.toLowerCase())) &&
-		Object.entries(filters).every(
-			([key, value]) => key === skip || !value || modelTests[key][value](m)
-		);
+		Object.entries(modelTests).every(([key, tests]) => {
+			if (key === skip) return true;
+			const test = tests[filters[key] ?? ''];
+			return !test || test(m);
+		});
 
 	const setFilter = (key: string, value: string) => (filters = { ...filters, [key]: value });
 
 	$: filterSection = (key: string, label: string, items: { value: string; label: string }[]) => {
 		const pool = (models ?? []).filter((m) => matchesFilters(m, key));
+		const sectionItems = items.some((item) => item.value === '')
+			? items
+			: [{ value: '', label: $i18n.t('All') }, ...items];
 		return {
 			label,
 			value: filters[key] ?? '',
-			items: [{ value: '', label: $i18n.t('All') }, ...items].map((item) => ({
-				...item,
-				count: item.value ? pool.filter((m) => modelTests[key][item.value](m)).length : pool.length
-			})),
+			items: sectionItems.map((item) => {
+				const test = modelTests[key][item.value];
+				return { ...item, count: test ? pool.filter(test).length : pool.length };
+			}),
 			onChange: (value: string) => setFilter(key, value)
 		};
 	};
@@ -970,8 +975,9 @@
 									{ value: 'router', label: $i18n.t('settings.admin.models.routerModels.label') }
 								]),
 								filterSection('availability', $i18n.t('Availability'), [
-									{ value: 'available', label: $i18n.t('Available') },
-									{ value: 'unavailable', label: $i18n.t('Unavailable') }
+									{ value: '', label: $i18n.t('Available') },
+									{ value: 'unavailable', label: $i18n.t('Unavailable') },
+									{ value: 'all', label: $i18n.t('All') }
 								]),
 								filterSection('status', $i18n.t('Status'), [
 									{ value: 'enabled', label: $i18n.t('Enabled') },
