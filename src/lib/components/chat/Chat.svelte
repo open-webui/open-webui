@@ -11,7 +11,7 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import { toast } from 'svelte-sonner';
 
-	import { getContext, onDestroy, onMount, setContext, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	const i18n: Writable<i18nType> = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
@@ -246,7 +246,12 @@
 		temporary: temporaryChat,
 		audioQueue,
 		submitPrompt: (prompt) => submitHandler(prompt),
-		getCurrentDirectory: (machineId) => tabs?.getCurrentDirectory(machineId)
+		getCurrentDirectory: (machineId) => tabs?.getCurrentDirectory(machineId),
+		editImage: (file) => {
+			files = [...files, file];
+			imageGenerationEnabled = true;
+			messageInput?.focus();
+		}
 	});
 	export let embeddedTitle = '';
 	export let embeddedChats = [];
@@ -510,13 +515,6 @@
 
 	let imageGenerationEnabled = false;
 	let selectedImageModelId = '';
-
-	// An image opened in this chat comes back from the mask editor as a composer attachment to edit.
-	setContext('edit-image', (file: object) => {
-		files = [...files, file];
-		imageGenerationEnabled = true;
-		messageInput?.focus();
-	});
 
 	let videoGenerationEnabled = false;
 	let selectedVideoModelId = '';
@@ -5292,7 +5290,7 @@
 		// up the chat, which can take several round trips (e.g. a folder's working directory).
 		if (
 			!openingFolderTab &&
-			files.some((file) => file.status === 'pending' && file.file instanceof File)
+			files.some((file) => file.status === 'pending' && file.upload instanceof File)
 		) {
 			const currentHistory = history;
 			processing = 'uploading';
@@ -6417,7 +6415,7 @@
 		files: files
 			.filter(
 				(file) =>
-					file.type !== 'image' && !(file.file instanceof File) && file.status !== 'uploading'
+					file.type !== 'image' && !(file.upload instanceof File) && file.status !== 'uploading'
 			)
 			.map((file) => ({
 				...file,

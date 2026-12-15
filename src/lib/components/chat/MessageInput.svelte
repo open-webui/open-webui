@@ -68,7 +68,14 @@
 		isRasterImageContentType
 	} from '$lib/utils';
 	import { uploadFile } from '$lib/apis/files';
-	import { filesystemFile, getCwd, templatesApi, uploadNewFileToMachine } from '$lib/apis/machines';
+	import {
+		deleteEntry,
+		filesystemFile,
+		getCwd,
+		templatesApi,
+		uploadNewFileToMachine,
+		uploadToMachine
+	} from '$lib/apis/machines';
 	import { isSavedChatId } from '$lib/utils/chatId';
 	import { generateAutoCompletion } from '$lib/apis';
 	import { deleteFileById } from '$lib/apis/files';
@@ -349,7 +356,7 @@
 		files: files
 			.filter(
 				(file) =>
-					file.type !== 'image' && !(file.file instanceof File) && file.status !== 'uploading'
+					file.type !== 'image' && !(file.upload instanceof File) && file.status !== 'uploading'
 			)
 			.map((file) => {
 				return {
@@ -1051,27 +1058,36 @@
 			if (server.scope === 'chat' && !isSavedChatId(sessionId))
 				throw new Error('A saved chat is required for this machine');
 
-			const cwd =
+			// An edited image replaces the copy uploaded before it.
+			const previousPath = fileItem.path;
+			const directory =
+				previousPath?.replace(/[^\\/]+$/, '') ||
 				getCurrentDirectory?.(machineIdOf(fileItem)) ||
 				(machineContext?.machineId === machineIdOf(fileItem)
 					? machineContext?.currentDirectory
 					: null) ||
 				(await getCwd(machine))?.cwd;
-			if (!cwd) throw new Error($i18n.t('Could not determine the upload folder.'));
-			const uploadedFile = await uploadNewFileToMachine(machine, cwd, fileItem.file);
+			if (!directory) throw new Error($i18n.t('Could not determine the upload folder.'));
+			const uploadedFile =
+				previousPath === `${directory}${fileItem.upload.name}`
+					? await uploadToMachine(machine, directory, fileItem.upload)
+					: await uploadNewFileToMachine(machine, directory, fileItem.upload);
 			if (!uploadedFile) throw new Error($i18n.t('Failed to upload file.'));
+			if (previousPath && previousPath !== uploadedFile.path)
+				await deleteEntry(machine, previousPath);
 
 			fileItem.status = 'uploaded';
 			fileItem.session_id = sessionId;
 			fileItem.name = uploadedFile.path.split('/').pop() || fileItem.name;
 			fileItem.path = uploadedFile.path;
-			// An image keeps the id of its Open WebUI copy.
+			// An image keeps pointing at its Open WebUI copy.
 			if (!isRasterImageContentType(fileItem.content_type)) {
 				fileItem.id = uploadedFile.path;
 				fileItem.url = uploadedFile.path;
+				fileItem.file = uploadedFile;
 			}
 			fileItem.size = uploadedFile.size ?? fileItem.size;
-			fileItem.file = uploadedFile;
+			delete fileItem.upload;
 			showFileNavDir.set(uploadedFile.path);
 		} catch (error) {
 			fileItem.status = 'error';
@@ -1084,10 +1100,36 @@
 		return true;
 	};
 
+	// Put an edited image in its attachment's place, and over its copy on the machine.
+	const replaceImage = async (fileItem: any, image: any, upload: File) => {
+		const item =
+			fileItem.type === 'filesystem'
+				? {
+						...image,
+						type: 'filesystem',
+						machine_id: machineIdOf(fileItem),
+						session_id: fileItem.session_id,
+						path: fileItem.path,
+						status: fileItem.status
+					}
+				: image;
+		files = files.map((file) => (file === fileItem ? item : file));
+		imageGenerationEnabled = true;
+		focus();
+		if (item.type !== 'filesystem') return;
+
+		const name = (fileItem.path ?? fileItem.name).replace(/^.*[\\/]/, '');
+		// Markup turns any image into a PNG.
+		item.name = upload.type === fileItem.content_type ? name : `${name.replace(/\.\w+$/, '')}.png`;
+		item.upload = new File([upload], item.name, { type: upload.type });
+		if (item.status !== 'pending' && !(await uploadMachineFile(item, item.session_id)))
+			files = files.map((file) => (file === item ? image : file));
+	};
+
 	export const uploadPendingFiles = async (sessionId: string) => {
 		if (!sessionId) return false;
 		for (const fileItem of files.filter(
-			(item) => item.status === 'pending' && item.file instanceof File
+			(item) => item.status === 'pending' && item.upload instanceof File
 		)) {
 			if (chatId !== sessionId) return false;
 			if (!(await uploadMachineFile(fileItem, sessionId))) {
@@ -1096,7 +1138,7 @@
 				return false;
 			}
 		}
-		return !files.some((item) => item.status === 'pending' && item.file instanceof File);
+		return !files.some((item) => item.status === 'pending' && item.upload instanceof File);
 	};
 
 	const recordedAudioHandler = async (file: File) => {
@@ -1177,7 +1219,7 @@
 
 		if (filesystemUploadMachine) {
 			fileItem.type = 'filesystem';
-			fileItem.file = file;
+			fileItem.upload = file;
 			fileItem.machine_id = $selectedMachineId;
 			// Images are also saved to Open WebUI, which shows them, edits them and sends them to the model.
 			if (isRasterImageContentType(file.type)) {
@@ -1186,6 +1228,7 @@
 					if (!uploadedImage) throw new Error($i18n.t('Failed to upload file.'));
 					fileItem.id = uploadedImage.id;
 					fileItem.url = uploadedImage.id;
+					fileItem.file = uploadedImage;
 					fileItem.content_type = uploadedImage.meta?.content_type || file.type;
 				} catch (error) {
 					toast.error(`${error}`);
@@ -2299,11 +2342,7 @@
 														mask={file.file?.meta?.data?.mask
 															? `${WEBUI_API_BASE_URL}/files/${file.file.meta.data.mask}/content`
 															: ''}
-														onEdit={(item) => {
-															files[fileIdx] = item;
-															imageGenerationEnabled = true;
-															focus();
-														}}
+														onEdit={(image, upload) => replaceImage(file, image, upload)}
 													/>
 													{#if selectedModelIds.length !== visionCapableModels.length}
 														<Tooltip

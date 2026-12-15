@@ -42,6 +42,8 @@ export type ChatContext = {
 	submitPrompt?: (prompt: string) => void;
 	/** The folder the chat's file panel shows on a machine, if it shows one there. */
 	getCurrentDirectory?: (machineId: string | null) => string | undefined;
+	/** Attaches an edited image to the composer, ready to send with the change to make. */
+	editImage?: (file: object) => void;
 };
 
 export type LibraryContext = {

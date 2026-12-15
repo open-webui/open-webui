@@ -37,7 +37,7 @@
 	/** The image's mask: when set, the viewer opens in Edit area with it loaded. */
 	export let mask = '';
 	/** Takes the edited image as a composer file item; without it there are no edit tools. */
-	export let onEdit: ((file: object) => void) | null = null;
+	export let onEdit: ((file: object, upload: File) => void) | null = null;
 
 	const i18n = getContext('i18n');
 
@@ -235,18 +235,21 @@
 				false
 			);
 			show = false;
-			onEdit?.({
-				type: 'file',
-				file: uploaded,
-				id: uploaded.id,
-				url: `${uploaded.id}`,
-				name: second.name,
-				collection_name: '',
-				status: 'uploaded',
-				size: second.size,
-				content_type: uploaded.meta?.content_type,
-				itemId: uuidv4()
-			});
+			onEdit?.(
+				{
+					type: 'file',
+					file: uploaded,
+					id: uploaded.id,
+					url: `${uploaded.id}`,
+					name: second.name,
+					collection_name: '',
+					status: 'uploaded',
+					size: second.size,
+					content_type: uploaded.meta?.content_type,
+					itemId: uuidv4()
+				},
+				second
+			);
 		} catch (e) {
 			toast.error($i18n.t('Failed to edit image'));
 			console.error(e);

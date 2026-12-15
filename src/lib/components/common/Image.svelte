@@ -3,6 +3,7 @@
 	import { safeImageUrl } from '$lib/utils/safeImageUrl';
 
 	import { settings } from '$lib/stores';
+	import { getChatContext } from '$lib/components/chat/context';
 	import ImagePreview from './ImagePreview.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Photo from '$lib/components/icons/Photo.svelte';
@@ -26,7 +27,8 @@
 	export let mask = '';
 
 	/** Takes the image with a painted mask; inside a chat it defaults to attaching it to the composer. */
-	export let onEdit: ((file: object) => void) | null = getContext('edit-image') ?? null;
+	export let onEdit: ((file: object, upload: File) => void) | null =
+		getChatContext().editImage ?? null;
 
 	const i18n = getContext('i18n');
 
