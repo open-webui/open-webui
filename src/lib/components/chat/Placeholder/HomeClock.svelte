@@ -60,55 +60,89 @@
 	});
 
 	$: night = there.hour() < 6 || there.hour() >= 18;
-	// Room for numerals.
+	// Numbers need more than the smallest tile, and minutes two steps each way.
+	$: tiny = w === 1 && h === 1;
 	$: large = w > 1 && h > 1;
 
 	const muted = 'text-base-400 dark:text-base-500';
 </script>
 
-{#snippet hand(length: number, angle: number)}
-	<g transform="rotate({angle} 50 50)" class="stroke-current" stroke-linecap="round">
-		{#if large}
-			<!-- Thin where it leaves the middle, so the two hands stay apart when they are close. -->
-			<line x1="50" y1="50" x2="50" y2="38" stroke-width="1.75" />
-			<line x1="50" y1="39" x2="50" y2={50 - length} stroke-width="4.5" />
-		{:else}
-			<line x1="50" y1="50" x2="50" y2={50 - length} stroke-width="6" />
-		{/if}
-	</g>
+{#snippet mark(angle: number, length: number, className: string)}
+	<line
+		x1="50"
+		y1="4"
+		x2="50"
+		y2={4 + length}
+		transform="rotate({angle} 50 50)"
+		class="stroke-current {className}"
+	/>
+{/snippet}
+
+{#snippet hand(angle: number, length: number, width: number)}
+	<line
+		x1="50"
+		y1="50"
+		x2="50"
+		y2={50 - length}
+		stroke-width={width}
+		stroke-linecap="round"
+		transform="rotate({angle} 50 50)"
+		class="stroke-current"
+	/>
 {/snippet}
 
 {#snippet face()}
-	<!-- Light by day and dark by night there. -->
+	<!-- Light by day and dark by night there, as the iPhone's world clock is. -->
 	<svg
 		viewBox="0 0 100 100"
-		class="block h-full w-full {night ? 'text-base-0' : 'text-base-900'}"
+		class="block h-full w-full {night ? 'text-white' : 'text-black'}"
 		role="img"
 		aria-label={time}
 	>
 		<circle
 			cx="50"
 			cy="50"
-			r="49"
+			r="49.5"
 			class={night
-				? 'fill-base-900 stroke-base-900 dark:fill-base-850 dark:stroke-base-700'
-				: 'fill-base-0 stroke-base-200 dark:fill-base-100 dark:stroke-base-100'}
+				? 'fill-base-900 dark:fill-base-800'
+				: 'fill-white stroke-base-200 dark:stroke-none'}
 		/>
-		{#if large}
+		{#if tiny}
+			{#each { length: 12 } as _, index}
+				{@render mark(index * 30, index % 3 ? 5 : 8, 'stroke-[2.5]')}
+			{/each}
+		{:else}
+			{#if large}
+				{#each { length: 60 } as _, index}
+					{@render mark(index * 6, index % 5 ? 1.5 : 3, 'stroke-1 opacity-50')}
+				{/each}
+			{/if}
 			{#each { length: 12 } as _, index}
 				{@const angle = ((index + 1) * Math.PI) / 6}
+				{@const radius = large ? 36 : 39.5}
 				<text
-					x={50 + 39 * Math.sin(angle)}
-					y={50 - 39 * Math.cos(angle)}
+					x={50 + radius * Math.sin(angle)}
+					y={50 - radius * Math.cos(angle)}
 					text-anchor="middle"
 					dominant-baseline="central"
-					class="fill-current text-[10px]">{index + 1}</text
+					class="fill-current font-semibold {large ? 'text-[11px]' : 'text-[13.5px]'}"
+					>{index + 1}</text
 				>
 			{/each}
 		{/if}
-		{@render hand(large ? 22 : 21, (there.hour() % 12) * 30 + there.minute() / 2)}
-		{@render hand(large ? 32 : 36, there.minute() * 6)}
-		<circle cx="50" cy="50" r={large ? 2.75 : 4} class="fill-current" />
+		{@render hand((there.hour() % 12) * 30 + there.minute() / 2, 26, large ? 3.5 : 5)}
+		{@render hand(there.minute() * 6, 42, large ? 2.5 : 3.5)}
+		<circle cx="50" cy="50" r={large ? 3.25 : 4} class="fill-current" />
+		<!-- Set again every minute, so it can't drift. -->
+		{#key now}
+			<g
+				class="second fill-amber-500 stroke-amber-500 motion-reduce:hidden"
+				style="animation-delay: -{now.getSeconds() + now.getMilliseconds() / 1000}s"
+			>
+				<line x1="50" y1="59" x2="50" y2="5" stroke-width={large ? 1 : 1.75} />
+				<circle cx="50" cy="50" r={large ? 1.5 : 2} />
+			</g>
+		{/key}
 	</svg>
 {/snippet}
 
@@ -118,12 +152,18 @@
 	title={[name, time, date, difference].filter(Boolean).join(', ')}
 >
 	{#if analog && w > h}
-		<div class="flex h-full items-center gap-3 py-2 {w > 2 ? 'px-5' : 'px-2'}">
+		<div
+			class="flex h-full items-center justify-center py-2 {large ? 'gap-4' : 'gap-3'} {w > 2
+				? 'px-5'
+				: 'px-2'}"
+		>
 			<div class="aspect-square h-full shrink-0">{@render face()}</div>
 			<div class="min-w-0 text-xs {muted}">
-				<h3 class="truncate text-base-800 dark:text-base-200">{name}</h3>
+				<h3 class="truncate text-base-800 dark:text-base-200 {large ? 'mb-0.5 text-sm' : ''}">
+					{name}
+				</h3>
 				{#if h > 1 || local}<p class="truncate">{date}</p>{/if}
-				<p class="truncate">{difference}</p>
+				{#if difference}<p class="truncate">{difference}</p>{/if}
 			</div>
 		</div>
 	{:else if analog}
@@ -150,3 +190,16 @@
 		</div>
 	{/if}
 </section>
+
+<style>
+	.second {
+		transform-origin: 50px 50px;
+		animation: sweep 60s linear infinite;
+	}
+
+	@keyframes sweep {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+</style>
