@@ -117,6 +117,8 @@ export const SUPPORTED_FILE_EXTENSIONS = [
 export const DEFAULT_CAPABILITIES = {
 	file_context: undefined as boolean | undefined,
 	vision: true,
+	audio_input: false,
+	video_input: false,
 	file_upload: true,
 	web_search: true,
 	image_generation: true,

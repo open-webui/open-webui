@@ -1331,6 +1331,8 @@ def convert_to_responses_payload(payload: dict) -> dict:
                         url = url_data if isinstance(url_data, str) else ''
                         detail = 'auto'
                     content_parts.append({'type': 'input_image', 'image_url': url, 'detail': detail})
+                elif part.get('type') == 'input_audio':
+                    content_parts.append(part)
                 elif part.get('type') == 'file':
                     # OpenAI-compatible proxy path only. Open WebUI attachments are handled
                     # separately via metadata.files/RAG and must not be converted here.

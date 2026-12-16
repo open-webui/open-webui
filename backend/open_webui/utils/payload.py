@@ -369,6 +369,12 @@ def convert_chat_completions_messages_to_ollama(messages: list[dict]) -> list[di
                             img_url = img_url.split(',')[-1]
                         images.append(img_url)
 
+                # Ollama takes audio in the images field and tells the two apart by their bytes
+                elif item.get('type') == 'input_audio':
+                    audio_data = item.get('input_audio', {}).get('data', '')
+                    if audio_data:
+                        images.append(audio_data)
+
             # Add content text (if any)
             if content_text:
                 new_message['content'] = content_text.strip()

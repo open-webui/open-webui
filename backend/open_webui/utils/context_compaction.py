@@ -629,7 +629,7 @@ def _estimate_messages_tokens(messages: list[dict]) -> int:
             for item in content:
                 if not isinstance(item, dict):
                     total += _estimate_tokens(item)
-                elif item.get('type') in {'image', 'image_url'}:
+                elif item.get('type') in {'image', 'image_url', 'input_audio', 'video_url'}:
                     total += 1000
                 else:
                     total += _estimate_tokens(item.get('text') or item.get('content') or item)

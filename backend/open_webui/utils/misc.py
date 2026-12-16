@@ -1396,6 +1396,17 @@ def is_raster_image_content_type(content_type: str | None) -> bool:
     return base_content_type.startswith('image/') and base_content_type != 'image/svg+xml'
 
 
+def get_media_capability(content_type: str | None) -> str | None:
+    """Return the model capability that lets a file of this type be sent as is."""
+    base_content_type = (content_type or '').split(';')[0].strip().lower()
+    if base_content_type.startswith('audio/'):
+        return 'audio_input'
+    # Not every video type: .ts source files can arrive as video/mp2t.
+    if base_content_type in ('video/mp4', 'video/mpeg', 'video/quicktime', 'video/webm'):
+        return 'video_input'
+    return None
+
+
 def extract_urls(text: str) -> list[str]:
     # Regex pattern to match URLs
     url_pattern = re.compile(r'(https?://[^\s]+)', re.IGNORECASE)  # Matches http and https URLs

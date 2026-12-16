@@ -1058,6 +1058,15 @@ export const isRasterImageContentType = (contentType: string | null | undefined)
 	return baseContentType.startsWith('image/') && baseContentType !== 'image/svg+xml';
 };
 
+/** The model capability that lets a file of this type be sent as is; .ts source files can arrive as video/mp2t. */
+export const getMediaCapability = (contentType: string | null | undefined) => {
+	const baseContentType = (contentType ?? '').split(';')[0].trim().toLowerCase();
+	if (baseContentType.startsWith('audio/')) return 'audio_input';
+	if (['video/mp4', 'video/mpeg', 'video/quicktime', 'video/webm'].includes(baseContentType))
+		return 'video_input';
+	return null;
+};
+
 export const isValidHttpUrl = (string: string) => {
 	let url;
 

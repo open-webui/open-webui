@@ -15,6 +15,14 @@
 			label: $i18n.t('settings.admin.models.capabilities.vision.label'),
 			description: $i18n.t('settings.admin.models.capabilities.vision.description')
 		},
+		audio_input: {
+			label: $i18n.t('settings.admin.models.capabilities.audioInput.label'),
+			description: $i18n.t('settings.admin.models.capabilities.audioInput.description')
+		},
+		video_input: {
+			label: $i18n.t('settings.admin.models.capabilities.videoInput.label'),
+			description: $i18n.t('settings.admin.models.capabilities.videoInput.description')
+		},
 		file_upload: {
 			label: $i18n.t('settings.admin.models.capabilities.fileUpload.label'),
 			description: $i18n.t('settings.admin.models.capabilities.fileUpload.description')

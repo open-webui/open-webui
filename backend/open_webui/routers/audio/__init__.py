@@ -9,6 +9,7 @@ import logging
 import mimetypes
 import os
 import subprocess
+import tempfile
 import uuid
 import wave
 from fnmatch import fnmatch
@@ -188,6 +189,16 @@ def convert_audio_to_mp3(file_path):
     except Exception as e:
         log.error(f'Error converting audio file: {e}')
         return None
+
+
+def convert_audio_to_wav(audio_data: bytes) -> bytes:
+    """Convert audio to 16 kHz mono WAV."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        output_path = os.path.join(temp_dir, 'audio.wav')
+        # cache: lets ffmpeg seek in piped MP4 recordings that keep their index at the end
+        input_args = ['-read_ahead_limit', '-1', '-i', 'cache:pipe:0']
+        run_ffmpeg(*input_args, '-vn', '-ar', '16000', '-ac', '1', '-f', 'wav', output_path, audio_data=audio_data)
+        return Path(output_path).read_bytes()
 
 
 def transcode_audio_to_mp3(audio_data: bytes, content_type_header: str, output_path: str) -> bool:

@@ -99,8 +99,10 @@ from open_webui.utils.files import (
     FILE_CONTENT_URL_PATTERN,
     convert_markdown_base64_images,
     get_file_url_from_base64,
+    get_image_base64_from_file_id,
     get_image_base64_from_url,
     get_image_url_from_base64,
+    get_input_audio_from_file_id,
 )
 from open_webui.utils.filter import (
     FilterContext,
@@ -128,6 +130,7 @@ from open_webui.utils.misc import (
     get_last_tool_result,
     get_last_user_message,
     get_last_user_message_item,
+    get_media_capability,
     get_message_list,
     get_output_text,
     get_paired_tool_call_ids,
@@ -1966,7 +1969,13 @@ async def chat_completion_files_handler(
     __event_emitter__ = extra_params['__event_emitter__']
     sources = []
 
-    files = [item for item in (body.get('metadata', {}).get('files', None) or []) if item.get('type') != 'filesystem']
+    # Media the model gets as is needs no transcript beside it.
+    media_file_ids = body.get('metadata', {}).get('media_file_ids') or []
+    files = [
+        item
+        for item in (body.get('metadata', {}).get('files', None) or [])
+        if item.get('type') != 'filesystem' and item.get('id') not in media_file_ids
+    ]
     if files:
         # Check if all files are in full context mode
         all_full_context = all(item.get('context') == 'full' for item in files)
@@ -2077,6 +2086,33 @@ async def chat_completion_files_handler(
     return body, {'sources': sources}
 
 
+def get_media_part(file: dict) -> dict:
+    """Content part for attached audio or video; convert_url_images_to_base64 loads the file."""
+    part_type = 'input_audio' if get_media_capability(file.get('content_type')) == 'audio_input' else 'video_url'
+    return {'type': part_type, part_type: {'url': f'/api/v1/files/{file["id"]}/content'}}
+
+
+async def get_resolved_media_part(part: dict, user=None) -> dict:
+    """Load an audio or video part that points at an uploaded file; any other part is returned as is."""
+    part_type = part['type']
+    media = part.get(part_type)
+    url = media.get('url') if isinstance(media, dict) else None
+    file_id_match = FILE_CONTENT_URL_PATTERN.match(url) if isinstance(url, str) else None
+    if not file_id_match:
+        return part
+
+    file_id = file_id_match.group(1)
+    try:
+        if part_type == 'input_audio':
+            if input_audio := await get_input_audio_from_file_id(file_id, user=user):
+                return {'type': part_type, part_type: input_audio}
+        elif data_url := await get_image_base64_from_file_id(file_id, user=user):
+            return {'type': part_type, part_type: {**media, 'url': data_url}}
+    except Exception as e:
+        log.warning('Error loading media file %s: %s', file_id, e)
+    return {'type': 'text', 'text': f'\n[{"audio" if part_type == "input_audio" else "video"} could not be loaded]'}
+
+
 async def convert_url_images_to_base64(form_data, user=None):
     messages = form_data.get('messages', [])
     image_cache: dict[tuple[str, str], str | None] = {}
@@ -2089,6 +2125,10 @@ async def convert_url_images_to_base64(form_data, user=None):
         new_content = []
 
         for item in content:
+            if isinstance(item, dict) and item.get('type') in ('input_audio', 'video_url'):
+                new_content.append(await get_resolved_media_part(item, user=user))
+                continue
+
             if not isinstance(item, dict) or item.get('type') not in ('image_url', 'input_image'):
                 new_content.append(item)
                 continue
@@ -2468,14 +2508,21 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             system_message = get_system_message(form_data.get('messages', []))
             form_data['messages'] = [system_message, *db_messages] if system_message else db_messages
 
-            # Inject image files into content as image_url parts (mirrors frontend logic)
+            # Inject image files into content as image_url parts (mirrors frontend logic),
+            # and audio and video for models that take them as is
+            metadata['media_file_ids'] = []
             for message in form_data['messages']:
                 image_files = [
                     f
                     for f in message.get('files') or []
                     if f.get('type') == 'image' or is_raster_image_content_type(f.get('content_type'))
                 ]
-                if message.get('role') == 'user' and image_files:
+                media_files = [
+                    f
+                    for f in message.get('files') or []
+                    if f.get('id') and model_capabilities.get(get_media_capability(f.get('content_type')), False)
+                ]
+                if message.get('role') == 'user' and (image_files or media_files):
                     text_content = message.get('content', '')
                     if isinstance(text_content, str):
                         message['content'] = [
@@ -2488,7 +2535,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                                 for f in image_files
                                 if f.get('url')
                             ],
+                            *[get_media_part(f) for f in media_files],
                         ]
+                        metadata['media_file_ids'].extend(f['id'] for f in media_files)
 
             await apply_message_user_access(db_messages, user)
 
