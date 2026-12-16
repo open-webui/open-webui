@@ -12,6 +12,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.knowledge import Knowledges
 from open_webui.models.models import Models
 from open_webui.models.notes import NoteModel, Notes, get_note_files
+from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.access_control.canvases import has_canvas_access
@@ -67,6 +68,7 @@ async def has_access_to_file(
     - The canvas the file was uploaded to (read only)
     - Shared chats where the file owner owns the chat or attached the file (read only)
     - Shared notes whose owner owns the attached file (read only)
+    - Workspace tools that use the file as their icon (read only)
     - Tool server connections that use the file as their icon (read only)
 
     NOTE: This does NOT check direct file ownership — callers should check
@@ -169,6 +171,18 @@ async def has_access_to_file(
         db=db,
     ):
         return True
+
+    if access_type == 'read':
+        tool_owners = await Tools.get_tool_owner_ids_by_file_id(file_id, db=db)
+        if user.id in tool_owners.values() or await AccessGrants.get_accessible_resource_ids(
+            user_id=user.id,
+            resource_type='tool',
+            resource_ids=list(tool_owners),
+            permission='read',
+            user_group_ids=user_group_ids,
+            db=db,
+        ):
+            return True
 
     if access_type == 'read' and ENABLE_TOOL_SERVERS:
         file_content_url = f'/api/v1/files/{file_id}/content'

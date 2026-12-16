@@ -17,7 +17,7 @@ from open_webui.models.tool_history import ToolHistories, ToolHistory, tool_snap
 from open_webui.models.users import UserResponse, Users
 from open_webui.utils.valves import decrypt_valves, encrypt_valves, validate_valves
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import BigInteger, Boolean, Column, String, Text, delete, select, true, update
+from sqlalchemy import BigInteger, Boolean, Column, String, Text, cast, delete, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -217,6 +217,18 @@ class ToolsTable:
             return {
                 tool.id: await self._to_tool_model(tool, access_grants=grants_map.get(tool.id, []), db=db)
                 for tool in tools
+            }
+
+    async def get_tool_owner_ids_by_file_id(self, file_id: str, db: AsyncSession | None = None) -> dict[str, str]:
+        async with get_async_db_context(db) as db:
+            # File ids are server-generated uuids, so the text match can only over-match.
+            result = await db.execute(
+                select(Tool.id, Tool.user_id, Tool.meta).where(cast(Tool.meta, String).like(f'%{file_id}%'))
+            )
+            return {
+                tool_id: user_id
+                for tool_id, user_id, meta in result.all()
+                if meta.get('profile_image_url') == f'/api/v1/files/{file_id}/content'
             }
 
     async def is_tool_active(self, id: str, db: AsyncSession | None = None) -> bool:

@@ -28,6 +28,7 @@ from open_webui.models.tool_history import ToolHistories, tool_diff
 from open_webui.models.tools import (
     ToolAccessResponse,
     ToolForm,
+    ToolMeta,
     ToolModel,
     ToolResponse,
     Tools,
@@ -40,6 +41,7 @@ from open_webui.utils.access_control import (
     has_permission,
     validate_access_grants,
 )
+from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.mcp.apps import app_csp, ui_resource_uri, verify_app_binding
 from open_webui.utils.mcp.client import tool_visible_to
@@ -72,6 +74,15 @@ async def get_tool_module(request, tool_id, load_from_db=True):
     """
     tool_module, _ = await get_tool_module_from_cache(request, tool_id, load_from_db)
     return tool_module
+
+
+async def _verify_profile_image(meta: ToolMeta, user, db, previous: ToolMeta | None = None) -> None:
+    url = getattr(meta, 'profile_image_url', None)
+    if not url or user.role == 'admin' or url == getattr(previous, 'profile_image_url', None):
+        return
+    # Sharing a tool shares its image, so it must be a file the user can read.
+    if url.startswith('/api/v1/files/') and not await has_access_to_file(url.split('/')[-2], 'read', user, db=db):
+        meta.profile_image_url = None
 
 
 # Get Tools
@@ -593,6 +604,7 @@ async def create_new_tools(
                 form_data.access_grants,
                 resource_type='tool',
             )
+            await _verify_profile_image(form_data.meta, user, db)
 
             form_data.content = upgrade_source(form_data.content)
             await sync_tool_sandbox_engine(request)
@@ -732,6 +744,7 @@ async def _update_tool(request, id, form_data, user, db, version_id=None):
 
     try:
         if version_id is None:
+            await _verify_profile_image(form_data.meta, user, db, tools.meta)
             form_data.content = upgrade_source(form_data.content)
         await sync_tool_sandbox_engine(request)
         tool_module, frontmatter, source_module = await load_tool_module_by_id(id, content=form_data.content)
