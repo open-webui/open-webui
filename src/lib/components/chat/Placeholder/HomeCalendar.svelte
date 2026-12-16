@@ -50,7 +50,11 @@
 <HomeTile
 	title={$i18n.t('Calendar')}
 	href="/calendar"
-	aside={new Date().toLocaleDateString($i18n.language, { weekday: 'short', day: 'numeric' })}
+	aside={new Date().toLocaleDateString($i18n.language, {
+		weekday: 'short',
+		month: 'short',
+		day: 'numeric'
+	})}
 >
 	{#each (events ?? []).slice(0, rows) as event (event.instance_id ?? event.id)}
 		<a

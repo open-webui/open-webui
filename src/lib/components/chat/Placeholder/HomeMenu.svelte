@@ -17,6 +17,7 @@
 	import { getAutomationItems } from '$lib/apis/automations';
 	import { searchNotes } from '$lib/apis/notes';
 	import { updateUserSettings } from '$lib/apis/users';
+	import { getTimeZones } from '$lib/utils/timezones';
 
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -84,6 +85,11 @@
 				(await searchNotes(localStorage.token, query)).items.map(
 					({ id, title }: { id: string; title: string }) => ({ id, name: title })
 				)
+		},
+		clock: {
+			placeholder: $i18n.t('Search cities'),
+			search: async (query: string) =>
+				getTimeZones($i18n.language).filter(({ name }) => matches(name, query))
 		}
 	} as Record<
 		string,

@@ -23,6 +23,7 @@
 	import { updateUserSettings } from '$lib/apis/users';
 	import HomeAutomation from './HomeAutomation.svelte';
 	import HomeCalendar from './HomeCalendar.svelte';
+	import HomeClock from './HomeClock.svelte';
 	import HomeNote from './HomeNote.svelte';
 	import HomeTasks from './HomeTasks.svelte';
 	import HomeUsage from './HomeUsage.svelte';
@@ -57,12 +58,13 @@
 	$: rowsIn = (widget: Widget) =>
 		Math.max(1, Math.round((heightOf(widget.h) / rem - LIST_TOP) / LIST_ROW));
 
-	// Until resized, an added widget takes half of Home's width. Home's own take all of it, Activity at one height whatever
-	// it shows, so the centred composer doesn't jump when its rows arrive.
+	// Until resized, an added widget takes half of Home's width, and a clock, with one time to read, a quarter. Home's
+	// own take all of it, Activity at one height whatever it shows, so the centred composer doesn't jump when its rows
+	// arrive.
 	$: toSized = ({ id, x, w, h }: SavedWidget): Widget => ({
 		id,
 		x,
-		w: w ?? (isHomeOwn(id) ? STEPS : STEPS / 2),
+		w: w ?? (isHomeOwn(id) ? STEPS : homeBuiltinOf(id) === 'clock' ? SMALLEST : STEPS / 2),
 		h: h ?? (id === HOME_ACTIVITY ? 3 : 2)
 	});
 
@@ -238,6 +240,8 @@
 		<HomeAutomation {id} />
 	{:else if builtin === 'note'}
 		<HomeNote {id} />
+	{:else if builtin === 'clock'}
+		<HomeClock {id} />
 	{:else}
 		<HomeUsage />
 	{/if}
