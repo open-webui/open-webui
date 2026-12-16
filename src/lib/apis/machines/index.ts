@@ -115,6 +115,8 @@ export type MachineFeatures = {
 	desktop?: boolean;
 	git?: boolean;
 	events?: boolean;
+	/** File search can list the newest first. */
+	search_sort?: boolean;
 };
 
 // Missing flags mean unsupported; never probe a new endpoint on an older server.
@@ -342,6 +344,30 @@ export const listFiles = async (
 			return null;
 		});
 	return res?.entries ? { entries: res.entries, writable: res.writable } : null;
+};
+
+/** The files changed last anywhere in the directory. A machine that can't sort its search gives what is directly in it. */
+export const getRecentFiles = async (
+	target: MachineTarget,
+	directory: string,
+	limit: number
+): Promise<MachineFileSearchResult[]> => {
+	if ((await getMachineFeatures(target)).search_sort) {
+		const params = new URLSearchParams({
+			path: directory,
+			type: 'file',
+			sort: 'modified',
+			limit: String(limit)
+		});
+		return machineRequest<MachineFileSearchResponse>(target, `/files/search?${params}`)
+			.then(({ results }) => results)
+			.catch(() => []);
+	}
+	return ((await listFiles(target, directory))?.entries ?? [])
+		.filter((entry) => !entry.name.startsWith('.'))
+		.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0))
+		.slice(0, limit)
+		.map((entry) => ({ ...entry, path: `${directory.replace(/[\\/]+$/, '')}/${entry.name}` }));
 };
 
 export const searchFiles = async (

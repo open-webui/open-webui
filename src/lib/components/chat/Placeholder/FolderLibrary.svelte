@@ -4,7 +4,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { AppLayoutContext } from '$lib/types';
 	import dayjs from '$lib/dayjs';
-	import { canUseNotes, user } from '$lib/stores';
+	import { canUseCanvas, canUseNotes, user } from '$lib/stores';
 	import { refreshPins } from '$lib/stores/pins';
 	import { closePageTabs } from '$lib/stores/chatViewStates';
 	import { deleteNoteById } from '$lib/apis/notes';
@@ -121,12 +121,17 @@
 		<div class="text-xs text-base-500 dark:text-base-400">
 			{$i18n.t('Notes, canvases and artifacts in this folder will show up here.')}
 		</div>
-		{#if canCreate && $canUseNotes}
-			<button
-				type="button"
-				class="mt-2 text-xs text-base-400 transition-colors hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
-				on:click={startNewNote}>{$i18n.t('New Note')}</button
+		{#if canCreate}
+			<div
+				class="mt-2 flex items-center gap-3 text-xs text-base-400 dark:text-base-500 [&>button]:transition-colors [&>button:hover]:text-base-600 dark:[&>button:hover]:text-base-300"
 			>
+				{#if $canUseNotes}
+					<button type="button" on:click={startNewNote}>{$i18n.t('New Note')}</button>
+				{/if}
+				{#if $canUseCanvas}
+					<button type="button" on:click={startNewCanvas}>{$i18n.t('New canvas')}</button>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {:else}

@@ -15,7 +15,11 @@
 	} from '$lib/stores/folderStates';
 	import type { FolderAutomation } from '$lib/apis/automations';
 	import { getTasks, type Task } from '$lib/apis/tasks';
-	import { listFiles, type FileEntry, type MachineTarget } from '$lib/apis/machines';
+	import {
+		getRecentFiles,
+		type MachineFileSearchResult,
+		type MachineTarget
+	} from '$lib/apis/machines';
 	import { taskStatusDef } from '$lib/utils/tasks';
 	import StatusIcon from './FolderStatusIcon.svelte';
 	import type { AppLayoutContext } from '$lib/types';
@@ -92,25 +96,24 @@
 			.catch(() => {});
 	}
 
-	// What changed last in the folder's directory, without hidden files.
-	let files: FileEntry[] = [];
+	// What changed last anywhere in the folder's directory, without hidden or ignored files.
+	let files: MachineFileSearchResult[] = [];
 	let filesFor = '';
 	$: if (`${folder.id}:${filesTarget?.selector}:${directory}` !== filesFor) {
 		filesFor = `${folder.id}:${filesTarget?.selector}:${directory}`;
 		const loadingFor = filesFor;
 		files = [];
 		if (filesTarget && directory)
-			void listFiles(filesTarget, directory).then((list) => {
-				if (filesFor !== loadingFor) return;
-				files = (list?.entries ?? [])
-					.filter((entry) => !entry.name.startsWith('.'))
-					.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0))
-					.slice(0, RECENT);
+			void getRecentFiles(filesTarget, directory, RECENT).then((recent) => {
+				if (filesFor === loadingFor) files = recent;
 			});
 	}
-	const openFile = (entry: FileEntry) => {
-		if (filesTarget)
-			onOpenFiles(filesTarget, `${directory.replace(/[\\/]+$/, '')}/${entry.name}`, entry.type);
+	/** Where in the folder's directory a file is; empty when it is directly in it. */
+	const parentOf = (file: MachineFileSearchResult) => {
+		const root = directory.replace(/[\\/]+$/, '');
+		return file.path.startsWith(root)
+			? file.path.slice(root.length + 1, -file.name.length - 1)
+			: '';
 	};
 
 	const libraryHref = (item: FolderLibraryItem) =>
@@ -585,22 +588,25 @@
 									</ul>
 								{:else if id === 'files'}
 									<ul class="py-0.5">
-										{#each files as entry (entry.name)}
+										{#each files as file (file.path)}
 											<li>
 												<button
 													type="button"
 													class="{groupRow} w-full"
-													on:click={() => openFile(entry)}
+													title={file.path}
+													on:click={() =>
+														filesTarget && onOpenFiles(filesTarget, file.path, file.type)}
 												>
 													<span class={railIcon}
 														><Icon
-															name={entry.type === 'directory'
-																? 'folder'
-																: fileIconName(entry.name)}
+															name={file.type === 'directory' ? 'folder' : fileIconName(file.name)}
 															class="size-3.5"
 														/></span
 													>
-													<span class="min-w-0 truncate">{entry.name}</span>
+													<span class="max-w-full shrink-0 truncate">{file.name}</span>
+													<span class="min-w-0 truncate text-xs text-base-400 dark:text-base-500"
+														>{parentOf(file)}</span
+													>
 												</button>
 											</li>
 										{/each}
