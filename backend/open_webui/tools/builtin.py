@@ -79,7 +79,7 @@ from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 — re-exported
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
-from open_webui.utils.chat_id import is_saved_chat_id
+from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.memory import get_chat_search_condition
 from open_webui.utils.notifications import notify_target
@@ -1248,8 +1248,11 @@ async def _new_item_folder_id(metadata: dict | None, user_id: str) -> str | None
     """The folder of the chat a note, canvas or artifact is made in, if the user may add to it."""
     metadata = metadata or {}
     chat_id = metadata.get('chat_id')
+    # The folder's members cannot see a temporary chat, so what it makes stays private too.
+    if is_temporary_chat_id(chat_id):
+        return None
     chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
-    # Temporary and sub-agent chats have no saved folder; theirs comes with the request.
+    # Sub-agent chats have no saved folder; theirs comes with the request.
     folder_id = (chat and chat.folder_id) or metadata.get('folder_id')
     return folder_id if folder_id and await has_folder_write_access(user_id, folder_id) else None
 
@@ -1275,7 +1278,7 @@ async def manage_note(
     View, create, or update a note.
 
     view reads a note: its markdown content, pages, properties, links, and backlinks. Omit page_id to see the complete note and its page directory.
-    create makes a new standalone note from title and content, never a page inside an existing note. In a chat inside a folder, the note goes in that folder and everyone who can open the folder can see it; otherwise it is private.
+    create makes a new standalone note from title and content, never a page inside an existing note. In a saved chat inside a folder, the note goes in that folder and everyone who can open the folder can see it; otherwise it is private.
     update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing, and read again if it changes meanwhile.
     This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
@@ -1695,7 +1698,7 @@ async def manage_canvas(
     When the user says "this" or "here", or asks about something on the canvas, view it before you answer: they may have drawn on it or selected something since you last looked.
     view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch, and on an image by which part of it they mark. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
     screenshot returns a picture of the whole canvas, or a close look at the area of the elements in ids. Use it to check how your changes look, to see images, or to read handwriting and sketches. It is exact while the canvas is open in the user's browser, and drawn from the saved canvas otherwise.
-    create makes a new canvas from title and optional operations. In a chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. update applies operations to an existing canvas. delete removes it.
+    create makes a new canvas from title and optional operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. update applies operations to an existing canvas. delete removes it.
     Operations apply all or none, in order, and the result says what each one did. Ids are short strings; give your own (like "auth") to refer to them later in the same request.
     - {"action": "mermaid", "source": "flowchart TD\n A[Client] --> B{Auth?}"}: a Mermaid flowchart (graph) or sequenceDiagram becomes editable nodes and edges, laid out for you. Prefer this for diagrams.
     - {"action": "add_node", "node": {"id": "auth", "text": "Auth service", "shape": "rectangle", "color": "4"}}
@@ -1906,7 +1909,7 @@ async def manage_artifact(
     View, create, update or delete an artifact: a saved page or small app (tracker, dashboard, game, tool) the user keeps, shares and opens again.
 
     Use it when the user wants something to keep using. For a chart or explainer inside the answer, do not.
-    create makes a new artifact from title and operations. In a chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
+    create makes a new artifact from title and operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
     Operations apply all or none, in order:
     - {"op": "put", "path": "index.html", "content": "<!doctype html>..."}: write a file. With "encoding": "base64" for a binary one.
     - {"op": "put", "source": "/home/user/app/dist"}: copy a folder from the chat's machine; path is where it goes, the top when left out. It replaces what was there. source may also be one machine file, or an uploaded file's /api/v1/files/.../content.
