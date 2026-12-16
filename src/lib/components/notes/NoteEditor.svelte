@@ -826,7 +826,7 @@
 		if (!instance || instance.isDestroyed || !note?.id || note.id === focusedNoteId) return;
 		focusedNoteId = note.id;
 		if (note.write_access && !$mobile && document.activeElement === document.body)
-			instance.commands.focus('start', { scrollIntoView: false });
+			instance.view.focus();
 	};
 	let noteChatNoteId = '';
 	let noteChatLoading = false;
