@@ -33,6 +33,7 @@ from open_webui.env import (
     BYPASS_MODEL_ACCESS_CONTROL,
     CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS,
     CHAT_RESPONSE_STREAM_DELTA_CHUNK_SIZE,
+    MCP_INITIALIZE_TIMEOUT,
     ENABLE_API_OUTLET_FILTERS,
     ENABLE_CHAT_RESPONSE_BASE64_IMAGE_URL_CONVERSION,
     ENABLE_CHAT_RESPONSE_STREAM_INPLACE_APPEND,
@@ -111,6 +112,7 @@ from open_webui.utils.filter import (
 from open_webui.utils.images.connections import get_requested_image_model
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mcp.apps import MCPAppResult
+from open_webui.utils.mcp.skills import format_mcp_skill_manifest_entry, list_mcp_skills
 from open_webui.utils.memory import (
     add_memory_context,
     get_memory_folder,
@@ -3020,6 +3022,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
 
         mcp_clients = {}
         mcp_tools_dict = {}
+        mcp_skills = {}
 
         if tool_ids:
             server_ids = list(
@@ -3118,6 +3121,31 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                                 }
                             )
                         continue
+
+            if skill_tools_enabled and mcp_clients:
+                listings = await asyncio.gather(
+                    *(
+                        asyncio.wait_for(list_mcp_skills(server_id, client), MCP_INITIALIZE_TIMEOUT)
+                        for server_id, client in mcp_clients.items()
+                    ),
+                    return_exceptions=True,
+                )
+                for server_id, listing in zip(mcp_clients, listings):
+                    if isinstance(listing, Exception):
+                        log.warning("Could not list skills of MCP server '%s': %s", server_id, type(listing).__name__)
+                    elif isinstance(listing, BaseException):
+                        raise listing
+                    else:
+                        mcp_skills.update(listing)
+
+            if mcp_skills:
+                # Skills of MCP servers join the skill catalog; their files are read from the server on demand.
+                metadata['mcp_skills'] = mcp_skills
+                if not metadata.get('assistant_message_id'):
+                    skill_manifest += ''.join(
+                        format_mcp_skill_manifest_entry(skill_id, skill) for skill_id, skill in mcp_skills.items()
+                    )
+                    manifests['list_available_skills'] = f'<available_skills>\n{skill_manifest}</available_skills>'
 
             if resolved_tool_ids:
                 tools_dict = await get_tools(

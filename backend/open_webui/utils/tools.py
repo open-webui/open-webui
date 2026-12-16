@@ -1063,7 +1063,7 @@ async def get_builtin_tools(
     workspace_skill_ids = [skill_id for skill_id in skill_ids if not is_machine_ref(skill_id)]
     if is_builtin_tool_enabled('skills'):
         # Keep the tool list stable across turns when a connected machine adds its first skill.
-        if skill_ids or metadata.get('machine_id'):
+        if skill_ids or metadata.get('machine_id') or metadata.get('mcp_skills'):
             builtin_functions.extend([view_skill, read_skill_file, grep_skill_files])
         if workspace_skill_ids:
             builtin_functions.append(update_skill_files)

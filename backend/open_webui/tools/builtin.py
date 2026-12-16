@@ -21,6 +21,7 @@ from sqlalchemy import and_
 
 from open_webui.models.automations import AutomationSchedule
 from open_webui.utils.machines import is_machine_ref, machine_id_of, strip_machine_prefix
+from open_webui.utils.mcp.skills import is_mcp_skill_ref, mcp_skill_files, mcp_skill_source, read_mcp_skill_file
 from open_webui.env import (
     KNOWLEDGE_GREP_MAX_MATCHES,
     VIEW_FILE_DEFAULT_MAX_CHARS,
@@ -3981,6 +3982,19 @@ async def view_skill(
     if __request__ is None or not __user__:
         return JSONCodec.dumps({'error': 'Request and user context required'})
     try:
+        if is_mcp_skill_ref(id):
+            skill, content = await read_mcp_skill_file(__metadata__ or {}, id)
+            meta = skill['entry']['frontmatter']
+            return JSONCodec.dumps(
+                {
+                    'id': id,
+                    'name': meta['name'],
+                    'source': mcp_skill_source(skill),
+                    **await skill_overview(content.decode('utf-8', 'replace'), mcp_skill_files(skill)),
+                },
+                ensure_ascii=False,
+            )
+
         if is_machine_ref(id):
             from open_webui.utils.machines import get_machine_skill
 
@@ -4053,6 +4067,18 @@ async def read_skill_file(
 
         if not __user__ or __request__ is None:
             raise ValueError('Request and user context required')
+        if is_mcp_skill_ref(id):
+            skill, data = await read_mcp_skill_file(__metadata__ or {}, id, path)
+            try:
+                text = data.decode('utf-8')
+            except UnicodeDecodeError:
+                return JSONCodec.dumps(
+                    {'path': path, 'source': mcp_skill_source(skill), 'size': len(data), 'encoding': 'binary'}
+                )
+            return JSONCodec.dumps(
+                {'path': path, 'source': mcp_skill_source(skill), **await skill_content_page(text, offset, max_chars)},
+                ensure_ascii=False,
+            )
         if is_machine_ref(id):
             from open_webui.utils.machines import get_machine_skill
 
@@ -4121,7 +4147,8 @@ async def grep_skill_files(
     Searches each line for non-empty, non-overlapping matches and returns merged, bounded excerpts (6000 characters total).
     Offsets and match_length describe the first match in each excerpt, in original-file characters; total_matches counts
     occurrences, not excerpts. Omitted excerpts have compact locations in omitted_matches; omitted_matches_truncated
-    indicates when more locations remain. Terminal skills support SKILL.md only. No skill version is created.
+    indicates when more locations remain. Terminal skills support SKILL.md only.
+    MCP skills search SKILL.md unless a path is given. No skill version is created.
 
     :param id: Skill ID, including machine: IDs.
     :param pattern: Text or auto-detected regex to find (up to 4096 characters).
@@ -4135,7 +4162,12 @@ async def grep_skill_files(
         if __request__ is None or not __user__:
             raise ValueError('Request and user context required')
         metadata = __metadata__ if __metadata__ is not None else {}
-        if is_machine_ref(id):
+        if is_mcp_skill_ref(id):
+            skill, data = await read_mcp_skill_file(metadata, id, path or 'SKILL.md')
+            if b'\0' in data:
+                raise ValueError('File is not a text file')
+            files = [{'path': path or 'SKILL.md', 'content': data.decode('utf-8', 'replace')}]
+        elif is_machine_ref(id):
             from open_webui.utils.machines import load_machine_skill
 
             if path is not None and path != 'SKILL.md':
@@ -4175,7 +4207,10 @@ async def grep_skill_files(
                 if file.get('encoding'):
                     raise ValueError('File is not a text file')
                 files = [file]
-        return await asyncio.to_thread(grep_skill_content, files, pattern, case_insensitive, max_results)
+        result = await asyncio.to_thread(grep_skill_content, files, pattern, case_insensitive, max_results)
+        if is_mcp_skill_ref(id):
+            result = JSONCodec.dumps({'source': mcp_skill_source(skill), **JSONCodec.loads(result)}, ensure_ascii=False)
+        return result
     except Exception as error:
         detail = str(getattr(error, 'detail', str(error)))
         result = JSONCodec.dumps({'error': detail}, ensure_ascii=False)
