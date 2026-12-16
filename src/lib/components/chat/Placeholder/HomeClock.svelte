@@ -59,6 +59,7 @@
 		day: 'numeric'
 	});
 
+	const secondsNow = () => (Date.now() % 60_000) / 1000;
 	$: night = there.hour() < 6 || there.hour() >= 18;
 	// Numbers need more than the smallest tile, and minutes two steps each way.
 	$: tiny = w === 1 && h === 1;
@@ -133,11 +134,11 @@
 		{@render hand((there.hour() % 12) * 30 + there.minute() / 2, 26, large ? 3.5 : 5)}
 		{@render hand(there.minute() * 6, 42, large ? 2.5 : 3.5)}
 		<circle cx="50" cy="50" r={large ? 3.25 : 4} class="fill-current" />
-		<!-- Set again every minute, so it can't drift. -->
+		<!-- Set again every minute, so it can't drift, and from the clock itself, as `now` may be most of a minute old. -->
 		{#key now}
 			<g
 				class="second fill-amber-500 stroke-amber-500 motion-reduce:hidden"
-				style="animation-delay: -{now.getSeconds() + now.getMilliseconds() / 1000}s"
+				style="animation-delay: -{secondsNow()}s"
 			>
 				<line x1="50" y1="59" x2="50" y2="5" stroke-width={large ? 1 : 1.75} />
 				<circle cx="50" cy="50" r={large ? 1.5 : 2} />
@@ -152,11 +153,8 @@
 	title={[name, time, date, difference].filter(Boolean).join(', ')}
 >
 	{#if analog && w > h}
-		<div
-			class="flex h-full items-center justify-center py-2 {large ? 'gap-4' : 'gap-3'} {w > 2
-				? 'px-5'
-				: 'px-2'}"
-		>
+		<!-- The dial starts where other widgets' titles do, so a column of them lines up whatever their text. -->
+		<div class="flex h-full items-center ps-5 pe-1 {large ? 'gap-4 py-5' : 'gap-3 py-2'}">
 			<div class="aspect-square h-full shrink-0">{@render face()}</div>
 			<div class="min-w-0 text-xs {muted}">
 				<h3 class="truncate text-base-800 dark:text-base-200 {large ? 'mb-0.5 text-sm' : ''}">
