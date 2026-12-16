@@ -1020,7 +1020,12 @@ async def update_tools_valves_by_id(
         form_data = {k: v for k, v in form_data.items() if v is not None}
         valves = Valves(**form_data)
         valves_dict = valves.model_dump(exclude_unset=True)
-        await Tools.update_tool_valves_by_id(id, valves_dict, db=db)
+        updated = await Tools.update_tool_valves_by_id(id, valves_dict, db=db)
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=ERROR_MESSAGES.DEFAULT('Error updating tool valves'),
+            )
         await publish_event(
             request,
             EVENTS.TOOL_VALVES_UPDATED,
@@ -1028,6 +1033,8 @@ async def update_tools_valves_by_id(
             subject_id=id,
         )
         return valves_dict
+    except HTTPException:
+        raise
     except Exception as e:
         log.exception(f'Failed to update tool valves by id {id}: {e}')
         raise HTTPException(
