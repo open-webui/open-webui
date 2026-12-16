@@ -250,9 +250,9 @@ export const machineHeaders = (
 	if (!get(config)?.features?.enable_tool_servers) throw new Error('Tool servers are disabled');
 	return {
 		Authorization: `Bearer ${target.key.trim()}`,
-		...(target.context.userId ? { 'X-Terminal-User-Id': target.context.userId } : {}),
+		...(target.context.userId ? { 'X-Machine-User-Id': target.context.userId } : {}),
 		...(target.context.chatId ? { 'X-Session-Id': target.context.chatId } : {}),
-		...(target.context.modelId ? { 'X-Terminal-Model-Id': target.context.modelId } : {})
+		...(target.context.modelId ? { 'X-Machine-Model-Id': target.context.modelId } : {})
 	};
 };
 

@@ -33,7 +33,7 @@ def create_browser_token(
             'chat': chat_id,
             'session': session['id'],
             'resource': resource,
-            'model': (headers or {}).get('X-Terminal-Model-Id'),
+            'model': (headers or {}).get('X-Machine-Model-Id'),
             'capability': session['token'],
             'relay': relay,
         },

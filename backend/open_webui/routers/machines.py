@@ -599,9 +599,9 @@ async def proxy_machine(
         request,
         user,
         context={
-            'instance_user_id': request.headers.get('x-terminal-user-id'),
+            'instance_user_id': request.headers.get('x-machine-user-id'),
             'chat_id': request.path_params.get('chat_id') or request.headers.get('x-session-id'),
-            'model_id': request.headers.get('x-terminal-model-id'),
+            'model_id': request.headers.get('x-machine-model-id'),
         },
     )
 

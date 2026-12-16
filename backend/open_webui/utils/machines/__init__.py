@@ -411,13 +411,13 @@ def machine_headers(connection):
         return headers
     context = connection['machine_context']
     headers |= {
-        'X-Terminal-Template-Id': connection['template_id'],
+        'X-Machine-Template-Id': connection['template_id'],
         'X-User-Id': context['user_id'],
     }
     if context.get('chat_id'):
-        headers['X-Terminal-Chat-Id'] = context['chat_id']
+        headers['X-Machine-Chat-Id'] = context['chat_id']
     if context.get('model_id'):
-        headers['X-Terminal-Model-Id'] = context['model_id']
+        headers['X-Machine-Model-Id'] = context['model_id']
     return headers
 
 
