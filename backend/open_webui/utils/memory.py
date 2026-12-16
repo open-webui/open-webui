@@ -608,9 +608,14 @@ async def _review_memory(
     if operations:
         if not await get_verified_user_by_id(user.id):
             return
-        from open_webui.routers.memories import UpdateMemoriesForm, update_memories
+        from open_webui.routers.memories import UpdateMemoriesForm, apply_memory_updates
 
-        await update_memories(request, UpdateMemoriesForm(operations=operations, source='background_review'), user)
+        await apply_memory_updates(
+            request,
+            UpdateMemoriesForm(operations=operations, source='background_review'),
+            user,
+            metadata=metadata,
+        )
 
 
 async def _generate_memory_operations(

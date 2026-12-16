@@ -9,7 +9,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
 from open_webui.models.config import Config
 from open_webui.models.memories import Memories, MemoryModel
-from open_webui.models.users import Users
+from open_webui.models.users import UserModel, Users
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.folders import check_folder_read_access
 from open_webui.utils.access_control import has_permission
@@ -238,16 +238,16 @@ async def add_memory(
     return memory
 
 
-@router.post('/update', response_model=list[dict])
-async def update_memories(
+async def apply_memory_updates(
     request: Request,
     form_data: UpdateMemoriesForm,
-    user=Depends(get_verified_user),
-):
+    user: UserModel,
+    metadata: dict | None = None,
+) -> list[dict]:
     await check_memories_permission(user)
 
     operations = validate_memory_operations(form_data)
-    metadata = getattr(request.state, 'metadata', {}) or {}
+    metadata = metadata if metadata is not None else (getattr(request.state, 'metadata', {}) or {})
     model = metadata.get('model')
     source = form_data.source or 'tool'
     folder = await get_memory_folder(user, metadata)
@@ -329,6 +329,15 @@ async def update_memories(
         )
 
     return response
+
+
+@router.post('/update', response_model=list[dict])
+async def update_memories(
+    request: Request,
+    form_data: UpdateMemoriesForm,
+    user=Depends(get_verified_user),
+):
+    return await apply_memory_updates(request, form_data, user)
 
 
 # Query Memory
