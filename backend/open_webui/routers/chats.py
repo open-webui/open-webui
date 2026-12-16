@@ -1584,7 +1584,10 @@ async def get_chat_view(
 ):
     if not await Chats.has_chat_access(id, user, db=db):
         raise HTTPException(status_code=404, detail='Chat not found')
-    return {'state': await ChatViewStates.get(user.id, id, db)}
+    state = await ChatViewStates.get(user.id, id, db)
+    if isinstance(state, dict) and state.get('schemaVersion') == 1 and 'selectedMachineId' in state:
+        state = {**state, 'selectedTerminalId': state['selectedMachineId']}
+    return {'state': state}
 
 
 async def bounded_chat_view(request: Request):
