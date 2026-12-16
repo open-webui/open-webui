@@ -8,7 +8,7 @@ type Translate = (key: string) => string;
 type Labels = [running: string, done: string, failed: string];
 
 // These come from the machine, not from Open WebUI.
-const MACHINE_TOOLS = ['manage_browser', 'manage_terminal', 'manage_desktop'];
+const MACHINE_TOOLS = ['display_file', 'manage_browser', 'manage_terminal', 'manage_desktop'];
 
 const labels = (t: Translate, name: string): Labels | null => {
 	switch (name) {
