@@ -1244,8 +1244,8 @@ async def search_notes(
         return JSONCodec.dumps({'error': str(e)})
 
 
-async def _new_item_folder_id(metadata: dict | None, user_id: str) -> str | None:
-    """The folder of the chat a note, canvas or artifact is made in, if the user may add to it."""
+async def _chat_folder_id(metadata: dict | None, user_id: str) -> str | None:
+    """The chat's folder, if the user may add to it."""
     metadata = metadata or {}
     chat_id = metadata.get('chat_id')
     # The folder's members cannot see a temporary chat, so what it makes stays private too.
@@ -1268,6 +1268,7 @@ async def manage_note(
     operations: Optional[list[dict]] = None,
     title: Optional[str] = None,
     page_id: Optional[str] = None,
+    folder: bool = True,
     open: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
@@ -1278,7 +1279,7 @@ async def manage_note(
     View, create, or update a note.
 
     view reads a note: its markdown content, pages, properties, links, and backlinks. Omit page_id to see the complete note and its page directory.
-    create makes a new standalone note from title and content, never a page inside an existing note. In a saved chat inside a folder, the note goes in that folder and everyone who can open the folder can see it; otherwise it is private.
+    create makes a new standalone note from title and content, never a page inside an existing note. In a saved chat inside a folder, the note goes in that folder and everyone who can open the folder can see it, unless folder is false; otherwise it is private.
     update edits one existing page returned by view, replacing the whole markdown content, exact text, or character ranges. View the note before editing, and read again if it changes meanwhile.
     This tool cannot create, rename, or delete pages inside an existing note.
     Prefer "replace_text" when only part of the note changes. Supply either find or start/end, not both.
@@ -1302,6 +1303,7 @@ async def manage_note(
     - {"action": "replace_text", "find": "old text", "content": "new text", "occurrence": 0, "replace_all": false}
     :param title: The new note's title, or a new note title on update (optional)
     :param page_id: Existing page ID from view; required to update notes with multiple pages. Not for create. Use the active page_id supplied in the request unless the user selects another page
+    :param folder: For create: false keeps it out of the chat's folder, though people who can open the folder can still read this chat
     :param open: Open the note beside the chat. Create and update open it unless this is false; view opens it only when true
     :return: JSON with the note, or success status and updated note info
     """
@@ -1375,7 +1377,7 @@ async def manage_note(
                 )
             if not title or content is None:
                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
-            folder_id = await _new_item_folder_id(__metadata__, user_id)
+            folder_id = await _chat_folder_id(__metadata__, user_id) if folder else None
             # No grants of its own - only the owner and the folder's members can access
             form = NoteForm(title=title, data={'content': {'md': content}}, folder_id=folder_id, access_grants=[])
             editor = await Users.get_user_by_id(user_id)
@@ -1685,6 +1687,7 @@ async def manage_canvas(
     title: Optional[str] = None,
     operations: Optional[list[dict]] = None,
     ids: Optional[list[str]] = None,
+    folder: bool = True,
     open: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
@@ -1698,7 +1701,7 @@ async def manage_canvas(
     When the user says "this" or "here", or asks about something on the canvas, view it before you answer: they may have drawn on it or selected something since you last looked.
     view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch, and on an image by which part of it they mark. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
     screenshot returns a picture of the whole canvas, or a close look at the area of the elements in ids. Use it to check how your changes look, to see images, or to read handwriting and sketches. It is exact while the canvas is open in the user's browser, and drawn from the saved canvas otherwise.
-    create makes a new canvas from title and optional operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. update applies operations to an existing canvas. delete removes it.
+    create makes a new canvas from title and optional operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it, unless folder is false; otherwise it is private. update applies operations to an existing canvas. delete removes it.
     Operations apply all or none, in order, and the result says what each one did. Ids are short strings; give your own (like "auth") to refer to them later in the same request.
     - {"action": "mermaid", "source": "flowchart TD\n A[Client] --> B{Auth?}"}: a Mermaid flowchart (graph) or sequenceDiagram becomes editable nodes and edges, laid out for you. Prefer this for diagrams.
     - {"action": "add_node", "node": {"id": "auth", "text": "Auth service", "shape": "rectangle", "color": "4"}}
@@ -1719,6 +1722,7 @@ async def manage_canvas(
     :param title: The canvas title: required for create, renames on update
     :param operations: Element operations for create or update
     :param ids: For screenshot: show only the area these elements take up, close up
+    :param folder: For create: false keeps it out of the chat's folder, though people who can open the folder can still read this chat
     :param open: Open the canvas beside the chat. Create and update open it unless this is false; view opens it only when true
     :return: JSON with the canvas, or what was applied; an image for screenshot
     """
@@ -1753,9 +1757,8 @@ async def manage_canvas(
         if method == 'create':
             if not title or not title.strip():
                 return JSONCodec.dumps({'error': 'title is required to create a canvas'})
-            canvas = await Canvases.insert_new_canvas(
-                user.id, CanvasForm(title=title.strip(), folder_id=await _new_item_folder_id(__metadata__, user.id))
-            )
+            folder_id = await _chat_folder_id(__metadata__, user.id) if folder else None
+            canvas = await Canvases.insert_new_canvas(user.id, CanvasForm(title=title.strip(), folder_id=folder_id))
             applied = []
             if operations:
                 try:
@@ -1899,6 +1902,7 @@ async def manage_artifact(
     state: Optional[dict] = None,
     path: Optional[str] = None,
     commit_message: Optional[str] = None,
+    folder: bool = True,
     open: Optional[bool] = None,
     __request__: Request = None,
     __user__: dict = None,
@@ -1909,7 +1913,7 @@ async def manage_artifact(
     View, create, update or delete an artifact: a saved page or small app (tracker, dashboard, game, tool) the user keeps, shares and opens again.
 
     Use it when the user wants something to keep using. For a chart or explainer inside the answer, do not.
-    create makes a new artifact from title and operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
+    create makes a new artifact from title and operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it, unless folder is false; otherwise it is private. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
     Operations apply all or none, in order:
     - {"op": "put", "path": "index.html", "content": "<!doctype html>..."}: write a file. With "encoding": "base64" for a binary one.
     - {"op": "put", "source": "/home/user/app/dist"}: copy a folder from the chat's machine; path is where it goes, the top when left out. It replaces what was there. source may also be one machine file, or an uploaded file's /api/v1/files/.../content.
@@ -1934,6 +1938,7 @@ async def manage_artifact(
     :param state: Data to save for the page, by key; null removes a key. Other keys stay as they are
     :param path: For view: return this file's text
     :param commit_message: A few words on what changed, shown in the history
+    :param folder: For create: false keeps it out of the chat's folder, though people who can open the folder can still read this chat
     :param open: Open the artifact beside the chat. Create and update open it unless this is false; view opens it only when true
     :return: JSON with the artifact, or what was saved
     """
@@ -1980,7 +1985,7 @@ async def manage_artifact(
                 operations or [],
                 tools,
                 metadata=__metadata__,
-                folder_id=await _new_item_folder_id(__metadata__, user.id),
+                folder_id=await _chat_folder_id(__metadata__, user.id) if folder else None,
                 commit_message=commit_message,
             )
             if state:
@@ -4679,17 +4684,6 @@ async def manage_tool(
 # Automation tools
 
 
-async def _validate_owned_automation_folder(user_id: str, folder_id: Optional[str]) -> Optional[str]:
-    if not folder_id:
-        return None
-    from open_webui.models.folders import Folders
-
-    folder = await Folders.get_folder_by_id_and_user_id(folder_id, user_id)
-    if not folder:
-        raise ValueError('Folder not found')
-    return folder.id
-
-
 class AutomationPromptForm(BaseModel):
     type: Literal['prompt'] = 'prompt'
     prompt: str = Field(..., description='What the current model is asked on every run.')
@@ -4770,8 +4764,13 @@ class AutomationFields(BaseModel, extra='forbid'):
             '[] removes the schedules.'
         ),
     )
-    folder_id: str | None = Field(
-        None, description='Owner-owned folder ID for generated chats. On update, null clears it.'
+    folder: bool | None = Field(
+        None,
+        description=(
+            "Whether it and its runs go in this chat's folder, where everyone who can open the folder can read them. "
+            'True unless set on create; on update, omit to leave it where it is. Use false when runs would show '
+            "personal information, such as the user's email."
+        ),
     )
     expires_at: str | None = Field(
         None,
@@ -4845,8 +4844,6 @@ async def manage_automation(
             return JSONCodec.dumps({'error': 'User not found'})
         metadata = __metadata__ or {}
         automation = AutomationFields.model_validate(automation or {})
-        if automation.folder_id is not None and not automation.folder_id.strip():
-            automation.model_fields_set.discard('folder_id')
 
         saved = None
         if method != 'create':
@@ -4894,8 +4891,10 @@ async def manage_automation(
             await check_automation_limits(__request__, user, None, None, is_create=True)
 
         folder_id = saved.folder_id if saved else None
-        if 'folder_id' in automation.model_fields_set:
-            folder_id = await _validate_owned_automation_folder(user_id, (automation.folder_id or '').strip())
+        if automation.folder is False:
+            folder_id = None
+        elif automation.folder or not saved:
+            folder_id = await _chat_folder_id(metadata, user_id) or folder_id
 
         triggers = saved.data['triggers'] if saved else []
         if automation.triggers is not None:
@@ -5041,7 +5040,7 @@ async def list_automations(
     List the user's scheduled automations.
 
     :param status: Filter by status: "active", "paused", or omit for all
-    :param folder_id: Optional owner-owned folder ID filter; pass an empty string to clear the folder filter
+    :param folder_id: Only automations in this folder, by its ID; omit for all
     :param count: Maximum number of automations to return (default: 10)
     :return: JSON list of automations with id, name, action type and snippet, schedules, status, and next runs
     """
@@ -5058,11 +5057,6 @@ async def list_automations(
 
         user_id = __user__.get('id')
         user = await Users.get_user_by_id(user_id)
-        if folder_id:
-            try:
-                folder_id = await _validate_owned_automation_folder(user_id, folder_id)
-            except ValueError as e:
-                return JSONCodec.dumps({'error': str(e)})
 
         result = await Automations.search_automations(
             user_id=user_id,
