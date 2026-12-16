@@ -653,6 +653,13 @@
 			return;
 		}
 
+		if (knowledge.some((item) => item.status === 'error')) {
+			toast.error($i18n.t('Remove the files that failed to upload.'));
+			loading = false;
+
+			return;
+		}
+
 		info = structuredClone(modelInfo);
 
 		let saveAttempted = false;

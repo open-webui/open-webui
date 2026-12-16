@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable, Iterator, Optional, Sequence, Union
 from urllib.parse import unquote, urlparse
 
+import aiohttp
 import tiktoken
 from fastapi import (
     APIRouter,
@@ -1600,14 +1601,23 @@ async def save_docs_to_vector_db(
             for start in range(0, len(texts), buffer_size):
                 buffer_texts = texts[start : start + buffer_size]
                 started_at = time.monotonic()
-                embeddings = await asyncio.wait_for(
-                    embedding_function(
-                        [text.replace('\n', ' ') for text in buffer_texts],
-                        prefix=config['rag.embedding_content_prefix'],
-                        user=user,
-                    ),
-                    timeout=embedding_timeout,
-                )
+                try:
+                    embeddings = await asyncio.wait_for(
+                        embedding_function(
+                            [text.replace('\n', ' ') for text in buffer_texts],
+                            prefix=config['rag.embedding_content_prefix'],
+                            user=user,
+                        ),
+                        timeout=embedding_timeout,
+                    )
+                # Users see this reason: timeouts carry no text, and the others name the service's address.
+                except TimeoutError as e:
+                    raise Exception('The embedding service timed out.') from e
+                except aiohttp.ClientResponseError as e:
+                    reason = 'timed out' if e.status == 504 else 'returned an error'
+                    raise Exception(f'The embedding service {reason} ({e.status}).') from e
+                except aiohttp.ClientConnectionError as e:
+                    raise Exception('Could not connect to the embedding service.') from e
                 if embedding_timeout is not None:
                     embedding_timeout = max(embedding_timeout - (time.monotonic() - started_at), 0)
                 log.debug('embeddings generated %s for %s items', len(embeddings), len(buffer_texts))

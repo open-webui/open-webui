@@ -15,6 +15,8 @@
 	export let active = false;
 	export let writeAccess = false;
 	export let search = false;
+	/** An upload that failed before it was added, so it can only be downloaded or deleted. */
+	export let failedUpload = false;
 	export let onOpen = () => {};
 	export let onRename: (name: string) => Promise<void> = async () => {};
 	export let onDelete = () => {};
@@ -103,7 +105,7 @@
 		type="button"
 		data-knowledge-entry
 		class="flex h-full min-w-0 flex-1 items-center gap-1.5 pe-1 text-start text-xs"
-		title={details || name}
+		title={(status === 'failed' && file.data?.error) || details || name}
 		aria-expanded={directory ? expanded : undefined}
 		on:keydown={(event) => {
 			if (renaming || !directory) return;
@@ -200,6 +202,9 @@
 							on:click={onDelete}
 							>{directory ? $i18n.t('Delete folder') : $i18n.t('Remove from knowledge')}</button
 						>
+					{:else if failedUpload}
+						<hr class="border-base-100 dark:border-base-800" />
+						<button type="button" on:click={onDelete}>{$i18n.t('Delete')}</button>
 					{/if}
 				</DropdownMenu>
 			</div></Dropdown

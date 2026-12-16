@@ -125,6 +125,10 @@
 	}
 
 	async function remove(item: Item) {
+		if (item.status === 'error') {
+			uploads = uploads.filter((entry) => entry.itemId !== item.itemId);
+			return;
+		}
 		const key = keyOf(item);
 		removing = new Set(removing).add(key);
 		await save((current) => current.filter((entry) => !sameEntry(entry, item)));
@@ -171,6 +175,7 @@
 			itemId
 		};
 		uploads = [...uploads, pending];
+		let failed = false;
 
 		try {
 			// Audio and video are transcribed on upload, in the user's speech-to-text language.
@@ -181,7 +186,14 @@
 					: null;
 			const uploaded = await uploadFile(localStorage.token, file, metadata);
 			if (!uploaded) return;
-			if (uploaded.error) toast.warning(uploaded.error);
+			if (uploaded.error) {
+				toast.warning(uploaded.error);
+				failed = true;
+				uploads = uploads.map((entry) =>
+					entry.itemId === itemId ? { ...entry, status: 'error', error: uploaded.error } : entry
+				);
+				return;
+			}
 
 			const item: Item = {
 				...pending,
@@ -202,7 +214,7 @@
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {
-			uploads = uploads.filter((entry) => entry.itemId !== itemId);
+			if (!failed) uploads = uploads.filter((entry) => entry.itemId !== itemId);
 		}
 	}
 
@@ -224,7 +236,7 @@
 					? `/c/${item.id}`
 					: null;
 	const canOpen = (item: Item) =>
-		item.status !== 'uploading' &&
+		!['uploading', 'error'].includes(item.status ?? '') &&
 		(!!pageOf(item) || ['file', 'collection'].includes(item.type ?? 'file'));
 
 	function open(item: Item) {
@@ -382,7 +394,7 @@
 						type="button"
 						class="flex min-w-0 flex-1 items-center gap-2.5 text-start disabled:cursor-default"
 						disabled={!canOpen(item)}
-						title={item.description || item.name || item.id || ''}
+						title={item.error || item.description || item.name || item.id || ''}
 						on:click={() => open(item)}
 					>
 						<span class="shrink-0 text-base-400 dark:text-base-500">
@@ -413,6 +425,8 @@
 					<span class="shrink-0 text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500">
 						{#if item.status === 'uploading'}
 							{$i18n.t('Uploading')}
+						{:else if item.status === 'error'}
+							{$i18n.t('Failed')}
 						{:else if (item.type ?? 'file') === 'file' && item.size}
 							{formatFileSize(item.size)}
 						{:else}

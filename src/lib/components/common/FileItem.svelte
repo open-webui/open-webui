@@ -9,6 +9,7 @@
 	import FileItemModal from './FileItemModal.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
 	import Spinner from './Spinner.svelte';
+	import ExclamationCircle from '../icons/ExclamationCircle.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 
@@ -45,6 +46,7 @@
 	import ChatBubble from '../icons/ChatBubble.svelte';
 	import Folder from '../icons/Folder.svelte';
 	let showModal = false;
+	$: failed = item?.status === 'error';
 
 	// Where there are no chat tabs to browse it in
 	const canOpenKnowledge = () =>
@@ -165,7 +167,9 @@
 			</div>
 		{:else}
 			<div class="shrink-0 text-base-500 dark:text-base-400">
-				{#if !loading}
+				{#if failed}
+					<ExclamationCircle className="size-3.5" />
+				{:else if !loading}
 					<Tooltip
 						content={type === 'collection'
 							? $i18n.t('Knowledge Base')
@@ -243,14 +247,18 @@
 			</div>
 		{:else}
 			<Tooltip
-				content={decodeString(name)}
+				content={failed && item.error ? `${decodeString(name)}: ${item.error}` : decodeString(name)}
 				className="flex min-w-0 flex-1 overflow-hidden"
 				placement="top-start"
 			>
 				<div class="flex min-w-0 flex-1 items-center overflow-hidden">
 					<div class="flex min-w-0 flex-1 items-center justify-between dark:text-base-100">
 						<div class="min-w-0 flex-1 truncate pe-1 font-normal">{decodeString(name)}</div>
-						{#if size}
+						{#if failed}
+							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] text-base-500">
+								{$i18n.t('Failed')}
+							</div>
+						{:else if size}
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{formatFileSize(size)}
 							</div>

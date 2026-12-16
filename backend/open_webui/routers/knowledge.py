@@ -1376,6 +1376,42 @@ async def get_pending_knowledge_files(
     )
 
 
+# Get Failed Knowledge Files
+
+
+@router.get('/{id}/files/failed', response_model=list[FileModelResponse])
+async def get_failed_knowledge_files(
+    id: str,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Return the user's own uploads to this knowledge base that failed to process."""
+    knowledge = await Knowledges.get_knowledge_by_id(id=id, db=db)
+    if not knowledge:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.NOT_FOUND,
+        )
+
+    if not (
+        user.role == 'admin'
+        or knowledge.user_id == user.id
+        or await AccessGrants.has_access(
+            user_id=user.id,
+            resource_type='knowledge',
+            resource_id=knowledge.id,
+            permission='read',
+            db=db,
+        )
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+        )
+
+    return await Files.get_failed_files_for_knowledge(id, user.id, db=db)
+
+
 # Get Knowledge Files By Id
 
 

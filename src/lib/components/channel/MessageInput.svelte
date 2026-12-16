@@ -539,7 +539,8 @@
 					toast.warning(uploadedFile.error);
 				}
 
-				fileItem.status = 'uploaded';
+				fileItem.status = uploadedFile.error ? 'error' : 'uploaded';
+				fileItem.error = uploadedFile.error ?? '';
 				fileItem.file = uploadedFile;
 				fileItem.id = uploadedFile.id;
 				fileItem.collection_name =

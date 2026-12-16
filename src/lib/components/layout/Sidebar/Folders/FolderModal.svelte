@@ -122,6 +122,12 @@
 			return;
 		}
 
+		if ((data?.files ?? []).some((file) => file.status === 'error')) {
+			toast.error($i18n.t('Remove the files that failed to upload.'));
+			loading = false;
+			return;
+		}
+
 		// Check folder max file count limit
 		const maxFileCount = $config?.features?.folder_max_file_count ?? '';
 		if (maxFileCount && (data?.files ?? []).length > maxFileCount) {
