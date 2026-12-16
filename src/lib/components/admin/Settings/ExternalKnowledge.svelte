@@ -68,6 +68,7 @@
 
 	let testing = false;
 	let verifying = false;
+	let endpointInput: HTMLInputElement;
 	// Stores the connection can search, offered as suggestions for the Vector Store ID.
 	let storeOptions: { id: string; name: string }[] = [];
 	// A text-search knowledge base can cover several stores; results are merged.
@@ -366,10 +367,7 @@
 
 	// Checks the endpoint and key by listing the stores, which then fill the Vector Store ID suggestions.
 	const verifyConnection = async () => {
-		if (!sourceForm.endpoint.trim()) {
-			toast.error($i18n.t('Fill the required fields first.'));
-			return;
-		}
+		if (!endpointInput.reportValidity()) return;
 
 		verifying = true;
 		if (await loadStoreOptions()) {
@@ -398,6 +396,13 @@
 	const testSource = async () => {
 		addStoreIds(storeIdInput);
 		if (!testFormIsValid()) {
+			const invalid = endpointInput.form?.querySelector<HTMLInputElement>(
+				'input:required:invalid:not(#external-source-name)'
+			);
+			if (invalid) {
+				invalid.reportValidity();
+				return;
+			}
 			toast.error($i18n.t('Fill the source fields and test query first.'));
 			return;
 		}
@@ -694,6 +699,8 @@
 								<div class="flex flex-1 items-center">
 									<input
 										id="external-source-endpoint"
+										bind:this={endpointInput}
+										pattern=".*\S.*"
 										class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 										bind:value={sourceForm.endpoint}
 										on:input={markUntested}
@@ -849,6 +856,7 @@
 										id="external-source-collection"
 										class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 										bind:value={storeIdInput}
+										required={!connectionMode && !storeIds.length}
 										on:change={() => addStoreIds(storeIdInput)}
 										on:keydown={(e) => {
 											if (e.isComposing || e.keyCode === 229) return;
