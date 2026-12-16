@@ -20,7 +20,6 @@
 		type CanvasPreview
 	} from '$lib/apis/canvases';
 
-	import PageTitle from '$lib/components/common/PageTitle.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -193,7 +192,6 @@
 <!-- LICENSE covers this Open WebUI browser-title identifier.
 	Do not alter, remove, obscure, or replace it except as LICENSE permits:
 	https://docs.openwebui.com/license. -->
-<PageTitle title={$i18n.t('Canvas') + ' / ' + $WEBUI_NAME} />
 
 <ConfirmDialog
 	bind:show={showDeleteConfirm}
