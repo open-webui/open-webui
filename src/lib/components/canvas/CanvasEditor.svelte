@@ -6,6 +6,7 @@
 
 	import { goto as gotoApp } from '$app/navigation';
 	import { WEBUI_NAME, mobile, showSidebar, socket, user } from '$lib/stores';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteCanvasById,
@@ -25,6 +26,8 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import Pin from '$lib/components/icons/Pin.svelte';
+	import PinSlash from '$lib/components/icons/PinSlash.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import CommentsDropdown from '$lib/components/comments/CommentsDropdown.svelte';
@@ -70,7 +73,10 @@
 				return null;
 			}
 		);
-		if (saved) canvas = { ...canvas, title: saved.title };
+		if (saved) {
+			canvas = { ...canvas, title: saved.title };
+			void refreshPins(localStorage.token);
+		}
 		title = canvas.title;
 	};
 
@@ -171,7 +177,9 @@
 				toast.error(`${e}`);
 				return false;
 			});
-			if (ok) goto('/library/canvases');
+			if (!ok) return;
+			void refreshPins(localStorage.token);
+			goto('/library/canvases');
 		}}
 	>
 		<div class="text-sm text-base-500 truncate">
@@ -312,6 +320,15 @@
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
+				<button type="button" on:click={() => togglePin(localStorage.token, 'canvas', id)}>
+					{#if isPinned($pins, 'canvas', id)}
+						<PinSlash className="size-3.5" />
+						<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>
+					{:else}
+						<Pin className="size-3.5" />
+						<span class="flex-1 text-start">{$i18n.t('Pin to Sidebar')}</span>
+					{/if}
+				</button>
 				<button type="button" on:click={() => board?.exportPng()}>
 					<Icon name="download" class="size-3.5" />
 					<span class="flex-1 text-start">{$i18n.t('Export PNG')}</span>

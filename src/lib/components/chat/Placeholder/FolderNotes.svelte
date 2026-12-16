@@ -4,9 +4,10 @@
 	import { toast } from 'svelte-sonner';
 	import type { AppLayoutContext } from '$lib/types';
 	import dayjs from '$lib/dayjs';
-	import { user, pinnedNotes } from '$lib/stores';
+	import { user } from '$lib/stores';
+	import { refreshPins } from '$lib/stores/pins';
 	import { closePageTabs } from '$lib/stores/chatViewStates';
-	import { deleteNoteById, getPinnedNoteList } from '$lib/apis/notes';
+	import { deleteNoteById } from '$lib/apis/notes';
 	import { createNoteHandler, groupNotes } from '$lib/components/notes/utils';
 	import NoteItem from '$lib/components/notes/Notes/NoteItem.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -54,7 +55,7 @@
 		});
 		if (!res) return;
 		closePageTabs(`/notes/${note.id}`);
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+		await refreshPins(localStorage.token);
 		await onReload();
 	}
 </script>

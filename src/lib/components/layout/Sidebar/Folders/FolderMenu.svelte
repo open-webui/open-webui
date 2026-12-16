@@ -5,6 +5,7 @@
 	const dispatch = createEventDispatcher();
 
 	import { user } from '$lib/stores';
+	import { isPinned, pins, togglePin } from '$lib/stores/pins';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -16,7 +17,12 @@
 	import Download from '../icons/Download.svelte';
 	import CheckIcon from '$lib/components/icons/Check.svelte';
 	import ShareIcon from '../icons/Share.svelte';
+	import PinIcon from '../icons/Pin.svelte';
+	import PinSlashIcon from '../icons/PinSlash.svelte';
 
+	export let folderId: string;
+	/** Leaves only what someone who can't change the folder may do. */
+	export let readOnly = false;
 	export let align: 'start' | 'end' = 'start';
 	export let onNewChat = () => {};
 	/** Shown only when the user can make notes. */
@@ -57,56 +63,72 @@
 	<div slot="content">
 		<!-- Grouped: create, manage the folder, read state, then delete on its own. -->
 		<DropdownMenu className="min-w-[10.625rem]">
-			<button
-				class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-				on:click={onNewChat}
-			>
-				<EditPencil className="size-3.5" />
-				<div class="flex items-center">{$i18n.t('New Chat')}</div>
-			</button>
-			{#if onNewNote}
+			{#if !readOnly}
 				<button
 					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-					on:click={() => onNewNote?.()}
+					on:click={onNewChat}
 				>
-					<NotesIcon className="size-3.5" strokeWidth="1.5" />
-					<div class="flex items-center">{$i18n.t('New Note')}</div>
+					<EditPencil className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('New Chat')}</div>
 				</button>
-			{/if}
-			<button
-				class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-				on:click={() => onCreateSubFolder()}
-			>
-				<FolderIcon className="size-3.5" />
-				<div class="flex items-center">{$i18n.t('Create Folder')}</div>
-			</button>
+				{#if onNewNote}
+					<button
+						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+						on:click={() => onNewNote?.()}
+					>
+						<NotesIcon className="size-3.5" strokeWidth="1.5" />
+						<div class="flex items-center">{$i18n.t('New Note')}</div>
+					</button>
+				{/if}
+				<button
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+					on:click={() => onCreateSubFolder()}
+				>
+					<FolderIcon className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Create Folder')}</div>
+				</button>
 
-			<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
+				<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
+			{/if}
 
 			<button
 				class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-				on:click={() => onEdit()}
+				on:click={() => togglePin(localStorage.token, 'folder', folderId)}
 			>
-				<EditPencil className="size-3.5" />
-				<div class="flex items-center">{$i18n.t('Edit')}</div>
+				{#if isPinned($pins, 'folder', folderId)}
+					<PinSlashIcon className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Unpin')}</div>
+				{:else}
+					<PinIcon className="size-3.5" strokeWidth="1.5" />
+					<div class="flex items-center">{$i18n.t('Pin to Sidebar')}</div>
+				{/if}
 			</button>
-			{#if onShare}
+			{#if !readOnly}
 				<button
 					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-					on:click={() => onShare?.()}
+					on:click={() => onEdit()}
 				>
-					<ShareIcon className="size-3.5" strokeWidth="1.5" />
-					<div class="flex items-center">{$i18n.t('Share')}</div>
+					<EditPencil className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Edit')}</div>
 				</button>
-			{/if}
-			{#if $user?.role === 'admin' || ($user?.permissions?.chat?.export ?? true)}
-				<button
-					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-					on:click={() => onExport()}
-				>
-					<Download className="size-3.5" />
-					<div class="flex items-center">{$i18n.t('Export')}</div>
-				</button>
+				{#if onShare}
+					<button
+						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+						on:click={() => onShare?.()}
+					>
+						<ShareIcon className="size-3.5" strokeWidth="1.5" />
+						<div class="flex items-center">{$i18n.t('Share')}</div>
+					</button>
+				{/if}
+				{#if $user?.role === 'admin' || ($user?.permissions?.chat?.export ?? true)}
+					<button
+						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+						on:click={() => onExport()}
+					>
+						<Download className="size-3.5" />
+						<div class="flex items-center">{$i18n.t('Export')}</div>
+					</button>
+				{/if}
 			{/if}
 
 			<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
@@ -119,15 +141,17 @@
 				<div class="flex items-center">{$i18n.t('Mark all as read')}</div>
 			</button>
 
-			<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
+			{#if !readOnly}
+				<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 
-			<button
-				class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-				on:click={() => onDelete()}
-			>
-				<TrashIcon className="size-3.5" />
-				<div class="flex items-center">{$i18n.t('Delete')}</div>
-			</button>
+				<button
+					class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
+					on:click={() => onDelete()}
+				>
+					<TrashIcon className="size-3.5" />
+					<div class="flex items-center">{$i18n.t('Delete')}</div>
+				</button>
+			{/if}
 		</DropdownMenu>
 	</div>
 </Dropdown>

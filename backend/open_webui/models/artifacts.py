@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.artifact_history import ArtifactHistories, ArtifactHistory
+from open_webui.models.pins import delete_resource_pins
 from open_webui.models.users import User, UserModel, UserResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, and_, delete, func, or_, select, update
@@ -345,6 +346,7 @@ class ArtifactTable:
     async def delete_artifact_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as db:
             await AccessGrants.revoke_all_access('artifact', id, db=db)
+            await delete_resource_pins('artifact', [id], db)
             await db.execute(delete(ArtifactHistory).filter_by(artifact_id=id))
             await db.execute(delete(Artifact).filter(Artifact.id == id))
             await db.commit()

@@ -18,8 +18,6 @@
 		showTabs,
 		showSearch,
 		mobile,
-		pinnedChats,
-		pinnedNotes,
 		channels,
 		teams,
 		socket,
@@ -57,6 +55,14 @@
 		updateFolderDetails,
 		removeFolderState
 	} from '$lib/stores/folderStates';
+	import {
+		isPinned,
+		movePin,
+		pinnedItems as pinned,
+		pins,
+		refreshPins,
+		togglePin
+	} from '$lib/stores/pins';
 	import { onMount, getContext, setContext, tick, onDestroy } from 'svelte';
 	import { writable } from 'svelte/store';
 
@@ -85,11 +91,9 @@
 		getSharedFolders,
 		updateFolderParentIdById
 	} from '$lib/apis/folders';
-	import { createNewNote, getPinnedNoteList, toggleNotePinnedStatusById } from '$lib/apis/notes';
 	import { updateUserSettings } from '$lib/apis/users';
 	import { placeInSection, saveFolderListSettings } from '$lib/utils/folderSections';
 	import { v4 as uuidv4 } from 'uuid';
-	import { createNoteHandler } from '$lib/components/notes/utils';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 
 	import InboxButton from './InboxButton.svelte';
@@ -107,7 +111,6 @@
 	import ChatItem from './Sidebar/ChatItem.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Loader from '../common/Loader.svelte';
-	import Folder from '../common/Folder.svelte';
 	import NewFolderAlt from '../icons/NewFolderAlt.svelte';
 	import FolderOpen from '../icons/FolderOpen.svelte';
 	import SidebarSection from './Sidebar/Section.svelte';
@@ -125,7 +128,7 @@
 	import FolderModal from './Sidebar/Folders/FolderModal.svelte';
 	import OpenDirectoryModal from './Sidebar/Folders/OpenDirectoryModal.svelte';
 	import PinnedModelList from './Sidebar/PinnedModelList.svelte';
-	import PinnedNoteList from './Sidebar/PinnedNoteList.svelte';
+	import PinnedList from './Sidebar/PinnedList.svelte';
 	import CalendarIcon from './Sidebar/icons/Calendar.svelte';
 	import ClockIcon from './Sidebar/icons/Clock.svelte';
 	import CodeIcon from './Sidebar/icons/Code.svelte';
@@ -155,7 +158,7 @@
 	const toLibrary = (items: string[]) => [
 		...new Set(items.map((id) => (id === 'notes' || id === 'canvas' ? 'library' : id)))
 	];
-	const SIDEBAR_SECTIONS = ['teams', 'models', 'notes', 'channels', 'folders', 'chats'];
+	const SIDEBAR_SECTIONS = ['pinned', 'teams', 'models', 'channels', 'folders', 'chats'];
 
 	let scrollTop = 0;
 
@@ -294,8 +297,8 @@
 			)
 		: [];
 
+	let showPinned = true;
 	let showPinnedModels = true;
-	let showPinnedNotes = false;
 	let showChannels = false;
 	let showTeams = true;
 	let showArchivedTeams = false;
@@ -536,9 +539,9 @@
 
 	let sectionLabels: Record<string, string>;
 	$: sectionLabels = {
+		pinned: $i18n.t('Pinned'),
 		teams: $i18n.t('Teams'),
 		models: $i18n.t('Models'),
-		notes: $i18n.t('Notes'),
 		channels: $i18n.t('Channels'),
 		folders: $i18n.t('Folders'),
 		chats: $i18n.t('Chats')
@@ -559,14 +562,10 @@
 
 	$: availableSections = sectionOrder.filter((id) => {
 		switch (id) {
+			case 'pinned':
+				return $pinned.length > 0;
 			case 'models':
 				return $visiblePinnedModels.length > 0;
-			case 'notes':
-				return (
-					($config?.features?.enable_notes ?? false) &&
-					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true)) &&
-					$pinnedNotes.length > 0
-				);
 			case 'channels':
 				return (
 					$config?.features?.enable_channels &&
@@ -801,7 +800,7 @@
 	};
 
 	const initChatList = async () => {
-		// Mark the chat list as loading while tags, pinned notes, and chats refresh.
+		// Mark the chat list as loading while tags, pins, and chats refresh.
 		console.log('initChatList');
 		chatListReady = false;
 
@@ -811,16 +810,7 @@
 				const _tags = await getAllTags(localStorage.token);
 				tags.set(_tags);
 			})(),
-			(async () => {
-				if (
-					$config?.features?.enable_notes &&
-					($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
-				) {
-					console.log('Init pinned notes');
-					const _pinnedNotes = await getPinnedNoteList(localStorage.token).catch(() => []);
-					pinnedNotes.set(_pinnedNotes);
-				}
-			})(),
+			refreshPins(localStorage.token),
 			(async () => {
 				console.log('Init chat list');
 				await refreshChatRows();
@@ -926,6 +916,27 @@
 		}
 
 		initChatList();
+	};
+
+	const pinDropHandler = async ({ type, id, item }) => {
+		if (type === 'folder' || type === 'note') {
+			if (!isPinned($pins, type, id)) await togglePin(localStorage.token, type, id);
+		} else if (type === 'chat') {
+			const chat = await getChatById(localStorage.token, id).catch(() => null);
+			if (!chat) {
+				if (item) await importChatHandler([item], true);
+				return;
+			}
+			if (chat.pinned) return;
+
+			const res = await toggleChatPinnedStatusById(localStorage.token, id).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
+			if (!res) return;
+			await movePin(localStorage.token, id);
+			await initChatList();
+		}
 	};
 
 	const inputFilesHandler = async (files) => {
@@ -1936,7 +1947,28 @@
 					<div class="flex flex-col space-y-1.5" use:sortableSections>
 						{#each visibleSections as sectionId (sectionId)}
 							<div data-section-id={sectionId}>
-								{#if sectionId === 'models'}
+								{#if sectionId === 'pinned'}
+									<SidebarSection
+										id="sidebar-pinned"
+										bind:open={showPinned}
+										name={$i18n.t('Pinned')}
+										on:import={(e) => {
+											importChatHandler(e.detail, true);
+										}}
+										on:drop={(e) => pinDropHandler(e.detail)}
+									>
+										<svelte:fragment slot="action">
+											{@render sectionMoreMenu('pinned')}
+										</svelte:fragment>
+										<PinnedList
+											bind:selectedChatId
+											{shiftKey}
+											onChange={initChatList}
+											onReadStateChange={applyChatReadState}
+											onTag={tagEventHandler}
+										/>
+									</SidebarSection>
+								{:else if sectionId === 'models'}
 									<SidebarSection
 										id="sidebar-models"
 										bind:open={showPinnedModels}
@@ -1947,26 +1979,6 @@
 											{@render sectionMoreMenu('models')}
 										</svelte:fragment>
 										<PinnedModelList bind:selectedChatId {shiftKey} />
-									</SidebarSection>
-								{:else if sectionId === 'notes'}
-									<SidebarSection
-										id="sidebar-pinned-notes"
-										bind:open={showPinnedNotes}
-										name={$i18n.t('Notes')}
-										dragAndDrop={false}
-										onAdd={async () => {
-											const note = await createNoteHandler('New Note');
-											if (note) {
-												if (!openSidebarPage(`/notes/${note.id}`, note.title))
-													goto(`/notes/${note.id}`);
-											}
-										}}
-										onAddLabel={$i18n.t('New Note')}
-									>
-										<svelte:fragment slot="action">
-											{@render sectionMoreMenu('notes')}
-										</svelte:fragment>
-										<PinnedNoteList bind:selectedChatId />
 									</SidebarSection>
 								{:else if sectionId === 'channels'}
 									<SidebarSection
@@ -2401,114 +2413,6 @@
 												</div>
 											</Dropdown>
 										</svelte:fragment>
-
-										{#if $pinnedChats.length > 0}
-											<div class="mb-1">
-												<div class="flex flex-col space-y-1 rounded-xl">
-													<Folder
-														id="sidebar-pinned-chats"
-														buttonClassName=" text-base-500"
-														on:import={(e) => {
-															importChatHandler(e.detail, true);
-														}}
-														on:drop={async (e) => {
-															const { type, id, item } = e.detail;
-
-															if (type === 'chat') {
-																let chat = await getChatById(localStorage.token, id).catch(
-																	(error) => {
-																		return null;
-																	}
-																);
-																if (!chat && item) {
-																	if (!canImportChats) {
-																		toast.error($i18n.t('Access prohibited'));
-																		return;
-																	}
-
-																	chat = await importChats(localStorage.token, [
-																		{
-																			chat: item.chat,
-																			meta: item?.meta ?? {},
-																			pinned: false,
-																			folder_id: null,
-																			created_at: item?.created_at ?? null,
-																			updated_at: item?.updated_at ?? null
-																		}
-																	]);
-																}
-
-																if (chat) {
-																	console.log(chat);
-																	if (chat.folder_id) {
-																		const res = await updateChatFolderIdById(
-																			localStorage.token,
-																			chat.id,
-																			null
-																		).catch((error) => {
-																			toast.error(`${error}`);
-																			return null;
-																		});
-
-																		if (res) {
-																			updateFolderChatLists(res, null);
-																			chat = res;
-																		}
-																	}
-
-																	if (!chat.pinned) {
-																		const res = await toggleChatPinnedStatusById(
-																			localStorage.token,
-																			chat.id
-																		);
-																	}
-
-																	await initChatList();
-																	void refreshFolderChatLists();
-																}
-															}
-														}}
-														name={$i18n.t('Pinned')}
-													>
-														<div
-															class="ms-3 ps-1 mt-[0.0625rem] flex flex-col overflow-y-auto scrollbar-hidden border-s border-base-100 dark:border-base-900 text-base-700 dark:text-base-300"
-															role="list"
-														>
-															{#each $pinnedChats as chat, idx (`pinned-chat-${chat?.id ?? idx}`)}
-																<div role="listitem">
-																	<ChatItem
-																		className=""
-																		id={chat.id}
-																		title={chat.title}
-																		createdAt={chat.created_at}
-																		updatedAt={chat.updated_at}
-																		lastReadAt={chat.last_read_at}
-																		active={chat.active ?? false}
-																		pendingApproval={chat.pending_approval ?? false}
-																		{shiftKey}
-																		selected={selectedChatId === chat.id}
-																		on:select={() => {
-																			selectedChatId = chat.id;
-																		}}
-																		on:unselect={() => {
-																			selectedChatId = null;
-																		}}
-																		on:change={async () => {
-																			initChatList();
-																		}}
-																		onReadStateChange={applyChatReadState}
-																		on:tag={(e) => {
-																			const { type, name } = e.detail;
-																			tagEventHandler(type, name, chat.id);
-																		}}
-																	/>
-																</div>
-															{/each}
-														</div>
-													</Folder>
-												</div>
-											</div>
-										{/if}
 
 										<div class=" flex-1 flex flex-col overflow-y-auto scrollbar-hidden">
 											<div class="pt-1.5">

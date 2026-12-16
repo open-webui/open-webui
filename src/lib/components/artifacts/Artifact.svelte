@@ -15,6 +15,7 @@
 		withHomeWidget
 	} from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteArtifactById,
@@ -35,6 +36,8 @@
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import Pin from '$lib/components/icons/Pin.svelte';
+	import PinSlash from '$lib/components/icons/PinSlash.svelte';
 	import HomeIcon from '$lib/components/icons/Home.svelte';
 	import SidebarIcon from '$lib/components/icons/Sidebar.svelte';
 	import ArtifactFrame from './ArtifactFrame.svelte';
@@ -80,7 +83,10 @@
 			toast.error(`${e}`);
 			return null;
 		});
-		if (saved) artifact = { ...artifact, title: saved.title, version_id: saved.version_id };
+		if (saved) {
+			artifact = { ...artifact, title: saved.title, version_id: saved.version_id };
+			void refreshPins(localStorage.token);
+		}
 		title = artifact.title;
 	};
 
@@ -198,7 +204,9 @@
 				toast.error(`${e}`);
 				return false;
 			});
-			if (ok) goto('/library/artifacts');
+			if (!ok) return;
+			void refreshPins(localStorage.token);
+			goto('/library/artifacts');
 		}}
 	>
 		<div class="text-sm text-base-500 truncate">
@@ -301,6 +309,15 @@
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
+				<button type="button" on:click={() => togglePin(localStorage.token, 'artifact', id)}>
+					{#if isPinned($pins, 'artifact', id)}
+						<PinSlash className="size-3.5" />
+						<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>
+					{:else}
+						<Pin className="size-3.5" />
+						<span class="flex-1 text-start">{$i18n.t('Pin to Sidebar')}</span>
+					{/if}
+				</button>
 				<button type="button" on:click={toggleHome}>
 					<HomeIcon className="size-3.5" />
 					<span class="flex-1 text-start">

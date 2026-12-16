@@ -99,7 +99,6 @@ export {
 	refreshActiveFolders,
 	ACTIVITY_LIMIT
 } from './chatList';
-export const pinnedNotes = writable([]);
 export const tags = writable([]);
 export const folders = writable([]);
 
@@ -516,8 +515,11 @@ type Settings = {
 	renderMarkdownInAssistantMessages?: boolean;
 	recentEmojis?: string[];
 	pinnedMenuItems?: string[];
+	/** Ids of everything pinned to the sidebar, in display order. */
+	pinnedOrder?: string[];
+	/** The pinned notes' order from before pinnedOrder, read until that is saved. */
 	pinnedNotesOrder?: string[];
-	/** Sidebar section ids ('models', 'notes', 'channels', 'folders', 'chats') in display order. */
+	/** Sidebar section ids ('pinned', 'teams', 'models', 'channels', 'folders', 'chats') in display order. */
 	sidebarSectionOrder?: string[];
 	/** Sidebar section ids the user has hidden. */
 	sidebarSectionHidden?: string[];

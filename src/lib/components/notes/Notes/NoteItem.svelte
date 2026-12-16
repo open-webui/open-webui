@@ -3,14 +3,9 @@
 	import { toast } from 'svelte-sonner';
 
 	import dayjs from '$lib/dayjs';
-	import { folders, pinnedNotes, settings, user } from '$lib/stores';
-	import {
-		getNoteById,
-		getPinnedNoteList,
-		toggleNotePinnedStatusById,
-		updateNoteById,
-		updateNoteFolderIdById
-	} from '$lib/apis/notes';
+	import { folders, settings, user } from '$lib/stores';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
+	import { getNoteById, updateNoteById, updateNoteFolderIdById } from '$lib/apis/notes';
 	import { refreshFolderChatLists } from '$lib/stores/chatList';
 	import {
 		capitalizeFirstLetter,
@@ -73,7 +68,7 @@
 		if (!res) return;
 
 		note = { ...note, title };
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+		await refreshPins(localStorage.token);
 		await onChange();
 	};
 
@@ -105,11 +100,6 @@
 		if (await copyToClipboard(`${window.location.origin}/notes/${note.id}`))
 			toast.success($i18n.t('Copied link to clipboard'));
 		else toast.error($i18n.t('Failed to copy link'));
-	};
-
-	const pinHandler = async () => {
-		await toggleNotePinnedStatusById(localStorage.token, note.id);
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
 	};
 
 	const clickHandler = (event: MouseEvent) => {
@@ -253,8 +243,8 @@
 						onDownload={downloadHandler}
 						onCopyLink={copyLinkHandler}
 						onDelete={onDelete ? () => onDelete?.(true) : null}
-						isPinned={$pinnedNotes.some((n) => n.id === note.id)}
-						onPin={pinHandler}
+						isPinned={isPinned($pins, 'note', note.id)}
+						onPin={() => togglePin(localStorage.token, 'note', note.id)}
 						onChange={(state) => {
 							menuOpen = state;
 						}}

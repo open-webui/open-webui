@@ -25,7 +25,8 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
-	import { WEBUI_NAME, config, user, pinnedNotes, settings } from '$lib/stores';
+	import { WEBUI_NAME, config, user, settings } from '$lib/stores';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import {
 		createNewNote,
@@ -35,9 +36,7 @@
 		searchNotes,
 		updateNoteFolderIdById,
 		getNoteTags,
-		getNoteOwners,
-		toggleNotePinnedStatusById,
-		getPinnedNoteList
+		getNoteOwners
 	} from '$lib/apis/notes';
 	import { copyToClipboard } from '$lib/utils';
 	import { downloadNote, createNoteHandler, groupNotes, setNoteDragData } from './utils';
@@ -186,7 +185,7 @@
 			// The row goes right away; the refresh reconciles the pages already loaded.
 			items = (items ?? []).filter((note) => note.id !== id);
 			total = Math.max(0, (total ?? 1) - 1);
-			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+			await refreshPins(localStorage.token);
 			getItemsPage(true);
 		}
 	};
@@ -1275,13 +1274,8 @@
 															selectedNote = note;
 															showDeleteConfirm = true;
 														}}
-														isPinned={$pinnedNotes.some((n) => n.id === note.id)}
-														onPin={async () => {
-															await toggleNotePinnedStatusById(localStorage.token, note.id);
-															pinnedNotes.set(
-																await getPinnedNoteList(localStorage.token).catch(() => [])
-															);
-														}}
+														isPinned={isPinned($pins, 'note', note.id)}
+														onPin={() => togglePin(localStorage.token, 'note', note.id)}
 														onChange={(state) => {
 															openNoteMenuId = state ? note.id : null;
 														}}

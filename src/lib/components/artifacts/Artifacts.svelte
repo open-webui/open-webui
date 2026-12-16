@@ -7,6 +7,7 @@
 	import relativeTime from 'dayjs/plugin/relativeTime';
 
 	import { WEBUI_NAME, user } from '$lib/stores';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteArtifactById,
@@ -37,6 +38,8 @@
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import Pin from '$lib/components/icons/Pin.svelte';
+	import PinSlash from '$lib/components/icons/PinSlash.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
 	import AdjustmentsHorizontal from '$lib/components/icons/AdjustmentsHorizontal.svelte';
 	import ArtifactIcon from '$lib/components/icons/Cube.svelte';
@@ -132,7 +135,9 @@
 			toast.error(`${error}`);
 			return false;
 		});
-		if (ok) await load();
+		if (!ok) return;
+		void refreshPins(localStorage.token);
+		await load();
 	};
 
 	onDestroy(() => clearTimeout(searchTimer));
@@ -407,17 +412,30 @@
 												>{formatShortDate(artifact.updated_at / 1000000000, $i18n.language)}</time
 											>
 										</Tooltip>
-										{#if artifact.user_id === $user?.id || $user?.role === 'admin'}
-											<div class="row-menu absolute inset-y-0 end-0 flex items-center">
-												<Dropdown align="end" closeOnSelect>
+										<div class="row-menu absolute inset-y-0 end-0 flex items-center">
+											<Dropdown align="end" closeOnSelect>
+												<button
+													class="flex size-5 shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
+													type="button"
+													aria-label={$i18n.t('More')}
+												>
+													<EllipsisHorizontal className="size-3.5" />
+												</button>
+												<DropdownMenu slot="content" className="w-40">
 													<button
-														class="flex size-5 shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
 														type="button"
-														aria-label={$i18n.t('More')}
+														on:click={() => togglePin(localStorage.token, 'artifact', artifact.id)}
 													>
-														<EllipsisHorizontal className="size-3.5" />
+														{#if isPinned($pins, 'artifact', artifact.id)}
+															<PinSlash className="size-3.5" />
+															<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>
+														{:else}
+															<Pin className="size-3.5" />
+															<span class="flex-1 text-start">{$i18n.t('Pin to Sidebar')}</span>
+														{/if}
 													</button>
-													<DropdownMenu slot="content" className="w-40">
+													{#if artifact.user_id === $user?.id || $user?.role === 'admin'}
+														<hr class="border-base-50/30 dark:border-base-800/30" />
 														<button
 															type="button"
 															on:click={() => {
@@ -428,10 +446,10 @@
 															<GarbageBin className="size-3.5" />
 															<span class="flex-1 text-start">{$i18n.t('Delete')}</span>
 														</button>
-													</DropdownMenu>
-												</Dropdown>
-											</div>
-										{/if}
+													{/if}
+												</DropdownMenu>
+											</Dropdown>
+										</div>
 									</div>
 								</div>
 							</li>

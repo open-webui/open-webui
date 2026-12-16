@@ -23,7 +23,6 @@
 		socket,
 		user,
 		WEBUI_NAME,
-		pinnedNotes,
 		folders
 	} from '$lib/stores';
 	import CommentsPanel, {
@@ -86,14 +85,13 @@
 		updateNoteFolderIdById,
 		updateNotePages,
 		updateNoteAccessGrants,
-		toggleNotePinnedStatusById,
-		getPinnedNoteList,
 		getNoteGraph,
 		getNoteTags,
 		type NoteGraph
 	} from '$lib/apis/notes';
 	import { deleteChatById } from '$lib/apis/chats';
 	import { refreshFolderChatLists } from '$lib/stores/chatList';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 
 	import RichTextInput from '../common/RichTextInput.svelte';
 	import BlockId from '../common/RichTextInput/BlockId';
@@ -950,7 +948,7 @@
 		});
 
 		if (res) {
-			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+			await refreshPins(localStorage.token);
 		}
 	};
 
@@ -1331,7 +1329,7 @@ ${content}
 			debounceTimeout = null;
 			$socket?.emit('note:leave', { note_id: id });
 			note = null;
-			pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+			await refreshPins(localStorage.token);
 			toast.success($i18n.t('Note deleted successfully'));
 			goto('/library/notes');
 		} else {
@@ -1798,12 +1796,8 @@ ${content}
 									onDelete={() => {
 										showDeleteConfirm = true;
 									}}
-									isPinned={$pinnedNotes.some((n) => n.id === note.id)}
-									onPin={async () => {
-										await toggleNotePinnedStatusById(localStorage.token, note.id);
-										note.is_pinned = !note.is_pinned;
-										pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
-									}}
+									isPinned={isPinned($pins, 'note', note.id)}
+									onPin={() => togglePin(localStorage.token, 'note', note.id)}
 								>
 									<button
 										type="button"

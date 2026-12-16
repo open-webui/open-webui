@@ -187,6 +187,7 @@ from open_webui.routers import (
     notifications,
     ollama,
     openai,
+    pins,
     pipelines,
     prompts,
     retrieval,
@@ -817,6 +818,7 @@ app.include_router(comments.router, prefix='/api/v1/comments', tags=['comments']
 app.include_router(notes.router, prefix='/api/v1/notes', tags=['notes'])
 app.include_router(canvases.router, prefix='/api/v1/canvases', tags=['canvases'])
 app.include_router(artifacts.router, prefix='/api/v1/artifacts', tags=['artifacts'])
+app.include_router(pins.router, prefix='/api/v1/pins', tags=['pins'])
 app.include_router(search.router, prefix='/api/v1/search', tags=['search'])
 
 

@@ -5,6 +5,7 @@ from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.comments import delete_resource_comments
 from open_webui.models.notifications import emit_changes
+from open_webui.models.pins import delete_resource_pins
 from open_webui.models.tags import delete_resource_tags
 from open_webui.models.users import User, UserModel, UserResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -300,6 +301,7 @@ class CanvasTable:
             await AccessGrants.revoke_all_access('canvas', id, db=db)
             recipients = await delete_resource_comments('canvas', [id], db=db)
             await delete_resource_tags('canvas', [id], db)
+            await delete_resource_pins('canvas', [id], db)
             await db.execute(delete(Canvas).filter(Canvas.id == id))
             await db.commit()
             await emit_changes(recipients)

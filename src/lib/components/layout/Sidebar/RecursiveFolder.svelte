@@ -1035,54 +1035,54 @@
 					{/if}
 				</div>
 
-				{#if isWritable}
-					<div
-						class="absolute z-10 end-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
-						role="presentation"
-						on:pointerdown={() => (openPreview = false)}
+				<div
+					class="absolute z-10 end-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
+					role="presentation"
+					on:pointerdown={() => (openPreview = false)}
+				>
+					<FolderMenu
+						{folderId}
+						readOnly={!isWritable}
+						onNewChat={async () => {
+							if ($selectedFolder?.id !== folderId) await openFolderHandler();
+							if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
+								chatTabRequest.set({ folderId });
+							if ($mobile) showSidebar.set(false);
+						}}
+						onNewNote={($config?.features?.enable_notes ?? false) &&
+						($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
+							? newNoteHandler
+							: null}
+						onEdit={() => {
+							showFolderModal = true;
+						}}
+						onDelete={() => {
+							// Closing a directory is not a reason to lose its chats.
+							deleteFolderContents = !hasDirectory(Object.values(folders), folderId);
+							showDeleteConfirm = true;
+						}}
+						onExport={() => {
+							exportHandler();
+						}}
+						onCreateSubFolder={() => {
+							createSubFolderParentId = folderId;
+							showCreateSubFolderModal = true;
+						}}
+						onMarkAllRead={markAllReadHandler}
+						onShare={$user?.role === 'admin' ||
+						(folders[folderId]?.user_id === $user?.id && $user?.permissions?.sharing?.folders)
+							? () => (showShareModal = true)
+							: null}
 					>
-						<FolderMenu
-							onNewChat={async () => {
-								if ($selectedFolder?.id !== folderId) await openFolderHandler();
-								if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
-									chatTabRequest.set({ folderId });
-								if ($mobile) showSidebar.set(false);
-							}}
-							onNewNote={($config?.features?.enable_notes ?? false) &&
-							($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
-								? newNoteHandler
-								: null}
-							onEdit={() => {
-								showFolderModal = true;
-							}}
-							onDelete={() => {
-								// Closing a directory is not a reason to lose its chats.
-								deleteFolderContents = !hasDirectory(Object.values(folders), folderId);
-								showDeleteConfirm = true;
-							}}
-							onExport={() => {
-								exportHandler();
-							}}
-							onCreateSubFolder={() => {
-								createSubFolderParentId = folderId;
-								showCreateSubFolderModal = true;
-							}}
-							onMarkAllRead={markAllReadHandler}
-							onShare={$user?.role === 'admin' ||
-							(folders[folderId]?.user_id === $user?.id && $user?.permissions?.sharing?.folders)
-								? () => (showShareModal = true)
-								: null}
+						<div
+							class="flex {($settings?.highContrastMode ?? false)
+								? 'size-6'
+								: 'size-5'} items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
 						>
-							<div
-								class="flex {($settings?.highContrastMode ?? false)
-									? 'size-6'
-									: 'size-5'} items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
-							>
-								<MoreHorizontal className="size-3.5" strokeWidth="2" />
-							</div>
-						</FolderMenu>
-					</div>
-				{/if}
+							<MoreHorizontal className="size-3.5" strokeWidth="2" />
+						</div>
+					</FolderMenu>
+				</div>
 			</div>
 		</div>
 

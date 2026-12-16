@@ -31,6 +31,7 @@ from open_webui.models.folders import (
 from open_webui.models.groups import Groups
 from open_webui.models.memories import Memories
 from open_webui.models.notes import NoteListResponse, Notes, NoteUserResponse
+from open_webui.models.pins import delete_resource_pins
 from open_webui.models.shared_chats import ChatShareMode
 from open_webui.models.tasks import Tasks, task_statuses
 from open_webui.models.users import Users
@@ -1159,6 +1160,7 @@ async def delete_folder_by_id(
         if folder:
             try:
                 folder_ids = await Folders.delete_folder_by_id_and_user_id(folder.id, folder_owner_id, db=db)
+                await delete_resource_pins('folder', folder_ids, db)
                 await FolderViewStates.delete_by_folder_ids(folder_ids, db)
                 for memory_user_id, memory_ids in (
                     await Memories.delete_memories_by_folder_ids(folder_ids, db=db)

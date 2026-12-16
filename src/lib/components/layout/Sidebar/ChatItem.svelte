@@ -352,7 +352,7 @@
 		const fallback = folderId
 			? 'sidebar-folders-button'
 			: $pinnedChats.some((chat) => chat.id === id)
-				? 'sidebar-pinned-chats-button'
+				? 'sidebar-pinned-button'
 				: 'sidebar-chats-button';
 		let target = removed
 			? neighbors.map((id) => document.getElementById(id)).find(Boolean)

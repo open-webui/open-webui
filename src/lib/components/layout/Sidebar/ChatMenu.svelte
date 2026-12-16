@@ -16,6 +16,7 @@
 		toggleChatPinnedStatusById
 	} from '$lib/apis/chats';
 	import { chats, config, folders, settings, theme, user, visibleControls } from '$lib/stores';
+	import { movePin } from '$lib/stores/pins';
 	import { createMessagesList, removeAllDetails } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
 	import { getOutputText } from '$lib/components/chat/Messages/structuredOutput';
@@ -63,6 +64,7 @@
 
 	const pinHandler = async () => {
 		const chat = await toggleChatPinnedStatusById(localStorage.token, chatId);
+		if (chat.pinned) await movePin(localStorage.token, chatId);
 		await onPinChange(chat);
 	};
 

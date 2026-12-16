@@ -13,6 +13,7 @@ from open_webui.models.comments import delete_resource_comments
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.groups import Groups
+from open_webui.models.pins import Pins, ResourcePin, delete_resource_pins
 from open_webui.models.tags import ResourceTag, Tags, delete_resource_tags, get_tag_id, resource_tag_filter
 from open_webui.models.users import User, UserModel, UserResponse
 from open_webui.utils.json_codec import JSONCodec
@@ -564,15 +565,6 @@ class NoteModel(BaseModel):
         return sanitize_note_data(data)
 
 
-class PinnedNote(Base):
-    __tablename__ = 'pinned_note'
-
-    id = Column(Text, primary_key=True)
-    user_id = Column(Text, nullable=False)
-    note_id = Column(Text, ForeignKey('note.id', ondelete='CASCADE'), nullable=False)
-    created_at = Column(BigInteger, nullable=False)
-
-
 class NoteLink(Base):
     """One link or embed in a page, derived from its content on every write."""
 
@@ -1058,19 +1050,8 @@ class NoteTable:
                 if not note:
                     return None
 
-                # Check if already pinned
-                pin_result = await db.execute(select(PinnedNote).filter_by(user_id=user_id, note_id=id))
-                pinned_note = pin_result.scalars().first()
-
-                if pinned_note:
-                    await db.execute(delete(PinnedNote).filter_by(user_id=user_id, note_id=id))
-                else:
-                    new_pin = PinnedNote(
-                        id=str(uuid.uuid4()), user_id=user_id, note_id=id, created_at=int(time.time_ns())
-                    )
-                    db.add(new_pin)
-
-                await db.commit()
+                if not await Pins.delete_pin(user_id, 'note', id, db=db):
+                    await Pins.insert_pin(user_id, 'note', id, db=db)
                 return await self._to_note_model(note, db=db)
         except Exception:
             return None
@@ -1087,9 +1068,9 @@ class NoteTable:
 
             stmt = (
                 select(Note)
-                .join(PinnedNote, PinnedNote.note_id == Note.id)
-                .filter(PinnedNote.user_id == user_id)
-                .order_by(PinnedNote.created_at.desc())
+                .join(ResourcePin, and_(ResourcePin.resource_type == 'note', ResourcePin.resource_id == Note.id))
+                .filter(ResourcePin.user_id == user_id)
+                .order_by(ResourcePin.created_at.desc())
             )
             stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
 
@@ -1105,7 +1086,7 @@ class NoteTable:
                 await AccessGrants.revoke_all_access('note', id, db=db)
                 recipients = await delete_resource_comments('note', [id], db=db)
                 await delete_resource_tags('note', [id], db)
-                await db.execute(delete(PinnedNote).filter(PinnedNote.note_id == id))
+                await delete_resource_pins('note', [id], db)
                 await db.execute(delete(NoteLink).filter(NoteLink.source_note_id == id))
                 await db.execute(delete(NoteHistory).filter(NoteHistory.note_id == id))
                 await db.execute(delete(Note).filter(Note.id == id))
@@ -1159,7 +1140,7 @@ class NoteTable:
 
     async def get_pinned_note_ids(self, user_id: str, db: Optional[AsyncSession] = None) -> list[str]:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(PinnedNote.note_id).filter_by(user_id=user_id))
+            result = await db.execute(select(ResourcePin.resource_id).filter_by(user_id=user_id, resource_type='note'))
             return result.scalars().all()
 
     async def _index_links(self, note_id: str, data: dict, db: AsyncSession) -> None:
