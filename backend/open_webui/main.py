@@ -1689,16 +1689,17 @@ async def chat_completion(
                 if form_data['model'] != model_id:
                     target = await Models.get_model_by_id(form_data['model'])
                     target_params = target.params.model_dump() if target and target.params else {}
-                    if model is not fallback_model:
-                        capabilities = ((model.get('info') or {}).get('meta') or {}).get('capabilities') or {}
-                    if tasks:
-                        tasks = {key: value and capabilities.get(key, True) for key, value in tasks.items()}
 
                 controls = target_params.get('model_controls', {})
                 if model.get('agent'):
                     controls = model.get('info', {}).get('params', {}).get('model_controls', {})
-                # A fallback replaces only the missing base, keeping the original preset.
-                if model is fallback_model:
+
+                # A fallback replaces only the missing base, keeping the requested preset.
+                if routed or metadata['model_id'] != model_id:
+                    capabilities = ((model.get('info') or {}).get('meta') or {}).get('capabilities') or {}
+                    if tasks:
+                        tasks = {key: value and capabilities.get(key, True) for key, value in tasks.items()}
+                else:
                     target_params = model_params
 
                 preset = merge_model_params(default_params, target_params)
