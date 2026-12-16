@@ -47,6 +47,7 @@
 	export let markUnreadHandler: Function = () => {};
 
 	export let chatId = '';
+	export let inFolder = false;
 	export let archived = false;
 	export let readonly = false;
 
@@ -298,7 +299,7 @@
 					</button>
 				{/if}
 
-				{#if chatId && $folders.length > 0}
+				{#if chatId && (inFolder || $folders.length > 0)}
 					<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 						<button
 							role="menuitem"
@@ -310,6 +311,19 @@
 							<div class="flex items-center">{$i18n.t('Move')}</div>
 						</button>
 
+						{#if inFolder}
+							<button
+								role="menuitem"
+								draggable="false"
+								class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 w-full"
+								on:click={() => {
+									dropdown.close();
+									moveChatHandler(chatId, null);
+								}}
+							>
+								<div class="flex items-center">{$i18n.t('No folder')}</div>
+							</button>
+						{/if}
 						{#each $folders.sort((a, b) => b.updated_at - a.updated_at) as folder}
 							<button
 								role="menuitem"

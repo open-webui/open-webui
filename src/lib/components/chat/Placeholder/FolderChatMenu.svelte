@@ -85,7 +85,7 @@
 
 	const remove = () => run(() => deleteChatById(localStorage.token, chat.id), true);
 
-	const move = (id: string, folderId: string) =>
+	const move = (id: string, folderId: string | null) =>
 		run(async () => {
 			const res = await updateChatFolderIdById(localStorage.token, id, folderId);
 			if (res) {
@@ -118,6 +118,7 @@
 <ChatMenu
 	readonly={chat.user_id !== $user?.id}
 	chatId={chat.id}
+	inFolder={true}
 	cloneChatHandler={clone}
 	shareHandler={async () => {
 		shareMounted = true;
