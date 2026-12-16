@@ -47,7 +47,6 @@
 	$: folderById = new Map(($folders as FolderDetails[]).map((folder) => [folder.id, folder]));
 	$: excludeIds = ($folders as FolderDetails[])
 		.filter((folder) => {
-			if (folder.shared) return true;
 			const seen = new Set<string>();
 			let current: FolderDetails | undefined = folder;
 			while (current && !seen.has(current.id)) {

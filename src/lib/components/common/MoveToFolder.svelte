@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
 
-	import { folders } from '$lib/stores';
+	import { folders, user } from '$lib/stores';
 	import type { FolderDetails } from '$lib/stores/folderStates';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
@@ -15,11 +15,15 @@
 	export let onMove: (folderId: string | null) => void;
 	export let excludeIds: string[] = [];
 
+	$: options = ($folders as FolderDetails[])
+		.filter((folder) => folder.user_id === $user?.id && !excludeIds.includes(folder.id))
+		.sort((a, b) => b.updated_at - a.updated_at);
+
 	const row =
 		'select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100';
 </script>
 
-{#if folderId || ($folders as FolderDetails[]).some((folder) => !excludeIds.includes(folder.id))}
+{#if folderId || options.length > 0}
 	<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 		<button slot="trigger" type="button" class={row}>
 			<MoveIcon className="size-3.5" />
@@ -31,9 +35,7 @@
 				<div class="flex items-center">{$i18n.t('No folder')}</div>
 			</button>
 		{/if}
-		{#each [...($folders as FolderDetails[])]
-			.filter((folder) => !excludeIds.includes(folder.id))
-			.sort((a, b) => b.updated_at - a.updated_at) as folder (folder.id)}
+		{#each options as folder (folder.id)}
 			<button
 				type="button"
 				class={row}

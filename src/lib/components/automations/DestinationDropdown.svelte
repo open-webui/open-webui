@@ -41,16 +41,16 @@
 	const folderName = (folder: any) => decodeString(folder?.name ?? $i18n.t('Folder'));
 	const channelName = (channel: any) => channel?.name || $i18n.t('Channel');
 
-	$: folderOptions = [...((folders ?? []) as any[])]
-		.filter((folder) => folder?.id && !folder?.shared)
+	$: folderById = new Map((folders ?? []).map((folder) => [folder.id, folder]));
+	$: folderOptions = (folders ?? [])
+		.filter((folder) => folder.write_access)
 		.sort((a, b) => folderName(a).localeCompare(folderName(b)));
-	$: folderById = new Map(folderOptions.map((folder) => [folder.id, folder]));
 	$: channelOptions = (channels ?? [])
 		.filter((channel) => channel?.id && channel.type !== 'dm')
 		.sort((a, b) => channelName(a).localeCompare(channelName(b)));
 	// An ongoing thread always replies in it.
 	$: replyInThread = !start_new || reply_in_thread;
-	$: selectedFolder = folderOptions.find((folder) => folder.id === folder_id);
+	$: selectedFolder = folderById.get(folder_id);
 	$: selectedChannel = channelOptions.find((channel) => channel.id === channel_id);
 
 	const folderPath = (folder: any) => {
@@ -76,9 +76,11 @@
 				: $i18n.t('Choose channel')
 			: selectedFolder
 				? folderName(selectedFolder)
-				: start_new
-					? $i18n.t('New chat')
-					: $i18n.t('Ongoing chat');
+				: folder_id
+					? $i18n.t('Folder')
+					: start_new
+						? $i18n.t('New chat')
+						: $i18n.t('Ongoing chat');
 	$: normalizedFolderSearch = folderSearch.trim().toLowerCase();
 	$: filteredFolderOptions = normalizedFolderSearch
 		? folderOptions.filter((folder) =>

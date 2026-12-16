@@ -62,20 +62,9 @@ class FolderNameIdResponse(BaseModel):
     directory: Optional[str] = None
     is_expanded: bool = False
     unread_count: int = 0
-    created_at: int
-    updated_at: int
-
-
-class SharedFolderResponse(BaseModel):
-    id: str
-    name: str
-    parent_id: Optional[str] = None
-    user_id: str
+    # Set only on folders shared with or by the user.
     owner_name: Optional[str] = None
-    permission: str = 'read'
-    access_grants: list = []
-    is_expanded: bool = False
-    meta: Optional[dict] = None
+    write_access: bool = False
     created_at: int
     updated_at: int
 

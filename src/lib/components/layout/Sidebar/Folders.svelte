@@ -121,7 +121,7 @@
 							? folder.owner_name
 							: t('Yours')
 						: key
-							? (machineList ?? []).find((m) => m.id === key)?.name || key
+							? (machineList ?? []).find((m) => m.id === key)?.name || t('Machine')
 							: t('No machine');
 				groups.set(key, { key, label, ids: [] });
 			}

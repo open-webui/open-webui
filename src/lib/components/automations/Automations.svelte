@@ -386,7 +386,9 @@
 		}
 
 		await ensureFolders();
-		const validFolderIds = new Set(($folders ?? []).map((folder) => folder.id));
+		const validFolderIds = new Set(
+			($folders ?? []).filter((folder) => folder.write_access).map((folder) => folder.id)
+		);
 
 		for (const automation of automationItems) {
 			await createAutomation(localStorage.token, {

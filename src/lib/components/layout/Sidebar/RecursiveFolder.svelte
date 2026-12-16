@@ -248,7 +248,7 @@
 		}
 	};
 
-	$: isWritable = !folders[folderId]?.shared || folders[folderId]?.permission === 'write';
+	$: isWritable = !folders[folderId]?.shared || folders[folderId]?.write_access;
 
 	/** A shared folder shown at the top level, the only kind of shared folder that moves
 	 * @param {string | null} id */
@@ -1195,9 +1195,7 @@
 										pendingApproval={chat.pending_approval ?? false}
 										ownerName={chat.owner_name ?? null}
 										participants={chat.participants ?? []}
-										ownerUserId={folders[folderId]?.showOwnerInfo ||
-										folders[folderId]?.shared ||
-										chat.user_id !== $user?.id
+										ownerUserId={folders[folderId]?.owner_name || chat.user_id !== $user?.id
 											? chat.user_id
 											: null}
 										readonly={chat.user_id !== $user?.id}

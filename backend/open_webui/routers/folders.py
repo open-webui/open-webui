@@ -111,12 +111,30 @@ async def check_folders_permission(request: Request, user, db=None):
 # Get Folders
 
 
+async def get_shared_folders(user, db: AsyncSession) -> tuple[list[FolderModel], dict[str, str]]:
+    """Folders shared with or by the user, with the folders inside them, and the permission on each."""
+    groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+    permissions = await Folders.get_shared_folder_ids_for_user(user.id, {group.id for group in groups}, db=db)
+    folders = {folder.id: folder for folder in await Folders.get_folders_by_ids(list(permissions), db=db)}
+
+    for folder in list(folders.values()):
+        children = await Folders.get_children_folders_by_id_and_user_id(folder.id, folder.user_id, db=db)
+        for child in children or []:
+            folders.setdefault(child.id, child)
+            # A weaker direct grant must not hide inherited write access.
+            if permissions.get(child.id) != 'write':
+                permissions[child.id] = permissions[folder.id]
+
+    return list(folders.values()), permissions
+
+
 @router.get('/', response_model=list[FolderNameIdResponse])
 async def get_folders(
     request: Request,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    """Get the user's own folders and the ones shared with them."""
     await check_folders_permission(request, user, db=db)
 
     folders = await Folders.get_folders_by_user_id(user.id, db=db)
@@ -167,12 +185,19 @@ async def get_folders(
                 unread_counts[current_id] += unread_count
             current_id = parent_by_id.get(current_id)
 
+    shared_folders, permissions = await get_shared_folders(user, db)
+    owners = await Users.get_users_by_user_ids([folder.user_id for folder in shared_folders], db=db)
+    owner_names = {owner.id: owner.name for owner in owners}
+    folder_list += [folder for folder in shared_folders if folder.user_id != user.id]
+
     return [
         FolderNameIdResponse(
             **folder.model_dump(),
             machine_id=machine_id_of(folder.data or {}),
             directory=(folder.data or {}).get('working_directory'),
             unread_count=unread_counts.get(folder.id, 0),
+            owner_name=owner_names.get(folder.user_id, 'Unknown') if folder.id in permissions else None,
+            write_access=folder.user_id == user.id or permissions[folder.id] == 'write',
         )
         for folder in folder_list
     ]
@@ -200,9 +225,11 @@ async def get_active_folders(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    await check_folders_permission(request, user, db=db)
     folders = {folder.id: folder for folder in await Folders.get_folders_by_user_id(user.id, db=db)}
-    for folder in await get_shared_folders(request, user, db):
-        folders.setdefault(folder['id'], FolderModel.model_validate(folder))
+    shared_folders, _ = await get_shared_folders(user, db)
+    for folder in shared_folders:
+        folders.setdefault(folder.id, folder)
     folder_ids = list(folders)
     in_progress_chats = await Chats.get_in_progress_chats(user.id, folder_ids, db=db)
     views = await FolderViewStates.get_by_folder_ids(user.id, folder_ids, db)
@@ -354,57 +381,6 @@ async def create_folder(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=ERROR_MESSAGES.DEFAULT('Error creating folder'),
         )
-
-
-# Get Shared Folders
-
-
-@router.get('/shared')
-async def get_shared_folders(
-    request: Request,
-    user=Depends(get_verified_user),
-    db: AsyncSession = Depends(get_async_session),
-):
-    """Get folders shared with or by the current user."""
-    await check_folders_permission(request, user, db=db)
-    groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
-    group_ids = {g.id for g in groups}
-
-    folder_perms = await Folders.get_shared_folder_ids_for_user(user.id, group_ids, db=db)
-
-    shared_folders = await Folders.get_folders_by_ids(list(folder_perms.keys()), db=db)
-
-    owners = await Users.get_users_by_user_ids([folder.user_id for folder in shared_folders], db=db)
-    owner_names = {owner.id: owner.name for owner in owners}
-
-    results = [
-        {
-            **folder.model_dump(),
-            'owner_name': owner_names.get(folder.user_id, 'Unknown'),
-            'permission': 'write' if folder.user_id == user.id else folder_perms[folder.id],
-        }
-        for folder in shared_folders
-    ]
-
-    # Also include child folders of shared folders (inheritance)
-    result_by_id = {folder['id']: folder for folder in results}
-    for folder in shared_folders:
-        children = await Folders.get_children_folders_by_id_and_user_id(folder.id, folder.user_id, db=db)
-        for child in children or []:
-            permission = 'write' if folder.user_id == user.id or child.user_id == user.id else folder_perms[folder.id]
-            if child.id in result_by_id:
-                # A weaker direct grant must not hide inherited write access.
-                if permission == 'write':
-                    result_by_id[child.id]['permission'] = 'write'
-            else:
-                result_by_id[child.id] = {
-                    **child.model_dump(),
-                    'owner_name': owner_names.get(child.user_id, 'Unknown'),
-                    'permission': permission,
-                }
-                results.append(result_by_id[child.id])
-
-    return results
 
 
 # Get Folders By Id

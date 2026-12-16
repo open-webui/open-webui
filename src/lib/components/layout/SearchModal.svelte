@@ -2,7 +2,8 @@
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
-	import { folders, mobile, settings, tags } from '$lib/stores';
+	import { folders, mobile, settings, tags, user } from '$lib/stores';
+	import type { FolderDetails } from '$lib/stores/folderStates';
 	import { copyToClipboard } from '$lib/utils';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
@@ -82,7 +83,9 @@
 		['Shared note', $i18n.t('Shared note')]
 	]);
 	$: selected = results[selectedIndex];
-	$: suggestions = suggesting && !panel ? getSuggestions(query, $tags, $folders) : [];
+	// The folder: filter only searches your own folders.
+	$: ownFolders = ($folders as FolderDetails[]).filter((folder) => folder.user_id === $user?.id);
+	$: suggestions = suggesting && !panel ? getSuggestions(query, $tags, ownFolders) : [];
 	$: scopeName = scopes.find((item) => item.id === scope)?.name ?? '';
 	$: canCreateNote = kinds.includes('note');
 	$: selectionClass = $settings?.highContrastMode

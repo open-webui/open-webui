@@ -16,6 +16,7 @@
 		toggleChatPinnedStatusById
 	} from '$lib/apis/chats';
 	import { chats, config, folders, settings, theme, user, visibleControls } from '$lib/stores';
+	import type { FolderDetails } from '$lib/stores/folderStates';
 	import { movePin } from '$lib/stores/pins';
 	import { createMessagesList, removeAllDetails } from '$lib/utils';
 	import { saveChatPdf, saveTextPdf } from '$lib/utils/pdf';
@@ -130,6 +131,10 @@
 			saveAs(blob, `chat-export-${Date.now()}.json`);
 		}
 	};
+
+	$: ownFolders = ($folders as FolderDetails[])
+		.filter((folder) => folder.user_id === $user?.id)
+		.sort((a, b) => b.updated_at - a.updated_at);
 
 	$: if (show && !readonly) {
 		checkPinned();
@@ -300,7 +305,7 @@
 					</button>
 				{/if}
 
-				{#if chatId && (inFolder || $folders.length > 0)}
+				{#if chatId && (inFolder || ownFolders.length > 0)}
 					<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 						<button
 							role="menuitem"
@@ -325,7 +330,7 @@
 								<div class="flex items-center">{$i18n.t('No folder')}</div>
 							</button>
 						{/if}
-						{#each $folders.sort((a, b) => b.updated_at - a.updated_at) as folder}
+						{#each ownFolders as folder}
 							<button
 								role="menuitem"
 								draggable="false"

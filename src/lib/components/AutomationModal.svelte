@@ -201,7 +201,9 @@
 			code = cloneFrom.data.action.type === 'code' ? cloneFrom.data.action.code : '';
 			action_type = cloneFrom.data.action.type;
 			model_id = cloneFrom.data.action.model_id;
-			folder_id = ($folders ?? []).some((folder) => folder.id === cloneFrom.folder_id)
+			folder_id = ($folders ?? []).some(
+				(folder) => folder.id === cloneFrom.folder_id && folder.write_access
+			)
 				? (cloneFrom.folder_id ?? '')
 				: '';
 			target_type = cloneFrom.data.action.target?.type === 'channel' ? 'channel' : 'chat';

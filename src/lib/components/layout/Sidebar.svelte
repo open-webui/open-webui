@@ -85,12 +85,7 @@
 		getChatListBySearchText,
 		markChatsRead
 	} from '$lib/apis/chats';
-	import {
-		createNewFolder,
-		getFolders,
-		getSharedFolders,
-		updateFolderParentIdById
-	} from '$lib/apis/folders';
+	import { createNewFolder, getFolders, updateFolderParentIdById } from '$lib/apis/folders';
 	import { updateUserSettings } from '$lib/apis/users';
 	import { placeInSection, saveFolderListSettings } from '$lib/utils/folderSections';
 	import { v4 as uuidv4 } from 'uuid';
@@ -356,7 +351,8 @@
 							{ value: 'none', label: $i18n.t('None') },
 							...folderMachineIds.map((id) => ({
 								value: id,
-								label: ($machines ?? []).find((machine) => machine.id === id)?.name || id
+								label:
+									($machines ?? []).find((machine) => machine.id === id)?.name || $i18n.t('Machine')
 							}))
 						]
 					}
@@ -424,8 +420,6 @@
 	> = {};
 
 	let newFolderId = null;
-
-	let sharedFolders: any[] = [];
 
 	let loadedFolderId: string | null = null;
 	$: if ($selectedFolder?.id) {
@@ -616,23 +610,17 @@
 			return;
 		}
 
-		const [folderList, sharedFolderList] = await Promise.all([
-			getFolders(localStorage.token).catch((error) => {
-				return [];
-			}),
-			getSharedFolders(localStorage.token).catch((error) => {
-				return [];
-			})
-		]);
+		const folderList = await getFolders(localStorage.token).catch((error) => {
+			return [];
+		});
 		_folders.set(folderList.sort((a, b) => b.updated_at - a.updated_at));
 
-		sharedFolders = sharedFolderList;
 		const folderMap: Record<string, any> = {};
 
 		// First pass: Initialize all folder entries
 		for (const folder of folderList) {
 			// Ensure folder is added to folders with its data
-			folderMap[folder.id] = { ...(folderMap[folder.id] || {}), ...folder };
+			folderMap[folder.id] = { ...folder, shared: folder.user_id !== $user?.id };
 
 			if (newFolderId && folder.id === newFolderId) {
 				folderMap[folder.id].new = true;
@@ -642,12 +630,8 @@
 
 		// Second pass: Tie child folders to their parents
 		for (const folder of folderList) {
-			if (folder.parent_id) {
-				// Ensure the parent folder is initialized if it doesn't exist
-				if (!folderMap[folder.parent_id]) {
-					folderMap[folder.parent_id] = {}; // Create a placeholder if not already present
-				}
-
+			// A shared folder's parent may not be shared
+			if (folder.parent_id && folderMap[folder.parent_id]) {
 				// Initialize childrenIds array if it doesn't exist and add the current folder id
 				folderMap[folder.parent_id].childrenIds = folderMap[folder.parent_id].childrenIds
 					? [...folderMap[folder.parent_id].childrenIds, folder.id]
@@ -657,24 +641,6 @@
 				folderMap[folder.parent_id].childrenIds.sort((a, b) => {
 					return folderMap[b].updated_at - folderMap[a].updated_at;
 				});
-			}
-		}
-
-		// Merge shared folders into the same structure
-		for (const sf of sharedFolders) {
-			if (folderMap[sf.id]) {
-				folderMap[sf.id].showOwnerInfo = true;
-				continue;
-			}
-			folderMap[sf.id] = { ...sf, shared: true };
-		}
-
-		// Build parent-child relationships for shared folders
-		for (const sf of sharedFolders) {
-			if (folderMap[sf.id]?.shared && sf.parent_id && folderMap[sf.parent_id]) {
-				folderMap[sf.parent_id].childrenIds = folderMap[sf.parent_id].childrenIds
-					? [...new Set([...folderMap[sf.parent_id].childrenIds, sf.id])]
-					: [sf.id];
 			}
 		}
 
@@ -722,17 +688,18 @@
 
 	// Opens the folder on a machine's directory, or makes one named after it.
 	const openDirectory = async (machineId: string, directory: string) => {
-		const owned = await getFolders(localStorage.token).catch((error) => {
+		const folderList = await getFolders(localStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
-		if (!owned) return false;
+		if (!folderList) return false;
 
 		// Browsing ends a path with a slash; cloning and typing may not.
 		const trim = (path: string) => path.replace(/\/+$/, '');
 		const folder =
-			owned.find(
+			folderList.find(
 				(folder: any) =>
+					folder.user_id === $user?.id &&
 					folder.machine_id === machineId &&
 					folder.directory &&
 					trim(folder.directory) === trim(directory)
