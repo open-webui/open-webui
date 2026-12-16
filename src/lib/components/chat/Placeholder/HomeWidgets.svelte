@@ -21,6 +21,7 @@
 		type HomeWidget as SavedWidget
 	} from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
+	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import HomeAutomation from './HomeAutomation.svelte';
 	import HomeCalendar from './HomeCalendar.svelte';
 	import HomeClock from './HomeClock.svelte';
@@ -42,10 +43,13 @@
 	// The grid is fine enough to feel free, while edges still line up. A narrow pane shows half as many steps.
 	const STEPS = 8;
 	const SMALLEST = 2;
+	// A time is short enough for one step.
+	const SMALLEST_CLOCK = 1;
 	const GAP = 10;
 	const ROW = 69;
 
-	type Widget = Required<Pick<SavedWidget, 'id' | 'w' | 'h'>> & Pick<SavedWidget, 'x'>;
+	type Widget = Required<Pick<SavedWidget, 'id' | 'w' | 'h'>> &
+		Pick<SavedWidget, 'x' | 'gap' | 'analog'>;
 
 	// In rem, as the lists set them: the space above a list's rows, with the tile's padding, and one row.
 	const LIST_TOP = 2.75;
@@ -58,13 +62,19 @@
 	$: rowsIn = (widget: Widget) =>
 		Math.max(1, Math.round((heightOf(widget.h) / rem - LIST_TOP) / LIST_ROW));
 
-	// Until resized, an added widget takes half of Home's width, and a clock, with one time to read, a quarter. Home's
-	// own take all of it, Activity at one height whatever it shows, so the centred composer doesn't jump when its rows
-	// arrive.
-	$: toSized = ({ id, x, w, h }: SavedWidget): Widget => ({
+	// Until resized, an added widget takes half of Home's width, unless it says otherwise here. Home's own take all of
+	// it, Activity at one height whatever it shows, so the centred composer doesn't jump when its rows arrive.
+	const STARTING_WIDTHS: Partial<Record<HomeBuiltin, number>> = { clock: SMALLEST, calendar: 6 };
+	const startingWidth = (id: string) => {
+		const builtin = homeBuiltinOf(id);
+		return isHomeOwn(id) ? STEPS : ((builtin && STARTING_WIDTHS[builtin]) ?? STEPS / 2);
+	};
+	$: toSized = ({ id, x, gap, w, h, analog }: SavedWidget): Widget => ({
 		id,
 		x,
-		w: w ?? (isHomeOwn(id) ? STEPS : homeBuiltinOf(id) === 'clock' ? SMALLEST : STEPS / 2),
+		gap,
+		analog,
+		w: w ?? startingWidth(id),
 		h: h ?? (id === HOME_ACTIVITY ? 3 : 2)
 	});
 
@@ -86,12 +96,36 @@
 	$: steps = width && width < 512 ? STEPS / 2 : STEPS;
 	$: spanOf = (widget: Widget) => Math.min(widget.w, steps);
 	$: step = (width - GAP * (steps - 1)) / steps + GAP;
-	// A tile stays in the column it was put in. One never placed goes to the first gap, and a narrow pane, with half
-	// the columns, packs them all.
-	$: columnOf = (widget: Widget) =>
-		widget.x === undefined || steps < STEPS
-			? ''
-			: `${Math.min(widget.x, STEPS - spanOf(widget)) + 1} / `;
+
+	type Place = { x: number; y: number; w: number; height: number; gap: number };
+	/** Where the tiles in these columns end. */
+	const bottomOf = (tiles: Place[], x: number, w: number) =>
+		tiles
+			.filter((tile) => tile.x < x + w && x < tile.x + tile.w)
+			.reduce((y, tile) => Math.max(y, tile.y + tile.height + GAP), 0);
+	// In their order, tiles go below what is above them in their columns, past the rows left empty there, so none passes
+	// another to fill a gap. A tile stays in the column it was put in. One never placed goes where it sits highest, as
+	// all do in a narrow pane, with half the columns.
+	$: places = widgets.reduce((placed, widget) => {
+		const w = spanOf(widget);
+		const content = Math.ceil(contentHeights[widget.id] ?? 0);
+		const height =
+			widget.id === HOME_GREETING && w < steps
+				? // Whole rows, to line up with the tiles beside it.
+					heightOf(Math.max(1, Math.ceil((content + GAP) / (ROW + GAP))))
+				: fitsContent(widget.id)
+					? content
+					: heightOf(widget.h);
+		const highest = (x: number) => bottomOf([...placed.values()], x, w);
+		const x =
+			widget.x === undefined || steps < STEPS
+				? Array.from({ length: steps - w + 1 }, (_, x) => x).reduce((best, x) =>
+						highest(x) < highest(best) ? x : best
+					)
+				: Math.min(widget.x, steps - w);
+		const gap = steps < STEPS ? 0 : (widget.gap ?? 0);
+		return placed.set(widget.id, { x, y: highest(x) + gap * (ROW + GAP), w, height, gap });
+	}, new Map<string, Place>());
 
 	$: names = homeWidgetLabels((key) => $i18n.t(key));
 
@@ -106,32 +140,78 @@
 	};
 
 	/** Every tile kept in the column it is in now, so changing one doesn't slide the others along. */
-	const pinned = () => {
-		if (steps < STEPS) return $homeWidgets;
-		const columns = new Map(
-			[...grid.children].map((tile) => {
-				const { left, width } = tile.getBoundingClientRect();
-				return [(tile as HTMLElement).dataset.id, columnAt(left, width)];
-			})
-		);
-		return $homeWidgets.map((widget) =>
-			columns.has(widget.id) ? { ...widget, x: columns.get(widget.id) } : widget
-		);
+	const pinned = () =>
+		steps < STEPS
+			? $homeWidgets
+			: $homeWidgets.map((widget) =>
+					places.has(widget.id) ? { ...widget, x: places.get(widget.id)!.x } : widget
+				);
+
+	// Where the tiles were when the drag began, top to bottom. Going by that rather than where they are by now, the same
+	// spot always means the same place.
+	let started: (Place & { id: string })[] = [];
+	let startedTop = 0;
+	const scrolled = () => {
+		let top = 0;
+		for (let element = grid.parentElement; element; element = element.parentElement)
+			top += element.scrollTop;
+		return top;
+	};
+	const onDragStart = (id: string) => {
+		startedTop = grid.getBoundingClientRect().top + scrolled();
+		started = [...places]
+			.map(([id, place]) => ({ id, ...place }))
+			.sort((a, b) => a.y - b.y || a.x - b.x);
+		draggedId = id;
+		show(pinned());
 	};
 
+	/**
+	 * Puts the tile in the row it is held at: below the ones in its columns it is held past the middle of, and above the
+	 * rest, which make room if they have to. Any other tile stays where it is.
+	 */
 	const onDragOver = (event: DragEvent) => {
-		if (!draggedId) return;
+		const from = started.find(({ id }) => id === draggedId);
+		if (!from) return;
 		event.preventDefault();
-		const widget = widgets.find(({ id }) => id === draggedId);
-		if (!widget || steps < STEPS) return;
-		const tileWidth = spanOf(widget) * step - GAP;
+		const { w, height } = from;
+		const tileWidth = w * step - GAP;
 		// The pointer holds the tile by the middle of its top (HomeWidget.svelte).
-		const x = Math.max(
-			0,
-			Math.min(columnAt(event.clientX - tileWidth / 2, tileWidth), STEPS - spanOf(widget))
-		);
-		if (x !== widget.x)
-			show($homeWidgets.map((item) => (item.id === draggedId ? { ...item, x } : item)));
+		const x = Math.max(0, Math.min(columnAt(event.clientX - tileWidth / 2, tileWidth), steps - w));
+		const y = event.clientY + scrolled() - startedTop;
+
+		const others = started.filter((tile) => tile !== from);
+		const shares = (tile: Place, x: number) => tile.x < x + w && x < tile.x + tile.w;
+		const isAbove = (tile: Place) => shares(tile, x) && tile.y + tile.height / 2 < y;
+		const index = others.findLastIndex(isAbove) + 1;
+		const below = others.slice(index).find((tile) => shares(tile, x));
+
+		const placed: Place[] = [];
+		const next = others.toSpliced(index, 0, { ...from, x }).map((tile) => {
+			const item = $homeWidgets.find(({ id }) => id === tile.id)!;
+			if (steps < STEPS) return item;
+			const bottom = bottomOf(placed, tile.x, tile.w);
+			const rowsTo = (y: number) => Math.max(0, (y - bottom) / (ROW + GAP));
+			let gap = Math.round(rowsTo(tile.y));
+			if (tile.id === from.id)
+				gap = Math.min(
+					Math.round(rowsTo(y)),
+					below ? Math.floor(rowsTo(below.y - height - GAP)) : Infinity
+				);
+			// One it was moved past takes the room it left.
+			else if (tile.y > from.y && isAbove(tile) && shares(tile, from.x)) gap = tile.gap;
+			placed.push({ ...tile, y: bottom + gap * (ROW + GAP) });
+			return { ...item, x: tile.x, gap };
+		});
+		if (
+			next.every(
+				({ id, x, gap }, index) =>
+					id === widgets[index]?.id && x === widgets[index].x && gap === widgets[index].gap
+			)
+		)
+			return;
+		const ids = new Set(next.map(({ id }) => id));
+		show($homeWidgets.map((item) => (ids.has(item.id) ? next.shift()! : item)));
 	};
 
 	// Widgets that were here when Home opened were asked about before; later ones are new.
@@ -155,22 +235,15 @@
 		);
 	};
 
-	/** Puts a tile where another one is. */
-	const moved = (id: string, targetId: string) => {
-		const to = $homeWidgets.findIndex((widget) => widget.id === targetId);
-		const next = $homeWidgets.filter((widget) => widget.id !== id);
-		next.splice(to, 0, $homeWidgets.find((widget) => widget.id === id)!);
-		return next;
-	};
-
 	const removed = (id: string) =>
 		isHomeOwn(id)
 			? $homeWidgets.map((widget) => (widget.id === id ? { ...widget, hidden: true } : widget))
 			: $homeWidgets.filter((widget) => widget.id !== id);
 
 	const resized = (widget: Widget, w: number, h: number) => {
+		const smallest = homeBuiltinOf(widget.id) === 'clock' ? SMALLEST_CLOCK : SMALLEST;
 		// Half of Home is the least a list's titles can be read in, or a message typed.
-		const narrowest = isHomeOwn(widget.id) ? STEPS / 2 : SMALLEST;
+		const narrowest = isHomeOwn(widget.id) ? STEPS / 2 : smallest;
 		const span = Math.max(
 			narrowest,
 			Math.min(Math.round(w), steps < STEPS ? steps : STEPS - (widget.x ?? 0))
@@ -178,7 +251,7 @@
 		const size = {
 			// As wide as a narrow pane goes says nothing about how wide it is on a wide one.
 			w: span === steps && widget.w > steps ? widget.w : span,
-			...(!fitsContent(widget.id) && { h: Math.max(SMALLEST, Math.min(Math.round(h), STEPS)) })
+			...(!fitsContent(widget.id) && { h: Math.max(smallest, Math.min(Math.round(h), STEPS)) })
 		};
 		return $homeWidgets.map((item) => (item.id === widget.id ? { ...item, ...size } : item));
 	};
@@ -233,7 +306,7 @@
 	{#if builtin === 'tasks'}
 		<HomeTasks rows={rowsIn(widget)} />
 	{:else if builtin === 'calendar'}
-		<HomeCalendar rows={rowsIn(widget)} />
+		<HomeCalendar rows={rowsIn(widget)} wide={spanOf(widget) >= STEPS / 2} />
 	{:else if builtin === 'waiting'}
 		<HomeWaiting rows={rowsIn(widget)} />
 	{:else if builtin === 'automation'}
@@ -241,10 +314,26 @@
 	{:else if builtin === 'note'}
 		<HomeNote {id} />
 	{:else if builtin === 'clock'}
-		<HomeClock {id} />
+		<HomeClock {id} w={spanOf(widget)} h={widget.h} analog={widget.analog} />
 	{:else}
 		<HomeUsage />
 	{/if}
+{/snippet}
+
+{#snippet clockFaces(widget: SavedWidget)}
+	{#each [[false, $i18n.t('Digital')], [true, $i18n.t('Analog')]] as const as [analog, label]}
+		<button
+			type="button"
+			role="menuitemradio"
+			aria-checked={analog === !!widget.analog}
+			on:click={() =>
+				save($homeWidgets.map((item) => (item.id === widget.id ? { ...item, analog } : item)))}
+		>
+			<span class="flex-1 text-start">{label}</span>
+			{#if analog === !!widget.analog}<Icon name="check" class="size-3!" />{/if}
+		</button>
+	{/each}
+	<hr class="border-base-50/30 dark:border-base-800/30" />
 {/snippet}
 
 <!-- Rows of a pixel let a tile be as tall as its content, with its gap as a margin. -->
@@ -253,50 +342,49 @@
 	<div
 		bind:this={grid}
 		role="list"
-		class="grid"
+		class="isolate grid [overflow-anchor:none]"
 		on:dragover={onDragOver}
 		on:drop|preventDefault
-		style="column-gap: {GAP}px; grid-auto-flow: dense; grid-auto-rows: 1px; grid-template-columns: repeat({steps}, minmax(0, 1fr))"
+		style="column-gap: {GAP}px; grid-auto-rows: 1px; grid-template-columns: repeat({steps}, minmax(0, 1fr))"
 		aria-label={$i18n.t('Widgets')}
 	>
 		{#each tiles as widget (widget.id)}
 			{@const fits = fitsContent(widget.id)}
 			{@const builtin = homeBuiltinOf(widget.id)}
-			{@const height = fits ? Math.ceil(contentHeights[widget.id] ?? 0) : heightOf(widget.h)}
+			{@const place = places.get(widget.id)!}
 			<!-- The message box's halo reaches past it, so it goes behind the other tiles. -->
 			<div
 				role="listitem"
 				data-id={widget.id}
 				class="relative transition-opacity"
 				class:opacity-40={draggedId === widget.id}
-				style="order: {widgets.indexOf(widget)}; z-index: {widget.id === HOME_COMPOSER
+				style="z-index: {widget.id === HOME_COMPOSER
 					? 0
-					: 1}; margin-bottom: {GAP}px; grid-column: {columnOf(widget)}span {spanOf(
-					widget
-				)}; grid-row: span {height + GAP}"
-				on:dragenter={() => {
-					if (draggedId && draggedId !== widget.id) show(moved(draggedId, widget.id));
-				}}
+					: 1}; margin-bottom: {GAP}px; grid-column: {place.x +
+					1} / span {place.w}; grid-row: {place.y + 1} / span {place.height + GAP}"
 			>
 				<HomeWidget
 					{widget}
 					name={names[builtin ?? widget.id] ?? ''}
 					added={!opened.has(widget.id)}
 					{editing}
+					options={builtin === 'clock' ? clockFaces : undefined}
 					onRemove={widget.id === HOME_COMPOSER ? undefined : () => save(removed(widget.id))}
 					onDrag={(dragging) => {
-						if (dragging) show(pinned());
-						draggedId = dragging ? widget.id : null;
-						if (!dragging) save($homeWidgets);
+						if (dragging) return onDragStart(widget.id);
+						draggedId = null;
+						save($homeWidgets);
 					}}
 				>
 					{#if fits}
-						<div bind:clientHeight={contentHeights[widget.id]}>
-							{#if widget.id === HOME_GREETING}
-								{@render greeting()}
-							{:else}
-								{@render composer()}
-							{/if}
+						<div class="flex h-full flex-col justify-center">
+							<div bind:clientHeight={contentHeights[widget.id]}>
+								{#if widget.id === HOME_GREETING}
+									{@render greeting()}
+								{:else}
+									{@render composer()}
+								{/if}
+							</div>
 						</div>
 					{:else if widget.id === HOME_ACTIVITY}
 						{@render activityList()}

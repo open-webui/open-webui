@@ -62,6 +62,7 @@
 	import { uploadFile } from '$lib/apis/files';
 	import { generateOpenAIChatCompletion } from '$lib/apis/openai';
 
+	import { getNoteContentExtensions } from './extensions';
 	import { contentFiles, downloadNote } from './utils';
 	import NoteTabs from './NoteTabs.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
@@ -94,12 +95,7 @@
 	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 
 	import RichTextInput from '../common/RichTextInput.svelte';
-	import BlockId from '../common/RichTextInput/BlockId';
-	import { NoteLink, NoteLinkSuggestion } from '../common/RichTextInput/NoteLink';
-	import NoteEmbed from '../common/RichTextInput/NoteEmbed';
-	import Callout from '../common/RichTextInput/Callout';
-	import { MathBlock, MathInline } from '../common/RichTextInput/Math';
-	import { FootnoteDefinition, FootnoteReference } from '../common/RichTextInput/Footnote';
+	import { NoteLinkSuggestion } from '../common/RichTextInput/NoteLink';
 	import Hashtag from '../common/RichTextInput/Hashtag';
 	import SuggestionList from '../common/RichTextInput/SuggestionList.svelte';
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';
@@ -464,25 +460,16 @@
 	}
 
 	const noteExtensions = [
-		BlockId,
-		NoteLink.configure({
+		...getNoteContentExtensions({
 			directory,
 			currentNoteId: () => note?.id ?? '',
+			i18n,
 			onOpen: openTarget,
 			onPreview: (target, element) => (previewTarget = { target, element })
-		}),
-		NoteEmbed.configure({
-			directory,
-			currentNoteId: () => note?.id ?? ''
 		}),
 		NoteLinkSuggestion.configure({
 			render: getSuggestionRenderer(SuggestionList, { i18n, load: linkItems })
 		}),
-		Callout.configure({ context: new Map([['i18n', i18n]]) }),
-		MathInline,
-		MathBlock,
-		FootnoteReference,
-		FootnoteDefinition,
 		Hashtag.configure({
 			onOpen: async (tag) => {
 				await flushActivePage();

@@ -21,6 +21,8 @@
 	export let added = false;
 	/** Home is being edited: the tile can be moved and removed, and what is in it isn't used. */
 	export let editing = false;
+	/** What else this widget's menu has. */
+	export let options: Snippet<[HomeWidget]> | undefined = undefined;
 	/** Unset for what Home can't do without. */
 	export let onRemove: (() => void) | undefined = undefined;
 	export let onDrag: (dragging: boolean) => void;
@@ -116,6 +118,7 @@
 						)}
 					</Tooltip>
 					<DropdownMenu slot="content" className="w-40">
+						{@render options?.(widget)}
 						<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
 					</DropdownMenu>
 				</Dropdown>

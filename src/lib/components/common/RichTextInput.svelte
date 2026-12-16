@@ -341,8 +341,8 @@
 	export let editor: Editor | null = null;
 	$: eventDispatch('editor', editor);
 
-	export let socket = null;
-	export let user = null;
+	export let socket: import('socket.io-client').Socket | null = null;
+	export let user: import('$lib/stores').SessionUser | null | undefined = null;
 	export let files = [];
 
 	export let documentId = '';

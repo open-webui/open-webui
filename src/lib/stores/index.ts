@@ -304,8 +304,16 @@ export const channelRequestQueues = writable<Record<string, ChannelQueuedMessage
 
 export const sidebarWidth = writable(245);
 
-/** A widget on Home: one of its own, a built-in one or an artifact's id. x is the column it was put in, w and h its size once resized, all in grid steps (HomeWidgets.svelte). */
-export type HomeWidget = { id: string; x?: number; w?: number; h?: number; hidden?: boolean };
+/** A widget on Home: one of its own, a built-in one or an artifact's id. x is the column it was put in, gap the rows left empty above it, w and h its size once resized, all in grid steps (HomeWidgets.svelte). analog is a clock's face. */
+export type HomeWidget = {
+	id: string;
+	x?: number;
+	gap?: number;
+	w?: number;
+	h?: number;
+	hidden?: boolean;
+	analog?: boolean;
+};
 
 export type SettingsModalRequest = {
 	tab: string;
