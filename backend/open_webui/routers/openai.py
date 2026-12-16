@@ -1275,41 +1275,51 @@ def convert_to_responses_payload(payload: dict) -> dict:
         if role == 'assistant' and msg.get('tool_calls'):
             # Add text content as message if present
             if content:
-                text = (
-                    content
-                    if isinstance(content, str)
-                    else '\n'.join(p.get('text', '') for p in content if p.get('type') == 'text')
-                )
-                if text.strip():
-                    input_items.append(
+                if isinstance(content, list):
+                    text_parts = [
                         {
-                            'type': 'message',
-                            'role': 'assistant',
-                            'content': [{'type': 'output_text', 'text': text}],
+                            'type': 'output_text',
+                            'text': part.get('text', ''),
+                            **({'cache_control': part['cache_control']} if part.get('cache_control') else {}),
                         }
-                    )
+                        for part in content
+                        if part.get('type') == 'text' and (part.get('text') or '').strip()
+                    ]
+                else:
+                    text_parts = [{'type': 'output_text', 'text': content}] if content.strip() else []
+                if text_parts:
+                    input_items.append({'type': 'message', 'role': 'assistant', 'content': text_parts})
             # Convert each tool_call to a function_call input item
             for tool_call in msg['tool_calls']:
                 func = tool_call.get('function', {})
-                input_items.append(
-                    {
-                        'type': 'function_call',
-                        'call_id': tool_call.get('id', ''),
-                        'name': func.get('name', ''),
-                        'arguments': func.get('arguments', '{}'),
-                    }
-                )
+                item = {
+                    'type': 'function_call',
+                    'call_id': tool_call.get('id', ''),
+                    'name': func.get('name', ''),
+                    'arguments': func.get('arguments', '{}'),
+                }
+                if tool_call.get('cache_control'):
+                    item['cache_control'] = tool_call['cache_control']
+                input_items.append(item)
+            if msg.get('cache_control') and not input_items[-1].get('cache_control'):
+                input_items[-1]['cache_control'] = msg['cache_control']
             continue
 
         # Handle tool result messages
         if role == 'tool':
-            input_items.append(
-                {
-                    'type': 'function_call_output',
-                    'call_id': msg.get('tool_call_id', ''),
-                    'output': msg.get('content', ''),
-                }
+            item = {
+                'type': 'function_call_output',
+                'call_id': msg.get('tool_call_id', ''),
+                'output': msg.get('content', ''),
+            }
+            cache_control = msg.get('cache_control') or (
+                next((part['cache_control'] for part in reversed(content) if part.get('cache_control')), None)
+                if isinstance(content, list)
+                else None
             )
+            if cache_control:
+                item['cache_control'] = cache_control
+            input_items.append(item)
             continue
 
         # Convert content format
@@ -1345,7 +1355,10 @@ def convert_to_responses_payload(payload: dict) -> dict:
         else:
             content_parts = [{'type': text_type, 'text': str(content)}]
 
-        input_items.append({'type': 'message', 'role': role, 'content': content_parts})
+        item = {'type': 'message', 'role': role, 'content': content_parts}
+        if msg.get('cache_control'):
+            item['cache_control'] = msg['cache_control']
+        input_items.append(item)
 
     responses_payload = {**payload, 'input': input_items}
 
