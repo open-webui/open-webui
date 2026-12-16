@@ -49,7 +49,7 @@
 	const ROW = 69;
 
 	type Widget = Required<Pick<SavedWidget, 'id' | 'w' | 'h'>> &
-		Pick<SavedWidget, 'x' | 'gap' | 'analog'>;
+		Pick<SavedWidget, 'x' | 'gap' | 'analog' | 'month'>;
 
 	// In rem, as the lists set them: the space above a list's rows, with the tile's padding, and one row.
 	const LIST_TOP = 2.75;
@@ -69,11 +69,12 @@
 		const builtin = homeBuiltinOf(id);
 		return isHomeOwn(id) ? STEPS : ((builtin && STARTING_WIDTHS[builtin]) ?? STEPS / 2);
 	};
-	$: toSized = ({ id, x, gap, w, h, analog }: SavedWidget): Widget => ({
+	$: toSized = ({ id, x, gap, w, h, analog, month }: SavedWidget): Widget => ({
 		id,
 		x,
 		gap,
 		analog,
+		month,
 		w: w ?? startingWidth(id),
 		h: h ?? (id === HOME_ACTIVITY ? 3 : 2)
 	});
@@ -95,6 +96,8 @@
 	$: tiles = [...widgets].sort((a, b) => (a.id < b.id ? -1 : 1));
 	$: steps = width && width < 512 ? STEPS / 2 : STEPS;
 	$: spanOf = (widget: Widget) => Math.min(widget.w, steps);
+	// Less than half of Home is only wide enough for what's next.
+	$: fitsMonth = (widget: Widget) => spanOf(widget) >= STEPS / 2;
 	$: step = (width - GAP * (steps - 1)) / steps + GAP;
 
 	type Place = { x: number; y: number; w: number; height: number; gap: number };
@@ -306,7 +309,7 @@
 	{#if builtin === 'tasks'}
 		<HomeTasks rows={rowsIn(widget)} />
 	{:else if builtin === 'calendar'}
-		<HomeCalendar rows={rowsIn(widget)} wide={spanOf(widget) >= STEPS / 2} />
+		<HomeCalendar rows={rowsIn(widget)} month={fitsMonth(widget) && widget.month !== false} />
 	{:else if builtin === 'waiting'}
 		<HomeWaiting rows={rowsIn(widget)} />
 	{:else if builtin === 'automation'}
@@ -318,6 +321,21 @@
 	{:else}
 		<HomeUsage />
 	{/if}
+{/snippet}
+
+{#snippet calendarMonth(widget: SavedWidget)}
+	{@const month = widget.month !== false}
+	<button
+		type="button"
+		role="menuitemcheckbox"
+		aria-checked={month}
+		on:click={() =>
+			save($homeWidgets.map((item) => (item.id === widget.id ? { ...item, month: !month } : item)))}
+	>
+		<span class="flex-1 text-start">{$i18n.t('Month')}</span>
+		{#if month}<Icon name="check" class="size-3!" />{/if}
+	</button>
+	<hr class="border-base-50/30 dark:border-base-800/30" />
 {/snippet}
 
 {#snippet clockFaces(widget: SavedWidget)}
@@ -368,7 +386,11 @@
 					name={names[builtin ?? widget.id] ?? ''}
 					added={!opened.has(widget.id)}
 					{editing}
-					options={builtin === 'clock' ? clockFaces : undefined}
+					options={builtin === 'clock'
+						? clockFaces
+						: builtin === 'calendar' && fitsMonth(widget)
+							? calendarMonth
+							: undefined}
 					onRemove={widget.id === HOME_COMPOSER ? undefined : () => save(removed(widget.id))}
 					onDrag={(dragging) => {
 						if (dragging) return onDragStart(widget.id);

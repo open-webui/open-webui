@@ -7,8 +7,8 @@
 
 	/** How many rows the tile has room for. */
 	export let rows: number;
-	/** Wide enough for the month on the right of what's next. */
-	export let wide: boolean;
+	/** Show the month on the right of what's next. */
+	export let month: boolean;
 
 	const i18n: typeof i18nType = getContext('i18n');
 	const NS = 1_000_000;
@@ -106,7 +106,7 @@
 			{/each}
 		</div>
 
-		{#if wide}
+		{#if month}
 			<a
 				href="/calendar"
 				aria-label={today.toLocaleDateString($i18n.language, { month: 'long', year: 'numeric' })}
