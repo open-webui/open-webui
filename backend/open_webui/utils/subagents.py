@@ -651,45 +651,53 @@ async def list_processes(redis, chat_id: str) -> list[dict]:
         for entry in entries:
             if entry['id'] not in live:
                 _processes[chat_id].pop(entry['id'], None)
+        if chat_id in _processes and not _processes[chat_id]:
+            _processes.pop(chat_id, None)
     return sorted((entry for entry in entries if entry['id'] in live), key=lambda entry: entry['created_at'])
 
 
 async def insert_process_message(request, user, metadata: dict, connection: dict, process: dict, run_id: str) -> None:
     """Post a command that outlasted its call to the chat once it exits, which starts the chat's next reply."""
-    base_url = get_machine_url(connection)
-    user_id = connection.get('instance_user_id', user.id)
-    query = urlencode({'user_id': user_id, 'offset': process.get('next_offset', 0)})
-    max_chars = await Config.get('tools.output_max_chars')
-    frame, output, truncated = {}, '', False
     try:
-        # The same upstream connection the browser's command stream goes through (routers/machines.py).
-        async with get_machine_client(base_url, user_id, service=connection.get('service', 'open_terminal')) as session:
-            async with session.ws_connect(
-                f'{base_url.replace("https://", "wss://").replace("http://", "ws://")}'
-                f'/execute/{quote(process["id"], safe="")}/status?{query}',
-                headers={'X-User-Id': user.id, 'X-Session-Id': metadata['chat_id'], **machine_headers(connection)},
-                ssl=AIOHTTP_CLIENT_SESSION_SSL,
-            ) as upstream:
-                key = connection.get('key', '') if connection.get('auth_type', 'bearer') == 'bearer' else ''
-                await upstream.send_str(JSONCodec.dumps({'type': 'auth', 'token': normalize_bearer_token(key)}))
-                # Open Terminal sends the output as it arrives and closes after the frame with the final status.
-                async for message in upstream:
-                    if message.type != aiohttp.WSMsgType.TEXT:
-                        break
-                    frame = JSONCodec.loads(message.data)
-                    output += ''.join(entry.get('data', '') for entry in frame.get('output') or [])
-                    truncated = truncated or bool(frame.get('truncated'))
-                    if max_chars and len(output) > max_chars:
-                        output, truncated = output[-max_chars:], True
-    except Exception as error:
-        log.warning('Lost the stream of process %s (%s)', process['id'], type(error).__name__)
-
-    # The chat stops waiting on it here, before its result starts the next reply.
-    redis = request.app.state.redis
-    if redis:
-        await redis.hdel(f'{REDIS_PROCESSES_KEY}:{metadata["chat_id"]}', run_id)
-    else:
-        _processes.get(metadata['chat_id'], {}).pop(run_id, None)
+        base_url = get_machine_url(connection)
+        user_id = connection.get('instance_user_id', user.id)
+        query = urlencode({'user_id': user_id, 'offset': process.get('next_offset', 0)})
+        max_chars = await Config.get('tools.output_max_chars')
+        frame, output, truncated = {}, '', False
+        try:
+            # The same upstream connection the browser's command stream goes through (routers/machines.py).
+            async with get_machine_client(
+                base_url, user_id, service=connection.get('service', 'open_terminal')
+            ) as session:
+                async with session.ws_connect(
+                    f'{base_url.replace("https://", "wss://").replace("http://", "ws://")}'
+                    f'/execute/{quote(process["id"], safe="")}/status?{query}',
+                    headers={'X-User-Id': user.id, 'X-Session-Id': metadata['chat_id'], **machine_headers(connection)},
+                    ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                ) as upstream:
+                    key = connection.get('key', '') if connection.get('auth_type', 'bearer') == 'bearer' else ''
+                    await upstream.send_str(JSONCodec.dumps({'type': 'auth', 'token': normalize_bearer_token(key)}))
+                    # Open Terminal sends the output as it arrives and closes after the frame with the final status.
+                    async for message in upstream:
+                        if message.type != aiohttp.WSMsgType.TEXT:
+                            break
+                        frame = JSONCodec.loads(message.data)
+                        output += ''.join(entry.get('data', '') for entry in frame.get('output') or [])
+                        truncated = truncated or bool(frame.get('truncated'))
+                        if max_chars and len(output) > max_chars:
+                            output, truncated = output[-max_chars:], True
+        except Exception as error:
+            log.warning('Lost the stream of process %s (%s)', process['id'], type(error).__name__)
+    finally:
+        # The chat stops waiting on it here, before its result starts the next reply.
+        redis = request.app.state.redis
+        chat_id = metadata['chat_id']
+        if redis:
+            await redis.hdel(f'{REDIS_PROCESSES_KEY}:{chat_id}', run_id)
+        elif chat_id in _processes:
+            _processes[chat_id].pop(run_id, None)
+            if not _processes[chat_id]:
+                _processes.pop(chat_id, None)
 
     status = frame.get('status')
     # Whoever stopped it already knows.
