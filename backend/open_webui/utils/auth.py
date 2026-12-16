@@ -674,6 +674,7 @@ async def create_admin_user(email: str, password: str, name: str = 'Admin'):
     Returns the created user or None if creation failed.
     """
 
+    email = email.strip()
     if not email or not password:
         return None
 
