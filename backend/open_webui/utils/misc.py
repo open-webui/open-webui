@@ -785,6 +785,7 @@ def merge_system_messages(messages: list[dict]) -> list[dict]:
 
     for message in messages:
         if message.get('role') == 'system':
+            start = len(system_blocks)
             content = message.get('content')
             if isinstance(content, list):
                 system_blocks.extend(
@@ -794,6 +795,12 @@ def merge_system_messages(messages: list[dict]) -> list[dict]:
                 )
             elif content := get_content_from_message(message):
                 system_blocks.append({'type': 'text', 'text': content})
+            if (
+                message.get('cache_control')
+                and len(system_blocks) > start
+                and not system_blocks[-1].get('cache_control')
+            ):
+                system_blocks[-1] = {**system_blocks[-1], 'cache_control': message['cache_control']}
         else:
             other_messages.append(message)
 
