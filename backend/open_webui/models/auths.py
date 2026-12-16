@@ -173,6 +173,11 @@ class SigninForm(BaseModel):
     email: str
     password: str
 
+    @field_validator('email')
+    @classmethod
+    def strip_email(cls, value: str) -> str:
+        return value.strip()
+
 
 class LdapForm(BaseModel):
     user: str
@@ -193,6 +198,11 @@ class SignupForm(BaseModel):
     email: str
     password: str
     profile_image_url: str | None = '/user.png'
+
+    @field_validator('email')
+    @classmethod
+    def strip_email(cls, value: str) -> str:
+        return value.strip()
 
     @field_validator('profile_image_url')
     @classmethod
