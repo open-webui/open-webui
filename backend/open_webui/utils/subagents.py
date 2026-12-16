@@ -877,7 +877,8 @@ async def delegate(
         system_messages = add_or_update_system_message(
             f'{str(config.get("subagents.system_prompt") or "").strip() or DEFAULT_SUBAGENT_SYSTEM_PROMPT}\n\n'
             f'The lead agent is chat {parent_chat_id}. The lead gets your final reply, so put all findings there. '
-            'Message it only if you are blocked.',
+            'Message it only if you are blocked. If a message wakes you later, the lead does not get your reply; '
+            'answer with send_message.',
             [*chat_context.get('messages', [])],
             append=True,
         )

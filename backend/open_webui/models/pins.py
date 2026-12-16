@@ -3,7 +3,6 @@ import uuid
 from typing import Literal
 
 from open_webui.internal.db import Base, get_async_db_context
-from open_webui.models.groups import Groups
 from pydantic import BaseModel
 from sqlalchemy import BigInteger, Column, Index, Text, UniqueConstraint, and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,7 +76,9 @@ class PinTable:
             await db.commit()
             return result.rowcount > 0
 
-    async def get_pins(self, user_id: str, resource_types: list[str], db: AsyncSession | None = None) -> list[PinModel]:
+    async def get_pins(
+        self, user_id: str, resource_types: list[str], filter: dict, db: AsyncSession | None = None
+    ) -> list[PinModel]:
         """The user's pins on what they can still read, oldest first."""
         from open_webui.models.artifacts import Artifact, Artifacts
         from open_webui.models.canvases import Canvas, Canvases
@@ -86,17 +87,13 @@ class PinTable:
         from open_webui.utils.access_control.folders import accessible_folder_ids
 
         async with get_async_db_context(db) as db:
-            groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
-            group_ids = [group.id for group in groups]
-            filter = {'user_id': user_id, 'group_ids': group_ids}
-
             pins = []
             for resource_type in resource_types:
                 if resource_type == 'folder':
                     model = Folder
-                    stmt = select(
-                        Folder.id, Folder.name.label('title'), Folder.meta['icon'].as_string().label('icon')
-                    ).where(Folder.id.in_(accessible_folder_ids(user_id, group_ids)))
+                    stmt = select(Folder.id, Folder.name.label('title'), Folder.meta['icon'].as_string().label('icon'))
+                    if filter:
+                        stmt = stmt.where(Folder.id.in_(accessible_folder_ids(user_id, filter['group_ids'])))
                 else:
                     model, table = {
                         'note': (Note, Notes),

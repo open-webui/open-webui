@@ -3631,6 +3631,15 @@ async def execute_tool_call(form_data, metadata, event_caller, tool_call, histor
     tool_type = tool.get('type', '')
     if tool_type != 'mcp':
         allowed_params = tool.get('spec', {}).get('parameters', {}).get('properties', {})
+        unknown = [key for key in params if key not in allowed_params and not key.startswith('__')]
+        if unknown and tool_type == 'builtin':
+            # Dropping them would report success for something the tool never did.
+            tool_call['status'] = 'failed'
+            error = (
+                f'Error: {name} does not take {", ".join(unknown)}. '
+                f'Its arguments are: {", ".join(allowed_params) or "none"}.'
+            )
+            return params, error, tool, tool_type
         params = {key: value for key, value in params.items() if key in allowed_params}
     requires_approval = await requires_tool_approval(form_data, metadata, tool_call, tool, params)
     if (

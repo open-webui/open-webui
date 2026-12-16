@@ -162,7 +162,12 @@ async def get_pinned_notes(
 ):
     await check_notes_access(user, db=db)
 
-    notes = await Notes.get_pinned_notes_by_user_id(user.id, 'read', db=db)
+    filter = {}
+    if user.role != 'admin':
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        filter = {'user_id': user.id, 'group_ids': [group.id for group in groups]}
+
+    notes = await Notes.get_pinned_notes_by_user_id(user.id, filter, 'read', db=db)
     if not notes:
         return []
 

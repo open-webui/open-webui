@@ -15,9 +15,11 @@ from typing import (
     Any,
     Awaitable,
     Callable,
+    Literal,
     Optional,
     Type,
     get_args,
+    get_origin,
     get_type_hints,
 )
 from urllib.parse import quote, urlencode
@@ -377,11 +379,20 @@ async def get_async_tool_function_and_apply_extra_params(
         sig, type_hints = function_introspection
 
     def coerce_kwargs(kwargs):
+        # Automations and artifacts pass their arguments straight here; they can't set what we inject, like __user__.
+        kwargs = {
+            name: value for name, value in kwargs.items() if not (name.startswith('__') and name in sig.parameters)
+        }
         for name, value in kwargs.items():
-            if name not in sig.parameters or value is None:
+            if name not in sig.parameters:
                 continue
 
             annotation = type_hints.get(name, sig.parameters[name].annotation)
+            if get_origin(annotation) is Literal and value not in get_args(annotation):
+                raise ValueError(f'{name} must be one of: {", ".join(map(str, get_args(annotation)))}')
+            if value is None:
+                continue
+
             args = set(get_args(annotation))
             if isinstance(value, str) and (annotation is int or args == {int, type(None)}):
                 kwargs[name] = int(value)

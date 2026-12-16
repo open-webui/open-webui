@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
+from open_webui.models.groups import Groups
 from open_webui.models.pins import PinModel, Pins, ResourceType
 from open_webui.routers.artifacts import check_artifacts_enabled, get_artifact_with_access
 from open_webui.routers.canvases import check_canvas_enabled, get_canvas_with_access
@@ -41,7 +42,13 @@ async def get_pins(
             resource_types.append(resource_type)
         except HTTPException:
             pass
-    return await Pins.get_pins(user.id, resource_types, db=db)
+
+    filter = {}
+    if user.role != 'admin':
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        filter = {'user_id': user.id, 'group_ids': [group.id for group in groups]}
+
+    return await Pins.get_pins(user.id, resource_types, filter, db=db)
 
 
 # Pin
