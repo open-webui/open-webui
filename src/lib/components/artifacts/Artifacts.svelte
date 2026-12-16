@@ -6,7 +6,7 @@
 	import dayjs from '$lib/dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
 
-	import { WEBUI_NAME, user } from '$lib/stores';
+	import { WEBUI_NAME, canUseFolders, user } from '$lib/stores';
 	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { refreshFolderChatLists } from '$lib/stores/chatList';
 	import { getPageContext } from '$lib/utils/page';
@@ -32,6 +32,7 @@
 	import { groupNotes } from '$lib/components/notes/utils';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import FilterMenu, {
+		folderSection,
 		workspaceSections,
 		type WorkspaceFilters
 	} from '$lib/components/workspace/common/FilterMenu.svelte';
@@ -71,13 +72,27 @@
 	// The same filter menu and sortable columns as the Workspace lists; artifacts have no tags.
 	let owners: { id: string; name: string }[] = [];
 	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let folderOption: string = localStorage?.libraryFolderOption ?? '';
+	// A search covers every folder.
+	$: canFilterFolders = $canUseFolders && !query.trim();
+	$: folderId = canFilterFolders ? folderOption : '';
 	let filterMenu: FilterMenu;
-	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
-		filters = { ...filters, ...change };
-		page = 1;
-	});
+	$: filterSections = [
+		...workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
+			filters = { ...filters, ...change };
+			page = 1;
+		}),
+		...(canFilterFolders
+			? [
+					folderSection($i18n, folderOption, (value) => {
+						folderOption = value;
+						page = 1;
+					})
+				]
+			: [])
+	];
 	$: hasFilters = Boolean(
-		query || filters.viewOption || filters.permission || filters.owners.length
+		query || filters.viewOption || filters.permission || filters.owners.length || folderId
 	);
 
 	// The layout is the note list's own setting, so the Library lists show the same way.
@@ -112,6 +127,7 @@
 			view_option: filters.viewOption,
 			permission: filters.permission,
 			owner_ids: filters.owners,
+			folder_id: folderId,
 			order_by: sortKey,
 			direction: sortDirection
 		}).catch((error) => {
@@ -126,7 +142,8 @@
 		}
 	};
 
-	$: if ($active && page && filters && sortKey && sortDirection) load();
+	$: if ($active && page && filters && folderOption !== undefined && sortKey && sortDirection)
+		load();
 
 	const onSearch = () => {
 		clearTimeout(searchTimer);

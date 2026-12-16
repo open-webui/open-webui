@@ -1,5 +1,6 @@
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.folders import Folder, FolderModel, Folders
+from open_webui.models.groups import Groups
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +45,17 @@ def accessible_folder_ids(user_id: str, group_ids, permission: str = 'read'):
     )
     folders = folders.union(select(Folder.id).join(folders, Folder.parent_id == folders.c.id))
     return select(folders.c.id)
+
+
+async def resource_folder_filter(resource_folder_id, folder_id: str, user_id: str, db: AsyncSession):
+    """Condition for resources in this folder; 'none' means in no folder the user can open."""
+    if folder_id != 'none':
+        return resource_folder_id == folder_id
+
+    # Something shared from another user's private folder has nowhere else to be found.
+    groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
+    folder_ids = await db.scalars(accessible_folder_ids(user_id, [group.id for group in groups]))
+    return or_(resource_folder_id.is_(None), resource_folder_id.not_in(folder_ids.all()))
 
 
 async def has_folder_move_access(

@@ -83,6 +83,7 @@ async def search_artifacts(
     order_by: str | None = None,
     direction: str | None = None,
     page: int | None = 1,
+    folder_id: str | None = None,
     owner_ids: list[str] = Query(default=[]),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
@@ -99,6 +100,7 @@ async def search_artifacts(
     filter = {
         **await get_list_filter(user, db),
         'query': query,
+        'folder_id': folder_id,
         'owner_ids': owner_ids,
         'view_option': view_option,
         'permission': permission,

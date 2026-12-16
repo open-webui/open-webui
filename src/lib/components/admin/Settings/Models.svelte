@@ -116,7 +116,7 @@
 
 	let tags: string[] = [];
 	// One pick per section, '' being "All".
-	let filters: Record<string, string> = {};
+	let filters: Record<string, string> = { availability: 'available' };
 
 	let selectedModelIds = new Set<string>();
 	let selectionAnchor: string | null = null;

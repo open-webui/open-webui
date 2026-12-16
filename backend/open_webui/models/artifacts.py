@@ -199,7 +199,11 @@ class ArtifactTable:
                 stmt = stmt.filter(Artifact.user_id.in_(filter['owner_ids']))
 
             if filter.get('folder_id'):
-                stmt = stmt.filter(Artifact.folder_id == filter['folder_id'])
+                from open_webui.utils.access_control.folders import resource_folder_filter
+
+                stmt = stmt.filter(
+                    await resource_folder_filter(Artifact.folder_id, filter['folder_id'], user_id, db=db)
+                )
 
             stmt = self._has_permission(db, stmt, filter, permission=filter.get('permission') or 'read')
 

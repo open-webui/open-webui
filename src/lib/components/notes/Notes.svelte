@@ -103,12 +103,10 @@
 	let viewOption: string | null = null;
 	let permission: string | null = null;
 
-	// Notes in a folder stay out of the list unless you show all; a search always covers them.
 	let folderOption: string | null = null;
-	const listFolderId = () =>
-		$canUseFolders && folderOption === null && !query.trim() ? 'none' : null;
-	// How many notes an empty list is leaving out because they are in folders.
-	let hiddenTotal = 0;
+	// A search covers every folder.
+	$: canFilterFolders = $canUseFolders && !query.trim();
+	$: folderId = canFilterFolders ? folderOption : null;
 
 	// Tag id 'none' means untagged, as in a folder's chat list.
 	const UNTAGGED = 'none';
@@ -122,7 +120,7 @@
 	].filter((tag) => tag.name.toLowerCase().includes(tagQuery.trim().toLowerCase()));
 
 	const loadTagOptions = async () => {
-		tagOptions = await getNoteTags(localStorage.token, permission, listFolderId()).catch(
+		tagOptions = await getNoteTags(localStorage.token, permission, folderId).catch(
 			() => tagOptions
 		);
 	};
@@ -312,6 +310,7 @@
 	$: filterCount =
 		(viewOption ? 1 : 0) +
 		(permission ? 1 : 0) +
+		(folderId ? 1 : 0) +
 		(selectedTags.length ? 1 : 0) +
 		(selectedOwners.length ? 1 : 0);
 
@@ -328,8 +327,8 @@
 
 	const setFolderOption = (value: string | null) => {
 		folderOption = value;
-		if (value) localStorage.noteFolderOption = value;
-		else delete localStorage.noteFolderOption;
+		if (value) localStorage.libraryFolderOption = value;
+		else delete localStorage.libraryFolderOption;
 	};
 
 	const setDisplayOption = (value: string | null) => {
@@ -355,8 +354,8 @@
 		['shared', 'Shared with you']
 	] as const;
 	const folderOptions = [
-		[null, 'No folder'],
-		['all', 'All']
+		[null, 'All'],
+		['none', 'No folder']
 	] as const;
 	const iconButton =
 		'relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 aria-expanded:bg-base-100 aria-expanded:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0 dark:aria-expanded:bg-base-850 dark:aria-expanded:text-base-0';
@@ -376,32 +375,28 @@
 
 		const pageNumbers = refresh ? Array.from({ length: page }, (_, index) => index + 1) : [page];
 		let failure = '';
-		const folderId = listFolderId();
-		const getPage = (pageNumber: number, folderId: string | null) =>
-			searchNotes(
-				localStorage.token,
-				query,
-				viewOption,
-				permission,
-				sortKey,
-				pageNumber,
-				sortKey ? sortDirection : null,
-				selectedTags,
-				selectedOwners,
-				folderId,
-				signal
-			);
 		const results = await Promise.all(
-			pageNumbers.map((pageNumber) => getPage(pageNumber, folderId))
+			pageNumbers.map((pageNumber) =>
+				searchNotes(
+					localStorage.token,
+					query,
+					viewOption,
+					permission,
+					sortKey,
+					pageNumber,
+					sortKey ? sortDirection : null,
+					selectedTags,
+					selectedOwners,
+					folderId,
+					signal
+				)
+			)
 		).catch((error) => {
 			failure = `${error}`;
 			return null;
 		});
-		const hidden =
-			folderId && results?.[0]?.total === 0 ? await getPage(1, null).catch(() => null) : null;
 
 		if (signal.aborted) return;
-		hiddenTotal = hidden?.total ?? 0;
 
 		if (results && results.every(Boolean)) {
 			const last = results[results.length - 1];
@@ -477,6 +472,7 @@
 
 	const clearFilters = (search = true) => {
 		setViewOption(null);
+		setFolderOption(null);
 		permission = null;
 		selectedTags = [];
 		selectedOwners = [];
@@ -531,7 +527,7 @@
 	onMount(() => {
 		viewOption = localStorage?.noteViewOption ?? null;
 		displayOption = localStorage?.noteDisplayOption ?? null;
-		folderOption = localStorage?.noteFolderOption ?? null;
+		folderOption = localStorage?.libraryFolderOption || null;
 
 		loaded = true;
 
@@ -774,32 +770,6 @@
 								{/each}
 							</DropdownSub>
 
-							{#if $canUseFolders}
-								<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
-									<button slot="trigger" type="button" class={subRow}>
-										<span class="text-base-500 dark:text-base-400"
-											><FileNavIcon name="folder" class="size-3.5" /></span
-										>
-										<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Folder')}</span>
-										<span class="max-w-24 truncate text-base-500 dark:text-base-400"
-											>{$i18n.t(folderOption === 'all' ? 'All' : 'No folder')}</span
-										>
-										<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
-									</button>
-									{#each folderOptions as [value, label]}
-										<button
-											type="button"
-											role="menuitemradio"
-											aria-checked={folderOption === value}
-											on:click={() => setFolderOption(value)}
-										>
-											<span class="flex-1 text-start">{$i18n.t(label)}</span>
-											{#if folderOption === value}<Check className="size-3! shrink-0" />{/if}
-										</button>
-									{/each}
-								</DropdownSub>
-							{/if}
-
 							{#if [null, 'shared'].includes(viewOption)}
 								<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
 									<button slot="trigger" type="button" class={subRow}>
@@ -878,6 +848,32 @@
 										<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
 											{$i18n.t('No results')}
 										</div>
+									{/each}
+								</DropdownSub>
+							{/if}
+
+							{#if canFilterFolders}
+								<DropdownSub contentClass="select-none z-50" maxWidth={320} sideOffset={6}>
+									<button slot="trigger" type="button" class={subRow}>
+										<span class="text-base-500 dark:text-base-400"
+											><FileNavIcon name="folder" class="size-3.5" /></span
+										>
+										<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Folder')}</span>
+										<span class="max-w-24 truncate text-base-500 dark:text-base-400"
+											>{$i18n.t(folderOption === 'none' ? 'No folder' : 'All')}</span
+										>
+										<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
+									</button>
+									{#each folderOptions as [value, label]}
+										<button
+											type="button"
+											role="menuitemradio"
+											aria-checked={folderOption === value}
+											on:click={() => setFolderOption(value)}
+										>
+											<span class="flex-1 text-start">{$i18n.t(label)}</span>
+											{#if folderOption === value}<Check className="size-3! shrink-0" />{/if}
+										</button>
 									{/each}
 								</DropdownSub>
 							{/if}
@@ -1068,6 +1064,9 @@
 					{/if}
 					{#if permission}
 						{@render chip($i18n.t('Access'), $i18n.t('Read Only'), () => (permission = null))}
+					{/if}
+					{#if folderId}
+						{@render chip($i18n.t('Folder'), $i18n.t('No folder'), () => setFolderOption(null))}
 					{/if}
 					{#if selectedOwners.length}
 						{@const picked = selectedOwners.map(
@@ -1376,28 +1375,16 @@
 					<div class="flex min-h-[calc(100dvh-13rem)] w-full flex-col items-center justify-center">
 						<div class="max-w-sm text-center text-base-900 dark:text-base-100">
 							<div class="mb-1.5 text-sm">
-								{hiddenTotal
-									? $i18n.t('No notes outside folders')
-									: filtered
-										? $i18n.t('No notes found')
-										: $i18n.t('No Notes')}
+								{filtered ? $i18n.t('No notes found') : $i18n.t('No Notes')}
 							</div>
 
 							<div class="text-xs leading-5 text-base-500">
-								{hiddenTotal
-									? $i18n.t('Notes in folders are hidden from this list.')
-									: filtered
-										? $i18n.t('Try a different search or remove a filter.')
-										: $i18n.t('Create your first note from the + menu.')}
+								{filtered
+									? $i18n.t('Try a different search or remove a filter.')
+									: $i18n.t('Create your first note from the + menu.')}
 							</div>
 
-							{#if hiddenTotal}
-								<button
-									type="button"
-									class="mt-2 text-xs text-base-400 transition-colors hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"
-									on:click={() => setFolderOption('all')}>{$i18n.t('Show all notes')}</button
-								>
-							{:else if filtered}
+							{#if filtered}
 								<button
 									type="button"
 									class="mt-2 text-xs text-base-400 transition-colors hover:text-base-600 dark:text-base-500 dark:hover:text-base-300"

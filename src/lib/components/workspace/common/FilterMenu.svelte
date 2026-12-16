@@ -57,6 +57,22 @@
 		onChange
 	});
 
+	// The Library lists share this choice, as they share their layout.
+	export const folderSection = (
+		i18n: I18n,
+		value: string,
+		onChange: (folderOption: string) => void
+	): FilterSection => ({
+		label: i18n.t('Folder'),
+		icon: 'folder',
+		value,
+		items: [{ value: 'none', label: i18n.t('No folder') }],
+		onChange: (folderOption: string) => {
+			localStorage.libraryFolderOption = folderOption;
+			onChange(folderOption);
+		}
+	});
+
 	export const workspaceSections = (
 		i18n: I18n,
 		userId: string | undefined,

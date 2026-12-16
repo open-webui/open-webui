@@ -719,18 +719,6 @@ class NoteTable:
             return query.filter(Note.user_id != user_id, allowed('read'), ~allowed('write'))
         return query.filter(or_(Note.user_id == user_id, allowed(permission)))
 
-    async def _folder_filter(self, user_id: str, folder_id: str, db: AsyncSession):
-        """Condition for notes in this folder; 'none' means in no folder the user can open."""
-        from open_webui.utils.access_control.folders import accessible_folder_ids
-
-        if folder_id != 'none':
-            return Note.folder_id == folder_id
-
-        # A note shared from someone's private folder has nowhere else to be found.
-        groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
-        folder_ids = await db.scalars(accessible_folder_ids(user_id, [group.id for group in groups]))
-        return or_(Note.folder_id.is_(None), Note.folder_id.not_in(folder_ids.all()))
-
     async def insert_new_note(
         self, user_id: str, form_data: NoteForm, db: Optional[AsyncSession] = None
     ) -> Optional[NoteModel]:
@@ -838,7 +826,11 @@ class NoteTable:
                     stmt = stmt.filter(resource_tag_filter('note', Note.id, filter['tag_ids']))
 
                 if filter.get('folder_id'):
-                    stmt = stmt.filter(await self._folder_filter(user_id, filter['folder_id'], db=db))
+                    from open_webui.utils.access_control.folders import resource_folder_filter
+
+                    stmt = stmt.filter(
+                        await resource_folder_filter(Note.folder_id, filter['folder_id'], user_id, db=db)
+                    )
 
                 if filter.get('start_timestamp'):
                     stmt = stmt.filter(Note.updated_at >= filter['start_timestamp'])
@@ -1137,7 +1129,11 @@ class NoteTable:
         async with get_async_db_context(db) as db:
             note_ids = self._has_permission(db, select(Note.id), filter, permission=permission)
             if filter.get('folder_id'):
-                note_ids = note_ids.filter(await self._folder_filter(user_id, filter['folder_id'], db=db))
+                from open_webui.utils.access_control.folders import resource_folder_filter
+
+                note_ids = note_ids.filter(
+                    await resource_folder_filter(Note.folder_id, filter['folder_id'], user_id, db=db)
+                )
             return await Tags.get_tag_counts('note', note_ids, db=db)
 
     async def get_owners(

@@ -78,6 +78,8 @@ export type ArtifactQuery = {
 	view_option?: string;
 	permission?: string;
 	owner_ids?: string[];
+	// 'none' means in no folder.
+	folder_id?: string;
 	order_by?: 'name' | 'updated_at' | 'created_at';
 	direction?: 'asc' | 'desc';
 };

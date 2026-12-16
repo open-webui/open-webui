@@ -50,6 +50,7 @@ async def search_canvases(
     order_by: str | None = None,
     direction: str | None = None,
     page: int | None = 1,
+    folder_id: str | None = None,
     owner_ids: list[str] = Query(default=[]),
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
@@ -66,6 +67,8 @@ async def search_canvases(
     filter = {}
     if query:
         filter['query'] = query
+    if folder_id:
+        filter['folder_id'] = folder_id
     if owner_ids:
         filter['owner_ids'] = owner_ids
     if view_option:
