@@ -9,7 +9,6 @@
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import Sparkles from '$lib/components/icons/Sparkles.svelte';
-	import CheckCircle from '$lib/components/icons/CheckCircle.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import type { MCPAppEmbed } from '$lib/components/chat/Messages/MCPApp.svelte';
@@ -348,54 +347,44 @@
 			}}
 		>
 			<div class="flex items-center gap-1.5 min-w-0">
-				<!-- Status icon -->
-				{#if hasActiveDetails}
-					<!-- The shimmer alone shows activity -->
-				{:else if hasRejected}
-					<div class="text-red-400 dark:text-red-500">
-						<XMark className="size-4" strokeWidth="2.5" />
-					</div>
-				{:else if toolCallCount > 0 && hasError}
-					<div class="text-red-500 dark:text-red-400">
-						<XMark className="size-4" strokeWidth="2.5" />
-					</div>
-				{:else if toolCallCount > 0}
-					<div class="text-emerald-500 dark:text-emerald-400">
-						<CheckCircle className="size-4" strokeWidth="2" />
-					</div>
-				{:else}
-					<div class="text-base-400 dark:text-base-500">
-						<Sparkles className="size-3.5" />
-					</div>
+				{#if !hasActiveDetails && toolCallCount === 0}
+					<Sparkles className="size-3.5 shrink-0" />
 				{/if}
 
 				<!-- Summary text -->
-				<div class="flex-1 line-clamp-1">
-					{#if groupLabel}
-						<div class="grid">
-							{#key toolCallCount}
-								<div
-									class="col-start-1 row-start-1 line-clamp-1"
-									in:fly={{ y: '100%', duration: 300, easing: quintOut }}
-									out:fly={{ y: '-100%', duration: 300, easing: quintOut }}
-								>
-									<span
-										class="text-base-400 dark:text-base-500 {hasActiveDetails ? 'shimmer' : ''}"
-										title={`${prefixText} ${summaryText}`}>{groupLabel}</span
+				<div class="flex-1 min-w-0 flex items-center gap-1.5">
+					<div class="min-w-0 line-clamp-1">
+						{#if groupLabel}
+							<div class="grid">
+								{#key toolCallCount}
+									<div
+										class="col-start-1 row-start-1 line-clamp-1"
+										in:fly={{ y: '100%', duration: 300, easing: quintOut }}
+										out:fly={{ y: '-100%', duration: 300, easing: quintOut }}
 									>
-								</div>
-							{/key}
-						</div>
-					{:else if actionText}
-						<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{actionText}</span>
-						{#if summaryText}
-							<span class="text-base-400 dark:text-base-500">{summaryText}</span>
+										<span
+											class="text-base-400 dark:text-base-500 {hasActiveDetails ? 'shimmer' : ''}"
+											title={`${prefixText} ${summaryText}`}>{groupLabel}</span
+										>
+									</div>
+								{/key}
+							</div>
+						{:else if actionText}
+							<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{actionText}</span>
+							{#if summaryText}
+								<span class="text-base-400 dark:text-base-500">{summaryText}</span>
+							{/if}
+						{:else}
+							<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{prefixText}</span>
+							{#if summaryText}
+								<span class="text-base-400 dark:text-base-500">{summaryText}</span>
+							{/if}
 						{/if}
-					{:else}
-						<span class="text-base-500 {hasActiveDetails ? 'shimmer' : ''}">{prefixText}</span>
-						{#if summaryText}
-							<span class="text-base-400 dark:text-base-500">{summaryText}</span>
-						{/if}
+					</div>
+
+					<!-- Failed or denied -->
+					{#if !hasActiveDetails && (hasRejected || hasError)}
+						<div class="shrink-0"><XMark className="size-4" /></div>
 					{/if}
 				</div>
 
