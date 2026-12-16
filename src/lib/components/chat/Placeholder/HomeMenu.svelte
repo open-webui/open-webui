@@ -25,6 +25,7 @@
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import SearchInput from '$lib/components/chat/MessageInput/InputMenu/SearchInput.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import HomeWidgetPicker from './HomeWidgetPicker.svelte';
 
 	/** Whether widgets are being moved and resized. */
@@ -62,6 +63,8 @@
 
 	const add = (id: string) => {
 		show = false;
+		// To put it where it should go.
+		editing = true;
 		save(
 			isHomeOwn(id)
 				? $homeWidgets.map((widget) => (widget.id === id ? { ...widget, hidden: false } : widget))
@@ -89,7 +92,10 @@
 		clock: {
 			placeholder: $i18n.t('Search cities'),
 			search: async (query: string) =>
-				getTimeZones($i18n.language).filter(({ name }) => matches(name, query))
+				[
+					{ id: 'local', name: $i18n.t('Current location') },
+					...getTimeZones($i18n.language)
+				].filter(({ name }) => matches(name, query))
 		}
 	} as Record<
 		string,
@@ -142,36 +148,42 @@
 	onConfirm={reset}
 />
 
-<!-- Heard before the bar's tooltip, which would keep it; a widget's open menu closes first. -->
+<!-- Heard before the bar's tooltip, which would keep it; a widget's open menu, or a question it asks, closes first. -->
 <svelte:window
 	on:keydown|capture={(event) => {
-		if (editing && event.key === 'Escape' && !document.querySelector('[role="menu"]'))
+		if (
+			editing &&
+			event.key === 'Escape' &&
+			!document.querySelector('[role="menu"], [aria-modal="true"]')
+		)
 			editing = false;
 	}}
 />
 
 {#if editing}
-	<button
-		type="button"
-		class="flex size-7 items-center justify-center rounded-full text-base-300 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
-		aria-label={$i18n.t('Done')}
-		title={$i18n.t('Done')}
-		on:click={() => (editing = false)}
-	>
-		<Icon name="check" class="size-3.5" />
-	</button>
-{:else}
-	<Dropdown bind:show side="top" align="end">
+	<Tooltip content={$i18n.t('Done')}>
 		<button
 			type="button"
-			class="flex size-7 items-center justify-center rounded-full transition hover:text-base-700 dark:hover:text-base-300 {show
-				? 'text-base-700 dark:text-base-300'
-				: 'text-base-300 dark:text-base-600'}"
-			aria-label={$i18n.t('Edit Home')}
-			title={$i18n.t('Edit Home')}
+			class="flex size-7 items-center justify-center rounded-full text-base-300 transition hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+			aria-label={$i18n.t('Done')}
+			on:click={() => (editing = false)}
 		>
-			<Icon name="pencil" class="size-3.5" />
+			<Icon name="check" class="size-3.5" />
 		</button>
+	</Tooltip>
+{:else}
+	<Dropdown bind:show side="top" align="end">
+		<Tooltip content={$i18n.t('Edit Home')}>
+			<button
+				type="button"
+				class="flex size-7 items-center justify-center rounded-full transition hover:text-base-700 dark:hover:text-base-300 {show
+					? 'text-base-700 dark:text-base-300'
+					: 'text-base-300 dark:text-base-600'}"
+				aria-label={$i18n.t('Edit Home')}
+			>
+				<Icon name="pencil" class="size-3.5" />
+			</button>
+		</Tooltip>
 
 		<DropdownMenu slot="content" className="w-48">
 			<button

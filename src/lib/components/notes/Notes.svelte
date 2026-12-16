@@ -1079,34 +1079,17 @@
 					<!-- svelte-ignore a11y-no-static-element-interactions -->
 					<div class="@container h-full my-1" on:keydown={navigate}>
 						<div>
-							{#if displayOption === null}
-								<div
-									class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
-								>
-									<div class="flex min-w-0 flex-1 items-center">
-										<button
-											class="flex min-w-0 items-center gap-1 py-0.5 text-start"
-											type="button"
-											on:click={() => setSortKey('name')}
-										>
-											{$i18n.t('Title')}
-											{#if sortKey === 'name'}
-												{#if sortDirection === 'asc'}
-													<ChevronUp className="size-2" />
-												{:else}
-													<ChevronDown className="size-2" />
-												{/if}
-											{/if}
-										</button>
-									</div>
-
+							<div
+								class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
+							>
+								<div class="flex min-w-0 flex-1 items-center">
 									<button
-										class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-end"
+										class="flex min-w-0 items-center gap-1 py-0.5 text-start"
 										type="button"
-										on:click={() => setSortKey('updated_at')}
+										on:click={() => setSortKey('name')}
 									>
-										{$i18n.t('Updated at')}
-										{#if sortKey === 'updated_at'}
+										{$i18n.t('Title')}
+										{#if sortKey === 'name'}
 											{#if sortDirection === 'asc'}
 												<ChevronUp className="size-2" />
 											{:else}
@@ -1115,7 +1098,22 @@
 										{/if}
 									</button>
 								</div>
-							{/if}
+
+								<button
+									class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-end"
+									type="button"
+									on:click={() => setSortKey('updated_at')}
+								>
+									{$i18n.t('Updated at')}
+									{#if sortKey === 'updated_at'}
+										{#if sortDirection === 'asc'}
+											<ChevronUp className="size-2" />
+										{:else}
+											<ChevronDown className="size-2" />
+										{/if}
+									{/if}
+								</button>
+							</div>
 
 							{#each groupedNotes as [timeRange, notesList], idx (timeRange)}
 								<div class="w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500">

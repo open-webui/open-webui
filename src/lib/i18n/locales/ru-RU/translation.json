@@ -1212,6 +1212,7 @@
 	"Cumulative": "Накопительно",
 	"Current": "Текущая",
 	"Current branch": "Текущая ветка",
+	"Current location": "",
 	"Current Model": "Текущая модель",
 	"Current model: {{models}}": "Текущая модель: {{models}}",
 	"Current streak": "Текущая серия",

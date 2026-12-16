@@ -1270,6 +1270,7 @@
 	"Cumulative": "تراكمي",
 	"Current": "الحالي",
 	"Current branch": "الفرع الحالي",
+	"Current location": "",
 	"Current Model": "الموديل المختار",
 	"Current model: {{models}}": "النموذج الحالي: {{models}}",
 	"Current streak": "أيام النشاط المتتالية الحالية",

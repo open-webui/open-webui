@@ -1127,6 +1127,7 @@
 	"Cumulative": "누적",
 	"Current": "현재",
 	"Current branch": "현재 브랜치",
+	"Current location": "",
 	"Current Model": "현재 모델",
 	"Current model: {{models}}": "현재 모델: {{models}}",
 	"Current streak": "현재 연속 사용 일수",

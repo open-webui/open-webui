@@ -1126,6 +1126,7 @@
 	"Cumulative": "累計",
 	"Current": "目前",
 	"Current branch": "目前分支",
+	"Current location": "",
 	"Current Model": "目前模型",
 	"Current model: {{models}}": "目前模型：{{models}}",
 	"Current streak": "目前連續天數",

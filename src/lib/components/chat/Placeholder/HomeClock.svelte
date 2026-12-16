@@ -10,7 +10,7 @@
 	dayjs.extend(utc);
 	dayjs.extend(timezone);
 
-	/** A time zone, such as "Asia/Dubai". */
+	/** A time zone, such as "Asia/Dubai", or "local" for the one the computer is in, wherever it goes. */
 	export let id: string;
 	/** The tile's size in grid steps. */
 	export let w: number;
@@ -32,20 +32,28 @@
 		return () => clearTimeout(timer);
 	});
 
-	$: there = dayjs(now).tz(id);
+	$: local = id === 'local';
+	// Read again every minute, as it changes on a trip.
+	const localTimeZone = (_now: Date) => Intl.DateTimeFormat().resolvedOptions().timeZone;
+	$: timeZone = local ? localTimeZone(now) : id;
+	// The city of one's own time zone may be far from where one is.
+	$: name = local ? $i18n.t('Local time') : timeZoneCity(id);
+	$: there = dayjs(now).tz(timeZone);
 	$: hours = (there.utcOffset() - dayjs(now).utcOffset()) / 60;
-	$: difference = !hours
-		? $i18n.t('Same time as you')
-		: hours > 0
-			? $i18n.t('{{hours}}h ahead', { hours })
-			: $i18n.t('{{hours}}h behind', { hours: -hours });
+	$: difference = local
+		? ''
+		: !hours
+			? $i18n.t('Same time as you')
+			: hours > 0
+				? $i18n.t('{{hours}}h ahead', { hours })
+				: $i18n.t('{{hours}}h behind', { hours: -hours });
 	$: time = now.toLocaleTimeString($i18n.language, {
-		timeZone: id,
+		timeZone,
 		hour: 'numeric',
 		minute: '2-digit'
 	});
 	$: date = now.toLocaleDateString($i18n.language, {
-		timeZone: id,
+		timeZone,
 		weekday: 'short',
 		month: 'short',
 		day: 'numeric'
@@ -105,13 +113,16 @@
 {/snippet}
 
 <!-- What a small tile leaves out is in its tooltip. -->
-<section class="h-full overflow-hidden" title="{timeZoneCity(id)}, {time}, {date}, {difference}">
+<section
+	class="h-full overflow-hidden"
+	title={[name, time, date, difference].filter(Boolean).join(', ')}
+>
 	{#if analog && w > h}
 		<div class="flex h-full items-center gap-3 py-2 {w > 2 ? 'px-5' : 'px-2'}">
 			<div class="aspect-square h-full shrink-0">{@render face()}</div>
 			<div class="min-w-0 text-xs {muted}">
-				<h3 class="truncate text-base-800 dark:text-base-200">{timeZoneCity(id)}</h3>
-				{#if h > 1}<p>{date}</p>{/if}
+				<h3 class="truncate text-base-800 dark:text-base-200">{name}</h3>
+				{#if h > 1 || local}<p class="truncate">{date}</p>{/if}
 				<p class="truncate">{difference}</p>
 			</div>
 		</div>
@@ -119,18 +130,18 @@
 		<div class="flex h-full flex-col items-center gap-1 {w > 1 ? 'px-5 py-2.5' : 'px-1 py-1'}">
 			<div class="min-h-0 w-full flex-1">{@render face()}</div>
 			<h3 class="max-w-full truncate {w > 1 ? 'text-xs' : 'text-[0.625rem] leading-3'} {muted}">
-				{timeZoneCity(id)}
+				{name}
 			</h3>
 		</div>
 	{:else if w === 1}
 		<div class="flex h-full flex-col items-center justify-center px-1">
-			<h3 class="max-w-full truncate text-[0.625rem] leading-4 {muted}">{timeZoneCity(id)}</h3>
+			<h3 class="max-w-full truncate text-[0.625rem] leading-4 {muted}">{name}</h3>
 			<div class="text-sm whitespace-nowrap tabular-nums">{time}</div>
 		</div>
 	{:else}
 		<div class="px-5 py-2.5">
 			<h3 class="truncate text-xs {muted} {h > 1 ? 'mb-1 leading-5' : 'leading-4'}">
-				{timeZoneCity(id)}
+				{name}
 			</h3>
 			<div class="text-2xl whitespace-nowrap tabular-nums">{time}</div>
 			{#if h > 1}
