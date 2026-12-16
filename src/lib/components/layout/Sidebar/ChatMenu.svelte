@@ -26,6 +26,7 @@
 	import EditPencilIcon from './icons/EditPencil.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import Messages from '$lib/components/chat/Messages.svelte';
+	import MoveIcon from './icons/Move.svelte';
 	import PinIcon from './icons/Pin.svelte';
 	import PinSlashIcon from './icons/PinSlash.svelte';
 	import ShareIcon from './icons/Share.svelte';
@@ -307,7 +308,7 @@
 							draggable="false"
 							class="flex h-[1.6875rem] gap-2 items-center rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 select-none w-full"
 						>
-							<FolderIcon className="size-3.5" />
+							<MoveIcon className="size-3.5" />
 							<div class="flex items-center">{$i18n.t('Move')}</div>
 						</button>
 

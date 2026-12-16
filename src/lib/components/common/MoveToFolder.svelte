@@ -6,6 +6,7 @@
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import Check from '$lib/components/icons/Check.svelte';
+	import MoveIcon from '$lib/components/layout/Sidebar/icons/Move.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -21,7 +22,7 @@
 {#if folderId || ($folders as FolderDetails[]).some((folder) => !excludeIds.includes(folder.id))}
 	<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 		<button slot="trigger" type="button" class={row}>
-			<FolderIcon className="size-3.5" />
+			<MoveIcon className="size-3.5" />
 			<div class="flex items-center">{$i18n.t('Move')}</div>
 		</button>
 

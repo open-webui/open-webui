@@ -37,6 +37,7 @@
 	import Messages from '$lib/components/chat/Messages.svelte';
 	import Download from '$lib/components/icons/Download.svelte';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
+	import MoveIcon from '$lib/components/layout/Sidebar/icons/Move.svelte';
 
 	const i18n = getContext('i18n');
 	setContext('exporting', true);
@@ -322,7 +323,7 @@
 							draggable="false"
 							class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer select-none hover:bg-base-50/40 dark:hover:bg-base-800/40"
 						>
-							<Folder className="size-3.5" strokeWidth="1.5" />
+							<MoveIcon className="size-3.5" />
 
 							<div class="flex items-center">{$i18n.t('Move')}</div>
 						</button>

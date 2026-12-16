@@ -112,6 +112,9 @@
 	/** Whether the list lets one folder be placed beside another, e.g. within the same group.
 	 * @type {(id: string, targetId: string) => boolean} */
 	export let canReorder = () => true;
+	/** Puts a folder in a section, or in none; null while sections are hidden.
+	 * @type {((id: string, sectionId?: string) => Promise<void>) | null} */
+	export let onSection = null;
 	export let onFolderUnreadCounts = () => {};
 
 	let folderElement;
@@ -221,6 +224,15 @@
 		void refreshFolderChatLists();
 	};
 
+	/** The row is drawn again where the folder lands, which drops the focus. */
+	const focusMovedFolder = async () => {
+		await refreshFolderChatLists(null);
+		await tick();
+		if (document.activeElement === document.body) {
+			document.getElementById(`folder-${folderId}-expand-button`)?.focus();
+		}
+	};
+
 	const moveHandler = async (parentId) => {
 		const res = await updateFolderParentIdById(localStorage.token, folderId, parentId).catch(
 			(error) => {
@@ -232,11 +244,7 @@
 		if (res) {
 			updateFolderDetails(folderId, res);
 			dispatch('update');
-			await refreshFolderChatLists(null);
-			await tick();
-			if (document.activeElement === document.body) {
-				document.getElementById(`folder-${folderId}-expand-button`)?.focus();
-			}
+			await focusMovedFolder();
 		}
 	};
 
@@ -1093,6 +1101,12 @@
 							? () => (showShareModal = true)
 							: null}
 						onMove={folders[folderId]?.shared ? null : moveHandler}
+						onSection={onSection && (!folders[folderId]?.shared || isSharedRoot(folderId))
+							? async (sectionId) => {
+									await onSection(folderId, sectionId);
+									await focusMovedFolder();
+								}
+							: null}
 					>
 						<div
 							class="flex {($settings?.highContrastMode ?? false)
@@ -1130,6 +1144,7 @@
 										{onItemMove}
 										{onReorder}
 										{canReorder}
+										{onSection}
 										{onDelete}
 										{onFolderUnreadCounts}
 										on:import={(e) => {
