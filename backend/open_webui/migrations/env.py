@@ -8,7 +8,7 @@ import logging.config
 
 import alembic.context
 from alembic.runtime.migration import MigrationContext
-from open_webui.env import DATABASE_PASSWORD, DATABASE_SCHEMA, DATABASE_URL, GLOBAL_LOG_LEVEL, LOG_FORMAT
+from open_webui.env import DATABASE_MIGRATION_URL, DATABASE_PASSWORD, DATABASE_SCHEMA, GLOBAL_LOG_LEVEL, LOG_FORMAT
 from open_webui.internal.db import enable_iam_token_auth, extract_ssl_params_from_url, reattach_ssl_params_to_url
 from open_webui.models.auths import Auth
 from open_webui.models.calendar import Calendar, CalendarEvent, CalendarEventAttendee  # noqa: F401
@@ -28,7 +28,7 @@ if LOG_FORMAT == 'json':
     for log_handler in logging.root.handlers:
         log_handler.setFormatter(JSONFormatter())
 migration_metadata = Auth.metadata
-target_db_url = DATABASE_URL
+target_db_url = DATABASE_MIGRATION_URL
 base_url, ssl_query_params = extract_ssl_params_from_url(target_db_url)
 if ssl_query_params:
     target_db_url = reattach_ssl_params_to_url(base_url, ssl_query_params)
