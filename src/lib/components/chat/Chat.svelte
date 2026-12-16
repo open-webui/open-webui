@@ -6499,12 +6499,10 @@
 
 	const moveChatHandler = async (id, folderId) => {
 		if (id) {
-			const res = await updateChatFolderIdById(localStorage.token, id, folderId).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			const res = await updateChatFolderIdById(localStorage.token, id, folderId).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 
 			if (res) {
 				if ($chatId === id) chat = res;

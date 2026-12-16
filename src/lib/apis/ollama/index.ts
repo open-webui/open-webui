@@ -373,7 +373,11 @@ export const createModel = async (token: string, payload: object, urlIdx: string
 
 /** What Ollama knows about one model on the given instance: details, model_info, capabilities, parameters,
  * template, license and Modelfile. */
-export const showOllamaModel = async (token: string, model: string, urlIdx: number | null = null) => {
+export const showOllamaModel = async (
+	token: string,
+	model: string,
+	urlIdx: number | null = null
+) => {
 	const res = await fetch(`${OLLAMA_API_BASE_URL}/api/show${urlIdx !== null ? `/${urlIdx}` : ''}`, {
 		method: 'POST',
 		headers: {
