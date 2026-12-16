@@ -49,6 +49,47 @@ def person(id):
     return {'type': 'user', 'id': id}
 
 
+@router.get('/waiting')
+async def get_waiting_chats(
+    limit: int = Query(5, ge=1, le=50),
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """The user's own chats that stopped until they approve a tool call or answer a question, newest first."""
+    from open_webui.models.chat_messages import ChatMessage
+    from open_webui.models.chats import Chat
+
+    unfinished = await db.stream(
+        select(ChatMessage.chat_id, ChatMessage.output, ChatMessage.updated_at, Chat.title)
+        .join(Chat, Chat.id == ChatMessage.chat_id)
+        .where(
+            Chat.user_id == user.id,
+            Chat.archived.is_(False),
+            Chat.meta['internal'].as_boolean().is_not(True),
+            ChatMessage.role == 'assistant',
+            ChatMessage.done.is_(False),
+        )
+        .order_by(ChatMessage.updated_at.desc())
+    )
+    chats, more = {}, False
+    async for row in unfinished:
+        if row.chat_id in chats or not has_pending_tool_approval(row.output):
+            continue
+        if len(chats) == limit:
+            more = True
+            break
+        # A question is always the only call of its turn, so the last call tells which it is.
+        call = next(i for i in reversed(row.output) if isinstance(i, dict) and i.get('type') == 'function_call')
+        chats[row.chat_id] = {
+            'id': row.chat_id,
+            'title': row.title,
+            'updated_at': row.updated_at,
+            'question': call.get('name') == 'ask_user',
+        }
+    await unfinished.close()
+    return {'items': list(chats.values()), 'more': more}
+
+
 @router.get('/')
 async def get_activity(
     request: Request,

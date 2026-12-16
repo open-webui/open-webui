@@ -42,6 +42,11 @@ export const focusOrder: (StatusGlyph | null)[] = [
 	null
 ];
 
+/** Everything still to do, as the task list's filter names it: not done or canceled. */
+export const openCategories = focusOrder
+	.filter((glyph) => glyph !== 'done' && glyph !== 'canceled')
+	.map((glyph) => glyph ?? 'none');
+
 /** A category's color: the one its ready-made status uses (To do gray, In progress amber, …). */
 export const categoryColor = (glyph: StatusGlyph | null) =>
 	[...defaultTaskStatuses((key) => key), ...suggestedStatuses].find((item) => item.glyph === glyph)

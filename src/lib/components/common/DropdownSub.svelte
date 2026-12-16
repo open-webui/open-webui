@@ -1,3 +1,17 @@
+<script context="module" lang="ts">
+	// Open submenus are drawn in the body, so each one's trigger says which menu it belongs to.
+	const openSubs = new Map<Element, { trigger: HTMLElement; close: () => void }>();
+
+	/** Whether a menu holds this element, itself or in a submenu opened from it. */
+	const holds = (menu: HTMLElement | null, target: EventTarget | null): boolean => {
+		if (!menu || !(target instanceof Element)) return false;
+		if (menu.contains(target)) return true;
+		for (const [panel, { trigger }] of openSubs)
+			if (panel !== menu && panel.contains(target)) return holds(menu, trigger);
+		return false;
+	};
+</script>
+
 <script lang="ts">
 	import { flyAndScale } from '$lib/utils/transitions';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -127,6 +141,10 @@
 	}
 
 	async function openSub(focus = false) {
+		// One submenu of a menu at a time, also when a search in the other one holds it open.
+		const menu = triggerEl?.closest('[role="menu"]');
+		for (const { trigger, close } of [...openSubs.values()])
+			if (trigger !== triggerEl && menu && trigger.closest('[role="menu"]') === menu) close();
 		open = true;
 		await tick();
 		positionContent();
@@ -182,7 +200,7 @@
 		const relatedTarget = event.relatedTarget as Node | null;
 
 		if (!relatedTarget) return;
-		if (contentEl?.contains(relatedTarget) || triggerEl?.contains(relatedTarget)) return;
+		if (holds(contentEl, relatedTarget) || triggerEl?.contains(relatedTarget)) return;
 		open = false;
 	}
 
@@ -190,9 +208,9 @@
 		const relatedTarget = event.relatedTarget as Node | null;
 
 		// Don't close if moving to the sub-content (including its bridge padding)
-		if (relatedTarget && contentEl?.contains(relatedTarget)) return;
+		if (holds(contentEl, relatedTarget)) return;
 		if (relatedTarget && triggerEl?.contains(relatedTarget)) return;
-		if (contentEl?.contains(document.activeElement) && isTextField(document.activeElement)) return;
+		if (holds(contentEl, document.activeElement) && isTextField(document.activeElement)) return;
 		open = false;
 	}
 
@@ -200,20 +218,26 @@
 		const relatedTarget = event.relatedTarget as Node | null;
 
 		if (relatedTarget && triggerEl?.contains(relatedTarget)) return;
-		if (relatedTarget && contentEl?.contains(relatedTarget)) return;
-		if (contentEl?.contains(document.activeElement) && isTextField(document.activeElement)) return;
+		if (holds(contentEl, relatedTarget)) return;
+		if (holds(contentEl, document.activeElement) && isTextField(document.activeElement)) return;
 		open = false;
 	}
 
 	function portal(node: HTMLElement) {
 		document.body.appendChild(node);
+		openSubs.set(node, { trigger: triggerEl!, close: () => (open = false) });
 
 		const mutationObserver = new MutationObserver(markMenuItems);
 		mutationObserver.observe(node, { childList: true, subtree: true });
+		// What it lists may come later, or change while it is open.
+		const resizeObserver = new ResizeObserver(() => requestAnimationFrame(positionContent));
+		resizeObserver.observe(node);
 
 		return {
 			destroy() {
+				openSubs.delete(node);
 				mutationObserver.disconnect();
+				resizeObserver.disconnect();
 				if (node.parentNode) {
 					node.parentNode.removeChild(node);
 				}

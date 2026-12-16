@@ -507,6 +507,27 @@ export const getAutomationRuns = async (
 	return res;
 };
 
+/** The last run of an automation of yours, and what it answered in its chat. */
+export type AutomationResult = {
+	name: string;
+	status: string | null;
+	chat_id: string | null;
+	/** Epoch seconds. */
+	created_at: number | null;
+	content: string | null;
+};
+
+export const getAutomationResult = async (token: string, id: string): Promise<AutomationResult> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/${id}/result`, {
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	});
+	if (!res.ok) throw await res.json();
+	return res.json();
+};
+
 /** An automation listed in a folder, with what the viewer may do with it. */
 export type FolderAutomation = AutomationResponse & {
 	user_name: string;

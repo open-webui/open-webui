@@ -59,3 +59,25 @@ export const getActivity = async (
 	if (!res.ok) throw await res.json();
 	return res.json();
 };
+
+/** A chat of yours that stopped until you approve a tool call or answer a question. */
+export type WaitingChat = {
+	id: string;
+	title: string;
+	updated_at: number;
+	question: boolean;
+};
+
+export const getWaitingChats = async (
+	token: string = '',
+	limit = 5
+): Promise<{ items: WaitingChat[]; more: boolean }> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/activity/waiting?limit=${limit}`, {
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	});
+	if (!res.ok) throw await res.json();
+	return res.json();
+};

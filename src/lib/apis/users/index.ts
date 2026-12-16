@@ -819,6 +819,20 @@ export const getUserUsage = async (
 	return res;
 };
 
+/** The last year, one entry per day. */
+export type UserDailyUsage = { heatmap: UserUsageHeatmapEntry[]; current_streak: number };
+
+export const getUserDailyUsage = async (token: string): Promise<UserDailyUsage> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/users/usage/daily`, {
+		headers: {
+			Accept: 'application/json',
+			Authorization: `Bearer ${token}`
+		}
+	});
+	if (!res.ok) throw await res.json();
+	return res.json();
+};
+
 export const revokeUserSessions = async (token: string, userId: string) => {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/users/${userId}/sessions/revoke`, {
 		method: 'POST',

@@ -52,6 +52,23 @@ CONTENT_TYPES = {
 }
 
 
+# Built-in tools that only read the user's own data, so a page they allowed may call them without asking again.
+# Not search_web or fetch_url: their arguments leave the server, so a page could send out what it read.
+READ_ONLY_BUILTINS = {
+    'get_current_timestamp',
+    'search_tasks',
+    'list_calendars',
+    'search_calendar_events',
+    'list_automations',
+    'search_notes',
+    'search_chats',
+    'view_chat',
+    'search_channels',
+    'search_channel_messages',
+    'view_channel_message',
+}
+
+
 class ArtifactOperationError(ValueError):
     pass
 
@@ -91,7 +108,8 @@ def artifact_response(artifact: ArtifactModel, write_access: bool) -> ArtifactRe
 
 
 def tool_summary(tool: dict) -> dict:
-    return {'name': f'{tool["namespace"]}.{tool["name"]}', 'read_only': tool['read_only']}
+    read_only = tool['read_only'] or (tool['source']['type'] == 'builtin' and tool['name'] in READ_ONLY_BUILTINS)
+    return {'name': f'{tool["namespace"]}.{tool["name"]}', 'read_only': read_only}
 
 
 # Files

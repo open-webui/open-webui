@@ -21,6 +21,7 @@ from open_webui.models.automations import (
     Automations,
     hide_webhook_token,
 )
+from open_webui.models.chat_messages import ChatMessage
 from open_webui.models.users import UserResponse, Users
 from open_webui.models.access_grants import AccessGrantResponse, AccessGrants, has_public_write_access_grant
 from open_webui.models.channels import Channels
@@ -42,9 +43,11 @@ from open_webui.utils.automations import (
     validate_rrule,
     validate_automation_machine,
 )
+from open_webui.utils.misc import get_content_from_message
 from open_webui.utils.prompt_variables import PromptVariableError, fill_variables
 from open_webui.utils.rate_limit import RateLimiter
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -713,6 +716,45 @@ async def update_automation_access_by_id(
         data={'grant_count': len(access_grants)},
     )
     return await enrich_automation(automation, db, viewer=user)
+
+
+# Get Automation Result
+
+
+@router.get('/{id}/result')
+async def get_automation_result(
+    request: Request,
+    id: str,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """The last run and what it answered, for the owner: the chat it ran in is theirs alone."""
+    await check_automations_permission(request, user)
+    automation = await Automations.get_by_id(id, db=db)
+    if not automation or automation.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+
+    run = await AutomationRuns.get_latest(id, db=db)
+    reply = None
+    if run and run.status == 'success' and run.chat_id:
+        # A run keeps its chat, not its reply: the last one there before the run was recorded.
+        reply = await db.scalar(
+            select(ChatMessage)
+            .where(
+                ChatMessage.chat_id == run.chat_id,
+                ChatMessage.role == 'assistant',
+                ChatMessage.created_at <= run.created_at // 1_000_000_000,
+            )
+            .order_by(ChatMessage.created_at.desc())
+            .limit(1)
+        )
+    return {
+        'name': automation.name,
+        'status': run.status if run else None,
+        'chat_id': run.chat_id if run else None,
+        'created_at': run.created_at // 1_000_000_000 if run else None,
+        'content': get_content_from_message({'content': reply.content, 'output': reply.output}) if reply else None,
+    }
 
 
 # Get Automation Runs

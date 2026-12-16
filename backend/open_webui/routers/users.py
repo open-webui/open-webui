@@ -448,8 +448,10 @@ def _calculate_streaks(heatmap: list[dict]) -> dict[str, int]:
         else:
             current_run = 0
 
+    # Today counts once something is sent; until then the streak is the one that ended yesterday.
+    days = heatmap if heatmap and heatmap[-1].get('messages', 0) > 0 else heatmap[:-1]
     current = 0
-    for day in reversed(heatmap):
+    for day in reversed(days):
         if day.get('messages', 0) <= 0:
             break
         current += 1
@@ -869,6 +871,16 @@ async def get_user_usage_by_session_user(
         period=UserUsagePeriod(start_date=period_start, end_date=period_end, days=period_days),
         first_message_at=first_message_at,
     )
+
+
+@router.get('/usage/daily')
+async def get_user_daily_usage_by_session_user(
+    user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
+    """The last year day by day, without the lifetime totals that take every message to work out."""
+    now = int(time.time())
+    heatmap = await ChatMessages.get_user_daily_usage(user.id, now - 365 * 86400, now, timezone=user.timezone, db=db)
+    return {'heatmap': heatmap, 'current_streak': _calculate_streaks(heatmap)['current']}
 
 
 # Get User By Id

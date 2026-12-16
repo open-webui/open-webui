@@ -27,7 +27,10 @@
 		config,
 		machines,
 		canUseArtifacts,
+		canUseAutomations,
+		canUseCalendar,
 		canUseCanvas,
+		canUseTasks,
 		visiblePinnedModels,
 		visibleControls,
 		selectedFolder,
@@ -480,17 +483,11 @@
 					$user?.permissions?.workspace?.skills
 				);
 			case 'automations':
-				return (
-					$config?.features?.enable_automations &&
-					($user?.role === 'admin' || $user?.permissions?.features?.automations)
-				);
+				return $canUseAutomations;
 			case 'calendar':
-				return (
-					$config?.features?.enable_calendar &&
-					($user?.role === 'admin' || $user?.permissions?.features?.calendar)
-				);
+				return $canUseCalendar;
 			case 'tasks':
-				return canUseTasks;
+				return $canUseTasks;
 			case 'playground':
 				return $user?.role === 'admin';
 			default:
@@ -773,11 +770,6 @@
 	};
 
 	$: canUseTeams = $config?.features?.enable_teams ?? false;
-	// Tasks live in folders, so they need folders too.
-	$: canUseTasks =
-		($config?.features?.enable_tasks ?? false) &&
-		($config?.features?.enable_folders ?? true) &&
-		($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true));
 	$: canCreateTeams =
 		canUseTeams && ($user?.role === 'admin' || ($user?.permissions?.features?.teams ?? false));
 	$: if (canUseTeams) initTeams();

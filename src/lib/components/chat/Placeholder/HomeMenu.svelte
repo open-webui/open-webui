@@ -5,8 +5,9 @@
 
 	import {
 		canUseArtifacts,
-		HOME_ACTIVITY,
-		HOME_GREETING,
+		folders,
+		homeBuiltins,
+		homeWidgetLabels,
 		homeWidgets,
 		isHomeOwn,
 		settings,
@@ -14,6 +15,8 @@
 		type HomeWidget
 	} from '$lib/stores';
 	import { searchArtifacts, type Artifact } from '$lib/apis/artifacts';
+	import { getAutomationItems } from '$lib/apis/automations';
+	import { searchNotes } from '$lib/apis/notes';
 	import { updateUserSettings } from '$lib/apis/users';
 
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -22,6 +25,7 @@
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import SearchInput from '$lib/components/chat/MessageInput/InputMenu/SearchInput.svelte';
+	import HomeWidgetPicker from './HomeWidgetPicker.svelte';
 
 	/** Whether widgets are being moved and resized. */
 	export let editing = false;
@@ -35,28 +39,12 @@
 
 	let show = false;
 
-	// Home always has the message box, so it isn't here.
-	$: own = [
-		{ id: HOME_GREETING, label: $i18n.t('Greeting') },
-		{ id: HOME_ACTIVITY, label: $i18n.t('Activity') }
-	].map((item) => ({
-		...item,
-		hidden: !!$homeWidgets.find(({ id }) => id === item.id)?.hidden
-	}));
-
 	const save = async (widgets: HomeWidget[]) => {
 		settings.set({ ...$settings, homeWidgets: widgets });
 		await updateUserSettings(localStorage.token, { ui: { homeWidgets: widgets } }).catch((error) =>
 			toast.error(`${error}`)
 		);
 	};
-
-	const toggle = (id: string) =>
-		save(
-			$homeWidgets.map((widget) =>
-				widget.id === id ? { ...widget, hidden: !widget.hidden } : widget
-			)
-		);
 
 	// Back to how Home starts out. Only widgets someone added are worth asking about: the rest is a click to redo.
 	let showResetConfirm = false;
@@ -70,6 +58,48 @@
 
 	// Adding a widget
 
+	const isOnHome = (id: string) => $homeWidgets.some((widget) => widget.id === id);
+
+	const add = (id: string) => {
+		show = false;
+		save(
+			isHomeOwn(id)
+				? $homeWidgets.map((widget) => (widget.id === id ? { ...widget, hidden: false } : widget))
+				: withHomeWidget($homeWidgets, id)
+		);
+	};
+
+	// The widgets about one thing, with where to find it.
+	$: pickers = {
+		automation: {
+			placeholder: $i18n.t('Search automations'),
+			// One that only runs code, or posts in a channel, has no reply to show.
+			search: async (query: string) =>
+				(await getAutomationItems(localStorage.token, query, null, 1, null, 'mine')).items.filter(
+					({ data }) => data.action.type === 'prompt' && data.action.target?.type !== 'channel'
+				)
+		},
+		progress: {
+			placeholder: $i18n.t('Search folders'),
+			search: async (query: string) =>
+				($folders as { id: string; name: string }[]).filter(({ name }) => matches(name, query))
+		},
+		note: {
+			placeholder: $i18n.t('Search notes'),
+			search: async (query: string) =>
+				(await searchNotes(localStorage.token, query)).items.map(
+					({ id, title }: { id: string; title: string }) => ({ id, name: title })
+				)
+		}
+	} as Record<
+		string,
+		{ placeholder: string; search: (query: string) => Promise<{ id: string; name: string }[]> }
+	>;
+
+	const matches = (name: string, query: string) =>
+		name.toLowerCase().includes(query.trim().toLowerCase());
+
+	// One search for all widgets: Home's own and built-in ones by name, and artifacts.
 	let query = '';
 	let found: Artifact[] | null = null;
 	let searchTimer: ReturnType<typeof setTimeout>;
@@ -92,12 +122,14 @@
 		query = '';
 		found = null;
 	}
-	$: addable = found?.filter(({ id }) => !$homeWidgets.some((widget) => widget.id === id)) ?? [];
 
-	const add = (id: string) => {
-		show = false;
-		save(withHomeWidget($homeWidgets, id));
-	};
+	$: labels = homeWidgetLabels((key) => $i18n.t(key));
+	// Home's own are always in the list, so one that was removed is there but hidden.
+	$: addableBuiltins = [
+		...$homeWidgets.filter(({ hidden }) => hidden).map(({ id }) => id),
+		...$homeBuiltins.filter((builtin) => !$homeWidgets.some(({ id }) => id === builtin))
+	].filter((id) => matches(labels[id], query));
+	$: addable = found?.filter(({ id }) => !$homeWidgets.some((widget) => widget.id === id)) ?? [];
 
 	onDestroy(() => clearTimeout(searchTimer));
 </script>
@@ -105,7 +137,7 @@
 <ConfirmDialog
 	bind:show={showResetConfirm}
 	title={$i18n.t('Reset Home?')}
-	message={$i18n.t('The widgets you added will be removed from Home. Their artifacts are kept.')}
+	message={$i18n.t('The widgets you added will be removed from Home. What they show is kept.')}
 	confirmLabel={$i18n.t('Reset')}
 	onConfirm={reset}
 />
@@ -153,45 +185,61 @@
 			>
 				<span class="flex-1 truncate">{$i18n.t('Edit layout')}</span>
 			</button>
-
-			<hr class="border-base-50/30 dark:border-base-800/30" />
-			{#each own as { id, label, hidden } (id)}
-				<button
-					type="button"
-					role="menuitemcheckbox"
-					aria-checked={!hidden}
-					class="{row} {hidden ? 'text-base-400 dark:text-base-500' : ''}"
-					on:click={() => toggle(id)}
-				>
-					<span class="flex-1 truncate">{label}</span>
-					{#if !hidden}
-						<Icon name="check" class="size-3" />
-					{/if}
+			<DropdownSub
+				contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
+				maxWidth={240}
+				sideOffset={6}
+			>
+				<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
+					<span class="flex-1">{$i18n.t('Add widget')}</span>
+					<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
 				</button>
-			{/each}
 
-			{#if $canUseArtifacts}
-				<hr class="border-base-50/30 dark:border-base-800/30" />
-				<DropdownSub
-					contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
-					maxWidth={240}
-					sideOffset={6}
-				>
-					<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
-						<span class="flex-1">{$i18n.t('Add widget')}</span>
-						<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
-					</button>
+				<SearchInput bind:value={query} placeholder={$i18n.t('Search widgets')} />
+				{#each addableBuiltins as id (id)}
+					{@const picker = pickers[id]}
+					{#if picker}
+						<DropdownSub
+							contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
+							maxWidth={240}
+							sideOffset={6}
+						>
+							<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
+								<span class="flex-1 truncate">{labels[id]}</span>
+								<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
+							</button>
 
-					<SearchInput bind:value={query} placeholder={$i18n.t('Search artifacts')} />
-					{#if addable.length}
-						<div class="max-h-56 overflow-y-auto scrollbar-thin">
-							{#each addable as artifact (artifact.id)}
-								<button type="button" role="menuitem" class={row} on:click={() => add(artifact.id)}>
-									<span class="truncate" dir="auto">{artifact.title}</span>
-								</button>
-							{/each}
-						</div>
+							<HomeWidgetPicker
+								placeholder={picker.placeholder}
+								search={async (query) =>
+									(await picker.search(query)).filter((item) => !isOnHome(`${id}:${item.id}`))}
+								onPick={(picked) => add(`${id}:${picked}`)}
+							/>
+						</DropdownSub>
+					{:else}
+						<button type="button" class={row} on:click={() => add(id)}>
+							<span class="flex-1 truncate">{labels[id]}</span>
+						</button>
 					{/if}
+				{/each}
+				{#if addable.length}
+					{#if addableBuiltins.length}
+						<hr class="border-base-50/30 dark:border-base-800/30" />
+					{/if}
+					<div class="max-h-56 overflow-y-auto scrollbar-thin">
+						{#each addable as artifact (artifact.id)}
+							<button type="button" role="menuitem" class={row} on:click={() => add(artifact.id)}>
+								<span class="truncate" dir="auto">{artifact.title}</span>
+							</button>
+						{/each}
+					</div>
+				{:else if !addableBuiltins.length && (found || !$canUseArtifacts)}
+					<p class="px-2 py-1 text-[0.8125rem] text-base-400 dark:text-base-500">
+						{$i18n.t('No results found')}
+					</p>
+				{/if}
+
+				{#if $canUseArtifacts}
 					<hr class="border-base-50/30 dark:border-base-800/30" />
 					<button
 						type="button"
@@ -201,8 +249,8 @@
 							onAsk(`${$i18n.t('Make a widget for my Home that shows')} `);
 						}}>{$i18n.t('Ask a model for a new one')}</button
 					>
-				</DropdownSub>
-			{/if}
+				{/if}
+			</DropdownSub>
 
 			{#if changed}
 				<hr class="border-base-50/30 dark:border-base-800/30" />

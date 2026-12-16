@@ -5,7 +5,7 @@
 	import { fade } from 'svelte/transition';
 
 	import { goto } from '$app/navigation';
-	import { isHomeOwn, socket, type HomeWidget } from '$lib/stores';
+	import { homeBuiltinOf, isHomeOwn, socket, type HomeWidget } from '$lib/stores';
 	import { getArtifactById, type Artifact } from '$lib/apis/artifacts';
 
 	import ArtifactFrame from '$lib/components/artifacts/ArtifactFrame.svelte';
@@ -14,7 +14,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	export let widget: HomeWidget;
-	/** What Home itself has is given with its name; an artifact brings its own. */
+	/** What Home itself has, and built-in widgets, are given with their name; an artifact brings its own. */
 	export let name = '';
 	export let children: Snippet | undefined = undefined;
 	/** Just added, so this is the moment to ask about its tools. */
@@ -28,7 +28,7 @@
 	const i18n: typeof i18nType = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
-	const own = isHomeOwn(widget.id);
+	const own = isHomeOwn(widget.id) || !!homeBuiltinOf(widget.id);
 	let artifact: Artifact | null = null;
 	let unavailable = false;
 	let frame: ArtifactFrame;

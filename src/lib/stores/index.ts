@@ -174,6 +174,29 @@ export const canUseNotes = derived(
 		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
 );
 
+export const canUseCalendar = derived(
+	[config, user],
+	([$config, $user]) =>
+		($config?.features?.enable_calendar ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.calendar ?? false))
+);
+
+export const canUseAutomations = derived(
+	[config, user],
+	([$config, $user]) =>
+		($config?.features?.enable_automations ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.automations ?? false))
+);
+
+// Tasks live in folders, so they need folders too.
+export const canUseTasks = derived(
+	[config, user],
+	([$config, $user]) =>
+		($config?.features?.enable_tasks ?? false) &&
+		($config?.features?.enable_folders ?? true) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))
+);
+
 export const canUseCanvas = derived(
 	[config, user],
 	([$config, $user]) =>
@@ -181,7 +204,7 @@ export const canUseCanvas = derived(
 		($user?.role === 'admin' || ($user?.permissions?.features?.canvas ?? true))
 );
 
-// Home is one grid of widgets in this person's order: what Home itself has, and artifacts. Its own are always in the
+// Home is one grid of widgets in this person's order: what Home itself has, built-in ones and artifacts. Its own are always in the
 // list, where all but the message box can be hidden. Ones never placed keep the order Home starts out with.
 export const HOME_GREETING = 'greeting';
 export const HOME_COMPOSER = 'composer';
@@ -196,7 +219,7 @@ export const homeWidgets = derived(settings, ($settings): HomeWidget[] => {
 		ids.filter((id) => !saved.some((widget) => widget.id === id)).map((id) => ({ id }));
 	return [...unplaced(HOME_GREETING, HOME_COMPOSER), ...saved, ...unplaced(HOME_ACTIVITY)];
 });
-/** A new artifact goes after the ones already there, ahead of Activity below them. */
+/** A new widget goes after the ones already there, ahead of Activity below them. */
 export const withHomeWidget = (widgets: HomeWidget[], id: string): HomeWidget[] => {
 	const last = widgets.findLastIndex((widget) => widget.id !== HOME_ACTIVITY);
 	return widgets.toSpliced(last + 1, 0, { id });
@@ -220,6 +243,48 @@ export const visibleControls = derived(
 		) as Record<ControlId, boolean>
 );
 
+/** Built-in widgets someone adds to Home. One about a single thing carries its id, as "note:<id>". */
+const HOME_BUILTINS = [
+	'tasks',
+	'calendar',
+	'waiting',
+	'automation',
+	'progress',
+	'note',
+	'usage'
+] as const;
+export type HomeBuiltin = (typeof HOME_BUILTINS)[number];
+export const homeBuiltinOf = (id: string) =>
+	HOME_BUILTINS.find((builtin) => id === builtin || id.startsWith(`${builtin}:`));
+/** Names of everything on Home but artifacts, which have their own, and the message box. */
+export const homeWidgetLabels = (t: (key: string) => string): Record<string, string> => ({
+	[HOME_GREETING]: t('Greeting'),
+	[HOME_ACTIVITY]: t('Activity'),
+	tasks: t('Tasks'),
+	calendar: t('Calendar'),
+	waiting: t('Waiting for you'),
+	automation: t('Automation'),
+	progress: t('Progress'),
+	note: t('Note'),
+	usage: t('settings.personal.usage.title')
+});
+/** The ones this person has the features for. */
+export const homeBuiltins = derived(
+	[canUseTasks, canUseCalendar, canUseAutomations, canUseNotes, visibleControls],
+	([$canUseTasks, $canUseCalendar, $canUseAutomations, $canUseNotes, $visibleControls]) => {
+		const usable: Record<HomeBuiltin, boolean> = {
+			tasks: $canUseTasks,
+			calendar: $canUseCalendar,
+			waiting: true,
+			automation: $canUseAutomations,
+			progress: $canUseTasks,
+			note: $canUseNotes,
+			usage: $visibleControls['settings.usage']
+		};
+		return HOME_BUILTINS.filter((builtin) => usable[builtin]);
+	}
+);
+
 export const audioQueue = writable<AudioQueue | null>(null);
 export const chatRequestQueues: Writable<
 	Record<string, { id: string; prompt: string; files: any[]; error?: string }[]>
@@ -240,7 +305,7 @@ export const channelRequestQueues = writable<Record<string, ChannelQueuedMessage
 
 export const sidebarWidth = writable(245);
 
-/** An artifact on Home, or HOME_ACTIVITY. x is the column it was put in, w and h its size once resized, all in grid steps (HomeWidgets.svelte). */
+/** A widget on Home: one of its own, a built-in one or an artifact's id. x is the column it was put in, w and h its size once resized, all in grid steps (HomeWidgets.svelte). */
 export type HomeWidget = { id: string; x?: number; w?: number; h?: number; hidden?: boolean };
 
 export type SettingsModalRequest = {

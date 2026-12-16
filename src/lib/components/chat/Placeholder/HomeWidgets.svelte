@@ -9,14 +9,25 @@
 		HOME_COMPOSER,
 		HOME_GREETING,
 		fitsContent,
+		homeBuiltinOf,
+		homeBuiltins,
+		homeWidgetLabels,
 		homeWidgets,
 		isHomeOwn,
 		refreshActiveFolders,
 		refreshActivity,
 		settings,
+		type HomeBuiltin,
 		type HomeWidget as SavedWidget
 	} from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
+	import HomeAutomation from './HomeAutomation.svelte';
+	import HomeCalendar from './HomeCalendar.svelte';
+	import HomeNote from './HomeNote.svelte';
+	import HomeProgress from './HomeProgress.svelte';
+	import HomeTasks from './HomeTasks.svelte';
+	import HomeUsage from './HomeUsage.svelte';
+	import HomeWaiting from './HomeWaiting.svelte';
 	import HomeWidget from './HomeWidget.svelte';
 
 	/** Widgets can be moved, resized and removed. */
@@ -47,7 +58,7 @@
 	$: rowsIn = (widget: Widget) =>
 		Math.max(1, Math.round((heightOf(widget.h) / rem - LIST_TOP) / LIST_ROW));
 
-	// Until resized, an artifact takes half of Home's width. Home's own take all of it, Activity at one height whatever
+	// Until resized, an added widget takes half of Home's width. Home's own take all of it, Activity at one height whatever
 	// it shows, so the centred composer doesn't jump when its rows arrive.
 	$: toSized = ({ id, x, w, h }: SavedWidget): Widget => ({
 		id,
@@ -61,8 +72,13 @@
 	let draggedId: string | null = null;
 	let resizingId: string | null = null;
 
+	/** Widgets of a feature someone lost stay in their list, for when it's back. */
+	const canShow = (id: string, builtins: HomeBuiltin[], artifacts: boolean) => {
+		const builtin = homeBuiltinOf(id);
+		return isHomeOwn(id) || (builtin ? builtins.includes(builtin) : artifacts);
+	};
 	$: widgets = $homeWidgets
-		.filter(({ id, hidden }) => !hidden && (isHomeOwn(id) || $canUseArtifacts))
+		.filter(({ id, hidden }) => !hidden && canShow(id, $homeBuiltins, $canUseArtifacts))
 		.map(toSized);
 	// Moving a frame in the document loads its page again, so tiles stay put there and only their order changes.
 	$: tiles = [...widgets].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -76,10 +92,7 @@
 			? ''
 			: `${Math.min(widget.x, STEPS - spanOf(widget)) + 1} / `;
 
-	$: names = {
-		[HOME_GREETING]: $i18n.t('Greeting'),
-		[HOME_ACTIVITY]: $i18n.t('Activity')
-	} as Record<string, string>;
+	$: names = homeWidgetLabels((key) => $i18n.t(key));
 
 	let grid: HTMLElement;
 
@@ -213,6 +226,26 @@
 	</div>
 {/snippet}
 
+{#snippet builtinWidget(widget: Widget, builtin: HomeBuiltin)}
+	<!-- What it is about, as in "note:<id>". -->
+	{@const id = widget.id.slice(builtin.length + 1)}
+	{#if builtin === 'tasks'}
+		<HomeTasks rows={rowsIn(widget)} />
+	{:else if builtin === 'calendar'}
+		<HomeCalendar rows={rowsIn(widget)} />
+	{:else if builtin === 'waiting'}
+		<HomeWaiting rows={rowsIn(widget)} />
+	{:else if builtin === 'automation'}
+		<HomeAutomation {id} />
+	{:else if builtin === 'progress'}
+		<HomeProgress {id} rows={rowsIn(widget)} wide={spanOf(widget) >= STEPS / 2} />
+	{:else if builtin === 'note'}
+		<HomeNote {id} />
+	{:else}
+		<HomeUsage />
+	{/if}
+{/snippet}
+
 <!-- Rows of a pixel let a tile be as tall as its content, with its gap as a margin. -->
 <div class="text-start" style="margin-bottom: -{GAP}px" bind:clientWidth={width}>
 	<!-- Not a <ul>: the app's styles for text in lists would reach the message box. -->
@@ -227,6 +260,7 @@
 	>
 		{#each tiles as widget (widget.id)}
 			{@const fits = fitsContent(widget.id)}
+			{@const builtin = homeBuiltinOf(widget.id)}
 			{@const height = fits ? Math.ceil(contentHeights[widget.id] ?? 0) : heightOf(widget.h)}
 			<!-- The message box's halo reaches past it, so it goes behind the other tiles. -->
 			<div
@@ -245,7 +279,7 @@
 			>
 				<HomeWidget
 					{widget}
-					name={names[widget.id] ?? ''}
+					name={names[builtin ?? widget.id] ?? ''}
 					added={!opened.has(widget.id)}
 					{editing}
 					onRemove={widget.id === HOME_COMPOSER ? undefined : () => save(removed(widget.id))}
@@ -265,6 +299,8 @@
 						</div>
 					{:else if widget.id === HOME_ACTIVITY}
 						{@render activityList()}
+					{:else if builtin}
+						{@render builtinWidget(widget, builtin)}
 					{/if}
 				</HomeWidget>
 				{#if editing}

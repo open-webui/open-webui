@@ -390,6 +390,8 @@ async def _execute_channel_automation(
     if not reply or not (reply.meta or {}).get('done'):
         raise ValueError('Automation reply did not complete')
 
+    await _record_run(request, automation.id, 'success', chat_id=f'channel:{channel.id}', output=output)
+
     from open_webui.socket.main import sio
 
     await sio.emit(
@@ -403,8 +405,6 @@ async def _execute_channel_automation(
         },
         room=f'user:{automation.user_id}',
     )
-
-    await _record_run(request, automation.id, 'success', chat_id=f'channel:{channel.id}', output=output)
     await publish_event(
         request,
         EVENTS.AUTOMATION_RUN_COMPLETED,
@@ -672,7 +672,9 @@ async def _execute_automation(
         if not reply or not reply.get('done'):
             raise ValueError('Automation reply did not complete')
 
-        # Notify user
+        await _record_run(request, automation.id, 'success', chat_id=chat.id, output=code_output)
+
+        # Notify user, who may load the run at once
         from open_webui.socket.main import sio
 
         await sio.emit(
@@ -686,7 +688,6 @@ async def _execute_automation(
             room=f'user:{automation.user_id}',
         )
 
-        await _record_run(request, automation.id, 'success', chat_id=chat.id, output=code_output)
         await publish_event(
             request,
             EVENTS.AUTOMATION_RUN_COMPLETED,
@@ -700,6 +701,13 @@ async def _execute_automation(
         error = 'Automation reply was cancelled' if isinstance(e, asyncio.CancelledError) else str(e)[:4000]
         await _record_run(
             request, automation.id, 'error', chat_id=chat.id if chat else None, error=error, output=code_output
+        )
+        from open_webui.socket.main import sio
+
+        await sio.emit(
+            'automation:result',
+            {'automation_id': automation.id, 'name': automation.name, 'status': 'error'},
+            room=f'user:{automation.user_id}',
         )
         if isinstance(e, asyncio.CancelledError):
             raise
