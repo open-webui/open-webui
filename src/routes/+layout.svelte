@@ -35,7 +35,8 @@
 		channelId,
 		channelRequestQueues,
 		pyodideWorker,
-		desktopEvent
+		desktopEvent,
+		showSettings
 	} from '$lib/stores';
 	import { refreshChatList, setChatTitle } from '$lib/stores/chatList';
 	import { cachedChats, pendingChatRequest } from '$lib/stores/chatCache';
@@ -1284,13 +1285,33 @@
 		if ($settings?.notificationSound ?? true) void unlockNotificationAudio();
 	};
 
+	/** @param {MouseEvent} event */
+	const handleWindowClick = (event) => {
+		unlockNotificationSound();
+		if (
+			!event.isTrusted ||
+			$showSettings ||
+			!$user?.id ||
+			!($settings?.notificationEnabled ?? false) ||
+			window.tether ||
+			typeof Notification === 'undefined' ||
+			Notification.permission !== 'default' ||
+			localStorage.getItem(`notification-permission-requested:${$user.id}`) === 'true'
+		) {
+			return;
+		}
+
+		localStorage.setItem(`notification-permission-requested:${$user.id}`, 'true');
+		void Notification.requestPermission();
+	};
+
 	onDestroy(() => {
 		stopTether();
 		bc.close();
 	});
 </script>
 
-<svelte:window on:click={unlockNotificationSound} on:keydown={unlockNotificationSound} />
+<svelte:window on:click|capture={handleWindowClick} on:keydown={unlockNotificationSound} />
 
 <svelte:head>
 	<!-- LICENSE covers this Open WebUI branding surface, including name, logo,

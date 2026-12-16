@@ -36,6 +36,7 @@
 	export let saveSettings: Function;
 
 	let notificationEnabled = false;
+	let notificationPermission: 'default' | 'granted' | 'denied' | 'unsupported' | null = null;
 	let notificationSound = true;
 	let notificationSoundType: NotificationSoundStyle = 'chime';
 	const previewSound = async () => {
@@ -83,10 +84,20 @@
 		void loadTargets();
 	}
 
+	const syncNotificationPermission = () => {
+		if (window.tether) {
+			notificationPermission = null;
+			return;
+		}
+		notificationPermission =
+			typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+	};
+
 	const toggleNotifications = async () => {
 		if (notificationEnabled) {
 			const permission =
 				'Notification' in window ? await Notification.requestPermission() : 'denied';
+			syncNotificationPermission();
 			if (permission === 'granted') {
 				saveSettings({ notificationEnabled });
 			} else {
@@ -98,6 +109,9 @@
 				);
 			}
 		} else {
+			if ($user?.id) {
+				localStorage.removeItem(`notification-permission-requested:${$user.id}`);
+			}
 			saveSettings({ notificationEnabled });
 		}
 	};
@@ -209,11 +223,14 @@
 
 	onMount(async () => {
 		notificationEnabled = $settings.notificationEnabled ?? false;
+		syncNotificationPermission();
 		notificationSound = $settings?.notificationSound ?? true;
 		const savedSound = $settings?.notificationSoundType ?? 'chime';
 		notificationSoundType = notificationSoundStyles.includes(savedSound) ? savedSound : 'chime';
 	});
 </script>
+
+<svelte:window on:focus={syncNotificationPermission} />
 
 <div id="tab-notifications" class="flex h-full flex-col text-sm">
 	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pe-1.5">
@@ -232,6 +249,36 @@
 			<p class="-mt-0.5 text-[0.6875rem] text-base-500 dark:text-base-400">
 				{$i18n.t('Allow browser notifications for completed responses.')}
 			</p>
+			{#if notificationEnabled && notificationPermission && notificationPermission !== 'granted'}
+				<div
+					class="-mt-0.5 flex items-center justify-between gap-2 text-[0.6875rem] text-base-500 dark:text-base-400"
+				>
+					<span>
+						{#if notificationPermission === 'default'}
+							{$i18n.t('Browser permission is required on this device.')}
+						{:else if notificationPermission === 'denied'}
+							{$i18n.t('Browser notifications are blocked in your browser settings.')}
+						{:else}
+							{$i18n.t('Browser notifications are not supported in this browser.')}
+						{/if}
+					</span>
+					{#if notificationPermission === 'default'}
+						<button
+							type="button"
+							class="shrink-0 underline text-base-500 transition-colors hover:text-base-900 dark:text-base-400 dark:hover:text-base-0"
+							on:click={async () => {
+								if ($user?.id) {
+									localStorage.setItem(`notification-permission-requested:${$user.id}`, 'true');
+								}
+								await Notification.requestPermission();
+								syncNotificationPermission();
+							}}
+						>
+							{$i18n.t('Allow')}
+						</button>
+					{/if}
+				</div>
+			{/if}
 
 			<UserSettingRow
 				description={$i18n.t('settings.personal.notifications.notificationSound.description')}
