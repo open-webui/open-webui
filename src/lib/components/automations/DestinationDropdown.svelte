@@ -41,10 +41,12 @@
 	const folderName = (folder: any) => decodeString(folder?.name ?? $i18n.t('Folder'));
 	const channelName = (channel: any) => channel?.name || $i18n.t('Channel');
 
-	$: folderOptions = [...((folders ?? []) as any[])]
-		.filter((folder) => folder?.id && !folder?.shared)
-		.sort((a, b) => folderName(a).localeCompare(folderName(b)));
-	$: folderById = new Map(folderOptions.map((folder) => [folder.id, folder]));
+	$: folderById = new Map(
+		((folders ?? []) as any[]).filter((folder) => folder?.id).map((folder) => [folder.id, folder])
+	);
+	$: folderOptions = [...folderById.values()].sort((a, b) =>
+		folderName(a).localeCompare(folderName(b))
+	);
 	$: channelOptions = (channels ?? [])
 		.filter((channel) => channel?.id && channel.type !== 'dm')
 		.sort((a, b) => channelName(a).localeCompare(channelName(b)));
@@ -76,9 +78,11 @@
 				: $i18n.t('Choose channel')
 			: selectedFolder
 				? folderName(selectedFolder)
-				: start_new
-					? $i18n.t('New chat')
-					: $i18n.t('Ongoing chat');
+				: folder_id
+					? $i18n.t('Folder')
+					: start_new
+						? $i18n.t('New chat')
+						: $i18n.t('Ongoing chat');
 	$: normalizedFolderSearch = folderSearch.trim().toLowerCase();
 	$: filteredFolderOptions = normalizedFolderSearch
 		? folderOptions.filter((folder) =>

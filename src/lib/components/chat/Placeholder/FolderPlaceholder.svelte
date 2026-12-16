@@ -7,6 +7,7 @@
 	import Sortable from 'sortablejs';
 	import {
 		canUseArtifacts,
+		canUseAutomations,
 		canUseCanvas,
 		canUseNotes,
 		config,
@@ -207,7 +208,7 @@
 
 	async function loadAutomations() {
 		const folderId = folder?.id;
-		if (!folderId || !canUseAutomations) return;
+		if (!folderId || !$canUseAutomations) return;
 		const state = getFolderState(folderId);
 		try {
 			const folderAutomations = await getFolderAutomations(localStorage.token, folderId);
@@ -217,10 +218,6 @@
 			if (folder?.id === folderId) automations = [];
 		}
 	}
-
-	$: canUseAutomations =
-		$config?.features?.enable_automations &&
-		($user?.role === 'admin' || $user?.permissions?.features?.automations);
 
 	$: canUseTasks = !!$config?.features?.enable_tasks;
 	$: if (!canUseTasks && folderSection === 'tasks') folderSection = 'overview';
@@ -1987,7 +1984,7 @@
 				onIcon={saveIcon}
 				onSave={saveFolderData}
 				library={canUseLibrary ? library : null}
-				automations={canUseAutomations ? automations : null}
+				automations={$canUseAutomations ? automations : null}
 				onEdit={() => (showEditFolder = true)}
 				onKnowledge={() => showSection('knowledge')}
 				{filesTarget}

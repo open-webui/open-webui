@@ -2,8 +2,8 @@
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
-	import { WEBUI_NAME, folders, socket, user } from '$lib/stores';
-	import type { FolderDetails } from '$lib/stores/folderStates';
+	import { WEBUI_NAME, socket, user } from '$lib/stores';
+	import { folderStates, loadFolderDetails } from '$lib/stores/folderStates';
 	import { getFolderAutomations, type FolderAutomation } from '$lib/apis/automations';
 
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
@@ -23,7 +23,8 @@
 	let searchInput: HTMLInputElement;
 	let list: FolderAutomations;
 
-	$: folder = ($folders as FolderDetails[]).find((item) => item.id === id);
+	$: if (id) void loadFolderDetails(localStorage.token, id).catch(() => {});
+	$: folder = $folderStates[id]?.details ?? null;
 	$: canCreate = $user?.role === 'admin' || folder?.user_id === $user?.id || !!folder?.write_access;
 
 	const load = async () => {

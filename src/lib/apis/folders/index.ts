@@ -354,6 +354,15 @@ export const getSharedFolders = async (token: string) => {
 	return res;
 };
 
+export const getWritableSharedFolders = async (
+	token: string
+): Promise<import('$lib/stores/folderStates').FolderDetails[]> => {
+	const sharedFolders = await getSharedFolders(token).catch(() => []);
+	return (sharedFolders ?? []).filter(
+		(folder: { permission?: string }) => folder.permission === 'write'
+	);
+};
+
 export type ChatParticipant = {
 	id: string;
 	name: string | null;

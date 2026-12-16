@@ -23,9 +23,10 @@
 	import MachineDropdown from '$lib/components/automations/MachineDropdown.svelte';
 	import { getMachines, type MachineServer } from '$lib/apis/machines';
 	import DestinationDropdown from '$lib/components/automations/DestinationDropdown.svelte';
-	import { getFolders } from '$lib/apis/folders';
+	import { getFolders, getWritableSharedFolders } from '$lib/apis/folders';
 	import { getChannels } from '$lib/apis/channels';
 	import { baseModels, channels, config, folders, type AgentModel } from '$lib/stores';
+	import type { FolderDetails } from '$lib/stores/folderStates';
 
 	import {
 		createAutomation,
@@ -77,6 +78,7 @@
 
 	let loading = false;
 	let foldersLoaded = false;
+	let sharedFolders: FolderDetails[] = [];
 	let channelsLoaded = false;
 
 	const loadAgentModels = (visible: boolean, machineId: string, cwd: string, target: string) => {
@@ -181,7 +183,10 @@
 	const init = async () => {
 		initialized = false;
 		await tick();
-		machines = await getMachines(localStorage.token);
+		[machines, sharedFolders] = await Promise.all([
+			getMachines(localStorage.token),
+			getWritableSharedFolders(localStorage.token)
+		]);
 		if (!foldersLoaded && ($folders ?? []).length === 0) {
 			const res = await getFolders(localStorage.token).catch(() => null);
 			if (res) folders.set(res);
@@ -201,8 +206,11 @@
 			code = cloneFrom.data.action.type === 'code' ? cloneFrom.data.action.code : '';
 			action_type = cloneFrom.data.action.type;
 			model_id = cloneFrom.data.action.model_id;
-			folder_id = ($folders ?? []).some((folder) => folder.id === cloneFrom.folder_id)
-				? (cloneFrom.folder_id ?? '')
+			const clonedFolderId = cloneFrom.folder_id ?? '';
+			folder_id = [...($folders ?? []), ...sharedFolders].some(
+				(folder) => folder.id === clonedFolderId
+			)
+				? clonedFolderId
 				: '';
 			target_type = cloneFrom.data.action.target?.type === 'channel' ? 'channel' : 'chat';
 			channel_id = ($channels ?? []).some(
@@ -437,7 +445,7 @@
 							bind:folder_id
 							bind:start_new
 							bind:reply_in_thread
-							folders={$folders}
+							folders={[...($folders ?? []), ...sharedFolders]}
 							channels={$channels}
 							plain
 							side="bottom"

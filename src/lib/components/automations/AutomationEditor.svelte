@@ -32,8 +32,9 @@
 		user,
 		type AgentModel
 	} from '$lib/stores';
+	import { folderStates, loadFolderDetails, type FolderDetails } from '$lib/stores/folderStates';
 	import { getMachines, type MachineServer } from '$lib/apis/machines';
-	import { getFolders } from '$lib/apis/folders';
+	import { getFolders, getWritableSharedFolders } from '$lib/apis/folders';
 	import { getChannels } from '$lib/apis/channels';
 
 	import {
@@ -362,6 +363,7 @@
 	// Bumped on every fresh load so a slower, older response can't overwrite a newer one.
 	let runsRequest = 0;
 	let foldersLoaded = false;
+	let sharedFolders: FolderDetails[] = [];
 	let channelsLoaded = false;
 
 	const ensureFolders = async () => {
@@ -370,6 +372,10 @@
 		if (res) folders.set(res);
 		foldersLoaded = true;
 	};
+
+	$: initialFolder = automation.folder_id
+		? ($folderStates[automation.folder_id]?.details ?? null)
+		: null;
 
 	const ensureChannels = async () => {
 		if (channelsLoaded || ($channels ?? []).length > 0) return;
@@ -566,7 +572,16 @@
 
 		await resetFields(automation);
 		showPrompt = !prompt.trim();
-		await ensureFolders();
+		[, sharedFolders] = await Promise.all([
+			ensureFolders(),
+			canEdit ? getWritableSharedFolders(localStorage.token) : []
+		]);
+		if (
+			automation.folder_id &&
+			![...($folders ?? []), ...sharedFolders].some((folder) => folder.id === automation.folder_id)
+		) {
+			void loadFolderDetails(localStorage.token, automation.folder_id).catch(() => {});
+		}
 		await ensureChannels();
 		machines = await getMachines(localStorage.token).catch(() => []);
 		await loadRuns();
@@ -961,7 +976,11 @@
 									bind:folder_id
 									bind:start_new
 									bind:reply_in_thread
-									folders={$folders}
+									folders={[
+										...($folders ?? []),
+										...sharedFolders,
+										...(initialFolder && folder_id === automation.folder_id ? [initialFolder] : [])
+									]}
 									channels={$channels}
 									plain
 									side="bottom"

@@ -22,7 +22,7 @@
 		showSidebar,
 		newChatPrompt
 	} from '$lib/stores';
-	import { getFolders } from '$lib/apis/folders';
+	import { getFolders, getWritableSharedFolders } from '$lib/apis/folders';
 	import { getChannels } from '$lib/apis/channels';
 
 	import {
@@ -385,8 +385,13 @@
 			throw new Error($i18n.t('Invalid JSON format'));
 		}
 
-		await ensureFolders();
-		const validFolderIds = new Set(($folders ?? []).map((folder) => folder.id));
+		const [, sharedFolders] = await Promise.all([
+			ensureFolders(),
+			getWritableSharedFolders(localStorage.token)
+		]);
+		const validFolderIds = new Set(
+			[...($folders ?? []), ...sharedFolders].map((folder) => folder.id)
+		);
 
 		for (const automation of automationItems) {
 			await createAutomation(localStorage.token, {
