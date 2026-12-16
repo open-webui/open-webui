@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-	import { getContext } from 'svelte';
+	import { getContext, tick } from 'svelte';
 	import { page } from '$app/stores';
 
 	import { mobile, showSidebar, teams, user } from '$lib/stores';
@@ -79,6 +79,25 @@
 		draggedTeamId !== team.id &&
 		$teams.find((item) => item.id === draggedTeamId)?.parent_id !== team.id &&
 		!isBelow(team.id, draggedTeamId);
+
+	$: moveTargets = $teams.filter(
+		(item) =>
+			item.id !== team.id &&
+			item.role === 'owner' &&
+			!item.archived_at &&
+			!isBelow(item.id, team.id)
+	);
+	const moveHandler = async (parentId: string | null) => {
+		const id = team.id;
+		await onMove(id, parentId);
+		await tick();
+		if (document.activeElement === document.body) {
+			(
+				document.querySelector<HTMLElement>(`#sidebar a[href="/teams/${id}"]`) ??
+				document.querySelector<HTMLElement>(`#sidebar a[href="/teams/${parentId}"]`)
+			)?.focus();
+		}
+	};
 
 	const onDragStart = (e: DragEvent) => {
 		e.stopPropagation();
@@ -198,7 +217,13 @@
 			<div
 				class="hover-reveal absolute end-2 z-10 flex items-center self-center pointer-coarse:pointer-events-auto! pointer-coarse:opacity-100! dark:text-base-300"
 			>
-				<TeamMenu align="start" onEdit={() => (showEdit = true)}>
+				<TeamMenu
+					align="start"
+					onEdit={() => (showEdit = true)}
+					onMove={canMove ? moveHandler : null}
+					parentId={team.parent_id}
+					{moveTargets}
+				>
 					<div
 						class="m-0 flex size-5 touch-auto items-center justify-center self-center transition dark:hover:text-base-0"
 					>
