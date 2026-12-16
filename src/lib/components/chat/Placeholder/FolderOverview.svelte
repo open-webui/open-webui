@@ -15,6 +15,7 @@
 	} from '$lib/stores/folderStates';
 	import type { FolderAutomation } from '$lib/apis/automations';
 	import { getTasks, type Task } from '$lib/apis/tasks';
+	import { listFiles, type FileEntry, type MachineTarget } from '$lib/apis/machines';
 	import { taskStatusDef } from '$lib/utils/tasks';
 	import StatusIcon from './FolderStatusIcon.svelte';
 	import type { AppLayoutContext } from '$lib/types';
@@ -32,6 +33,8 @@
 	import ChevronRight from '$lib/components/layout/Sidebar/icons/ChevronRight.svelte';
 	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
+	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
+	import type { OpenMachinePath } from '$lib/components/chat/Messages/machinePaths';
 	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import TeamItemIcon from '$lib/components/teams/TeamItemIcon.svelte';
 	import { getUserInfoById } from '$lib/apis/users';
@@ -50,8 +53,10 @@
 	export let onSave: (data: Record<string, unknown>) => void = () => {};
 	export let onEdit: () => void = () => {};
 	export let onKnowledge: () => void = () => {};
-	// Opens the folder's directory in a Files tab; null when it can't be opened.
-	export let onFiles: (() => void) | null = null;
+	// The folder's machine; null when its files can't be opened.
+	export let filesTarget: MachineTarget | null = null;
+	/** Opens a directory in a Files tab, or a file in its own. */
+	export let onOpenFiles: OpenMachinePath = () => {};
 	// The folder page's loaded library and automations; null when the feature is off.
 	export let library: FolderLibraryItem[] | null = null;
 	export let automations: FolderAutomation[] | null = null;
@@ -86,6 +91,27 @@
 			})
 			.catch(() => {});
 	}
+
+	// What changed last in the folder's directory, without hidden files.
+	let files: FileEntry[] = [];
+	let filesFor = '';
+	$: if (`${folder.id}:${filesTarget?.selector}:${directory}` !== filesFor) {
+		filesFor = `${folder.id}:${filesTarget?.selector}:${directory}`;
+		const loadingFor = filesFor;
+		files = [];
+		if (filesTarget && directory)
+			void listFiles(filesTarget, directory).then((list) => {
+				if (filesFor !== loadingFor) return;
+				files = (list?.entries ?? [])
+					.filter((entry) => !entry.name.startsWith('.'))
+					.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0))
+					.slice(0, RECENT);
+			});
+	}
+	const openFile = (entry: FileEntry) => {
+		if (filesTarget)
+			onOpenFiles(filesTarget, `${directory.replace(/[\\/]+$/, '')}/${entry.name}`, entry.type);
+	};
 
 	const libraryHref = (item: FolderLibraryItem) =>
 		`/${{ note: 'notes', canvas: 'canvases', artifact: 'artifacts' }[item.type]}/${item.id}`;
@@ -264,7 +290,16 @@
 
 	// The groups in the folder's own order, which its editors set by dragging a heading.
 	// A saved order wins; a group it doesn't know yet takes its default place.
-	const SECTIONS = ['description', 'tasks', 'chats', 'knowledge', 'library', 'models'];
+	const SECTIONS = [
+		'description',
+		'tasks',
+		'chats',
+		'knowledge',
+		'library',
+		'files',
+		'automations',
+		'models'
+	];
 	$: sectionOrder = SECTIONS.reduce(
 		(order, id, index) =>
 			order.includes(id) ? order : [...order.slice(0, index), id, ...order.slice(index)],
@@ -280,6 +315,8 @@
 				chats: chats.length > 0,
 				tasks: tasks.length > 0,
 				library: !!library?.length,
+				files: files.length > 0,
+				automations: !!automations?.length,
 				models: folderModels.length > 0,
 				knowledge: knowledge.length > 0
 			})[id]
@@ -290,6 +327,8 @@
 		chats: $i18n.t('Chats'),
 		tasks: $i18n.t('Tasks'),
 		library: $i18n.t('Library'),
+		files: $i18n.t('Files'),
+		automations: $i18n.t('Automations'),
 		models: $i18n.t('Models'),
 		knowledge: $i18n.t('Knowledge')
 	} as Record<string, string>;
@@ -544,6 +583,44 @@
 											</li>
 										{/each}
 									</ul>
+								{:else if id === 'files'}
+									<ul class="py-0.5">
+										{#each files as entry (entry.name)}
+											<li>
+												<button
+													type="button"
+													class="{groupRow} w-full"
+													on:click={() => openFile(entry)}
+												>
+													<span class={railIcon}
+														><Icon
+															name={entry.type === 'directory'
+																? 'folder'
+																: fileIconName(entry.name)}
+															class="size-3.5"
+														/></span
+													>
+													<span class="min-w-0 truncate">{entry.name}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'automations'}
+									<ul class="py-0.5">
+										{#each (automations ?? []).slice(0, RECENT) as automation (automation.id)}
+											<li>
+												<a
+													href="/automations/{automation.id}"
+													class={groupRow}
+													on:click={(event) =>
+														openPage(event, `/automations/${automation.id}`, automation.name)}
+												>
+													<span class={railIcon}><Icon name="clock" class="size-3.5" /></span>
+													<span class="min-w-0 truncate">{automation.name}</span>
+												</a>
+											</li>
+										{/each}
+									</ul>
 								{:else if id === 'models'}
 									<!-- The models new chats here start with. -->
 									<ul class="py-0.5">
@@ -611,7 +688,7 @@
 					{/each}
 				</div>
 
-				{#if directory && !onFiles}
+				{#if directory && !filesTarget}
 					<div>
 						<div class={railLabel}>{$i18n.t('Working Directory')}</div>
 						<div class="{railPlain} -mx-2 px-2" title={directory}>
@@ -621,15 +698,16 @@
 					</div>
 				{/if}
 
-				{#if onFiles || showAutomations || !readOnly}
+				{#if filesTarget || showAutomations || !readOnly}
 					<div>
 						<div class={railLabel}>{$i18n.t('Go to')}</div>
-						{#if onFiles}
+						{#if filesTarget}
+							{@const target = filesTarget}
 							<button
 								type="button"
 								class="{railRow} h-auto! w-full items-start! py-1"
 								title={[machineName, directory].filter(Boolean).join('\n') || undefined}
-								on:click={onFiles}
+								on:click={() => onOpenFiles(target, directory, 'directory')}
 							>
 								<span class="{railIcon} mt-0.5"><Icon name="folder" class="size-3.5" /></span>
 								<span class="flex min-w-0 flex-1 flex-col">

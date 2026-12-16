@@ -7286,8 +7286,7 @@
 							>
 								<Placeholder
 									onNewFolderChat={() => tabs?.openFeatureTab('chat')}
-									onOpenFiles={(target, directory) =>
-										tabs?.openMachinePath(target, directory, 'directory')}
+									onOpenFiles={(target, path, type) => tabs?.openMachinePath(target, path, type)}
 									bind:folderTabActions
 									bind:folderSection
 									{selectedMachineId}

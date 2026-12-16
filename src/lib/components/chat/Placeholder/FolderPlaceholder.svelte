@@ -19,7 +19,8 @@
 	} from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
 	import type { AppLayoutContext } from '$lib/types';
-	import { resolveMachineTarget, type MachineTarget } from '$lib/apis/machines';
+	import { resolveMachineTarget } from '$lib/apis/machines';
+	import type { OpenMachinePath } from '$lib/components/chat/Messages/machinePaths';
 	import { machineIdOf } from '$lib/utils/machines';
 	import { folderSessionId } from '$lib/utils/chatId';
 	import { focusIfLost } from '$lib/utils/listFocus';
@@ -128,8 +129,8 @@
 		changeChatView(folderView, { ...folderView.state, folderPage: { section: folderSection } });
 	};
 
-	/** Opens the folder's directory in a Files tab. */
-	export let onOpenFiles: (target: MachineTarget, directory: string) => void = () => {};
+	/** Opens the folder's files in tabs. */
+	export let onOpenFiles: OpenMachinePath = () => {};
 	// Set when the folder is on a machine whose files can be opened.
 	$: filesTarget =
 		!readOnly && folder?.id && $user?.id
@@ -1989,9 +1990,8 @@
 				automations={canUseAutomations ? automations : null}
 				onEdit={() => (showEditFolder = true)}
 				onKnowledge={() => showSection('knowledge')}
-				onFiles={filesTarget
-					? () => onOpenFiles(filesTarget, folder?.data?.working_directory ?? '')
-					: null}
+				{filesTarget}
+				{onOpenFiles}
 			/>
 		{:else if folderSection === 'library'}
 			<FolderLibrary

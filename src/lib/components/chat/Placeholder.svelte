@@ -57,11 +57,8 @@
 	export let chatId = '';
 	export let onNewFolderChat: () => void = () => {};
 	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
-	/** Opens the folder's directory in a Files tab. */
-	export let onOpenFiles: (
-		target: import('$lib/apis/machines').MachineTarget,
-		directory: string
-	) => void = () => {};
+	/** Opens the folder's files in tabs. */
+	export let onOpenFiles: import('./Messages/machinePaths').OpenMachinePath = () => {};
 
 	export let prompt = '';
 	export let files = [];
