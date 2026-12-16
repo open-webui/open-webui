@@ -891,7 +891,11 @@
 		message?.role === 'assistant' &&
 		(message.user_id ?? chat?.user_id) === $user?.id &&
 		!message.done &&
-		!message.output?.some((item) => item?.type === 'function_call' && item.status === 'pending');
+		!message.output?.some(
+			(item) =>
+				item?.type === 'function_call' &&
+				['pending', 'queued', 'requires_approval'].includes(item.status)
+		);
 
 	const answerPendingAskUser = async (messageId, callId, answers, timedOut = false) => {
 		if (!$chatId || !messageId || !callId) {
@@ -3888,6 +3892,7 @@
 
 				chatContent.history ??= convertMessagesToHistory(chatContent.messages);
 				const loadedSequences: Record<string, number> = loadedChat.stream_sequences ?? {};
+				const loadedMessages = { ...chatContent.history.messages };
 				// Keep live updates received while the chat was loading.
 				for (const [messageId, message] of Object.entries(history.messages)) {
 					const loadedSequence = loadedSequences[messageId];
@@ -3985,8 +3990,12 @@
 						runIds = null;
 						// No active tasks and message incomplete → generation was interrupted
 						if (pendingRunIds.length === 0) {
-							for (const message of Object.values(history.messages)) {
-								if (canFinish(message)) {
+							for (const [messageId, message] of Object.entries(history.messages)) {
+								if (
+									loadedMessages[messageId] === message &&
+									!messageStreams[messageId]?.queue.length &&
+									canFinish(message)
+								) {
 									message.done = true;
 									history = history;
 								}
