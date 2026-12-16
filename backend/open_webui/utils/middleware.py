@@ -4507,11 +4507,15 @@ async def non_streaming_chat_response_handler(response, ctx):
 
     if event_emitter:
         try:
+            choices = response_data.get('choices', [])
+            if choices and choices[0].get('finish_reason') == 'error':
+                response_data.setdefault('error', choices[0].get('error') or 'Provider returned an error')
+
             if 'error' in response_data:
                 error = response_data.get('error')
 
                 if isinstance(error, dict):
-                    error = error.get('detail', error)
+                    error = error.get('detail') or error.get('message') or error
                 else:
                     error = str(error)
 
@@ -4546,7 +4550,6 @@ async def non_streaming_chat_response_handler(response, ctx):
                     touch=False,
                 )
 
-            choices = response_data.get('choices', [])
             response_output = response_data.get('output')
             content = (choices[0].get('message', {}).get('content') or '') if choices else ''
             # Native tools only run on the streaming path; still finish the turn.
@@ -5638,33 +5641,40 @@ async def streaming_chat_response_handler(response, ctx):
                                             }
                                         )
 
-                                    if not choices:
-                                        error = data.get('error', {})
-                                        if error:
-                                            finish_reason = 'failed'
-                                            log.error('Provider returned error (streaming): %s', error)
-                                            if save_to_chat:
-                                                try:
-                                                    await Chats.upsert_message_to_chat_by_id_and_message_id(
-                                                        metadata['chat_id'],
-                                                        metadata['message_id'],
-                                                        {
-                                                            'error': {'content': error},
-                                                        },
-                                                    )
-                                                except Exception:
-                                                    pass
-                                            await event_emitter(
-                                                {
-                                                    'type': 'chat:completion',
-                                                    'data': {
-                                                        'error': error,
+                                    error = data.get('error', {})
+                                    if (
+                                        choices
+                                        and choices[0].get('finish_reason') == 'error'
+                                        and finish_reason != 'failed'
+                                    ):
+                                        error = error or choices[0].get('error') or 'Provider returned an error'
+                                    if error:
+                                        await flush_pending_delta_data()
+                                        finish_reason = 'failed'
+                                        log.error('Provider returned error (streaming): %s', error)
+                                        if save_to_chat:
+                                            try:
+                                                await Chats.upsert_message_to_chat_by_id_and_message_id(
+                                                    metadata['chat_id'],
+                                                    metadata['message_id'],
+                                                    {
+                                                        'error': {'content': error},
                                                     },
-                                                }
-                                            )
+                                                )
+                                            except Exception:
+                                                pass
+                                        await event_emitter(
+                                            {
+                                                'type': 'chat:completion',
+                                                'data': {
+                                                    'error': error,
+                                                },
+                                            }
+                                        )
+                                    if not choices:
                                         continue
 
-                                    if choices[0].get('finish_reason'):
+                                    if choices[0].get('finish_reason') and finish_reason != 'failed':
                                         finish_reason = choices[0]['finish_reason']
 
                                     delta = choices[0].get('delta', {})
