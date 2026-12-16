@@ -25,7 +25,7 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
-	import { WEBUI_NAME, config, user, settings } from '$lib/stores';
+	import { config, user, settings } from '$lib/stores';
 	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import {
@@ -566,7 +566,6 @@
 			}
 		};
 	});
-	import PageTitle from '$lib/components/common/PageTitle.svelte';
 </script>
 
 <WorkspaceAccessModal
@@ -606,11 +605,6 @@
 		>
 	</div>
 {/snippet}
-
-<!-- LICENSE covers this Open WebUI browser-title identifier.
-	Do not alter, remove, obscure, or replace it except as LICENSE permits:
-	https://docs.openwebui.com/license. -->
-<PageTitle title={$i18n.t('Notes') + ' / ' + $WEBUI_NAME} />
 
 <FilesOverlay show={dragged} />
 
