@@ -4,11 +4,13 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const dispatch = createEventDispatcher();
 
-	import { user } from '$lib/stores';
+	import { folders, user } from '$lib/stores';
 	import { isPinned, pins, togglePin } from '$lib/stores/pins';
+	import type { FolderDetails } from '$lib/stores/folderStates';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import MoveToFolder from '$lib/components/common/MoveToFolder.svelte';
 	import EditPencil from '../icons/EditPencil.svelte';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import NotesIcon from '../icons/Notes.svelte';
@@ -34,8 +36,24 @@
 	export let onMarkAllRead = () => {};
 	/** Shown only when the caller allows sharing this folder. */
 	export let onShare: (() => void) | null = null;
+	export let onMove: ((parentId: string | null) => void) | null = null;
 
 	let show = false;
+
+	$: folderById = new Map(($folders as FolderDetails[]).map((folder) => [folder.id, folder]));
+	$: excludeIds = ($folders as FolderDetails[])
+		.filter((folder) => {
+			if (folder.shared) return true;
+			const seen = new Set<string>();
+			let current: FolderDetails | undefined = folder;
+			while (current && !seen.has(current.id)) {
+				if (current.id === folderId) return true;
+				seen.add(current.id);
+				current = current.parent_id ? folderById.get(current.parent_id) : undefined;
+			}
+			return false;
+		})
+		.map((folder) => folder.id);
 </script>
 
 <Dropdown
@@ -111,6 +129,16 @@
 					<EditPencil className="size-3.5" />
 					<div class="flex items-center">{$i18n.t('Edit')}</div>
 				</button>
+				{#if onMove}
+					<MoveToFolder
+						folderId={folderById.get(folderId)?.parent_id ?? null}
+						{excludeIds}
+						onMove={(parentId) => {
+							show = false;
+							onMove?.(parentId);
+						}}
+					/>
+				{/if}
 				{#if onShare}
 					<button
 						class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"

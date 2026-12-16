@@ -221,6 +221,25 @@
 		void refreshFolderChatLists();
 	};
 
+	const moveHandler = async (parentId) => {
+		const res = await updateFolderParentIdById(localStorage.token, folderId, parentId).catch(
+			(error) => {
+				toast.error(`${error}`);
+				return null;
+			}
+		);
+
+		if (res) {
+			updateFolderDetails(folderId, res);
+			dispatch('update');
+			await refreshFolderChatLists(null);
+			await tick();
+			if (document.activeElement === document.body) {
+				document.getElementById(`folder-${folderId}-expand-button`)?.focus();
+			}
+		}
+	};
+
 	$: isWritable = !folders[folderId]?.shared || folders[folderId]?.permission === 'write';
 
 	/** A shared folder shown at the top level, the only kind of shared folder that moves
@@ -1073,6 +1092,7 @@
 						(folders[folderId]?.user_id === $user?.id && $user?.permissions?.sharing?.folders)
 							? () => (showShareModal = true)
 							: null}
+						onMove={folders[folderId]?.shared ? null : moveHandler}
 					>
 						<div
 							class="flex {($settings?.highContrastMode ?? false)
