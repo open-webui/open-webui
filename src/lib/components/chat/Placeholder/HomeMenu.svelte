@@ -110,9 +110,11 @@
 	onConfirm={reset}
 />
 
+<!-- Heard before the bar's tooltip, which would keep it; a widget's open menu closes first. -->
 <svelte:window
-	on:keydown={(event) => {
-		if (editing && event.key === 'Escape' && !event.defaultPrevented) editing = false;
+	on:keydown|capture={(event) => {
+		if (editing && event.key === 'Escape' && !document.querySelector('[role="menu"]'))
+			editing = false;
 	}}
 />
 

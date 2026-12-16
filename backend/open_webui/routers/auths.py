@@ -1221,8 +1221,8 @@ class AdminConfig(MfaConfigForm):
     ENABLE_CHANNELS: bool
     ENABLE_TEAMS: bool = False
     ENABLE_TASKS: bool = False
-    ENABLE_CANVAS: bool = False
-    ENABLE_ARTIFACTS: bool = False
+    ENABLE_CANVAS: bool = True
+    ENABLE_ARTIFACTS: bool = True
     ENABLE_COMMENTS: bool = False
     ENABLE_NOTIFICATIONS: bool = True
     ENABLE_ENCRYPTED_CHANNELS: bool = False
