@@ -478,7 +478,7 @@
 					for (const prompt of savedPrompts) {
 						await createNewPrompt(localStorage.token, {
 							command: prompt.command,
-							name: prompt.name,
+							name: prompt.name || prompt.title,
 							content: prompt.content,
 							tags: prompt.tags
 						}).catch((error) => {
