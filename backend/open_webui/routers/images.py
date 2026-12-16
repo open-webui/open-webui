@@ -435,12 +435,23 @@ class CreateImageForm(BaseModel):
     model: str | None = None
     prompt: str
     size: str | None = None
+    aspect_ratio: str | None = None
+    image_size: str | None = None
     n: int = 1
     steps: int | None = None
     negative_prompt: str | None = None
 
 
 GenerateImageForm = CreateImageForm  # Alias for backward compatibility
+
+
+def _gemini_image_config(aspect_ratio: str | None, image_size: str | None) -> dict[str, str]:
+    image_config = {}
+    if aspect_ratio and aspect_ratio.strip():
+        image_config['aspectRatio'] = aspect_ratio.strip()
+    if image_size and image_size.strip():
+        image_config['imageSize'] = image_size.strip()
+    return image_config
 
 
 async def raise_for_provider_status(r: aiohttp.ClientResponse) -> None:
@@ -729,6 +740,8 @@ async def image_generations(
             elif endpoint_method == 'generateContent':
                 model = f'{model}:generateContent'
                 data = {'contents': [{'parts': [{'text': form_data.prompt}]}]}
+                if image_config := _gemini_image_config(form_data.aspect_ratio, form_data.image_size):
+                    data['generationConfig'] = {'imageConfig': image_config}
 
             session = await get_session()
             async with session.post(
@@ -966,6 +979,8 @@ class EditImageForm(BaseModel):
     prompt: str
     model: str | None = None
     size: str | None = None
+    aspect_ratio: str | None = None
+    image_size: str | None = None
     n: int | None = None
     negative_prompt: str | None = None
     background: str | None = None
@@ -1184,6 +1199,8 @@ async def image_edits(
 
             model = f'{model}:generateContent'
             data = {'contents': [{'parts': [{'text': prompt}]}]}
+            if image_config := _gemini_image_config(form_data.aspect_ratio, form_data.image_size):
+                data['generationConfig'] = {'imageConfig': image_config}
 
             if isinstance(form_data.image, str):
                 data['contents'][0]['parts'].append(

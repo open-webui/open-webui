@@ -327,6 +327,8 @@ async def fetch_url(
 async def generate_image(
     prompt: str,
     size: Optional[str] = None,
+    aspect_ratio: Optional[str] = None,
+    image_size: Optional[str] = None,
     image_urls: Optional[list[str]] = None,
     __request__: Request = None,
     __user__: dict = None,
@@ -343,6 +345,10 @@ async def generate_image(
     :param prompt: A detailed description of the image to generate, or of the change to make to the given images
     :param size: Optional output size in WIDTHxHEIGHT pixels (e.g. "1536x1024"), supported by the configured image model.
         Omit to use the configured default.
+    :param aspect_ratio: Optional aspect ratio for image models that support it, such as Gemini generateContent
+        (e.g. "16:9"). Omit to use the model default.
+    :param image_size: Optional output resolution for image models that support it, such as Gemini generateContent
+        (e.g. "1K", "2K", "4K"). Omit to use the model default.
     :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)
     :return: Image URLs and, when a terminal is selected, machine_path for display_file or further processing.
     """
@@ -369,14 +375,27 @@ async def generate_image(
                 resolved_images.append(url)
             images = await image_edits(
                 request=__request__,
-                form_data=EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),
+                form_data=EditImageForm(
+                    prompt=prompt,
+                    image=resolved_images,
+                    size=size,
+                    aspect_ratio=aspect_ratio,
+                    image_size=image_size,
+                    model=model,
+                ),
                 metadata=metadata,
                 user=user,
             )
         else:
             images = await image_generations(
                 request=__request__,
-                form_data=CreateImageForm(prompt=prompt, size=size, model=model),
+                form_data=CreateImageForm(
+                    prompt=prompt,
+                    size=size,
+                    aspect_ratio=aspect_ratio,
+                    image_size=image_size,
+                    model=model,
+                ),
                 metadata=metadata,
                 user=user,
             )
