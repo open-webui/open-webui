@@ -1243,6 +1243,16 @@ async def search_notes(
         return JSONCodec.dumps({'error': str(e)})
 
 
+async def _new_item_folder_id(metadata: dict | None, user_id: str) -> str | None:
+    """The folder of the chat a note, canvas or artifact is made in, if the user may add to it."""
+    metadata = metadata or {}
+    chat_id = metadata.get('chat_id')
+    chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
+    # Temporary and sub-agent chats have no saved folder; theirs comes with the request.
+    folder_id = (chat and chat.folder_id) or metadata.get('folder_id')
+    return folder_id if folder_id and await has_folder_write_access(user_id, folder_id) else None
+
+
 def _note_pages(data: dict) -> list[dict]:
     return [{'id': page['id'], 'title': page['title'], 'parent_id': page.get('parent_id')} for page in data['pages']]
 
@@ -1361,13 +1371,7 @@ async def manage_note(
                 )
             if not title or content is None:
                 return JSONCodec.dumps({'error': 'create needs title and content', 'code': 'content_required'})
-            metadata = __metadata__ or {}
-            chat_id = metadata.get('chat_id')
-            chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
-            # Temporary and sub-agent chats have no saved folder; theirs comes with the request.
-            folder_id = (chat and chat.folder_id) or metadata.get('folder_id')
-            if folder_id and not await has_folder_write_access(user_id, folder_id):
-                folder_id = None
+            folder_id = await _new_item_folder_id(__metadata__, user_id)
             # No grants of its own - only the owner and the folder's members can access
             form = NoteForm(title=title, data={'content': {'md': content}}, folder_id=folder_id, access_grants=[])
             editor = await Users.get_user_by_id(user_id)
@@ -1690,7 +1694,7 @@ async def manage_canvas(
     When the user says "this" or "here", or asks about something on the canvas, view it before you answer: they may have drawn on it or selected something since you last looked.
     view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch, and on an image by which part of it they mark. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
     screenshot returns a picture of the whole canvas, or a close look at the area of the elements in ids. Use it to check how your changes look, to see images, or to read handwriting and sketches. It is exact while the canvas is open in the user's browser, and drawn from the saved canvas otherwise.
-    create makes a new private canvas from title and optional operations. update applies operations to an existing canvas. delete removes it.
+    create makes a new canvas from title and optional operations. In a chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. update applies operations to an existing canvas. delete removes it.
     Operations apply all or none, in order, and the result says what each one did. Ids are short strings; give your own (like "auth") to refer to them later in the same request.
     - {"action": "mermaid", "source": "flowchart TD\n A[Client] --> B{Auth?}"}: a Mermaid flowchart (graph) or sequenceDiagram becomes editable nodes and edges, laid out for you. Prefer this for diagrams.
     - {"action": "add_node", "node": {"id": "auth", "text": "Auth service", "shape": "rectangle", "color": "4"}}
@@ -1745,7 +1749,9 @@ async def manage_canvas(
         if method == 'create':
             if not title or not title.strip():
                 return JSONCodec.dumps({'error': 'title is required to create a canvas'})
-            canvas = await Canvases.insert_new_canvas(user.id, CanvasForm(title=title.strip()))
+            canvas = await Canvases.insert_new_canvas(
+                user.id, CanvasForm(title=title.strip(), folder_id=await _new_item_folder_id(__metadata__, user.id))
+            )
             applied = []
             if operations:
                 try:
@@ -1899,7 +1905,7 @@ async def manage_artifact(
     View, create, update or delete an artifact: a saved page or small app (tracker, dashboard, game, tool) the user keeps, shares and opens again.
 
     Use it when the user wants something to keep using. For a chart or explainer inside the answer, do not.
-    create makes a new private artifact from title and operations. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
+    create makes a new artifact from title and operations. In a chat inside a folder, it goes in that folder and everyone who can open the folder can see it; otherwise it is private. view returns its files, tools and saved data, or one file's text with path. update applies operations, changes tools or title, or saves data. delete removes it. Every change to the page is kept as a version the user can go back to.
     Operations apply all or none, in order:
     - {"op": "put", "path": "index.html", "content": "<!doctype html>..."}: write a file. With "encoding": "base64" for a binary one.
     - {"op": "put", "source": "/home/user/app/dist"}: copy a folder from the chat's machine; path is where it goes, the top when left out. It replaces what was there. source may also be one machine file, or an uploaded file's /api/v1/files/.../content.
@@ -1970,6 +1976,7 @@ async def manage_artifact(
                 operations or [],
                 tools,
                 metadata=__metadata__,
+                folder_id=await _new_item_folder_id(__metadata__, user.id),
                 commit_message=commit_message,
             )
             if state:

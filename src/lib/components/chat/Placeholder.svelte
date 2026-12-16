@@ -57,6 +57,11 @@
 	export let chatId = '';
 	export let onNewFolderChat: () => void = () => {};
 	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
+	/** Opens the folder's directory in a Files tab. */
+	export let onOpenFiles: (
+		target: import('$lib/apis/machines').MachineTarget,
+		directory: string
+	) => void = () => {};
 
 	export let prompt = '';
 	export let files = [];
@@ -109,9 +114,9 @@
 
 	// Height of the floating folder composer, so lists can scroll clear of it.
 	let composerHeight = 0;
-	// The composer belongs with the folder's overview, chats and files, not its notes or automations.
+	// The composer belongs with the folder's overview and chats, not its tasks, knowledge or library.
 	export let folderSection: FolderSection = 'overview';
-	$: folderComposer = ['overview', 'chats', 'files'].includes(folderSection);
+	$: folderComposer = ['overview', 'chats'].includes(folderSection);
 
 	let models = [];
 	export let selectedModelIdx = 0;
@@ -411,6 +416,7 @@
 				bind:folderTabActions
 				bind:folderSection
 				onNewChat={onNewFolderChat}
+				{onOpenFiles}
 			/>
 
 			{#if !folderReadOnly}

@@ -5071,12 +5071,10 @@
 		folderSection === 'overview'
 			? null
 			: {
-					files: $i18n.t('Files'),
-					chats: $i18n.t('Chats'),
 					tasks: $i18n.t('Tasks'),
-					notes: $i18n.t('Notes'),
-					automations: $i18n.t('Automations'),
-					knowledge: $i18n.t('Knowledge')
+					chats: $i18n.t('Chats'),
+					knowledge: $i18n.t('Knowledge'),
+					library: $i18n.t('Library')
 				}[folderSection];
 
 	// Renaming the folder from its tab saves like the Edit Folder modal.
@@ -7288,6 +7286,8 @@
 							>
 								<Placeholder
 									onNewFolderChat={() => tabs?.openFeatureTab('chat')}
+									onOpenFiles={(target, directory) =>
+										tabs?.openMachinePath(target, directory, 'directory')}
 									bind:folderTabActions
 									bind:folderSection
 									{selectedMachineId}

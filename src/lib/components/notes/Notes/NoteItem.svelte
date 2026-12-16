@@ -20,6 +20,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import NoteMenu from './NoteMenu.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -30,6 +31,8 @@
 	export let editable = true;
 	export let snippet = '';
 	export let showFolder = false;
+	/** Marks the row as a note where other things are listed too. */
+	export let showIcon = false;
 	/** Shift is held: the menu becomes a delete button. */
 	export let shiftKey = false;
 	export let onOpen: (href: string) => void;
@@ -119,6 +122,14 @@
 	on:click={clickHandler}
 >
 	<div class="flex min-w-0 flex-1 items-center gap-2">
+		{#if showIcon}
+			<span
+				class="flex size-4 shrink-0 items-center justify-center text-base-400 dark:text-base-500"
+				title={$i18n.t('Note')}
+			>
+				<NotesIcon className="size-3.5" strokeWidth="1.5" />
+			</span>
+		{/if}
 		{#if renaming}
 			<input
 				data-rename-input

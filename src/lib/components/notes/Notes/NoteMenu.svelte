@@ -5,6 +5,7 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
+	import MoveToFolder from '$lib/components/common/MoveToFolder.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Download from '$lib/components/icons/Download.svelte';
@@ -17,11 +18,8 @@
 	import CloudArrowUp from '$lib/components/icons/CloudArrowUp.svelte';
 	import Bold from '$lib/components/icons/Bold.svelte';
 	import Hashtag from '$lib/components/icons/Hashtag.svelte';
-	import FolderIcon from '$lib/components/icons/Folder.svelte';
-	import Check from '$lib/components/icons/Check.svelte';
 	import ClockRotateRight from '$lib/components/icons/ClockRotateRight.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
-	import { folders } from '$lib/stores';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -99,42 +97,14 @@
 					<div class="flex items-center">{$i18n.t('Rename')}</div>
 				</button>
 			{/if}
-			{#if onMove && (folderId || $folders.length > 0)}
-				<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
-					<button
-						slot="trigger"
-						class="flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-					>
-						<FolderIcon className="size-3.5" />
-						<div class="flex items-center">{$i18n.t('Move')}</div>
-					</button>
-
-					{#if folderId}
-						<button
-							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-							on:click={() => {
-								dropdown.close();
-								onMove?.(null);
-							}}
-						>
-							<div class="flex items-center">{$i18n.t('No folder')}</div>
-						</button>
-					{/if}
-					{#each [...$folders].sort((a, b) => b.updated_at - a.updated_at) as folder (folder.id)}
-						<button
-							class="select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-							disabled={folder.id === folderId}
-							on:click={() => {
-								dropdown.close();
-								onMove?.(folder.id);
-							}}
-						>
-							<div class="shrink-0"><FolderIcon className="size-3.5" /></div>
-							<div class="min-w-0 flex-1 truncate text-start">{folder?.name ?? 'Folder'}</div>
-							{#if folder.id === folderId}<Check className="size-3! shrink-0" />{/if}
-						</button>
-					{/each}
-				</DropdownSub>
+			{#if onMove}
+				<MoveToFolder
+					{folderId}
+					onMove={(id) => {
+						dropdown.close();
+						onMove?.(id);
+					}}
+				/>
 			{/if}
 			<hr class="border-base-100 dark:border-base-800" />
 			{#if onAccess}

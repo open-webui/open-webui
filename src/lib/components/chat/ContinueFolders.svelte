@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	import { activeFolders, folders, machines } from '$lib/stores';
 	import { formatDateDetails, formatElapsedShort, formatShortDate } from '$lib/utils';
+	import { shortenHome } from '$lib/utils/machines';
 	import FolderIcon from '$lib/components/icons/Folder.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 
@@ -15,10 +16,6 @@
 		Date.now() / 1000 - seconds < 7 * 86400
 			? formatElapsedShort(seconds)
 			: formatShortDate(seconds, $i18n.language);
-
-	// The machine's own home isn't known here, so shorten the usual ones.
-	const shortenHome = (path: string) =>
-		path.replace(/^(\/(home|Users)\/[^/]+|\/root)(?=\/|$)/, '~');
 </script>
 
 {#if $activeFolders.length}

@@ -7,7 +7,11 @@
 	import type { AppLayoutContext } from '$lib/types';
 	import { goto } from '$app/navigation';
 	import { createArtifact } from '$lib/apis/artifacts';
-	import { canUseArtifacts, config, settings } from '$lib/stores';
+	import { getChatById } from '$lib/apis/chats';
+	import { canUseArtifacts, config, folders, settings, user } from '$lib/stores';
+	import { refreshFolderChatLists } from '$lib/stores/chatList';
+	import type { FolderDetails } from '$lib/stores/folderStates';
+	import { isSavedChatId } from '$lib/utils/chatId';
 	import { copyToClipboard } from '$lib/utils';
 	import { injectCsp } from '$lib/utils/csp';
 
@@ -98,10 +102,19 @@
 		const { content } = contents[selectedContentIdx];
 		const title = new DOMParser().parseFromString(content, 'text/html').title.trim();
 		try {
+			// It joins the chat's folder, when the user may add to it.
+			const chat = isSavedChatId(chatId)
+				? await getChatById(localStorage.token, chatId).catch(() => null)
+				: null;
+			const folder = ($folders as FolderDetails[]).find(
+				(item) => item.id === chat?.folder_id && (item.user_id === $user?.id || item.write_access)
+			);
 			const artifact = await createArtifact(localStorage.token, {
 				title: title || $i18n.t('Untitled artifact'),
-				operations: [{ op: 'put', path: 'index.html', content: content.trim() }]
+				operations: [{ op: 'put', path: 'index.html', content: content.trim() }],
+				folder_id: folder?.id
 			});
+			if (folder) void refreshFolderChatLists(folder.id);
 			const href = `/artifacts/${artifact.id}`;
 			if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: artifact.title });
 			else goto(href);

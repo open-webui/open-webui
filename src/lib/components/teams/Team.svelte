@@ -615,7 +615,7 @@
 					<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
 				{:else}
 					<!-- Overview: Linear's team home at our sizes (artifacts/research/dial-in/team-overview/brief.md), full width like the Members tab. -->
-					<div class="grid w-full gap-7 pt-1 md:grid-cols-[minmax(0,1fr)_13rem]">
+					<div class="grid w-full gap-7 pt-1 md:grid-cols-[minmax(0,1fr)_16rem]">
 						<div class="min-w-0">
 							<div class="flex items-center gap-3">
 								{#if canManageTeam}

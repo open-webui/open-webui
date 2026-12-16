@@ -8,12 +8,14 @@
 
 	import { WEBUI_NAME, user } from '$lib/stores';
 	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
+	import { refreshFolderChatLists } from '$lib/stores/chatList';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteArtifactById,
 		getArtifactOwners,
 		getArtifactPreviewUrl,
 		searchArtifacts,
+		updateArtifactFolderId,
 		type Artifact
 	} from '$lib/apis/artifacts';
 
@@ -24,6 +26,7 @@
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import MoveToFolder from '$lib/components/common/MoveToFolder.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { capitalizeFirstLetter, formatDateDetails, formatShortDate } from '$lib/utils';
 	import { groupNotes } from '$lib/components/notes/utils';
@@ -140,6 +143,22 @@
 		await load();
 	};
 
+	// The open row's menu; a choice in its Move submenu closes it.
+	const menus: Record<string, Dropdown> = {};
+	const move = async (artifact: Artifact, folderId: string | null) => {
+		menus[artifact.id]?.close();
+		const moved = await updateArtifactFolderId(localStorage.token, artifact.id, folderId).catch(
+			(error) => {
+				toast.error(`${error}`);
+				return null;
+			}
+		);
+		if (!moved) return;
+		toast.success($i18n.t('Artifact moved successfully'));
+		await load();
+		for (const id of [artifact.folder_id, folderId]) if (id) void refreshFolderChatLists(id);
+	};
+
 	onDestroy(() => clearTimeout(searchTimer));
 </script>
 
@@ -168,6 +187,9 @@
 			<span class="flex-1 text-start">{$i18n.t('Pin to Sidebar')}</span>
 		{/if}
 	</button>
+	{#if artifact.user_id === $user?.id}
+		<MoveToFolder folderId={artifact.folder_id} onMove={(id) => move(artifact, id)} />
+	{/if}
 	{#if artifact.user_id === $user?.id || $user?.role === 'admin'}
 		<hr class="border-base-50/30 dark:border-base-800/30" />
 		<button
@@ -377,7 +399,7 @@
 											.fromNow()}
 									</span>
 								</a>
-								<Dropdown align="end" closeOnSelect>
+								<Dropdown bind:this={menus[artifact.id]} align="end" closeOnSelect>
 									<button
 										class="absolute top-2.5 left-[calc(50%_+_12px)] flex size-6 items-center justify-center rounded-md bg-base-0/90 text-base-500 opacity-0 shadow-xs backdrop-blur-sm transition hover:text-base-800 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 max-md:opacity-100 dark:bg-base-800/90 dark:text-base-400 dark:hover:text-base-100"
 										type="button"
@@ -452,7 +474,7 @@
 											>
 										</Tooltip>
 										<div class="row-menu absolute inset-y-0 end-0 flex items-center">
-											<Dropdown align="end" closeOnSelect>
+											<Dropdown bind:this={menus[artifact.id]} align="end" closeOnSelect>
 												<button
 													class="flex size-5 shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
 													type="button"

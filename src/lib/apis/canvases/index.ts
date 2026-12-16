@@ -188,5 +188,8 @@ export const updateCanvasAccessGrants = (
 	accessGrants: Canvas['access_grants']
 ) => request<Canvas>(token, `/${id}/access/update`, 'POST', { access_grants: accessGrants });
 
+export const updateCanvasFolderId = (token: string, id: string, folderId: string | null) =>
+	request<Canvas>(token, `/${id}/folder`, 'POST', { folder_id: folderId });
+
 export const deleteCanvasById = (token: string, id: string) =>
 	request<boolean>(token, `/${id}/delete`, 'DELETE');

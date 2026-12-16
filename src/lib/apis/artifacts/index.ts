@@ -118,6 +118,9 @@ export const updateArtifactAccessGrants = (
 	accessGrants: Artifact['access_grants']
 ) => request<Artifact>(token, `/${id}/access/update`, 'POST', { access_grants: accessGrants });
 
+export const updateArtifactFolderId = (token: string, id: string, folderId: string | null) =>
+	request<Artifact>(token, `/${id}/folder`, 'POST', { folder_id: folderId });
+
 export const deleteArtifactById = (token: string, id: string) =>
 	request<boolean>(token, `/${id}/delete`, 'DELETE');
 

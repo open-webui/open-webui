@@ -198,6 +198,9 @@ class ArtifactTable:
             if filter.get('owner_ids'):
                 stmt = stmt.filter(Artifact.user_id.in_(filter['owner_ids']))
 
+            if filter.get('folder_id'):
+                stmt = stmt.filter(Artifact.folder_id == filter['folder_id'])
+
             stmt = self._has_permission(db, stmt, filter, permission=filter.get('permission') or 'read')
 
             order_by = {'name': Artifact.title, 'created_at': Artifact.created_at}.get(
@@ -342,6 +345,28 @@ class ArtifactTable:
             except Exception:
                 await session.rollback()
                 raise
+
+    async def get_artifacts_by_folder_id_and_user_id(
+        self, folder_id: str, user_id: str, db: AsyncSession | None = None
+    ) -> list[ArtifactModel]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Artifact).filter_by(folder_id=folder_id, user_id=user_id))
+            return [await self._to_model(artifact, db=db) for artifact in result.scalars().all()]
+
+    async def update_artifact_folder_id_by_id(
+        self, id: str, folder_id: str | None, db: AsyncSession | None = None
+    ) -> ArtifactModel | None:
+        async with get_async_db_context(db) as db:
+            await db.execute(update(Artifact).filter_by(id=id).values(folder_id=folder_id))
+            await db.commit()
+            return await self.get_artifact_by_id(id, db=db)
+
+    async def move_artifacts_by_folder_id(
+        self, folder_id: str, new_folder_id: str | None, db: AsyncSession | None = None
+    ) -> None:
+        async with get_async_db_context(db) as db:
+            await db.execute(update(Artifact).filter_by(folder_id=folder_id).values(folder_id=new_folder_id))
+            await db.commit()
 
     async def delete_artifact_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as db:

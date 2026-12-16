@@ -237,6 +237,9 @@ class CanvasTable:
             if filter.get('owner_ids'):
                 stmt = stmt.filter(Canvas.user_id.in_(filter['owner_ids']))
 
+            if filter.get('folder_id'):
+                stmt = stmt.filter(Canvas.folder_id == filter['folder_id'])
+
             stmt = self._has_permission(db, stmt, filter, permission=filter.get('permission') or 'read')
 
             order_by = {'name': Canvas.title, 'created_at': Canvas.created_at}.get(
@@ -295,6 +298,28 @@ class CanvasTable:
             await db.execute(update(Canvas).where(Canvas.id == id).values(**values))
             await db.commit()
             return await self.get_canvas_by_id(id, db=db)
+
+    async def get_canvases_by_folder_id_and_user_id(
+        self, folder_id: str, user_id: str, db: AsyncSession | None = None
+    ) -> list[CanvasModel]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(select(Canvas).filter_by(folder_id=folder_id, user_id=user_id))
+            return [await self._to_model(canvas, db=db) for canvas in result.scalars().all()]
+
+    async def update_canvas_folder_id_by_id(
+        self, id: str, folder_id: str | None, db: AsyncSession | None = None
+    ) -> CanvasModel | None:
+        async with get_async_db_context(db) as db:
+            await db.execute(update(Canvas).filter_by(id=id).values(folder_id=folder_id))
+            await db.commit()
+            return await self.get_canvas_by_id(id, db=db)
+
+    async def move_canvases_by_folder_id(
+        self, folder_id: str, new_folder_id: str | None, db: AsyncSession | None = None
+    ) -> None:
+        async with get_async_db_context(db) as db:
+            await db.execute(update(Canvas).filter_by(folder_id=folder_id).values(folder_id=new_folder_id))
+            await db.commit()
 
     async def delete_canvas_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as db:

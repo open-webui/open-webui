@@ -118,8 +118,16 @@ class PanelTabs(ViewModel):
 class FolderPage(ViewModel):
     """What a folder's own page showed: its section and the directory browsed in Files."""
 
-    section: Literal['overview', 'files', 'chats', 'tasks', 'notes', 'automations', 'knowledge']
+    section: Literal['overview', 'files', 'chats', 'tasks', 'library', 'automations', 'knowledge']
     directory: str | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def _former_section(cls, data):
+        # Saved views and older clients use notes, which the library now holds.
+        if isinstance(data, dict) and data.get('section') == 'notes':
+            data = {**data, 'section': 'library'}
+        return data
 
 
 class ChatViewData(ViewModel):

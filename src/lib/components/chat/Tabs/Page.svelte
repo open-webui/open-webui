@@ -87,6 +87,8 @@
 		'/artifacts/:id': () => import('$lib/components/artifacts/Artifact.svelte'),
 		'/tasks/:id': () => import('$lib/components/tasks/Task.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
+		'/automations/folders/:id': () =>
+			import('$lib/components/automations/FolderAutomationsPage.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),
 		'/calendar': () => import('$lib/components/calendar/Calendar.svelte'),
 		'/workspace': () => import('$lib/components/workspace/WorkspaceRedirect.svelte'),
@@ -112,13 +114,18 @@
 	};
 	$: path = $url.pathname.replace(/\/$/, '');
 	$: parts = path.split('/');
-	$: id = decodeURIComponent(parts[1] === 'workspace' ? (parts[3] ?? '') : (parts[2] ?? ''));
+	$: inFolder = parts[1] === 'automations' && parts[2] === 'folders';
+	$: id = decodeURIComponent(
+		parts[1] === 'workspace' || inFolder ? (parts[3] ?? '') : (parts[2] ?? '')
+	);
 	$: route =
 		path in pages
 			? path
 			: parts[1] === 'workspace'
 				? `/workspace/${parts[2]}/:id`
-				: `/${parts[1]}/:id${parts[3] === 'encrypted' ? '/encrypted' : ''}`;
+				: inFolder
+					? '/automations/folders/:id'
+					: `/${parts[1]}/:id${parts[3] === 'encrypted' ? '/encrypted' : ''}`;
 	$: key = pageTabKey($url);
 	$: props = route.includes(':id')
 		? { id }

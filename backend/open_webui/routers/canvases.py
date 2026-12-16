@@ -12,7 +12,7 @@ from open_webui.models.users import UserModel
 from open_webui.socket.main import close_canvas, leave_room_for_users, sio
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.canvases import has_canvas_access
-from open_webui.utils.access_control.folders import has_folder_write_access
+from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.canvases import read_canvas_data, resolve_refs
 from pydantic import BaseModel
@@ -154,6 +154,28 @@ async def update_canvas_by_id(
     if not form_data.title or not form_data.title.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT('Title is required'))
     return await Canvases.update_canvas_by_id(id, title=form_data.title.strip(), db=db)
+
+
+class CanvasFolderIdForm(BaseModel):
+    folder_id: str | None = None
+
+
+@router.post('/{id}/folder', response_model=CanvasModel, dependencies=[Depends(check_canvas_enabled)])
+async def update_canvas_folder_id_by_id(
+    id: str,
+    form_data: CanvasFolderIdForm,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    canvas = await get_canvas_with_access(id, user, 'read', db)
+    if canvas.user_id != user.id and not await has_folder_move_access(
+        user.id, canvas.folder_id, form_data.folder_id, db=db
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
+    # None is allowed: it moves the canvas out of any folder.
+    if form_data.folder_id is not None and not await has_folder_write_access(user.id, form_data.folder_id, db=db):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    return await Canvases.update_canvas_folder_id_by_id(id, form_data.folder_id, db=db)
 
 
 class CanvasAccessGrantsForm(BaseModel):

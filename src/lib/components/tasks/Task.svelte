@@ -226,7 +226,7 @@
 	<!-- Full width with the folder Overview's margins, so the rail sits at the right edge. -->
 	<div class="w-full px-2.5 pt-0.5 pb-16 @container md:px-3.5">
 		<!-- Columns follow the space the page has, not the window: tabs and splits can be narrow. -->
-		<div class="grid w-full gap-7 @2xl:grid-cols-[minmax(0,1fr)_13rem]">
+		<div class="grid w-full gap-7 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
 			<div class="min-w-0">
 				<div class="flex items-center gap-1 text-xs text-base-400 dark:text-base-500">
 					<a

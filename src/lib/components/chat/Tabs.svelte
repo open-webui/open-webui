@@ -40,6 +40,7 @@
 		replace?: boolean;
 	} | null = null;
 	import {
+		canUseAutomations,
 		canUseCanvas,
 		canUseNotes,
 		config,
@@ -136,6 +137,7 @@
 	import Embeds from './Tabs/Embeds.svelte';
 	import Database from '$lib/components/icons/Database.svelte';
 	import Knowledge from './Tabs/Knowledge.svelte';
+	import AutomationModal from '$lib/components/AutomationModal.svelte';
 	import ChatTab from './Tabs/ChatTab.svelte';
 	import PyodideFileNav from './PyodideFileNav.svelte';
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
@@ -910,8 +912,12 @@
 			toast.error(`${error}`);
 			return null;
 		});
-		if (canvas) openPageTab({ href: `/canvases/${canvas.id}`, label: canvas.title });
+		if (!canvas) return;
+		openPageTab({ href: `/canvases/${canvas.id}`, label: canvas.title });
+		if (mainTabFolder) void refreshFolderChatLists(mainTabFolder.id);
 	};
+	// Makes an automation in the folder, then shows the folder's list.
+	let showNewAutomation = false;
 	/** Brings the live shells and browsers of a chat into its folder's tabs. */
 	export const joinChatSessions = async (id: string) => {
 		const saved = await getChatView(id).catch(() => null);
@@ -2788,6 +2794,16 @@
 	</div>
 </div>
 
+{#if mainTabFolder}
+	{@const id = mainTabFolder.id}
+	<AutomationModal
+		bind:show={showNewAutomation}
+		folderId={id}
+		on:save={() =>
+			openPageTab({ href: `/automations/folders/${id}`, label: $i18n.t('Automations') })}
+	/>
+{/if}
+
 {#snippet tabBar(group: TabGroup)}
 	<div
 		data-panel-tab-bar
@@ -3046,6 +3062,12 @@
 												>{$i18n.t('settings.personal.shortcuts.newCanvas.label')}</span
 											>
 											<HotkeyHint name="newCanvas" className="ms-auto" />
+										</button>
+									{/if}
+									{#if mainTabFolder?.canEdit && $canUseAutomations}
+										<button on:click={() => (showNewAutomation = true)}>
+											<ClockIcon className="size-3.5 shrink-0" />
+											<span class="flex-1 text-start">{$i18n.t('New automation')}</span>
 										</button>
 									{/if}
 								{/if}
