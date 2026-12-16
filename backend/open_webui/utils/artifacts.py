@@ -584,7 +584,7 @@ async def get_artifact_page(token: str, path: str) -> Response:
         raise HTTPException(404, 'Not found')
 
     if snapshot['data']['tools']:
-        csp = closed_page_csp(f'{data["origin"]}/api/v1/artifacts/view/{token}/')
+        csp = closed_page_csp(f'{data["origin"]}/api/v1/artifacts/view/')
     else:
         csp = '; '.join(filter(None, [f'sandbox {OPEN_SANDBOX}', IFRAME_CSP]))
     headers = {

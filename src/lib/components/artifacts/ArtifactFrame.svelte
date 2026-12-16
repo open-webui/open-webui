@@ -76,7 +76,7 @@
 		const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 		const base = new URL(view.path, window.location.href).href;
 		const page = widget && hasWidgetPage ? 'widget.html' : '';
-		const csp = `default-src 'none'; style-src 'unsafe-inline'; frame-src ${base}`;
+		const csp = `default-src 'none'; style-src 'unsafe-inline'; frame-src ${new URL('..', base).href}`;
 		return `<!doctype html>${
 			view.closed ? `<meta http-equiv="Content-Security-Policy" content="${escape(csp)}">` : ''
 		}<style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style><iframe title="${escape(
