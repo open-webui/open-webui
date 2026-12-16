@@ -1308,6 +1308,12 @@
   "url": "https://pypi.org/project/sniffio/"
  },
  {
+  "name": "snowballstemmer",
+  "version": "3.2.1",
+  "license": "BSD-3-Clause",
+  "url": "https://pypi.org/project/snowballstemmer/"
+ },
+ {
   "name": "socksio",
   "version": "1.0.0",
   "license": "MIT License",

@@ -112,6 +112,16 @@ def _copy_cache_control(source: dict, target: dict) -> dict:
     return target
 
 
+def strip_cache_control(payload: dict) -> None:
+    for message in payload.get('messages') or []:
+        content = message.get('content')
+        parts = content if isinstance(content, list) else []
+        for item in (message, *parts, *(message.get('tool_calls') or [])):
+            item.pop('cache_control', None)
+    for tool in payload.get('tools') or []:
+        tool.pop('cache_control', None)
+
+
 def _has_cache_control(blocks: list) -> bool:
     return any(isinstance(block, dict) and 'cache_control' in block for block in blocks)
 

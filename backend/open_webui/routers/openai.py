@@ -40,7 +40,7 @@ from open_webui.utils.tether import RelayClient, get_tether_connections
 from open_webui.models.users import UserModel
 from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import check_model_access, has_connection_access, has_permission
-from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url
+from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url, strip_cache_control
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
@@ -1320,8 +1320,9 @@ def convert_to_responses_payload(payload: dict) -> dict:
         elif isinstance(content, list):
             content_parts = []
             for part in content:
+                cache_control = {'cache_control': part['cache_control']} if part.get('cache_control') else {}
                 if part.get('type') == 'text':
-                    content_parts.append({'type': text_type, 'text': part.get('text', '')})
+                    content_parts.append({'type': text_type, 'text': part.get('text', ''), **cache_control})
                 elif part.get('type') == 'image_url':
                     url_data = part.get('image_url', {})
                     if isinstance(url_data, dict):
@@ -1330,7 +1331,7 @@ def convert_to_responses_payload(payload: dict) -> dict:
                     else:
                         url = url_data if isinstance(url_data, str) else ''
                         detail = 'auto'
-                    content_parts.append({'type': 'input_image', 'image_url': url, 'detail': detail})
+                    content_parts.append({'type': 'input_image', 'image_url': url, 'detail': detail, **cache_control})
                 elif part.get('type') == 'input_audio':
                     content_parts.append(part)
                 elif part.get('type') == 'file':
@@ -1340,7 +1341,7 @@ def convert_to_responses_payload(payload: dict) -> dict:
                     if isinstance(file, dict):
                         file_part = {k: file[k] for k in ('file_id', 'file_data', 'filename') if k in file}
                         if 'file_id' in file_part or 'file_data' in file_part:
-                            content_parts.append({'type': 'input_file', **file_part})
+                            content_parts.append({'type': 'input_file', **file_part, **cache_control})
         else:
             content_parts = [{'type': text_type, 'text': str(content)}]
 
@@ -1387,6 +1388,8 @@ def convert_to_responses_payload(payload: dict) -> dict:
             if isinstance(tool, dict) and 'function' in tool:
                 func = tool['function']
                 converted_tool = {'type': tool.get('type', 'function')}
+                if tool.get('cache_control'):
+                    converted_tool['cache_control'] = tool['cache_control']
                 if isinstance(func, dict):
                     converted_tool['name'] = func.get('name', '')
                     if 'description' in func:
@@ -1591,7 +1594,13 @@ async def generate_chat_completion(
         payload['continue_final_message'] = True
         payload['add_generation_prompt'] = False
 
-    if api_config.get('azure') or api_config.get('provider') == 'azure':
+    is_azure = api_config.get('azure') or api_config.get('provider') == 'azure'
+
+    # OpenAI caches prompts on its own and rejects prompt-cache markers
+    if is_azure or 'api.openai.com' in url:
+        strip_cache_control(payload)
+
+    if is_azure:
         # Only set api-key header if not using Azure Entra ID authentication
         auth_type = api_config.get('auth_type', 'bearer')
         if auth_type not in ('azure_ad', 'microsoft_entra_id'):
