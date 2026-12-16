@@ -21,6 +21,7 @@ from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import add_or_update_system_message, bm25_scores
 from open_webui.utils.tool_calling import parse_arguments
+from snowballstemmer import stemmer
 
 SEARCH_TOOL_NAME = 'search_tools'
 CALL_TOOL_NAME = 'call_tool'
@@ -252,13 +253,15 @@ def strip_deferred_tools_manifest(system_prompt: str | None) -> str | None:
 
 # Letters, digits and combining marks, so vowel signs in scripts like Devanagari stay attached to their word.
 _WORD_RE = regex.compile(r'[\p{L}\p{N}\p{M}]+')
-_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
+# Plural acronyms like IDs and URLs stay one word.
+_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z](?!s(?![a-z]))[a-z])')
 # Scripts written without spaces between words: Han, Hiragana, Katakana and Hangul.
 _CJK_RE = re.compile(r'([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+)')
+_STEMMER = stemmer('english')
 
 
 def tokenize(text: str | None) -> list[str]:
-    """Lowercase word tokens split on camelCase boundaries, with CJK runs split into character bigrams."""
+    """Lowercase, stemmed word tokens split on camelCase boundaries, with CJK runs split into character bigrams."""
     tokens = []
     for word in _WORD_RE.findall(unicodedata.normalize('NFKC', text or '')):
         for part in _CAMEL_RE.split(word):
@@ -266,7 +269,7 @@ def tokenize(text: str | None) -> list[str]:
                 if _CJK_RE.fullmatch(chunk):
                     tokens.extend([chunk[i : i + 2] for i in range(len(chunk) - 1)] or [chunk])
                 elif chunk:
-                    tokens.append(chunk)
+                    tokens.append(_STEMMER.stemWord(chunk))
     return tokens
 
 
