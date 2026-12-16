@@ -1002,7 +1002,7 @@ async def get_file_content_by_id(
 
             # Check if the file already exists in the cache
             if file_path.is_file():
-                return FileResponse(file_path, headers=headers)
+                return FileResponse(file_path, headers=headers, media_type=file.meta.get('content_type') or None)
 
         # Legacy records can retain a path after their original upload has disappeared.
         # Preserve their indexed text as the download fallback.
