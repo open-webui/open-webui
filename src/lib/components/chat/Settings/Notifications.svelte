@@ -208,7 +208,10 @@
 	};
 
 	onMount(async () => {
-		notificationEnabled = $settings.notificationEnabled ?? false;
+		// The setting syncs across browsers, but permission is granted per browser.
+		notificationEnabled =
+			($settings.notificationEnabled ?? false) &&
+			(!!window.tether || ('Notification' in window && Notification.permission === 'granted'));
 		notificationSound = $settings?.notificationSound ?? true;
 		const savedSound = $settings?.notificationSoundType ?? 'chime';
 		notificationSoundType = notificationSoundStyles.includes(savedSound) ? savedSound : 'chime';
