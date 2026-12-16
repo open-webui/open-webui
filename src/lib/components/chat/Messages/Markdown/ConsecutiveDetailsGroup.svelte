@@ -28,6 +28,7 @@
 			type?: string;
 			name?: string;
 			tool_id?: string;
+			method?: string;
 			display_label?: string;
 			running_label?: string;
 			done?: string;

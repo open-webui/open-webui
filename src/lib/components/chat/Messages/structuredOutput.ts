@@ -44,6 +44,7 @@ export type OutputDetailToken = {
 		id?: string;
 		name?: string;
 		tool_id?: string;
+		method?: string;
 		display_label?: string;
 		running_label?: string;
 		done?: string;
@@ -261,6 +262,18 @@ function getResourceFromToolOutput(callItem?: OutputItem, resultItem?: OutputIte
 	};
 }
 
+/** The method a manage_ tool was called with. */
+function getToolMethod(item: OutputItem): string | undefined {
+	if (!item.name?.startsWith('manage_')) return undefined;
+	const args = parseJSONStringValue(item.arguments);
+	// Arguments still streaming in are not valid JSON yet, but the method comes first.
+	const method =
+		typeof args === 'string'
+			? /^\{\s*"method"\s*:\s*"(\w+)"/.exec(args)?.[1]
+			: (args as Record<string, unknown> | null | undefined)?.method;
+	return typeof method === 'string' ? method : undefined;
+}
+
 export function buildToolCallToken(
 	item: OutputItem,
 	toolOutputByCallId: Record<string, OutputItem>
@@ -299,8 +312,9 @@ export function buildToolCallToken(
 			type: 'tool_calls',
 			id: callId,
 			name,
-			// Only server-set builtin ids get fixed labels; a user tool may share a builtin's name.
-			tool_id: item.tool_type === 'builtin' ? item.tool_id : undefined,
+			// Only server-set builtin and machine ids get fixed labels; a user tool may share a name.
+			tool_id: ['builtin', 'terminal'].includes(item.tool_type ?? '') ? item.tool_id : undefined,
+			method: getToolMethod(item),
 			running_label:
 				typeof item.display_labels?.running === 'string' ? item.display_labels.running : '',
 			display_label:
