@@ -861,7 +861,8 @@ export const getImportOrigin = (_chats) => {
 	// Check the import paperwork to see which chat service sent this.
 	// ChatGPT exports may include folder/project metadata entries without 'mapping',
 	// so we check if ANY item has a 'mapping' key instead of only the first one.
-	if (_chats.some((chat) => 'mapping' in chat)) {
+	const chats = Array.isArray(_chats) ? _chats : [_chats];
+	if (chats.some((chat) => chat && typeof chat === 'object' && 'mapping' in chat)) {
 		return 'openai';
 	}
 	return 'webui';

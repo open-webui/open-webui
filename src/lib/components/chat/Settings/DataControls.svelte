@@ -45,6 +45,9 @@
 				toast.error($i18n.t('Invalid file format.'));
 				return;
 			}
+			if (!Array.isArray(chats) && chats && typeof chats === 'object') {
+				chats = [chats];
+			}
 			console.log(chats);
 			if (getImportOrigin(chats) == 'openai') {
 				try {
