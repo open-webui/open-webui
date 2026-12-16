@@ -109,6 +109,7 @@
 					active={item.chat.active ?? false}
 					pendingApproval={item.chat.pending_approval ?? false}
 					{shiftKey}
+					showIcon
 					selected={selectedChatId === item.id}
 					on:select={() => (selectedChatId = item.id)}
 					on:unselect={() => (selectedChatId = null)}
