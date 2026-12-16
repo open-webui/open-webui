@@ -134,6 +134,8 @@ export const searchNotes = async (
 	direction: string | null = null,
 	tagIds: string[] = [],
 	ownerIds: string[] = [],
+	// 'none' means in no folder.
+	folderId: string | null = null,
 	signal?: AbortSignal
 ) => {
 	let error = null;
@@ -145,6 +147,10 @@ export const searchNotes = async (
 
 	for (const tag of tagIds) searchParams.append('tag_ids', tag);
 	for (const owner of ownerIds) searchParams.append('owner_ids', owner);
+
+	if (folderId !== null) {
+		searchParams.append('folder_id', folderId);
+	}
 
 	if (viewOption !== null) {
 		searchParams.append('view_option', viewOption);
@@ -458,9 +464,17 @@ export const deleteNoteById = async (token: string, id: string) => {
 };
 
 // Tags on the notes the list shows, with how many notes carry each.
-export const getNoteTags = async (token: string, permission: string | null = null) => {
+export const getNoteTags = async (
+	token: string,
+	permission: string | null = null,
+	folderId: string | null = null
+) => {
 	let error = null;
 	const searchParams = new URLSearchParams();
+
+	if (folderId !== null) {
+		searchParams.append('folder_id', folderId);
+	}
 
 	if (permission !== null) {
 		searchParams.append('permission', permission);

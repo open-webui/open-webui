@@ -187,13 +187,17 @@ export const canUseAutomations = derived(
 		($user?.role === 'admin' || ($user?.permissions?.features?.automations ?? false))
 );
 
-// Tasks live in folders, so they need folders too.
-export const canUseTasks = derived(
+export const canUseFolders = derived(
 	[config, user],
 	([$config, $user]) =>
-		($config?.features?.enable_tasks ?? false) &&
 		($config?.features?.enable_folders ?? true) &&
 		($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))
+);
+
+// Tasks live in folders, so they need folders too.
+export const canUseTasks = derived(
+	[config, canUseFolders],
+	([$config, $canUseFolders]) => ($config?.features?.enable_tasks ?? false) && $canUseFolders
 );
 
 export const canUseCanvas = derived(

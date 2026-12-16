@@ -192,6 +192,7 @@ async def search_notes(
     order_by: Optional[str] = None,
     direction: Optional[str] = None,
     page: Optional[int] = 1,
+    folder_id: Optional[str] = None,
     tag_ids: list[str] = Query(default=[]),
     owner_ids: list[str] = Query(default=[]),
     user=Depends(get_verified_user),
@@ -211,6 +212,8 @@ async def search_notes(
     filter = {}
     if query:
         filter['query'] = query
+    if folder_id:
+        filter['folder_id'] = folder_id
     if tag_ids:
         filter['tag_ids'] = tag_ids
     if owner_ids:
@@ -245,13 +248,14 @@ async def search_notes(
 @router.get('/tags', response_model=list[dict])
 async def get_note_tag_counts(
     permission: Optional[str] = None,
+    folder_id: Optional[str] = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     """Tags on the notes the list shows, with note counts, for its tag filter."""
     await check_notes_access(user, db=db)
 
-    filter = {}
+    filter = {'folder_id': folder_id} if folder_id else {}
     if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
         groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
         if groups:
@@ -259,7 +263,7 @@ async def get_note_tag_counts(
 
         filter['user_id'] = user.id
 
-    return await Notes.get_tag_counts(filter, permission=permission or 'write', db=db)
+    return await Notes.get_tag_counts(user.id, filter, permission=permission or 'write', db=db)
 
 
 @router.get('/owners', response_model=list[dict])
