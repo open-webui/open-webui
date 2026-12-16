@@ -4,7 +4,7 @@
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const dispatch = createEventDispatcher();
 
-	import { folders, user } from '$lib/stores';
+	import { folders, settings, user } from '$lib/stores';
 	import { isPinned, pins, togglePin } from '$lib/stores/pins';
 	import type { FolderDetails } from '$lib/stores/folderStates';
 
@@ -37,6 +37,7 @@
 	/** Shown only when the caller allows sharing this folder. */
 	export let onShare: (() => void) | null = null;
 	export let onMove: ((parentId: string | null) => void) | null = null;
+	export let onSection: ((sectionId: string | null) => void) | null = null;
 
 	let show = false;
 
@@ -54,6 +55,15 @@
 			return false;
 		})
 		.map((folder) => folder.id);
+
+	$: sections =
+		onSection && ($settings?.folderGroup ?? 'none') === 'none'
+			? ($settings?.folderSections ?? [])
+			: [];
+	$: sectionId = sections.find((section) => section.folderIds.includes(folderId))?.id ?? null;
+
+	const sectionRow =
+		'select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100';
 </script>
 
 <Dropdown
@@ -129,7 +139,44 @@
 					<EditPencil className="size-3.5" />
 					<div class="flex items-center">{$i18n.t('Edit')}</div>
 				</button>
-				{#if onMove}
+				{#if onMove && sections.length > 0}
+					<MoveToFolder
+						folderId={folderById.get(folderId)?.parent_id ?? null}
+						{excludeIds}
+						onMove={(parentId) => {
+							show = false;
+							onMove?.(parentId);
+						}}
+					>
+						<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
+						{#if sectionId}
+							<button
+								type="button"
+								class={sectionRow}
+								on:click={() => {
+									show = false;
+									onSection?.(null);
+								}}
+							>
+								<div class="flex items-center">{$i18n.t('No section')}</div>
+							</button>
+						{/if}
+						{#each sections as section (section.id)}
+							<button
+								type="button"
+								class={sectionRow}
+								disabled={section.id === sectionId}
+								on:click={() => {
+									show = false;
+									onSection?.(section.id);
+								}}
+							>
+								<div class="min-w-0 flex-1 truncate text-start">{section.name}</div>
+								{#if section.id === sectionId}<CheckIcon className="size-3! shrink-0" />{/if}
+							</button>
+						{/each}
+					</MoveToFolder>
+				{:else if onMove}
 					<MoveToFolder
 						folderId={folderById.get(folderId)?.parent_id ?? null}
 						{excludeIds}

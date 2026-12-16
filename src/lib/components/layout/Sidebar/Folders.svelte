@@ -260,6 +260,10 @@
 		{onReorder}
 		{canReorder}
 		{onFolderUnreadCounts}
+		onSection={(id: string, sectionId: string | null) =>
+			sectionId
+				? addToSection(id, sectionId)
+				: saveFolderListSettings({ folderSections: placeInSection(sections, id) })}
 		on:import={(e) => {
 			dispatch('import', e.detail);
 		}}

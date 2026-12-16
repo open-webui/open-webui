@@ -18,7 +18,7 @@
 		'select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100';
 </script>
 
-{#if folderId || ($folders as FolderDetails[]).some((folder) => !excludeIds.includes(folder.id))}
+{#if folderId || $$slots.default || ($folders as FolderDetails[]).some((folder) => !excludeIds.includes(folder.id))}
 	<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 		<button slot="trigger" type="button" class={row}>
 			<FolderIcon className="size-3.5" />
@@ -44,5 +44,6 @@
 				{#if folder.id === folderId}<Check className="size-3! shrink-0" />{/if}
 			</button>
 		{/each}
+		<slot />
 	</DropdownSub>
 {/if}

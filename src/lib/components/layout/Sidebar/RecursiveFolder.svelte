@@ -113,6 +113,8 @@
 	 * @type {(id: string, targetId: string) => boolean} */
 	export let canReorder = () => true;
 	export let onFolderUnreadCounts = () => {};
+	/** @type {(id: string, sectionId: string | null) => void} */
+	export let onSection = () => {};
 
 	let folderElement;
 	/** @type {HTMLElement} */
@@ -237,6 +239,16 @@
 			if (document.activeElement === document.body) {
 				document.getElementById(`folder-${folderId}-expand-button`)?.focus();
 			}
+		}
+	};
+
+	/** @param {string | null} sectionId */
+	const sectionHandler = async (sectionId) => {
+		await onSection(folderId, sectionId);
+		await refreshFolderChatLists(null);
+		await tick();
+		if (document.activeElement === document.body) {
+			document.getElementById(`folder-${folderId}-expand-button`)?.focus();
 		}
 	};
 
@@ -1093,6 +1105,7 @@
 							? () => (showShareModal = true)
 							: null}
 						onMove={folders[folderId]?.shared ? null : moveHandler}
+						onSection={sectionHandler}
 					>
 						<div
 							class="flex {($settings?.highContrastMode ?? false)
@@ -1130,6 +1143,7 @@
 										{onItemMove}
 										{onReorder}
 										{canReorder}
+										{onSection}
 										{onDelete}
 										{onFolderUnreadCounts}
 										on:import={(e) => {
