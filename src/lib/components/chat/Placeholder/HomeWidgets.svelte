@@ -95,16 +95,20 @@
 	// Moving a frame in the document loads its page again, so tiles stay put there and only their order changes.
 	$: tiles = [...widgets].sort((a, b) => (a.id < b.id ? -1 : 1));
 	$: steps = width && width < 512 ? STEPS / 2 : STEPS;
-	$: spanOf = (widget: Widget) => Math.min(widget.w, steps);
+	// A narrow pane only has room for halves, so tiles there line up and leave no slivers.
+	$: unit = steps < STEPS ? steps / 2 : 1;
+	$: spanOf = (widget: Widget) => Math.min(Math.ceil(widget.w / unit) * unit, steps);
 	// Less than half of Home is only wide enough for what's next.
 	$: fitsMonth = (widget: Widget) => spanOf(widget) >= STEPS / 2;
 	$: step = (width - GAP * (steps - 1)) / steps + GAP;
 
 	type Place = { x: number; y: number; w: number; height: number; gap: number };
+	type Columns = Pick<Place, 'x' | 'w'>;
+	const share = (a: Columns, b: Columns) => a.x < b.x + b.w && b.x < a.x + a.w;
 	/** Where the tiles in these columns end. */
 	const bottomOf = (tiles: Place[], x: number, w: number) =>
 		tiles
-			.filter((tile) => tile.x < x + w && x < tile.x + tile.w)
+			.filter((tile) => share(tile, { x, w }))
 			.reduce((y, tile) => Math.max(y, tile.y + tile.height + GAP), 0);
 	// In their order, tiles go below what is above them in their columns, past the rows left empty there, so none passes
 	// another to fill a gap. A tile stays in the column it was put in. One never placed goes where it sits highest, as
@@ -139,16 +143,26 @@
 		const bounds = grid.getBoundingClientRect();
 		const offset =
 			document.documentElement.dir === 'rtl' ? bounds.right - left - tileWidth : left - bounds.left;
-		return Math.round(offset / step);
+		return Math.round(offset / step / unit) * unit;
 	};
 
-	/** Every tile kept in the column it is in now, so changing one doesn't slide the others along. */
-	const pinned = () =>
-		steps < STEPS
-			? $homeWidgets
-			: $homeWidgets.map((widget) =>
-					places.has(widget.id) ? { ...widget, x: places.get(widget.id)!.x } : widget
-				);
+	/**
+	 * Every tile kept in the column it is in now, so changing one doesn't slide the others along. A narrow pane stacks
+	 * them in this order, so ones under each other stay together: next is the first across with none left above it.
+	 */
+	const pinned = () => {
+		if (steps < STEPS) return $homeWidgets;
+		const left = [...places].map(([id, place]) => ({ id, ...place })).sort((a, b) => a.x - b.x);
+		const shown: SavedWidget[] = [];
+		while (left.length) {
+			const next = left.findIndex(
+				(tile) => !left.some((other) => other.y < tile.y && share(other, tile))
+			);
+			const [{ id, x }] = left.splice(next, 1);
+			shown.push({ ...$homeWidgets.find((widget) => widget.id === id)!, x });
+		}
+		return $homeWidgets.map((widget) => (places.has(widget.id) ? shown.shift()! : widget));
+	};
 
 	// Where the tiles were when the drag began, top to bottom. Going by that rather than where they are by now, the same
 	// spot always means the same place.
@@ -184,7 +198,7 @@
 		const y = event.clientY + scrolled() - startedTop;
 
 		const others = started.filter((tile) => tile !== from);
-		const shares = (tile: Place, x: number) => tile.x < x + w && x < tile.x + tile.w;
+		const shares = (tile: Place, x: number) => share(tile, { x, w });
 		const isAbove = (tile: Place) => shares(tile, x) && tile.y + tile.height / 2 < y;
 		const index = others.findLastIndex(isAbove) + 1;
 		const below = others.slice(index).find((tile) => shares(tile, x));
@@ -249,11 +263,12 @@
 		const narrowest = isHomeOwn(widget.id) ? STEPS / 2 : smallest;
 		const span = Math.max(
 			narrowest,
-			Math.min(Math.round(w), steps < STEPS ? steps : STEPS - (widget.x ?? 0))
+			Math.min(Math.round(w / unit) * unit, steps < STEPS ? steps : STEPS - (widget.x ?? 0))
 		);
+		const shown = spanOf({ ...widget, w: span });
 		const size = {
-			// As wide as a narrow pane goes says nothing about how wide it is on a wide one.
-			w: span === steps && widget.w > steps ? widget.w : span,
+			// Looking as wide as before in a narrow pane says nothing about how wide it is on a wide one.
+			w: shown === spanOf(widget) ? widget.w : shown,
 			...(!fitsContent(widget.id) && { h: Math.max(smallest, Math.min(Math.round(h), STEPS)) })
 		};
 		return $homeWidgets.map((item) => (item.id === widget.id ? { ...item, ...size } : item));
@@ -281,7 +296,7 @@
 		const onEnd = () => {
 			handle.removeEventListener('pointermove', onMove);
 			resizingId = null;
-			save($homeWidgets);
+			save(pinned());
 		};
 		handle.addEventListener('pointermove', onMove);
 		handle.addEventListener('lostpointercapture', onEnd, { once: true });
@@ -293,7 +308,7 @@
 			[];
 		if (x === undefined) return;
 		event.preventDefault();
-		save(resized(widget, spanOf(widget) + x, widget.h + y!));
+		save(resized(widget, spanOf(widget) + x * unit, widget.h + y!));
 	};
 </script>
 
@@ -395,7 +410,7 @@
 					onDrag={(dragging) => {
 						if (dragging) return onDragStart(widget.id);
 						draggedId = null;
-						save($homeWidgets);
+						save(pinned());
 					}}
 				>
 					{#if fits}
