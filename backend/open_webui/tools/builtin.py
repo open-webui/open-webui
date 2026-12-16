@@ -58,6 +58,7 @@ from open_webui.routers.memories import (
     ReadMemoryPathForm,
     SearchMemoriesForm,
     UpdateMemoriesForm,
+    apply_memory_updates,
     get_request_chat_memories,
 )
 from open_webui.routers.memories import (
@@ -68,9 +69,6 @@ from open_webui.routers.memories import (
 )
 from open_webui.routers.memories import (
     search_memories as _search_memories,
-)
-from open_webui.routers.memories import (
-    update_memories as _update_memories,
 )
 from open_webui.routers.retrieval import search_web as _search_web
 from open_webui.socket.main import close_changed_note_documents, sio
@@ -1073,6 +1071,7 @@ async def update_memory(
     operations: list[dict],
     __request__: Request = None,
     __user__: dict = None,
+    __metadata__: dict = None,
 ) -> str:
     """
     Apply a batch of memory changes after learning enduring information.
@@ -1099,10 +1098,11 @@ async def update_memory(
 
     try:
         user = UserModel(**__user__) if __user__ else None
-        operation_results = await _update_memories(
+        operation_results = await apply_memory_updates(
             __request__,
             UpdateMemoriesForm(operations=operations),
             user,
+            metadata=__metadata__,
         )
         return JSONCodec.dumps(operation_results, ensure_ascii=False)
     except Exception as e:
