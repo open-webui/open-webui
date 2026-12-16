@@ -145,7 +145,7 @@ async def dispatch_chat_completion(
         except Exception as e:
             raise e
 
-    # Router model: target already resolved by process_chat_payload.
+    # Router model: target already resolved before chat payload processing.
     # Inject selected_model_id and strategy into the response for the frontend.
     metadata = form_data.get('metadata', {})
     selected_model_id = metadata.pop('selected_model_id', None)
@@ -156,7 +156,7 @@ async def dispatch_chat_completion(
         request.state.metadata.pop('selected_model_id', None)
         request.state.metadata.pop('strategy', None)
 
-    # Fallback for paths that skip process_chat_payload (title, tags, follow-ups),
+    # Fallback for paths that skip chat routing (title, tags, follow-ups),
     # so background tasks for sensitive chats are routed too.
     if not selected_model_id and model.get('owned_by') == 'router':
         # Tasks route on the text they are about, not on their own instructions.

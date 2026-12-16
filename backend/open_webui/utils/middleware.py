@@ -2415,6 +2415,26 @@ def sanitize_tool_pairs(messages: list[dict]) -> list[dict]:
     return sanitized
 
 
+async def route_chat_model(request, form_data, user, metadata, model):
+    routing_form_data = form_data
+    # Saved chats send only the system prompt; route on the stored conversation.
+    if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('user_message_id'):
+        db_messages = await load_messages_from_db(metadata['chat_id'], metadata['user_message_id'])
+        if db_messages:
+            routing_form_data = {**form_data, 'messages': db_messages}
+    selected_model_id, strategy = await resolve_router_model(request, model['id'], routing_form_data, user)
+    selected_model = request.app.state.MODELS.get(selected_model_id)
+    if not selected_model:
+        raise HTTPException(status_code=404, detail='Model not found')
+    if user.role == 'user':
+        await check_model_access(user, selected_model)
+
+    form_data['model'] = selected_model_id
+    metadata['selected_model_id'] = selected_model_id
+    metadata['strategy'] = strategy
+    return selected_model
+
+
 async def process_chat_payload(request, form_data, user, metadata, model):
     # Ensure chat_id is always a string — external API clients may omit it.
     if not isinstance(metadata.get('chat_id'), str):
@@ -2424,27 +2444,13 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     # -> Chat Code Interpreter (Form Data Update) -> (Default) Chat Tools Function Calling
     # -> Chat Files
 
-    # Router model resolution: pick the target model now so all downstream
-    # processing (knowledge, capabilities, tools, params) uses its settings
-    # instead of the empty router wrapper.
-    if model.get('owned_by') == 'router':
-        routing_form_data = form_data
-        # Saved chats send only the system prompt; route on the stored conversation.
-        if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('user_message_id'):
-            db_messages = await load_messages_from_db(metadata['chat_id'], metadata['user_message_id'])
-            if db_messages:
-                routing_form_data = {**form_data, 'messages': db_messages}
-        selected_model_id, strategy = await resolve_router_model(request, model['id'], routing_form_data, user)
-        selected_model = request.app.state.MODELS.get(selected_model_id)
-        if not selected_model:
-            raise HTTPException(status_code=404, detail='Model not found')
-        if user.role == 'user':
-            await check_model_access(user, selected_model)
-
-        model = selected_model
-        form_data['model'] = selected_model_id
-        metadata['selected_model_id'] = selected_model_id
-        metadata['strategy'] = strategy
+    # Only the composer's selections carry over to queued turns and timers.
+    routed_defaults = {}
+    if metadata.get('selected_model_id') and metadata.get('session_id'):
+        routed_defaults = (model.get('info') or {}).get('meta') or {}
+    metadata['enabled_filter_ids'] = list(
+        dict.fromkeys([*(metadata.get('filter_ids') or []), *(routed_defaults.get('defaultFilterIds') or [])])
+    )
 
     payload_tools = form_data.get('tools', None)  # snapshot before filters
     form_data = apply_params_to_form_data(form_data, model)
@@ -2545,7 +2551,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})
 
     filter_functions = (
-        await get_filter_functions(request, model, metadata.get('filter_ids', [])) if ENABLE_FUNCTIONS else []
+        await get_filter_functions(request, model, metadata['enabled_filter_ids']) if ENABLE_FUNCTIONS else []
     )
     event_emitter = await get_event_emitter(metadata)
     initial_output = []
@@ -3062,7 +3068,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     # skip all server-side tool resolution and pass the caller's tools through
     # unchanged.  Sending `tools: []` explicitly opts out of builtin injection.
     if payload_tools is None:
-        tool_ids = metadata.get('tool_ids', None)
+        if routed_defaults.get('toolIds'):
+            tool_ids = list(dict.fromkeys([*(tool_ids or []), *routed_defaults['toolIds']]))
         log.debug('tool_ids=%r', tool_ids)
 
         tools_dict = {}
@@ -3697,7 +3704,7 @@ async def resume_tool_calls(request, form_data, user, model, metadata, message) 
     }
     await convert_url_images_to_base64(form_data, user=user)
     if ENABLE_FUNCTIONS:
-        filter_functions = await get_filter_functions(request, model, metadata.get('filter_ids', []))
+        filter_functions = await get_filter_functions(request, model, metadata['enabled_filter_ids'])
         if filter_functions:
             form_data, _ = await process_filter_functions(
                 request=request,
@@ -4118,7 +4125,7 @@ async def background_tasks_handler(ctx):
             message = {**message, 'model': form_data.get('model')}
 
     if message and 'model' in message:
-        model_id = form_data['model'] if ctx.get('model', {}).get('owned_by') == 'router' else message['model']
+        model_id = ctx.get('model', {}).get('id', message['model'])
         if tasks and messages:
             if TASKS.FOLLOW_UP_GENERATION in tasks and tasks[TASKS.FOLLOW_UP_GENERATION]:
                 follow_up_messages = list(messages)
@@ -4339,7 +4346,7 @@ async def outlet_filter_handler(ctx):
     is_unsaved_chat = not is_saved_chat_id(chat_id)
     try:
         filter_functions = (
-            await get_filter_functions(request, model, metadata.get('filter_ids', [])) if ENABLE_FUNCTIONS else []
+            await get_filter_functions(request, model, metadata['enabled_filter_ids']) if ENABLE_FUNCTIONS else []
         )
         model_id = model.get('id') if isinstance(model, dict) else model
         models = request.app.state.MODELS
@@ -4402,7 +4409,7 @@ async def outlet_filter_handler(ctx):
                 }
                 for m in message_list
             ],
-            'filter_ids': metadata.get('filter_ids', []),
+            'filter_ids': metadata['enabled_filter_ids'],
             'chat_id': chat_id,
             'session_id': metadata.get('session_id'),
             'id': message_id,
@@ -4733,7 +4740,7 @@ async def streaming_chat_response_handler(response, ctx):
     }
 
     filter_functions = (
-        await get_filter_functions(request, model, metadata.get('filter_ids', [])) if ENABLE_FUNCTIONS else []
+        await get_filter_functions(request, model, metadata['enabled_filter_ids']) if ENABLE_FUNCTIONS else []
     )
 
     # Standard streaming response handler
