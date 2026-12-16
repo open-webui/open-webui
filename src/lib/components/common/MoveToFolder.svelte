@@ -12,12 +12,13 @@
 	/** The Move submenu of a note, canvas or artifact's menu. The menu closes itself in onMove. */
 	export let folderId: string | null = null;
 	export let onMove: (folderId: string | null) => void;
+	export let excludeIds: string[] = [];
 
 	const row =
 		'select-none flex h-[1.6875rem] w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100';
 </script>
 
-{#if folderId || $folders.length > 0}
+{#if folderId || ($folders as FolderDetails[]).some((folder) => !excludeIds.includes(folder.id))}
 	<DropdownSub contentClass="select-none z-50 max-h-52 overflow-y-auto scrollbar-hidden">
 		<button slot="trigger" type="button" class={row}>
 			<FolderIcon className="size-3.5" />
@@ -29,7 +30,9 @@
 				<div class="flex items-center">{$i18n.t('No folder')}</div>
 			</button>
 		{/if}
-		{#each [...($folders as FolderDetails[])].sort((a, b) => b.updated_at - a.updated_at) as folder (folder.id)}
+		{#each [...($folders as FolderDetails[])]
+			.filter((folder) => !excludeIds.includes(folder.id))
+			.sort((a, b) => b.updated_at - a.updated_at) as folder (folder.id)}
 			<button
 				type="button"
 				class={row}
