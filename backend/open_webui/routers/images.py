@@ -77,6 +77,16 @@ IMAGE_FILE_EXTENSIONS = {
     'image/mpo': '.jpg',
     'image/png': '.png',
     'image/webp': '.webp',
+    'audio/wav': '.wav',
+    'audio/wave': '.wav',
+    'audio/mp3': '.mp3',
+    'audio/flac': '.flac',
+    'audio/x-flac': '.flac',
+    'audio/ogg': '.ogg',
+    'audio/webm': '.webm',
+    'audio/mp4': '.m4a',
+    'audio/x-m4a': '.m4a',
+    'audio/m4a': '.m4a',
 }
 
 IMAGE_CONFIG_KEYS = {
@@ -186,7 +196,7 @@ def get_image_data_url(data: bytes) -> str:
 
 def get_image_file_item(base64_string, param_name='image'):
     header, encoded = base64_string.split(',', 1)
-    mime_type = header.split(';')[0].lstrip('data:') or 'image/png'
+    mime_type = header.split(';')[0].removeprefix('data:') or 'image/png'
     image_data = base64.b64decode(encoded)
     extension = IMAGE_FILE_EXTENSIONS.get(mime_type.lower()) or mimetypes.guess_extension(mime_type) or '.png'
     return (
@@ -926,7 +936,11 @@ async def load_url_image(data: str, user) -> str:
             async with aiofiles.open(file_path, 'rb') as f:
                 file_bytes = await f.read()
             image_data = base64.b64encode(file_bytes).decode('utf-8')
-            mime_type, _ = mimetypes.guess_type(file_path)
+            mime_type = (
+                file_response.media_type
+                if file_response.media_type and file_response.media_type != 'application/octet-stream'
+                else mimetypes.guess_type(file_path)[0] or ''
+            )
 
             return f'data:{mime_type};base64,{image_data}'
     return data
