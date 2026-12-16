@@ -162,7 +162,7 @@ async def get_pinned_notes(
 ):
     await check_notes_access(user, db=db)
 
-    notes = await Notes.get_pinned_notes_by_user_id(user.id, 'read', db=db)
+    notes = await Notes.get_pinned_notes_by_user_id(user.id, 'read', is_admin=user.role == 'admin', db=db)
     if not notes:
         return []
 

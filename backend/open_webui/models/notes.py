@@ -1064,19 +1064,20 @@ class NoteTable:
         self,
         user_id: str,
         permission: str = 'read',
+        is_admin: bool = False,
         db: Optional[AsyncSession] = None,
     ) -> list[NoteModel]:
         async with get_async_db_context(db) as db:
-            user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
-            user_group_ids = [group.id for group in user_groups]
-
             stmt = (
                 select(Note)
                 .join(ResourcePin, and_(ResourcePin.resource_type == 'note', ResourcePin.resource_id == Note.id))
                 .filter(ResourcePin.user_id == user_id)
                 .order_by(ResourcePin.created_at.desc())
             )
-            stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
+            if not is_admin:
+                user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
+                user_group_ids = [group.id for group in user_groups]
+                stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
 
             result = await db.execute(stmt)
             notes = result.scalars().all()

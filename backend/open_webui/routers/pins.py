@@ -41,7 +41,7 @@ async def get_pins(
             resource_types.append(resource_type)
         except HTTPException:
             pass
-    return await Pins.get_pins(user.id, resource_types, db=db)
+    return await Pins.get_pins(user.id, resource_types, is_admin=user.role == 'admin', db=db)
 
 
 # Pin
