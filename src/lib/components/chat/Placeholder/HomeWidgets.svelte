@@ -24,7 +24,6 @@
 	import HomeAutomation from './HomeAutomation.svelte';
 	import HomeCalendar from './HomeCalendar.svelte';
 	import HomeNote from './HomeNote.svelte';
-	import HomeProgress from './HomeProgress.svelte';
 	import HomeTasks from './HomeTasks.svelte';
 	import HomeUsage from './HomeUsage.svelte';
 	import HomeWaiting from './HomeWaiting.svelte';
@@ -237,8 +236,6 @@
 		<HomeWaiting rows={rowsIn(widget)} />
 	{:else if builtin === 'automation'}
 		<HomeAutomation {id} />
-	{:else if builtin === 'progress'}
-		<HomeProgress {id} rows={rowsIn(widget)} wide={spanOf(widget) >= STEPS / 2} />
 	{:else if builtin === 'note'}
 		<HomeNote {id} />
 	{:else}

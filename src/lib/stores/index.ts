@@ -244,15 +244,7 @@ export const visibleControls = derived(
 );
 
 /** Built-in widgets someone adds to Home. One about a single thing carries its id, as "note:<id>". */
-const HOME_BUILTINS = [
-	'tasks',
-	'calendar',
-	'waiting',
-	'automation',
-	'progress',
-	'note',
-	'usage'
-] as const;
+const HOME_BUILTINS = ['tasks', 'calendar', 'waiting', 'automation', 'note', 'usage'] as const;
 export type HomeBuiltin = (typeof HOME_BUILTINS)[number];
 export const homeBuiltinOf = (id: string) =>
 	HOME_BUILTINS.find((builtin) => id === builtin || id.startsWith(`${builtin}:`));
@@ -264,7 +256,6 @@ export const homeWidgetLabels = (t: (key: string) => string): Record<string, str
 	calendar: t('Calendar'),
 	waiting: t('Waiting for you'),
 	automation: t('Automation'),
-	progress: t('Progress'),
 	note: t('Note'),
 	usage: t('settings.personal.usage.title')
 });
@@ -277,7 +268,6 @@ export const homeBuiltins = derived(
 			calendar: $canUseCalendar,
 			waiting: true,
 			automation: $canUseAutomations,
-			progress: $canUseTasks,
 			note: $canUseNotes,
 			usage: $visibleControls['settings.usage']
 		};

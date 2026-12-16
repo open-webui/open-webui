@@ -5,7 +5,6 @@
 
 	import {
 		canUseArtifacts,
-		folders,
 		homeBuiltins,
 		homeWidgetLabels,
 		homeWidgets,
@@ -78,11 +77,6 @@
 				(await getAutomationItems(localStorage.token, query, null, 1, null, 'mine')).items.filter(
 					({ data }) => data.action.type === 'prompt' && data.action.target?.type !== 'channel'
 				)
-		},
-		progress: {
-			placeholder: $i18n.t('Search folders'),
-			search: async (query: string) =>
-				($folders as { id: string; name: string }[]).filter(({ name }) => matches(name, query))
 		},
 		note: {
 			placeholder: $i18n.t('Search notes'),
