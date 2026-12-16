@@ -1,4 +1,5 @@
 import { encode } from 'html-entities';
+import { isMachine } from '$lib/utils/machines';
 import { getDispatchedVisualizationPreviews } from '$lib/utils/visualizations/dispatch';
 import { agentView, terminalView, type AgentView } from './agentViews';
 
@@ -313,7 +314,7 @@ export function buildToolCallToken(
 			id: callId,
 			name,
 			// Only server-set builtin and machine ids get fixed labels; a user tool may share a name.
-			tool_id: ['builtin', 'terminal'].includes(item.tool_type ?? '') ? item.tool_id : undefined,
+			tool_id: item.tool_type === 'builtin' || isMachine(item.tool_type) ? item.tool_id : undefined,
 			method: getToolMethod(item),
 			running_label:
 				typeof item.display_labels?.running === 'string' ? item.display_labels.running : '',
