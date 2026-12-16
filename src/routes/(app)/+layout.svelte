@@ -525,8 +525,10 @@
 		const storedMachineId = localStorage.selectedMachineId ?? localStorage.selectedTerminalId;
 		delete localStorage.selectedTerminalId;
 		if (storedMachineId) localStorage.selectedMachineId = storedMachineId;
+		// Older tabs could save a missing machine as "undefined".
+		if (localStorage.selectedMachineId === 'undefined') delete localStorage.selectedMachineId;
 		selectedMachineId.set(
-			$config?.features?.enable_tool_servers ? (storedMachineId ?? null) : null
+			$config?.features?.enable_tool_servers ? (localStorage.selectedMachineId ?? null) : null
 		);
 
 		// Set last: the chat sets itself up once the model list is in, and that set-up
