@@ -59,7 +59,8 @@
 	let connectionStatus = '';
 	let loading = false;
 	// A port is only reachable from the machine's own Chrome.
-	$: externalUrl = currentUrl && !isLocal(new URL(currentUrl)) ? currentUrl : '';
+	$: externalUrl =
+		/^https?:\/\//.test(currentUrl) && !isLocal(new URL(currentUrl)) ? currentUrl : '';
 
 	const address = (value: string): URL => {
 		const input = value.trim();
