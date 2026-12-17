@@ -3,7 +3,6 @@
 import time
 from uuid import uuid4
 
-from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
 from open_webui.internal.db import Base, get_async_db
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, delete, select, update
@@ -39,6 +38,8 @@ class AuthSessionModel(BaseModel):
 
 
 def session_deadline(row: AuthSessionModel | AuthSession) -> int:
+    from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
+
     if BROWSER_SESSION_IDLE_SECONDS > 0 and row.data.get('type') == 'browser':
         return min(row.expires_at, row.updated_at + BROWSER_SESSION_IDLE_SECONDS)
     return row.expires_at
@@ -75,6 +76,8 @@ class AuthSessionsTable:
             return result.rowcount == 1
 
     async def record_activity(self, session_id: str, user_id: str) -> bool:
+        from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
+
         # Check expiry in the UPDATE so delayed requests cannot revive an idle session.
         now = int(time.time())
         return await self.change(
