@@ -799,47 +799,55 @@
 	};
 </script>
 
-<DeleteConfirmDialog
-	bind:show={showDeleteConfirm}
-	title={$i18n.t('Delete folder?')}
-	on:confirm={() => {
-		deleteHandler();
-	}}
->
-	<div class=" text-sm text-base-700 dark:text-base-300 flex-1 line-clamp-3 mb-2">
-		<!-- {$i18n.t('This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.', {
+{#if showDeleteConfirm}
+	<DeleteConfirmDialog
+		bind:show={showDeleteConfirm}
+		title={$i18n.t('Delete folder?')}
+		on:confirm={() => {
+			deleteHandler();
+		}}
+	>
+		<div class=" text-sm text-base-700 dark:text-base-300 flex-1 line-clamp-3 mb-2">
+			<!-- {$i18n.t('This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.', {
+					NAME: folders[folderId].name
+				})} -->
+
+			{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, {
 				NAME: folders[folderId].name
-			})} -->
-
-		{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, {
-			NAME: folders[folderId].name
-		})}
-	</div>
-
-	{#if showDeleteConfirm}<FolderTaskCount {folderId} />{/if}
-
-	<div class="flex items-center gap-1.5">
-		<input
-			aria-label={$i18n.t('Delete all contents inside this folder')}
-			type="checkbox"
-			bind:checked={deleteFolderContents}
-		/>
-
-		<div class="text-xs text-base-500">
-			{$i18n.t('Delete all contents inside this folder')}
+			})}
 		</div>
-	</div>
-</DeleteConfirmDialog>
 
-<FolderShareModal bind:show={showShareModal} folder={folders[folderId]} />
+		<FolderTaskCount {folderId} />
 
-<FolderModal bind:show={showFolderModal} edit={true} {folderId} onSubmit={updateHandler} />
+		<div class="flex items-center gap-1.5">
+			<input
+				aria-label={$i18n.t('Delete all contents inside this folder')}
+				type="checkbox"
+				bind:checked={deleteFolderContents}
+			/>
 
-<FolderModal
-	bind:show={showCreateSubFolderModal}
-	parentId={createSubFolderParentId}
-	onSubmit={createSubFolderHandler}
-/>
+			<div class="text-xs text-base-500">
+				{$i18n.t('Delete all contents inside this folder')}
+			</div>
+		</div>
+	</DeleteConfirmDialog>
+{/if}
+
+{#if showShareModal}
+	<FolderShareModal bind:show={showShareModal} folder={folders[folderId]} />
+{/if}
+
+{#if showFolderModal}
+	<FolderModal bind:show={showFolderModal} edit={true} {folderId} onSubmit={updateHandler} />
+{/if}
+
+{#if showCreateSubFolderModal}
+	<FolderModal
+		bind:show={showCreateSubFolderModal}
+		parentId={createSubFolderParentId}
+		onSubmit={createSubFolderHandler}
+	/>
+{/if}
 
 {#if dragged && x && y}
 	<DragGhost {x} {y}>

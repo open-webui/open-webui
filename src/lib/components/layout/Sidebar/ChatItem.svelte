@@ -702,19 +702,23 @@
 	{/if}
 {/snippet}
 
-<ShareChatModal bind:show={showShareChatModal} chatId={id} />
+{#if showShareChatModal}
+	<ShareChatModal bind:show={showShareChatModal} chatId={id} />
+{/if}
 
-<DeleteConfirmDialog
-	bind:show={showDeleteConfirm}
-	title={$i18n.t('Delete chat?')}
-	on:confirm={() => {
-		deleteChatHandler(id);
-	}}
->
-	<div class=" text-sm text-base-500 flex-1 line-clamp-3">
-		{$i18n.t('This will delete')} <span class="  font-normal">{title}</span>.
-	</div>
-</DeleteConfirmDialog>
+{#if showDeleteConfirm}
+	<DeleteConfirmDialog
+		bind:show={showDeleteConfirm}
+		title={$i18n.t('Delete chat?')}
+		on:confirm={() => {
+			deleteChatHandler(id);
+		}}
+	>
+		<div class=" text-sm text-base-500 flex-1 line-clamp-3">
+			{$i18n.t('This will delete')} <span class="  font-normal">{title}</span>.
+		</div>
+	</DeleteConfirmDialog>
+{/if}
 
 {#if dragged && x && y}
 	<DragGhost {x} {y}>

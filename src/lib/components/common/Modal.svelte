@@ -178,7 +178,7 @@
 		tabindex="-1"
 		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/45 dark:bg-base-1000/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
 		style="scrollbar-gutter: stable;"
-		in:fade={{ duration: 10 }}
+		in:fade|global={{ duration: 10 }}
 		on:mousedown|capture={(e) => {
 			backdropClick = e.button === 0 && e.target === e.currentTarget;
 		}}
@@ -195,7 +195,7 @@
 			class="m-auto max-w-full {sizeToWidth(size)} {size !== 'full'
 				? 'mx-2'
 				: ''} shadow-3xl min-h-fit scrollbar-hidden {className} border border-base-0 dark:border-base-850"
-			in:flyAndScale
+			in:flyAndScale|global
 			on:mousedown={(e) => {
 				e.stopPropagation();
 			}}

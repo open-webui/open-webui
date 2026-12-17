@@ -52,29 +52,31 @@
 		}).format(count);
 </script>
 
-<ChannelModal
-	bind:show={showEditChannelModal}
-	{channel}
-	edit={true}
-	{onUpdate}
-	onSubmit={async (payload: any) => {
-		const { name, is_private, group_ids, user_ids } = payload ?? {};
-		const res = await updateChannelById(getAccessToken(), channel.id, {
-			name,
-			is_private,
-			group_ids,
-			user_ids
-		}).catch((error) => {
-			toast.error(`${error}`);
-		});
+{#if showEditChannelModal}
+	<ChannelModal
+		bind:show={showEditChannelModal}
+		{channel}
+		edit={true}
+		{onUpdate}
+		onSubmit={async (payload: any) => {
+			const { name, is_private, group_ids, user_ids } = payload ?? {};
+			const res = await updateChannelById(getAccessToken(), channel.id, {
+				name,
+				is_private,
+				group_ids,
+				user_ids
+			}).catch((error) => {
+				toast.error(`${error}`);
+			});
 
-		if (res) {
-			toast.success($i18n.t('Channel updated successfully'));
-		}
+			if (res) {
+				toast.success($i18n.t('Channel updated successfully'));
+			}
 
-		onUpdate();
-	}}
-/>
+			onUpdate();
+		}}
+	/>
+{/if}
 
 <div
 	id="sidebar-channel-item"
