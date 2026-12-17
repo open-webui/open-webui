@@ -376,7 +376,12 @@ class KnowledgeTable:
 
             # Stores from connections are listed live, so they join the first page, not the query.
             filter = filter or {}
-            if not skip and filter.get('view_option') != 'created' and filter.get('source') != 'local':
+            if (
+                not skip
+                and filter.get('view_option') != 'created'
+                and filter.get('source') != 'local'
+                and filter.get('permission') != 'write'
+            ):
                 from open_webui.retrieval.external import list_virtual_knowledge
 
                 virtual = await list_virtual_knowledge(filter.get('user_id'), filter.get('query'))

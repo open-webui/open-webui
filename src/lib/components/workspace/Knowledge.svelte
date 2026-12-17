@@ -557,7 +557,7 @@
 										className="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 										resource={{ resource_type: 'knowledge', resource_id: item.id }}
 									/>
-									{#if item?.write_access || $user?.role === 'admin'}
+									{#if item?.write_access}
 										<div class="flex shrink-0 flex-row items-center self-center">
 											<ItemMenu
 												onComment={(request) => (comments = request)}
