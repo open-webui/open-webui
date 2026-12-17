@@ -149,6 +149,7 @@
 	let imageInput: HTMLInputElement;
 	let colorInput: HTMLInputElement;
 	let container: HTMLDivElement;
+	let toolbarHeight = 0;
 	let hovering = false;
 	// Where the pointer is on the board, for the preview of what a click would place.
 	let pointer: { x: number; y: number } | null = null;
@@ -1122,8 +1123,8 @@
 <div
 	bind:this={container}
 	data-canvas-id={canvas.id}
-	class="canvas-board relative size-full bg-base-0 dark:bg-base-1000"
-	style="--canvas-edge: {colorMode === 'dark'
+	class="canvas-board @container relative size-full bg-base-0 dark:bg-base-1000"
+	style="--canvas-toolbar-height: {toolbarHeight}px; --canvas-edge: {colorMode === 'dark'
 		? '#9ca3af'
 		: '#6b7280'}; --canvas-selection: #3b82f6; --canvas-handle-fill: {colorMode === 'dark'
 		? '#0b0b0b'
@@ -1366,7 +1367,8 @@
 
 	{#if ctx.canEdit || commentsEnabled}
 		<div
-			class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
+			bind:clientHeight={toolbarHeight}
+			class="canvas-toolbar absolute inset-x-3 bottom-3 z-20 mx-auto flex w-fit flex-wrap items-center justify-center gap-0.5 rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
 		>
 			{#each [{ id: 'select', label: $i18n.t('Select') }, { id: 'hand', label: $i18n.t('Hand') }, ...(commentsEnabled ? [{ id: 'comment', label: $i18n.t('Comment') }] : [])] as item (item.id)}
 				<Tooltip content={item.label}>
@@ -1383,7 +1385,7 @@
 			{/each}
 
 			{#if ctx.canEdit}
-				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px bg-base-100 @max-[36rem]:hidden dark:bg-base-800"></div>
 
 				{#each [{ id: 'text', label: $i18n.t('Text') }, { id: 'sticky', label: $i18n.t('Sticky note') }] as item (item.id)}
 					<Tooltip content={item.label}>
@@ -1442,7 +1444,7 @@
 					}}
 				/>
 
-				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px bg-base-100 @max-[36rem]:hidden dark:bg-base-800"></div>
 
 				<!-- One color button; its swatches open above it. -->
 				<Dropdown side="top" align="center" sideOffset={8} closeOnSelect>
@@ -1561,30 +1563,32 @@
 					</button>
 				</Tooltip>
 
-				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px bg-base-100 @max-[36rem]:hidden dark:bg-base-800"></div>
 
-				<Tooltip content={$i18n.t('Undo')}>
-					<button
-						type="button"
-						class="{buttonClass} {idleClass}"
-						aria-label={$i18n.t('Undo')}
-						disabled={!canUndo}
-						on:click={undo}
-					>
-						<ArrowUturnLeft className="size-3.5" />
-					</button>
-				</Tooltip>
-				<Tooltip content={$i18n.t('Redo')}>
-					<button
-						type="button"
-						class="{buttonClass} {idleClass}"
-						aria-label={$i18n.t('Redo')}
-						disabled={!canRedo}
-						on:click={redo}
-					>
-						<ArrowUturnRight className="size-3.5" />
-					</button>
-				</Tooltip>
+				<div class="flex items-center gap-0.5">
+					<Tooltip content={$i18n.t('Undo')}>
+						<button
+							type="button"
+							class="{buttonClass} {idleClass}"
+							aria-label={$i18n.t('Undo')}
+							disabled={!canUndo}
+							on:click={undo}
+						>
+							<ArrowUturnLeft className="size-3.5" />
+						</button>
+					</Tooltip>
+					<Tooltip content={$i18n.t('Redo')}>
+						<button
+							type="button"
+							class="{buttonClass} {idleClass}"
+							aria-label={$i18n.t('Redo')}
+							disabled={!canRedo}
+							on:click={redo}
+						>
+							<ArrowUturnRight className="size-3.5" />
+						</button>
+					</Tooltip>
+				</div>
 			{/if}
 		</div>
 	{/if}
@@ -1640,6 +1644,14 @@
 	.canvas-board :global(.svelte-flow__resize-control),
 	.canvas-board :global(.svelte-flow__handle) {
 		pointer-events: all;
+	}
+	.canvas-board :global(.svelte-flow__controls) {
+		margin-bottom: 2.5rem;
+	}
+	@container (max-width: 36rem) {
+		.canvas-board :global(.svelte-flow__panel.bottom.right) {
+			bottom: calc(var(--canvas-toolbar-height) + 1rem);
+		}
 	}
 	/* xyflow turns its panels off during a box selection and, with selectionOnDrag, never back on. */
 	.canvas-board :global(.svelte-flow__controls-button) {
