@@ -1762,7 +1762,7 @@
 	"Everywhere": "בכל מקום",
 	"Exa search and web loading share the API key configured above.": "החיפוש ב-Exa וטעינת דפי האינטרנט חולקים את מפתח ה-API שהוגדר למעלה.",
 	"Example": "דוגמה",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "לדוגמה: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "לדוגמה: (objectClass=inetOrgPerson)",
 	"Example: ALL": "לדוגמה: ALL",
 	"Example: mail": "לדוגמה: mail",
 	"Example: ou=users,dc=foo,dc=example": "לדוגמה: ou=users,dc=foo,dc=example",

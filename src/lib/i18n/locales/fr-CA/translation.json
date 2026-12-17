@@ -1762,7 +1762,7 @@
 	"Everywhere": "Partout",
 	"Exa search and web loading share the API key configured above.": "La recherche Exa et le chargement Web utilisent la clé d'API configurée ci-dessus.",
 	"Example": "Exemple",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Exemple: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Exemple: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Exemple: TOUS",
 	"Example: mail": "Exemple: mail",
 	"Example: ou=users,dc=foo,dc=example": "Exemple: ou=utilisateurs,dc=foo,dc=exemple",

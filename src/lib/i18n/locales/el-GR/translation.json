@@ -1728,7 +1728,7 @@
 	"Everywhere": "Παντού",
 	"Exa search and web loading share the API key configured above.": "Η αναζήτηση και η φόρτωση ιστοσελίδων μέσω Exa χρησιμοποιούν το ίδιο κλειδί API που ρυθμίστηκε παραπάνω.",
 	"Example": "Παράδειγμα",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Παράδειγμα: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Παράδειγμα: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Παράδειγμα: ALL",
 	"Example: mail": "Παράδειγμα: mail",
 	"Example: ou=users,dc=foo,dc=example": "Παράδειγμα: ou=users,dc=foo,dc=example",

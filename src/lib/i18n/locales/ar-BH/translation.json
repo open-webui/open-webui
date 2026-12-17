@@ -1864,7 +1864,7 @@
 	"Everywhere": "كل الأماكن",
 	"Exa search and web loading share the API key configured above.": "يستخدم بحث Exa وتحميل صفحات الويب مفتاح API المضبوط أعلاه.",
 	"Example": "مثال",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "مثال: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "مثال: (objectClass=inetOrgPerson)",
 	"Example: ALL": "مثال: ALL",
 	"Example: mail": "مثال: mail",
 	"Example: ou=users,dc=foo,dc=example": "مثال: ou=users,dc=foo,dc=example",

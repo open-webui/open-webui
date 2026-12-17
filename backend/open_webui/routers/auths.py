@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, Response
 from ldap3 import NONE, Connection, Server, Tls
 from ldap3.utils.conv import escape_filter_chars
-from ldap3.utils.dn import parse_dn
+from ldap3.utils.dn import escape_rdn, parse_dn
 from open_webui.config import (
     ENABLE_PASSWORD_AUTH,
     OAUTH_PROVIDERS,
@@ -448,6 +448,15 @@ async def ldap_auth(
     if not form_data.password or not form_data.password.strip():
         raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
 
+    # Directories ignore case and extra spaces in names, so the limit must too.
+    if await signin_rate_limiter.is_limited(
+        request.app.state.redis, 'ldap:' + ' '.join(form_data.user.lower().split())
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED,
+        )
+
     # NOW load LDAP config variables
     LDAP_SERVER_LABEL = await Config.get('ldap.server.label')
     LDAP_SERVER_HOST = await Config.get('ldap.server.host')
@@ -483,6 +492,12 @@ async def ldap_auth(
             use_ssl=LDAP_USE_TLS,
             tls=tls,
         )
+        # With %s in the Application DN, search as the person signing in
+        # instead of a service account.
+        bind_as_user = '%s' in (LDAP_APP_DN or '')
+        if bind_as_user:
+            LDAP_APP_DN = LDAP_APP_DN.replace('%s', escape_rdn(form_data.user))
+            LDAP_APP_PASSWORD = form_data.password
         connection_app = Connection(
             server,
             LDAP_APP_DN,
@@ -491,7 +506,10 @@ async def ldap_auth(
             authentication='SIMPLE' if LDAP_APP_DN else 'ANONYMOUS',
         )
         if not await asyncio.to_thread(connection_app.bind):
-            raise HTTPException(400, detail='Application account bind failed')
+            raise HTTPException(
+                400,
+                detail=ERROR_MESSAGES.INVALID_CRED if bind_as_user else 'Application account bind failed',
+            )
 
         ENABLE_LDAP_GROUP_MANAGEMENT = await Config.get('ldap.group.enable_management')
         ENABLE_LDAP_GROUP_CREATION = await Config.get('ldap.group.enable_creation')
@@ -594,6 +612,7 @@ async def ldap_auth(
                 existing = await Users.get_user_by_email(email, db=db)
                 if existing:
                     await limit_account(existing.id, 'password')
+            # Also needed after binding as the user: the search can match someone else's entry.
             connection_user = Connection(
                 server,
                 user_dn,

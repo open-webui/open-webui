@@ -1728,7 +1728,7 @@
 	"Everywhere": "Bisan asa",
 	"Exa search and web loading share the API key configured above.": "Ang pagpangita sa Exa ug pagkarga sa web naggamit sa samang yawe sa API nga gi-configure sa ibabaw.",
 	"Example": "Pananglitan",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Pananglitan: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Pananglitan: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Pananglitan: ALL",
 	"Example: mail": "Pananglitan: mail",
 	"Example: ou=users,dc=foo,dc=example": "Pananglitan: ou=users,dc=foo,dc=example",

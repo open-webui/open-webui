@@ -1728,7 +1728,7 @@
 	"Everywhere": "Kaikkialla",
 	"Exa search and web loading share the API key configured above.": "Exa-haku ja verkon lataus käyttävät yllä määritettyä API-avainta.",
 	"Example": "Esimerkki",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Esimerkki: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Esimerkki: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Esimerkki: KAIKKI",
 	"Example: mail": "Esimerkki: mail",
 	"Example: ou=users,dc=foo,dc=example": "Esimerkki: ou=käyttäjät,dc=foo,dc=example",

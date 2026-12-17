@@ -1728,7 +1728,7 @@
 	"Everywhere": "ਹਰ ਥਾਂ",
 	"Exa search and web loading share the API key configured above.": "Exa ਖੋਜ ਅਤੇ ਵੈੱਬ ਲੋਡਿੰਗ ਉੱਪਰ ਕੌਂਫਿਗਰ ਕੀਤੀ ਇੱਕੋ API ਕੁੰਜੀ ਵਰਤਦੀਆਂ ਹਨ।",
 	"Example": "ਉਦਾਹਰਣ",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "ਉਦਾਹਰਣ: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "ਉਦਾਹਰਣ: (objectClass=inetOrgPerson)",
 	"Example: ALL": "ਉਦਾਹਰਣ: ALL",
 	"Example: mail": "ਉਦਾਹਰਣ: mail",
 	"Example: ou=users,dc=foo,dc=example": "ਉਦਾਹਰਣ: ou=users,dc=foo,dc=example",

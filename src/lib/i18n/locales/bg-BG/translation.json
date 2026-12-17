@@ -1728,7 +1728,7 @@
 	"Everywhere": "Навсякъде",
 	"Exa search and web loading share the API key configured above.": "Търсенето чрез Exa и зареждането на уеб съдържание използват общия API ключ, конфигуриран по-горе.",
 	"Example": "Пример",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Пример: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Пример: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Пример: ВСИЧКИ",
 	"Example: mail": "Пример: mail",
 	"Example: ou=users,dc=foo,dc=example": "Пример: ou=users,dc=foo,dc=example",

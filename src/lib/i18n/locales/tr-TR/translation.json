@@ -1728,7 +1728,7 @@
 	"Everywhere": "Her yer",
 	"Exa search and web loading share the API key configured above.": "Exa araması ve web yükleme, yukarıda yapılandırılan API anahtarını ortak kullanır.",
 	"Example": "Örnek",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Örnek: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Örnek: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Örnek: ALL",
 	"Example: mail": "Örnek: mail",
 	"Example: ou=users,dc=foo,dc=example": "Örnek: ou=users,dc=foo,dc=example",

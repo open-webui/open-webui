@@ -1707,7 +1707,7 @@
 	"Everywhere": "Di mana-mana",
 	"Exa search and web loading share the API key configured above.": "Carian Exa dan pemuatan web berkongsi kunci API yang dikonfigurasikan di atas.",
 	"Example": "Contoh",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Contoh: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Contoh: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Contoh: ALL",
 	"Example: mail": "Contoh: mail",
 	"Example: ou=users,dc=foo,dc=example": "Contoh: ou=users,dc=foo,dc=example",

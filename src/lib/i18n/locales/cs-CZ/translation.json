@@ -1796,7 +1796,7 @@
 	"Everywhere": "Všude",
 	"Exa search and web loading share the API key configured above.": "Vyhledávání Exa a načítání webu sdílejí klíč API nastavený výše.",
 	"Example": "Příklad",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Příklad: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Příklad: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Příklad: VŠE",
 	"Example: mail": "Příklad: mail",
 	"Example: ou=users,dc=foo,dc=example": "Příklad: ou=users,dc=foo,dc=example",

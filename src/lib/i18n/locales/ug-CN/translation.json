@@ -1728,7 +1728,7 @@
 	"Everywhere": "ھەممە يەر",
 	"Exa search and web loading share the API key configured above.": "Exa ئىزدەش ۋە تور يۈكلەش يۇقىرىدا تەڭشەلگەن API ئاچقۇچىنى ئورتاق ئىشلىتىدۇ.",
 	"Example": "مەسىلەن",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "مەسىلەن: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "مەسىلەن: (objectClass=inetOrgPerson)",
 	"Example: ALL": "مەسىلەن: ALL",
 	"Example: mail": "مەسىلەن: mail",
 	"Example: ou=users,dc=foo,dc=example": "مەسىلەن: ou=users,dc=foo,dc=example",

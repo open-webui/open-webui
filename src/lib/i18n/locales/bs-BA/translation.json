@@ -1762,7 +1762,7 @@
 	"Everywhere": "Svugdje",
 	"Exa search and web loading share the API key configured above.": "Exa pretraga i učitavanje s weba koriste isti API ključ konfiguriran iznad.",
 	"Example": "Primjer",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Primjer: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Primjer: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Primjer: ALL",
 	"Example: mail": "Primjer: mail",
 	"Example: ou=users,dc=foo,dc=example": "Primjer: ou=users,dc=foo,dc=example",

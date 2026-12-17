@@ -1695,7 +1695,7 @@
 	"Everywhere": "ས་གནས་ཚང་མ།",
 	"Exa search and web loading share the API key configured above.": "Exa འཚོལ་བཤེར་དང་དྲ་རྒྱ་ནང་འཇུག་གིས་གོང་དུ་སྒྲིག་འགོད་བྱས་པའི་ API ལྡེ་མིག་མཉམ་སྤྱོད་བྱེད།",
 	"Example": "དཔེ།",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "དཔེར་ན། (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "དཔེར་ན། (objectClass=inetOrgPerson)",
 	"Example: ALL": "དཔེར་ན། ALL",
 	"Example: mail": "དཔེར་ན། mail",
 	"Example: ou=users,dc=foo,dc=example": "དཔེར་ན། ou=users,dc=foo,dc=example",

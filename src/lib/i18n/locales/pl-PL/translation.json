@@ -1796,7 +1796,7 @@
 	"Everywhere": "Wszędzie",
 	"Exa search and web loading share the API key configured above.": "Wyszukiwanie Exa i ładowanie stron korzystają ze wspólnego klucza API skonfigurowanego powyżej.",
 	"Example": "Przykład",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Przykład: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Przykład: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Przykład: ALL",
 	"Example: mail": "Przykład: mail",
 	"Example: ou=users,dc=foo,dc=example": "Przykład: ou=users,dc=foo,dc=example",

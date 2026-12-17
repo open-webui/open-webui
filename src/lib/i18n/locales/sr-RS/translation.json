@@ -1762,7 +1762,7 @@
 	"Everywhere": "Свуда",
 	"Exa search and web loading share the API key configured above.": "Exa претрага и веб учитавање користе API кључ подешен изнад.",
 	"Example": "Пример",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Пример: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Пример: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Пример: ALL",
 	"Example: mail": "Пример: mail",
 	"Example: ou=users,dc=foo,dc=example": "Пример: ou=users,dc=foo,dc=example",

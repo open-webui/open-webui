@@ -1728,7 +1728,7 @@
 	"Everywhere": "Deg yal amkan",
 	"Exa search and web loading share the API key configured above.": "Anadi n Exa d usali n Web sseqdacen yiwet n tsarut API yettwaswilen nnig.",
 	"Example": "Amedya",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Amedya: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Amedya: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Amedya: AKK",
 	"Example: mail": "Amedya: mail",
 	"Example: ou=users,dc=foo,dc=example": "Amedya: ou=iseqdacen,dc=foo,dc=amedya",

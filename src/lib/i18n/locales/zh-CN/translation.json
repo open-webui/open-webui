@@ -1705,7 +1705,7 @@
 	"Everywhere": "所有位置",
 	"Exa search and web loading share the API key configured above.": "Exa 搜索和网页加载共用上方配置的接口密钥。",
 	"Example": "示例",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "例如：(&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "例如：(objectClass=inetOrgPerson)",
 	"Example: ALL": "例如：ALL",
 	"Example: mail": "例如：mail",
 	"Example: ou=users,dc=foo,dc=example": "例如：ou=users,dc=foo,dc=example",

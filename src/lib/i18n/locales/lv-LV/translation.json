@@ -1762,7 +1762,7 @@
 	"Everywhere": "Visur",
 	"Exa search and web loading share the API key configured above.": "Exa meklēšana un tīmekļa ielāde izmanto to pašu augstāk konfigurēto API atslēgu.",
 	"Example": "Piemērs",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Piemērs: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Piemērs: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Piemērs: ALL",
 	"Example: mail": "Piemērs: mail",
 	"Example: ou=users,dc=foo,dc=example": "Piemērs: ou=users,dc=foo,dc=example",

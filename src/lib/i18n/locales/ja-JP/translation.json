@@ -1707,7 +1707,7 @@
 	"Everywhere": "すべての場所",
 	"Exa search and web loading share the API key configured above.": "Exaの検索とウェブ読み込みでは、上で設定したAPIキーを共用します。",
 	"Example": "例",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "例: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "例: (objectClass=inetOrgPerson)",
 	"Example: ALL": "例: ALL",
 	"Example: mail": "例: mail",
 	"Example: ou=users,dc=foo,dc=example": "例: ou=users,dc=foo,dc=example",

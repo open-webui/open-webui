@@ -1728,7 +1728,7 @@
 	"Everywhere": "Överallt",
 	"Exa search and web loading share the API key configured above.": "Exa-sökning och webbinläsning delar API-nyckeln som konfigurerats ovan.",
 	"Example": "Exempel",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Exempel: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Exempel: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Exempel: ALLA",
 	"Example: mail": "Exempel: mail",
 	"Example: ou=users,dc=foo,dc=example": "Exempel: ou=users,dc=foo,dc=example",

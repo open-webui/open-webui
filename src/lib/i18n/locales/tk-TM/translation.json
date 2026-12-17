@@ -1728,7 +1728,7 @@
 	"Everywhere": "Ähli ýerde",
 	"Exa search and web loading share the API key configured above.": "Exa gözlegi we web ýüklemesi ýokarda sazlanan şol bir API açaryny ulanýar.",
 	"Example": "Mysal",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Mysal: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Mysal: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Mysal: ALL",
 	"Example: mail": "Mysal: mail",
 	"Example: ou=users,dc=foo,dc=example": "Mysal: ou=users,dc=foo,dc=example",

@@ -1762,7 +1762,7 @@
 	"Everywhere": "A tot arreu",
 	"Exa search and web loading share the API key configured above.": "La cerca Exa i la càrrega web comparteixen la clau API configurada anteriorment.",
 	"Example": "Exemple",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Exemple: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Exemple: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Exemple: TOTS",
 	"Example: mail": "Exemple: mail",
 	"Example: ou=users,dc=foo,dc=example": "Exemple: ou=users,dc=foo,dc=example",

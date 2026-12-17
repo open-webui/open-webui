@@ -1729,7 +1729,7 @@
 	"Everywhere": "Kahit saan",
 	"Exa search and web loading share the API key configured above.": "Parehong ginagamit ng paghahanap at pag-load sa web ng Exa ang API key na naka-configure sa itaas.",
 	"Example": "Halimbawa",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Halimbawa: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Halimbawa: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Halimbawa: ALL",
 	"Example: mail": "Halimbawa: mail",
 	"Example: ou=users,dc=foo,dc=example": "Halimbawa: ou=users,dc=foo,dc=example",

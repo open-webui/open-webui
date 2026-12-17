@@ -1728,7 +1728,7 @@
 	"Everywhere": "Kõikjal",
 	"Exa search and web loading share the API key configured above.": "Exa otsing ja veebilaadimine kasutavad sama ülal seadistatud API võtit.",
 	"Example": "Näide",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Näide: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Näide: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Näide: ALL",
 	"Example: mail": "Näide: mail",
 	"Example: ou=users,dc=foo,dc=example": "Näide: ou=users,dc=foo,dc=example",

@@ -1728,7 +1728,7 @@
 	"Everywhere": "ყველგან",
 	"Exa search and web loading share the API key configured above.": "Exa-ის ძებნა და ვებგვერდების ჩატვირთვა ზემოთ მორგებულ API გასაღებს ერთად იყენებს.",
 	"Example": "მაგალითი",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "მაგალითი: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "მაგალითი: (objectClass=inetOrgPerson)",
 	"Example: ALL": "მაგალითი: ALL",
 	"Example: mail": "მაგალითი: mail",
 	"Example: ou=users,dc=foo,dc=example": "მაგალითი: ou=users,dc=foo,dc=example",

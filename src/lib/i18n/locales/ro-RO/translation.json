@@ -1762,7 +1762,7 @@
 	"Everywhere": "Oriunde",
 	"Exa search and web loading share the API key configured above.": "Căutarea Exa și încărcarea web folosesc aceeași cheie API configurată mai sus.",
 	"Example": "Exemplu",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Exemplu: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Exemplu: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Exemplu: ALL",
 	"Example: mail": "Exemplu: mail",
 	"Example: ou=users,dc=foo,dc=example": "Exemplu: ou=users,dc=foo,dc=example",

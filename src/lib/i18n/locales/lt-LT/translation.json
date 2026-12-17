@@ -1796,7 +1796,7 @@
 	"Everywhere": "Visur",
 	"Exa search and web loading share the API key configured above.": "Exa paieška ir tinklalapių įkėlimas naudoja tą patį aukščiau nustatytą API raktą.",
 	"Example": "Pavyzdys",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Pavyzdys: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Pavyzdys: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Pavyzdys: ALL",
 	"Example: mail": "Pavyzdys: mail",
 	"Example: ou=users,dc=foo,dc=example": "Pavyzdys: ou=users,dc=foo,dc=example",

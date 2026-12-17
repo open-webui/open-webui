@@ -627,7 +627,7 @@
 					<input
 						id="ldap-search-filters"
 						class={inputClass}
-						placeholder={$i18n.t('Example: (&(objectClass=inetOrgPerson)(uid=%s))')}
+						placeholder={$i18n.t('Example: (objectClass=inetOrgPerson)')}
 						bind:value={LDAP_SERVER.search_filters}
 					/>
 					<a

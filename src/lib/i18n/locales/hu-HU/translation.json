@@ -1728,7 +1728,7 @@
 	"Everywhere": "Mindenhol",
 	"Exa search and web loading share the API key configured above.": "Az Exa-keresés és a webes betöltés ugyanazt a fent beállított API-kulcsot használja.",
 	"Example": "Példa",
-	"Example: (&(objectClass=inetOrgPerson)(uid=%s))": "Példa: (&(objectClass=inetOrgPerson)(uid=%s))",
+	"Example: (objectClass=inetOrgPerson)": "Példa: (objectClass=inetOrgPerson)",
 	"Example: ALL": "Példa: MIND",
 	"Example: mail": "Példa: mail",
 	"Example: ou=users,dc=foo,dc=example": "Példa: ou=users,dc=foo,dc=example",
