@@ -5175,8 +5175,11 @@ def _match_status(statuses: list[dict], value: str) -> str:
 
 
 async def _match_assignee(folder, value: str, user) -> str | None:
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.tasks import Task
     from open_webui.utils.access_control.tasks import folder_user_ids
     from open_webui.utils.auth import is_verified_user
+    from sqlalchemy import select
 
     text = value.strip().lower()
     if text in ('', 'none', 'nobody', 'unassigned'):
@@ -5196,6 +5199,12 @@ async def _match_assignee(folder, value: str, user) -> str | None:
     else:
         candidates = await Users.get_users_by_user_ids(list(writers))
     matches = [u for u in candidates if is_verified_user(u) and text in (u.name.lower(), (u.email or '').lower())]
+    if not matches:
+        # Archived people keep their tasks, so searches still find them.
+        async with get_async_db_context() as db:
+            assignee_ids = await db.scalars(select(Task.assignee_id).where(Task.folder_id == folder.id).distinct())
+            assignees = await Users.get_users_by_user_ids(list(assignee_ids), db=db)
+        matches = [u for u in assignees if u.archived_at and text in (u.name.lower(), (u.email or '').lower())]
     if len(matches) != 1:
         raise ValueError(f'No single person named "{value}" can edit this folder')
     return matches[0].id
@@ -5326,6 +5335,7 @@ async def manage_task(
         from open_webui.routers.tasks import notify_assignee, notify_task_change
         from open_webui.utils.access_control.folders import has_folder_access
         from open_webui.utils.access_control.tasks import has_task_access
+        from open_webui.utils.auth import is_verified_user
 
         task = TaskFields.model_validate(task or {})
         user, readable, folder_id, chat = await _task_context(__user__['id'], __chat_id__, folder)
@@ -5354,6 +5364,8 @@ async def manage_task(
                 due_date=(task.due_date or '').strip() or None,
                 tags=(task.tags or '').split(','),
             )
+            if form.assignee_id and not is_verified_user(await Users.get_user_by_id(form.assignee_id)):
+                return JSONCodec.dumps({'error': f'No single person named "{task.assignee}" can edit this folder'})
             saved = await Tasks.insert_new_task(user.id, form, statuses)
             if form.tags:
                 await Tags.set_resource_tags('task', saved.id, form.tags, target.user_id)
@@ -5397,6 +5409,8 @@ async def manage_task(
         if task.due_date is not None:
             changes['due_date'] = task.due_date.strip() or None
         form = TaskUpdateForm(**changes)
+        if form.assignee_id and not is_verified_user(await Users.get_user_by_id(form.assignee_id)):
+            return JSONCodec.dumps({'error': f'No single person named "{task.assignee}" can edit this folder'})
         previous_assignee = saved.assignee_id
         saved = await Tasks.update_task(saved.id, user.id, form.model_dump(include=set(changes)), statuses)
         if task.tags is not None and target:
