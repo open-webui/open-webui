@@ -534,7 +534,7 @@
 								{$i18n.t('settings.admin.connections.manageOllamaApiConnections.description')}
 								<a
 									class="font-normal underline hover:text-base-700 dark:hover:text-base-300"
-									href="https://docs.openwebui.com/troubleshooting/connection-error#connection-to-ollama-server"
+									href="https://docs.openwebui.com/troubleshooting/models-unreachable#connection-to-ollama-server"
 									target="_blank"
 								>
 									{$i18n.t('Click here for help.')}
