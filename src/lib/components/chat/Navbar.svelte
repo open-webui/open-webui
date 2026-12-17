@@ -76,6 +76,7 @@
 					id="temporary-chat-button"
 					on:click={() => onTemporaryChange?.(!$temporaryChat)}
 					aria-label={$i18n.t(`Temporary Chat`)}
+					aria-pressed={$temporaryChat}
 				>
 					{#if $temporaryChat}
 						<ChatBubbleDottedChecked className="size-4" strokeWidth="1.5" />
