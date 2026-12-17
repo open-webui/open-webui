@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { getAccessToken } from '$lib/stores/session';
+	import { confirmedPost } from '$lib/apis/auths/reauth';
 	import { getContext, onMount } from 'svelte';
 	import { get, type Readable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { user, config, WEBUI_NAME } from '$lib/stores';
-	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 
 	const i18n = getContext<Readable<I18n>>('i18n');
@@ -30,13 +30,9 @@
 				}
 				return;
 			}
-			const response = await fetch(
-				`${WEBUI_API_BASE_URL}/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
-				{
-					method: 'POST',
-					headers: { ...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }) },
-					credentials: 'include'
-				}
+			const response = await confirmedPost(
+				`/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
+				'device'
 			);
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.detail || $i18n.t('Could not complete sign-in.'));

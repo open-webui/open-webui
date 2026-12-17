@@ -157,10 +157,11 @@
 	on:confirm={async () => {
 		const target = _user;
 		try {
-			const key = await rotateUserAPIKeyById(getAccessToken(), selectedUser.id);
+			const key = await rotateUserAPIKeyById(selectedUser.id);
 			if (show && target === _user) rotatedAPIKey = key;
 			toast.success($i18n.t('API Key created.'));
 		} catch (error) {
+			if (error instanceof DOMException && error.name === 'AbortError') return;
 			toast.error(error instanceof Error ? error.message : String(error));
 		}
 	}}

@@ -16,6 +16,8 @@
 		setNotificationSoundEnabled,
 		unlockNotificationAudio
 	} from '$lib/utils/audio';
+	import ConfirmIdentity from '$lib/components/auth/ConfirmIdentity.svelte';
+	import { confirmation } from '$lib/apis/auths/reauth';
 	import CommentsHost from '$lib/components/comments/CommentsHost.svelte';
 	import { io } from 'socket.io-client';
 	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
@@ -993,7 +995,18 @@
 				const token = getAccessToken();
 				if (!token) return originalFetch(input, init);
 				headers.set('Authorization', `Bearer ${token}`);
-				return originalFetch(input, { ...init, headers, credentials: 'omit' });
+				// Tether uses a bearer for identity. Only confirmation requests
+				// and the protected actions also need the HttpOnly step-up cookie.
+				const confirmationRequest =
+					init?.credentials === 'same-origin' &&
+					/^\/api\/v1\/(auths\/(reauth(\/options)?|api_key|sessions\/[^/]+\/authorize)|users\/[^/]+\/api_key\/rotate)$/.test(
+						resolveFetchUrl(input).pathname
+					);
+				return originalFetch(input, {
+					...init,
+					headers,
+					credentials: confirmationRequest ? 'same-origin' : 'omit'
+				});
 			};
 			const sent = sessionRevision();
 			const response = await send();
@@ -1360,6 +1373,9 @@
 			{/if}
 		</div>
 		<CommentsHost />
+		{#if $confirmation}
+			<ConfirmIdentity />
+		{/if}
 	</div>
 {/if}
 

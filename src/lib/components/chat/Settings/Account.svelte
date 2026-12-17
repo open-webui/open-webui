@@ -315,7 +315,13 @@
 	};
 
 	const createAPIKeyHandler = async () => {
-		APIKey = await createAPIKey(getAccessToken());
+		try {
+			APIKey = await createAPIKey();
+		} catch (error) {
+			if (!(error instanceof DOMException && error.name === 'AbortError'))
+				toast.error(error instanceof Error ? error.message : String(error));
+			return;
+		}
 		APIKeyRevealed = !!APIKey;
 		if (APIKey) {
 			toast.success($i18n.t('API Key created.'));

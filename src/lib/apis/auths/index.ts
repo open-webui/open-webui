@@ -1,4 +1,5 @@
 import { getAccessToken, clearAccessToken, withSessionLock } from '$lib/stores/session';
+import { confirmedPost } from './reauth';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 export const getAdminDetails = async (token: string) => {
@@ -571,29 +572,11 @@ export const updateUserPassword = async (token: string, password: string, newPas
 	return res;
 };
 
-export const createAPIKey = async (token: string) => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/api_key`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			...(token && { Authorization: `Bearer ${token}` })
-		}
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await res.json();
-			return res.json();
-		})
-		.catch((err) => {
-			console.error(err);
-			error = err.detail;
-			return null;
-		});
-	if (error) {
-		throw error;
-	}
-	return res.api_key;
+export const createAPIKey = async () => {
+	const response = await confirmedPost('/auths/api_key', 'key');
+	const result = await response.json();
+	if (!response.ok) throw new Error(result.detail || 'Failed to create API key');
+	return result.api_key;
 };
 
 export const getAPIKey = async (token: string) => {

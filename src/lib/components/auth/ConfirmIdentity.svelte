@@ -9,7 +9,8 @@
 	const prompt = $confirmation;
 	const account = $user?.id;
 	const endpoint = `${WEBUI_API_BASE_URL}/auths/reauth`;
-	let options: { password: boolean; factor: boolean; ldap: boolean; providers: string[] } | null = null;
+	let options: { password: boolean; factor: boolean; ldap: boolean; providers: string[] } | null =
+		null;
 	let username = '';
 	let password = '';
 	let code = '';
@@ -17,7 +18,8 @@
 	let error = '';
 	let popup: Window | null = null;
 	let timer: ReturnType<typeof setTimeout>;
-	const inputClass = 'mt-1 w-full rounded-lg border border-base-200 bg-transparent px-3 py-2 dark:border-base-700';
+	const inputClass =
+		'mt-1 w-full rounded-lg border border-base-200 bg-transparent px-3 py-2 dark:border-base-700';
 
 	function finish(confirmed = false) {
 		if (prompt === $confirmation) prompt?.finish(confirmed && account === $user?.id);
@@ -25,7 +27,10 @@
 
 	onMount(async () => {
 		try {
-			const response = await fetch(endpoint + '/options', { method: 'POST', credentials: 'same-origin' });
+			const response = await fetch(endpoint + '/options', {
+				method: 'POST',
+				credentials: 'same-origin'
+			});
 			const data = await response.json();
 			if (!response.ok) throw new Error(data.detail);
 			options = data;
@@ -48,7 +53,8 @@
 		error = '';
 		try {
 			const response = await fetch(endpoint, {
-				method: 'POST', credentials: 'same-origin',
+				method: 'POST',
+				credentials: 'same-origin',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ username, password, authenticator_token: code })
 			});
@@ -63,7 +69,11 @@
 	}
 
 	function verifyProvider(provider: string) {
-		popup = window.open(`${WEBUI_BASE_URL}/oauth/${encodeURIComponent(provider)}/reauth`, '_blank', 'popup,width=520,height=720');
+		popup = window.open(
+			`${WEBUI_BASE_URL}/oauth/${encodeURIComponent(provider)}/reauth`,
+			'_blank',
+			'popup,width=520,height=720'
+		);
 		if (!popup) {
 			error = $i18n.t('Allow pop-ups to confirm your identity.');
 			return;
@@ -72,7 +82,10 @@
 		error = '';
 		const deadline = Date.now() + 300000;
 		const check = async () => {
-			const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
+			const response = await fetch(endpoint, {
+				credentials: 'same-origin',
+				cache: 'no-store'
+			}).catch(() => null);
 			if (prompt !== $confirmation) return;
 			if (response?.ok) return finish(true);
 			if (popup?.closed || Date.now() > deadline) {
@@ -88,28 +101,71 @@
 </script>
 
 <Modal size="sm" onRequestClose={() => finish()} ariaLabel={$i18n.t('Confirm your identity')}>
-	<form class="space-y-4 p-4 text-sm text-base-900 dark:text-base-100" on:submit|preventDefault={verify}>
+	<form
+		class="space-y-4 p-4 text-sm text-base-900 dark:text-base-100"
+		on:submit|preventDefault={verify}
+	>
 		<div>
 			<h2 class="text-base font-medium">{$i18n.t('Confirm your identity')}</h2>
-			<p class="mt-1 text-base-500">{prompt?.action === 'device' ? $i18n.t('Verify your identity to sign in on a new device.') : $i18n.t('Verify your identity to create an API key.')}</p>
+			<p class="mt-1 text-base-500">
+				{prompt?.action === 'device'
+					? $i18n.t('Verify your identity to sign in on a new device.')
+					: $i18n.t('Verify your identity to create an API key.')}
+			</p>
 		</div>
 		{#if options?.ldap}
-			<label class="block">{$i18n.t('Username')}<input class={inputClass} autocomplete="username" bind:value={username} required /></label>
+			<label class="block"
+				>{$i18n.t('Username')}<input
+					class={inputClass}
+					autocomplete="username"
+					bind:value={username}
+					required
+				/></label
+			>
 		{/if}
 		{#if options?.password}
-			<label class="block">{$i18n.t('Password')}<input type="password" class={inputClass} autocomplete="current-password" bind:value={password} required /></label>
+			<label class="block"
+				>{$i18n.t('Password')}<input
+					type="password"
+					class={inputClass}
+					autocomplete="current-password"
+					bind:value={password}
+					required
+				/></label
+			>
 		{/if}
 		{#if options?.factor}
-			<label class="block">{$i18n.t('Authenticator code')}<input class={inputClass} inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" bind:value={code} required /></label>
+			<label class="block"
+				>{$i18n.t('Authenticator code')}<input
+					class={inputClass}
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					maxlength="6"
+					pattern="[0-9]{6}"
+					bind:value={code}
+					required
+				/></label
+			>
 		{/if}
 		{#each options?.providers ?? [] as provider}
-			<button type="button" class="w-full rounded-xl border border-base-200 py-2 dark:border-base-700" disabled={busy} on:click={() => verifyProvider(provider)}>{$i18n.t('Continue with {{provider}}', { provider })}</button>
+			<button
+				type="button"
+				class="w-full rounded-xl border border-base-200 py-2 dark:border-base-700"
+				disabled={busy}
+				on:click={() => verifyProvider(provider)}
+				>{$i18n.t('Continue with {{provider}}', { provider })}</button
+			>
 		{/each}
 		{#if error}<p role="alert" class="text-red-500">{error}</p>{/if}
 		<div class="flex justify-end gap-2">
 			<button type="button" class="px-4 py-2" on:click={() => finish()}>{$i18n.t('Cancel')}</button>
 			{#if options?.password || options?.factor}
-				<button type="submit" disabled={busy} class="rounded-xl bg-base-900 px-4 py-2 text-base-0 disabled:opacity-50 dark:bg-base-100 dark:text-base-900">{$i18n.t('Confirm')}</button>
+				<button
+					type="submit"
+					disabled={busy}
+					class="rounded-xl bg-base-900 px-4 py-2 text-base-0 disabled:opacity-50 dark:bg-base-100 dark:text-base-900"
+					>{$i18n.t('Confirm')}</button
+				>
 			{/if}
 		</div>
 	</form>

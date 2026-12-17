@@ -1,3 +1,4 @@
+import { confirmedPost } from '$lib/apis/auths/reauth';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import { getUserPosition } from '$lib/utils';
 
@@ -843,11 +844,8 @@ export const revokeUserSessions = async (token: string, userId: string) => {
 	return result;
 };
 
-export const rotateUserAPIKeyById = async (token: string, userId: string): Promise<string> => {
-	const response = await fetch(`${WEBUI_API_BASE_URL}/users/${userId}/api_key/rotate`, {
-		method: 'POST',
-		headers: { ...(token && { Authorization: `Bearer ${token}` }) }
-	});
+export const rotateUserAPIKeyById = async (userId: string): Promise<string> => {
+	const response = await confirmedPost(`/users/${userId}/api_key/rotate`, 'key');
 	const result = await response.json();
 	if (!response.ok) throw new Error(result.detail || 'Failed to rotate API key');
 	return result.api_key;
