@@ -52,7 +52,7 @@
 		desktopEvent
 	} from '$lib/stores';
 	import { refreshChatList, setChatTitle } from '$lib/stores/chatList';
-	import { cachedChats, pendingChatRequest } from '$lib/stores/chatCache';
+	import { cachedChats, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 	import { clearFolderStates } from '$lib/stores/folderStates';
 	import { getFileContentById } from '$lib/apis/files';
 	import { goto } from '$app/navigation';
@@ -1159,6 +1159,7 @@
 				clearFolderStates();
 				cachedChats.clear();
 				pendingChatRequest.set(null);
+				userSettingsRequest = null;
 				channelRequestQueues.set({});
 				queueUserId = value?.id;
 			}
@@ -1197,10 +1198,18 @@
 		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
 			?.then((sessionUser) => {
-				if ($page.route.id?.startsWith('/(app)') && ['user', 'admin'].includes(sessionUser?.role)) {
+				if (
+					hasSession() &&
+					$page.route.id?.startsWith('/(app)') &&
+					['user', 'admin'].includes(sessionUser?.role)
+				) {
+					// These belong to this user, so setting the user below keeps them.
+					queueUserId = sessionUser.id;
 					const request = getUserSettings(token);
 					request.catch(() => {});
 					userSettingsRequest = { token, request };
+					if ($page.route.id === '/(app)/c/[id]' && $page.params.id)
+						void requestChat($page.params.id);
 				}
 			})
 			.catch(() => {});
@@ -1377,11 +1386,11 @@
 		{#if $confirmation?.action === 'key'}
 			<Modal
 				size="sm"
-				className="bg-base-0 dark:bg-base-950 rounded-3xl sm:max-w-[22.5rem]"
+				className="bg-base-0 dark:bg-base-900 rounded-2xl sm:max-w-[22rem]"
 				onRequestClose={() => $confirmation?.finish(false)}
 				ariaLabel={$i18n.t('Confirm your identity')}
 			>
-				<div class="p-5">
+				<div class="p-4">
 					<ConfirmIdentity />
 				</div>
 			</Modal>

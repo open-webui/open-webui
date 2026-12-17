@@ -6,7 +6,7 @@
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
-	import { getContext, tick, createEventDispatcher, type Snippet } from 'svelte';
+	import { getContext, onDestroy, tick, createEventDispatcher, type Snippet } from 'svelte';
 	import { blur, fade } from 'svelte/transition';
 
 	const dispatch = createEventDispatcher();
@@ -30,7 +30,6 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
-	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';
 	import HomeMenu from './Placeholder/HomeMenu.svelte';
 	import HomeWidgets from './Placeholder/HomeWidgets.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -113,6 +112,14 @@
 	let composerHeight = 0;
 	// The composer belongs with the folder's overview and chats, not its tasks, knowledge or library.
 	export let folderSection: FolderSection = 'overview';
+	$: if (!$selectedFolder) {
+		folderTabActions = undefined;
+		folderSection = 'overview';
+	}
+	onDestroy(() => {
+		folderTabActions = undefined;
+		folderSection = 'overview';
+	});
 	$: folderComposer = ['overview', 'chats'].includes(folderSection);
 
 	let models = [];
@@ -407,29 +414,31 @@
 			class="relative min-h-0 w-full flex-1"
 			style="--folder-composer-space: {folderReadOnly || !folderComposer ? 0 : composerHeight}px"
 		>
-			<FolderPlaceholder
-				folder={$selectedFolder}
-				readOnly={folderReadOnly}
-				bind:folderTabActions
-				bind:folderSection
-				onNewChat={onNewFolderChat}
-				{onOpenFiles}
-			/>
+			{#await import('./Placeholder/FolderPlaceholder.svelte') then { default: FolderPlaceholder }}
+				<FolderPlaceholder
+					folder={$selectedFolder}
+					readOnly={folderReadOnly}
+					bind:folderTabActions
+					bind:folderSection
+					onNewChat={onNewFolderChat}
+					{onOpenFiles}
+				/>
 
-			{#if !folderReadOnly}
-				<!-- Same mount as the in-chat composer, floating over the list and board. -->
-				<div
-					class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] text-start dark:from-base-900 {dragged
-						? 'z-0'
-						: 'z-10'}"
-					class:hidden={!folderComposer}
-					bind:clientHeight={composerHeight}
-				>
-					<div class="pointer-events-auto">
-						{@render composer()}
+				{#if !folderReadOnly}
+					<!-- Same mount as the in-chat composer, floating over the list and board. -->
+					<div
+						class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-base-0 from-40% to-transparent pt-8 pb-[max(0.5rem,calc(env(safe-area-inset-bottom)/2))] text-start dark:from-base-900 {dragged
+							? 'z-0'
+							: 'z-10'}"
+						class:hidden={!folderComposer}
+						bind:clientHeight={composerHeight}
+					>
+						<div class="pointer-events-auto">
+							{@render composer()}
+						</div>
 					</div>
-				</div>
-			{/if}
+				{/if}
+			{/await}
 		</div>
 	{:else}
 		<!-- Wider than the column by what the message box's padding leaves over, so the box keeps its width. -->

@@ -57,7 +57,6 @@
 	import UserProfileModal from '$lib/components/UserProfileModal.svelte';
 	import AccountPending from '$lib/components/layout/Overlay/AccountPending.svelte';
 	import UpdateInfoToast from '$lib/components/layout/UpdateInfoToast.svelte';
-	import SettingsModal from '$lib/components/chat/SettingsModal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
@@ -354,9 +353,11 @@
 		// Requested beside settings. The page is drawn once settings are in;
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
-		// The new-chat page lists these under the composer; started now so they're in before it draws.
-		void refreshActivity(getAccessToken());
-		void refreshActiveFolders(getAccessToken());
+		// Home lists these under the composer; started now so they're in before it draws.
+		if ($page.route.id === '/(app)') {
+			void refreshActivity(getAccessToken());
+			void refreshActiveFolders(getAccessToken());
+		}
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
@@ -559,7 +560,9 @@
 </script>
 
 {#if settingsRequested}
-	<SettingsModal bind:show={$showSettings} onTabChange={syncSettingsUrl} />
+	{#await import('$lib/components/chat/SettingsModal.svelte') then { default: SettingsModal }}
+		<SettingsModal bind:show={$showSettings} onTabChange={syncSettingsUrl} />
+	{/await}
 {/if}
 <ChangelogModal bind:show={$showChangelog} />
 <UserProfileModal bind:userId={profileUserId} />
