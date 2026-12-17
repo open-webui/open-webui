@@ -523,6 +523,8 @@ async def check_model_access(user, model, model_info=None, db=None):
     # Callers that already fetched the row (chat completion entry) pass it in
     if model_info is None or model_info.id != model.get('id'):
         model_info = await Models.get_model_by_id(model.get('id'), db=db)
+        if model_info and model_info.base_model_id and not model.get('preset'):
+            model_info = None
     if not model_info:
         if model.get('router') and user.role == 'admin':
             return

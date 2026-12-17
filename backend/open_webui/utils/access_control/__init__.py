@@ -1,6 +1,6 @@
 import logging
 from copy import deepcopy
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import HTTPException
 from open_webui.config import DEFAULT_USER_PERMISSIONS
@@ -11,6 +11,10 @@ from open_webui.models.access_grants import (
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import HTTPConnection
+
+if TYPE_CHECKING:
+    from open_webui.models.models import ModelModel
 
 log = logging.getLogger(__name__)
 
@@ -313,6 +317,21 @@ async def validate_access_grants(
     return allowed
 
 
+async def get_model_info(request: HTTPConnection, model_id: str) -> 'ModelModel | None':
+    """The saved model for an id, skipping a preset hidden by a base model with the same id."""
+    from open_webui.models.models import Models
+    from open_webui.utils.models import get_all_models
+
+    model_info = await Models.get_model_by_id(model_id)
+    if model_info and model_info.base_model_id:
+        if not request.app.state.MODELS:
+            await get_all_models(request, user=getattr(request.state, 'user', None))
+        model = request.app.state.MODELS.get(model_id)
+        if model and not model.get('preset'):
+            return None
+    return model_info
+
+
 async def has_base_model_access(
     user_id: str,
     model_info,
@@ -339,7 +358,8 @@ async def has_base_model_access(
     while base_model_id and base_model_id not in seen:
         seen.add(base_model_id)
         base_model_info = await Models.get_model_by_id(base_model_id, db=db)
-        if base_model_info is None:
+        # Only a base model's own row grants access to it.
+        if base_model_info is None or base_model_info.base_model_id:
             if user_role != 'admin':
                 log.warning(
                     'Model access denied: user_id=%r model_id=%r base_model_id=%r reason=base_model_unregistered',
@@ -403,7 +423,8 @@ async def check_model_access(
             from open_webui.models.models import Models
 
             base_model_info = await Models.get_model_by_id(model_info.base_model_id)
-            if base_model_info and not base_model_info.is_active:
+            # Only a base model's own row switches it off.
+            if base_model_info and not base_model_info.base_model_id and not base_model_info.is_active:
                 log.warning(
                     'Model access denied: user_id=%r model_id=%r base_model_id=%r reason=base_model_inactive',
                     user.id,

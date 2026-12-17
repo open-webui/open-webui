@@ -7,7 +7,6 @@ from typing import Any, Optional
 from fastapi import HTTPException, Request, status
 from open_webui.env import BYPASS_MODEL_ACCESS_CONTROL, GLOBAL_LOG_LEVEL, REDIS_KEY_PREFIX
 from open_webui.functions import generate_function_chat_completion
-from open_webui.models.models import Models
 from open_webui.models.users import UserModel
 from open_webui.routers.ollama import (
     generate_chat_completion as generate_ollama_chat_completion,
@@ -23,6 +22,7 @@ from open_webui.socket.main import (
     get_event_call,
     get_event_emitter,
 )
+from open_webui.utils.access_control import get_model_info
 from open_webui.utils.audit import log_model_usage
 from open_webui.utils.chat_id import get_temporary_chat_session_id
 from open_webui.utils.filter import (
@@ -218,7 +218,7 @@ async def dispatch_chat_completion(
     if model.get('owned_by') == 'ollama':
         # Apply before Ollama conversion so tool follow-ups keep the model system prompt
         if not bypass_system_prompt:
-            model_info = await Models.get_model_by_id(form_data['model'])
+            model_info = await get_model_info(request, form_data['model'])
             if model_info:
                 system = model_info.params.model_dump().get('system')
                 form_data = await apply_system_prompt_to_body(system, form_data, metadata, user)

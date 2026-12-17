@@ -238,7 +238,7 @@ from open_webui.runs import (
     stop_run,
 )
 from open_webui.utils import logger
-from open_webui.utils.access_control import has_permission
+from open_webui.utils.access_control import get_model_info, has_permission
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.actions import chat_action as chat_action_handler
 from open_webui.utils.asgi_middleware import AppHTTPMiddleware, BrowserCORSMiddleware
@@ -1171,7 +1171,7 @@ async def chat_completion(
 
         model = agent_model or tether_model or request.app.state.MODELS[model_id]
         if tether_model is None:
-            model_info = await Models.get_model_by_id(model_id)
+            model_info = await get_model_info(request, model_id)
             missing_base_model = bool(
                 model_info and model_info.base_model_id and model_info.base_model_id not in request.app.state.MODELS
             )
@@ -1700,7 +1700,7 @@ async def chat_completion(
                 target_params = model_params
                 capabilities = model_capabilities
                 if form_data['model'] != model_id:
-                    target = await Models.get_model_by_id(form_data['model'])
+                    target = await get_model_info(request, form_data['model'])
                     target_params = target.params.model_dump() if target and target.params else {}
 
                 controls = target_params.get('model_controls', {})
@@ -2157,7 +2157,7 @@ async def generate_messages(
         log.warning('Unable to count Anthropic input tokens for model %s', requested_model, exc_info=True)
 
     model_id = requested_model
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     if model_info and model_info.base_model_id:
         model_id = model_info.base_model_id
 
