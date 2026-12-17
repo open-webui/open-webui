@@ -1038,9 +1038,20 @@
 			return nav && (el === nav || nav.contains(el));
 		}
 
+		const detachNavTouchListeners = () => {
+			document.removeEventListener('touchmove', touchmoveHandler);
+			document.removeEventListener('touchend', touchendHandler);
+			document.removeEventListener('touchcancel', touchendHandler);
+		};
+
 		const touchstartHandler = (e) => {
-			if (!isNavOrDescendant(e.target)) return;
+			if (showRefresh) showRefresh = false;
+			detachNavTouchListeners();
+			if (e.touches.length !== 1 || !isNavOrDescendant(e.target)) return;
 			touchstartY = e.touches[0].clientY;
+			document.addEventListener('touchmove', touchmoveHandler, { passive: false });
+			document.addEventListener('touchend', touchendHandler);
+			document.addEventListener('touchcancel', touchendHandler);
 		};
 
 		const touchmoveHandler = (e) => {
@@ -1054,16 +1065,14 @@
 		};
 
 		const touchendHandler = (e) => {
-			if (!isNavOrDescendant(e.target)) return;
+			detachNavTouchListeners();
 			if (showRefresh) {
 				showRefresh = false;
-				location.reload();
+				if (e.type === 'touchend') location.reload();
 			}
 		};
 
-		document.addEventListener('touchstart', touchstartHandler);
-		document.addEventListener('touchmove', touchmoveHandler, { passive: false });
-		document.addEventListener('touchend', touchendHandler);
+		document.addEventListener('touchstart', touchstartHandler, { passive: true });
 
 		if (typeof window !== 'undefined') {
 			if (window.applyTheme) {
@@ -1299,8 +1308,7 @@
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('message', windowMessageEventHandler);
 			document.removeEventListener('touchstart', touchstartHandler);
-			document.removeEventListener('touchmove', touchmoveHandler);
-			document.removeEventListener('touchend', touchendHandler);
+			detachNavTouchListeners();
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', handlePageHidden);
 			window.removeEventListener('pageshow', handlePageVisible);

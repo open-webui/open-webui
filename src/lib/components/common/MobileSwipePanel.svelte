@@ -71,11 +71,14 @@
 
 	const shouldSkipSwipe = (target: EventTarget | null) => {
 		if (!(target instanceof Element)) return true;
+		const editable = target.closest('[contenteditable="true"], .cm-editor');
 		const modal = target.closest('.modal, [role="dialog"]');
 		return (
 			!!target.closest(
-				'input, textarea, select, [role="menu"], [role="listbox"], [role="slider"], [contenteditable="true"], [data-sidebar-no-gesture], [data-swipe-no-gesture], .svelte-flow, .cm-editor'
-			) || !!(modal && (!open || modal.getAttribute('data-swipe-panel') !== side))
+				'input, textarea, select, [role="menu"], [role="listbox"], [role="slider"], [data-sidebar-no-gesture], [data-swipe-no-gesture], .svelte-flow'
+			) ||
+			!!(editable && editable.contains(document.activeElement)) ||
+			!!(modal && (!open || modal.getAttribute('data-swipe-panel') !== side))
 		);
 	};
 
@@ -161,8 +164,10 @@
 			swipeProgress = 0;
 			settling = false;
 			settleFrame = requestAnimationFrame(() => {
-				settleFrame = null;
-				settle();
+				settleFrame = requestAnimationFrame(() => {
+					settleFrame = null;
+					settle();
+				});
 			});
 			return;
 		}
@@ -171,6 +176,9 @@
 	};
 
 	const resetSwipe = () => {
+		window.removeEventListener('touchmove', onTouchMove);
+		window.removeEventListener('touchend', onTouchEnd);
+		window.removeEventListener('touchcancel', onTouchCancel);
 		active = false;
 		locked = false;
 		direction = null;
@@ -188,6 +196,7 @@
 		if (
 			!enabled ||
 			blocked ||
+			e.defaultPrevented ||
 			e.touches.length !== 1 ||
 			shouldSkipSwipe(e.target) ||
 			hasTextSelection()
@@ -224,6 +233,9 @@
 		lastX = x;
 		lastTime = e.timeStamp;
 		velocity = 0;
+		window.addEventListener('touchmove', onTouchMove, { passive: false });
+		window.addEventListener('touchend', onTouchEnd);
+		window.addEventListener('touchcancel', onTouchCancel);
 	};
 
 	const onTouchMove = (e: TouchEvent) => {
@@ -243,7 +255,7 @@
 		const absY = Math.abs(dy);
 
 		if (!locked) {
-			if (hasTextSelection()) {
+			if (e.defaultPrevented || hasTextSelection()) {
 				cancelSwipe();
 				return;
 			}
@@ -313,9 +325,6 @@
 
 	onMount(() => {
 		window.addEventListener('touchstart', onTouchStart, { passive: true });
-		window.addEventListener('touchmove', onTouchMove, { passive: false });
-		window.addEventListener('touchend', onTouchEnd);
-		window.addEventListener('touchcancel', onTouchCancel);
 	});
 
 	onDestroy(() => {
