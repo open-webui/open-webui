@@ -747,6 +747,8 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             if key.lower() not in STRIPPED_RESPONSE_HEADERS
         )
         filtered_headers.update(MACHINE_PROXY_HEADERS)
+        if browser_auth is not None:
+            filtered_headers.add('Content-Security-Policy', 'sandbox allow-scripts allow-downloads allow-forms')
 
         port_match = re.match(r'^proxy/(\d+)/', safe_path)
         port_prefix = None
