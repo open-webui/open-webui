@@ -1261,8 +1261,8 @@
  },
  {
   "name": "sentence-transformers",
-  "version": "5.5.1",
-  "license": "Apache Software License",
+  "version": "5.7.0",
+  "license": "Apache-2.0",
   "url": "https://pypi.org/project/sentence-transformers/"
  },
  {

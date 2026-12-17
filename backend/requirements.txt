@@ -55,7 +55,7 @@ weaviate-client==4.20.3
 opensearch-py==3.2.0
 
 transformers==5.5.4
-sentence-transformers==5.5.1
+sentence-transformers==5.7.0
 accelerate==1.13.0
 setuptools==84.2.1 # torch from the PyTorch index otherwise installs an older setuptools with known CVEs
 datasets==4.0.0
