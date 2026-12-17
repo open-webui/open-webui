@@ -2481,7 +2481,7 @@ class OAuthManager(OAuthSessionRefresher):
         """
         Handle an OIDC Back-Channel Logout request.
         Validates the logout_token, identifies the user, revokes their
-        sessions via Redis, and deletes their OAuth sessions.
+        sessions in the database, and deletes their OAuth sessions.
         Returns a JSONResponse per the OIDC Back-Channel Logout 1.0 spec.
         """
         from fastapi.responses import JSONResponse
@@ -2633,15 +2633,7 @@ class OAuthManager(OAuthSessionRefresher):
             )
             return JSONResponse(status_code=200, content={})
 
-        # 9. Revoke tokens and delete sessions
-        redis = request.app.state.redis
-        if not redis:
-            log.warning(
-                'Back-channel logout: Redis not configured, cannot revoke JWT tokens. '
-                'OAuth sessions will be deleted but existing JWTs will remain valid until expiry.'
-            )
-
-        revoked_count = 0
+        # 9. Account-wide revocation is persisted in the database, even without Redis.
         for user in users_to_logout:
             sessions = await OAuthSessions.get_sessions_by_user_id(user.id, db=db)
             for oauth_session in sessions:
@@ -2653,9 +2645,7 @@ class OAuthManager(OAuthSessionRefresher):
                 )
                 await OAuthSessions.delete_session_by_id(oauth_session.id, db=db)
 
-            if redis:
-                await revoke_user_tokens(request, user.id)
-                revoked_count += 1
+            await revoke_user_tokens(request, user.id)
 
             log.info(
                 'Back-channel logout: revoked sessions for user %s (email=%s, provider=%s, sessions_deleted=%s)',
@@ -2665,7 +2655,5 @@ class OAuthManager(OAuthSessionRefresher):
                 len(sessions),
             )
 
-        log.info(
-            'Back-channel logout: completed for %s user(s), %s revocation(s) set', len(users_to_logout), revoked_count
-        )
+        log.info('Back-channel logout: completed for %s user(s)', len(users_to_logout))
         return JSONResponse(status_code=200, content={})

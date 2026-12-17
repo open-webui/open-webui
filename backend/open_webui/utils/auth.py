@@ -34,6 +34,7 @@ from open_webui.env import (
     WEBUI_SECRET_KEY,
     pk,
 )
+from open_webui.models.auth_sessions import AuthSessions
 from open_webui.models.auths import Auths
 from open_webui.models.config import Config
 from open_webui.models.users import UserModel, Users
@@ -239,6 +240,21 @@ def create_token(data: dict, expires_delta: Union[timedelta, None] = None) -> st
     return encoded_jwt
 
 
+async def create_browser_token(data: dict, expires_delta: timedelta | None) -> tuple[str, int | None]:
+    """Create a non-renewable browser session and bind its JWT to that row."""
+    expires_at = int(time.time() + expires_delta.total_seconds()) if expires_delta else None
+    session = await AuthSessions.create(
+        user_id=data['id'],
+        data={'type': 'browser'},
+        # expires_at is required even when the administrator disables JWT expiry.
+        expires_at=expires_at if expires_at is not None else 2**63 - 1,
+    )
+    claims = {**data, 'typ': 'session', 'sid': session.id}
+    if expires_at is not None:
+        claims['exp'] = expires_at
+    return create_token(claims), expires_at
+
+
 def decode_token(token: str) -> dict | None:
     try:
         decoded = jwt.decode(token, SESSION_SECRET, algorithms=[ALGORITHM])
@@ -297,7 +313,7 @@ async def get_token_user(
         if (
             not session
             or session.user_id != user_id
-            or session.refresh_token_id is None
+            or (session.refresh_token_id is None and session.data.get('type') != 'browser')
             or session.expires_at <= int(time.time())
         ):
             return None
@@ -348,35 +364,28 @@ async def is_valid_token(decoded, redis=None) -> bool:
 async def invalidate_token(request, token):
     decoded = decode_token(token)
 
-    # If token is invalid/expired, nothing to revoke
-    if not decoded:
+    if not decoded or not decoded.get('id'):
         return
 
-    # Require Redis to store revoked tokens
-    if request.app.state.redis:
+    user_id = decoded['id']
+    if decoded.get('typ', 'session') == 'session' and decoded.get('sid'):
+        if not await AuthSessions.revoke(decoded['sid'], user_id):
+            return
+    else:
+        # Tokens issued before browser sessions had a sid still use Redis.
+        redis = request.app.state.redis
         jti = decoded.get('jti')
-        exp = decoded.get('exp')
+        ttl = decoded.get('exp', 0) - int(time.time())
+        if not redis or not jti or ttl <= 0 or not await is_valid_token(decoded, redis):
+            return
+        await redis.set(f'{REDIS_KEY_PREFIX}:auth:token:{jti}:revoked', '1', ex=ttl)
 
-        if jti and exp:
-            ttl = exp - int(datetime.now(UTC).timestamp())  # Calculate time-to-live for the token
+    from open_webui.socket.main import disconnect_user_sessions
 
-            if ttl > 0:
-                # Revoked tokens must not be able to disconnect newer sessions.
-                if not await is_valid_token(decoded, request.app.state.redis):
-                    return
-
-                # Store the revoked token in Redis with an expiration time
-                await request.app.state.redis.set(
-                    f'{REDIS_KEY_PREFIX}:auth:token:{jti}:revoked',
-                    '1',
-                    ex=ttl,
-                )
-
-                user_id = decoded.get('id')
-                if user_id:
-                    from open_webui.socket.main import disconnect_user_sessions
-
-                    await disconnect_user_sessions(user_id)
+    try:
+        await disconnect_user_sessions(user_id)
+    except (RedisClusterException, RedisError) as e:
+        revocation_log.warning('Session revoked but could not notify live connections: %s', e)
 
 
 async def revoke_user_tokens(request, user_id: str):
@@ -761,11 +770,9 @@ async def create_session_response(
     # Scope-backed, so outer middleware (audit) can reuse the resolved user
     request.state.user = user
     expires_delta = parse_duration(await Config.get('auth.jwt_expiry'))
-    expires_at = int(time.time()) + int(expires_delta.total_seconds()) if expires_delta else None
-    token = create_token(
+    token, expires_at = await create_browser_token(
         {
             'id': user.id,
-            'typ': 'session',
             'auth_method': source,
             'auth_time': auth_time or int(time.time()),
             'session_stamp': auth.session_stamp,

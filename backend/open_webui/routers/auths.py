@@ -65,8 +65,8 @@ from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.access_control import get_permissions, has_permission
 from open_webui.utils.auth import (
     create_api_key,
+    create_browser_token,
     create_signin_response,
-    create_token,
     decode_token,
     get_admin_user,
     get_current_user,
@@ -975,16 +975,12 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
         data = decode_token(token)
         if data and data.get('id'):
             actor = await Users.get_user_by_id(data['id'], db=db)
-        if data and data.get('typ', 'session') == 'session' and data.get('sid') and data.get('id'):
-            from open_webui.models.auth_sessions import AuthSessions
-
-            await AuthSessions.revoke(data['sid'], data['id'])
+        await invalidate_token(request, token)
         if session and data and session.user_id == data.get('id'):
             sessions = await OAuthSessions.get_sessions_by_user_id(session.user_id, db=db)
             # Keep the only session for this provider: automations and API key calls use it
             if any(other.provider == session.provider and other.id != session.id for other in sessions):
                 await OAuthSessions.delete_session_by_id(session.id, db=db)
-        await invalidate_token(request, token)
         await publish_event(
             request,
             EVENTS.AUTH_LOGGED_OUT,
@@ -1155,8 +1151,8 @@ async def add_user(
             if (await get_mfa_config()).ENABLE_MFA:
                 return user.model_dump()
             auth = await Auths.get_auth_by_id(user.id, db=db)
-            token = create_token(
-                data={'id': user.id, 'typ': 'session', 'session_stamp': auth.session_stamp}, expires_delta=expires_delta
+            token, _ = await create_browser_token(
+                data={'id': user.id, 'session_stamp': auth.session_stamp}, expires_delta=expires_delta
             )
             return {
                 'token': token,

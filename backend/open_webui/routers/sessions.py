@@ -268,7 +268,7 @@ async def list_sessions(user=Depends(get_human_user)):
 @router.get('/{session_id}/request')
 async def request_info(session_id: UUID, user=Depends(get_human_user)):
     row = await AuthSessions.get(str(session_id))
-    if not row or row.refresh_token_id is not None or row.expires_at <= time.time():
+    if not row or 'authorization' not in row.data or row.refresh_token_id is not None or row.expires_at <= time.time():
         raise HTTPException(404, 'Login request expired.')
     return {'name': row.data['name'], 'expires_at': row.expires_at}
 
