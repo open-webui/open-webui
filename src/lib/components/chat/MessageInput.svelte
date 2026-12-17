@@ -1164,23 +1164,9 @@
 	};
 
 	const recordActions = {
-		record: async () => {
-			try {
-				let stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((err) => {
-					toast.error(
-						$i18n.t(`Permission denied when accessing microphone: {{error}}`, { error: err })
-					);
-					return null;
-				});
-				if (stream) {
-					stream.getTracks().forEach((track) => track.stop());
-					audioRecordingDisplayMedia = false;
-					audioRecording = true;
-				}
-				stream = null;
-			} catch {
-				toast.error($i18n.t('Permission denied when accessing microphone'));
-			}
+		record: () => {
+			audioRecordingDisplayMedia = false;
+			audioRecording = true;
 		},
 		captureAudio: () => {
 			audioRecordingDisplayMedia = true;
@@ -3156,31 +3142,8 @@
 															: `${inputId}-voice-input-button`}
 														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center me-0.5"
 														type="button"
-														on:click={async () => {
-															try {
-																let stream = await navigator.mediaDevices
-																	.getUserMedia({ audio: true })
-																	.catch(function (err) {
-																		toast.error(
-																			$i18n.t(
-																				`Permission denied when accessing microphone: {{error}}`,
-																				{
-																					error: err
-																				}
-																			)
-																		);
-																		return null;
-																	});
-
-																if (stream) {
-																	recording = true;
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-																stream = null;
-															} catch {
-																toast.error($i18n.t('Permission denied when accessing microphone'));
-															}
+														on:click={() => {
+															recording = true;
 														}}
 														aria-label={$i18n.t('Voice Input')}
 													>
