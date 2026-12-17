@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
+	import { settings } from '$lib/stores';
 	import type { Task, TaskPriority } from '$lib/apis/tasks';
 	import { NO_PRIORITY, priorityDefs, priorityKey, type FolderPriority } from '$lib/utils/folders';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -35,7 +36,7 @@
 			type="button"
 			class="flex shrink-0 items-center gap-1.5 rounded-md transition-colors {labeled
 				? 'h-6 px-1 text-xs hover:text-base-900 dark:hover:text-base-0'
-				: 'size-5 justify-center hover:bg-base-100 dark:hover:bg-base-800'}"
+				: `${($settings?.highContrastMode ?? false) ? 'size-6' : 'size-5'} justify-center hover:bg-base-100 dark:hover:bg-base-800`}"
 			aria-label={$i18n.t('Priority for {{title}}: {{priority}}', {
 				title: task.title,
 				priority: label
