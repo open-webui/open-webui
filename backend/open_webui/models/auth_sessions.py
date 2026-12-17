@@ -3,6 +3,7 @@
 import time
 from uuid import uuid4
 
+from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
 from open_webui.internal.db import Base, get_async_db
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, delete, select, update
@@ -37,6 +38,12 @@ class AuthSessionModel(BaseModel):
     expires_at: int
 
 
+def session_deadline(row: AuthSessionModel | AuthSession) -> int:
+    if BROWSER_SESSION_IDLE_SECONDS > 0 and row.data.get('type') == 'browser':
+        return min(row.expires_at, row.updated_at + BROWSER_SESSION_IDLE_SECONDS)
+    return row.expires_at
+
+
 class AuthSessionsTable:
     async def get(self, session_id: str) -> AuthSessionModel | None:
         async with get_async_db() as db:
@@ -54,16 +61,33 @@ class AuthSessionsTable:
             await db.commit()
             return result
 
-    async def change(self, session_id: str, conditions: list, **values) -> bool:
+    async def change(self, session_id: str, conditions: list, *, touch: bool = True, **values) -> bool:
+        if touch:
+            values['updated_at'] = int(time.time())
         async with get_async_db() as db:
             result = await db.execute(
                 update(AuthSession)
                 .where(AuthSession.id == session_id, *conditions)
-                .values(updated_at=int(time.time()), **values)
+                .values(**values)
                 .execution_options(synchronize_session=False)
             )
             await db.commit()
             return result.rowcount == 1
+
+    async def record_activity(self, session_id: str, user_id: str) -> bool:
+        # Check expiry in the UPDATE so delayed requests cannot revive an idle session.
+        now = int(time.time())
+        return await self.change(
+            session_id,
+            [
+                AuthSession.user_id == user_id,
+                AuthSession.data['type'].as_string() == 'browser',
+                AuthSession.expires_at > now,
+                AuthSession.updated_at > now - BROWSER_SESSION_IDLE_SECONDS,
+            ],
+            touch=False,
+            updated_at=now,
+        )
 
     async def revoke(self, session_id: str, user_id: str) -> bool:
         async with get_async_db() as db:
@@ -92,6 +116,7 @@ class AuthSessionsTable:
                     'name': row.data['name'],
                 }
                 for row in rows
+                if session_deadline(row) > int(time.time())
             ]
 
 

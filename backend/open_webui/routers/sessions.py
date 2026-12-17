@@ -9,6 +9,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.auth import create_token, decode_token, get_human_user, verify_proof
@@ -176,6 +177,16 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
     result = await rotate_session(token, form.request_id, browser=True)
     set_browser_cookies(request, response, result)
     return {'expires_at': result['expires_at']}
+
+
+@router.post('/activity', status_code=204)
+async def record_browser_activity(request: Request, user=Depends(get_human_user)):
+    await require_same_origin(request)
+    if not request.cookies.get('token') or request.headers.get('authorization'):
+        raise HTTPException(403, 'A browser session is required.')
+    if BROWSER_SESSION_IDLE_SECONDS > 0:
+        if not await AuthSessions.record_activity(request.state.claims['sid'], user.id):
+            raise HTTPException(401, 'Session expired or revoked.')
 
 
 @router.get('')

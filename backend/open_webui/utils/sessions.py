@@ -8,9 +8,9 @@ from uuid import UUID, uuid4
 
 import jwt
 from fastapi import HTTPException, Request, Response
-from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY, SESSION_MAX_AGE_KEY
+from open_webui.config import BROWSER_SESSION_IDLE_SECONDS, BROWSER_SESSION_MAX_AGE_KEY, SESSION_MAX_AGE_KEY
 from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
-from open_webui.models.auth_sessions import AuthSession, AuthSessions
+from open_webui.models.auth_sessions import AuthSession, AuthSessions, session_deadline
 from open_webui.models.config import Config
 from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, verify_proof
 from open_webui.utils.misc import parse_duration
@@ -48,7 +48,7 @@ async def session_expiry(*, browser=False) -> int:
 
 def credentials(row, proof, refresh_issued_at=None):
     now = int(time.time())
-    access_expiry = min(now + ACCESS_LIFETIME, row.expires_at)
+    access_expiry = min(now + ACCESS_LIFETIME, session_deadline(row))
     access = create_token(
         {'id': row.user_id, 'sid': row.id, 'typ': 'session', 'exp': access_expiry, **proof},
     )
@@ -153,7 +153,7 @@ async def rotate_session(token: str, request_id: UUID | None, *, browser: bool):
         raise HTTPException(401, 'Invalid refresh token.')
     session_id, token_id = claims['sid'], claims['jti']
     row = await AuthSessions.get(session_id)
-    if not row or row.user_id != claims.get('id') or row.expires_at <= time.time():
+    if not row or row.user_id != claims.get('id') or session_deadline(row) <= time.time():
         raise HTTPException(401, 'Session expired or revoked.')
     if (row.data.get('type') == 'browser') != browser:
         raise HTTPException(401, 'Invalid refresh token.')
@@ -168,15 +168,17 @@ async def rotate_session(token: str, request_id: UUID | None, *, browser: bool):
                 'issued_at': issued_at,
             }
         values = dict(refresh_token_id=str(uuid4()), data=data)
-        if await AuthSessions.change(
-            row.id,
-            [
-                AuthSession.user_id == claims['id'],
-                AuthSession.refresh_token_id == token_id,
-                AuthSession.expires_at > int(time.time()),
-            ],
-            **values,
-        ):
+        conditions = [
+            AuthSession.user_id == claims['id'],
+            AuthSession.refresh_token_id == token_id,
+            AuthSession.expires_at > issued_at,
+        ]
+        # With idle expiry enabled, updated_at tracks interaction only. Never
+        # overwrite a concurrent activity update with the rotation's snapshot.
+        track_idle = browser and BROWSER_SESSION_IDLE_SECONDS > 0
+        if track_idle:
+            conditions.append(AuthSession.updated_at > issued_at - BROWSER_SESSION_IDLE_SECONDS)
+        if await AuthSessions.change(row.id, conditions, touch=not track_idle, **values):
             return credentials(row.model_copy(update=values), proof, issued_at)
         # Another worker may have completed the same request while we were rotating.
         row = await AuthSessions.get(session_id)
@@ -186,7 +188,7 @@ async def rotate_session(token: str, request_id: UUID | None, *, browser: bool):
         row
         and row.user_id == claims['id']
         and row.refresh_token_id is not None
-        and row.expires_at > time.time()
+        and session_deadline(row) > time.time()
         and request_id
         and (not browser or time.time() - retry.get('issued_at', 0) < 30)
         and hmac.compare_digest(retry.get('token_hash', ''), digest(token))

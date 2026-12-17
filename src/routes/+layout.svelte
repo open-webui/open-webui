@@ -7,6 +7,7 @@
 		expiresSoon,
 		notifySignIn,
 		renewBrowserSession,
+		watchBrowserActivity,
 		watchSession
 	} from '$lib/stores/session';
 	import { setTheme } from '$lib/utils/theme';
@@ -147,6 +148,7 @@
 	let loaded = false;
 	let stopTether = () => {};
 	let stopSession = () => {};
+	let stopActivity = () => {};
 	let tokenTimer = null;
 	let isAuthRedirectInProgress = false;
 
@@ -1227,6 +1229,7 @@
 			await WEBUI_NAME.set(backendConfig.name);
 
 			if ($config) {
+				stopActivity = watchBrowserActivity($config.features?.browser_session_idle_timeout ?? -1);
 				await setupSocket($config.features?.enable_websocket ?? true);
 
 				if (sessionUserRequest) {
@@ -1308,6 +1311,7 @@
 	onDestroy(() => {
 		stopTether();
 		stopSession();
+		stopActivity();
 		bc.close();
 	});
 </script>

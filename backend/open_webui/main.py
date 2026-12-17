@@ -45,6 +45,7 @@ from starsessions.stores.redis import RedisStore
 
 from open_webui.utils.machines import machine_id_of, normalize_machine_id
 from open_webui.config import (
+    BROWSER_SESSION_IDLE_SECONDS,
     BYPASS_ADMIN_ACCESS_CONTROL,
     CACHE_DIR,
     CORS_ALLOW_ORIGIN,
@@ -2502,6 +2503,7 @@ async def get_app_config(request: Request):
         'features': {
             'slim': USE_SLIM,
             'auth_sessions': ENABLE_BEARER_SESSIONS,
+            'browser_session_idle_timeout': BROWSER_SESSION_IDLE_SECONDS,
             'tether': ENABLE_WEBSOCKET_SUPPORT
             and (UVICORN_WORKERS == 1 or bool(REDIS_URL))
             and (await can_use_tether(user) if user else config.get('tether.enable')),

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 import shutil
 import socket
 from concurrent.futures import ThreadPoolExecutor
@@ -38,6 +39,7 @@ from open_webui.env import (
 )
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.misc import parse_duration
 
 
 async def seed_registered_defaults():
@@ -2706,6 +2708,14 @@ SESSION_MAX_AGE_KEY = 'auth.session_expiry'
 BROWSER_SESSION_MAX_AGE_KEY = 'auth.jwt_expiry'
 SESSION_MAX_AGE = os.getenv('SESSION_MAX_AGE', os.getenv('SESSION_EXPIRES_IN', '90d'))
 BROWSER_SESSION_MAX_AGE = os.getenv('BROWSER_SESSION_MAX_AGE', os.getenv('JWT_EXPIRES_IN', '4w'))
+BROWSER_SESSION_IDLE_TIMEOUT = os.getenv('BROWSER_SESSION_IDLE_TIMEOUT', '-1').strip()
+BROWSER_SESSION_IDLE_SECONDS = -1
+if BROWSER_SESSION_IDLE_TIMEOUT != '-1':
+    if not re.fullmatch(r'(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', BROWSER_SESSION_IDLE_TIMEOUT):
+        raise ValueError('BROWSER_SESSION_IDLE_TIMEOUT must be -1 or a duration such as 30m')
+    BROWSER_SESSION_IDLE_SECONDS = int(parse_duration(BROWSER_SESSION_IDLE_TIMEOUT).total_seconds())
+    if BROWSER_SESSION_IDLE_SECONDS < 1:
+        raise ValueError('BROWSER_SESSION_IDLE_TIMEOUT must be at least 1 second')
 
 # OAuth config
 

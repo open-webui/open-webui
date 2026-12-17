@@ -11,6 +11,7 @@ let generation = 0;
 let revision = 0;
 let renewal: Promise<BrowserSession | null> | undefined;
 let channel: BroadcastChannel | undefined;
+let lastActivityReport = -Infinity;
 
 export const getAccessToken = () => nativeToken;
 export const hasSession = () => session !== null;
@@ -28,6 +29,7 @@ function remember(expires_at: number) {
 
 export function setBrowserSession(expiresAt: number) {
 	generation++;
+	lastActivityReport = -Infinity;
 	nativeToken = '';
 	remember(expiresAt);
 }
@@ -55,12 +57,48 @@ export function watchSession() {
 	localStorage.removeItem('token');
 	channel = new BroadcastChannel('webui-session');
 	channel.onmessage = ({ data }) => {
+		if (data === 'activity') {
+			lastActivityReport = performance.now();
+			return;
+		}
 		if (data !== 'logout' && data !== 'login') return;
 		clearAccessToken(false);
 		if (data === 'logout') location.replace('/auth?state=logout');
 		else location.reload();
 	};
 	return () => channel?.close();
+}
+
+export function watchBrowserActivity(timeoutSeconds: number) {
+	if (!(timeoutSeconds > 0)) return () => {};
+
+	// A scroll event can also be caused by auto-scrolling a streaming response.
+	// Listen to the input that caused the scroll instead.
+	const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
+	const interval = Math.min(60_000, (timeoutSeconds * 1000) / 4);
+	const report = async (event: Event) => {
+		if (!event.isTrusted || document.hidden || !session || nativeToken) return;
+		const now = performance.now();
+		if (now - lastActivityReport < interval) return;
+		lastActivityReport = now;
+		const expected = generation;
+		try {
+			const response = await fetch(`${WEBUI_API_BASE_URL}/auths/sessions/activity`, {
+				method: 'POST',
+				credentials: 'same-origin',
+				cache: 'no-store'
+			});
+			if (response.ok && generation === expected) channel?.postMessage('activity');
+		} catch {
+			// Retry on the next interaction, never from a background timer.
+			if (generation === expected) lastActivityReport = now - interval + 1000;
+		}
+	};
+	for (const name of events)
+		window.addEventListener(name, report, { capture: true, passive: true });
+	return () => {
+		for (const name of events) window.removeEventListener(name, report, true);
+	};
 }
 
 export async function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {

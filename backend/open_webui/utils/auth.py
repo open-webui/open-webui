@@ -34,7 +34,7 @@ from open_webui.env import (
     WEBUI_SECRET_KEY,
     pk,
 )
-from open_webui.models.auth_sessions import AuthSessions
+from open_webui.models.auth_sessions import AuthSessions, session_deadline
 from open_webui.models.auths import Auths
 from open_webui.models.config import Config
 from open_webui.models.users import UserModel, Users
@@ -314,7 +314,7 @@ async def _get_user_for_claims(decoded: dict, *, via_cookie: bool) -> UserModel 
     if decoded.get('session_stamp') != auth.session_stamp:
         return None
     if session_id:
-        if not session or session.user_id != user_id or session.expires_at <= int(time.time()):
+        if not session or session.user_id != user_id or session_deadline(session) <= int(time.time()):
             return None
         # Only a validated authorization code can reference a pending session.
         if token_type == 'session_code':
