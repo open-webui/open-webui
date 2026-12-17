@@ -215,7 +215,9 @@
 					selected &&
 					!(next.files ?? []).some(
 						(file) =>
-							file.path === selected?.path && (selected.staged ? file.staged : file.unstaged)
+							file.path === selected?.path &&
+							(pendingStaging?.paths.has(file.path) ||
+								(selected.staged ? file.staged : file.unstaged))
 					)
 				)
 					resetSelection();
@@ -407,11 +409,17 @@
 			}
 			showBranches = false;
 			showWorktrees = false;
-			resetSelection();
 			await pending;
 			if (current !== generation) return;
+			if (action !== 'stage' && action !== 'unstage') {
+				resetSelection();
+			}
 			await refresh(true);
 			if (current !== generation) return;
+			if (selected && pendingStaging?.paths.has(selected.path)) {
+				const updated = status?.files.find((file) => file.path === selected?.path);
+				if (updated) void selectFile(updated, updated.staged);
+			}
 			if (view === 'history') await loadHistory();
 			if (current !== generation) return;
 			if (syncFeedback) {
@@ -564,6 +572,9 @@
 								class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-500 dark:text-base-400 placeholder:text-base-300 dark:placeholder:text-base-600 outline-none"
 								aria-label={$i18n.t('Search branches')}
 								placeholder={$i18n.t('Search branches')}
+								autocapitalize="off"
+								autocorrect="off"
+								spellcheck="false"
 								bind:value={branchSearch}
 							/>
 						</div>
@@ -636,6 +647,9 @@
 									class="min-w-0 flex-1 bg-transparent text-xs outline-none text-base-900 dark:text-base-0"
 									aria-label={$i18n.t('New branch')}
 									placeholder={$i18n.t('New branch')}
+									autocapitalize="off"
+									autocorrect="off"
+									spellcheck="false"
 									bind:value={newBranch}
 								/><button disabled={busy || !newBranch.trim()} aria-label={$i18n.t('Create branch')}
 									><Icon name="check" class="size-3" /></button
@@ -674,6 +688,9 @@
 								class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-500 dark:text-base-400 placeholder:text-base-300 dark:placeholder:text-base-600 outline-none"
 								aria-label={$i18n.t('Search worktrees')}
 								placeholder={$i18n.t('Search worktrees')}
+								autocapitalize="off"
+								autocorrect="off"
+								spellcheck="false"
 								bind:value={worktreeSearch}
 							/>
 						</div>
@@ -707,11 +724,17 @@
 									class="w-full h-6 bg-transparent text-xs outline-none"
 									aria-label={$i18n.t('Worktree branch')}
 									placeholder={$i18n.t('New branch')}
+									autocapitalize="off"
+									autocorrect="off"
+									spellcheck="false"
 									bind:value={worktreeBranch}
 								/><input
 									class="w-full h-6 bg-transparent text-xs outline-none"
 									aria-label={$i18n.t('Worktree directory')}
 									placeholder={$i18n.t('Worktree directory')}
+									autocapitalize="off"
+									autocorrect="off"
+									spellcheck="false"
 									bind:value={worktreePath}
 								/>
 								<div class="flex items-center justify-end gap-2">
@@ -828,35 +851,39 @@
 				style:height={standalone ? null : `${height + 32}px`}
 			>
 				<div
-					class="flex items-center gap-0.5 px-1 h-8 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
+					class="flex min-w-0 items-center gap-0.5 px-1 h-8 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 				>
-					{#each ['changes', 'history', ...(gitHost?.available ? [...(gitHost.issues ? ['issues'] : []), 'pull requests'] : signInHost ? ['pull requests'] : [])] as section}<button
-							class="px-2.5 py-0.5 shrink-0 rounded-md text-[0.6875rem] font-normal transition-colors duration-75 {view ===
-							section
-								? 'bg-base-100/40 dark:bg-base-800/25 text-base-900 dark:text-base-0'
-								: 'text-base-400 hover:text-base-600 dark:hover:text-base-300'}"
-							on:click={() => {
-								view = section as typeof view;
-								resetSelection();
-								if (view === 'history') void loadHistory();
-							}}
-							>{$i18n.t(
-								section === 'changes'
-									? 'Changes'
-									: section === 'history'
-										? 'History'
-										: section === 'issues'
-											? 'Issues'
-											: 'Pull requests'
-							)}{#if section === 'changes' && status.files.length}<span
-									class="ms-1 text-base-400 dark:text-base-500">{status.files.length}</span
-								>{:else if section === 'pull requests' && openPullRequests}<span
-									class="ms-1 text-base-400 dark:text-base-500">{openPullRequests}</span
-								>{:else if section === 'issues' && openIssues}<span
-									class="ms-1 text-base-400 dark:text-base-500">{openIssues}</span
-								>{/if}</button
-						>{/each}
-					<div class="flex-1"></div>
+					<div
+						data-swipe-no-gesture
+						class="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hidden"
+					>
+						{#each ['changes', 'history', ...(gitHost?.available ? [...(gitHost.issues ? ['issues'] : []), 'pull requests'] : signInHost ? ['pull requests'] : [])] as section}<button
+								class="px-2.5 py-0.5 shrink-0 rounded-md text-[0.6875rem] font-normal transition-colors duration-75 {view ===
+								section
+									? 'bg-base-100/40 dark:bg-base-800/25 text-base-900 dark:text-base-0'
+									: 'text-base-400 hover:text-base-600 dark:hover:text-base-300'}"
+								on:click={() => {
+									view = section as typeof view;
+									resetSelection();
+									if (view === 'history') void loadHistory();
+								}}
+								>{$i18n.t(
+									section === 'changes'
+										? 'Changes'
+										: section === 'history'
+											? 'History'
+											: section === 'issues'
+												? 'Issues'
+												: 'Pull requests'
+								)}{#if section === 'changes' && status.files.length}<span
+										class="ms-1 text-base-400 dark:text-base-500">{status.files.length}</span
+									>{:else if section === 'pull requests' && openPullRequests}<span
+										class="ms-1 text-base-400 dark:text-base-500">{openPullRequests}</span
+									>{:else if section === 'issues' && openIssues}<span
+										class="ms-1 text-base-400 dark:text-base-500">{openIssues}</span
+									>{/if}</button
+							>{/each}
+					</div>
 					{#if remoteWebUrl}
 						<Tooltip content={$i18n.t('View on {{platform}}', { platform: remotePlatform })}>
 							<a
@@ -864,14 +891,14 @@
 								target="_blank"
 								rel="noopener noreferrer"
 								aria-label={$i18n.t('View on {{platform}}', { platform: remotePlatform })}
-								class="flex items-center justify-center w-5 h-4 py-0.5 rounded-md text-base-400 hover:text-base-600 dark:hover:text-base-300"
+								class="flex shrink-0 items-center justify-center w-5 h-4 py-0.5 rounded-md text-base-400 hover:text-base-600 dark:hover:text-base-300"
 								><Icon name="external-link" class="size-2.5" /></a
 							>
 						</Tooltip>
 					{/if}
 					<Dropdown side="top" align="end">
 						<button
-							class="flex items-center justify-center w-5 h-4 py-0.5 rounded-md text-base-400 hover:text-base-600 dark:hover:text-base-300"
+							class="flex shrink-0 items-center justify-center w-5 h-4 py-0.5 rounded-md text-base-400 hover:text-base-600 dark:hover:text-base-300"
 							aria-label={$i18n.t('Diff settings')}
 							><Icon name="settings" class="size-2.5" /></button
 						>
@@ -1082,9 +1109,7 @@
 										>
 											<button
 												data-no-pick
-												class="flex items-center justify-center w-3 h-3 me-1 rounded border shrink-0 border-base-300 dark:border-base-600 {checked
-													? 'bg-base-800 dark:bg-base-0'
-													: 'hover:border-base-500 dark:hover:border-base-400'}"
+												class="group/check flex items-center justify-center w-7 h-7 -ms-2 -me-1 shrink-0"
 												disabled={busy}
 												class:opacity-60={staging}
 												role="checkbox"
@@ -1094,10 +1119,16 @@
 												on:click={() =>
 													act(file.staged ? 'unstage' : 'stage', { paths: paths([file]) })}
 											>
-												{#if checked}<Icon
-														name={checked === 'mixed' ? 'minus' : 'check'}
-														class="size-1.75 text-white dark:text-base-1000"
-													/>{/if}
+												<span
+													class="flex items-center justify-center w-3 h-3 rounded border border-base-300 dark:border-base-600 {checked
+														? 'bg-base-800 dark:bg-base-0'
+														: 'group-hover/check:border-base-500 dark:group-hover/check:border-base-400'}"
+												>
+													{#if checked}<Icon
+															name={checked === 'mixed' ? 'minus' : 'check'}
+															class="size-1.75 text-white dark:text-base-1000"
+														/>{/if}
+												</span>
 											</button>
 											<div class="flex min-w-0 flex-1 items-center gap-0.5 h-full">
 												{#if file.path.includes('/')}<button
@@ -1107,10 +1138,11 @@
 														>{file.path.slice(0, file.path.lastIndexOf('/') + 1)}</button
 													>{/if}
 												<button
-													class="min-w-0 truncate text-[0.6875rem] text-base-800 dark:text-base-200 hover:underline"
-													aria-label={`${$i18n.t('Open file')} ${file.path}`}
+													class="min-w-0 truncate text-[0.6875rem] text-base-800 dark:text-base-200 @min-[560px]:hover:underline"
+													aria-label={`${$i18n.t(splitWidth > 0 && splitWidth < 560 ? 'View changes' : 'Open file')} ${file.path}`}
 													on:click={() => {
-														if (status?.root)
+														if (splitWidth > 0 && splitWidth < 560) selectFile(file, file.staged);
+														else if (status?.root)
 															onOpenFile(`${status.root.replace(/\/$/, '')}/${file.path}`);
 													}}>{file.path.split('/').pop()}</button
 												>
@@ -1239,7 +1271,7 @@
 												</button></Tooltip
 											><Dropdown side="top" align="end" closeOnSelect
 												><button
-													class="flex items-center justify-center w-5 h-5 me-1 rounded shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 text-base-400 hover:text-base-600 dark:hover:text-base-300"
+													class="flex items-center justify-center w-5 h-5 me-1 rounded shrink-0 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus:opacity-100 text-base-400 hover:text-base-600 dark:hover:text-base-300"
 													aria-label={`${$i18n.t('Commit actions')} ${commit.short_hash}`}
 													><Icon name="three-dots" class="size-3" /></button
 												>
@@ -1285,13 +1317,19 @@
 								: 'hidden'}"
 						>
 							{#if selected || selectedCommit}
+								{@const selectedFile = selected
+									? (status.files.find((file) => file.path === selected?.path) ?? null)
+									: null}
+								{@const selectedChecked = selectedFile
+									? (stageStates.get(selectedFile.path) ?? false)
+									: false}
 								<div
-									class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+									class="flex items-center gap-2 px-2 h-7 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
 								>
 									<button
-										class="@min-[560px]:hidden"
+										class="-ms-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:text-base-700 dark:hover:text-base-300 @min-[560px]:hidden"
 										aria-label={$i18n.t('Back to changes')}
-										on:click={resetSelection}><Icon name="chevron-left" class="size-3" /></button
+										on:click={resetSelection}><Icon name="chevron-left" class="size-3.5" /></button
 									><span class="min-w-0 flex-1 truncate"
 										>{selected?.path ??
 											`${selectedCommit?.short_hash} · ${selectedCommit?.message}`}</span
@@ -1301,6 +1339,28 @@
 											><span class="text-base-500 dark:text-base-400">-{diffStats.deletions}</span
 											></span
 										>{/if}
+									{#if selectedFile}
+										<button
+											class="flex shrink-0 items-center gap-1 h-7 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75 @min-[560px]:hidden"
+											disabled={busy}
+											aria-pressed={!!selectedChecked}
+											on:click={() =>
+												act(selectedFile.staged ? 'unstage' : 'stage', {
+													paths: paths([selectedFile])
+												})}
+											><Icon name={selectedChecked ? 'minus' : 'plus'} class="size-2.75" />{$i18n.t(
+												selectedChecked ? 'Unstage' : 'Stage'
+											)}</button
+										>
+										<button
+											class="-me-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base-400 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75 @min-[560px]:hidden"
+											aria-label={`${$i18n.t('Open file')} ${selectedFile.path}`}
+											on:click={() => {
+												if (status?.root)
+													onOpenFile(`${status.root.replace(/\/$/, '')}/${selectedFile.path}`);
+											}}><Icon name="arrow-up-right" class="size-3.25" /></button
+										>
+									{/if}
 								</div>
 								<div class="min-h-0 flex-1 overflow-auto scrollbar-hidden text-[0.6875rem]">
 									{#if loadingDiff}<p
