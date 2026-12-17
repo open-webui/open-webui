@@ -674,7 +674,6 @@ async def get_all_models_responses(request: Request, user: UserModel) -> list:
                                 'id': model_id,
                                 'name': model_id,
                                 'owned_by': 'openai',
-                                'openai': {'id': model_id},
                                 'urlIdx': idx,
                             }
                             for model_id in model_ids
@@ -802,7 +801,6 @@ async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
                             **model,
                             'name': model.get('name', model_id),
                             'owned_by': 'openai',
-                            'openai': model,
                             'connection_type': model.get('connection_type', 'external'),
                             'provider': provider,
                             'urlIdx': idx,
