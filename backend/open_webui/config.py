@@ -2704,6 +2704,23 @@ ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS = (
 API_KEYS_ALLOWED_ENDPOINTS = os.getenv('API_KEYS_ALLOWED_ENDPOINTS', os.getenv('API_KEY_ALLOWED_ENDPOINTS', ''))
 
 # Keep the persisted keys so existing settings continue to apply.
+REAUTHENTICATION_MAX_AGE_KEY = 'auth.reauthentication_max_age'
+REAUTHENTICATION_MAX_AGE = os.getenv('REAUTHENTICATION_MAX_AGE', '5m').strip()
+
+
+def reauthentication_seconds(value: str) -> int:
+    if not isinstance(value, str) or not re.fullmatch(r'(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', value):
+        raise ValueError('Enter a reauthentication duration such as 5m or 1h.')
+    try:
+        seconds = int(parse_duration(value).total_seconds())
+    except OverflowError:
+        raise ValueError('Reauthentication duration is too large.') from None
+    if seconds < 1:
+        raise ValueError('Reauthentication duration must be at least 1 second.')
+    return seconds
+
+
+reauthentication_seconds(REAUTHENTICATION_MAX_AGE)
 SESSION_MAX_AGE_KEY = 'auth.session_expiry'
 BROWSER_SESSION_MAX_AGE_KEY = 'auth.jwt_expiry'
 SESSION_MAX_AGE = os.getenv('SESSION_MAX_AGE', os.getenv('SESSION_EXPIRES_IN', '90d'))
@@ -3513,6 +3530,7 @@ DEFAULT_CONFIG = {
     'auth.enable_api_keys': ENABLE_API_KEYS,
     'auth.api_key.endpoint_restrictions': ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS,
     'auth.api_key.allowed_endpoints': API_KEYS_ALLOWED_ENDPOINTS,
+    REAUTHENTICATION_MAX_AGE_KEY: REAUTHENTICATION_MAX_AGE,
     SESSION_MAX_AGE_KEY: SESSION_MAX_AGE,
     BROWSER_SESSION_MAX_AGE_KEY: BROWSER_SESSION_MAX_AGE,
     'auth.mfa.enable': ENABLE_MFA,

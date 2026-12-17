@@ -102,6 +102,7 @@ from open_webui.utils.auth import (
     revoke_user_tokens,
 )
 from open_webui.utils.groups import apply_default_group_assignment
+from open_webui.utils.mfa import CHALLENGE_SECONDS
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.validate import validate_image_url
 from starlette.responses import PlainTextResponse, RedirectResponse
@@ -2068,7 +2069,7 @@ class OAuthManager(OAuthSessionRefresher):
             import time
 
             start = request.session.pop('reauth_start', {})
-            if provider not in start.get('providers', []) or not is_recent_auth(start.get('time')):
+            if provider not in start.get('providers', []) or not is_recent_auth(start.get('time'), CHALLENGE_SECONDS):
                 raise HTTPException(403, 'Confirmation expired. Please try again.')
             state = 'reauth-' + uuid.uuid4().hex
             request.session['reauth_pending'] = {
@@ -2169,7 +2170,7 @@ class OAuthManager(OAuthSessionRefresher):
             if (
                 pending.get('state') != state
                 or pending.get('provider') != provider
-                or not is_recent_auth(pending.get('time'))
+                or not is_recent_auth(pending.get('time'), CHALLENGE_SECONDS)
             ):
                 raise HTTPException(403, 'Confirmation expired. Please try again.')
             token = await self._get_oidc_token(request, provider)
@@ -2182,7 +2183,7 @@ class OAuthManager(OAuthSessionRefresher):
                 not token.get('id_token')
                 or not isinstance(identity, UserInfo)
                 or not sub
-                or not is_recent_auth(authenticated)
+                or not is_recent_auth(authenticated, CHALLENGE_SECONDS)
                 or authenticated < pending['time']
             ):
                 raise HTTPException(403, 'The provider did not confirm a fresh sign-in.')
@@ -2485,12 +2486,12 @@ class OAuthManager(OAuthSessionRefresher):
 
         # A silent OIDC sign-in must not reset a known authentication time.
         identity = (token or {}).get('userinfo')
-        auth_time = identity.get('auth_time') if isinstance(identity, UserInfo) else None
+        auth_time = identity.get('auth_time') if (token or {}).get('id_token') and isinstance(identity, UserInfo) else None
         result = await create_signin_response(
             request,
             user,
             db=db,
-            auth_time=auth_time if type(auth_time) is int else None,
+            auth_time=auth_time if type(auth_time) is int else 0,
             response=response,
             set_cookie=True,
             source='oauth',

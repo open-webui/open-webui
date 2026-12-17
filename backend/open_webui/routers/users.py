@@ -1072,7 +1072,7 @@ async def rotate_user_api_key_by_id(
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.API_KEY_CREATION_NOT_ALLOWED)
 
-    require_recent_auth(request)
+    await require_recent_auth(request)
     api_key = create_api_key()
     await Users.update_user_api_key_by_id(user_id, api_key, db=db)
     await publish_event(

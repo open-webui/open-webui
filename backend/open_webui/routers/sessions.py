@@ -95,7 +95,7 @@ def require_native_client(request: Request):
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims)
-    proof['auth_time'] = require_recent_auth(request)
+    proof['auth_time'] = await require_recent_auth(request)
     return await start_session(user.id, proof, name=form.name)
 
 
@@ -207,7 +207,7 @@ async def request_info(session_id: UUID, user=Depends(get_human_user)):
 async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims)
-    proof['auth_time'] = require_recent_auth(request)
+    proof['auth_time'] = await require_recent_auth(request)
     row = await AuthSessions.get(str(session_id))
     authorization = row.data.get('authorization', {}) if row else {}
     if (

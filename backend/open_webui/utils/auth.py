@@ -275,24 +275,34 @@ async def get_token_user(decoded: dict, *, via_cookie: bool = False) -> UserMode
     return await _get_user_for_claims(decoded, via_cookie=via_cookie)
 
 
-RECENT_AUTH_SECONDS = 300
+def is_recent_auth(auth_time, max_age: int) -> bool:
+    return type(auth_time) is int and auth_time > 0 and 0 <= int(time.time()) - auth_time <= max_age
 
 
-def is_recent_auth(auth_time) -> bool:
-    return type(auth_time) is int and 0 <= int(time.time()) - auth_time <= RECENT_AUTH_SECONDS
+def verified_auth_time(claims: dict) -> int:
+    # Older SSO sessions recorded the callback time even for silent sign-ins.
+    if claims.get('auth_method') in ('oauth', 'trusted_header') and not (
+        claims.get('mfa_verified') is True or claims.get('auth_time_verified') is True
+    ):
+        return 0
+    return claims.get('auth_time', 0)
 
 
-def require_recent_auth(request: Request) -> int:
+async def require_recent_auth(request: Request) -> int:
     """Only an interactive login or a confirmation bound to this session counts."""
     claims = getattr(request.state, 'claims', None) or {}
     if request.state.auth_type != 'jwt' or claims.get('typ') != 'session' or not claims.get('sid'):
         raise HTTPException(403, 'A human session is required.')
-    if is_recent_auth(claims.get('auth_time')):
-        return claims['auth_time']
+    from open_webui.config import REAUTHENTICATION_MAX_AGE_KEY, reauthentication_seconds
+
+    max_age = reauthentication_seconds(await Config.get(REAUTHENTICATION_MAX_AGE_KEY))
+    authenticated = verified_auth_time(claims)
+    if is_recent_auth(authenticated, max_age):
+        return authenticated
     # Keep confirmation in the existing HttpOnly middleware session. A copied
     # access token alone must not inherit a later confirmation on another device.
     confirmation = request.session.get('recent_auth', {})
-    if confirmation.get('sid') == claims['sid'] and is_recent_auth(confirmation.get('time')):
+    if confirmation.get('sid') == claims['sid'] and is_recent_auth(confirmation.get('time'), max_age):
         return confirmation['time']
     raise HTTPException(403, 'reauthentication_required')
 
@@ -306,6 +316,9 @@ async def verify_proof(claims: dict, *, browser: bool = False) -> dict:
         or not proof['auth_method']
     ):
         raise HTTPException(401, 'Sign in again.')
+    proof['auth_time'] = verified_auth_time(claims)
+    if claims.get('auth_time_verified') is True:
+        proof['auth_time_verified'] = True
     user = await _get_user_for_claims(claims, via_cookie=browser)
     if not user:
         raise HTTPException(401, 'Sign in again.')
@@ -764,11 +777,15 @@ async def create_session_response(
     browser = set_cookie or is_browser_request(request)
     if response is not None:
         response.headers['Cache-Control'] = 'no-store'
+    federated = source in ('oauth', 'trusted_header') and not mfa_verified
+    if federated and (type(auth_time) is not int or not 0 < auth_time <= int(time.time())):
+        auth_time = 0
     result = await start_session(
         user.id,
         {
             'auth_method': source,
             'auth_time': int(time.time()) if auth_time is None else auth_time,
+            **({'auth_time_verified': True} if federated and auth_time else {}),
             'session_stamp': auth.session_stamp,
             'mfa_verified': mfa_verified,
         },

@@ -328,7 +328,7 @@ async def verify_mfa_challenge(token: str, code: str, recovery: bool, *, request
 async def manage_mfa(user_id: str, claims: dict, code: str, recovery: bool, *, replace: bool, request=None):
     from open_webui.utils.auth import require_recent_auth
 
-    auth_time = require_recent_auth(request)
+    auth_time = await require_recent_auth(request)
     if not (await get_mfa_config()).ENABLE_MFA:
         raise HTTPException(403, 'MFA is disabled.')
     auth = await limit_account(user_id, 'factor', expected_stamp=claims.get('session_stamp'), check_stamp=True)
