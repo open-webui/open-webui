@@ -275,6 +275,28 @@ async def get_token_user(decoded: dict, *, via_cookie: bool = False) -> UserMode
     return await _get_user_for_claims(decoded, via_cookie=via_cookie)
 
 
+RECENT_AUTH_SECONDS = 300
+
+
+def is_recent_auth(auth_time) -> bool:
+    return type(auth_time) is int and 0 <= int(time.time()) - auth_time <= RECENT_AUTH_SECONDS
+
+
+def require_recent_auth(request: Request) -> int:
+    """Only an interactive login or a confirmation bound to this session counts."""
+    claims = getattr(request.state, 'claims', None) or {}
+    if request.state.auth_type != 'jwt' or claims.get('typ') != 'session' or not claims.get('sid'):
+        raise HTTPException(403, 'A human session is required.')
+    if is_recent_auth(claims.get('auth_time')):
+        return claims['auth_time']
+    # Keep confirmation in the existing HttpOnly middleware session. A copied
+    # access token alone must not inherit a later confirmation on another device.
+    confirmation = request.session.get('recent_auth', {})
+    if confirmation.get('sid') == claims['sid'] and is_recent_auth(confirmation.get('time')):
+        return confirmation['time']
+    raise HTTPException(403, 'reauthentication_required')
+
+
 async def verify_proof(claims: dict, *, browser: bool = False) -> dict:
     """Recheck the signed login proof before creating, exchanging or refreshing a session."""
     proof = {key: claims.get(key) for key in ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')}

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 import urllib
 import uuid
 from ssl import CERT_NONE, CERT_REQUIRED, PROTOCOL_TLS
@@ -72,6 +73,7 @@ from open_webui.utils.auth import (
     get_human_user,
     get_password_hash,
     get_verified_user,
+    require_recent_auth,
     revoke_session,
     validate_password,
     verify_password,
@@ -90,7 +92,7 @@ from open_webui.utils.sessions import (
     session_max_age_seconds,
     start_session,
 )
-from pydantic import AliasChoices, BaseModel, Field, StrictStr, field_validator
+from pydantic import AliasChoices, BaseModel, Field, SecretStr, StrictStr, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -406,6 +408,11 @@ async def ldap_auth(
     form_data: LdapForm,
     db: AsyncSession = Depends(get_async_session),
 ):
+    user = await authenticate_ldap(request, form_data, db)
+    return await create_signin_response(request, user, db, response, source='ldap')
+
+
+async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
     # Security checks FIRST - before loading any config
     if not await Config.get('ldap.enable'):
         raise HTTPException(400, detail='LDAP authentication is not enabled')
@@ -600,6 +607,10 @@ async def ldap_auth(
                 raise HTTPException(400, 'Authentication failed.')
 
             user = await Users.get_user_by_email(email, db=db)
+            if expected_user_id is not None:
+                if not user or user.id != expected_user_id:
+                    raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
+                return user
             if not user:
                 try:
                     # Insert with default role first to avoid TOCTOU race on
@@ -656,7 +667,7 @@ async def ldap_auth(
                     except Exception as e:
                         log.error(f'Failed to sync groups for user {user.id}: {e}')
 
-                return await create_signin_response(request, user, db, response, source='ldap')
+                return user
             else:
                 raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
         else:
@@ -666,6 +677,95 @@ async def ldap_auth(
     except Exception as e:
         log.error(f'LDAP authentication error: {str(e)}')
         raise HTTPException(400, detail='LDAP authentication failed.')
+
+
+class ReauthenticateForm(BaseModel):
+    username: str = ''
+    password: SecretStr = SecretStr('')
+    authenticator_token: SecretStr = SecretStr('')
+
+
+@router.post('/reauth/options')
+async def confirmation_options(request: Request, user=Depends(get_human_user)):
+    await require_same_origin(request)
+    options = await verification_methods(request, user)
+    if options['providers']:
+        request.session['reauth_start'] = {
+            'providers': options['providers'],
+            'sid': request.state.claims['sid'],
+            'user': user.id,
+            'time': int(time.time()),
+        }
+    return options
+
+
+async def verification_methods(request, user):
+    from open_webui.utils.mfa import get_auth, is_mfa_required
+
+    method = request.state.claims.get('auth_method')
+    config = await get_mfa_config()
+    auth = await get_auth(user.id)
+    factor = bool(config.ENABLE_MFA and auth.mfa and auth.mfa.secret and not auth.mfa.reset_required)
+    # A trusted header or silent SSO redirect is not an interactive proof.
+    providers = (
+        [name for name in ('oidc', 'google', 'microsoft') if name in OAUTH_PROVIDERS and name in (user.oauth or {})]
+        if method == 'oauth' and not is_mfa_required(method, config)
+        else []
+    )
+    return {
+        'password': method in ('password', 'ldap') and ENABLE_PASSWORD_AUTH,
+        'ldap': method == 'ldap',
+        'factor': is_mfa_required(method, config) or (factor and method in ('oauth', 'trusted_header')),
+        'providers': providers,
+    }
+
+
+@router.get('/reauth')
+async def reauthentication_status(request: Request, user=Depends(get_human_user)):
+    require_recent_auth(request)
+    return {'verified': True}
+
+
+@router.post('/reauth')
+async def reauthenticate(
+    request: Request,
+    form: ReauthenticateForm,
+    user=Depends(get_human_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    from open_webui.utils import mfa
+
+    await require_same_origin(request)
+    options = await verification_methods(request, user)
+    claims = request.state.claims
+
+    if not options['password'] and not options['factor']:
+        raise HTTPException(403, 'No verification method available. Sign in again.')
+    if options['password']:
+        password = form.password.get_secret_value()
+        if options['ldap']:
+            await authenticate_ldap(
+                request, LdapForm(user=form.username, password=password), db, expected_user_id=user.id
+            )
+        else:
+            if await signin_rate_limiter.is_limited(request.app.state.redis, user.email.lower()):
+                raise HTTPException(429, detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED)
+            auth = await mfa.get_auth(user.id)
+            if options['factor']:
+                auth = await mfa.limit_account(
+                    user.id, 'password', expected_stamp=claims.get('session_stamp'), check_stamp=True
+                )
+            if not password or not await verify_password(password, auth.password):
+                raise HTTPException(400, detail=ERROR_MESSAGES.INCORRECT_PASSWORD)
+    if options['factor']:
+        auth = await mfa.limit_account(user.id, 'factor', expected_stamp=claims.get('session_stamp'), check_stamp=True)
+        state = auth.mfa.model_copy(deep=True)
+        if not state.secret or state.reset_required:
+            raise HTTPException(403, 'Sign in again to verify your authenticator.')
+        mfa.consume_factor(state, form.authenticator_token.get_secret_value(), False)
+        await mfa.save_mfa(auth, state)
+    request.session['recent_auth'] = {'sid': claims['sid'], 'time': int(time.time())}
+    return {'verified': True}
 
 
 # Sign In
@@ -1585,6 +1685,7 @@ async def generate_api_key(
 ):
     await _check_api_key_permission(request, user, db)
 
+    require_recent_auth(request)
     api_key = create_api_key()
     success = await Users.update_user_api_key_by_id(user.id, api_key, db=db)
 

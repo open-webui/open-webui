@@ -3080,6 +3080,11 @@ async def oauth_client_callback(
     )
 
 
+@app.get('/oauth/{provider}/reauth')
+async def oauth_reauthenticate(provider: str, request: Request):
+    return await oauth_manager.handle_login(request, provider, reauthenticate=True)
+
+
 @app.get('/oauth/{provider}/login')
 async def oauth_login(provider: str, request: Request):
     return await oauth_manager.handle_login(request, provider)

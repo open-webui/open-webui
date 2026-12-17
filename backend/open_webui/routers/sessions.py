@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.routers.mfa import MfaRoute
-from open_webui.utils.auth import create_token, decode_token, get_human_user, verify_proof
+from open_webui.utils.auth import create_token, decode_token, get_human_user, require_recent_auth, verify_proof
 from open_webui.utils.rate_limit import RateLimiter
 from open_webui.utils.sessions import (
     REFRESH_COOKIE,
@@ -95,6 +95,7 @@ def require_native_client(request: Request):
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims)
+    proof['auth_time'] = require_recent_auth(request)
     return await start_session(user.id, proof, name=form.name)
 
 
@@ -206,6 +207,7 @@ async def request_info(session_id: UUID, user=Depends(get_human_user)):
 async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims)
+    proof['auth_time'] = require_recent_auth(request)
     row = await AuthSessions.get(str(session_id))
     authorization = row.data.get('authorization', {}) if row else {}
     if (

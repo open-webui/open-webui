@@ -50,6 +50,7 @@ from open_webui.utils.auth import (
     get_admin_user,
     get_password_hash,
     get_verified_user,
+    require_recent_auth,
     revoke_user_tokens,
     validate_password,
 )
@@ -1071,6 +1072,7 @@ async def rotate_user_api_key_by_id(
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.API_KEY_CREATION_NOT_ALLOWED)
 
+    require_recent_auth(request)
     api_key = create_api_key()
     await Users.update_user_api_key_by_id(user_id, api_key, db=db)
     await publish_event(

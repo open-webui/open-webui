@@ -103,7 +103,7 @@ from open_webui.utils.auth import (
 from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.validate import validate_image_url
-from starlette.responses import RedirectResponse
+from starlette.responses import PlainTextResponse, RedirectResponse
 
 # Some IdPs put private params in ID token JOSE headers (CAS: client_id, CyberArk: app_id).
 # Authlib exposes no way to pass a registry, so relax it globally; crit, alg and signature checks still apply.
@@ -2043,7 +2043,7 @@ class OAuthManager(OAuthSessionRefresher):
             log.error(f"Error processing profile picture '{picture_url}': {e}")
             return None
 
-    async def handle_login(self, request, provider):
+    async def handle_login(self, request, provider, *, reauthenticate=False):
         auth_config = await get_oauth_runtime_config()
         if not auth_config.ENABLE_OAUTH:
             raise HTTPException(404)
@@ -2062,6 +2062,16 @@ class OAuthManager(OAuthSessionRefresher):
             kwargs['audience'] = auth_config.OAUTH_AUDIENCE
         if OAUTH_AUTHORIZE_PARAMS:
             kwargs.update(OAUTH_AUTHORIZE_PARAMS)
+
+        if reauthenticate:
+            from open_webui.utils.auth import is_recent_auth
+
+            start = request.session.pop('reauth_start', {})
+            if provider not in start.get('providers', []) or not is_recent_auth(start.get('time')):
+                raise HTTPException(403, 'Confirmation expired. Please try again.')
+            state = 'reauth-' + uuid.uuid4().hex
+            request.session['reauth_pending'] = {**start, 'state': state, 'provider': provider}
+            kwargs.update(state=state, max_age='0', prompt='login')
 
         return await client.authorize_redirect(request, redirect_uri, **kwargs)
 
@@ -2141,6 +2151,38 @@ class OAuthManager(OAuthSessionRefresher):
             raise HTTPException(404)
         if provider not in OAUTH_PROVIDERS:
             raise HTTPException(404)
+
+        state = request.query_params.get('state', '')
+        if state.startswith('reauth-'):
+            from open_webui.utils.auth import is_recent_auth
+
+            pending = request.session.pop('reauth_pending', {})
+            if (
+                pending.get('state') != state
+                or pending.get('provider') != provider
+                or not is_recent_auth(pending.get('time'))
+            ):
+                raise HTTPException(403, 'Confirmation expired. Please try again.')
+            token, _ = await self._get_oidc_user_data(request, provider, auth_config)
+            # Authlib verifies the ID token and nonce. Never substitute claims
+            # from the userinfo endpoint, an email match or a silent redirect.
+            identity = token.get('userinfo') or {}
+            authenticated = identity.get('auth_time')
+            sub = identity.get(auth_config.OAUTH_SUB_CLAIM or 'sub')
+            if (
+                not token.get('id_token')
+                or not sub
+                or not is_recent_auth(authenticated)
+                or authenticated < pending['time']
+            ):
+                raise HTTPException(403, 'The provider did not confirm a fresh sign-in.')
+            verified_user = await Users.get_user_by_oauth_sub(provider, str(sub), db=db)
+            if not verified_user or verified_user.id != pending['user']:
+                raise HTTPException(403, 'Sign in with the same account.')
+            request.session['recent_auth'] = {'sid': pending['sid'], 'time': authenticated}
+            return PlainTextResponse(
+                'Identity confirmed. You can close this window.', headers={'Cache-Control': 'no-store'}
+            )
 
         error_message = None
         try:
