@@ -141,6 +141,10 @@ def skill_snapshot(skill) -> dict:
 
 async def get_skill_snapshot(skill, version_id=None, db=None) -> dict:
     if not version_id or version_id == skill.version_id:
+        if skill.content is None or skill.data is None:
+            skill = await Skills.get_skill_by_id(skill.id, db=db)
+            if not skill:
+                raise HTTPException(404, 'Skill version not found')
         return skill_snapshot(skill)
     entry = await SkillHistories.get_history_by_id(skill.id, version_id, db=db)
     if not entry:
