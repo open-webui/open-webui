@@ -982,6 +982,19 @@
 		) {
 			e.preventDefault();
 			chatSelection.clear();
+		} else if (
+			e.key === 'Escape' &&
+			!e.isComposing &&
+			e.keyCode !== 229 &&
+			!inboxOpened &&
+			$mobile &&
+			$showSidebar &&
+			!document.querySelector(
+				'.modal, [role="alertdialog"], [role="menu"], [role="listbox"], [data-dropdown]'
+			)
+		) {
+			e.preventDefault();
+			closeSidebarButton?.click();
 		}
 		if (e.key === 'Shift') {
 			shiftKey = true;
@@ -1128,6 +1141,10 @@
 					} else {
 						navElement.style['-webkit-app-region'] = 'drag';
 					}
+				}
+				if ($mobile && value) {
+					await tick();
+					closeSidebarButton?.focus();
 				}
 			})
 		];
@@ -1772,7 +1789,7 @@
 								on:click={async () => {
 									showSidebar.set(!$showSidebar);
 									await tick();
-									openSidebarButton?.focus();
+									(openSidebarButton ?? document.getElementById('sidebar-toggle-button'))?.focus();
 								}}
 								aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 							>

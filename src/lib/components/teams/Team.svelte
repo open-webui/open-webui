@@ -468,6 +468,7 @@
 				{#if !$showSidebar}
 					<Tooltip content={$i18n.t('Open Sidebar')}>
 						<button
+							id="sidebar-toggle-button"
 							class="me-1 flex cursor-pointer rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 							aria-label={$i18n.t('Open Sidebar')}
 							type="button"
