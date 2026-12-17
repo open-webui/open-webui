@@ -226,12 +226,20 @@
 	};
 
 	/** The row is drawn again where the folder lands, which drops the focus. */
-	const focusMovedFolder = async () => {
+	const focusMovedFolder = async (parentId = null, sectionId = null) => {
 		await refreshFolderChatLists(null);
 		await tick();
-		if (document.activeElement === document.body) {
-			document.getElementById(`folder-${folderId}-expand-button`)?.focus();
+		if (document.activeElement !== document.body) return;
+
+		let target = document.getElementById(`folder-${folderId}-expand-button`);
+		while (!target && parentId) {
+			target = document.getElementById(`folder-${parentId}-expand-button`);
+			parentId = folders[parentId]?.parent_id ?? null;
 		}
+		target ??= document.getElementById(
+			sectionId ? `sidebar-folder-section-${sectionId}-button` : 'sidebar-folders-button'
+		);
+		target?.focus();
 	};
 
 	const moveHandler = async (parentId) => {
@@ -245,7 +253,7 @@
 		if (res) {
 			updateFolderDetails(folderId, res);
 			dispatch('update');
-			await focusMovedFolder();
+			await focusMovedFolder(parentId);
 		}
 	};
 
@@ -1105,7 +1113,7 @@
 						onSection={onSection && (!folders[folderId]?.shared || isSharedRoot(folderId))
 							? async (sectionId) => {
 									await onSection(folderId, sectionId);
-									await focusMovedFolder();
+									await focusMovedFolder(null, sectionId);
 								}
 							: null}
 					>
