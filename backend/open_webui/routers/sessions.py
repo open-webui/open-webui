@@ -14,6 +14,7 @@ from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.auth import create_token, decode_token, get_human_user, require_recent_auth, verify_proof
 from open_webui.utils.rate_limit import RateLimiter
+from open_webui.utils.session_binding import BrowserProof
 from open_webui.utils.sessions import (
     REFRESH_COOKIE,
     credentials,
@@ -93,7 +94,7 @@ def require_native_client(request: Request):
 
 async def confirm_session_proof(request: Request, proof: dict):
     proof['auth_time'] = await require_recent_auth(request)
-    if proof['auth_method'] in ('oauth', 'trusted_header'):
+    if proof['auth_time'] and proof['auth_method'] in ('oauth', 'trusted_header'):
         proof['auth_time_verified'] = True
 
 
@@ -171,6 +172,7 @@ async def refresh(form: RefreshForm, request: Request):
 class BrowserRefreshForm(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
+    proof: BrowserProof | None = None
 
 
 @router.post('/refresh/browser')
@@ -181,7 +183,7 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
         # An ordinary visit to the sign-in page has no session to resume.
         return None
     await throttle(request)
-    result = await rotate_session(token, form.request_id, browser=True)
+    result = await rotate_session(token, form.request_id, browser=True, browser_proof=form.proof)
     set_browser_cookies(request, response, result)
     return {'expires_at': result['expires_at']}
 

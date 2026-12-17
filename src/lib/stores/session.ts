@@ -1,5 +1,6 @@
 import { v4 as uuid } from 'uuid';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
+import { signBrowserChallenge } from './sessionBinding';
 
 type BrowserSession = { expires_at: number };
 
@@ -105,24 +106,42 @@ export async function withSessionLock<T>(operation: () => Promise<T>): Promise<T
 	return navigator.locks ? await navigator.locks.request('webui-session', operation) : operation();
 }
 
+export async function completeBrowserSignIn(response: Response) {
+	const result = await response.json();
+	if (response.headers.get('X-WebUI-Session-Binding') !== 'required') return result;
+	const bound = await renewBrowserSession(window.fetch);
+	if (!bound) throw new Error('Could not bind this browser. Please sign in again.');
+	return { ...result, ...bound };
+}
+
 export function renewBrowserSession(fetcher: typeof fetch): Promise<BrowserSession | null> {
 	if (renewal) return renewal;
 	const expected = generation;
 	renewal = withSessionLock(async () => {
 		if (generation !== expected) return session;
-		const body = JSON.stringify({ request_id: uuid() });
-		const request = () =>
+		const request_id = uuid();
+		const post = (proof?: Awaited<ReturnType<typeof signBrowserChallenge>>) =>
 			fetcher(`${WEBUI_API_BASE_URL}/auths/sessions/refresh/browser`, {
 				method: 'POST',
 				credentials: 'same-origin',
 				cache: 'no-store',
 				headers: { 'Content-Type': 'application/json' },
-				body
+				body: JSON.stringify({ request_id, proof })
 			});
-		// Retry a lost response with the same id, so a committed rotation can be recovered.
-		const response = await request().catch(() => request());
+		const request = async () => {
+			const response = await post();
+			if (response.status !== 428 || generation !== expected) return response;
+			const proof = await signBrowserChallenge((await response.json()).detail);
+			if (!proof || generation !== expected) return null;
+			return post(proof);
+		};
+		// A lost response needs the same request id but a fresh challenge.
+		const response = await request().catch((error) => {
+			if (error instanceof TypeError && generation === expected) return request();
+			throw error;
+		});
 		if (generation !== expected) return session;
-		if (response.status === 401) return null;
+		if (!response || response.status === 401) return null;
 		if (!response.ok) throw new Error(`Session refresh failed (${response.status})`);
 		const result: BrowserSession | null = await response.json();
 		if (generation !== expected) return session;

@@ -293,10 +293,14 @@ async def require_recent_auth(request: Request) -> int:
     claims = getattr(request.state, 'claims', None) or {}
     if request.state.auth_type != 'jwt' or claims.get('typ') != 'session' or not claims.get('sid'):
         raise HTTPException(403, 'A human session is required.')
-    from open_webui.config import REAUTHENTICATION_MAX_AGE_KEY, reauthentication_seconds
+    from open_webui.config import ENABLE_REAUTHENTICATION_KEY, REAUTHENTICATION_MAX_AGE_KEY, reauthentication_seconds
 
-    max_age = reauthentication_seconds(await Config.get(REAUTHENTICATION_MAX_AGE_KEY))
+    policy = await Config.get_many(ENABLE_REAUTHENTICATION_KEY, REAUTHENTICATION_MAX_AGE_KEY)
     authenticated = verified_auth_time(claims)
+    # Disabling the check must never make an old or unverified login fresh.
+    if policy[ENABLE_REAUTHENTICATION_KEY] is False:
+        return authenticated
+    max_age = reauthentication_seconds(policy[REAUTHENTICATION_MAX_AGE_KEY])
     if is_recent_auth(authenticated, max_age):
         return authenticated
     # Keep confirmation in the existing HttpOnly middleware session. A copied
@@ -770,7 +774,7 @@ async def create_session_response(
     """Issue a completed human session using the credential snapshot that authorized it."""
     import time
 
-    from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
+    from open_webui.env import ENABLE_BROWSER_SESSION_BINDING, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
     from open_webui.events import EVENTS, publish_event
     from open_webui.utils.access_control import get_permissions
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
@@ -800,6 +804,7 @@ async def create_session_response(
         },
         name='Browser' if browser else 'API client',
         browser=browser,
+        bind_browser=browser and ENABLE_BROWSER_SESSION_BINDING and request.url.scheme == 'https',
         sso_callback=sso_callback and not auth_time,
     )
     if browser and response is not None:

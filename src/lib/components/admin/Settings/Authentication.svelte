@@ -70,6 +70,7 @@
 			'settings.admin.authentication.apiKeyEndpointRestrictions.label'
 		),
 		API_KEYS_ALLOWED_ENDPOINTS: $i18n.t('settings.admin.authentication.allowedEndpoints.label'),
+		ENABLE_REAUTHENTICATION: $i18n.t('Require reauthentication'),
 		REAUTHENTICATION_MAX_AGE: $i18n.t('Reauthentication window'),
 		BROWSER_SESSION_MAX_AGE: $i18n.t('settings.admin.authentication.browserSessionMaxAge.label'),
 		ENABLE_MFA: $i18n.t('Require an authenticator for all users'),
@@ -352,21 +353,41 @@
 					/>
 				</AdminSettingField>
 
-				<AdminSettingField
-					label={$i18n.t('Reauthentication window')}
+				<AdminSettingRow
+					label={$i18n.t('Require reauthentication')}
 					description={$i18n.t(
-						'How long a verified sign-in counts for sensitive actions. Enter a duration such as 5m or 1h.'
+						'Ask users to confirm their identity before sensitive actions such as creating API keys or signing in on a new device.'
 					)}
-					forId="reauthentication-max-age"
+					let:labelId
 				>
-					<input
-						id="reauthentication-max-age"
-						class={inputClass}
-						type="text"
-						placeholder="5m"
-						bind:value={adminConfig.REAUTHENTICATION_MAX_AGE}
+					<Switch
+						bind:state={adminConfig.ENABLE_REAUTHENTICATION}
+						ariaLabelledbyId={labelId}
+						on:change={({ detail: enabled }) => {
+							if (!enabled && savedConfig) {
+								adminConfig.REAUTHENTICATION_MAX_AGE = savedConfig.REAUTHENTICATION_MAX_AGE;
+							}
+						}}
 					/>
-				</AdminSettingField>
+				</AdminSettingRow>
+
+				{#if adminConfig.ENABLE_REAUTHENTICATION}
+					<AdminSettingField
+						label={$i18n.t('Reauthentication window')}
+						description={$i18n.t(
+							'How long a verified sign-in counts for sensitive actions. Enter a duration such as 5m or 1h.'
+						)}
+						forId="reauthentication-max-age"
+					>
+						<input
+							id="reauthentication-max-age"
+							class={inputClass}
+							type="text"
+							placeholder="5m"
+							bind:value={adminConfig.REAUTHENTICATION_MAX_AGE}
+						/>
+					</AdminSettingField>
+				{/if}
 			</AdminSettingSection>
 
 			<AdminSettingSection title={$i18n.t('Multi-factor authentication')}>

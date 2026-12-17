@@ -14,6 +14,7 @@ from open_webui.models.auth_sessions import AuthSession, AuthSessions, session_d
 from open_webui.models.config import Config
 from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, verify_proof
 from open_webui.utils.misc import parse_duration
+from open_webui.utils.session_binding import BrowserProof, verify_browser_binding
 from starlette.requests import HTTPConnection
 
 REFRESH_COOKIE = 'refresh_token'
@@ -49,9 +50,11 @@ async def session_expiry(*, browser=False) -> int:
 def credentials(row, proof, refresh_issued_at=None):
     now = int(time.time())
     access_expiry = min(now + ACCESS_LIFETIME, session_deadline(row))
-    access = create_token(
-        {'id': row.user_id, 'sid': row.id, 'typ': 'session', 'exp': access_expiry, **proof},
-    )
+    access = None
+    if 'session_expires_at' not in row.data.get('browser_binding', {}):
+        access = create_token(
+            {'id': row.user_id, 'sid': row.id, 'typ': 'session', 'exp': access_expiry, **proof},
+        )
     refresh = jwt.encode(
         {
             'id': row.user_id,
@@ -75,13 +78,18 @@ def credentials(row, proof, refresh_issued_at=None):
     }
 
 
-async def start_session(user_id, proof, *, name, browser=False, sso_callback=False):
+async def start_session(user_id, proof, *, name, browser=False, sso_callback=False, bind_browser=False):
     if not browser:
         require_bearer_sessions()
     data = {'name': name}
     expires_at = await session_expiry(browser=browser)
     if browser:
         data['type'] = 'browser'
+        if bind_browser:
+            # OAuth redirects and form logins both finish enrollment on first refresh.
+            # Abandoned registrations expire quickly, including the database row.
+            data['browser_binding'] = {'session_expires_at': expires_at}
+            expires_at = min(expires_at, int(time.time()) + 120)
         if sso_callback:
             # Only a browser provider callback may finish a pending native login.
             # This is not an authentication timestamp and refresh never updates it.
@@ -98,7 +106,11 @@ def set_browser_cookies(request: Request, response: Response, result: dict):
         samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
     )
     # Same-origin media and file requests cannot attach a bearer header.
-    response.set_cookie('token', result['token'], max_age=result['expires_at'] - now, **options)
+    if result['token'] is None:
+        response.delete_cookie('token', **options)
+        response.headers['X-WebUI-Session-Binding'] = 'required'
+    else:
+        response.set_cookie('token', result['token'], max_age=result['expires_at'] - now, **options)
     response.set_cookie(
         REFRESH_COOKIE, result['refresh_token'], path=AUTH_PATH, max_age=result['refresh_expires_at'] - now, **options
     )
@@ -151,7 +163,48 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     return None
 
 
-async def rotate_session(token: str, request_id: UUID | None, *, browser: bool):
+def matches_retry(row, token, request_id, browser):
+    retry = row.data.get('refresh_retry', {})
+    return (
+        request_id is not None
+        and (not browser or time.time() - retry.get('issued_at', 0) < 30)
+        and hmac.compare_digest(retry.get('token_hash', ''), digest(token))
+        and hmac.compare_digest(retry.get('request_hash', ''), digest(str(request_id)))
+    )
+
+
+async def commit_rotation(row, proof, token, request_id, browser, public_key):
+    issued_at = int(time.time())
+    data = {key: value for key, value in row.data.items() if key != 'refresh_retry'}
+    if request_id:
+        data['refresh_retry'] = {
+            'token_hash': digest(token),
+            'request_hash': digest(str(request_id)),
+            'issued_at': issued_at,
+        }
+    values = dict(refresh_token_id=str(uuid4()), data=data)
+    if public_key:
+        if 'session_expires_at' in data['browser_binding']:
+            values['expires_at'] = data['browser_binding']['session_expires_at']
+        data['browser_binding'] = {'public_key': public_key}
+    conditions = [
+        AuthSession.user_id == row.user_id,
+        AuthSession.refresh_token_id == row.refresh_token_id,
+        AuthSession.expires_at > issued_at,
+    ]
+    # With idle expiry enabled, updated_at tracks interaction only. Never
+    # overwrite a concurrent activity update with the rotation's snapshot.
+    track_idle = browser and BROWSER_SESSION_IDLE_SECONDS > 0
+    if track_idle:
+        conditions.append(AuthSession.updated_at > issued_at - BROWSER_SESSION_IDLE_SECONDS)
+    if await AuthSessions.change(row.id, conditions, touch=not track_idle, **values):
+        return credentials(row.model_copy(update=values), proof, issued_at)
+    return None
+
+
+async def rotate_session(
+    token: str, request_id: UUID | None, *, browser: bool, browser_proof: BrowserProof | None = None
+):
     claims = decode_token(token)
     if not claims or claims.get('typ') != 'refresh' or not claims.get('jti') or not claims.get('sid'):
         raise HTTPException(401, 'Invalid refresh token.')
@@ -162,44 +215,28 @@ async def rotate_session(token: str, request_id: UUID | None, *, browser: bool):
     if (row.data.get('type') == 'browser') != browser:
         raise HTTPException(401, 'Invalid refresh token.')
     proof = await verify_proof(claims, browser=browser)
-    if row.refresh_token_id == token_id:
-        issued_at = int(time.time())
-        data = {key: value for key, value in row.data.items() if key != 'refresh_retry'}
-        if request_id:
-            data['refresh_retry'] = {
-                'token_hash': digest(token),
-                'request_hash': digest(str(request_id)),
-                'issued_at': issued_at,
-            }
-        values = dict(refresh_token_id=str(uuid4()), data=data)
-        conditions = [
-            AuthSession.user_id == claims['id'],
-            AuthSession.refresh_token_id == token_id,
-            AuthSession.expires_at > issued_at,
-        ]
-        # With idle expiry enabled, updated_at tracks interaction only. Never
-        # overwrite a concurrent activity update with the rotation's snapshot.
-        track_idle = browser and BROWSER_SESSION_IDLE_SECONDS > 0
-        if track_idle:
-            conditions.append(AuthSession.updated_at > issued_at - BROWSER_SESSION_IDLE_SECONDS)
-        if await AuthSessions.change(row.id, conditions, touch=not track_idle, **values):
-            return credentials(row.model_copy(update=values), proof, issued_at)
+    public_key = verify_browser_binding(row, token_id, request_id, browser_proof)
+
+    # A bound retry must consume a fresh challenge by rotating again.
+    if row.refresh_token_id == token_id or (public_key and matches_retry(row, token, request_id, browser)):
+        result = await commit_rotation(row, proof, token, request_id, browser, public_key)
+        if result:
+            return result
+        if public_key:
+            raise HTTPException(409, 'Browser session changed. Retry with a fresh challenge.')
         # Another worker may have completed the same request while we were rotating.
         row = await AuthSessions.get(session_id)
 
-    retry = row.data.get('refresh_retry', {}) if row else {}
     if (
-        row
+        not public_key
+        and row
         and row.user_id == claims['id']
         and row.refresh_token_id is not None
         and session_deadline(row) > time.time()
-        and request_id
-        and (not browser or time.time() - retry.get('issued_at', 0) < 30)
-        and hmac.compare_digest(retry.get('token_hash', ''), digest(token))
-        and hmac.compare_digest(retry.get('request_hash', ''), digest(str(request_id)))
+        and matches_retry(row, token, request_id, browser)
     ):
         # Only the last rotation is recoverable; token verification still enforces its original expiry.
-        return credentials(row, proof, retry['issued_at'])
+        return credentials(row, proof, row.data['refresh_retry']['issued_at'])
     # A signed, previously consumed credential outside its retry window is a replay.
     if row and row.user_id == claims['id'] and row.refresh_token_id != token_id:
         await AuthSessions.revoke(session_id, row.user_id)

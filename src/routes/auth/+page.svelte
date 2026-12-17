@@ -177,7 +177,13 @@
 			}
 		}
 
-		const error = $page.url.searchParams.get('error');
+		// A failed callback (including blocked browser key storage) must not restart SSO.
+		const callbackFailed = $page.url.searchParams.get('oauth') === '1' && !hasSession();
+		const error =
+			$page.url.searchParams.get('error') ||
+			(callbackFailed
+				? $i18n.t('Could not start a browser session. Please try signing in again.')
+				: '');
 		if (error) {
 			toast.error(error);
 		}

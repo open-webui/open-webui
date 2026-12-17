@@ -1,4 +1,9 @@
-import { getAccessToken, clearAccessToken, withSessionLock } from '$lib/stores/session';
+import {
+	getAccessToken,
+	clearAccessToken,
+	withSessionLock,
+	completeBrowserSignIn
+} from '$lib/stores/session';
 import { confirmedPost } from './reauth';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
@@ -108,12 +113,12 @@ export const ldapUserSignIn = async (user: string, password: string) => {
 	})
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
-			return res.json();
+			return completeBrowserSignIn(res);
 		})
 		.catch((err) => {
 			console.error(err);
 
-			error = err.detail;
+			error = err.detail ?? err.message;
 			return null;
 		});
 
@@ -308,12 +313,12 @@ export const userSignIn = async (email: string, password: string) => {
 	})
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
-			return res.json();
+			return completeBrowserSignIn(res);
 		})
 		.catch((err) => {
 			console.error(err);
 
-			error = err.detail;
+			error = err.detail ?? err.message;
 			return null;
 		});
 
@@ -348,11 +353,11 @@ export const userSignUp = async (
 	})
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
-			return res.json();
+			return completeBrowserSignIn(res);
 		})
 		.catch((err) => {
 			console.error(err);
-			error = err.detail;
+			error = err.detail ?? err.message;
 			return null;
 		});
 

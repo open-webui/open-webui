@@ -18,6 +18,8 @@ from ldap3.utils.dn import escape_rdn, parse_dn
 from open_webui.config import (
     BROWSER_SESSION_MAX_AGE_KEY,
     ENABLE_PASSWORD_AUTH,
+    ENABLE_REAUTHENTICATION,
+    ENABLE_REAUTHENTICATION_KEY,
     OAUTH_PROVIDERS,
     REAUTHENTICATION_MAX_AGE,
     REAUTHENTICATION_MAX_AGE_KEY,
@@ -134,6 +136,7 @@ ADMIN_CONFIG_KEYS = {
     'DEFAULT_INTERFACE_SETTINGS': 'ui.default_interface_settings',
     'I18N': 'ui.i18n',
     'BROWSER_SESSION_MAX_AGE': BROWSER_SESSION_MAX_AGE_KEY,
+    'ENABLE_REAUTHENTICATION': ENABLE_REAUTHENTICATION_KEY,
     'REAUTHENTICATION_MAX_AGE': REAUTHENTICATION_MAX_AGE_KEY,
     'ENABLE_COMMUNITY_SHARING': 'ui.enable_community_sharing',
     'ENABLE_MESSAGE_RATING': 'ui.enable_message_rating',
@@ -1309,6 +1312,7 @@ class AdminConfig(MfaConfigForm):
     DEFAULT_GROUP_ID: str
     DEFAULT_INTERFACE_SETTINGS: dict | None = None
     I18N: dict[str, dict[str, StrictStr]] | None = None
+    ENABLE_REAUTHENTICATION: bool = ENABLE_REAUTHENTICATION
     REAUTHENTICATION_MAX_AGE: str = REAUTHENTICATION_MAX_AGE
     BROWSER_SESSION_MAX_AGE: str = Field(validation_alias=AliasChoices('BROWSER_SESSION_MAX_AGE', 'JWT_EXPIRES_IN'))
     ENABLE_COMMUNITY_SHARING: bool
@@ -1398,16 +1402,18 @@ async def validate_browser_session_max_age(value: str) -> None:
 async def update_admin_config(request: Request, form_data: AdminConfig, user=Depends(get_admin_user)):
     await validate_browser_session_max_age(form_data.BROWSER_SESSION_MAX_AGE)
     updates = config_updates(form_data.model_dump(), ADMIN_CONFIG_KEYS)
-    if 'REAUTHENTICATION_MAX_AGE' not in form_data.model_fields_set or (
-        form_data.REAUTHENTICATION_MAX_AGE == await Config.get(REAUTHENTICATION_MAX_AGE_KEY)
-    ):
-        updates.pop(REAUTHENTICATION_MAX_AGE_KEY, None)
-    else:
+    policy = await Config.get_many(ENABLE_REAUTHENTICATION_KEY, REAUTHENTICATION_MAX_AGE_KEY)
+    for field in ('ENABLE_REAUTHENTICATION', 'REAUTHENTICATION_MAX_AGE'):
+        key = ADMIN_CONFIG_KEYS[field]
+        if field not in form_data.model_fields_set or updates[key] == policy[key]:
+            updates.pop(key, None)
+    if REAUTHENTICATION_MAX_AGE_KEY in updates:
         try:
             reauthentication_seconds(form_data.REAUTHENTICATION_MAX_AGE)
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
-        # A stale administrator session cannot extend its own grace period.
+    if ENABLE_REAUTHENTICATION_KEY in updates or REAUTHENTICATION_MAX_AGE_KEY in updates:
+        # Enforce the current policy before an administrator can relax it.
         await require_recent_auth(request)
     for field, key in MFA_CONFIG_KEYS.items():
         if field not in form_data.model_fields_set:
