@@ -3116,8 +3116,9 @@
 												<button
 													aria-label={$i18n.t('Stop')}
 													class="bg-base-0 hover:bg-base-100 text-base-800 dark:bg-base-700 dark:text-base-0 dark:hover:bg-base-800 transition rounded-full p-[0.3125rem]"
-													on:click={() => {
+													on:click={(e) => {
 														stopResponse();
+														if (e.detail === 0) focus();
 													}}
 												>
 													<svg
