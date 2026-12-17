@@ -767,7 +767,7 @@ async def create_session_response(
         browser=True,
     )
     if set_cookie and response is not None:
-        set_browser_cookies(response, result)
+        set_browser_cookies(request, response, result)
         if source == 'password':
             device_expires_delta = timedelta(days=365)
             response.set_cookie(
@@ -778,7 +778,7 @@ async def create_session_response(
                 ),
                 path='/api/v1/auths/signin',
                 httponly=True,
-                secure=WEBUI_AUTH_COOKIE_SECURE,
+                secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
                 samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
                 max_age=int(device_expires_delta.total_seconds()),
             )

@@ -392,14 +392,16 @@ export const userSignOut = async () => {
 	await window.tether?.signedOut();
 	let error = null;
 
-	const res = await withSessionLock(() => fetch(`${WEBUI_API_BASE_URL}/auths/signout`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			...(token ? { Authorization: `Bearer ${token}` } : {})
-		},
-		credentials: 'include'
-	}))
+	const res = await withSessionLock(() =>
+		fetch(`${WEBUI_API_BASE_URL}/auths/signout`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				...(token ? { Authorization: `Bearer ${token}` } : {})
+			},
+			credentials: 'include'
+		})
+	)
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();

@@ -61,6 +61,7 @@ from open_webui.models.users import (
     UserProfileImageResponse,
     Users,
 )
+from open_webui.routers import sessions
 from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.access_control import get_permissions, has_permission
 from open_webui.utils.auth import (
@@ -81,13 +82,11 @@ from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_account, update_mfa_config
 from open_webui.utils.misc import validate_email_format
-from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, require_same_origin, start_session
 from open_webui.utils.rate_limit import RateLimiter
+from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, require_same_origin, start_session
 from pydantic import BaseModel, Field, StrictStr, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from open_webui.routers import sessions
 
 router = APIRouter(route_class=MfaRoute)
 router.include_router(sessions.router, prefix='/sessions')
@@ -234,7 +233,7 @@ async def get_session_user(
             expires=(datetime.datetime.fromtimestamp(expires_at, datetime.timezone.utc) if expires_at else None),
             httponly=True,  # Ensures the cookie is not accessible via JavaScript
             samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-            secure=WEBUI_AUTH_COOKIE_SECURE,
+            secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
             **({'max_age': max_age} if max_age is not None else {}),
         )
 

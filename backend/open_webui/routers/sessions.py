@@ -167,7 +167,7 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
         return None
     await throttle(request)
     result = await rotate_session(request, token, form.request_id, browser=True)
-    set_browser_cookies(response, result)
+    set_browser_cookies(request, response, result)
     return {key: result[key] for key in ('token', 'token_type', 'expires_at')}
 
 

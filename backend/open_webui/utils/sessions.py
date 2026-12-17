@@ -91,9 +91,13 @@ async def start_session(user_id, proof, *, name, browser=False):
     return credentials(row, proof)
 
 
-def set_browser_cookies(response: Response, result: dict):
+def set_browser_cookies(request: Request, response: Response, result: dict):
     now = int(time.time())
-    options = dict(httponly=True, secure=WEBUI_AUTH_COOKIE_SECURE, samesite=WEBUI_AUTH_COOKIE_SAME_SITE)
+    options = dict(
+        httponly=True,
+        secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
+        samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
+    )
     # Same-origin media and file requests cannot attach a bearer header.
     response.set_cookie('token', result['token'], max_age=result['expires_at'] - now, **options)
     response.set_cookie(

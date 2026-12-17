@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { getAccessToken, setAccessToken, clearAccessToken, notifySignIn } from '$lib/stores/session';
+	import {
+		getAccessToken,
+		setAccessToken,
+		clearAccessToken,
+		notifySignIn
+	} from '$lib/stores/session';
 	import { applyTetherToken } from '$lib/utils/tether';
 
 	import DOMPurify from 'dompurify';
@@ -18,12 +23,7 @@
 	import { getBackendConfig } from '$lib/apis';
 	import { getUserSettings } from '$lib/apis/users';
 	import { setAppFontFamily, setTextScale } from '$lib/utils/text-scale';
-	import {
-		ldapUserSignIn,
-		userSignIn,
-		userSignUp,
-		updateUserTimezone
-	} from '$lib/apis/auths';
+	import { ldapUserSignIn, userSignIn, userSignUp, updateUserTimezone } from '$lib/apis/auths';
 
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { WEBUI_NAME, config, user, socket } from '$lib/stores';
@@ -182,7 +182,11 @@
 		const logout = $page.url.searchParams.get('state') === 'logout';
 
 		if ($user && !logout) {
-			const target = redirectPath || sessionStorage.getItem('auth:continue') || localStorage.getItem('redirectPath') || '/';
+			const target =
+				redirectPath ||
+				sessionStorage.getItem('auth:continue') ||
+				localStorage.getItem('redirectPath') ||
+				'/';
 			localStorage.removeItem('redirectPath');
 			sessionStorage.removeItem('auth:continue');
 			await goto(target);

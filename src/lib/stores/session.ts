@@ -5,17 +5,24 @@ type Access = { token: string; expires_at: number | null };
 
 // Only the current page holds a bearer token. Other tabs and reloads use the HttpOnly cookie.
 let access: Access | null = null;
+let renewAt = Infinity;
 let generation = 0;
 let renewal: Promise<Access | null> | undefined;
 let channel: BroadcastChannel | undefined;
 
 export const getAccessToken = () => access?.token ?? '';
-export const expiresSoon = () =>
-	Boolean(access?.expires_at && Date.now() / 1000 >= access.expires_at - 60);
+export const expiresSoon = () => Boolean(access && Date.now() >= renewAt);
+
+function remember(value: Access) {
+	access = value;
+	// Near the absolute session deadline, refreshing cannot extend the final access token.
+	const expiry = value.expires_at ? value.expires_at * 1000 : Infinity;
+	renewAt = expiry - (expiry - Date.now() > 60_000 ? 60_000 : 0);
+}
 
 export function setAccessToken(token: string, expires_at: number | null) {
 	generation++;
-	access = { token, expires_at };
+	remember({ token, expires_at });
 }
 
 export function clearAccessToken(notify = true) {
@@ -41,10 +48,8 @@ export function watchSession() {
 	return () => channel?.close();
 }
 
-export function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
-	return navigator.locks
-		? navigator.locks.request('webui-session', operation)
-		: operation();
+export async function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+	return navigator.locks ? await navigator.locks.request('webui-session', operation) : operation();
 }
 
 export function renewBrowserSession(fetcher: typeof fetch): Promise<Access | null> {
@@ -68,7 +73,7 @@ export function renewBrowserSession(fetcher: typeof fetch): Promise<Access | nul
 		if (!response.ok) throw new Error(`Session refresh failed (${response.status})`);
 		const result: Access | null = await response.json();
 		if (generation !== expected) return access;
-		if (result?.token) access = result;
+		if (result?.token) remember(result);
 		return result;
 	}).finally(() => {
 		renewal = undefined;

@@ -1,5 +1,12 @@
 <script>
-	import { getAccessToken, clearAccessToken, expiresSoon, notifySignIn, renewBrowserSession, watchSession } from '$lib/stores/session';
+	import {
+		getAccessToken,
+		clearAccessToken,
+		expiresSoon,
+		notifySignIn,
+		renewBrowserSession,
+		watchSession
+	} from '$lib/stores/session';
 	import { setTheme } from '$lib/utils/theme';
 	import {
 		playNotificationSound,
@@ -814,7 +821,7 @@
 		}
 
 		if (input instanceof Request) {
-			return input.headers;
+			return new Headers(input.headers);
 		}
 
 		return new Headers();
@@ -847,11 +854,12 @@
 		await userSignOut().catch((error) => {
 			console.error('Error signing out expired session:', error);
 		});
-		user.set(null);
+		user.set(undefined);
 		toast.error($i18n.t('Session expired. Please sign in again.'));
 		isAuthRedirectInProgress = false;
 	};
 
+	/** @param {typeof fetch} originalFetch */
 	const isCurrentSessionUnauthorized = async (originalFetch) => {
 		return originalFetch(`${WEBUI_API_BASE_URL}/auths/`, {
 			method: 'GET',
@@ -865,6 +873,7 @@
 			.catch(() => false);
 	};
 
+	/** @param {typeof fetch} originalFetch */
 	const renewSession = async (originalFetch, force = false) => {
 		if (window.tether) return renewTetherSession(force);
 		const access = await renewBrowserSession(originalFetch);
@@ -962,8 +971,9 @@
 		stopSession = watchSession();
 		stopTether = await initializeTether(originalFetch);
 		const params = new URLSearchParams(location.search);
-		const fromOAuth = location.pathname === '/auth' && params.has('oauth');
-		const signingOut = location.pathname === '/auth' &&
+		const fromOAuth = location.pathname === '/auth' && params.get('oauth') === '1';
+		const signingOut =
+			location.pathname === '/auth' &&
 			(params.get('state') === 'logout' || params.has('mfa') || params.has('pending'));
 		if ((!window.tether || fromOAuth) && !signingOut && !getAccessToken()) {
 			try {
@@ -1254,7 +1264,7 @@
 						}
 					} else {
 						clearAccessToken(false);
-						await user.set(null);
+						await user.set(undefined);
 					}
 				}
 			}
