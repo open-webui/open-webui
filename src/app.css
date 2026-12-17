@@ -384,6 +384,10 @@ input[type='number'] {
 	@apply !bg-base-0 dark:!bg-base-1000 !border-none;
 }
 
+html.high-contrast:not(.dark) .cm-gutters:not(.file-code-editor .cm-gutters) {
+	color: var(--color-base-700);
+}
+
 .cm-editor {
 	@apply bg-base-0 dark:bg-base-1000;
 }
