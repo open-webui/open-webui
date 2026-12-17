@@ -38,8 +38,7 @@ def _split_properties(value: str, delimiter: str) -> list[str]:
                 current = ''
                 continue
         current += char
-    if current:
-        parts.append(current)
+    parts.append(current)
     return parts
 
 
