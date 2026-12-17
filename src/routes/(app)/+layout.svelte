@@ -45,9 +45,7 @@
 		mobile,
 		chatId,
 		chats,
-		folders,
-		refreshActivity,
-		refreshActiveFolders
+		folders
 	} from '$lib/stores';
 
 	import Sidebar from '$lib/components/layout/Sidebar.svelte';
@@ -351,11 +349,6 @@
 		// Requested beside settings. The page is drawn once settings are in;
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
-		// Home lists these under the composer; started now so they're in before it draws.
-		if ($page.route.id === '/(app)') {
-			void refreshActivity(getAccessToken());
-			void refreshActiveFolders(getAccessToken());
-		}
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
