@@ -2091,6 +2091,13 @@ class ChatTable:
         except Exception:
             return None
 
+    async def get_chat_pinned_by_id_and_user_id(
+        self, id: str, user_id: str, db: AsyncSession | None = None
+    ) -> Row | None:
+        async with get_async_db_context(db) as session:
+            result = await session.execute(select(Chat.pinned).filter_by(id=id, user_id=user_id))
+            return result.first()
+
     async def count_unread_by_folder_ids(
         self,
         user_id: str,
