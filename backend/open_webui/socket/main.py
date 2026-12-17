@@ -69,8 +69,10 @@ from open_webui.utils.redis import (
     get_redis_connection,
     get_sentinels_from_env,
 )
+from open_webui.utils.sessions import socket_token
 from redis.exceptions import RedisError
 from socketio.packet import Packet
+from starlette.requests import HTTPConnection
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
@@ -698,53 +700,30 @@ async def join_user_channels(sid: str, user_id: str, role: str) -> None:
 
 
 @sio.event
-async def connect(sid, environ, auth):
-    user = None
-    if auth and 'token' in auth:
-        scope = (environ or {}).get('asgi.scope') or {}
-        fastapi_app = scope.get('app')
-        redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
-        # An error here would leave the client waiting for its connect answer forever.
-        try:
-            user = await get_verified_user_by_token(auth['token'], redis)
-
-            if user:
-                socket_user = {
-                    **user.model_dump(
-                        exclude=[
-                            'profile_image_url',
-                            'profile_banner_image_url',
-                            'date_of_birth',
-                            'bio',
-                            'gender',
-                        ]
-                    ),
-                    'last_seen_at': int(time.time()),
-                }
-                await asyncio.to_thread(SESSION_POOL.update, {sid: socket_user})
-                await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
-                LOCAL_AUTHENTICATED_SIDS.add(sid)
-                await sio.enter_room(sid, f'user:{user.id}')
-                await join_user_channels(sid, user.id, user.role)
-        except Exception:
-            log.exception('Socket connect failed for %s', sid)
-
-
-@sio.on('user-join')
-async def user_join(sid, data):
-    auth = data.get('auth')
-    if not auth or 'token' not in auth:
+async def connect(sid, environ, auth=None):
+    scope = (environ or {}).get('asgi.scope') or {}
+    bearer = (auth or {}).get('token')
+    token = await socket_token(HTTPConnection(scope), bearer) if scope else bearer
+    if not token:
+        # The sign-in page can also open an anonymous connection.
         return
+    try:
+        await _join_user(sid, token)
+    except Exception:
+        log.exception('Socket connect failed for %s', sid)
+        return False
 
-    environ = sio.get_environ(sid) or {}
-    scope = environ.get('asgi.scope') or {}
-    fastapi_app = scope.get('app')
-    redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
-    user = await get_verified_user_by_token(auth['token'], redis)
+
+async def _join_user(sid, token):
+    previous = await sio.get_session(sid)
+    token = token or previous.get('token')
+    if not token:
+        return
+    scope = (sio.get_environ(sid) or {}).get('asgi.scope') or {}
+    redis = getattr(getattr(scope.get('app'), 'state', None), 'redis', None) or REDIS
+    user = await get_verified_user_by_token(token, redis)
     if not user:
         return
-
-    previous = await sio.get_session(sid)
     if previous.get('user', {}).get('id') not in (None, user.id):
         await sio.disconnect(sid)
         return
@@ -764,14 +743,21 @@ async def user_join(sid, data):
 
     async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
         await asyncio.to_thread(mark_session_seen, sid, socket_user)
-    await sio.save_session(sid, {'user': socket_user, 'token': auth['token']})
+    await sio.save_session(sid, {'user': socket_user, 'token': token})
     LOCAL_AUTHENTICATED_SIDS.add(sid)
     await sio.enter_room(sid, f'user:{user.id}')
 
     if not previous.get('user'):
         await join_user_channels(sid, user.id, user.role)
 
-    return {'id': user.id, 'name': user.name}
+    return user
+
+
+@sio.on('user-join')
+async def user_join(sid, data=None):
+    user = await _join_user(sid, ((data or {}).get('auth') or {}).get('token'))
+    if user:
+        return {'id': user.id, 'name': user.name}
 
 
 async def refresh_chat_access(chat_id=None):
@@ -856,24 +842,10 @@ async def heartbeat(sid, data):
 
 
 @sio.on('join-channels')
-async def join_channel(sid, data):
-    auth = data['auth'] if 'auth' in data else None
-    if not auth or 'token' not in auth:
-        return
-
-    environ = sio.get_environ(sid) or {}
-    scope = environ.get('asgi.scope') or {}
-    fastapi_app = scope.get('app')
-    redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
-    user = await get_verified_user_by_token(auth['token'], redis)
-    if not user:
-        return
-
-    # Track the socket like a sign-in, so archiving the user also closes it.
-    if not await user_join(sid, data):
-        return
-
-    await join_user_channels(sid, user.id, user.role)
+async def join_channel(sid, data=None):
+    user = await _join_user(sid, ((data or {}).get('auth') or {}).get('token'))
+    if user:
+        await join_user_channels(sid, user.id, user.role)
 
 
 async def has_notes_access(user_id: str, role: str) -> bool:
@@ -884,19 +856,8 @@ async def has_notes_access(user_id: str, role: str) -> bool:
 
 @sio.on('note:join')
 async def join_note(sid, data):
-    auth = data['auth'] if 'auth' in data else None
-    if not auth or 'token' not in auth:
-        return
-
-    environ = sio.get_environ(sid) or {}
-    scope = environ.get('asgi.scope') or {}
-    fastapi_app = scope.get('app')
-    redis = getattr(getattr(fastapi_app, 'state', None), 'redis', None) or REDIS
-    user = await get_verified_user_by_token(auth['token'], redis)
+    user = await _join_user(sid, (data.get('auth') or {}).get('token'))
     if not user:
-        return
-
-    if not await user_join(sid, data):
         return
 
     if not await has_notes_access(user.id, user.role):

@@ -30,6 +30,7 @@ from open_webui.models.groups import Groups
 from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
+from open_webui.utils.sessions import socket_token
 from open_webui.utils.browser import browser_access, create_browser_token
 from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
@@ -830,8 +831,8 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
 async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
     """Authenticate a WebSocket via first-message auth and resolve the terminal server.
 
-    The client must send ``{"type": "auth", "token": "<jwt>"}`` as its first
-    message after connecting.
+    The first auth message carries terminal context and an optional native bearer.
+    Browsers authenticate with the same-origin handshake cookie.
 
     Returns ``(user, connection, chat_id, token)`` on success, or ``None`` after
     closing *ws* with an appropriate error code.
@@ -843,7 +844,10 @@ async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
         if payload.get('type') != 'auth':
             await ws.close(code=4001, reason='Expected auth message')
             return None
-        token = payload.get('token', '')
+        token = await socket_token(ws, payload.get('token'))
+        if not token:
+            await ws.close(code=4001, reason='Authentication required')
+            return None
     except (TimeoutError, JSONCodec.JSONDecodeError):
         await ws.close(code=4001, reason='Auth timeout or invalid payload')
         return None
@@ -934,9 +938,8 @@ async def _proxy_terminal_websocket(
 ):
     """Proxy terminal sessions and filesystem notifications to a terminal server.
 
-    Uses first-message auth: the client sends ``{"type": "auth", "token": "<jwt>"}``
-    as its first message. The proxy validates the JWT, then connects to the
-    upstream terminal server using the configured terminal auth mode.
+    The proxy validates browser cookies or native bearer credentials before
+    connecting to the upstream server using its configured auth mode.
     """
     await ws.accept()
 

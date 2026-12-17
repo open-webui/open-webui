@@ -17,9 +17,10 @@ from open_webui.utils.sessions import (
     REFRESH_COOKIE,
     credentials,
     digest,
-    idle_expiry,
+    is_browser_request,
     require_same_origin,
     rotate_session,
+    session_expiry,
     set_browser_cookies,
     start_session,
     verify_proof,
@@ -83,7 +84,12 @@ async def throttle(request):
         raise HTTPException(429, 'Too many login attempts. Try again shortly.')
 
 
-@router.post('')
+def require_native_client(request: Request):
+    if is_browser_request(request):
+        raise HTTPException(403, 'Use the browser session endpoints.')
+
+
+@router.post('', dependencies=[Depends(require_native_client)])
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims, request)
@@ -107,7 +113,7 @@ async def authorization_request(form: AuthorizationRequest, request: Request):
     return {'session_id': row.id}
 
 
-@router.post('/exchange')
+@router.post('/exchange', dependencies=[Depends(require_native_client)])
 async def exchange(form: ExchangeForm, request: Request):
     await throttle(request)
     claims = decode_token(form.code)
@@ -130,7 +136,7 @@ async def exchange(form: ExchangeForm, request: Request):
     proof = await verify_proof(claims, request)
     values = dict(
         refresh_token_id=str(uuid4()),
-        expires_at=await idle_expiry(),
+        expires_at=await session_expiry(),
         data={key: value for key, value in row.data.items() if key != 'authorization'},
     )
     if not await AuthSessions.change(
@@ -147,7 +153,7 @@ async def exchange(form: ExchangeForm, request: Request):
     return credentials(row.model_copy(update=values), proof)
 
 
-@router.post('/refresh')
+@router.post('/refresh', dependencies=[Depends(require_native_client)])
 async def refresh(form: RefreshForm, request: Request):
     await throttle(request)
     return await rotate_session(request, form.refresh_token, form.request_id, browser=False)
@@ -168,7 +174,7 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
     await throttle(request)
     result = await rotate_session(request, token, form.request_id, browser=True)
     set_browser_cookies(request, response, result)
-    return {key: result[key] for key in ('token', 'token_type', 'expires_at')}
+    return {'expires_at': result['expires_at']}
 
 
 @router.get('')

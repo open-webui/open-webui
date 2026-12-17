@@ -348,14 +348,6 @@
 						placeholder="4w"
 						bind:value={adminConfig.BROWSER_SESSION_MAX_AGE}
 					/>
-
-					{#if ['-1', '0'].includes(adminConfig.BROWSER_SESSION_MAX_AGE)}
-						<p
-							class="mt-1 rounded-lg bg-yellow-500/10 px-2 py-1.5 text-[0.6875rem] text-yellow-700 dark:text-yellow-200"
-						>
-							{$i18n.t('No expiration can pose security risks.')}
-						</p>
-					{/if}
 				</AdminSettingField>
 			</AdminSettingSection>
 

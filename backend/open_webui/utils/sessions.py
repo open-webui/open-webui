@@ -1,4 +1,4 @@
-"""Issue and rotate credentials for human sessions. Only native clients receive refresh tokens in JSON."""
+"""Issue and rotate credentials for human sessions. Only native clients receive credentials in JSON."""
 
 import hashlib
 import hmac
@@ -8,12 +8,13 @@ from uuid import UUID, uuid4
 
 import jwt
 from fastapi import HTTPException, Request, Response
-from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY
+from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY, SESSION_MAX_AGE_KEY
 from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.models.config import Config
 from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, get_token_user
 from open_webui.utils.misc import parse_duration
+from starlette.requests import HTTPConnection
 
 REFRESH_COOKIE = 'refresh_token'
 AUTH_PATH = '/api/v1/auths'
@@ -25,10 +26,13 @@ def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-async def idle_expiry():
-    duration = parse_duration(await Config.get('auth.session_expiry'))
+async def session_expiry(*, browser=False) -> int:
+    """Set the deadline once, when the session is issued."""
+    duration = parse_duration(await Config.get(BROWSER_SESSION_MAX_AGE_KEY)) if browser else None
+    if duration is None:
+        duration = parse_duration(await Config.get(SESSION_MAX_AGE_KEY))
     if duration is None or duration.total_seconds() < 1:
-        raise ValueError('SESSION_EXPIRES_IN must be at least 1 second')
+        raise ValueError('Session max age must be at least 1 second')
     return int(time.time()) + int(duration.total_seconds())
 
 
@@ -80,14 +84,9 @@ def credentials(row, proof, refresh_issued_at=None):
 
 async def start_session(user_id, proof, *, name, browser=False):
     data = {'name': name}
-    expires_at = await idle_expiry()
+    expires_at = await session_expiry(browser=browser)
     if browser:
         data['type'] = 'browser'
-        # Keep existing deployments' browser sign-in deadline across rotations.
-        lifetime = parse_duration(await Config.get(BROWSER_SESSION_MAX_AGE_KEY))
-        if lifetime:
-            data['deadline'] = int(time.time() + lifetime.total_seconds())
-            expires_at = min(expires_at, data['deadline'])
     row = await AuthSessions.create(user_id=user_id, data=data, expires_at=expires_at, refresh_token_id=str(uuid4()))
     return credentials(row, proof)
 
@@ -112,15 +111,41 @@ def clear_browser_cookies(response: Response):
     response.delete_cookie(REFRESH_COOKIE, path=AUTH_PATH)
 
 
-async def require_same_origin(request: Request):
-    # Fetch Metadata is supplied by the browser, including behind a reverse proxy.
+def is_browser_request(request: HTTPConnection) -> bool:
+    # Fetch Metadata and Origin are set by the browser. Cookie credentials must
+    # never be convertible into bearer credentials by choosing a different header.
+    return (
+        any(key in request.headers for key in ('sec-fetch-site', 'sec-fetch-mode', 'origin', 'referer'))
+        or request.headers.get('x-webui-client') == 'browser'
+        or any(key in request.cookies for key in ('token', REFRESH_COOKIE, 'mfa_challenge'))
+    )
+
+
+async def same_origin(request: HTTPConnection) -> bool:
     site = request.headers.get('sec-fetch-site')
     origin = request.headers.get('origin')
-    if site == 'same-origin' and origin and origin != 'null':
-        return
+    if site == 'same-origin' and origin != 'null':
+        return True
+    if site or not origin or origin == 'null':
+        return False
+    # WebSocket handshakes use an HTTP(S) Origin, including on WSS.
     expected = urlsplit(await Config.get('webui.url') or str(request.base_url))
-    if site or origin != f'{expected.scheme}://{expected.netloc}':
+    scheme = {'ws': 'http', 'wss': 'https'}.get(expected.scheme, expected.scheme)
+    return origin == f'{scheme}://{expected.netloc}'
+
+
+async def require_same_origin(request: Request):
+    if not await same_origin(request):
         raise HTTPException(403, 'Invalid request origin.')
+
+
+async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | None:
+    if bearer:
+        return bearer if isinstance(bearer, str) else None
+    cookie = connection.cookies.get('token')
+    if cookie and await same_origin(connection):
+        return cookie
+    return None
 
 
 async def rotate_session(request: Request, token: str, request_id: UUID | None, *, browser: bool):
@@ -143,10 +168,7 @@ async def rotate_session(request: Request, token: str, request_id: UUID | None, 
                 'request_hash': digest(str(request_id)),
                 'issued_at': issued_at,
             }
-        expiry = await idle_expiry()
-        if 'deadline' in data:
-            expiry = min(expiry, data['deadline'])
-        values = dict(refresh_token_id=str(uuid4()), expires_at=expiry, data=data)
+        values = dict(refresh_token_id=str(uuid4()), data=data)
         if await AuthSessions.change(
             row.id,
             [

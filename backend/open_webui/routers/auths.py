@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-import datetime
 import logging
 import re
-import time
 import urllib
 import uuid
 from ssl import CERT_NONE, CERT_REQUIRED, PROTOCOL_TLS
@@ -31,8 +29,6 @@ from open_webui.env import (
     OAUTH_TOKEN_EXCHANGE_RATE_LIMIT_WINDOW,
     OAUTH_TOKEN_EXCHANGE_TRUSTED_CLIENT_IDS,
     WEBUI_AUTH,
-    WEBUI_AUTH_COOKIE_SAME_SITE,
-    WEBUI_AUTH_COOKIE_SECURE,
     WEBUI_AUTH_SIGNOUT_REDIRECT_URL,
     WEBUI_AUTH_TRUSTED_EMAIL_HEADER,
     WEBUI_AUTH_TRUSTED_GROUPS_HEADER,
@@ -84,7 +80,7 @@ from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_account, update_mfa_config
 from open_webui.utils.misc import validate_email_format
 from open_webui.utils.rate_limit import RateLimiter
-from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, require_same_origin, start_session
+from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, is_browser_request, require_same_origin, start_session
 from pydantic import AliasChoices, BaseModel, Field, StrictStr, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -203,46 +199,11 @@ async def get_session_user(
     user=Depends(get_human_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    token = None
-    auth_header = request.headers.get('Authorization')
-    if auth_header:
-        auth_token = get_http_authorization_cred(auth_header)
-        if auth_token is not None:
-            token = auth_token.credentials
-    if token is None:
-        token = request.cookies.get('token')
-    if token is None and getattr(request.state, 'token', None):
-        token = request.state.token.credentials
-    data = decode_token(token) if token else None
-
-    expires_at = None
-
-    if data:
-        expires_at = data.get('exp')
-
-        if (expires_at is not None) and int(time.time()) > expires_at:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=ERROR_MESSAGES.INVALID_TOKEN,
-            )
-
-        # Set the cookie token
-        max_age = int(expires_at - time.time()) if expires_at else None
-        response.set_cookie(
-            key='token',
-            value=token,
-            expires=(datetime.datetime.fromtimestamp(expires_at, datetime.timezone.utc) if expires_at else None),
-            httponly=True,  # Ensures the cookie is not accessible via JavaScript
-            samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-            secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
-            **({'max_age': max_age} if max_age is not None else {}),
-        )
-
+    response.headers['Cache-Control'] = 'no-store'
+    expires_at = request.state.claims.get('exp')
     user_permissions = await get_permissions(user.id, await Config.get('user.permissions'), db=db)
 
     response_data = {
-        'token': token,
-        'token_type': 'Bearer',
         'expires_at': expires_at,
         'id': user.id,
         'email': user.email,
@@ -1157,7 +1118,7 @@ async def add_user(
                 data={'role': user.role},
             )
 
-            if (await get_mfa_config()).ENABLE_MFA:
+            if is_browser_request(request) or (await get_mfa_config()).ENABLE_MFA:
                 return user.model_dump()
             auth = await Auths.get_auth_by_id(user.id, db=db)
             # The administrator receives only a short-lived access credential.
@@ -1861,4 +1822,4 @@ async def token_exchange(
             db=db,
         )
 
-    return await create_signin_response(request, user, db, source='oauth')
+    return await create_signin_response(request, user, db, response=response, source='oauth')

@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY
 from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auths import (
+    BearerMfaEnrollmentResponse,
     MfaChallengeForm,
     MfaChallengeResponse,
     MfaEnrollmentResponse,
@@ -18,7 +19,7 @@ from open_webui.models.auths import (
     MfaSetupResponse,
     MfaStatusResponse,
     MfaVerifyForm,
-    SessionUserResponse,
+    SessionResult,
 )
 from open_webui.models.config import Config
 from open_webui.models.oauth_sessions import OAuthSessions
@@ -132,7 +133,7 @@ async def start_mfa_enrollment(form_data: MfaChallengeForm):
     return await mfa.start_mfa_enrollment(form_data.challenge_token.get_secret_value())
 
 
-@router.post('/enroll/confirm', response_model=MfaEnrollmentResponse | MfaRecoveryCodesResponse)
+@router.post('/enroll/confirm', response_model=BearerMfaEnrollmentResponse | MfaEnrollmentResponse | MfaRecoveryCodesResponse)
 async def confirm_mfa_enrollment(request: Request, response: Response, form_data: MfaVerifyForm):
     user, auth, challenge, codes = await mfa.confirm_mfa_enrollment(
         form_data.challenge_token.get_secret_value(), form_data.code.get_secret_value(), request=request
@@ -145,7 +146,7 @@ async def confirm_mfa_enrollment(request: Request, response: Response, form_data
     return {**(await finish_login(request, response, user, auth, challenge)), 'recovery_codes': codes}
 
 
-@router.post('/verify', response_model=SessionUserResponse)
+@router.post('/verify', response_model=SessionResult)
 async def verify_mfa_challenge(request: Request, response: Response, form_data: MfaVerifyForm):
     user, auth, challenge = await mfa.verify_mfa_challenge(
         form_data.challenge_token.get_secret_value(),

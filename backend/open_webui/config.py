@@ -2694,16 +2694,11 @@ ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS = (
 
 API_KEYS_ALLOWED_ENDPOINTS = os.getenv('API_KEYS_ALLOWED_ENDPOINTS', os.getenv('API_KEY_ALLOWED_ENDPOINTS', ''))
 
-# Keep the persisted key so existing admin settings continue to apply.
+# Keep the persisted keys so existing settings continue to apply.
+SESSION_MAX_AGE_KEY = 'auth.session_expiry'
 BROWSER_SESSION_MAX_AGE_KEY = 'auth.jwt_expiry'
+SESSION_MAX_AGE = os.getenv('SESSION_MAX_AGE', os.getenv('SESSION_EXPIRES_IN', '90d'))
 BROWSER_SESSION_MAX_AGE = os.getenv('BROWSER_SESSION_MAX_AGE', os.getenv('JWT_EXPIRES_IN', '4w'))
-SESSION_EXPIRES_IN = os.getenv('SESSION_EXPIRES_IN', '90d')
-
-if BROWSER_SESSION_MAX_AGE in {'-1', '0'}:
-    log.warning(
-        "⚠️  SECURITY WARNING: BROWSER_SESSION_MAX_AGE is disabled\n"
-        '    See: https://docs.openwebui.com/reference/env-configuration\n'
-    )
 
 # OAuth config
 
@@ -3501,8 +3496,8 @@ DEFAULT_CONFIG = {
     'auth.enable_api_keys': ENABLE_API_KEYS,
     'auth.api_key.endpoint_restrictions': ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS,
     'auth.api_key.allowed_endpoints': API_KEYS_ALLOWED_ENDPOINTS,
+    SESSION_MAX_AGE_KEY: SESSION_MAX_AGE,
     BROWSER_SESSION_MAX_AGE_KEY: BROWSER_SESSION_MAX_AGE,
-    'auth.session_expiry': SESSION_EXPIRES_IN,
     'auth.mfa.enable': ENABLE_MFA,
     'auth.mfa.allow_oauth_bypass': MFA_ALLOW_OAUTH_BYPASS,
     'auth.mfa.allow_trusted_header_bypass': MFA_ALLOW_TRUSTED_HEADER_BYPASS,

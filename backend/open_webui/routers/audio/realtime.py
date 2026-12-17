@@ -17,6 +17,7 @@ from open_webui.models.config import Config
 from open_webui.models.models import Models, ModelVoice
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_verified_user_by_token
+from open_webui.utils.sessions import socket_token
 from open_webui.utils.headers import get_microsoft_entra_id_access_token, include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.models import check_model_access, get_all_models
@@ -370,9 +371,11 @@ async def realtime_call(ws: WebSocket):
         if len(raw) > 8192:
             raise ValueError('Invalid authentication message')
         auth = JSONCodec.loads(raw)
-        if not isinstance(auth, dict) or auth.get('type') != 'auth' or not isinstance(auth.get('token'), str):
+        if not isinstance(auth, dict) or auth.get('type') != 'auth':
             raise ValueError('Authentication required')
-        token = auth['token']
+        token = await socket_token(ws, auth.get('token'))
+        if not token:
+            raise ValueError('Authentication required')
         redis = getattr(ws.app.state, 'redis', None)
         user = await get_verified_user_by_token(token, redis)
         if not user:

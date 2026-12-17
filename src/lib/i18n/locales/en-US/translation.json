@@ -3906,7 +3906,7 @@
 	"settings.admin.authentication.autoRedirect.label": "Auto Redirect",
 	"settings.admin.authentication.blockedGroups.description": "Provider groups blocked from signing in.",
 	"settings.admin.authentication.blockedGroups.label": "Blocked Groups",
-	"settings.admin.authentication.browserSessionMaxAge.description": "How long users can stay signed in to the browser, even while active. Use s, m, h, d or w. Set -1 to disable this limit.",
+	"settings.admin.authentication.browserSessionMaxAge.description": "How long users can stay signed in to the browser, even while active. Use s, m, h, d or w. Set -1 or 0 to use SESSION_MAX_AGE.",
 	"settings.admin.authentication.browserSessionMaxAge.label": "Browser Session Max Age",
 	"settings.admin.authentication.certificatePath.description": "Certificate file used for TLS verification.",
 	"settings.admin.authentication.certificatePath.label": "Certificate Path",

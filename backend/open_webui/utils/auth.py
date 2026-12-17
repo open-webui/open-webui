@@ -745,7 +745,7 @@ async def create_session_response(
     from open_webui.events import EVENTS, publish_event
     from open_webui.utils.access_control import get_permissions
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
-    from open_webui.utils.sessions import set_browser_cookies, start_session
+    from open_webui.utils.sessions import is_browser_request, set_browser_cookies, start_session
 
     current = await get_auth(user.id)
     if current.session_stamp != auth.session_stamp:
@@ -754,6 +754,9 @@ async def create_session_response(
         raise HTTPException(401, 'Authenticator verification is required.')
     # Scope-backed, so outer middleware (audit) can reuse the resolved user
     request.state.user = user
+    browser = is_browser_request(request) or (set_cookie and source == 'oauth')
+    if response is not None:
+        response.headers['Cache-Control'] = 'no-store'
     result = await start_session(
         user.id,
         {
@@ -762,10 +765,10 @@ async def create_session_response(
             'session_stamp': auth.session_stamp,
             'mfa_verified': mfa_verified,
         },
-        name='Browser',
-        browser=True,
+        name='Browser' if browser else 'API client',
+        browser=browser,
     )
-    if set_cookie and response is not None:
+    if browser and response is not None:
         set_browser_cookies(request, response, result)
         if source == 'password':
             device_expires_delta = timedelta(days=365)
@@ -791,8 +794,7 @@ async def create_session_response(
         data={'auth_method': source},
     )
     return {
-        'token': result['token'],
-        'token_type': 'Bearer',
+        **({} if browser else {'token': result['token'], 'token_type': 'Bearer'}),
         'expires_at': result['expires_at'],
         'id': user.id,
         'email': user.email,

@@ -41,6 +41,7 @@ from open_webui.env import CUSTOM_API_KEY_HEADER
 from open_webui.internal.db import ScopedSession
 from open_webui.utils.auth import get_http_authorization_cred
 from open_webui.utils.security_headers import set_security_headers
+from open_webui.utils.sessions import AUTH_PATH, REFRESH_COOKIE, is_browser_request, same_origin
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -114,6 +115,14 @@ class AppHTTPMiddleware:
 
         start_time = time.monotonic()
         request = Request(scope)
+        # Cookie credentials are sent automatically. Also protect sign-in before
+        # a session exists, and never treat an arbitrary Authorization header as a CSRF exemption.
+        if request.method not in {'GET', 'HEAD', 'OPTIONS'} and (
+            any(key in request.cookies for key in ('token', REFRESH_COOKIE, 'mfa_challenge'))
+            or (scope['path'].startswith(AUTH_PATH) and is_browser_request(request))
+        ) and not await same_origin(request):
+            await JSONResponse({'detail': 'Invalid request origin.'}, status_code=403)(scope, receive, send)
+            return
         self._set_token(request)
         send_with_headers = self._send_with_headers(send, start_time, scope.get('path', ''))
 
