@@ -437,7 +437,7 @@ class TasksTable:
                 conditions.append(or_(column.in_(named), column.is_(None)) if 'none' in values else column.in_(named))
         if search and search.strip():
             text = search.strip()
-            matches = [Task.title.ilike(f'%{text}%')]
+            matches = [Task.title.icontains(text, autoescape=True)]
             if number := re.fullmatch(r'#?(\d{1,18})', text):
                 matches.append(Task.number == int(number.group(1)))
             conditions.append(or_(*matches))

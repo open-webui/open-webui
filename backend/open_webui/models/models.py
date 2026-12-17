@@ -566,12 +566,12 @@ class ModelsTable:
                 if query_key:
                     stmt = stmt.filter(
                         or_(
-                            Model.name.ilike(f'%{query_key}%'),
-                            Model.id.ilike(f'%{query_key}%'),
-                            Model.base_model_id.ilike(f'%{query_key}%'),
-                            User.name.ilike(f'%{query_key}%'),
-                            User.email.ilike(f'%{query_key}%'),
-                            User.username.ilike(f'%{query_key}%'),
+                            Model.name.icontains(query_key, autoescape=True),
+                            Model.id.icontains(query_key, autoescape=True),
+                            Model.base_model_id.icontains(query_key, autoescape=True),
+                            User.name.icontains(query_key, autoescape=True),
+                            User.email.icontains(query_key, autoescape=True),
+                            User.username.icontains(query_key, autoescape=True),
                         )
                     )
 

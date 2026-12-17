@@ -286,11 +286,11 @@ class KnowledgeTable:
                     if query_key:
                         stmt = stmt.filter(
                             or_(
-                                Knowledge.name.ilike(f'%{query_key}%'),
-                                Knowledge.description.ilike(f'%{query_key}%'),
-                                User.name.ilike(f'%{query_key}%'),
-                                User.email.ilike(f'%{query_key}%'),
-                                User.username.ilike(f'%{query_key}%'),
+                                Knowledge.name.icontains(query_key, autoescape=True),
+                                Knowledge.description.icontains(query_key, autoescape=True),
+                                User.name.icontains(query_key, autoescape=True),
+                                User.email.icontains(query_key, autoescape=True),
+                                User.username.icontains(query_key, autoescape=True),
                             )
                         )
 
@@ -434,11 +434,11 @@ class KnowledgeTable:
                             content_text = File.data['content'].as_string()
                             content_text = func.substr(content_text, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
                             search_filter = or_(
-                                File.filename.ilike(f'%{q}%'),
-                                content_text.ilike(f'%{q}%'),
+                                File.filename.icontains(q, autoescape=True),
+                                content_text.icontains(q, autoescape=True),
                             )
                         else:
-                            search_filter = File.filename.ilike(f'%{q}%')
+                            search_filter = File.filename.icontains(q, autoescape=True)
                         stmt = stmt.filter(search_filter)
 
                 # Order by file changes
@@ -611,12 +611,12 @@ class KnowledgeTable:
                             content_text = func.substr(content_text, 1, FILE_CONTENT_SEARCH_MAX_CHARS)
                             stmt = stmt.filter(
                                 or_(
-                                    File.filename.ilike(f'%{query_key}%'),
-                                    content_text.ilike(f'%{query_key}%'),
+                                    File.filename.icontains(query_key, autoescape=True),
+                                    content_text.icontains(query_key, autoescape=True),
                                 )
                             )
                         else:
-                            stmt = stmt.filter(File.filename.ilike(f'%{query_key}%'))
+                            stmt = stmt.filter(File.filename.icontains(query_key, autoescape=True))
 
                     view_option = filter.get('view_option')
                     if view_option == 'created':

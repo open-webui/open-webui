@@ -223,8 +223,8 @@ class CanvasTable:
             for word in (filter.get('query') or '').split():
                 stmt = stmt.filter(
                     or_(
-                        Canvas.title.ilike(f'%{word}%'),
-                        Canvas.data['search_text'].as_string().ilike(f'%{word}%'),
+                        Canvas.title.icontains(word, autoescape=True),
+                        Canvas.data['search_text'].as_string().icontains(word, autoescape=True),
                     )
                 )
 

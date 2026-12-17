@@ -796,7 +796,9 @@ class NoteTable:
                             # SQLite's json_extract returns JSON true and false as 1 and 0.
                             json_type = func.json_type(Note.meta['properties'][key], '$.value')
                             property_value = case((json_type.in_(['true', 'false']), json_type), else_=property_value)
-                        stmt = stmt.filter(property_value.ilike(f'%{value}%') if value else property_value.is_not(None))
+                        stmt = stmt.filter(
+                            property_value.icontains(value, autoescape=True) if value else property_value.is_not(None)
+                        )
                 if query_key:
                     # Split query into individual words and normalize each
                     # (strip hyphens so "todo" matches "to-do").
@@ -806,7 +808,9 @@ class NoteTable:
                     for word in normalized_words:
                         stmt = stmt.filter(
                             or_(
-                                func.replace(func.replace(Note.title, '-', ''), ' ', '').ilike(f'%{word}%'),
+                                func.replace(func.replace(Note.title, '-', ''), ' ', '').icontains(
+                                    word, autoescape=True
+                                ),
                                 func.replace(
                                     func.replace(
                                         func.coalesce(
@@ -817,7 +821,7 @@ class NoteTable:
                                     ),
                                     ' ',
                                     '',
-                                ).ilike(f'%{word}%'),
+                                ).icontains(word, autoescape=True),
                             )
                         )
 
