@@ -14,6 +14,7 @@
 		temporaryChat,
 		user
 	} from '$lib/stores';
+	import { inboxCount } from '$lib/stores/inbox';
 
 	import { slide } from 'svelte/transition';
 
@@ -30,6 +31,7 @@
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import ChatPlus from '../icons/ChatPlus.svelte';
 	import SplitPanel from '../icons/SplitPanel.svelte';
+	import InboxBadge from '../layout/InboxBadge.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
 	import TaskChip from '$lib/components/tasks/TaskChip.svelte';
@@ -167,10 +169,13 @@
 								on:click={() => {
 									showSidebar.set(!$showSidebar);
 								}}
-								aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
+								aria-label={`${$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}${!$showSidebar && $config?.features?.enable_notifications && $inboxCount ? ` · ${$i18n.t('Notifications')} (${$inboxCount})` : ''}`}
 							>
-								<div class="self-center p-1.5">
+								<div class="relative self-center p-1.5">
 									<Sidebar className="size-4" />
+									{#if !$showSidebar}
+										<InboxBadge className="-top-0.5 -translate-x-0.5 text-[0.5625rem]" />
+									{/if}
 								</div>
 							</button>
 						</Tooltip>

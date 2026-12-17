@@ -179,6 +179,15 @@
 		@apply cursor-pointer;
 	}
 
+	button,
+	a,
+	[role='button'],
+	label,
+	summary {
+		-webkit-tap-highlight-color: transparent;
+		touch-action: manipulation;
+	}
+
 	input::placeholder,
 	textarea::placeholder {
 		color: var(--color-base-400);
