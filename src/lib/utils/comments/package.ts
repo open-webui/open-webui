@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 
 export const elements = (node: Document | Element, name: string): Element[] =>
 	Array.from(node.getElementsByTagNameNS('*', name));
@@ -39,6 +39,7 @@ export class OfficePackage {
 	private cache = new Map<string, Promise<Document | null>>();
 	constructor(readonly zip: JSZip) {}
 	static async open(data: ArrayBuffer) {
+		const { default: JSZip } = await import('jszip');
 		return new OfficePackage(await JSZip.loadAsync(data));
 	}
 	async xml(path: string): Promise<Document | null> {

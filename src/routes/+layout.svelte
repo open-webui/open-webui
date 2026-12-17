@@ -48,7 +48,7 @@
 		desktopEvent
 	} from '$lib/stores';
 	import { refreshChatList, setChatTitle } from '$lib/stores/chatList';
-	import { cachedChats, pendingChatRequest } from '$lib/stores/chatCache';
+	import { cachedChats, pendingChatRequest, requestChat } from '$lib/stores/chatCache';
 	import { clearFolderStates } from '$lib/stores/folderStates';
 	import { getFileContentById } from '$lib/apis/files';
 	import { goto } from '$app/navigation';
@@ -1182,10 +1182,18 @@
 		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
 			?.then((sessionUser) => {
-				if ($page.route.id?.startsWith('/(app)') && ['user', 'admin'].includes(sessionUser?.role)) {
+				if (
+					localStorage.token === token &&
+					$page.route.id?.startsWith('/(app)') &&
+					['user', 'admin'].includes(sessionUser?.role)
+				) {
 					const request = getUserSettings(token);
 					request.catch(() => {});
 					userSettingsRequest = { token, request };
+					if ($page.route.id === '/(app)/c/[id]' && $page.params.id) {
+						queueUserId = sessionUser.id;
+						void requestChat($page.params.id);
+					}
 				}
 			})
 			.catch(() => {});
