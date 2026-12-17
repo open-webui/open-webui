@@ -215,7 +215,6 @@
 			randomizationFactor: 0.5,
 			path: '/ws/socket.io',
 			transports: enableWebsocket ? ['websocket', 'polling'] : ['polling', 'websocket'],
-			tryAllTransports: enableWebsocket,
 			auth: (cb) => cb(getAccessToken() ? { token: getAccessToken() } : {})
 		});
 		await socket.set(_socket);
@@ -226,9 +225,9 @@
 		});
 
 		if (enableWebsocket) {
-			// A stalled WebSocket upgrade times out without trying the next transport
-			_socket.on('connect_error', (err) => {
-				if (err.message === 'timeout') _socket.io.opts.transports.reverse();
+			// Start the next attempt with the other transport; polling upgrades back to WebSocket when it can
+			_socket.on('connect_error', () => {
+				_socket.io.opts.transports.reverse();
 			});
 
 			// Polling needs sticky sessions, so every new connection tries WebSocket first

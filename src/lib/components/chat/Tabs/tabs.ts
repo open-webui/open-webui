@@ -43,7 +43,6 @@ export type Tab = {
 	dirty?: boolean;
 	untitled?: boolean;
 	target?: MachineTarget;
-	browserBaseUrl?: string;
 	context?: MachineContext | null;
 	/** For a source tab: the cited source it shows. */
 	embed?: any;

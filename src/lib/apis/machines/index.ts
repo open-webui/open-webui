@@ -763,11 +763,6 @@ export const getListeningPorts = async (target: MachineTarget): Promise<Listenin
 	return json?.ports ?? [];
 };
 
-export const getPortProxyUrl = (baseUrl: string, port: number, path: string = ''): string => {
-	if (!get(config)?.features?.enable_tool_servers) return '';
-	return `${baseUrl.replace(/\/$/, '')}/proxy/${port}/${path}`;
-};
-
 // Notebook execution
 
 export const createNotebookSession = async (

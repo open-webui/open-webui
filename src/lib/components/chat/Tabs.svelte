@@ -1400,20 +1400,13 @@
 			target: { ...selectedConnection }
 		});
 	};
-	const getBrowserBaseUrl = (target: MachineTarget) => {
-		const machine = ($machines ?? []).find((item) => item.id === target.selector);
-		return chatContextNeedsSavedChat(machine) && target.context.chatId
-			? `${target.baseUrl}/chats/${encodeURIComponent(target.context.chatId)}`
-			: target.baseUrl;
-	};
 	const openBrowser = (
 		port?: number,
 		machineId = $selectedMachineId,
-		baseUrl?: string,
 		initialUrl?: string
 	) => {
 		if (!machineId)
-			return askForMachine(() => openBrowser(port, $selectedMachineId, baseUrl, initialUrl));
+			return askForMachine(() => openBrowser(port, $selectedMachineId, initialUrl));
 		if (!isMachineReachable(machineId)) return;
 		const url = initialUrl ?? (port ? `http://localhost:${port}/` : undefined);
 		const existing =
@@ -1436,12 +1429,6 @@
 				})
 			: null;
 		if (!target) return;
-		const machine = ($machines ?? []).find((item) => item.id === machineId);
-		const proxyBase =
-			baseUrl ??
-			(target && chatContextNeedsSavedChat(machine) && panelChatId
-				? `${target.baseUrl}/chats/${encodeURIComponent(panelChatId)}`
-				: target?.baseUrl);
 		const id = uuidv4();
 		openPanel({
 			id,
@@ -1449,7 +1436,6 @@
 			label: port ? `localhost:${port}` : $i18n.t('Browser'),
 			path: url,
 			machineId: machineId ?? undefined,
-			browserBaseUrl: proxyBase,
 			target: target ?? undefined
 		});
 		if (viewEntry && viewReady) startSession(viewEntry, tabs.tabs.find((tab) => tab.id === id)!);
@@ -2638,7 +2624,6 @@
 							{:else}
 								<Browser
 									bind:this={browserViews[tab.id]}
-									baseUrl={getBrowserBaseUrl(target!)}
 									{target}
 									sessionId={tab.sessionId}
 									active={panelVisible && visibleTabIds.has(tab.id)}

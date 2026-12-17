@@ -124,7 +124,6 @@
 	let iframeSandboxAllowSameOrigin = false;
 	let iframeSandboxAllowForms = true;
 	let iframeSandboxAllowDownloads = true;
-	let machinePreviewAllowSameOrigin = false;
 
 	let showManageFloatingActionButtonsModal = false;
 	let showManageImageCompressionModal = false;
@@ -197,7 +196,6 @@
 			'keepFollowUpPrompts',
 			'landingPageMode',
 			'machineFileDisplay',
-			'machinePreviewAllowSameOrigin',
 			'regenerateMenu',
 			'renderMarkdownInAssistantMessages',
 			'renderMarkdownInPreviews',
@@ -469,10 +467,6 @@
 		iframeSandboxAllowSameOrigin = currentSettings?.iframeSandboxAllowSameOrigin ?? false;
 		iframeSandboxAllowForms = currentSettings?.iframeSandboxAllowForms ?? true;
 		iframeSandboxAllowDownloads = currentSettings?.iframeSandboxAllowDownloads ?? true;
-		machinePreviewAllowSameOrigin =
-			currentSettings?.machinePreviewAllowSameOrigin ??
-			currentSettings?.terminalPreviewAllowSameOrigin ??
-			false;
 
 		stylizedPdfExport = currentSettings?.stylizedPdfExport ?? true;
 
@@ -1671,33 +1665,6 @@
 				</div>
 				<p class={settingDescriptionClass}>
 					{$i18n.t('settings.personal.interface.machineFileDisplay.description')}
-				</p>
-			</div>
-
-			<div>
-				<div class={settingRowClass}>
-					<label
-						id="terminal-preview-allow-same-origin-label"
-						class={settingLabelClass}
-						for="terminal-preview-allow-same-origin-label-control"
-					>
-						{$i18n.t('settings.personal.interface.machinePreviewAllowSameOrigin.label')}
-					</label>
-
-					<div class={settingControlClass}>
-						<Switch
-							ariaLabelledbyId="terminal-preview-allow-same-origin-label"
-							tooltip={true}
-							bind:state={machinePreviewAllowSameOrigin}
-							inherited={isDefaultSetting('machinePreviewAllowSameOrigin')}
-							on:change={() => {
-								saveSettings({ machinePreviewAllowSameOrigin });
-							}}
-						/>
-					</div>
-				</div>
-				<p class={settingDescriptionClass}>
-					{$i18n.t('settings.personal.interface.machinePreviewAllowSameOrigin.description')}
 				</p>
 			</div>
 		{/if}

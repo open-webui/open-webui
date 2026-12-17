@@ -25,7 +25,7 @@ export const selectMachine = (
 //   machine_id / machineId    ← terminal_id / terminalId
 //   owned_by / skill source   'machine' ← 'terminal'
 //   skill and tool ids        'machine:' ← 'terminal:'
-//   settings machineFileDisplay, machinePreviewAllowSameOrigin ← terminal*
+//   settings machineFileDisplay ← terminalFileDisplay
 //   events 'machine:*' ← 'terminal:*'
 
 type Dict = Record<string, any> | null | undefined;

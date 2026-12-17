@@ -111,7 +111,6 @@ class InterfaceSettings(BaseModel):
     iframeSandboxAllowSameOrigin: bool | None = None
     iframeSandboxAllowForms: bool | None = None
     iframeSandboxAllowDownloads: bool | None = None
-    machinePreviewAllowSameOrigin: bool | None = None
     stylizedPdfExport: bool | None = None
     hapticFeedback: bool | None = None
     ctrlEnterToSend: bool | None = None
@@ -136,14 +135,9 @@ class InterfaceSettings(BaseModel):
     @classmethod
     def _former_machine_keys(cls, data):
         # Settings named before Terminals became Machines.
-        if isinstance(data, dict) and ('terminalFileDisplay' in data or 'terminalPreviewAllowSameOrigin' in data):
+        if isinstance(data, dict) and 'terminalFileDisplay' in data:
             data = {**data}
-            for old, new in (
-                ('terminalFileDisplay', 'machineFileDisplay'),
-                ('terminalPreviewAllowSameOrigin', 'machinePreviewAllowSameOrigin'),
-            ):
-                if old in data:
-                    data.setdefault(new, data.pop(old))
+            data.setdefault('machineFileDisplay', data.pop('terminalFileDisplay'))
         return data
 
 
