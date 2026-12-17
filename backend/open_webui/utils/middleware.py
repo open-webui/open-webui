@@ -3388,6 +3388,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             process_messages_with_output([assistant_message], reasoning_format=get_reasoning_format(model))
         )
         await convert_url_images_to_base64(form_data, user=user)
+        if any(item.get('execution_error') for item in assistant_message.get('output') or []):
+            form_data = final_answer_payload(form_data)
 
     if ENABLE_FUNCTIONS:
         try:
@@ -3613,6 +3615,9 @@ async def execute_tool_call(form_data, metadata, event_caller, tool_call, histor
         else f'Error: Tool "{name}" not found.'
     )
     if history is not None:
+        if history and history[-1].get('execution_error'):
+            error = history[-1]['execution_error']
+            tool_call['execution_error'] = error
         error = error or tool_repetition_error(tool_call, history)
         history.append(tool_call)
     tool_call['status'] = 'failed' if error else 'in_progress'
@@ -3680,6 +3685,12 @@ async def execute_tool_call(form_data, metadata, event_caller, tool_call, histor
             tool_call['duration'] = time.perf_counter() - started
     except Exception as e:
         result = {'error': str(e)}
+    # Check the local transport error before the response headers are stripped.
+    if tool_type in ('terminal', 'external') and isinstance(result, tuple) and len(result) == 2:
+        body, headers = result
+        if headers is None and isinstance(body, dict) and body.get('code') == 'tether_unavailable':
+            tool_call['execution_error'] = f"Error: {body['error']}"
+            result = body
     tool_call['status'] = 'failed' if _is_tool_result_error(result) else 'completed'
     return params, result, tool, tool_type
 
@@ -6542,6 +6553,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 )
                             except ToolApprovalRequired:
                                 break
+                        stop_reason = stop_reason or tool_call.get('execution_error')
                         tool_function_params, tool_result, tool, tool_type = tool_results[tool_call['call_id']]
                         if tool_result is None:
                             results.append(

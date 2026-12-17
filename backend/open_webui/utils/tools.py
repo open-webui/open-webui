@@ -2441,10 +2441,15 @@ async def execute_tool_server(
                     return (response_data, response_headers)
 
     except RelayInterrupted as err:
-        return (err.result(), None)
+        result = err.result()
+        if err.disconnected:
+            result['code'] = 'tether_unavailable'
+        return (result, None)
     except Exception as err:
         error = str(err) or type(err).__name__
         log.warning(f'API Request Error: {error}')
+        if isinstance(err, HTTPException) and err.status_code == 503 and url.startswith('tether://'):
+            return ({'error': error, 'code': 'tether_unavailable', 'retryable': False}, None)
         return ({'error': error}, None)
 
 
