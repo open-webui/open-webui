@@ -407,18 +407,23 @@ async def user_to_scim(user: UserModel, request: Request, db=None) -> SCIMUser:
 
 async def group_to_scim(group: GroupModel, request: Request, db=None) -> SCIMGroup:
     """Convert internal Group model to SCIM Group"""
-    member_ids = await Groups.get_group_user_ids_by_id(group.id, db) or []
+    excluded_attributes = {
+        attribute.strip().lower() for attribute in request.query_params.get('excludedAttributes', '').split(',')
+    }
+    members = None
+    if 'members' not in excluded_attributes:
+        member_ids = await Groups.get_group_user_ids_by_id(group.id, db) or []
 
-    # Batch-fetch all users to avoid N+1 queries
-    users = await Users.get_users_by_user_ids(member_ids, db=db) if member_ids else []
-    members = [
-        SCIMGroupMember(
-            value=user.id,
-            ref=f'{request.base_url}api/v1/scim/v2/Users/{user.id}',
-            display=user.name,
-        )
-        for user in users
-    ]
+        # Batch-fetch all users to avoid N+1 queries
+        users = await Users.get_users_by_user_ids(member_ids, db=db) if member_ids else []
+        members = [
+            SCIMGroupMember(
+                value=user.id,
+                ref=f'{request.base_url}api/v1/scim/v2/Users/{user.id}',
+                display=user.name,
+            )
+            for user in users
+        ]
 
     return SCIMGroup(
         id=group.id,
@@ -926,7 +931,7 @@ async def delete_user(
 
 
 # Groups endpoints
-@router.get('/Groups', response_model=SCIMListResponse)
+@router.get('/Groups', response_model=SCIMListResponse, response_model_exclude_none=True)
 async def get_groups(
     request: Request,
     startIndex: int = Query(1),
@@ -970,7 +975,7 @@ async def get_groups(
     )
 
 
-@router.get('/Groups/{group_id}', response_model=SCIMGroup)
+@router.get('/Groups/{group_id}', response_model=SCIMGroup, response_model_exclude_none=True)
 async def get_group(
     group_id: str,
     request: Request,
@@ -1001,7 +1006,7 @@ async def validate_user_members(members, db):
         raise GroupHierarchyError('One or more member users were not found.')
 
 
-@router.post('/Groups', response_model=SCIMGroup, status_code=status.HTTP_201_CREATED)
+@router.post('/Groups', response_model=SCIMGroup, response_model_exclude_none=True, status_code=status.HTTP_201_CREATED)
 async def create_group(
     request: Request,
     group_data: SCIMGroupCreateRequest,
@@ -1072,7 +1077,7 @@ async def create_group(
     return await group_to_scim(new_group, request, db=db)
 
 
-@router.put('/Groups/{group_id}', response_model=SCIMGroup)
+@router.put('/Groups/{group_id}', response_model=SCIMGroup, response_model_exclude_none=True)
 async def update_group(
     group_id: str,
     request: Request,
@@ -1143,7 +1148,7 @@ async def update_group(
     return await group_to_scim(updated_group, request, db=db)
 
 
-@router.patch('/Groups/{group_id}', response_model=SCIMGroup)
+@router.patch('/Groups/{group_id}', response_model=SCIMGroup, response_model_exclude_none=True)
 async def patch_group(
     group_id: str,
     request: Request,
