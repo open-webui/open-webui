@@ -355,6 +355,15 @@
 		uploadAll(event.dataTransfer?.files);
 	}}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{#if query.trim()}
+			{shown.length === 0
+				? $i18n.t('No results found')
+				: shown.length === 1
+					? $i18n.t('1 item')
+					: $i18n.t('{{count}} items', { count: shown.length })}
+		{/if}
+	</div>
 	{#if !items.length}
 		<div class="flex h-full flex-col items-center justify-center gap-1 px-6 pb-16 text-center">
 			<div class="text-sm text-base-800 dark:text-base-100">{$i18n.t('No knowledge yet')}</div>

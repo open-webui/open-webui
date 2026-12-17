@@ -110,6 +110,16 @@
 	</div>
 </DeleteConfirmDialog>
 
+<div class="sr-only" aria-live="polite" aria-atomic="true">
+	{#if query.trim()}
+		{total === 0
+			? $i18n.t('No results found')
+			: total === 1
+				? $i18n.t('1 item')
+				: $i18n.t('{{count}} items', { count: total })}
+	{/if}
+</div>
+
 {#if loading && !items.length}
 	<div class="flex h-full items-center justify-center"><Spinner className="size-4" /></div>
 {:else if query.trim() && !items.length}
