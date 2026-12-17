@@ -80,7 +80,8 @@ EDGE_FIELDS = {
     'color': str,
     'label': str,
     'dashed': bool,
-    'order': int,
+    # Yjs / pycrdt round-trips integers as floats.
+    'order': (int, float),
     # Where the elbow's middle segment sits, as a share of the way from start to end; 0.5 when left out.
     'bend': (int, float),
     # The path the browser's layout found around other boxes; it holds while both boxes stay where they were.
@@ -168,6 +169,10 @@ def _clean_node(node: dict) -> dict:
 
 def _clean_edge(edge: dict, nodes: dict) -> dict:
     edge = _clean(edge, EDGE_FIELDS, 'Edge')
+    if isinstance(edge.get('order'), float):
+        if not edge['order'].is_integer():
+            raise CanvasOperationError('Edge order has the wrong type')
+        edge['order'] = int(edge['order'])
     for end in ('fromNode', 'toNode'):
         if edge.get(end) not in nodes:
             raise CanvasOperationError(f'Edge {end} "{edge.get(end)}" is not a node on this canvas')
