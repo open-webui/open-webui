@@ -463,18 +463,19 @@ class ChannelTable:
             subquery = (
                 select(ChannelMember.channel_id)
                 .join(User, User.id == ChannelMember.user_id)
+                .filter(ChannelMember.channel_id == Channel.id)
                 .group_by(ChannelMember.channel_id)
                 # Match the exact set of accounts that still exist.
                 .having(func.count(User.id) == len(unique_user_ids))
                 .having(match_count == len(unique_user_ids))
-                .subquery()
+                .exists()
             )
 
             result = await db.execute(
                 select(Channel)
                 .filter(
-                    Channel.id.in_(select(subquery.c.channel_id)),
                     Channel.type == 'dm',
+                    subquery,
                 )
                 .limit(1)
             )
