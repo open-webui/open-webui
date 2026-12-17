@@ -224,6 +224,7 @@
 					<div class="{$showSidebar ? 'md:hidden' : ''} flex flex-none items-center">
 						<Tooltip content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}>
 							<button
+								id="sidebar-toggle-button"
 								class="flex size-7 items-center justify-center text-base-400 transition"
 								aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 								on:click={() => showSidebar.set(!$showSidebar)}

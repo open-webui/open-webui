@@ -587,7 +587,7 @@
 				<Sidebar />
 
 				{#if loaded}
-					<main class="contents">
+					<main class="contents" inert={$mobile && $showSidebar}>
 						<div id="main-content" tabindex="-1" class="sr-only start-0 top-0"></div>
 						{#if routeHasTabs || usePageTabs}
 							<Chat
