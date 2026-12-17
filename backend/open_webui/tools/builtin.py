@@ -2653,15 +2653,12 @@ async def search_knowledge_bases(
 
         knowledge_bases = []
         for knowledge_base in result.items:
-            files = await Knowledges.get_files_by_id(knowledge_base.id)
-            file_count = len(files) if files else 0
-
             knowledge_bases.append(
                 {
                     'id': knowledge_base.id,
                     'name': knowledge_base.name,
                     'description': knowledge_base.description or '',
-                    'file_count': file_count,
+                    'file_count': knowledge_base.file_count,
                     'updated_at': knowledge_base.updated_at,
                 }
             )
@@ -3564,7 +3561,7 @@ async def list_knowledge(
     if isinstance(knowledge_id, str) and knowledge_id.lower() in ('none', 'null', ''):
         knowledge_id = None
 
-    count = min(count, 200)
+    count = max(1, min(count, 200))
 
     try:
         from open_webui.models.access_grants import AccessGrants
@@ -3597,8 +3594,7 @@ async def list_knowledge(
                         user_group_ids=set(user_group_ids),
                     )
                 ):
-                    kb_files = await Knowledges.get_files_by_id(knowledge.id)
-                    file_count = len(kb_files) if kb_files else 0
+                    file_count = await Knowledges.get_file_count_by_id(knowledge.id)
 
                     kb_entry = {
                         'id': knowledge.id,
@@ -3609,8 +3605,15 @@ async def list_knowledge(
 
                     # Include file listing only when this KB is targeted
                     if knowledge_id and knowledge_id == knowledge.id:
-                        if kb_files:
-                            paged_files = kb_files[skip : skip + count]
+                        if file_count:
+                            result = await Knowledges.search_files_by_id(
+                                knowledge_id=knowledge.id,
+                                user_id=user_id,
+                                filter={},
+                                skip=skip,
+                                limit=count,
+                            )
+                            paged_files = result.items
                             kb_entry['files'] = [{'id': f.id, 'filename': f.filename} for f in paged_files]
                             kb_entry['files_skip'] = skip
                             kb_entry['files_count'] = len(paged_files)
