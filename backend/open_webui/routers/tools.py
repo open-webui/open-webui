@@ -743,8 +743,8 @@ async def _update_tool(request, id, form_data, user, db, version_id=None):
         raise HTTPException(401, ERROR_MESSAGES.UNAUTHORIZED)
 
     try:
+        await _verify_profile_image(form_data.meta, user, db, tools.meta)
         if version_id is None:
-            await _verify_profile_image(form_data.meta, user, db, tools.meta)
             form_data.content = upgrade_source(form_data.content)
         await sync_tool_sandbox_engine(request)
         tool_module, frontmatter, source_module = await load_tool_module_by_id(id, content=form_data.content)

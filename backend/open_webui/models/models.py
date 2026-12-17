@@ -444,9 +444,14 @@ class ModelsTable:
             return models
 
     async def get_model_owner_ids_by_file_id(
-        self, file_id: str, owner_id: str, db: AsyncSession | None = None, include_background: bool = False
+        self,
+        file_id: str,
+        owner_id: str,
+        db: AsyncSession | None = None,
+        include_background: bool = False,
+        include_profile_image: bool = False,
     ) -> dict[str, str]:
-        """Find owner_id's file references; include_background adds read-only background/profile/avatar assets."""
+        """Find owner_id's file references; include_background adds read-only background/avatar assets."""
         async with get_async_db_context(db) as db:
             # File ids are server-generated uuids, so the text match can only over-match.
             result = await db.execute(
@@ -468,8 +473,11 @@ class ModelsTable:
                 or (
                     include_background
                     and (
-                        f'/api/v1/files/{file_id}/content'
-                        in (meta.get('background_image_url'), meta.get('profile_image_url'))
+                        meta.get('background_image_url') == f'/api/v1/files/{file_id}/content'
+                        or (
+                            include_profile_image
+                            and meta.get('profile_image_url') == f'/api/v1/files/{file_id}/content'
+                        )
                         or (meta.get('voice_avatar') or {}).get('file_id') == file_id
                         or any(
                             asset.get('file_id') == file_id

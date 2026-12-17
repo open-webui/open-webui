@@ -523,6 +523,8 @@ async def export_models(
         if url and url.startswith('/api/v1/files/'):
             try:
                 file = await Files.get_file_by_id(url.split('/')[-2], db=db)
+                if file.meta['content_type'] not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
+                    raise ValueError('Profile image is not an allowed image type')
                 path = await asyncio.to_thread(Storage.get_file, file.path)
                 image_data = base64.b64encode(await asyncio.to_thread(Path(path).read_bytes)).decode('ascii')
                 data['meta']['profile_image_url'] = f'data:{file.meta["content_type"]};base64,{image_data}'
