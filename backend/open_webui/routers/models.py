@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import io
 import logging
 import posixpath
@@ -1080,7 +1081,6 @@ async def get_model_profile_image(
     db: AsyncSession = Depends(get_async_session),
 ):
     profile_image_url = None
-    updated_at = None
 
     bypass_access_control = BYPASS_MODEL_ACCESS_CONTROL or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
 
@@ -1089,7 +1089,7 @@ async def get_model_profile_image(
     # As in the model list, a model without a row is visible to admins only.
     read_access = bypass_access_control or (not model_meta and user.role == 'admin')
     if model_meta:
-        meta, model_user_id, model_updated_at = model_meta
+        meta, model_user_id, _ = model_meta
         # Denied callers get the default image rather than an error, so model ids stay unprobeable.
         if (
             bypass_access_control
@@ -1104,7 +1104,6 @@ async def get_model_profile_image(
         ):
             read_access = True
             profile_image_url = (meta or {}).get('profile_image_url')
-            updated_at = model_updated_at
 
     # Fallback: check router models stored in config (not in the DB)
     if not profile_image_url:
@@ -1134,7 +1133,6 @@ async def get_model_profile_image(
         elif profile_image_url.startswith('data:image'):
             try:
                 header, base64_data = profile_image_url.split(',', 1)
-                image_data = base64.b64decode(base64_data)
                 media_type = header.split(';')[0].lstrip('data:').lower()
 
                 # only serve known-safe raster types inline; reject SVG/unknown (can run script on our origin)
@@ -1147,17 +1145,24 @@ async def get_model_profile_image(
                         status_code=status.HTTP_302_FOUND,
                     )
 
-                headers = {
-                    'Content-Disposition': 'inline',
-                    'X-Content-Type-Options': 'nosniff',
-                }
-                if updated_at:
-                    headers['ETag'] = f'"{updated_at}"'
+                cache_control = 'private, no-cache'
+                etag = f'"{hashlib.sha256(profile_image_url.encode()).hexdigest()}"'
+                if request.headers.get('If-None-Match') == etag:
+                    return Response(
+                        status_code=status.HTTP_304_NOT_MODIFIED,
+                        headers={'ETag': etag, 'Cache-Control': cache_control},
+                    )
 
+                image_data = base64.b64decode(base64_data)
                 return Response(
                     content=image_data,
                     media_type=media_type,
-                    headers=headers,
+                    headers={
+                        'Content-Disposition': 'inline',
+                        'X-Content-Type-Options': 'nosniff',
+                        'Cache-Control': cache_control,
+                        'ETag': etag,
+                    },
                 )
             except Exception:
                 pass
@@ -1165,10 +1170,21 @@ async def get_model_profile_image(
             file = await Files.get_file_by_id(profile_image_url.split('/')[-2], db=db)
             media_type = (file.meta or {}).get('content_type') if file else None
             if media_type in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
+                cache_control = 'private, no-cache'
+                etag = f'"{file.id}"'
+                if request.headers.get('If-None-Match') == etag:
+                    return Response(
+                        status_code=status.HTTP_304_NOT_MODIFIED,
+                        headers={'ETag': etag, 'Cache-Control': cache_control},
+                    )
                 return FileResponse(
                     await asyncio.to_thread(Storage.get_file, file.path),
                     media_type=media_type,
-                    headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'},
+                    headers={
+                        'X-Content-Type-Options': 'nosniff',
+                        'Cache-Control': cache_control,
+                        'ETag': etag,
+                    },
                 )
         else:
             safe_static = _safe_static_redirect_path(profile_image_url)

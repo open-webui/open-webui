@@ -364,12 +364,15 @@ class SPAStaticFiles(StaticFiles):
         self, full_path: str, stat_result: os.stat_result, scope: dict, status_code: int = 200
     ) -> Response:
         response = super().file_response(full_path, stat_result, scope, status_code)
+        normalized_path = str(full_path).replace(os.sep, '/')
         if full_path.endswith('.html'):
             # Stale cached HTML references chunks from an older build
             response.headers['Cache-Control'] = 'no-cache'
-        elif '/_app/immutable/' in str(full_path).replace(os.sep, '/'):
+        elif '/_app/immutable/' in normalized_path:
             # Content-hashed build output never changes under the same name
             response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        elif '/assets/fonts/' in normalized_path:
+            response.headers['Cache-Control'] = 'public, max-age=604800'
         return response
 
 
@@ -544,7 +547,7 @@ async def lifespan(app: FastAPI):
             log.info('Initializing tool servers...')
             try:
                 await set_tool_servers(mock_request)
-                log.info('Initialized %s tool server(s)', len(app.state.TOOL_SERVERS))
+                log.info('Initialized %s tool server(s)', len(app.state.TOOL_SERVERS or []))
             except Exception as e:
                 log.warning(f'Failed to initialize tool servers at startup: {e}')
 
@@ -665,7 +668,7 @@ app.state.OPENAI_MODELS = OPENAI_MODELS
 
 # Tool servers
 
-app.state.TOOL_SERVERS = []
+app.state.TOOL_SERVERS = None
 
 # Machines
 
