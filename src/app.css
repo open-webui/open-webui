@@ -1179,6 +1179,15 @@ html.high-contrast.dark
 	color: var(--color-base-300);
 }
 
+html.high-contrast .svelte-flow__attribution a {
+	display: inline-block;
+	line-height: 1.5rem;
+}
+
+html.high-contrast .svelte-flow__panel.svelte-flow__controls.bottom.right {
+	margin-bottom: 2.5rem;
+}
+
 html.high-contrast:not(.dark)
 	:is(
 		#sidebar .hover\:bg-base-100:hover,

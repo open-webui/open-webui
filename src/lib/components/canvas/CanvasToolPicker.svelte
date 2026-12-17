@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { settings } from '$lib/stores';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
@@ -37,7 +38,9 @@
 	<Dropdown bind:show side="top" align="center" anchorElement={group} sideOffset={8} closeOnSelect>
 		<button
 			type="button"
-			class="inline-flex h-7 w-3.5 items-center justify-center rounded-md transition {idleClass}"
+			class="inline-flex h-7 {($settings?.highContrastMode ?? false)
+				? 'w-6'
+				: 'w-3.5'} items-center justify-center rounded-md transition {idleClass}"
 			aria-label={label}
 		>
 			<ChevronDown className="size-2.5" strokeWidth="2" />

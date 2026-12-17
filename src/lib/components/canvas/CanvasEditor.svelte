@@ -5,7 +5,7 @@
 	import { SvelteFlowProvider } from '@xyflow/svelte';
 
 	import { goto as gotoApp } from '$app/navigation';
-	import { WEBUI_NAME, mobile, showSidebar, socket, user } from '$lib/stores';
+	import { WEBUI_NAME, mobile, settings, showSidebar, socket, user } from '$lib/stores';
 	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
 	import { getPageContext } from '$lib/utils/page';
 	import {
@@ -357,7 +357,7 @@
 
 {#snippet tabMenu()}
 	{@render canvasMenu(
-		'flex size-4 items-center justify-center rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0'
+		`flex ${($settings?.highContrastMode ?? false) ? 'size-6' : 'size-4'} items-center justify-center rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0`
 	)}
 {/snippet}
 

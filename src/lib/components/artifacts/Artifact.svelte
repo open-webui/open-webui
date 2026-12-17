@@ -342,7 +342,7 @@
 
 {#snippet tabMenu()}
 	{@render artifactMenu(
-		'flex size-4 items-center justify-center rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0'
+		`flex ${($settings?.highContrastMode ?? false) ? 'size-6' : 'size-4'} items-center justify-center rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0`
 	)}
 {/snippet}
 
