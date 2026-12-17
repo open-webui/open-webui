@@ -1255,6 +1255,14 @@ async def chat_completion(
         if any(str(assistant_message.get('model_id', '')).startswith('agent:') for assistant_message in message_ids):
             if agent_model is None or len(message_ids) != 1 or message_ids[0]['model_id'] != model_id:
                 raise HTTPException(400, 'Use one agent at a time in a conversation')
+
+        # Fail before the chat and its placeholders are written.
+        if not BYPASS_MODEL_ACCESS_CONTROL and (user.role != 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL):
+            target_model_ids = {assistant_message['model_id'] for assistant_message in message_ids} - {model_id}
+            for target_model_id in target_model_ids:
+                if target_model := request.app.state.MODELS.get(target_model_id):
+                    await check_model_access(user, target_model)
+
         chat_id = form_data.pop('chat_id', None) or ''
         chat_variables = form_data.pop('chat_variables', None)
         existing_chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
