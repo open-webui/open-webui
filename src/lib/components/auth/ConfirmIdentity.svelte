@@ -120,86 +120,86 @@
 	class="flex flex-col text-start text-base-900 dark:text-base-100"
 	on:submit|preventDefault={verify}
 >
-	<h1 class="text-base font-medium tracking-tight">
-		{device ? $i18n.t('Sign in on a new device') : $i18n.t('Confirm your identity')}
-	</h1>
+	{#if device}
+		<h1 class="text-base font-medium tracking-tight">{$i18n.t('Sign in on a new device')}</h1>
+	{:else}
+		<h2 class="text-sm font-medium dark:text-base-0">{$i18n.t('Confirm your identity')}</h2>
+	{/if}
 	{#if !options && !error}
-		<div role="status" class="my-5 flex justify-center"><Spinner className="size-4" /></div>
+		<div role="status" class="mt-3 flex justify-center"><Spinner className="size-4" /></div>
 	{:else if options}
-		<div class="mt-5 flex flex-col gap-2.5">
-			{#if options.ldap}
-				<div>
-					<label for="reauth-username" class={labelClass}>{$i18n.t('Username')}</label>
-					<input
-						id="reauth-username"
-						class={inputClass}
-						autocomplete="username"
-						bind:value={username}
-						placeholder={$i18n.t('Enter Your Username')}
-						required
-					/>
-				</div>
-			{:else if device}
-				<div>
-					<label for="reauth-email" class={labelClass}>{$i18n.t('Email')}</label>
-					<input
-						id="reauth-email"
-						class={inputClass}
-						autocomplete="username"
-						value={$user?.email ?? ''}
-						readonly
-					/>
-				</div>
-			{/if}
-			{#if options.password}
-				<div>
-					<label for="reauth-password" class={labelClass}>{$i18n.t('Password')}</label>
-					<SensitiveInput
-						variant="settings"
-						bind:value={password}
-						type="password"
-						id="reauth-password"
-						placeholder={$i18n.t('Enter Your Password')}
-						autocomplete="current-password"
-						name="password"
-						screenReader={false}
-						required
-					/>
-				</div>
-			{/if}
-			{#if options.factor}
-				<div>
-					<label for="reauth-code" class={labelClass}>{$i18n.t('Authenticator code')}</label>
-					<input
-						id="reauth-code"
-						class={inputClass}
-						inputmode="numeric"
-						autocomplete="one-time-code"
-						placeholder={$i18n.t('Enter your authenticator code')}
-						maxlength="6"
-						pattern="[0-9]{6}"
-						bind:value={code}
-						required
-					/>
-				</div>
-			{/if}
-		</div>
+		{#if device || options.password || options.factor}
+			<div class="mt-3 flex flex-col gap-2">
+				{#if options.ldap}
+					<div>
+						<label for="reauth-username" class={labelClass}>{$i18n.t('Username')}</label>
+						<input
+							id="reauth-username"
+							class={inputClass}
+							autocomplete="username"
+							bind:value={username}
+							placeholder={$i18n.t('Enter Your Username')}
+							required
+						/>
+					</div>
+				{:else if device}
+					<div>
+						<label for="reauth-email" class={labelClass}>{$i18n.t('Email')}</label>
+						<input
+							id="reauth-email"
+							class={inputClass}
+							autocomplete="username"
+							value={$user?.email ?? ''}
+							readonly
+						/>
+					</div>
+				{/if}
+				{#if options.password}
+					<div>
+						<label
+							for="reauth-password"
+							class={device || options.factor || options.ldap ? labelClass : 'sr-only'}
+							>{$i18n.t('Password')}</label
+						>
+						<SensitiveInput
+							variant="settings"
+							bind:value={password}
+							type="password"
+							id="reauth-password"
+							placeholder={device
+								? $i18n.t('Enter Your Password')
+								: $i18n.t('Enter your current password')}
+							autocomplete="current-password"
+							name="password"
+							screenReader={false}
+							required
+						/>
+					</div>
+				{/if}
+				{#if options.factor}
+					<div>
+						<label for="reauth-code" class={labelClass}>{$i18n.t('Authenticator code')}</label>
+						<input
+							id="reauth-code"
+							class={inputClass}
+							inputmode="numeric"
+							autocomplete="one-time-code"
+							placeholder={$i18n.t('Enter your authenticator code')}
+							maxlength="6"
+							pattern="[0-9]{6}"
+							bind:value={code}
+							required
+						/>
+					</div>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 	{#if error}
 		<p role="alert" class="mt-2 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
 	{/if}
-	{#if options?.password || options?.factor}
-		<button class="mt-5 {primaryButtonClass}" type="submit" disabled={busy} aria-disabled={busy}>
-			{device ? $i18n.t('Sign in') : $i18n.t('Create new key')}
-			{#if busy}<Spinner className="size-3" />{/if}
-		</button>
-	{:else if device && options && !options.providers.length}
-		<a class="mt-5 {primaryButtonClass}" href="/auth?state=logout&form=signin" data-sveltekit-reload
-			>{$i18n.t('Sign in again')}</a
-		>
-	{/if}
 	{#if options?.providers.length}
-		<div class="mt-4 flex flex-col gap-1.5">
+		<div class="mt-3 flex flex-col gap-1.5">
 			{#each options.providers as provider}
 				<button
 					type="button"
@@ -214,11 +214,45 @@
 			{/each}
 		</div>
 	{/if}
-	<button
-		type="button"
-		class="mt-4 self-center text-[0.6875rem] font-medium {linkClass}"
-		on:click={() => finish()}
-	>
-		{$i18n.t('Cancel')}
-	</button>
+	{#if device}
+		{#if options?.password || options?.factor}
+			<button class="mt-3 {primaryButtonClass}" type="submit" disabled={busy} aria-disabled={busy}>
+				{$i18n.t('Sign in')}
+				{#if busy}<Spinner className="size-3" />{/if}
+			</button>
+		{:else if options && !options.providers.length}
+			<a
+				class="mt-3 {primaryButtonClass}"
+				href="/auth?state=logout&form=signin"
+				data-sveltekit-reload>{$i18n.t('Sign in again')}</a
+			>
+		{/if}
+		<button
+			type="button"
+			class="mt-2 self-center text-[0.6875rem] font-medium {linkClass}"
+			on:click={() => finish()}
+		>
+			{$i18n.t('Cancel')}
+		</button>
+	{:else}
+		<div class="mt-3 flex items-center justify-end gap-3">
+			<button
+				type="button"
+				class="text-xs text-base-500 transition-colors hover:text-base-900 dark:hover:text-base-0"
+				on:click={() => finish()}
+			>
+				{$i18n.t('Cancel')}
+			</button>
+			{#if options?.password || options?.factor}
+				<button
+					type="submit"
+					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
+					disabled={busy}
+				>
+					{$i18n.t('Create new key')}
+					{#if busy}<Spinner className="size-3" />{/if}
+				</button>
+			{/if}
+		</div>
+	{/if}
 </form>

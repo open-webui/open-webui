@@ -71,9 +71,10 @@
 	<main
 		id="main-content"
 		tabindex="-1"
-		class="min-h-dvh w-full p-6 flex flex-col items-center justify-center text-center"
+		class:pt-14={$config?.metadata?.auth_logo_position !== 'center'}
+		class="min-h-dvh w-full px-4 pb-4 flex flex-col items-center justify-center text-center"
 	>
-		<div class="my-auto w-full sm:max-w-xs shrink-0">
+		<div class="my-auto w-full max-w-xs shrink-0">
 			{#if $config?.metadata?.auth_logo_position === 'center'}
 				<div class="flex justify-center mb-6">
 					<img
@@ -108,7 +109,7 @@
 
 	{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
 		<div
-			class="fixed top-0 m-10 z-50"
+			class="absolute top-0 m-4 sm:m-10 z-50"
 			class:start-0={!$config?.metadata?.auth_logo_position}
 			class:end-0={$config?.metadata?.auth_logo_position === 'top-right'}
 		>
