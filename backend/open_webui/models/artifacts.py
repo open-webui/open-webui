@@ -187,7 +187,7 @@ class ArtifactTable:
         async with get_async_db_context(db) as db:
             stmt = select(Artifact, User).outerjoin(User, User.id == Artifact.user_id)
             for word in (filter.get('query') or '').split():
-                stmt = stmt.filter(Artifact.title.ilike(f'%{word}%'))
+                stmt = stmt.filter(Artifact.title.icontains(word, autoescape=True))
 
             view_option = filter.get('view_option')
             if view_option == 'created':

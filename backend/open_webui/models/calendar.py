@@ -767,12 +767,11 @@ class CalendarEventTable:
             )
 
             if query:
-                search = f'%{query}%'
                 stmt = stmt.filter(
                     or_(
-                        CalendarEvent.title.ilike(search),
-                        CalendarEvent.description.ilike(search),
-                        CalendarEvent.location.ilike(search),
+                        CalendarEvent.title.icontains(query, autoescape=True),
+                        CalendarEvent.description.icontains(query, autoescape=True),
+                        CalendarEvent.location.icontains(query, autoescape=True),
                     )
                 )
 

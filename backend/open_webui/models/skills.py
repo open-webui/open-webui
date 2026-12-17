@@ -295,11 +295,11 @@ class SkillsTable:
                     if query_key:
                         stmt = stmt.filter(
                             or_(
-                                Skill.name.ilike(f'%{query_key}%'),
-                                Skill.description.ilike(f'%{query_key}%'),
-                                Skill.id.ilike(f'%{query_key}%'),
-                                User.name.ilike(f'%{query_key}%'),
-                                User.email.ilike(f'%{query_key}%'),
+                                Skill.name.icontains(query_key, autoescape=True),
+                                Skill.description.icontains(query_key, autoescape=True),
+                                Skill.id.icontains(query_key, autoescape=True),
+                                User.name.icontains(query_key, autoescape=True),
+                                User.email.icontains(query_key, autoescape=True),
                                 *(
                                     cast(Skill.meta, String).icontains(variant, autoescape=True)
                                     for variant in json_text_variants(query_key)

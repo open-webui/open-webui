@@ -171,7 +171,7 @@ class SharedChatsTable:
             if filter:
                 query_key = filter.get('query')
                 if query_key:
-                    stmt = stmt.filter(SharedChat.title.ilike(f'%{query_key}%'))
+                    stmt = stmt.filter(SharedChat.title.icontains(query_key, autoescape=True))
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')

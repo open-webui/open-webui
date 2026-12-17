@@ -329,7 +329,7 @@ class AutomationTable:
                 data_text = cast(Automation.data, String)
                 stmt = stmt.filter(
                     or_(
-                        Automation.name.ilike(f'%{query}%'),
+                        Automation.name.icontains(query, autoescape=True),
                         *(data_text.icontains(variant, autoescape=True) for variant in json_text_variants(query)),
                     )
                 )

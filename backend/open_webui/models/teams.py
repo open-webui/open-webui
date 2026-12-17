@@ -547,7 +547,9 @@ class TeamsTable:
             )
             stmt = stmt.where(TeamMember.team_id == team_id, JOINED)
             if query:
-                stmt = stmt.where(or_(User.name.ilike(f'%{query}%'), User.email.ilike(f'%{query}%')))
+                stmt = stmt.where(
+                    or_(User.name.icontains(query, autoescape=True), User.email.icontains(query, autoescape=True))
+                )
             total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
             rows = await db.execute(
                 stmt.order_by(

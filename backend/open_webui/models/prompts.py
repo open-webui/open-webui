@@ -345,11 +345,11 @@ class PromptsTable:
                 if query_key:
                     query = query.filter(
                         or_(
-                            Prompt.name.ilike(f'%{query_key}%'),
-                            Prompt.command.ilike(f'%{query_key}%'),
-                            Prompt.content.ilike(f'%{query_key}%'),
-                            User.name.ilike(f'%{query_key}%'),
-                            User.email.ilike(f'%{query_key}%'),
+                            Prompt.name.icontains(query_key, autoescape=True),
+                            Prompt.command.icontains(query_key, autoescape=True),
+                            Prompt.content.icontains(query_key, autoescape=True),
+                            User.name.icontains(query_key, autoescape=True),
+                            User.email.icontains(query_key, autoescape=True),
                         )
                     )
 

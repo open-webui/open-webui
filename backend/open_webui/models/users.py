@@ -600,8 +600,8 @@ class UsersTable:
                 if query_key:
                     stmt = stmt.filter(
                         or_(
-                            User.name.ilike(f'%{query_key}%'),
-                            User.email.ilike(f'%{query_key}%'),
+                            User.name.icontains(query_key, autoescape=True),
+                            User.email.icontains(query_key, autoescape=True),
                         )
                     )
 
