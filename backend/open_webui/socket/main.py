@@ -1395,9 +1395,10 @@ async def document_save_handler(document_id, data, user):
         canvas = await get_canvas_for_document(document_id, user, 'write')
         if not canvas:
             return None
-        content = data.get('content')
-        if not isinstance(content, dict):
-            return None
+        from open_webui.utils.canvases import read_canvas_data
+
+        # Save the merged live document, not the last sender's snapshot.
+        content = await read_canvas_data(canvas)
         if all(content.get(key) == (canvas.data or {}).get(key) for key in ('nodes', 'edges', 'selection')):
             return canvas
         return await Canvases.update_canvas_by_id(canvas.id, data=content)
