@@ -193,7 +193,7 @@ async def has_access_to_file(
         ):
             return True
 
-    if access_type == 'read' and ENABLE_TOOL_SERVERS:
+    if is_profile_image and ENABLE_TOOL_SERVERS:
         file_content_url = f'/api/v1/files/{file_id}/content'
         for connection in await Config.get('tool_server.connections', [], db=db) or []:
             if (

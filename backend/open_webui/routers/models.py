@@ -148,7 +148,10 @@ async def _verify_image_access(url: str, user, db):
 async def _verify_images(meta: ModelMeta, user, db, previous: ModelMeta | None = None) -> None:
     url = meta.profile_image_url
     if url and url.startswith('/api/v1/files/') and not (previous and url == previous.profile_image_url):
-        await _verify_image_access(url, user, db)
+        file = await _verify_image_access(url, user, db)
+        content_type = (file.meta or {}).get('content_type')
+        if not isinstance(content_type, str) or content_type not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
+            raise HTTPException(status_code=400, detail='Profile image must be a supported image.')
 
     url = meta.background_image_url
     if not url or (previous and url == previous.background_image_url):
