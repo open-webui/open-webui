@@ -2787,12 +2787,18 @@
 			: ''} gap-1 shrink-0 pointer-events-auto select-none col-start-1 row-start-1 min-w-0 z-10"
 	>
 		<div class="flex items-center gap-0.5 flex-1 min-w-0 py-0.5">
+			<!-- A tab list may hold only tabs, so it owns them and their buttons stay in the strip. -->
 			<div
 				role="tablist"
+				aria-label={$i18n.t('Tabs')}
+				aria-owns={group.tabIds.map(toTabDomId).join(' ')}
+				class="sr-only"
+			></div>
+			<div
+				role="presentation"
 				data-swipe-no-gesture
 				use:makeTabsSortable
 				tabindex="-1"
-				aria-label={$i18n.t('Tabs')}
 				on:keydown={navigateTabs}
 				class="panel-tab-strip flex items-center gap-0.5 min-w-0 overflow-x-auto"
 				on:wheel|nonpassive={(event) => {
