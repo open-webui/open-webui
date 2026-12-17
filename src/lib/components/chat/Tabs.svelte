@@ -661,7 +661,14 @@
 		}
 	};
 	let releasePanel: (target: HTMLElement) => void = () => {};
-	const preservePanel = (target: HTMLElement) => ({ destroy: () => releasePanel(target) });
+	const preservePanel = (node: HTMLElement, target: HTMLElement | null = node) => ({
+		update: (next: HTMLElement | null) => {
+			target = next;
+		},
+		destroy: () => {
+			if (target) releasePanel(target);
+		}
+	});
 
 	// Move a single mounted panel between desktop, mobile, and its hidden parking spot.
 	const placePanel = (node: HTMLElement, target: HTMLElement | null) => {
@@ -685,8 +692,7 @@
 			}
 			// Wait until the drawer has attached its destination to the document.
 			void tick().then(() => {
-				if (panelVisible && panelTarget === destination && destination.isConnected)
-					move(destination);
+				if (panelTarget === destination && destination.isConnected) move(destination);
 			});
 		};
 		update(target);
@@ -2114,7 +2120,6 @@
 		document.addEventListener('keydown', handleWorkspaceShortcut, true);
 		const unsubscribeVisibility = showTabs.subscribe((visible) => {
 			if ($mobile && visible && $showSidebar) showSidebar.set(false);
-			if (!isLargeScreen && !visible && panelTarget) releasePanel(panelTarget);
 		});
 		const mediaQuery = window.matchMedia('(min-width: 768px)');
 		mediaQuery.addEventListener('change', handleMediaQuery);
@@ -2322,8 +2327,8 @@
 	on:dragover|capture={handleChatDragOver}
 	on:drop|capture={handleChatDrop}
 	on:dragleave={handleChatDragLeave}
-	class:hidden={!panelVisible || !panelTarget}
-	use:placePanel={panelVisible ? panelTarget : null}
+	class:hidden={!panelTarget}
+	use:placePanel={panelTarget}
 	class="h-full w-full min-h-0 flex flex-col {fullWidth
 		? 'absolute inset-0 pointer-events-none'
 		: ''}"
@@ -3103,6 +3108,8 @@
 		let:backdropStyle
 	>
 		{#if visible}
+			<!-- Release before Drawer detaches its DOM so moveBefore keeps iframes alive. -->
+			<span hidden use:preservePanel={panelTarget}></span>
 			<Drawer
 				show={true}
 				ariaLabel={$i18n.t('Tabs')}
@@ -3113,7 +3120,7 @@
 				swipeSide={$mobile ? 'right' : undefined}
 				className="min-h-[100dvh] !bg-base-0 dark:!bg-base-900"
 			>
-				<div use:preservePanel bind:this={panelTarget} class="h-[100dvh] flex flex-col"></div>
+				<div bind:this={panelTarget} class="h-[100dvh] flex flex-col"></div>
 			</Drawer>
 		{/if}
 	</MobileSwipePanel>
