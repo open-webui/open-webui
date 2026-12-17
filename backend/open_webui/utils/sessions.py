@@ -55,7 +55,8 @@ def credentials(row, proof, refresh_issued_at=None):
     now = int(time.time())
     access_expiry = min(now + ACCESS_TOKEN_MAX_AGE_SECONDS, session_deadline(row))
     if refresh_issued_at is not None:
-        access_expiry = row.data.get('refresh_retry', {}).get('access_expires_at', access_expiry)
+        retry = row.data.get('refresh_retry', {})
+        access_expiry = min(access_expiry, retry.get('access_expires_at', access_expiry))
     access = None
     if 'session_expires_at' not in row.data.get('browser_binding', {}):
         access = create_token(
@@ -216,11 +217,9 @@ async def commit_rotation(row, proof, token, request_id, browser, public_key, so
         if 'session_expires_at' in data['browser_binding']:
             values['expires_at'] = data['browser_binding']['session_expires_at']
         data['browser_binding'] = {'public_key': public_key}
+    result = credentials(row.model_copy(update=values), proof, issued_at)
     if browser and socket_id and request_id:
-        data['refresh_retry']['socket_id'] = socket_id
-        data['refresh_retry']['access_expires_at'] = min(
-            issued_at + ACCESS_TOKEN_MAX_AGE_SECONDS, session_deadline(row.model_copy(update=values))
-        )
+        data['refresh_retry'].update(socket_id=socket_id, access_expires_at=result['expires_at'])
     conditions = [
         AuthSession.user_id == row.user_id,
         AuthSession.refresh_token_id == row.refresh_token_id,
@@ -232,7 +231,7 @@ async def commit_rotation(row, proof, token, request_id, browser, public_key, so
     if track_idle:
         conditions.append(AuthSession.updated_at > issued_at - BROWSER_SESSION_IDLE_SECONDS)
     if await AuthSessions.change(row.id, conditions, touch=not track_idle, **values):
-        return credentials(row.model_copy(update=values), proof, issued_at)
+        return result
     return None
 
 

@@ -747,8 +747,10 @@ async def _join_user(sid, token, *, via_cookie=False):
         await asyncio.to_thread(mark_session_seen, sid, socket_user)
         # A concurrent cookie refresh may have replaced the handshake token.
         if via_cookie and previous.get('via_cookie'):
-            token = (await sio.get_session(sid)).get('token', token)
-        await sio.save_session(sid, {'user': socket_user, 'token': token, 'via_cookie': via_cookie})
+            current = await sio.get_session(sid)
+            await sio.save_session(sid, {**current, 'user': socket_user})
+        else:
+            await sio.save_session(sid, {'user': socket_user, 'token': token, 'via_cookie': via_cookie})
     LOCAL_AUTHENTICATED_SIDS.add(sid)
     await sio.enter_room(sid, f'user:{user.id}')
 
