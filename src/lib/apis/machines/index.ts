@@ -120,19 +120,34 @@ export type MachineFeatures = {
 	search_sort?: boolean;
 };
 
+const featureRequests = new Map<string, Promise<MachineFeatures>>();
+
 // Missing flags mean unsupported; never probe a new endpoint on an older server.
 export async function getMachineFeatures(
 	target: Pick<MachineTarget, 'baseUrl' | 'key' | 'context'>,
 	signal?: AbortSignal
 ): Promise<MachineFeatures> {
-	try {
-		const result = await machineRequest<{ features?: MachineFeatures }>(target, '/api/config', {
-			signal
+	const load = () =>
+		machineRequest<{ features?: MachineFeatures }>(target, '/api/config', { signal }).then(
+			(result) => result.features ?? {},
+			() => ({})
+		);
+	if (signal) return load();
+	const key = JSON.stringify([
+		target.baseUrl,
+		target.key.trim(),
+		target.context.userId ?? '',
+		target.context.modelId ?? '',
+		target.context.chatId ?? ''
+	]);
+	let request = featureRequests.get(key);
+	if (!request) {
+		request = load().finally(() => {
+			featureRequests.delete(key);
 		});
-		return result.features ?? {};
-	} catch {
-		return {};
+		featureRequests.set(key, request);
 	}
+	return request;
 }
 
 export type MachineFileRoot = {

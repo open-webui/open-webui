@@ -94,7 +94,7 @@
 			// A new chat ID remounts this menu before its session cwd may be ready.
 			if (chatId && !selectedContext) cwd = result?.cwd ?? '';
 		});
-		void refreshRecentFolders();
+		if (inMenu && tab === 'directory') void refreshRecentFolders();
 	});
 	onDestroy(() => (disposed = true));
 
