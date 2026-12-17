@@ -209,7 +209,7 @@
 		{/if}
 	</div>
 
-	{#if canManageTeam}
+	{#if canManageTeam && showEdit}
 		<TeamModal
 			bind:show={showEdit}
 			{team}
