@@ -2070,14 +2070,17 @@ class ChatTable:
         except Exception:
             return False
 
-    async def get_chat_folder_id(self, id: str, user_id: str, db: AsyncSession | None = None) -> str | None:
+    async def get_chat_folder_id(self, id: str, user_id: str | None, db: AsyncSession | None = None) -> str | None:
         """
         Fetch only the folder_id column for a chat, without loading the full
         JSON blob. Returns None if chat doesn't exist or doesn't belong to user.
+        A user_id of None allows anyone's chat.
         """
         try:
             async with get_async_db_context(db) as session:
-                result = await session.execute(select(Chat.folder_id).filter_by(id=id, user_id=user_id))
+                result = await session.execute(
+                    select(Chat.folder_id).filter_by(id=id, **({'user_id': user_id} if user_id else {}))
+                )
                 row = result.first()
                 return row[0] if row else None
         except Exception:

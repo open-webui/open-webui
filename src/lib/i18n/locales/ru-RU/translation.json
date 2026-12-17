@@ -1792,6 +1792,7 @@
 	"Every minute": "Каждую минуту",
 	"Every shell and command listed here stops, with everything running in them.": "Все перечисленные здесь командные строки и команды, а также всё, что в них запущено, будут остановлены.",
 	"Everyone": "Все",
+	"Everyone with access to this folder shares these memories.": "",
 	"Everything": "Всё",
 	"Everywhere": "Везде",
 	"Exa search and web loading share the API key configured above.": "Поиск Exa и загрузка веб-страниц используют общий ключ API, настроенный выше.",

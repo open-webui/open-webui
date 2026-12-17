@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Switch from '$lib/components/common/Switch.svelte';
-	import { config, folders, settings } from '$lib/stores';
+	import { config, settings } from '$lib/stores';
 	import { createEventDispatcher, onMount, getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -47,12 +47,8 @@
 		content: string;
 		type?: string;
 		path?: string;
-		folder_id?: string | null;
 		updated_at?: number;
 	};
-	$: folderNames = new Map(
-		($folders as { id: string; name: string }[]).map((folder) => [folder.id, folder.name])
-	);
 
 	const loadMemories = async () => {
 		loadingMemories = true;
@@ -257,7 +253,6 @@
 						{:else}
 							<MemoryList
 								memories={sortedMemories}
-								{folderNames}
 								expandAll={!!query}
 								onEdit={editMemory}
 								onRemove={confirmDeleteMemory}

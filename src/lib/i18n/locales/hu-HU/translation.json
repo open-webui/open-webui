@@ -1724,6 +1724,7 @@
 	"Every minute": "Percenként",
 	"Every shell and command listed here stops, with everything running in them.": "Az itt felsorolt összes shell és parancs leáll, a bennük futó összes folyamattal együtt.",
 	"Everyone": "Mindenki",
+	"Everyone with access to this folder shares these memories.": "",
 	"Everything": "Minden",
 	"Everywhere": "Mindenhol",
 	"Exa search and web loading share the API key configured above.": "Az Exa-keresés és a webes betöltés ugyanazt a fent beállított API-kulcsot használja.",

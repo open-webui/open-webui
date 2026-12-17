@@ -1055,6 +1055,7 @@ async def search_memories(
                     'type': memory.type,
                     'path': memory.path,
                     'content': memory.content,
+                    **({'added_by': memory.user.name} if memory.folder_id and memory.user else {}),
                     'created_at': time.strftime('%Y-%m-%d', time.localtime(memory.created_at)),
                     'updated_at': time.strftime('%Y-%m-%d', time.localtime(memory.updated_at)),
                 }
@@ -1083,6 +1084,8 @@ async def update_memory(
     Path is optional. Use it as a stable memory address to group related memories.
     Prefer an existing path from list_memory_paths when one fits.
     Leave path empty when no useful grouping is clear. Leave path out of a replace to keep it.
+    In a folder's chat, added memories are shared with everyone who can open the folder, so do not copy
+    personal details from the user's account memories into them.
 
     Operation shapes:
     - {"action": "add", "content": "...", "type": "user"|"context", "path": "..."}
@@ -1115,7 +1118,7 @@ async def list_memories(
     __user__: dict = None,
 ) -> str:
     """
-    List all stored memories for the user, including IDs and timestamps.
+    List all stored memories this chat can see, including IDs and timestamps.
 
     :return: JSON list of all memories with id, content, and dates
     """
@@ -1134,6 +1137,7 @@ async def list_memories(
                     'type': m.type,
                     'path': m.path,
                     'content': m.content,
+                    **({'added_by': m.user.name} if m.folder_id and m.user else {}),
                     'created_at': time.strftime('%Y-%m-%d %H:%M', time.localtime(m.created_at)),
                     'updated_at': time.strftime('%Y-%m-%d %H:%M', time.localtime(m.updated_at)),
                 }
