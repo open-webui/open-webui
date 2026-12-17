@@ -23,6 +23,7 @@ from open_webui.config import (
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
     AIOHTTP_CLIENT_SESSION_SSL,
+    ENABLE_BEARER_SESSIONS,
     ENABLE_INITIAL_ADMIN_SIGNUP,
     ENABLE_OAUTH_TOKEN_EXCHANGE,
     OAUTH_TOKEN_EXCHANGE_RATE_LIMIT,
@@ -84,6 +85,7 @@ from open_webui.utils.sessions import (
     REFRESH_COOKIE,
     clear_browser_cookies,
     is_browser_request,
+    require_bearer_sessions,
     require_same_origin,
     start_session,
 )
@@ -389,8 +391,14 @@ def extract_group_cn_from_dn(group_dn: str) -> str | None:
     return None
 
 
+def require_login_method(request: Request):
+    # Refuse disabled logins before signup or directory provisioning can create an account.
+    if not is_browser_request(request):
+        require_bearer_sessions()
+
+
 # LDAP Authentication
-@router.post('/ldap', response_model=SigninResult)
+@router.post('/ldap', response_model=SigninResult, dependencies=[Depends(require_login_method)])
 async def ldap_auth(
     request: Request,
     response: Response,
@@ -662,7 +670,7 @@ async def ldap_auth(
 # Sign In
 
 
-@router.post('/signin', response_model=SigninResult)
+@router.post('/signin', response_model=SigninResult, dependencies=[Depends(require_login_method)])
 async def signin(
     request: Request,
     response: Response,
@@ -866,7 +874,7 @@ async def signup_handler(
     return user
 
 
-@router.post('/signup', response_model=SigninResult)
+@router.post('/signup', response_model=SigninResult, dependencies=[Depends(require_login_method)])
 async def signup(
     request: Request,
     response: Response,
@@ -1124,7 +1132,7 @@ async def add_user(
                 data={'role': user.role},
             )
 
-            if is_browser_request(request) or (await get_mfa_config()).ENABLE_MFA:
+            if not ENABLE_BEARER_SESSIONS or is_browser_request(request) or (await get_mfa_config()).ENABLE_MFA:
                 return user.model_dump()
             auth = await Auths.get_auth_by_id(user.id, db=db)
             # The administrator receives only a short-lived access credential.
@@ -1664,7 +1672,9 @@ async def get_token_client_id(client, token: str) -> str | None:
         return None
 
 
-@router.post('/oauth/{provider}/token/exchange', response_model=SigninResult)
+@router.post(
+    '/oauth/{provider}/token/exchange', response_model=SigninResult, dependencies=[Depends(require_login_method)]
+)
 async def token_exchange(
     request: Request,
     response: Response,

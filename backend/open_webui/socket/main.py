@@ -538,7 +538,9 @@ async def get_socket_session_user(sid: str, *, wait_for_disconnect: bool = True)
     """Session user from this worker's local Socket.IO store; only locally connected sids are ever looked up."""
     try:
         session = await sio.get_session(sid)
-        if session.get('user') and await get_verified_user_by_token(session.get('token', ''), REDIS):
+        if session.get('user') and await get_verified_user_by_token(
+            session.get('token', ''), REDIS, via_cookie=session.get('via_cookie', False)
+        ):
             return session['user']
     except Exception:
         log.debug('Socket authentication expired for %s', sid)
@@ -708,20 +710,22 @@ async def connect(sid, environ, auth=None):
         # The sign-in page can also open an anonymous connection.
         return
     try:
-        await _join_user(sid, token)
+        await _join_user(sid, token, via_cookie=not bearer)
     except Exception:
         log.exception('Socket connect failed for %s', sid)
         return False
 
 
-async def _join_user(sid, token):
+async def _join_user(sid, token, *, via_cookie=False):
     previous = await sio.get_session(sid)
-    token = token or previous.get('token')
+    if not token:
+        token = previous.get('token')
+        via_cookie = previous.get('via_cookie', False)
     if not token:
         return
     scope = (sio.get_environ(sid) or {}).get('asgi.scope') or {}
     redis = getattr(getattr(scope.get('app'), 'state', None), 'redis', None) or REDIS
-    user = await get_verified_user_by_token(token, redis)
+    user = await get_verified_user_by_token(token, redis, via_cookie=via_cookie)
     if not user:
         return
     if previous.get('user', {}).get('id') not in (None, user.id):
@@ -743,7 +747,7 @@ async def _join_user(sid, token):
 
     async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
         await asyncio.to_thread(mark_session_seen, sid, socket_user)
-    await sio.save_session(sid, {'user': socket_user, 'token': token})
+    await sio.save_session(sid, {'user': socket_user, 'token': token, 'via_cookie': via_cookie})
     LOCAL_AUTHENTICATED_SIDS.add(sid)
     await sio.enter_room(sid, f'user:{user.id}')
 

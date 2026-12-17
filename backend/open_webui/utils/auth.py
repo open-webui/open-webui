@@ -21,6 +21,7 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, 
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
+    ENABLE_BEARER_SESSIONS,
     ENABLE_OTEL,
     ENABLE_PASSWORD_VALIDATION,
     LICENSE_BLOB,
@@ -272,6 +273,8 @@ revocation_log.addFilter(RateLimitFilter())
 async def get_token_user(
     decoded: dict,
     redis: Redis | None = None,
+    *,
+    via_cookie: bool = False,
 ) -> UserModel | None:
     """Validate token claims and return the user; DB failures fail closed, Redis failures preserve availability."""
     from open_webui.utils.mfa import get_mfa_config, is_mfa_required
@@ -302,6 +305,10 @@ async def get_token_user(
         ):
             return None
     if token_type == 'session':
+        # Check both the transport and the issuing session. Moving a bearer
+        # credential into a Cookie header must not turn it into a browser login.
+        if not ENABLE_BEARER_SESSIONS and (not via_cookie or not session or session.data.get('type') != 'browser'):
+            return None
         config = await get_mfa_config()
         if is_mfa_required(decoded.get('auth_method', ''), config):
             if (
@@ -470,7 +477,11 @@ async def get_current_user(
             )
 
         if data is not None and 'id' in data:
-            user = await get_token_user(data, getattr(request.app.state, 'redis', None))
+            user = await get_token_user(
+                data,
+                getattr(request.app.state, 'redis', None),
+                via_cookie=auth_token is None and 'token' in request.cookies,
+            )
             if user is None:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -605,13 +616,13 @@ def get_verified_user(user=Depends(get_current_user)):
     return user
 
 
-async def get_verified_user_by_token(token: str, redis=None):
+async def get_verified_user_by_token(token: str, redis=None, *, via_cookie: bool = False):
     """Resolve a verified user from a raw token, for WebSocket handshakes that run outside the HTTP dependency chain."""
     decoded = decode_token(token)
     if decoded is None or 'id' not in decoded:
         return None
 
-    user = await get_token_user(decoded, redis)
+    user = await get_token_user(decoded, redis, via_cookie=via_cookie)
     if not is_verified_user(user):
         return None
 
@@ -646,7 +657,11 @@ async def get_optional_verified_user_from_request(request: Request):
             user = await get_current_user_by_api_key(request, token)
             return user if is_verified_user(user) else None
 
-        return await get_verified_user_by_token(token, getattr(request.app.state, 'redis', None))
+        return await get_verified_user_by_token(
+            token,
+            getattr(request.app.state, 'redis', None),
+            via_cookie=auth_token is None and 'token' in request.cookies,
+        )
     except HTTPException:
         return None
 

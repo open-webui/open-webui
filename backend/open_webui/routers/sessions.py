@@ -18,6 +18,7 @@ from open_webui.utils.sessions import (
     credentials,
     digest,
     is_browser_request,
+    require_bearer_sessions,
     require_same_origin,
     rotate_session,
     session_expiry,
@@ -85,6 +86,7 @@ async def throttle(request):
 
 
 def require_native_client(request: Request):
+    require_bearer_sessions()
     if is_browser_request(request):
         raise HTTPException(403, 'Use the browser session endpoints.')
 
@@ -96,7 +98,7 @@ async def create_session(form: SessionForm, request: Request, user=Depends(get_h
     return await start_session(user.id, proof, name=form.name)
 
 
-@router.post('/requests')
+@router.post('/requests', dependencies=[Depends(require_bearer_sessions)])
 async def authorization_request(form: AuthorizationRequest, request: Request):
     await throttle(request)
     row = await AuthSessions.create(
@@ -182,7 +184,7 @@ async def list_sessions(user=Depends(get_human_user)):
     return await AuthSessions.list(user.id)
 
 
-@router.get('/{session_id}/request')
+@router.get('/{session_id}/request', dependencies=[Depends(require_bearer_sessions)])
 async def request_info(session_id: UUID, user=Depends(get_human_user)):
     row = await AuthSessions.get(str(session_id))
     if not row or 'authorization' not in row.data or row.refresh_token_id is not None or row.expires_at <= time.time():
@@ -190,7 +192,7 @@ async def request_info(session_id: UUID, user=Depends(get_human_user)):
     return {'name': row.data['name'], 'expires_at': row.expires_at}
 
 
-@router.post('/{session_id}/authorize')
+@router.post('/{session_id}/authorize', dependencies=[Depends(require_bearer_sessions)])
 async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims, request)

@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import jwt
 from fastapi import HTTPException, Request, Response
 from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY, SESSION_MAX_AGE_KEY
-from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
+from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.models.config import Config
 from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, get_token_user
@@ -24,6 +24,11 @@ PROOF_KEYS = ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')
 
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def require_bearer_sessions():
+    if not ENABLE_BEARER_SESSIONS:
+        raise HTTPException(403, 'Bearer sessions are disabled.')
 
 
 async def session_expiry(*, browser=False) -> int:
@@ -43,8 +48,15 @@ async def verify_proof(claims, request, *, browser=False):
     if not user_id or not isinstance(proof['auth_time'], int) or not proof['auth_method']:
         raise HTTPException(401, 'Sign in again.')
     user = await get_token_user(
-        {'id': user_id, 'typ': 'session', 'iat': claims.get('iat'), **proof},
+        {
+            'id': user_id,
+            'typ': 'session',
+            'sid': claims.get('sid') if browser else None,
+            'iat': claims.get('iat'),
+            **proof,
+        },
         getattr(request.app.state, 'redis', None),
+        via_cookie=browser,
     )
     if not user:
         raise HTTPException(401, 'Sign in again.')
@@ -83,6 +95,8 @@ def credentials(row, proof, refresh_issued_at=None):
 
 
 async def start_session(user_id, proof, *, name, browser=False):
+    if not browser:
+        require_bearer_sessions()
     data = {'name': name}
     expires_at = await session_expiry(browser=browser)
     if browser:
