@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	const i18n = getContext('i18n');
 
+	import { mobile } from '$lib/stores';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
@@ -78,7 +79,7 @@
 				bind:value={query}
 				placeholder={$i18n.t('Search')}
 				aria-label={$i18n.t('Search')}
-				autofocus
+				autofocus={!$mobile}
 			/>
 		</div>
 

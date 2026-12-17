@@ -549,6 +549,7 @@
 	};
 
 	export const focus = (options: FocusOptions = {}) => {
+		if ($mobile || $voiceCall) return;
 		chatInputElement?.focus(options);
 	};
 
@@ -1741,7 +1742,7 @@
 							atSelectedModel = data;
 						}
 
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1871,7 +1872,7 @@
 							atSelectedModel = data;
 						}
 
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1913,7 +1914,7 @@
 							atSelectedModel = data;
 						}
 
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1948,7 +1949,7 @@
 					selectedMachineId,
 					machineSkills,
 					onSelect: (e) => {
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1973,7 +1974,7 @@
 					selectedMachineId,
 					machineSkills,
 					onSelect: (e) => {
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,

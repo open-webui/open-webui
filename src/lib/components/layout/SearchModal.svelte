@@ -330,6 +330,7 @@
 
 <Modal
 	bind:show
+	autofocus
 	size={preview ? 'xl' : 'lg'}
 	ariaLabel={$i18n.t('Search workspace')}
 	onRequestClose={close}

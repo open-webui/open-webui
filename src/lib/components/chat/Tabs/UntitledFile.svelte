@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { mobile } from '$lib/stores';
 	import { formatFileSize } from '$lib/utils';
 	import {
 		getCwd,
@@ -87,8 +88,10 @@
 		root = (cwd?.root?.path ?? '/').replace(/\/$/, '') || '/';
 		await browse(initialDirectory ?? cwd?.cwd ?? cwd?.home ?? root);
 		await tick();
-		fileNameInput?.focus();
-		fileNameInput?.select();
+		if (!$mobile) {
+			fileNameInput?.focus();
+			fileNameInput?.select();
+		}
 		return result;
 	};
 	const write = async () => {
@@ -144,7 +147,7 @@
 	};
 	onMount(() => {
 		editor?.restoreView(initialView?.editor);
-		editor?.focus();
+		if (!$mobile) editor?.focus();
 	});
 	onDestroy(() => {
 		disposed = true;

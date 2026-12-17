@@ -1037,7 +1037,7 @@ ${content}
 
 		titleGenerating = false;
 		await tick();
-		if (document.activeElement === document.body) titleInputElement?.focus();
+		if (!$mobile && document.activeElement === document.body) titleInputElement?.focus();
 		changeDebounceHandler();
 	};
 

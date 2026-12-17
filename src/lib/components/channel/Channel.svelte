@@ -14,6 +14,7 @@
 		config,
 		channels,
 		channelId as _channelId,
+		mobile,
 		showSidebar,
 		socket,
 		user
@@ -166,7 +167,7 @@
 		threadTrigger = null;
 		threadId = null;
 		await tick();
-		if (document.activeElement === document.body) {
+		if (!$mobile && document.activeElement === document.body) {
 			(trigger?.isConnected ? trigger : chatInputElement)?.focus();
 		}
 	};
@@ -634,13 +635,13 @@
 									onReply={async (message) => {
 										replyToMessage = message;
 										await tick();
-										chatInputElement?.focus();
+										if (!$mobile) chatInputElement?.focus();
 									}}
 									onThread={async (id: string, trigger: HTMLButtonElement) => {
 										threadTrigger = trigger;
 										threadId = id;
 										await tick();
-										threadChatInputElement?.focus();
+										if (!$mobile) threadChatInputElement?.focus();
 									}}
 									onPin={pinHandler}
 									onLoad={async () => {

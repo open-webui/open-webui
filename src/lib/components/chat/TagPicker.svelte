@@ -2,7 +2,7 @@
 	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { tags as userTags } from '$lib/stores';
+	import { mobile, tags as userTags } from '$lib/stores';
 	import {
 		addTagById,
 		deleteTagById,
@@ -99,14 +99,14 @@
 		} finally {
 			busy = false;
 			await tick();
-			input?.focus();
+			if (!$mobile) input?.focus();
 		}
 	}
 
 	const toggle = (tag: FolderTag) => mutate(() => (isAssigned(tag) ? remove(tag) : add(tag.name)));
 
 	onMount(async () => {
-		input?.focus();
+		if (!$mobile) input?.focus();
 		try {
 			const [, mine] = await Promise.all([
 				refresh(),

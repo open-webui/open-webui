@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
 	import { onDestroy, getContext } from 'svelte';
+	import { get } from 'svelte/store';
 
 	import { toast } from 'svelte-sonner';
 	import fileSaver from 'file-saver';
@@ -8,7 +9,7 @@
 	import { v4 as uuidv4 } from 'uuid';
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
-	import { settings, imageModels, temporaryChat, user } from '$lib/stores';
+	import { mobile, settings, imageModels, temporaryChat, user } from '$lib/stores';
 	import { getImageModels } from '$lib/apis/images';
 	import { uploadFile } from '$lib/apis/files';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
@@ -287,8 +288,11 @@
 
 	$: if (show && previewElement) {
 		document.body.appendChild(previewElement);
+		const isMobile = get(mobile);
 		focusTrap = FocusTrap.createFocusTrap(previewElement, {
 			escapeDeactivates: false,
+			initialFocus: isMobile ? previewElement : undefined,
+			returnFocusOnDeactivate: !isMobile,
 			allowOutsideClick: true
 		});
 		focusTrap.activate();

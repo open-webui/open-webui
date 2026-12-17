@@ -2,6 +2,7 @@
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import type { MachineTarget } from '$lib/apis/machines';
 	import { connectGitHost, getGitAccount, type GitAccount } from '$lib/apis/machines/git';
+	import { mobile } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from './FileNav/Icon.svelte';
@@ -50,7 +51,7 @@
 
 	// Reopening shows the code of a sign-in that is still waiting.
 	onMount(() => {
-		tokenInput?.focus();
+		if (!$mobile) tokenInput?.focus();
 		if (account.login?.code) void run(async () => account);
 	});
 </script>

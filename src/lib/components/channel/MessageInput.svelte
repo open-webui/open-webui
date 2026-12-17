@@ -281,7 +281,7 @@
 
 		if (chatInput) {
 			chatInputElement.replaceVariables(variables);
-			chatInputElement.focus();
+			if (!$mobile) chatInputElement.focus();
 		}
 	};
 
@@ -294,7 +294,7 @@
 			}
 
 			chatInputElement?.setText(text);
-			chatInputElement?.focus();
+			if (!$mobile) chatInputElement?.focus();
 
 			if (text !== '') {
 				text = await inputVariableHandler(text);
@@ -346,7 +346,7 @@
 
 		await tick();
 		if (chatInput) {
-			chatInput.focus();
+			if (!$mobile) chatInput.focus();
 			chatInput.dispatchEvent(new Event('input'));
 
 			const words = extractCurlyBraceWords(prompt);
@@ -630,7 +630,7 @@
 		files = entry.files;
 		replyToMessage = entry.reply_to_message;
 		chatInputElement?.setText(content);
-		chatInputElement?.focus();
+		if (!$mobile) chatInputElement?.focus();
 	};
 
 	const deleteQueuedMessage = (messageId: string) => {
@@ -695,6 +695,13 @@
 		files = [];
 		replyToMessage = null;
 		chatInputElement?.setText('');
+		if (
+			$mobile &&
+			document.activeElement instanceof HTMLElement &&
+			inputRoot?.querySelector<HTMLElement>(`[id="${inputId}"]`)?.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
 
 		if (queued) {
 			channelRequestQueues.update((q) => ({
@@ -728,7 +735,7 @@
 		}
 
 		await tick();
-		if (!isDestroyed && targetQueueKey === queueKey)
+		if (!$mobile && !isDestroyed && targetQueueKey === queueKey)
 			chatInputElement?.focus({ preventScroll: true });
 	};
 
@@ -978,7 +985,7 @@
 
 							await tick();
 
-							if (chatInputElement) {
+							if (!$mobile && chatInputElement) {
 								chatInputElement.focus();
 							}
 						}}
@@ -991,7 +998,7 @@
 
 							await tick();
 
-							if (chatInputElement) {
+							if (!$mobile && chatInputElement) {
 								chatInputElement.focus();
 							}
 						}}
@@ -1078,7 +1085,7 @@
 														on:click={() => {
 															files.splice(fileIdx, 1);
 															files = files;
-															chatInputElement?.focus();
+															if (!$mobile) chatInputElement?.focus();
 														}}
 													>
 														<svg
@@ -1107,7 +1114,7 @@
 												on:dismiss={() => {
 													files.splice(fileIdx, 1);
 													files = files;
-													chatInputElement?.focus();
+													if (!$mobile) chatInputElement?.focus();
 												}}
 												on:click={() => {
 													console.log(file);
