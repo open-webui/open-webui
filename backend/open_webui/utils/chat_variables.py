@@ -53,8 +53,7 @@ def split_properties(value: str, delimiter: str) -> list[str]:
 
         current += char
 
-    if current.strip():
-        result.append(current.strip())
+    result.append(current.strip())
 
     return result
 

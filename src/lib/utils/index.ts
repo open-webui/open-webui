@@ -1963,9 +1963,7 @@ export const splitProperties = (str: string, delimiter: string): string[] => {
 		current += char;
 	}
 
-	if (current.trim()) {
-		result.push(current.trim());
-	}
+	result.push(current.trim());
 
 	return result;
 };
