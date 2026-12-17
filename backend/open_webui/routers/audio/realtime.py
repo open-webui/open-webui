@@ -13,8 +13,8 @@ from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_REALTIME_CALL
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, BYPASS_MODEL_ACCESS_CONTROL, ENABLE_FORWARD_USER_INFO_HEADERS
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
-from open_webui.models.models import Models, ModelVoice
-from open_webui.utils.access_control import has_permission
+from open_webui.models.models import ModelVoice
+from open_webui.utils.access_control import get_model_info, has_permission
 from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.headers import get_microsoft_entra_id_access_token, include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
@@ -431,7 +431,7 @@ async def realtime_call(ws: WebSocket):
             model = ws.app.state.MODELS.get(model_id)
             if not model:
                 raise ValueError('Bridge requires a server-configured chat model')
-        model_info = await Models.get_model_by_id(model_id)
+        model_info = await get_model_info(ws, model_id)
         if (
             not agent_model
             and not BYPASS_MODEL_ACCESS_CONTROL

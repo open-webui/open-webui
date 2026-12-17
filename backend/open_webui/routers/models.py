@@ -656,7 +656,7 @@ async def import_models(
                             )
 
                         if (
-                            user.role != 'admin'
+                            (user.role != 'admin' or existing_model.user_id != user.id)
                             and existing_model.base_model_id
                             and not model_data.get('base_model_id', existing_model.base_model_id)
                         ):
@@ -816,6 +816,11 @@ async def sync_models(
     existing = {model.id: model for model in await Models.get_models_by_ids([m.id for m in form_data.models], db=db)}
     for model in form_data.models:
         previous = existing.get(model.id)
+        if previous and previous.user_id != user.id and previous.base_model_id and not model.base_model_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=ERROR_MESSAGES.UNAUTHORIZED,
+            )
         await _check_model_controls(model, previous, user, request)
         if previous and 'voice_avatar' not in model.meta.model_fields_set:
             model.meta.voice_avatar = previous.meta.voice_avatar
@@ -1026,7 +1031,7 @@ async def set_model_version(
     form = ModelForm(id=id, **deepcopy(entry.snapshot))
     # A missing historical controls key means an empty configuration, not "preserve current".
     form.params.model_fields_set.add('model_controls')
-    if user.role != 'admin' and model.base_model_id and not form.base_model_id:
+    if (user.role != 'admin' or model.user_id != user.id) and model.base_model_id and not form.base_model_id:
         raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _check_model_controls(form, model, user, request)
     await _verify_version_dependencies(request, form, user, db, model.meta.knowledge)
@@ -1299,7 +1304,7 @@ async def update_model_by_id(
         # Should never be stored: a model cannot be based on itself.
         form_data.base_model_id = None
 
-    if user.role != 'admin' and model.base_model_id and not form_data.base_model_id:
+    if (user.role != 'admin' or model.user_id != user.id) and model.base_model_id and not form_data.base_model_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.UNAUTHORIZED,
