@@ -2008,7 +2008,9 @@ async def chat_completion_files_handler(
                 except Exception as e:
                     queries_response = {'queries': [queries_response]}
 
-                queries = queries_response.get('queries', [])
+                queries = [
+                    query for query in queries_response.get('queries', []) if isinstance(query, str) and query.strip()
+                ]
             except Exception:
                 pass
 
