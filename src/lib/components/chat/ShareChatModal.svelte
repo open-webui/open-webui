@@ -75,7 +75,8 @@
 		try {
 			accessGrants = (await getChatAccessGrants(localStorage.token, chatId)) ?? [];
 			shareMode = chat?.share_id
-				? ((await getChatByShareId(localStorage.token, chat.share_id))?.chat?.share_mode ?? null)
+				? ((await getChatByShareId(localStorage.token, chat.share_id).catch(() => null))?.chat
+						?.share_mode ?? null)
 				: null;
 		} catch (e) {
 			console.error('Failed to load access grants', e);
