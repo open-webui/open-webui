@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import { getContext } from 'svelte';
 	import { getModelHistory } from '$lib/apis/evaluations';
@@ -32,7 +33,7 @@
 		if (!model?.id) return;
 		loadingHistory = true;
 		try {
-			const result = await getModelHistory(localStorage.token, model.id, days);
+			const result = await getModelHistory(getAccessToken(), model.id, days);
 			history = result?.history ?? [];
 		} catch (err) {
 			console.error('Failed to load model history:', err);

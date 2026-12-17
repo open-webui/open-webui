@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import DateField from '$lib/components/common/DateField.svelte';
 	import { createEventDispatcher, getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -184,7 +185,7 @@
 			}
 
 			if (event && !event.meta?.automation_id) {
-				const result = await updateCalendarEvent(localStorage.token, event.id, {
+				const result = await updateCalendarEvent(getAccessToken(), event.id, {
 					calendar_id: calendarId,
 					title: title.trim(),
 					description: description.trim() || null,
@@ -212,7 +213,7 @@
 					location: location.trim() || undefined,
 					meta: { alert_minutes: alertMinutes }
 				};
-				const result = await createCalendarEvent(localStorage.token, form);
+				const result = await createCalendarEvent(getAccessToken(), form);
 				if (result) {
 					toast.success($i18n.t('Event created'));
 					dispatch('save', result);
@@ -230,7 +231,7 @@
 		if (!event || event.meta?.automation_id) return;
 		loading = true;
 		try {
-			await deleteCalendarEvent(localStorage.token, event.id);
+			await deleteCalendarEvent(getAccessToken(), event.id);
 			toast.success($i18n.t('Event deleted'));
 			dispatch('delete', event);
 			close();

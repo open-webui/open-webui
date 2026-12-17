@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import Sortable from 'sortablejs';
 
 	import { onMount, tick } from 'svelte';
@@ -45,7 +46,7 @@
 							...$pinnedModels.filter((id) => !$visiblePinnedModels.includes(id))
 						]
 					});
-					await updateUserSettings(localStorage.token, {
+					await updateUserSettings(getAccessToken(), {
 						ui: { pinnedModels: $settings.pinnedModels }
 					});
 				}
@@ -76,7 +77,7 @@
 					...$settings,
 					pinnedModels: $pinnedModels.filter((id) => id !== modelId)
 				});
-				updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
+				updateUserSettings(getAccessToken(), { ui: { pinnedModels: $settings.pinnedModels } });
 			}}
 		/>
 	{/each}

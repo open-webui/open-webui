@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	export let modelId: string | null = null;
 	export let target: MachineTarget | null | undefined = undefined;
 	import { resolveMachineTarget } from '$lib/apis/machines';
@@ -857,7 +858,7 @@
 		return resolveMachineTarget(
 			effectiveMachineId ?? systemMachine?.id ?? null,
 			$machines ?? [],
-			localStorage.token,
+			getAccessToken(),
 			{ chatId: chatId, modelId: modelId }
 		);
 	};

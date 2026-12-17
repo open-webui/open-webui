@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, type Snippet } from 'svelte';
 	import { WEBUI_NAME, user } from '$lib/stores';
 	import { WEBUI_API_BASE_URL, WEBUI_VERSION } from '$lib/constants';
@@ -268,7 +269,7 @@
 										on:click={() => {
 											showMenu = false;
 											if (choice.value !== current.value) {
-												setActivityView(localStorage.token, { [menu.key]: choice.value });
+												setActivityView(getAccessToken(), { [menu.key]: choice.value });
 											}
 										}}
 									>

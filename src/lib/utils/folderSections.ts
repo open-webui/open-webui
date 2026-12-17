@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 
@@ -12,7 +13,7 @@ type FolderListSettings = {
 /** Saves sidebar folder settings here and to the user's account. */
 export const saveFolderListSettings = (ui: FolderListSettings) => {
 	settings.set({ ...get(settings), ...ui });
-	return updateUserSettings(localStorage.token, { ui }).catch((error) => {
+	return updateUserSettings(getAccessToken(), { ui }).catch((error) => {
 		toast.error(`${error}`);
 	});
 };

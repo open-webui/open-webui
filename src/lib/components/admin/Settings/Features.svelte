@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, clearAccessToken } from '$lib/stores/session';
 	import { getBackendConfig, getModels } from '$lib/apis';
 	import { getAdminConfig, updateAdminConfig } from '$lib/apis/auths';
 	import { getChatConfig, updateChatConfig } from '$lib/apis/chats';
@@ -199,7 +200,7 @@
 		saving = true;
 		try {
 			const [res, updatedChatConfig] = await Promise.all([
-				updateAdminConfig(localStorage.token, {
+				updateAdminConfig(getAccessToken(), {
 					...adminConfig,
 					SKILL_CONTENT_MAX_CHARS: adminConfig.SKILL_CONTENT_MAX_CHARS ?? null,
 					SKILL_PREVIEW_MAX_CHARS: adminConfig.SKILL_PREVIEW_MAX_CHARS ?? null,
@@ -207,7 +208,7 @@
 					TOOL_OUTPUT_MAX_CHARS: adminConfig.TOOL_OUTPUT_MAX_CHARS ?? null,
 					AUTOMATION_CODE_TIMEOUT: adminConfig.AUTOMATION_CODE_TIMEOUT || null
 				}),
-				updateChatConfig(localStorage.token, {
+				updateChatConfig(getAccessToken(), {
 					...chatConfig,
 					TOOL_SEARCH_ALWAYS_LOADED: toolSearchAlwaysLoaded
 						.split(',')
@@ -217,7 +218,7 @@
 			]);
 			if (!res) throw new Error($i18n.t('Failed to update settings'));
 			if (res.sessions_revoked) {
-				localStorage.removeItem('token');
+				clearAccessToken();
 				window.location.href = '/auth?state=logout&form=signin';
 				return;
 			}
@@ -244,10 +245,10 @@
 	onMount(async () => {
 		try {
 			[adminConfig, chatConfig, workspaceModels, baseModels] = await Promise.all([
-				getAdminConfig(localStorage.token),
-				getChatConfig(localStorage.token),
-				getBaseModels(localStorage.token),
-				getModels(localStorage.token)
+				getAdminConfig(getAccessToken()),
+				getChatConfig(getAccessToken()),
+				getBaseModels(getAccessToken()),
+				getModels(getAccessToken())
 			]);
 			toolSearchAlwaysLoaded = (chatConfig.TOOL_SEARCH_ALWAYS_LOADED ?? []).join(', ');
 			readChatConfigMetadata();

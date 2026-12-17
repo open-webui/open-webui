@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getRAGConfig, updateRAGConfig } from '$lib/apis/retrieval';
 	import Switch from '$lib/components/common/Switch.svelte';
 
@@ -231,7 +232,7 @@
 					? JSON.parse(webConfig.LINKUP_SEARCH_PARAMS)
 					: (webConfig.LINKUP_SEARCH_PARAMS ?? {});
 
-			res = await updateRAGConfig(localStorage.token, {
+			res = await updateRAGConfig(getAccessToken(), {
 				web: {
 					...webConfig,
 					EXA_MAX_CONTENT_LENGTH: webConfig.EXA_MAX_CONTENT_LENGTH ?? null,
@@ -264,7 +265,7 @@
 	};
 
 	onMount(async () => {
-		const res = await getRAGConfig(localStorage.token);
+		const res = await getRAGConfig(getAccessToken());
 
 		if (res) {
 			webConfig = res.web;

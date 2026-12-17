@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { get } from 'svelte/store';
 import { sendMessage } from '$lib/apis/channels';
 import { channelRequestQueues, user } from '$lib/stores';
@@ -24,7 +25,7 @@ export const processNextInQueue = async (key: string, messageId?: string) => {
 			item.error = undefined;
 			channelRequestQueues.update((q) => q);
 			try {
-				const result = await sendMessage(localStorage.token, item.channel_id, {
+				const result = await sendMessage(getAccessToken(), item.channel_id, {
 					temp_id: item.id,
 					parent_id: item.parent_id ?? undefined,
 					reply_to_id: item.reply_to_message?.id ?? null,

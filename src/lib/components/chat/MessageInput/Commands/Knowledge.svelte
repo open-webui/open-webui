@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import dayjs from 'dayjs';
 	import relativeTime from 'dayjs/plugin/relativeTime';
@@ -113,7 +114,7 @@
 
 	const getKnowledgeItems = async (signal: AbortSignal) => {
 		const res = await searchKnowledgeBases(
-			localStorage.token,
+			getAccessToken(),
 			query,
 			null,
 			null,
@@ -137,7 +138,7 @@
 
 	const getKnowledgeFileItems = async (signal: AbortSignal) => {
 		const res = await searchKnowledgeFiles(
-			localStorage.token,
+			getAccessToken(),
 			query,
 			null,
 			null,
@@ -163,7 +164,7 @@
 
 	onMount(async () => {
 		if ($folders === null) {
-			await folders.set(await getFolders(localStorage.token));
+			await folders.set(await getFolders(getAccessToken()));
 		}
 
 		await tick();

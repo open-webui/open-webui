@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { tick, getContext, onMount, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -36,7 +37,7 @@
 	}
 
 	const getItems = async () => {
-		const res = await getPrompts(localStorage.token).catch(() => null);
+		const res = await getPrompts(getAccessToken()).catch(() => null);
 		if (res) {
 			items = res;
 		}

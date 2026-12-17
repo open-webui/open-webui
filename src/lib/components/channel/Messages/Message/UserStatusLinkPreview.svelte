@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { LinkPreview } from 'bits-ui';
 
 	import { getUserInfoById } from '$lib/apis/users';
@@ -21,7 +22,7 @@
 		requestedUserId = userId;
 		user = null;
 
-		const loadedUser = await getUserInfoById(localStorage.token, userId).catch((error) => {
+		const loadedUser = await getUserInfoById(getAccessToken(), userId).catch((error) => {
 			if (requestedUserId === userId) {
 				console.error('Error fetching user by ID:', error);
 			}

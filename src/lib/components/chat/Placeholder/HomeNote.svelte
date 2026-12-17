@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import type { AppLayoutContext } from '$lib/types';
 	import type { Editor } from '@tiptap/core';
@@ -26,7 +27,7 @@
 	const load = async () => {
 		if (writing) return;
 		try {
-			note = await getNoteById(localStorage.token, id);
+			note = await getNoteById(getAccessToken(), id);
 			directory.set(note);
 			unavailable = false;
 		} catch {

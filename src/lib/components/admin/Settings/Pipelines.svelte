@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { config, models, settings } from '$lib/stores';
 	import { getContext, onMount, tick } from 'svelte';
@@ -79,7 +80,7 @@
 			}
 
 			const res = await updatePipelineValves(
-				localStorage.token,
+				getAccessToken(),
 				pipeline.id,
 				valves,
 				selectedPipelinesUrlIdx
@@ -90,7 +91,7 @@
 			if (res) {
 				toast.success($i18n.t('Valves updated successfully'));
 				setPipelines();
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 				saveHandler();
 			}
 		} else {
@@ -108,12 +109,12 @@
 		savedConfig = null;
 
 		valves_spec = await getPipelineValvesSpec(
-			localStorage.token,
+			getAccessToken(),
 			pipelines[idx].id,
 			selectedPipelinesUrlIdx
 		);
 		valves = await getPipelineValves(
-			localStorage.token,
+			getAccessToken(),
 			pipelines[idx].id,
 			selectedPipelinesUrlIdx
 		);
@@ -135,7 +136,7 @@
 
 		if ((PIPELINES_LIST ?? []).length > 0) {
 			console.debug(selectedPipelinesUrlIdx);
-			const loadedPipelines = await getPipelines(localStorage.token, selectedPipelinesUrlIdx);
+			const loadedPipelines = await getPipelines(getAccessToken(), selectedPipelinesUrlIdx);
 			pipelines = loadedPipelines;
 
 			if (loadedPipelines.length > 0) {
@@ -150,7 +151,7 @@
 	const addPipelineHandler = async () => {
 		downloading = true;
 		const res = await downloadPipeline(
-			localStorage.token,
+			getAccessToken(),
 			pipelineDownloadUrl,
 			selectedPipelinesUrlIdx
 		).catch((error) => {
@@ -161,7 +162,7 @@
 		if (res) {
 			toast.success($i18n.t('Pipeline downloaded successfully'));
 			setPipelines();
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(getAccessToken()));
 		}
 
 		downloading = false;
@@ -175,7 +176,7 @@
 
 			console.log(file);
 
-			const res = await uploadPipeline(localStorage.token, file, selectedPipelinesUrlIdx).catch(
+			const res = await uploadPipeline(getAccessToken(), file, selectedPipelinesUrlIdx).catch(
 				(error) => {
 					console.error(error);
 					toast.error($i18n.t('Something went wrong :/'));
@@ -186,7 +187,7 @@
 			if (res) {
 				toast.success($i18n.t('Pipeline downloaded successfully'));
 				setPipelines();
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 			}
 		} else {
 			toast.error($i18n.t('No file selected'));
@@ -211,7 +212,7 @@
 		}
 
 		const res = await deletePipeline(
-			localStorage.token,
+			getAccessToken(),
 			pipeline.id,
 			selectedPipelinesUrlIdx
 		).catch((error) => {
@@ -222,12 +223,12 @@
 		if (res) {
 			toast.success($i18n.t('Pipeline deleted successfully'));
 			setPipelines();
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(getAccessToken()));
 		}
 	};
 
 	onMount(async () => {
-		PIPELINES_LIST = await getPipelinesList(localStorage.token);
+		PIPELINES_LIST = await getPipelinesList(getAccessToken());
 		console.log(PIPELINES_LIST);
 
 		const pipelinesList = PIPELINES_LIST ?? [];

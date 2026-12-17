@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { get, writable } from 'svelte/store';
 import { getChatById } from '$lib/apis/chats';
 import { user } from '$lib/stores';
@@ -21,7 +22,7 @@ export const pendingChatRequest = writable<{
 } | null>(null);
 
 export const requestChat = (id: string) => {
-	const promise = getChatById(localStorage.token, id);
+	const promise = getChatById(getAccessToken(), id);
 	promise.catch(() => {});
 	pendingChatRequest.set({ id, promise });
 	return promise;

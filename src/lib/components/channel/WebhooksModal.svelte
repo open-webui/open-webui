@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
 
@@ -34,7 +35,7 @@
 	const loadWebhooks = async () => {
 		isLoading = true;
 		try {
-			webhooks = await getChannelWebhooks(localStorage.token, channel.id);
+			webhooks = await getChannelWebhooks(getAccessToken(), channel.id);
 		} catch {
 			webhooks = [];
 		}
@@ -44,7 +45,7 @@
 	const createHandler = async () => {
 		isSaving = true;
 		try {
-			const newWebhook = await createChannelWebhook(localStorage.token, channel.id, {
+			const newWebhook = await createChannelWebhook(getAccessToken(), channel.id, {
 				name: 'New Webhook'
 			});
 			if (newWebhook) {
@@ -61,7 +62,7 @@
 		isSaving = true;
 		try {
 			for (const [webhookId, changes] of Object.entries(pendingChanges)) {
-				await updateChannelWebhook(localStorage.token, channel.id, webhookId, changes);
+				await updateChannelWebhook(getAccessToken(), channel.id, webhookId, changes);
 			}
 			pendingChanges = {};
 			await loadWebhooks();
@@ -76,7 +77,7 @@
 		if (!selectedWebhookId) return;
 
 		try {
-			await deleteChannelWebhook(localStorage.token, channel.id, selectedWebhookId);
+			await deleteChannelWebhook(getAccessToken(), channel.id, selectedWebhookId);
 			webhooks = webhooks.filter((webhook) => webhook.id !== selectedWebhookId);
 			delete pendingChanges[selectedWebhookId];
 			toast.success($i18n.t('Deleted'));

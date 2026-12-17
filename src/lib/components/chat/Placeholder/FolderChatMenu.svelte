@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -51,8 +52,8 @@
 				}
 			}
 			await Promise.all([
-				refreshSidebar(localStorage.token),
-				getAllTags(localStorage.token).then((value) => tags.set(value)),
+				refreshSidebar(getAccessToken()),
+				getAllTags(getAccessToken()).then((value) => tags.set(value)),
 				onChange()
 			]);
 		} catch (error) {
@@ -69,7 +70,7 @@
 				return null;
 			}
 			const res = await cloneChatById(
-				localStorage.token,
+				getAccessToken(),
 				chat.id,
 				$i18n.t('Clone of {{TITLE}}', { TITLE: chat.title })
 			);
@@ -79,15 +80,15 @@
 
 	const archive = () =>
 		run(async () => {
-			await archiveChatById(localStorage.token, chat.id);
+			await archiveChatById(getAccessToken(), chat.id);
 			toast.success($i18n.t('Chat archived.'));
 		}, true);
 
-	const remove = () => run(() => deleteChatById(localStorage.token, chat.id), true);
+	const remove = () => run(() => deleteChatById(getAccessToken(), chat.id), true);
 
 	const move = (id: string, folderId: string | null) =>
 		run(async () => {
-			const res = await updateChatFolderIdById(localStorage.token, id, folderId);
+			const res = await updateChatFolderIdById(getAccessToken(), id, folderId);
 			if (res) {
 				updateFolderChatLists(res, folderId);
 				toast.success($i18n.t('Chat moved successfully'));
@@ -97,7 +98,7 @@
 
 	const markUnread = () =>
 		run(async () => {
-			const res = await markChatUnreadById(localStorage.token, chat.id);
+			const res = await markChatUnreadById(getAccessToken(), chat.id);
 			if (res) updateFolderChatLists({ id: chat.id, last_read_at: res.last_read_at ?? 0 });
 			return res;
 		});

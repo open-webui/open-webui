@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { Editor } from '@tiptap/core';
@@ -65,7 +66,7 @@
 		target = next;
 		statuses = [];
 		if (next) {
-			const details = await getFolderById(localStorage.token, next.id).catch(() => null);
+			const details = await getFolderById(getAccessToken(), next.id).catch(() => null);
 			if (target?.id !== next.id) return;
 			if (!details) {
 				target = null;
@@ -101,7 +102,7 @@
 		if (!title.trim()) return toast.error($i18n.t('Enter a title'));
 		if (!target) return toast.error($i18n.t('Choose a folder'));
 		saving = true;
-		const task = await createTask(localStorage.token, {
+		const task = await createTask(getAccessToken(), {
 			folder_id: target.id,
 			title: title.trim(),
 			description: description.trim() || null,

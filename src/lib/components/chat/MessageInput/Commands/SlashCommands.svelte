@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	export let modelId: string | null = null;
 	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
 	import { getContext, onDestroy } from 'svelte';
@@ -122,7 +123,7 @@
 	});
 
 	const getMachineItems = async (query = ''): Promise<MachineSkill[]> => {
-		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
 			chatId: $chatId || null,
 			modelId: modelId
 		});
@@ -136,8 +137,8 @@
 
 	const getItems = async () => {
 		const [promptRes, skillRes, machineItems] = await Promise.all([
-			getPrompts(localStorage.token).catch(() => null),
-			getSkillItems(localStorage.token, query).catch(() => null),
+			getPrompts(getAccessToken()).catch(() => null),
+			getSkillItems(getAccessToken(), query).catch(() => null),
 			getMachineItems(query)
 		]);
 

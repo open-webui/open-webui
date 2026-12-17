@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	import { getContext, onMount } from 'svelte';
@@ -32,10 +33,10 @@
 	const shareLocalChat = async () => {
 		const _chat = chat;
 
-		const sharedChat = await shareChatById(localStorage.token, chatId, shareMode);
+		const sharedChat = await shareChatById(getAccessToken(), chatId, shareMode);
 		shareUrl = `${window.location.origin}/s/${sharedChat.share_id}`;
 		console.log(shareUrl);
-		chat = await getChatById(localStorage.token, chatId);
+		chat = await getChatById(getAccessToken(), chatId);
 
 		return shareUrl;
 	};
@@ -73,9 +74,9 @@
 	const loadAccessGrants = async () => {
 		if (!chatId) return;
 		try {
-			accessGrants = (await getChatAccessGrants(localStorage.token, chatId)) ?? [];
+			accessGrants = (await getChatAccessGrants(getAccessToken(), chatId)) ?? [];
 			shareMode = chat?.share_id
-				? ((await getChatByShareId(localStorage.token, chat.share_id).catch(() => null))?.chat
+				? ((await getChatByShareId(getAccessToken(), chat.share_id).catch(() => null))?.chat
 						?.share_mode ?? null)
 				: null;
 		} catch (e) {
@@ -89,7 +90,7 @@
 			if (!chat.share_id) {
 				await shareLocalChat();
 			}
-			await updateChatAccessGrants(localStorage.token, chatId, accessGrants, shareMode);
+			await updateChatAccessGrants(getAccessToken(), chatId, accessGrants, shareMode);
 			toast.success($i18n.t('Access updated'));
 		} catch (e) {
 			toast.error(`${e}`);
@@ -113,7 +114,7 @@
 	$: if (show) {
 		(async () => {
 			if (chatId) {
-				const _chat = await getChatById(localStorage.token, chatId);
+				const _chat = await getChatById(getAccessToken(), chatId);
 				if (isDifferentChat(_chat)) {
 					chat = _chat;
 				}
@@ -130,10 +131,10 @@
 	bind:show={showDeleteLinkConfirm}
 	confirmLabel={$i18n.t('Delete')}
 	on:confirm={async () => {
-		const res = await deleteSharedChatById(localStorage.token, chatId);
+		const res = await deleteSharedChatById(getAccessToken(), chatId);
 
 		if (res) {
-			chat = await getChatById(localStorage.token, chatId);
+			chat = await getChatById(getAccessToken(), chatId);
 			await loadAccessGrants();
 		}
 	}}

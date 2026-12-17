@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import {
 		canEditParameters,
 		canEditSystemPrompt as allowSystemPrompt,
@@ -158,7 +159,7 @@
 
 	const saveBanner = async () => {
 		if (!bannerFile && bannerUrl === savedBannerUrl) return true;
-		const res = await updateUserBanner(localStorage.token, bannerFile).catch((error) => {
+		const res = await updateUserBanner(getAccessToken(), bannerFile).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -284,7 +285,7 @@
 			}
 		}
 
-		const updatedUser = await updateUserProfile(localStorage.token, {
+		const updatedUser = await updateUserProfile(getAccessToken(), {
 			name: name,
 			profile_image_url: profileImageUrl,
 			bio: bio ? bio : null,
@@ -296,7 +297,7 @@
 
 		const bannerSaved = await saveBanner();
 
-		const variablesRes = await updateUserVariables(localStorage.token, variables).catch((error) => {
+		const variablesRes = await updateUserVariables(getAccessToken(), variables).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -304,7 +305,7 @@
 		if (updatedUser && bannerSaved && variablesRes) {
 			setVariableRows(variablesRes.variables ?? {});
 			// Get Session User Info
-			const sessionUser = await getSessionUser(localStorage.token).catch((error) => {
+			const sessionUser = await getSessionUser(getAccessToken()).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -316,7 +317,7 @@
 	};
 
 	const createAPIKeyHandler = async () => {
-		APIKey = await createAPIKey(localStorage.token);
+		APIKey = await createAPIKey(getAccessToken());
 		APIKeyRevealed = !!APIKey;
 		if (APIKey) {
 			toast.success($i18n.t('API Key created.'));
@@ -328,7 +329,7 @@
 	};
 
 	const deleteAPIKeyHandler = async () => {
-		const res = await deleteAPIKey(localStorage.token).catch((error) => {
+		const res = await deleteAPIKey(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return false;
 		});
@@ -347,7 +348,7 @@
 		params = { ...params, ...$settings.params };
 		params.stop = $settings?.params?.stop ? ($settings?.params?.stop ?? []).join(',') : null;
 
-		const user = await getSessionUser(localStorage.token).catch((error) => {
+		const user = await getSessionUser(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -364,7 +365,7 @@
 			dateOfBirth = user?.date_of_birth ?? '';
 		}
 
-		const userVariables = await getUserVariables(localStorage.token).catch((error) => {
+		const userVariables = await getUserVariables(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -376,7 +377,7 @@
 			($config?.features?.enable_api_keys ?? true) &&
 			(user?.role === 'admin' || (user?.permissions?.features?.api_keys ?? false))
 		) {
-			APIKey = await getAPIKey(localStorage.token).catch((error) => {
+			APIKey = await getAPIKey(getAccessToken()).catch((error) => {
 				console.log(error);
 				return '';
 			});
@@ -601,7 +602,7 @@
 									<SensitiveInput
 										variant="settings"
 										placeholder={$i18n.t('settings.personal.account.jwtToken.label')}
-										value={localStorage.token}
+										value={getAccessToken()}
 										readOnly={true}
 									/>
 
@@ -610,7 +611,7 @@
 										class="ms-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 										aria-label={$i18n.t('Copy Token')}
 										on:click={() => {
-											copyToClipboard(localStorage.token);
+											copyToClipboard(getAccessToken());
 											JWTTokenCopied = true;
 											setTimeout(() => {
 												JWTTokenCopied = false;

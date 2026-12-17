@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { onMount, getContext, tick, onDestroy } from 'svelte';
 	const i18n = getContext('i18n');
@@ -58,7 +59,7 @@
 	{onUpdate}
 	onSubmit={async (payload: any) => {
 		const { name, is_private, group_ids, user_ids } = payload ?? {};
-		const res = await updateChannelById(localStorage.token, channel.id, {
+		const res = await updateChannelById(getAccessToken(), channel.id, {
 			name,
 			is_private,
 			group_ids,
@@ -222,7 +223,7 @@
 			onHide={channel.type === 'dm'
 				? async () => {
 						try {
-							await updateChannelMemberActiveStatusById(localStorage.token, channel.id, false);
+							await updateChannelMemberActiveStatusById(getAccessToken(), channel.id, false);
 							channels.update((items) => items.filter((item) => item.id !== channel.id));
 						} catch (error) {
 							toast.error(`${error}`);

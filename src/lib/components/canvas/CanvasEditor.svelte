@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -67,7 +68,7 @@
 			title = canvas?.title ?? '';
 			return;
 		}
-		const saved = await updateCanvasTitle(localStorage.token, canvas.id, title.trim()).catch(
+		const saved = await updateCanvasTitle(getAccessToken(), canvas.id, title.trim()).catch(
 			(e) => {
 				toast.error(`${e}`);
 				return null;
@@ -75,7 +76,7 @@
 		);
 		if (saved) {
 			canvas = { ...canvas, title: saved.title };
-			void refreshPins(localStorage.token);
+			void refreshPins(getAccessToken());
 		}
 		title = canvas.title;
 	};
@@ -118,7 +119,7 @@
 	const onEvent = async (event: { data?: { type?: string; data?: { id?: string } } }) => {
 		if (event?.data?.type !== 'canvas:access:updated' || event.data.data?.id !== id) return;
 		try {
-			const { write_access } = await getCanvasById(localStorage.token, id);
+			const { write_access } = await getCanvasById(getAccessToken(), id);
 			if (canvas) canvas.write_access = write_access;
 		} catch (e) {
 			canvas = null;
@@ -130,7 +131,7 @@
 
 	onMount(async () => {
 		try {
-			canvas = await getCanvasById(localStorage.token, id);
+			canvas = await getCanvasById(getAccessToken(), id);
 			title = canvas.title;
 			savedAccessGrants = structuredClone(canvas.access_grants ?? []);
 		} catch (e) {
@@ -155,7 +156,7 @@
 			if (!canvas) return;
 			try {
 				const saved = await updateCanvasAccessGrants(
-					localStorage.token,
+					getAccessToken(),
 					canvas.id,
 					canvas.access_grants ?? []
 				);
@@ -173,12 +174,12 @@
 		title={$i18n.t('Delete canvas?')}
 		on:confirm={async () => {
 			if (!canvas) return;
-			const ok = await deleteCanvasById(localStorage.token, canvas.id).catch((e) => {
+			const ok = await deleteCanvasById(getAccessToken(), canvas.id).catch((e) => {
 				toast.error(`${e}`);
 				return false;
 			});
 			if (!ok) return;
-			void refreshPins(localStorage.token);
+			void refreshPins(getAccessToken());
 			goto('/library/canvases');
 		}}
 	>
@@ -320,7 +321,7 @@
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
-				<button type="button" on:click={() => togglePin(localStorage.token, 'canvas', id)}>
+				<button type="button" on:click={() => togglePin(getAccessToken(), 'canvas', id)}>
 					{#if isPinned($pins, 'canvas', id)}
 						<PinSlash className="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>

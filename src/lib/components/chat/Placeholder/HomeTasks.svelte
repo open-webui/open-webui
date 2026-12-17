@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -16,7 +17,7 @@
 	let page: TaskPage | null = null;
 
 	const load = async () => {
-		page = await getTasks(localStorage.token, {
+		page = await getTasks(getAccessToken(), {
 			assigned_to_me: true,
 			category: openCategories,
 			sort_by: 'due_date',
@@ -24,7 +25,7 @@
 		}).catch(() => null);
 	};
 	const update = async (task: Task, changes: { status?: string; due_date?: string | null }) => {
-		await updateTaskById(localStorage.token, task.id, changes).catch((error) =>
+		await updateTaskById(getAccessToken(), task.id, changes).catch((error) =>
 			toast.error(`${error}`)
 		);
 		load();

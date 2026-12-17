@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab, active } = getPageContext();
 
@@ -209,9 +210,9 @@
 		typingUsers = [];
 		typingUsersTimeout = {};
 
-		const messagesRequest = getChannelMessages(localStorage.token, id, 0).catch(() => null);
+		const messagesRequest = getChannelMessages(getAccessToken(), id, 0).catch(() => null);
 
-		channel = await getChannelById(localStorage.token, id).catch((error) => {
+		channel = await getChannelById(getAccessToken(), id).catch((error) => {
 			return null;
 		});
 
@@ -389,7 +390,7 @@
 		await tick();
 		if (id === channel_id) scrollToBottom();
 
-		const res = await sendMessage(localStorage.token, channel_id, message).catch((error) => {
+		const res = await sendMessage(getAccessToken(), channel_id, message).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -449,7 +450,7 @@
 
 		const previousIds = new Set(messages.map((message) => message.id));
 		const newestPreviousAt = messages.find((message) => !message.temp_id)?.created_at ?? 0;
-		const request = getChannelMessages(localStorage.token, channelId, 0).catch(() => null);
+		const request = getChannelMessages(getAccessToken(), channelId, 0).catch(() => null);
 		loading = request;
 		const latest = await request;
 		if (request !== loading) return;
@@ -579,7 +580,7 @@
 			{channel}
 			onPin={pinHandler}
 			onUpdate={async () => {
-				channel = await getChannelById(localStorage.token, id).catch((error) => {
+				channel = await getChannelById(getAccessToken(), id).catch((error) => {
 					return null;
 				});
 			}}
@@ -644,7 +645,7 @@
 									onPin={pinHandler}
 									onLoad={async () => {
 										const newMessages = await getChannelMessages(
-											localStorage.token,
+											getAccessToken(),
 											id,
 											messages.length
 										);

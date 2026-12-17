@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 	import CopyIcon from '$lib/components/layout/Sidebar/icons/Copy.svelte';
 	import TrashIcon from '$lib/components/layout/Sidebar/icons/Trash.svelte';
@@ -398,7 +399,7 @@
 					if (signal.aborted) return;
 					if (!speaking) break;
 
-					const res = await synthesizeOpenAISpeech(localStorage.token, voiceId, sentence).catch(
+					const res = await synthesizeOpenAISpeech(getAccessToken(), voiceId, sentence).catch(
 						(error) => {
 							console.error(error);
 							toast.error(`${error}`);
@@ -527,7 +528,7 @@
 			}
 		};
 
-		const chat = await getChatById(localStorage.token, chatId).catch((error) => {
+		const chat = await getChatById(getAccessToken(), chatId).catch((error) => {
 			toast.error(`${error}`);
 		});
 		if (!chat) {
@@ -579,7 +580,7 @@
 		let feedback = null;
 		if (message?.feedbackId) {
 			feedback = await updateFeedbackById(
-				localStorage.token,
+				getAccessToken(),
 				message.feedbackId,
 				feedbackItem
 			).catch((error) => {
@@ -589,7 +590,7 @@
 		}
 
 		if (!feedback) {
-			feedback = await createNewFeedback(localStorage.token, feedbackItem).catch((error) => {
+			feedback = await createNewFeedback(getAccessToken(), feedbackItem).catch((error) => {
 				toast.error(`${error}`);
 			});
 
@@ -609,7 +610,7 @@
 			if (!updatedMessage.annotation?.tags && (message?.content ?? '') !== '') {
 				// attempt to generate tags
 				const tags = await generateTags(
-					localStorage.token,
+					getAccessToken(),
 					message?.selectedModelId ?? message.model,
 					messages,
 					chatId
@@ -628,7 +629,7 @@
 
 					saveMessage(message.id, taggedMessage);
 					await updateFeedbackById(
-						localStorage.token,
+						getAccessToken(),
 						taggedMessage.feedbackId,
 						feedbackItem
 					).catch((error) => {

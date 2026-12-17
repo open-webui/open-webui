@@ -40,7 +40,6 @@ from open_webui.models.config import Config
 from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import parse_duration
 from pydantic import ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisClusterException, RedisError
@@ -240,21 +239,6 @@ def create_token(data: dict, expires_delta: Union[timedelta, None] = None) -> st
     return encoded_jwt
 
 
-async def create_browser_token(data: dict, expires_delta: timedelta | None) -> tuple[str, int | None]:
-    """Create a non-renewable browser session and bind its JWT to that row."""
-    expires_at = int(time.time() + expires_delta.total_seconds()) if expires_delta else None
-    session = await AuthSessions.create(
-        user_id=data['id'],
-        data={'type': 'browser'},
-        # expires_at is required even when the administrator disables JWT expiry.
-        expires_at=expires_at if expires_at is not None else 2**63 - 1,
-    )
-    claims = {**data, 'typ': 'session', 'sid': session.id}
-    if expires_at is not None:
-        claims['exp'] = expires_at
-    return create_token(claims), expires_at
-
-
 def decode_token(token: str) -> dict | None:
     try:
         decoded = jwt.decode(token, SESSION_SECRET, algorithms=[ALGORITHM])
@@ -368,7 +352,7 @@ async def invalidate_token(request, token):
         return
 
     user_id = decoded['id']
-    if decoded.get('typ', 'session') == 'session' and decoded.get('sid'):
+    if decoded.get('typ', 'session') in {'session', 'refresh'} and decoded.get('sid'):
         if not await AuthSessions.revoke(decoded['sid'], user_id):
             return
     else:
@@ -762,6 +746,8 @@ async def create_session_response(
     from open_webui.utils.access_control import get_permissions
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
 
+    from open_webui.utils.sessions import set_browser_cookies, start_session
+
     current = await get_auth(user.id)
     if current.session_stamp != auth.session_stamp:
         raise HTTPException(409, 'Authentication changed. Please sign in again.')
@@ -769,26 +755,19 @@ async def create_session_response(
         raise HTTPException(401, 'Authenticator verification is required.')
     # Scope-backed, so outer middleware (audit) can reuse the resolved user
     request.state.user = user
-    expires_delta = parse_duration(await Config.get('auth.jwt_expiry'))
-    token, expires_at = await create_browser_token(
+    result = await start_session(
+        user.id,
         {
-            'id': user.id,
             'auth_method': source,
             'auth_time': auth_time or int(time.time()),
             'session_stamp': auth.session_stamp,
             'mfa_verified': mfa_verified,
         },
-        expires_delta=expires_delta,
+        name='Browser',
+        browser=True,
     )
     if set_cookie and response is not None:
-        response.set_cookie(
-            'token',
-            token,
-            httponly=True,
-            secure=WEBUI_AUTH_COOKIE_SECURE,
-            samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-            max_age=int(expires_delta.total_seconds()) if expires_delta else None,
-        )
+        set_browser_cookies(response, result)
         if source == 'password':
             device_expires_delta = timedelta(days=365)
             response.set_cookie(
@@ -813,9 +792,9 @@ async def create_session_response(
         data={'auth_method': source},
     )
     return {
-        'token': token,
+        'token': result['token'],
         'token_type': 'Bearer',
-        'expires_at': expires_at,
+        'expires_at': result['expires_at'],
         'id': user.id,
         'email': user.email,
         'name': user.name,

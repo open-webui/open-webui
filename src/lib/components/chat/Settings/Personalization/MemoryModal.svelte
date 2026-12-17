@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import { createEventDispatcher, getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -35,8 +36,8 @@
 
 		const res = await (
 			edit
-				? updateMemoryById(localStorage.token, memory.id, content, type, path)
-				: addNewMemory(localStorage.token, content, type, path, folderId)
+				? updateMemoryById(getAccessToken(), memory.id, content, type, path)
+				: addNewMemory(getAccessToken(), content, type, path, folderId)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;

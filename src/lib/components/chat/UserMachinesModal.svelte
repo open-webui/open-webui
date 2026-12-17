@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -173,7 +174,7 @@
 		}
 	}
 
-	const refreshServers = async () => machines.set(await getMachines(localStorage.token));
+	const refreshServers = async () => machines.set(await getMachines(getAccessToken()));
 
 	async function loadInstances() {
 		if (machineId) instances = await templatesApi(`${path(machineId)}/instances`);
@@ -277,7 +278,7 @@
 	function instanceTarget(instance: any) {
 		if (!machineId || instance.status !== 'running') return null;
 		const context = instance.context ?? {};
-		return resolveMachineTarget(machineId, $machines ?? [], localStorage.token ?? '', {
+		return resolveMachineTarget(machineId, $machines ?? [], getAccessToken() ?? '', {
 			userId: context.user_id ?? null,
 			chatId: context.chat_id ?? null,
 			modelId: context.model_id ?? null

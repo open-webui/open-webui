@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { getGroupMembers } from '$lib/apis/groups';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
@@ -12,7 +13,7 @@
 	export let membership = 'inherited';
 	let query = '';
 	let page = 1;
-	$: members = getGroupMembers(localStorage.token, groupId, 'inherited', query, page);
+	$: members = getGroupMembers(getAccessToken(), groupId, 'inherited', query, page);
 </script>
 
 <div class="flex h-full min-h-0 w-full min-w-0 flex-col">

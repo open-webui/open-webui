@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	// Keep keys in nested template expressions visible to i18next-parser.
 	// $i18n.t("Terminal unavailable");
@@ -59,7 +60,7 @@
 	// Follows the machine menu: the card only reaches its file while that machine is selected.
 	$: machine =
 		selector && $selectedMachineId === selector
-			? resolveMachineTarget(selector, $machines ?? [], localStorage.token, {
+			? resolveMachineTarget(selector, $machines ?? [], getAccessToken(), {
 					chatId,
 					modelId: item?.model_id ?? modelId
 				})

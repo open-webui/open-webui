@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import type { Writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { updateChatById } from '$lib/apis/chats';
@@ -14,7 +15,7 @@ export const selectMachine = (
 	if (id) localStorage.selectedMachineId = id;
 	else delete localStorage.selectedMachineId;
 	if (isSavedChatId(chatId))
-		updateChatById(localStorage.token, chatId!, { machine_id: id, working_directory: '' }).catch(
+		updateChatById(getAccessToken(), chatId!, { machine_id: id, working_directory: '' }).catch(
 			(error) => toast.error(String(error))
 		);
 };

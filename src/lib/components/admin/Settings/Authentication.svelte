@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, clearAccessToken } from '$lib/stores/session';
 	import { getBackendConfig } from '$lib/apis';
 	import {
 		getAdminConfig,
@@ -141,7 +142,7 @@
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 
 	const updateLdapServerHandler = async () => {
-		await updateLdapConfig(localStorage.token, ENABLE_LDAP);
+		await updateLdapConfig(getAccessToken(), ENABLE_LDAP);
 		savedConfig = { ...savedConfig, ENABLE_LDAP };
 		if (!ENABLE_LDAP) return true;
 
@@ -152,7 +153,7 @@
 			LDAP_SERVER.attribute_for_groups = 'memberOf';
 		}
 
-		const res = await updateLdapServer(localStorage.token, LDAP_SERVER).catch((error) => {
+		const res = await updateLdapServer(getAccessToken(), LDAP_SERVER).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -165,7 +166,7 @@
 
 	const updateOAuthHandler = async () => {
 		if (!oauthConfig || !oauthEditable) return true;
-		const res = await updateOAuthConfig(localStorage.token, oauthConfig).catch((error) => {
+		const res = await updateOAuthConfig(getAccessToken(), oauthConfig).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -178,12 +179,12 @@
 
 	const updateAdminHandler = async () => {
 		if (!adminConfig) return true;
-		const res = await updateAdminConfig(localStorage.token, adminConfig).catch((error) => {
+		const res = await updateAdminConfig(getAccessToken(), adminConfig).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (res?.sessions_revoked) {
-			localStorage.removeItem('token');
+			clearAccessToken();
 			window.location.href = '/auth?state=logout&form=signin';
 			return false;
 		}
@@ -210,22 +211,22 @@
 	onMount(async () => {
 		await Promise.all([
 			(async () => {
-				adminConfig = await getAdminConfig(localStorage.token);
+				adminConfig = await getAdminConfig(getAccessToken());
 			})(),
 			(async () => {
-				groups = await getGroups(localStorage.token);
+				groups = await getGroups(getAccessToken());
 			})(),
 			(async () => {
 				// Merge into the defaults so any key the backend omits (e.g. an
 				// older backend without the group settings) keeps its default.
-				LDAP_SERVER = { ...LDAP_SERVER, ...(await getLdapServer(localStorage.token)) };
+				LDAP_SERVER = { ...LDAP_SERVER, ...(await getLdapServer(getAccessToken())) };
 			})(),
 			(async () => {
-				oauthConfig = await getOAuthConfig(localStorage.token).catch(() => null);
+				oauthConfig = await getOAuthConfig(getAccessToken()).catch(() => null);
 			})()
 		]);
 
-		const ldapConfig = await getLdapConfig(localStorage.token);
+		const ldapConfig = await getLdapConfig(getAccessToken());
 		ENABLE_LDAP = ldapConfig.ENABLE_LDAP;
 
 		await tick();

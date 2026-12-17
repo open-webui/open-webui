@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
 	const i18n = getContext<any>('i18n');
@@ -31,7 +32,7 @@
 	};
 	const removeAppHandler = async (appId: string) => {
 		try {
-			await removeAppFromChannel(localStorage.token, channel.id, appId);
+			await removeAppFromChannel(getAccessToken(), channel.id, appId);
 			await updateMembers();
 		} catch (error) {
 			toast.error(`${error}`);
@@ -59,7 +60,7 @@
 	};
 
 	const removeMemberHandler = async (userId) => {
-		const res = await removeMembersById(localStorage.token, channel.id, {
+		const res = await removeMembersById(getAccessToken(), channel.id, {
 			user_ids: [userId]
 		}).catch((error) => {
 			toast.error(`${error}`);
@@ -77,7 +78,7 @@
 	const init = async () => {
 		joinedApps = [];
 		if (show && channel?.type !== 'dm' && $config?.features?.enable_apps) {
-			joinedApps = await getChannelAppsById(localStorage.token, channel.id).catch((error) => {
+			joinedApps = await getChannelAppsById(getAccessToken(), channel.id).catch((error) => {
 				toast.error(`${error}`);
 				return [];
 			});

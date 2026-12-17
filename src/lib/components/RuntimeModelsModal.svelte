@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -100,7 +101,7 @@
 
 	const loadModels = async () => {
 		if (!runtime) return;
-		models = await getRuntimeModels(localStorage.token, runtime.id).catch((e) => {
+		models = await getRuntimeModels(getAccessToken(), runtime.id).catch((e) => {
 			error = `${e}`;
 			return [];
 		});
@@ -109,7 +110,7 @@
 	const search = async (text: string) => {
 		const id = ++searchId;
 		searching = true;
-		const found = await searchHuggingFace(localStorage.token, text).catch((e) => {
+		const found = await searchHuggingFace(getAccessToken(), text).catch((e) => {
 			if (id === searchId) error = e instanceof Error ? e.message : String(e);
 			return [];
 		});
@@ -125,7 +126,7 @@
 		variants = [];
 		loading = true;
 		error = '';
-		variants = await getHuggingFaceVariants(localStorage.token, found.repo).catch((e) => {
+		variants = await getHuggingFaceVariants(getAccessToken(), found.repo).catch((e) => {
 			error = e instanceof Error ? e.message : String(e);
 			return [];
 		});
@@ -141,7 +142,7 @@
 		details = null;
 		error = '';
 		try {
-			const found = await getRuntimeModelInfo(localStorage.token, runtime.id, name);
+			const found = await getRuntimeModelInfo(getAccessToken(), runtime.id, name);
 			const general = found[0]?.metadata ?? {};
 			if (chosen === name)
 				details = {
@@ -179,7 +180,7 @@
 		progress = { bytes: 0, total: variant.size };
 		error = '';
 		try {
-			await pullRuntimeModel(localStorage.token, runtime.id, repo, variant.stem);
+			await pullRuntimeModel(getAccessToken(), runtime.id, repo, variant.stem);
 		} catch (e) {
 			pulling = '';
 			progress = null;
@@ -188,13 +189,13 @@
 	}
 
 	async function stop() {
-		if (runtime) await cancelRuntimePull(localStorage.token, runtime.id).catch(() => {});
+		if (runtime) await cancelRuntimePull(getAccessToken(), runtime.id).catch(() => {});
 	}
 
 	async function remove(name: string) {
 		if (!runtime) return;
 		try {
-			await deleteRuntimeModel(localStorage.token, runtime.id, name);
+			await deleteRuntimeModel(getAccessToken(), runtime.id, name);
 			if (chosen === name) chosen = '';
 			await loadModels();
 			onChange();

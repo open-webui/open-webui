@@ -65,7 +65,6 @@ from open_webui.routers.mfa import MfaRoute
 from open_webui.utils.access_control import get_permissions, has_permission
 from open_webui.utils.auth import (
     create_api_key,
-    create_browser_token,
     create_signin_response,
     decode_token,
     get_admin_user,
@@ -81,7 +80,8 @@ from open_webui.utils.auth import (
 from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_account, update_mfa_config
-from open_webui.utils.misc import parse_duration, validate_email_format
+from open_webui.utils.misc import validate_email_format
+from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, require_same_origin, start_session
 from open_webui.utils.rate_limit import RateLimiter
 from pydantic import BaseModel, Field, StrictStr, field_validator
 from sqlalchemy.exc import IntegrityError
@@ -967,6 +967,16 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
     if token is None:
         token = request.cookies.get('token')
 
+    refresh_cookie = request.cookies.get(REFRESH_COOKIE)
+    if refresh_cookie:
+        await require_same_origin(request)
+        # Logout must still revoke the session after its short-lived access token expires.
+        refresh_claims = decode_token(refresh_cookie)
+        if refresh_claims and refresh_claims.get('typ') == 'refresh':
+            access_claims = decode_token(token) if token else None
+            if not access_claims or access_claims.get('sid') == refresh_claims.get('sid'):
+                token = refresh_cookie
+
     oauth_session_id = request.cookies.get('oauth_session_id')
     session = await OAuthSessions.get_session_by_id(oauth_session_id, db=db) if oauth_session_id else None
 
@@ -990,7 +1000,7 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
             **({'source': 'oauth', 'data': {'auth_method': 'oauth', 'provider': session.provider}} if session else {}),
         )
 
-    response.delete_cookie('token')
+    clear_browser_cookies(response)
     try:
         request.session.clear()
     except Exception:
@@ -1147,15 +1157,15 @@ async def add_user(
                 data={'role': user.role},
             )
 
-            expires_delta = parse_duration(await Config.get('auth.jwt_expiry'))
             if (await get_mfa_config()).ENABLE_MFA:
                 return user.model_dump()
             auth = await Auths.get_auth_by_id(user.id, db=db)
-            token, _ = await create_browser_token(
-                data={'id': user.id, 'session_stamp': auth.session_stamp}, expires_delta=expires_delta
+            # The administrator receives only a short-lived access credential.
+            result = await start_session(
+                user.id, {'session_stamp': auth.session_stamp}, name='Admin-created session', browser=True
             )
             return {
-                'token': token,
+                'token': result['token'],
                 'token_type': 'Bearer',
                 'id': user.id,
                 'email': user.email,

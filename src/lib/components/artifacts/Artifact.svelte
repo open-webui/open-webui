@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -75,7 +76,7 @@
 			return;
 		}
 		const saved = await updateArtifactTitle(
-			localStorage.token,
+			getAccessToken(),
 			artifact.id,
 			title.trim(),
 			artifact.version_id
@@ -85,7 +86,7 @@
 		});
 		if (saved) {
 			artifact = { ...artifact, title: saved.title, version_id: saved.version_id };
-			void refreshPins(localStorage.token);
+			void refreshPins(getAccessToken());
 		}
 		title = artifact.title;
 	};
@@ -126,7 +127,7 @@
 		const added = !isOnHome;
 		settings.set({ ...$settings, homeWidgets: next });
 		try {
-			await updateUserSettings(localStorage.token, { ui: { homeWidgets: next } });
+			await updateUserSettings(getAccessToken(), { ui: { homeWidgets: next } });
 			toast.success(added ? $i18n.t('Added to Home') : $i18n.t('Removed from Home'));
 		} catch (e) {
 			toast.error(`${e}`);
@@ -137,7 +138,7 @@
 
 	const load = async () => {
 		try {
-			artifact = await getArtifactById(localStorage.token, id);
+			artifact = await getArtifactById(getAccessToken(), id);
 			if (!editingTitle) title = artifact.title;
 			savedAccessGrants = structuredClone(artifact.access_grants ?? []);
 		} catch (e) {
@@ -182,7 +183,7 @@
 			if (!artifact) return;
 			try {
 				const saved = await updateArtifactAccessGrants(
-					localStorage.token,
+					getAccessToken(),
 					artifact.id,
 					artifact.access_grants ?? []
 				);
@@ -200,12 +201,12 @@
 		title={$i18n.t('Delete artifact?')}
 		on:confirm={async () => {
 			if (!artifact) return;
-			const ok = await deleteArtifactById(localStorage.token, artifact.id).catch((e) => {
+			const ok = await deleteArtifactById(getAccessToken(), artifact.id).catch((e) => {
 				toast.error(`${e}`);
 				return false;
 			});
 			if (!ok) return;
-			void refreshPins(localStorage.token);
+			void refreshPins(getAccessToken());
 			goto('/library/artifacts');
 		}}
 	>
@@ -309,7 +310,7 @@
 						<span class="flex-1 text-start">{$i18n.t('Share')}</span>
 					</button>
 				{/if}
-				<button type="button" on:click={() => togglePin(localStorage.token, 'artifact', id)}>
+				<button type="button" on:click={() => togglePin(getAccessToken(), 'artifact', id)}>
 					{#if isPinned($pins, 'artifact', id)}
 						<PinSlash className="size-3.5" />
 						<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>

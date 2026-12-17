@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -23,7 +24,7 @@
 	let shown: string[] = ['orphans'];
 
 	$: if (show)
-		getNoteGraph(localStorage.token)
+		getNoteGraph(getAccessToken())
 			.then((result) => (graph = result))
 			.catch(() => (graph = null));
 

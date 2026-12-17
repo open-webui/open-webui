@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { createEventDispatcher } from 'svelte';
 	import AppEmbed from './AppEmbed.svelte';
 	import type { Embed } from '$lib/apis/apps';
@@ -24,7 +25,7 @@
 		busy = true;
 		error = '';
 		try {
-			const result = await createAppInteraction(localStorage.token, appId, {
+			const result = await createAppInteraction(getAccessToken(), appId, {
 				message_id: source.id,
 				action_id: actionId
 			});

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -98,8 +99,8 @@
 		};
 		const res = await (
 			team
-				? updateTeamById(localStorage.token, team.id, form)
-				: createNewTeam(localStorage.token, form)
+				? updateTeamById(getAccessToken(), team.id, form)
+				: createNewTeam(getAccessToken(), form)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;

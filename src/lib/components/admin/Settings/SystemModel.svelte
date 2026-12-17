@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import {
 		getBackendConfig,
 		getModels,
@@ -130,7 +131,7 @@
 		if (saving) return;
 		saving = true;
 		try {
-			systemModelConfig = await updateSystemModelConfig(localStorage.token, {
+			systemModelConfig = await updateSystemModelConfig(getAccessToken(), {
 				...systemModelConfig,
 				SYSTEM_MODEL_PARAMS: configuredParams(systemModelConfig.SYSTEM_MODEL_PARAMS)
 			});
@@ -154,9 +155,9 @@
 	onMount(async () => {
 		try {
 			[systemModelConfig, workspaceModels, baseModels] = await Promise.all([
-				getSystemModelConfig(localStorage.token),
-				getBaseModels(localStorage.token),
-				getModels(localStorage.token)
+				getSystemModelConfig(getAccessToken()),
+				getBaseModels(getAccessToken()),
+				getModels(getAccessToken())
 			]);
 			systemModelConfig.SYSTEM_MODEL_PARAMS = systemModelConfig.SYSTEM_MODEL_PARAMS ?? {};
 			baseModels = baseModels.filter((model: any) => !isMachine(model.owned_by));

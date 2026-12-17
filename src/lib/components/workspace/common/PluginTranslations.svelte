@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onMount, getContext } from 'svelte';
 	import {
 		getToolValvesSpecById,
@@ -31,7 +32,7 @@
 				? [getToolValvesSpecById, getToolUserValvesSpec]
 				: [getFunctionValvesSpecById, getFunctionUserValvesSpec];
 		const results = await Promise.allSettled(
-			loaders.map((loader) => loader(localStorage.token, id))
+			loaders.map((loader) => loader(getAccessToken(), id))
 		);
 		fields = Object.assign(
 			{},

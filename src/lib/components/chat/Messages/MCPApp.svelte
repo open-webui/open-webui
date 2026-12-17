@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import fileSaver from 'file-saver';
 	import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
@@ -47,7 +48,7 @@
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
-					Authorization: `Bearer ${localStorage.token}`
+					Authorization: `Bearer ${getAccessToken()}`
 				},
 				body: JSON.stringify({ tool_name: app.tool_name, binding: app.binding, method, params }),
 				signal: AbortSignal.any([

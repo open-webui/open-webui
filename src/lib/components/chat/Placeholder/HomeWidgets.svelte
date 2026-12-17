@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type i18nType from '$lib/i18n';
@@ -237,17 +238,17 @@
 	// Fill the tile, once its new size is settled.
 	$: activityTile = widgets.find(({ id }) => id === HOME_ACTIVITY);
 	$: activityRows = activityTile && !resizingId ? rowsIn(activityTile) : 0;
-	$: if (activityRows) refreshActivity(localStorage.token, activityRows);
+	$: if (activityRows) refreshActivity(getAccessToken(), activityRows);
 
 	onMount(() => {
-		refreshActiveFolders(localStorage.token);
+		refreshActiveFolders(getAccessToken());
 	});
 
 	// Changes go to everything saved, with what isn't showing now kept as it is.
 	const show = (next: SavedWidget[]) => settings.set({ ...$settings, homeWidgets: next });
 	const save = async (next: SavedWidget[]) => {
 		show(next);
-		await updateUserSettings(localStorage.token, { ui: { homeWidgets: next } }).catch((error) =>
+		await updateUserSettings(getAccessToken(), { ui: { homeWidgets: next } }).catch((error) =>
 			toast.error(`${error}`)
 		);
 	};

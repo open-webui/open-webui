@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -107,7 +108,7 @@
 		);
 
 		const [res, controller] = await chatCompletion(
-			localStorage.token,
+			getAccessToken(),
 			{
 				model: model.id,
 				stream: true,

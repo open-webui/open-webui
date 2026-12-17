@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onDestroy, onMount, tick, getContext } from 'svelte';
 
 	import { isRasterImageContentType } from '$lib/utils';
@@ -64,7 +65,7 @@
 		itemsLoading = true;
 		const value = query.trim();
 		const filename = value ? (/[?*]/.test(value) ? value : `*${value}*`) : '*';
-		let res = await searchFiles(localStorage.token, filename, page * limit, limit).catch(() => []);
+		let res = await searchFiles(getAccessToken(), filename, page * limit, limit).catch(() => []);
 		if (activeRequestId !== requestId) return res;
 
 		if ((res ?? []).length < limit) {

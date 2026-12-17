@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, tick } from 'svelte';
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const dispatch = createEventDispatcher();
@@ -154,7 +155,7 @@
 	};
 
 	const moveFolder = async (id: string, parentId: string | null) => {
-		const res = await updateFolderParentIdById(localStorage.token, id, parentId).catch((error) => {
+		const res = await updateFolderParentIdById(getAccessToken(), id, parentId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

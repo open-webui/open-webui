@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
@@ -77,7 +78,7 @@
 
 		modelTimer = setTimeout(async () => {
 			try {
-				const available = await getModels(localStorage.token, false, false, {
+				const available = await getModels(getAccessToken(), false, false, {
 					machineId,
 					cwd: cwd.trim()
 				});
@@ -159,7 +160,7 @@
 	const init = async () => {
 		folder = null;
 		if (folderId) {
-			folder = await getFolderById(localStorage.token, folderId).catch((error) => {
+			folder = await getFolderById(getAccessToken(), folderId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

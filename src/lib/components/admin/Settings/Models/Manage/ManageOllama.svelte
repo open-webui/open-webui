@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
 	const i18n: any = getContext('i18n');
@@ -100,7 +101,7 @@
 	const loadInfo = async (id: string) => {
 		infoId = id;
 		info = null;
-		const found = await showOllamaModel(localStorage.token, id, urlIdx).catch((error) => {
+		const found = await showOllamaModel(getAccessToken(), id, urlIdx).catch((error) => {
 			if (infoId === id) toast.error(`${error}`);
 			return null;
 		});
@@ -143,7 +144,7 @@
 
 	const refresh = async () => {
 		infoId = ''; // an update or re-create changes what /api/show reports
-		ollamaModels = await getOllamaModels(localStorage.token, urlIdx).catch((error) => {
+		ollamaModels = await getOllamaModels(getAccessToken(), urlIdx).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -161,7 +162,7 @@
 
 			updateModelId = model.id;
 			try {
-				const [res, controller] = await pullModel(localStorage.token, model.id, urlIdx);
+				const [res, controller] = await pullModel(getAccessToken(), model.id, urlIdx);
 				updateModelsControllers = { ...updateModelsControllers, [model.id]: controller };
 
 				const reader = res.body
@@ -227,7 +228,7 @@
 		}
 
 		modelLoading = true;
-		const [res, controller] = await pullModel(localStorage.token, sanitizedModelTag, urlIdx).catch(
+		const [res, controller] = await pullModel(getAccessToken(), sanitizedModelTag, urlIdx).catch(
 			(error) => {
 				if (error.name !== 'AbortError') {
 					toast.error(`${error}`);
@@ -319,7 +320,7 @@
 					})
 				);
 
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 				if (tag === sanitizedModelTag) modelTag = '';
 				await refresh();
 			} else {
@@ -348,14 +349,14 @@
 			if (file) {
 				uploadMessage = 'Uploading...';
 
-				fileResponse = await uploadModel(localStorage.token, file, urlIdx).catch((error) => {
+				fileResponse = await uploadModel(getAccessToken(), file, urlIdx).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});
 			}
 		} else {
 			uploadProgress = 0;
-			fileResponse = await downloadModel(localStorage.token, modelFileUrl, urlIdx).catch(
+			fileResponse = await downloadModel(getAccessToken(), modelFileUrl, urlIdx).catch(
 				(error) => {
 					toast.error(`${error}`);
 					return null;
@@ -420,12 +421,12 @@
 		modelLoading = false;
 		uploadProgress = null;
 
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(getAccessToken()));
 		await refresh();
 	};
 
 	const deleteModelHandler = async () => {
-		const res = await deleteModel(localStorage.token, deleteModelTag, urlIdx).catch((error) => {
+		const res = await deleteModel(getAccessToken(), deleteModelTag, urlIdx).catch((error) => {
 			toast.error(`${error}`);
 		});
 
@@ -435,7 +436,7 @@
 		}
 
 		deleteModelTag = '';
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(getAccessToken()));
 		await refresh();
 	};
 
@@ -476,7 +477,7 @@
 		}
 
 		const res = await createModel(
-			localStorage.token,
+			getAccessToken(),
 			{
 				model: createModelName,
 				...modelObject
@@ -547,7 +548,7 @@
 			}
 		}
 
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(getAccessToken()));
 		await refresh();
 
 		createModelLoading = false;

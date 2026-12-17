@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { commentSurface, contentHash } from '$lib/components/comments/anchors';
 	import { getContext, onDestroy } from 'svelte';
 	import Collapsible from '$lib/components/common/Collapsible.svelte';
@@ -64,7 +65,7 @@
 		resolvingCallId = callId;
 		try {
 			const res = await resolveChatMessageToolCall(
-				localStorage.token,
+				getAccessToken(),
 				chatId,
 				messageId,
 				callId,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onMount, getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { AppLayoutContext } from '$lib/types';
@@ -19,7 +20,7 @@
 
 	onMount(async () => {
 		try {
-			const note = await getNoteById(localStorage.token, noteId);
+			const note = await getNoteById(getAccessToken(), noteId);
 			if (note) {
 				const pageId = new URL(href, window.location.origin).searchParams.get('page');
 				const page = note.data?.pages?.find((p) => p.id === pageId);
@@ -27,7 +28,7 @@
 
 				if (note.user_id) {
 					try {
-						const userInfo = await getUserInfoById(localStorage.token, note.user_id);
+						const userInfo = await getUserInfoById(getAccessToken(), note.user_id);
 						if (userInfo) {
 							author = capitalizeFirstLetter(userInfo.name ?? userInfo.email ?? '');
 						}

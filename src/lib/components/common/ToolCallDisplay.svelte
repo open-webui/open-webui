@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { decode } from 'html-entities';
 	import { v4 as uuidv4 } from 'uuid';
 
@@ -179,7 +180,7 @@
 	let stopLive: (() => void) | undefined;
 	$: background = view?.kind === 'command' ? view.background : undefined;
 	$: liveTarget = background
-		? resolveMachineTarget(background.machineId, $machines ?? [], localStorage.token, {
+		? resolveMachineTarget(background.machineId, $machines ?? [], getAccessToken(), {
 				chatId: $chatId
 			})
 		: null;

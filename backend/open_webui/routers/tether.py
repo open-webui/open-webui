@@ -56,7 +56,7 @@ async def connect(ws: WebSocket):
         if not user or not claims or not claims.get('sid') or claims.get('typ') != 'session':
             raise ValueError('A renewable human session is required')
         row = await AuthSessions.get(claims['sid'])
-        if not row or row.user_id != user.id or row.refresh_token_id is None:
+        if not row or row.user_id != user.id or row.refresh_token_id is None or row.data.get('type') == 'browser':
             raise ValueError('Invalid session')
         if not await can_use_tether(user):
             raise ValueError('Tether is turned off for this user')

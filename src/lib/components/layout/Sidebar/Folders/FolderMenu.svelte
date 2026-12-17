@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher } from 'svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -120,7 +121,7 @@
 
 			<button
 				class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-				on:click={() => togglePin(localStorage.token, 'folder', folderId)}
+				on:click={() => togglePin(getAccessToken(), 'folder', folderId)}
 			>
 				{#if isPinned($pins, 'folder', folderId)}
 					<PinSlashIcon className="size-3.5" strokeWidth="1.5" />

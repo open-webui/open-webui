@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
@@ -95,7 +96,7 @@
 	};
 
 	const setUserSettings = async (cb?: () => Promise<void>) => {
-		const userSettings = await getUserSettings(localStorage.token);
+		const userSettings = await getUserSettings(getAccessToken());
 
 		if (userSettings?.ui) {
 			settings.set(userSettings.ui);
@@ -111,7 +112,7 @@
 	};
 
 	const setModels = async () => {
-		models.set(await getModels(localStorage.token));
+		models.set(await getModels(getAccessToken()));
 	};
 
 	const refreshMachines = async () => {
@@ -120,33 +121,33 @@
 			return;
 		}
 		const userId = $user?.id;
-		if (!userId || !localStorage.token) return;
-		const systemMachines = await getMachines(localStorage.token);
+		if (!userId || !getAccessToken()) return;
+		const systemMachines = await getMachines(getAccessToken());
 		if ($user?.id !== userId || !$config?.features?.enable_tool_servers) return;
 		machines.set(
 			systemMachines.map((machine) => ({
 				...machine,
 				url: `${WEBUI_API_BASE_URL}/machines/${machine.id}`,
-				key: localStorage.token
+				key: getAccessToken()
 			}))
 		);
 	};
 
 	const setBanners = async () => {
-		const bannersData = await getBanners(localStorage.token);
+		const bannersData = await getBanners(getAccessToken());
 		banners.set(bannersData);
 	};
 
 	const setTools = async () => {
-		const toolsData = await getTools(localStorage.token);
+		const toolsData = await getTools(getAccessToken());
 		tools.set(toolsData);
 	};
 
 	const refreshAccess = async () => {
-		if (!localStorage.token) return;
+		if (!getAccessToken()) return;
 		try {
-			const sessionUser = await getSessionUser(localStorage.token);
-			if (!sessionUser || !localStorage.token) return;
+			const sessionUser = await getSessionUser(getAccessToken());
+			if (!sessionUser || !getAccessToken()) return;
 
 			const hadAccess = ['user', 'admin'].includes($user?.role);
 			const hasAccess = ['user', 'admin'].includes(sessionUser.role);
@@ -172,8 +173,8 @@
 				setModels(),
 				setTools(),
 				refreshMachines(),
-				getSkills(localStorage.token).then((value) => skills.set(value)),
-				getFolders(localStorage.token)
+				getSkills(getAccessToken()).then((value) => skills.set(value)),
+				getFolders(getAccessToken())
 					.catch(() => [])
 					.then((value) => folders.set(value))
 			]);
@@ -354,21 +355,21 @@
 		// each of these shows up when it arrives.
 		void setBanners().catch((e) => console.error('Failed to load banners:', e));
 		// The new-chat page lists these under the composer; started now so they're in before it draws.
-		void refreshActivity(localStorage.token);
-		void refreshActiveFolders(localStorage.token);
+		void refreshActivity(getAccessToken());
+		void refreshActiveFolders(getAccessToken());
 		const lists = Promise.all([
 			setTools().catch((e) => console.error('Failed to load tools:', e)),
 			refreshMachines().catch((e) => console.error('Failed to load machines:', e)),
 			// The chat needs these to apply a model's defaults; without them here it
 			// fetches them one after the other during set-up.
-			getFunctions(localStorage.token)
+			getFunctions(getAccessToken())
 				.then((value) => functions.set(value))
 				.catch((e) => console.error('Failed to load functions:', e)),
-			getSkills(localStorage.token)
+			getSkills(getAccessToken())
 				.then((value) => skills.set(value))
 				.catch((e) => console.error('Failed to load skills:', e))
 		]);
-		const modelList = getModels(localStorage.token).catch((e) => {
+		const modelList = getModels(getAccessToken()).catch((e) => {
 			console.error('Failed to load models:', e);
 			// Loaded, with nothing to list: null would mean the list is still on its way.
 			return [];
@@ -548,7 +549,7 @@
 	}
 
 	const checkForVersionUpdates = async () => {
-		version = await getVersionUpdates(localStorage.token).catch((error) => {
+		version = await getVersionUpdates(getAccessToken()).catch((error) => {
 			return {
 				current: WEBUI_VERSION,
 				latest: null

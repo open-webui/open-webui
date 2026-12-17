@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import Comments from '$lib/components/comments/Comments.svelte';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	let comments: CommentsRequest | null = null;
@@ -506,7 +507,7 @@
 			return;
 		}
 
-		const [res, controller] = await pullModel(localStorage.token, sanitizedModelTag, '0').catch(
+		const [res, controller] = await pullModel(getAccessToken(), sanitizedModelTag, '0').catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -598,7 +599,7 @@
 					})
 				);
 
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 			} else {
 				toast.error($i18n.t('Download canceled'));
 			}
@@ -612,7 +613,7 @@
 	};
 
 	const setOllamaVersion = async () => {
-		ollamaVersion = await getOllamaVersion(localStorage.token).catch((error) => false);
+		ollamaVersion = await getOllamaVersion(getAccessToken()).catch((error) => false);
 	};
 
 	const downloadProviderModelHandler = async (connection) => {
@@ -647,7 +648,7 @@
 
 		try {
 			const res = await downloadProviderModel(
-				localStorage.token,
+				getAccessToken(),
 				connection.idx,
 				model,
 				controller.signal
@@ -671,7 +672,7 @@
 					if (controller.signal.aborted) break;
 
 					const status = await getProviderModelDownloadStatus(
-						localStorage.token,
+						getAccessToken(),
 						connection.idx,
 						jobId,
 						controller.signal
@@ -721,7 +722,7 @@
 						modelName: model
 					})
 				);
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 			}
 		} catch (error) {
 			if (!controller.signal.aborted) {
@@ -750,7 +751,7 @@
 			return;
 		}
 
-		const openaiConfig = await getOpenAIConfig(localStorage.token).catch(() => null);
+		const openaiConfig = await getOpenAIConfig(getAccessToken()).catch(() => null);
 		providerDownloadConnections = openaiConfig?.ENABLE_OPENAI_API
 			? (openaiConfig.OPENAI_API_BASE_URLS ?? [])
 					.map((url: string, idx: number) => {
@@ -797,13 +798,13 @@
 	};
 
 	const unloadModelHandler = async (model: string) => {
-		const res = await unloadModel(localStorage.token, model).catch((error) => {
+		const res = await unloadModel(getAccessToken(), model).catch((error) => {
 			toast.error($i18n.t('Error unloading model: {{error}}', { error }));
 		});
 
 		if (res) {
 			toast.success($i18n.t('Model unloaded successfully'));
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(getAccessToken()));
 		}
 	};
 
@@ -824,14 +825,14 @@
 
 		if (model?.info?.base_model_id) {
 			// Workspace model: only delete the workspace model record, not the underlying base model
-			const res = await deleteModelById(localStorage.token, model.id).catch((error) => {
+			const res = await deleteModelById(getAccessToken(), model.id).catch((error) => {
 				toast.error($i18n.t('Error deleting model: {{error}}', { error }));
 				return null;
 			});
 			success = !!res;
 		} else {
 			// Base Ollama model: delete from Ollama directly
-			const res = await deleteModel(localStorage.token, model.id).catch((error) => {
+			const res = await deleteModel(getAccessToken(), model.id).catch((error) => {
 				toast.error($i18n.t('Error deleting model: {{error}}', { error }));
 				return null;
 			});
@@ -848,7 +849,7 @@
 				value = '';
 			}
 
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(getAccessToken()));
 		}
 
 		deleteModelTarget = null;
@@ -924,7 +925,7 @@
 				? 'dark:placeholder-base-100 placeholder-base-800'
 				: 'placeholder-base-400'}"
 			on:mouseenter={async () => {
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 			}}
 		>
 			<span class="min-w-0 flex-1 truncate">{triggerLabel}</span>

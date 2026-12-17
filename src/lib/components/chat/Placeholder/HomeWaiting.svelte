@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount } from 'svelte';
 
@@ -14,7 +15,7 @@
 	let more = false;
 
 	const load = async (limit: number) => {
-		const result = await getWaitingChats(localStorage.token, limit).catch(() => null);
+		const result = await getWaitingChats(getAccessToken(), limit).catch(() => null);
 		chats = result?.items ?? [];
 		more = result?.more ?? false;
 	};

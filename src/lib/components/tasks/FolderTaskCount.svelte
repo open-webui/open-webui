@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { config } from '$lib/stores';
 	import { countFolderTasks } from '$lib/apis/tasks';
@@ -10,7 +11,7 @@
 
 	let count = 0;
 	$: if ($config?.features?.enable_tasks && folderId)
-		void countFolderTasks(localStorage.token, folderId)
+		void countFolderTasks(getAccessToken(), folderId)
 			.then((result) => (count = result.count))
 			.catch(() => (count = 0));
 </script>

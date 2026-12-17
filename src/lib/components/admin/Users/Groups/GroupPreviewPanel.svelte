@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { getGroupPreview } from '$lib/apis/groups';
 	import { getUserPreview } from '$lib/apis/users';
@@ -24,8 +25,8 @@
 		error = '';
 		try {
 			preview = userId
-				? await getUserPreview(localStorage.token, userId)
-				: await getGroupPreview(localStorage.token, groupId);
+				? await getUserPreview(getAccessToken(), userId)
+				: await getGroupPreview(getAccessToken(), groupId);
 		} catch (e) {
 			error = String(e);
 		} finally {

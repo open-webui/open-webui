@@ -2426,14 +2426,22 @@ class OAuthManager(OAuthSessionRefresher):
                 log.error(f'Failed to store OAuth session server-side: {e}')
 
         from open_webui.routers.mfa import CHALLENGE_COOKIE
+        from open_webui.utils.sessions import clear_browser_cookies
         from open_webui.utils.auth import create_signin_response
 
         result = await create_signin_response(
-            request, user, db=db, source='oauth', oauth_session_id=session.id if session else None, provider=provider
+            request,
+            user,
+            db=db,
+            response=response,
+            set_cookie=True,
+            source='oauth',
+            oauth_session_id=session.id if session else None,
+            provider=provider,
         )
         response.headers['Cache-Control'] = 'no-store'
         if result.get('next_step'):
-            response.delete_cookie('token')
+            clear_browser_cookies(response)
             if result['next_step'] == 'pending':
                 response.headers['location'] = f'{redirect_url}?pending=1'
             else:
@@ -2448,14 +2456,7 @@ class OAuthManager(OAuthSessionRefresher):
                 )
                 response.headers['location'] = f'{redirect_url}?mfa=1'
         else:
-            response.set_cookie(
-                'token',
-                result['token'],
-                httponly=False,
-                samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-                secure=WEBUI_AUTH_COOKIE_SECURE,
-                **({'max_age': cookie_max_age} if cookie_max_age is not None else {}),
-            )
+            response.headers['location'] = f'{redirect_url}?oauth=1'
             if session:
                 response.set_cookie(
                     'oauth_session_id',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, onMount, tick } from 'svelte';
 	const i18n = getContext('i18n');
 
@@ -29,7 +30,7 @@
 
 	const submitHandler = async () => {
 		loading = true;
-		const res = await updateUserStatus(localStorage.token, {
+		const res = await updateUserStatus(getAccessToken(), {
 			status_emoji: emoji,
 			status_message: message
 		}).catch((error) => {

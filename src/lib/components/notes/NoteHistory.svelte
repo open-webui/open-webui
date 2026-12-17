@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -29,18 +30,18 @@
 	async function load(noteId: string, pageId: string) {
 		entries = null;
 		selected = null;
-		entries = await getNoteHistory(localStorage.token, noteId, pageId).catch(() => []);
+		entries = await getNoteHistory(getAccessToken(), noteId, pageId).catch(() => []);
 		if (entries.length) select(entries[0].id);
 	}
 	async function select(historyId: string) {
-		selected = await getNoteHistoryById(localStorage.token, noteId, historyId).catch(() => null);
+		selected = await getNoteHistoryById(getAccessToken(), noteId, historyId).catch(() => null);
 	}
 	async function restore() {
 		if (!selected) return;
 		restoring = true;
 		try {
 			await beforeRestore();
-			await restoreNoteHistoryById(localStorage.token, noteId, selected.id);
+			await restoreNoteHistoryById(getAccessToken(), noteId, selected.id);
 			toast.success($i18n.t('Restored'));
 			show = false;
 		} catch (error) {

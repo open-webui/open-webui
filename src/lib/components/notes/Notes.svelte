@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
@@ -120,7 +121,7 @@
 	].filter((tag) => tag.name.toLowerCase().includes(tagQuery.trim().toLowerCase()));
 
 	const loadTagOptions = async () => {
-		tagOptions = await getNoteTags(localStorage.token, permission, folderId).catch(
+		tagOptions = await getNoteTags(getAccessToken(), permission, folderId).catch(
 			() => tagOptions
 		);
 	};
@@ -142,7 +143,7 @@
 	);
 
 	const loadOwnerOptions = async () => {
-		ownerOptions = await getNoteOwners(localStorage.token, permission).catch(() => ownerOptions);
+		ownerOptions = await getNoteOwners(getAccessToken(), permission).catch(() => ownerOptions);
 	};
 	const toggleOwner = (id: string) => {
 		selectedOwners = selectedOwners.includes(id)
@@ -167,7 +168,7 @@
 
 	const downloadHandler = async (type) => {
 		// Fetch the full note since the list response may not contain full content
-		const note = await getNoteById(localStorage.token, selectedNote.id).catch((error) => {
+		const note = await getNoteById(getAccessToken(), selectedNote.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -182,7 +183,7 @@
 	};
 
 	const deleteNoteHandler = async (id) => {
-		const res = await deleteNoteById(localStorage.token, id).catch((error) => {
+		const res = await deleteNoteById(getAccessToken(), id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -192,13 +193,13 @@
 			// The row goes right away; the refresh reconciles the pages already loaded.
 			items = (items ?? []).filter((note) => note.id !== id);
 			total = Math.max(0, (total ?? 1) - 1);
-			await refreshPins(localStorage.token);
+			await refreshPins(getAccessToken());
 			getItemsPage(true);
 		}
 	};
 
 	const moveNoteHandler = async (note, folderId: string | null) => {
-		const res = await updateNoteFolderIdById(localStorage.token, note.id, folderId).catch(
+		const res = await updateNoteFolderIdById(getAccessToken(), note.id, folderId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -228,7 +229,7 @@
 			const content = await file.text();
 			const name = file.name.replace(/\.(md|txt)$/i, '');
 
-			const res = await createNewNote(localStorage.token, {
+			const res = await createNewNote(getAccessToken(), {
 				title: name,
 				data: {
 					content: {
@@ -378,7 +379,7 @@
 		const results = await Promise.all(
 			pageNumbers.map((pageNumber) =>
 				searchNotes(
-					localStorage.token,
+					getAccessToken(),
 					query,
 					viewOption,
 					permission,
@@ -1324,7 +1325,7 @@
 															showDeleteConfirm = true;
 														}}
 														isPinned={isPinned($pins, 'note', note.id)}
-														onPin={() => togglePin(localStorage.token, 'note', note.id)}
+														onPin={() => togglePin(getAccessToken(), 'note', note.id)}
 														onChange={(state) => {
 															openNoteMenuId = state ? note.id : null;
 														}}

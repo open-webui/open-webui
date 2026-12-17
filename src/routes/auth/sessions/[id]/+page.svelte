@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { get, type Readable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
@@ -33,7 +34,7 @@
 				`${WEBUI_API_BASE_URL}/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
 				{
 					method: 'POST',
-					headers: { Authorization: `Bearer ${localStorage.token}` },
+					headers: { Authorization: `Bearer ${getAccessToken()}` },
 					credentials: 'include'
 				}
 			);

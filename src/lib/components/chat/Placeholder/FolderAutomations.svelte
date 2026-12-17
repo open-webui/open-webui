@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { AppLayoutContext } from '$lib/types';
@@ -46,7 +47,7 @@
 	async function toggle(automation: FolderAutomation) {
 		busy = automation.id;
 		try {
-			await toggleAutomationById(localStorage.token, automation.id);
+			await toggleAutomationById(getAccessToken(), automation.id);
 			await onReload();
 		} catch (error: any) {
 			toast.error(error?.detail ?? String(error));

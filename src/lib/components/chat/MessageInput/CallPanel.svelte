@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { createEventDispatcher, getContext, onMount } from 'svelte';
 	import { config, voiceCall } from '$lib/stores';
 	import type { RealtimeCall } from '$lib/utils/realtime';
@@ -30,7 +31,7 @@
 				? 'bridge'
 				: 'current';
 		if (callMode === 'bridge') {
-			void bridge.connect(localStorage.token);
+			void bridge.connect(getAccessToken());
 		} else if ($config?.audio?.stt?.engine === 'web') {
 			toast.error($i18n.t('Call feature is not supported when using Web STT engine'));
 			close();

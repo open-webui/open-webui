@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, setAccessToken, clearAccessToken, notifySignIn } from '$lib/stores/session';
 	import { applyTetherToken } from '$lib/utils/tether';
 
 	import DOMPurify from 'dompurify';
@@ -19,7 +20,6 @@
 	import { setAppFontFamily, setTextScale } from '$lib/utils/text-scale';
 	import {
 		ldapUserSignIn,
-		getSessionUser,
 		userSignIn,
 		userSignUp,
 		updateUserTimezone
@@ -97,7 +97,8 @@
 			}
 			toast.success($i18n.t(`You're now logged in.`));
 			if (sessionUser.token) {
-				localStorage.token = sessionUser.token;
+				setAccessToken(sessionUser.token, sessionUser.expires_at);
+				notifySignIn();
 			}
 			$socket.emit('user-join', { auth: { token: sessionUser.token } });
 			await user.set(sessionUser);
@@ -174,36 +175,6 @@
 		}
 	};
 
-	const oauthCallbackHandler = async () => {
-		// Get the value of the 'token' cookie
-		function getCookie(name) {
-			const match = document.cookie.match(
-				new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)')
-			);
-			return match ? decodeURIComponent(match[1]) : null;
-		}
-
-		const token = getCookie('token');
-		if (!token) {
-			return;
-		}
-
-		const sessionUser = await getSessionUser(token).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
-
-		if (!sessionUser) {
-			return;
-		}
-
-		localStorage.token = token;
-		await setSessionUser(
-			sessionUser,
-			sessionStorage.getItem('auth:continue') || localStorage.getItem('redirectPath') || null
-		);
-	};
-
 	let onboarding = false;
 
 	onMount(async () => {
@@ -211,7 +182,11 @@
 		const logout = $page.url.searchParams.get('state') === 'logout';
 
 		if ($user && !logout) {
-			goto(redirectPath || '/');
+			const target = redirectPath || sessionStorage.getItem('auth:continue') || localStorage.getItem('redirectPath') || '/';
+			localStorage.removeItem('redirectPath');
+			sessionStorage.removeItem('auth:continue');
+			await goto(target);
+			return;
 		} else {
 			if (redirectPath) {
 				localStorage.setItem('redirectPath', redirectPath);
@@ -224,7 +199,7 @@
 		}
 
 		if ($page.url.searchParams.has('mfa')) {
-			localStorage.removeItem('token');
+			clearAccessToken(false);
 			try {
 				mfaChallenge = await mfaRequest('challenge');
 			} catch (error) {
@@ -238,7 +213,6 @@
 			loaded = true;
 			return;
 		}
-		if (!logout) await oauthCallbackHandler();
 		form = $page.url.searchParams.get('form');
 
 		// Auto-redirect to SSO when OAUTH_AUTO_REDIRECT is enabled and the
@@ -254,8 +228,7 @@
 				!$config?.features?.enable_ldap &&
 				!$config?.features?.auth_trusted_header &&
 				!$config?.onboarding &&
-				!localStorage.token &&
-				!document.cookie.split('; ').some((c) => c.startsWith('token='))
+				!getAccessToken()
 			) {
 				window.location.href = `${WEBUI_BASE_URL}/oauth/${providers[0]}/login`;
 				return;

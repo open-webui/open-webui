@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	import { getContext } from 'svelte';
@@ -45,7 +46,7 @@
 		}));
 		const missing =
 			id && principals.length
-				? await checkMachineAccess(localStorage.token, id, principals).catch(() => [])
+				? await checkMachineAccess(getAccessToken(), id, principals).catch(() => [])
 				: [];
 		if (check === accessCheck) withoutMachine = missing.length;
 	};
@@ -59,7 +60,7 @@
 	const loadAccessGrants = async () => {
 		loading = true;
 		try {
-			const freshFolder = await loadFolderDetails(localStorage.token, folder.id, true);
+			const freshFolder = await loadFolderDetails(getAccessToken(), folder.id, true);
 			if (freshFolder) {
 				accessGrants = freshFolder.access_grants ?? [];
 				shareMode = freshFolder.data?.share_mode ?? null;
@@ -78,7 +79,7 @@
 		loading = true;
 		try {
 			const res = await updateFolderAccessById(
-				localStorage.token,
+				getAccessToken(),
 				folder.id,
 				accessGrants,
 				shareMode
@@ -86,7 +87,7 @@
 			if (res) {
 				updateFolderDetails(folder.id, res);
 				markFolderChatsDirty(folder.id);
-				await loadFolderDetails(localStorage.token, folder.id, true);
+				await loadFolderDetails(getAccessToken(), folder.id, true);
 				accessGrants = res.access_grants ?? accessGrants;
 				toast.success($i18n.t('Saved'));
 			}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import Comments from '$lib/components/comments/Comments.svelte';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	let comments: CommentsRequest | null = null;
@@ -277,7 +278,7 @@
 				.filter((m) => isPublicModel(m) !== makePublic)
 				.map((m) =>
 					updateModelAccessGrants(
-						localStorage.token,
+						getAccessToken(),
 						m.id,
 						m.name,
 						makePublic
@@ -366,9 +367,9 @@
 		models = null;
 
 		[modelsConfig, savedModels, allModels] = await Promise.all([
-			getModelsConfig(localStorage.token),
-			getAllModels(localStorage.token),
-			getModels(localStorage.token)
+			getModelsConfig(getAccessToken()),
+			getAllModels(getAccessToken()),
+			getModels(getAccessToken())
 		]);
 		_models.set(allModels);
 
@@ -387,7 +388,7 @@
 		allModels = allModels.filter((model: ModelListItem) => !isMachine(model.owned_by));
 
 		// run after /api/models to reuse its cached provider response
-		const providerModels = await getModels(localStorage.token, true);
+		const providerModels = await getModels(getAccessToken(), true);
 		const allModelIds = new Set<string>(allModels.map((model: ModelListItem) => model.id));
 		allModels = [
 			...allModels,
@@ -428,7 +429,7 @@
 	const saveModelOrder = async (orderedModelIds: string[]) => {
 		savingModelOrder = true;
 
-		const res = await setModelsConfig(localStorage.token, {
+		const res = await setModelsConfig(getAccessToken(), {
 			DEFAULT_MODELS: defaultModelIds.join(','),
 			DEFAULT_PINNED_MODELS: defaultPinnedModelIds.join(','),
 			MODEL_ORDER_LIST: orderedModelIds,
@@ -443,7 +444,7 @@
 			modelsConfig = res;
 			modelOrderDirty = false;
 			toast.success($i18n.t('Model order saved successfully'));
-			_models.set(await getModels(localStorage.token));
+			_models.set(await getModels(getAccessToken()));
 		}
 
 		savingModelOrder = false;
@@ -474,7 +475,7 @@
 		defaultModelIds = nextDefaultModelIds;
 		defaultPinnedModelIds = nextDefaultPinnedModelIds;
 
-		const res = await setModelsConfig(localStorage.token, {
+		const res = await setModelsConfig(getAccessToken(), {
 			DEFAULT_MODELS: nextDefaultModelIds.join(','),
 			DEFAULT_PINNED_MODELS: nextDefaultPinnedModelIds.join(','),
 			MODEL_ORDER_LIST: modelsConfig?.MODEL_ORDER_LIST ?? [],
@@ -571,7 +572,7 @@
 		model = { ...model, ...(isPresetModel(model) ? {} : { base_model_id: null }), ...overrides };
 
 		if (savedModels.find((m: ModelListItem) => m.id === model.id) || isPresetModel(model)) {
-			const res = await updateModelById(localStorage.token, model.id, {
+			const res = await updateModelById(getAccessToken(), model.id, {
 				...savedModels.find((m: ModelListItem) => m.id === model.id),
 				...model
 			}).catch((error) => {
@@ -583,7 +584,7 @@
 			}
 			return !!res;
 		} else {
-			const res = await createNewModel(localStorage.token, {
+			const res = await createNewModel(getAccessToken(), {
 				meta: {},
 				id: model.id,
 				name: model.name,
@@ -609,7 +610,7 @@
 
 	const toggleModelHandler = async (model) => {
 		if (!savedModels.find((m: ModelListItem) => m.id === model.id) && !isPresetModel(model)) {
-			const res = await createNewModel(localStorage.token, {
+			const res = await createNewModel(getAccessToken(), {
 				id: model.id,
 				name: model.name,
 				base_model_id: null,
@@ -625,19 +626,19 @@
 				savedModels = [...savedModels, res];
 			}
 		} else {
-			await toggleModelById(localStorage.token, model.id);
+			await toggleModelById(getAccessToken(), model.id);
 		}
 
 		// await init();
-		_models.set(await getModels(localStorage.token));
+		_models.set(await getModels(getAccessToken()));
 	};
 
 	const deleteModelHandler = async (model: ModelListItem) => {
 		try {
 			// Read fresh records: visibility and access changes can create saved settings.
-			const savedModels = await getAllModels(localStorage.token);
+			const savedModels = await getAllModels(getAccessToken());
 			if (savedModels.some((savedModel: ModelListItem) => savedModel.id === model.id)) {
-				const res = await deleteModelById(localStorage.token, model.id);
+				const res = await deleteModelById(getAccessToken(), model.id);
 				if (!res) {
 					toast.error($i18n.t('Failed to delete model'));
 					return;
@@ -666,7 +667,7 @@
 
 		await upsertModelHandler(updatedModel, { meta: updatedModel.meta }, false);
 		models = models.map((model) => (model.id === updatedModel.id ? updatedModel : model));
-		_models.set(await getModels(localStorage.token));
+		_models.set(await getModels(getAccessToken()));
 
 		toast.success(
 			updatedModel.meta.hidden
@@ -692,7 +693,7 @@
 				];
 
 		const res = await updateModelAccessGrants(
-			localStorage.token,
+			getAccessToken(),
 			model.id,
 			model.name,
 			nextAccessGrants
@@ -705,7 +706,7 @@
 			models = models.map((m) =>
 				m.id === model.id ? { ...m, access_grants: res.access_grants ?? nextAccessGrants } : m
 			);
-			_models.set(await getModels(localStorage.token));
+			_models.set(await getModels(getAccessToken()));
 			toast.success(
 				isPublicModel({ access_grants: nextAccessGrants })
 					? $i18n.t('Model is now public')
@@ -727,12 +728,12 @@
 
 	const getFullModel = async (model: any) =>
 		savedModels.some((savedModel) => savedModel.id === model.id) || isPresetModel(model)
-			? ((await getModelById(localStorage.token, model.id).catch(() => null)) ?? model)
+			? ((await getModelById(getAccessToken(), model.id).catch(() => null)) ?? model)
 			: model;
 
 	const getPortableModel = async (model: any) =>
 		isPresetModel(model)
-			? (await exportModels(localStorage.token, [model.id]))[0]
+			? (await exportModels(getAccessToken(), [model.id]))[0]
 			: getFullModel(model);
 
 	let routerModelsPanel: RouterModelsPanel;
@@ -784,7 +785,7 @@
 				? $pinnedModels.filter((id) => id !== modelId)
 				: [...$pinnedModels, modelId]
 		});
-		await updateUserSettings(localStorage.token, { ui: { pinnedModels: $settings.pinnedModels } });
+		await updateUserSettings(getAccessToken(), { ui: { pinnedModels: $settings.pinnedModels } });
 	};
 
 	// Cached base model list, saved on its own like it was on the Connections page.
@@ -793,13 +794,13 @@
 	let showAdvanced = false;
 
 	const updateConnectionsHandler = async () => {
-		const res = await setConnectionsConfig(localStorage.token, connectionsConfig).catch((error) => {
+		const res = await setConnectionsConfig(getAccessToken(), connectionsConfig).catch((error) => {
 			toast.error(`${error}`);
 		});
 
 		if (res) {
 			toast.success($i18n.t('Connections settings updated'));
-			_models.set(await getModels(localStorage.token, false, true));
+			_models.set(await getModels(getAccessToken(), false, true));
 			await config.set(await getBackendConfig());
 		}
 	};
@@ -808,7 +809,7 @@
 		modelListRefreshing = true;
 
 		try {
-			_models.set(await getModels(localStorage.token, false, true));
+			_models.set(await getModels(getAccessToken(), false, true));
 			toast.success($i18n.t('Model list refreshed'));
 		} catch (error) {
 			toast.error(`${error}`);
@@ -819,7 +820,7 @@
 
 	onMount(async () => {
 		if ($user?.role === 'admin') {
-			getConnectionsConfig(localStorage.token)
+			getConnectionsConfig(getAccessToken())
 				.then((res) => (connectionsConfig = res))
 				.catch((error) => console.error(error));
 		}
@@ -874,7 +875,7 @@
 	message={$i18n.t('This will delete all models including custom models and cannot be undone.')}
 	bind:show={showResetModal}
 	onConfirm={async () => {
-		const res = await deleteAllModels(localStorage.token);
+		const res = await deleteAllModels(getAccessToken());
 		if (res) {
 			toast.success($i18n.t('All models deleted successfully'));
 			await init();
@@ -903,7 +904,7 @@
 
 								try {
 									const models = JSON.parse(String(event.target.result));
-									const res = await importModels(localStorage.token, models);
+									const res = await importModels(getAccessToken(), models);
 
 									if (res) {
 										toast.success($i18n.t('Models imported successfully'));

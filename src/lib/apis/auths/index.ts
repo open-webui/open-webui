@@ -1,3 +1,4 @@
+import { getAccessToken, clearAccessToken, withSessionLock } from '$lib/stores/session';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 export const getAdminDetails = async (token: string) => {
@@ -384,21 +385,21 @@ export const userSignOut = async () => {
 	clearChatViews();
 	const { clearFolderStates } = await import('$lib/stores/folderStates');
 	clearFolderStates();
-	const token = localStorage.getItem('token');
+	const token = getAccessToken();
 	// Revoked-session 401s during sign-out must not show "Session expired".
-	localStorage.removeItem('token');
+	clearAccessToken();
 	// Stop local access even if the hosted server cannot be reached.
 	await window.tether?.signedOut();
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/signout`, {
+	const res = await withSessionLock(() => fetch(`${WEBUI_API_BASE_URL}/auths/signout`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
 			...(token ? { Authorization: `Bearer ${token}` } : {})
 		},
 		credentials: 'include'
-	})
+	}))
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();

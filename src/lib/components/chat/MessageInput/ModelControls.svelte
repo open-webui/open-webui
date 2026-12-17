@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { mobile, settings, user, type Model } from '$lib/stores';
 	import Controls from '../Controls/Controls.svelte';
@@ -68,7 +69,7 @@
 		});
 		saving = true;
 		try {
-			if (!(await updateUserSettings(localStorage.token, { ui: { params: $settings.params } }))) {
+			if (!(await updateUserSettings(getAccessToken(), { ui: { params: $settings.params } }))) {
 				throw new Error($i18n.t('Failed to save settings'));
 			}
 		} catch (error) {

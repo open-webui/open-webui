@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -20,7 +21,7 @@
 	$: promptId = id;
 
 	const onSubmit = async (_prompt) => {
-		const updatedPrompt = await updatePromptById(localStorage.token, _prompt);
+		const updatedPrompt = await updatePromptById(getAccessToken(), _prompt);
 		if (updatedPrompt) {
 			toast.success($i18n.t('Prompt updated successfully'));
 			// Update local prompt state to reflect the new version
@@ -40,7 +41,7 @@
 
 	onMount(async () => {
 		if (promptId) {
-			const _prompt = await getPromptById(localStorage.token, promptId).catch((error) => {
+			const _prompt = await getPromptById(getAccessToken(), promptId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { createEventDispatcher, onMount, onDestroy, getContext } from 'svelte';
 
@@ -68,7 +69,7 @@
 					}
 				}, 100);
 			} else {
-				const res = await _getVoices(localStorage.token).catch((e) => {
+				const res = await _getVoices(getAccessToken()).catch((e) => {
 					toast.error(`${e}`);
 				});
 

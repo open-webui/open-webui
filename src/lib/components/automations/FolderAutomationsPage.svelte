@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -28,7 +29,7 @@
 
 	const load = async () => {
 		try {
-			automations = await getFolderAutomations(localStorage.token, id);
+			automations = await getFolderAutomations(getAccessToken(), id);
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {

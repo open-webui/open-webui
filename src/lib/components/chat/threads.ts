@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { get, readable } from 'svelte/store';
 import { socket } from '$lib/stores';
 import { getChatChildren, type ChatChild } from '$lib/apis/chats';
@@ -8,7 +9,7 @@ export const createChatThreads = (chatId: string) => {
 	const { subscribe } = readable<ChatChild[]>([], (set) => {
 		let threads: ChatChild[] = [];
 		reload = async () => {
-			const result = await getChatChildren(localStorage.token, chatId).catch(() => null);
+			const result = await getChatChildren(getAccessToken(), chatId).catch(() => null);
 			if (result) set((threads = result));
 		};
 

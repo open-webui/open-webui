@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -78,7 +79,7 @@
 			return;
 		}
 
-		const res = await getDMChannelByUserId(localStorage.token, user.id).catch((error) => {
+		const res = await getDMChannelByUserId(getAccessToken(), user.id).catch((error) => {
 			console.error('Error fetching DM channel:', error);
 			toast.error(`${error}`);
 			return null;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import dayjs from 'dayjs';
 	import { onDestroy, onMount, tick, getContext } from 'svelte';
 
@@ -34,7 +35,7 @@
 		if (!searchedQuery.trim() || item.snippet !== undefined) return;
 		item.snippet = null;
 		try {
-			item.snippet = await getChatSearchSnippet(localStorage.token, item.id, searchedQuery);
+			item.snippet = await getChatSearchSnippet(getAccessToken(), item.id, searchedQuery);
 			items = items;
 		} catch (error) {
 			item.snippet = undefined;
@@ -74,10 +75,10 @@
 	const getItemsPage = async (activeRequestId = requestId) => {
 		itemsLoading = true;
 		const res = query.trim()
-			? await getChatListBySearchText(localStorage.token, query.trim(), page).catch(() => {
+			? await getChatListBySearchText(getAccessToken(), query.trim(), page).catch(() => {
 					return [];
 				})
-			: await getChatList(localStorage.token, page, true, true).catch(() => {
+			: await getChatList(getAccessToken(), page, true, true).catch(() => {
 					return [];
 				});
 		if (activeRequestId !== requestId) return res;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount } from 'svelte';
 	const i18n = getContext<import('svelte/store').Writable<import('i18next').i18n>>('i18n');
@@ -42,7 +43,7 @@
 		inheritedPermissions = defaultPermissions;
 		if (!parentId) return;
 		try {
-			const preview = await getGroupPreview(localStorage.token, parentId);
+			const preview = await getGroupPreview(getAccessToken(), parentId);
 			if (request === inheritanceRequest) inheritedPermissions = preview.effective_permissions;
 		} catch (e) {
 			if (request === inheritanceRequest && show) toast.error(String(e));
@@ -104,8 +105,8 @@
 			// For user groups: reset to current global default permissions
 			// For default permissions modal: reset to stock/env-var configuration
 			const defaults = custom
-				? await getUserDefaultPermissions(localStorage.token)
-				: await getUserDefaultPermissionsDefaults(localStorage.token);
+				? await getUserDefaultPermissions(getAccessToken())
+				: await getUserDefaultPermissionsDefaults(getAccessToken());
 			if (defaults) {
 				permissions = {
 					workspace: { ...DEFAULT_PERMISSIONS.workspace, ...defaults.workspace },

@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, tick } from 'svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import ModelSettingsLabel from '$lib/components/workspace/Models/ModelSettingsLabel.svelte';
@@ -85,7 +86,7 @@
 
 	const init = async () => {
 		loading = true;
-		config = await getModelsConfig(localStorage.token);
+		config = await getModelsConfig(getAccessToken());
 
 		const savedMeta = config?.DEFAULT_MODEL_METADATA;
 		if (savedMeta && Object.keys(savedMeta).length > 0) {
@@ -102,7 +103,7 @@
 			machineId = '';
 		}
 
-		await tools.set((await getTools(localStorage.token).catch(() => null)) ?? []);
+		await tools.set((await getTools(getAccessToken()).catch(() => null)) ?? []);
 
 		defaultParams = config?.DEFAULT_MODEL_PARAMS ?? {};
 		useDefaultPromptSuggestions = $appConfig?.default_prompt_suggestions == null;
@@ -130,9 +131,9 @@
 			...(machineId ? { machineId } : {})
 		};
 
-		config = await getModelsConfig(localStorage.token);
+		config = await getModelsConfig(getAccessToken());
 
-		const res = await setModelsConfig(localStorage.token, {
+		const res = await setModelsConfig(getAccessToken(), {
 			DEFAULT_MODELS: config?.DEFAULT_MODELS ?? null,
 			DEFAULT_PINNED_MODELS: config?.DEFAULT_PINNED_MODELS ?? null,
 			MODEL_ORDER_LIST: config?.MODEL_ORDER_LIST ?? [],
@@ -147,7 +148,7 @@
 			config = res;
 			promptSuggestions = promptSuggestions.filter((p) => p.content !== '');
 			const suggestionsRes = await setDefaultPromptSuggestions(
-				localStorage.token,
+				getAccessToken(),
 				useDefaultPromptSuggestions ? null : promptSuggestions,
 				promptSuggestionsI18n
 			);

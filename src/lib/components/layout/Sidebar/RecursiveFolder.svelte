@@ -12,6 +12,7 @@
 </script>
 
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import FolderTaskCount from '$lib/components/tasks/FolderTaskCount.svelte';
 	import { getContext, createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
 
@@ -204,7 +205,7 @@
 	};
 
 	const markAllReadHandler = async () => {
-		const res = await markFolderChatsReadById(localStorage.token, folderId).catch((error) => {
+		const res = await markFolderChatsReadById(getAccessToken(), folderId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -234,7 +235,7 @@
 	};
 
 	const moveHandler = async (parentId) => {
-		const res = await updateFolderParentIdById(localStorage.token, folderId, parentId).catch(
+		const res = await updateFolderParentIdById(getAccessToken(), folderId, parentId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -376,7 +377,7 @@
 									return;
 								}
 								// Move the folder
-								const res = await updateFolderParentIdById(localStorage.token, id, folderId).catch(
+								const res = await updateFolderParentIdById(getAccessToken(), id, folderId).catch(
 									(error) => {
 										toast.error(`${error}`);
 										return null;
@@ -388,7 +389,7 @@
 									dispatch('update');
 								}
 							} else if (type === 'note') {
-								const res = await updateNoteFolderIdById(localStorage.token, id, folderId).catch(
+								const res = await updateNoteFolderIdById(getAccessToken(), id, folderId).catch(
 									(error) => {
 										toast.error(`${error}`);
 										return null;
@@ -402,7 +403,7 @@
 							} else if (type === 'chat') {
 								open = true;
 
-								let chat = await getChatById(localStorage.token, id).catch((error) => {
+								let chat = await getChatById(getAccessToken(), id).catch((error) => {
 									return null;
 								});
 								if (!chat && item) {
@@ -411,7 +412,7 @@
 										return;
 									}
 
-									chat = await importChats(localStorage.token, [
+									chat = await importChats(getAccessToken(), [
 										{
 											chat: item.chat,
 											meta: item?.meta ?? {},
@@ -429,7 +430,7 @@
 								if (chat && chat.folder_id !== folderId) {
 									// Move the chat
 									const res = await updateChatFolderIdById(
-										localStorage.token,
+										getAccessToken(),
 										chat.id,
 										folderId
 									).catch((error) => {
@@ -571,7 +572,7 @@
 	let showDeleteConfirm = false;
 
 	const deleteHandler = async () => {
-		const res = await deleteFolderById(localStorage.token, folderId, deleteFolderContents).catch(
+		const res = await deleteFolderById(getAccessToken(), folderId, deleteFolderContents).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -596,7 +597,7 @@
 
 		folders[folderId].name = name;
 
-		const res = await updateFolderById(localStorage.token, folderId, {
+		const res = await updateFolderById(getAccessToken(), folderId, {
 			name,
 			...(meta ? { meta } : {}),
 			...(data ? { data } : {})
@@ -618,7 +619,7 @@
 			toast.success($i18n.t('Folder updated successfully'));
 
 			if ($selectedFolder?.id === folderId) {
-				const folder = await loadFolderDetails(localStorage.token, folderId, true).catch(
+				const folder = await loadFolderDetails(getAccessToken(), folderId, true).catch(
 					(error) => {
 						toast.error(`${error}`);
 						return null;
@@ -635,7 +636,7 @@
 	};
 
 	const isExpandedUpdateHandler = async () => {
-		const res = await updateFolderIsExpandedById(localStorage.token, folderId, open).catch(
+		const res = await updateFolderIsExpandedById(getAccessToken(), folderId, open).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -688,7 +689,7 @@
 			await Promise.all(
 				Array.from({ length: append ? 1 : nextPage }, (_, index) =>
 					loadFolderChatPage(
-						localStorage.token,
+						getAccessToken(),
 						folderId,
 						{ page: append ? nextPage : index + 1 },
 						!append && refresh
@@ -756,7 +757,7 @@
 	};
 
 	const exportHandler = async () => {
-		const chats = await getChatsByFolderId(localStorage.token, folderId).catch((error) => {
+		const chats = await getChatsByFolderId(getAccessToken(), folderId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -778,7 +779,7 @@
 			return;
 		}
 
-		const res = await createNewFolder(localStorage.token, {
+		const res = await createNewFolder(getAccessToken(), {
 			name,
 			data,
 			meta,

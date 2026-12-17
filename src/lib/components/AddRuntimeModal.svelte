@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -98,7 +99,7 @@
 	}
 
 	const check = async (runtimeTarget: RuntimeTarget) => {
-		const res = await probeRuntimes(localStorage.token, runtimeTarget);
+		const res = await probeRuntimes(getAccessToken(), runtimeTarget);
 		target = runtimeTarget;
 		system = res.system;
 		offers = res.runtimes;
@@ -116,21 +117,21 @@
 	const checkHost = () =>
 		run(async () => {
 			if (!sshTarget) throw new Error($i18n.t('Use ssh://user@host or ssh://user@host:port'));
-			hostKey = await probeSSHMachine(localStorage.token, sshTarget);
+			hostKey = await probeSSHMachine(getAccessToken(), sshTarget);
 			phase = 'fingerprint';
 		});
 
 	const authorize = () =>
 		run(async () => {
 			if (!sshTarget || !hostKey) return;
-			keypair ??= await createSSHKeypair(localStorage.token);
+			keypair ??= await createSSHKeypair(getAccessToken());
 			if (phase === 'fingerprint') {
 				if (signIn === 'manual') {
 					phase = 'authorize';
 					return;
 				}
 				try {
-					await installSSHKey(localStorage.token, {
+					await installSSHKey(getAccessToken(), {
 						...sshTarget,
 						host_key: hostKey.host_key,
 						id: keypair.id,
@@ -152,7 +153,7 @@
 		phase = 'installing';
 		steps = [];
 		error = '';
-		const request = installRuntime(localStorage.token, {
+		const request = installRuntime(getAccessToken(), {
 			...runtimeTarget,
 			type,
 			name: name.trim(),

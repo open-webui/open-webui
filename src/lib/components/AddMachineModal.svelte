@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -150,7 +151,7 @@
 		target = 'url';
 		localDefaults = null;
 		if (allowLocal && !connection) {
-			getLocalMachineDefaults(localStorage.token)
+			getLocalMachineDefaults(getAccessToken())
 				.then((defaults) => {
 					localDefaults = defaults;
 					if (initialTarget === 'local' && !defaults.added) target = 'local';
@@ -251,7 +252,7 @@
 		busy = true;
 		error = '';
 		try {
-			const type = (await verifyMachineConnection(localStorage.token, { url, key, auth_type }))
+			const type = (await verifyMachineConnection(getAccessToken(), { url, key, auth_type }))
 				.type;
 			if (!type) throw new Error('Failed to connect to the machine');
 			serverType = type;
@@ -273,7 +274,7 @@
 				managed &&
 				(startDir.trim() !== (managed.start_dir ?? '') || flags.trim() !== (managed.flags ?? ''))
 			) {
-				await configureMachine(localStorage.token, connection.id, {
+				await configureMachine(getAccessToken(), connection.id, {
 					start_dir: startDir.trim(),
 					flags: flags.trim()
 				});
@@ -322,7 +323,7 @@
 	const checkHost = () =>
 		run(async () => {
 			if (!sshTarget) throw new Error($i18n.t('Use ssh://user@host or ssh://user@host:port'));
-			hostKey = await probeSSHMachine(localStorage.token, sshTarget);
+			hostKey = await probeSSHMachine(getAccessToken(), sshTarget);
 			sshPhase = 'fingerprint';
 		});
 	// 2. Log in once with the password or private key to add Open WebUI's key, then install.
@@ -330,13 +331,13 @@
 	const authorize = () =>
 		run(async () => {
 			if (!sshTarget || !hostKey) return;
-			keypair ??= await createSSHKeypair(localStorage.token);
+			keypair ??= await createSSHKeypair(getAccessToken());
 			if (signIn === 'manual') {
 				sshPhase = 'authorize';
 				return;
 			}
 			try {
-				await installSSHKey(localStorage.token, {
+				await installSSHKey(getAccessToken(), {
 					...sshTarget,
 					host_key: hostKey.host_key,
 					id: keypair.id,
@@ -361,7 +362,7 @@
 		if (!sshTarget || !hostKey || !keypair) return;
 		const machine = keypair;
 		await install(machine.id, 'ssh', () =>
-			installSSHMachine(localStorage.token, {
+			installSSHMachine(getAccessToken(), {
 				...sshTarget!,
 				host_key: hostKey!.host_key,
 				id: machine.id,
@@ -377,7 +378,7 @@
 	async function startLocalInstall() {
 		const machineId = `m_${uuidv4().replace(/-/g, '').slice(0, 8)}`;
 		await install(machineId, 'local', () =>
-			installLocalMachine(localStorage.token, {
+			installLocalMachine(getAccessToken(), {
 				id: machineId,
 				name: name.trim(),
 				version: openTerminalVersion.trim() || 'latest',
@@ -433,7 +434,7 @@
 	// Existing machines Open WebUI installed (SSH or this computer)
 	// Show what the machine has now: its version, packages, and any warning.
 	async function refreshManaged() {
-		const res = await getMachineConnections(localStorage.token).catch(() => null);
+		const res = await getMachineConnections(getAccessToken()).catch(() => null);
 		const updated = res?.MACHINE_CONNECTIONS?.find((c: any) => c.id === connection.id);
 		if (updated?.ssh) connection = { ...connection, ssh: updated.ssh };
 		if (updated?.local) connection = { ...connection, local: updated.local };
@@ -451,7 +452,7 @@
 				await refreshManaged();
 			});
 			try {
-				await upgradeMachine(localStorage.token, connection.id, {
+				await upgradeMachine(getAccessToken(), connection.id, {
 					version: openTerminalVersion.trim() || 'latest',
 					...(sshMachine ? installForm : {})
 				});
@@ -473,7 +474,7 @@
 				if (ok) await refreshManaged();
 			});
 			try {
-				await installMachinePackages(localStorage.token, connection.id, installForm);
+				await installMachinePackages(getAccessToken(), connection.id, installForm);
 			} catch (e) {
 				stopListening?.();
 				installingPackages = false;
@@ -482,12 +483,12 @@
 		});
 	const restart = () =>
 		run(async () => {
-			await restartMachine(localStorage.token, connection.id);
+			await restartMachine(getAccessToken(), connection.id);
 			toast.success($i18n.t('Machine restarted'));
 		});
 	const toggleLogs = () =>
 		run(async () => {
-			logs = logs === null ? (await getMachineLogs(localStorage.token, connection.id)).logs : null;
+			logs = logs === null ? (await getMachineLogs(getAccessToken(), connection.id)).logs : null;
 			await tick();
 			if (logsElement) logsElement.scrollTop = logsElement.scrollHeight; // show the newest lines
 		});
@@ -495,7 +496,7 @@
 		run(async () => {
 			if (managed) {
 				try {
-					await removeMachine(localStorage.token, connection.id, force);
+					await removeMachine(getAccessToken(), connection.id, force);
 				} catch (e) {
 					if (force) throw e;
 					showForceDelete = true;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import DOMPurify from 'dompurify';
 	import { marked } from 'marked';
 
@@ -21,12 +22,11 @@
 			console.error(err);
 			return null;
 		});
-		localStorage.removeItem('token');
 		location.href = getLogoutRedirectUrl(res?.redirect_url);
 	};
 
 	onMount(async () => {
-		adminDetails = await getAdminDetails(localStorage.token).catch((err) => {
+		adminDetails = await getAdminDetails(getAccessToken()).catch((err) => {
 			console.error(err);
 			return null;
 		});

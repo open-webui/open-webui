@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
 
@@ -229,7 +230,7 @@
 		if (!machineId || target !== 'chat' || automation.user_id !== $user?.id) return;
 		try {
 			const available = await getAutomationModels(
-				localStorage.token,
+				getAccessToken(),
 				machineId,
 				cwd.trim(),
 				automation.id
@@ -300,7 +301,7 @@
 						: dayjs(expiresAt).valueOf() * 1_000_000
 					: null
 			};
-			await updateAutomationById(localStorage.token, automation.id, form);
+			await updateAutomationById(getAccessToken(), automation.id, form);
 			await editSavedHandler();
 			await resetFields(automation);
 			toast.success($i18n.t('Automation updated'));
@@ -344,7 +345,7 @@
 		try {
 			const response = await fetch(
 				`${WEBUI_API_BASE_URL}/automations/${encodeURIComponent(automation.id)}/runs/${encodeURIComponent(id)}`,
-				{ headers: { Authorization: `Bearer ${localStorage.token}` } }
+				{ headers: { Authorization: `Bearer ${getAccessToken()}` } }
 			);
 			if (!response.ok) throw new Error($i18n.t('Run not found'));
 			const run = await response.json();
@@ -366,14 +367,14 @@
 
 	const ensureFolders = async () => {
 		if (foldersLoaded || ($folders ?? []).length > 0) return;
-		const res = await getFolders(localStorage.token).catch(() => null);
+		const res = await getFolders(getAccessToken()).catch(() => null);
 		if (res) folders.set(res);
 		foldersLoaded = true;
 	};
 
 	const ensureChannels = async () => {
 		if (channelsLoaded || ($channels ?? []).length > 0) return;
-		const res = await getChannels(localStorage.token).catch(() => null);
+		const res = await getChannels(getAccessToken()).catch(() => null);
 		if (res) channels.set(res);
 		channelsLoaded = true;
 	};
@@ -420,7 +421,7 @@
 
 	const toggleHandler = async () => {
 		const previousState = automation.is_active;
-		const res = await toggleAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await toggleAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -449,7 +450,7 @@
 	};
 
 	const regenerateHookUrlHandler = async () => {
-		const res = await regenerateAutomationToken(localStorage.token, automation.id).catch((err) => {
+		const res = await regenerateAutomationToken(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -461,7 +462,7 @@
 
 	const run = async (variables?: Record<string, any>) => {
 		loading = true;
-		const res = await runAutomationById(localStorage.token, automation.id, variables).catch(
+		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch(
 			(err) => {
 				toast.error(`${err}`);
 				return null;
@@ -476,7 +477,7 @@
 	};
 
 	const editSavedHandler = async () => {
-		const updated = await getAutomationById(localStorage.token, automation.id).catch((err) => {
+		const updated = await getAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -489,7 +490,7 @@
 	};
 
 	const deleteHandler = async () => {
-		const res = await deleteAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await deleteAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -512,7 +513,7 @@
 		try {
 			const fetchedRuns =
 				(await getAutomationRuns(
-					localStorage.token,
+					getAccessToken(),
 					automation.id,
 					runsPage * RUNS_PAGE_SIZE,
 					// One extra row tells us whether another page exists without an empty "Show more".
@@ -568,7 +569,7 @@
 		showPrompt = !prompt.trim();
 		await ensureFolders();
 		await ensureChannels();
-		machines = await getMachines(localStorage.token).catch(() => []);
+		machines = await getMachines(getAccessToken()).catch(() => []);
 		await loadRuns();
 	});
 
@@ -616,7 +617,7 @@
 		onChange={async () => {
 			try {
 				automation = await updateAutomationAccessGrants(
-					localStorage.token,
+					getAccessToken(),
 					automation.id,
 					accessGrants
 				);

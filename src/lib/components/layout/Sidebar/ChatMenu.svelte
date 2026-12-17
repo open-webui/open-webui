@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext, setContext, tick } from 'svelte';
 
@@ -66,13 +67,13 @@
 	}) => void | Promise<void> = () => {};
 
 	const pinHandler = async () => {
-		const chat = await toggleChatPinnedStatusById(localStorage.token, chatId);
-		if (chat.pinned) await movePin(localStorage.token, chatId);
+		const chat = await toggleChatPinnedStatusById(getAccessToken(), chatId);
+		if (chat.pinned) await movePin(getAccessToken(), chatId);
 		await onPinChange(chat);
 	};
 
 	const checkPinned = async () => {
-		pinned = await getChatPinnedStatusById(localStorage.token, chatId);
+		pinned = await getChatPinnedStatusById(getAccessToken(), chatId);
 	};
 
 	const getChatAsText = async (chat) => {
@@ -87,7 +88,7 @@
 	};
 
 	const downloadTxt = async () => {
-		const chat = await getChatById(localStorage.token, chatId);
+		const chat = await getChatById(getAccessToken(), chatId);
 		if (!chat) {
 			return;
 		}
@@ -101,7 +102,7 @@
 	};
 
 	const downloadPdf = async () => {
-		chat = await getChatById(localStorage.token, chatId);
+		chat = await getChatById(getAccessToken(), chatId);
 		if (!chat) {
 			return;
 		}
@@ -122,7 +123,7 @@
 	};
 
 	const downloadJSONExport = async () => {
-		const chat = await getChatById(localStorage.token, chatId);
+		const chat = await getChatById(getAccessToken(), chatId);
 
 		if (chat) {
 			let blob = new Blob([JSON.stringify([chat])], {

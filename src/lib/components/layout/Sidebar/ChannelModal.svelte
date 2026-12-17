@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, onMount } from 'svelte';
 	const i18n = getContext<any>('i18n');
 
@@ -117,7 +118,7 @@
 
 		const channelId = channel.id;
 
-		const res = await deleteChannelById(localStorage.token, channelId).catch((error) => {
+		const res = await deleteChannelById(getAccessToken(), channelId).catch((error) => {
 			toast.error(`${error}`);
 		});
 
@@ -250,7 +251,7 @@
 											const item = channel;
 											loading = true;
 											try {
-												await updateChannelAccessGrants(localStorage.token, item.id, grants);
+												await updateChannelAccessGrants(getAccessToken(), item.id, grants);
 												item.access_grants = structuredClone(grants);
 												if (channel === item) accessGrants = item.access_grants;
 												toast.success($i18n.t('Saved'));

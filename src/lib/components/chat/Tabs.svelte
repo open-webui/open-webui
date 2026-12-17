@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
 	import { gitRequest, type GitStatus } from '$lib/apis/machines/git';
 	let fileGitStatuses: Record<string, GitStatus | null> = {};
@@ -543,7 +544,7 @@
 		const target = resolveMachineTarget(
 			tab.machineId,
 			$machines ?? [],
-			localStorage.token ?? '',
+			getAccessToken() ?? '',
 			tab.target?.context ?? {
 				// A session that came along with a chat stays under that chat.
 				chatId: (tab.kind !== 'chat' && tab.chatId) || panelChatId,
@@ -824,7 +825,7 @@
 		if (tab.machineId) {
 			const target =
 				tab.target ??
-				resolveMachineTarget(tab.machineId, $machines ?? [], localStorage.token, {
+				resolveMachineTarget(tab.machineId, $machines ?? [], getAccessToken(), {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				});
@@ -903,7 +904,7 @@
 	};
 	const openNewCanvas = async () => {
 		const canvas = await createCanvas(
-			localStorage.token,
+			getAccessToken(),
 			$i18n.t('Untitled canvas'),
 			mainTabFolder?.id
 		).catch((error) => {
@@ -1040,7 +1041,7 @@
 	};
 	const openGit = (machineId: string, root: string, sourceModelId = modelId) => {
 		if (!isMachineReachable(machineId)) return;
-		const target = resolveMachineTarget(machineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget(machineId, $machines ?? [], getAccessToken(), {
 			chatId: panelChatId,
 			modelId: sourceModelId ?? null
 		});
@@ -1429,7 +1430,7 @@
 			return;
 		}
 		const target = machineId
-			? resolveMachineTarget(machineId, $machines ?? [], localStorage.token ?? '', {
+			? resolveMachineTarget(machineId, $machines ?? [], getAccessToken() ?? '', {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				})
@@ -1919,7 +1920,7 @@
 	};
 	$: selectedConnection =
 		supportsMachineFiles && isMounted
-			? resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token ?? '', {
+			? resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken() ?? '', {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				})
@@ -2037,7 +2038,7 @@
 		const request = $showFileNav;
 		showFileNav.set(null);
 		if (request.chatId === chatId && isMachineReachable(request.machineId)) {
-			const target = resolveMachineTarget(request.machineId, $machines ?? [], localStorage.token, {
+			const target = resolveMachineTarget(request.machineId, $machines ?? [], getAccessToken(), {
 				chatId: panelChatId,
 				modelId
 			});

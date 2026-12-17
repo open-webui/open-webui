@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onDestroy, getContext } from 'svelte';
 
 	import { toast } from 'svelte-sonner';
@@ -79,7 +80,7 @@
 	let markupDirty = false;
 
 	$: if (show && onEdit && $imageModels === null) {
-		getImageModels(localStorage.token)
+		getImageModels(getAccessToken())
 			.then((models) => imageModels.set(models))
 			.catch(() => imageModels.set([]));
 	}
@@ -111,8 +112,8 @@
 		const isBackendUrl = new URL(url, window.location.origin).origin === backendOrigin;
 		const res = await fetch(
 			url,
-			isBackendUrl && localStorage.token
-				? { headers: { Authorization: `Bearer ${localStorage.token}` } }
+			isBackendUrl && getAccessToken()
+				? { headers: { Authorization: `Bearer ${getAccessToken()}` } }
 				: undefined
 		);
 		if (!res.ok) throw new Error(`${res.status}`);
@@ -167,8 +168,8 @@
 
 			fetch(
 				src,
-				isBackendUrl && localStorage.token
-					? { headers: { Authorization: `Bearer ${localStorage.token}` } }
+				isBackendUrl && getAccessToken()
+					? { headers: { Authorization: `Bearer ${getAccessToken()}` } }
 					: undefined
 			)
 				.then((response) => {
@@ -227,9 +228,9 @@
 							'original'
 						];
 
-			const uploadedFirst = await uploadFile(localStorage.token, first, null, false);
+			const uploadedFirst = await uploadFile(getAccessToken(), first, null, false);
 			const uploaded = await uploadFile(
-				localStorage.token,
+				getAccessToken(),
 				second,
 				{ [key]: uploadedFirst.id },
 				false

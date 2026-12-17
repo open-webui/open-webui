@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
@@ -74,7 +75,7 @@
 		loadError = false;
 		try {
 			const result = await searchUserFiles(
-				localStorage.token,
+				getAccessToken(),
 				query ? `*${query}*` : '*',
 				nextPage * PAGE_SIZE,
 				PAGE_SIZE
@@ -84,7 +85,7 @@
 			page = nextPage;
 			allFilesLoaded = result.length < PAGE_SIZE;
 			if (!more && !query) {
-				const count = await getUserFileCount(localStorage.token);
+				const count = await getUserFileCount(getAccessToken());
 				if (request === generation) fileCount = count;
 			}
 		} catch {
@@ -126,7 +127,7 @@
 		selectionStatus = 'loading';
 		try {
 			for (let skip = 0; ; skip += PAGE_SIZE) {
-				const result = await searchUserFiles(localStorage.token, pattern, skip, PAGE_SIZE);
+				const result = await searchUserFiles(getAccessToken(), pattern, skip, PAGE_SIZE);
 				if (request !== generation) return;
 				for (const file of result) ids.add(file.id);
 				if (result.length < PAGE_SIZE) break;
@@ -155,7 +156,7 @@
 			await Promise.all(
 				deleteIds.slice(offset, offset + 3).map(async (id) => {
 					try {
-						await deleteFileById(localStorage.token, id);
+						await deleteFileById(getAccessToken(), id);
 						// toast.success($i18n.t('File deleted successfully.'));
 						selectedIds.delete(id);
 						files = files?.filter((file) => file.id !== id) ?? null;
@@ -197,9 +198,9 @@
 			for (const id of ids) {
 				if (stopRequested) return;
 				const file =
-					files?.find((file) => file.id === id) ?? (await getFileById(localStorage.token, id));
+					files?.find((file) => file.id === id) ?? (await getFileById(getAccessToken(), id));
 				if (!file) throw new Error($i18n.t('Could not load files.'));
-				const blob = await getFileBlobById(localStorage.token, id, { attachment: true });
+				const blob = await getFileBlobById(getAccessToken(), id, { attachment: true });
 				filename = (file.filename || 'file').replace(/[\\/]/g, '_');
 				if (filename === '.' || filename === '..') filename = 'file';
 				if (zip) {

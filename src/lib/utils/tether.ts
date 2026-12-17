@@ -1,3 +1,4 @@
+import { setAccessToken, clearAccessToken } from '$lib/stores/session';
 import { get } from 'svelte/store';
 import { setTheme } from './theme';
 import { goto } from '$app/navigation';
@@ -13,8 +14,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 	const expected = generation;
 	if (!access) {
 		generation++;
-		localStorage.removeItem('token');
-		document.cookie = 'token=; Max-Age=0; path=/';
+		clearAccessToken();
 		user.set(undefined);
 		get(socket)?.disconnect();
 		return Promise.resolve();
@@ -33,7 +33,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 			const current = get(user);
 			if (current && current.id !== sessionUser.id)
 				throw new Error('Sign out before switching accounts.');
-			localStorage.token = access.token;
+			setAccessToken(access.token, access.expiresAt);
 			user.set(sessionUser);
 			const connection = get(socket);
 			if (connection) {

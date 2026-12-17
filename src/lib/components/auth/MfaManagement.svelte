@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import { clearAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { mfaRequest } from '$lib/apis/auths/mfa';
@@ -22,7 +23,7 @@
 	let reauthenticate = false;
 
 	const signIn = async () => {
-		localStorage.removeItem('token');
+		clearAccessToken();
 		user.set(undefined);
 		await goto('/auth?state=logout&form=signin', { replaceState: true });
 		onClose();

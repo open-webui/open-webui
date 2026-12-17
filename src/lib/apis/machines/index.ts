@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { get } from 'svelte/store';
 import { config } from '$lib/stores';
 import { checkSourceSize, readSourceResponse } from './sourceText';
@@ -196,9 +197,9 @@ export const resolveMachineTarget = (
 				chatId: context.chatId ?? null,
 				modelId: server.scope === 'model' ? (context.modelId ?? null) : null
 			},
-			// Panels outlive Tether's token rotations; read the current session at request time.
+			// Panels outlive token rotations; read the current session at request time.
 			get key() {
-				return typeof localStorage === 'undefined' ? token : (localStorage.getItem('token') ?? '');
+				return typeof window === 'undefined' ? token : getAccessToken();
 			},
 			system: true
 		};
@@ -894,7 +895,7 @@ export async function templatesApi(path = '', method = 'GET', body?: unknown) {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/machines/templates${path}`, {
 		method,
 		headers: {
-			Authorization: `Bearer ${localStorage.token}`,
+			Authorization: `Bearer ${getAccessToken()}`,
 			...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
 		},
 		...(body !== undefined ? { body: JSON.stringify(body) } : {})

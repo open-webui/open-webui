@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { v4 as uuidv4 } from 'uuid';
 	import { config, settings, user as _user, mobile } from '$lib/stores';
 	import { refreshChatList } from '$lib/stores/chatList';
@@ -206,7 +207,7 @@
 		if (!$temporary) {
 			history = history;
 			await tick();
-			const res = await updateChatById(localStorage.token, chatId, {
+			const res = await updateChatById(getAccessToken(), chatId, {
 				history: history,
 				messages: messages
 			});
@@ -221,7 +222,7 @@
 				history = history;
 			}
 
-			await refreshChatList(localStorage.token);
+			await refreshChatList(getAccessToken());
 		}
 	};
 
@@ -498,12 +499,12 @@
 		history = history;
 
 		if (!$temporary) {
-			const res = await deleteChatMessageById(localStorage.token, chatId, messageId);
+			const res = await deleteChatMessageById(getAccessToken(), chatId, messageId);
 			if (res?.chat?.history) {
 				history = res.chat.history;
 			}
 
-			await refreshChatList(localStorage.token);
+			await refreshChatList(getAccessToken());
 		}
 	};
 

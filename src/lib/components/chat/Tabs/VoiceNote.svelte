@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, onDestroy, tick } from 'svelte';
 	import { config, settings } from '$lib/stores';
 	import { transcribeAudio } from '$lib/apis/audio';
@@ -195,7 +196,7 @@
 		error = '';
 		try {
 			const result = await transcribeAudio(
-				localStorage.token,
+				getAccessToken(),
 				new File([draft.audio], `recording.${voiceNoteExtension(draft.audio.type)}`, {
 					type: draft.audio.type
 				}),

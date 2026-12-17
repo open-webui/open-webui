@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -69,7 +70,7 @@
 
 	export async function startNewCanvas() {
 		const canvas = await createCanvas(
-			localStorage.token,
+			getAccessToken(),
 			$i18n.t('Untitled canvas'),
 			folderId
 		).catch((error) => {
@@ -82,13 +83,13 @@
 	}
 
 	async function remove(item: FolderLibraryItem) {
-		const res = await deleteItem[item.type](localStorage.token, item.id).catch((error) => {
+		const res = await deleteItem[item.type](getAccessToken(), item.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (!res) return;
 		closePageTabs(hrefOf(item));
-		await refreshPins(localStorage.token);
+		await refreshPins(getAccessToken());
 		await onReload();
 	}
 </script>

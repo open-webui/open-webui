@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onMount, tick, getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -71,7 +72,7 @@
 				await tick();
 				await messagesComponent?.scrollToMessage(target);
 			} else messagesComponent?.scrollToBottom();
-		} else if (localStorage.token) {
+		} else if (getAccessToken()) {
 			await goto('/');
 		} else {
 			await goto(`/auth?redirect=${encodeURIComponent($page.url.pathname)}`);
@@ -79,7 +80,7 @@
 	};
 
 	const loadSharedChat = async () => {
-		const token = localStorage.token ?? '';
+		const token = getAccessToken() ?? '';
 		const shareId = $page.params.id;
 		if (!shareId) return null;
 
@@ -167,7 +168,7 @@
 		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 		try {
 			const result = await forkChatById(
-				localStorage.token,
+				getAccessToken(),
 				shareId,
 				messageId ?? history.currentId
 			);
@@ -192,7 +193,7 @@
 
 		if (!chat) return;
 
-		const res = await cloneSharedChatById(localStorage.token, chat.id).catch((error) => {
+		const res = await cloneSharedChatById(getAccessToken(), chat.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken, clearAccessToken, expiresSoon, notifySignIn, renewBrowserSession, watchSession } from '$lib/stores/session';
 	import { setTheme } from '$lib/utils/theme';
 	import {
 		playNotificationSound,
@@ -66,7 +67,7 @@
 	import { COMMUNITY_ORIGINS, WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { bestMatchingLanguage, cleanText, getUserTimezone, removeAllDetails } from '$lib/utils';
 	import { setTextScale } from '$lib/utils/text-scale';
-	import { initializeTether, renewTetherSession } from '$lib/utils/tether';
+	import { applyTetherToken, initializeTether, renewTetherSession } from '$lib/utils/tether';
 
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
 	import SyncStatsModal from '$lib/components/chat/Settings/SyncStatsModal.svelte';
@@ -136,6 +137,7 @@
 
 	let loaded = false;
 	let stopTether = () => {};
+	let stopSession = () => {};
 	let tokenTimer = null;
 	let isAuthRedirectInProgress = false;
 
@@ -205,7 +207,7 @@
 			path: '/ws/socket.io',
 			transports: enableWebsocket ? ['websocket', 'polling'] : ['polling', 'websocket'],
 			tryAllTransports: enableWebsocket,
-			auth: (cb) => cb({ token: localStorage.token })
+			auth: (cb) => cb({ token: getAccessToken() })
 		});
 		await socket.set(_socket);
 
@@ -240,7 +242,7 @@
 			disconnectWarningShown = false;
 			disconnectReason = null;
 
-			const res = await getVersion(localStorage.token);
+			const res = await getVersion(getAccessToken());
 
 			const deploymentId = res?.deployment_id ?? null;
 			const version = res?.version ?? null;
@@ -279,11 +281,9 @@
 
 			console.log('version', version);
 
-			if (localStorage.getItem('token')) {
+			if (getAccessToken()) {
 				// Emit user-join event with auth token
-				_socket.emit('user-join', { auth: { token: localStorage.token } });
-			} else {
-				console.warn('No token found in localStorage, user-join event not emitted');
+				_socket.emit('user-join', { auth: { token: getAccessToken() } });
 			}
 		});
 
@@ -653,9 +653,9 @@
 				}
 			} else if (type === 'chat:title') {
 				setChatTitle(event.chat_id, data);
-				await refreshChatList(localStorage.token);
+				await refreshChatList(getAccessToken());
 			} else if (type === 'chat:tags') {
-				tags.set(await getAllTags(localStorage.token));
+				tags.set(await getAllTags(getAccessToken()));
 			}
 		}
 	};
@@ -678,7 +678,7 @@
 
 		// handle channel created event
 		if (event.data?.type === 'channel:created') {
-			const res = await getChannels(localStorage.token).catch(async (error) => {
+			const res = await getChannels(getAccessToken()).catch(async (error) => {
 				return null;
 			});
 
@@ -731,7 +731,7 @@
 						})
 					);
 				} else {
-					const res = await getChannels(localStorage.token).catch(async (error) => {
+					const res = await getChannels(getAccessToken()).catch(async (error) => {
 						return null;
 					});
 
@@ -750,7 +750,7 @@
 			if (type === 'message') {
 				const preference =
 					$channels?.find((item) => item.id === event.channel_id) ??
-					(await getChannelById(localStorage.token, event.channel_id).catch(() => null));
+					(await getChannelById(getAccessToken(), event.channel_id).catch(() => null));
 				if (
 					!preference ||
 					!shouldNotifyChannelMessage(
@@ -800,7 +800,6 @@
 		}
 	};
 
-	const TOKEN_EXPIRY_BUFFER = 60; // seconds
 	const resolveFetchUrl = (input) => {
 		if (input instanceof Request) {
 			return new URL(input.url, window.location.origin);
@@ -849,9 +848,6 @@
 			console.error('Error signing out expired session:', error);
 		});
 		user.set(null);
-		localStorage.removeItem('token');
-		// Clear the OAuth token cookie so /auth doesn't auto-login and redirect-loop
-		document.cookie = 'token=; Max-Age=0; path=/';
 		toast.error($i18n.t('Session expired. Please sign in again.'));
 		isAuthRedirectInProgress = false;
 	};
@@ -861,7 +857,7 @@
 			method: 'GET',
 			headers: {
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${localStorage.token}`
+				Authorization: `Bearer ${getAccessToken()}`
 			},
 			credentials: 'include'
 		})
@@ -869,24 +865,24 @@
 			.catch(() => false);
 	};
 
-	const checkTokenExpiry = async () => {
-		const exp = $user?.expires_at; // token expiry time in unix timestamp
-		const now = Math.floor(Date.now() / 1000); // current time in unix timestamp
-
-		if (!exp) {
-			// If no expiry time is set, do nothing
-			return;
+	const renewSession = async (originalFetch, force = false) => {
+		if (window.tether) return renewTetherSession(force);
+		const access = await renewBrowserSession(originalFetch);
+		if (!access) return false;
+		if ($user && $user.token !== access.token) {
+			user.update((current) => current && { ...current, ...access });
+			$socket?.emit('user-join', { auth: { token: access.token } });
+			window.electronAPI?.send?.({ type: 'token:update', token: access.token })?.catch(() => {});
 		}
+		return true;
+	};
 
-		if (now >= exp - Math.max(TOKEN_EXPIRY_BUFFER, window.tether ? 90 : 0)) {
-			if (window.tether) {
-				try {
-					if (await renewTetherSession()) return;
-				} catch {
-					return;
-				}
-			}
-			clearExpiredSession();
+	const checkTokenExpiry = async () => {
+		if (!expiresSoon() || isAuthRedirectInProgress) return;
+		try {
+			if (!(await renewSession(window.fetch))) await clearExpiredSession();
+		} catch {
+			// A temporary network failure is not a sign-out. The next timer tick retries.
 		}
 	};
 
@@ -910,14 +906,14 @@
 			return;
 		}
 		if (event.type === 'models:refresh') {
-			const token = localStorage.token;
+			const token = getAccessToken();
 			if (token) {
 				models.set(await getModels(token));
 			}
 			return;
 		}
 
-		const token = localStorage.token;
+		const token = getAccessToken();
 		if (!token) return;
 
 		// Only admins can modify system-level connections
@@ -961,40 +957,61 @@
 		}
 	};
 
-	// Another tab signed out.
-	const storageEventHandler = (event) => {
-		if (event.key === 'token' && !event.newValue) {
-			location.href = '/auth?state=logout';
-		}
-	};
-
 	onMount(async () => {
 		const originalFetch = window.fetch.bind(window);
+		stopSession = watchSession();
 		stopTether = await initializeTether(originalFetch);
-		window.fetch = async (input, init) => {
-			const response = await originalFetch(input, init);
-
-			if (
-				response.status === 401 &&
-				localStorage.token &&
-				isAuthenticatedBackendFetch(input, init) &&
-				(await isCurrentSessionUnauthorized(originalFetch))
-			) {
-				if (window.tether) {
-					try {
-						if (await renewTetherSession(true)) return response;
-					} catch {
-						return response;
-					}
+		const params = new URLSearchParams(location.search);
+		const fromOAuth = location.pathname === '/auth' && params.has('oauth');
+		const signingOut = location.pathname === '/auth' &&
+			(params.get('state') === 'logout' || params.has('mfa') || params.has('pending'));
+		if ((!window.tether || fromOAuth) && !signingOut && !getAccessToken()) {
+			try {
+				const restored = await renewBrowserSession(originalFetch);
+				if (restored && fromOAuth) {
+					if (window.tether) await applyTetherToken(await window.tether.signedIn(restored.token));
+					notifySignIn();
 				}
-				clearExpiredSession();
+			} catch (error) {
+				console.error('Could not restore session', error);
 			}
+		}
 
+		window.fetch = async (input, init) => {
+			const token = getAccessToken();
+			if (!token || !isAuthenticatedBackendFetch(input, init)) return originalFetch(input, init);
+			const headers = resolveFetchHeaders(input, init);
+			if (headers.get('authorization') !== `Bearer ${token}`) return originalFetch(input, init);
+
+			// Refresh before dispatch, including non-idempotent and streaming requests.
+			if (expiresSoon()) await checkTokenExpiry();
+			const send = () => {
+				headers.set('Authorization', `Bearer ${getAccessToken()}`);
+				return originalFetch(input, { ...init, headers });
+			};
+			if (!getAccessToken()) return new Response(null, { status: 401 });
+			const sent = getAccessToken();
+			const response = await send();
+			if (response.status !== 401 || !getAccessToken()) return response;
+
+			if (sent === getAccessToken() && (await isCurrentSessionUnauthorized(originalFetch))) {
+				try {
+					if (sent === getAccessToken() && !(await renewSession(originalFetch, true))) {
+						await clearExpiredSession();
+					}
+				} catch {
+					return response;
+				}
+			}
+			// Never replay a mutation or a consumed request body.
+			const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+			if (getAccessToken() && sent !== getAccessToken() && ['GET', 'HEAD'].includes(method)) {
+				return send();
+			}
 			return response;
 		};
 
 		window.addEventListener('message', windowMessageEventHandler);
-		window.addEventListener('storage', storageEventHandler);
 
 		let touchstartY = 0;
 
@@ -1157,7 +1174,7 @@
 		};
 		window.addEventListener('beforeunload', beforeUnloadHandler);
 
-		const token = localStorage.token;
+		const token = getAccessToken();
 		const sessionUserRequest = token ? getSessionUser(token) : null;
 		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
@@ -1172,7 +1189,7 @@
 
 		let backendConfig = null;
 		try {
-			backendConfig = await getBackendConfig(localStorage.token);
+			backendConfig = await getBackendConfig(getAccessToken());
 			console.log('Backend config:', backendConfig);
 		} catch (error) {
 			if (error?.authRedirect) {
@@ -1223,7 +1240,7 @@
 						// Keep user timezone in sync on every app load/refresh
 						const timezone = getUserTimezone();
 						if (timezone) {
-							updateUserTimezone(localStorage.token, timezone);
+							updateUserTimezone(getAccessToken(), timezone);
 						}
 
 						// Relay auth token to desktop app for API access
@@ -1231,12 +1248,12 @@
 							window.electronAPI
 								.send({
 									type: 'token:update',
-									token: localStorage.token
+									token: getAccessToken()
 								})
 								.catch(() => {});
 						}
 					} else {
-						localStorage.removeItem('token');
+						clearAccessToken(false);
 						await user.set(null);
 					}
 				}
@@ -1263,7 +1280,6 @@
 		return () => {
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('message', windowMessageEventHandler);
-			window.removeEventListener('storage', storageEventHandler);
 			document.removeEventListener('touchstart', touchstartHandler);
 			document.removeEventListener('touchmove', touchmoveHandler);
 			document.removeEventListener('touchend', touchendHandler);
@@ -1299,6 +1315,7 @@
 
 	onDestroy(() => {
 		stopTether();
+		stopSession();
 		bc.close();
 	});
 </script>

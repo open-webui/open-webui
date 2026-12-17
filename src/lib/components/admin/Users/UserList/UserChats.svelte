@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -69,11 +70,11 @@
 		chatList = null;
 
 		if (query === '') {
-			chatList = await getChatListByUserId(localStorage.token, user.id, page, filter);
+			chatList = await getChatListByUserId(getAccessToken(), user.id, page, filter);
 			allChatsLoaded = (chatList ?? []).length === 0;
 		} else {
 			searchDebounceTimeout = setTimeout(async () => {
-				chatList = await getChatListByUserId(localStorage.token, user.id, page, filter);
+				chatList = await getChatListByUserId(getAccessToken(), user.id, page, filter);
 				allChatsLoaded = (chatList ?? []).length === 0;
 			}, 500);
 		}
@@ -83,7 +84,7 @@
 		chatListLoading = true;
 		page += 1;
 
-		const newChatList = await getChatListByUserId(localStorage.token, user.id, page, filter);
+		const newChatList = await getChatListByUserId(getAccessToken(), user.id, page, filter);
 
 		// once the bottom of the list has been reached (no results) there is no need to continue querying
 		allChatsLoaded = newChatList.length === 0;
@@ -97,7 +98,7 @@
 	};
 
 	const deleteHandler = async (chatId: string) => {
-		const res = await deleteChatById(localStorage.token, chatId).catch((error) => {
+		const res = await deleteChatById(getAccessToken(), chatId).catch((error) => {
 			toast.error(`${error}`);
 		});
 

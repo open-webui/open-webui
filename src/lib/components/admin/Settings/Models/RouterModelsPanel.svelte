@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, tick } from 'svelte';
 
@@ -36,7 +37,7 @@
 		model = null,
 		accessGrants = null
 	) => {
-		const result = await setRouterModelsConfig(localStorage.token, nextConfig).catch((err) => {
+		const result = await setRouterModelsConfig(getAccessToken(), nextConfig).catch((err) => {
 			toast.error(
 				Array.isArray(err?.detail)
 					? err.detail.map((entry) => entry.msg).join('\n')
@@ -48,12 +49,12 @@
 		if (result) {
 			routerModelsConfig = result;
 			if (model && accessGrants) {
-				await updateModelAccessGrants(localStorage.token, model.id, model.name, accessGrants).catch(
+				await updateModelAccessGrants(getAccessToken(), model.id, model.name, accessGrants).catch(
 					(err) => toast.error(`${err?.detail ?? err}`)
 				);
 			}
 			toast.success($i18n.t('Settings saved successfully!'));
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(getAccessToken()));
 			await initHandler();
 		}
 		return !!result;
@@ -91,7 +92,7 @@
 	};
 
 	onMount(async () => {
-		routerModelsConfig = await getRouterModelsConfig(localStorage.token).catch((err) => {
+		routerModelsConfig = await getRouterModelsConfig(getAccessToken()).catch((err) => {
 			toast.error(`${err?.detail ?? err}`);
 			return null;
 		});

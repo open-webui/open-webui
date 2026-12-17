@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
@@ -18,7 +19,7 @@
 	let valueElement: HTMLElement | null = null;
 
 	onMount(async () => {
-		machineList = await getMachines(localStorage.token);
+		machineList = await getMachines(getAccessToken());
 	});
 
 	$: items = [

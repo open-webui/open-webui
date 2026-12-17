@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import type { WorkspaceContext } from '$lib/types';
 	import { getPageContext } from '$lib/utils/page';
@@ -122,7 +123,7 @@
 		const previousState = !tool.is_active;
 		updatingTools = { ...updatingTools, [tool.id]: true };
 		try {
-			const updatedTool = await toggleToolById(localStorage.token, tool.id);
+			const updatedTool = await toggleToolById(getAccessToken(), tool.id);
 			tool.is_active = updatedTool.is_active;
 			tool.updated_at = updatedTool.updated_at;
 			tools = tools;
@@ -136,7 +137,7 @@
 		}
 
 		try {
-			_tools.set(await getTools(localStorage.token));
+			_tools.set(await getTools(getAccessToken()));
 		} catch (error) {
 			toast.error(`${error?.detail ?? error}`);
 		}
@@ -166,7 +167,7 @@
 			id: 'tools-export',
 			label: $i18n.t('Export JSON'),
 			onClick: async () => {
-				const _tools = await exportTools(localStorage.token).catch((error) => {
+				const _tools = await exportTools(getAccessToken()).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});
@@ -242,7 +243,7 @@
 	};
 
 	const shareHandler = async (tool) => {
-		const item = await getToolById(localStorage.token, tool.id).catch((error) => {
+		const item = await getToolById(getAccessToken(), tool.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -269,7 +270,7 @@
 	};
 
 	const cloneHandler = async (tool) => {
-		const _tool = await getToolById(localStorage.token, tool.id).catch((error) => {
+		const _tool = await getToolById(getAccessToken(), tool.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -285,7 +286,7 @@
 	};
 
 	const exportHandler = async (tool) => {
-		const _tool = await getToolById(localStorage.token, tool.id).catch((error) => {
+		const _tool = await getToolById(getAccessToken(), tool.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -299,7 +300,7 @@
 	};
 
 	const deleteHandler = async (tool) => {
-		const res = await deleteToolById(localStorage.token, tool.id).catch((error) => {
+		const res = await deleteToolById(getAccessToken(), tool.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -311,8 +312,8 @@
 	};
 
 	const init = async () => {
-		tools = await getToolList(localStorage.token);
-		_tools.set(await getTools(localStorage.token));
+		tools = await getToolList(getAccessToken());
+		_tools.set(await getTools(getAccessToken()));
 	};
 
 	onMount(async () => {
@@ -382,7 +383,7 @@
 		goto('/workspace/tools/create');
 	}}
 	loadUrlHandler={async (url) => {
-		return await loadToolByUrl(localStorage.token, url);
+		return await loadToolByUrl(getAccessToken(), url);
 	}}
 	successMessage={$i18n.t('Tool imported successfully')}
 />
@@ -813,7 +814,7 @@
 
 				let imported = false;
 				for (const tool of _tools) {
-					const res = await createNewTool(localStorage.token, tool).catch((error) => {
+					const res = await createNewTool(getAccessToken(), tool).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					});

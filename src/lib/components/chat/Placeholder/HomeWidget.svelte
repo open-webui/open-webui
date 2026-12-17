@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import type { AppLayoutContext } from '$lib/types';
 	import { getContext, onDestroy, onMount, type Snippet } from 'svelte';
@@ -46,7 +47,7 @@
 
 	const load = async () => {
 		try {
-			artifact = await getArtifactById(localStorage.token, widget.id);
+			artifact = await getArtifactById(getAccessToken(), widget.id);
 			unavailable = false;
 		} catch {
 			artifact = null;

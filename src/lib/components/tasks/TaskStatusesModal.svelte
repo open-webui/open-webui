@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { updateFolderById } from '$lib/apis/folders';
 	import { selectedFolder } from '$lib/stores';
@@ -32,7 +33,7 @@
 			];
 
 	const save = async (next: StatusEntry[]) => {
-		const updated = await updateFolderById(localStorage.token, folderId, {
+		const updated = await updateFolderById(getAccessToken(), folderId, {
 			meta: { statuses: next }
 		});
 		if (!updated) return;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { LinkPreview } from 'bits-ui';
 	import {
@@ -42,8 +43,8 @@
 
 	onMount(async () => {
 		await Promise.all([
-			loadFolderDetails(localStorage.token, folder.id).catch(() => null),
-			loadFolderChatPage(localStorage.token, folder.id).catch(() => null)
+			loadFolderDetails(getAccessToken(), folder.id).catch(() => null),
+			loadFolderChatPage(getAccessToken(), folder.id).catch(() => null)
 		]);
 		loading = false;
 	});

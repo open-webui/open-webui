@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { user } from '$lib/stores';
@@ -40,7 +41,7 @@
 		const request = ++requestId;
 		show = false;
 		try {
-			const result = await loaders[resourceType](localStorage.token, id);
+			const result = await loaders[resourceType](getAccessToken(), id);
 			if (request !== requestId) return;
 			resource = result;
 			accessGrants = structuredClone(result.access_grants ?? []);
@@ -59,8 +60,8 @@
 		try {
 			const updated =
 				resourceType === 'models'
-					? await updateModelAccessGrants(localStorage.token, resource.id, resource.name, grants)
-					: await savers[resourceType](localStorage.token, resource.id, grants);
+					? await updateModelAccessGrants(getAccessToken(), resource.id, resource.name, grants)
+					: await savers[resourceType](getAccessToken(), resource.id, grants);
 			if (request === requestId) {
 				accessGrants = structuredClone(updated.access_grants ?? []);
 				savedGrants = structuredClone(accessGrants);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { createEventDispatcher, onMount, onDestroy, getContext, tick } from 'svelte';
 	const dispatch = createEventDispatcher();
@@ -223,7 +224,7 @@
 		if (TTS_ENGINE === '') {
 			models = [];
 		} else {
-			const res = await _getModels(localStorage.token).catch((e) => {
+			const res = await _getModels(getAccessToken()).catch((e) => {
 				toast.error(`${e}`);
 			});
 
@@ -251,7 +252,7 @@
 		} else {
 			voices = [];
 
-			const res = await _getVoices(localStorage.token).catch((e) => {
+			const res = await _getVoices(getAccessToken()).catch((e) => {
 				toast.error(`${e}`);
 			});
 
@@ -289,7 +290,7 @@
 			return;
 		}
 
-		const res = await updateAudioConfig(localStorage.token, {
+		const res = await updateAudioConfig(getAccessToken(), {
 			realtime: {
 				...realtime,
 				INPUT_PARAMS: realtimeInputParams,
@@ -346,7 +347,7 @@
 	};
 
 	onMount(async () => {
-		const res = await getAudioConfig(localStorage.token);
+		const res = await getAudioConfig(getAccessToken());
 
 		if (res) {
 			console.log(res);

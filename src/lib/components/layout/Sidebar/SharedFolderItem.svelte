@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, onMount } from 'svelte';
 	import { registerFolderRefreshHandler } from '$lib/stores/chatList';
 	import type { Writable } from 'svelte/store';
@@ -54,7 +55,7 @@
 		loading = true;
 		try {
 			const nextPage = append ? page + 1 : 1;
-			const res = await getSharedFolderChats(localStorage.token, folder.id, {
+			const res = await getSharedFolderChats(getAccessToken(), folder.id, {
 				page: nextPage
 			});
 			if (res) {

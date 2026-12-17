@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, clearAccessToken } from '$lib/stores/session';
 	import DOMPurify from 'dompurify';
 
 	import { getBackendConfig, getVersionUpdates } from '$lib/apis';
@@ -39,7 +40,7 @@
 		'w-full h-7 rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 	const checkForVersionUpdates = async () => {
 		updateAvailable = null;
-		version = await getVersionUpdates(localStorage.token).catch((error) => {
+		version = await getVersionUpdates(getAccessToken()).catch((error) => {
 			return {
 				current: WEBUI_VERSION,
 				latest: null
@@ -56,10 +57,10 @@
 		if (saving) return;
 		saving = true;
 		try {
-			const res = await updateAdminConfig(localStorage.token, adminConfig);
+			const res = await updateAdminConfig(getAccessToken(), adminConfig);
 			if (!res) throw new Error($i18n.t('Failed to update settings'));
 			if (res.sessions_revoked) {
-				localStorage.removeItem('token');
+				clearAccessToken();
 				window.location.href = '/auth?state=logout&form=signin';
 				return;
 			}
@@ -80,7 +81,7 @@
 	};
 
 	onMount(async () => {
-		adminConfig = await getAdminConfig(localStorage.token);
+		adminConfig = await getAdminConfig(getAccessToken());
 
 		await tick();
 		savedConfig = structuredClone(settings);
