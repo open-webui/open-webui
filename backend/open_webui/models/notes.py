@@ -903,15 +903,25 @@ class NoteTable:
 
             notes = []
             for note, user in items:
+                note_model = NoteModel.model_validate(note)
+                data = note_model.data or {}
+                # Previews need only page text, and editor JSON and old versions are slow to copy.
+                note_model.data = normalize_pages(
+                    {
+                        **data,
+                        'content': {**(data.get('content') or {}), 'json': None},
+                        'versions': None,
+                        'pages': [
+                            {**page, 'content': {**page['content'], 'json': None}, 'versions': None}
+                            for page in data.get('pages') or []
+                        ],
+                    },
+                    note_model.title,
+                )
+                note_model.access_grants = grants_map.get(note.id, [])
                 notes.append(
                     NoteUserResponse(
-                        **(
-                            await self._to_note_model(
-                                note,
-                                access_grants=grants_map.get(note.id, []),
-                                db=db,
-                            )
-                        ).model_dump(),
+                        **note_model.model_dump(),
                         user=(UserResponse(**UserModel.model_validate(user).model_dump()) if user else None),
                         tags=tags.get(note.id, []),
                     )
