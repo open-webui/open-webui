@@ -3482,10 +3482,6 @@
 					(temporary ?? (param ? param === 'true' : !!$settings?.temporaryChatByDefault)))
 		);
 
-		const availableModels = ($models ?? [])
-			.filter((m) => !(m?.info?.meta?.hidden ?? false))
-			.map((m) => m.id);
-
 		const defaultModels = normalizeSelectedModels();
 		let agentModels: Promise<void> | null = null;
 
@@ -3533,9 +3529,6 @@
 				applyFolderMachine(destinationFolder);
 				if (machineIdOf(destinationFolder.data)) {
 					agentModels = refreshAgentModels(destinationFolder, signal);
-					// Without models of its own, the folder may default to one of the machine's agents.
-					if (!destinationFolder.data?.model_ids?.length) await agentModels;
-					if (signal.aborted) return;
 				}
 				selectedModels = normalizeSelectedModels(destinationFolder.data?.model_ids ?? []);
 			} else {
@@ -3560,6 +3553,9 @@
 
 		// Ensure at least one model is selected
 		if (selectedModels.length === 0 || (selectedModels.length === 1 && selectedModels[0] === '')) {
+			const availableModels = ($models ?? [])
+				.filter((m) => !(m?.info?.meta?.hidden ?? false))
+				.map((m) => m.id);
 			if (availableModels.length > 0) {
 				if (defaultModels && defaultModels.length > 0) {
 					selectedModels = defaultModels.filter((modelId) => availableModels.includes(modelId));
@@ -3580,6 +3576,7 @@
 		if (!($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true))) {
 			selectedModels = selectedModels.length > 0 ? [selectedModels[0]] : [''];
 		}
+		const initialModels = [...selectedModels];
 
 		if ($mobile) {
 			await showTabs.set(false);
@@ -3639,7 +3636,24 @@
 		if (signal.aborted) return;
 		// An agent's defaults wait for the machine to list it.
 		void agentModels?.then(() => {
-			if (!signal.aborted && !$chatId && !history.currentId) return setDefaults(true);
+			if (
+				signal.aborted ||
+				$chatId ||
+				history.currentId ||
+				$selectedFolder?.id !== destinationFolder?.id ||
+				$selectedMachineId !== machineIdOf(destinationFolder?.data)
+			)
+				return;
+			if (!$selectedFolder?.data?.model_ids?.length && equal(selectedModels, initialModels)) {
+				let nextModels = normalizeSelectedModels();
+				if (!($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true))) {
+					nextModels = [nextModels[0]];
+				}
+				if (!equal(nextModels, selectedModels)) {
+					selectedModels = nextModels;
+				}
+			}
+			return setDefaults(true);
 		});
 		// A chat opened or a message sent in the meantime keeps its id and history
 		if ($chatId || history.currentId) {
