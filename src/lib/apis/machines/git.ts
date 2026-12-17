@@ -224,6 +224,15 @@ export const connectGitHost = (
 export const disconnectGitHost = (target: MachineTarget, host: string) =>
 	gitRequest<{ message: string }>(target, '.', 'account', {}, { host }, 'DELETE');
 
+// The name and email the machine commits under. Until `saved`, the values are a suggestion.
+export type GitIdentity = { name: string; email: string; saved: boolean };
+
+export const getGitIdentity = (target: MachineTarget) =>
+	gitRequest<GitIdentity>(target, '.', 'identity');
+
+export const setGitIdentity = (target: MachineTarget, name: string, email: string) =>
+	gitRequest<GitIdentity>(target, '.', 'identity', {}, { name, email });
+
 // Git's own messages when a host wants a sign-in it doesn't have.
 export const needsGitSignIn = (message: string) =>
 	/could not read (username|password)|authentication failed|invalid username or password|repository not found|returned error: 40[13]/i.test(
