@@ -72,7 +72,7 @@ from open_webui.utils.auth import (
     get_human_user,
     get_password_hash,
     get_verified_user,
-    invalidate_token,
+    revoke_session,
     validate_password,
     verify_password,
 )
@@ -942,26 +942,23 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
     if token is None:
         token = request.cookies.get('token')
 
+    data = decode_token(token) if token else None
     refresh_cookie = request.cookies.get(REFRESH_COOKIE)
     if refresh_cookie:
         await require_same_origin(request)
         # Logout must still revoke the session after its short-lived access token expires.
         refresh_claims = decode_token(refresh_cookie)
-        if refresh_claims and refresh_claims.get('typ') == 'refresh':
-            access_claims = decode_token(token) if token else None
-            if not access_claims or access_claims.get('sid') == refresh_claims.get('sid'):
-                token = refresh_cookie
+        if refresh_claims and refresh_claims.get('typ') == 'refresh' and refresh_claims.get('sid'):
+            if not data or not data.get('sid') or data['sid'] == refresh_claims['sid']:
+                data = refresh_claims
 
     oauth_session_id = request.cookies.get('oauth_session_id')
     session = await OAuthSessions.get_session_by_id(oauth_session_id, db=db) if oauth_session_id else None
 
-    if token:
-        actor = None
-        data = decode_token(token)
-        if data and data.get('id'):
-            actor = await Users.get_user_by_id(data['id'], db=db)
-        await invalidate_token(data)
-        if session and data and session.user_id == data.get('id'):
+    if data and data.get('typ', 'session') in {'session', 'refresh'} and data.get('id') and data.get('sid'):
+        actor = await Users.get_user_by_id(data['id'], db=db)
+        await revoke_session(data['sid'], data['id'])
+        if session and session.user_id == data['id']:
             sessions = await OAuthSessions.get_sessions_by_user_id(session.user_id, db=db)
             # Keep the only session for this provider: automations and API key calls use it
             if any(other.provider == session.provider and other.id != session.id for other in sessions):

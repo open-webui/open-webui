@@ -337,13 +337,8 @@ async def _get_user_for_claims(decoded: dict, *, via_cookie: bool) -> UserModel 
     return user
 
 
-async def invalidate_token(decoded: dict | None):
-    """Revoke the persisted session for an already verified access or refresh JWT."""
-    if not decoded or decoded.get('typ', 'session') not in {'session', 'refresh'}:
-        return
-    user_id, session_id = decoded.get('id'), decoded.get('sid')
-    if not user_id or not isinstance(session_id, str) or not session_id:
-        return
+async def revoke_session(session_id: str, user_id: str):
+    """Revoke the session before notifying any live connections."""
     if not await AuthSessions.revoke(session_id, user_id):
         return
 
