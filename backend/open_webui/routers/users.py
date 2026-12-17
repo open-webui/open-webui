@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import io
 import logging
 import time
@@ -956,7 +957,7 @@ async def get_user_oauth_sessions_by_id(
 
 
 @router.get('/{user_id}/profile/image')
-async def get_user_profile_image_by_id(user_id: str, user=Depends(get_verified_user)):
+async def get_user_profile_image_by_id(request: Request, user_id: str, user=Depends(get_verified_user)):
     user = await Users.get_user_by_id(user_id)
     if user:
         if user.profile_image_url:
@@ -972,18 +973,28 @@ async def get_user_profile_image_by_id(user_id: str, user=Depends(get_verified_u
             elif user.profile_image_url.startswith('data:image'):
                 try:
                     header, base64_data = user.profile_image_url.split(',', 1)
-                    image_data = base64.b64decode(base64_data)
                     media_type = header.split(';')[0].lstrip('data:').lower()
 
                     if media_type not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
                         return FileResponse(f'{STATIC_DIR}/user.png')
 
+                    cache_control = 'private, no-cache'
+                    etag = f'"{hashlib.sha256(user.profile_image_url.encode()).hexdigest()}"'
+                    if request.headers.get('If-None-Match') == etag:
+                        return Response(
+                            status_code=status.HTTP_304_NOT_MODIFIED,
+                            headers={'ETag': etag, 'Cache-Control': cache_control},
+                        )
+
+                    image_data = base64.b64decode(base64_data)
                     return Response(
                         content=image_data,
                         media_type=media_type,
                         headers={
                             'Content-Disposition': 'inline',
                             'X-Content-Type-Options': 'nosniff',
+                            'Cache-Control': cache_control,
+                            'ETag': etag,
                         },
                     )
                 except Exception as e:
@@ -1001,7 +1012,10 @@ async def get_user_profile_image_by_id(user_id: str, user=Depends(get_verified_u
 
 @router.get('/{user_id}/profile/banner')
 async def get_user_profile_banner_by_id(
-    user_id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+    request: Request,
+    user_id: str,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
 ):
     profile = await Users.get_user_by_id(user_id, db=db)
     url = profile.profile_banner_image_url if profile else None
@@ -1010,10 +1024,22 @@ async def get_user_profile_banner_by_id(
     if not file or file.user_id != user_id or media_type not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
+    cache_control = 'private, no-cache'
+    etag = f'"{file.id}"'
+    if request.headers.get('If-None-Match') == etag:
+        return Response(
+            status_code=status.HTTP_304_NOT_MODIFIED,
+            headers={'ETag': etag, 'Cache-Control': cache_control},
+        )
+
     return FileResponse(
         await asyncio.to_thread(Storage.get_file, file.path),
         media_type=media_type,
-        headers={'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'},
+        headers={
+            'X-Content-Type-Options': 'nosniff',
+            'Cache-Control': cache_control,
+            'ETag': etag,
+        },
     )
 
 

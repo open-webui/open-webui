@@ -28,6 +28,7 @@ from open_webui.utils.skill_files import (
     skill_content_page,
     skill_overview,
 )
+from open_webui.utils.session_pool import get_session
 
 
 # Machines were called terminals, and saved data and older clients can still use the old names.
@@ -141,23 +142,24 @@ async def server_request(connection, path, *, method='GET', body=None, params=No
         raise HTTPException(503, 'A Terminals server key is required')
     url = connection['url'].rstrip('/') + '/' + path.lstrip('/')
     try:
-        async with aiohttp.ClientSession(trust_env=True, timeout=aiohttp.ClientTimeout(total=180)) as session:
-            async with session.request(
-                method,
-                url,
-                headers=bearer_auth_header(connection['key']),
-                json=body,
-                params=params,
-                ssl=AIOHTTP_CLIENT_SESSION_SSL,
-                allow_redirects=False,
-            ) as response:
-                if response.status >= 300:
-                    try:
-                        detail = (await response.json()).get('detail', 'Terminals request failed')
-                    except Exception:
-                        detail = 'Terminals request failed'
-                    raise HTTPException(response.status if response.status >= 400 else 502, detail)
-                return await response.json()
+        session = await get_session()
+        async with session.request(
+            method,
+            url,
+            headers=bearer_auth_header(connection['key']),
+            json=body,
+            params=params,
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=180),
+        ) as response:
+            if response.status >= 300:
+                try:
+                    detail = (await response.json()).get('detail', 'Terminals request failed')
+                except Exception:
+                    detail = 'Terminals request failed'
+                raise HTTPException(response.status if response.status >= 400 else 502, detail)
+            return await response.json()
     except (aiohttp.ClientError, asyncio.TimeoutError):
         raise HTTPException(503, 'Terminals is unavailable')
 
@@ -423,9 +425,10 @@ def machine_headers(connection):
 
 async def find_machine_connection(user, machine_id, metadata=None, request=None):
     from open_webui.models.chats import Chats
+    from open_webui.models.config import Config
     from open_webui.utils.access_control import has_connection_access
     from open_webui.utils.auth import get_verified_user_by_id
-    from open_webui.utils.tether import get_machine_connections
+    from open_webui.utils.tether import get_tether_machine_connection
 
     if not ENABLE_TOOL_SERVERS:
         raise HTTPException(403, 'Tool servers are disabled')
@@ -514,8 +517,11 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
         return connection
 
     if not machine_id.startswith('template:'):
-        connections = await get_machine_connections(instance_user, include_templates=False)
-        connection = next((c for c in connections if c.get('id') == machine_id), None)
+        if machine_id.startswith('tether:'):
+            connection = await get_tether_machine_connection(instance_user.id, machine_id)
+        else:
+            connections = await Config.get('machines.connections', []) or []
+            connection = next((c for c in connections if c.get('id') == machine_id), None)
         if (
             not connection
             or not connection.get('enabled', True)
