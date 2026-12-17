@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getAccessToken } from '$lib/stores/session';
+	import { hasSession, getAccessToken } from '$lib/stores/session';
 	import { onMount, tick, getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -72,7 +72,7 @@
 				await tick();
 				await messagesComponent?.scrollToMessage(target);
 			} else messagesComponent?.scrollToBottom();
-		} else if (getAccessToken()) {
+		} else if (hasSession()) {
 			await goto('/');
 		} else {
 			await goto(`/auth?redirect=${encodeURIComponent($page.url.pathname)}`);
@@ -84,7 +84,7 @@
 		const shareId = $page.params.id;
 		if (!shareId) return null;
 
-		const userSettings = token
+		const userSettings = hasSession()
 			? await getUserSettings(token).catch((error) => {
 					console.error(error);
 					return null;
@@ -106,7 +106,7 @@
 		}
 
 		await models.set(
-			token
+			hasSession()
 				? await getModels(token).catch((error) => {
 						console.error(error);
 						return [];
@@ -123,7 +123,7 @@
 		await chatId.set(shareId);
 
 		if (chat) {
-			user = token
+			user = hasSession()
 				? await getUserInfoById(token, chat.user_id).catch((error) => {
 						console.error(error);
 						return null;
@@ -167,11 +167,7 @@
 		forking = true;
 		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 		try {
-			const result = await forkChatById(
-				getAccessToken(),
-				shareId,
-				messageId ?? history.currentId
-			);
+			const result = await forkChatById(getAccessToken(), shareId, messageId ?? history.currentId);
 			if (result?.id) {
 				await goto(`/c/${result.id}`);
 				toast.success($i18n.t('Chat forked'), { id: toastId, duration: 4000 });

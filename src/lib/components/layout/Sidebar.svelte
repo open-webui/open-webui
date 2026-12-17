@@ -1427,7 +1427,7 @@
 		});
 
 		if (res) {
-			$socket.emit('join-channels', { auth: { token: $user?.token } });
+			$socket.emit('join-channels', {});
 			await initChannels();
 			showCreateChannel = false;
 			showChannels = true;
@@ -2278,10 +2278,7 @@
 													}
 
 													if (chat.pinned) {
-														const res = await toggleChatPinnedStatusById(
-															getAccessToken(),
-															chat.id
-														);
+														const res = await toggleChatPinnedStatusById(getAccessToken(), chat.id);
 													}
 
 													await initChatList();

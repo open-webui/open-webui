@@ -34,7 +34,7 @@
 				`${WEBUI_API_BASE_URL}/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
 				{
 					method: 'POST',
-					headers: { Authorization: `Bearer ${getAccessToken()}` },
+					headers: { ...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }) },
 					credentials: 'include'
 				}
 			);

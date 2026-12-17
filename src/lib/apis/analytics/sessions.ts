@@ -102,7 +102,7 @@ async function request<T>(
 	for (const [key, value] of Object.entries(params))
 		if (value !== '') query.set(key, String(value));
 	const response = await fetch(`${WEBUI_API_BASE_URL}/analytics/sessions${path}?${query}`, {
-		headers: { authorization: `Bearer ${token}` },
+		headers: { ...(token && { authorization: `Bearer ${token}` }) },
 		signal
 	});
 	if (!response.ok) throw new Error(`Unable to load session analytics (${response.status})`);

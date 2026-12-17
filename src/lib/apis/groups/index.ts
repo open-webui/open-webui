@@ -8,7 +8,7 @@ export const createNewGroup = async (token: string, group: object) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			...group
@@ -44,7 +44,7 @@ export const getGroups = async (token: string = '', share?: boolean) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -75,7 +75,7 @@ export const getGroupById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -107,7 +107,7 @@ export const getGroupInfoById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -139,7 +139,7 @@ export const updateGroupById = async (token: string, id: string, group: object) 
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			...group
@@ -174,7 +174,7 @@ export const deleteGroupById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -206,7 +206,7 @@ export const addUserToGroup = async (token: string, id: string, userIds: string[
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			user_ids: userIds
@@ -241,7 +241,7 @@ export const removeUserFromGroup = async (token: string, id: string, userIds: st
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			user_ids: userIds
@@ -276,7 +276,7 @@ export const getGroupPreview = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -305,7 +305,7 @@ export const getGroupMembers = async (
 ) => {
 	const params = new URLSearchParams({ membership, query, page: String(page) });
 	const res = await fetch(`${WEBUI_API_BASE_URL}/groups/id/${id}/members?${params}`, {
-		headers: { Authorization: `Bearer ${token}` }
+		headers: { ...(token && { Authorization: `Bearer ${token}` }) }
 	});
 	if (!res.ok) throw (await res.json()).detail;
 	return res.json();

@@ -1,4 +1,4 @@
-import { setAccessToken, clearAccessToken } from '$lib/stores/session';
+import { setNativeSession, clearAccessToken } from '$lib/stores/session';
 import { get } from 'svelte/store';
 import { setTheme } from './theme';
 import { goto } from '$app/navigation';
@@ -25,7 +25,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 			if (expected !== generation) return;
 			const response = await nativeFetch(`${WEBUI_API_BASE_URL}/auths/`, {
 				headers: { Authorization: `Bearer ${access.token}` },
-				credentials: 'include'
+				credentials: 'omit'
 			});
 			if (!response.ok) throw new Error('Could not validate the renewed WebUI session.');
 			const sessionUser = await response.json();
@@ -33,7 +33,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 			const current = get(user);
 			if (current && current.id !== sessionUser.id)
 				throw new Error('Sign out before switching accounts.');
-			setAccessToken(access.token, access.expiresAt);
+			setNativeSession(access.token, access.expiresAt);
 			user.set(sessionUser);
 			const connection = get(socket);
 			if (connection) {

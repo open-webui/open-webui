@@ -5,7 +5,7 @@ export const exportModels = async (token: string, ids?: string[]) => {
 	(ids ?? []).forEach((id) => query.append('ids', id));
 	if (ids && !ids.length) return [];
 	const response = await fetch(`${WEBUI_API_BASE_URL}/models/export${ids ? `?${query}` : ''}`, {
-		headers: { authorization: `Bearer ${token}` }
+		headers: { ...(token && { authorization: `Bearer ${token}` }) }
 	});
 	if (!response.ok) throw await response.json();
 	return response.json();
@@ -54,7 +54,7 @@ export const getModelItems = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -86,7 +86,7 @@ export const getModelTags = async (token: string = '') => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -117,7 +117,7 @@ export const getModelOwners = async (token: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -145,7 +145,7 @@ export const getBaseModelTags = async (token: string = '') => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -175,7 +175,7 @@ export const importModels = async (token: string, models: object[]) => {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ models: models })
 	})
@@ -201,7 +201,7 @@ export const getAllModels = async (token: string = '') => {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	});
 	if (!res.ok) throw await res.json();
@@ -221,7 +221,7 @@ export const getBaseModels = async (token: string = '', tag: string = '') => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -265,7 +265,7 @@ export const createNewModel = async (token: string, model: object) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(payload)
 	})
@@ -297,7 +297,7 @@ export const getModelById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -332,7 +332,7 @@ export const toggleModelById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -375,7 +375,7 @@ export const updateModelById = async (token: string, id: string, model: object) 
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(payload)
 	})
@@ -413,7 +413,7 @@ export const updateModelAccessGrants = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ id, name, access_grants: accessGrants })
 	})
@@ -442,7 +442,7 @@ export const deleteModelById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ id })
 	})
@@ -475,7 +475,7 @@ export const deleteAllModels = async (token: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -524,7 +524,7 @@ export const getModelHistory = async (
 	const response = await fetch(
 		`${WEBUI_API_BASE_URL}/models/model/history?${new URLSearchParams({ id, page: String(page) })}`,
 		{
-			headers: { authorization: `Bearer ${token}` }
+			headers: { ...(token && { authorization: `Bearer ${token}` }) }
 		}
 	);
 	if (!response.ok) throw await response.json();
@@ -539,7 +539,7 @@ export const getModelHistoryEntry = async (
 	const response = await fetch(
 		`${WEBUI_API_BASE_URL}/models/model/history/${encodeURIComponent(versionId)}?${new URLSearchParams({ id })}`,
 		{
-			headers: { authorization: `Bearer ${token}` }
+			headers: { ...(token && { authorization: `Bearer ${token}` }) }
 		}
 	);
 	if (!response.ok) throw await response.json();
@@ -551,7 +551,7 @@ export const deleteModelHistoryVersion = async (token: string, id: string, versi
 		`${WEBUI_API_BASE_URL}/models/model/history/${encodeURIComponent(versionId)}?${new URLSearchParams({ id })}`,
 		{
 			method: 'DELETE',
-			headers: { authorization: `Bearer ${token}` }
+			headers: { ...(token && { authorization: `Bearer ${token}` }) }
 		}
 	);
 	if (!response.ok) throw await response.json();
@@ -563,7 +563,10 @@ export const setProductionModelVersion = async (token: string, id: string, versi
 		`${WEBUI_API_BASE_URL}/models/model/update/version?${new URLSearchParams({ id })}`,
 		{
 			method: 'POST',
-			headers: { authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+			headers: {
+				...(token && { authorization: `Bearer ${token}` }),
+				'Content-Type': 'application/json'
+			},
 			body: JSON.stringify({ version_id: versionId })
 		}
 	);

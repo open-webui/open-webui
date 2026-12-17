@@ -207,8 +207,7 @@
 		liveParticipants = event.users.filter((person) => person.id !== $user?.id);
 	};
 	const joinNote = () => {
-		if (note?.id)
-			$socket?.emit('note:join', { note_id: note.id, auth: { token: getAccessToken() } });
+		if (note?.id) $socket?.emit('note:join', { note_id: note.id });
 	};
 	const goToParticipant = async (person) => {
 		const target = liveParticipants.find((participant) => participant.id === person.id);

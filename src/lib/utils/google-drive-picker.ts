@@ -138,7 +138,7 @@ const downloadGoogleDriveFile = async (doc: any, token: unknown): Promise<File> 
 	// Create a Blob from the file download
 	const response = await fetch(downloadUrl, {
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			Accept: '*/*'
 		}
 	});

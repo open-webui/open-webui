@@ -2773,7 +2773,7 @@
 			name: fileData.name,
 			url: fileData.url,
 			headers: {
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			}
 		});
 
@@ -3142,7 +3142,7 @@
 			const response = await fetch(`${WEBUI_API_BASE_URL}/chats/${$chatId}/messages/${id}`, {
 				method: 'POST',
 				headers: {
-					Authorization: `Bearer ${getAccessToken()}`,
+					...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }),
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({ voice: merged })
@@ -4915,11 +4915,7 @@
 		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 
 		try {
-			const result = await forkChatById(
-				getAccessToken(),
-				$chatId,
-				messageId ?? history.currentId
-			);
+			const result = await forkChatById(getAccessToken(), $chatId, messageId ?? history.currentId);
 
 			if (result?.id) {
 				if (!embedded) {
@@ -6315,8 +6311,7 @@
 			if (!Object.values(_history.messages).some((message) => message.role === 'assistant')) {
 				// A refused first message leaves no chat behind.
 				await initializeMachineDirectory(createdChat.id, context).catch(async (error) => {
-					if (await deleteChatById(getAccessToken(), createdChat.id).catch(() => null))
-						throw error;
+					if (await deleteChatById(getAccessToken(), createdChat.id).catch(() => null)) throw error;
 				});
 			}
 			if (history !== _history || $chatId !== _chatId) return '';

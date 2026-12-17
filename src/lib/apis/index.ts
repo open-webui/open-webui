@@ -283,7 +283,10 @@ export const resumeTemporaryChat = async (token: string, chatId: string, session
 		`${WEBUI_BASE_URL}/api/v1/chats/${encodeURIComponent(chatId)}/runs/resume`,
 		{
 			method: 'POST',
-			headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+			headers: {
+				...(token && { Authorization: `Bearer ${token}` }),
+				'Content-Type': 'application/json'
+			},
 			body: JSON.stringify({ session_id: sessionId })
 		}
 	);
@@ -365,7 +368,7 @@ export const generateTitle = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -437,7 +440,7 @@ export const generateTags = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -509,7 +512,7 @@ export const generateEmoji = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -559,7 +562,7 @@ export const generateQueries = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -632,7 +635,7 @@ export const generateAutoCompletion = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -703,7 +706,7 @@ export const generateMoACompletion = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -1129,7 +1132,7 @@ export const getVersion = async (token: string) => {
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -1156,7 +1159,7 @@ export const getVersionUpdates = async (token: string) => {
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -1207,7 +1210,7 @@ export const getEvents = async (
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -1234,7 +1237,7 @@ export const getEventWebhooks = async (token: string): Promise<EventWebhook[]> =
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -1264,7 +1267,7 @@ export const createEventWebhook = async (
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(webhook)
 	})
@@ -1296,7 +1299,7 @@ export const updateEventWebhook = async (
 		method: 'PUT',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(webhook)
 	})
@@ -1324,7 +1327,7 @@ export const deleteEventWebhook = async (token: string, id: string) => {
 		method: 'DELETE',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {

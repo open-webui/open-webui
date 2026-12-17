@@ -42,7 +42,7 @@ const request = async <T>(
 	const res = await fetch(`${WEBUI_API_BASE_URL}/runtimes${path}`, {
 		method,
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
 		},
 		...(body !== undefined ? { body: JSON.stringify(body) } : {})
@@ -87,7 +87,7 @@ export const streamRuntimeLogs = async (
 	signal: AbortSignal
 ) => {
 	const res = await fetch(`${WEBUI_API_BASE_URL}/runtimes/${id}/logs`, {
-		headers: { Authorization: `Bearer ${token}` },
+		headers: { ...(token && { Authorization: `Bearer ${token}` }) },
 		signal
 	});
 	if (!res.ok || !res.body) {

@@ -1,6 +1,8 @@
 <script>
 	import {
 		getAccessToken,
+		hasSession,
+		sessionRevision,
 		clearAccessToken,
 		expiresSoon,
 		notifySignIn,
@@ -74,7 +76,7 @@
 	import { COMMUNITY_ORIGINS, WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { bestMatchingLanguage, cleanText, getUserTimezone, removeAllDetails } from '$lib/utils';
 	import { setTextScale } from '$lib/utils/text-scale';
-	import { applyTetherToken, initializeTether, renewTetherSession } from '$lib/utils/tether';
+	import { initializeTether, renewTetherSession } from '$lib/utils/tether';
 
 	import NotificationToast from '$lib/components/NotificationToast.svelte';
 	import SyncStatsModal from '$lib/components/chat/Settings/SyncStatsModal.svelte';
@@ -214,7 +216,7 @@
 			path: '/ws/socket.io',
 			transports: enableWebsocket ? ['websocket', 'polling'] : ['polling', 'websocket'],
 			tryAllTransports: enableWebsocket,
-			auth: (cb) => cb({ token: getAccessToken() })
+			auth: (cb) => cb(getAccessToken() ? { token: getAccessToken() } : {})
 		});
 		await socket.set(_socket);
 
@@ -287,11 +289,6 @@
 			}
 
 			console.log('version', version);
-
-			if (getAccessToken()) {
-				// Emit user-join event with auth token
-				_socket.emit('user-join', { auth: { token: getAccessToken() } });
-			}
 		});
 
 		_socket.on('reconnect_attempt', (attempt) => {
@@ -320,7 +317,7 @@
 				heartbeatInterval = null;
 			}
 
-			if (reason === 'io server disconnect' && getAccessToken()) {
+			if (reason === 'io server disconnect' && hasSession()) {
 				_socket.connect();
 			}
 
@@ -827,13 +824,14 @@
 		return new Headers();
 	};
 
-	const isAuthenticatedBackendFetch = (input, init) => {
+	const isBackendFetch = (input) => {
 		try {
-			const requestUrl = resolveFetchUrl(input);
-			const backendOrigin = new URL(WEBUI_BASE_URL || '/', window.location.origin).origin;
-
+			const url = resolveFetchUrl(input);
 			return (
-				requestUrl.origin === backendOrigin && resolveFetchHeaders(input, init).has('authorization')
+				url.origin === location.origin &&
+				/^\/(api|ollama|openai)\//.test(url.pathname) &&
+				!url.pathname.startsWith('/api/v1/auths/sessions/refresh') &&
+				!url.pathname.endsWith('/auths/signout')
 			);
 		} catch {
 			return false;
@@ -861,13 +859,10 @@
 
 	/** @param {typeof fetch} originalFetch */
 	const isCurrentSessionUnauthorized = async (originalFetch) => {
+		const token = getAccessToken();
 		return originalFetch(`${WEBUI_API_BASE_URL}/auths/`, {
-			method: 'GET',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${getAccessToken()}`
-			},
-			credentials: 'include'
+			headers: token ? { Authorization: `Bearer ${token}` } : {},
+			credentials: token ? 'omit' : 'same-origin'
 		})
 			.then((res) => res.status === 401)
 			.catch(() => false);
@@ -875,13 +870,13 @@
 
 	/** @param {typeof fetch} originalFetch */
 	const renewSession = async (originalFetch, force = false) => {
-		if (window.tether) return renewTetherSession(force);
-		const access = await renewBrowserSession(originalFetch);
-		if (!access) return false;
-		if ($user && $user.token !== access.token) {
-			user.update((current) => current && { ...current, ...access });
-			$socket?.emit('user-join', { auth: { token: access.token } });
-			window.electronAPI?.send?.({ type: 'token:update', token: access.token })?.catch(() => {});
+		if (getAccessToken()) return renewTetherSession(force);
+		const session = await renewBrowserSession(originalFetch);
+		if (!session) return false;
+		if ($user) {
+			user.update((current) => current && { ...current, ...session });
+			// An established transport retains its original handshake cookies.
+			$socket?.disconnect().connect();
 		}
 		return true;
 	};
@@ -916,14 +911,14 @@
 		}
 		if (event.type === 'models:refresh') {
 			const token = getAccessToken();
-			if (token) {
+			if (hasSession()) {
 				models.set(await getModels(token));
 			}
 			return;
 		}
 
 		const token = getAccessToken();
-		if (!token) return;
+		if (!hasSession()) return;
 
 		// Only admins can modify system-level connections
 		if ($user?.role !== 'admin') return;
@@ -975,38 +970,36 @@
 		const signingOut =
 			location.pathname === '/auth' &&
 			(params.get('state') === 'logout' || params.has('mfa') || params.has('pending'));
-		if ((!window.tether || fromOAuth) && !signingOut && !getAccessToken()) {
+		if (!signingOut && !hasSession()) {
 			try {
 				const restored = await renewBrowserSession(originalFetch);
-				if (restored && fromOAuth) {
-					if (window.tether) await applyTetherToken(await window.tether.signedIn(restored.token));
-					notifySignIn();
-				}
+				if (restored && fromOAuth) notifySignIn();
 			} catch (error) {
 				console.error('Could not restore session', error);
 			}
 		}
 
 		window.fetch = async (input, init) => {
-			const token = getAccessToken();
-			if (!token || !isAuthenticatedBackendFetch(input, init)) return originalFetch(input, init);
+			if (!hasSession() || !isBackendFetch(input)) return originalFetch(input, init);
 			const headers = resolveFetchHeaders(input, init);
-			if (headers.get('authorization') !== `Bearer ${token}`) return originalFetch(input, init);
-
-			// Refresh before dispatch, including non-idempotent and streaming requests.
+			const authorization = headers.get('authorization');
+			// Leave explicitly supplied provider credentials and API keys alone.
+			if (authorization && authorization !== `Bearer ${getAccessToken()}`)
+				return originalFetch(input, init);
 			if (expiresSoon()) await checkTokenExpiry();
+			if (!hasSession()) return new Response(null, { status: 401 });
 			const send = () => {
-				headers.set('Authorization', `Bearer ${getAccessToken()}`);
-				return originalFetch(input, { ...init, headers });
+				const token = getAccessToken();
+				if (!token) return originalFetch(input, init);
+				headers.set('Authorization', `Bearer ${token}`);
+				return originalFetch(input, { ...init, headers, credentials: 'omit' });
 			};
-			if (!getAccessToken()) return new Response(null, { status: 401 });
-			const sent = getAccessToken();
+			const sent = sessionRevision();
 			const response = await send();
-			if (response.status !== 401 || !getAccessToken()) return response;
-
-			if (sent === getAccessToken() && (await isCurrentSessionUnauthorized(originalFetch))) {
+			if (response.status !== 401 || !hasSession()) return response;
+			if (sent === sessionRevision() && (await isCurrentSessionUnauthorized(originalFetch))) {
 				try {
-					if (sent === getAccessToken() && !(await renewSession(originalFetch, true))) {
+					if (sent === sessionRevision() && !(await renewSession(originalFetch, true))) {
 						await clearExpiredSession();
 					}
 				} catch {
@@ -1015,7 +1008,7 @@
 			}
 			// Never replay a mutation or a consumed request body.
 			const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-			if (getAccessToken() && sent !== getAccessToken() && ['GET', 'HEAD'].includes(method)) {
+			if (hasSession() && sent !== sessionRevision() && ['GET', 'HEAD'].includes(method)) {
 				return send();
 			}
 			return response;
@@ -1185,7 +1178,7 @@
 		window.addEventListener('beforeunload', beforeUnloadHandler);
 
 		const token = getAccessToken();
-		const sessionUserRequest = token ? getSessionUser(token) : null;
+		const sessionUserRequest = hasSession() ? getSessionUser(token) : null;
 		// The app is drawn once settings are in, so they load beside the config and translations.
 		sessionUserRequest
 			?.then((sessionUser) => {
@@ -1251,16 +1244,6 @@
 						const timezone = getUserTimezone();
 						if (timezone) {
 							updateUserTimezone(getAccessToken(), timezone);
-						}
-
-						// Relay auth token to desktop app for API access
-						if (window.electronAPI?.send) {
-							window.electronAPI
-								.send({
-									type: 'token:update',
-									token: getAccessToken()
-								})
-								.catch(() => {});
 						}
 					} else {
 						clearAccessToken(false);

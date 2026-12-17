@@ -1,33 +1,48 @@
 import { v4 as uuid } from 'uuid';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
-type Access = { token: string; expires_at: number | null };
+type BrowserSession = { expires_at: number };
 
-// Only the current page holds a bearer token. Other tabs and reloads use the HttpOnly cookie.
-let access: Access | null = null;
+// Browser sessions only track expiry. Only the native bridge supplies a bearer.
+let nativeToken = '';
+let session: BrowserSession | null = null;
 let renewAt = Infinity;
 let generation = 0;
-let renewal: Promise<Access | null> | undefined;
+let revision = 0;
+let renewal: Promise<BrowserSession | null> | undefined;
 let channel: BroadcastChannel | undefined;
 
-export const getAccessToken = () => access?.token ?? '';
-export const expiresSoon = () => Boolean(access && Date.now() >= renewAt);
+export const getAccessToken = () => nativeToken;
+export const hasSession = () => session !== null;
+export const sessionRevision = () => revision;
+export const expiresSoon = () => hasSession() && Date.now() >= renewAt;
 
-function remember(value: Access) {
-	access = value;
+function remember(expires_at: number) {
+	revision++;
+	session = { expires_at };
 	// Near the absolute session deadline, refreshing cannot extend the final access token.
-	const expiry = value.expires_at ? value.expires_at * 1000 : Infinity;
+	const expiry = expires_at * 1000;
 	renewAt = expiry - (expiry - Date.now() > 60_000 ? 60_000 : 0);
+	return session;
 }
 
-export function setAccessToken(token: string, expires_at: number | null) {
+export function setBrowserSession(expiresAt: number) {
 	generation++;
-	remember({ token, expires_at });
+	nativeToken = '';
+	remember(expiresAt);
+}
+
+export function setNativeSession(token: string, expiresAt: number | null) {
+	generation++;
+	nativeToken = token;
+	remember(expiresAt ?? Infinity);
 }
 
 export function clearAccessToken(notify = true) {
 	generation++;
-	access = null;
+	revision++;
+	nativeToken = '';
+	session = null;
 	if (notify) channel?.postMessage('logout');
 }
 
@@ -52,11 +67,11 @@ export async function withSessionLock<T>(operation: () => Promise<T>): Promise<T
 	return navigator.locks ? await navigator.locks.request('webui-session', operation) : operation();
 }
 
-export function renewBrowserSession(fetcher: typeof fetch): Promise<Access | null> {
+export function renewBrowserSession(fetcher: typeof fetch): Promise<BrowserSession | null> {
 	if (renewal) return renewal;
 	const expected = generation;
 	renewal = withSessionLock(async () => {
-		if (generation !== expected) return access;
+		if (generation !== expected) return session;
 		const body = JSON.stringify({ request_id: uuid() });
 		const request = () =>
 			fetcher(`${WEBUI_API_BASE_URL}/auths/sessions/refresh/browser`, {
@@ -68,13 +83,14 @@ export function renewBrowserSession(fetcher: typeof fetch): Promise<Access | nul
 			});
 		// Retry a lost response with the same id, so a committed rotation can be recovered.
 		const response = await request().catch(() => request());
-		if (generation !== expected) return access;
+		if (generation !== expected) return session;
 		if (response.status === 401) return null;
 		if (!response.ok) throw new Error(`Session refresh failed (${response.status})`);
-		const result: Access | null = await response.json();
-		if (generation !== expected) return access;
-		if (result?.token) remember(result);
-		return result;
+		const result: BrowserSession | null = await response.json();
+		if (generation !== expected) return session;
+		if (!result) return null;
+		if (!Number.isFinite(result.expires_at)) throw new Error('Invalid session expiry');
+		return remember(result.expires_at);
 	}).finally(() => {
 		renewal = undefined;
 	});

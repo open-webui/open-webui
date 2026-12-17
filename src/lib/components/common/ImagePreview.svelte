@@ -113,7 +113,7 @@
 		const res = await fetch(
 			url,
 			isBackendUrl && getAccessToken()
-				? { headers: { Authorization: `Bearer ${getAccessToken()}` } }
+				? { headers: { ...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }) } }
 				: undefined
 		);
 		if (!res.ok) throw new Error(`${res.status}`);
@@ -169,7 +169,9 @@
 			fetch(
 				src,
 				isBackendUrl && getAccessToken()
-					? { headers: { Authorization: `Bearer ${getAccessToken()}` } }
+					? {
+							headers: { ...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }) }
+						}
 					: undefined
 			)
 				.then((response) => {

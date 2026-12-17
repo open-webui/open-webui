@@ -1,11 +1,11 @@
 <script lang="ts">
 	import {
 		getAccessToken,
-		setAccessToken,
+		setBrowserSession,
+		hasSession,
 		clearAccessToken,
 		notifySignIn
 	} from '$lib/stores/session';
-	import { applyTetherToken } from '$lib/utils/tether';
 
 	import DOMPurify from 'dompurify';
 	import MfaChallengeForm from '$lib/components/auth/MfaChallenge.svelte';
@@ -75,40 +75,22 @@
 				confirmPassword = '';
 				return;
 			}
-			if (window.tether && sessionUser.token) {
-				try {
-					const access = await window.tether.signedIn(sessionUser.token);
-					sessionUser = { ...sessionUser, token: access.token, expires_at: access.expiresAt };
-					await applyTetherToken(access);
-				} catch (error) {
-					toast.error(String(error));
-					signInError = String(error);
-					return;
-				}
-			}
-			if (sessionUser.token) {
-				try {
-					const userSettings = await getUserSettings(sessionUser.token);
-					setTextScale(userSettings?.ui?.textScale ?? 1);
-					setAppFontFamily(userSettings?.ui?.fontFamily ?? null);
-				} catch (error) {
-					console.error('Failed to load Interface settings:', error);
-				}
+			setBrowserSession(sessionUser.expires_at);
+			notifySignIn();
+			$socket?.disconnect().connect();
+			await user.set(sessionUser);
+			try {
+				const userSettings = await getUserSettings(getAccessToken());
+				setTextScale(userSettings?.ui?.textScale ?? 1);
+				setAppFontFamily(userSettings?.ui?.fontFamily ?? null);
+			} catch (error) {
+				console.error('Failed to load Interface settings:', error);
 			}
 			toast.success($i18n.t(`You're now logged in.`));
-			if (sessionUser.token) {
-				setAccessToken(sessionUser.token, sessionUser.expires_at);
-				notifySignIn();
-			}
-			$socket.emit('user-join', { auth: { token: sessionUser.token } });
-			await user.set(sessionUser);
 			await config.set(await getBackendConfig());
 
-			// Update user timezone
 			const timezone = getUserTimezone();
-			if (sessionUser.token && timezone) {
-				updateUserTimezone(sessionUser.token, timezone);
-			}
+			if (timezone) updateUserTimezone(getAccessToken(), timezone);
 
 			if (!redirectPath) {
 				redirectPath =
@@ -232,7 +214,7 @@
 				!$config?.features?.enable_ldap &&
 				!$config?.features?.auth_trusted_header &&
 				!$config?.onboarding &&
-				!getAccessToken()
+				!hasSession()
 			) {
 				window.location.href = `${WEBUI_BASE_URL}/oauth/${providers[0]}/login`;
 				return;

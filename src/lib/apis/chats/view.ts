@@ -17,7 +17,7 @@ async function request(id: string, body?: { state: ChatViewState; revision?: num
 	const response = await fetch(`${WEBUI_API_BASE_URL}/${path}/view`, {
 		method: body ? 'POST' : 'GET',
 		headers: {
-			Authorization: `Bearer ${getAccessToken() ?? ''}`,
+			...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }),
 			'Content-Type': 'application/json'
 		},
 		...(body ? { body: JSON.stringify(body) } : {})

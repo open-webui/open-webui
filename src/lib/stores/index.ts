@@ -708,7 +708,6 @@ type PromptSuggestion = {
 };
 
 export type SessionUser = {
-	token?: string;
 	expires_at?: number | null;
 	permissions: any;
 	id: string;

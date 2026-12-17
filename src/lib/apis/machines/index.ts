@@ -250,7 +250,7 @@ export const machineHeaders = (
 ): Record<string, string> => {
 	if (!get(config)?.features?.enable_tool_servers) throw new Error('Tool servers are disabled');
 	return {
-		Authorization: `Bearer ${target.key.trim()}`,
+		...(target.key.trim() && { Authorization: `Bearer ${target.key.trim()}` }),
 		...(target.context.userId ? { 'X-Machine-User-Id': target.context.userId } : {}),
 		...(target.context.chatId ? { 'X-Session-Id': target.context.chatId } : {}),
 		...(target.context.modelId ? { 'X-Machine-Model-Id': target.context.modelId } : {})
@@ -288,7 +288,7 @@ export const getMachines = async (token: string): Promise<MachineServer[]> => {
 	if (!get(config)?.features?.enable_tool_servers) return [];
 	const res = await fetch(`${WEBUI_API_BASE_URL}/machines/`, {
 		headers: {
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	}).catch(() => null);
 	if (!res || !res.ok) return [];
@@ -305,7 +305,10 @@ export const checkMachineAccess = async (
 ): Promise<AccessPrincipal[]> => {
 	const res = await fetch(`${WEBUI_API_BASE_URL}/machines/access/check`, {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+		headers: {
+			...(token && { Authorization: `Bearer ${token}` }),
+			'Content-Type': 'application/json'
+		},
 		body: JSON.stringify({ machine_id: machineId, principals })
 	});
 	if (!res.ok) throw (await res.json().catch(() => null))?.detail ?? res.statusText;
@@ -895,7 +898,7 @@ export async function templatesApi(path = '', method = 'GET', body?: unknown) {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/machines/templates${path}`, {
 		method,
 		headers: {
-			Authorization: `Bearer ${getAccessToken()}`,
+			...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }),
 			...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
 		},
 		...(body !== undefined ? { body: JSON.stringify(body) } : {})
@@ -956,7 +959,7 @@ const managedMachineRequest = async <T>(
 	const res = await fetch(`${WEBUI_API_BASE_URL}/machines${path}`, {
 		method,
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
 		},
 		...(body !== undefined ? { body: JSON.stringify(body) } : {})

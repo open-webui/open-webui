@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getAccessToken } from '$lib/stores/session';
+	import { hasSession, getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, getContext, setContext } from 'svelte';
 	import type { AppLayoutContext } from '$lib/types';
@@ -121,7 +121,7 @@
 			return;
 		}
 		const userId = $user?.id;
-		if (!userId || !getAccessToken()) return;
+		if (!userId || !hasSession()) return;
 		const systemMachines = await getMachines(getAccessToken());
 		if ($user?.id !== userId || !$config?.features?.enable_tool_servers) return;
 		machines.set(
@@ -144,10 +144,10 @@
 	};
 
 	const refreshAccess = async () => {
-		if (!getAccessToken()) return;
+		if (!hasSession()) return;
 		try {
 			const sessionUser = await getSessionUser(getAccessToken());
-			if (!sessionUser || !getAccessToken()) return;
+			if (!sessionUser || !hasSession()) return;
 
 			const hadAccess = ['user', 'admin'].includes($user?.role);
 			const hasAccess = ['user', 'admin'].includes(sessionUser.role);

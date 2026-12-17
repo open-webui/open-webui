@@ -29,7 +29,7 @@ const jsonRequest = async (url: string, token: string, method = 'GET', body?: ob
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		...(body ? { body: JSON.stringify(body) } : {})
 	})

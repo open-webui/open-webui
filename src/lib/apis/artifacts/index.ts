@@ -58,7 +58,7 @@ async function request<T>(token: string, path: string, method = 'GET', body?: ob
 			Accept: 'application/json',
 			// The browser names a form's own type.
 			...(!(body instanceof FormData) && { 'Content-Type': 'application/json' }),
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {})
 	});

@@ -345,7 +345,7 @@
 		try {
 			const response = await fetch(
 				`${WEBUI_API_BASE_URL}/automations/${encodeURIComponent(automation.id)}/runs/${encodeURIComponent(id)}`,
-				{ headers: { Authorization: `Bearer ${getAccessToken()}` } }
+				{ headers: { ...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }) } }
 			);
 			if (!response.ok) throw new Error($i18n.t('Run not found'));
 			const run = await response.json();
@@ -462,12 +462,10 @@
 
 	const run = async (variables?: Record<string, any>) => {
 		loading = true;
-		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch(
-			(err) => {
-				toast.error(`${err}`);
-				return null;
-			}
-		);
+		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch((err) => {
+			toast.error(`${err}`);
+			return null;
+		});
 		if (res) {
 			automation = res;
 			toast.success($i18n.t('Automation triggered'));

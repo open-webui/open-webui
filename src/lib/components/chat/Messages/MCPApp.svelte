@@ -48,7 +48,7 @@
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
-					Authorization: `Bearer ${getAccessToken()}`
+					...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` })
 				},
 				body: JSON.stringify({ tool_name: app.tool_name, binding: app.binding, method, params }),
 				signal: AbortSignal.any([
