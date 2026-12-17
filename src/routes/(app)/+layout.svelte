@@ -53,6 +53,7 @@
 	import Sidebar from '$lib/components/layout/Sidebar.svelte';
 	import Chat from '$lib/components/chat/Chat.svelte';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
+	import SettingsModal from '$lib/components/chat/SettingsModal.svelte';
 	import ChangelogModal from '$lib/components/ChangelogModal.svelte';
 	import UserProfileModal from '$lib/components/UserProfileModal.svelte';
 	import AccountPending from '$lib/components/layout/Overlay/AccountPending.svelte';
@@ -71,9 +72,6 @@
 
 	let ready = false;
 	let loaded = false;
-	// Settings (including the admin panels) mount on first open, then stay mounted.
-	let settingsRequested = false;
-	$: if ($showSettings) settingsRequested = true;
 	$: routeHasTabs = [
 		'/(app)',
 		'/(app)/c/[id]',
@@ -559,11 +557,7 @@
 	};
 </script>
 
-{#if settingsRequested}
-	{#await import('$lib/components/chat/SettingsModal.svelte') then { default: SettingsModal }}
-		<SettingsModal bind:show={$showSettings} onTabChange={syncSettingsUrl} />
-	{/await}
-{/if}
+<SettingsModal bind:show={$showSettings} onTabChange={syncSettingsUrl} />
 <ChangelogModal bind:show={$showChangelog} />
 <UserProfileModal bind:userId={profileUserId} />
 
