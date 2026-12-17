@@ -1,3 +1,4 @@
+import json
 import os
 import time
 import uuid
@@ -32,6 +33,7 @@ from sqlalchemy import (
     literal,
     or_,
     select,
+    true,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,15 +60,13 @@ def _normalize_timestamp(timestamp: Optional[int]) -> float:
     return timestamp
 
 
-def _timezone(tz: Optional[str]) -> ZoneInfo:
-    try:
-        return ZoneInfo(tz or 'UTC')
-    except ZoneInfoNotFoundError:
-        return ZoneInfo('UTC')
-
-
-def _date_key(timestamp: int, tz: ZoneInfo) -> str:
-    return datetime.fromtimestamp(_normalize_timestamp(timestamp), tz=tz).strftime('%Y-%m-%d')
+def _timezone(tz: str | None) -> ZoneInfo:
+    if tz and tz not in {'localtime', 'posixrules'} and not tz.startswith(('right/', 'posix/')):
+        try:
+            return ZoneInfo(tz)
+        except (ValueError, ZoneInfoNotFoundError):
+            pass
+    return ZoneInfo('UTC')
 
 
 def get_usage(data: dict) -> Optional[dict]:
@@ -125,6 +125,48 @@ def _daily_usage_bucket(dialect: str, bucket_offset: int):
     return func.to_char(func.timezone(zone, func.to_timestamp(timestamp)), 'YYYY-MM-DD')
 
 
+def _user_daily_bucket(dialect: str, tz: ZoneInfo) -> Any:
+    now = time.time()
+    seconds = case(
+        (ChatMessage.created_at > 10_000_000_000, cast(ChatMessage.created_at, Float) / 1000),
+        else_=ChatMessage.created_at,
+    )
+    timestamp = case((seconds.between(1577836800, now + 86400), seconds), else_=now)
+    if dialect == 'postgresql':
+        return func.to_char(func.timezone(tz.key, func.to_timestamp(timestamp)), 'YYYY-MM-DD')
+
+    def offset_at(epoch: int) -> int:
+        return int(datetime.fromtimestamp(epoch, tz=tz).utcoffset().total_seconds())
+
+    previous_time = 1577836800
+    window_end = int(now) + 86400
+    previous_offset = offset_at(previous_time)
+    transitions: list[tuple[int, int]] = []
+    step_time = previous_time
+    while step_time < window_end:
+        step_time = min(step_time + 7 * 86400, window_end)
+        offset = offset_at(step_time)
+        if offset != previous_offset:
+            low, high = previous_time, step_time
+            while low + 1 < high:
+                midpoint = (low + high) // 2
+                if offset_at(midpoint) == previous_offset:
+                    low = midpoint
+                else:
+                    high = midpoint
+            transitions.append((high, previous_offset))
+            previous_offset = offset
+        previous_time = step_time
+
+    offset_expr = (
+        case(*[(timestamp < boundary, span_offset) for boundary, span_offset in transitions], else_=previous_offset)
+        if transitions
+        else previous_offset
+    )
+    shifted = timestamp + offset_expr if transitions or previous_offset else timestamp
+    return func.strftime('%Y-%m-%d', shifted, 'unixepoch')
+
+
 def _extract_tool_names(value: Any) -> list[str]:
     names: list[str] = []
 
@@ -157,6 +199,71 @@ def _extract_tool_names(value: Any) -> list[str]:
 
     walk(value)
     return names
+
+
+def _user_tool_statements(dialect: str, base_filters: tuple) -> tuple[Any, Any]:
+    if dialect not in {'sqlite', 'postgresql'}:
+        raise NotImplementedError(f'Unsupported dialect: {dialect}')
+    is_sqlite = dialect == 'sqlite'
+    string_type = 'text' if is_sqlite else 'string'
+    contains = func.instr if is_sqlite else func.strpos
+    root_type = func.json_type if is_sqlite else func.json_typeof
+
+    def has_tool_and_name(column: Any) -> Any:
+        text = cast(column, Text)
+        return (contains(text, 'name"') > 0) & ((contains(text, 'tool') > 0) | (contains(text, 'function_call') > 0))
+
+    eligible_array = has_tool_and_name(ChatMessage.output) & (root_type(ChatMessage.output) == 'array')
+    empty_array: Any = literal('[]') if is_sqlite else cast(literal('[]'), JSON)
+    output_array = case((eligible_array, ChatMessage.output), else_=empty_array)
+    if is_sqlite:
+        items = func.json_each(output_array).table_valued('key', 'value', 'type', joins_implicitly=True)
+        raw_item, is_object, is_array = items.c.value, items.c.type == 'object', items.c.type == 'array'
+        item: Any = case((is_object, raw_item), else_=literal('{}'))
+    else:
+        items = func.json_array_elements(output_array).table_valued('value').render_derived()
+        raw_item = items.c.value
+        is_object = root_type(raw_item) == 'object'
+        is_array = root_type(raw_item) == 'array'
+        item = raw_item
+
+    def json_sub(*path: str) -> Any:
+        return func.json_extract(item, f'$.{".".join(path)}') if is_sqlite else func.json_extract_path(item, *path)
+
+    def field_type(*path: str) -> Any:
+        return func.json_type(item, f'$.{".".join(path)}') if is_sqlite else root_type(json_sub(*path))
+
+    def json_text(*path: str) -> Any:
+        return cast(json_sub(*path), Text) if is_sqlite else func.json_extract_path_text(item, *path)
+
+    def json_str(*path: str) -> Any:
+        return case((field_type(*path) == string_type, json_text(*path)))
+
+    def nested_json(key: str) -> Any:
+        sub = json_sub(key)
+        return case((field_type(key).in_(['array', 'object']) & has_tool_and_name(sub), cast(sub, Text)))
+
+    cols = (
+        json_text('type'),
+        func.coalesce(func.nullif(json_str('name'), ''), json_str('tool_name')),
+        json_str('function', 'name'),
+        case((is_array, cast(raw_item, Text))),
+        *[nested_json(key) for key in ('tool_calls', 'tools', 'output', 'meta')],
+    )
+    output_stmt = (
+        select(*cols, func.count())
+        .select_from(ChatMessage)
+        .join(items, true())
+        .where(*base_filters, eligible_array, has_tool_and_name(raw_item), is_object | is_array)
+        .group_by(*cols)
+    )
+    dict_output = has_tool_and_name(ChatMessage.output) & (root_type(ChatMessage.output) == 'object')
+    meta_tools = has_tool_and_name(ChatMessage.meta)
+    extra_stmt = select(
+        case((dict_output, ChatMessage.output)),
+        case((meta_tools, ChatMessage.meta)),
+    ).where(*base_filters, dict_output | meta_tools)
+    return output_stmt, extra_stmt
 
 
 # ChatMessage DB Schema
@@ -869,68 +976,41 @@ class ChatMessageTable:
             bind = await db.connection()
             dialect = bind.dialect.name
             input_tokens, output_tokens = _token_columns(dialect)
+            assistant = ChatMessage.role == 'assistant'
+            day = _user_daily_bucket(dialect, _timezone(timezone)) if include_active_days else None
 
-            messages_stmt = select(ChatMessage.role, func.count(ChatMessage.id).label('count')).filter(
-                ChatMessage.user_id == user_id,
-            )
-            token_stmt = select(
-                func.coalesce(func.sum(input_tokens), 0).label('input_tokens'),
-                func.coalesce(func.sum(output_tokens), 0).label('output_tokens'),
-            ).filter(
-                ChatMessage.user_id == user_id,
-                ChatMessage.role == 'assistant',
-                ChatMessage.usage.isnot(None),
-            )
-            models_stmt = select(func.count(distinct(ChatMessage.model_id)).label('models_used')).filter(
-                ChatMessage.user_id == user_id,
-                ChatMessage.role == 'assistant',
-                ChatMessage.model_id.isnot(None),
-            )
-            chats_stmt = select(func.count(distinct(ChatMessage.chat_id)).label('chats')).filter(
-                ChatMessage.user_id == user_id,
-            )
+            columns = [
+                func.count(ChatMessage.id).label('messages'),
+                func.count(case((ChatMessage.role == 'user', 1))).label('user_messages'),
+                func.count(case((assistant, 1))).label('assistant_messages'),
+                func.coalesce(func.sum(case((assistant, input_tokens))), 0).label('input_tokens'),
+                func.coalesce(func.sum(case((assistant, output_tokens))), 0).label('output_tokens'),
+                func.count(distinct(case((assistant, ChatMessage.model_id)))).label('models_used'),
+                func.count(distinct(ChatMessage.chat_id)).label('chats'),
+            ]
+            if day is not None:
+                columns.append(func.count(distinct(case((ChatMessage.created_at > 0, day)))).label('active_days'))
+
+            stmt = select(*columns).where(ChatMessage.user_id == user_id)
             if start_date:
-                messages_stmt = messages_stmt.filter(ChatMessage.created_at >= start_date)
-                token_stmt = token_stmt.filter(ChatMessage.created_at >= start_date)
-                models_stmt = models_stmt.filter(ChatMessage.created_at >= start_date)
-                chats_stmt = chats_stmt.filter(ChatMessage.created_at >= start_date)
+                stmt = stmt.where(ChatMessage.created_at >= start_date)
             if end_date:
-                messages_stmt = messages_stmt.filter(ChatMessage.created_at <= end_date)
-                token_stmt = token_stmt.filter(ChatMessage.created_at <= end_date)
-                models_stmt = models_stmt.filter(ChatMessage.created_at <= end_date)
-                chats_stmt = chats_stmt.filter(ChatMessage.created_at <= end_date)
+                stmt = stmt.where(ChatMessage.created_at <= end_date)
 
-            messages_result = await db.execute(messages_stmt.group_by(ChatMessage.role))
-            message_counts = {row.role: row.count for row in messages_result.all()}
-
-            token_result = (await db.execute(token_stmt)).one()
-            models_used = (await db.execute(models_stmt)).scalar() or 0
-            chats = (await db.execute(chats_stmt)).scalar() or 0
-
-            active_days = set()
-            if include_active_days:
-                tz = _timezone(timezone)
-                day_stmt = select(ChatMessage.created_at).filter(ChatMessage.user_id == user_id)
-                if start_date:
-                    day_stmt = day_stmt.filter(ChatMessage.created_at >= start_date)
-                if end_date:
-                    day_stmt = day_stmt.filter(ChatMessage.created_at <= end_date)
-                day_result = await db.execute(day_stmt.where(ChatMessage.created_at > 0))
-                active_days = {_date_key(row.created_at, tz) for row in day_result.all()}
-
-            input_total = int(token_result.input_tokens or 0)
-            output_total = int(token_result.output_tokens or 0)
+            row = (await db.execute(stmt)).one()
+            input_total = int(row.input_tokens)
+            output_total = int(row.output_tokens)
 
             return {
-                'messages': sum(message_counts.values()),
-                'user_messages': message_counts.get('user', 0),
-                'assistant_messages': message_counts.get('assistant', 0),
+                'messages': int(row.messages),
+                'user_messages': int(row.user_messages),
+                'assistant_messages': int(row.assistant_messages),
                 'input_tokens': input_total,
                 'output_tokens': output_total,
                 'total_tokens': input_total + output_total,
-                'models_used': int(models_used),
-                'chats': int(chats),
-                'active_days': len(active_days),
+                'models_used': int(row.models_used),
+                'chats': int(row.chats),
+                'active_days': int(row.active_days) if day is not None else 0,
             }
 
     async def get_user_first_message_created_at(
@@ -961,41 +1041,56 @@ class ChatMessageTable:
             bind = await db.connection()
             dialect = bind.dialect.name
             input_tokens, output_tokens = _token_columns(dialect)
+            day = _user_daily_bucket(dialect, tz)
 
-            stmt = select(
-                ChatMessage.created_at,
-                ChatMessage.chat_id,
-                ChatMessage.role,
-                ChatMessage.model_id,
-                ChatMessage.usage,
-                input_tokens.label('input_tokens'),
-                output_tokens.label('output_tokens'),
-            ).filter(
+            base_filters = (
                 ChatMessage.user_id == user_id,
                 ChatMessage.created_at >= start_date,
                 ChatMessage.created_at <= end_date,
+                ChatMessage.created_at > 0,
             )
 
-            result = await db.execute(stmt.where(ChatMessage.created_at > 0))
             daily: dict[str, dict] = {}
-            for row in result.all():
-                date = _date_key(row.created_at, tz)
-                entry = daily.setdefault(
-                    date,
-                    {
-                        'date': date,
-                        'messages': 0,
-                        'chat_ids': set(),
-                        'tokens': 0,
-                        'models': Counter(),
-                    },
+            totals_stmt = (
+                select(
+                    day.label('date'),
+                    func.count(ChatMessage.id).label('messages'),
+                    func.count(distinct(ChatMessage.chat_id)).label('chats'),
+                    func.coalesce(
+                        func.sum(func.coalesce(input_tokens, 0) + func.coalesce(output_tokens, 0)),
+                        0,
+                    ).label('tokens'),
                 )
-                entry['messages'] += 1
-                entry['chat_ids'].add(row.chat_id)
-                if row.role == 'assistant' and row.model_id:
-                    entry['models'][row.model_id] += 1
-                if row.usage:
-                    entry['tokens'] += int(row.input_tokens or 0) + int(row.output_tokens or 0)
+                .where(*base_filters)
+                .group_by(day)
+            )
+            for row in (await db.execute(totals_stmt)).all():
+                daily[row.date] = {
+                    'date': row.date,
+                    'messages': int(row.messages),
+                    'chats': int(row.chats),
+                    'tokens': int(row.tokens),
+                    'models': {},
+                }
+
+            models_stmt = (
+                select(
+                    day.label('date'),
+                    ChatMessage.model_id,
+                    func.count(ChatMessage.id).label('count'),
+                )
+                .where(
+                    *base_filters,
+                    ChatMessage.role == 'assistant',
+                    ChatMessage.model_id.isnot(None),
+                    ChatMessage.model_id != '',
+                )
+                .group_by(day, ChatMessage.model_id)
+            )
+            for row in (await db.execute(models_stmt)).all():
+                entry = daily.get(row.date)
+                if entry is not None:
+                    entry['models'][row.model_id] = int(row.count)
 
             current = datetime.fromtimestamp(_normalize_timestamp(start_date), tz=tz).replace(
                 hour=0, minute=0, second=0, microsecond=0
@@ -1007,20 +1102,11 @@ class ChatMessageTable:
                 date = current.strftime('%Y-%m-%d')
                 daily.setdefault(
                     date,
-                    {'date': date, 'messages': 0, 'chat_ids': set(), 'tokens': 0, 'models': Counter()},
+                    {'date': date, 'messages': 0, 'chats': 0, 'tokens': 0, 'models': {}},
                 )
                 current += timedelta(days=1)
 
-            return [
-                {
-                    'date': item['date'],
-                    'messages': item['messages'],
-                    'chats': len(item['chat_ids']),
-                    'tokens': item['tokens'],
-                    'models': dict(item['models']),
-                }
-                for item in sorted(daily.values(), key=lambda x: x['date'])
-            ]
+            return sorted(daily.values(), key=lambda x: x['date'])
 
     async def get_user_top_models(
         self,
@@ -1074,19 +1160,27 @@ class ChatMessageTable:
         db: Optional[AsyncSession] = None,
     ) -> list[dict]:
         async with get_async_db_context(db) as db:
-            stmt = select(ChatMessage.output, ChatMessage.meta).filter(
-                ChatMessage.user_id == user_id,
-                ChatMessage.created_at >= start_date,
-                ChatMessage.created_at <= end_date,
+            dialect = (await db.connection()).dialect.name
+            output_stmt, extra_stmt = _user_tool_statements(
+                dialect,
+                (
+                    ChatMessage.user_id == user_id,
+                    ChatMessage.created_at >= start_date,
+                    ChatMessage.created_at <= end_date,
+                ),
             )
-            result = await db.execute(stmt)
-
             counts: Counter[str] = Counter()
-            for output, meta in result.all():
-                for name in _extract_tool_names(output):
-                    counts[name] += 1
-                for name in _extract_tool_names(meta):
-                    counts[name] += 1
+            for item_type, name, fn_name, *nested, count in (await db.execute(output_stmt)).all():
+                stub = {
+                    'type': item_type,
+                    'name': name,
+                    'function': {'name': fn_name},
+                    'tools': [json.loads(text) for text in nested if text is not None],
+                }
+                for tool_name in _extract_tool_names(stub):
+                    counts[tool_name] += count
+            for row in (await db.execute(extra_stmt)).all():
+                counts.update(_extract_tool_names(list(row)))
 
             return [{'name': name, 'count': count} for name, count in counts.most_common(limit)]
 
