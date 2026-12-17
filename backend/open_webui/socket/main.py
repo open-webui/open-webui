@@ -35,7 +35,7 @@ from open_webui.env import (
     WEBSOCKET_SERVER_PING_INTERVAL,
     WEBSOCKET_SERVER_PING_TIMEOUT,
 )
-from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel
+from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel, normalize_canvas_data
 from open_webui.models.channels import Channels
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
@@ -1396,6 +1396,13 @@ async def document_save_handler(document_id, data, user):
         if not canvas:
             return None
         content = data.get('content')
+        if await YDOC_MANAGER.document_exists(document_id):
+            updates = await YDOC_MANAGER.get_updates(document_id)
+            if updates:
+                ydoc = Y.Doc()
+                for update in updates:
+                    ydoc.apply_update(bytes(update))
+                content = normalize_canvas_data({key: ydoc.get(key, type=Y.Map).to_py() for key in CANVAS_MAPS})
         if not isinstance(content, dict):
             return None
         if all(content.get(key) == (canvas.data or {}).get(key) for key in ('nodes', 'edges', 'selection')):
