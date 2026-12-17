@@ -74,7 +74,7 @@
 	let messageEditTextAreaElement: HTMLTextAreaElement;
 	let editButtonElement: HTMLButtonElement;
 
-	let message = structuredClone(history.messages[messageId]);
+	let message = { ...history.messages[messageId] };
 	$: authorId = message.user_id || message.user?.id || user?.id;
 	$: author =
 		message.user?.id === authorId
@@ -90,9 +90,9 @@
 		const source = history.messages[messageId];
 		if (source) {
 			if (message.content !== source.content) {
-				message = structuredClone(source);
+				message = { ...source };
 			} else if (!equal(message, source)) {
-				message = structuredClone(source);
+				message = { ...source };
 			}
 		}
 	}

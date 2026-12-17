@@ -2240,7 +2240,7 @@
 				queueMicrotask(() => bridge?.update());
 				if (type === 'status') {
 					if (message?.statusHistory) {
-						message.statusHistory.push(data);
+						message.statusHistory = [...message.statusHistory, data];
 					} else {
 						message.statusHistory = [data];
 					}
@@ -2386,9 +2386,7 @@
 				} else if (type === 'source' || type === 'citation') {
 					if (data?.type === 'code_execution') {
 						// Code execution; update existing code execution by ID, or add new one.
-						if (!message?.code_executions) {
-							message.code_executions = [];
-						}
+						message.code_executions = [...(message?.code_executions ?? [])];
 
 						const existingCodeExecutionIndex = message.code_executions.findIndex(
 							(execution) => execution.id === data.id
@@ -2399,12 +2397,10 @@
 						} else {
 							message.code_executions.push(data);
 						}
-
-						message.code_executions = message.code_executions;
 					} else {
 						// Regular source.
 						if (message?.sources) {
-							message.sources.push(data);
+							message.sources = [...message.sources, data];
 						} else {
 							message.sources = [data];
 						}
@@ -3088,7 +3084,7 @@
 		const changedMessages: Record<string, any> = { [id]: message };
 		history.messages[id] = message;
 		if (parentId && history.messages[parentId]) {
-			history.messages[parentId].childrenIds.push(id);
+			history.messages[parentId].childrenIds = [...history.messages[parentId].childrenIds, id];
 			// A second transcript can arrive before the first spoken reply finishes.
 			// Insert that reply before the next user message without switching branches.
 			if (role === 'assistant' && nextMessage?.role === 'user') {
@@ -4434,7 +4430,7 @@
 			};
 
 			if (parentMessage) {
-				parentMessage.childrenIds.push(userMessageId);
+				parentMessage.childrenIds = [...parentMessage.childrenIds, userMessageId];
 				history.messages[parentMessage.id] = parentMessage;
 			}
 			history.messages[userMessageId] = userMessage;
@@ -4483,7 +4479,7 @@
 				};
 
 				if (parentMessage) {
-					parentMessage.childrenIds.push(messageId);
+					parentMessage.childrenIds = [...parentMessage.childrenIds, messageId];
 					history.messages[parentMessage.id] = parentMessage;
 				}
 
@@ -4504,7 +4500,7 @@
 				};
 
 				if (parentMessage) {
-					parentMessage.childrenIds.push(messageId);
+					parentMessage.childrenIds = [...parentMessage.childrenIds, messageId];
 					history.messages[parentMessage.id] = parentMessage;
 				}
 
@@ -4757,7 +4753,10 @@
 
 		// Append messageId to childrenIds of parent message
 		if (!existingUserMessage && history.currentId !== null) {
-			history.messages[history.currentId].childrenIds.push(userMessageId);
+			history.messages[history.currentId].childrenIds = [
+				...history.messages[history.currentId].childrenIds,
+				userMessageId
+			];
 		}
 
 		// A queued message waits in the queue list; the running reply stays the end of the transcript.
@@ -5889,7 +5888,8 @@
 				if (!_history.messages[id]) continue;
 				getMessageStream(_chatId, id);
 				history.messages[id] = _history.messages[id];
-				if (!sentMessage.childrenIds.includes(id)) sentMessage.childrenIds.push(id);
+				if (!sentMessage.childrenIds.includes(id))
+					sentMessage.childrenIds = [...sentMessage.childrenIds, id];
 			}
 			history.currentId = responseMessageId;
 			history = history;
@@ -5933,12 +5933,21 @@
 							]
 						};
 					});
-					for (const file of userMessage?.files ?? [])
-						if (file.type === 'filesystem' && file.session_id == null)
-							file.session_id = res.chat_id;
-					for (const file of history.messages[userMessage.id]?.files ?? [])
-						if (file.type === 'filesystem' && file.session_id == null)
-							file.session_id = res.chat_id;
+					const attachSessionId = (files: any[]) =>
+						files.map((file) =>
+							file.type === 'filesystem' && file.session_id == null
+								? { ...file, session_id: res.chat_id }
+								: file
+						);
+					if (userMessage?.files) userMessage.files = attachSessionId(userMessage.files);
+					const historyUserMessage = history.messages[userMessage.id];
+					if (
+						historyUserMessage &&
+						historyUserMessage !== userMessage &&
+						historyUserMessage.files
+					) {
+						historyUserMessage.files = attachSessionId(historyUserMessage.files);
+					}
 					await chatId.set(res.chat_id);
 					if (!$temporaryChat && !embedded) {
 						// Move the picks made on the new-chat page over to this chat, so the next new chat starts empty
@@ -6143,7 +6152,7 @@
 	const mergeResponses = async (messageId, responses, _chatId) => {
 		console.log('mergeResponses', messageId, responses);
 		const message = history.messages[messageId];
-		const mergedResponse = {
+		let mergedResponse = {
 			status: true,
 			content: ''
 		};
@@ -6176,7 +6185,8 @@
 					if (mergedResponse.content == '' && value == '\n') {
 						continue;
 					} else {
-						mergedResponse.content += value;
+						mergedResponse = { ...mergedResponse, content: mergedResponse.content + value };
+						message.merged = mergedResponse;
 						history.messages[messageId] = message;
 					}
 
