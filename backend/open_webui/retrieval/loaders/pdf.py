@@ -83,7 +83,7 @@ class PDFLoader(BaseLoader):
                     continue
                 try:
                     # Encoded images, including CMYK JPEGs, can go straight to Pillow.
-                    image = Image.open(io.BytesIO(stream.get_data()))
+                    image = Image.open(io.BytesIO(stream.get_data()), formats=('JPEG', 'JPEG2000'))
                 except UnidentifiedImageError:
                     image = stream.decode_as_image()
                 pixels = np.array(image.convert('RGB'))

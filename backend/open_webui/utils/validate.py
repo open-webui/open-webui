@@ -96,6 +96,8 @@ def validate_image_url(url: str, *, file_only: bool = False) -> str:
     )
 
 
+IMAGE_FORMATS = ('PNG', 'JPEG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'AVIF', 'ICO')
+
 BACKGROUND_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 BACKGROUND_IMAGE_MAX_PIXELS = 25_000_000
 BACKGROUND_IMAGE_MIME_TYPES = {'PNG': 'image/png', 'JPEG': 'image/jpeg', 'WEBP': 'image/webp', 'GIF': 'image/gif'}
