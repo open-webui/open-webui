@@ -58,7 +58,7 @@
 	let chatUploads = 'filesystem';
 	let workingDirectoryContext = true;
 	let contentExtraction = false;
-	let openWebUIAccess = true;
+	let openWebUIAccess = false;
 	let userShellTools = 'auto';
 	let path = '/openapi.json';
 	let serverType: string | null = null;
@@ -160,7 +160,7 @@
 		}
 		workingDirectoryContext = connection?.config?.working_directory_context ?? true;
 		contentExtraction = connection?.config?.content_extraction ?? false;
-		openWebUIAccess = connection?.config?.open_webui_access ?? true;
+		openWebUIAccess = connection?.config?.open_webui_access ?? false;
 		userShellTools = connection?.config?.user_shell_tools ?? 'auto';
 		error = '';
 		signIn = 'password';
