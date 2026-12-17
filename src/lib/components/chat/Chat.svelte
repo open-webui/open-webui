@@ -4702,11 +4702,20 @@
 
 	// Chat functions
 
+	let pendingComposerRect: DOMRect | undefined;
+	const getComposer = () => document.querySelector('#chat-pane #message-input-container');
+	const getNewChatComposerRect = () =>
+		!messagesContainerElement && !embedded && !$selectedFolder
+			? getComposer()?.getBoundingClientRect()
+			: undefined;
+
 	const submitPrompt = async (
 		inputContent: string,
 		inputFiles: any[],
 		bridgeRequest: { userMessageId: string; modelId: string } | null = null
 	) => {
+		const composerRect = pendingComposerRect ?? getNewChatComposerRect();
+		pendingComposerRect = undefined;
 		if (selectedModels.includes('')) throw new Error($i18n.t('Model not selected'));
 		if ($selectedFolder && !$chatId && !bridgeRequest && !($voiceCall && callMode === 'current')) {
 			if (tabs?.openFeatureTab('chat', false, getEmbeddedDraft(inputContent, inputFiles))) {
@@ -4766,6 +4775,77 @@
 		// Append messageId to childrenIds of parent message
 		if (!existingUserMessage && history.currentId !== null) {
 			history.messages[history.currentId].childrenIds.push(userMessageId);
+		}
+
+		if (
+			composerRect?.height &&
+			!document.hidden &&
+			!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			const sentAt = performance.now();
+			const timing = { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+			const animations: Animation[] = [];
+			let messageTransform: string[] | undefined;
+			const play = (element: Element, keyframes: Parameters<Element['animate']>[0]) => {
+				const animation = element.animate(keyframes, timing);
+				animation.startTime = animations[0]?.startTime ?? document.timeline.currentTime;
+				animations.push(animation);
+				return animation;
+			};
+			const unsubscribe = chatId.subscribe(() =>
+				requestAnimationFrame(() => {
+					const composer = getComposer();
+					const messageElement = document.getElementById(`message-${userMessageId}`);
+					if (
+						!messagesContainerElement ||
+						!composer ||
+						!messageElement ||
+						(!animations.length && performance.now() - sentAt >= timing.duration)
+					) {
+						for (const animation of animations) animation.cancel();
+						return unsubscribe();
+					}
+					if (!animations.length) {
+						const side = document.documentElement.dir === 'rtl' ? 'right' : 'left';
+						const rect = composer.getBoundingClientRect();
+						play(composer, {
+							width: [`${composerRect.width}px`, `${rect.width}px`],
+							transform: [
+								`translate(${composerRect[side] - rect[side]}px, ${composerRect.bottom - rect.bottom}px)`,
+								'none'
+							]
+						}).onfinish = unsubscribe;
+						play(messagesContainerElement, { zIndex: ['20', '20'] });
+					}
+					if (!messageElement.getAnimations().length) {
+						if (!messageTransform) {
+							const side = getComputedStyle(messageElement).direction === 'rtl' ? 'right' : 'left';
+							const box = messageElement.getBoundingClientRect();
+							const parts =
+								($settings?.chatBubble ?? true)
+									? messageElement.querySelectorAll('.rounded-3xl, .self-end')
+									: [];
+							const edge = parts.length
+								? (side === 'right' ? Math.max : Math.min)(
+										...Array.from(parts, (part) => part.getBoundingClientRect()[side])
+									)
+								: box[side];
+							const room = messagesContainerElement.getBoundingClientRect().bottom - box.bottom;
+							messageTransform = [
+								`translate(${composerRect[side] - edge}px, ${Math.max(0, Math.min(composerRect.top - box.top, room))}px)`,
+								'none'
+							];
+						}
+						play(messageElement, { transform: messageTransform });
+					}
+					for (const row of [
+						messageElement.previousElementSibling,
+						messageElement.parentElement?.nextElementSibling
+					])
+						if (row && !row.getAnimations().length)
+							play(row, [{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }]);
+				})
+			);
 		}
 
 		// A queued message waits in the queue list; the running reply stays the end of the transcript.
@@ -5378,6 +5458,7 @@
 		}
 
 		// Clear input and submit
+		pendingComposerRect = getNewChatComposerRect();
 		messageInput?.setText('');
 		prompt = '';
 		const _files = structuredClone(files);
