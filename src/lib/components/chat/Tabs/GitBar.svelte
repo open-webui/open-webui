@@ -109,11 +109,15 @@
 	let generation = 0;
 	let diffGeneration = 0;
 	let stopWatching: (() => void) | undefined;
+	let watchedRoot = '';
+	let repoRoot = '';
 	let watchError = '';
 	let gitEnabled = false;
+	let eventsEnabled = false;
 	let configuration = 0;
 	let pending: Promise<void> | null = null;
 	let syncAction: 'publish' | 'pull' | 'push' | 'fetch';
+	let pushAction: 'push' | 'publish';
 	let syncFeedback: typeof syncAction | null = null;
 	let syncComplete = false;
 	let syncFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -134,6 +138,14 @@
 	$: allStaged =
 		!!status?.files.length && status.files.every((file) => stageStates.get(file.path) === true);
 	$: someStaged = staged.length > 0 && !allStaged;
+	$: commitCount = staged.length || (status?.files.length ?? 0);
+	$: canCommit = commitCount > 0 && !!summary.trim();
+	$: commitMessage = [summary.trim(), description.trim()].filter(Boolean).join('\n\n');
+	$: pushAction = status?.upstream ? 'push' : 'publish';
+	$: canPushAfterCommit =
+		!!status &&
+		status.branch !== '(detached)' &&
+		((!!status.upstream && status.behind === 0) || (!status.upstream && !!status.remote_url));
 	$: additions = status?.files.reduce((sum, file) => sum + file.additions, 0) ?? 0;
 	$: deletions = status?.files.reduce((sum, file) => sum + file.deletions, 0) ?? 0;
 	$: branchLabel = status?.branch === '(detached)' ? status.head?.slice(0, 7) : status?.branch;
@@ -196,20 +208,56 @@
 		params: Record<string, string> = {},
 		body?: Record<string, unknown>
 	) => gitRequest<T>(target!, status?.root ?? directory, operation, params, body);
+	const stopWatcher = () => {
+		stopWatching?.();
+		stopWatching = undefined;
+		watchedRoot = '';
+		watchError = '';
+	};
 	const refresh = (force = false): Promise<void> => {
 		if (!target || !active || !gitEnabled || (!force && document.hidden)) return Promise.resolve();
 		if (pending) return pending;
-		const current = generation;
-		const task = gitRequest<GitStatus>(target, directory, 'status')
+		let current = generation;
+		const requestedDirectory = directory;
+		const task = gitRequest<GitStatus>(target, requestedDirectory, 'status')
 			.then((next) => {
 				if (current !== generation) return;
 				detectionError = '';
-				if (status?.root && status.root !== next.root) resetSelection();
+				const nextRoot = next.is_repo ? (next.root ?? '') : '';
+				if (repoRoot && repoRoot !== nextRoot) {
+					current = ++generation;
+					resetRepoState();
+				}
+				repoRoot = nextRoot;
 				status = next;
+				const watchTarget = next.is_repo ? (next.root ?? requestedDirectory) : requestedDirectory;
+				if (watchTarget !== watchedRoot) {
+					stopWatcher();
+					if (watchTarget && eventsEnabled) {
+						const version = configuration;
+						watchedRoot = watchTarget;
+						stopWatching = watchMachineFiles(
+							target!,
+							watchTarget,
+							async () => {
+								// An event arriving during a status request must refresh after that request.
+								await pending;
+								if (version === configuration && watchedRoot === watchTarget && mounted)
+									await refresh();
+							},
+							(message) => {
+								watchError = message;
+							}
+						);
+					}
+				}
 				if (next.root && next.root !== gitHostRoot) {
 					gitHostRoot = next.root;
 					gitHost = null;
 					void loadGitHost();
+				} else if (!next.is_repo) {
+					gitHost = null;
+					gitHostRoot = '';
 				}
 				if (
 					selected &&
@@ -224,12 +272,13 @@
 			})
 			.catch((reason) => {
 				if (current === generation) {
+					stopWatcher();
 					status = null;
 					detectionError = String(reason instanceof Error ? reason.message : reason);
 				}
 			})
 			.finally(() => {
-				if (current === generation) pending = null;
+				if (pending === task) pending = null;
 			});
 		pending = task;
 		return task;
@@ -255,67 +304,72 @@
 		diff = '';
 		loadingDiff = false;
 	};
+	const resetRepoState = () => {
+		view = 'changes';
+		clearSyncFeedback();
+		summary = description = '';
+		commits = [];
+		branches = [];
+		worktrees = [];
+		picked = new Set();
+		pickAnchor = null;
+		error = '';
+		pendingStaging = null;
+		discarding = null;
+		showBranches =
+			showWorktrees =
+			showRename =
+			showUncommit =
+			showDeleteBranch =
+			confirmDiscard =
+				false;
+		actionBranch = null;
+		discardFiles = [];
+		expanded = standalone;
+		resetSelection();
+	};
 	const configure = async (key: string, enabled: boolean) => {
 		const version = ++configuration;
-		stopWatching?.();
-		stopWatching = undefined;
-		watchError = '';
+		stopWatcher();
 		gitEnabled = false;
+		eventsEnabled = false;
 		if (key !== context) {
 			const restoring = !context && initialView;
-			clearSyncFeedback();
-			pendingStaging = null;
-			discarding = null;
-			picked = new Set();
-			pickAnchor = null;
+			resetRepoState();
 			context = key;
 			++generation;
 			pending = null;
 			status = null;
-			error = '';
+			repoRoot = '';
 			detectionError = '';
-			expanded = standalone || (restoring?.expanded ?? false);
-			showBranches =
-				showWorktrees =
-				showRename =
-				showUncommit =
-				showDeleteBranch =
-				confirmDiscard =
-					false;
-			summary = restoring?.summary ?? '';
-			description = restoring?.description ?? '';
-			commits = [];
 			gitHost = null;
 			gitHostRoot = '';
-			view = restoring?.view ?? 'changes';
-			resetSelection();
+			if (restoring) {
+				expanded = standalone || (restoring.expanded ?? false);
+				summary = restoring.summary ?? '';
+				description = restoring.description ?? '';
+				view = restoring.view ?? 'changes';
+			}
 		}
 		if (enabled && target) {
 			const features = await getMachineFeatures(target);
 			if (version !== configuration || !mounted) return;
 			gitEnabled = features.git === true;
+			eventsEnabled = features.events === true;
 			if (!gitEnabled) {
 				status = null;
 				return;
 			}
 			void refresh();
-			if (features.events !== true) return;
-			const current = generation;
-			stopWatching = watchMachineFiles(
-				target,
-				directory,
-				async () => {
-					// An event arriving during a status request must refresh after that request.
-					await pending;
-					if (current === generation) await refresh();
-				},
-				(message) => {
-					watchError = message;
-				}
-			);
 		}
 	};
-	$: configure(JSON.stringify([target, chatId, directory]), mounted && active);
+	const refreshDirectory = async (nextDirectory: string) => {
+		const version = configuration;
+		await pending;
+		if (version === configuration && directory === nextDirectory) await refresh();
+	};
+	$: configure(JSON.stringify([target, chatId]), mounted && active);
+	$: refreshDirectory(directory);
 
 	const selectFile = async (file: GitFile, staged: boolean) => {
 		resetSelection();
@@ -386,6 +440,8 @@
 	const act = async (action: string, fields: Record<string, unknown> = {}) => {
 		if (busy) return;
 		const current = generation;
+		const root = status?.root ?? directory;
+		let mutated = false;
 		clearSyncFeedback();
 		if (action === 'fetch' || action === 'pull' || action === 'push' || action === 'publish')
 			syncFeedback = action;
@@ -395,14 +451,30 @@
 		busy = true;
 		error = '';
 		try {
-			const result = await gitAction<{ path?: string }>(
-				target!,
-				status?.root ?? directory,
-				action,
-				fields
-			);
-			if (current !== generation) return;
-			if (action === 'commit') summary = description = '';
+			let result: { path?: string } = {};
+			if (action === 'commit') {
+				if (staged.length === 0 && status?.files.length) {
+					const stagePaths = paths(status.files);
+					pendingStaging = { action: 'stage', paths: new Set(stagePaths) };
+					await gitAction(target!, root, 'stage', { paths: stagePaths });
+					if (current !== generation) return;
+					pendingStaging = null;
+					mutated = true;
+				}
+				await gitAction(target!, root, 'commit', { message: fields.message });
+				if (current !== generation) return;
+				mutated = true;
+				summary = description = '';
+				const push = fields.push as 'push' | 'publish' | undefined;
+				if (push) {
+					syncFeedback = push;
+					await gitAction(target!, root, push, {});
+					if (current !== generation) return;
+				}
+			} else {
+				result = await gitAction<{ path?: string }>(target!, root, action, fields);
+				if (current !== generation) return;
+			}
 			if (action === 'discard') {
 				picked = new Set();
 				pickAnchor = null;
@@ -433,6 +505,10 @@
 			if (current === generation) {
 				clearSyncFeedback();
 				error = String(reason instanceof Error ? reason.message : reason);
+				if (mutated) {
+					await pending;
+					if (current === generation) await refresh(true);
+				}
 			}
 		} finally {
 			if (current === generation) pendingStaging = discarding = null;
@@ -506,7 +582,7 @@
 		++configuration;
 		++generation;
 		++diffGeneration;
-		stopWatching?.();
+		stopWatcher();
 	});
 </script>
 
@@ -1206,10 +1282,9 @@
 								</div>
 								<form
 									class="border-t border-base-100/50 dark:border-base-0/2 px-2 pb-1.5 shrink-0"
-									on:submit|preventDefault={() =>
-										act('commit', {
-											message: [summary.trim(), description.trim()].filter(Boolean).join('\n\n')
-										})}
+									on:submit|preventDefault={() => {
+										if (canCommit) void act('commit', { message: commitMessage });
+									}}
 								>
 									<div class="rounded-lg overflow-hidden">
 										<input
@@ -1226,22 +1301,44 @@
 											bind:value={description}
 										></textarea>
 									</div>
-									<button
-										class="w-full h-6 mt-1 rounded-lg text-[0.6875rem] font-normal transition-colors duration-75 {staged.length &&
-										summary.trim()
-											? 'bg-base-900 dark:bg-base-0 text-base-0 dark:text-base-1000 hover:bg-base-800 dark:hover:bg-base-0/90'
-											: 'bg-base-100 dark:bg-base-0/6 text-base-400 dark:text-base-600 cursor-default'}"
-										disabled={busy || !staged.length || !summary.trim()}
-									>
-										{staged.length
-											? $i18n.t(
-													staged.length === 1
-														? 'Commit {{count}} file to {{branch}}'
-														: 'Commit {{count}} files to {{branch}}',
-													{ count: staged.length, branch: status.branch }
-												)
-											: $i18n.t('Commit to {{branch}}', { branch: status.branch })}
-									</button>
+									<div class="flex items-center gap-1 mt-1">
+										<button
+											type="submit"
+											class="min-w-0 flex-1 h-6 px-2 truncate rounded-lg text-[0.6875rem] font-normal transition-colors duration-75 {canCommit
+												? 'bg-base-900 dark:bg-base-0 text-base-0 dark:text-base-1000 hover:bg-base-800 dark:hover:bg-base-0/90'
+												: 'bg-base-100 dark:bg-base-0/6 text-base-400 dark:text-base-600 cursor-default'}"
+											disabled={busy || !canCommit}
+										>
+											{commitCount
+												? $i18n.t(
+														commitCount === 1
+															? 'Commit {{count}} file to {{branch}}'
+															: 'Commit {{count}} files to {{branch}}',
+														{ count: commitCount, branch: status.branch }
+													)
+												: $i18n.t('Commit to {{branch}}', { branch: status.branch })}
+										</button>
+										{#if canPushAfterCommit}
+											{@const pushLabel = $i18n.t(
+												pushAction === 'publish' ? 'Commit & Publish' : 'Commit & Push'
+											)}
+											<Tooltip content={pushLabel}>
+												<button
+													type="button"
+													class="flex shrink-0 items-center gap-1 h-6 px-2 rounded-lg text-[0.6875rem] font-normal transition-colors duration-75 {canCommit
+														? 'bg-base-900 dark:bg-base-0 text-base-0 dark:text-base-1000 hover:bg-base-800 dark:hover:bg-base-0/90'
+														: 'bg-base-100 dark:bg-base-0/6 text-base-400 dark:text-base-600 cursor-default'}"
+													aria-label={pushLabel}
+													disabled={busy || !canCommit}
+													on:click={() =>
+														act('commit', { message: commitMessage, push: pushAction })}
+												>
+													<Icon name="upload" class="size-2.5" />
+													<span>{$i18n.t(pushAction === 'publish' ? 'Publish' : 'Push')}</span>
+												</button>
+											</Tooltip>
+										{/if}
+									</div>
 								</form>
 							{:else}
 								<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden">
