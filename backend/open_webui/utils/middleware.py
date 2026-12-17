@@ -2924,7 +2924,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
         machine_skill_ids = [sid for sid in skill_ids if is_machine_ref(sid)]
 
         if use_builtin_tools and model_builtin_tools.get('skills', True):
-            accessible_skills = {s.id: s for s in await SkillsModel.get_skills(user_id=user.id)}
+            accessible_skills = {
+                skill.id: skill for skill in await SkillsModel.get_skills(user_id=user.id, defer_content=True)
+            }
             db_skill_ids = sorted(accessible_skills)
         else:
             accessible_skills = {s.id: s for s in await SkillsModel.get_skills(user_id=user.id, ids=db_skill_ids)}
