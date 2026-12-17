@@ -108,8 +108,8 @@
 			);
 		}
 
-		Object.keys(emojiGroups).forEach((group) => {
-			const groupEmojis = emojiGroups[group].filter((emoji) => emojis[emoji]);
+		Object.entries(emojiGroups).forEach(([group, names]) => {
+			const groupEmojis = names.filter((emoji) => emojis[emoji]);
 			if (groupEmojis.length > 0) {
 				flattenedEmojis.push({ type: 'group', label: group });
 				flattenedEmojis.push(
