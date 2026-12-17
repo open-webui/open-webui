@@ -2,6 +2,7 @@ import type * as SheetJS from 'xlsx';
 import type JSZip from 'jszip';
 import DOMPurify from 'dompurify';
 import { OfficePackage, attr, children, elements } from './comments/package';
+import type { TextQuoteSelector } from './comments/highlights';
 import type { CellObject, Range, WorkBook, WorkSheet } from 'xlsx';
 
 // SheetJS is large, so it loads with the first workbook instead of with the app.
@@ -347,6 +348,34 @@ export interface ExcelTableResult {
 	html: string;
 	rowCount: number;
 	colCount: number;
+}
+
+/** The sheet holding the most of the quotes in a multi-sheet workbook, the first on a tie. */
+export function findQuoteSheet(workbook: WorkBook, quotes: TextQuoteSelector[]): string | null {
+	if (workbook.SheetNames.length <= 1) return null;
+	const squash = (text: string) => text.normalize('NFKC').replace(/\s/g, '');
+	const needles = quotes.map((quote) => squash(quote.exact)).filter(Boolean);
+	if (!needles.length) return null;
+	let best: { sheet: string; count: number } | null = null;
+	for (const sheet of workbook.SheetNames) {
+		const worksheet: PreviewSheet | undefined = workbook.Sheets[sheet];
+		if (!worksheet || tooLargeSheet(worksheet)) continue;
+		const text = squash(
+			XLSX.utils
+				.sheet_to_json<string[]>(worksheet, {
+					header: 1,
+					raw: false,
+					blankrows: false,
+					skipHidden: true
+				})
+				.map((row) => row.join(''))
+				.join('\0')
+		);
+		const count = needles.filter((needle) => text.includes(needle)).length;
+		if (count === needles.length) return sheet;
+		if (count > (best?.count ?? 0)) best = { sheet, count };
+	}
+	return best?.sheet ?? null;
 }
 
 /** Render from cells, not sheet_to_json: formatted text, formulas and coordinates matter. */

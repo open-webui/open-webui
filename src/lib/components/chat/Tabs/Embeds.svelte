@@ -4,6 +4,7 @@
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { getFileById } from '$lib/apis/files';
 	import { safeLinkUrl } from '$lib/utils';
+	import { findQuoteSheet, readExcelWorkbook } from '$lib/utils/excelToTable';
 	import {
 		QUOTE_CONTEXT_LENGTH,
 		quoteLines,
@@ -89,7 +90,6 @@
 				const slides = (await pptxToImages(data)).images;
 				if (fileId === id) fileOfficeSlides = slides;
 			} else if (EXCEL_EXTS.has(ext)) {
-				const { readExcelWorkbook } = await import('$lib/utils/excelToTable');
 				const workbook = await readExcelWorkbook(data);
 				if (fileId === id && workbook.SheetNames.length > 0) {
 					selectedExcelSheet = workbook.SheetNames[0];
@@ -259,6 +259,9 @@
 			distance: passage.distance
 		}));
 		hoveredText = null;
+	}
+	$: if (excelWorkbook) {
+		selectedExcelSheet = findQuoteSheet(excelWorkbook, fileQuotes) ?? excelWorkbook.SheetNames[0];
 	}
 
 	const i18n = getContext<any>('i18n');
