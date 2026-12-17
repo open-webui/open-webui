@@ -30,7 +30,7 @@
 			on:click={onCompare}
 			aria-label={$i18n.t('Compare')}
 		>
-			<Icon name="split-horizontal" size={12} strokeWidth={1.4} />
+			<Icon name="split-horizontal" class="size-3" strokeWidth={1.4} />
 		</button>
 	</Tooltip>
 
@@ -40,7 +40,7 @@
 			on:click={onSelectAll}
 			aria-label={$i18n.t('Select All')}
 		>
-			<Icon name="check" size={12} strokeWidth={1.6} />
+			<Icon name="check" class="size-3" strokeWidth={1.6} />
 		</button>
 	</Tooltip>
 
@@ -50,7 +50,7 @@
 			on:click={onDownload}
 			aria-label={$i18n.t('Download')}
 		>
-			<Icon name="download" size={12} strokeWidth={1.4} />
+			<Icon name="download" class="size-3" strokeWidth={1.4} />
 		</button>
 	</Tooltip>
 
@@ -61,7 +61,7 @@
 			disabled={!canDelete}
 			aria-label={$i18n.t('Delete')}
 		>
-			<Icon name="trash" size={12} strokeWidth={1.4} />
+			<Icon name="trash" class="size-3" strokeWidth={1.4} />
 		</button>
 	</Tooltip>
 
@@ -71,7 +71,7 @@
 			on:click={onClear}
 			aria-label={$i18n.t('Deselect')}
 		>
-			<Icon name="xmark" size={12} strokeWidth={1.5} />
+			<Icon name="xmark" class="size-3" strokeWidth={1.5} />
 		</button>
 	</Tooltip>
 </div>

@@ -3,14 +3,9 @@
 	import { toast } from 'svelte-sonner';
 
 	import dayjs from '$lib/dayjs';
-	import { folders, pinnedNotes, settings, user } from '$lib/stores';
-	import {
-		getNoteById,
-		getPinnedNoteList,
-		toggleNotePinnedStatusById,
-		updateNoteById,
-		updateNoteFolderIdById
-	} from '$lib/apis/notes';
+	import { folders, settings, user } from '$lib/stores';
+	import { isPinned, pins, refreshPins, togglePin } from '$lib/stores/pins';
+	import { getNoteById, updateNoteById, updateNoteFolderIdById } from '$lib/apis/notes';
 	import { refreshFolderChatLists } from '$lib/stores/chatList';
 	import {
 		capitalizeFirstLetter,
@@ -25,6 +20,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import NoteMenu from './NoteMenu.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -35,6 +31,8 @@
 	export let editable = true;
 	export let snippet = '';
 	export let showFolder = false;
+	/** Marks the row as a note where other things are listed too. */
+	export let showIcon = false;
 	/** Shift is held: the menu becomes a delete button. */
 	export let shiftKey = false;
 	export let onOpen: (href: string) => void;
@@ -73,7 +71,7 @@
 		if (!res) return;
 
 		note = { ...note, title };
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
+		await refreshPins(localStorage.token);
 		await onChange();
 	};
 
@@ -107,11 +105,6 @@
 		else toast.error($i18n.t('Failed to copy link'));
 	};
 
-	const pinHandler = async () => {
-		await toggleNotePinnedStatusById(localStorage.token, note.id);
-		pinnedNotes.set(await getPinnedNoteList(localStorage.token).catch(() => []));
-	};
-
 	const clickHandler = (event: MouseEvent) => {
 		if ((event.target as Element).closest('a, button, input, [role="menu"]')) return;
 		if (window.getSelection()?.toString()) return;
@@ -129,6 +122,14 @@
 	on:click={clickHandler}
 >
 	<div class="flex min-w-0 flex-1 items-center gap-2">
+		{#if showIcon}
+			<span
+				class="flex size-4 shrink-0 items-center justify-center text-base-400 dark:text-base-500"
+				title={$i18n.t('Note')}
+			>
+				<NotesIcon className="size-3.5" strokeWidth="1.5" />
+			</span>
+		{/if}
 		{#if renaming}
 			<input
 				data-rename-input
@@ -219,7 +220,7 @@
 				content={formatDateDetails(note.updated_at / 1000000000, $i18n.language)}
 			>
 				<time
-					class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
+					class="w-14 text-end text-[0.6875rem] whitespace-nowrap tabular-nums text-base-400 dark:text-base-500"
 					datetime={dayjs(note.updated_at / 1000000).toISOString()}
 					>{formatShortDate(note.updated_at / 1000000000, $i18n.language)}</time
 				>
@@ -253,8 +254,8 @@
 						onDownload={downloadHandler}
 						onCopyLink={copyLinkHandler}
 						onDelete={onDelete ? () => onDelete?.(true) : null}
-						isPinned={$pinnedNotes.some((n) => n.id === note.id)}
-						onPin={pinHandler}
+						isPinned={isPinned($pins, 'note', note.id)}
+						onPin={() => togglePin(localStorage.token, 'note', note.id)}
 						onChange={(state) => {
 							menuOpen = state;
 						}}
@@ -265,7 +266,7 @@
 								: 'size-5'} shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
 							type="button"
 							data-focus-row={note.id}
-							aria-label={$i18n.t('Note Menu')}
+							aria-label={$i18n.t('More')}
 							on:click={(e) => {
 								e.preventDefault();
 								e.stopPropagation();

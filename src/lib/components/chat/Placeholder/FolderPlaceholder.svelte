@@ -6,11 +6,14 @@
 	// @ts-expect-error The installed SortableJS package has no type declarations.
 	import Sortable from 'sortablejs';
 	import {
+		canUseArtifacts,
+		canUseAutomations,
+		canUseCanvas,
+		canUseNotes,
 		config,
 		machines,
 		mobile,
 		settings,
-		showFileNavPath,
 		socket,
 		selectedFolder,
 		user
@@ -18,8 +21,10 @@
 	import { updateUserSettings } from '$lib/apis/users';
 	import type { AppLayoutContext } from '$lib/types';
 	import { resolveMachineTarget } from '$lib/apis/machines';
+	import type { OpenMachinePath } from '$lib/components/chat/Messages/machinePaths';
 	import { machineIdOf } from '$lib/utils/machines';
 	import { folderSessionId } from '$lib/utils/chatId';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import {
 		changeChatView,
 		chatViewChanges,
@@ -69,11 +74,12 @@
 	import FolderStatusesModal from './FolderStatusesModal.svelte';
 	import {
 		updateFolderById,
-		getFolderNotes,
+		getFolderLibrary,
 		getFolderTags,
 		getFolderUsers,
 		updateFolderChatStatus,
-		updateFolderChatPriority
+		updateFolderChatPriority,
+		type FolderLibraryItem
 	} from '$lib/apis/folders';
 	import StatusIcon from './FolderStatusIcon.svelte';
 	import PriorityIcon from './FolderPriorityIcon.svelte';
@@ -85,8 +91,9 @@
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
-	import FolderAutomations from './FolderAutomations.svelte';
-	import FolderNotes from './FolderNotes.svelte';
+	import FolderLibrary from './FolderLibrary.svelte';
+	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
+	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
 	import FolderKnowledge from './FolderKnowledge.svelte';
 	import FolderOverview from './FolderOverview.svelte';
 	import Tasks from '$lib/components/tasks/Tasks.svelte';
@@ -104,7 +111,7 @@
 
 	export let folder: FolderDetails | null = null;
 	export let readOnly = false;
-	/** Which part of the folder is showing: its overview, files, chats, notes, automations or knowledge. */
+	/** Which part of the folder is showing: its overview, tasks, chats, knowledge or library. */
 	export let folderSection: FolderSection = 'overview';
 
 	// The page is saved with the folder's tabs, so it opens exactly as it was left.
@@ -117,17 +124,15 @@
 		!!view && (view.loaded || !!view.error);
 	$: folderViewSettled = isSettled(folderView, $chatViewChanges);
 	let restoredFolderId: string | null = null;
-	let filesDirectory: string | null = null;
 	const saveFolderPage = () => {
 		if (!folderView?.loaded || restoredFolderId !== folder?.id) return;
-		const folderPage = { section: folderSection, directory: filesDirectory };
-		const saved = folderView.state.folderPage;
-		if (saved?.section === folderPage.section && (saved.directory ?? null) === folderPage.directory)
-			return;
-		changeChatView(folderView, { ...folderView.state, folderPage });
+		if (folderView.state.folderPage?.section === folderSection) return;
+		changeChatView(folderView, { ...folderView.state, folderPage: { section: folderSection } });
 	};
 
-	// A folder opened on a machine's directory shows that directory's files.
+	/** Opens the folder's files in tabs. */
+	export let onOpenFiles: OpenMachinePath = () => {};
+	// Set when the folder is on a machine whose files can be opened.
 	$: filesTarget =
 		!readOnly && folder?.id && $user?.id
 			? resolveMachineTarget(
@@ -139,99 +144,80 @@
 					}
 				)
 			: null;
-	$: if (folderSection === 'files' && $machines && !filesTarget) folderSection = 'overview';
 
-	let notes: any[] = [];
-	let notesTotal = 0;
-	let notesPage = 1;
-	let notesLoading = false;
-	let notesView: FolderNotes;
+	// Notes, canvases and artifacts in one list.
+	let library: FolderLibraryItem[] = [];
+	let libraryTotal = 0;
+	let libraryLimit = FOLDER_PAGE_SIZE;
+	let libraryLoading = false;
+	let libraryView: FolderLibrary;
 
-	$: canUseNotes =
-		($config?.features?.enable_notes ?? false) &&
-		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
-	$: if (!canUseNotes && folderSection === 'notes') folderSection = 'overview';
+	$: canUseLibrary = $canUseNotes || $canUseCanvas || $canUseArtifacts;
+	$: if (!canUseLibrary && folderSection === 'library') folderSection = 'overview';
 
-	// Refreshes keep every page already loaded.
-	async function loadNotes(pages = notesPage) {
+	// Refreshes keep everything already loaded.
+	async function loadLibrary(limit = libraryLimit) {
 		const folderId = folder?.id;
-		if (!folderId || !canUseNotes) return;
-		const state = getFolderState(folderId);
-		notesLoading = true;
+		if (!folderId || !canUseLibrary) return;
+		const query = itemQuery.trim();
+		libraryLoading = true;
 		try {
-			const results = await Promise.all(
-				Array.from({ length: pages }, (_, index) =>
-					getFolderNotes(localStorage.token, folderId, index + 1, itemQuery.trim())
-				)
-			);
+			const page = await getFolderLibrary(localStorage.token, folderId, limit, query);
 			// Only the unsearched first page is what the folder's cache shows next time.
-			if (!itemQuery.trim()) state.notes = results[0];
-			if (folder?.id !== folderId) return;
-			notes = [
-				...new Map(results.flatMap((page) => page.items).map((note) => [note.id, note])).values()
-			];
-			notesTotal = results[results.length - 1].total;
-			notesPage = pages;
+			if (!query)
+				getFolderState(folderId).library = {
+					items: page.items.slice(0, FOLDER_PAGE_SIZE),
+					total: page.total
+				};
+			if (folder?.id !== folderId || query !== itemQuery.trim()) return;
+			library = page.items;
+			libraryTotal = page.total;
+			libraryLimit = limit;
 		} catch (error) {
 			if (folder?.id === folderId) toast.error(`${error}`);
 		} finally {
-			notesLoading = false;
+			libraryLoading = false;
 		}
 	}
 
-	// One search for the notes, automations and knowledge tabs; it starts empty on each tab.
+	// One search for the library and knowledge tabs; it starts empty on each tab.
 	let itemQuery = '';
 	let itemSearchInput: HTMLInputElement;
 	let itemQuerySection = '';
 	let itemTimer: ReturnType<typeof setTimeout>;
 	$: if (folderSection !== itemQuerySection) {
-		const hadNotesQuery = itemQuerySection === 'notes' && itemQuery;
+		const hadLibraryQuery = itemQuerySection === 'library' && itemQuery;
 		itemQuerySection = folderSection;
 		itemQuery = '';
-		if (hadNotesQuery) void loadNotes(1);
+		if (hadLibraryQuery) void loadLibrary(FOLDER_PAGE_SIZE);
 	}
 	$: itemSearchLabel =
-		folderSection === 'notes'
-			? $i18n.t('Search Notes')
-			: folderSection === 'automations'
-				? $i18n.t('Search Automations')
-				: $i18n.t('Search Knowledge');
-	// Notes are paged, so the server searches them; automations and knowledge are all loaded.
+		folderSection === 'library' ? $i18n.t('Search Library') : $i18n.t('Search Knowledge');
+	// The library is paged, so the server searches it; knowledge is all loaded.
 	function itemQueryChanged() {
-		if (folderSection !== 'notes') return;
+		if (folderSection !== 'library') return;
 		clearTimeout(itemTimer);
-		itemTimer = setTimeout(() => void loadNotes(1), 250);
+		itemTimer = setTimeout(() => void loadLibrary(FOLDER_PAGE_SIZE), 250);
 	}
 
-	async function loadMoreNotes() {
-		if (!notesLoading) await loadNotes(notesPage + 1);
+	async function loadMoreLibrary() {
+		if (!libraryLoading) await loadLibrary(libraryLimit + FOLDER_PAGE_SIZE);
 	}
 
 	let automations: FolderAutomation[] = [];
-	let automationsLoading = false;
-	let automationsView: FolderAutomations;
 
 	async function loadAutomations() {
 		const folderId = folder?.id;
-		if (!folderId || !canUseAutomations) return;
+		if (!folderId || !$canUseAutomations) return;
 		const state = getFolderState(folderId);
-		automationsLoading = true;
 		try {
 			const folderAutomations = await getFolderAutomations(localStorage.token, folderId);
 			state.automations = folderAutomations;
 			if (folder?.id === folderId) automations = folderAutomations;
 		} catch (error) {
 			if (folder?.id === folderId) automations = [];
-		} finally {
-			automationsLoading = false;
 		}
 	}
-
-	$: canUseAutomations =
-		$config?.features?.enable_automations &&
-		($user?.role === 'admin' || $user?.permissions?.features?.automations);
-
-	$: if (!canUseAutomations && folderSection === 'automations') folderSection = 'overview';
 
 	$: canUseTasks = !!$config?.features?.enable_tasks;
 	$: if (!canUseTasks && folderSection === 'tasks') folderSection = 'overview';
@@ -242,45 +228,34 @@
 	$: canUploadKnowledge =
 		$user?.role === 'admin' || ($user?.permissions?.chat?.file_upload ?? true);
 
-	const FOLDER_TABS: FolderSection[] = [
-		'overview',
-		'files',
-		'chats',
-		'tasks',
-		'notes',
-		'knowledge',
-		'automations'
-	];
-	// A saved order wins; a tab it doesn't know yet takes its default place.
+	const FOLDER_TABS: FolderSection[] = ['overview', 'tasks', 'chats', 'knowledge', 'library'];
+	// Notes had a tab of their own before the library; a hidden tab or a page left on it still counts.
+	const savedTabs = (ids: string[] | undefined) =>
+		(ids ?? []).map((id) => (id === 'notes' ? 'library' : id)) as FolderSection[];
+	// A saved order wins, unless it is of the former row, which had other tabs. A tab it doesn't know yet takes
+	// its default place.
+	$: savedOrder = ($settings?.folderTabOrder ?? []) as FolderSection[];
 	$: tabOrder = FOLDER_TABS.reduce(
 		(order, id, index) =>
 			order.includes(id) ? order : [...order.slice(0, index), id, ...order.slice(index)],
-		(($settings?.folderTabOrder ?? []) as FolderSection[]).filter((id) => FOLDER_TABS.includes(id))
+		savedOrder.every((id) => FOLDER_TABS.includes(id)) ? savedOrder : []
 	);
 	// Literal $i18n.t calls, so i18n:parse keeps the keys.
 	$: tabLabels = {
 		overview: $i18n.t('Overview'),
-		files: $i18n.t('Files'),
-		chats: $i18n.t('Chats'),
 		tasks: $i18n.t('Tasks'),
-		notes: $i18n.t('Notes'),
-		automations: $i18n.t('Automations'),
-		knowledge: $i18n.t('Knowledge')
+		chats: $i18n.t('Chats'),
+		knowledge: $i18n.t('Knowledge'),
+		library: $i18n.t('Library')
 	} satisfies Record<FolderSection, string>;
 	let sectionTabs: [FolderSection, string][];
 	// Every tab this folder offers, shown or hidden, for the menu.
 	$: availableTabs = tabOrder.filter(
-		(id) =>
-			(id !== 'files' || filesTarget) &&
-			(id !== 'notes' || canUseNotes) &&
-			(id !== 'tasks' || canUseTasks) &&
-			(id !== 'automations' || canUseAutomations)
+		(id) => (id !== 'library' || canUseLibrary) && (id !== 'tasks' || canUseTasks)
 	);
 	// Overview is always shown.
 	let hiddenTabs: FolderSection[];
-	$: hiddenTabs = (($settings?.folderTabHidden ?? []) as FolderSection[]).filter(
-		(id) => id !== 'overview'
-	);
+	$: hiddenTabs = savedTabs($settings?.folderTabHidden).filter((id) => id !== 'overview');
 	$: sectionTabs = availableTabs
 		.filter((id) => !hiddenTabs.includes(id))
 		.map((id) => [id, tabLabels[id]]);
@@ -322,16 +297,16 @@
 
 	function showSection(section: FolderSection, save = true) {
 		folderSection = section;
-		if (section === 'notes') void loadNotes();
-		if (section === 'automations') void loadAutomations();
+		if (section === 'library' || section === 'overview') void loadLibrary();
+		if (section === 'overview') void loadAutomations();
 		if (save) saveFolderPage();
 	}
 	export let onNewChat: () => void = () => {};
 
 	async function newNote() {
-		showSection('notes');
+		showSection('library');
 		await tick();
-		await notesView?.startNew();
+		await libraryView?.startNewNote();
 	}
 	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
 
@@ -495,7 +470,7 @@
 		}
 	}
 
-	async function saveFolderData(data: Record<string, string>) {
+	async function saveFolderData(data: Record<string, unknown>) {
 		if (!folder?.id || readOnly) return;
 		const folderId = folder.id;
 		try {
@@ -602,6 +577,7 @@
 
 	let filterShow = false;
 	let filterDropdown: Dropdown;
+	let filterButton: HTMLButtonElement;
 	let tagQuery = '';
 
 	$: groupByLabel = (value: GroupBy) =>
@@ -814,13 +790,13 @@
 			count: undefined
 		}))
 	];
-	const facetOptions = (id: Facet, query = '') =>
+	$: facetOptions = (id: Facet, query = '') =>
 		filterOptions.filter(
 			(option) =>
 				option.facet === id && option.label.toLowerCase().includes(query.trim().toLowerCase())
 		);
 
-	const facetCount = (id: Facet) =>
+	$: facetCount = (id: Facet) =>
 		id === 'status'
 			? statusFilter.length
 			: id === 'priority'
@@ -1081,6 +1057,7 @@
 			updatedAtGte = undefined;
 		}
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function clear() {
@@ -1093,6 +1070,7 @@
 		updatedRange = '';
 		updatedAtGte = undefined;
 		apply();
+		tick().then(() => focusIfLost(filterButton));
 	}
 
 	function openFilter() {
@@ -1198,6 +1176,7 @@
 
 	// Linear-style single-key shortcuts while the workspace is on screen.
 	function shortcuts(event: KeyboardEvent) {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (!section?.offsetParent) return;
 		// The task list has its own keys.
@@ -1223,7 +1202,7 @@
 
 	onMount(() => {
 		const unregister = registerFolderRefreshHandler((id) => {
-			if (id == null || id === folder?.id) return Promise.all([load(), loadNotes()]);
+			if (id == null || id === folder?.id) return Promise.all([load(), loadLibrary()]);
 		});
 		const connection = $socket;
 		const events = (event: {
@@ -1306,24 +1285,25 @@
 		// A folder opens on its Overview, as a Linear project does.
 		folderSection = 'overview';
 		automations = state.automations ?? [];
-		notes = state.notes?.items ?? [];
-		notesTotal = state.notes?.total ?? 0;
+		library = state.library?.items ?? [];
+		libraryTotal = state.library?.total ?? 0;
 		void loadOptions();
 		void load(true);
-		void loadNotes(1);
+		void loadLibrary(FOLDER_PAGE_SIZE);
 		void loadAutomations();
 	}
 
 	// After the reset above, so the page left last wins once the folder's view is in; a folder never opened starts on its Overview.
 	$: if (folderViewSettled && folder?.id && restoredFolderId !== folder.id) {
 		restoredFolderId = folder.id;
-		const saved = folderView?.state.folderPage;
-		filesDirectory = saved?.directory ?? null;
+		// Files and automations open as tabs now, so a page left on them starts on the Overview.
+		const saved = savedTabs([folderView?.state.folderPage?.section ?? '']).find((id) =>
+			FOLDER_TABS.includes(id)
+		);
 		// Arriving with a prompt (a task's New chat) keeps a page that shows the message box.
 		const prompted =
-			!!$page.url.searchParams.get('q') &&
-			!['overview', 'chats', 'files'].includes(saved?.section ?? '');
-		if (saved && !prompted) showSection(saved.section, false);
+			!!$page.url.searchParams.get('q') && !['overview', 'chats'].includes(saved ?? '');
+		if (saved && !prompted) showSection(saved, false);
 	}
 
 	// Backstop: tag groups that appear later (e.g. a tag created while open) get their chats.
@@ -1355,11 +1335,11 @@
 	{:else if id === 'tags'}
 		<TagIcon className="size-3.5" strokeWidth="1.5" />
 	{:else if id === 'users'}
-		<Icon name="user" size={14} />
+		<Icon name="user" class="size-3.5" />
 	{:else if id === 'activity'}
-		<Icon name="chat-bubble" size={14} />
+		<Icon name="chat-bubble" class="size-3.5" />
 	{:else}
-		<Icon name="clock" size={14} />
+		<Icon name="clock" class="size-3.5" />
 	{/if}
 {/snippet}
 
@@ -1452,7 +1432,7 @@
 		{folder}
 		{readOnly}
 		{onNewChat}
-		onNewNote={canUseNotes ? newNote : null}
+		onNewNote={$canUseNotes ? newNote : null}
 		bind:folderTabActions
 		onUpdate={async () => {
 			await Promise.all([refreshChatList(localStorage.token), refreshFolderChatLists(null)]);
@@ -1514,8 +1494,6 @@
 		<div class="ms-auto flex items-center gap-1">
 			{#if folderSection === 'overview'}
 				<!-- The Overview has no toolbar. -->
-			{:else if folderSection === 'files'}
-				<!-- The file browser keeps its own toolbar. -->
 			{:else if folderSection === 'tasks'}
 				<!-- The task list keeps its own toolbar. -->
 			{/if}
@@ -1530,7 +1508,7 @@
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 			>
-				<Icon name="search" size={14} class="shrink-0" />
+				<Icon name="search" class="size-3.5 shrink-0" />
 				<input
 					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
@@ -1573,6 +1551,7 @@
 					onOpenChange={() => (tagQuery = '')}
 				>
 					<button
+						bind:this={filterButton}
 						type="button"
 						class="{iconButton} {filterCount ? 'text-base-800 dark:text-base-100' : ''}"
 						aria-label={$i18n.t('Filter')}
@@ -1605,13 +1584,10 @@
 									<ChevronRight className="size-3.5 shrink-0 text-base-400 rtl:rotate-180" />
 								</button>
 
-								{#if (item.id === 'tags' && options.length > 8) || (item.id === 'users' && folderUsers.length > 8)}
+								<!-- People are always searchable, as Owner is in Notes and the workspace lists. -->
+								{#if (item.id === 'tags' && options.length > 8) || item.id === 'users'}
 									<div class="flex h-[1.6875rem] items-center gap-2 px-2">
-										<Icon
-											name="search"
-											size={12}
-											class="shrink-0 text-base-400 dark:text-base-500"
-										/>
+										<Icon name="search" class="size-3 shrink-0 text-base-400 dark:text-base-500" />
 										<input
 											class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
 											aria-label={item.id === 'users'
@@ -1673,7 +1649,13 @@
 						{/each}
 						{#if filterCount}
 							<hr class="border-base-50/30 dark:border-base-800/30" />
-							<button type="button" on:click={clear}>
+							<button
+								type="button"
+								on:click={() => {
+									filterDropdown?.close();
+									clear();
+								}}
+							>
 								<XMark className="size-3.5" />{$i18n.t('Clear filters')}
 							</button>
 						{/if}
@@ -1701,7 +1683,7 @@
 								aria-checked={view === value}
 								on:click={() => setView(value)}
 							>
-								<Icon name={icon} size={14} />
+								<Icon name={icon} class="size-3.5" />
 								<span class="flex-1 text-start">{label}</span>
 								{#if view === value}<Check className="size-3! shrink-0" />{/if}
 							</button>
@@ -1800,13 +1782,13 @@
 				</Dropdown>
 			</div>
 		</div>
-	{:else if folderSection === 'notes' || folderSection === 'automations' || folderSection === 'knowledge'}
-		<!-- The same search row as chats and tasks; notes search the server, the others what's loaded. -->
+	{:else if folderSection === 'library' || folderSection === 'knowledge'}
+		<!-- The same search row as chats and tasks; the library searches the server, knowledge what's loaded. -->
 		<div class="flex h-8 shrink-0 items-center gap-1 px-3 pb-1">
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 			>
-				<Icon name="search" size={14} class="shrink-0" />
+				<Icon name="search" class="size-3.5 shrink-0" />
 				<input
 					bind:this={itemSearchInput}
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
@@ -1838,27 +1820,30 @@
 				{/if}
 			</label>
 			<div class="flex shrink-0 items-center gap-1">
-				{#if folderSection === 'notes'}
-					{#if !readOnly}
-						<button
-							type="button"
-							class={iconButton}
-							aria-label={$i18n.t('New Note')}
-							title={$i18n.t('New Note')}
-							on:click={() => notesView?.startNew()}
-							><Plus className="size-3.5" strokeWidth="2" /></button
-						>
-					{/if}
-				{:else if folderSection === 'automations'}
-					{#if !readOnly}
-						<button
-							type="button"
-							class={iconButton}
-							aria-label={$i18n.t('New automation')}
-							title={$i18n.t('New automation')}
-							on:click={() => automationsView?.startNew()}
-							><Plus className="size-3.5" strokeWidth="2" /></button
-						>
+				{#if folderSection === 'library'}
+					{#if !readOnly && ($canUseNotes || $canUseCanvas)}
+						<Dropdown align="end" closeOnSelect>
+							<button
+								type="button"
+								class={iconButton}
+								aria-label={$i18n.t('Create')}
+								title={$i18n.t('Create')}><Plus className="size-3.5" strokeWidth="2" /></button
+							>
+							<DropdownMenu slot="content" className="w-40">
+								{#if $canUseNotes}
+									<button type="button" on:click={() => libraryView?.startNewNote()}>
+										<NotesIcon className="size-3.5" strokeWidth="1.5" />
+										<span class="flex-1 text-start">{$i18n.t('New Note')}</span>
+									</button>
+								{/if}
+								{#if $canUseCanvas}
+									<button type="button" on:click={() => libraryView?.startNewCanvas()}>
+										<CanvasIcon className="size-3.5" />
+										<span class="flex-1 text-start">{$i18n.t('New canvas')}</span>
+									</button>
+								{/if}
+							</DropdownMenu>
+						</Dropdown>
 					{/if}
 				{:else if folderSection === 'knowledge'}
 					{#if !readOnly}
@@ -1998,43 +1983,24 @@
 				{iconSaving}
 				onIcon={saveIcon}
 				onSave={saveFolderData}
-				notes={canUseNotes ? notes : null}
-				automations={canUseAutomations ? automations : null}
+				library={canUseLibrary ? library : null}
+				automations={$canUseAutomations ? automations : null}
 				onEdit={() => (showEditFolder = true)}
-				onChats={() => showSection('chats')}
 				onKnowledge={() => showSection('knowledge')}
-				onFiles={filesTarget ? () => showSection('files') : null}
+				{filesTarget}
+				{onOpenFiles}
 			/>
-		{:else if folderSection === 'files' && filesTarget && folderViewSettled}
-			<div class="h-full">
-				{#key filesTarget.selector}
-					{#await import('../FileNav.svelte') then { default: FileNav }}
-						<FileNav
-							target={filesTarget}
-							machineId={filesTarget.selector}
-							initialDirectory={filesDirectory || folder?.data?.working_directory || null}
-							manageFileRequests={false}
-							showTerminalDock={false}
-							onOpenFile={(path, page) => showFileNavPath.set({ path, page })}
-							onViewChange={(view) => {
-								filesDirectory = view?.directory ?? null;
-								saveFolderPage();
-							}}
-						/>
-					{/await}
-				{/key}
-			</div>
-		{:else if folderSection === 'notes'}
-			<FolderNotes
-				bind:this={notesView}
+		{:else if folderSection === 'library'}
+			<FolderLibrary
+				bind:this={libraryView}
 				query={itemQuery}
 				folderId={folder?.id ?? ''}
-				{notes}
-				total={notesTotal}
-				loading={notesLoading}
+				items={library}
+				total={libraryTotal}
+				loading={libraryLoading}
 				canCreate={!readOnly}
-				onReload={() => loadNotes()}
-				onMore={loadMoreNotes}
+				onReload={() => loadLibrary()}
+				onMore={loadMoreLibrary}
 			/>
 		{:else if folderSection === 'tasks' && folder}
 			{#key JSON.stringify(folder.meta?.statuses ?? null)}
@@ -2061,16 +2027,6 @@
 					onReorderStatuses={readOnly ? null : reorderTaskStatuses}
 				/>
 			{/key}
-		{:else if folderSection === 'automations'}
-			<FolderAutomations
-				bind:this={automationsView}
-				query={itemQuery}
-				folderId={folder?.id ?? ''}
-				{automations}
-				loading={automationsLoading}
-				canCreate={!readOnly}
-				onReload={loadAutomations}
-			/>
 		{:else if folderSection === 'knowledge'}
 			<FolderKnowledge
 				bind:this={knowledgeView}

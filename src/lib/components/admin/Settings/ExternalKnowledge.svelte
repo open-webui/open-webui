@@ -6,6 +6,7 @@
 
 	import AccessControl from '$lib/components/workspace/common/AccessControl.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -67,6 +68,7 @@
 
 	let testing = false;
 	let verifying = false;
+	let endpointInput: HTMLInputElement;
 	// Stores the connection can search, offered as suggestions for the Vector Store ID.
 	let storeOptions: { id: string; name: string }[] = [];
 	// A text-search knowledge base can cover several stores; results are merged.
@@ -81,6 +83,7 @@
 	let items: ExternalKnowledgeItem[] = [];
 	let editingItem: ExternalKnowledgeItem | null = null;
 	let editingConnection: ExternalKnowledgeConnection | null = null;
+	let showDeleteConfirm = false;
 	let accessGrants: any[] = [];
 	let testResult: {
 		documents?: string[];
@@ -364,10 +367,7 @@
 
 	// Checks the endpoint and key by listing the stores, which then fill the Vector Store ID suggestions.
 	const verifyConnection = async () => {
-		if (!sourceForm.endpoint.trim()) {
-			toast.error($i18n.t('Fill the required fields first.'));
-			return;
-		}
+		if (!endpointInput.reportValidity()) return;
 
 		verifying = true;
 		if (await loadStoreOptions()) {
@@ -396,6 +396,13 @@
 	const testSource = async () => {
 		addStoreIds(storeIdInput);
 		if (!testFormIsValid()) {
+			const invalid = endpointInput.form?.querySelector<HTMLInputElement>(
+				'input:required:invalid:not(#external-source-name)'
+			);
+			if (invalid) {
+				invalid.reportValidity();
+				return;
+			}
 			toast.error($i18n.t('Fill the source fields and test query first.'));
 			return;
 		}
@@ -692,6 +699,8 @@
 								<div class="flex flex-1 items-center">
 									<input
 										id="external-source-endpoint"
+										bind:this={endpointInput}
+										pattern=".*\S.*"
 										class="w-full flex-1 text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 										bind:value={sourceForm.endpoint}
 										on:input={markUntested}
@@ -847,6 +856,7 @@
 										id="external-source-collection"
 										class="w-full text-sm bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 										bind:value={storeIdInput}
+										required={!connectionMode && !storeIds.length}
 										on:change={() => addStoreIds(storeIdInput)}
 										on:keydown={(e) => {
 											if (e.isComposing || e.keyCode === 229) return;
@@ -1150,7 +1160,7 @@
 								<button
 									class="text-xs text-base-500 hover:text-red-600 dark:hover:text-red-400 transition"
 									type="button"
-									on:click={deleteConnection}
+									on:click={() => (showDeleteConfirm = true)}
 								>
 									{$i18n.t('Delete')}
 								</button>
@@ -1176,6 +1186,13 @@
 		</div>
 	</div>
 </Modal>
+
+<ConfirmDialog
+	bind:show={showDeleteConfirm}
+	message={$i18n.t('Delete this connection?')}
+	confirmLabel={$i18n.t('Delete')}
+	on:confirm={deleteConnection}
+/>
 
 <div class="flex w-full flex-col justify-between text-xs">
 	<div class="mb-2 flex items-center justify-between">

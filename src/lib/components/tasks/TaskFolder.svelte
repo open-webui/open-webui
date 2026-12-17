@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { getFolders, getSharedFolders } from '$lib/apis/folders';
+	import { getFolders } from '$lib/apis/folders';
+	import type { FolderDetails } from '$lib/stores/folderStates';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Emoji from '$lib/components/common/Emoji.svelte';
@@ -21,16 +22,9 @@
 
 	// The folders the user can add tasks to: their own, and shared ones they can edit.
 	const load = async () => {
-		const [own, shared] = await Promise.all([
-			getFolders(localStorage.token).catch(() => []),
-			getSharedFolders(localStorage.token).catch(() => [])
-		]);
-		const seen = new Set<string>();
-		options = [
-			...(own ?? []),
-			...(shared ?? []).filter((item: { permission?: string }) => item.permission === 'write')
-		]
-			.filter((item) => !seen.has(item.id) && !!seen.add(item.id))
+		const folders = await getFolders(localStorage.token).catch(() => []);
+		options = ((folders ?? []) as FolderDetails[])
+			.filter((item) => item.write_access)
 			.map((item) => ({ id: item.id, name: item.name, icon: item.meta?.icon ?? null }))
 			.sort((a, b) => a.name.localeCompare(b.name));
 	};
@@ -74,6 +68,15 @@
 		</button>
 		<DropdownMenu slot="content" className="w-56 max-h-72 overflow-y-auto">
 			<div class="flex h-[1.6875rem] items-center gap-2 px-2">
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if query && options}
+						{matches.length === 0
+							? $i18n.t('No folders found')
+							: matches.length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: matches.length })}
+					{/if}
+				</div>
 				<input
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] outline-none placeholder:text-base-400 dark:placeholder:text-base-500"
 					aria-label={$i18n.t('Search Folders')}

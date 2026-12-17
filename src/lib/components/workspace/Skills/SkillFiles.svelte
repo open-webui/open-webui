@@ -741,7 +741,7 @@
 			class="flex h-7 items-center gap-1.5 pe-2"
 			style:padding-left={`${26 + currentPath.split('/').filter(Boolean).length * 16}px`}
 		>
-			<FileTypeIcon name={newName} type={creating} size={14} />
+			<FileTypeIcon name={newName} type={creating} />
 			<input
 				bind:this={newNameInput}
 				bind:value={newName}

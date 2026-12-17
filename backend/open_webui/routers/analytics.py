@@ -76,6 +76,10 @@ async def get_model_analytics(
         ModelAnalyticsEntry(model_id=model_id, **data)
         for model_id, data in sorted(counts.items(), key=lambda x: -x[1]['count'])
     ]
+    # Agent models are discovered per machine and never cached, so name them provider/model as discovery does.
+    for model in models:
+        if not model.name and (model.model_id or '').startswith('agent:'):
+            model.name = '/'.join(model.model_id.split(':')[2:])
     return ModelAnalyticsResponse(models=models)
 
 

@@ -24,6 +24,8 @@
 	export let comment: ResourceComment;
 	export let onReply: (comment: ResourceComment) => void;
 	export let onChange: () => Promise<void>;
+	// Goes to a comment's spot on the canvas, false when it is gone; null where the spot is already shown.
+	export let onLocate: ((comment: ResourceComment) => boolean) | null | undefined = undefined;
 	const i18n = getContext<any>('i18n');
 	let editing = false;
 	let confirmDelete = false;
@@ -195,6 +197,24 @@
 							{$i18n.t('Original passage changed or is unavailable.')}
 							<a class="underline" href={commentLink(comment)}>{$i18n.t('Open source')}</a>
 						</p>{/if}
+				{:else if comment.meta?.position}
+					{#if unavailable}
+						<p class="text-[0.6875rem] text-base-500">
+							{$i18n.t('What this comment was on is no longer on the canvas.')}
+						</p>
+					{:else if onLocate}
+						<button
+							type="button"
+							class="text-[0.6875rem] text-base-500 hover:text-base-700 dark:hover:text-base-300"
+							on:click={() => (unavailable = !onLocate(comment))}
+							>{$i18n.t('Show on canvas')}</button
+						>
+					{:else if onLocate !== null}
+						<a
+							class="text-[0.6875rem] text-base-500 hover:text-base-700 dark:hover:text-base-300"
+							href={commentLink(comment)}>{$i18n.t('Show on canvas')}</a
+						>
+					{/if}
 				{:else if comment.target_id}<a
 						class="text-[0.6875rem] text-base-500 hover:text-base-700 dark:hover:text-base-300"
 						href={commentLink(comment)}

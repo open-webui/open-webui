@@ -148,7 +148,10 @@ async def _verify_image_access(url: str, user, db):
 async def _verify_images(meta: ModelMeta, user, db, previous: ModelMeta | None = None) -> None:
     url = meta.profile_image_url
     if url and url.startswith('/api/v1/files/') and not (previous and url == previous.profile_image_url):
-        await _verify_image_access(url, user, db)
+        file = await _verify_image_access(url, user, db)
+        content_type = (file.meta or {}).get('content_type')
+        if not isinstance(content_type, str) or content_type not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
+            raise HTTPException(status_code=400, detail='Profile image must be a supported image.')
 
     url = meta.background_image_url
     if not url or (previous and url == previous.background_image_url):
@@ -243,13 +246,18 @@ PAGE_ITEM_COUNT = 30
 async def get_models(
     query: str | None = None,
     view_option: str | None = None,
-    tag: str | None = None,
+    tag: list[str] = Query(default=[]),
+    owner_ids: list[str] = Query(default=[]),
+    permission: str | None = None,
     order_by: str | None = None,
     direction: str | None = None,
     page: int | None = 1,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    if len(tag) > 50 or len(owner_ids) > 50:
+        raise HTTPException(status_code=422, detail='Too many filters')
+
     limit = PAGE_ITEM_COUNT
 
     page = max(1, page)
@@ -261,7 +269,11 @@ async def get_models(
     if view_option:
         filter['view_option'] = view_option
     if tag:
-        filter['tag'] = tag
+        filter['tags'] = tag
+    if owner_ids:
+        filter['owner_ids'] = owner_ids
+    if permission in ('write', 'read_only'):
+        filter['permission'] = permission
     if order_by:
         filter['order_by'] = order_by
     if direction:
@@ -347,6 +359,21 @@ async def get_model_tags(user=Depends(get_verified_user), db: AsyncSession = Dep
         db=db,
     )
     return sorted(tags)
+
+
+@router.get('/owners', response_model=list[dict])
+async def get_model_owners(user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Who owns the models the workspace list shows, you first, for its owner filter."""
+    filter = {}
+    if not user.role == 'admin' or not BYPASS_ADMIN_ACCESS_CONTROL:
+        groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+        if groups:
+            filter['group_ids'] = [group.id for group in groups]
+
+        filter['user_id'] = user.id
+
+    owners = await Models.get_owners(filter, db=db)
+    return sorted(owners, key=lambda owner: owner['id'] != user.id)
 
 
 # Create New Model
@@ -499,6 +526,8 @@ async def export_models(
         if url and url.startswith('/api/v1/files/'):
             try:
                 file = await Files.get_file_by_id(url.split('/')[-2], db=db)
+                if file.meta['content_type'] not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
+                    raise ValueError('Profile image is not an allowed image type')
                 path = await asyncio.to_thread(Storage.get_file, file.path)
                 image_data = base64.b64encode(await asyncio.to_thread(Path(path).read_bytes)).decode('ascii')
                 data['meta']['profile_image_url'] = f'data:{file.meta["content_type"]};base64,{image_data}'

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import NotesPage from '$lib/components/notes/NotesPage.svelte';
+	import LibraryRedirect from '$lib/components/library/LibraryRedirect.svelte';
 </script>
 
-<NotesPage />
+<LibraryRedirect />

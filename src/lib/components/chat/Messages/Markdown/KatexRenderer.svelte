@@ -48,14 +48,21 @@
 </script>
 
 {#if renderToString && renderedHTML}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<svelte:element
 		this={displayMode ? 'div' : 'span'}
+		role="button"
+		tabindex="0"
 		class="cursor-pointer"
 		on:click={() => {
 			copyToClipboard(content);
 			toast.success($i18n.t('Copied to clipboard'));
+		}}
+		on:keydown={(event) => {
+			if (event.key === 'Enter' || event.key === ' ') {
+				event.preventDefault();
+				copyToClipboard(content);
+				toast.success($i18n.t('Copied to clipboard'));
+			}
 		}}
 	>
 		{@html renderedHTML}

@@ -27,6 +27,7 @@ from open_webui.models.config import Config
 from open_webui.models.messages import Message, MessageForm, Messages
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run
+from open_webui.utils.auth import is_verified_user
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -245,6 +246,8 @@ async def get_app_by_id(app_id: str, db: AsyncSession, require_active: bool = Fa
 
 
 async def has_app_access(app: AppModel, user: UserModel, db: AsyncSession) -> bool:
+    if not is_verified_user(user):
+        return False
     return user.role == 'admin' or await AccessGrants.has_access(user.id, 'app', app.id, 'read', db=db)
 
 
@@ -263,7 +266,7 @@ async def check_app_channel_access(
     if not channel or channel.type == 'dm' or channel.deleted_at or channel.archived_at:
         raise HTTPException(404, 'Channel unavailable')
     if user:
-        if user.role not in ('user', 'admin'):
+        if not is_verified_user(user):
             raise HTTPException(403, 'User is inactive')
         if user.role == 'admin':
             return channel
@@ -561,7 +564,7 @@ async def generate_app_channel_reply(
     if (app.api_key, app.data['manifest']['public_key']) != checked_key:
         raise HTTPException(403, 'App credentials changed')
     user = await Users.get_user_by_id(user.id, db=db)
-    if not user:
+    if not is_verified_user(user):
         raise HTTPException(403, 'Actor is unavailable')
     try:
         reply = AppChannelReply.model_validate(raw)
@@ -615,7 +618,7 @@ async def get_app_channels(app: AppModel, db: AsyncSession):
 async def authorize_app_execution(form_data: AppTokenForm, app: AppModel, db: AsyncSession):
     value = decode_app_context_token(app, 'execution', form_data.token)
     user = await Users.get_user_by_id(value['actor_id'], db=db)
-    if not user:
+    if not is_verified_user(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Actor is unavailable')
     await check_app_invocation_access(app, value['channel_id'], user, db=db)
     require_scope(app, value['scope'])

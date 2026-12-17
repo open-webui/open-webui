@@ -30,6 +30,7 @@
 	export let files;
 	export let chatId;
 	export let modelId;
+	export let chatStreaming = false;
 	export let bridge: RealtimeCall | undefined = undefined;
 
 	let model = null;
@@ -44,7 +45,6 @@
 	let camera = false;
 	let cameraStream = null;
 
-	let chatStreaming = false;
 	let rmsLevel = 0;
 	let hasStartedSpeaking = false;
 	let mediaRecorder;
@@ -753,6 +753,7 @@
 
 	const chatEventHandler = async (e) => {
 		const { id, content } = e.detail;
+		if (!currentMessageId) void chatStartHandler(e);
 		// Collect assistant sentences only for the active message ID.
 
 		if (currentMessageId === id) {
@@ -811,7 +812,14 @@
 
 	const handleKeydown = (e: KeyboardEvent) => {
 		// Only handle M key when not typing in an input/textarea
-		if (e.key === 'm' || e.key === 'M') {
+		if (
+			(e.key === 'm' || e.key === 'M') &&
+			$settings?.keyboardShortcuts !== false &&
+			!e.repeat &&
+			!e.metaKey &&
+			!e.ctrlKey &&
+			!e.altKey
+		) {
 			const target = e.target as HTMLElement;
 			if (
 				target.tagName !== 'INPUT' &&
@@ -839,6 +847,8 @@
 			return;
 		}
 		model = ($models ?? []).find((m) => m.id === modelId);
+		// Mounted mid-reply, so chat:start was missed.
+		if (chatStreaming) assistantSpeaking = true;
 
 		if ($settings.audio?.tts?.engine === 'browser-kokoro' && !$TTSWorker) {
 			try {

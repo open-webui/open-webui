@@ -83,6 +83,15 @@
 	>
 		<div class="flex items-center gap-1.5 px-2 py-1">
 			<Search className="size-3.5" strokeWidth="2.5" />
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if modelSearch}
+					{filteredModels.length === 0
+						? $i18n.t('No results found')
+						: filteredModels.length === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: filteredModels.length })}
+				{/if}
+			</div>
 			<input
 				bind:value={modelSearch}
 				class="w-full text-[0.8125rem] bg-transparent outline-hidden"

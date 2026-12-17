@@ -4,12 +4,13 @@
 
 	export let name = '';
 	export let type = 'file';
-	export let size = 14;
 	export let strokeWidth = 1.4;
+	let className = 'size-3.5';
+	export { className as class };
 
 	$: iconName = fileIconName(name, type);
 	$: tone =
 		type === 'directory' ? 'text-base-500 dark:text-base-400' : 'text-base-400 dark:text-base-500';
 </script>
 
-<Icon name={iconName} {size} {strokeWidth} class={`shrink-0 ${tone}`} />
+<Icon name={iconName} {strokeWidth} class={`${className} ${tone}`} />

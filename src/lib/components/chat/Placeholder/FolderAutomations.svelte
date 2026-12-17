@@ -102,17 +102,23 @@
 				class="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-1.5 transition-colors hover:bg-base-50 dark:hover:bg-base-850/50"
 				on:click={() => edit(automation)}
 			>
-				<Icon name="clock" size={14} class="text-base-400 dark:text-base-500" />
-				<span
-					class="min-w-0 shrink truncate text-[0.8125rem] leading-5 text-base-700 dark:text-base-200"
-					>{automation.name}</span
+				<Icon name="clock" class="size-3.5 text-base-400 dark:text-base-500" />
+				<a
+					href={`/automations/${automation.id}`}
+					class="min-w-0 shrink truncate rounded text-[0.8125rem] leading-5 text-base-700 dark:text-base-200"
+					on:click={(event) => {
+						event.stopPropagation();
+						if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+						event.preventDefault();
+						edit(automation);
+					}}>{automation.name}</a
 				>
 				<span class="hidden min-w-0 truncate text-xs text-base-400 @md:block dark:text-base-500"
 					>{formatTrigger(automation.data, $i18n)}</span
 				>
 				<span class="flex-1"></span>
 				<!-- The owner's avatar beside the last run, as on the automations page. -->
-				<div class="flex w-28 shrink-0 items-center justify-end gap-2">
+				<div class="flex shrink-0 items-center justify-end gap-2 @sm:w-28">
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 					<div class="hidden shrink-0 @sm:flex" on:click|stopPropagation>
 						<ChatParticipants owner={{ id: automation.user_id, name: automation.user_name }} />

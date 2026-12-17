@@ -294,7 +294,7 @@
 					disabled={busy || !selectedIds.size}
 					class="flex h-6 items-center gap-1 rounded-lg px-1.5 text-xs text-base-500 transition hover:text-base-900 disabled:opacity-40 dark:text-base-400 dark:hover:text-base-100"
 				>
-					{$i18n.t('Actions')}<Icon name="chevron-down" size={11} />
+					{$i18n.t('Actions')}<Icon name="chevron-down" class="size-2.75" />
 				</button>
 				<div slot="content">
 					<DropdownMenu className="min-w-36" style="border: 0">
@@ -344,7 +344,7 @@
 					}}>{stopRequested ? $i18n.t('Stopping...') : $i18n.t('Stop')}</button
 				>
 			{:else}
-				<Icon name="search" size={13} class="shrink-0 text-base-400" />
+				<Icon name="search" class="size-3.25 shrink-0 text-base-400" />
 				<input
 					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent py-1 text-xs outline-hidden placeholder:text-base-400"
@@ -433,7 +433,7 @@
 					>
 						{$i18n.t('Filename')}{#if orderBy === 'filename'}<Icon
 								name={direction === 'asc' ? 'chevron-up' : 'chevron-down'}
-								size={10}
+								class="size-2.5"
 							/>{/if}
 					</button>
 					<span class="text-end">{$i18n.t('Size')}</span>
@@ -447,7 +447,7 @@
 					>
 						{$i18n.t('Created at')}{#if orderBy === 'created_at'}<Icon
 								name={direction === 'asc' ? 'chevron-up' : 'chevron-down'}
-								size={10}
+								class="size-2.5"
 							/>{/if}
 					</button>
 				</div>
@@ -485,9 +485,7 @@
 								showFileItemModal = true;
 							}}
 						>
-							<FileTypeIcon name={file.filename} size={14} /><span class="truncate"
-								>{file.filename}</span
-							>
+							<FileTypeIcon name={file.filename} /><span class="truncate">{file.filename}</span>
 						</button>
 						<span class="truncate text-end text-[0.6875rem] tabular-nums text-base-400"
 							>{formatFileSize(file.meta?.size ?? 0)}</span
@@ -507,7 +505,7 @@
 								aria-label={$i18n.t('Actions for {{filename}}', { filename: file.filename })}
 								disabled={busy}
 								class="flex size-6 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 disabled:opacity-40 dark:hover:text-base-200"
-								><Icon name="three-dots" size={14} /></button
+								><Icon name="three-dots" class="size-3.5" /></button
 							>
 							<div slot="content">
 								<DropdownMenu className="min-w-36" style="border: 0">

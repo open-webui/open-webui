@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { settings } from '$lib/stores';
 	import { isCodeFile } from '$lib/utils/codeHighlight';
 	import {
 		FileContentError,
@@ -257,8 +258,12 @@
 			{/if}
 		{/if}
 		<Dropdown closeOnSelect align="end"
-			><button type="button" aria-label={$i18n.t('File actions')} class="shrink-0 p-1 text-base-500"
-				><EllipsisHorizontal className="size-3.5" /></button
+			><button
+				type="button"
+				aria-label={$i18n.t('File actions')}
+				class="shrink-0 {($settings?.highContrastMode ?? false)
+					? 'flex size-6 items-center justify-center'
+					: 'p-1'} text-base-500"><EllipsisHorizontal className="size-3.5" /></button
 			>
 			<div slot="content">
 				<DropdownMenu

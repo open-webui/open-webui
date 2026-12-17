@@ -14,6 +14,6 @@
 		rel="noopener noreferrer"
 		aria-label={label}
 	>
-		<Icon name="external-link" size={14} />
+		<Icon name="external-link" class="size-3.5" />
 	</a>
 </Tooltip>

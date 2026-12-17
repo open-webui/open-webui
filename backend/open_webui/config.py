@@ -1900,6 +1900,20 @@ USER_PERMISSIONS_NOTES_ALLOW_PUBLIC_SHARING = (
     os.getenv('USER_PERMISSIONS_NOTES_ALLOW_PUBLIC_SHARING', 'False').lower() == 'true'
 )
 
+USER_PERMISSIONS_CANVAS_ALLOW_SHARING = os.getenv('USER_PERMISSIONS_CANVAS_ALLOW_SHARING', 'False').lower() == 'true'
+
+USER_PERMISSIONS_CANVAS_ALLOW_PUBLIC_SHARING = (
+    os.getenv('USER_PERMISSIONS_CANVAS_ALLOW_PUBLIC_SHARING', 'False').lower() == 'true'
+)
+
+USER_PERMISSIONS_ARTIFACTS_ALLOW_SHARING = (
+    os.getenv('USER_PERMISSIONS_ARTIFACTS_ALLOW_SHARING', 'False').lower() == 'true'
+)
+
+USER_PERMISSIONS_ARTIFACTS_ALLOW_PUBLIC_SHARING = (
+    os.getenv('USER_PERMISSIONS_ARTIFACTS_ALLOW_PUBLIC_SHARING', 'False').lower() == 'true'
+)
+
 USER_PERMISSIONS_FOLDERS_ALLOW_SHARING = os.getenv('USER_PERMISSIONS_FOLDERS_ALLOW_SHARING', 'False').lower() == 'true'
 
 USER_PERMISSIONS_AUTOMATIONS_ALLOW_SHARING = (
@@ -1998,6 +2012,10 @@ USER_PERMISSIONS_FEATURES_FOLDERS = os.getenv('USER_PERMISSIONS_FEATURES_FOLDERS
 
 USER_PERMISSIONS_FEATURES_NOTES = os.getenv('USER_PERMISSIONS_FEATURES_NOTES', 'True').lower() == 'true'
 
+USER_PERMISSIONS_FEATURES_CANVAS = os.getenv('USER_PERMISSIONS_FEATURES_CANVAS', 'True').lower() == 'true'
+
+USER_PERMISSIONS_FEATURES_ARTIFACTS = os.getenv('USER_PERMISSIONS_FEATURES_ARTIFACTS', 'True').lower() == 'true'
+
 USER_PERMISSIONS_FEATURES_CHANNELS = os.getenv('USER_PERMISSIONS_FEATURES_CHANNELS', 'True').lower() == 'true'
 
 USER_PERMISSIONS_FEATURES_TEAMS = os.getenv('USER_PERMISSIONS_FEATURES_TEAMS', 'False').lower() == 'true'
@@ -2019,6 +2037,8 @@ USER_PERMISSIONS_FEATURES_CALENDAR = os.getenv('USER_PERMISSIONS_FEATURES_CALEND
 USER_PERMISSIONS_FEATURES_USER_WEBHOOKS = (
     os.getenv('USER_PERMISSIONS_FEATURES_USER_WEBHOOKS', 'False').lower() == 'true'
 )
+
+USER_PERMISSIONS_FEATURES_TETHER = os.getenv('USER_PERMISSIONS_FEATURES_TETHER', 'True').lower() == 'true'
 
 
 USER_PERMISSIONS_SETTINGS_INTERFACE = os.getenv('USER_PERMISSIONS_SETTINGS_INTERFACE', 'True').lower() == 'true'
@@ -2054,6 +2074,10 @@ DEFAULT_USER_PERMISSIONS = {
         'public_skills': USER_PERMISSIONS_WORKSPACE_SKILLS_ALLOW_PUBLIC_SHARING,
         'notes': USER_PERMISSIONS_NOTES_ALLOW_SHARING,
         'public_notes': USER_PERMISSIONS_NOTES_ALLOW_PUBLIC_SHARING,
+        'canvas': USER_PERMISSIONS_CANVAS_ALLOW_SHARING,
+        'public_canvas': USER_PERMISSIONS_CANVAS_ALLOW_PUBLIC_SHARING,
+        'artifacts': USER_PERMISSIONS_ARTIFACTS_ALLOW_SHARING,
+        'public_artifacts': USER_PERMISSIONS_ARTIFACTS_ALLOW_PUBLIC_SHARING,
         'folders': USER_PERMISSIONS_FOLDERS_ALLOW_SHARING,
         'automations': USER_PERMISSIONS_AUTOMATIONS_ALLOW_SHARING,
         'public_chats': USER_PERMISSIONS_CHAT_ALLOW_PUBLIC_SHARING,
@@ -2093,6 +2117,8 @@ DEFAULT_USER_PERMISSIONS = {
         # General features
         'api_keys': USER_PERMISSIONS_FEATURES_API_KEYS,
         'notes': USER_PERMISSIONS_FEATURES_NOTES,
+        'canvas': USER_PERMISSIONS_FEATURES_CANVAS,
+        'artifacts': USER_PERMISSIONS_FEATURES_ARTIFACTS,
         'folders': USER_PERMISSIONS_FEATURES_FOLDERS,
         'channels': USER_PERMISSIONS_FEATURES_CHANNELS,
         'teams': USER_PERMISSIONS_FEATURES_TEAMS,
@@ -2107,6 +2133,7 @@ DEFAULT_USER_PERMISSIONS = {
         'automations': USER_PERMISSIONS_FEATURES_AUTOMATIONS,
         'calendar': USER_PERMISSIONS_FEATURES_CALENDAR,
         'webhooks': USER_PERMISSIONS_FEATURES_USER_WEBHOOKS,
+        'tether': USER_PERMISSIONS_FEATURES_TETHER,
     },
     'settings': {
         'interface': USER_PERMISSIONS_SETTINGS_INTERFACE,
@@ -2151,6 +2178,10 @@ ENABLE_TEAMS = os.getenv('ENABLE_TEAMS', 'False').lower() == 'true'
 
 ENABLE_TASKS = os.getenv('ENABLE_TASKS', 'False').lower() == 'true'
 
+ENABLE_CANVAS = os.getenv('ENABLE_CANVAS', 'True').lower() == 'true'
+
+ENABLE_ARTIFACTS = os.getenv('ENABLE_ARTIFACTS', 'True').lower() == 'true'
+
 ENABLE_ENCRYPTED_CHANNELS = os.getenv('ENABLE_ENCRYPTED_CHANNELS', 'False').lower() == 'true'
 
 ENABLE_APPS = os.getenv('ENABLE_APPS', 'False').lower() == 'true'
@@ -2164,6 +2195,8 @@ ENABLE_CALENDAR_CALDAV = os.getenv('ENABLE_CALENDAR_CALDAV', 'True').lower() == 
 
 ENABLE_AUTOMATIONS = os.getenv('ENABLE_AUTOMATIONS', 'True').lower() == 'true'
 ENABLE_AUTOMATION_WEBHOOKS = os.getenv('ENABLE_AUTOMATION_WEBHOOKS', 'True').lower() == 'true'
+
+ENABLE_TETHER = os.getenv('ENABLE_TETHER', 'True').lower() == 'true'
 
 ENABLE_SUBAGENTS = os.getenv('ENABLE_SUBAGENTS', 'False').lower() == 'true'
 # Leave empty for unlimited.
@@ -2774,6 +2807,16 @@ FEISHU_OAUTH_SCOPE = os.getenv('FEISHU_OAUTH_SCOPE', 'contact:user.base:readonly
 
 FEISHU_REDIRECT_URI = os.getenv('FEISHU_REDIRECT_URI', '')
 
+SAML_IDP_METADATA_URL = os.getenv('SAML_IDP_METADATA_URL', '')
+
+SAML_SP_ENTITY_ID = os.getenv('SAML_SP_ENTITY_ID', '')
+
+SAML_SP_CERT = os.getenv('SAML_SP_CERT', '')
+
+SAML_SP_PRIVATE_KEY = os.getenv('SAML_SP_PRIVATE_KEY', '')
+
+SAML_PROVIDER_NAME = os.getenv('SAML_PROVIDER_NAME', 'SSO')
+
 ENABLE_OAUTH_ROLE_MANAGEMENT = os.getenv('ENABLE_OAUTH_ROLE_MANAGEMENT', 'False').lower() == 'true'
 
 ENABLE_OAUTH_GROUP_MANAGEMENT = os.getenv('ENABLE_OAUTH_GROUP_MANAGEMENT', 'False').lower() == 'true'
@@ -2978,6 +3021,13 @@ async def load_oauth_providers():
         OAUTH_PROVIDERS['feishu'] = {
             'register': feishu_oauth_register,
             'sub_claim': 'user_id',
+        }
+
+    # The SAML routes are mounted only when the env var is set (see main.py)
+    if SAML_IDP_METADATA_URL and config.get('oauth.saml.idp_metadata_url'):
+        OAUTH_PROVIDERS['saml'] = {
+            'name': config.get('oauth.saml.provider_name'),
+            'protocol': 'saml',
         }
 
     configured_providers = []
@@ -3356,6 +3406,8 @@ DEFAULT_CONFIG = {
     'channels.enable': ENABLE_CHANNELS,
     'teams.enable': ENABLE_TEAMS,
     'tasks.enable': ENABLE_TASKS,
+    'canvas.enable': ENABLE_CANVAS,
+    'artifacts.enable': ENABLE_ARTIFACTS,
     'channels.encryption.enable': ENABLE_ENCRYPTED_CHANNELS,
     'apps.enable': ENABLE_APPS,
     'channels.model_response_mode': CHANNEL_MODEL_RESPONSE_MODE,
@@ -3365,6 +3417,7 @@ DEFAULT_CONFIG = {
     'calendar.caldav.enable': ENABLE_CALENDAR_CALDAV,
     'automations.enable': ENABLE_AUTOMATIONS,
     'automations.webhooks.enable': ENABLE_AUTOMATION_WEBHOOKS,
+    'tether.enable': ENABLE_TETHER,
     'subagents.enable': ENABLE_SUBAGENTS,
     'subagents.max_concurrent': SUBAGENTS_MAX_CONCURRENT,
     'subagents.max_async': SUBAGENTS_MAX_ASYNC,
@@ -3490,6 +3543,11 @@ DEFAULT_CONFIG = {
     'oauth.feishu.client_secret': FEISHU_CLIENT_SECRET,
     'oauth.feishu.scope': FEISHU_OAUTH_SCOPE,
     'oauth.feishu.redirect_uri': FEISHU_REDIRECT_URI,
+    'oauth.saml.idp_metadata_url': SAML_IDP_METADATA_URL,
+    'oauth.saml.sp_entity_id': SAML_SP_ENTITY_ID,
+    'oauth.saml.sp_cert': SAML_SP_CERT,
+    'oauth.saml.sp_private_key': SAML_SP_PRIVATE_KEY,
+    'oauth.saml.provider_name': SAML_PROVIDER_NAME,
     'oauth.enable_role_mapping': ENABLE_OAUTH_ROLE_MANAGEMENT,
     'oauth.enable_group_mapping': ENABLE_OAUTH_GROUP_MANAGEMENT,
     'oauth.enable_group_creation': ENABLE_OAUTH_GROUP_CREATION,

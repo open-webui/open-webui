@@ -6,7 +6,7 @@
 	const dispatch = createEventDispatcher();
 
 	import { toast } from 'svelte-sonner';
-	import { deleteChatMessageById, updateChatById } from '$lib/apis/chats';
+	import { deleteChatMessageById, updateChatById, type ChatChild } from '$lib/apis/chats';
 	import { copyToClipboard, extractCurlyBraceWords, getDeepestChildId } from '$lib/utils';
 	import { getOutputText } from './Messages/structuredOutput';
 
@@ -15,6 +15,7 @@
 	import Spinner from '../common/Spinner.svelte';
 
 	import ChatPlaceholder from './ChatPlaceholder.svelte';
+	import BackgroundWork from './Messages/BackgroundWork.svelte';
 	import { getChatContext } from './context';
 
 	const i18n = getContext('i18n');
@@ -61,7 +62,10 @@
 
 	export let onSelect = (e) => {};
 	export let onInsertToNote: ((content: string) => void) | null = null;
-	export let onOpenArtifacts: ((code?: string) => void) | null = null;
+	export let onOpenPreview: ((code?: string) => void) | null = null;
+	export let onOpenPath: ((path: string, modelId?: string) => void) | null = null;
+	export let threads: ChatChild[] = [];
+	export let onOpenThreads: (() => void) | null = null;
 
 	export let messagesCount: number | null = 8;
 	let messagesLoading = false;
@@ -573,11 +577,13 @@
 								{editCodeBlock}
 								{topPadding}
 								{onInsertToNote}
-								{onOpenArtifacts}
+								{onOpenPreview}
+								{onOpenPath}
 								{writeAccess}
 							/>
 						{/each}
 					</ul>
+					<BackgroundWork {threads} onOpen={onOpenThreads} />
 				</section>
 				<div class="pb-18" />
 				{#if bottomPadding}

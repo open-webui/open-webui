@@ -14,7 +14,9 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
 from open_webui.models.access_grants import AccessGrants
+from open_webui.models.artifacts import Artifacts
 from open_webui.models.automations import AutomationResponse, AutomationRuns, Automations, hide_webhook_token
+from open_webui.models.canvases import Canvases
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import FOLDER_PRIORITIES, NO_FOLDER_PRIORITY, Chats
 from open_webui.models.config import Config
@@ -31,12 +33,13 @@ from open_webui.models.folders import (
 from open_webui.models.groups import Groups
 from open_webui.models.memories import Memories
 from open_webui.models.notes import NoteListResponse, Notes, NoteUserResponse
+from open_webui.models.pins import delete_resource_pins
 from open_webui.models.shared_chats import ChatShareMode
 from open_webui.models.tasks import Tasks, task_statuses
-from open_webui.models.users import Users
+from open_webui.models.users import UserResponse, Users
 from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.routers.notes import check_notes_access, truncate_note_data
-from open_webui.socket.main import close_note
+from open_webui.socket.main import close_canvas, close_note
 from open_webui.runs import has_active_runs, stop_item_runs
 from open_webui.utils.access_control import (
     has_permission,
@@ -47,6 +50,7 @@ from open_webui.utils.access_control.files import (
     get_accessible_folder_files,
     get_owner_accessible_folder_files,
 )
+from open_webui.utils.artifacts import can_use_artifacts, delete_artifact
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.machines import machine_id_of
 from pydantic import BaseModel, Field
@@ -107,12 +111,30 @@ async def check_folders_permission(request: Request, user, db=None):
 # Get Folders
 
 
+async def get_shared_folders(user, db: AsyncSession) -> tuple[list[FolderModel], dict[str, str]]:
+    """Folders shared with or by the user, with the folders inside them, and the permission on each."""
+    groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
+    permissions = await Folders.get_shared_folder_ids_for_user(user.id, {group.id for group in groups}, db=db)
+    folders = {folder.id: folder for folder in await Folders.get_folders_by_ids(list(permissions), db=db)}
+
+    for folder in list(folders.values()):
+        children = await Folders.get_children_folders_by_id_and_user_id(folder.id, folder.user_id, db=db)
+        for child in children or []:
+            folders.setdefault(child.id, child)
+            # A weaker direct grant must not hide inherited write access.
+            if permissions.get(child.id) != 'write':
+                permissions[child.id] = permissions[folder.id]
+
+    return list(folders.values()), permissions
+
+
 @router.get('/', response_model=list[FolderNameIdResponse])
 async def get_folders(
     request: Request,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    """Get the user's own folders and the ones shared with them."""
     await check_folders_permission(request, user, db=db)
 
     folders = await Folders.get_folders_by_user_id(user.id, db=db)
@@ -163,12 +185,19 @@ async def get_folders(
                 unread_counts[current_id] += unread_count
             current_id = parent_by_id.get(current_id)
 
+    shared_folders, permissions = await get_shared_folders(user, db)
+    owners = await Users.get_users_by_user_ids([folder.user_id for folder in shared_folders], db=db)
+    owner_names = {owner.id: owner.name for owner in owners}
+    folder_list += [folder for folder in shared_folders if folder.user_id != user.id]
+
     return [
         FolderNameIdResponse(
             **folder.model_dump(),
             machine_id=machine_id_of(folder.data or {}),
             directory=(folder.data or {}).get('working_directory'),
             unread_count=unread_counts.get(folder.id, 0),
+            owner_name=owner_names.get(folder.user_id, 'Unknown') if folder.id in permissions else None,
+            write_access=folder.user_id == user.id or permissions[folder.id] == 'write',
         )
         for folder in folder_list
     ]
@@ -196,9 +225,11 @@ async def get_active_folders(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    await check_folders_permission(request, user, db=db)
     folders = {folder.id: folder for folder in await Folders.get_folders_by_user_id(user.id, db=db)}
-    for folder in await get_shared_folders(request, user, db):
-        folders.setdefault(folder['id'], FolderModel.model_validate(folder))
+    shared_folders, _ = await get_shared_folders(user, db)
+    for folder in shared_folders:
+        folders.setdefault(folder.id, folder)
     folder_ids = list(folders)
     in_progress_chats = await Chats.get_in_progress_chats(user.id, folder_ids, db=db)
     views = await FolderViewStates.get_by_folder_ids(user.id, folder_ids, db)
@@ -350,57 +381,6 @@ async def create_folder(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=ERROR_MESSAGES.DEFAULT('Error creating folder'),
         )
-
-
-# Get Shared Folders
-
-
-@router.get('/shared')
-async def get_shared_folders(
-    request: Request,
-    user=Depends(get_verified_user),
-    db: AsyncSession = Depends(get_async_session),
-):
-    """Get folders shared with or by the current user."""
-    await check_folders_permission(request, user, db=db)
-    groups = await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
-    group_ids = {g.id for g in groups}
-
-    folder_perms = await Folders.get_shared_folder_ids_for_user(user.id, group_ids, db=db)
-
-    shared_folders = await Folders.get_folders_by_ids(list(folder_perms.keys()), db=db)
-
-    owners = await Users.get_users_by_user_ids([folder.user_id for folder in shared_folders], db=db)
-    owner_names = {owner.id: owner.name for owner in owners}
-
-    results = [
-        {
-            **folder.model_dump(),
-            'owner_name': owner_names.get(folder.user_id, 'Unknown'),
-            'permission': 'write' if folder.user_id == user.id else folder_perms[folder.id],
-        }
-        for folder in shared_folders
-    ]
-
-    # Also include child folders of shared folders (inheritance)
-    result_by_id = {folder['id']: folder for folder in results}
-    for folder in shared_folders:
-        children = await Folders.get_children_folders_by_id_and_user_id(folder.id, folder.user_id, db=db)
-        for child in children or []:
-            permission = 'write' if folder.user_id == user.id or child.user_id == user.id else folder_perms[folder.id]
-            if child.id in result_by_id:
-                # A weaker direct grant must not hide inherited write access.
-                if permission == 'write':
-                    result_by_id[child.id]['permission'] = 'write'
-            else:
-                result_by_id[child.id] = {
-                    **child.model_dump(),
-                    'owner_name': owner_names.get(child.user_id, 'Unknown'),
-                    'permission': permission,
-                }
-                results.append(result_by_id[child.id])
-
-    return results
 
 
 # Get Folders By Id
@@ -926,7 +906,9 @@ async def get_folder_automations(
     if not automations:
         return []
     latest = await AutomationRuns.get_latest_batch([item.id for item in automations], db=db)
-    creators = {u.id: u.name for u in await Users.get_users_by_user_ids(list({a.user_id for a in automations}), db=db)}
+    users = await Users.get_users_by_user_ids(list({a.user_id for a in automations}), db=db)
+    creators = {u.id: u.name for u in users}
+    archived_creator_ids = {u.id for u in users if u.archived_at}
     has_write = (
         user.role == 'admin' or folder.user_id == user.id or await _has_folder_access(user.id, folder, 'write', db)
     )
@@ -947,12 +929,14 @@ async def get_folder_automations(
                 **{
                     **item.model_dump(),
                     'data': item.data if item.user_id == user.id else hide_webhook_token(item.data),
+                    'is_active': item.is_active and item.user_id not in archived_creator_ids,
                 },
                 last_run=latest.get(item.id),
             ).model_dump(),
             'user_name': creators.get(item.user_id) or 'Unknown',
             'can_edit': item.user_id == user.id,
-            'can_manage': item.user_id == user.id or has_write or item.id in shared_write,
+            'can_manage': item.user_id not in archived_creator_ids
+            and (item.user_id == user.id or has_write or item.id in shared_write),
         }
         for item in automations
     ]
@@ -1012,6 +996,86 @@ async def get_folder_notes(
         ],
         total=result.total,
     )
+
+
+class FolderLibraryItem(BaseModel):
+    type: Literal['note', 'canvas', 'artifact']
+    id: str
+    user_id: str
+    title: str
+    data: dict | None = None
+    meta: dict | None = None
+    folder_id: str | None = None
+    tags: list = []
+    user: UserResponse | None = None
+    write_access: bool = False
+    created_at: int
+    updated_at: int
+
+
+class FolderLibraryResponse(BaseModel):
+    items: list[FolderLibraryItem]
+    total: int
+
+
+@router.get('/{id}/library', response_model=FolderLibraryResponse)
+async def get_folder_library(
+    request: Request,
+    id: str,
+    limit: int = Query(FOLDER_PAGE_SIZE, ge=1),
+    query: Optional[str] = Query(None, max_length=256),
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """The folder's notes, canvases and artifacts in one list, last changed first, whoever made them."""
+    folder = await check_folder_read_access(request, id, user, db)
+    config = await Config.get_many('notes.enable', 'canvas.enable', 'user.permissions')
+    permissions = config.get('user.permissions')
+    filter = {'folder_id': id, **({'query': query} if query else {})}
+
+    # The first `limit` of each type hold the first `limit` of all of them.
+    results = {}
+    if config.get('notes.enable') and (
+        user.role == 'admin' or await has_permission(user.id, 'features.notes', permissions, db=db)
+    ):
+        results['note'] = await Notes.search_notes(user.id, filter, limit=limit, db=db)
+    if config.get('canvas.enable') and (
+        user.role == 'admin' or await has_permission(user.id, 'features.canvas', permissions, db=db)
+    ):
+        results['canvas'] = await Canvases.search_canvases(user.id, filter, limit=limit, db=db)
+    if await can_use_artifacts(user):
+        results['artifact'] = await Artifacts.search_artifacts(user.id, filter, limit=limit, db=db)
+
+    has_write = (
+        user.role == 'admin' or folder.user_id == user.id or await _has_folder_access(user.id, folder, 'write', db)
+    )
+    items = []
+    for type, result in results.items():
+        shared_write = (
+            set()
+            if has_write
+            else await AccessGrants.get_accessible_resource_ids(
+                user_id=user.id,
+                resource_type=type,
+                resource_ids=[item.id for item in result.items],
+                permission='write',
+                db=db,
+            )
+        )
+        items += [
+            FolderLibraryItem(
+                **{
+                    **item.model_dump(),
+                    'type': type,
+                    # A list shows titles and owners; the contents come with the item itself.
+                    'data': truncate_note_data(item.data) if type == 'note' else None,
+                    'write_access': has_write or item.user_id == user.id or item.id in shared_write,
+                }
+            )
+            for item in result.items
+        ]
+    items.sort(key=lambda item: item.updated_at, reverse=True)
+    return FolderLibraryResponse(items=items[:limit], total=sum(result.total for result in results.values()))
 
 
 @router.get('/{id}/users')
@@ -1155,6 +1219,7 @@ async def delete_folder_by_id(
         if folder:
             try:
                 folder_ids = await Folders.delete_folder_by_id_and_user_id(folder.id, folder_owner_id, db=db)
+                await delete_resource_pins('folder', folder_ids, db)
                 await FolderViewStates.delete_by_folder_ids(folder_ids, db)
                 for memory_user_id, memory_ids in (
                     await Memories.delete_memories_by_folder_ids(folder_ids, db=db)
@@ -1175,9 +1240,20 @@ async def delete_folder_by_id(
                             for chat_id in await Chats.get_internal_chat_ids_by_note_id(note.id, db=db):
                                 await Chats.delete_chat_by_id(chat_id, db=db)
                             await close_note(note)
+                        for canvas in await Canvases.get_canvases_by_folder_id_and_user_id(
+                            folder_id, folder_owner_id, db=db
+                        ):
+                            await Canvases.delete_canvas_by_id(canvas.id, db=db)
+                            await close_canvas(canvas.id)
+                        for artifact in await Artifacts.get_artifacts_by_folder_id_and_user_id(
+                            folder_id, folder_owner_id, db=db
+                        ):
+                            await delete_artifact(artifact)
 
                     await Chats.move_chats_by_folder_id(folder_id, None, db=db)
                     await Notes.move_notes_by_folder_id(folder_id, None, db=db)
+                    await Canvases.move_canvases_by_folder_id(folder_id, None, db=db)
+                    await Artifacts.move_artifacts_by_folder_id(folder_id, None, db=db)
 
                     # Clean up access grants for this folder
                     await AccessGrants.revoke_all_access('folder', folder_id, db=db)

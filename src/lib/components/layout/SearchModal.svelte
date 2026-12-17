@@ -2,7 +2,8 @@
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
-	import { folders, mobile, settings, tags } from '$lib/stores';
+	import { folders, mobile, settings, tags, user } from '$lib/stores';
+	import type { FolderDetails } from '$lib/stores/folderStates';
 	import { copyToClipboard } from '$lib/utils';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import DropdownSub from '$lib/components/common/DropdownSub.svelte';
@@ -82,7 +83,9 @@
 		['Shared note', $i18n.t('Shared note')]
 	]);
 	$: selected = results[selectedIndex];
-	$: suggestions = suggesting && !panel ? getSuggestions(query, $tags, $folders) : [];
+	// The folder: filter only searches your own folders.
+	$: ownFolders = ($folders as FolderDetails[]).filter((folder) => folder.user_id === $user?.id);
+	$: suggestions = suggesting && !panel ? getSuggestions(query, $tags, ownFolders) : [];
 	$: scopeName = scopes.find((item) => item.id === scope)?.name ?? '';
 	$: canCreateNote = kinds.includes('note');
 	$: selectionClass = $settings?.highContrastMode
@@ -582,13 +585,22 @@
 				>
 					<span id="workspace-search-results-label"
 						>{query.trim() ? $i18n.t('Results') : $i18n.t('Pinned & recent')}</span
-					><span aria-live="polite"
+					><span
 						>{loading
 							? $i18n.t('Searching…')
 							: results.length
 								? `${results.length}${hasMore ? '+' : ''}`
 								: ''}</span
 					>
+				</div>
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if query.trim() && !loading}
+						{results.length === 0
+							? $i18n.t('No results found')
+							: results.length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: results.length })}
+					{/if}
 				</div>
 				<div
 					bind:this={list}

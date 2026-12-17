@@ -19,8 +19,9 @@ import regex
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import add_or_update_system_message
+from open_webui.utils.misc import add_or_update_system_message, bm25_scores
 from open_webui.utils.tool_calling import parse_arguments
+from snowballstemmer import stemmer
 
 SEARCH_TOOL_NAME = 'search_tools'
 CALL_TOOL_NAME = 'call_tool'
@@ -219,14 +220,19 @@ def resolve_tool_call(tool_call: dict, tools: dict[str, dict]) -> str | None:
         arguments = parse_arguments(function.get('arguments', ''))
         if not isinstance(arguments, dict) or set(arguments) != {'tool_name', 'params'}:
             raise ValueError('call_tool requires tool_name and params.')
-        name = arguments['tool_name']
+        name, params = arguments['tool_name'], arguments['params']
+        if name == CALL_TOOL_NAME:
+            # Some models wrap a call in a second call_tool; unwrap that one layer.
+            inner = parse_arguments(params)
+            if isinstance(inner, dict) and set(inner) == {'tool_name', 'params'}:
+                name, params = inner['tool_name'], inner['params']
         if not isinstance(name, str) or not name.strip():
             raise ValueError('tool_name must be a non-empty string.')
         if name in {SEARCH_TOOL_NAME, CALL_TOOL_NAME}:
             raise ValueError('call_tool cannot invoke search_tools or itself.')
         if name not in tools:
             raise ValueError(f'Tool "{name}" is not available. Search for an available tool.')
-        params = parse_arguments(arguments['params'])
+        params = parse_arguments(params)
         if not isinstance(params, dict):
             raise ValueError('params must decode to a JSON object.')
     except (TypeError, ValueError) as error:
@@ -247,13 +253,15 @@ def strip_deferred_tools_manifest(system_prompt: str | None) -> str | None:
 
 # Letters, digits and combining marks, so vowel signs in scripts like Devanagari stay attached to their word.
 _WORD_RE = regex.compile(r'[\p{L}\p{N}\p{M}]+')
-_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
+# Plural acronyms like IDs and URLs stay one word.
+_CAMEL_RE = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z](?!s(?![a-z]))[a-z])')
 # Scripts written without spaces between words: Han, Hiragana, Katakana and Hangul.
 _CJK_RE = re.compile(r'([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]+)')
+_STEMMER = stemmer('english')
 
 
 def tokenize(text: str | None) -> list[str]:
-    """Lowercase word tokens split on camelCase boundaries, with CJK runs split into character bigrams."""
+    """Lowercase, stemmed word tokens split on camelCase boundaries, with CJK runs split into character bigrams."""
     tokens = []
     for word in _WORD_RE.findall(unicodedata.normalize('NFKC', text or '')):
         for part in _CAMEL_RE.split(word):
@@ -261,7 +269,7 @@ def tokenize(text: str | None) -> list[str]:
                 if _CJK_RE.fullmatch(chunk):
                     tokens.extend([chunk[i : i + 2] for i in range(len(chunk) - 1)] or [chunk])
                 elif chunk:
-                    tokens.append(chunk)
+                    tokens.append(_STEMMER.stemWord(chunk))
     return tokens
 
 
@@ -272,8 +280,6 @@ def _document_text(name: str, spec: dict) -> str:
 
 def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = DEFAULT_SEARCH_COUNT) -> list[str]:
     """Rank candidate tools (name -> spec) against the query; an exact tool name wins outright."""
-    from rank_bm25 import BM25Okapi
-
     query = (query or '').strip()
     if query in candidates:
         return [query]
@@ -286,7 +292,7 @@ def search_deferred_tools(query: str, candidates: dict[str, dict], count: int = 
     documents = [tokenize(_document_text(name, candidates[name])) or ['_'] for name in names]
     # BM25 IDF is zero for a term found in half the corpus, common with small tool sets,
     # so raw token overlap keeps every matching term rankable.
-    bm25 = BM25Okapi(documents).get_scores(query_tokens)
+    bm25 = bm25_scores(documents, query_tokens)
     scores = {
         name: max(0.0, float(bm25[index])) + len(set(query_tokens) & set(documents[index]))
         for index, name in enumerate(names)

@@ -221,7 +221,7 @@
 			'showFormattingToolbar',
 			'showInputSelections'
 		],
-		artifacts: [
+		previews: [
 			'detectArtifacts',
 			'iframeSandboxAllowDownloads',
 			'iframeSandboxAllowForms',
@@ -1822,7 +1822,7 @@
 
 				<button
 					id="enter-key-behavior-label-control"
-					aria-labelledby="enter-key-behavior-label"
+					aria-labelledby="enter-key-behavior-label ctrl-enter-to-send-state"
 					class={actionButtonClass}
 					on:click={() => {
 						togglectrlEnterToSend();
@@ -2006,25 +2006,25 @@
 
 	{#if ['settings.detect_artifacts', 'settings.iframe_sandbox_allow_scripts', 'settings.iframe_sandbox_allow_same_origin', 'settings.iframe_sandbox_allow_forms', 'settings.iframe_sandbox_allow_downloads'].some((id) => $visibleControls[id])}
 		<InterfaceSettingsSection
-			title={$i18n.t('settings.personal.interface.sections.artifacts.title')}
+			title={$i18n.t('settings.personal.interface.sections.previews.title')}
 			headingClass={sectionHeadingClass}
 			collapsible={externalSettings}
-			configured={configuredCount('artifacts', settingsValue)}
+			configured={configuredCount('previews', settingsValue)}
 		>
 			{#if $visibleControls['settings.detect_artifacts']}
 				<div>
 					<div class={settingRowClass}>
 						<label
-							id="detect-artifacts-label"
+							id="open-previews-label"
 							class={settingLabelClass}
-							for="detect-artifacts-label-control"
+							for="open-previews-label-control"
 						>
-							{$i18n.t('settings.personal.interface.detectArtifactsAutomatically.label')}
+							{$i18n.t('settings.personal.interface.openPreviewsAutomatically.label')}
 						</label>
 
 						<div class={settingControlClass}>
 							<Switch
-								ariaLabelledbyId="detect-artifacts-label"
+								ariaLabelledbyId="open-previews-label"
 								tooltip={true}
 								bind:state={detectArtifacts}
 								inherited={isDefaultSetting('detectArtifacts')}
@@ -2035,7 +2035,7 @@
 						</div>
 					</div>
 					<p class={settingDescriptionClass}>
-						{$i18n.t('settings.personal.interface.detectArtifactsAutomatically.description')}
+						{$i18n.t('settings.personal.interface.openPreviewsAutomatically.description')}
 					</p>
 				</div>
 			{/if}

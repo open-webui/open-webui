@@ -18,6 +18,7 @@
 	import MarkdownDocument, { resolveDocumentPath } from './MarkdownDocument.svelte';
 	import KatexRenderer from '../Messages/Markdown/KatexRenderer.svelte';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
+	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
 
 	export let value = '';
 	export let path = '';
@@ -41,7 +42,7 @@
 		element.textContent = source;
 		return element.outerHTML;
 	};
-	const markdown = new Marked({
+	const markdown = new Marked(emptyTaskExtension, {
 		breaks: false,
 		extensions: [
 			...math.extensions.map((extension) => ({
@@ -61,16 +62,20 @@
 			}
 		},
 		renderer: {
-			list: (body, ordered, start) =>
-				body.includes('data-type="taskItem"')
+			list(token) {
+				const body = token.items.map((item) => this.listitem(item)).join('');
+				return body.includes('data-type="taskItem"')
 					? `<ul data-type="taskList">${body}</ul>`
-					: ordered
-						? `<ol start="${start}">${body}</ol>`
-						: `<ul>${body}</ul>`,
-			listitem: (text, task, checked) =>
-				task
-					? `<li data-type="taskItem" data-checked="${checked}">${text.replace(/^<input[^>]*>\s*/, '')}</li>`
-					: `<li>${text}</li>`
+					: token.ordered
+						? `<ol start="${token.start}">${body}</ol>`
+						: `<ul>${body}</ul>`;
+			},
+			listitem(item) {
+				const text = this.parser.parse(item.tokens);
+				return item.task
+					? `<li data-type="taskItem" data-checked="${!!item.checked}">${text.replace(/^<input[^>]*>\s*/, '')}</li>`
+					: `<li>${text}</li>`;
+			}
 		}
 	});
 	const serializer = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
@@ -412,6 +417,7 @@
 				image={true}
 				allowExternalImages={true}
 				editable={!readOnly}
+				floatingMenu={false}
 				className="document-markdown prose prose-sm dark:prose-invert min-w-0 max-w-none p-3 min-h-[12rem]"
 				placeholder={$i18n.t('Markdown editor')}
 				on:editor={(event) => attach(event.detail)}

@@ -1,4 +1,4 @@
-import { getContext, onDestroy } from 'svelte';
+import { getContext, onDestroy, type Snippet } from 'svelte';
 import { derived, readable, type Readable, type Writable } from 'svelte/store';
 import { page } from '$app/stores';
 import { goto } from '$app/navigation';
@@ -8,6 +8,12 @@ export type PageContext = {
 	active: Readable<boolean>;
 	goto: typeof goto;
 	setTitle: (title: string) => void;
+	/** A page's own buttons on its tab, as a chat's menu sits on its tab. */
+	setActions: (actions: Snippet | undefined) => void;
+	/** Replaces the tab's title while the page is being renamed there. */
+	setTitleEditor: (editor: Snippet | undefined) => void;
+	/** What double-clicking the tab's title does. */
+	setRename: (rename: (() => void) | undefined) => void;
 	beforeLeave: Set<() => boolean | void | Promise<boolean | void>>;
 };
 

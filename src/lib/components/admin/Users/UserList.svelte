@@ -12,22 +12,21 @@
 
 	import { toast } from 'svelte-sonner';
 
-	import { getUsers, deleteUserById } from '$lib/apis/users';
+	import { getBackendConfig } from '$lib/apis';
+	import { getUsers, deleteUserById, archiveUserById } from '$lib/apis/users';
 	import { getGroups } from '$lib/apis/groups';
 
 	import Pagination from '$lib/components/common/Pagination.svelte';
 	import SponsorNotice from './SponsorNotice.svelte';
-	import ChatBubbles from '$lib/components/icons/ChatBubbles.svelte';
 	import EditPencil from '$lib/components/icons/EditPencil.svelte';
-	import Eye from '$lib/components/icons/Eye.svelte';
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
+	import Archive from '$lib/components/icons/Archive.svelte';
 
 	import EditUserModal from '$lib/components/admin/Users/UserList/EditUserModal.svelte';
-	import UserChatsModal from '$lib/components/admin/Users/UserList/UserChatsModal.svelte';
 	import AddUserModal from '$lib/components/admin/Users/UserList/AddUserModal.svelte';
 
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -41,7 +40,6 @@
 	import Banner from '$lib/components/common/Banner.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
-	import UserPreviewModal from '$lib/components/admin/UserPreviewModal.svelte';
 
 	let searchInput: HTMLInputElement;
 	let listElement: HTMLElement;
@@ -60,6 +58,7 @@
 
 	let roleFilter = '';
 	let groupFilter = '';
+	let show = 'active';
 	let groups: { id: string; name: string }[] = [];
 
 	let selectedUser = null;
@@ -67,9 +66,12 @@
 	let showDeleteConfirmDialog = false;
 	let showAddUserModal = false;
 
-	let showUserChatsModal = false;
 	let showEditUserModal = false;
-	let showUserPreviewModal = false;
+
+	const refreshConfig = async () => {
+		const res = await getBackendConfig(localStorage.token).catch(() => null);
+		if (res) config.set(res);
+	};
 
 	const deleteUserHandler = async (id) => {
 		const res = await deleteUserById(localStorage.token, id).catch((error) => {
@@ -83,7 +85,21 @@
 		}
 
 		if (res) {
-			await getUserList();
+			await Promise.all([getUserList(), refreshConfig()]);
+		}
+	};
+
+	const archiveUserHandler = async (id, archive) => {
+		const res = await archiveUserById(localStorage.token, id, archive).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+		if (res) {
+			toast.success(archive ? $i18n.t('User archived') : $i18n.t('User unarchived'));
+			if (users.length === 1 && page > 1) {
+				page -= 1;
+			}
+			await Promise.all([getUserList(), refreshConfig()]);
 		}
 	};
 
@@ -129,7 +145,8 @@
 				roleFilter,
 				groupFilter,
 				page,
-				signal
+				signal,
+				show === 'all' ? null : show === 'archived'
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;
@@ -138,7 +155,7 @@
 			if (res && !signal.aborted) {
 				users = res.users;
 				total = res.total;
-				adminUserCount.set(total);
+				if (show === 'active') adminUserCount.set(total);
 			}
 		} catch (err) {
 			console.error(err);
@@ -166,11 +183,15 @@
 		}
 	};
 
+	// The rows' each binds `user`, so the signed-in user's id is read out here.
+	$: sessionUserId = $user?.id;
+
 	$: if (page !== null && orderBy !== null && direction !== null) {
 		getUserList();
 	}
 
 	onMount(async () => {
+		refreshConfig();
 		groups = (await getGroups(localStorage.token).catch(() => null)) ?? [];
 	});
 
@@ -189,6 +210,7 @@
 	bind:show={showAddUserModal}
 	on:save={async () => {
 		getUserList();
+		refreshConfig();
 	}}
 />
 
@@ -201,11 +223,7 @@
 	}}
 />
 
-{#if selectedUser}
-	<UserChatsModal bind:show={showUserChatsModal} user={selectedUser} />
-{/if}
-
-{#if ($config?.license_metadata?.seats ?? null) !== null && total && total > $config?.license_metadata?.seats}
+{#if ($config?.license_metadata?.seats ?? null) !== null && ($config?.user_count ?? 0) > $config?.license_metadata?.seats}
 	<div class=" mt-1 mb-2 text-xs text-red-500">
 		<Banner
 			className="mx-0"
@@ -227,10 +245,19 @@
 {:else}
 	<div class="sticky top-0 z-10 bg-base-0 dark:bg-base-900">
 		<div class="flex h-8 items-center gap-1">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if (query || roleFilter || groupFilter || show !== 'active') && total !== null}
+					{total === 0
+						? $i18n.t('No results found')
+						: total === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total })}
+				{/if}
+			</div>
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 			>
-				<FileNavIcon name="search" size={14} class="shrink-0" />
+				<FileNavIcon name="search" class="size-3.5 shrink-0" />
 				<input
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 					bind:this={searchInput}
@@ -258,6 +285,19 @@
 			<div class="flex shrink-0 items-center gap-1">
 				<FilterMenu
 					sections={[
+						{
+							label: $i18n.t('Show'),
+							value: show === 'active' ? '' : show,
+							items: [
+								{ value: '', label: $i18n.t('Active') },
+								{ value: 'archived', label: $i18n.t('Archived') },
+								{ value: 'all', label: $i18n.t('All') }
+							],
+							onChange: (value: string) => {
+								show = value || 'active';
+								applyFilters();
+							}
+						},
 						{
 							label: $i18n.t('Role'),
 							value: roleFilter,
@@ -497,11 +537,15 @@
 
 								<div class="font-normal truncate">{user.name}</div>
 
-								{#if user?.last_active_at && Date.now() / 1000 - user.last_active_at < 180}
+								{#if user.archived_at}
+									<span class="shrink-0 text-base-500 dark:text-base-400"
+										>{$i18n.t('Archived')}</span
+									>
+								{:else if user?.last_active_at && Date.now() / 1000 - user.last_active_at < 180}
 									<div>
 										<span class="relative flex size-1.5">
 											<span
-												class="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75"
+												class="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-green-400 opacity-75"
 											></span>
 											<span class="relative inline-flex size-1.5 rounded-full bg-green-500"></span>
 										</span>
@@ -563,34 +607,6 @@
 
 									<div slot="content">
 										<DropdownMenu className="min-w-[10.625rem] shadow-sm">
-											{#if $config.features.enable_admin_chat_access && user.role !== 'admin'}
-												<button
-													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-													type="button"
-													on:click={() => {
-														selectedUser = user;
-														showUserChatsModal = true;
-													}}
-												>
-													<ChatBubbles className="size-3.5" />
-													{$i18n.t('Chats')}
-												</button>
-											{/if}
-
-											{#if user.role !== 'admin'}
-												<button
-													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
-													type="button"
-													on:click={() => {
-														selectedUser = user;
-														showUserPreviewModal = true;
-													}}
-												>
-													<Eye className="size-3.5" />
-													{$i18n.t('Preview Access')}
-												</button>
-											{/if}
-
 											<button
 												class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 												type="button"
@@ -602,6 +618,17 @@
 												<EditPencil className="size-3.5" />
 												{$i18n.t('Edit User')}
 											</button>
+
+											{#if user.id !== sessionUserId}
+												<button
+													class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
+													type="button"
+													on:click={() => archiveUserHandler(user.id, !user.archived_at)}
+												>
+													<Archive className="size-3.5" />
+													{user.archived_at ? $i18n.t('Unarchive User') : $i18n.t('Archive User')}
+												</button>
+											{/if}
 
 											{#if user.role !== 'admin'}
 												<button
@@ -637,11 +664,3 @@
 {/if}
 
 <SponsorNotice />
-
-{#if selectedUser}
-	<UserPreviewModal
-		bind:show={showUserPreviewModal}
-		userId={selectedUser.id}
-		userName={selectedUser.name}
-	/>
-{/if}

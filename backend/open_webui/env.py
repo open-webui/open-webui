@@ -150,15 +150,17 @@ INSTANCE_ID = os.getenv('INSTANCE_ID', str(uuid4()))
 
 ENABLE_DB_MIGRATIONS = os.getenv('ENABLE_DB_MIGRATIONS', 'True').lower() == 'true'
 
-# Swap the JSON encoder/decoder used across the app (HTTP request bodies, JSONResponse
-# bodies, upstream provider responses, socket.io payloads) from the stdlib `json` module
-# to orjson. Faster, but stricter: see open_webui/utils/json_codec.py for the differences.
-ENABLE_ORJSON = os.getenv('ENABLE_ORJSON', 'True').lower() == 'true'
+# Parse JSON across the app (HTTP request bodies, upstream provider responses, socket.io
+# payloads, DB JSON columns) with jiter instead of the stdlib `json` module. Serializing
+# stays stdlib either way: see open_webui/utils/json_codec.py.
+ENABLE_JITER = os.getenv('ENABLE_JITER', 'True').lower() == 'true'
 
 
 # Function to parse each section
 def parse_section(section):
     items = []
+    if section is None:
+        return items
     for li in section.find_all('li'):
         # Extract raw HTML string
         raw_html = str(li)
@@ -182,6 +184,9 @@ try:
 
 except Exception:
     changelog_content = (pkgutil.get_data('open_webui', 'CHANGELOG.md') or b'').decode()
+
+# Keep the file header and the five versions the popup shows
+changelog_content = '\n## ['.join(changelog_content.split('\n## [', 6)[:6])
 
 # Convert markdown content to HTML
 html_content = markdown.markdown(changelog_content)
@@ -289,6 +294,9 @@ elif DATABASE_TYPE == 'sqlite+sqlcipher' and not os.getenv('DATABASE_URL'):
 # Replace the postgres:// with postgresql://
 if 'postgres://' in DATABASE_URL:
     DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://')
+
+# Lets migrations bypass a pooler such as PgBouncer
+DATABASE_MIGRATION_URL = os.getenv('DATABASE_MIGRATION_URL', DATABASE_URL).replace('postgres://', 'postgresql://')
 
 DATABASE_SCHEMA = os.getenv('DATABASE_SCHEMA', None)
 DATABASE_ENABLE_IAM_TOKEN_AUTH = os.getenv('DATABASE_ENABLE_IAM_TOKEN_AUTH', 'False').lower() == 'true'
@@ -901,7 +909,7 @@ if not isinstance(rapidocr_params, dict):
 
 RAPIDOCR_PARAMS = rapidocr_params
 
-# When enabled, skips pydub-based preprocessing (format conversion, compression,
+# When enabled, skips ffmpeg-based preprocessing (format conversion, compression,
 # and chunked splitting) before sending files to processing engines. Useful when
 # the upstream provider handles these steps or when ffmpeg is unavailable.
 BYPASS_PYDUB_PREPROCESSING = USE_SLIM or os.getenv('BYPASS_PYDUB_PREPROCESSING', 'False').lower() == 'true'
@@ -1231,6 +1239,8 @@ OFFLINE_MODE = os.getenv('OFFLINE_MODE', 'false').lower() == 'true'
 if OFFLINE_MODE:
     os.environ['HF_HUB_OFFLINE'] = '1'
     ENABLE_VERSION_UPDATE_CHECK = False
+
+ENABLE_RUNTIMES = os.getenv('ENABLE_RUNTIMES', 'False' if OFFLINE_MODE else 'True').lower() == 'true'
 
 # Pyodide file persistence
 

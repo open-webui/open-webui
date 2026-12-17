@@ -7,6 +7,7 @@
 
 	export let event: CalendarEventModel;
 	export let calendarColor: string | null = null;
+	export let calendarName: string | null = null;
 	export let draggable = false;
 
 	const dispatch = createEventDispatcher();
@@ -34,5 +35,8 @@
 				>{/if}
 			{event.title}
 		</span>
+		{#if calendarName}
+			<span class="sr-only">, {calendarName}</span>
+		{/if}
 	</button>
 </Tooltip>

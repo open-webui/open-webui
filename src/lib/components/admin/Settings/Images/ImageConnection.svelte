@@ -35,14 +35,20 @@
 <div
 	class="group/setting-row flex w-full items-center gap-3 text-xs text-base-800 dark:text-base-200"
 >
-	<Tooltip className="w-full relative" content={connection?.url ?? ''} placement="top-start">
-		<div class="flex w-full">
+	<Tooltip
+		className="min-w-0 flex-1 relative"
+		content={connection?.url ?? ''}
+		placement="top-start"
+	>
+		<div class="flex w-full min-w-0">
 			<div
-				class="flex-1 relative flex gap-1.5 items-center {!(connection?.config?.enable ?? true)
+				class="flex-1 min-w-0 relative flex gap-1.5 items-center {!(
+					connection?.config?.enable ?? true
+				)
 					? 'opacity-50'
 					: ''}"
 			>
-				<Photo className="size-3.5" strokeWidth="1.5" />
+				<Photo className="size-3.5 shrink-0" strokeWidth="1.5" />
 
 				<button
 					type="button"

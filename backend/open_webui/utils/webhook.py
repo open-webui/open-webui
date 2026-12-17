@@ -79,6 +79,28 @@ async def post_webhook(name: str, url: str, message: str, event_data: dict, desc
                     }
                 ],
             }
+        # Teams Workflows only post Adaptive Cards, but other flows on these hosts still read the event.
+        elif 'logic.azure.com' in url or 'environment.api.powerplatform.com' in url:
+            title, *text_lines = _event_text(message, description, event_data).split('\n')
+            card_body = [{'type': 'TextBlock', 'text': title, 'weight': 'Bolder', 'wrap': True}]
+            card_body += [{'type': 'TextBlock', 'text': line, 'wrap': True} for line in text_lines if line]
+            card_body.append({'type': 'TextBlock', 'text': f'{name} ({VERSION})', 'isSubtle': True, 'wrap': True})
+            payload = {
+                **event_data,
+                'type': 'message',
+                'attachments': [
+                    {
+                        'contentType': 'application/vnd.microsoft.card.adaptive',
+                        'contentUrl': None,
+                        'content': {
+                            '$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
+                            'type': 'AdaptiveCard',
+                            'version': '1.4',
+                            'body': card_body,
+                        },
+                    }
+                ],
+            }
         # Everyone else gets the event data without gift wrapping.
         else:
             payload = event_data

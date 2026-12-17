@@ -33,8 +33,6 @@ import validators
 from requests.adapters import HTTPAdapter
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
 from open_webui.config import (
     DEFAULT_CONFIG,
     ENABLE_LOCAL_WEB_FETCH,
@@ -50,6 +48,7 @@ from open_webui.env import (
     USER_AGENT,
     USE_SLIM,
 )
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 from open_webui.retrieval.loaders.external_web import ExternalWebLoader
 from open_webui.retrieval.loaders.microsoft_web_iq import MicrosoftWebIQLoader
 from open_webui.retrieval.loaders.tavily import TavilyLoader
@@ -1153,6 +1152,11 @@ class SafeWebBaseLoader(BaseLoader):
 
         parser = 'xml' if url.endswith('.xml') else self.default_parser
         soup = BeautifulSoup(html, parser, **self.bs_kwargs)
+        # get_text runs adjacent table cells together
+        for cell in soup.find_all(['td', 'th']):
+            cell.append('\t')
+        for tag in soup.find_all(['caption', 'tr']):
+            tag.append('\n')
         return Document(
             page_content=soup.get_text(**self.bs_get_text_kwargs),
             metadata=extract_metadata(soup, url),

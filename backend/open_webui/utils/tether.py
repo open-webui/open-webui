@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from open_webui.env import REDIS_KEY_PREFIX, UVICORN_WORKERS
 from open_webui.models.auth_sessions import AuthSessions
 from open_webui.models.config import Config
+from open_webui.utils.access_control import has_permission
 
 CHUNK = 65536
 # ~40 MB/s per stream at 100 ms round trip. Buffers fill only while a reader falls behind.
@@ -105,6 +106,15 @@ async def get_tether_connections(user_id, type):
         for item in presence.get('connections', [])
         if item['type'] == type and item['service'] in presence.get('services', [])
     ]
+
+
+async def can_use_tether(user):
+    """Tether is switched on, and the user is an admin or in a group allowed to connect devices."""
+    if not await Config.get('tether.enable'):
+        return False
+    return user.role == 'admin' or await has_permission(
+        user.id, 'features.tether', await Config.get('user.permissions')
+    )
 
 
 def encode(header, data=b''):
@@ -513,6 +523,7 @@ hub = Hub()
 async def notify(user_id, notification_id, title, body, path):
     """Deliver only to authenticated background clients that opted into notifications."""
     from open_webui.models.users import Users
+    from open_webui.utils.auth import is_verified_user
 
     if not user_id:
         return
@@ -521,8 +532,7 @@ async def notify(user_id, notification_id, title, body, path):
         return
     user = await Users.get_user_by_id(user_id)
     if (
-        not user
-        or user.role == 'pending'
+        not is_verified_user(user)
         or not user.settings
         or not (user.settings.ui or {}).get('notificationEnabled', False)
     ):

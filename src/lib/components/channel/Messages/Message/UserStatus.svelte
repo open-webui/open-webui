@@ -26,6 +26,7 @@
 		id: string;
 		name: string;
 		is_active?: boolean;
+		archived_at?: number | null;
 		last_active_at?: number | null;
 		timezone?: string | null;
 		status_emoji?: string | null;
@@ -36,6 +37,8 @@
 
 	let now = new Date();
 	let localTime = '';
+
+	$: canMessage = !!user && $_user?.id !== user.id && !user.archived_at;
 
 	$: lastSeen = user?.last_active_at
 		? dayjs(user.last_active_at * 1000)
@@ -107,12 +110,18 @@
 						class="-mt-0.25 flex items-center gap-1.5 text-[0.6875rem] leading-4 text-base-500 dark:text-base-400"
 					>
 						<span
-							class="size-1.5 shrink-0 rounded-full {user.is_active
+							class="size-1.5 shrink-0 rounded-full {!user.archived_at && user.is_active
 								? 'bg-green-500'
 								: 'bg-base-400'}"
 							aria-hidden="true"
 						></span>
-						<span>{user.is_active ? $i18n.t('Active') : $i18n.t('Away')}</span>
+						<span
+							>{user.archived_at
+								? $i18n.t('Archived')
+								: user.is_active
+									? $i18n.t('Active')
+									: $i18n.t('Away')}</span
+						>
 					</div>
 				</div>
 			</div>
@@ -159,7 +168,7 @@
 			{/if}
 		</div>
 
-		{#if lastSeen || localTime || $_user?.id !== user.id}
+		{#if lastSeen || localTime || canMessage}
 			<div class="border-t border-base-50/60 p-1.5 dark:border-base-800/30">
 				{#if lastSeen || localTime}
 					<dl class="text-[0.625rem] leading-[0.875rem] text-base-500 dark:text-base-400">
@@ -191,7 +200,7 @@
 						{/if}
 					</dl>
 				{/if}
-				{#if $_user?.id !== user.id}
+				{#if canMessage}
 					{#if lastSeen || localTime}
 						<div class="-mx-1.5 my-1 border-t border-base-50/60 dark:border-base-800/30"></div>
 					{/if}

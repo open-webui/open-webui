@@ -24,6 +24,7 @@
 	} from '$lib/apis/folders';
 	import { getChatsByFolderId } from '$lib/apis/chats';
 	import { refreshSidebar } from '$lib/stores/chatList';
+	import { refreshPins } from '$lib/stores/pins';
 	import { hasDirectory } from '$lib/utils/folders';
 
 	import FolderModal from '$lib/components/layout/Sidebar/Folders/FolderModal.svelte';
@@ -75,6 +76,7 @@
 
 		if (res) {
 			updateFolderDetails(targetFolder.id, res);
+			void refreshPins(localStorage.token);
 			targetFolder.name = name;
 			if (data) {
 				targetFolder.data = data;
@@ -110,6 +112,7 @@
 
 		if (res) {
 			removeFolderState(targetFolder.id);
+			void refreshPins(localStorage.token);
 			toast.success($i18n.t('Folder deleted successfully'));
 			onDelete(targetFolder);
 		}
@@ -167,9 +170,11 @@
 </script>
 
 {#snippet renderFolderActions()}
-	{#if folder && !readOnly}
+	{#if folder}
 		<div class="flex shrink-0 items-center">
 			<FolderMenu
+				folderId={folder.id}
+				{readOnly}
 				{onNewChat}
 				{onNewNote}
 				onEdit={() => {

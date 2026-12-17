@@ -196,13 +196,21 @@ def _apply_workflow_nodes(workflow, nodes, model, payload):
         elif node.type == 'model':
             # No model (a connection without model IDs) runs the one the workflow sets.
             set_input(node, model or None)
-        elif node.type == 'image':
-            image = getattr(payload, 'image', None)
-            if isinstance(image, list):
-                for node_id, value in zip(node.node_ids, image):
+        elif node.type in ('image', 'video', 'audio'):
+            media = getattr(payload, node.type, None)
+            if isinstance(media, list):
+                for node_id, value in zip(node.node_ids, media):
                     workflow[node_id]['inputs'][node.key] = value
+                # Loaders past the files given are dropped with their links, so a workflow can map more
+                # reference slots than a request fills.
+                for node_id in node.node_ids[len(media) :]:
+                    workflow.pop(node_id, None)
+                    for other in workflow.values():
+                        inputs = other.get('inputs') or {}
+                        for key in [k for k, v in inputs.items() if isinstance(v, list) and v[:1] == [node_id]]:
+                            del inputs[key]
             else:
-                set_input(node, image)
+                set_input(node, media)
         elif node.type == 'seed':
             set_input(node, getattr(payload, 'seed', None) or random.randint(0, 1125899906842624))
         elif node.type in WORKFLOW_NODE_INPUT_KEYS:
@@ -283,7 +291,10 @@ class ComfyUICreateVideoForm(BaseModel):
 
     prompt: str
     negative_prompt: Optional[str] = None
-    image: Optional[str] = None  # starting frame, as a file name uploaded to ComfyUI
+    # Starting frame or reference images, videos and audio, as file names uploaded to ComfyUI.
+    image: Optional[list[str]] = None
+    video: Optional[list[str]] = None
+    audio: Optional[list[str]] = None
     width: Optional[int] = None
     height: Optional[int] = None
     length: Optional[int] = None  # in frames

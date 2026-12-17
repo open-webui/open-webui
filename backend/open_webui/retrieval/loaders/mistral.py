@@ -6,8 +6,8 @@ import time
 from typing import Any, Dict, List, Optional
 
 import requests
-from langchain_core.documents import Document
 from open_webui.env import ENABLE_FORWARD_USER_INFO_HEADERS, GLOBAL_LOG_LEVEL
+from open_webui.retrieval.loaders.base import Document
 from open_webui.utils.headers import include_user_info_headers
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)

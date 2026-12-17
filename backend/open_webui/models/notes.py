@@ -13,7 +13,8 @@ from open_webui.models.comments import delete_resource_comments
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.groups import Groups
-from open_webui.models.tags import Tags, delete_resource_tags, resource_tag_filter
+from open_webui.models.pins import Pins, ResourcePin, delete_resource_pins
+from open_webui.models.tags import ResourceTag, Tags, delete_resource_tags, get_tag_id, resource_tag_filter
 from open_webui.models.users import User, UserModel, UserResponse
 from open_webui.utils.json_codec import JSONCodec
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -25,6 +26,7 @@ from sqlalchemy import (
     Index,
     Text,
     and_,
+    case,
     cast,
     delete,
     func,
@@ -37,6 +39,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 class NotePageConflict(ValueError):
     pass
+
+
+SEARCH_OPERATOR = re.compile(r'(tag|folder):(?:"([^"]*)"|(\S+))|\[([^:\]]+)(?::([^\]]*))?\]')
+
+
+def parse_search_operators(query: str) -> tuple[str, list[tuple[str, str]]]:
+    """Split Obsidian-style operators (tag:x, folder:"x y", [property:value], [property]) from free text."""
+    operators = [
+        (match[1], match[2] if match[2] is not None else match[3])
+        if match[1]
+        else (match[4].strip(), (match[5] or '').strip())
+        for match in SEARCH_OPERATOR.finditer(query)
+    ]
+    return SEARCH_OPERATOR.sub(' ', query).strip(), operators
 
 
 class NotePageOperation(BaseModel):
@@ -126,6 +142,96 @@ def get_content_files(content: dict | None) -> list[dict]:
                 file_id = match[1]
                 files[file_id] = {'type': 'file', 'id': file_id, 'name': link.get_text() or file_id, 'size': 0}
     return list(files.values())
+
+
+NOTE_HREF = re.compile(r'(?:https?://[^/\s]+)?/notes/([\w-]+)(?:\?page=([\w-]+))?(?:#([\w-]+))?')
+# Obsidian's tag rule: letters, digits, _, - and / for nesting, with at least one non-digit.
+INLINE_TAG = re.compile(r'(?<![\w#&/])#([\w/-]*[^\W\d][\w/-]*)')
+
+
+def get_content_links(content: dict | None) -> list[dict]:
+    """Links and embeds a page makes to notes; editor nodes are authoritative, HTML/Markdown covers external writers."""
+    if not isinstance(content, dict):
+        return []
+    links = []
+
+    def add(href_or_attrs, kind: str, block: dict | None, context: str | None = None):
+        if isinstance(href_or_attrs, dict):
+            target = (href_or_attrs.get('noteId'), href_or_attrs.get('pageId'), href_or_attrs.get('blockId'))
+        else:
+            match = NOTE_HREF.fullmatch(href_or_attrs or '')
+            if not match:
+                return
+            target = match.groups()
+        if target[0] and target[0] != 'new':
+            links.append(
+                {
+                    'target_note_id': target[0],
+                    'target_page_id': target[1] or None,
+                    'target_block_id': target[2] or None,
+                    'kind': kind,
+                    'context': context
+                    if context is not None
+                    else ''.join(c.get('text', '') for c in (block or {}).get('content') or [] if isinstance(c, dict)),
+                    'source_block_id': ((block or {}).get('attrs') or {}).get('id'),
+                }
+            )
+
+    document = content.get('json')
+    if isinstance(document, dict):
+        stack = [(document, None)]
+        while stack:
+            node, block = stack.pop()
+            if not isinstance(node, dict):
+                continue
+            children = node.get('content') or []
+            if node.get('type') == 'noteEmbed' or any(
+                isinstance(child, dict) and child.get('type') in ('text', 'noteLink') for child in children
+            ):
+                block = node
+            if node.get('type') in ('noteLink', 'noteEmbed'):
+                add(node.get('attrs') or {}, 'embed' if node['type'] == 'noteEmbed' else 'link', block)
+            for mark in node.get('marks') or []:
+                if isinstance(mark, dict) and mark.get('type') == 'link':
+                    add((mark.get('attrs') or {}).get('href'), 'link', block)
+            stack.extend((child, block) for child in reversed(children))
+    else:
+        html = content.get('html') or markdown.markdown(content.get('md') or '')
+        for link in BeautifulSoup(html, 'html.parser').find_all('a', href=True):
+            add(link['href'], 'link', None, (link.parent or link).get_text())
+    return links
+
+
+def get_content_tags(content: dict | None) -> list[str]:
+    """Inline #tags written in a page's text, outside code and links."""
+    if not isinstance(content, dict):
+        return []
+    document = content.get('json')
+    if isinstance(document, dict):
+        texts = []
+        stack = [document]
+        while stack:
+            node = stack.pop()
+            if not isinstance(node, dict) or node.get('type') == 'codeBlock':
+                continue
+            marks = {mark.get('type') for mark in node.get('marks') or [] if isinstance(mark, dict)}
+            if node.get('type') == 'text' and not marks & {'code', 'link'}:
+                texts.append(node.get('text', ''))
+            stack.extend(reversed(node.get('content') or []))
+        text = '\n'.join(texts)
+    else:
+        text = re.sub(r'```.*?```|`[^`]*`', '', content.get('md') or '', flags=re.S)
+    return list(dict.fromkeys(match.rstrip('/') for match in INLINE_TAG.findall(text)))
+
+
+def page_tags(data: dict) -> dict[str, str]:
+    """Inline tags across a note's pages, as {tag id: name as first written}."""
+    tags = {}
+    for page in data['pages']:
+        for name in get_content_tags(page['content']):
+            tags.setdefault(get_tag_id(name), name)
+    tags.pop('none', None)
+    return tags
 
 
 def migrate_page_files(page: dict, files: list[dict]) -> None:
@@ -459,13 +565,58 @@ class NoteModel(BaseModel):
         return sanitize_note_data(data)
 
 
-class PinnedNote(Base):
-    __tablename__ = 'pinned_note'
+class NoteLink(Base):
+    """One link or embed in a page, derived from its content on every write."""
+
+    __tablename__ = 'note_link'
 
     id = Column(Text, primary_key=True)
-    user_id = Column(Text, nullable=False)
-    note_id = Column(Text, ForeignKey('note.id', ondelete='CASCADE'), nullable=False)
+    source_note_id = Column(Text, ForeignKey('note.id', ondelete='CASCADE'), nullable=False)
+    source_page_id = Column(Text, nullable=False)
+    source_block_id = Column(Text, nullable=True)
+    # Targets are not foreign keys: a link to a deleted page stays, unresolved.
+    target_note_id = Column(Text, nullable=False)
+    target_page_id = Column(Text, nullable=True)
+    target_block_id = Column(Text, nullable=True)
+    kind = Column(Text, nullable=False)
+    context = Column(Text, nullable=True)
     created_at = Column(BigInteger, nullable=False)
+
+    __table_args__ = (
+        Index('ix_note_link_source_note_id', 'source_note_id'),
+        Index('ix_note_link_target', 'target_note_id', 'target_page_id'),
+    )
+
+
+class NoteHistory(Base):
+    """A page's content as it was, kept when an editing session ends and before it is replaced."""
+
+    __tablename__ = 'note_history'
+
+    id = Column(Text, primary_key=True)
+    note_id = Column(Text, ForeignKey('note.id', ondelete='CASCADE'), nullable=False)
+    page_id = Column(Text, nullable=False)
+    title = Column(Text, nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    created_at = Column(BigInteger, nullable=False)
+
+    __table_args__ = (Index('ix_note_history_note_id_page_id_created_at', 'note_id', 'page_id', 'created_at'),)
+
+
+PROPERTY_TYPES = ('text', 'list', 'number', 'checkbox', 'date', 'datetime')
+
+
+def merge_note_meta(meta: dict | None, changes: dict | None) -> dict:
+    """Merge top-level keys; properties merge per name so concurrent edits to different properties both land."""
+    meta, changes = meta or {}, changes or {}
+    merged = {**meta, **changes}
+    if isinstance(changes.get('properties'), dict):
+        properties = {**(meta.get('properties') or {}), **changes['properties']}
+        for name, value in properties.items():
+            if value is not None and (not isinstance(value, dict) or value.get('type') not in PROPERTY_TYPES):
+                raise ValueError(f'Property "{name}" needs a type: {", ".join(PROPERTY_TYPES)}')
+        merged['properties'] = {name: value for name, value in properties.items() if value is not None}
+    return merged
 
 
 # Forms
@@ -584,11 +735,16 @@ class NoteTable:
             )
 
             note.data = normalize_pages(note.data, note.title)
+            inline_tags = page_tags(note.data)
+            note.data['inline_tags'] = sorted(inline_tags)
             new_note = Note(**note.model_dump(exclude={'access_grants', 'is_pinned'}))
 
             db.add(new_note)
+            await self._index_links(note.id, note.data, db)
             await db.commit()
             await AccessGrants.set_access_grants('note', note.id, form_data.access_grants, db=db)
+            for name in inline_tags.values():
+                await Tags.add_tag_to_resource('note', note.id, name, user_id, db=db)
             return await self._to_note_model(new_note, db=db)
 
     async def get_notes(self, skip: int = 0, limit: int = 50, db: Optional[AsyncSession] = None) -> list[NoteModel]:
@@ -615,7 +771,32 @@ class NoteTable:
         async with get_async_db_context(db) as db:
             stmt = select(Note, User).outerjoin(User, User.id == Note.user_id)
             if filter:
-                query_key = filter.get('query')
+                query_key, operators = parse_search_operators(filter.get('query') or '')
+                for key, value in operators:
+                    if key == 'tag':
+                        # Nested tags: tag:project also finds project/alpha, as in Obsidian.
+                        tag_id = get_tag_id(value)
+                        tagged = select(ResourceTag.resource_id).where(
+                            ResourceTag.resource_type == 'note',
+                            or_(
+                                ResourceTag.tag_id == tag_id,
+                                ResourceTag.tag_id.startswith(f'{tag_id}/', autoescape=True),
+                            ),
+                        )
+                        stmt = stmt.filter(Note.id.in_(tagged))
+                    elif key == 'folder':
+                        from open_webui.models.folders import Folder
+
+                        stmt = stmt.filter(
+                            Note.folder_id.in_(select(Folder.id).where(func.lower(Folder.name) == value.lower()))
+                        )
+                    else:
+                        property_value = Note.meta['properties'][key]['value'].as_string()
+                        if db.bind.dialect.name == 'sqlite':
+                            # SQLite's json_extract returns JSON true and false as 1 and 0.
+                            json_type = func.json_type(Note.meta['properties'][key], '$.value')
+                            property_value = case((json_type.in_(['true', 'false']), json_type), else_=property_value)
+                        stmt = stmt.filter(property_value.ilike(f'%{value}%') if value else property_value.is_not(None))
                 if query_key:
                     # Split query into individual words and normalize each
                     # (strip hyphens so "todo" matches "to-do").
@@ -645,13 +826,25 @@ class NoteTable:
                     stmt = stmt.filter(resource_tag_filter('note', Note.id, filter['tag_ids']))
 
                 if filter.get('folder_id'):
-                    stmt = stmt.filter(Note.folder_id == filter['folder_id'])
+                    from open_webui.utils.access_control.folders import resource_folder_filter
+
+                    stmt = stmt.filter(
+                        await resource_folder_filter(Note.folder_id, filter['folder_id'], user_id, db=db)
+                    )
+
+                if filter.get('start_timestamp'):
+                    stmt = stmt.filter(Note.updated_at >= filter['start_timestamp'])
+                if filter.get('end_timestamp'):
+                    stmt = stmt.filter(Note.updated_at <= filter['end_timestamp'])
 
                 view_option = filter.get('view_option')
                 if view_option == 'created':
                     stmt = stmt.filter(Note.user_id == user_id)
                 elif view_option == 'shared':
                     stmt = stmt.filter(Note.user_id != user_id)
+
+                if filter.get('owner_ids'):
+                    stmt = stmt.filter(Note.user_id.in_(filter['owner_ids']))
 
                 # Apply access control filtering
                 if 'permission' in filter:
@@ -808,11 +1001,22 @@ class NoteTable:
                     {**data, **{k: v for k, v in incoming.items() if k not in ('content', 'files')}},
                     changes.get('title', note.title),
                 )
+                added_tags, removed_tags = [], []
+                if 'content' in incoming:
+                    # Text adds a tag the note lacks and removes only tags text added, never ones added by hand.
+                    text_tags = page_tags(data)
+                    previous_inline = set(data.get('inline_tags') or [])
+                    existing = {tag.id for tag in await Tags.get_tags_by_resource('note', id, db=db)}
+                    added_tags = [name for tag_id, name in text_tags.items() if tag_id not in existing]
+                    removed_tags = [tag_id for tag_id in previous_inline if tag_id not in text_tags]
+                    data['inline_tags'] = sorted(
+                        (previous_inline & text_tags.keys()) | {get_tag_id(name) for name in added_tags}
+                    )
                 values = {'data': data, 'updated_at': max(time.time_ns(), (previous_updated_at or 0) + 1)}
                 if 'title' in changes:
                     values['title'] = changes['title']
                 if 'meta' in changes:
-                    values['meta'] = {**(note.meta or {}), **(changes['meta'] or {})}
+                    values['meta'] = merge_note_meta(note.meta, changes['meta'])
                 result = await db.execute(
                     update(Note)
                     .where(Note.id == id, Note.updated_at == previous_updated_at)
@@ -820,7 +1024,22 @@ class NoteTable:
                     .execution_options(synchronize_session=False)
                 )
                 if result.rowcount:
+                    if 'content' in incoming and form_data.page_generation is None:
+                        # An external replacement ends the page's editing history: keep what it replaces.
+                        previous = normalize_pages(sanitize_note_data(note.data), note.title)
+                        page_id = form_data.page_id or (
+                            previous['pages'][0]['id'] if len(previous['pages']) == 1 else None
+                        )
+                        replaced = next((p for p in previous['pages'] if p['id'] == page_id), None)
+                        if replaced:
+                            await self._insert_history(id, replaced, db)
+                    if 'content' in incoming or form_data.page_operation:
+                        await self._index_links(id, data, db)
                     await db.commit()
+                    for name in added_tags:
+                        await Tags.add_tag_to_resource('note', id, name, note.user_id, db=db)
+                    for tag_id in removed_tags:
+                        await Tags.remove_tag_from_resource('note', id, tag_id, note.user_id, db=db)
                     return await self.get_note_by_id(id, db=db)
                 await db.rollback()
             raise NotePageConflict('Note changed while saving. Please try again')
@@ -835,19 +1054,8 @@ class NoteTable:
                 if not note:
                     return None
 
-                # Check if already pinned
-                pin_result = await db.execute(select(PinnedNote).filter_by(user_id=user_id, note_id=id))
-                pinned_note = pin_result.scalars().first()
-
-                if pinned_note:
-                    await db.execute(delete(PinnedNote).filter_by(user_id=user_id, note_id=id))
-                else:
-                    new_pin = PinnedNote(
-                        id=str(uuid.uuid4()), user_id=user_id, note_id=id, created_at=int(time.time_ns())
-                    )
-                    db.add(new_pin)
-
-                await db.commit()
+                if not await Pins.delete_pin(user_id, 'note', id, db=db):
+                    await Pins.insert_pin(user_id, 'note', id, db=db)
                 return await self._to_note_model(note, db=db)
         except Exception:
             return None
@@ -855,20 +1063,18 @@ class NoteTable:
     async def get_pinned_notes_by_user_id(
         self,
         user_id: str,
+        filter: dict,
         permission: str = 'read',
         db: Optional[AsyncSession] = None,
     ) -> list[NoteModel]:
         async with get_async_db_context(db) as db:
-            user_groups = await Groups.get_groups_by_member_id(user_id, db=db, include_inherited=True)
-            user_group_ids = [group.id for group in user_groups]
-
             stmt = (
                 select(Note)
-                .join(PinnedNote, PinnedNote.note_id == Note.id)
-                .filter(PinnedNote.user_id == user_id)
-                .order_by(PinnedNote.created_at.desc())
+                .join(ResourcePin, and_(ResourcePin.resource_type == 'note', ResourcePin.resource_id == Note.id))
+                .filter(ResourcePin.user_id == user_id)
+                .order_by(ResourcePin.created_at.desc())
             )
-            stmt = self._has_permission(db, stmt, {'user_id': user_id, 'group_ids': user_group_ids}, permission)
+            stmt = self._has_permission(db, stmt, filter, permission)
 
             result = await db.execute(stmt)
             notes = result.scalars().all()
@@ -882,7 +1088,9 @@ class NoteTable:
                 await AccessGrants.revoke_all_access('note', id, db=db)
                 recipients = await delete_resource_comments('note', [id], db=db)
                 await delete_resource_tags('note', [id], db)
-                await db.execute(delete(PinnedNote).filter(PinnedNote.note_id == id))
+                await delete_resource_pins('note', [id], db)
+                await db.execute(delete(NoteLink).filter(NoteLink.source_note_id == id))
+                await db.execute(delete(NoteHistory).filter(NoteHistory.note_id == id))
                 await db.execute(delete(Note).filter(Note.id == id))
                 await db.commit()
                 await emit_changes(recipients)
@@ -913,16 +1121,190 @@ class NoteTable:
             await db.commit()
 
     async def get_tag_counts(
-        self, filter: dict, permission: str = 'write', db: Optional[AsyncSession] = None
+        self, user_id: str, filter: dict, permission: str = 'write', db: Optional[AsyncSession] = None
     ) -> list[dict]:
         """Tags on the notes a list shows, with how many notes carry each, for its tag filter."""
-        note_ids = self._has_permission(db, select(Note.id), filter, permission=permission)
-        return await Tags.get_tag_counts('note', note_ids, db=db)
+        async with get_async_db_context(db) as db:
+            note_ids = self._has_permission(db, select(Note.id), filter, permission=permission)
+            if filter.get('folder_id'):
+                from open_webui.utils.access_control.folders import resource_folder_filter
+
+                note_ids = note_ids.filter(
+                    await resource_folder_filter(Note.folder_id, filter['folder_id'], user_id, db=db)
+                )
+            return await Tags.get_tag_counts('note', note_ids, db=db)
+
+    async def get_owners(
+        self, filter: dict, permission: str = 'write', db: Optional[AsyncSession] = None
+    ) -> list[dict]:
+        """Who owns the notes a list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            note_ids = self._has_permission(db, select(Note.id), filter, permission=permission)
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Note.user_id).where(Note.id.in_(note_ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def get_pinned_note_ids(self, user_id: str, db: Optional[AsyncSession] = None) -> list[str]:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(PinnedNote.note_id).filter_by(user_id=user_id))
+            result = await db.execute(select(ResourcePin.resource_id).filter_by(user_id=user_id, resource_type='note'))
             return result.scalars().all()
+
+    async def _index_links(self, note_id: str, data: dict, db: AsyncSession) -> None:
+        """Rewrite the note's rows in note_link from its pages. The caller commits."""
+        await db.execute(delete(NoteLink).where(NoteLink.source_note_id == note_id))
+        now = time.time_ns()
+        for page in data['pages']:
+            for link in get_content_links(page['content']):
+                db.add(
+                    NoteLink(
+                        id=str(uuid.uuid4()), source_note_id=note_id, source_page_id=page['id'], created_at=now, **link
+                    )
+                )
+
+    async def _insert_history(self, note_id: str, page: dict, db: AsyncSession) -> None:
+        """Keep the page's content unless it is empty or already the latest snapshot. The caller commits."""
+        content = page.get('content') or {}
+        if not (content.get('md') or '').strip() and not content.get('json'):
+            return
+        latest = await db.execute(
+            select(NoteHistory.snapshot)
+            .where(NoteHistory.note_id == note_id, NoteHistory.page_id == page['id'])
+            .order_by(NoteHistory.created_at.desc())
+            .limit(1)
+        )
+        if latest.scalar() == content:
+            return
+        db.add(
+            NoteHistory(
+                id=str(uuid.uuid4()),
+                note_id=note_id,
+                page_id=page['id'],
+                title=page['title'],
+                snapshot=deepcopy(content),
+                created_at=time.time_ns(),
+            )
+        )
+
+    async def insert_history_for_document(self, document_id: str) -> None:
+        """Called when a page's last editor leaves its collaborative document."""
+        async with get_async_db_context() as db:
+            note = (await db.execute(select(Note).where(Note.id == document_id.split(':')[1]))).scalars().first()
+            if not note:
+                return
+            try:
+                page = document_page(normalize_pages(sanitize_note_data(note.data), note.title), document_id)
+            except ValueError:
+                return
+            await self._insert_history(note.id, page, db)
+            await db.commit()
+
+    async def get_history(self, note_id: str, page_id: str, db: Optional[AsyncSession] = None) -> list[dict]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(NoteHistory.id, NoteHistory.title, NoteHistory.created_at)
+                .where(NoteHistory.note_id == note_id, NoteHistory.page_id == page_id)
+                .order_by(NoteHistory.created_at.desc())
+            )
+            return [dict(row) for row in result.mappings()]
+
+    async def get_history_by_id(
+        self, note_id: str, history_id: str, db: Optional[AsyncSession] = None
+    ) -> Optional[dict]:
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                select(NoteHistory).where(NoteHistory.id == history_id, NoteHistory.note_id == note_id)
+            )
+            history = result.scalars().first()
+            if not history:
+                return None
+            return {
+                'id': history.id,
+                'page_id': history.page_id,
+                'title': history.title,
+                'snapshot': history.snapshot,
+                'created_at': history.created_at,
+            }
+
+    async def get_backlinks(
+        self, note_id: str, page_id: Optional[str], filter: dict, db: Optional[AsyncSession] = None
+    ) -> list[dict]:
+        """Links into the page (or, on the first page, into the whole note) from notes the user can read."""
+        async with get_async_db_context(db) as db:
+            readable = self._has_permission(db, select(Note.id), filter, permission='read')
+            stmt = (
+                select(NoteLink, Note.title, Note.data)
+                .join(Note, Note.id == NoteLink.source_note_id)
+                .where(NoteLink.target_note_id == note_id, NoteLink.source_note_id.in_(readable))
+                .order_by(Note.updated_at.desc(), NoteLink.created_at)
+            )
+            if page_id:
+                pages = normalize_pages((await db.execute(select(Note.data).where(Note.id == note_id))).scalar())[
+                    'pages'
+                ]
+                targets = [NoteLink.target_page_id == page_id]
+                if pages[0]['id'] == page_id:
+                    targets.append(NoteLink.target_page_id.is_(None))
+                stmt = stmt.where(or_(*targets))
+            rows = []
+            for link, title, data in (await db.execute(stmt)).all():
+                paths = page_paths(normalize_pages(data, title)['pages'])
+                rows.append(
+                    {
+                        'note_id': link.source_note_id,
+                        'note_title': title,
+                        'page_id': link.source_page_id,
+                        'page_title': paths.get(link.source_page_id),
+                        'block_id': link.source_block_id,
+                        'target_page_id': link.target_page_id,
+                        'target_block_id': link.target_block_id,
+                        'kind': link.kind,
+                        'context': link.context,
+                    }
+                )
+            return rows
+
+    async def get_graph(self, filter: dict, db: Optional[AsyncSession] = None) -> dict:
+        """Every page the user can read, with the links between them and each note's tags."""
+        async with get_async_db_context(db) as db:
+            readable = self._has_permission(db, select(Note.id), filter, permission='read')
+            notes = (
+                await db.execute(select(Note.id, Note.title, Note.data, Note.meta).where(Note.id.in_(readable)))
+            ).all()
+            note_ids = [id for id, _, _, _ in notes]
+            tags = await Tags.get_tags_by_resources('note', note_ids, db=db)
+            links = (
+                await db.execute(
+                    select(
+                        NoteLink.source_note_id,
+                        NoteLink.source_page_id,
+                        NoteLink.target_note_id,
+                        NoteLink.target_page_id,
+                        NoteLink.kind,
+                    ).where(NoteLink.source_note_id.in_(readable))
+                )
+            ).mappings()
+            return {
+                'notes': [
+                    {
+                        'id': id,
+                        'title': title,
+                        'pages': [
+                            {'id': page['id'], 'title': page['title'], 'parent_id': page.get('parent_id')}
+                            for page in normalize_pages(data, title)['pages']
+                        ],
+                        'tags': [tag['name'] for tag in tags.get(id, [])],
+                        'aliases': (((meta or {}).get('properties') or {}).get('aliases') or {}).get('value') or [],
+                        'property_types': {
+                            name: value.get('type') for name, value in ((meta or {}).get('properties') or {}).items()
+                        },
+                    }
+                    for id, title, data, meta in notes
+                ],
+                'links': [dict(link) for link in links],
+            }
 
 
 Notes = NoteTable()

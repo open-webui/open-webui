@@ -581,11 +581,12 @@ export const formatMessageTimestamp = (inputDate, locale: string) =>
 		minute: '2-digit'
 	}) ?? '';
 
-// Compact list date: the time today, "Nov 3" this year, "Nov 3, 2024" before.
+// Compact list date: the time today, "Nov 3" this year, "Nov 2024" before.
 export const formatShortDate = (seconds: number, locale: string) => {
 	const date = dayjs(seconds * 1000).locale(locale);
 	if (date.isSame(dayjs(), 'day')) return date.format('LT');
-	return date.format(date.isSame(dayjs(), 'year') ? 'MMM D' : 'll');
+	if (date.isSame(dayjs(), 'year')) return date.format('MMM D');
+	return date.toDate().toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 };
 
 // Hover detail for a short date: "3 days ago · Monday, November 3, 2025, 2:32 PM".
@@ -914,74 +915,88 @@ const extractOpenAIMessageContent = (message): string => {
 
 const convertOpenAIMessages = (convo) => {
 	// Unpack the OpenAI message map into our chat shape. Moving day for conversations.
-	const mapping = convo['mapping'];
-	const messages = [];
-	let currentId = '';
-	let lastId = null;
+	const mapping = convo['mapping'] ?? {};
+	const history: { currentId: string; messages: Record<string, Record<string, any>> } = {
+		currentId: '',
+		messages: {}
+	};
 	const uniqueModels = new Set<string>();
+	const visitedNodeIds = new Set<string>();
+	let lastMessageId = '';
 
-	for (const message_id in mapping) {
-		const message = mapping[message_id];
-		currentId = message_id;
-		try {
-			if (
-				messages.length == 0 &&
-				(message['message'] == null ||
-					(message['message']['content']['parts']?.[0] == '' &&
-						message['message']['content']['text'] == null))
-			) {
-				// Skip chat messages with no content
-				continue;
-			} else {
-				const role = message['message']?.['author']?.['role'];
-				// Skip system and tool messages — they don't map to user/assistant
-				if (role === 'system' || role === 'tool') {
-					continue;
-				}
+	const stack: Array<[string, string | null]> = [];
+	const rootIds = Object.keys(mapping).filter((nodeId) => {
+		const parentId = mapping[nodeId]?.['parent'];
+		return !parentId || !mapping[parentId];
+	});
+	for (let i = rootIds.length - 1; i >= 0; i--) {
+		stack.push([rootIds[i], null]);
+	}
 
-				const model = message['message']?.['metadata']?.['model_slug'] || 'gpt-3.5-turbo';
-				const timestamp = message['message']?.['create_time']
-					? Math.floor(message['message']['create_time'])
-					: undefined;
+	while (stack.length > 0) {
+		const [nodeId, parentId] = stack.pop()!;
+		if (visitedNodeIds.has(nodeId)) continue;
+		const node = mapping[nodeId];
+		if (!node) continue;
+		visitedNodeIds.add(nodeId);
 
-				const new_chat: Record<string, any> = {
-					id: message_id,
-					parentId: lastId,
-					childrenIds: message['children'] || [],
-					role: role !== 'user' ? 'assistant' : 'user',
-					content: extractOpenAIMessageContent(message['message']),
-					model,
-					done: true,
-					context: null,
-					...(timestamp !== undefined && { timestamp })
-				};
+		let nextParentId = parentId;
+		const message = node['message'];
+		const role = message?.['author']?.['role'];
+		const isHidden = message?.['metadata']?.['is_visually_hidden_from_conversation'];
+		const recipient = message?.['recipient'];
+		const isChatMessage =
+			!isHidden &&
+			(role === 'user' || (role === 'assistant' && (!recipient || recipient === 'all')));
+		const content = isChatMessage ? extractOpenAIMessageContent(message) : '';
 
-				if (role !== 'user') {
-					uniqueModels.add(model);
-				}
+		if (content.trim() !== '') {
+			const model = message['metadata']?.['model_slug'] || 'gpt-3.5-turbo';
+			const timestamp = message['create_time'] ? Math.floor(message['create_time']) : undefined;
 
-				messages.push(new_chat);
-				lastId = currentId;
+			history.messages[nodeId] = {
+				id: nodeId,
+				parentId,
+				childrenIds: [],
+				role,
+				content,
+				model,
+				done: true,
+				context: null,
+				...(timestamp !== undefined && { timestamp })
+			};
+
+			if (role === 'assistant') {
+				uniqueModels.add(model);
 			}
-		} catch (error) {
-			console.log('Error with', message, '\nError:', error);
+
+			if (parentId !== null) {
+				history.messages[parentId].childrenIds.push(nodeId);
+			}
+			lastMessageId = nodeId;
+			nextParentId = nodeId;
+		}
+
+		if (nodeId === convo['current_node'] && nextParentId !== null) {
+			history.currentId = nextParentId;
+		}
+
+		const children = node['children'];
+		if (Array.isArray(children)) {
+			for (let i = children.length - 1; i >= 0; i--) {
+				stack.push([children[i], nextParentId]);
+			}
 		}
 	}
 
-	// Fix up the last message's childrenIds to be empty (it's the leaf node in our
-	// linear chain regardless of what the original tree structure had)
-	if (messages.length > 0) {
-		messages[messages.length - 1].childrenIds = [];
+	if (!history.currentId) {
+		history.currentId = lastMessageId;
 	}
 
-	const history: Record<PropertyKey, (typeof messages)[number]> = {};
-	messages.forEach((obj) => (history[obj.id] = obj));
+	const messages = createMessagesList(history, history.currentId);
 
 	const chat = {
-		history: {
-			currentId: currentId,
-			messages: history // Need to convert this to not a list and instead a json object
-		},
+		history,
 		models: uniqueModels.size > 0 ? [...uniqueModels] : ['gpt-3.5-turbo'],
 		messages: messages,
 		options: {},
@@ -1057,6 +1072,15 @@ export const isRasterImageContentType = (contentType: string | null | undefined)
 	return baseContentType.startsWith('image/') && baseContentType !== 'image/svg+xml';
 };
 
+/** The model capability that lets a file of this type be sent as is; .ts source files can arrive as video/mp2t. */
+export const getMediaCapability = (contentType: string | null | undefined) => {
+	const baseContentType = (contentType ?? '').split(';')[0].trim().toLowerCase();
+	if (baseContentType.startsWith('audio/')) return 'audio_input';
+	if (['video/mp4', 'video/mpeg', 'video/quicktime', 'video/webm'].includes(baseContentType))
+		return 'video_input';
+	return null;
+};
+
 export const isValidHttpUrl = (string: string) => {
 	let url;
 
@@ -1098,6 +1122,69 @@ export const removeEmojis = (str: string) => {
 
 	// Replace emojis with an empty string
 	return str.replace(emojiRegex, '');
+};
+
+const nativeEmojiUrls = new Map<string, string | null>();
+let emojiCanvasContext: CanvasRenderingContext2D | null = null;
+
+// Draws the emoji off-screen with the page font and returns the drawn pixels, cropped
+// to the glyph, as an image URL; null when it comes out as tofu, an outline or split
+// parts. An image rather than live text because browsers place colour emoji text
+// differently at small sizes, so a frame measured here would not fit there.
+export const getNativeEmojiUrl = (emoji: string) => {
+	if (nativeEmojiUrls.has(emoji)) return nativeEmojiUrls.get(emoji);
+
+	if (!emojiCanvasContext) {
+		const canvas = document.createElement('canvas');
+		// Two ems each way at Twemoji's 36px, in device pixels so the image stays sharp.
+		canvas.width = canvas.height = 72 * devicePixelRatio;
+		emojiCanvasContext = canvas.getContext('2d', { willReadFrequently: true });
+		if (!emojiCanvasContext) return null;
+		emojiCanvasContext.font = `${canvas.width / 2}px ${getComputedStyle(document.body).fontFamily}`;
+	}
+
+	const ctx = emojiCanvasContext;
+	const size = ctx.canvas.width;
+
+	ctx.clearRect(0, 0, size, size);
+	// Half an em in from the left, baseline half an em up from the bottom: the glyph fits whole.
+	ctx.fillText(emoji, size / 4, (size * 3) / 4);
+
+	const pixels = ctx.getImageData(0, 0, size, size).data;
+	let coloured = false;
+	let minX = size;
+	let minY = size;
+	let maxX = -1;
+	let maxY = -1;
+	for (let i = 0; i < pixels.length; i += 4) {
+		if (pixels[i + 3] === 0) continue;
+
+		const x = (i / 4) % size;
+		const y = Math.floor(i / 4 / size);
+		minX = Math.min(minX, x);
+		minY = Math.min(minY, y);
+		maxX = Math.max(maxX, x);
+		maxY = Math.max(maxY, y);
+
+		if (pixels[i] !== pixels[i + 1] || pixels[i + 1] !== pixels[i + 2]) coloured = true;
+	}
+
+	let url: string | null = null;
+	if (
+		coloured &&
+		Math.round(ctx.measureText(emoji).width) <= Math.round(ctx.measureText('😀').width)
+	) {
+		const crop = document.createElement('canvas');
+		crop.width = maxX - minX + 1;
+		crop.height = maxY - minY + 1;
+		crop
+			.getContext('2d')
+			?.drawImage(ctx.canvas, minX, minY, crop.width, crop.height, 0, 0, crop.width, crop.height);
+		url = crop.toDataURL();
+	}
+
+	nativeEmojiUrls.set(emoji, url);
+	return url;
 };
 
 export const removeFormattings = (str: string) => {
@@ -1492,7 +1579,7 @@ export const getWeekday = () => {
 	return weekdays[date.getDay()];
 };
 
-/** A message a sub-agent, timer, background process or another chat started a reply with. */
+/** A message a subagent, timer, background process or another chat started a reply with. */
 export const isInternalMessage = (message: any): boolean =>
 	message?.meta?.internal === true &&
 	['subagent', 'timer', 'process', 'message'].includes(message.meta.type);
@@ -2466,14 +2553,14 @@ export const renderVegaVisualization = async (spec: string, lang: string = '', i
 
 export const getCodeBlockContents = (content: string): object => {
 	// Strip thinking/reasoning and other detail blocks before extracting code
-	// to prevent code inside <details type="reasoning"> from being treated as artifacts
+	// to prevent code inside <details type="reasoning"> from being previewed
 	content = removeAllDetails(content);
 
 	const codeBlockContents = content.match(/```[\s\S]*?```/g);
 
 	let codeBlocks = [];
 
-	// Each HTML block starts an artifact; subsequent CSS and JS join the most recent group.
+	// Each HTML block starts a preview; subsequent CSS and JS join the most recent group.
 	let htmlGroups: Array<{ html: string; css: string; js: string }> = [];
 
 	const initDefaultGroup = () => {
@@ -2614,12 +2701,14 @@ export function commentLink(
 	return resourceLink(comment.resource_type, comment.resource_id, query);
 }
 
-// The page of a chat, note, task or workspace item, with any extra query.
+// The page of a chat, note, task, canvas, artifact or workspace item, with any extra query.
 export function resourceLink(type: string, id: string, query = new URLSearchParams()) {
 	let path = '/';
 	if (type === 'chat') path = `/c/${encodeURIComponent(id)}`;
 	if (type === 'note') path = `/notes/${encodeURIComponent(id)}`;
 	if (type === 'task') path = `/tasks/${encodeURIComponent(id)}`;
+	if (type === 'canvas') path = `/canvases/${encodeURIComponent(id)}`;
+	if (type === 'artifact') path = `/artifacts/${encodeURIComponent(id)}`;
 	if (['model', 'skill', 'tool'].includes(type)) {
 		path = `/workspace/${type}s/edit`;
 		query.set('id', id);
@@ -2655,4 +2744,25 @@ export const catalogLogoImage = async (url: string) => {
 	const logoData = `data:${logo.type};base64,${toBase64(new Uint8Array(await logo.arrayBuffer()))}`;
 	const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#fff"/><image x="6" y="6" width="20" height="20" href="${logoData}"/></svg>`;
 	return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(tile))}`;
+};
+
+export const autoResizeTextarea = (textarea: HTMLTextAreaElement) => {
+	const scrolledAncestors: { element: HTMLElement; top: number }[] = [];
+	let parent = textarea.parentElement;
+	while (parent) {
+		if (parent.scrollTop > 0) {
+			scrolledAncestors.push({ element: parent, top: parent.scrollTop });
+		}
+		parent = parent.parentElement;
+	}
+
+	textarea.style.height = '';
+	const height = textarea.scrollHeight;
+	if (height > 0) {
+		textarea.style.height = `${height}px`;
+	}
+
+	for (const { element, top } of scrolledAncestors) {
+		if (element.scrollTop !== top) element.scrollTop = top;
+	}
 };

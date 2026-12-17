@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import type { Editor } from '@tiptap/core';
 	import { getFolderById } from '$lib/apis/folders';
 	import { createTask, type Task, type TaskPerson, type TaskPriority } from '$lib/apis/tasks';
 	import { taskStatuses } from '$lib/utils/tasks';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
-	import Textarea from '$lib/components/common/Textarea.svelte';
+	import RichTextInput from '$lib/components/common/RichTextInput.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import TaskAssignee from './TaskAssignee.svelte';
 	import TaskDueDate from './TaskDueDate.svelte';
@@ -31,6 +32,9 @@
 
 	let title = '';
 	let description = '';
+	// The editor's own copy of the description, saved with it as a note's content is.
+	let descriptionCopy: { json: Record<string, unknown>; html: string } | null = null;
+	let descriptionEditor: Editor | null = null;
 	let target: FolderOption | null = null;
 	let statuses: unknown[] = [];
 	let status = '';
@@ -63,6 +67,10 @@
 		if (next) {
 			const details = await getFolderById(localStorage.token, next.id).catch(() => null);
 			if (target?.id !== next.id) return;
+			if (!details) {
+				target = null;
+				if (lastFolder()?.id === next.id) localStorage.removeItem(LAST_FOLDER_KEY);
+			}
 			statuses = details?.meta?.statuses ?? [];
 		}
 		status = defaultStatus();
@@ -71,6 +79,7 @@
 	const init = async () => {
 		title = '';
 		description = '';
+		descriptionEditor?.commands.clearContent();
 		priority = null;
 		assignee = null;
 		dueDate = null;
@@ -96,6 +105,12 @@
 			folder_id: target.id,
 			title: title.trim(),
 			description: description.trim() || null,
+			data: {
+				description:
+					description.trim() && descriptionCopy
+						? { ...descriptionCopy, md: description.trim() }
+						: null
+			},
 			status,
 			priority,
 			assignee_id: assignee?.id ?? null,
@@ -116,6 +131,7 @@
 		if (createMore) {
 			title = '';
 			description = '';
+			descriptionEditor?.commands.clearContent();
 			await tick();
 			document.getElementById('task-title')?.focus();
 		} else {
@@ -150,14 +166,20 @@
 			autocomplete="off"
 			bind:value={title}
 		/>
-		<Textarea
-			className="mt-1.5 w-full bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
-			placeholder={$i18n.t('Add description…')}
-			ariaLabel={$i18n.t('Description')}
-			minSize={60}
-			maxSize={240}
-			bind:value={description}
-		/>
+		<div class="mt-1.5 max-h-60 overflow-y-auto">
+			<RichTextInput
+				id="task-new-description"
+				className="input-prose min-h-[60px] text-sm!"
+				placeholder={$i18n.t('Add description…')}
+				autofocus={false}
+				json={true}
+				bind:editor={descriptionEditor}
+				onChange={(content) => {
+					description = content.md;
+					descriptionCopy = { json: content.json, html: content.html };
+				}}
+			/>
+		</div>
 
 		<div class="mt-3 flex flex-wrap items-center gap-1 text-base-600 dark:text-base-300">
 			<TaskStatus

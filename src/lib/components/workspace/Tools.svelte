@@ -40,7 +40,11 @@
 	import { WEBUI_BASE_URL } from '$lib/constants';
 
 	import Tooltip from '../common/Tooltip.svelte';
-	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterMenu, {
+		workspaceSections,
+		type WorkspaceFilters
+	} from '$lib/components/workspace/common/FilterMenu.svelte';
+	import FilterChips from '$lib/components/workspace/common/FilterChips.svelte';
 	import SplitCreateButton from '$lib/components/common/SplitCreateButton.svelte';
 	import Switch from '../common/Switch.svelte';
 	import ProfilePreview from '$lib/components/channel/Messages/Message/ProfilePreview.svelte';
@@ -82,8 +86,30 @@
 	let updatingTools: Record<string, boolean> = {};
 	let filteredItems = [];
 
-	let viewOption = '';
-	$: hasFilters = Boolean(query || viewOption);
+	let filters: WorkspaceFilters = { viewOption: '', permission: '', owners: [], tags: [] };
+	let filterMenu: FilterMenu;
+	// Tools load in full, so their owners come from the list, you first.
+	type Owner = { id: string; name: string };
+	let owners: Owner[] = [];
+	$: owners = [
+		...new Map<string, Owner>(
+			(tools ?? [])
+				.filter((tool) => tool.user)
+				.map((tool) => [
+					tool.user_id,
+					{ id: tool.user_id, name: tool.user.name ?? tool.user.email }
+				])
+		).values()
+	].sort(
+		(a, b) =>
+			Number(a.id !== $user?.id) - Number(b.id !== $user?.id) || a.name.localeCompare(b.name)
+	);
+	$: filterSections = workspaceSections($i18n, $user?.id, filters, owners, null, (change) => {
+		filters = { ...filters, ...change };
+	});
+	$: hasFilters = Boolean(
+		query || filters.viewOption || filters.permission || filters.owners.length
+	);
 
 	let sortKey = 'updated_at';
 	let sortDirection = 'desc';
@@ -163,18 +189,13 @@
 		}, 300);
 	};
 
-	$: if (
-		tools &&
-		viewOption !== undefined &&
-		sortKey !== undefined &&
-		sortDirection !== undefined
-	) {
+	$: if (tools && filters !== undefined && sortKey !== undefined && sortDirection !== undefined) {
 		setFilteredItems();
 	}
 
 	const setFilteredItems = () => {
 		const filtered = tools.filter((t) => {
-			if (query === '' && viewOption === '') return true;
+			const { viewOption, permission, owners: ownerIds } = filters;
 			const lowerQuery = query.toLowerCase();
 			return (
 				((t.name || '').toLowerCase().includes(lowerQuery) ||
@@ -184,7 +205,9 @@
 					(t.user?.email || '').toLowerCase().includes(lowerQuery)) && // Search by user email
 				(viewOption === '' ||
 					(viewOption === 'created' && t.user_id === $user?.id) ||
-					(viewOption === 'shared' && t.user_id !== $user?.id))
+					(viewOption === 'shared' && t.user_id !== $user?.id)) &&
+				(permission === '' || (permission === 'write') === Boolean(t.write_access)) &&
+				(ownerIds.length === 0 || ownerIds.includes(t.user_id))
 			);
 		});
 
@@ -293,7 +316,7 @@
 	};
 
 	onMount(async () => {
-		viewOption = localStorage?.workspaceViewOption || '';
+		filters = { ...filters, viewOption: localStorage?.workspaceViewOption || '' };
 		await init();
 		loaded = true;
 
@@ -380,11 +403,20 @@
 
 	<div bind:this={listElement} class="space-y-0">
 		<div class="flex h-8 w-full items-center gap-2 pb-1">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if hasFilters && tools !== null}
+					{filteredItems.length === 0
+						? $i18n.t('No tools found')
+						: filteredItems.length === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: filteredItems.length })}
+				{/if}
+			</div>
 			<!-- The same search as the Tasks and Chats lists. -->
 			<label
 				class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 			>
-				<Icon name="search" size={14} class="shrink-0" />
+				<Icon name="search" class="size-3.5 shrink-0" />
 				<input
 					bind:this={searchInput}
 					class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
@@ -412,30 +444,21 @@
 			</label>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<FilterMenu
-					sections={[
-						{
-							label: $i18n.t('Owner'),
-							value: viewOption,
-							items: [
-								{ value: 'created', label: $i18n.t('Created by you') },
-								{ value: 'shared', label: $i18n.t('Shared with you') }
-							],
-							onChange: (value) => {
-								viewOption = value;
-								localStorage.workspaceViewOption = value;
-							}
-						}
-					]}
-				/>
+				<FilterMenu bind:this={filterMenu} sections={filterSections} />
 				<SplitCreateButton actions={createActions} />
 			</div>
 		</div>
 
+		<FilterChips
+			sections={filterSections}
+			onOpen={() => filterMenu?.open()}
+			onClear={() => filterMenu?.focus()}
+		/>
+
 		{#if (filteredItems ?? []).length !== 0}
 			<div class="@container">
 				<div
-					class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
+					class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_auto] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
 				>
 					<button
 						class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
@@ -474,7 +497,7 @@
 				<div class="grid gap-y-0.5">
 					{#each filteredItems as tool}
 						<div
-							class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_9.5rem] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group text-start {tool.write_access
+							class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_auto] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group text-start {tool.write_access
 								? 'cursor-pointer'
 								: ''}"
 							role="presentation"
@@ -681,7 +704,7 @@
 													class="flex size-6 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 													type="button"
 													data-focus-row={tool.id}
-													aria-label={$i18n.t('Tool Menu')}
+													aria-label={$i18n.t('More')}
 													on:click={(e) => {
 														e.preventDefault();
 														e.stopPropagation();

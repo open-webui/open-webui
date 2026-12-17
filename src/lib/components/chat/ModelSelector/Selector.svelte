@@ -97,12 +97,21 @@
 	const portal = (node: HTMLElement) => {
 		document.body.appendChild(node);
 		const panel = node.firstElementChild as HTMLElement;
-		const cleanup = autoUpdate(triggerElement!, node, () => {
+		const update = () => {
 			// Let flip measure the full list after content or viewport changes.
 			panel.style.maxHeight = '';
+			const rect = triggerElement!.getBoundingClientRect();
+			const pane = triggerElement!.closest('[data-panel-group]')?.getBoundingClientRect();
+			const height = node.offsetHeight + 2;
+			const side =
+				placement !== 'auto'
+					? placement
+					: pane && pane.bottom - rect.bottom < height && rect.top - pane.top >= height
+						? 'top'
+						: 'bottom';
 			computePosition(triggerElement!, node, {
 				strategy: 'fixed',
-				placement: `${placement === 'auto' ? 'bottom' : placement}-${align}`,
+				placement: `${side}-${align}`,
 				middleware: [
 					offset(2),
 					placement === 'auto' && flip({ padding: 8, crossAxis: false }),
@@ -119,7 +128,8 @@
 				node.style.left = `${x}px`;
 				node.style.top = `${y}px`;
 			});
-		});
+		};
+		const cleanup = autoUpdate(triggerElement!, node, update, { animationFrame: true });
 
 		return {
 			destroy() {

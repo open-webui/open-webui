@@ -184,6 +184,12 @@ class EventDefinitions(BaseModel):
     USER_DELETED: EventDefinition = EventDefinition(
         name='user.deleted', description='A user account was deleted.', message='User deleted'
     )
+    USER_ARCHIVED: EventDefinition = EventDefinition(
+        name='user.archived', description='A user account was archived.', message='User archived'
+    )
+    USER_RESTORED: EventDefinition = EventDefinition(
+        name='user.restored', description='An archived user account was restored.', message='User restored'
+    )
     USER_ROLE_UPDATED: EventDefinition = EventDefinition(
         name='user.role_updated', description='A user role was updated.', message='User role updated'
     )
@@ -1008,7 +1014,7 @@ async def upsert_event_webhook(webhook: dict[str, Any]) -> dict[str, Any]:
     webhooks = await get_event_webhooks()
     url = str(webhook.get('url') or '').strip()
     if url:
-        validate_url(url)
+        await asyncio.to_thread(validate_url, url)
 
     normalized = normalize_event_webhook(webhook, create=True)
     replaced = False
@@ -1251,16 +1257,24 @@ class SocketSessionEventSink:
             # Open folder pages reload their automations.
             await emit_to_users('automation:list', {}, [event.actor['id']])
 
-        if event.event not in {EVENTS.USER_DELETED.name, EVENTS.USER_ROLE_UPDATED.name}:
+        if event.event not in {EVENTS.USER_DELETED.name, EVENTS.USER_ARCHIVED.name, EVENTS.USER_ROLE_UPDATED.name}:
             return
 
         subject = event.subject or {}
         if subject.get('type') != 'user' or not subject.get('id'):
             return
 
+        from open_webui.models.chats import Chats
+        from open_webui.runs import stop_item_runs
         from open_webui.socket.main import disconnect_user_sessions
+        from open_webui.utils.auth import get_verified_user_by_id
 
-        await disconnect_user_sessions(str(subject['id']))
+        await disconnect_user_sessions(str(subject['id']), refresh_access=True)
+
+        user_id = str(subject['id'])
+        if not await get_verified_user_by_id(user_id):
+            for chat_id in await Chats.get_chat_ids_by_user_id(user_id):
+                await stop_item_runs(request.app.state.redis, chat_id)
 
 
 async def dispatch_event_functions(request: Request, event: Event, extra_function_ids: list[str] | None = None) -> None:

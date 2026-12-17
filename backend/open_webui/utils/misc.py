@@ -5,17 +5,19 @@ import difflib
 import hashlib
 import ipaddress
 import logging
+import math
 import re
 import threading
 import time
 import uuid
+from collections import Counter
 from datetime import timedelta
+from email.message import Message
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional, Sequence, Union
 
 import aiohttp
-import mimeparse
 from fastapi import HTTPException
 from open_webui.env import CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE
 from open_webui.utils.json_codec import JSONCodec
@@ -750,6 +752,17 @@ def get_system_message(messages: list[dict]) -> dict | None:
     return None
 
 
+def get_system_prompt_from_message(message: dict) -> str:
+    content = message.get('content')
+    if isinstance(content, list):
+        return '\n'.join(
+            item['text']
+            for item in content
+            if isinstance(item, dict) and item.get('type') == 'text' and item.get('text')
+        )
+    return get_content_from_message(message) or ''
+
+
 def remove_system_message(messages: list[dict]) -> list[dict]:
     return [message for message in messages if message['role'] != 'system']
 
@@ -767,32 +780,44 @@ def merge_system_messages(messages: list[dict]) -> list[dict]:
     insert their own system message; this function consolidates
     them.
     """
-    system_contents: list[str] = []
+    system_blocks: list[dict] = []
     other_messages: list[dict] = []
 
     for message in messages:
         if message.get('role') == 'system':
+            start = len(system_blocks)
             content = message.get('content')
             if isinstance(content, list):
-                content = '\n'.join(
-                    item['text'] for item in content if isinstance(item, dict) and item.get('type') == 'text'
+                system_blocks.extend(
+                    item
+                    for item in content
+                    if isinstance(item, dict) and item.get('type') == 'text' and item.get('text')
                 )
-            else:
-                content = get_content_from_message(message)
-            if content:
-                system_contents.append(content)
+            elif content := get_content_from_message(message):
+                system_blocks.append({'type': 'text', 'text': content})
+            if (
+                message.get('cache_control')
+                and len(system_blocks) > start
+                and not system_blocks[-1].get('cache_control')
+            ):
+                system_blocks[-1] = {**system_blocks[-1], 'cache_control': message['cache_control']}
         else:
             other_messages.append(message)
 
-    if not system_contents:
+    if not system_blocks:
         return other_messages
 
-    merged = {'role': 'system', 'content': '\n'.join(system_contents)}
+    merged = {'role': 'system', 'content': system_blocks}
+    # Prompt-cache markers only work on a content block, so keep the blocks when one is marked
+    if not any(block.get('cache_control') for block in system_blocks):
+        merged['content'] = get_system_prompt_from_message(merged)
     return [merged, *other_messages]
 
 
 def update_message_content(message: dict, content: str, append: bool = True) -> dict:
     if isinstance(message['content'], list):
+        # Shallow copies of the message share these blocks
+        message['content'] = [dict(item) for item in message['content']]
         items = reversed(message['content']) if append else message['content']
         for item in items:
             if item['type'] == 'text':
@@ -1001,10 +1026,7 @@ def calculate_sha256_string(string):
 
 
 def validate_email_format(email: str) -> bool:
-    if email.endswith('@localhost'):
-        return True
-
-    return bool(re.match(r'[^@]+@[^@]+\.[^@]+', email))
+    return bool(re.fullmatch(r'[^@\s]+@(?:[^@\s.]+(?:\.[^@\s.]+)+|localhost)', email, re.IGNORECASE))
 
 
 def sanitize_filename(file_name):
@@ -1023,8 +1045,8 @@ def sanitize_filename(file_name):
 def json_text_variants(value: str) -> list[str]:
     """Both spellings ``value`` can take inside a serialized JSON column, unquoted.
 
-    Encoders disagree on non-ASCII — stdlib escapes it to ``\\uXXXX``, orjson writes it
-    raw — so a LIKE against the stored text has to accept either. ASCII collapses to one.
+    Stored rows spell non-ASCII both ways — escaped to ``\\uXXXX`` or raw — so a LIKE
+    against the stored text has to accept either. ASCII collapses to one.
     """
     raw = JSONCodec.dumps(value, ensure_ascii=False)[1:-1]
     escaped = JSONCodec.dumps(value, ensure_ascii=True)[1:-1]
@@ -1334,9 +1356,22 @@ def throttle(interval: float = 10.0):
     return decorator
 
 
-def strict_match_mime_type(supported: list[str] | str, header: str) -> str | None:
+def _parse_mime_type(mime_type: str) -> tuple[str, str, dict] | None:
+    message = Message()
+    message['content-type'] = mime_type
+    (full_type, _), *params = message.get_params() or [('', '')]
+    main_type, _, subtype = full_type.lower().partition('/')
+    if not main_type or not subtype or '/' in subtype:
+        return None
+    return main_type, subtype, dict(params)
+
+
+def strict_match_mime_type(supported: list[str] | str, header: str | None) -> str | None:
     """
     Strictly match the mime type with the supported mime types.
+
+    A supported type matches when its type and subtype equal the header's or are '*',
+    and the header carries every parameter it names.
 
     :param supported: The supported mime types.
     :param header: The header to match.
@@ -1347,23 +1382,29 @@ def strict_match_mime_type(supported: list[str] | str, header: str) -> str | Non
         if isinstance(supported, str):
             supported = supported.split(',')
 
-        supported = [s for s in supported if s.strip() and '/' in s]
+        supported = [s.strip() for s in supported if s.strip() and '/' in s]
 
         if len(supported) == 0:
             # Default to common types if none are specified
             supported = ['audio/*', 'video/webm']
 
-        match = mimeparse.best_match(supported, header)
-        if not match:
+        parsed_header = _parse_mime_type(header or '')
+        if not parsed_header or '*' in parsed_header[:2]:
             return None
+        header_type, header_subtype, header_params = parsed_header
 
-        _, _, match_params = mimeparse.parse_mime_type(match)
-        _, _, header_params = mimeparse.parse_mime_type(header)
-        for k, v in match_params.items():
-            if header_params.get(k) != v:
-                return None
-
-        return match
+        for candidate in supported:
+            parsed_candidate = _parse_mime_type(candidate)
+            if not parsed_candidate:
+                continue
+            candidate_type, candidate_subtype, candidate_params = parsed_candidate
+            if (
+                candidate_type in (header_type, '*')
+                and candidate_subtype in (header_subtype, '*')
+                and candidate_params.items() <= header_params.items()
+            ):
+                return candidate
+        return None
     except Exception as e:
         log.exception(f'Failed to match mime type {header}: {e}')
         return None
@@ -1373,6 +1414,17 @@ def is_raster_image_content_type(content_type: str | None) -> bool:
     """Return True if the content type is an image that decodes as a bitmap; SVG is XML."""
     base_content_type = (content_type or '').split(';')[0].strip().lower()
     return base_content_type.startswith('image/') and base_content_type != 'image/svg+xml'
+
+
+def get_media_capability(content_type: str | None) -> str | None:
+    """Return the model capability that lets a file of this type be sent as is."""
+    base_content_type = (content_type or '').split(';')[0].strip().lower()
+    if base_content_type.startswith('audio/'):
+        return 'audio_input'
+    # Not every video type: .ts source files can arrive as video/mp2t.
+    if base_content_type in ('video/mp4', 'video/mpeg', 'video/quicktime', 'video/webm'):
+        return 'video_input'
+    return None
 
 
 def extract_urls(text: str) -> list[str]:
@@ -1468,3 +1520,39 @@ def unified_text_diff(old: str, new: str, fromfile: str, tofile: str) -> list[st
     if max(len(old_lines), len(new_lines)) > MAX_DIFF_LINES:
         raise HTTPException(status_code=413, detail=f'Diff is limited to {MAX_DIFF_LINES} lines per version')
     return list(difflib.unified_diff(old_lines, new_lines, fromfile=fromfile, tofile=tofile, lineterm=''))
+
+
+def bm25_scores(corpus: Sequence[Sequence[str]], query: Sequence[str]) -> list[float]:
+    """Score tokenized documents against a tokenized query with Okapi BM25."""
+    k1 = 1.5
+    b = 0.75
+    epsilon = 0.25
+
+    doc_lengths = [len(document) for document in corpus]
+    total_length = sum(doc_lengths)
+    if not total_length or not query:
+        return [0.0] * len(corpus)
+
+    corpus_size = len(corpus)
+    avg_doc_length = total_length / corpus_size
+    doc_term_counts = [Counter(document) for document in corpus]
+    term_doc_counts = Counter(term for counts in doc_term_counts for term in counts)
+    raw_idf = {
+        term: math.log(corpus_size - doc_count + 0.5) - math.log(doc_count + 0.5)
+        for term, doc_count in term_doc_counts.items()
+    }
+    floor_idf = epsilon * (sum(raw_idf.values()) / len(raw_idf))
+
+    length_norms = [k1 * (1 - b + b * length / avg_doc_length) for length in doc_lengths]
+    scores = [0.0] * corpus_size
+    for term in query:
+        idf = raw_idf.get(term)
+        if not idf:
+            continue
+        if idf < 0:
+            idf = floor_idf
+        for index, counts in enumerate(doc_term_counts):
+            freq = counts.get(term, 0)
+            if freq:
+                scores[index] += idf * (freq * (k1 + 1) / (freq + length_norms[index]))
+    return scores

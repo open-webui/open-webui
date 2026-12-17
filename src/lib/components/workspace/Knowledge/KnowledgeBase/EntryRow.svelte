@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
 	import { formatFileSize } from '$lib/utils';
+	import { settings } from '$lib/stores';
 	import FileTypeIcon from '$lib/components/chat/FileNav/FileTypeIcon.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -14,6 +15,8 @@
 	export let active = false;
 	export let writeAccess = false;
 	export let search = false;
+	/** An upload that failed before it was added, so it can only be downloaded or deleted. */
+	export let failedUpload = false;
 	export let onOpen = () => {};
 	export let onRename: (name: string) => Promise<void> = async () => {};
 	export let onDelete = () => {};
@@ -102,7 +105,7 @@
 		type="button"
 		data-knowledge-entry
 		class="flex h-full min-w-0 flex-1 items-center gap-1.5 pe-1 text-start text-xs"
-		title={details || name}
+		title={(status === 'failed' && file.data?.error) || details || name}
 		aria-expanded={directory ? expanded : undefined}
 		on:keydown={(event) => {
 			if (renaming || !directory) return;
@@ -121,13 +124,13 @@
 			if (!renaming && item.id && status !== 'uploading') onOpen();
 		}}
 	>
-		{#if directory}<Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />{:else}<span
-				class="w-3 shrink-0"
-			></span>{/if}
+		{#if directory}<Icon
+				name={expanded ? 'chevron-down' : 'chevron-right'}
+				class="size-3"
+			/>{:else}<span class="w-3 shrink-0"></span>{/if}
 		{#if pending}<Spinner className="size-3.5 shrink-0" />{:else}<FileTypeIcon
 				{name}
 				type={directory ? 'directory' : 'file'}
-				size={14}
 			/>{/if}
 		{#if renaming}<input
 				bind:this={input}
@@ -171,8 +174,10 @@
 			><button
 				type="button"
 				aria-label={$i18n.t('More')}
-				class="me-1 flex size-5 shrink-0 items-center justify-center text-base-400"
-				><Icon name="three-dots" size={12} /></button
+				class="me-1 flex {($settings?.highContrastMode ?? false)
+					? 'size-6'
+					: 'size-5'} shrink-0 items-center justify-center text-base-400"
+				><Icon name="three-dots" class="size-3" /></button
 			>
 			<div slot="content">
 				<DropdownMenu className="min-w-36">
@@ -197,6 +202,9 @@
 							on:click={onDelete}
 							>{directory ? $i18n.t('Delete folder') : $i18n.t('Remove from knowledge')}</button
 						>
+					{:else if failedUpload}
+						<hr class="border-base-100 dark:border-base-800" />
+						<button type="button" on:click={onDelete}>{$i18n.t('Delete')}</button>
 					{/if}
 				</DropdownMenu>
 			</div></Dropdown

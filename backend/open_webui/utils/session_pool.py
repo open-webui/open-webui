@@ -24,9 +24,13 @@ via ``close_session()``.
 """
 
 import logging
+import os
+import socket
 from typing import Optional
 
 import aiohttp
+from aiohttp.abc import AbstractResolver
+from aiohttp.resolver import DefaultResolver
 from open_webui.env import (
     AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT,
     AIOHTTP_CLIENT_TIMEOUT,
@@ -48,6 +52,41 @@ _CLIENT_STREAM_TIMEOUT = aiohttp.ClientTimeout(
 )
 
 
+RUNTIME_HOST_SUFFIX = '.runtime.localhost'
+
+
+class RuntimeResolver(AbstractResolver):
+    def __init__(self):
+        self.default = DefaultResolver()
+
+    async def resolve(self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET):
+        if not host.endswith(RUNTIME_HOST_SUFFIX):
+            return await self.default.resolve(host, port, family)
+        from open_webui.utils import runtimes
+
+        try:
+            port = await runtimes.reach.port_for(host)
+        except Exception as error:
+            raise OSError(f'Runtime unavailable: {error}') from error
+        return [
+            {
+                'hostname': host,
+                'host': '127.0.0.1',
+                'port': port,
+                'family': socket.AF_INET,
+                'proto': 0,
+                'flags': socket.AI_NUMERICHOST,
+            }
+        ]
+
+    async def close(self):
+        await self.default.close()
+
+
+_no_proxy = os.environ.get('no_proxy') or os.environ.get('NO_PROXY') or ''
+os.environ['no_proxy'] = os.environ['NO_PROXY'] = ','.join(filter(None, [_no_proxy, RUNTIME_HOST_SUFFIX]))
+
+
 def get_client_timeout(stream: bool = False) -> aiohttp.ClientTimeout:
     return _CLIENT_STREAM_TIMEOUT if stream else _CLIENT_TIMEOUT
 
@@ -59,6 +98,7 @@ async def get_session() -> aiohttp.ClientSession:
         connector_kwargs = {
             'ttl_dns_cache': AIOHTTP_POOL_DNS_TTL,
             'enable_cleanup_closed': True,
+            'resolver': RuntimeResolver(),
         }
         if AIOHTTP_POOL_CONNECTIONS is not None:
             connector_kwargs['limit'] = AIOHTTP_POOL_CONNECTIONS

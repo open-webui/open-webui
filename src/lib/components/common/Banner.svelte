@@ -107,7 +107,8 @@
 								banner?.i18n,
 								$i18n.language,
 								'content'
-							).replace(/\n/g, '<br>')
+							).replace(/\n/g, '<br>'),
+							{ async: false }
 						)
 					)}
 				</div>

@@ -8,11 +8,13 @@ from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.config import Config
 from open_webui.utils.access_control import has_permission
+from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.notes import has_note_access
 from sqlalchemy import select
 
 
 def resource_models():
+    from open_webui.models.canvases import Canvas
     from open_webui.models.chats import Chat
     from open_webui.models.knowledge import Knowledge
     from open_webui.models.models import Model
@@ -31,6 +33,7 @@ def resource_models():
         note=Note,
         chat=Chat,
         task=Task,
+        canvas=Canvas,
     )
 
 
@@ -75,18 +78,27 @@ async def comment_resource(resource_type, resource_id, user, db, *, lock=False, 
             user.id, TaskModel.model_validate(resource), 'read', db
         )
     else:
-        if resource_type == 'note':
-            if not await Config.get('notes.enable') or (
+        # Notes and canvases can be switched off, and also take their folder's access.
+        feature, has_resource_access = {
+            'note': ('notes', has_note_access),
+            'canvas': ('canvas', has_canvas_access),
+        }.get(resource_type, (None, None))
+        if feature and (
+            not await Config.get(f'{feature}.enable')
+            or (
                 user.role != 'admin'
-                and not await has_permission(user.id, 'features.notes', await Config.get('user.permissions'), db=db)
-            ):
-                raise HTTPException(404, 'Resource not found')
+                and not await has_permission(
+                    user.id, f'features.{feature}', await Config.get('user.permissions'), db=db
+                )
+            )
+        ):
+            raise HTTPException(404, 'Resource not found')
         allowed = (
             allowed
-            or (user.role == 'admin' and (resource_type == 'note' or BYPASS_ADMIN_ACCESS_CONTROL))
+            or (user.role == 'admin' and (feature or BYPASS_ADMIN_ACCESS_CONTROL))
             or (
-                await has_note_access(user.id, resource, 'read', db)
-                if resource_type == 'note'
+                await has_resource_access(user.id, resource, 'read', db)
+                if has_resource_access
                 else await AccessGrants.has_access(user.id, resource_type, resource_id, 'read', db=db)
             )
         )
@@ -118,6 +130,8 @@ def note_comment_text(content):
 async def validate_comment_target(resource_type, resource, form):
     if bool(form.target_type) != bool(form.target_id) or (form.anchor and not form.target_id):
         raise HTTPException(422, 'A selection requires a target')
+    if (form.position and resource_type != 'canvas') or (form.anchor and resource_type == 'canvas'):
+        raise HTTPException(422, 'Invalid comment location')
     if not form.target_id:
         return
     if resource_type == 'note' and form.target_type == 'note_page':
@@ -130,6 +144,10 @@ async def validate_comment_target(resource_type, resource, form):
         target = await Chats.get_message_by_id_and_message_id(resource.id, form.target_id)
         if target and target.get('role') == 'assistant' and target.get('done') is False:
             raise HTTPException(409, 'Wait for the message to finish')
+    elif resource_type == 'canvas' and form.target_type == 'canvas_node':
+        from open_webui.utils.canvases import read_canvas_data
+
+        target = (await read_canvas_data(resource))['nodes'].get(form.target_id)
     else:
         target = None
     if target is None:

@@ -85,6 +85,7 @@
 	$: if (tab !== queriedTab) {
 		queriedTab = tab;
 		query = '';
+		membersPage = 1;
 	}
 	let searchTimer: ReturnType<typeof setTimeout>;
 	onDestroy(() => clearTimeout(searchTimer));
@@ -94,6 +95,7 @@
 	let showFolderModal = false;
 	let showAddMembers = false;
 	let showDeleteConfirm = false;
+	let showLeaveConfirm = false;
 	let showPinPicker = false;
 	let listElement: HTMLElement;
 
@@ -141,6 +143,7 @@
 	};
 	$: sharedGroups = sharedKinds.filter(({ kind }) => (items?.[kind].length ?? 0) > 0);
 	$: overviewEmpty = items !== null && sharedGroups.length === 0 && !items.team.length;
+	$: activeMembers = (members ?? []).filter((member) => !member.archived_at);
 
 	const load = async (teamId: string) => {
 		notFound = false;
@@ -446,6 +449,11 @@
 			{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, { NAME: team.name })}
 		</div>
 	</ConfirmDialog>
+	<ConfirmDialog
+		bind:show={showLeaveConfirm}
+		confirmLabel={$i18n.t('Leave')}
+		onConfirm={leaveHandler}
+	/>
 {/if}
 
 <div class="flex h-full w-full max-w-full flex-col">
@@ -548,6 +556,9 @@
 										{#if member.id === $user?.id}
 											<span class={listMeta}>{$i18n.t('You')}</span>
 										{/if}
+										{#if member.archived_at}
+											<span class={listMeta}>{$i18n.t('Archived')}</span>
+										{/if}
 									</div>
 									<div class="hidden w-64 shrink-0 truncate md:block {listMeta}">
 										{member.email}
@@ -604,7 +615,7 @@
 					<div class="my-10 flex justify-center"><Spinner className="size-4" /></div>
 				{:else}
 					<!-- Overview: Linear's team home at our sizes (artifacts/research/dial-in/team-overview/brief.md), full width like the Members tab. -->
-					<div class="grid w-full gap-7 pt-1 md:grid-cols-[minmax(0,1fr)_13rem]">
+					<div class="grid w-full gap-7 pt-1 md:grid-cols-[minmax(0,1fr)_16rem]">
 						<div class="min-w-0">
 							<div class="flex items-center gap-3">
 								{#if canManageTeam}
@@ -632,7 +643,7 @@
 									onEdit={canManageTeam ? () => (showEditModal = true) : null}
 									onArchive={canEdit ? () => setArchived(true) : null}
 									onUnarchive={isOwner && archived ? () => setArchived(false) : null}
-									onLeave={team.role && !archived ? leaveHandler : null}
+									onLeave={team.role && !archived ? () => (showLeaveConfirm = true) : null}
 									onDelete={isOwner ? () => (showDeleteConfirm = true) : null}
 								>
 									<div class={quietButton}><MoreHorizontal className="size-3.5" /></div>
@@ -763,15 +774,17 @@
 							<div>
 								<div class={railLabel}>{$i18n.t('Members')}</div>
 								<a href={tabHref('members')} class={overviewRow}>
-									<span class="flex -space-x-1.5">
-										{#each (members ?? []).slice(0, 5) as member (member.id)}
-											<img
-												class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
-												src={`${WEBUI_API_BASE_URL}/users/${member.id}/profile/image`}
-												alt=""
-											/>
-										{/each}
-									</span>
+									{#if activeMembers.length > 0}
+										<span class="flex -space-x-1.5">
+											{#each activeMembers.slice(0, 5) as member (member.id)}
+												<img
+													class="size-5 rounded-full object-cover ring-2 ring-base-0 dark:ring-base-900"
+													src={`${WEBUI_API_BASE_URL}/users/${member.id}/profile/image`}
+													alt=""
+												/>
+											{/each}
+										</span>
+									{/if}
 									<span class="text-base-500 dark:text-base-400">{team.member_count}</span>
 								</a>
 								{#if canManageMembers}

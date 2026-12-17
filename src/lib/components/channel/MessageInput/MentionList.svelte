@@ -65,7 +65,8 @@
 						'name',
 						'asc',
 						1,
-						signal
+						signal,
+						false
 					).catch((error) => {
 						if (signal.aborted) return null;
 						console.error('Error loading channel members:', error);

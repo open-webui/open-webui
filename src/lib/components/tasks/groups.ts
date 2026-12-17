@@ -109,9 +109,10 @@ export function groupTasks(tasks: Task[], by: TaskGrouping, { statuses, showEmpt
 			.sort((a, b) => a.name.localeCompare(b.name))
 			.map((person) => ({
 				id: `assignee:${person.id}`,
-				label: person.name,
+				label: person.archived_at ? `${person.name} (${t('Archived')})` : person.name,
 				person,
-				set: { assignee: person },
+				// Nothing can be assigned to an archived person.
+				set: person.archived_at ? null : { assignee: person },
 				tasks: tasks.filter((task) => task.assignee_id === person.id)
 			}));
 		groups.push({

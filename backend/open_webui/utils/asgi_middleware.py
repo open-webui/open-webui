@@ -52,7 +52,7 @@ log = logging.getLogger(__name__)
 class BrowserCORSMiddleware(CORSMiddleware):
     async def __call__(self, scope, receive, send):
         # Sandboxed pages have an opaque origin; capability routes handle their own CORS.
-        if re.match(r'^/api/v1/machines/[^/]+/browser/view/', scope.get('path', '')):
+        if re.match(r'^/api/v1/(?:machines/[^/]+/browser|artifacts)/view/', scope.get('path', '')):
             await self.app(scope, receive, send)
         else:
             await super().__call__(scope, receive, send)
@@ -115,7 +115,7 @@ class AppHTTPMiddleware:
         start_time = time.monotonic()
         request = Request(scope)
         self._set_token(request)
-        send_with_headers = self._send_with_headers(send, start_time)
+        send_with_headers = self._send_with_headers(send, start_time, scope.get('path', ''))
 
         try:
             if await self._redirect_legacy_url(scope, receive, send_with_headers):
@@ -141,12 +141,17 @@ class AppHTTPMiddleware:
             token = HTTPAuthorizationCredentials(scheme='Bearer', credentials=api_key)
         request.state.token = token
 
-    def _send_with_headers(self, send: Send, start_time: float) -> Send:
+    def _send_with_headers(self, send: Send, start_time: float, path: str) -> Send:
+        # An artifact's page sets its own policy, and is always framed by a page without an origin.
+        is_artifact_page = path.startswith('/api/v1/artifacts/view/')
+
         async def send_with_headers(message: Message) -> None:
             if message['type'] == 'http.response.start':
                 headers = MutableHeaders(scope=message)
                 headers['X-Process-Time'] = f'{time.monotonic() - start_time:.6f}'
                 for key, value in self._security_headers:
+                    if is_artifact_page and (key in headers or key == 'X-Frame-Options'):
+                        continue
                     headers[key] = value
             await send(message)
 

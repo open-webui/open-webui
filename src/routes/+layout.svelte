@@ -181,7 +181,12 @@
 		disconnectToastTimer = setTimeout(() => {
 			disconnectToastTimer = null;
 
-			if ($socket?.connected || !pageIsVisible || isLikelyResumeDisconnect(disconnectReason)) {
+			if (
+				!$socket?.active ||
+				$socket.connected ||
+				!pageIsVisible ||
+				isLikelyResumeDisconnect(disconnectReason)
+			) {
 				return;
 			}
 
@@ -192,6 +197,7 @@
 
 	const setupSocket = async (enableWebsocket) => {
 		const _socket = io(`${WEBUI_BASE_URL}` || undefined, {
+			autoConnect: false,
 			reconnection: true,
 			reconnectionDelay: 1000,
 			reconnectionDelayMax: 5000,
@@ -548,6 +554,18 @@
 				executePythonAsWorker(data.id, data.code, cb, data.files || []);
 				return;
 			}
+			if (type === 'canvas:screenshot') {
+				const board = document.querySelector(`[data-canvas-id="${CSS.escape(data.id)}"]`);
+				// Without a picture the server draws one. A page in the background lays nothing out.
+				if (document.visibilityState === 'visible' && board?.checkVisibility()) {
+					board.dispatchEvent(
+						new CustomEvent('screenshot', { detail: { ids: data.ids, answer: cb } })
+					);
+				} else {
+					cb(null);
+				}
+				return;
+			}
 		}
 
 		// Only these events act below. Stream chunks return here, before the
@@ -581,7 +599,7 @@
 				const displayTitle = title || $i18n.t('New Chat');
 				const contentPreview = cleanText(removeAllDetails(getOutputText(output) || content || ''));
 
-				// Another reply follows, e.g. once a sub-agent reports back.
+				// Another reply follows, e.g. once a subagent reports back.
 				if (done && !has_upcoming_reply) {
 					if (
 						($settings?.notificationSound ?? true) &&
@@ -1103,12 +1121,15 @@
 				$socket?.on('events', chatEventHandler);
 				$socket?.on('events:channel', channelEventHandler);
 
+				if (!$socket?.active) $socket?.connect();
+
 				// Set up the token expiry check
 				if (tokenTimer) {
 					clearInterval(tokenTimer);
 				}
 				tokenTimer = setInterval(checkTokenExpiry, 15000);
 			} else {
+				$socket?.disconnect();
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('events:channel', channelEventHandler);
 			}

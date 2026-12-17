@@ -130,6 +130,9 @@ class AsyncVectorDBClient:
     async def get(self, collection_name: str) -> Optional[GetResult]:
         return await asyncio.to_thread(lambda: self.sync.get(collection_name))
 
+    async def list_collections(self) -> Optional[List[str]]:
+        return await asyncio.to_thread(lambda: self.sync.list_collections())
+
     async def delete(
         self,
         collection_name: str,

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy, getContext, createEventDispatcher, tick } from 'svelte';
+	import { config, user } from '$lib/stores';
 	import { searchNotes } from '$lib/apis/notes';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
 
@@ -27,6 +28,7 @@
 
 	$: if (disabled && show) show = false;
 	let query = '';
+	let resultsMessage = '';
 	let searchDebounceTimer: ReturnType<typeof setTimeout>;
 
 	let noteItems = [];
@@ -35,7 +37,11 @@
 
 	let items = [];
 
-	$: items = [...noteItems, ...knowledgeItems, ...fileItems].filter(
+	$: canUseNotes =
+		($config?.features?.enable_notes ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
+
+	$: items = [...(canUseNotes ? noteItems : []), ...knowledgeItems, ...fileItems].filter(
 		(item) =>
 			!selectedItems.some((selected) => selected.id === item.id && selected.type === item.type)
 	);
@@ -51,13 +57,21 @@
 		clearTimeout(searchDebounceTimer);
 	});
 
-	const getItems = () => {
-		getNoteItems();
-		getKnowledgeItems();
-		getKnowledgeFileItems();
+	const getItems = async () => {
+		await Promise.all([getNoteItems(), getKnowledgeItems(), getKnowledgeFileItems()]);
+		await tick();
+		resultsMessage = !query
+			? ''
+			: items.length === 0
+				? $i18n.t('No knowledge found')
+				: items.length === 1
+					? $i18n.t('1 item')
+					: $i18n.t('{{count}} items', { count: items.length });
 	};
 
 	const getNoteItems = async () => {
+		if (!canUseNotes) return;
+
 		const res = await searchNotes(localStorage.token, query).catch(() => {
 			return null;
 		});
@@ -137,6 +151,7 @@
 	>
 		<div class="flex items-center gap-2 px-2 py-1">
 			<Search className="size-3.5 text-base-500" />
+			<div class="sr-only" aria-live="polite" aria-atomic="true">{resultsMessage}</div>
 			<input
 				bind:this={inputElement}
 				bind:value={query}

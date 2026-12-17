@@ -139,10 +139,19 @@
 	<div>
 		<div class="sticky top-0 z-10 bg-base-0 dark:bg-base-900">
 			<div class="flex h-8 items-center gap-1">
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if searching && teams !== null}
+						{teams.filter(matches).length === 0
+							? $i18n.t('No teams found')
+							: teams.filter(matches).length === 1
+								? $i18n.t('1 item')
+								: $i18n.t('{{count}} items', { count: teams.filter(matches).length })}
+					{/if}
+				</div>
 				<label
 					class="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-base-400 dark:text-base-500"
 				>
-					<FileNavIcon name="search" size={14} class="shrink-0" />
+					<FileNavIcon name="search" class="size-3.5 shrink-0" />
 					<input
 						class="min-w-0 flex-1 bg-transparent text-[0.8125rem] text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-100 dark:placeholder:text-base-500"
 						bind:this={searchInput}
@@ -277,72 +286,81 @@
 
 		<!-- A table like the user list's: the name (with the tree) and plain columns, no pills. -->
 		{#if sections.length}
-			<table class="w-full table-auto text-start text-sm text-base-500 dark:text-base-400">
-				<thead
-					class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
-				>
-					<tr class="border-b-[1.5px] border-base-50 dark:border-base-850/30">
-						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Name')}</th>
-						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Access')}</th>
-						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Members')}</th>
-						<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Created at')}</th
-						>
-					</tr>
-				</thead>
-				{#each sections as section (section.label)}
-					<tbody aria-label={section.label}>
-						{#each section.rows as { team, depth } (team.id)}
-							<tr
-								class="group cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
-								on:click={() => open(team)}
+			<div
+				class="max-w-full overflow-x-auto whitespace-nowrap"
+				role="region"
+				aria-label={$i18n.t('Teams')}
+				tabindex="0"
+			>
+				<table class="w-full table-auto text-start text-sm text-base-500 dark:text-base-400">
+					<thead
+						class="text-xs text-base-800 uppercase bg-transparent dark:text-base-200 [&_button]:uppercase"
+					>
+						<tr class="border-b-[1.5px] border-base-50 dark:border-base-850/30">
+							<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Name')}</th>
+							<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Access')}</th>
+							<th scope="col" class="px-2.5 py-1.5 font-normal text-start">{$i18n.t('Members')}</th>
+							<th scope="col" class="px-2.5 py-1.5 font-normal text-start"
+								>{$i18n.t('Created at')}</th
 							>
-								<td class="relative py-1.5">
-									{#each Array(Math.min(depth, 8)) as _, level}
-										<span
-											aria-hidden="true"
-											class="pointer-events-none absolute top-0 bottom-0 border-s border-base-100 dark:border-base-900"
-											style:inset-inline-start={`${level * 20 + 11}px`}
-										></span>
-									{/each}
-									<div
-										class="flex min-h-6 min-w-0 items-center gap-2 px-2.5"
-										style:padding-left={`${Math.min(depth, 8) * 20 + 10}px`}
-									>
-										<span class="shrink-0 text-base-500 dark:text-base-400"
-											><TeamIcon {team} className="size-3.5" /></span
+						</tr>
+					</thead>
+					{#each sections as section (section.label)}
+						<tbody aria-label={section.label}>
+							{#each section.rows as { team, depth } (team.id)}
+								<tr
+									class="group cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
+									on:click={() => open(team)}
+								>
+									<td class="relative py-1.5">
+										{#each Array(Math.min(depth, 8)) as _, level}
+											<span
+												aria-hidden="true"
+												class="pointer-events-none absolute top-0 bottom-0 border-s border-base-100 dark:border-base-900"
+												style:inset-inline-start={`${level * 20 + 11}px`}
+											></span>
+										{/each}
+										<div
+											class="flex min-h-6 min-w-0 items-center gap-2 px-2.5"
+											style:padding-left={`${Math.min(depth, 8) * 20 + 10}px`}
 										>
-										<button
-											type="button"
-											class="line-clamp-1 text-start text-base-900 group-hover:underline dark:text-base-0"
-											>{team.name}</button
-										>
-										{#if team.identifier}
-											<span class="shrink-0">{team.identifier}</span>
-										{/if}
-										{#if team.description?.trim()}
-											<span class="hidden min-w-0 truncate sm:block">{team.description.trim()}</span
+											<span class="shrink-0 text-base-500 dark:text-base-400"
+												><TeamIcon {team} className="size-3.5" /></span
 											>
-										{/if}
-										{#if team.archived_at}
-											<span class="shrink-0">{$i18n.t('Archived')}</span>
-										{/if}
-									</div>
-								</td>
-								<td class="px-2.5 py-1.5">
-									{team.is_private ? $i18n.t('Private') : $i18n.t('Public')}
-								</td>
-								<!-- $i18n.t('{{COUNT}} members') -->
-								<td class="px-2.5 py-1.5 tabular-nums">{team.member_count ?? 0}</td>
-								<td class="px-2.5 py-1.5 whitespace-nowrap">
-									{dayjs(team.created_at * 1000)
-										.locale($i18n.language)
-										.format('LL')}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				{/each}
-			</table>
+											<button
+												type="button"
+												class="line-clamp-1 text-start text-base-900 group-hover:underline dark:text-base-0"
+												>{team.name}</button
+											>
+											{#if team.identifier}
+												<span class="shrink-0">{team.identifier}</span>
+											{/if}
+											{#if team.description?.trim()}
+												<span class="hidden min-w-0 truncate sm:block"
+													>{team.description.trim()}</span
+												>
+											{/if}
+											{#if team.archived_at}
+												<span class="shrink-0">{$i18n.t('Archived')}</span>
+											{/if}
+										</div>
+									</td>
+									<td class="px-2.5 py-1.5">
+										{team.is_private ? $i18n.t('Private') : $i18n.t('Public')}
+									</td>
+									<!-- $i18n.t('{{COUNT}} members') -->
+									<td class="px-2.5 py-1.5 tabular-nums">{team.member_count ?? 0}</td>
+									<td class="px-2.5 py-1.5 whitespace-nowrap">
+										{dayjs(team.created_at * 1000)
+											.locale($i18n.language)
+											.format('LL')}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					{/each}
+				</table>
+			</div>
 		{:else}
 			<div class="flex w-full flex-col items-center justify-center py-16 pb-24">
 				<div class="max-w-sm text-center text-base-900 dark:text-base-100">

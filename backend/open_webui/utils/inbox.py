@@ -91,6 +91,7 @@ async def resource_access(user_ids, db):
     config = await Config.get_many(
         'comments.enable',
         'notes.enable',
+        'canvas.enable',
         'channels.enable',
         'calendar.enable',
         'automations.enable',
@@ -140,16 +141,17 @@ def resource_queries(user, user_groups, config, admin_access=True):
     folders = folders.union(select(Folder.id).join(folders, Folder.parent_id == folders.c.id))
     queries = {}
     # Comment rows check comments.enable themselves, so these also serve the activity feed.
-    for kind in ('model', 'knowledge', 'prompt', 'skill', 'tool', 'note'):
-        if kind == 'note' and not enabled('notes'):
+    for kind in ('model', 'knowledge', 'prompt', 'skill', 'tool', 'note', 'canvas'):
+        feature = {'note': 'notes', 'canvas': 'canvas'}.get(kind)
+        if feature and not enabled(feature):
             continue
         model = models[kind]
         allowed = (
             true()
-            if admin and (kind == 'note' or BYPASS_ADMIN_ACCESS_CONTROL)
+            if admin and (feature or BYPASS_ADMIN_ACCESS_CONTROL)
             else or_(model.user_id == user.id, grant(kind, model.id))
         )
-        if kind == 'note':
+        if feature:
             allowed = or_(allowed, model.folder_id.in_(select(folders.c.id)))
         queries[kind] = select(model.id).where(allowed)
     chat = models['chat']
@@ -203,8 +205,17 @@ def resource_queries(user, user_groups, config, admin_access=True):
 async def eligible_recipients(recipients, resource_type, resource_id, actor_id, db):
     from open_webui.models.chats import Chats
     from open_webui.models.users import User, UserModel
+    from open_webui.utils.auth import VERIFIED_USER_ROLES
 
-    users = (await db.scalars(select(User).where(User.id.in_(recipients), User.role.in_(['user', 'admin'])))).all()
+    users = (
+        await db.scalars(
+            select(User).where(
+                User.id.in_(recipients),
+                User.archived_at.is_(None),
+                User.role.in_(VERIFIED_USER_ROLES),
+            )
+        )
+    ).all()
     config, groups = await resource_access([row.id for row in users], db)
     eligible = {}
     for row in users:
@@ -229,6 +240,8 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
 
 
 async def visible_clause(user, db):
+    from open_webui.utils.auth import is_verified_user
+
     config, groups = await resource_access([user.id], db)
     queries = resource_queries(user, groups[user.id], config)
     comments_enabled = config.get('comments.enable')
@@ -277,7 +290,7 @@ async def visible_clause(user, db):
                 and_(resources, or_(*objects)),
             ),
         )
-        if user.role in {'user', 'admin'}
+        if is_verified_user(user)
         else false()
     )
 

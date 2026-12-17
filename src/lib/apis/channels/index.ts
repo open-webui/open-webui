@@ -144,7 +144,8 @@ export const getChannelMembersById = async (
 	orderBy?: string,
 	direction?: string,
 	page = 1,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	archived: boolean | null = null
 ) => {
 	let error = null;
 	let res = null;
@@ -152,6 +153,10 @@ export const getChannelMembersById = async (
 	const searchParams = new URLSearchParams();
 
 	searchParams.set('page', `${page}`);
+
+	if (archived !== null) {
+		searchParams.set('archived', `${archived}`);
+	}
 
 	if (query) {
 		searchParams.set('query', query);

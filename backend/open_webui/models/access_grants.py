@@ -469,14 +469,34 @@ class AccessGrantsTable:
 
     async def replace_access_grants(self, db, resource_type, resource_id, access_grants):
         """Replace grants in the caller's transaction without committing."""
+        from open_webui.models.users import User
+
+        normalized_grants = normalize_access_grants(access_grants)
+
+        # Archived users keep the grants they had, but get no new ones.
+        user_ids = {g['principal_id'] for g in normalized_grants if g['principal_type'] == PRINCIPAL_TYPE_USER}
+        if user_ids:
+            archived = set(await db.scalars(select(User.id).where(User.id.in_(user_ids), User.archived_at.isnot(None))))
+            if archived:
+                kept = set(
+                    await db.scalars(
+                        select(AccessGrant.principal_id).filter_by(
+                            resource_type=resource_type, resource_id=resource_id, principal_type=PRINCIPAL_TYPE_USER
+                        )
+                    )
+                )
+                normalized_grants = [
+                    g
+                    for g in normalized_grants
+                    if not (g['principal_type'] == PRINCIPAL_TYPE_USER and g['principal_id'] in archived - kept)
+                ]
+
         await db.execute(
             delete(AccessGrant).filter_by(
                 resource_type=resource_type,
                 resource_id=resource_id,
             )
         )
-
-        normalized_grants = normalize_access_grants(access_grants)
 
         results = []
         for grant_dict in normalized_grants:
@@ -720,7 +740,7 @@ class AccessGrantsTable:
                     continue
                 if grant.principal_type == PRINCIPAL_TYPE_USER:
                     if grant.principal_id == WILDCARD_PRINCIPAL_ID:
-                        result = await Users.get_users(filter={'roles': ['!pending']}, db=db)
+                        result = await Users.get_users(filter={'roles': ['!pending'], 'archived': False}, db=db)
                         return {user.id for user in result.get('users', [])}
                     user_ids.add(grant.principal_id)
                 elif grant.principal_type == PRINCIPAL_TYPE_GROUP:
@@ -823,6 +843,9 @@ class AccessGrantsTable:
         """
         group_ids = filter.get('group_ids', [])
         user_id = filter.get('user_id')
+        # No principal means an access-control bypass: everything is writable.
+        if not group_ids and not user_id:
+            return query.filter(false())
 
         read_grant_exists = self.has_grant_expression(user_id, resource_type, DocumentModel.id, 'read', group_ids)
         write_grant_exists = self.has_grant_expression(user_id, resource_type, DocumentModel.id, 'write', group_ids)

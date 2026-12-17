@@ -2,6 +2,7 @@
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import panzoom, { type PanZoom } from 'panzoom';
 	import { clampDocumentTargetPage } from '$lib/utils/documentPreview';
+	import { settings } from '$lib/stores';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import type { FileComment } from '$lib/utils/comments/types';
 
@@ -327,7 +328,7 @@
 							style:top={`${comment.location.y !== undefined ? Math.max(0, Math.min(slideHeight - 24, comment.location.y * fitScale)) : 8 + index * 28}px`}
 							aria-label={`${$i18n.t('Comment')}: ${comment.author || $i18n.t('Unknown author')}`}
 							on:click={() => onCommentSelect?.(comment)}
-							><Icon name="chat-bubble" size={12} strokeWidth={1.5} /></button
+							><Icon name="chat-bubble" class="size-3" strokeWidth={1.5} /></button
 						>
 					{/if}
 				{/each}
@@ -388,7 +389,10 @@
 			<!-- Pinch covers in/out on coarse pointers; reset has no gesture, so it stays -->
 			<button
 				type="button"
-				class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 pointer-coarse:hidden"
+				class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 {($settings?.highContrastMode ??
+				false)
+					? ''
+					: 'pointer-coarse:hidden'}"
 				on:click={zoomOut}
 				aria-label={$i18n.t('Zoom out')}
 			>
@@ -415,7 +419,10 @@
 			</button>
 			<button
 				type="button"
-				class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 pointer-coarse:hidden"
+				class="shrink-0 min-w-7 h-7 inline-flex items-center justify-center p-1.5 rounded-md hover:bg-base-100 dark:hover:bg-base-800 transition text-base-500 dark:text-base-400 {($settings?.highContrastMode ??
+				false)
+					? ''
+					: 'pointer-coarse:hidden'}"
 				on:click={zoomIn}
 				aria-label={$i18n.t('Zoom in')}
 			>

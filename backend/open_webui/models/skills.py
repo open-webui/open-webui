@@ -313,6 +313,9 @@ class SkillsTable:
                     elif view_option == 'shared':
                         stmt = stmt.filter(Skill.user_id != user_id)
 
+                    if filter.get('owner_ids'):
+                        stmt = stmt.filter(Skill.user_id.in_(filter['owner_ids']))
+
                     # Apply access grant filtering
                     stmt = AccessGrants.has_permission_filter(
                         db=db,
@@ -320,7 +323,7 @@ class SkillsTable:
                         DocumentModel=Skill,
                         filter=filter,
                         resource_type='skill',
-                        permission='read',
+                        permission=filter.get('permission', 'read'),
                     )
 
                 order_by = filter.get('order_by')
@@ -509,6 +512,24 @@ class SkillsTable:
                 return True
         except Exception:
             return False
+
+    async def get_owners(self, filter: dict, db: AsyncSession | None = None) -> list[dict]:
+        """Who owns the skills the workspace list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            ids = AccessGrants.has_permission_filter(
+                db=db,
+                query=select(Skill.id),
+                DocumentModel=Skill,
+                filter=filter,
+                resource_type='skill',
+                permission='read',
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Skill.user_id).where(Skill.id.in_(ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
 
 Skills = SkillsTable()

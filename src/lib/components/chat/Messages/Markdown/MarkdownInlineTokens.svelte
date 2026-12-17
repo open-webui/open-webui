@@ -1,14 +1,16 @@
 <script lang="ts">
 	import DOMPurify from 'dompurify';
-	import { toast } from 'svelte-sonner';
+	import type { i18n as I18n } from 'i18next';
 
 	import type { Token, Tokens } from 'marked';
+	import type { Readable } from 'svelte/store';
+	import { isMachinePath, linkMachinePaths } from '../machinePaths';
 	import type { AppLayoutContext } from '$lib/types';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { pageTabKey } from '$lib/components/chat/Tabs/tabs';
 
-	const i18n = getContext('i18n');
+	const i18n = getContext<Readable<I18n>>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 	const machineDocument = getContext<
 		| {
@@ -18,13 +20,17 @@
 		| undefined
 	>('machine-document');
 	const markdown = getContext<
-		| { allowRemoteContent: boolean; document?: boolean; parseInline?: (tokens: Token[]) => string }
+		| {
+				allowRemoteContent: boolean;
+				document?: boolean;
+				parseInline?: (tokens: Token[]) => string;
+		  }
 		| undefined
 	>('markdown');
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
-	import { skills, machineSkills } from '$lib/stores';
-	import { copyToClipboard, safeLinkUrl, unescapeHtml } from '$lib/utils';
+	import { config, skills, machineSkills, user } from '$lib/stores';
+	import { safeLinkUrl, unescapeHtml } from '$lib/utils';
 
 	import Image from '$lib/components/common/Image.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
@@ -37,9 +43,15 @@
 
 	export let id: string;
 	export let done = true;
+	export let onOpenPath: ((path: string) => void) | null = null;
 	export let tokens: Token[];
 	export let sourceIds = [];
 	export let onSourceClick: Function = () => {};
+	$: displayTokens = onOpenPath ? tokens.flatMap(linkMachinePaths) : tokens;
+	$: inlineProps = { sourceIds, onSourceClick, onOpenPath };
+	$: canUseNotes =
+		($config?.features?.enable_notes ?? false) &&
+		($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true));
 
 	/**
 	 * Check if a URL is a same-origin note link and return the note ID if so.
@@ -59,20 +71,13 @@
 		return null;
 	};
 
-	const getLinkToken = (token: Tokens.Link | Tokens.Generic) => {
-		const isAutolink = !token.raw.startsWith('[');
-		const isBracketed = token.raw.startsWith('<');
-		// Use the source URL: decoding marked's escaped text also changes literal entities.
-		const text = isBracketed ? token.raw.slice(1, -1) : token.raw;
-		const href = isBracketed ? token.href.replace(token.text, () => text) : token.href;
-		return {
-			isAutolink,
-			href,
-			safeHref: safeLinkUrl(href),
-			noteId: getNoteIdFromHref(href),
-			text: isAutolink ? text : token.text
-		};
-	};
+	const getLinkToken = (token: Tokens.Link | Tokens.Generic) => ({
+		isAutolink: !token.raw.startsWith('['),
+		href: token.href,
+		safeHref: safeLinkUrl(token.href),
+		noteId: getNoteIdFromHref(token.href),
+		text: token.text
+	});
 
 	/**
 	 * Handle link clicks - intercept same-origin app URLs for in-app navigation
@@ -95,21 +100,31 @@
 	};
 	$: inlineHtml =
 		markdown?.document && tokens.some((token) => token.type === 'html')
-			? DOMPurify.sanitize(markdown.parseInline?.(tokens) ?? '')
+			? DOMPurify.sanitize(
+					// The list item already renders its own task checkbox.
+					markdown.parseInline?.(tokens.filter((token) => token.type !== 'checkbox')) ?? ''
+				)
 			: null;
 </script>
 
 <!-- Keep paired inline HTML tags together; sanitizing individual tags loses their contents. -->
 {#if inlineHtml !== null}
 	{@html inlineHtml}
-{/if}{#each inlineHtml === null ? tokens : [] as token, tokenIdx (tokenIdx)}
-	{#if token.type === 'escape'}
-		{unescapeHtml(token.text)}
+{/if}{#each inlineHtml === null ? displayTokens : [] as token, tokenIdx (tokenIdx)}
+	{#if token.type === 'machinePath'}
+		<button
+			type="button"
+			class="max-w-full cursor-pointer text-start break-all hover:opacity-75"
+			title={$i18n.t('Open')}
+			on:click={() => onOpenPath?.(token.path)}>{token.path}</button
+		>
+	{:else if token.type === 'escape'}
+		{token.text}
 	{:else if token.type === 'html'}
 		<HtmlToken {id} {token} {onSourceClick} />
 	{:else if token.type === 'link'}
 		{@const linkToken = getLinkToken(token)}
-		{#if linkToken.noteId && !markdown?.document && markdown?.allowRemoteContent !== false}
+		{#if linkToken.noteId && canUseNotes && !markdown?.document && markdown?.allowRemoteContent !== false}
 			<NoteLinkToken noteId={linkToken.noteId} href={linkToken.href} />
 		{:else if token.tokens && !linkToken.isAutolink}
 			<a
@@ -141,19 +156,21 @@
 			{/await}
 		{:else}<Image src={token.href} alt={token.text} allowExternal={true} />{/if}
 	{:else if token.type === 'strong'}
-		<strong
-			><svelte:self id={`${id}-strong`} tokens={token.tokens} {sourceIds} {onSourceClick} /></strong
-		>
+		<strong><svelte:self id={`${id}-strong`} tokens={token.tokens} {...inlineProps} /></strong>
 	{:else if token.type === 'em'}
-		<em><svelte:self id={`${id}-em`} tokens={token.tokens} {sourceIds} {onSourceClick} /></em>
+		<em><svelte:self id={`${id}-em`} tokens={token.tokens} {...inlineProps} /></em>
 	{:else if token.type === 'codespan'}
-		<CodespanToken {token} {done} />
+		<CodespanToken
+			{token}
+			{done}
+			onOpenPath={onOpenPath && isMachinePath(token.text) ? onOpenPath : null}
+		/>
 	{:else if token.type === 'br'}
 		<br />
 	{:else if token.type === 'del'}
-		<del><svelte:self id={`${id}-del`} tokens={token.tokens} {sourceIds} {onSourceClick} /></del>
+		<del><svelte:self id={`${id}-del`} tokens={token.tokens} {...inlineProps} /></del>
 	{:else if token.type === 'underline'}
-		<u><svelte:self id={`${id}-underline`} tokens={token.tokens} {sourceIds} {onSourceClick} /></u>
+		<u><svelte:self id={`${id}-underline`} tokens={token.tokens} {...inlineProps} /></u>
 	{:else if token.type === 'inlineKatex'}
 		{#if token.text}
 			<KatexRenderer content={token.text} displayMode={token?.displayMode ?? false} />

@@ -653,6 +653,13 @@
 			return;
 		}
 
+		if (knowledge.some((item) => item.status === 'error')) {
+			toast.error($i18n.t('Remove the files that failed to upload.'));
+			loading = false;
+
+			return;
+		}
+
 		info = structuredClone(modelInfo);
 
 		let saveAttempted = false;
@@ -1823,7 +1830,7 @@
 										<ModelSettingsSection
 											label={$i18n.t('settings.admin.models.builtinTools.subagents.label')}
 											description={$i18n.t(
-												'Models this model can delegate to. Users must have access to them. Leave empty to use the default sub-agent models.'
+												'Models this model can delegate to. Users must have access to them. Leave empty to use the default subagent models.'
 											)}
 											summary={subagents.model_ids
 												.map((id) => $baseModels.find((model) => model.id === id)?.name || id)

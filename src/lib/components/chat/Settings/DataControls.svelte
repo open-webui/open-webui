@@ -41,6 +41,8 @@
 			let chats;
 			try {
 				chats = JSON.parse(event.target.result);
+				if (chats?.chat) chats = [chats];
+				if (!Array.isArray(chats)) throw new Error('Expected a chat or a list of chats');
 			} catch {
 				toast.error($i18n.t('Invalid file format.'));
 				return;

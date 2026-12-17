@@ -1,21 +1,18 @@
 <script lang="ts">
 	/**
 	 * Unified icon component using iconoir SVG paths.
-	 * Usage: <Icon name="folder" size={16} />
+	 * Usage: <Icon name="folder" class="size-4" />
 	 */
 	interface Props {
 		name: string;
-		size?: number;
 		strokeWidth?: number;
 		class?: string;
 	}
 
-	let { name, size = 16, strokeWidth = 1.5, class: className = '' }: Props = $props();
+	let { name, strokeWidth = 1.5, class: className = 'size-4' }: Props = $props();
 </script>
 
 <svg
-	width={size}
-	height={size}
 	viewBox="0 0 24 24"
 	fill="none"
 	stroke="currentColor"
@@ -765,6 +762,16 @@
 		<path d="M18.5 6.5C20.0645 7.86634 21 9.82395 21 12C21 14.176 20.0645 16.1337 18.5 17.5" />
 	{:else if name === 'stop'}
 		<rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" />
+	{:else if name === 'graph'}
+		<circle cx="5" cy="7" r="2" />
+		<circle cx="17" cy="4.5" r="2" />
+		<circle cx="12" cy="13" r="2" />
+		<circle cx="19" cy="17" r="2" />
+		<circle cx="6" cy="19" r="2" />
+		<path d="M6.8 8L10.4 11.8" />
+		<path d="M15.9 6.2L13 11.2" />
+		<path d="M13.8 14L17.2 16.1" />
+		<path d="M10.5 14.4L7.3 17.6" />
 	{:else if name === 'share'}
 		<path
 			d="M18 22C19.6569 22 21 20.6569 21 19C21 17.3431 19.6569 16 18 16C16.3431 16 15 17.3431 15 19C15 20.6569 16.3431 22 18 22Z"

@@ -60,7 +60,7 @@ from open_webui.utils.apps import (
     has_app_access,
     send_app_mention,
 )
-from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_id
+from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_id, is_verified_user
 from open_webui.utils.channels import extract_mentions, replace_mentions
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN, get_image_base64_from_file_id
 from open_webui.utils.models import (
@@ -301,6 +301,9 @@ async def get_dm_channel_by_user_id(
             await Channels.update_member_active_status(existing_channel.id, user.id, True, db=db)
             return ChannelModel(**existing_channel.model_dump())
 
+        if user_id != user.id and not is_verified_user(await Users.get_user_by_id(user_id, db=db)):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
+
         channel = await Channels.insert_new_channel(
             CreateChannelForm(
                 type='dm',
@@ -324,6 +327,8 @@ async def get_dm_channel_by_user_id(
             return ChannelModel(**channel.model_dump())
         else:
             raise Exception('Error creating channel')
+    except HTTPException:
+        raise
     except Exception as e:
         log.exception(e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
@@ -380,6 +385,12 @@ async def create_new_channel(
                 )
                 return ChannelModel(**existing_channel.model_dump())
 
+            user_ids = set(form_data.user_ids) - {user.id}
+            if user_ids:
+                users = await Users.get_users_by_user_ids(list(user_ids), db=db)
+                if len(users) != len(user_ids) or not all(is_verified_user(u) for u in users):
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.USER_NOT_FOUND)
+
         channel = await Channels.insert_new_channel(form_data, user.id, db=db)
 
         if channel:
@@ -402,6 +413,8 @@ async def create_new_channel(
             return ChannelModel(**channel.model_dump())
         else:
             raise Exception('Error creating channel')
+    except HTTPException:
+        raise
     except Exception as e:
         log.exception(e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.DEFAULT())
@@ -450,6 +463,9 @@ async def get_channel_by_id(
             for u in await Users.get_users_by_user_ids(member_user_ids, db=db)
         ]
         user_ids = [u.id for u in users]
+        # A direct message with only archived people left is read-only.
+        others = [u for u in users if u.id != user.id]
+        write_access = not (channel.type == 'dm' and others and all(u.archived_at for u in others))
 
         channel_member = await Channels.get_member_by_channel_and_user_id(channel.id, user.id, db=db)
         unread_count = await Messages.get_unread_message_count(
@@ -462,7 +478,7 @@ async def get_channel_by_id(
                 'user_ids': user_ids,
                 'users': users,
                 'is_manager': await Channels.is_user_channel_manager(channel.id, user.id, db=db),
-                'write_access': True,
+                'write_access': write_access,
                 'user_count': len(users),
                 'last_read_at': channel_member.last_read_at if channel_member else None,
                 'is_channel_muted': channel_member.is_channel_muted if channel_member else False,
@@ -481,7 +497,7 @@ async def get_channel_by_id(
             db=db,
         )
 
-        filter = {'roles': ['!pending']}
+        filter = {'roles': ['!pending'], 'archived': False}
         member_user_ids = await get_channel_member_user_ids(channel, db=db)
         if member_user_ids is not None:
             filter['user_ids'] = member_user_ids
@@ -526,6 +542,7 @@ class ChannelMemberResponse(BaseModel):
     status_message: str | None = None
     status_expires_at: int | None = None
     is_active: bool = False
+    archived_at: int | None = None
 
 
 class ChannelMemberListResponse(BaseModel):
@@ -545,6 +562,7 @@ def serialize_channel_member(user: UserModel) -> ChannelMemberResponse:
         status_message=user.status_message,
         status_expires_at=user.status_expires_at,
         is_active=Users.is_active(user),
+        archived_at=user.archived_at,
     )
 
 
@@ -556,6 +574,7 @@ async def get_channel_members_by_id(
     order_by: Optional[str] = None,
     direction: Optional[str] = None,
     page: Optional[int] = 1,
+    archived: Optional[bool] = None,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -580,6 +599,8 @@ async def get_channel_members_by_id(
     if channel.type == 'dm':
         user_ids = [member.user_id for member in await Channels.get_members_by_channel_id(channel.id, db=db)]
         fetched_users = await Users.get_users_by_user_ids(user_ids, db=db)
+        if archived is not None:
+            fetched_users = [member for member in fetched_users if (member.archived_at is not None) == archived]
         total = len(fetched_users)
 
         return {
@@ -594,8 +615,13 @@ async def get_channel_members_by_id(
 
         if channel.type == 'group':
             filter['channel_id'] = channel.id
+            if archived is not None:
+                filter['archived'] = archived
         else:
+            if archived:
+                return {'users': [], 'total': 0}
             filter['roles'] = ['!pending']
+            filter['archived'] = False
             member_user_ids = await get_channel_member_user_ids(channel, db=db)
             if member_user_ids is not None:
                 filter['user_ids'] = member_user_ids
@@ -714,8 +740,10 @@ async def add_members_by_id(
         memberships = await Channels.add_members_to_channel(
             channel.id, user.id, form_data.user_ids, form_data.group_ids, db=db
         )
+        if not memberships:
+            return memberships
+        participant_ids = [member.user_id for member in memberships]
         if channel.type in ['group', 'dm']:
-            participant_ids = [member.user_id for member in memberships]
             await emit_to_users(
                 'events:channel',
                 {'data': {'type': 'channel:created'}},
@@ -728,7 +756,7 @@ async def add_members_by_id(
             EVENTS.CHANNEL_MEMBER_ADDED,
             actor=user,
             subject_id=channel.id,
-            data={'user_ids': form_data.user_ids, 'group_ids': form_data.group_ids},
+            data={'user_ids': participant_ids, 'group_ids': form_data.group_ids},
         )
         return memberships
     except Exception as e:
@@ -1133,6 +1161,8 @@ async def send_notification(request, channel, message, active_user_ids, db=None)
     url = f'{webui_url}/channels/{channel.id}'
 
     for u in users:
+        if not is_verified_user(u):
+            continue
         member = members.get(u.id)
         if member and member.is_channel_muted and u.id not in mentioned_user_ids:
             continue
@@ -1192,7 +1222,7 @@ async def app_channel_reply_handler(channel_id, message_id, user_id):
                 app = await get_app_by_id(app_id, require_active=True, db=db)
                 app_name = app.name
                 user = await Users.get_user_by_id(user_id, db=db)
-                if not user:
+                if not is_verified_user(user):
                     continue
                 await send_app_mention(
                     app,
@@ -1474,6 +1504,11 @@ async def new_message_handler(request: Request, id: str, form_data: MessageForm,
     if channel.type in ['group', 'dm']:
         if not await Channels.is_user_channel_member(channel.id, user.id, db=db):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+        if channel.type == 'dm':
+            member_ids = [m.user_id for m in await Channels.get_members_by_channel_id(channel.id, db=db)]
+            others = [u for u in await Users.get_users_by_user_ids(member_ids, db=db) if u.id != user.id]
+            if others and all(u.archived_at for u in others):
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
     else:
         if user.role != 'admin' and not await channel_has_access(
             user.id,

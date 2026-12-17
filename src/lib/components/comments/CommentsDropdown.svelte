@@ -18,6 +18,8 @@
 	export let deepLink = false;
 	/** Show the resource name above the thread, for lists where the anchor alone is ambiguous. */
 	export let showResource = false;
+	/** Goes to where a comment sits on the page, false when that is gone. */
+	export let onLocate: ((comment: ResourceComment) => boolean) | undefined = undefined;
 	export let className = '';
 	export let wrapperClassName = '';
 
@@ -76,7 +78,7 @@
 		<div slot="content" class="h-full">
 			{#if open && view}
 				{#key `${$user?.id}:${resource.resource_type}:${resource.resource_id}:${view.comment_id ?? ''}`}
-					<CommentsPanel bind:view modal={showResource} onClose={() => (view = null)} />
+					<CommentsPanel bind:view modal={showResource} {onLocate} onClose={() => (view = null)} />
 				{/key}
 			{/if}
 		</div>

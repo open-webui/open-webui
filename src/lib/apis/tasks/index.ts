@@ -4,7 +4,7 @@ import type { FolderTag } from '$lib/utils/tags';
 
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
-export type TaskPerson = { id: string; name: string };
+export type TaskPerson = { id: string; name: string; archived_at?: number | null };
 
 export type Task = {
 	id: string;
@@ -27,7 +27,11 @@ export type Task = {
 	started_at: number | null;
 	completed_at: number | null;
 	canceled_at: number | null;
-	data: Record<string, unknown> | null;
+	// data.description is the editor's own copy of the description, as a note's content is;
+	// md is the description it was saved with, so a description changed elsewhere is noticed.
+	data: {
+		description?: { json: Record<string, unknown>; html: string; md: string } | null;
+	} | null;
 	meta: Record<string, unknown> | null;
 	created_at: number;
 	updated_at: number;
@@ -70,7 +74,14 @@ export type TaskQuery = {
 export type TaskChanges = Partial<
 	Pick<
 		Task,
-		'folder_id' | 'title' | 'description' | 'status' | 'priority' | 'assignee_id' | 'due_date'
+		| 'folder_id'
+		| 'title'
+		| 'description'
+		| 'status'
+		| 'priority'
+		| 'assignee_id'
+		| 'due_date'
+		| 'data'
 	>
 >;
 

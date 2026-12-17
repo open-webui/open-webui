@@ -1,9 +1,14 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
-export const getMemories = async (token: string) => {
+export const getMemories = async (token: string, folderId: string | null = null) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/memories/`, {
+	const searchParams = new URLSearchParams();
+	if (folderId) {
+		searchParams.append('folder_id', folderId);
+	}
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/memories/?${searchParams.toString()}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

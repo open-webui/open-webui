@@ -112,6 +112,9 @@
 	/** Whether the list lets one folder be placed beside another, e.g. within the same group.
 	 * @type {(id: string, targetId: string) => boolean} */
 	export let canReorder = () => true;
+	/** Puts a folder in a section, or in none; null while sections are hidden.
+	 * @type {((id: string, sectionId?: string) => Promise<void>) | null} */
+	export let onSection = null;
 	export let onFolderUnreadCounts = () => {};
 
 	let folderElement;
@@ -164,7 +167,8 @@
 		[...items].sort(
 			(a, b) =>
 				Number(isUnreadChat(b)) - Number(isUnreadChat(a)) ||
-				Number(b.updated_at ?? 0) - Number(a.updated_at ?? 0)
+				Number(b.updated_at ?? 0) - Number(a.updated_at ?? 0) ||
+				(a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 		);
 
 	const mergeFolderChats = (items, nextItems) => {
@@ -220,7 +224,31 @@
 		void refreshFolderChatLists();
 	};
 
-	$: isWritable = !folders[folderId]?.shared || folders[folderId]?.permission === 'write';
+	/** The row is drawn again where the folder lands, which drops the focus. */
+	const focusMovedFolder = async () => {
+		await refreshFolderChatLists(null);
+		await tick();
+		if (document.activeElement === document.body) {
+			document.getElementById(`folder-${folderId}-expand-button`)?.focus();
+		}
+	};
+
+	const moveHandler = async (parentId) => {
+		const res = await updateFolderParentIdById(localStorage.token, folderId, parentId).catch(
+			(error) => {
+				toast.error(`${error}`);
+				return null;
+			}
+		);
+
+		if (res) {
+			updateFolderDetails(folderId, res);
+			dispatch('update');
+			await focusMovedFolder();
+		}
+	};
+
+	$: isWritable = !folders[folderId]?.shared || folders[folderId]?.write_access;
 
 	/** A shared folder shown at the top level, the only kind of shared folder that moves
 	 * @param {string | null} id */
@@ -978,37 +1006,47 @@
 									}
 								}}
 							>
-								<div class="min-w-0 truncate">
-									{folders[folderId].name}
-								</div>
-
-								{#if folders[folderId]?.machine_id}
-									<div
-										class="min-w-0 shrink-[2] translate-y-[0.03125rem] truncate text-xs text-base-400 dark:text-base-500"
-										title={folders[folderId].directory || undefined}
+								{#snippet child({ props })}
+									<a
+										{...props}
+										role={undefined}
+										aria-haspopup={undefined}
+										aria-expanded={undefined}
+										aria-controls={undefined}
 									>
-										{($machines ?? []).find(({ id }) => id === folders[folderId].machine_id)
-											?.name || $i18n.t('Machine')}
-									</div>
-								{/if}
+										<div class="min-w-0 truncate">
+											{folders[folderId].name}
+										</div>
 
-								{#if isSharedRoot(folderId)}
-									<Tooltip
-										content={`${$i18n.t('Shared')}${folders[folderId].owner_name ? ` · ${folders[folderId].owner_name}` : ''}`}
-										className="flex shrink-0 text-base-400 dark:text-base-500"
-									>
-										<Shared className="size-3.5" strokeWidth="1.75" />
-									</Tooltip>
-								{/if}
+										{#if folders[folderId]?.machine_id}
+											<div
+												class="min-w-0 shrink-[2] translate-y-[0.03125rem] truncate text-xs text-base-400 dark:text-base-500"
+												title={folders[folderId].directory || undefined}
+											>
+												{($machines ?? []).find(({ id }) => id === folders[folderId].machine_id)
+													?.name || $i18n.t('Machine')}
+											</div>
+										{/if}
 
-								{#if !folders[folderId]?.shared && (folders[folderId]?.unread_count ?? 0) > 0}
-									<div
-										class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-md bg-sky-500/10 px-1 text-[0.625rem] font-semibold leading-4 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300"
-										title={$i18n.t('Unread or waiting for approval')}
-									>
-										{formatUnreadCount(folders[folderId].unread_count)}
-									</div>
-								{/if}
+										{#if isSharedRoot(folderId)}
+											<Tooltip
+												content={`${$i18n.t('Shared')}${folders[folderId].owner_name ? ` · ${folders[folderId].owner_name}` : ''}`}
+												className="flex shrink-0 text-base-400 dark:text-base-500"
+											>
+												<Shared className="size-3.5" strokeWidth="1.75" />
+											</Tooltip>
+										{/if}
+
+										{#if !folders[folderId]?.shared && (folders[folderId]?.unread_count ?? 0) > 0}
+											<div
+												class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-md bg-sky-500/10 px-1 text-[0.625rem] font-semibold leading-4 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300"
+												title={$i18n.t('Unread or waiting for approval')}
+											>
+												{formatUnreadCount(folders[folderId].unread_count)}
+											</div>
+										{/if}
+									</a>
+								{/snippet}
 							</LinkPreview.Trigger>
 							{#if openPreview}
 								<FolderHoverPreview
@@ -1024,54 +1062,61 @@
 					{/if}
 				</div>
 
-				{#if isWritable}
-					<div
-						class="absolute z-10 end-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
-						role="presentation"
-						on:pointerdown={() => (openPreview = false)}
+				<div
+					class="absolute z-10 end-2 hover-reveal pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! self-center flex items-center dark:text-base-300"
+					role="presentation"
+					on:pointerdown={() => (openPreview = false)}
+				>
+					<FolderMenu
+						{folderId}
+						readOnly={!isWritable}
+						onNewChat={async () => {
+							if ($selectedFolder?.id !== folderId) await openFolderHandler();
+							if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
+								chatTabRequest.set({ folderId });
+							if ($mobile) showSidebar.set(false);
+						}}
+						onNewNote={($config?.features?.enable_notes ?? false) &&
+						($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
+							? newNoteHandler
+							: null}
+						onEdit={() => {
+							showFolderModal = true;
+						}}
+						onDelete={() => {
+							// Closing a directory is not a reason to lose its chats.
+							deleteFolderContents = !hasDirectory(Object.values(folders), folderId);
+							showDeleteConfirm = true;
+						}}
+						onExport={() => {
+							exportHandler();
+						}}
+						onCreateSubFolder={() => {
+							createSubFolderParentId = folderId;
+							showCreateSubFolderModal = true;
+						}}
+						onMarkAllRead={markAllReadHandler}
+						onShare={$user?.role === 'admin' ||
+						(folders[folderId]?.user_id === $user?.id && $user?.permissions?.sharing?.folders)
+							? () => (showShareModal = true)
+							: null}
+						onMove={folders[folderId]?.shared ? null : moveHandler}
+						onSection={onSection && (!folders[folderId]?.shared || isSharedRoot(folderId))
+							? async (sectionId) => {
+									await onSection(folderId, sectionId);
+									await focusMovedFolder();
+								}
+							: null}
 					>
-						<FolderMenu
-							onNewChat={async () => {
-								if ($selectedFolder?.id !== folderId) await openFolderHandler();
-								if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
-									chatTabRequest.set({ folderId });
-								if ($mobile) showSidebar.set(false);
-							}}
-							onNewNote={($config?.features?.enable_notes ?? false) &&
-							($user?.role === 'admin' || ($user?.permissions?.features?.notes ?? true))
-								? newNoteHandler
-								: null}
-							onEdit={() => {
-								showFolderModal = true;
-							}}
-							onDelete={() => {
-								// Closing a directory is not a reason to lose its chats.
-								deleteFolderContents = !hasDirectory(Object.values(folders), folderId);
-								showDeleteConfirm = true;
-							}}
-							onExport={() => {
-								exportHandler();
-							}}
-							onCreateSubFolder={() => {
-								createSubFolderParentId = folderId;
-								showCreateSubFolderModal = true;
-							}}
-							onMarkAllRead={markAllReadHandler}
-							onShare={$user?.role === 'admin' ||
-							(folders[folderId]?.user_id === $user?.id && $user?.permissions?.sharing?.folders)
-								? () => (showShareModal = true)
-								: null}
+						<div
+							class="flex {($settings?.highContrastMode ?? false)
+								? 'size-6'
+								: 'size-5'} items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
 						>
-							<div
-								class="flex {($settings?.highContrastMode ?? false)
-									? 'size-6'
-									: 'size-5'} items-center justify-center self-center dark:hover:text-base-0 transition m-0 touch-auto"
-							>
-								<MoreHorizontal className="size-3.5" strokeWidth="2" />
-							</div>
-						</FolderMenu>
-					</div>
-				{/if}
+							<MoreHorizontal className="size-3.5" strokeWidth="2" />
+						</div>
+					</FolderMenu>
+				</div>
 			</div>
 		</div>
 
@@ -1099,6 +1144,7 @@
 										{onItemMove}
 										{onReorder}
 										{canReorder}
+										{onSection}
 										{onDelete}
 										{onFolderUnreadCounts}
 										on:import={(e) => {
@@ -1149,9 +1195,7 @@
 										pendingApproval={chat.pending_approval ?? false}
 										ownerName={chat.owner_name ?? null}
 										participants={chat.participants ?? []}
-										ownerUserId={folders[folderId]?.showOwnerInfo ||
-										folders[folderId]?.shared ||
-										chat.user_id !== $user?.id
+										ownerUserId={folders[folderId]?.owner_name || chat.user_id !== $user?.id
 											? chat.user_id
 											: null}
 										readonly={chat.user_id !== $user?.id}

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, Response
 from ldap3 import NONE, Connection, Server, Tls
 from ldap3.utils.conv import escape_filter_chars
-from ldap3.utils.dn import parse_dn
+from ldap3.utils.dn import escape_rdn, parse_dn
 from open_webui.config import (
     ENABLE_PASSWORD_AUTH,
     OAUTH_PROVIDERS,
@@ -137,10 +137,13 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_CHANNELS': 'channels.enable',
     'ENABLE_TEAMS': 'teams.enable',
     'ENABLE_TASKS': 'tasks.enable',
+    'ENABLE_CANVAS': 'canvas.enable',
+    'ENABLE_ARTIFACTS': 'artifacts.enable',
     'ENABLE_COMMENTS': 'comments.enable',
     'ENABLE_NOTIFICATIONS': 'notifications.enable',
     'ENABLE_ENCRYPTED_CHANNELS': 'channels.encryption.enable',
     'ENABLE_APPS': 'apps.enable',
+    'ENABLE_TETHER': 'tether.enable',
     'CHANNEL_MODEL_RESPONSE_MODE': 'channels.model_response_mode',
     'ENABLE_CALENDAR': 'calendar.enable',
     'ENABLE_CALENDAR_SUBSCRIPTIONS': 'calendar.subscriptions.enable',
@@ -445,6 +448,15 @@ async def ldap_auth(
     if not form_data.password or not form_data.password.strip():
         raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
 
+    # Directories ignore case and extra spaces in names, so the limit must too.
+    if await signin_rate_limiter.is_limited(
+        request.app.state.redis, 'ldap:' + ' '.join(form_data.user.lower().split())
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED,
+        )
+
     # NOW load LDAP config variables
     LDAP_SERVER_LABEL = await Config.get('ldap.server.label')
     LDAP_SERVER_HOST = await Config.get('ldap.server.host')
@@ -480,6 +492,12 @@ async def ldap_auth(
             use_ssl=LDAP_USE_TLS,
             tls=tls,
         )
+        # With %s in the Application DN, search as the person signing in
+        # instead of a service account.
+        bind_as_user = '%s' in (LDAP_APP_DN or '')
+        if bind_as_user:
+            LDAP_APP_DN = LDAP_APP_DN.replace('%s', escape_rdn(form_data.user))
+            LDAP_APP_PASSWORD = form_data.password
         connection_app = Connection(
             server,
             LDAP_APP_DN,
@@ -488,7 +506,10 @@ async def ldap_auth(
             authentication='SIMPLE' if LDAP_APP_DN else 'ANONYMOUS',
         )
         if not await asyncio.to_thread(connection_app.bind):
-            raise HTTPException(400, detail='Application account bind failed')
+            raise HTTPException(
+                400,
+                detail=ERROR_MESSAGES.INVALID_CRED if bind_as_user else 'Application account bind failed',
+            )
 
         ENABLE_LDAP_GROUP_MANAGEMENT = await Config.get('ldap.group.enable_management')
         ENABLE_LDAP_GROUP_CREATION = await Config.get('ldap.group.enable_creation')
@@ -591,6 +612,7 @@ async def ldap_auth(
                 existing = await Users.get_user_by_email(email, db=db)
                 if existing:
                     await limit_account(existing.id, 'password')
+            # Also needed after binding as the user: the search can match someone else's entry.
             connection_user = Connection(
                 server,
                 user_dn,
@@ -619,7 +641,7 @@ async def ldap_auth(
 
                     # Atomically check if this is the only user *after* the
                     # insert.  Only the single user present should become admin.
-                    if await Users.get_num_users(db=db) == 1:
+                    if await Users.get_num_users(db=db, include_archived=True) == 1:
                         await Users.update_user_role_by_id(user.id, 'admin', db=db)
                         user = await Users.get_user_by_id(user.id, db=db)
 
@@ -647,6 +669,8 @@ async def ldap_auth(
             user = await Auths.authenticate_user_by_email(email, db=db)
 
             if user:
+                if user.archived_at:
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
                 if ENABLE_LDAP_GROUP_MANAGEMENT and user_groups:
                     try:
                         if ENABLE_LDAP_GROUP_CREATION:
@@ -718,6 +742,8 @@ async def signin(
 
         user = await Auths.authenticate_user_by_email(email, db=db)
         if user:
+            if user.archived_at:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
             if WEBUI_AUTH_TRUSTED_GROUPS_HEADER:
                 group_names = request.headers.get(WEBUI_AUTH_TRUSTED_GROUPS_HEADER, '').split(',')
                 group_names = [name.strip() for name in group_names if name.strip()]
@@ -850,7 +876,7 @@ async def signup_handler(
 
     # Atomically check if this is the only user *after* the insert.
     # Only the single user present at this point should become admin.
-    if await Users.get_num_users(db=db) == 1:
+    if await Users.get_num_users(db=db, include_archived=True) == 1:
         await Users.update_user_role_by_id(user.id, 'admin', db=db)
         user = await Users.get_user_by_id(user.id, db=db)
         await Config.upsert({'ui.enable_signup': False})
@@ -1214,10 +1240,13 @@ class AdminConfig(MfaConfigForm):
     ENABLE_CHANNELS: bool
     ENABLE_TEAMS: bool = False
     ENABLE_TASKS: bool = False
+    ENABLE_CANVAS: bool = True
+    ENABLE_ARTIFACTS: bool = True
     ENABLE_COMMENTS: bool = False
     ENABLE_NOTIFICATIONS: bool = True
     ENABLE_ENCRYPTED_CHANNELS: bool = False
     ENABLE_APPS: bool = False
+    ENABLE_TETHER: bool = True
     CHANNEL_MODEL_RESPONSE_MODE: str = 'thread'
     ENABLE_CALENDAR: bool
     ENABLE_CALENDAR_SUBSCRIPTIONS: bool = True
@@ -1288,6 +1317,8 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
         updates.pop('notifications.enable', None)
     if 'ENABLE_APPS' not in form_data.model_fields_set:
         updates.pop('apps.enable', None)
+    if 'ENABLE_TETHER' not in form_data.model_fields_set:
+        updates.pop('tether.enable', None)
     if 'I18N' not in form_data.model_fields_set:
         updates.pop('ui.i18n', None)
     if 'ENABLE_SKILL_LAZY_LOADING' not in form_data.model_fields_set:
@@ -1774,9 +1805,15 @@ async def token_exchange(
     if not user and await Config.get('oauth.merge_accounts_by_email'):
         # Try to find by email if merge is enabled
         user = await Users.get_user_by_email(email, db=db)
-        if user:
+        if user and not user.archived_at:
             # Link the OAuth sub to this user
             user = await Users.update_user_oauth_by_id(user.id, provider, sub, db=db) or user
+
+    if user and user.archived_at:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+        )
 
     if user:
         provider_oauth = (user.oauth or {}).get(provider) if isinstance(user.oauth, dict) else None

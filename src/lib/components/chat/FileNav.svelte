@@ -196,7 +196,7 @@
 			computePosition(reference, node, {
 				strategy: 'fixed',
 				placement: anchor instanceof Range ? 'bottom-start' : 'bottom-end',
-				middleware: [offset(6), flip(), shift({ padding: 8 })]
+				middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })]
 			}).then(({ x, y }) => {
 				node.style.left = `${x}px`;
 				node.style.top = `${y}px`;
@@ -2501,24 +2501,14 @@
 	<div class="hidden"></div>
 {:else if machineChatContextPending}
 	<div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
-		<Icon
-			name="terminal"
-			size={24}
-			strokeWidth={1.4}
-			class="text-base-300 dark:text-base-600 mb-2"
-		/>
+		<Icon name="terminal" strokeWidth={1.4} class="size-6 text-base-300 dark:text-base-600 mb-2" />
 		<div class="text-xs text-base-500 dark:text-base-400">
 			{$i18n.t('Start the chat to use this machine.')}
 		</div>
 	</div>
 {:else if !selectedMachine}
 	<div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
-		<Icon
-			name="terminal"
-			size={24}
-			strokeWidth={1.4}
-			class="text-base-300 dark:text-base-600 mb-2"
-		/>
+		<Icon name="terminal" strokeWidth={1.4} class="size-6 text-base-300 dark:text-base-600 mb-2" />
 		<div class="text-xs text-base-500 dark:text-base-400 mb-1">
 			{$i18n.t('No machine configured.')}
 		</div>
@@ -2549,7 +2539,7 @@
 				<div
 					class="absolute left-1/2 top-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-lg bg-base-0/95 px-2.5 py-1.5 text-xs text-base-600 shadow-sm ring-1 ring-base-1000/5 dark:bg-base-850/95 dark:text-base-300 dark:ring-base-0/10"
 				>
-					<Icon name="upload-tray" size={14} strokeWidth={1.5} />
+					<Icon name="upload-tray" class="size-3.5" strokeWidth={1.5} />
 					<span class="truncate">{$i18n.t('Drop to upload')}</span>
 				</div>
 			</div>
@@ -2625,7 +2615,7 @@
 								showRaw = mode.raw;
 							}}
 						>
-							<Icon name={mode.icon} size={11} strokeWidth={1.4} />
+							<Icon name={mode.icon} class="size-2.75" strokeWidth={1.4} />
 						</button>
 					</Tooltip>
 				{/each}
@@ -2637,7 +2627,7 @@
 								class="shrink-0 flex h-5 w-5 items-center justify-center rounded transition-colors duration-100 text-base-500 dark:text-base-400 hover:text-base-800 dark:hover:text-base-200"
 								aria-label={$i18n.t('Outline')}
 							>
-								<Icon name="list" size={11} strokeWidth={1.4} />
+								<Icon name="list" class="size-2.75" strokeWidth={1.4} />
 							</button>
 						</Tooltip>
 
@@ -2677,9 +2667,9 @@
 						aria-label={showRaw ? $i18n.t('Preview') : $i18n.t('Source')}
 					>
 						{#if showRaw}
-							<Icon name="eye" size={11} strokeWidth={1.4} />
+							<Icon name="eye" class="size-2.75" strokeWidth={1.4} />
 						{:else}
-							<Icon name="code" size={11} strokeWidth={1.4} />
+							<Icon name="code" class="size-2.75" strokeWidth={1.4} />
 						{/if}
 					</button>
 				</Tooltip>
@@ -2695,7 +2685,7 @@
 						}}
 						aria-label={$i18n.t('Copy')}
 					>
-						<Icon name="copy" size={11} strokeWidth={1.4} />
+						<Icon name="copy" class="size-2.75" strokeWidth={1.4} />
 					</button>
 				</Tooltip>
 			{/if}
@@ -2705,7 +2695,7 @@
 					on:click={() => selectedFile && downloadFile(selectedFile)}
 					aria-label={$i18n.t('Download')}
 				>
-					<Icon name="download" size={11} strokeWidth={1.4} />
+					<Icon name="download" class="size-2.75" strokeWidth={1.4} />
 				</button>
 			</Tooltip>
 
@@ -2721,7 +2711,7 @@
 						{#if saving}
 							<Spinner className="size-3.5" />
 						{:else}
-							<Icon name="check" size={11} strokeWidth={1.7} />
+							<Icon name="check" class="size-2.75" strokeWidth={1.7} />
 						{/if}
 					</button>
 				</Tooltip>
@@ -2740,7 +2730,7 @@
 							{#if saving}
 								<Spinner className="size-3.5" />
 							{:else}
-								<Icon name="check" size={11} strokeWidth={1.7} />
+								<Icon name="check" class="size-2.75" strokeWidth={1.7} />
 							{/if}
 						</button>
 					</Tooltip>
@@ -2758,7 +2748,7 @@
 							{#if saving}
 								<Spinner className="size-3.5" />
 							{:else}
-								<Icon name="check" size={11} strokeWidth={1.7} />
+								<Icon name="check" class="size-2.75" strokeWidth={1.7} />
 							{/if}
 						</button>
 					</Tooltip>
@@ -2774,7 +2764,7 @@
 							{#if saving}
 								<Spinner className="size-3.5" />
 							{:else}
-								<Icon name="check" size={11} strokeWidth={1.7} />
+								<Icon name="check" class="size-2.75" strokeWidth={1.7} />
 							{/if}
 						</button>
 					</Tooltip>
@@ -2786,7 +2776,7 @@
 			<div
 				class="flex h-8 shrink-0 items-center gap-1.5 border-b border-base-200/40 px-3 dark:border-base-850/20"
 			>
-				<Icon name="search" size={13} strokeWidth={1.5} class="shrink-0 text-base-400" />
+				<Icon name="search" strokeWidth={1.5} class="size-3.25 shrink-0 text-base-400" />
 				<input
 					bind:this={searchInput}
 					type="text"
@@ -2812,7 +2802,7 @@
 						}}
 						aria-label={$i18n.t('Clear search')}
 					>
-						<Icon name="xmark" size={11} strokeWidth={1.5} />
+						<Icon name="xmark" class="size-2.75" strokeWidth={1.5} />
 					</button>
 				{/if}
 			</div>
@@ -2829,7 +2819,7 @@
 					type="button"
 					class="shrink-0 hover:text-base-900 dark:hover:text-base-0"
 					aria-label={$i18n.t('Clear comparison selection')}
-					on:click={() => (pinnedComparison = null)}><Icon name="xmark" size={12} /></button
+					on:click={() => (pinnedComparison = null)}><Icon name="xmark" class="size-3" /></button
 				>
 			</div>
 		{/if}
@@ -3290,7 +3280,7 @@
 									!!selectedFile}
 								on:click={() => (showCloneRepository = true)}
 							>
-								<Icon name="git-branch" size={14} />
+								<Icon name="git-branch" class="size-3.5" />
 								{$i18n.t('Clone repository')}
 							</button>
 						{/if}
@@ -3365,7 +3355,7 @@
 							refreshBrowser();
 						}}
 					>
-						<Icon name="refresh" size={14} strokeWidth={1.5} />
+						<Icon name="refresh" class="size-3.5" strokeWidth={1.5} />
 						<span>{$i18n.t('Refresh')}</span>
 					</button>
 					<button
@@ -3377,7 +3367,7 @@
 							startNewFile();
 						}}
 					>
-						<Icon name="file-plus" size={14} strokeWidth={1.5} />
+						<Icon name="file-plus" class="size-3.5" strokeWidth={1.5} />
 						<span>{$i18n.t('New File')}</span>
 					</button>
 					<button
@@ -3389,7 +3379,7 @@
 							startNewFolder();
 						}}
 					>
-						<Icon name="folder-plus" size={14} strokeWidth={1.5} />
+						<Icon name="folder-plus" class="size-3.5" strokeWidth={1.5} />
 						<span>{$i18n.t('New Folder')}</span>
 					</button>
 					<button
@@ -3401,7 +3391,7 @@
 							openUploadPicker();
 						}}
 					>
-						<Icon name="upload-tray" size={14} strokeWidth={1.5} />
+						<Icon name="upload-tray" class="size-3.5" strokeWidth={1.5} />
 						<span>{$i18n.t('Upload')}</span>
 					</button>
 					<button
@@ -3413,7 +3403,7 @@
 							openUploadPicker(true);
 						}}
 					>
-						<Icon name="folder-upload" size={14} strokeWidth={1.5} />
+						<Icon name="folder-upload" class="size-3.5" strokeWidth={1.5} />
 						<span>{$i18n.t('Upload Folder')}</span>
 					</button>
 					<button
@@ -3424,7 +3414,7 @@
 							downloadFile(currentPath);
 						}}
 					>
-						<Icon name="download-tray" size={14} strokeWidth={1.5} />
+						<Icon name="download-tray" class="size-3.5" strokeWidth={1.5} />
 						<span>{$i18n.t('Download')}</span>
 					</button>
 					<button
@@ -3435,7 +3425,7 @@
 							toggleHidden();
 						}}
 					>
-						<Icon name={showHidden ? 'eye-off' : 'eye'} size={14} strokeWidth={1.5} />
+						<Icon name={showHidden ? 'eye-off' : 'eye'} class="size-3.5" strokeWidth={1.5} />
 						<span>{showHidden ? $i18n.t('Hide Hidden Files') : $i18n.t('Show Hidden Files')}</span>
 					</button>
 				</DropdownMenu>

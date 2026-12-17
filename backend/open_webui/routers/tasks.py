@@ -29,7 +29,7 @@ from open_webui.routers.folders import check_folders_permission
 from open_webui.socket.main import emit_to_users
 from open_webui.utils.access_control.folders import accessible_folder_ids, has_folder_access
 from open_webui.utils.access_control.tasks import folder_user_ids, has_task_access
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils.auth import get_verified_user, is_verified_user
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,7 +83,10 @@ async def task_responses(tasks: list[TaskModel], db: AsyncSession, user=None) ->
         {id: await has_folder_access(user.id, folder, 'write', db) for id, folder in folders.items()} if user else {}
     )
     user_ids = {t.user_id for t in tasks} | {t.assignee_id for t in tasks if t.assignee_id}
-    users = {u.id: {'id': u.id, 'name': u.name} for u in await Users.get_users_by_user_ids(list(user_ids), db=db)}
+    users = {
+        u.id: {'id': u.id, 'name': u.name, 'archived_at': u.archived_at}
+        for u in await Users.get_users_by_user_ids(list(user_ids), db=db)
+    }
     chat_counts = await Tasks.get_chat_counts([t.id for t in tasks], db=db)
     tags = await Tags.get_tags_by_resources('task', [t.id for t in tasks], db=db)
     responses = []
@@ -138,13 +141,12 @@ async def check_assignee(folder, assignee_id: str | None, db: AsyncSession) -> N
     if assignee_id is None:
         return
     writers = await folder_user_ids(folder, 'write', db)
-    if writers is None:
-        if not await Users.get_user_by_id(assignee_id, db=db):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Unknown assignee')
-    elif assignee_id not in writers:
+    if writers is not None and assignee_id not in writers:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail='The assignee must be able to edit the folder'
         )
+    if not is_verified_user(await Users.get_user_by_id(assignee_id, db=db)):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Unknown assignee')
 
 
 async def notify_task_change(task: TaskModel, actor_id: str, db: AsyncSession) -> None:
@@ -240,21 +242,30 @@ async def get_task_assignees(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    """Who a task in this folder can be assigned to: everyone who can edit the folder."""
+    """Everyone who can edit the folder, plus archived people still holding tasks here when there is no search."""
     folder = await Folders.get_folder_by_id(folder_id, db=db)
     if folder is None or not await has_folder_access(user.id, folder, 'read', db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     writers = await folder_user_ids(folder, 'write', db)
     if writers is None:
         # Open to everyone: search the users instead of listing them all.
-        result = await Users.get_users(filter={'query': query}, limit=30, db=db)
+        result = await Users.get_users(
+            filter={'query': query, 'archived': False, 'roles': ['user', 'admin']}, limit=30, db=db
+        )
         users = result['users']
     else:
         users = await Users.get_users_by_user_ids(list(writers), db=db)
         text = query.strip().lower()
-        users = [u for u in users if not text or text in u.name.lower() or text in (u.email or '').lower()]
+        users = [
+            u
+            for u in users
+            if is_verified_user(u) and (not text or text in u.name.lower() or text in (u.email or '').lower())
+        ]
+    if not query:
+        assignee_ids = await db.scalars(select(Task.assignee_id).where(Task.folder_id == folder_id).distinct())
+        users += [u for u in await Users.get_users_by_user_ids(list(assignee_ids), db=db) if u.archived_at]
     return sorted(
-        [{'id': u.id, 'name': u.name} for u in users],
+        [{'id': u.id, 'name': u.name, 'archived_at': u.archived_at} for u in users],
         key=lambda entry: (entry['id'] != user.id, entry['name'].casefold()),
     )
 
@@ -421,7 +432,11 @@ async def update_task_by_id(
             keep = changes['assignee_id'] is not None
         else:
             writers = await folder_user_ids(folder, 'write', db)
-            keep = task.assignee_id is not None and (writers is None or task.assignee_id in writers)
+            keep = (
+                task.assignee_id is not None
+                and (writers is None or task.assignee_id in writers)
+                and is_verified_user(await Users.get_user_by_id(task.assignee_id, db=db))
+            )
         task = await Tasks.move_task(id, user.id, folder_id, statuses, keep, db=db)
 
     task = await Tasks.update_task(id, user.id, changes, statuses, db=db)

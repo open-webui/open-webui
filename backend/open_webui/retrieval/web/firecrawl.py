@@ -5,7 +5,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 import requests
-from langchain_core.documents import Document
+from open_webui.retrieval.loaders.base import Document
 
 if TYPE_CHECKING:
     from open_webui.retrieval.web.main import SearchResult

@@ -97,7 +97,8 @@
 					toast.warning(uploadedFile.error);
 				}
 
-				fileItem.status = 'uploaded';
+				fileItem.status = uploadedFile.error ? 'error' : 'uploaded';
+				fileItem.error = uploadedFile.error ?? '';
 				fileItem.file = uploadedFile;
 				fileItem.id = uploadedFile.id;
 				fileItem.collection_name =
@@ -236,7 +237,11 @@
 				{#if selectedItems?.length > 0}
 					<div class="flex flex-col">
 						{#each selectedItems as file, fileIdx}
-							<Tooltip content={file.description || file.name || file.id}>
+							<Tooltip
+								content={file.status === 'error'
+									? file.error
+									: file.description || file.name || file.id}
+							>
 								<div
 									class="flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1 text-xs font-normal text-base-900 hover:bg-base-50 dark:text-base-100 dark:hover:bg-base-800"
 								>
@@ -275,6 +280,10 @@
 									{#if file.status === 'uploading'}
 										<div class="shrink-0 text-base-400 dark:text-base-500">
 											{$i18n.t('Uploading')}
+										</div>
+									{:else if file.status === 'error'}
+										<div class="shrink-0 text-base-400 dark:text-base-500">
+											{$i18n.t('Failed')}
 										</div>
 									{/if}
 

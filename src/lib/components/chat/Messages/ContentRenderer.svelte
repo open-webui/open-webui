@@ -102,9 +102,11 @@
 	export let onTaskClick = (e) => {};
 	export let onToolCallResolved = (e) => {};
 	export let onSetInputText = (text) => {};
-	/** Opens the chat's artifacts; null where messages render outside a chat. */
+	/** Opens the chat's preview; null where messages render outside a chat. */
 	/** @type {((code?: string) => void) | null} */
-	export let onOpenArtifacts = null;
+	export let onOpenPreview = null;
+	/** @type {((path: string) => void) | null} */
+	export let onOpenPath = null;
 
 	/** @type {HTMLDivElement | undefined} */
 	let contentContainerElement;
@@ -146,7 +148,7 @@
 	// The final code fence can render after the response is marked done.
 	let hasStreamed = !done;
 	$: if (!done) hasStreamed = true;
-	const seenArtifactIds = new Set();
+	const seenPreviewIds = new Set();
 	/** @type {ReturnType<typeof selectedComment>} */
 	let commentSelection = null;
 
@@ -159,16 +161,16 @@
 		) => {
 			const { lang = '', raw = '', text: code = '' } = token;
 			const normalizedLang = lang.toLowerCase();
-			const isArtifact =
+			const isPreview =
 				['html', 'svg'].includes(normalizedLang) ||
 				(normalizedLang === 'xml' && code.toLowerCase().includes('<svg'));
-			const artifactId = codeBlockId || `${normalizedLang}:${raw}`;
-			if (!isArtifact || !hasClosingCodeFence(raw) || seenArtifactIds.has(artifactId)) return;
+			const previewId = codeBlockId || `${normalizedLang}:${raw}`;
+			if (!isPreview || !hasClosingCodeFence(raw) || seenPreviewIds.has(previewId)) return;
 			// Restored blocks are seen too, so continuing a response cannot reopen them.
-			seenArtifactIds.add(artifactId);
+			seenPreviewIds.add(previewId);
 
 			if (
-				onOpenArtifacts &&
+				onOpenPreview &&
 				hasStreamed &&
 				(content !== initialContent || getOutputText(output) !== initialOutputText) &&
 				($settings?.detectArtifacts ?? true) &&
@@ -176,7 +178,7 @@
 				!$mobile
 			) {
 				await tick();
-				onOpenArtifacts();
+				onOpenPreview();
 			}
 		}
 	);
@@ -184,7 +186,7 @@
 	const previewHandler = /** @type {any} */ (
 		async (/** @type {string} */ value) => {
 			showEmbeds.set(false);
-			onOpenArtifacts?.(value);
+			onOpenPreview?.(value);
 		}
 	);
 
@@ -304,6 +306,7 @@
 			{onSave}
 			onUpdate={markdownUpdateHandler}
 			onPreview={previewHandler}
+			{onOpenPath}
 		/>
 	{:else if $settings?.renderMarkdownInAssistantMessages ?? true}
 		<div
@@ -324,6 +327,7 @@
 				{chatId}
 				{messageId}
 				content={formatMessageContent(content)}
+				{onOpenPath}
 				{model}
 				{save}
 				{preview}

@@ -28,7 +28,7 @@ from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel, UserResponse, Users
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils.auth import get_verified_user, is_verified_user
 from open_webui.utils.calendar import (
     CALDAV_EVENT_KEYS,
     build_ics,
@@ -797,7 +797,7 @@ async def get_published_calendar(request: Request, calendar_id: str, token: str)
         or not hmac.compare_digest(published, token)
         or not config.get('calendar.enable')
         or not config.get('calendar.publishing.enable')
-        or not owner
+        or not is_verified_user(owner)
         or (
             owner.role != 'admin'
             and not await has_permission(owner.id, 'features.calendar', config.get('user.permissions'))

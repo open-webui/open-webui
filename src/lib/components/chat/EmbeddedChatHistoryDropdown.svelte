@@ -3,6 +3,7 @@
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import EditPencilIcon from '$lib/components/layout/Sidebar/icons/EditPencil.svelte';
 	import EmbeddedChatHistoryItem from './EmbeddedChatHistoryItem.svelte';
@@ -24,7 +25,29 @@
 	let show = false;
 	let optionsChatId = '';
 	let deletingChatId = '';
+	let showDeleteConfirm = false;
+	let pendingDelete: { id: string; title: string } | null = null;
 </script>
+
+<DeleteConfirmDialog
+	bind:show={showDeleteConfirm}
+	title={$i18n.t('Delete chat?')}
+	on:confirm={async () => {
+		const id = pendingDelete?.id;
+		if (!id || deletingChatId) return;
+
+		deletingChatId = id;
+		try {
+			await onDeleteChat?.(id);
+		} finally {
+			deletingChatId = '';
+		}
+	}}
+>
+	<div class=" text-sm text-base-500 flex-1 line-clamp-3">
+		{$i18n.t('This will delete')} <span class="  font-normal">{pendingDelete?.title}</span>.
+	</div>
+</DeleteConfirmDialog>
 
 <Dropdown
 	bind:show
@@ -66,27 +89,24 @@
 
 			{#if chats.length > 0}
 				{#each chats as item}
+					{@const itemTitle =
+						item?.id === $chatId ? title : item?.title || item?.chat?.title || $i18n.t('Chat')}
 					<EmbeddedChatHistoryItem
 						{item}
-						title={item?.id === $chatId
-							? title
-							: item?.title || item?.chat?.title || $i18n.t('Chat')}
+						title={itemTitle}
 						selected={item.id === $chatId}
 						deleting={deletingChatId === item.id}
 						onSelect={async () => {
 							show = false;
 							await onSelectChat?.(item.id);
 						}}
-						onDelete={async (id) => {
+						onDelete={(id) => {
 							if (!id || deletingChatId) return;
 
-							deletingChatId = id;
+							pendingDelete = { id, title: itemTitle };
 							optionsChatId = '';
-							try {
-								await onDeleteChat?.(id);
-							} finally {
-								deletingChatId = '';
-							}
+							show = false;
+							showDeleteConfirm = true;
 						}}
 						onMenuOpenChange={(id, state) => {
 							optionsChatId = state ? id : '';

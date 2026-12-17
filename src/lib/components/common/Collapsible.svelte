@@ -17,7 +17,6 @@
 
 	import ChevronUp from '../icons/ChevronUp.svelte';
 	import ChevronDown from '../icons/ChevronDown.svelte';
-	import Spinner from './Spinner.svelte';
 
 	export let open = false;
 
@@ -26,7 +25,7 @@
 		'w-fit py-1 text-[0.9375rem] text-base-500 hover:text-base-700 dark:hover:text-base-300 transition';
 
 	export let id = '';
-	export let title = null;
+	export let title: string | null = null;
 	export let attributes = null;
 	export let chevronClassName = 'size-3';
 	export let chevronStrokeWidth = '2.75';
@@ -69,12 +68,6 @@
 					: ''}
 			"
 			>
-				{#if attributes?.done && attributes?.done !== 'true' && !messageDone}
-					<div>
-						<Spinner className="size-4" />
-					</div>
-				{/if}
-
 				<div class="">
 					{#if attributes?.type === 'reasoning'}
 						{#if (attributes?.done === 'true' || messageDone) && attributes?.duration}

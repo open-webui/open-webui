@@ -23,6 +23,9 @@
 	export let maxListWidth = 240;
 	export let onResizeList: (width: number) => void = () => {};
 	export let onChange: () => void = () => {};
+	export let platform = 'GitHub';
+	// Gitea and Forgejo close issues without a reason.
+	export let closeReasons = true;
 	// Drafts text into the chat composer; the chat actions are hidden without it.
 	export let onDraft: ((text: string) => void) | null = null;
 	type Issue = {
@@ -44,7 +47,7 @@
 	let selected: Issue | null = null;
 	let state = 'open';
 	let search = '';
-	// The search GitHub ran for the loaded list. Servers that can't search leave it empty.
+	// The search the host ran for the loaded list. Servers that can't search leave it empty.
 	let searched = '';
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let listLoading = false;
@@ -65,7 +68,7 @@
 		{ value: 'closed', label: $i18n.t('Closed') },
 		{ value: 'all', label: $i18n.t('All') }
 	];
-	// Filter what's loaded right away; GitHub's results replace it once they arrive.
+	// Filter what's loaded right away; the host's results replace it once they arrive.
 	$: filtered =
 		search.trim() === searched
 			? issues
@@ -218,7 +221,16 @@
 		<div
 			class="flex min-w-0 items-center gap-1.5 h-7 ps-2.5 pe-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
-			<Icon name="search" size={12} class="shrink-0 text-base-300 dark:text-base-600" /><input
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if search.trim() && !listLoading}
+					{filtered.length === 0
+						? $i18n.t('No results found')
+						: filtered.length === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: filtered.length })}
+				{/if}
+			</div>
+			<Icon name="search" class="size-3 shrink-0 text-base-300 dark:text-base-600" /><input
 				class="min-w-0 flex-1 bg-transparent text-[0.6875rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
 				aria-label={$i18n.t('Search issues')}
 				placeholder={$i18n.t('Search issues')}
@@ -230,7 +242,7 @@
 					aria-label={$i18n.t('Filter issues')}
 					><span class="text-[0.6875rem]"
 						>{states.find((option) => option.value === state)?.label}</span
-					><Icon name="chevron-down" size={9} /></button
+					><Icon name="chevron-down" class="size-2.25" /></button
 				>
 				<div slot="content">
 					<DropdownMenu className="w-32">
@@ -242,7 +254,7 @@
 									void load();
 								}}
 								><span class="flex-1 text-start">{option.label}</span
-								>{#if state === option.value}<Icon name="check" size={11} />{/if}</button
+								>{#if state === option.value}<Icon name="check" class="size-2.75" />{/if}</button
 							>{/each}
 					</DropdownMenu>
 				</div>
@@ -251,7 +263,7 @@
 				<button
 					class="flex items-center justify-center w-5 h-5 rounded shrink-0 text-base-400 hover:text-base-600 dark:hover:text-base-300"
 					aria-label={$i18n.t('New issue')}
-					on:click={startCreate}><Icon name="plus" size={12} /></button
+					on:click={startCreate}><Icon name="plus" class="size-3" /></button
 				>
 			</Tooltip>
 		</div>
@@ -294,7 +306,7 @@
 				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
 			>
 				<button class="@min-[560px]:hidden" aria-label={$i18n.t('Back to issues')} on:click={back}
-					><Icon name="chevron-left" size={12} /></button
+					><Icon name="chevron-left" class="size-3" /></button
 				><span class="min-w-0 flex-1 truncate"
 					>{selected && !creating
 						? `#${selected.number} · ${selected.title}`
@@ -303,12 +315,13 @@
 				{#if onDraft && selected && !creating && !editing && !loading}<button
 						class="flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
 						on:click={() => selected && onDraft?.(issuePrompt($i18n.t, selected))}
-						><Icon name="chat-plus" size={11} />{$i18n.t('Work on this')}</button
+						><Icon name="chat-plus" class="size-2.75" />{$i18n.t('Work on this')}</button
 					>{/if}
 				{#if selected && !creating && !editing}<Dropdown side="top" align="end" closeOnSelect
 						><button
 							class="flex items-center justify-center w-5 h-5 rounded shrink-0 text-base-400 hover:text-base-600 dark:hover:text-base-300"
-							aria-label={$i18n.t('Issue actions')}><Icon name="three-dots" size={12} /></button
+							aria-label={$i18n.t('Issue actions')}
+							><Icon name="three-dots" class="size-3" /></button
 						>
 						<div slot="content">
 							<DropdownMenu className="w-44">
@@ -318,22 +331,30 @@
 										editing = true;
 										title = selected?.title ?? '';
 										body = selected?.body ?? '';
-									}}><Icon name="pencil" size={13} />{$i18n.t('Edit')}</button
+									}}><Icon name="pencil" class="size-3.25" />{$i18n.t('Edit')}</button
 								>
 								{#if selected.state === 'OPEN'}<button
 										disabled={busy}
 										on:click={() => mutate('close', 'completed')}
-										><Icon name="check" size={13} />{$i18n.t('Close as completed')}</button
-									><button disabled={busy} on:click={() => mutate('close', 'not planned')}
-										><Icon name="xmark" size={13} />{$i18n.t('Close as not planned')}</button
-									>{:else}<button disabled={busy} on:click={() => mutate('reopen')}
-										><Icon name="undo" size={13} />{$i18n.t('Reopen')}</button
+										><Icon name="check" class="size-3.25" />{closeReasons
+											? $i18n.t('Close as completed')
+											: $i18n.t('Close')}</button
+									>{#if closeReasons}<button
+											disabled={busy}
+											on:click={() => mutate('close', 'not planned')}
+											><Icon name="xmark" class="size-3.25" />{$i18n.t(
+												'Close as not planned'
+											)}</button
+										>{/if}{:else}<button disabled={busy} on:click={() => mutate('reopen')}
+										><Icon name="undo" class="size-3.25" />{$i18n.t('Reopen')}</button
 									>{/if}
 								<a href={selected.url} target="_blank" rel="noopener noreferrer"
-									><Icon name="external-link" size={13} />{$i18n.t('Open in GitHub')}</a
+									><Icon name="external-link" class="size-3.25" />{$i18n.t('Open in {{platform}}', {
+										platform
+									})}</a
 								>
 								<button on:click={() => selected && copy(selected.url)}
-									><Icon name="copy" size={13} />{$i18n.t('Copy link')}</button
+									><Icon name="copy" class="size-3.25" />{$i18n.t('Copy link')}</button
 								>
 							</DropdownMenu>
 						</div></Dropdown
@@ -451,7 +472,7 @@
 									>{#if onDraft && item.body?.trim()}<button
 											class="opacity-0 group-hover:opacity-100 focus:opacity-100 flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
 											on:click={() => selected && onDraft?.(commentPrompt(selected, item))}
-											><Icon name="chat-plus" size={11} />{$i18n.t('Add to chat')}</button
+											><Icon name="chat-plus" class="size-2.75" />{$i18n.t('Add to chat')}</button
 										>{/if}
 								</div>
 								<div

@@ -6,8 +6,8 @@ from typing import List, Optional
 
 import requests
 from fastapi import HTTPException, status
-from langchain_core.documents import Document
 from open_webui.config import UPLOAD_DIR
+from open_webui.retrieval.loaders.base import Document
 from open_webui.utils.json_codec import JSONCodec
 
 log = logging.getLogger(__name__)

@@ -3,10 +3,8 @@ import io
 import logging
 from pathlib import Path
 
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
-
 from open_webui.env import RAPIDOCR_PARAMS
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 
 log = logging.getLogger(__name__)
 

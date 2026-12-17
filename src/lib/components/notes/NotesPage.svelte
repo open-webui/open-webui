@@ -1,11 +1,10 @@
 <script>
 	import { getPageContext } from '$lib/utils/page';
-	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
+	const { goto, url: pageUrl } = getPageContext();
 
 	import { getContext, onMount } from 'svelte';
 
 	import dayjs from '$lib/dayjs';
-	import { showSidebar } from '$lib/stores';
 
 	import { createNoteHandler } from '$lib/components/notes/utils';
 
@@ -46,15 +45,11 @@
 	</div>
 </ConfirmDialog>
 
-<div
-	class="flex flex-col w-full h-full max-h-full transition-width duration-200 ease-in-out {$showSidebar &&
-	!pageTab
-		? 'md:max-w-[calc(100%-var(--sidebar-width))]'
-		: ''} max-w-full"
->
-	<div class="flex-1 max-h-full overflow-y-auto">
+<!-- The Library page around it gives the sidebar room and the padding, as Workspace does for its lists. -->
+<div class="flex flex-col w-full h-full max-h-full">
+	<div class="flex-1 max-h-full">
 		{#if loaded}
-			<div class="h-full pb-1 px-1.5 md:px-2.5">
+			<div class="h-full">
 				<Notes />
 			</div>
 		{:else}

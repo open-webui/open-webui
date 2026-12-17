@@ -53,7 +53,9 @@ export const uploadFile = async (
 	if (res?.data?.status && stream) {
 		const connection = get(socket);
 		res.data = await new Promise((resolve) => {
+			let retryTimer: ReturnType<typeof setTimeout>;
 			const finish = (data: { status: string; error?: string }) => {
+				clearTimeout(retryTimer);
 				connection?.off('file:status', onStatus);
 				connection?.off('connect', checkStatus);
 				resolve(data);
@@ -67,9 +69,15 @@ export const uploadFile = async (
 
 			// Status may have landed before the listener was attached or while the socket was down.
 			const checkStatus = async () => {
-				const data = await getFileProcessStatus(token, res.id).catch(() => null);
-				if (!data || data.status === 'completed' || data.status === 'failed') {
-					finish(data ?? res.data);
+				clearTimeout(retryTimer);
+				const data = await getFileProcessStatus(token, res.id).catch((error) => ({
+					status: 'failed',
+					error: `${error}`
+				}));
+				if (!data) {
+					retryTimer = setTimeout(checkStatus, 5000);
+				} else if (data.status === 'completed' || data.status === 'failed') {
+					finish(data);
 				}
 			};
 
@@ -77,8 +85,8 @@ export const uploadFile = async (
 			connection?.on('connect', checkStatus);
 			checkStatus();
 		});
-		if (res.data.error) {
-			res.error = res.data.error;
+		if (res.data.status === 'failed') {
+			res.error = res.data.error || 'Failed to process file.';
 		}
 	}
 
@@ -89,6 +97,7 @@ export const uploadFile = async (
 	return res;
 };
 
+/** Null when the server could not be reached or could not answer, so the status is unknown. */
 export const getFileProcessStatus = async (token: string, id: string) => {
 	let error = null;
 	const res = await fetch(`${WEBUI_API_BASE_URL}/files/${id}/process/status`, {
@@ -99,6 +108,7 @@ export const getFileProcessStatus = async (token: string, id: string) => {
 		}
 	})
 		.then(async (res) => {
+			if (res.status >= 500) return null;
 			if (!res.ok)
 				throw await res
 					.json()

@@ -15,10 +15,25 @@ from open_webui.models.groups import Groups
 from open_webui.models.model_history import ModelHistories, ModelHistory, model_snapshot
 from open_webui.models.users import User, UserModel, UserResponse, Users
 from open_webui.utils.chat_variables import is_nested_too_deep
-from open_webui.utils.misc import json_text_variants
 from open_webui.utils.validate import validate_image_url
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationInfo, field_validator, model_validator
-from sqlalchemy import BigInteger, Boolean, Column, String, Text, cast, delete, func, or_, select, update
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Column,
+    String,
+    Text,
+    bindparam,
+    case,
+    cast,
+    delete,
+    func,
+    or_,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -429,9 +444,14 @@ class ModelsTable:
             return models
 
     async def get_model_owner_ids_by_file_id(
-        self, file_id: str, owner_id: str, db: AsyncSession | None = None, include_background: bool = False
+        self,
+        file_id: str,
+        owner_id: str,
+        db: AsyncSession | None = None,
+        include_background: bool = False,
+        include_profile_image: bool = False,
     ) -> dict[str, str]:
-        """Find owner_id's file references; include_background adds read-only background/profile/avatar assets."""
+        """Find owner_id's file references; include_background adds read-only background/avatar assets."""
         async with get_async_db_context(db) as db:
             # File ids are server-generated uuids, so the text match can only over-match.
             result = await db.execute(
@@ -453,8 +473,11 @@ class ModelsTable:
                 or (
                     include_background
                     and (
-                        f'/api/v1/files/{file_id}/content'
-                        in (meta.get('background_image_url'), meta.get('profile_image_url'))
+                        meta.get('background_image_url') == f'/api/v1/files/{file_id}/content'
+                        or (
+                            include_profile_image
+                            and meta.get('profile_image_url') == f'/api/v1/files/{file_id}/content'
+                        )
                         or (meta.get('voice_avatar') or {}).get('file_id') == file_id
                         or any(
                             asset.get('file_id') == file_id
@@ -503,6 +526,29 @@ class ModelsTable:
             permission=permission,
         )
 
+    @staticmethod
+    def _tag_clause(db, tag: str):
+        """Models tagged *tag*; an empty tag means untagged."""
+        sqlite = db.bind.dialect.name == 'sqlite'
+        if not tag:
+            if sqlite:
+                return func.coalesce(func.json_array_length(Model.meta, '$.tags'), 0) == 0
+            tags = cast(Model.meta, JSON)['tags']
+            return case((func.json_typeof(tags) == 'array', func.json_array_length(tags)), else_=0) == 0
+        # Older rows may store a tag as a plain string instead of {"name": ...}.
+        if sqlite:
+            value = tag.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            return text(
+                "EXISTS (SELECT 1 FROM json_each(model.meta, '$.tags') t "
+                "WHERE json_type(model.meta, '$.tags') = 'array' "
+                "AND COALESCE(t.atom, json_extract(t.value, '$.name')) LIKE :tag_val ESCAPE '\\')"
+            ).bindparams(bindparam('tag_val', value, unique=True))
+        tags = "CAST(model.meta AS json) -> 'tags'"
+        return text(
+            f"EXISTS (SELECT 1 FROM json_array_elements(CASE WHEN json_typeof({tags}) = 'array' THEN {tags} END) t "
+            "WHERE LOWER(COALESCE(t ->> 'name', t #>> '{}')) = LOWER(:tag_val))"
+        ).bindparams(bindparam('tag_val', tag, unique=True))
+
     async def search_models(
         self,
         user_id: str,
@@ -535,26 +581,19 @@ class ModelsTable:
                 elif view_option == 'shared':
                     stmt = stmt.filter(Model.user_id != user_id)
 
+                if filter.get('owner_ids'):
+                    stmt = stmt.filter(Model.user_id.in_(filter['owner_ids']))
+
                 # Apply access control filtering
                 stmt = self._has_permission(
                     db,
                     stmt,
                     filter,
-                    permission='read',
+                    permission=filter.get('permission', 'read'),
                 )
 
-                tag = filter.get('tag')
-                if tag:
-                    if db.bind.dialect.name == 'sqlite' and not tag.isascii():
-                        # SQLite's LOWER() is ASCII-only, so match non-ASCII tags exact-case.
-                        meta_text = cast(Model.meta, String)
-                        variants = json_text_variants(tag)
-                    else:
-                        meta_text = func.lower(cast(Model.meta, String))
-                        variants = json_text_variants(tag.lower())
-                    stmt = stmt.filter(
-                        or_(*(meta_text.contains(f'"{variant}"', autoescape=True) for variant in variants))
-                    )
+                if filter.get('tags'):
+                    stmt = stmt.filter(or_(*(self._tag_clause(db, tag) for tag in filter['tags'])))
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')
@@ -662,6 +701,19 @@ class ModelsTable:
                         continue
 
             return tags_set
+
+    async def get_owners(self, filter: dict, db: AsyncSession | None = None) -> list[dict]:
+        """Who owns the models the workspace list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            model_ids = self._has_permission(
+                db, select(Model.id).filter(Model.base_model_id != None), filter, permission='read'
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Model.user_id).where(Model.id.in_(model_ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def get_model_by_id(self, id: str, db: AsyncSession | None = None) -> ModelModel | None:
         try:

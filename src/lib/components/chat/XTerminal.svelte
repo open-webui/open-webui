@@ -23,7 +23,10 @@
 	let pingInterval: ReturnType<typeof setInterval>;
 	let destroyed = false;
 	export let sessionId = '';
+	export let initialCommand = '';
+	export let onCommandSent: () => void = () => {};
 	export let onUnavailable: (message: string, status?: number) => void = () => {};
+	export let onReady: () => void = () => {};
 	let bindingChat: Promise<void> | null = null;
 	let finishConnection: (ready: boolean) => void;
 	const connectionReady = new Promise<boolean>((resolve) => (finishConnection = resolve));
@@ -161,6 +164,12 @@
 					fit();
 					if (active) term?.focus();
 					if (term) ws?.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+					if (initialCommand) {
+						// Line breaks as Enter, the way xterm pastes them.
+						ws?.send(new TextEncoder().encode(`${initialCommand.replace(/\r?\n/g, '\r')}\r`));
+						initialCommand = '';
+						onCommandSent();
+					}
 					pingInterval = setInterval(() => {
 						if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
 					}, 25000);
@@ -314,6 +323,7 @@
 		resizeObserver = new ResizeObserver(fit);
 		resizeObserver.observe(terminalEl);
 		requestAnimationFrame(fit);
+		onReady();
 		if (!readOnly) {
 			term.onData((data) => {
 				if (ctrlHeld && data.length === 1) {
@@ -370,7 +380,7 @@
 	</div>
 	{#if touch && !readOnly}
 		<div
-			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 py-1"
+			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 pt-1 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)/2))]"
 			class:pointer-events-none={overlay}
 		>
 			{#each keys as key (key.label)}

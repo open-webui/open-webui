@@ -1,6 +1,8 @@
 // Stable control IDs describe user actions or preferences, not component locations.
 export const CONTROL_LABELS = {
 	'model_editor.capabilities.vision': 'settings.admin.models.capabilities.vision.label',
+	'model_editor.capabilities.audio_input': 'settings.admin.models.capabilities.audioInput.label',
+	'model_editor.capabilities.video_input': 'settings.admin.models.capabilities.videoInput.label',
 	'model_editor.capabilities.file_upload': 'settings.admin.models.capabilities.fileUpload.label',
 	'model_editor.capabilities.file_context': 'settings.admin.models.capabilities.fileContext.label',
 	'model_editor.capabilities.web_search': 'settings.admin.models.capabilities.webSearch.label',
@@ -16,6 +18,12 @@ export const CONTROL_LABELS = {
 	'model_editor.capabilities.status_updates':
 		'settings.admin.models.capabilities.statusUpdates.label',
 	'model_editor.capabilities.memory': 'settings.admin.models.capabilities.memory.label',
+	'model_editor.capabilities.follow_up_generation':
+		'settings.admin.models.capabilities.followUpGeneration.label',
+	'model_editor.capabilities.title_generation':
+		'settings.admin.models.capabilities.titleGeneration.label',
+	'model_editor.capabilities.tags_generation':
+		'settings.admin.models.capabilities.tagsGeneration.label',
 	'model_editor.capabilities.builtin_tools':
 		'settings.admin.models.capabilities.builtinTools.label',
 	'model_editor.defaults.web_search': 'settings.admin.models.capabilities.webSearch.label',
@@ -41,6 +49,8 @@ export const CONTROL_LABELS = {
 	'model_editor.tools.code_interpreter': 'settings.admin.models.builtinTools.codeInterpreter.label',
 	'model_editor.tools.todos': 'settings.admin.models.builtinTools.todos.label',
 	'model_editor.tools.tasks': 'settings.admin.models.builtinTools.tasks.label',
+	'model_editor.tools.canvas': 'settings.admin.models.builtinTools.canvas.label',
+	'model_editor.tools.artifacts': 'settings.admin.models.builtinTools.artifacts.label',
 	'model_editor.tools.automations': 'settings.admin.models.builtinTools.automations.label',
 	'model_editor.tools.calendar': 'settings.admin.models.builtinTools.calendar.label',
 	'model_editor.tools.subagents': 'settings.admin.models.builtinTools.subagents.label',
@@ -51,8 +61,9 @@ export const CONTROL_LABELS = {
 	'chat.capture': 'Capture',
 	'chat.compare': 'Compare text',
 	'chat.attach_webpage': 'Attach Webpage',
+	// Covers the whole Library; the id stays so saved visibility settings keep working.
+	'chat.attach_notes': 'Attach from Library',
 	'chat.attach_files': 'Attach Files',
-	'chat.attach_notes': 'Attach Notes',
 	'chat.attach_knowledge': 'Attach Knowledge',
 	'chat.reference_chats': 'Reference Chats',
 	// Extraction hints: these keys are translated through CONTROL_LABELS[id].
@@ -80,7 +91,7 @@ export const CONTROL_LABELS = {
 	'chat.merge': 'Merge Responses',
 	'chat.code_preview': 'Preview',
 	'chat.fork': 'Fork chat',
-	'chat.artifacts': 'Artifacts',
+	'chat.artifacts': 'Previews',
 	'chat.archive': 'Archive',
 	'chat.tags': 'Tags',
 	'models.set_default': 'Set as default',
@@ -94,7 +105,7 @@ export const CONTROL_LABELS = {
 	'settings.floating_action_buttons': 'settings.personal.interface.floatingQuickActions.label',
 	'settings.rich_text_input': 'settings.personal.interface.richTextInputForChat.label',
 	'settings.large_text_as_file': 'settings.personal.interface.pasteLargeTextAsFile.label',
-	'settings.detect_artifacts': 'settings.personal.interface.detectArtifactsAutomatically.label',
+	'settings.detect_artifacts': 'settings.personal.interface.openPreviewsAutomatically.label',
 	'settings.iframe_sandbox_allow_scripts':
 		'settings.personal.interface.iframeSandboxAllowScripts.label',
 	'settings.iframe_sandbox_allow_same_origin':

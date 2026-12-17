@@ -133,6 +133,9 @@ export const searchNotes = async (
 	page: number | null = null,
 	direction: string | null = null,
 	tagIds: string[] = [],
+	ownerIds: string[] = [],
+	// 'none' means in no folder.
+	folderId: string | null = null,
 	signal?: AbortSignal
 ) => {
 	let error = null;
@@ -143,6 +146,11 @@ export const searchNotes = async (
 	}
 
 	for (const tag of tagIds) searchParams.append('tag_ids', tag);
+	for (const owner of ownerIds) searchParams.append('owner_ids', owner);
+
+	if (folderId !== null) {
+		searchParams.append('folder_id', folderId);
+	}
 
 	if (viewOption !== null) {
 		searchParams.append('view_option', viewOption);
@@ -455,10 +463,24 @@ export const deleteNoteById = async (token: string, id: string) => {
 	return res;
 };
 
-export const getPinnedNoteList = async (token: string = '') => {
+// Tags on the notes the list shows, with how many notes carry each.
+export const getNoteTags = async (
+	token: string,
+	permission: string | null = null,
+	folderId: string | null = null
+) => {
 	let error = null;
+	const searchParams = new URLSearchParams();
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/pinned`, {
+	if (folderId !== null) {
+		searchParams.append('folder_id', folderId);
+	}
+
+	if (permission !== null) {
+		searchParams.append('permission', permission);
+	}
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/tags?${searchParams.toString()}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -483,11 +505,10 @@ export const getPinnedNoteList = async (token: string = '') => {
 		throw error;
 	}
 
-	return res ?? [];
+	return res;
 };
 
-// Tags on the notes the list shows, with how many notes carry each.
-export const getNoteTags = async (token: string, permission: string | null = null) => {
+export const getNoteOwners = async (token: string, permission: string | null = null) => {
 	let error = null;
 	const searchParams = new URLSearchParams();
 
@@ -495,7 +516,7 @@ export const getNoteTags = async (token: string, permission: string | null = nul
 		searchParams.append('permission', permission);
 	}
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/tags?${searchParams.toString()}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/owners?${searchParams.toString()}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -506,9 +527,6 @@ export const getNoteTags = async (token: string, permission: string | null = nul
 		.then(async (res) => {
 			if (!res.ok) throw await res.json();
 			return res.json();
-		})
-		.then((json) => {
-			return json;
 		})
 		.catch((err) => {
 			error = err.detail;
@@ -700,33 +718,65 @@ export const updateNoteFolderIdById = async (
 	return res;
 };
 
-export const toggleNotePinnedStatusById = async (token: string, id: string) => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/notes/${id}/pin`, {
-		method: 'POST',
-		headers: {
-			Accept: 'application/json',
-			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
-		}
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await res.json();
-			return res.json();
-		})
-		.then((json) => {
-			return json;
-		})
-		.catch((err) => {
-			error = err.detail;
-			console.error(err);
-			return null;
-		});
-
-	if (error) {
-		throw error;
-	}
-
-	return res;
+const request = async (token: string, path: string, method = 'GET', body?: object) => {
+	const response = await fetch(`${WEBUI_API_BASE_URL}/notes${path}`, {
+		method,
+		headers: { 'Content-Type': 'application/json', authorization: `Bearer ${token}` },
+		...(body ? { body: JSON.stringify(body) } : {})
+	});
+	const result = await response.json();
+	if (!response.ok) throw new Error(result.detail || 'Request failed');
+	return result;
 };
+
+export type NoteBacklink = {
+	note_id: string;
+	note_title: string;
+	page_id: string;
+	page_title: string;
+	block_id: string | null;
+	target_page_id: string | null;
+	target_block_id: string | null;
+	kind: 'link' | 'embed';
+	context: string | null;
+};
+
+export type NoteGraph = {
+	notes: {
+		id: string;
+		title: string;
+		pages: { id: string; title: string; parent_id?: string | null }[];
+		tags: string[];
+		aliases: string[];
+		property_types: Record<string, string>;
+	}[];
+	links: {
+		source_note_id: string;
+		source_page_id: string;
+		target_note_id: string;
+		target_page_id: string | null;
+		kind: 'link' | 'embed';
+	}[];
+};
+
+export const getNoteGraph = (token: string): Promise<NoteGraph> => request(token, '/graph');
+
+export const getNoteBacklinks = (
+	token: string,
+	id: string,
+	pageId: string
+): Promise<NoteBacklink[]> =>
+	request(token, `/${id}/backlinks?page_id=${encodeURIComponent(pageId)}`);
+
+export const getNoteHistory = (
+	token: string,
+	id: string,
+	pageId: string
+): Promise<{ id: string; title: string; created_at: number }[]> =>
+	request(token, `/${id}/history?page_id=${encodeURIComponent(pageId)}`);
+
+export const getNoteHistoryById = (token: string, id: string, historyId: string) =>
+	request(token, `/${id}/history/${historyId}`);
+
+export const restoreNoteHistoryById = (token: string, id: string, historyId: string) =>
+	request(token, `/${id}/history/${historyId}/restore`, 'POST');

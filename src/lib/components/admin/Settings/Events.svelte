@@ -39,6 +39,7 @@
 	let targetUserIds: string[] = [];
 	let targetGroupIds: string[] = [];
 	let targetQuery = '';
+	let targetResultsMessage = '';
 	let targetUserResults: any[] = [];
 	let targetGroupResults: any[] = [];
 	let groups: any[] = [];
@@ -281,6 +282,7 @@
 		if (!query) {
 			targetUserResults = [];
 			targetGroupResults = [];
+			targetResultsMessage = '';
 			return;
 		}
 
@@ -295,6 +297,13 @@
 		targetUserResults = (res?.users ?? [])
 			.filter((user: any) => !targetUserIds.includes(user.id))
 			.slice(0, 5);
+		const count = targetGroupResults.length + targetUserResults.length;
+		targetResultsMessage =
+			count === 0
+				? $i18n.t('No results found')
+				: count === 1
+					? $i18n.t('1 item')
+					: $i18n.t('{{count}} items', { count });
 	};
 
 	const handleTargetSearch = () => {
@@ -521,6 +530,9 @@
 							{/if}
 
 							<div class="relative">
+								<div class="sr-only" aria-live="polite" aria-atomic="true">
+									{targetResultsMessage}
+								</div>
 								<input
 									data-settings-search
 									class={`w-full text-xs ${inputClass}`}

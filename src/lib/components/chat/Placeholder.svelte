@@ -6,21 +6,14 @@
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
-	import { onMount, getContext, tick, createEventDispatcher } from 'svelte';
+	import { getContext, tick, createEventDispatcher, type Snippet } from 'svelte';
 	import { blur, fade } from 'svelte/transition';
 
 	const dispatch = createEventDispatcher();
 
 	import { updateFolderById } from '$lib/apis/folders';
 
-	import {
-		config,
-		user,
-		selectedFolder,
-		activity,
-		activityView,
-		refreshActivity
-	} from '$lib/stores';
+	import { config, user, selectedFolder, activeFolders, activity, activityView } from '$lib/stores';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
 	import {
 		resolveLocalizedModelDescription,
@@ -38,6 +31,8 @@
 	import EyeSlash from '$lib/components/icons/EyeSlash.svelte';
 	import MessageInput from './MessageInput.svelte';
 	import FolderPlaceholder from './Placeholder/FolderPlaceholder.svelte';
+	import HomeMenu from './Placeholder/HomeMenu.svelte';
+	import HomeWidgets from './Placeholder/HomeWidgets.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 
 	const { models: _models, temporary } = getChatContext();
@@ -62,6 +57,8 @@
 	export let chatId = '';
 	export let onNewFolderChat: () => void = () => {};
 	export let folderTabActions: import('svelte').Snippet | undefined = undefined;
+	/** Opens the folder's files in tabs. */
+	export let onOpenFiles: import('./Messages/machinePaths').OpenMachinePath = () => {};
 
 	export let prompt = '';
 	export let files = [];
@@ -114,9 +111,9 @@
 
 	// Height of the floating folder composer, so lists can scroll clear of it.
 	let composerHeight = 0;
-	// The composer belongs with the folder's overview, chats and files, not its notes or automations.
+	// The composer belongs with the folder's overview and chats, not its tasks, knowledge or library.
 	export let folderSection: FolderSection = 'overview';
-	$: folderComposer = ['overview', 'chats', 'files'].includes(folderSection);
+	$: folderComposer = ['overview', 'chats'].includes(folderSection);
 
 	let models = [];
 	export let selectedModelIdx = 0;
@@ -155,9 +152,9 @@
 			(key) => $i18n.t(key)
 		);
 
-	onMount(() => {
-		refreshActivity(localStorage.token);
-	});
+	// Home's layout is being changed. A temporary chat has no menu to leave that from.
+	let editing = false;
+	$: if ($temporary) editing = false;
 
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
 	$: folderReadOnly =
@@ -224,6 +221,169 @@
 	/>
 {/snippet}
 
+{#snippet greetingTile()}
+	<div class="py-2 text-center text-3xl text-base-800 dark:text-base-100">
+		<div class="w-full flex flex-col justify-center items-center">
+			{#if showGreeting}
+				<h2 class="px-5 max-w-xl text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
+					{greeting}
+				</h2>
+			{:else}
+				<div class="flex flex-row justify-center gap-2.5 @sm:gap-3 w-fit px-5 max-w-xl">
+					<div class="flex shrink-0 justify-center">
+						<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
+							{#each models as model, modelIdx}
+								<Tooltip
+									content={(models[modelIdx]?.info?.meta?.tags ?? [])
+										.map((tag) => tag.name.toUpperCase())
+										.join(', ')}
+									placement="top"
+								>
+									<button
+										aria-hidden={models.length <= 1}
+										tabindex={models.length > 1 ? 0 : -1}
+										aria-label={$i18n.t('Get information on {{name}} in the UI', {
+											name: models[modelIdx]?.name
+										})}
+										on:click={() => {
+											selectedModelIdx = modelIdx;
+										}}
+									>
+										<img
+											src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
+											class=" size-9 @sm:size-10 rounded-[25%]"
+											aria-hidden="true"
+											draggable="false"
+											on:error={(e) => {
+												// LICENSE covers this Open WebUI fallback logo.
+												// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+												// https://docs.openwebui.com/license.
+												if (!e.currentTarget.src.endsWith('/favicon.png'))
+													e.currentTarget.src = '/favicon.png';
+											}}
+										/>
+									</button>
+								</Tooltip>
+							{/each}
+						</div>
+					</div>
+
+					<h2
+						class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
+						in:fade={{ duration: 100 }}
+					>
+						{#if selectedModelName}
+							<Tooltip
+								as="span"
+								content={selectedModelName}
+								placement="top"
+								className=" flex items-center "
+							>
+								<span class="line-clamp-1">
+									{selectedModelName}
+								</span>
+							</Tooltip>
+						{:else}
+							{$i18n.t('Hello, {{name}}', { name: $user?.name })}
+						{/if}
+					</h2>
+				</div>
+			{/if}
+
+			{#if selectedModelDescription}
+				<div class="mt-1 flex">
+					<div in:fade={{ duration: 100, delay: 50 }}>
+						<Tooltip
+							className=" w-fit"
+							content={DOMPurify.sanitize(
+								marked.parse(
+									sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
+									{ async: false }
+								)
+							)}
+							allowHTML={true}
+							placement="top"
+						>
+							<div
+								class="mt-0.5 px-2 text-sm font-normal text-base-500 dark:text-base-400 line-clamp-2 max-w-xl markdown"
+							>
+								{@html DOMPurify.sanitize(
+									marked.parse(
+										sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>'),
+										{ async: false }
+									)
+								)}
+							</div>
+						</Tooltip>
+
+						{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
+							<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
+								{$i18n.t('By')}
+								{#if models[selectedModelIdx]?.info?.meta?.user.community}
+									<a
+										href="https://openwebui.com/m/{models[selectedModelIdx]?.info?.meta?.user
+											.username}"
+										>{models[selectedModelIdx]?.info?.meta?.user.name
+											? models[selectedModelIdx]?.info?.meta?.user.name
+											: `@${models[selectedModelIdx]?.info?.meta?.user.username}`}</a
+									>
+								{:else}
+									{models[selectedModelIdx]?.info?.meta?.user.name}
+								{/if}
+							</div>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
+{#snippet composerTile()}
+	<!-- With the space the message box has at its own sides and below, this is the padding of a widget's page
+		(artifact_page.js), so its edges line up with what other widgets show. The name of a mentioned model goes above it. -->
+	<div class="relative px-0.5 text-base font-normal {atSelectedModel ? 'pt-4' : 'pt-2'}">
+		<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:hidden"
+		></div>
+		<div class="relative">
+			{@render composer($i18n.t('How can I help you today?'))}
+		</div>
+	</div>
+{/snippet}
+
+{#snippet activityList(limit: number)}
+	<!-- Folders lead back to saved work, so a temporary chat leaves them out. They take half the rows at most. -->
+	{@const folderCount = $temporary ? 0 : Math.min($activeFolders.length, Math.floor(limit / 2))}
+	{#snippet folders()}
+		<ContinueFolders limit={folderCount} />
+	{/snippet}
+	{#if showActivity}
+		<div class="h-full" in:fade={{ duration: 150 }}>
+			<Activity
+				items={$activity ?? []}
+				showIdentifier={!selectedSuggestionPrompts?.length}
+				limit={limit - folderCount}
+				top={folderCount ? folders : undefined}
+			/>
+		</div>
+	{:else if !waitingForActivity}
+		<div class="flex h-full flex-col" in:fade={{ duration: 150 }}>
+			{#if folderCount}
+				<div class="mb-2 px-1">{@render folders()}</div>
+			{/if}
+			<Suggestions
+				fill
+				suggestionPrompts={selectedSuggestionPrompts}
+				inputValue={prompt}
+				{onSelect}
+			/>
+		</div>
+	{/if}
+{/snippet}
+
 <div
 	class="w-full {$selectedFolder
 		? 'flex h-full min-h-0 flex-col overflow-hidden'
@@ -253,6 +413,7 @@
 				bind:folderTabActions
 				bind:folderSection
 				onNewChat={onNewFolderChat}
+				{onOpenFiles}
 			/>
 
 			{#if !folderReadOnly}
@@ -271,157 +432,21 @@
 			{/if}
 		</div>
 	{:else}
-		<div
-			class="w-full shrink-0 text-3xl text-base-800 dark:text-base-100 text-center flex items-center gap-4"
-		>
-			<div class="w-full flex flex-col justify-center items-center">
-				{#if showGreeting}
-					<h2 class="px-5 max-w-xl mb-1 text-2xl line-clamp-1" in:fade={{ duration: 100 }}>
-						{greeting}
-					</h2>
-				{:else}
-					<div class="flex flex-row justify-center gap-2.5 @sm:gap-3 w-fit px-5 max-w-xl">
-						<div class="flex shrink-0 justify-center">
-							<div class="flex -space-x-4 mb-0.5" in:fade={{ duration: 100 }}>
-								{#each models as model, modelIdx}
-									<Tooltip
-										content={(models[modelIdx]?.info?.meta?.tags ?? [])
-											.map((tag) => tag.name.toUpperCase())
-											.join(', ')}
-										placement="top"
-									>
-										<button
-											aria-hidden={models.length <= 1}
-											tabindex={models.length > 1 ? 0 : -1}
-											aria-label={$i18n.t('Get information on {{name}} in the UI', {
-												name: models[modelIdx]?.name
-											})}
-											on:click={() => {
-												selectedModelIdx = modelIdx;
-											}}
-										>
-											<img
-												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&v=${model?.info?.updated_at}`}
-												class=" size-9 @sm:size-10 rounded-[25%]"
-												aria-hidden="true"
-												draggable="false"
-												on:error={(e) => {
-													// LICENSE covers this Open WebUI fallback logo.
-													// Do not alter, remove, obscure, or replace it except as LICENSE permits:
-													// https://docs.openwebui.com/license.
-													if (!e.currentTarget.src.endsWith('/favicon.png'))
-														e.currentTarget.src = '/favicon.png';
-												}}
-											/>
-										</button>
-									</Tooltip>
-								{/each}
-							</div>
-						</div>
-
-						<h2
-							class=" text-2xl @sm:text-2xl line-clamp-1 flex items-center"
-							in:fade={{ duration: 100 }}
-						>
-							{#if selectedModelName}
-								<Tooltip
-									as="span"
-									content={selectedModelName}
-									placement="top"
-									className=" flex items-center "
-								>
-									<span class="line-clamp-1">
-										{selectedModelName}
-									</span>
-								</Tooltip>
-							{:else}
-								{$i18n.t('Hello, {{name}}', { name: $user?.name })}
-							{/if}
-						</h2>
-					</div>
-				{/if}
-
-				<div class="flex mt-1 mb-2">
-					<div in:fade={{ duration: 100, delay: 50 }}>
-						{#if selectedModelDescription}
-							<Tooltip
-								className=" w-fit"
-								content={DOMPurify.sanitize(
-									marked.parse(
-										sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
-									)
-								)}
-								allowHTML={true}
-								placement="top"
-							>
-								<div
-									class="mt-0.5 px-2 text-sm font-normal text-base-500 dark:text-base-400 line-clamp-2 max-w-xl markdown"
-								>
-									{@html DOMPurify.sanitize(
-										marked.parse(
-											sanitizeResponseContent(selectedModelDescription).replaceAll('\n', '<br>')
-										)
-									)}
-								</div>
-							</Tooltip>
-
-							{#if models[selectedModelIdx]?.info?.meta?.user && (!models[selectedModelIdx]?.info?.meta?.user.community || $config?.features.enable_community_sharing)}
-								<div class="mt-0.5 text-sm font-normal text-base-400 dark:text-base-500">
-									{$i18n.t('By')}
-									{#if models[selectedModelIdx]?.info?.meta?.user.community}
-										<a
-											href="https://openwebui.com/m/{models[selectedModelIdx]?.info?.meta?.user
-												.username}"
-											>{models[selectedModelIdx]?.info?.meta?.user.name
-												? models[selectedModelIdx]?.info?.meta?.user.name
-												: `@${models[selectedModelIdx]?.info?.meta?.user.username}`}</a
-										>
-									{:else}
-										{models[selectedModelIdx]?.info?.meta?.user.name}
-									{/if}
-								</div>
-							{/if}
-						{/if}
-					</div>
-				</div>
-			</div>
+		<!-- Wider than the column by what the message box's padding leaves over, so the box keeps its width. -->
+		<div class="-mx-0.5">
+			<HomeWidgets
+				{editing}
+				greeting={greetingTile}
+				composer={composerTile}
+				activity={activityList}
+			/>
 		</div>
 
-		<div
-			class="relative text-base font-normal mx-auto @md:max-w-3xl py-3 w-full {atSelectedModel
-				? 'mt-2'
-				: ''}"
-		>
-			<!-- Soft halo, like the denser fade around the in-chat composer, so it doesn't float on a vivid background. -->
-			<div
-				aria-hidden="true"
-				class="pointer-events-none absolute -inset-x-8 -inset-y-3 rounded-[3rem] bg-base-0/40 blur-2xl dark:hidden"
-			></div>
-			<div class="relative">
-				{@render composer($i18n.t('How can I help you today?'))}
+		{#if !$temporary}
+			<!-- Always in the pane's corner, away from everything. -->
+			<div class="absolute end-3 bottom-3">
+				<HomeMenu bind:editing onAsk={(text) => messageInput?.setText(text)} />
 			</div>
-		</div>
-
-		<div class="mx-auto max-w-2xl mt-3" in:fade={{ duration: 200, delay: 200 }}>
-			<!-- Held at the height of either list, so the centred composer doesn't jump when it arrives. -->
-			<div class="mx-5 min-h-[10.5rem]">
-				{#if !$temporary}
-					<ContinueFolders />
-				{/if}
-				{#if showActivity}
-					<div in:fade={{ duration: 150 }}>
-						<Activity items={$activity ?? []} showIdentifier={!selectedSuggestionPrompts?.length} />
-					</div>
-				{:else if !waitingForActivity}
-					<div in:fade={{ duration: 150 }}>
-						<Suggestions
-							suggestionPrompts={selectedSuggestionPrompts}
-							inputValue={prompt}
-							{onSelect}
-						/>
-					</div>
-				{/if}
-			</div>
-		</div>
+		{/if}
 	{/if}
 </div>

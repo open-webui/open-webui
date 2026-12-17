@@ -81,9 +81,12 @@
 		ENABLE_CHANNELS: $i18n.t('settings.admin.general.channels.label'),
 		ENABLE_TEAMS: $i18n.t('settings.admin.general.teams.label'),
 		ENABLE_TASKS: $i18n.t('settings.admin.general.tasks.label'),
+		ENABLE_CANVAS: $i18n.t('settings.admin.general.canvas.label'),
+		ENABLE_ARTIFACTS: $i18n.t('settings.admin.general.artifacts.label'),
 		ENABLE_ENCRYPTED_CHANNELS: $i18n.t('settings.admin.general.encryptedChannels.label'),
 		CHANNEL_MODEL_RESPONSE_MODE: $i18n.t('settings.admin.general.modelResponseMode.label'),
 		ENABLE_APPS: $i18n.t('settings.admin.general.apps.label'),
+		ENABLE_TETHER: $i18n.t('settings.admin.general.tether.label'),
 		ENABLE_CALENDAR: $i18n.t('settings.admin.general.calendar.label'),
 		ENABLE_CALENDAR_SUBSCRIPTIONS: $i18n.t('settings.admin.general.calendarSubscriptions.label'),
 		ENABLE_CALENDAR_PUBLISHING: $i18n.t('settings.admin.general.calendarPublishing.label'),
@@ -330,6 +333,20 @@
 					<Switch bind:state={adminConfig.ENABLE_TASKS} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.canvas.label')}
+					description={$i18n.t('settings.admin.general.canvas.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_CANVAS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.artifacts.label')}
+					description={$i18n.t('settings.admin.general.artifacts.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_ARTIFACTS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
 					label={$i18n.t('settings.admin.general.userStatus.label')}
 					description={$i18n.t('settings.admin.general.userStatus.description')}
 					let:labelId
@@ -411,6 +428,13 @@
 					let:labelId
 				>
 					<Switch bind:state={adminConfig.ENABLE_APPS} ariaLabelledbyId={labelId} />
+				</AdminSettingRow>
+				<AdminSettingRow
+					label={$i18n.t('settings.admin.general.tether.label')}
+					description={$i18n.t('settings.admin.general.tether.description')}
+					let:labelId
+				>
+					<Switch bind:state={adminConfig.ENABLE_TETHER} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 			</AdminSettingSection>
 

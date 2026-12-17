@@ -189,7 +189,8 @@ export const getAutomationItems = async (
 	page: number,
 	folder_id?: string | null,
 	/** 'all' is yours plus those shared with you directly. */
-	view: 'all' | 'mine' | 'shared' = 'all'
+	view: 'all' | 'mine' | 'shared' = 'all',
+	ownerIds: string[] = []
 ): Promise<{ items: AutomationResponse[]; total: number }> => {
 	let error = null;
 
@@ -200,6 +201,7 @@ export const getAutomationItems = async (
 	if (view !== 'all') {
 		searchParams.append('view', view);
 	}
+	for (const owner of ownerIds) searchParams.append('owner_ids', owner);
 	if (status && status !== 'all') {
 		searchParams.append('status', status);
 	}
@@ -211,6 +213,34 @@ export const getAutomationItems = async (
 	}
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/list?${searchParams.toString()}`, {
+		method: 'GET',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			error = err.detail;
+			console.error(err);
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	return res;
+};
+
+export const getAutomationOwners = async (token: string) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/owners`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
@@ -475,6 +505,27 @@ export const getAutomationRuns = async (
 	}
 
 	return res;
+};
+
+/** The last run of an automation of yours, and what it answered in its chat. */
+export type AutomationResult = {
+	name: string;
+	status: string | null;
+	chat_id: string | null;
+	/** Epoch seconds. */
+	created_at: number | null;
+	content: string | null;
+};
+
+export const getAutomationResult = async (token: string, id: string): Promise<AutomationResult> => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/automations/${id}/result`, {
+		headers: {
+			Accept: 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	});
+	if (!res.ok) throw await res.json();
+	return res.json();
 };
 
 /** An automation listed in a folder, with what the viewer may do with it. */

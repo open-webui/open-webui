@@ -10,7 +10,6 @@ import ftfy
 import requests
 from fastapi import HTTPException
 from azure.identity import DefaultAzureCredential
-from langchain_core.documents import Document
 from open_webui.env import (
     AIOHTTP_CLIENT_SESSION_SSL,
     GLOBAL_LOG_LEVEL,
@@ -18,6 +17,7 @@ from open_webui.env import (
     MINERU_MAX_MARKDOWN_BYTES,
     REQUESTS_VERIFY,
 )
+from open_webui.retrieval.loaders.base import Document
 from open_webui.retrieval.loaders.datalab_marker import DatalabMarkerLoader
 from open_webui.retrieval.loaders.external_document import ExternalDocumentLoader
 from open_webui.retrieval.loaders.local import (
@@ -27,6 +27,7 @@ from open_webui.retrieval.loaders.local import (
     HTMLLoader,
     MsgLoader,
     OdtLoader,
+    PptxLoader,
     TextLoader,
 )
 from open_webui.retrieval.loaders.mineru import MinerULoader
@@ -117,7 +118,7 @@ class ExcelLoader:
             raise ValueError('XLSX file is password protected.')
 
         text_parts = []
-        xls = pd.ExcelFile(self.file_path)
+        xls = pd.ExcelFile(self.file_path, engine='calamine')
         for sheet_name in xls.sheet_names:
             df = pd.read_excel(xls, sheet_name=sheet_name)
             text_parts.append(f'Sheet: {sheet_name}\n{df.to_string(index=False)}')
@@ -187,30 +188,6 @@ class CSVLoaderWithSummary:
             if summary:
                 docs.insert(0, Document(page_content=summary, metadata={'source': self.file_path, 'row': -1}))
         return docs
-
-
-class PptxLoader:
-    def __init__(self, file_path):
-        self.file_path = file_path
-
-    def load(self) -> list[Document]:
-        from pptx import Presentation
-
-        prs = Presentation(self.file_path)
-        text_parts = []
-        for i, slide in enumerate(prs.slides, 1):
-            slide_texts = []
-            for shape in slide.shapes:
-                if shape.has_text_frame:
-                    slide_texts.append(shape.text_frame.text)
-            if slide_texts:
-                text_parts.append(f'Slide {i}:\n' + '\n'.join(slide_texts))
-        return [
-            Document(
-                page_content='\n\n'.join(text_parts),
-                metadata={'source': self.file_path},
-            )
-        ]
 
 
 class TikaLoader:

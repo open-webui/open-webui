@@ -37,7 +37,7 @@ export function applyTetherToken(access: { token: string; expiresAt: number | nu
 			user.set(sessionUser);
 			const connection = get(socket);
 			if (connection) {
-				if (!connection.connected) connection.connect();
+				if (!connection.active) connection.connect();
 				connection.emit('user-join', { auth: { token: access.token } });
 			}
 			if (location.pathname.endsWith('/auth')) await goto('/');

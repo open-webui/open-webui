@@ -23,8 +23,14 @@
 	export let initialContent = '';
 	export let submitLabel = 'Comment';
 	export let onSubmitted: () => void = () => {};
+	// The editor loads after the composer shows, so an early focus waits for it.
+	let focusRequested = false;
 	export function focus() {
-		editor?.commands.focus();
+		focusRequested = true;
+	}
+	$: if (editor && focusRequested) {
+		focusRequested = false;
+		editor.commands.focus();
 	}
 	export let onSubmit: (content: string, tempId: string) => Promise<void>;
 	export let onCancel: (() => void) | null = null;

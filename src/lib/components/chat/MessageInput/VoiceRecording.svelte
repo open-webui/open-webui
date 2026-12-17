@@ -456,9 +456,18 @@
 		}
 	};
 
+	// The audio only exists in memory until the recording is stopped, so leaving the page loses it.
+	const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+		if (recording) {
+			event.preventDefault();
+			event.returnValue = '';
+		}
+	};
+
 	onMount(() => {
 		window.addEventListener('keydown', handleKeyDown);
 		document.addEventListener('visibilitychange', handleVisibilityChange);
+		window.addEventListener('beforeunload', handleBeforeUnload);
 
 		// listen to width changes
 		resizeObserver = new ResizeObserver(() => {
@@ -478,6 +487,7 @@
 	onDestroy(() => {
 		window.removeEventListener('keydown', handleKeyDown);
 		document.removeEventListener('visibilitychange', handleVisibilityChange);
+		window.removeEventListener('beforeunload', handleBeforeUnload);
 		stopRecording();
 		releaseWakeLock();
 		closeAudioContext();

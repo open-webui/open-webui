@@ -9,7 +9,7 @@ import time
 from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.utils.misc import sanitize_metadata
 from pydantic import BaseModel, ConfigDict, model_validator
-from sqlalchemy import JSON, BigInteger, Column, String, Text, delete, func, select
+from sqlalchemy import JSON, BigInteger, Column, String, Text, and_, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -488,6 +488,51 @@ class FilesTable:
             except Exception as e:
                 log.warning(f'Error fetching pending files for knowledge {knowledge_id}: {e}')
                 return []
+
+    async def get_failed_files_for_knowledge(
+        self, knowledge_id: str, user_id: str, db: AsyncSession | None = None
+    ) -> list[FileModelResponse]:
+        """Return the user's uploads that failed before being added to this knowledge base, newest first.
+
+        Failures are left out once a later upload of the same name and folder was added.
+        """
+        async with get_async_db_context(db) as db:
+            # Lazy import to avoid circular dependency
+            from open_webui.models.knowledge import KnowledgeFile
+
+            result = await db.execute(
+                select(*self._file_columns(False), KnowledgeFile.id.label('link_id'), KnowledgeFile.directory_id)
+                .outerjoin(
+                    KnowledgeFile,
+                    and_(KnowledgeFile.file_id == File.id, KnowledgeFile.knowledge_id == knowledge_id),
+                )
+                .filter(File.user_id == user_id, File.meta['data']['knowledge_id'].as_string() == knowledge_id)
+                .order_by(File.created_at.desc(), File.id.desc())
+            )
+            added = set()
+            files = {}
+            for file in result.all():
+                if file.link_id:
+                    added.add((file.directory_id, file.filename))
+                elif (file.meta['data'].get('directory_id'), file.filename) not in added:
+                    files[file.id] = file
+            if not files:
+                return []
+
+            # Reading the status parses the extracted text, so only files that were never added are checked.
+            result = await db.execute(
+                select(File.id, File.data['error'].as_string()).filter(
+                    File.id.in_(files), File.data['status'].as_string() == 'failed'
+                )
+            )
+            errors = dict(result.all())
+            return [
+                FileModelResponse.model_validate(file, from_attributes=True).model_copy(
+                    update={'data': {'status': 'failed', 'error': errors[file.id]}}
+                )
+                for file in files.values()
+                if file.id in errors
+            ]
 
     async def delete_file_by_id(self, id: str, db: AsyncSession | None = None) -> bool:
         async with get_async_db_context(db) as db:

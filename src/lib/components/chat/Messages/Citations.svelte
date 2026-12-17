@@ -74,7 +74,7 @@
 			!readOnly &&
 			metadata?.file_id &&
 			!metadata.external &&
-			!['note', 'chat'].includes(citation.source?.type) &&
+			!['note', 'canvas', 'artifact', 'chat'].includes(citation.source?.type) &&
 			!isValidHttpUrl(fileName) &&
 			!/\.(doc|ppt|odt|ods|odp|rtf|epub|msg)$/i.test(fileName)
 		) {

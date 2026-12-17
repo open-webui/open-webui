@@ -2,9 +2,9 @@
 
 `/api/v1/mcp` is one server with every tool a chat would get: the built-in tools the user and model allow,
 plus workspace tools, OpenAPI tool servers and MCP connectors, named as chats name them. With `?turn=`, it
-serves the tools of that running agent turn (utils/agents/runner.py) in its chat. Without it, the built-ins
-that need no chat and every MCP connector the user can use. `/api/v1/mcp/{server_id}` serves one connector
-under its own tool names.
+serves the tools of that running agent turn (utils/agents/runner.py) in its chat, with its machine's Browser,
+Terminal and Desktop tabs. Without it, the built-ins that need no chat and every MCP connector the user can
+use. `/api/v1/mcp/{server_id}` serves one connector under its own tool names.
 
 Agents on a machine reach both through the machine's tunnel (utils/machines/tunnel.py). Both are stateless:
 every message builds the tools, answers and disconnects, and replies are plain JSON.
@@ -26,7 +26,13 @@ from open_webui.models.config import Config
 from open_webui.socket.main import get_event_call, get_event_emitter
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.oauth import get_system_oauth_token
-from open_webui.utils.tools import connect_mcp_server, get_builtin_tools, get_tools
+from open_webui.utils.tools import (
+    MACHINE_TAB_TOOLS,
+    connect_mcp_server,
+    get_builtin_tools,
+    get_machine_tools,
+    get_tools,
+)
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +177,14 @@ async def build_tools(request, user, turn):
     for name, tool in (await get_builtin_tools(request, extra_params, metadata.get('features') or {}, model)).items():
         if name not in tools and name not in AGENT_TOOLS:
             tools[name] = tool
+    if metadata.get('machine_id'):
+        # Agents have their own commands and file tools, but not the tabs the user shares with them.
+        try:
+            machine_tools = await get_machine_tools(request, metadata['machine_id'], user, extra_params)
+            if machine_tools:
+                tools.update({name: tool for name, tool in machine_tools[0].items() if name in MACHINE_TAB_TOOLS})
+        except Exception as e:
+            log.warning('Machine tools are unavailable: %s', e)
     return {**metadata, 'tools': tools}, extra_params, clients
 
 
@@ -227,11 +241,22 @@ async def handle_tools(request: Request, turn: str | None = None, user=Depends(g
         _, result, _, tool_type = await execute_tool_call(
             {'messages': []}, metadata, extra_params['__event_call__'], tool_call
         )
-        result, _, _ = await process_tool_result(request, name, result, tool_type, metadata, user)
+        result, files, _ = await process_tool_result(request, name, result, tool_type, metadata, user)
+        images = [file['url'] for file in files if file['type'] == 'image' and (file['url'] or '').startswith('data:')]
         return reply(
             message,
             {
-                'content': [{'type': 'text', 'text': result if isinstance(result, str) else json.dumps(result)}],
+                'content': [
+                    {'type': 'text', 'text': result if isinstance(result, str) else json.dumps(result)},
+                    *(
+                        {
+                            'type': 'image',
+                            'data': url.partition(',')[2],
+                            'mimeType': url.removeprefix('data:').partition(';')[0],
+                        }
+                        for url in images
+                    ),
+                ],
                 'isError': tool_call.get('status') == 'failed',
             },
         )

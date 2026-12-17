@@ -10,38 +10,29 @@
 		type UserUsageResponse
 	} from '$lib/apis/users';
 	import { models } from '$lib/stores';
+	import { modelNameFromId } from '$lib/utils/machines';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { formatNumber } from '$lib/utils';
 
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 	import UserSettingRow from './UserSettingRow.svelte';
 	import UsageExportCard from './UsageExportCard.svelte';
+	import UsageHeatmap, { modelPalette } from './UsageHeatmap.svelte';
 
 	const { saveAs } = fileSaver;
 	const i18n: Writable<any> = getContext('i18n');
 
 	type HeatmapMode = 'daily' | 'weekly' | 'cumulative';
-	type HeatmapCell = UserUsageHeatmapEntry | null;
-	type MonthLabel = { label: string; column: number; span: number };
 
 	let usage: UserUsageResponse | null = null;
 	let loading = true;
 	let heatmapMode: HeatmapMode = 'daily';
-	let heatmapContainerWidth = 0;
 
 	let exportYear = new Date().getFullYear();
 	let exportUsage: UserUsageResponse | null = null;
 	let exportCard: UsageExportCard;
 	let exporting = false;
-
-	const HEATMAP_MIN_CELL_PX = 8;
-	const HEATMAP_MAX_CELL_PX = 10;
-	const HEATMAP_GAP_PX = 4;
-	const MIN_HEATMAP_COLUMNS = 26;
-	const DEFAULT_HEATMAP_COLUMNS = 26;
-	const MIN_MONTH_LABEL_GAP = 6;
 
 	$: modelNames = new Map(($models ?? []).map((model) => [model.id, model.name || model.id]));
 	$: dailyHeatmap = usage?.heatmap ?? [];
@@ -50,92 +41,12 @@
 		(usage?.cumulative_heatmap ?? []).map((entry) => [entry.date, entry])
 	);
 	$: heatmapData = buildDisplayHeatmap(dailyHeatmap, heatmapMode, weeklyHeatmap, cumulativeHeatmap);
-	$: totalHeatmapColumns = Math.max(Math.ceil(heatmapData.length / 7), 1);
-	$: maxHeatmapColumns = heatmapContainerWidth
-		? Math.max(
-				Math.min(totalHeatmapColumns, MIN_HEATMAP_COLUMNS),
-				Math.floor(
-					(heatmapContainerWidth + HEATMAP_GAP_PX) / (HEATMAP_MIN_CELL_PX + HEATMAP_GAP_PX)
-				)
-			)
-		: Math.min(totalHeatmapColumns, DEFAULT_HEATMAP_COLUMNS);
-	$: visibleHeatmapColumns = Math.min(totalHeatmapColumns, maxHeatmapColumns);
-	$: heatmapCells = buildHeatmapCells(heatmapData, visibleHeatmapColumns);
-	$: heatmapColumns = Math.max(Math.ceil(heatmapCells.length / 7), 1);
-	$: heatmapGridWidth = `${heatmapColumns * HEATMAP_MAX_CELL_PX + (heatmapColumns - 1) * HEATMAP_GAP_PX}px`;
-	$: monthLabels = buildMonthLabels(heatmapCells, heatmapColumns);
 	$: hasUsage = (usage?.totals.messages ?? 0) > 0 || (usage?.totals.lifetime_tokens ?? 0) > 0;
 	$: firstYear = new Date((usage?.first_message_at ?? Date.now() / 1000) * 1000).getFullYear();
 	$: exportYears = Array.from(
 		{ length: new Date().getFullYear() - firstYear + 1 },
 		(_, i) => new Date().getFullYear() - i
 	);
-
-	const palettes = [
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-green-100 dark:bg-green-900/40',
-			'bg-green-300 dark:bg-green-700/60',
-			'bg-green-500 dark:bg-green-600/80',
-			'bg-green-700 dark:bg-green-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-blue-100 dark:bg-blue-900/40',
-			'bg-blue-300 dark:bg-blue-700/60',
-			'bg-blue-500 dark:bg-blue-600/80',
-			'bg-blue-700 dark:bg-blue-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-purple-100 dark:bg-purple-900/40',
-			'bg-purple-300 dark:bg-purple-700/60',
-			'bg-purple-500 dark:bg-purple-600/80',
-			'bg-purple-700 dark:bg-purple-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-orange-100 dark:bg-orange-900/40',
-			'bg-orange-300 dark:bg-orange-700/60',
-			'bg-orange-500 dark:bg-orange-600/80',
-			'bg-orange-700 dark:bg-orange-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-rose-100 dark:bg-rose-900/40',
-			'bg-rose-300 dark:bg-rose-700/60',
-			'bg-rose-500 dark:bg-rose-600/80',
-			'bg-rose-700 dark:bg-rose-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-yellow-100 dark:bg-yellow-900/40',
-			'bg-yellow-300 dark:bg-yellow-700/60',
-			'bg-yellow-500 dark:bg-yellow-600/80',
-			'bg-yellow-700 dark:bg-yellow-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-cyan-100 dark:bg-cyan-900/40',
-			'bg-cyan-300 dark:bg-cyan-700/60',
-			'bg-cyan-500 dark:bg-cyan-600/80',
-			'bg-cyan-700 dark:bg-cyan-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-red-100 dark:bg-red-900/40',
-			'bg-red-300 dark:bg-red-700/60',
-			'bg-red-500 dark:bg-red-600/80',
-			'bg-red-700 dark:bg-red-500'
-		],
-		[
-			'bg-base-100 dark:bg-base-800',
-			'bg-base-200 dark:bg-base-850',
-			'bg-base-500 dark:bg-base-700',
-			'bg-base-700 dark:bg-base-500',
-			'bg-base-850 dark:bg-base-200'
-		]
-	];
 
 	// Keep dynamically translated mode labels visible to i18next-parser.
 	// $i18n.t('Daily'); $i18n.t('Weekly'); $i18n.t('Cumulative');
@@ -201,95 +112,12 @@
 		});
 	};
 
-	const buildHeatmapCells = (data: UserUsageHeatmapEntry[], visibleColumns: number) => {
-		if (data.length === 0) {
-			return [];
-		}
-
-		const cells = data.slice(-Math.max(7, visibleColumns * 7));
-		const trailingBlanks = Array.from({ length: (7 - (cells.length % 7)) % 7 }, () => null);
-		return [...cells, ...trailingBlanks];
-	};
-
-	const buildMonthLabels = (cells: HeatmapCell[], columns: number): MonthLabel[] => {
-		const labels: MonthLabel[] = [];
-		let currentMonth = '';
-		let lastLabelColumn = -MIN_MONTH_LABEL_GAP;
-
-		cells.forEach((entry, index) => {
-			if (!entry) {
-				return;
-			}
-
-			const month = entry.date.slice(0, 7);
-			if (month === currentMonth) {
-				return;
-			}
-
-			const column = Math.floor(index / 7) + 1;
-			if (column - lastLabelColumn < MIN_MONTH_LABEL_GAP) {
-				currentMonth = month;
-				return;
-			}
-
-			labels.push({
-				label: new Date(`${entry.date}T00:00:00`).toLocaleString($i18n.language, {
-					month: 'short'
-				}),
-				column,
-				span: Math.min(MIN_MONTH_LABEL_GAP, columns - column + 1)
-			});
-			lastLabelColumn = column;
-			currentMonth = month;
-		});
-
-		return labels;
-	};
-
-	const topItem = (entry: UserUsageHeatmapEntry) => {
-		const models = Object.entries(entry.models ?? {}).sort((a, b) => b[1] - a[1]);
-		return models[0]?.[0] ?? null;
-	};
-
-	const modelPalette = (modelId: string | null) => {
-		if (!modelId) {
-			return palettes[0];
-		}
-
-		const charCode = modelId.toLowerCase().charCodeAt(0);
-		const index = Math.max(0, charCode - 97) % palettes.length;
-		return palettes[index];
-	};
-
-	const intensity = (entry: UserUsageHeatmapEntry) => {
-		const count = entry.messages;
-		if (count >= 20) return 4;
-		if (count >= 10) return 3;
-		if (count >= 5) return 2;
-		if (count > 0) return 1;
-		return 0;
-	};
-
-	const tooltipFor = (entry: UserUsageHeatmapEntry) => {
-		const label =
-			heatmapMode === 'weekly'
-				? `${$i18n.t('Week of')} ${weekStart(entry.date)}`
-				: heatmapMode === 'cumulative'
-					? `${$i18n.t('Through')} ${entry.date}`
-					: entry.date;
-
-		const model = topItem(entry);
-		const models = Object.entries(entry.models ?? {}).sort((a, b) => b[1] - a[1]);
-		const modelSummary =
-			models.length > 0
-				? models
-						.slice(0, 3)
-						.map(([id, count]) => `${modelName(id)} ${count}`)
-						.join(', ')
-				: $i18n.t('No model data');
-
-		return `${label}: ${formatNumber(entry.tokens)} ${$i18n.t('tokens')}, ${entry.messages.toLocaleString()} ${$i18n.t('messages')}, ${entry.chats.toLocaleString()} ${$i18n.t('chats')}${model ? ` (${modelName(model)})` : ''}. ${modelSummary}`;
-	};
+	const labelFor = (entry: UserUsageHeatmapEntry) =>
+		heatmapMode === 'weekly'
+			? `${$i18n.t('Week of')} ${weekStart(entry.date)}`
+			: heatmapMode === 'cumulative'
+				? `${$i18n.t('Through')} ${entry.date}`
+				: entry.date;
 
 	const formatDuration = (seconds: number) => {
 		if (!seconds) return '0m';
@@ -302,7 +130,7 @@
 		return `${minutes}m`;
 	};
 
-	const modelName = (id: string | null) => (id ? (modelNames.get(id) ?? id) : '-');
+	const modelName = (id: string | null) => (id ? (modelNames.get(id) ?? modelNameFromId(id)) : '-');
 
 	onMount(loadUsage);
 </script>
@@ -416,39 +244,7 @@
 				</div>
 
 				<div class="pb-1">
-					<div class="w-full min-w-0 overflow-hidden" bind:clientWidth={heatmapContainerWidth}>
-						<div
-							class="mx-auto grid grid-flow-col"
-							style="width: min(100%, {heatmapGridWidth}); gap: {HEATMAP_GAP_PX}px; aspect-ratio: {heatmapColumns} / 7; grid-template-columns: repeat({heatmapColumns}, minmax(0, 1fr)); grid-template-rows: repeat(7, minmax(0, 1fr));"
-						>
-							{#each heatmapCells as entry}
-								{#if entry}
-									<Tooltip content={tooltipFor(entry)}>
-										<div
-											class="h-full w-full rounded-[0.125rem] {modelPalette(topItem(entry))[
-												intensity(entry)
-											]}"
-											role="img"
-											aria-label={tooltipFor(entry)}
-										></div>
-									</Tooltip>
-								{:else}
-									<div class="h-full w-full"></div>
-								{/if}
-							{/each}
-						</div>
-
-						<div
-							class="mx-auto mt-2 grid text-[0.6875rem] leading-none text-base-500 dark:text-base-400"
-							style="width: min(100%, {heatmapGridWidth}); column-gap: {HEATMAP_GAP_PX}px; grid-template-columns: repeat({heatmapColumns}, minmax(0, 1fr));"
-						>
-							{#each monthLabels as month}
-								<div class="truncate" style="grid-column: {month.column} / span {month.span};">
-									{month.label}
-								</div>
-							{/each}
-						</div>
-					</div>
+					<UsageHeatmap days={heatmapData} minColumns={26} showMonths {labelFor} />
 
 					{#if usage.top_models.length > 0}
 						<div

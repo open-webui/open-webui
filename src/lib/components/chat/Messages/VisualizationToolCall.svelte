@@ -66,6 +66,10 @@
 	$: accepted = acceptedResult(result);
 	$: enabled = allowEmbeds && !compactPreview;
 	$: execute = $settings?.iframeSandboxAllowScripts ?? true;
+	$: sandbox =
+		($settings?.iframeSandboxAllowDownloads ?? true)
+			? 'allow-scripts allow-downloads'
+			: 'allow-scripts';
 	$: finalKey = accepted && args ? JSON.stringify([args.html, args.libraries, execute]) : '';
 	$: if (submittedKey && submittedKey !== finalKey) {
 		submittedKey = '';
@@ -292,12 +296,13 @@
 		</div>
 	{/if}
 	{#if enabled}
-		{#key `${chatId}:${messageId}:${frameRevision}`}
+		<!-- Sandbox permissions only take effect when the iframe loads. -->
+		{#key [chatId, messageId, frameRevision, sandbox]}
 			<iframe
 				use:mountFrame
 				{srcdoc}
 				{title}
-				sandbox="allow-scripts"
+				{sandbox}
 				referrerpolicy="no-referrer"
 				class="block w-full border-0"
 			></iframe>

@@ -88,7 +88,6 @@
 		}`;
 
 	const submitHandler = async () => {
-		if (!name.trim()) return toast.error($i18n.t('Enter team name'));
 		loading = true;
 		const form = {
 			name,
@@ -213,9 +212,12 @@
 							</EmojiPicker>
 							<input
 								id="team-name"
+								on:invalid={() => (selectedTab = 'general')}
 								class="min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 								type="text"
 								bind:value={name}
+								required
+								pattern=".*\S.*"
 								placeholder={$i18n.t('Enter team name')}
 								autocomplete="off"
 							/>
@@ -248,7 +250,6 @@
 							ariaLabel={$i18n.t('Description')}
 							className="w-full bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
 							placeholder={$i18n.t('Enter description')}
-							maxSize={200}
 							bind:value={description}
 						/>
 					</div>

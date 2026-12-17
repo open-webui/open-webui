@@ -69,6 +69,7 @@
 		openProfile: (userId) => (profileUserId = userId)
 	});
 
+	let ready = false;
 	let loaded = false;
 	// Settings (including the admin panels) mount on first open, then stay mounted.
 	let settingsRequested = false;
@@ -144,7 +145,20 @@
 	const refreshAccess = async () => {
 		if (!localStorage.token) return;
 		try {
-			user.set(await getSessionUser(localStorage.token));
+			const sessionUser = await getSessionUser(localStorage.token);
+			if (!sessionUser || !localStorage.token) return;
+
+			const hadAccess = ['user', 'admin'].includes($user?.role);
+			const hasAccess = ['user', 'admin'].includes(sessionUser.role);
+			if (hadAccess !== hasAccess) {
+				location.href = '/';
+				return;
+			}
+
+			user.set(sessionUser);
+			if (!hasAccess) {
+				return;
+			}
 			if (
 				$user?.role !== 'admin' &&
 				$user?.permissions?.chat?.temporary &&
@@ -251,6 +265,11 @@
 	$: onSettingsEntry(!!$page.state.settings);
 	const onSettingsEntry = (entry: boolean) => {
 		if (entry === settingsEntry) return;
+		// A page that was still loading when settings opened has now arrived under it: stay open.
+		if (!entry && $showSettings && parseSettingsPath(location.pathname)) {
+			replaceState('', { ...$page.state, settings: true });
+			return;
+		}
 		settingsEntry = entry;
 		if (!entry) {
 			// Left the settings entry: Back, or the step back taken when settings closed.
@@ -280,7 +299,8 @@
 
 	// Following a link out of settings keeps the settings entry behind it in history.
 	beforeNavigate((navigation) => {
-		if (navigation.type !== 'popstate' && settingsEntry) leavingSettings = true;
+		if (navigation.type !== 'popstate' && !navigation.willUnload && settingsEntry)
+			leavingSettings = true;
 	});
 	afterNavigate(() => {
 		leavingSettings = false;
@@ -324,6 +344,7 @@
 			await gotoAuth();
 			return;
 		}
+		ready = true;
 		if (!['user', 'admin'].includes($user?.role)) {
 			return;
 		}
@@ -504,8 +525,10 @@
 		const storedMachineId = localStorage.selectedMachineId ?? localStorage.selectedTerminalId;
 		delete localStorage.selectedTerminalId;
 		if (storedMachineId) localStorage.selectedMachineId = storedMachineId;
+		// Older tabs could save a missing machine as "undefined".
+		if (localStorage.selectedMachineId === 'undefined') delete localStorage.selectedMachineId;
 		selectedMachineId.set(
-			$config?.features?.enable_tool_servers ? (storedMachineId ?? null) : null
+			$config?.features?.enable_tool_servers ? (localStorage.selectedMachineId ?? null) : null
 		);
 
 		// Set last: the chat sets itself up once the model list is in, and that set-up
@@ -520,7 +543,7 @@
 		void openSettingsFromUrl();
 	}
 
-	$: if (loaded && ($user === undefined || $user === null)) {
+	$: if (ready && ($user === undefined || $user === null)) {
 		void gotoAuth();
 	}
 

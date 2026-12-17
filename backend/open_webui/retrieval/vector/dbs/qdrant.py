@@ -164,6 +164,14 @@ class QdrantClient(VectorDBBase):
     def has_collection(self, collection_name: str) -> bool:
         return self.client.collection_exists(f'{self.collection_prefix}_{collection_name}')
 
+    def list_collections(self) -> list[str]:
+        prefix = f'{self.collection_prefix}_'
+        return [
+            collection.name[len(prefix) :]
+            for collection in self.client.get_collections().collections
+            if collection.name.startswith(prefix)
+        ]
+
     def delete_collection(self, collection_name: str):
         return self.client.delete_collection(collection_name=f'{self.collection_prefix}_{collection_name}')
 
@@ -206,7 +214,8 @@ class QdrantClient(VectorDBBase):
                     models.FieldCondition(key=f'metadata.{key}', match=models.MatchValue(value=value))
                 )
 
-            points = self._scroll_points(collection_name, models.Filter(should=field_conditions), limit)
+            scroll_filter = models.Filter(should=field_conditions) if field_conditions else None
+            points = self._scroll_points(collection_name, scroll_filter, limit)
             return self._result_to_get_result(points)
         except Exception as e:
             log.exception(f"Error querying a collection '{collection_name}': {e}")

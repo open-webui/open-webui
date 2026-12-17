@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import dayjs from 'dayjs';
+	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
-	import { WEBUI_NAME, socket, user } from '$lib/stores';
+	import { page } from '$app/stores';
+	import { WEBUI_NAME, chatTabRequest, selectedFolder, settings, socket, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
 	import {
 		deleteTaskById,
@@ -23,7 +25,8 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import Textarea from '$lib/components/common/Textarea.svelte';
+	import RichTextInput from '$lib/components/common/RichTextInput.svelte';
+	import Markdown from '$lib/components/chat/Messages/Markdown.svelte';
 	import CommentsPanel from '$lib/components/comments/CommentsPanel.svelte';
 	import FileNavIcon from '$lib/components/chat/FileNav/Icon.svelte';
 	import MoreHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
@@ -46,6 +49,9 @@
 	let chats: TaskChat[] = [];
 	let title = '';
 	let description = '';
+	// What the editor opens with, and its own copy of what's typed.
+	let descriptionStart: string | Record<string, unknown> = '';
+	let descriptionCopy: { json: Record<string, unknown>; html: string } | null = null;
 	let showDelete = false;
 	let showStatuses = false;
 	// The picker a key opened: s status, p priority, a assignee.
@@ -66,11 +72,22 @@
 			getTaskChats(localStorage.token, id).catch(() => chats)
 		]);
 	};
+	// The editor's own copy, as a note's content is, unless the description was changed elsewhere (a model, the API).
+	const descriptionSource = (next: Task) => {
+		const saved = next.data?.description;
+		return saved && saved.md === (next.description ?? '')
+			? saved.json
+			: (marked.parse(next.description ?? '') as string);
+	};
+
 	const setTask = (next: Task) => {
 		const writeAccess = next.write_access ?? task?.write_access;
 		// Keep what's being typed; take everything else from the server.
 		if (!task || title === task.title) title = next.title;
-		if (!task || description === (task.description ?? '')) description = next.description ?? '';
+		if (!task || description === (task.description ?? '')) {
+			description = next.description ?? '';
+			descriptionStart = descriptionSource(next);
+		}
 		task = { ...next, write_access: writeAccess };
 	};
 	$: if (id) void load();
@@ -95,7 +112,11 @@
 	};
 	const saveDescription = () => {
 		if (!task || description === (task.description ?? '')) return;
-		void update({ description: description.trim() ? description : null });
+		const md = description.trim() ? description : null;
+		void update({
+			description: md,
+			data: { ...task.data, description: md && descriptionCopy ? { ...descriptionCopy, md } : null }
+		});
 	};
 
 	const remove = async () => {
@@ -108,14 +129,15 @@
 		if (ok) await goto(`/folders/${folderId}`);
 	};
 
-	// A new chat opens in the task's folder with the task written into the message box.
-	const newChat = () => {
+	const newChat = async () => {
 		if (!task) return;
+		const { folder_id: folderId, id: taskId } = task;
 		const prompt = [`#${task.number} ${task.title}`, task.description ?? '']
 			.filter(Boolean)
 			.join('\n\n');
-		const query = new URLSearchParams({ q: prompt, task: task.id });
-		void goto(`/folders/${task.folder_id}?${query}`);
+		if ($selectedFolder?.id !== folderId) await goto(`/folders/${folderId}`);
+		if ($page.params.folderId === folderId || $selectedFolder?.id === folderId)
+			chatTabRequest.set({ folderId, draft: { prompt, taskId } });
 	};
 
 	const onEvent = (event: { data?: { type?: string; data?: any } }) => {
@@ -130,6 +152,7 @@
 
 	// s, p and a open the pickers, as on a list row, unless you're typing.
 	const keys = (event: KeyboardEvent) => {
+		if ($settings?.keyboardShortcuts === false) return;
 		if (!$active || !task?.write_access) return;
 		if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
 		const target = event.target as HTMLElement;
@@ -203,7 +226,7 @@
 	<!-- Full width with the folder Overview's margins, so the rail sits at the right edge. -->
 	<div class="w-full px-2.5 pt-0.5 pb-16 @container md:px-3.5">
 		<!-- Columns follow the space the page has, not the window: tabs and splits can be narrow. -->
-		<div class="grid w-full gap-7 @2xl:grid-cols-[minmax(0,1fr)_13rem]">
+		<div class="grid w-full gap-7 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
 			<div class="min-w-0">
 				<div class="flex items-center gap-1 text-xs text-base-400 dark:text-base-500">
 					<a
@@ -230,11 +253,11 @@
 										toast.success($i18n.t('Copied link to clipboard'));
 									}}
 								>
-									<FileNavIcon name="copy" size={14} />{$i18n.t('Copy link')}
+									<FileNavIcon name="copy" class="size-3.5" />{$i18n.t('Copy link')}
 								</button>
 								{#if $user?.role === 'admin' || task.user_id === $user?.id || task.folder?.user_id === $user?.id}
 									<button type="button" on:click={() => (showDelete = true)}>
-										<FileNavIcon name="trash" size={14} />{$i18n.t('Delete')}
+										<FileNavIcon name="trash" class="size-3.5" />{$i18n.t('Delete')}
 									</button>
 								{/if}
 							</DropdownMenu>
@@ -252,22 +275,34 @@
 							if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur();
 						}}
 					/>
-					<Textarea
-						className="mt-3 w-full bg-transparent text-[0.8125rem] leading-relaxed text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-200 dark:placeholder:text-base-700"
-						placeholder={$i18n.t('Add description…')}
-						ariaLabel={$i18n.t('Description')}
-						minSize={60}
-						bind:value={description}
-						onBlur={saveDescription}
-					/>
+					<div class="mt-3" on:focusout={saveDescription}>
+						<RichTextInput
+							id="task-description"
+							className="input-prose min-h-[60px] text-[0.8125rem]! leading-relaxed! text-base-700 dark:text-base-200"
+							placeholder={$i18n.t('Add description…')}
+							autofocus={false}
+							json={true}
+							value={descriptionStart as string}
+							onChange={(content) => {
+								description = content.md;
+								descriptionCopy = { json: content.json, html: content.html };
+							}}
+						/>
+					</div>
 				{:else}
 					<h2 class="mt-2 text-xl font-medium text-base-900 dark:text-base-0">{task.title}</h2>
 					{#if task.description}
-						<p
-							class="mt-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-base-700 dark:text-base-200"
+						<div
+							class="markdown-prose mt-3 text-[0.8125rem] leading-relaxed text-base-700 dark:text-base-200"
 						>
-							{task.description}
-						</p>
+							<Markdown
+								id={`task-description-${task.id}`}
+								content={task.description}
+								allowEmbeds={false}
+								allowHtml={false}
+								editCodeBlock={false}
+							/>
+						</div>
 					{/if}
 				{/if}
 
@@ -275,13 +310,15 @@
 				<section class="mt-8">
 					<div class="flex items-center justify-between">
 						<h3 class={groupLabel}>{$i18n.t('Chats')}</h3>
-						<button
-							type="button"
-							class="flex h-6 items-center gap-1 rounded-lg px-1 text-xs text-base-500 transition-colors hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
-							on:click={newChat}
-						>
-							<Plus className="size-3.5" />{$i18n.t('New Chat')}
-						</button>
+						{#if editable}
+							<button
+								type="button"
+								class="flex h-6 items-center gap-1 rounded-lg px-1 text-xs text-base-500 transition-colors hover:text-base-800 dark:text-base-400 dark:hover:text-base-100"
+								on:click={newChat}
+							>
+								<Plus className="size-3.5" />{$i18n.t('New Chat')}
+							</button>
+						{/if}
 					</div>
 					{#if chats.length}
 						<ul class="flex flex-col">
@@ -304,7 +341,7 @@
 													><Spinner className="size-3" /></span
 												>
 											{:else}
-												<FileNavIcon name="chat-lines" size={14} />
+												<FileNavIcon name="chat-lines" class="size-3.5" />
 											{/if}
 										</span>
 										<span class="min-w-0 flex-1 truncate">{chat.title}</span>
@@ -339,11 +376,11 @@
 							{/if}
 						{/each}
 					</ul>
-					<div class="mt-4">
-						{#key task.id}
-							<CommentsPanel embedded view={{ resource_type: 'task', resource_id: task.id }} />
-						{/key}
-					</div>
+					<!-- Sets the comments apart from the activity above. -->
+					<hr class="mt-8 mb-4 border-base-50/80 dark:border-base-850/50" />
+					{#key task.id}
+						<CommentsPanel embedded inline view={{ resource_type: 'task', resource_id: task.id }} />
+					{/key}
 				</section>
 			</div>
 

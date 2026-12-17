@@ -224,7 +224,7 @@
 									aria-checked={hideSubagents}
 									on:click={() => (hideSubagents = !hideSubagents)}
 								>
-									<span class="flex-1 text-start">{$i18n.t('Hide sub-agents')}</span>
+									<span class="flex-1 text-start">{$i18n.t('Hide subagents')}</span>
 									<span class="size-3.5 shrink-0"
 										>{#if hideSubagents}<Check className="size-3.5" />{/if}</span
 									>
@@ -316,7 +316,7 @@
 															: $i18n.t('No model recorded'))}</span
 												>{#if session.forked_from}<span class="shrink-0">{$i18n.t('Fork')}</span
 													>{/if}{#if session.kind === 'subagent'}<span class="shrink-0"
-														>{$i18n.t('Sub-agent')}</span
+														>{$i18n.t('Subagent')}</span
 													>{/if}{#if !session.folder_name && session.model_count > 1}<span
 														class="shrink-0">+{session.model_count - 1}</span
 													>{/if}</span

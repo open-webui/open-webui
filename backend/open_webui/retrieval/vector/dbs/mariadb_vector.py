@@ -566,6 +566,12 @@ class MariaDBVectorClient(VectorDBBase):
         except Exception:
             return False
 
+    def list_collections(self) -> List[str]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute('SELECT DISTINCT collection_name FROM document_chunk')
+                return [row[0] for row in cur.fetchall()]
+
     def delete_collection(self, collection_name: str) -> None:
         """
         Delete all rows in a collection.

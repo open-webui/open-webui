@@ -1,46 +1,58 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { getContext, onMount } from 'svelte';
+	import { getContext } from 'svelte';
 	const i18n: any = getContext('i18n');
 
-	import { WEBUI_NAME, models, MODEL_DOWNLOAD_POOL, user, config, settings } from '$lib/stores';
-	import { splitStream } from '$lib/utils';
+	import { models, MODEL_DOWNLOAD_POOL } from '$lib/stores';
+	import { formatFileSize, splitStream } from '$lib/utils';
 
 	import {
 		createModel,
 		deleteModel,
 		downloadModel,
-		getOllamaUrls,
-		getOllamaVersion,
 		pullModel,
 		uploadModel,
-		getOllamaConfig,
-		getOllamaModels
+		getOllamaModels,
+		showOllamaModel
 	} from '$lib/apis/ollama';
 	import { getModels } from '$lib/apis';
 
-	import Modal from '$lib/components/common/Modal.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import ModelMetadata, {
+		fromOllama,
+		type Entry
+	} from '$lib/components/common/ModelMetadata.svelte';
 	import ModelDeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
-	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	import ExperimentalBadge from '$lib/components/common/ExperimentalBadge.svelte';
+	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
+	import ArrowUpTray from '$lib/components/icons/ArrowUpTray.svelte';
+	import Cube from '$lib/components/icons/Cube.svelte';
+	import Download from '$lib/components/icons/Download.svelte';
+	import GarbageBin from '$lib/components/icons/GarbageBin.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
+	import XMark from '$lib/components/icons/XMark.svelte';
+
+	// Two panes like the Vector Database explorer. Left: pull by tag (typing also filters the models), downloads,
+	// the instance's models, then create and upload. Right: the chosen model, or the create or upload form.
+	// The host modal puts its title (and any instance picker) in the `header` slot.
+	export let urlIdx: number | null = null;
+	export let onClose: () => void = () => {};
 
 	let modelUploadInputElement: HTMLInputElement;
 	let showModelDeleteConfirm = false;
 
 	let loading = true;
 
-	// Models
-	export let urlIdx: number | null = null;
-
 	let ollamaModels = [];
+
+	let view: '' | 'model' | 'create' | 'upload' = '';
+	let selectedId = '';
 
 	let updateModelId = null;
 	let updateProgress = null;
 	let updateModelsControllers = {};
 	let updateCancelled = false;
-	let showExperimentalOllama = false;
 
 	const MAX_PARALLEL_DOWNLOADS = 3;
 
@@ -64,12 +76,78 @@
 
 	let deleteModelTag = '';
 
+	$: tag = modelTag.trim().replace(/^ollama\s+(run|pull)\s+/, '');
+	$: filtered = (ollamaModels ?? []).filter((model) =>
+		(model.name ?? '').toLowerCase().includes(tag.toLowerCase())
+	);
+	$: selected = view === 'model' ? (ollamaModels ?? []).find((m) => m.id === selectedId) : null;
+
+	// What Ollama's /api/show reports for the chosen model, after what its model list says.
+	let info: any = null;
+	let infoId = '';
+	$: if (selected && selected.id !== infoId) loadInfo(selected.id);
+	$: metadata = info ? fromOllama(info) : { tags: [], sections: [], texts: [] };
+	$: listed = selected
+		? ([
+				[$i18n.t('Size'), formatFileSize(selected.size)],
+				...(selected.modified_at
+					? [[$i18n.t('Last Modified'), new Date(selected.modified_at).toLocaleString()]]
+					: []),
+				...(selected.digest ? [['digest', selected.digest]] : [])
+			] as Entry[])
+		: [];
+
+	const loadInfo = async (id: string) => {
+		infoId = id;
+		info = null;
+		const found = await showOllamaModel(localStorage.token, id, urlIdx).catch((error) => {
+			if (infoId === id) toast.error(`${error}`);
+			return null;
+		});
+		if (infoId === id) info = found;
+	};
+	// What is downloading: Update All's current model, then each pull.
+	$: pulls = [
+		...(updateModelId
+			? [
+					{
+						name: updateModelId,
+						label: $i18n.t('Updating "{{modelId}}"', { modelId: updateModelId }),
+						percent: updateProgress ?? 0,
+						stop: () => cancelUpdateModelHandler(updateModelId)
+					}
+				]
+			: []),
+		...Object.keys($MODEL_DOWNLOAD_POOL).map((name) => ({
+			name,
+			label: name,
+			percent: $MODEL_DOWNLOAD_POOL[name]?.pullProgress ?? 0,
+			stop: () => cancelModelPullHandler(name)
+		}))
+	];
+
 	const inputClass =
 		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-start text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
 	const textareaClass =
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 py-2 text-xs text-base-700 outline-hidden transition-colors focus:border-blue-400 disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:focus:border-blue-500';
-	const iconButtonClass =
-		'inline-flex h-7 items-center justify-center rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-base-700 transition-colors hover:bg-base-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:hover:bg-base-0/[0.06]';
+	const buttonClass =
+		'inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-base-100/50 bg-base-50/40 px-2.5 text-xs text-base-700 transition-colors hover:bg-base-1000/[0.035] disabled:cursor-not-allowed disabled:opacity-50 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:hover:bg-base-0/[0.06]';
+	const label = 'px-2 pb-1 pt-2 text-xs text-base-500 dark:text-base-400';
+	const row =
+		'flex h-7 w-full shrink-0 items-center gap-2 rounded-lg px-2 text-xs transition-colors duration-75';
+	// Matches the Vector Database explorer's rows
+	const activeClass = (active: boolean) =>
+		active
+			? 'text-base-900 dark:text-base-0 bg-base-1000/[0.035] dark:bg-base-0/[0.045]'
+			: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100';
+
+	const refresh = async () => {
+		infoId = ''; // an update or re-create changes what /api/show reports
+		ollamaModels = await getOllamaModels(localStorage.token, urlIdx).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
+	};
 
 	const updateModelsHandler = async () => {
 		updateCancelled = false;
@@ -127,11 +205,12 @@
 		}
 		updateModelId = null;
 		updateProgress = null;
+		await refresh();
 	};
 
-	const pullModelHandler = async () => {
-		const sanitizedModelTag = modelTag.trim().replace(/^ollama\s+(run|pull)\s+/, '');
-		console.log($MODEL_DOWNLOAD_POOL);
+	// Pulls the typed tag, or the given one (Update on a model pulls its own tag again).
+	const pullModelHandler = async (value: string = modelTag) => {
+		const sanitizedModelTag = value.trim().replace(/^ollama\s+(run|pull)\s+/, '');
 		if ($MODEL_DOWNLOAD_POOL[sanitizedModelTag]) {
 			toast.error(
 				$i18n.t(`Model '{{modelTag}}' is already in queue for downloading.`, {
@@ -183,7 +262,6 @@
 					for (const line of lines) {
 						if (line !== '') {
 							let data = JSON.parse(line);
-							console.log(data);
 							if (data.error) {
 								throw data.error;
 							}
@@ -228,14 +306,11 @@
 						}
 
 						toast.error(`${err}`);
-						// opts.callback({ success: false, error, modelName: opts.modelName });
 					} else {
 						break;
 					}
 				}
 			}
-
-			console.log($MODEL_DOWNLOAD_POOL[sanitizedModelTag]);
 
 			if ($MODEL_DOWNLOAD_POOL[sanitizedModelTag]?.done) {
 				toast.success(
@@ -245,6 +320,8 @@
 				);
 
 				models.set(await getModels(localStorage.token));
+				if (tag === sanitizedModelTag) modelTag = '';
+				await refresh();
 			} else {
 				toast.error($i18n.t('Download canceled'));
 			}
@@ -256,7 +333,6 @@
 			});
 		}
 
-		modelTag = '';
 		modelLoading = false;
 	};
 
@@ -345,6 +421,7 @@
 		uploadProgress = null;
 
 		models.set(await getModels(localStorage.token));
+		await refresh();
 	};
 
 	const deleteModelHandler = async () => {
@@ -354,15 +431,12 @@
 
 		if (res) {
 			toast.success($i18n.t(`Deleted {{deleteModelTag}}`, { deleteModelTag }));
+			if (selectedId === deleteModelTag) view = '';
 		}
 
 		deleteModelTag = '';
 		models.set(await getModels(localStorage.token));
-
-		ollamaModels = await getOllamaModels(localStorage.token, urlIdx).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
+		await refresh();
 	};
 
 	const cancelUpdateModelHandler = async (model: string) => {
@@ -435,9 +509,7 @@
 
 					for (const line of lines) {
 						if (line !== '') {
-							console.log(line);
 							let data = JSON.parse(line);
-							console.log(data);
 
 							if (data.error) {
 								throw data.error;
@@ -476,6 +548,7 @@
 		}
 
 		models.set(await getModels(localStorage.token));
+		await refresh();
 
 		createModelLoading = false;
 
@@ -487,14 +560,9 @@
 
 	const init = async () => {
 		loading = true;
-		ollamaModels = await getOllamaModels(localStorage.token, urlIdx).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
-
-		if (ollamaModels) {
-			loading = false;
-		}
+		view = '';
+		await refresh();
+		loading = false;
 	};
 
 	$: if (urlIdx !== null) {
@@ -509,537 +577,439 @@
 	}}
 />
 
-{#if !loading}
-	<div class=" flex flex-col w-full">
-		<div>
-			<div class="space-y-2">
-				<div>
-					<div class=" mb-2 text-sm font-normal flex items-center gap-1.5">
-						<label for="pull-model-tag">
-							{$i18n.t('Pull a model from Ollama.com')}
-						</label>
+<div class="flex h-[70dvh] min-h-0 flex-col md:flex-row dark:text-base-200">
+	<div
+		class="flex h-2/5 min-h-0 shrink-0 flex-col border-b border-base-50 dark:border-base-850/30 md:h-auto md:w-1/3 md:border-b-0 md:border-e md:bg-base-50 md:dark:bg-base-950"
+	>
+		<slot name="header" />
 
-						<div>
-							<Tooltip content={$i18n.t('Update All Models')} placement="top">
-								<button
-									class="flex gap-2 items-center bg-transparent rounded-lg transition"
-									aria-label={$i18n.t('Update All Models')}
-									on:click={() => {
-										updateModelsHandler();
-									}}
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 16 16"
-										fill="currentColor"
-										class="w-4 h-4"
-									>
-										<path
-											d="M7 1a.75.75 0 0 1 .75.75V6h-1.5V1.75A.75.75 0 0 1 7 1ZM6.25 6v2.94L5.03 7.72a.75.75 0 0 0-1.06 1.06l2.5 2.5a.75.75 0 0 0 1.06 0l2.5-2.5a.75.75 0 1 0-1.06-1.06L7.75 8.94V6H10a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.25Z"
-										/>
-										<path
-											d="M4.268 14A2 2 0 0 0 6 15h6a2 2 0 0 0 2-2v-3a2 2 0 0 0-1-1.732V11a3 3 0 0 1-3 3H4.268Z"
-										/>
-									</svg>
-								</button>
-							</Tooltip>
-						</div>
-					</div>
-					<div class="flex w-full">
-						<div class="flex-1 me-2">
-							<input
-								id="pull-model-tag"
-								class={inputClass}
-								placeholder={$i18n.t('Enter model tag (e.g. {{modelTag}})', {
-									modelTag: 'mistral:7b'
-								})}
-								bind:value={modelTag}
+		<div class="flex min-w-0 items-center gap-1.5 px-4 pb-2">
+			<Download className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+			<input
+				class="min-w-0 flex-1 bg-transparent py-0.5 text-xs text-base-700 outline-hidden placeholder:text-base-300 dark:text-base-300 dark:placeholder:text-base-700"
+				bind:value={modelTag}
+				placeholder={$i18n.t('Pull a model from Ollama.com')}
+				aria-label={$i18n.t('Pull a model from Ollama.com')}
+				autocomplete="off"
+				spellcheck="false"
+				on:keydown={(e) => {
+					if (e.key === 'Enter' && tag && !modelLoading) pullModelHandler();
+				}}
+			/>
+			{#if modelLoading}
+				<Spinner className="size-3 shrink-0" />
+			{:else if modelTag}
+				<button
+					class="shrink-0 rounded-lg p-0.5 text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+					type="button"
+					aria-label={$i18n.t('Clear search')}
+					on:click={() => (modelTag = '')}
+				>
+					<XMark className="size-3" strokeWidth="2" />
+				</button>
+			{/if}
+		</div>
+
+		<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-hover">
+			{#if tag}
+				<button
+					class="{row} text-start {activeClass(false)} disabled:opacity-50"
+					type="button"
+					disabled={modelLoading}
+					on:click={() => pullModelHandler()}
+				>
+					<Download className="size-3.5 shrink-0" />
+					<span class="min-w-0 flex-1 truncate"
+						>{$i18n.t('Pull "{{searchValue}}" from Ollama.com', { searchValue: tag })}</span
+					>
+				</button>
+			{/if}
+
+			{#if pulls.length}
+				<div class={label}>{$i18n.t('Downloading')}</div>
+				{#each pulls as pull (pull.label)}
+					<div class="{row} text-base-700 dark:text-base-300">
+						<span class="min-w-0 flex-1 truncate" title={pull.name}>{pull.label}</span>
+						<span class="shrink-0 tabular-nums text-[0.6875rem] text-base-500 dark:text-base-400"
+							>{pull.percent}%</span
+						>
+						<svg
+							class="size-3.5 shrink-0 -rotate-90"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke-width="3"
+							role="progressbar"
+							aria-label={pull.name}
+							aria-valuemin={0}
+							aria-valuemax={100}
+							aria-valuenow={Math.round(pull.percent)}
+						>
+							<circle cx="12" cy="12" r="9" class="stroke-base-200 dark:stroke-base-700" />
+							<circle
+								cx="12"
+								cy="12"
+								r="9"
+								pathLength="100"
+								stroke-dasharray={`${pull.percent} 100`}
+								stroke-linecap="round"
+								class="stroke-base-500 transition-all dark:stroke-base-400"
 							/>
-						</div>
-						<Tooltip content={$i18n.t('Pull Model')} placement="top">
-							<button
-								class={iconButtonClass}
-								aria-label={$i18n.t('Pull Model')}
-								on:click={() => {
-									pullModelHandler();
-								}}
-								disabled={modelLoading || modelTag.trim() === ''}
-							>
-								{#if modelLoading}
-									<div class="self-center">
-										<svg
-											class=" w-4 h-4"
-											viewBox="0 0 24 24"
-											fill="currentColor"
-											xmlns="http://www.w3.org/2000/svg"
-										>
-											<style>
-												.spinner_ajPY {
-													transform-origin: center;
-													animation: spinner_AtaB 0.75s infinite linear;
-												}
-
-												@keyframes spinner_AtaB {
-													100% {
-														transform: rotate(360deg);
-													}
-												}
-											</style>
-											<path
-												d="M12,1A11,11,0,1,0,23,12,11,11,0,0,0,12,1Zm0,19a8,8,0,1,1,8-8A8,8,0,0,1,12,20Z"
-												opacity=".25"
-											/>
-											<path
-												d="M10.14,1.16a11,11,0,0,0-9,8.92A1.59,1.59,0,0,0,2.46,12,1.52,1.52,0,0,0,4.11,10.7a8,8,0,0,1,6.66-6.61A1.42,1.42,0,0,0,12,2.69h0A1.57,1.57,0,0,0,10.14,1.16Z"
-												class="spinner_ajPY"
-											/>
-										</svg>
-									</div>
-								{:else}
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 16 16"
-										fill="currentColor"
-										class="w-4 h-4"
-									>
-										<path
-											d="M8.75 2.75a.75.75 0 0 0-1.5 0v5.69L5.03 6.22a.75.75 0 0 0-1.06 1.06l3.5 3.5a.75.75 0 0 0 1.06 0l3.5-3.5a.75.75 0 0 0-1.06-1.06L8.75 8.44V2.75Z"
-										/>
-										<path
-											d="M3.5 9.75a.75.75 0 0 0-1.5 0v1.5A2.75 2.75 0 0 0 4.75 14h6.5A2.75 2.75 0 0 0 14 11.25v-1.5a.75.75 0 0 0-1.5 0v1.5c0 .69-.56 1.25-1.25 1.25h-6.5c-.69 0-1.25-.56-1.25-1.25v-1.5Z"
-										/>
-									</svg>
-								{/if}
-							</button>
-						</Tooltip>
-					</div>
-
-					<div class="mt-2 mb-1 text-xs text-base-500 dark:text-base-400">
-						{$i18n.t('To access the available model names for downloading,')}
-						<a
-							class=" text-base-500 dark:text-base-300 font-normal underline"
-							href="https://ollama.com/library"
-							target="_blank">{$i18n.t('click here.')}</a
+						</svg>
+						<button
+							class="shrink-0 text-base-500 hover:text-base-900 dark:hover:text-base-100"
+							type="button"
+							on:click={pull.stop}>{$i18n.t('Stop')}</button
 						>
 					</div>
+				{/each}
+			{/if}
 
-					{#if updateModelId}
-						<div class="text-xs flex justify-between items-center">
-							<div>
-								{$i18n.t('Updating "{{modelId}}"', { modelId: updateModelId })}
-								{updateProgress ? `(${updateProgress}%)` : ''}
-							</div>
-
-							<Tooltip content={$i18n.t('Cancel')}>
-								<button
-									class="text-base-800 dark:text-base-100"
-									aria-label={$i18n.t('Cancel')}
-									on:click={() => {
-										cancelUpdateModelHandler(updateModelId);
-									}}
-								>
-									<svg
-										class="w-4 h-4 text-base-800 dark:text-base-0"
-										aria-hidden="true"
-										xmlns="http://www.w3.org/2000/svg"
-										width="24"
-										height="24"
-										fill="currentColor"
-										viewBox="0 0 24 24"
-									>
-										<path
-											stroke="currentColor"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											stroke-width="2"
-											d="M6 18 17.94 6M18 18 6.06 6"
-										/>
-									</svg>
-								</button>
-							</Tooltip>
-						</div>
-					{/if}
-
-					{#if Object.keys($MODEL_DOWNLOAD_POOL).length > 0}
-						{#each Object.keys($MODEL_DOWNLOAD_POOL) as model}
-							{#if 'pullProgress' in $MODEL_DOWNLOAD_POOL[model]}
-								<div class="flex flex-col">
-									<div class="font-normal mb-1">{model}</div>
-									<div class="">
-										<div class="flex flex-row justify-between space-x-4 pe-2">
-											<div class=" flex-1">
-												<div
-													class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
-													style="width: {Math.max(
-														15,
-														$MODEL_DOWNLOAD_POOL[model].pullProgress ?? 0
-													)}%"
-												>
-													{$MODEL_DOWNLOAD_POOL[model].pullProgress ?? 0}%
-												</div>
-											</div>
-
-											<Tooltip content={$i18n.t('Cancel')}>
-												<button
-													class="text-base-800 dark:text-base-100"
-													aria-label={$i18n.t('Cancel')}
-													on:click={() => {
-														cancelModelPullHandler(model);
-													}}
-												>
-													<svg
-														class="w-4 h-4 text-base-800 dark:text-base-0"
-														aria-hidden="true"
-														xmlns="http://www.w3.org/2000/svg"
-														width="24"
-														height="24"
-														fill="currentColor"
-														viewBox="0 0 24 24"
-													>
-														<path
-															stroke="currentColor"
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															stroke-width="2"
-															d="M6 18 17.94 6M18 18 6.06 6"
-														/>
-													</svg>
-												</button>
-											</Tooltip>
-										</div>
-										{#if 'digest' in $MODEL_DOWNLOAD_POOL[model]}
-											<div class="mt-1 text-xs dark:text-base-500" style="font-size: 0.5rem;">
-												{$MODEL_DOWNLOAD_POOL[model].digest}
-											</div>
-										{/if}
-									</div>
-								</div>
-							{/if}
-						{/each}
-					{/if}
+			<div class="flex items-center justify-between gap-2 {label}">
+				<span>{$i18n.t('Models')}</span>
+				{#if ollamaModels?.length}
+					<Tooltip content={$i18n.t('Update All Models')}>
+						<button
+							class="flex text-base-400 transition-colors hover:text-base-900 disabled:opacity-50 dark:hover:text-base-100"
+							type="button"
+							aria-label={$i18n.t('Update All Models')}
+							disabled={updateModelId !== null}
+							on:click={updateModelsHandler}
+						>
+							<ArrowPath className="size-3" strokeWidth="2" />
+						</button>
+					</Tooltip>
+				{/if}
+			</div>
+			{#if loading}
+				<div class="flex min-h-20 items-center justify-center">
+					<Spinner className="size-5" />
 				</div>
-
-				<div>
-					<div class=" mb-2 text-sm font-normal">{$i18n.t('Delete a model')}</div>
-					<div class="flex w-full">
-						<div class="flex-1 me-2">
-							<SettingsSelect
-								bind:value={deleteModelTag}
-								className="w-full"
-								placeholder={$i18n.t('Select a model')}
+			{:else if ollamaModels === null}
+				<div class="px-2 py-1.5 text-xs text-base-500 dark:text-base-400">
+					{$i18n.t('Failed to fetch models')}
+				</div>
+			{:else}
+				{#each filtered as model (model.id)}
+					<div class="group {row} {activeClass(view === 'model' && selectedId === model.id)}">
+						<button
+							class="flex min-w-0 flex-1 items-center gap-2 text-start"
+							type="button"
+							title={model.name}
+							on:click={() => {
+								selectedId = model.id;
+								view = 'model';
+							}}
+						>
+							<Cube className="size-3.5 shrink-0" />
+							<span class="min-w-0 flex-1 truncate">{model.name}</span>
+							<span class="shrink-0 tabular-nums text-[0.6875rem] text-base-500 dark:text-base-400"
+								>{formatFileSize(model.size)}</span
 							>
-								<option value="" disabled selected>{$i18n.t('Select a model')}</option>
-
-								{#each ollamaModels as model}
-									<option value={model.id} class="bg-base-50 dark:bg-base-700"
-										>{model.name + ' (' + (model.size / 1024 ** 3).toFixed(1) + ' GB)'}</option
-									>
-								{/each}
-							</SettingsSelect>
-						</div>
-						<Tooltip content={$i18n.t('Delete Model')} placement="top">
+						</button>
+						<Tooltip content={$i18n.t('Delete')}>
 							<button
-								class={iconButtonClass}
-								aria-label={$i18n.t('Delete Model')}
+								class="flex shrink-0 text-base-400 opacity-0 transition hover:text-base-900 focus-visible:opacity-100 group-hover:opacity-100 dark:hover:text-base-100"
+								type="button"
+								aria-label={`${$i18n.t('Delete')}: ${model.name}`}
 								on:click={() => {
+									deleteModelTag = model.id;
 									showModelDeleteConfirm = true;
 								}}
-								disabled={deleteModelTag === ''}
 							>
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									viewBox="0 0 16 16"
-									fill="currentColor"
-									class="w-4 h-4"
-								>
-									<path
-										fill-rule="evenodd"
-										d="M5 3.25V4H2.75a.75.75 0 0 0 0 1.5h.3l.815 8.15A1.5 1.5 0 0 0 5.357 15h5.285a1.5 1.5 0 0 0 1.493-1.35l.815-8.15h.3a.75.75 0 0 0 0-1.5H11v-.75A2.25 2.25 0 0 0 8.75 1h-1.5A2.25 2.25 0 0 0 5 3.25Zm2.25-.75a.75.75 0 0 0-.75.75V4h3v-.75a.75.75 0 0 0-.75-.75h-1.5ZM6.05 6a.75.75 0 0 1 .787.713l.275 5.5a.75.75 0 0 1-1.498.075l-.275-5.5A.75.75 0 0 1 6.05 6Zm3.9 0a.75.75 0 0 1 .712.787l-.275 5.5a.75.75 0 0 1-1.498-.075l.275-5.5a.75.75 0 0 1 .786-.711Z"
-										clip-rule="evenodd"
-									/>
-								</svg>
+								<GarbageBin className="size-3.5" />
 							</button>
 						</Tooltip>
 					</div>
-				</div>
+				{:else}
+					<div class="px-2 py-1.5 text-xs text-base-500 dark:text-base-400">
+						{tag ? $i18n.t('No results found') : $i18n.t('No models found')}
+					</div>
+				{/each}
+			{/if}
+		</div>
 
-				<div>
-					<label for="create-model-tag" class="block mb-2 text-sm font-normal"
-						>{$i18n.t('Create a model')}</label
-					>
-					<div class="flex w-full">
-						<div class="flex-1 me-2 flex flex-col gap-2">
-							<input
-								id="create-model-tag"
-								class={inputClass}
-								placeholder={$i18n.t('Enter model tag (e.g. {{modelTag}})', {
-									modelTag: 'my-modelfile'
-								})}
-								bind:value={createModelName}
-								disabled={createModelLoading}
-							/>
+		<div class="shrink-0 px-2 pb-2">
+			<button
+				class="{row} text-start {activeClass(view === 'create')}"
+				type="button"
+				on:click={() => (view = 'create')}
+			>
+				<Plus className="size-3.5 shrink-0" />
+				<span class="min-w-0 truncate">{$i18n.t('Create a model')}</span>
+			</button>
+			<button
+				class="{row} text-start {activeClass(view === 'upload')}"
+				type="button"
+				on:click={() => (view = 'upload')}
+			>
+				<ArrowUpTray className="size-3.5 shrink-0" />
+				<span class="min-w-0 truncate">{$i18n.t('Upload a GGUF model')}</span>
+				<ExperimentalBadge />
+			</button>
+		</div>
+	</div>
 
-							<textarea
-								bind:value={createModelObject}
-								class="{textareaClass} resize-none scrollbar-hidden"
-								rows="6"
-								aria-label={$i18n.t('Model JSON')}
-								placeholder={`e.g. {"model": "my-modelfile", "from": "ollama:7b"})`}
-								disabled={createModelLoading}
-							></textarea>
-						</div>
+	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+		<div class="flex items-start justify-between gap-2 px-5 pb-2 pt-3 dark:text-base-100">
+			<div class="min-w-0">
+				{#if selected}
+					<h2 class="truncate text-sm font-medium" title={selected.name}>{selected.name}</h2>
+					<div class="truncate text-xs text-base-500">
+						{[
+							info?.details?.family || selected.details?.family,
+							info?.details?.parameter_size || selected.details?.parameter_size,
+							info?.details?.quantization_level || selected.details?.quantization_level
+						]
+							.filter(Boolean)
+							.join(' · ')}
+					</div>
+				{:else if view === 'create'}
+					<h2 class="text-sm font-medium">{$i18n.t('Create a model')}</h2>
+				{:else if view === 'upload'}
+					<h2 class="flex items-center gap-1.5 text-sm font-medium">
+						{$i18n.t('Upload a GGUF model')}
+						<ExperimentalBadge />
+					</h2>
+				{/if}
+			</div>
+			<div class="flex shrink-0 items-center gap-1">
+				{#if selected}
+					<Tooltip content={$i18n.t('Update')}>
+						<button
+							class="flex rounded-lg p-1 text-base-500 transition hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
+							type="button"
+							aria-label={$i18n.t('Update')}
+							disabled={modelLoading}
+							on:click={() => pullModelHandler(selected.id)}
+						>
+							<ArrowPath className="size-3.5" />
+						</button>
+					</Tooltip>
+					<Tooltip content={$i18n.t('Delete')}>
+						<button
+							class="flex rounded-lg p-1 text-base-500 transition hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
+							type="button"
+							aria-label={$i18n.t('Delete')}
+							on:click={() => {
+								deleteModelTag = selected.id;
+								showModelDeleteConfirm = true;
+							}}
+						>
+							<GarbageBin className="size-3.5" />
+						</button>
+					</Tooltip>
+				{/if}
+				<button
+					class="rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
+					aria-label={$i18n.t('Close')}
+					type="button"
+					on:click={onClose}
+				>
+					<XMark className="size-4" />
+				</button>
+			</div>
+		</div>
 
-						<div class="flex self-start">
-							<Tooltip content={$i18n.t('Create Model')} placement="top">
-								<button
-									class={iconButtonClass}
-									aria-label={$i18n.t('Create Model')}
-									on:click={() => {
-										createModelHandler();
-									}}
-									disabled={createModelLoading ||
-										createModelName.trim() === '' ||
-										createModelObject.trim() === ''}
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 16 16"
-										fill="currentColor"
-										class="size-4"
-									>
-										<path
-											d="M7.25 10.25a.75.75 0 0 0 1.5 0V4.56l2.22 2.22a.75.75 0 1 0 1.06-1.06l-3.5-3.5a.75.75 0 0 0-1.06 0l-3.5 3.5a.75.75 0 0 0 1.06 1.06l2.22-2.22v5.69Z"
-										/>
-										<path
-											d="M3.5 9.75a.75.75 0 0 0-1.5 0v1.5A2.75 2.75 0 0 0 4.75 14h6.5A2.75 2.75 0 0 0 14 11.25v-1.5a.75.75 0 0 0-1.5 0v1.5c0 .69-.56 1.25-1.25 1.25h-6.5c-.69 0-1.25-.56-1.25-1.25v-1.5Z"
-										/>
-									</svg>
-								</button>
-							</Tooltip>
-						</div>
+		<div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 scrollbar-hover">
+			{#if selected}
+				<ModelMetadata
+					tags={metadata.tags}
+					sections={[
+						{ title: '', entries: [...listed, ...(metadata.sections[0]?.entries ?? [])] },
+						...metadata.sections.slice(1)
+					]}
+					texts={metadata.texts}
+				/>
+				{#if info === null}
+					<div class="flex min-h-20 items-center justify-center">
+						<Spinner className="size-5" />
+					</div>
+				{/if}
+			{:else if view === 'create'}
+				<div class="flex flex-col gap-2">
+					<input
+						class={inputClass}
+						aria-label={$i18n.t('Create a model')}
+						placeholder={$i18n.t('Enter model tag (e.g. {{modelTag}})', {
+							modelTag: 'my-modelfile'
+						})}
+						bind:value={createModelName}
+						disabled={createModelLoading}
+					/>
+					<textarea
+						bind:value={createModelObject}
+						class="{textareaClass} resize-none font-mono scrollbar-hidden"
+						rows="10"
+						aria-label={$i18n.t('Model JSON')}
+						placeholder={`e.g. {"model": "my-modelfile", "from": "ollama:7b"})`}
+						disabled={createModelLoading}
+					></textarea>
+					<div class="flex justify-end">
+						<button
+							class={buttonClass}
+							type="button"
+							disabled={createModelLoading ||
+								createModelName.trim() === '' ||
+								createModelObject.trim() === ''}
+							on:click={createModelHandler}
+						>
+							{#if createModelLoading}<Spinner className="size-3.5" />{/if}
+							{$i18n.t('Create')}
+						</button>
 					</div>
 
 					{#if createModelDigest !== ''}
-						<div class="flex flex-col mt-1">
-							<div class="font-normal mb-1">{createModelName}</div>
-							<div class="">
-								<div class="flex flex-row justify-between space-x-4 pe-2">
-									<div class=" flex-1">
-										<div
-											class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
-											style="width: {Math.max(15, createModelPullProgress ?? 0)}%"
-										>
-											{createModelPullProgress ?? 0}%
-										</div>
-									</div>
-								</div>
-								{#if createModelDigest}
-									<div class="mt-1 text-xs dark:text-base-500" style="font-size: 0.5rem;">
-										{createModelDigest}
-									</div>
-								{/if}
-							</div>
+						<div class="flex min-w-0 items-center gap-2 text-xs text-base-700 dark:text-base-300">
+							<span class="min-w-0 flex-1 truncate" title={createModelDigest}
+								>{createModelName}</span
+							>
+							<span class="shrink-0 tabular-nums text-[0.6875rem] text-base-500 dark:text-base-400"
+								>{createModelPullProgress ?? 0}%</span
+							>
+							<svg
+								class="size-3.5 shrink-0 -rotate-90"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke-width="3"
+								role="progressbar"
+								aria-label={createModelName}
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={Math.round(createModelPullProgress ?? 0)}
+							>
+								<circle cx="12" cy="12" r="9" class="stroke-base-200 dark:stroke-base-700" />
+								<circle
+									cx="12"
+									cy="12"
+									r="9"
+									pathLength="100"
+									stroke-dasharray={`${createModelPullProgress ?? 0} 100`}
+									stroke-linecap="round"
+									class="stroke-base-500 transition-all dark:stroke-base-400"
+								/>
+							</svg>
 						</div>
 					{/if}
 				</div>
+			{:else if view === 'upload'}
+				<form class="flex flex-col gap-2" on:submit|preventDefault={uploadModelHandler}>
+					<div class="flex gap-1">
+						{#each [['file', $i18n.t('File Mode')], ['url', $i18n.t('URL Mode')]] as [mode, name] (mode)}
+							<button
+								class="h-7 rounded-lg px-2 text-xs transition-colors duration-75 {activeClass(
+									modelUploadMode === mode
+								)}"
+								type="button"
+								on:click={() => (modelUploadMode = mode)}>{name}</button
+							>
+						{/each}
+					</div>
 
-				<div class="pt-1">
-					<div class="flex justify-between items-center text-xs">
-						<div class="text-sm font-normal"><ExperimentalBadge /></div>
+					{#if modelUploadMode === 'file'}
+						<input
+							bind:this={modelUploadInputElement}
+							type="file"
+							bind:files={modelInputFile}
+							accept=".gguf,.safetensors"
+							required
+							hidden
+						/>
 						<button
-							class=" text-xs font-normal text-base-500"
 							type="button"
-							on:click={() => {
-								showExperimentalOllama = !showExperimentalOllama;
-							}}>{showExperimentalOllama ? $i18n.t('Hide') : $i18n.t('Show')}</button
+							class="{inputClass} truncate"
+							on:click={() => modelUploadInputElement.click()}
+						>
+							{#if modelInputFile && modelInputFile.length > 0}
+								{modelInputFile[0].name}
+							{:else}
+								{$i18n.t('Click here to select')}
+							{/if}
+						</button>
+					{:else}
+						<input
+							class={inputClass}
+							type="url"
+							required
+							bind:value={modelFileUrl}
+							aria-label={$i18n.t('Type Hugging Face Resolve (Download) URL')}
+							placeholder={$i18n.t('Type Hugging Face Resolve (Download) URL')}
+						/>
+					{/if}
+
+					<div class="flex items-center justify-between gap-2">
+						<div class="text-xs text-base-500 dark:text-base-400">
+							{$i18n.t('To access the GGUF models available for downloading,')}
+							<a
+								class="underline dark:text-base-300"
+								href="https://huggingface.co/models?search=gguf"
+								target="_blank"
+								rel="noopener noreferrer">{$i18n.t('click here.')}</a
+							>
+						</div>
+						<button
+							class="{buttonClass} shrink-0"
+							type="submit"
+							disabled={modelLoading ||
+								(modelUploadMode === 'file' ? !modelInputFile?.length : modelFileUrl === '')}
+						>
+							{#if modelLoading}<Spinner className="size-3.5" />{/if}
+							{$i18n.t('Upload Model')}
+						</button>
+					</div>
+
+					{#if uploadMessage || uploadProgress !== null}
+						<div class="flex min-w-0 items-center gap-2 text-xs text-base-700 dark:text-base-300">
+							<span class="min-w-0 flex-1 truncate" title={modelFileDigest}
+								>{$i18n.t('Upload Progress')}</span
+							>
+							<span class="shrink-0 tabular-nums text-[0.6875rem] text-base-500 dark:text-base-400"
+								>{uploadMessage || `${uploadProgress ?? 0}%`}</span
+							>
+							{#if uploadMessage}
+								<Spinner className="size-3.5 shrink-0" />
+							{:else}
+								<svg
+									class="size-3.5 shrink-0 -rotate-90"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke-width="3"
+									role="progressbar"
+									aria-label={$i18n.t('Upload Progress')}
+									aria-valuemin={0}
+									aria-valuemax={100}
+									aria-valuenow={Math.round(uploadProgress ?? 0)}
+								>
+									<circle cx="12" cy="12" r="9" class="stroke-base-200 dark:stroke-base-700" />
+									<circle
+										cx="12"
+										cy="12"
+										r="9"
+										pathLength="100"
+										stroke-dasharray={`${uploadProgress ?? 0} 100`}
+										stroke-linecap="round"
+										class="stroke-base-500 transition-all dark:stroke-base-400"
+									/>
+								</svg>
+							{/if}
+						</div>
+					{/if}
+				</form>
+			{:else}
+				<div
+					class="flex h-full flex-col items-center justify-center gap-1 text-center text-xs text-base-500 dark:text-base-400"
+				>
+					<div>{$i18n.t('Select a model')}</div>
+					<div>
+						{$i18n.t('To access the available model names for downloading,')}
+						<a
+							class="underline dark:text-base-300"
+							href="https://ollama.com/library"
+							target="_blank"
+							rel="noopener noreferrer">{$i18n.t('click here.')}</a
 						>
 					</div>
 				</div>
-
-				{#if showExperimentalOllama}
-					<form
-						on:submit|preventDefault={() => {
-							uploadModelHandler();
-						}}
-					>
-						<div class=" mb-2 flex w-full justify-between">
-							<div class="  text-sm font-normal">{$i18n.t('Upload a GGUF model')}</div>
-
-							<button
-								class="p-1 px-3 text-xs flex rounded-sm transition"
-								on:click={() => {
-									if (modelUploadMode === 'file') {
-										modelUploadMode = 'url';
-									} else {
-										modelUploadMode = 'file';
-									}
-								}}
-								type="button"
-							>
-								{#if modelUploadMode === 'file'}
-									<span class="ms-2 self-center">{$i18n.t('File Mode')}</span>
-								{:else}
-									<span class="ms-2 self-center">{$i18n.t('URL Mode')}</span>
-								{/if}
-							</button>
-						</div>
-
-						<div class="flex w-full mb-1.5">
-							<div class="flex flex-col w-full">
-								{#if modelUploadMode === 'file'}
-									<div class="flex-1 {modelInputFile && modelInputFile.length > 0 ? 'me-2' : ''}">
-										<input
-											id="model-upload-input"
-											bind:this={modelUploadInputElement}
-											type="file"
-											bind:files={modelInputFile}
-											on:change={() => {
-												console.log(modelInputFile);
-											}}
-											accept=".gguf,.safetensors"
-											required
-											hidden
-										/>
-
-										<button
-											type="button"
-											class={inputClass}
-											on:click={() => {
-												modelUploadInputElement.click();
-											}}
-										>
-											{#if modelInputFile && modelInputFile.length > 0}
-												{modelInputFile[0].name}
-											{:else}
-												{$i18n.t('Click here to select')}
-											{/if}
-										</button>
-									</div>
-								{:else}
-									<div class="flex-1 {modelFileUrl !== '' ? 'me-2' : ''}">
-										<input
-											class={inputClass}
-											type="url"
-											required
-											bind:value={modelFileUrl}
-											aria-label={$i18n.t('Type Hugging Face Resolve (Download) URL')}
-											placeholder={$i18n.t('Type Hugging Face Resolve (Download) URL')}
-										/>
-									</div>
-								{/if}
-							</div>
-
-							{#if (modelUploadMode === 'file' && modelInputFile && modelInputFile.length > 0) || (modelUploadMode === 'url' && modelFileUrl !== '')}
-								<Tooltip content={$i18n.t('Upload Model')} placement="top">
-									<button
-										class={iconButtonClass}
-										type="submit"
-										aria-label={$i18n.t('Upload Model')}
-										disabled={modelLoading}
-									>
-										{#if modelLoading}
-											<div class="self-center">
-												<svg
-													class=" w-4 h-4"
-													viewBox="0 0 24 24"
-													fill="currentColor"
-													xmlns="http://www.w3.org/2000/svg"
-												>
-													<style>
-														.spinner_ajPY {
-															transform-origin: center;
-															animation: spinner_AtaB 0.75s infinite linear;
-														}
-
-														@keyframes spinner_AtaB {
-															100% {
-																transform: rotate(360deg);
-															}
-														}
-													</style>
-													<path
-														d="M12,1A11,11,0,1,0,23,12,11,11,0,0,0,12,1Zm0,19a8,8,0,1,1,8-8A8,8,0,0,1,12,20Z"
-														opacity=".25"
-													/>
-													<path
-														d="M10.14,1.16a11,11,0,0,0-9,8.92A1.59,1.59,0,0,0,2.46,12,1.52,1.52,0,0,0,4.11,10.7a8,8,0,0,1,6.66-6.61A1.42,1.42,0,0,0,12,2.69h0A1.57,1.57,0,0,0,10.14,1.16Z"
-														class="spinner_ajPY"
-													/>
-												</svg>
-											</div>
-										{:else}
-											<svg
-												xmlns="http://www.w3.org/2000/svg"
-												viewBox="0 0 16 16"
-												fill="currentColor"
-												class="w-4 h-4"
-											>
-												<path
-													d="M7.25 10.25a.75.75 0 0 0 1.5 0V4.56l2.22 2.22a.75.75 0 1 0 1.06-1.06l-3.5-3.5a.75.75 0 0 0-1.06 0l-3.5 3.5a.75.75 0 0 0 1.06 1.06l2.22-2.22v5.69Z"
-												/>
-												<path
-													d="M3.5 9.75a.75.75 0 0 0-1.5 0v1.5A2.75 2.75 0 0 0 4.75 14h6.5A2.75 2.75 0 0 0 14 11.25v-1.5a.75.75 0 0 0-1.5 0v1.5c0 .69-.56 1.25-1.25 1.25h-6.5c-.69 0-1.25-.56-1.25-1.25v-1.5Z"
-												/>
-											</svg>
-										{/if}
-									</button>
-								</Tooltip>
-							{/if}
-						</div>
-
-						<div class=" mt-1 text-xs text-base-500 dark:text-base-400">
-							{$i18n.t('To access the GGUF models available for downloading,')}
-							<a
-								class=" text-base-500 dark:text-base-300 font-normal underline"
-								href="https://huggingface.co/models?search=gguf"
-								target="_blank">{$i18n.t('click here.')}</a
-							>
-						</div>
-
-						{#if uploadMessage}
-							<div class="mt-2">
-								<div class=" mb-2 text-xs">{$i18n.t('Upload Progress')}</div>
-
-								<div class="w-full rounded-full dark:bg-base-800">
-									<div
-										class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
-										style="width: 100%"
-									>
-										{uploadMessage}
-									</div>
-								</div>
-								<div class="mt-1 text-xs dark:text-base-500" style="font-size: 0.5rem;">
-									{modelFileDigest}
-								</div>
-							</div>
-						{:else if uploadProgress !== null}
-							<div class="mt-2">
-								<div class=" mb-2 text-xs">{$i18n.t('Upload Progress')}</div>
-
-								<div class="w-full rounded-full dark:bg-base-800">
-									<div
-										class="dark:bg-base-600 bg-base-500 text-xs font-normal text-base-100 text-center p-0.5 leading-none rounded-full"
-										style="width: {Math.max(15, uploadProgress ?? 0)}%"
-									>
-										{uploadProgress ?? 0}%
-									</div>
-								</div>
-								<div class="mt-1 text-xs dark:text-base-500" style="font-size: 0.5rem;">
-									{modelFileDigest}
-								</div>
-							</div>
-						{/if}
-					</form>
-				{/if}
-			</div>
+			{/if}
 		</div>
 	</div>
-{:else if ollamaModels === null}
-	<div class="flex justify-center items-center w-full h-full text-xs py-3">
-		{$i18n.t('Failed to fetch models')}
-	</div>
-{:else}
-	<div class="flex justify-center items-center w-full h-full py-3">
-		<Spinner className="size-5" />
-	</div>
-{/if}
+</div>

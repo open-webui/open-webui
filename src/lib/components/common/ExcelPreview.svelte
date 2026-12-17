@@ -750,7 +750,9 @@
 			role="search"
 			aria-label={t('Find in sheet')}
 		>
-			<span class="text-base-400 dark:text-base-500 px-1"><Icon name="search" size={13} /></span>
+			<span class="text-base-400 dark:text-base-500 px-1"
+				><Icon name="search" class="size-3.25" /></span
+			>
 			<input
 				bind:this={searchInput}
 				bind:value={query}
@@ -774,7 +776,7 @@
 				aria-label={t('Previous match')}
 				title={t('Previous match')}
 				disabled={!matches.length}
-				on:click={() => findNext(-1)}><Icon name="chevron-up" size={13} /></button
+				on:click={() => findNext(-1)}><Icon name="chevron-up" class="size-3.25" /></button
 			>
 			<button
 				class="excel-control"
@@ -782,14 +784,14 @@
 				aria-label={t('Next match')}
 				title={t('Next match')}
 				disabled={!matches.length}
-				on:click={() => findNext()}><Icon name="chevron-down" size={13} /></button
+				on:click={() => findNext()}><Icon name="chevron-down" class="size-3.25" /></button
 			>
 			<button
 				class="excel-control"
 				type="button"
 				aria-label={t('Close search')}
 				title={t('Close search')}
-				on:click={closeSearch}><Icon name="xmark" size={12} /></button
+				on:click={closeSearch}><Icon name="xmark" class="size-3" /></button
 			>
 		</div>
 	{/if}
@@ -832,7 +834,9 @@
 			>{status ||
 				((oversizedRange ?? usedRange)
 					? `${t('Used range')}: ${oversizedRange ?? usedRange}`
-					: t('Empty sheet'))}</span
+					: oversizedRange === null
+						? t('Empty sheet')
+						: '')}</span
 		>
 		<div class="flex shrink-0 items-center gap-0.5 text-base-500 dark:text-base-400">
 			{#if editor}
@@ -842,7 +846,7 @@
 					aria-label={t('Undo')}
 					title={t('Undo')}
 					disabled={!canUndo || saving}
-					on:click={() => history(false)}><Icon name="undo" size={13} /></button
+					on:click={() => history(false)}><Icon name="undo" class="size-3.25" /></button
 				>
 				<button
 					type="button"
@@ -850,7 +854,7 @@
 					aria-label={t('Redo')}
 					title={t('Redo')}
 					disabled={!canRedo || saving}
-					on:click={() => history(true)}><Icon name="redo" size={13} /></button
+					on:click={() => history(true)}><Icon name="redo" class="size-3.25" /></button
 				>
 			{/if}
 			<button
@@ -858,7 +862,7 @@
 				type="button"
 				aria-label={t('Find in sheet')}
 				title={`${t('Find in sheet')} (Ctrl/⌘F)`}
-				on:click={openSearch}><Icon name="search" size={13} /></button
+				on:click={openSearch}><Icon name="search" class="size-3.25" /></button
 			>
 			<button
 				class="excel-control"
@@ -866,7 +870,7 @@
 				aria-label={t('Copy')}
 				title={`${t('Copy')} (Ctrl/⌘C)`}
 				disabled={!focus}
-				on:click={copySelection}><Icon name="copy" size={13} /></button
+				on:click={copySelection}><Icon name="copy" class="size-3.25" /></button
 			>
 			<slot name="toolbar" />
 		</div>

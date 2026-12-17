@@ -13,6 +13,7 @@ from open_webui.models.folders import Folder, FolderModel, Folders
 from open_webui.models.memories import Memories
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.folders import has_folder_access
+from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_content_from_message, get_last_user_message_item
@@ -46,7 +47,8 @@ def memory_vector_text(content: str, path: str | None = None) -> str:
 
 
 def memory_label(memory) -> str:
-    return f'{memory.path}: {memory.content}' if memory.path else memory.content
+    label = f'{memory.path}: {memory.content}' if memory.path else memory.content
+    return f'{label} (added by {memory.user.name})' if memory.folder_id and memory.user else label
 
 
 def _path_parts(path: str | None) -> list[str]:
@@ -257,7 +259,7 @@ async def get_memory_folder(user, metadata: dict | None) -> FolderModel | None:
     """The folder a chat's memories belong to: the saved chat's folder, else the one a temporary chat names."""
     metadata = metadata or {}
     chat_id = metadata.get('chat_id')
-    folder_id = await Chats.get_chat_folder_id(chat_id, user.id) if is_saved_chat_id(chat_id) else None
+    folder_id = await Chats.get_chat_folder_id(chat_id, None) if is_saved_chat_id(chat_id) else None
     folder_id = folder_id or metadata.get('folder_id')
     folder = await Folders.get_folder_by_id(folder_id) if folder_id else None
     if not folder or (user.role != 'admin' and not await has_folder_access(user.id, folder, 'read', db=None)):
@@ -297,7 +299,10 @@ def validate_memory_operations(form_data) -> list[dict]:
             op['content'] = clean_memory_content(op.get('content'))
             if op.get('type') is not None:
                 op['type'] = Memories.normalize_memory_type(op.get('type'))
-            op['path'] = clean_memory_path(op.get('path'))
+            if op.get('path') is None:
+                op.pop('path')  # Left out: keep the saved path. An empty one clears it.
+            else:
+                op['path'] = clean_memory_path(op.get('path'))
         elif action == 'move':
             if not op.get('id'):
                 raise HTTPException(status_code=400, detail='Memory id is required for move')
@@ -333,6 +338,23 @@ async def memory_context_enabled(user, features: dict) -> bool:
     )
 
 
+def _render_memory_parts(parts: list[tuple[str, list[str]]], limit: int) -> str:
+    """Render memory sections within `limit` chars, keeping whole memories in the order given."""
+    remaining_chars = limit + 2  # the first section has no leading blank line
+    rendered_parts = []
+    for title, labels in parts:
+        kept = []
+        for label in labels:
+            label_chars = len(f'\n- {label}') + (0 if kept else len(f'\n\n[{title}]'))
+            if label_chars <= remaining_chars:
+                kept.append(label)
+                remaining_chars -= label_chars
+        if kept:
+            ordered = sorted(kept, key=lambda memory: (memory.casefold(), memory))
+            rendered_parts.append(f'[{title}]\n' + '\n'.join(f'- {memory}' for memory in ordered))
+    return '\n\n'.join(rendered_parts)
+
+
 async def recall_memories(
     request, messages: list[dict], user, model: dict | None = None, sent: str = '', folder: FolderModel | None = None
 ) -> str:
@@ -364,13 +386,15 @@ async def recall_memories(
         await Memories.get_chat_memories(user.id, folder.id if folder else None, folder_only=is_folder_only(folder))
         or []
     )
-    visible_ids = {memory.id for memory in memories}
+    memories_by_id = {memory.id: memory for memory in memories}
     results = None
     try:
         from open_webui.routers.memories import QueryMemoryForm, query_memory
 
         # Other folders' memories are dropped below, so ask for more than are kept.
-        results = await query_memory(request, QueryMemoryForm(content=query, k=16), user)
+        results = await query_memory(
+            request, QueryMemoryForm(content=query, k=16, folder_id=folder.id if folder else None), user
+        )
     except Exception as e:
         log.debug(e)
 
@@ -380,7 +404,7 @@ async def recall_memories(
         ('user', [memory for memory in memories if memory.type == 'user' and not memory.folder_id]),
         ('folder', [memory for memory in memories if memory.type == 'user' and memory.folder_id]),
     ):
-        for memory in sorted(rows, key=lambda item: (item.path or '', item.updated_at or 0, item.id or '')):
+        for memory in sorted(rows, key=lambda item: (-(item.updated_at or 0), item.id or '')):
             seen_ids.add(memory.id)
             sections[key].append(memory_label(memory))
 
@@ -396,28 +420,12 @@ async def recall_memories(
             seen_ids.add(memory.id)
             sections['neighborhood'].append(memory_label(memory))
 
-    if results and hasattr(results, 'documents') and results.documents:
-        for doc_idx, doc in enumerate(results.documents[0]):
-            if not doc:
-                continue
-
-            metadata = {}
-            if results.metadatas and results.metadatas[0] and len(results.metadatas[0]) > doc_idx:
-                metadata = results.metadatas[0][doc_idx] or {}
-
-            memory_id = None
-            if results.ids and results.ids[0] and len(results.ids[0]) > doc_idx:
-                memory_id = results.ids[0][doc_idx]
-            if memory_id and (memory_id in seen_ids or memory_id not in visible_ids):
-                continue
-            if memory_id:
-                seen_ids.add(memory_id)
-
-            content = str(doc)
-            if metadata.get('path') and content.startswith(f'{metadata.get("path")}\n'):
-                content = content[len(metadata.get('path')) + 1 :]
-            label = f'{metadata.get("path")}: {content}' if metadata.get('path') else content
-            sections[Memories.normalize_memory_type(metadata.get('type'))].append(label)
+    for memory_id in results.ids[0] if results else []:
+        memory = memories_by_id.get(memory_id)
+        if not memory or memory_id in seen_ids:
+            continue
+        seen_ids.add(memory_id)
+        sections['context'].append(memory_label(memory))
 
     parts = []
     for title, key in (
@@ -426,14 +434,9 @@ async def recall_memories(
         ('Memory Neighborhood', 'neighborhood'),
         ('Relevant Context', 'context'),
     ):
-        if sections[key]:
-            ordered = sorted(
-                (memory for memory in sections[key] if f'- {memory}\n' not in sent),
-                key=lambda memory: (memory.casefold(), memory),
-            )
-            if not ordered:
-                continue
-            parts.append(f'[{title}]\n' + '\n'.join(f'- {memory}' for memory in ordered))
+        labels = [label for label in sections[key] if f'- {label}\n' not in sent]
+        if labels:
+            parts.append((title, labels))
     if not parts:
         return ''
 
@@ -447,12 +450,12 @@ async def recall_memories(
     except Exception:
         context_limit = 2000
 
-    user_parts = [part for part in parts if part.startswith('[User Memory]')]
-    context_parts = [part for part in parts if not part.startswith('[User Memory]')]
+    user_parts = [(title, labels) for title, labels in parts if title == 'User Memory']
+    context_parts = [(title, labels) for title, labels in parts if title != 'User Memory']
     rendered = '\n\n'.join(
         [
-            '\n\n'.join(user_parts)[:user_limit],
-            '\n\n'.join(context_parts)[:context_limit],
+            _render_memory_parts(user_parts, user_limit),
+            _render_memory_parts(context_parts, context_limit),
         ]
     ).strip()
     if not rendered:
@@ -553,7 +556,8 @@ async def _review_memory(
         user.id, folder.id if folder else None, folder_only=is_folder_only(folder)
     )
     existing_lines = [
-        f'- id={memory.id} type={memory.type} path={memory.path or ""} content={memory.content}'
+        f'- id={memory.id} scope={"folder" if memory.folder_id else "account"} '
+        f'type={memory.type} path={memory.path or ""} content={memory.content}'
         for memory in (existing_memories or [])[:80]
     ]
 
@@ -586,13 +590,21 @@ async def _review_memory(
         user=user,
         model_id=model_id,
         metadata=metadata,
+        in_folder=bool(folder),
         existing_text='\n'.join(existing_lines) if existing_lines else '(none)',
         transcript='\n\n'.join(transcript_lines),
     )
     if operations:
-        from open_webui.routers.memories import UpdateMemoriesForm, update_memories
+        if not await get_verified_user_by_id(user.id):
+            return
+        from open_webui.routers.memories import UpdateMemoriesForm, apply_memory_updates
 
-        await update_memories(request, UpdateMemoriesForm(operations=operations, source='background_review'), user)
+        await apply_memory_updates(
+            request,
+            UpdateMemoriesForm(operations=operations, source='background_review'),
+            user,
+            metadata=metadata,
+        )
 
 
 async def _generate_memory_operations(
@@ -601,11 +613,18 @@ async def _generate_memory_operations(
     user,
     model_id: str,
     metadata: dict,
+    in_folder: bool,
     existing_text: str,
     transcript: str,
 ) -> list[dict[str, Any]]:
     from open_webui.utils.chat import generate_chat_completion
 
+    folder_rule = (
+        '\n- Added memories are shared with everyone who can open this folder. '
+        'Do not copy personal details from scope=account memories into them.'
+        if in_folder
+        else ''
+    )
     review_prompt = f"""Review the completed conversation turn and decide whether long-term memory should change.
 
 Memory types:
@@ -619,7 +638,7 @@ Rules:
 - Use path when there is a clear path for the memory.
 - Leave path empty when there is no clear place for the memory.
 - Prefer replace/move/remove over duplicate add when an existing memory should change.
-- Do not invent type, status, trait, score, importance, or stability schemas.
+- Do not invent type, status, trait, score, importance, or stability schemas.{folder_rule}
 - Return only JSON in this shape:
   {{"operations":[
     {{"action":"add","type":"user|context","path":"...","content":"..."}},

@@ -548,7 +548,7 @@ class Oracle23aiClient(VectorDBBase):
                             # 🔧 FIXED: Parse JSON metadata properly
                             metadata_str = row[2].read() if isinstance(row[2], oracledb.LOB) else row[2]
                             metadatas[qid].append(self._json_to_metadata(metadata_str))
-                            distances[qid].append(float(row[3]))
+                            distances[qid].append((2.0 - float(row[3])) / 2.0)
 
             log.debug('Search completed. Found %s total results.', sum(len(ids[i]) for i in range(num_queries)))
 
@@ -824,6 +824,12 @@ class Oracle23aiClient(VectorDBBase):
         except Exception as e:
             log.exception(f'Error checking collection existence: {e}')
             return False
+
+    def list_collections(self) -> List[str]:
+        with self.get_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT DISTINCT collection_name FROM document_chunk')
+                return [row[0] for row in cursor.fetchall()]
 
     def delete_collection(self, collection_name: str) -> None:
         """

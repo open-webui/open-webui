@@ -81,8 +81,6 @@
 
 	type ModelListItem = { id: string; name?: string; owned_by?: string };
 
-	let shiftKey = false;
-
 	export let tabState: Record<string, unknown> | null = null;
 
 	let modelsImportInProgress = false;
@@ -116,9 +114,13 @@
 	let modelDefaultsPanel = null;
 	let modelDefaultsDirty = false;
 
-	let viewOption = 'available';
 	let tags: string[] = [];
-	let selectedTag = '';
+	// One pick per section, '' being "All".
+	let filters: Record<string, string> = { availability: 'available' };
+
+	let selectedModelIds = new Set<string>();
+	let selectionAnchor: string | null = null;
+	let selectionBusy = false;
 
 	$: if (typeof tabState?.id === 'string' && tabState.id) {
 		selectedModelId = tabState.id;
@@ -165,33 +167,64 @@
 	$: defaultModelIdSet = new Set(defaultModelIds);
 	$: defaultPinnedModelIdSet = new Set(defaultPinnedModelIds);
 
+	$: modelTests = {
+		source: {
+			base: (m) => !isPresetModel(m) && m?.owned_by !== 'router',
+			workspace: (m) => isPresetModel(m),
+			router: (m) => m?.owned_by === 'router'
+		},
+		availability: {
+			available: (m) => availableModelIds.has(m.id) || isPresetModel(m),
+			unavailable: (m) => !availableModelIds.has(m.id) && !isPresetModel(m)
+		},
+		status: {
+			enabled: (m) => m?.is_active ?? true,
+			disabled: (m) => !(m?.is_active ?? true)
+		},
+		visibility: {
+			visible: (m) => !(m?.meta?.hidden ?? false),
+			hidden: (m) => m?.meta?.hidden === true
+		},
+		access: {
+			public: (m) => isPublicModel(m),
+			private: (m) => !isPublicModel(m)
+		},
+		defaults: {
+			selected: (m) => defaultModelIdSet.has(m.id),
+			pinned: (m) => defaultPinnedModelIdSet.has(m.id)
+		},
+		tag: Object.fromEntries(tags.map((tag) => [tag, (m) => modelTags(m).includes(tag)]))
+	};
+
+	// Leaving one section out gives its counts: what picking each of its items would show.
+	$: matchesFilters = (m, skip = '') =>
+		(searchValue === '' ||
+			m.name.toLowerCase().includes(searchValue.toLowerCase()) ||
+			m.id.toLowerCase().includes(searchValue.toLowerCase())) &&
+		Object.entries(filters).every(
+			([key, value]) => key === skip || !value || modelTests[key][value](m)
+		);
+
+	const setFilter = (key: string, value: string) => (filters = { ...filters, [key]: value });
+
+	$: filterSection = (key: string, label: string, items: { value: string; label: string }[]) => {
+		const pool = (models ?? []).filter((m) => matchesFilters(m, key));
+		return {
+			label,
+			value: filters[key] ?? '',
+			items: [{ value: '', label: $i18n.t('All') }, ...items].map((item) => ({
+				...item,
+				count: item.value ? pool.filter((m) => modelTests[key][item.value](m)).length : pool.length
+			})),
+			onChange: (value: string) => setFilter(key, value)
+		};
+	};
+
 	$: if (models) {
 		const modelOrder = new Map(modelOrderList.map((id, idx) => [id, idx]));
 
 		filteredModels = models
-			.filter((m) => !selectedTag || modelTags(m).includes(selectedTag))
-			.filter(
-				(m) =>
-					searchValue === '' ||
-					m.name.toLowerCase().includes(searchValue.toLowerCase()) ||
-					m.id.toLowerCase().includes(searchValue.toLowerCase())
-			)
-			.filter((m) => {
-				if (viewOption === 'available') return availableModelIds.has(m.id) || isPresetModel(m);
-				if (viewOption === 'unavailable') return !availableModelIds.has(m.id) && !isPresetModel(m);
-				if (viewOption === 'base') return availableModelIds.has(m.id) && !isPresetModel(m);
-				if (viewOption === 'workspace') return isPresetModel(m);
-				if (viewOption === 'router') return m?.owned_by === 'router';
-				if (viewOption === 'enabled') return m?.is_active ?? true;
-				if (viewOption === 'disabled') return !(m?.is_active ?? true);
-				if (viewOption === 'visible') return !(m?.meta?.hidden ?? false);
-				if (viewOption === 'hidden') return m?.meta?.hidden === true;
-				if (viewOption === 'public') return isPublicModel(m);
-				if (viewOption === 'private') return !isPublicModel(m);
-				if (viewOption === 'selected') return defaultModelIdSet.has(m.id);
-				if (viewOption === 'pinned') return defaultPinnedModelIdSet.has(m.id);
-				return true; // All
-			})
+			.filter((m) => matchesFilters(m))
 			.sort((a, b) => {
 				const orderA = modelOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER;
 				const orderB = modelOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER;
@@ -207,71 +240,112 @@
 	let searchValue = '';
 	let searchInput: HTMLInputElement;
 
-	const enableAllHandler = async () => {
-		const modelsToEnable = filteredModels.filter((m) => !(m.is_active ?? true));
+	const setModelsActive = async (list, active: boolean) => {
+		const changed = list.filter((m) => (m.is_active ?? true) !== active);
 		// Optimistic UI update
-		modelsToEnable.forEach((m) => (m.is_active = true));
+		changed.forEach((m) => (m.is_active = active));
 		models = models;
 		// Sync with server
 		await Promise.all(
-			modelsToEnable.map((model) => upsertModelHandler(model, { is_active: true }, false))
+			changed.map((model) => upsertModelHandler(model, { is_active: active }, false))
 		);
 
 		await tick();
 		await init();
 	};
 
-	const disableAllHandler = async () => {
-		const modelsToDisable = filteredModels.filter((m) => m.is_active ?? true);
+	const setModelsHidden = async (list, hidden: boolean) => {
+		const changed = list.filter((m) => (m?.meta?.hidden ?? false) !== hidden);
 		// Optimistic UI update
-		modelsToDisable.forEach((m) => (m.is_active = false));
-		models = models;
-		// Sync with server
-		await Promise.all(
-			modelsToDisable.map((model) => upsertModelHandler(model, { is_active: false }, false))
-		);
-
-		await tick();
-		await init();
-	};
-
-	const showAllHandler = async () => {
-		const modelsToShow = filteredModels.filter((m) => m?.meta?.hidden === true);
-		// Optimistic UI update
-		modelsToShow.forEach((m) => {
-			m.meta = { ...m.meta, hidden: false };
+		changed.forEach((m) => {
+			m.meta = { ...m.meta, hidden };
 		});
 		models = models;
 		// Sync with server
 		await Promise.all(
-			modelsToShow.map((model) =>
-				upsertModelHandler(model, { meta: { ...model.meta, hidden: false } }, false)
-			)
+			changed.map((model) => upsertModelHandler(model, { meta: { ...model.meta, hidden } }, false))
 		);
 
-		toast.success($i18n.t('All models are now visible'));
 		await tick();
 		await init();
 	};
 
-	const hideAllHandler = async () => {
-		const modelsToHide = filteredModels.filter((m) => !(m?.meta?.hidden ?? false));
-		// Optimistic UI update
-		modelsToHide.forEach((m) => {
-			m.meta = { ...m.meta, hidden: true };
-		});
-		models = models;
-		// Sync with server
+	// Private drops every grant, as the one-model toggle does.
+	const setModelsPublic = async (list, makePublic: boolean) => {
 		await Promise.all(
-			modelsToHide.map((model) =>
-				upsertModelHandler(model, { meta: { ...model.meta, hidden: true } }, false)
-			)
+			list
+				.filter((m) => isPublicModel(m) !== makePublic)
+				.map((m) =>
+					updateModelAccessGrants(
+						localStorage.token,
+						m.id,
+						m.name,
+						makePublic
+							? [
+									...(m?.access_grants ?? []),
+									{ principal_type: 'user', principal_id: '*', permission: 'read' }
+								]
+							: []
+					).catch(() => null)
+				)
 		);
 
-		toast.success($i18n.t('All models are now hidden'));
-		await tick();
 		await init();
 	};
+
+	const selectModel = (id: string, shift = false) => {
+		if (selectionBusy) return;
+		const visible = [...new Set(filteredModels.map((m) => m.id))];
+		const index = visible.indexOf(id);
+		if (index < 0) return;
+		const next = new Set([...selectedModelIds].filter((id) => visible.includes(id)));
+		const remove = next.has(id);
+		const start = selectionAnchor === null ? -1 : visible.indexOf(selectionAnchor);
+		if (shift && !remove && start >= 0) {
+			for (const id of visible.slice(Math.min(start, index), Math.max(start, index) + 1)) {
+				next.add(id);
+			}
+		} else if (remove) {
+			next.delete(id);
+		} else {
+			next.add(id);
+		}
+		if (!shift || start < 0) selectionAnchor = id;
+		selectedModelIds = next;
+	};
+
+	const clearSelection = () => {
+		if (selectionBusy) return;
+		selectedModelIds = new Set();
+		selectionAnchor = null;
+	};
+
+	const applyToSelected = async (action: (list) => Promise<void>) => {
+		if (selectionBusy) return;
+		selectionBusy = true;
+		try {
+			await action((models ?? []).filter((m) => selectedModelIds.has(m.id)));
+		} catch (error) {
+			toast.error(`${error}`);
+		} finally {
+			selectionBusy = false;
+		}
+	};
+
+	$: selectionActions = [
+		{ label: $i18n.t('Enable'), icon: CheckCircle, run: (list) => setModelsActive(list, true) },
+		{ label: $i18n.t('Disable'), icon: Minus, run: (list) => setModelsActive(list, false) },
+		{ label: $i18n.t('Show'), icon: Eye, run: (list) => setModelsHidden(list, false) },
+		{ label: $i18n.t('Hide'), icon: EyeSlash, run: (list) => setModelsHidden(list, true) },
+		{ label: $i18n.t('Make Public'), icon: GlobeAlt, run: (list) => setModelsPublic(list, true) },
+		{
+			label: $i18n.t('Make Private'),
+			icon: LockClosed,
+			run: (list) => setModelsPublic(list, false)
+		},
+		{ label: $i18n.t('Export'), icon: Download, run: (list) => downloadModels(list) },
+		{ label: $i18n.t('Clear selection'), icon: XMark, run: null }
+	];
 
 	const downloadModels = async (models) => {
 		try {
@@ -306,8 +380,8 @@
 
 		savedModels = savedModels.filter((model: ModelListItem) => !model.id.startsWith('agent:'));
 		tags = [...new Set(savedModels.flatMap(modelTags))].sort();
-		if (selectedTag && !tags.includes(selectedTag)) {
-			selectedTag = '';
+		if (filters.tag && !tags.includes(filters.tag)) {
+			filters = { ...filters, tag: '' };
 		}
 
 		allModels = allModels.filter((model: ModelListItem) => !isMachine(model.owned_by));
@@ -750,32 +824,6 @@
 				.catch((error) => console.error(error));
 		}
 		await init();
-
-		const onKeyDown = (event) => {
-			if (event.key === 'Shift') {
-				shiftKey = true;
-			}
-		};
-
-		const onKeyUp = (event) => {
-			if (event.key === 'Shift') {
-				shiftKey = false;
-			}
-		};
-
-		const onBlur = () => {
-			shiftKey = false;
-		};
-
-		window.addEventListener('keydown', onKeyDown);
-		window.addEventListener('keyup', onKeyUp);
-		window.addEventListener('blur', onBlur);
-
-		return () => {
-			window.removeEventListener('keydown', onKeyDown);
-			window.removeEventListener('keyup', onKeyUp);
-			window.removeEventListener('blur', onBlur);
-		};
 	});
 
 	onDestroy(() => {
@@ -784,6 +832,26 @@
 		}
 	});
 </script>
+
+<!-- Capture, so Escape clears the selection before the settings modal closes on it. -->
+<svelte:window
+	on:keydown|capture={(event) => {
+		if (
+			event.key === 'Escape' &&
+			!event.isComposing &&
+			selectedModelIds.size > 0 &&
+			!(
+				event.target instanceof Element &&
+				event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
+			) &&
+			[...document.getElementsByClassName('modal')].at(-1)?.contains(modelListElement)
+		) {
+			event.preventDefault();
+			event.stopPropagation();
+			clearSelection();
+		}
+	}}
+/>
 
 <ConfirmDialog
 	title={canResetModel(modelToDelete) ? $i18n.t('Reset') : $i18n.t('Delete')}
@@ -860,6 +928,15 @@
 				<div class="flex shrink-0 items-center w-full gap-2">
 					<div class="flex min-w-0 flex-1 items-center gap-1.5">
 						<Search className="size-3.5 shrink-0 text-base-400 dark:text-base-600" />
+						<div class="sr-only" aria-live="polite" aria-atomic="true">
+							{#if searchValue !== '' || Object.values(filters).some(Boolean)}
+								{filteredModels.length === 0
+									? $i18n.t('No models found')
+									: filteredModels.length === 1
+										? $i18n.t('1 item')
+										: $i18n.t('{{count}} items', { count: filteredModels.length })}
+							{/if}
+						</div>
 						<input
 							bind:this={searchInput}
 							data-settings-search
@@ -887,36 +964,38 @@
 					<div class="flex shrink-0 items-center gap-1">
 						<FilterMenu
 							sections={[
-								{
-									label: $i18n.t('View'),
-									value: viewOption,
-									items: [
-										{ value: 'available', label: $i18n.t('Available') },
-										{ value: 'unavailable', label: $i18n.t('Unavailable') },
-										{ value: 'base', label: $i18n.t('Base Models') },
-										{ value: 'workspace', label: $i18n.t('Workspace Models') },
-										{ value: 'router', label: $i18n.t('settings.admin.models.routerModels.label') },
-										{ value: 'enabled', label: $i18n.t('Enabled') },
-										{ value: 'disabled', label: $i18n.t('Disabled') },
-										{ value: 'visible', label: $i18n.t('Visible') },
-										{ value: 'hidden', label: $i18n.t('Hidden') },
-										{ value: 'public', label: $i18n.t('Public') },
-										{ value: 'private', label: $i18n.t('Private') },
-										{ value: 'selected', label: $i18n.t('Selected') },
-										{ value: 'pinned', label: $i18n.t('Pinned') }
-									],
-									onChange: (value) => (viewOption = value)
-								},
-								...((tags ?? []).length > 0
+								filterSection('source', $i18n.t('Source'), [
+									{ value: 'base', label: $i18n.t('Base Models') },
+									{ value: 'workspace', label: $i18n.t('Workspace Models') },
+									{ value: 'router', label: $i18n.t('settings.admin.models.routerModels.label') }
+								]),
+								filterSection('availability', $i18n.t('Availability'), [
+									{ value: 'available', label: $i18n.t('Available') },
+									{ value: 'unavailable', label: $i18n.t('Unavailable') }
+								]),
+								filterSection('status', $i18n.t('Status'), [
+									{ value: 'enabled', label: $i18n.t('Enabled') },
+									{ value: 'disabled', label: $i18n.t('Disabled') }
+								]),
+								filterSection('visibility', $i18n.t('Visibility'), [
+									{ value: 'visible', label: $i18n.t('Visible') },
+									{ value: 'hidden', label: $i18n.t('Hidden') }
+								]),
+								filterSection('access', $i18n.t('Access'), [
+									{ value: 'public', label: $i18n.t('Public') },
+									{ value: 'private', label: $i18n.t('Private') }
+								]),
+								filterSection('defaults', $i18n.t('Default'), [
+									{ value: 'selected', label: $i18n.t('Selected') },
+									{ value: 'pinned', label: $i18n.t('Pinned') }
+								]),
+								...(tags.length > 0
 									? [
-											{
-												label: $i18n.t('Tags'),
-												value: selectedTag,
-												items: tags.map((tag) => ({ value: tag, label: tag })),
-												onChange: (value: string) => {
-													selectedTag = value;
-												}
-											}
+											filterSection(
+												'tag',
+												$i18n.t('Tags'),
+												tags.map((tag) => ({ value: tag, label: tag }))
+											)
 										]
 									: [])
 							]}
@@ -954,7 +1033,7 @@
 											on:click={() => {
 												downloadModels(
 													(models ?? []).filter(
-														(model) => !selectedTag || modelTags(model).includes(selectedTag)
+														(model) => !filters.tag || modelTags(model).includes(filters.tag)
 													)
 												);
 											}}
@@ -998,7 +1077,7 @@
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
-											enableAllHandler();
+											setModelsActive(filteredModels, true);
 										}}
 									>
 										<CheckCircle className="size-3.5" />
@@ -1011,7 +1090,7 @@
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
-											disableAllHandler();
+											setModelsActive(filteredModels, false);
 										}}
 									>
 										<Minus className="size-3.5" />
@@ -1026,7 +1105,9 @@
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
-											showAllHandler();
+											setModelsHidden(filteredModels, false).then(() =>
+												toast.success($i18n.t('All models are now visible'))
+											);
 										}}
 									>
 										<Eye className="size-3.5" />
@@ -1039,7 +1120,9 @@
 										class="flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:text-base-900 dark:hover:text-base-100"
 										type="button"
 										on:click={() => {
-											hideAllHandler();
+											setModelsHidden(filteredModels, true).then(() =>
+												toast.success($i18n.t('All models are now hidden'))
+											);
 										}}
 									>
 										<EyeSlash className="size-3.5" />
@@ -1055,7 +1138,7 @@
 
 				<div
 					class="my-0.5 min-h-0 flex-1 space-y-px {filteredModels.length > 0
-						? 'overflow-y-auto scrollbar-hover pe-1.5'
+						? 'overflow-y-auto scrollbar-hover -ms-2.5 pe-1.5'
 						: 'overflow-hidden'}"
 					id="model-list"
 					bind:this={modelListElement}
@@ -1063,22 +1146,52 @@
 					{#if filteredModels.length > 0}
 						{#each filteredModels as model, modelIdx (`${model.id}-${modelIdx}`)}
 							<div
-								class="group/setting-row flex cursor-pointer transition w-full py-0.5 rounded-lg hover:bg-base-50/70 dark:hover:bg-base-850/50 {model
-									?.meta?.hidden
-									? 'opacity-50 dark:opacity-50'
-									: ''}"
+								class="group/setting-row flex cursor-pointer transition w-full py-0.5 ps-3.5 rounded-lg hover:bg-base-50/70 dark:hover:bg-base-850/50 {selectedModelIds.has(
+									model.id
+								)
+									? 'bg-base-50/70 dark:bg-base-850/50'
+									: ''} {model?.meta?.hidden ? 'opacity-50 dark:opacity-50' : ''}"
 								id="model-item-{model.id}"
 							>
+								<!-- The checkbox sits nearer the start but fills the handle's width, so selecting moves nothing. -->
 								<div class="self-center pe-1 text-base-400 dark:text-base-600">
-									<Tooltip content={$i18n.t('Drag to reorder')}>
-										<EllipsisVertical className="size-3.5 cursor-move model-item-handle" />
-									</Tooltip>
+									{#if selectedModelIds.size > 0}
+										<button
+											type="button"
+											role="checkbox"
+											aria-checked={selectedModelIds.has(model.id)}
+											disabled={selectionBusy}
+											aria-label={$i18n.t('Select {{name}}', { name: model.name })}
+											class="-ms-1 me-1 flex size-3.5 items-center justify-center rounded border disabled:opacity-40 {selectedModelIds.has(
+												model.id
+											)
+												? 'border-base-900 bg-base-900 text-base-0 dark:border-base-200 dark:bg-base-200 dark:text-base-900'
+												: 'border-base-300 dark:border-base-600'}"
+											on:click={(event) => selectModel(model.id, event.shiftKey)}
+										>
+											{#if selectedModelIds.has(model.id)}<Check
+													className="size-2.5"
+													strokeWidth="2"
+												/>{/if}
+										</button>
+									{:else}
+										<Tooltip content={$i18n.t('Drag to reorder')}>
+											<EllipsisVertical className="size-3.5 cursor-move model-item-handle" />
+										</Tooltip>
+									{/if}
 								</div>
 
 								<button
-									class="flex group/item gap-2.5 w-full min-w-0 flex-1 text-start cursor-pointer"
+									class="flex group/item gap-2.5 w-full min-w-0 flex-1 select-none text-start cursor-pointer"
 									type="button"
-									on:click={() => {
+									on:click={(event) => {
+										if (!event.metaKey && !event.ctrlKey && !event.altKey) {
+											if (event.shiftKey || selectedModelIds.size > 0) {
+												selectModel(model.id, event.shiftKey);
+												return;
+											}
+											if (!selectionBusy) selectionAnchor = model.id;
+										}
 										openModelHandler(model);
 									}}
 								>
@@ -1118,7 +1231,8 @@
 													? model?.meta?.description
 													: model?.ollama?.digest
 														? `${model?.ollama?.digest} **(${model?.ollama?.modified_at})**`
-														: model.id
+														: model.id,
+												{ async: false }
 											)}
 											allowHTML={true}
 											className="min-w-0 flex-1"
@@ -1158,98 +1272,6 @@
 									</div>
 								</button>
 								<div class="flex shrink-0 flex-row gap-0.5 items-center self-center">
-									{#if shiftKey}
-										<Tooltip content={model?.meta?.hidden ? $i18n.t('Show') : $i18n.t('Hide')}>
-											<button
-												aria-label={model?.meta?.hidden ? $i18n.t('Show') : $i18n.t('Hide')}
-												class="self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
-												type="button"
-												on:click={() => {
-													hideModelHandler(model);
-												}}
-											>
-												{#if model?.meta?.hidden}
-													<EyeSlash />
-												{:else}
-													<Eye />
-												{/if}
-											</button>
-										</Tooltip>
-
-										<Tooltip
-											content={defaultModelIdSet.has(model.id)
-												? $i18n.t('Remove Selected Model')
-												: $i18n.t('Set as Selected Model')}
-										>
-											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-base-1000/5 dark:hover:bg-base-0/5 {defaultModelIdSet.has(
-													model.id
-												)
-													? 'text-base-900 dark:text-base-0'
-													: 'text-base-500 dark:text-base-400 dark:hover:text-base-0'}"
-												type="button"
-												aria-label={defaultModelIdSet.has(model.id)
-													? $i18n.t('Remove Selected Model')
-													: $i18n.t('Set as Selected Model')}
-												on:click={() => {
-													toggleDefaultModelHandler(model);
-												}}
-											>
-												<Check className="size-3.5" />
-											</button>
-										</Tooltip>
-
-										<Tooltip
-											content={defaultPinnedModelIdSet.has(model.id)
-												? $i18n.t('Remove Pinned Model')
-												: $i18n.t('Set as Pinned Model')}
-										>
-											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl hover:bg-base-1000/5 dark:hover:bg-base-0/5 {defaultPinnedModelIdSet.has(
-													model.id
-												)
-													? 'text-base-900 dark:text-base-0'
-													: 'text-base-500 dark:text-base-400 dark:hover:text-base-0'}"
-												type="button"
-												aria-label={defaultPinnedModelIdSet.has(model.id)
-													? $i18n.t('Remove Pinned Model')
-													: $i18n.t('Set as Pinned Model')}
-												on:click={() => {
-													toggleDefaultPinnedModelHandler(model);
-												}}
-											>
-												{#if defaultPinnedModelIdSet.has(model.id)}
-													<PinSlash className="size-3.5" />
-												{:else}
-													<Pin className="size-3.5" />
-												{/if}
-											</button>
-										</Tooltip>
-
-										<Tooltip
-											content={isPublicModel(model)
-												? $i18n.t('Make Private')
-												: $i18n.t('Make Public')}
-										>
-											<button
-												class="self-center w-fit text-sm p-1.5 rounded-xl text-base-500 hover:bg-base-1000/5 dark:text-base-400 dark:hover:bg-base-0/5 dark:hover:text-base-0"
-												type="button"
-												aria-label={isPublicModel(model)
-													? $i18n.t('Make Private')
-													: $i18n.t('Make Public')}
-												on:click={() => {
-													toggleModelPrivacyHandler(model);
-												}}
-											>
-												{#if isPublicModel(model)}
-													<LockClosed className="size-3.5" />
-												{:else}
-													<GlobeAlt className="size-3.5" />
-												{/if}
-											</button>
-										</Tooltip>
-									{/if}
-
 									<button
 										class="hidden sm:flex self-center w-fit text-sm p-1.5 dark:text-base-300 dark:hover:text-base-0 hover:bg-base-1000/5 dark:hover:bg-base-0/5 rounded-xl"
 										type="button"
@@ -1352,6 +1374,37 @@
 						</div>
 					{/if}
 				</div>
+
+				{#if selectedModelIds.size > 0}
+					<!-- The file browser's selection pill: floats over the list without moving the rows. -->
+					<div class="relative z-20 m-0 h-0 shrink-0">
+						<div class="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-2">
+							<div
+								class="pointer-events-auto flex h-6 min-w-0 items-center gap-1 rounded-full bg-base-0 ps-3 pe-2 shadow-sm ring-1 ring-base-100 dark:bg-base-850 dark:ring-base-800"
+								aria-busy={selectionBusy}
+							>
+								<span
+									role="status"
+									class="flex-1 truncate text-[0.6875rem] font-normal text-base-600 dark:text-base-400"
+									>{$i18n.t('{{count}} selected', { count: selectedModelIds.size })}</span
+								>
+								{#each selectionActions as action (action.label)}
+									<Tooltip content={action.label}>
+										<button
+											type="button"
+											aria-label={action.label}
+											disabled={selectionBusy}
+											class="flex h-5 w-5 items-center justify-center rounded transition-colors duration-100 text-base-400 dark:text-base-500 hover:text-base-600 dark:hover:text-base-300 disabled:opacity-30"
+											on:click={() => (action.run ? applyToSelected(action.run) : clearSelection())}
+										>
+											<svelte:component this={action.icon} className="size-3" />
+										</button>
+									</Tooltip>
+								{/each}
+							</div>
+						</div>
+					</div>
+				{/if}
 
 				<div class="shrink-0 space-y-1 pt-2">
 					<RouterModelsPanel bind:this={routerModelsPanel} initHandler={init} />

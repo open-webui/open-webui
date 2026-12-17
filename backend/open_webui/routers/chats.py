@@ -892,6 +892,7 @@ async def get_user_chat_list_by_user_id(
     query: str | None = None,
     order_by: str | None = None,
     direction: str | None = None,
+    archived: bool | None = None,
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
@@ -910,6 +911,8 @@ async def get_user_chat_list_by_user_id(
         filter['order_by'] = order_by
     if direction:
         filter['direction'] = direction
+    if archived is not None:
+        filter['archived'] = archived
 
     chats = await Chats.get_chat_list_by_user_id(
         user_id, include_archived=True, filter=filter, skip=skip, limit=limit, db=db
@@ -1444,6 +1447,27 @@ async def get_user_chat_list_by_tag_name(
     return await add_active_state_to_chat_list(request, chats, db=db)
 
 
+async def has_active_response(request: Request, chat) -> bool:
+    # Runs outlive their replies while generating follow-ups, titles and tags.
+    run_ids = set(await list_run_ids_by_item_id(request.app.state.redis, chat.id))
+    if not run_ids:
+        return False
+    messages = (chat.chat.get('history') or {}).get('messages') or {}
+    untracked_reply = False
+    for message in messages.values():
+        if message.get('role') != 'assistant':
+            continue
+        run_id = (message.get('meta') or {}).get('run_id')
+        if not isinstance(run_id, str):
+            untracked_reply |= message.get('done') is False
+        elif message.get('done') is True:
+            run_ids.discard(run_id)
+        elif message.get('done') is False and run_id in run_ids:
+            return True
+    # A legacy reply without a run ID can only be live if a run is still unaccounted for.
+    return untracked_reply and bool(run_ids)
+
+
 # Compact Chat
 
 
@@ -1459,7 +1483,7 @@ async def compact_chat_by_id(
     if not chat:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.NOT_FOUND)
 
-    if await has_active_runs(request.app.state.redis, id):
+    if await has_active_response(request, chat):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before compacting.',
@@ -1500,7 +1524,7 @@ async def compact_chat_by_id(
 class ChatChildResponse(BaseModel):
     id: str
     title: str
-    type: Literal['subagent', 'timer']
+    type: Literal['subagent', 'process', 'timer']
     status: Literal['waiting', 'running', 'scheduled', 'done']
     created_at: int
     due_at: int | None = None
@@ -1508,7 +1532,7 @@ class ChatChildResponse(BaseModel):
 
 @router.get('/{id}/children', response_model=list[ChatChildResponse])
 async def get_chat_children(request: Request, id: str, user=Depends(get_verified_user)):
-    """The user's sub-agents and scheduled timers of a chat."""
+    """The user's subagents, background commands and scheduled timers of a chat."""
     children = await Chats.get_children_by_parent_id(id, user.id)
     in_progress_chats = await ChatMessages.get_in_progress_chats([child.id for child in children])
     results = []
@@ -1536,6 +1560,19 @@ async def get_chat_children(request: Request, id: str, user=Depends(get_verified
                 due_at=meta['timer_at'] // 1_000_000_000 if meta.get('timer_at') else None,
             )
         )
+    if await Chats.is_chat_owner(id, user.id):
+        from open_webui.utils.subagents import list_processes
+
+        for process in await list_processes(request.app.state.redis, id):
+            results.append(
+                ChatChildResponse(
+                    id=process['id'],
+                    title=process['command'],
+                    type='process',
+                    status='running',
+                    created_at=process['created_at'],
+                )
+            )
     return results
 
 
@@ -2054,7 +2091,7 @@ async def fork_chat_by_id(
     is_snapshot = chat.id == chat.share_id
     is_owner = chat.user_id == user.id
 
-    if not is_snapshot and await has_active_runs(request.app.state.redis, chat.id):
+    if not is_snapshot and await has_active_response(request, chat):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail='Wait for the current response to finish before forking.',

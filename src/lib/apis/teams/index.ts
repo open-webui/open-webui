@@ -36,6 +36,7 @@ export type TeamMember = {
 	name: string;
 	email: string;
 	role: TeamRole;
+	archived_at: number | null;
 };
 
 export type TeamItem = {

@@ -310,7 +310,7 @@ def _json_codec_kwargs(kwargs: dict) -> dict:
     """Default an engine to JSONCodec for native ``JSON`` columns.
 
     Unlike ``JSONField``, those serialize through the engine, which otherwise uses
-    stdlib ``json``. With ``ENABLE_ORJSON`` off JSONCodec is stdlib ``json`` anyway.
+    stdlib ``json``. With ``ENABLE_JITER`` off JSONCodec is stdlib ``json`` anyway.
     """
     kwargs.setdefault('json_serializer', dumps_json_for_db)
     kwargs.setdefault('json_deserializer', JSONCodec.loads)
@@ -587,8 +587,8 @@ async def get_async_db():
 
 @asynccontextmanager
 async def get_async_db_context(db: AsyncSession | None = None):
-    """Async context manager that reuses an existing session if provided and session sharing is enabled."""
-    if isinstance(db, AsyncSession) and DATABASE_ENABLE_SESSION_SHARING:
+    """Reuse an existing session when session sharing is enabled or a transaction is open, to avoid pool deadlocks."""
+    if isinstance(db, AsyncSession) and (DATABASE_ENABLE_SESSION_SHARING or db.in_transaction()):
         yield db
     else:
         async with get_async_db() as session:

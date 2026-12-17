@@ -2,9 +2,8 @@ import logging
 from typing import Iterator, List, Literal, Union
 
 import requests
-from langchain_core.document_loaders import BaseLoader
-from langchain_core.documents import Document
 from open_webui.env import TAVILY_API_BASE_URL
+from open_webui.retrieval.loaders.base import BaseLoader, Document
 
 log = logging.getLogger(__name__)
 

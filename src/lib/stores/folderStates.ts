@@ -11,6 +11,7 @@ import { getChatListByFolderId } from '$lib/apis/chats';
 import { getModels } from '$lib/apis';
 import type { Model } from '$lib/stores';
 import type { FolderAutomation } from '$lib/apis/automations';
+import type { FolderLibraryItem } from '$lib/apis/folders';
 import type { FolderTag } from '$lib/utils/tags';
 import { isMachine, machineIdOf } from '$lib/utils/machines';
 
@@ -58,7 +59,7 @@ export type FolderState = {
 	tags?: FolderTag[];
 	users?: FolderUser[];
 	/** The first page. */
-	notes?: { items: any[]; total: number };
+	library?: { items: FolderLibraryItem[]; total: number };
 	automations?: FolderAutomation[];
 	agentModels: {
 		machineId: string;
@@ -268,7 +269,7 @@ export function sortFolderChats(
 				? String(a.title ?? '').localeCompare(String(b.title ?? ''))
 				: (sortBy === 'unread_updated_at' ? Number(unread(a)) - Number(unread(b)) : 0) ||
 					Number(a.updated_at ?? 0) - Number(b.updated_at ?? 0);
-		return sortDir === 'asc' ? order : -order;
+		return (sortDir === 'asc' ? order : -order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 	});
 }
 

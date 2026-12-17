@@ -196,6 +196,7 @@ def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
     None when the reminder is off (a negative alert_minutes) or was already sent for this start.
     """
     from open_webui.utils.automations import CALENDAR_ALERT_LOOKAHEAD_MINUTES
+    from open_webui.utils.calendar import MIN_EVENT_NS
 
     meta = meta or {}
     minutes = meta.get('alert_minutes')
@@ -203,7 +204,8 @@ def event_alert_at(start_at: int, meta: Optional[dict]) -> Optional[int]:
         minutes = CALENDAR_ALERT_LOOKAHEAD_MINUTES
     if minutes < 0 or meta.get('alerted_at') == start_at:
         return None
-    return start_at - int(minutes * 60 * 1_000_000_000)
+    alert_at = start_at - int(minutes * 60 * 1_000_000_000)
+    return alert_at if alert_at >= MIN_EVENT_NS else None
 
 
 class CalendarEventForm(BaseModel):
@@ -412,8 +414,19 @@ class CalendarTable:
         instance cannot claim the same calendar. On PostgreSQL, uses
         FOR UPDATE SKIP LOCKED.
         """
+        from open_webui.utils.auth import VERIFIED_USER_ROLES
+
         async with get_async_db_context(db) as db:
-            stmt = select(Calendar).where(Calendar.data[('source', 'url')].as_string().isnot(None))
+            stmt = select(Calendar).where(
+                Calendar.data[('source', 'url')].as_string().isnot(None),
+                select(User.id)
+                .where(
+                    User.id == Calendar.user_id,
+                    User.archived_at.is_(None),
+                    User.role.in_(VERIFIED_USER_ROLES),
+                )
+                .exists(),
+            )
             if db.bind.dialect.name == 'postgresql':
                 stmt = stmt.with_for_update(skip_locked=True)
             result = await db.execute(stmt)
@@ -854,6 +867,7 @@ class CalendarEventTable:
         after an "At time of event" reminder (alert_minutes=0) is due.
         """
         from open_webui.models.users import User as UserRow
+        from open_webui.utils.auth import VERIFIED_USER_ROLES
 
         async with get_async_db_context(db) as db:
             await db.execute(
@@ -864,8 +878,13 @@ class CalendarEventTable:
             await db.commit()
             result = await db.execute(
                 select(CalendarEvent, UserRow.timezone)
-                .outerjoin(UserRow, UserRow.id == CalendarEvent.user_id)
-                .filter(CalendarEvent.alert_at <= now_ns, CalendarEvent.is_cancelled == False)
+                .join(UserRow, UserRow.id == CalendarEvent.user_id)
+                .filter(
+                    CalendarEvent.alert_at <= now_ns,
+                    CalendarEvent.is_cancelled == False,
+                    UserRow.archived_at.is_(None),
+                    UserRow.role.in_(VERIFIED_USER_ROLES),
+                )
             )
             return [(CalendarEventModel.model_validate(event), tz) for event, tz in result.all()]
 
@@ -902,6 +921,12 @@ class CalendarEventAttendeeTable:
                 ).scalars()
             }
 
+            allowed_user_ids = set(existing_status)
+            new_user_ids = {att['user_id'] for att in attendees} - allowed_user_ids
+            if new_user_ids:
+                result = await db.execute(select(User.id).filter(User.id.in_(new_user_ids), User.archived_at.is_(None)))
+                allowed_user_ids.update(result.scalars())
+
             # Remove existing
             await db.execute(delete(CalendarEventAttendee).filter(CalendarEventAttendee.event_id == event_id))
 
@@ -909,6 +934,8 @@ class CalendarEventAttendeeTable:
             models = []
             for att in attendees:
                 user_id = att['user_id']
+                if user_id not in allowed_user_ids:
+                    continue
                 row = CalendarEventAttendee(
                     id=str(uuid4()),
                     event_id=event_id,

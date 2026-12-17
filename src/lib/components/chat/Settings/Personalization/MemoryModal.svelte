@@ -26,7 +26,7 @@
 	$: edit = !!memory?.id;
 	$: if (show) {
 		content = memory?.content ?? '';
-		type = memory?.type ?? 'user';
+		type = memory?.type ?? (folderId ? 'context' : 'user');
 		path = memory?.path ?? '';
 	}
 

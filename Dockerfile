@@ -148,12 +148,10 @@ RUN if [ "$USE_SLIM" = "true" ] && { [ "$USE_CUDA" = "true" ] || [ "$USE_OLLAMA"
 # Git-based tool requirements require the standard image.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    curl jq ca-certificates \
+    curl jq ca-certificates zstd \
     && if [ "$USE_SLIM" != "true" ]; then \
     apt-get install -y --no-install-recommends \
     git build-essential gcc libmariadb-dev ffmpeg libsm6 libxext6; \
-    fi && if [ "$USE_OLLAMA" = "true" ]; then \
-    apt-get install -y --no-install-recommends zstd; \
     fi && rm -rf /var/lib/apt/lists/*
 
 # install python dependencies
@@ -161,6 +159,8 @@ COPY --chown=$UID:$GID ./backend/requirements*.lock ./
 
 # Set UV_LINK_MODE to copy to prevent 0-byte file corruption in QEMU arm64 cross-builds
 ENV UV_LINK_MODE=copy
+
+ENV UV_COMPILE_BYTECODE=1
 
 RUN --mount=from=ghcr.io/astral-sh/uv:0.12.10,source=/uv,target=/bin/uv \
     set -e; \
@@ -209,6 +209,8 @@ COPY --chown=$UID:$GID --from=build /app/package.json /app/package.json
 
 # copy backend files with the ownership and static permissions prepared above
 COPY --from=build /app/backend .
+
+RUN python -m compileall -q -x site-packages /usr/local/lib/python3.* open_webui
 
 EXPOSE 8080
 

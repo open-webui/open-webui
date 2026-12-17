@@ -50,6 +50,8 @@ fi
 # Ollama (bundled docker image)
 
 if [[ "${USE_OLLAMA_DOCKER,,}" == "true" ]]; then
+  echo "WARNING: the :ollama image is deprecated and will stop being published in a future release." >&2
+  echo "Add Ollama from Admin Settings > Connections > Runtimes, or run Ollama as its own container." >&2
   echo "Starting bundled ollama serve..."
   ollama serve &
 fi

@@ -117,7 +117,7 @@ class ChromaClient(VectorDBBase):
             collection = self.client.get_collection(name=collection_name, embedding_function=None)
             if collection:
                 result = collection.get(
-                    where=filter,
+                    where=filter or None,
                     limit=limit,
                 )
 
@@ -151,6 +151,9 @@ class ChromaClient(VectorDBBase):
                 }
             )
         return None
+
+    def list_collections(self) -> list[str]:
+        return [collection.name for collection in self.client.list_collections()]
 
     def insert(self, collection_name: str, items: list[VectorItem]):
         # Insert the items into the collection, if the collection does not exist, it will be created.

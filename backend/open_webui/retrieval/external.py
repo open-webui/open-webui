@@ -585,7 +585,7 @@ async def list_virtual_knowledge(user_id: Optional[str] = None, query: Optional[
 
 async def _rerank(request, query: str, chunks: list[dict], embedding_function, user=None) -> list[dict]:
     """Rescore chunks with the configured reranker, keeping the top TOP_K_RERANKER above RELEVANCE_THRESHOLD."""
-    from langchain_core.documents import Document
+    from open_webui.retrieval.loaders.base import Document
     from open_webui.retrieval.utils import RerankCompressor, get_app_reranking_function
 
     if not chunks:

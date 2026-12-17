@@ -39,6 +39,7 @@
 		role: string;
 		last_active_at: number;
 		group_ids?: string[];
+		archived_at?: number | null;
 	};
 
 	type CsvImportRow = {
@@ -143,7 +144,9 @@
 				direction,
 				roleFilter,
 				membership === 'members' ? groupId : '',
-				page
+				page,
+				undefined,
+				membership === 'members' ? null : false
 			).catch((error) => {
 				toast.error(`${error}`);
 				return null;
@@ -336,6 +339,15 @@
 	<div class="flex h-8 w-full shrink-0 items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
 			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
+			<div class="sr-only" aria-live="polite" aria-atomic="true">
+				{#if query && total !== null}
+					{total === 0
+						? $i18n.t('No users were found.')
+						: total === 1
+							? $i18n.t('1 item')
+							: $i18n.t('{{count}} items', { count: total })}
+				{/if}
+			</div>
 			<input
 				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
 				data-focus-fallback
@@ -478,6 +490,11 @@
 								class="min-w-0 shrink truncate text-[0.8125rem] leading-5 text-base-800 dark:text-base-200"
 								>{user.name}</span
 							>
+							{#if user.archived_at}
+								<span class="shrink-0 text-[0.6875rem] leading-5 text-base-500 dark:text-base-400"
+									>{$i18n.t('Archived')}</span
+								>
+							{/if}
 							<span
 								class="min-w-0 flex-1 truncate text-[0.6875rem] leading-5 text-base-400 dark:text-base-500"
 								>{user.email}</span

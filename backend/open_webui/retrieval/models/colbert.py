@@ -3,11 +3,19 @@ import os
 
 import numpy as np
 import torch
-from colbert.infra import ColBERTConfig
-from colbert.modeling import base_colbert, hf_colbert
-from colbert.modeling.checkpoint import Checkpoint
 from open_webui.retrieval.models.base_reranker import BaseReranker
 from transformers import PretrainedConfig
+
+try:
+    from colbert.infra import ColBERTConfig
+    from colbert.modeling import base_colbert, hf_colbert
+    from colbert.modeling.checkpoint import Checkpoint
+except ModuleNotFoundError as e:
+    if (e.name or '').split('.')[0] != 'colbert':
+        raise
+    raise ImportError(
+        'colbert-ai is required for ColBERT reranking. Install it with: pip install colbert-ai==0.2.22'
+    ) from e
 
 log = logging.getLogger(__name__)
 

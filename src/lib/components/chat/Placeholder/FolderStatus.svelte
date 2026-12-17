@@ -58,7 +58,7 @@
 				{#if $manage}
 					<hr class="border-base-50/30 dark:border-base-800/30" />
 					<button type="button" on:click={() => $manage?.()}>
-						<Icon name="pencil" size={14} />{$i18n.t('Edit statuses…')}
+						<Icon name="pencil" class="size-3.5" />{$i18n.t('Edit statuses…')}
 					</button>
 				{/if}
 			</DropdownMenu>

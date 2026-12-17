@@ -433,6 +433,10 @@ input[type='number'] {
 	text-align: start;
 }
 
+.ProseMirror a {
+	cursor: pointer;
+}
+
 p[dir='auto'] {
 	unicode-bidi: plaintext;
 }
@@ -460,6 +464,10 @@ html.high-contrast :is(input, textarea, [contenteditable='true'], .ProseMirror):
 /* base-600 is about 3.2:1 on the dark canvas; the light value already passes. */
 html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 	color: var(--color-base-500);
+}
+
+html.high-contrast .tiptap ul[data-type='taskList'] li[data-checked='true'] > div {
+	opacity: 1;
 }
 
 .tiptap ul[data-type='taskList'] {
@@ -537,6 +545,124 @@ html.high-contrast.dark .ProseMirror p.is-editor-empty:first-child::before {
 
 .mention::after {
 	content: '\200B';
+}
+
+/* Notes: links, embeds, callouts, maths, footnotes and tags. Hover changes text only. */
+.tiptap .note-link {
+	cursor: pointer;
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+	text-underline-offset: 0.2em;
+	transition: text-decoration-color 0.15s;
+}
+
+.tiptap .note-link:hover {
+	text-decoration-color: currentColor;
+}
+
+.tiptap .note-link.unresolved {
+	text-decoration-style: dashed;
+	@apply text-base-500;
+}
+
+.tiptap .note-embed {
+	margin: 0.75rem 0;
+	padding: 0.25rem 0 0.25rem 0.875rem;
+	border-inline-start: 2px solid color-mix(in oklab, var(--color-base-500) 30%, transparent);
+}
+
+.tiptap .note-embed-title {
+	display: block;
+	font-size: 0.75rem;
+	cursor: pointer;
+	@apply text-base-500 hover:text-base-800 dark:hover:text-base-200;
+}
+
+.tiptap .note-embed.unresolved .note-embed-title {
+	text-decoration: line-through;
+}
+
+.tiptap .callout {
+	margin: 0.75rem 0;
+	padding: 0.5rem 0.875rem;
+	border-radius: 0.75rem;
+	@apply bg-sky-500/8;
+}
+
+.tiptap .callout[data-callout='warning'],
+.tiptap .callout[data-callout='todo'],
+.tiptap .callout[data-callout='question'] {
+	@apply bg-amber-500/10;
+}
+
+.tiptap .callout[data-callout='danger'],
+.tiptap .callout[data-callout='failure'],
+.tiptap .callout[data-callout='bug'] {
+	@apply bg-red-500/8;
+}
+
+.tiptap .callout[data-callout='success'],
+.tiptap .callout[data-callout='tip'] {
+	@apply bg-emerald-500/8;
+}
+
+.tiptap .callout[data-callout='quote'],
+.tiptap .callout[data-callout='example'],
+.tiptap .callout[data-callout='abstract'] {
+	@apply bg-base-500/8;
+}
+
+.tiptap .callout-content > :first-child {
+	margin-top: 0.25rem;
+}
+
+.tiptap .math-inline,
+.tiptap .math-block {
+	cursor: pointer;
+}
+
+.tiptap .math-block {
+	display: block;
+	margin: 0.75rem 0;
+	text-align: center;
+}
+
+.tiptap .math-source {
+	width: 100%;
+	font-family: var(--font-mono, monospace);
+	font-size: 0.8125rem;
+	border-radius: 0.5rem;
+	padding: 0.25rem 0.5rem;
+	outline: none;
+	@apply bg-base-500/8;
+}
+
+.tiptap .footnote-reference {
+	@apply text-base-500;
+}
+
+.tiptap .footnote-reference::before {
+	content: '[';
+}
+
+.tiptap .footnote-reference::after {
+	content: ']';
+}
+
+.tiptap .footnote-definition {
+	font-size: 0.8125rem;
+	@apply text-base-600 dark:text-base-400;
+}
+
+.tiptap .footnote-definition::before {
+	content: '[' attr(data-label) ']: ';
+	@apply text-base-500;
+}
+
+.tiptap .note-tag {
+	cursor: pointer;
+	@apply text-base-500 hover:text-base-800 dark:text-base-400 dark:hover:text-base-200;
 }
 
 .tiptap .suggestion {
@@ -913,6 +1039,10 @@ body {
 	background: color-mix(in oklab, var(--color-base-1000) 6%, transparent);
 }
 
+html.high-contrast .pm-list-drag-handle {
+	opacity: 1;
+}
+
 :root {
 	--pm-accent: color-mix(in oklab, Highlight 70%, transparent);
 	--pm-fill-target: color-mix(in oklab, Highlight 26%, transparent);
@@ -1033,13 +1163,19 @@ body {
 	html:where(.high-contrast):not(:where(.dark)) :is(.text-base-500, .text-base-600) {
 		color: var(--color-base-700);
 	}
+
+	html:where(.high-contrast):not(:where(.dark)) .text-sky-600 {
+		color: var(--color-sky-800);
+	}
 }
 
-html.high-contrast:not(.dark) :is(.app-muted, .app-icon-muted, .tiptap table, .cm-placeholder) {
+html.high-contrast:not(.dark)
+	:is(.app-muted, .app-icon-muted, .tiptap table, .cm-placeholder, .svelte-flow__attribution a) {
 	color: var(--color-base-700);
 }
 
-html.high-contrast.dark :is(.app-muted, .app-icon-muted, .tiptap table, .cm-placeholder) {
+html.high-contrast.dark
+	:is(.app-muted, .app-icon-muted, .tiptap table, .cm-placeholder, .svelte-flow__attribution a) {
 	color: var(--color-base-300);
 }
 
@@ -1061,6 +1197,16 @@ html.high-contrast.dark
 		.app-dropdown-menu .user-menu-row:hover
 	) {
 	background-color: var(--color-base-800) !important;
+}
+
+html.high-contrast .tiptap ul[data-type='taskList'] li > label {
+	position: relative;
+}
+
+html.high-contrast .tiptap ul[data-type='taskList'] li > label::before {
+	content: '';
+	position: absolute;
+	inset: -0.3125rem;
 }
 
 html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {

@@ -211,7 +211,8 @@ async def update_team_by_id(
             or ('identifier' in form_data.model_fields_set and form_data.identifier != current.identifier)
             or (form_data.meta is not None and form_data.meta.get('icon') != (current.meta or {}).get('icon'))
         )
-        changes = {'manage_team': settings_changed, 'manage_pins': form_data.data is not None}
+        pins_changed = 'data' in form_data.model_fields_set and form_data.data != current.data
+        changes = {'manage_team': settings_changed, 'manage_pins': pins_changed}
         if (
             moved
             or (form_data.is_private is not None and form_data.is_private != current.is_private)

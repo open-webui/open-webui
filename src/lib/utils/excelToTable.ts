@@ -1,4 +1,5 @@
 import type * as SheetJS from 'xlsx';
+import type JSZip from 'jszip';
 import DOMPurify from 'dompurify';
 import { OfficePackage, attr, children, elements } from './comments/package';
 import type { CellObject, Range, WorkBook, WorkSheet } from 'xlsx';
@@ -7,17 +8,106 @@ import type { CellObject, Range, WorkBook, WorkSheet } from 'xlsx';
 // Every other export here works on a workbook that readExcelWorkbook returned.
 let XLSX: typeof SheetJS;
 
-export type PreviewSheet = WorkSheet & { '!previewStyles'?: Record<string, string> };
+export type PreviewSheet = WorkSheet & {
+	'!previewStyles'?: Record<string, string>;
+	'!tooLarge'?: boolean;
+};
+
+const decodeRange = (ref?: string): Range | null => {
+	if (!ref || !/^\$?[A-Z]{1,3}\$?[1-9]\d*:\$?[A-Z]{1,3}\$?[1-9]\d*$/.test(ref)) return null;
+	const range = XLSX.utils.decode_range(ref);
+	return range.e.r >= range.s.r && range.e.c >= range.s.c ? range : null;
+};
+
+const tooLargeSheet = (worksheet: PreviewSheet): boolean => {
+	if (worksheet['!tooLarge']) return true;
+	const range = decodeRange(worksheet['!ref']);
+	return !!range && (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1) > 200000;
+};
 
 // SheetJS CE reads values and number formats, but not fonts, borders or alignment.
 // Keep presentation metadata separate from the workbook's editable cell values.
 export async function readExcelWorkbook(data: ArrayBuffer): Promise<WorkBook> {
 	XLSX ??= await import('xlsx');
-	const workbook = XLSX.read(data, { type: 'array', cellStyles: true, cellNF: true });
-	if (new Uint8Array(data)[0] !== 0x50 || new Uint8Array(data)[1] !== 0x4b) return workbook; // XLS / CSV have no OOXML styles.
+	const readOptions = { type: 'array' as const, cellStyles: true, cellNF: true };
+	const bytes = new Uint8Array(data);
+	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04)
+		return XLSX.read(data, readOptions); // XLS / CSV have no OOXML styles.
 	const pkg = await OfficePackage.open(data);
 	const main = await pkg.main();
+	const doc = await pkg.xml(main);
+	if (!doc) return XLSX.read(data, readOptions);
 	const rels = await pkg.relationships(main);
+	const sheets = elements(doc, 'sheet');
+	const sheetHead = (file: JSZip.JSZipObject): Promise<string> =>
+		new Promise((resolve) => {
+			let text = '';
+			let settled = false;
+			const stream = (
+				file as unknown as { internalStream: (type: 'string') => JSZip.JSZipStreamHelper<string> }
+			).internalStream('string');
+			const done = () => {
+				if (settled) return;
+				settled = true;
+				stream.pause();
+				resolve(text);
+			};
+			stream
+				.on('data', (chunk) => {
+					if (settled) return;
+					text += chunk;
+					if (text.length >= 65536 || /<(?:\w+:)?(?:dimension\b[^>]*>|sheetData\b)/.test(text))
+						done();
+				})
+				.on('end', done)
+				.on('error', done)
+				.resume();
+		});
+	const tooLarge = new Map<number, PreviewSheet>();
+	const readable: number[] = [];
+	for (let i = 0; i < sheets.length; i++) {
+		const rel = rels.find((r) => r.id === attr(sheets[i], 'id'));
+		const file = rel ? pkg.zip.file(rel.path) : null;
+		if (!rel || !file) {
+			readable.push(i);
+			continue;
+		}
+		const head = await sheetHead(file);
+		const ref = /<(?:\w+:)?dimension\b[^>]*\bref=["']([^"']+)["']/.exec(head)?.[1] ?? '';
+		const range = decodeRange(ref);
+		const size =
+			(file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
+		if (
+			(range && (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1) > 200000) ||
+			size > 32 * 1024 * 1024
+		) {
+			tooLarge.set(i, { '!tooLarge': true, ...(range ? { '!ref': ref } : {}) });
+			pkg.zip.remove(rel.path);
+		} else {
+			readable.push(i);
+		}
+	}
+	if (sheets.length > 0 && readable.length === 0) {
+		const SheetNames = sheets.map((sheet) =>
+			attr(sheet, 'name').replace(/_x([\da-f]{4})_/gi, (_, hex) =>
+				String.fromCharCode(parseInt(hex, 16))
+			)
+		);
+		const Sheets: Record<string, PreviewSheet> = {};
+		for (const [index, sheet] of tooLarge) Sheets[SheetNames[index]] = sheet;
+		return { SheetNames, Sheets };
+	}
+	const input = tooLarge.size
+		? await pkg.zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' })
+		: data;
+	const workbook = XLSX.read(input, {
+		...readOptions,
+		...(tooLarge.size ? { sheets: readable } : {})
+	});
+	for (const [index, sheet] of tooLarge) {
+		const name = workbook.SheetNames[index];
+		if (name) workbook.Sheets[name] = sheet;
+	}
 	const stylePart = rels.find((r) => r.type.endsWith('/styles'));
 	if (!stylePart) return workbook;
 	const styles = await pkg.xml(stylePart.path);
@@ -207,12 +297,10 @@ export async function readExcelWorkbook(data: ArrayBuffer): Promise<WorkBook> {
 		}
 		return rules.join(';');
 	});
-	const doc = await pkg.xml(main);
-	if (!doc) return workbook;
-	for (const sheet of elements(doc, 'sheet')) {
+	for (const sheet of sheets) {
 		const worksheet = workbook.Sheets[attr(sheet, 'name')] as PreviewSheet;
 		const rel = rels.find((r) => r.id === attr(sheet, 'id'));
-		if (!worksheet || !rel) continue;
+		if (!worksheet || !rel || tooLargeSheet(worksheet)) continue;
 		const xml = await pkg.xml(rel.path);
 		if (!xml) continue;
 		const cellStyles: Record<string, string> = { '!default': css[0] ?? '' };
@@ -277,7 +365,8 @@ export function excelToTable(worksheet: PreviewSheet): ExcelTableResult {
 	const lastRow = range.e.r,
 		lastCol = range.e.c;
 	// shortcut: bounded HTML grid; use virtualization before supporting larger used ranges.
-	if (rowCount * colCount > 200000) throw new SheetTooLargeError(usedRange, rowCount);
+	if (worksheet['!tooLarge'] || rowCount * colCount > 200000)
+		throw new SheetTooLargeError(usedRange, rowCount);
 	// A worksheet continues past its populated range; the viewer grows these blank margins on scroll.
 	range.e.r = Math.min(1048575, Math.max(59, range.e.r + 20));
 	range.e.c = Math.min(16383, Math.max(19, range.e.c + 4));
@@ -504,10 +593,11 @@ export class ExcelWorkbookEditor {
 		if (!doc) throw new Error('Could not read workbook.');
 		const rels = await pkg.relationships(main);
 		for (const sheet of elements(doc, 'sheet')) {
-			const path = rels.find((r) => r.id === attr(sheet, 'id'))?.path;
-			if (!path) continue;
-			const xml = await pkg.xml(path);
 			const name = attr(sheet, 'name');
+			const worksheet = workbook.Sheets[name] as PreviewSheet | undefined;
+			const path = rels.find((r) => r.id === attr(sheet, 'id'))?.path;
+			if (!path || !worksheet || tooLargeSheet(worksheet)) continue;
+			const xml = await pkg.xml(path);
 			if (!xml) continue;
 			editor.sheetPaths.set(name, path);
 			editor.readOnlyRanges.set(

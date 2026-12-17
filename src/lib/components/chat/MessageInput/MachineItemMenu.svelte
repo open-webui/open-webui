@@ -7,12 +7,11 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
 	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
-	import Activity from '$lib/components/icons/Activity.svelte';
+	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
 	import Folder from '$lib/components/icons/Folder.svelte';
 	import Stop from '$lib/components/icons/Stop.svelte';
 	import Play from '$lib/components/icons/Play.svelte';
-	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 
 	const i18n = getContext<any>('i18n');
 
@@ -22,9 +21,9 @@
 	export let onRestart: (() => void) | null = null;
 	export let onStop: (() => void) | null = null;
 	export let onStart: (() => void) | null = null;
+	/** Opens the instance's Settings: system info, sessions and Git accounts. */
 	export let onInfo: (() => void) | null = null;
 	export let onFiles: (() => void) | null = null;
-	export let onSessions: (() => void) | null = null;
 	export let onSettings: (() => void) | null = null;
 
 	let show = false;
@@ -50,7 +49,7 @@
 	};
 </script>
 
-{#if loadStatus || onInfo || onFiles || onSessions || onSettings}
+{#if loadStatus || onInfo || onFiles || onSettings}
 	<Dropdown bind:show align="start" sideOffset={-2}>
 		<Tooltip content={$i18n.t('More')}>
 			<button
@@ -90,17 +89,12 @@
 				{#if !checking && running}
 					{#if onInfo}
 						<button type="button" class={item} on:click={(e) => run(e, onInfo)}
-							><Activity className="size-3.5" />{$i18n.t('System info')}</button
+							><SettingsAlt className="size-3.5" />{$i18n.t('Settings')}</button
 						>
 					{/if}
 					{#if onFiles}
 						<button type="button" class={item} on:click={(e) => run(e, onFiles)}
 							><Folder className="size-3.5" />{$i18n.t('View files')}</button
-						>
-					{/if}
-					{#if onSessions}
-						<button type="button" class={item} on:click={(e) => run(e, onSessions)}
-							><Icon name="terminal" size={14} />{$i18n.t('Sessions')}</button
 						>
 					{/if}
 				{/if}

@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { socket } from '$lib/stores';
 	import { cancelRunsByChatId } from '$lib/apis';
-	import { deleteChatById, getChatChildren, type ChatChild } from '$lib/apis/chats';
+	import { deleteChatById, type ChatChild } from '$lib/apis/chats';
 	import { formatElapsedShort } from '$lib/utils';
 	import type { AppLayoutContext } from '$lib/types';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -21,50 +20,17 @@
 	export let queuedCount = 0;
 	export let todoCount = 0;
 	export let onCompact: (() => void) | undefined = undefined;
+	export let threads: ChatChild[] = [];
+	export let onReload: () => Promise<void> = async () => {};
 
-	let show = false;
-	let children: ChatChild[] = [];
-	let loadedChatId = '';
+	export let show = false;
 
 	let showDone = false;
 	const order = ['waiting', 'running', 'scheduled'];
-	$: active = children
+	$: active = threads
 		.filter(({ status }) => status !== 'done')
 		.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-	$: done = children.filter(({ status }) => status === 'done');
-	$: waiting = children.some(({ status }) => status === 'waiting');
-	$: running = children.some(({ status }) => status === 'running');
-
-	const load = async () => {
-		const id = chatId;
-		const result = await getChatChildren(localStorage.token, id).catch(() => null);
-		if (result && id === chatId) children = result;
-	};
-
-	$: if (chatId !== loadedChatId) {
-		loadedChatId = chatId;
-		children = [];
-		load();
-	}
-
-	const onEvent = (event: any) => {
-		if (
-			event.chat_id === chatId &&
-			['chat:children', 'chat:active', 'chat:reload'].includes(event.data?.type)
-		)
-			load();
-	};
-
-	// Sub-agents report only that they started.
-	const interval = setInterval(() => {
-		if (!document.hidden && (waiting || running)) load();
-	}, 3000);
-
-	onMount(() => $socket?.on('events', onEvent));
-	onDestroy(() => {
-		clearInterval(interval);
-		$socket?.off('events', onEvent);
-	});
+	$: done = threads.filter(({ status }) => status === 'done');
 
 	const open = (child: ChatChild) => {
 		show = false;
@@ -78,7 +44,7 @@
 		} catch (error) {
 			toast.error(`${error}`);
 		}
-		await load();
+		await onReload();
 	};
 </script>
 
@@ -87,7 +53,7 @@
 		<button
 			type="button"
 			class="flex min-w-0 flex-1 items-center gap-2 text-start enabled:hover:text-base-900 dark:enabled:hover:text-base-100"
-			disabled={child.type === 'timer' || !appLayout?.openPageTab}
+			disabled={child.type !== 'subagent' || !appLayout?.openPageTab}
 			on:click={() => open(child)}
 		>
 			{#if child.status === 'waiting'}
@@ -99,14 +65,18 @@
 			{:else if child.status === 'running'}
 				<Spinner className="size-3 shrink-0" />
 			{/if}
-			<span dir="auto" class="truncate">{child.title}</span>
+			{#if child.type === 'process'}
+				<span class="truncate font-mono">{child.title}</span>
+			{:else}
+				<span dir="auto" class="truncate">{child.title}</span>
+			{/if}
 		</button>
 		<span class="shrink-0 tabular-nums text-base-400 dark:text-base-600">
 			{child.due_at
 				? new Date(child.due_at * 1000).toLocaleTimeString([], { timeStyle: 'short' })
 				: formatElapsedShort(child.created_at)}
 		</span>
-		{#if child.status !== 'done'}
+		{#if child.status !== 'done' && child.type !== 'process'}
 			<button
 				type="button"
 				class="shrink-0 hover:text-base-900 dark:hover:text-base-100"
@@ -146,7 +116,7 @@
 				})}
 		/>
 
-		{#if children.length}
+		{#if threads.length}
 			<div
 				class="mb-0.5 mt-1.5 border-t border-base-100 pt-1.5 text-base-400 dark:border-base-800 dark:text-base-500"
 			>

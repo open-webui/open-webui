@@ -85,7 +85,7 @@
 
 	const remove = () => run(() => deleteChatById(localStorage.token, chat.id), true);
 
-	const move = (id: string, folderId: string) =>
+	const move = (id: string, folderId: string | null) =>
 		run(async () => {
 			const res = await updateChatFolderIdById(localStorage.token, id, folderId);
 			if (res) {
@@ -118,6 +118,7 @@
 <ChatMenu
 	readonly={chat.user_id !== $user?.id}
 	chatId={chat.id}
+	inFolder={true}
 	cloneChatHandler={clone}
 	shareHandler={async () => {
 		shareMounted = true;
@@ -139,7 +140,7 @@
 >
 	<button
 		type="button"
-		aria-label={$i18n.t('Chat Menu')}
+		aria-label={$i18n.t('More')}
 		class="flex size-5 items-center justify-center rounded-md text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-0"
 		disabled={busy}
 	>

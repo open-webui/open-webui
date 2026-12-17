@@ -12,6 +12,7 @@ from open_webui.utils.tether import (
     CHUNK,
     WINDOW,
     Connection,
+    can_use_tether,
     hub,
     decode,
     get_connections,
@@ -57,6 +58,8 @@ async def connect(ws: WebSocket):
         row = await AuthSessions.get(claims['sid'])
         if not row or row.user_id != user.id or row.refresh_token_id is None:
             raise ValueError('Invalid session')
+        if not await can_use_tether(user):
+            raise ValueError('Tether is turned off for this user')
         connection_id = str(UUID(hello['connection_id']))
         name = hello.get('name')
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
@@ -96,7 +99,7 @@ async def connect(ws: WebSocket):
             while True:
                 await asyncio.sleep(15)
                 current = await get_verified_user_by_token(token, getattr(ws.app.state, 'redis', None))
-                if not current or current.id != user.id:
+                if not current or current.id != user.id or not await can_use_tether(current):
                     await ws.close(code=4001)
                     return
                 async with presence_lock:

@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
+	// @ts-expect-error The installed SortableJS package has no type declarations.
+	import Sortable from 'sortablejs';
 
-	import { config, folders, models, teams, user } from '$lib/stores';
+	import { config, folders, machines, mobile, models, teams, user } from '$lib/stores';
+	import { machineIdOf, modelNameFromId, shortenHome } from '$lib/utils/machines';
 	import FolderShareModal from '$lib/components/layout/Sidebar/Folders/FolderShareModal.svelte';
 	import {
 		folderStates,
@@ -12,6 +15,11 @@
 	} from '$lib/stores/folderStates';
 	import type { FolderAutomation } from '$lib/apis/automations';
 	import { getTasks, type Task } from '$lib/apis/tasks';
+	import {
+		getRecentFiles,
+		type MachineFileSearchResult,
+		type MachineTarget
+	} from '$lib/apis/machines';
 	import { taskStatusDef } from '$lib/utils/tasks';
 	import StatusIcon from './FolderStatusIcon.svelte';
 	import type { AppLayoutContext } from '$lib/types';
@@ -19,6 +27,9 @@
 	import { openFolderChat } from './folderChat';
 	import FolderChatLink from './FolderChatLink.svelte';
 	import NotesIcon from '$lib/components/layout/Sidebar/icons/Notes.svelte';
+	import CanvasIcon from '$lib/components/icons/Canvas.svelte';
+	import ArtifactIcon from '$lib/components/icons/Cube.svelte';
+	import type { FolderLibraryItem } from '$lib/apis/folders';
 
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import Textarea from '$lib/components/common/Textarea.svelte';
@@ -26,6 +37,8 @@
 	import ChevronRight from '$lib/components/layout/Sidebar/icons/ChevronRight.svelte';
 	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
+	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
+	import type { OpenMachinePath } from '$lib/components/chat/Messages/machinePaths';
 	import TeamIcon from '$lib/components/teams/TeamIcon.svelte';
 	import TeamItemIcon from '$lib/components/teams/TeamItemIcon.svelte';
 	import { getUserInfoById } from '$lib/apis/users';
@@ -40,16 +53,19 @@
 	export let readOnly = false;
 	export let iconSaving = false;
 	export let onIcon: (icon: string | null) => void = () => {};
-	// Saves fields of the folder's data, such as its summary and description.
-	export let onSave: (data: Record<string, string>) => void = () => {};
+	// Saves fields of the folder's data, such as its summary, description and section order.
+	export let onSave: (data: Record<string, unknown>) => void = () => {};
 	export let onEdit: () => void = () => {};
-	export let onChats: () => void = () => {};
 	export let onKnowledge: () => void = () => {};
-	// Set when the folder's directory can be opened; null otherwise.
-	export let onFiles: (() => void) | null = null;
-	// The folder page's loaded notes and automations; null when the feature is off.
-	export let notes: { id: string; title: string }[] | null = null;
+	// The folder's machine; null when its files can't be opened.
+	export let filesTarget: MachineTarget | null = null;
+	/** Opens a directory in a Files tab, or a file in its own. */
+	export let onOpenFiles: OpenMachinePath = () => {};
+	// The folder page's loaded library and automations; null when the feature is off.
+	export let library: FolderLibraryItem[] | null = null;
 	export let automations: FolderAutomation[] | null = null;
+	// Editors can make the first one there; others only need it once there is something to see.
+	$: showAutomations = !!automations && (!readOnly || automations.length > 0);
 
 	// As many as the sidebar's first page of a folder's chats (folderStates).
 	const RECENT = 10;
@@ -80,7 +96,30 @@
 			.catch(() => {});
 	}
 
-	// Notes and automations open in a page tab, as their own tabs open them.
+	// What changed last anywhere in the folder's directory, without hidden or ignored files.
+	let files: MachineFileSearchResult[] = [];
+	let filesFor = '';
+	$: if (`${folder.id}:${filesTarget?.selector}:${directory}` !== filesFor) {
+		filesFor = `${folder.id}:${filesTarget?.selector}:${directory}`;
+		const loadingFor = filesFor;
+		files = [];
+		if (filesTarget && directory)
+			void getRecentFiles(filesTarget, directory, RECENT).then((recent) => {
+				if (filesFor === loadingFor) files = recent;
+			});
+	}
+	/** Where in the folder's directory a file is; empty when it is directly in it. */
+	const parentOf = (file: MachineFileSearchResult) => {
+		const root = directory.replace(/[\\/]+$/, '');
+		return file.path.startsWith(root)
+			? file.path.slice(root.length + 1, -file.name.length - 1)
+			: '';
+	};
+
+	const libraryHref = (item: FolderLibraryItem) =>
+		`/${{ note: 'notes', canvas: 'canvases', artifact: 'artifacts' }[item.type]}/${item.id}`;
+
+	// Library items, tasks and the folder's automations open in a page tab.
 	const openPage = (event: MouseEvent, href: string, label: string) => {
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 			return;
@@ -110,10 +149,12 @@
 	$: subfolders = ($folders as FolderDetails[]).filter((child) => child.parent_id === folder.id);
 	$: folderModels = (folder.data?.model_ids ?? []).map((id: string) => ({
 		id,
-		name: ($models ?? []).find((model) => model.id === id)?.name ?? id
+		name: ($models ?? []).find((model) => model.id === id)?.name ?? modelNameFromId(id)
 	}));
 	$: knowledge = (folder.data?.files ?? []) as { id: string; name?: string; type?: string }[];
 	$: directory = folder.data?.machine_id ? (folder.data?.working_directory ?? '') : '';
+	$: machineName =
+		($machines ?? []).find((machine) => machine.id === machineIdOf(folder.data))?.name ?? '';
 	// Everyone the folder reaches: its owner, then everyone, teams, groups and people it's shared with.
 	type SharedEntry = {
 		key: string;
@@ -249,6 +290,79 @@
 		}
 	})();
 	$: folded = collapsed[folder.id] ?? {};
+
+	// The groups in the folder's own order, which its editors set by dragging a heading.
+	// A saved order wins; a group it doesn't know yet takes its default place.
+	const SECTIONS = [
+		'description',
+		'tasks',
+		'chats',
+		'knowledge',
+		'library',
+		'files',
+		'automations',
+		'models'
+	];
+	$: sectionOrder = SECTIONS.reduce(
+		(order, id, index) =>
+			order.includes(id) ? order : [...order.slice(0, index), id, ...order.slice(index)],
+		((folder.data?.overview_order ?? []) as string[])
+			.map((id) => (id === 'notes' ? 'library' : id))
+			.filter((id) => SECTIONS.includes(id))
+	);
+	// Description is always there for editors, like the team's Pinned; a placeholder until it's written.
+	$: shownSections = sectionOrder.filter(
+		(id) =>
+			({
+				description: !!description || !readOnly,
+				chats: chats.length > 0,
+				tasks: tasks.length > 0,
+				library: !!library?.length,
+				files: files.length > 0,
+				automations: !!automations?.length,
+				models: folderModels.length > 0,
+				knowledge: knowledge.length > 0
+			})[id]
+	);
+	// Literal $i18n.t calls, so i18n:parse keeps the keys.
+	$: sectionLabels = {
+		description: $i18n.t('Description'),
+		chats: $i18n.t('Chats'),
+		tasks: $i18n.t('Tasks'),
+		library: $i18n.t('Library'),
+		files: $i18n.t('Files'),
+		automations: $i18n.t('Automations'),
+		models: $i18n.t('Models'),
+		knowledge: $i18n.t('Knowledge')
+	} as Record<string, string>;
+
+	const sortableSections = (node: HTMLElement, disabled: boolean) => {
+		if ($mobile) return;
+		const sortable = new Sortable(node, {
+			animation: 150,
+			ghostClass: 'opacity-40',
+			draggable: '[data-section-id]',
+			handle: '[data-section-handle]',
+			dataIdAttr: 'data-section-id',
+			disabled,
+			onEnd: ({ item, from, oldIndex, newIndex }: any) => {
+				if (oldIndex === newIndex) return;
+				const visibleOrder: string[] = sortable.toArray();
+				// Put the node back so Svelte's keyed each does the move.
+				from.insertBefore(item, from.children[oldIndex + (oldIndex < newIndex ? 0 : 1)] ?? null);
+
+				// Empty groups keep their slots; shown ones fill the rest in the new order.
+				const queue = [...visibleOrder];
+				const next = sectionOrder.map((id) => (visibleOrder.includes(id) ? queue.shift()! : id));
+				folder = { ...folder, data: { ...folder.data, overview_order: next } };
+				onSave({ overview_order: next });
+			}
+		});
+		return {
+			update: (next: boolean) => sortable.option('disabled', next),
+			destroy: () => sortable.destroy()
+		};
+	};
 	const toggleCollapsed = (group: string) => {
 		const { [group]: wasFolded, ...rest } = collapsed[folder.id] ?? {};
 		const next = wasFolded ? rest : { ...rest, [group]: true };
@@ -282,13 +396,14 @@
 	{#if folder.meta?.icon}
 		<Emoji shortCode={folder.meta.icon} {className} />
 	{:else}
-		<Icon name="folder" size={15} />
+		<Icon name="folder" class="size-3.75" />
 	{/if}
 {/snippet}
 
 <!-- The team Overview's group heading: the sidebar's Section heading, whose chevron shows on hover. -->
 {#snippet groupHeader(group: string, label: string)}
-	<div class="flex h-6 items-center">
+	<!-- Editors drag a group by its heading to reorder the Overview. -->
+	<div class="flex h-6 items-center" data-section-handle>
 		<h3 class="flex h-full">
 			<button
 				type="button"
@@ -324,7 +439,7 @@
 			{#if row.kind === 'groups'}
 				<Group className="size-3.5" strokeWidth="1.5" />
 			{:else}
-				<Icon name="globe" size={14} />
+				<Icon name="globe" class="size-3.5" />
 			{/if}
 		</span>
 	{/if}
@@ -337,7 +452,7 @@
 		class="w-full px-2.5 text-sm md:px-3.5"
 		style="padding-bottom: calc(var(--folder-composer-space, 0px) + 3rem)"
 	>
-		<div class="grid w-full gap-7 pt-1 @2xl:grid-cols-[minmax(0,1fr)_13rem]">
+		<div class="grid w-full gap-7 pt-1 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
 			<div class="min-w-0">
 				<div class="flex items-center gap-3">
 					{#if readOnly}
@@ -364,194 +479,186 @@
 				</div>
 				{#if readOnly}
 					{#if summary}
-						<p
-							class="mt-1.5 truncate text-[0.8125rem] leading-relaxed text-base-600 dark:text-base-300"
-						>
+						<p class="mt-1.5 text-[0.8125rem] leading-relaxed text-base-600 dark:text-base-300">
 							{summary}
 						</p>
 					{/if}
 				{:else}
-					<input
-						class="mt-1.5 block w-full bg-transparent text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
-						aria-label={$i18n.t('Summary')}
-						placeholder={$i18n.t('Add a short summary…')}
+					<!-- Wraps and grows as it's written; Enter still ends the edit. -->
+					<Textarea
 						bind:value={summaryDraft}
-						on:blur={saveSummary}
-						on:keydown={(event) => {
-							if (event.key === 'Enter' && !event.isComposing) event.currentTarget.blur();
+						ariaLabel={$i18n.t('Summary')}
+						placeholder={$i18n.t('Add a short summary…')}
+						className="mt-1.5 block w-full resize-none bg-transparent text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
+						onBlur={saveSummary}
+						onKeydown={(event) => {
+							if (event.key === 'Enter' && !event.isComposing) {
+								event.preventDefault();
+								(event.currentTarget as HTMLTextAreaElement).blur();
+							}
 						}}
 					/>
 				{/if}
 
-				<div class="mt-5 flex flex-col gap-4">
-					<!-- Always there for editors, like the team's Pinned; a placeholder until it's written. -->
-					{#if description || !readOnly}
-						<section>
-							{@render groupHeader('description', $i18n.t('Description'))}
-							{#if !folded.description}
-								{#if readOnly}
-									<p
-										class="py-1.5 text-[0.8125rem] leading-relaxed whitespace-pre-line text-base-600 dark:text-base-300"
-									>
-										{description}
-									</p>
-								{:else}
-									<!-- Two lines tall before it grows: 13px text × 1.625 leading, plus its 6px padding top and bottom. -->
-									<Textarea
-										bind:value={draft}
-										minSize={2 * 13 * 1.625 + 12}
-										ariaLabel={$i18n.t('Description')}
-										placeholder={$i18n.t('Add description')}
-										className="block w-full resize-none bg-transparent py-1.5 text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
-										onBlur={saveDraft}
-									/>
+				<div class="mt-5 flex flex-col gap-4" use:sortableSections={readOnly}>
+					{#each shownSections as id (id)}
+						<section data-section-id={id}>
+							{@render groupHeader(id, sectionLabels[id])}
+							{#if !folded[id]}
+								{#if id === 'description'}
+									{#if readOnly}
+										<p
+											class="py-1.5 text-[0.8125rem] leading-relaxed whitespace-pre-line text-base-600 dark:text-base-300"
+										>
+											{description}
+										</p>
+									{:else}
+										<!-- Two lines tall before it grows: 13px text × 1.625 leading, plus its 6px padding top and bottom. -->
+										<Textarea
+											bind:value={draft}
+											minSize={2 * 13 * 1.625 + 12}
+											ariaLabel={$i18n.t('Description')}
+											placeholder={$i18n.t('Add description')}
+											className="block w-full resize-none bg-transparent py-1.5 text-[0.8125rem] leading-relaxed text-base-600 outline-hidden placeholder:text-base-400 dark:text-base-300 dark:placeholder:text-base-500"
+											onBlur={saveDraft}
+										/>
+									{/if}
+								{:else if id === 'chats'}
+									<ul class="py-0.5">
+										{#each chats as chat (chat.id)}
+											<li class={groupRow}>
+												<span class={railIcon}><Icon name="chat-bubble" class="size-3.5" /></span>
+												<FolderChatLink
+													chatId={chat.id}
+													title={chat.title}
+													className="min-w-0 truncate"
+													onclick={(event) => openFolderChat(chat, appLayout, event)}
+												/>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'tasks'}
+									<ul class="py-0.5">
+										{#each tasks as task (task.id)}
+											<li>
+												<a
+													href="/tasks/{task.id}"
+													class={groupRow}
+													on:click={(event) =>
+														openPage(event, `/tasks/${task.id}`, `#${task.number} ${task.title}`)}
+												>
+													<span class={railIcon}
+														><StatusIcon
+															glyph={taskStatusDef(task, (key) => $i18n.t(key)).glyph}
+															color={taskStatusDef(task, (key) => $i18n.t(key)).color}
+															emoji={taskStatusDef(task, (key) => $i18n.t(key)).icon}
+															dot={!taskStatusDef(task, (key) => $i18n.t(key)).glyph}
+														/></span
+													>
+													<span class="shrink-0 text-base-400 tabular-nums dark:text-base-500"
+														>#{task.number}</span
+													>
+													<span class="min-w-0 truncate">{task.title}</span>
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'library'}
+									<ul class="py-0.5">
+										{#each (library ?? []).slice(0, RECENT) as item (item.id)}
+											<li>
+												<a
+													href={libraryHref(item)}
+													class={groupRow}
+													on:click={(event) => openPage(event, libraryHref(item), item.title)}
+												>
+													<span class={railIcon}>
+														{#if item.type === 'canvas'}
+															<CanvasIcon className="size-3.5" />
+														{:else if item.type === 'artifact'}
+															<ArtifactIcon className="size-3.5" />
+														{:else}
+															<NotesIcon className="size-3.5" strokeWidth="1.5" />
+														{/if}
+													</span>
+													<span class="min-w-0 truncate">{item.title}</span>
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'files'}
+									<ul class="py-0.5">
+										{#each files as file (file.path)}
+											<li>
+												<button
+													type="button"
+													class="{groupRow} w-full"
+													title={file.path}
+													on:click={() =>
+														filesTarget && onOpenFiles(filesTarget, file.path, file.type)}
+												>
+													<span class={railIcon}
+														><Icon
+															name={file.type === 'directory' ? 'folder' : fileIconName(file.name)}
+															class="size-3.5"
+														/></span
+													>
+													<span class="max-w-full shrink-0 truncate">{file.name}</span>
+													<span class="min-w-0 truncate text-xs text-base-400 dark:text-base-500"
+														>{parentOf(file)}</span
+													>
+												</button>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'automations'}
+									<ul class="py-0.5">
+										{#each (automations ?? []).slice(0, RECENT) as automation (automation.id)}
+											<li>
+												<a
+													href="/automations/{automation.id}"
+													class={groupRow}
+													on:click={(event) =>
+														openPage(event, `/automations/${automation.id}`, automation.name)}
+												>
+													<span class={railIcon}><Icon name="clock" class="size-3.5" /></span>
+													<span class="min-w-0 truncate">{automation.name}</span>
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'models'}
+									<!-- The models new chats here start with. -->
+									<ul class="py-0.5">
+										{#each folderModels as model (model.id)}
+											<li class={plainRow}>
+												<TeamItemIcon type="model" item={model} />
+												<span class="min-w-0 truncate">{model.name}</span>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'knowledge'}
+									<ul class="py-0.5">
+										{#each knowledge as item, index (`${item.type ?? 'file'}:${item.id ?? index}`)}
+											<li>
+												<button type="button" class="{groupRow} w-full" on:click={onKnowledge}>
+													{#if item.type === 'collection'}
+														<TeamItemIcon
+															type="knowledge"
+															item={{ id: item.id, name: item.name ?? '' }}
+														/>
+													{:else}
+														<span class={railIcon}><Icon name="page" class="size-3.5" /></span>
+													{/if}
+													<span class="min-w-0 truncate">{item.name}</span>
+												</button>
+											</li>
+										{/each}
+									</ul>
 								{/if}
 							{/if}
 						</section>
-					{/if}
-
-					{#if chats.length}
-						<section>
-							{@render groupHeader('chats', $i18n.t('Chats'))}
-							{#if !folded.chats}
-								<ul class="py-0.5">
-									{#each chats as chat (chat.id)}
-										<li class={groupRow}>
-											<span class={railIcon}><Icon name="chat-bubble" size={14} /></span>
-											<FolderChatLink
-												chatId={chat.id}
-												title={chat.title}
-												className="min-w-0 truncate"
-												onclick={(event) => openFolderChat(chat, appLayout, event)}
-											/>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
-
-					{#if tasks.length}
-						<section>
-							{@render groupHeader('tasks', $i18n.t('Tasks'))}
-							{#if !folded.tasks}
-								<ul class="py-0.5">
-									{#each tasks as task (task.id)}
-										<li>
-											<a
-												href="/tasks/{task.id}"
-												class={groupRow}
-												on:click={(event) =>
-													openPage(event, `/tasks/${task.id}`, `#${task.number} ${task.title}`)}
-											>
-												<span class={railIcon}
-													><StatusIcon
-														glyph={taskStatusDef(task, (key) => $i18n.t(key)).glyph}
-														color={taskStatusDef(task, (key) => $i18n.t(key)).color}
-														emoji={taskStatusDef(task, (key) => $i18n.t(key)).icon}
-														dot={!taskStatusDef(task, (key) => $i18n.t(key)).glyph}
-													/></span
-												>
-												<span class="shrink-0 text-base-400 tabular-nums dark:text-base-500"
-													>#{task.number}</span
-												>
-												<span class="min-w-0 truncate">{task.title}</span>
-											</a>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
-
-					{#if notes?.length}
-						<section>
-							{@render groupHeader('notes', $i18n.t('Notes'))}
-							{#if !folded.notes}
-								<ul class="py-0.5">
-									{#each notes.slice(0, RECENT) as note (note.id)}
-										<li>
-											<a
-												href="/notes/{note.id}"
-												class={groupRow}
-												on:click={(event) => openPage(event, `/notes/${note.id}`, note.title)}
-											>
-												<span class={railIcon}
-													><NotesIcon className="size-3.5" strokeWidth="1.5" /></span
-												>
-												<span class="min-w-0 truncate">{note.title}</span>
-											</a>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
-
-					{#if automations?.length}
-						<section>
-							{@render groupHeader('automations', $i18n.t('Automations'))}
-							{#if !folded.automations}
-								<ul class="py-0.5">
-									{#each automations.slice(0, RECENT) as automation (automation.id)}
-										<li>
-											<a
-												href="/automations/{automation.id}"
-												class={groupRow}
-												on:click={(event) =>
-													openPage(event, `/automations/${automation.id}`, automation.name)}
-											>
-												<span class={railIcon}><Icon name="clock" size={14} /></span>
-												<span class="min-w-0 truncate">{automation.name}</span>
-											</a>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
-
-					{#if folderModels.length}
-						<section>
-							{@render groupHeader('models', $i18n.t('Models'))}
-							{#if !folded.models}
-								<!-- The models new chats here start with. -->
-								<ul class="py-0.5">
-									{#each folderModels as model (model.id)}
-										<li class={plainRow}>
-											<TeamItemIcon type="model" item={model} />
-											<span class="min-w-0 truncate">{model.name}</span>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
-
-					{#if knowledge.length}
-						<section>
-							{@render groupHeader('knowledge', $i18n.t('Knowledge'))}
-							{#if !folded.knowledge}
-								<ul class="py-0.5">
-									{#each knowledge as item, index (`${item.type ?? 'file'}:${item.id ?? index}`)}
-										<li>
-											<button type="button" class="{groupRow} w-full" on:click={onKnowledge}>
-												{#if item.type === 'collection'}
-													<TeamItemIcon
-														type="knowledge"
-														item={{ id: item.id, name: item.name ?? '' }}
-													/>
-												{:else}
-													<span class={railIcon}><Icon name="page" size={14} /></span>
-												{/if}
-												<span class="min-w-0 truncate">{item.name}</span>
-											</button>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</section>
-					{/if}
+					{/each}
 				</div>
 			</div>
 
@@ -587,36 +694,70 @@
 					{/each}
 				</div>
 
-				{#if directory}
+				{#if directory && !filesTarget}
 					<div>
 						<div class={railLabel}>{$i18n.t('Working Directory')}</div>
-						{#if onFiles}
-							<button type="button" class="{railRow} w-full" title={directory} on:click={onFiles}>
-								<span class={railIcon}><Icon name="folder" size={14} /></span>
-								<span class="min-w-0 truncate">{directory}</span>
-							</button>
-						{:else}
-							<div class="{railPlain} -mx-2 px-2" title={directory}>
-								<span class={railIcon}><Icon name="folder" size={14} /></span>
-								<span class="min-w-0 truncate">{directory}</span>
-							</div>
-						{/if}
+						<div class="{railPlain} -mx-2 px-2" title={directory}>
+							<span class={railIcon}><Icon name="folder" class="size-3.5" /></span>
+							<span class="min-w-0 truncate">{directory}</span>
+						</div>
 					</div>
 				{/if}
 
-				<div>
-					<div class={railLabel}>{$i18n.t('Go to')}</div>
-					<button type="button" class="{railRow} w-full" on:click={onChats}>
-						<span class={railIcon}><Icon name="chat-bubble" size={14} /></span>
-						{$i18n.t('Chats')}
-					</button>
-					{#if !readOnly}
-						<button type="button" class="{railRow} w-full" on:click={onEdit}>
-							<span class={railIcon}><SettingsAlt className="size-3.5" /></span>
-							{$i18n.t('Edit Folder')}
-						</button>
-					{/if}
-				</div>
+				{#if filesTarget || showAutomations || !readOnly}
+					<div>
+						<div class={railLabel}>{$i18n.t('Go to')}</div>
+						{#if filesTarget}
+							{@const target = filesTarget}
+							<button
+								type="button"
+								class="{railRow} h-auto! w-full items-start! py-1"
+								title={[machineName, directory].filter(Boolean).join('\n') || undefined}
+								on:click={() => onOpenFiles(target, directory, 'directory')}
+							>
+								<span class="{railIcon} mt-0.5"><Icon name="folder" class="size-3.5" /></span>
+								<span class="flex min-w-0 flex-1 flex-col">
+									<span class="flex items-baseline gap-2 leading-5">
+										{$i18n.t('Files')}
+										<span class="ms-auto min-w-0 truncate text-xs text-base-400 dark:text-base-500"
+											>{machineName}</span
+										>
+									</span>
+									{#if directory}
+										<!-- Right to left, so a long path loses its start and keeps the directory's own name. -->
+										<span
+											dir="rtl"
+											class="truncate text-left font-mono text-[0.6875rem] leading-4 text-base-400 dark:text-base-500"
+											><bdi dir="ltr">{shortenHome(directory)}</bdi></span
+										>
+									{/if}
+								</span>
+							</button>
+						{/if}
+						{#if showAutomations}
+							<a
+								href="/automations/folders/{folder.id}"
+								class={railRow}
+								on:click={(event) =>
+									openPage(event, `/automations/folders/${folder.id}`, $i18n.t('Automations'))}
+							>
+								<span class={railIcon}><Icon name="clock" class="size-3.5" /></span>
+								<span class="min-w-0 flex-1 truncate">{$i18n.t('Automations')}</span>
+								{#if automations?.length}
+									<span class="text-xs text-base-400 tabular-nums dark:text-base-500"
+										>{automations.length}</span
+									>
+								{/if}
+							</a>
+						{/if}
+						{#if !readOnly}
+							<button type="button" class="{railRow} w-full" on:click={onEdit}>
+								<span class={railIcon}><SettingsAlt className="size-3.5" /></span>
+								{$i18n.t('Edit Folder')}
+							</button>
+						{/if}
+					</div>
+				{/if}
 
 				{#if subfolders.length}
 					<div>

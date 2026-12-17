@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getPageContext, onTabLeave } from '$lib/utils/page';
-	const { goto, tab: pageTab } = getPageContext();
+	const { goto, tab: pageTab, url: pageUrl } = getPageContext();
 
 	import CommentsDropdown from '$lib/components/comments/CommentsDropdown.svelte';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
@@ -305,7 +305,7 @@
 			accessGrants = skill?.access_grants === undefined ? [] : skill?.access_grants;
 		}
 		remember();
-		const requestedVersion = new URLSearchParams(location.search).get('version_id');
+		const requestedVersion = $pageUrl.searchParams.get('version_id');
 		if (edit && (requestedVersion || versionId))
 			await selectVersion(requestedVersion || versionId!);
 		ready = true;
@@ -491,7 +491,7 @@
 					initialFiles={skill?.files || null}
 					{readOnly}
 					bind:dirty={fileDirty}
-					initialPath={new URLSearchParams(location.search).get('path') || 'SKILL.md'}
+					initialPath={$pageUrl.searchParams.get('path') || 'SKILL.md'}
 					onSave={submitHandler}
 					onContentChange={handleContentChange}
 					canExport={edit &&

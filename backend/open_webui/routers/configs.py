@@ -192,15 +192,17 @@ async def set_connections_config(
     return values
 
 
+CATALOG_URL = 'https://catalog.openwebui.com'
+
+
 async def get_catalog(path: str):
-    """A catalog.openwebui.com feed, fetched only when an admin opens one of the Search dialogs."""
     if OFFLINE_MODE:
         raise HTTPException(status_code=404, detail='The catalog is unavailable in offline mode')
     try:
         timeout = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
             async with session.get(
-                f'https://catalog.openwebui.com/{path}',
+                f'{CATALOG_URL}/{path}',
                 headers={'User-Agent': f'open-webui/{VERSION}'},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
             ) as response:

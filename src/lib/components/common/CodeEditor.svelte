@@ -13,13 +13,11 @@
 
 	import { oneDark } from '@codemirror/theme-one-dark';
 
-	import { onMount, createEventDispatcher, getContext, tick, onDestroy } from 'svelte';
+	import type { Diagnostic } from '@astral-sh/ruff-wasm-web';
 
-	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
+	import { onMount, createEventDispatcher, getContext, tick } from 'svelte';
 
-	import { formatPythonCode } from '$lib/apis/utils';
 	import { toast } from 'svelte-sonner';
-	import { user } from '$lib/stores';
 
 	const dispatch = createEventDispatcher();
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -113,98 +111,31 @@
 		return await language?.load();
 	};
 
-	let pyodideWorkerInstance = null;
+	const formatPythonCode = async (code: string) => {
+		const [{ default: init, Workspace, PositionEncoding }, wasm] = await Promise.all([
+			import('@astral-sh/ruff-wasm-web'),
+			import('@astral-sh/ruff-wasm-web/ruff_wasm_bg.wasm?url')
+		]);
+		await init({ module_or_path: wasm.default });
 
-	const getPyodideWorker = () => {
-		if (!pyodideWorkerInstance) {
-			pyodideWorkerInstance = createPyodideWorker();
+		const workspace = new Workspace(Workspace.defaultSettings(), PositionEncoding.Utf16);
+		try {
+			return { code: workspace.format(code) };
+		} catch (error) {
+			// Ruff's own message only gives a byte range
+			const syntaxError = workspace
+				.check(code)
+				.find((diagnostic: Diagnostic) => diagnostic.code === 'invalid-syntax');
+			throw syntaxError
+				? `${syntaxError.message} at line ${syntaxError.start_location.row}, column ${syntaxError.start_location.column}`
+				: error;
 		}
-		return pyodideWorkerInstance;
-	};
-
-	// Generate unique IDs for requests
-	let _formatReqId = 0;
-
-	const formatPythonCodePyodide = (code) => {
-		return new Promise((resolve, reject) => {
-			const id = `format-${++_formatReqId}`;
-			let timeout;
-			const worker = getPyodideWorker();
-
-			const startTag = `--||CODE-START-${id}||--`;
-			const endTag = `--||CODE-END-${id}||--`;
-
-			const script = `
-import black
-print("${startTag}")
-print(black.format_str("""${code.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/"/g, '\\"')}""", mode=black.Mode()))
-print("${endTag}")
-`;
-
-			const packages = ['black'];
-
-			function handleMessage(event) {
-				const { id: eventId, stdout, stderr } = event.data;
-				if (eventId !== id) return; // Only handle our message
-				clearTimeout(timeout);
-				worker.removeEventListener('message', handleMessage);
-				worker.removeEventListener('error', handleError);
-
-				if (stderr) {
-					reject(stderr);
-				} else {
-					function extractBetweenDelimiters(stdout, start, end) {
-						console.log('stdout', stdout);
-						const startIdx = stdout.indexOf(start);
-						const endIdx = stdout.indexOf(end, startIdx + start.length);
-						if (startIdx === -1 || endIdx === -1) return null;
-						return stdout.slice(startIdx + start.length, endIdx).trim();
-					}
-
-					const formatted = extractBetweenDelimiters(
-						stdout && typeof stdout === 'string' ? stdout : '',
-						startTag,
-						endTag
-					);
-
-					resolve({ code: formatted });
-				}
-			}
-
-			function handleError(event) {
-				clearTimeout(timeout);
-				worker.removeEventListener('message', handleMessage);
-				worker.removeEventListener('error', handleError);
-				reject(event.message || 'Pyodide worker error');
-			}
-
-			worker.addEventListener('message', handleMessage);
-			worker.addEventListener('error', handleError);
-
-			// Send to worker
-			worker.postMessage({ id, code: script, packages });
-
-			// Timeout
-			timeout = setTimeout(() => {
-				worker.removeEventListener('message', handleMessage);
-				worker.removeEventListener('error', handleError);
-				try {
-					worker.terminate();
-				} catch {}
-				pyodideWorkerInstance = null;
-				reject('Execution Time Limit Exceeded');
-			}, 60000);
-		});
 	};
 
 	export const formatPythonCodeHandler = async () => {
 		if (readOnly) return false;
 		if (codeEditor) {
-			const res = await (
-				$user?.role === 'admin'
-					? formatPythonCode(localStorage.token, _value)
-					: formatPythonCodePyodide(_value)
-			).catch((error) => {
+			const res = await formatPythonCode(_value).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -317,7 +248,7 @@ print("${endTag}")
 				if (!readOnly) onSave();
 			}
 
-			// Format Python code when Ctrl + Shift + F is pressed (the formatter is Black)
+			// Format Python code when Ctrl + Shift + F is pressed (the formatter is Ruff)
 			if (
 				(lang.toLowerCase() === 'python' || lang.toLowerCase() === 'py') &&
 				(e.ctrlKey || e.metaKey) &&
@@ -340,12 +271,6 @@ print("${endTag}")
 				codeEditor = null;
 			}
 		};
-	});
-
-	onDestroy(() => {
-		if (pyodideWorkerInstance) {
-			pyodideWorkerInstance.terminate();
-		}
 	});
 </script>
 

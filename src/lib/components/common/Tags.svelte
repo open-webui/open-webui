@@ -11,8 +11,11 @@
 	export let tags: Tag[] = [];
 	export let suggestionTags: (Tag | string | null | undefined)[] = [];
 	export let disabled = false;
+	export let placeholder = '';
+	export let ariaLabel = '';
 
 	let inputValue = '';
+	let containerElement: HTMLDivElement | null = null;
 	let inputElement: HTMLInputElement | null = null;
 	let popupElement: HTMLDivElement | null = null;
 	let suggestionsOpen = false;
@@ -27,8 +30,7 @@
 				name &&
 				!tagNames.has(name.toLowerCase()) &&
 				name.toLowerCase().includes(inputValue.trim().toLowerCase())
-		)
-		.slice(0, 8);
+		);
 	$: if (suggestionsOpen && filteredSuggestionTags.length > 0) {
 		tick().then(positionPopup);
 	}
@@ -43,9 +45,10 @@
 	};
 
 	const positionPopup = () => {
-		if (!inputElement || !popupElement) return;
-		const rect = inputElement.getBoundingClientRect();
-		popupElement.style.top = `${rect.bottom + 4}px`;
+		if (!containerElement || !inputElement || !popupElement) return;
+		const rect = containerElement.getBoundingClientRect();
+		popupElement.style.width = `${rect.width}px`;
+		popupElement.style.top = `${inputElement.getBoundingClientRect().bottom + 4}px`;
 		popupElement.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - popupElement.offsetWidth - 8))}px`;
 	};
 
@@ -79,7 +82,7 @@
 	on:resize={positionPopup}
 />
 
-<div class="flex flex-wrap items-center gap-1 w-full">
+<div bind:this={containerElement} class="flex flex-wrap items-center gap-1 w-full">
 	<TagList
 		{tags}
 		{disabled}
@@ -95,9 +98,9 @@
 				bind:value={inputValue}
 				class="w-full {tags.length > 0
 					? 'px-0.5'
-					: ''} text-xs bg-transparent outline-hidden placeholder:text-base-400 dark:placeholder:text-base-500"
-				placeholder={$i18n.t('Add a tag...')}
-				aria-label={$i18n.t('Add a tag')}
+					: ''} text-xs bg-transparent outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700"
+				placeholder={placeholder || $i18n.t('Add a tag...')}
+				aria-label={ariaLabel || $i18n.t('Add a tag')}
 				role="combobox"
 				aria-autocomplete="list"
 				aria-controls={listboxId}
@@ -161,7 +164,7 @@
 					use:portal
 					bind:this={popupElement}
 					id={listboxId}
-					class="fixed w-48 max-h-48 overflow-y-auto rounded-2xl border border-base-200 bg-base-0 p-0.5 shadow-lg dark:border-base-800 dark:bg-base-850"
+					class="fixed min-w-48 max-h-48 overflow-y-auto rounded-2xl border border-base-200 bg-base-0 p-0.5 shadow-lg dark:border-base-800 dark:bg-base-850"
 					role="listbox"
 					style="z-index: 9999; top: 0; left: 0;"
 				>

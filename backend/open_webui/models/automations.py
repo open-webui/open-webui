@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from open_webui.models.notifications import emit_changes
 from open_webui.models.access_grants import AccessGrant, AccessGrantResponse, AccessGrants
-from open_webui.models.users import UserResponse
+from open_webui.models.users import User, UserResponse
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.utils.misc import json_text_variants
 from pydantic import BaseModel, ConfigDict, Field
@@ -299,6 +299,7 @@ class AutomationTable:
         limit: int = 30,
         view: Literal['all', 'mine', 'shared'] = 'mine',
         group_ids: Optional[list[str]] = None,
+        owner_ids: Optional[list[str]] = None,
         db: Optional[AsyncSession] = None,
     ) -> 'AutomationListResponse':
         async with get_async_db_context(db) as db:
@@ -320,6 +321,9 @@ class AutomationTable:
             if folder_id:
                 stmt = stmt.filter(Automation.folder_id == folder_id)
 
+            if owner_ids:
+                stmt = stmt.filter(Automation.user_id.in_(owner_ids))
+
             if query:
                 # Search the name column and the prompt inside the JSON data.
                 data_text = cast(Automation.data, String)
@@ -330,10 +334,11 @@ class AutomationTable:
                     )
                 )
 
+            archived_owner_ids = select(User.id).where(User.archived_at.isnot(None))
             if status == 'active':
-                stmt = stmt.filter(Automation.is_active == True)
+                stmt = stmt.filter(Automation.is_active == True, Automation.user_id.not_in(archived_owner_ids))
             elif status == 'paused':
-                stmt = stmt.filter(Automation.is_active == False)
+                stmt = stmt.filter(or_(Automation.is_active == False, Automation.user_id.in_(archived_owner_ids)))
 
             stmt = stmt.order_by(Automation.created_at.desc(), Automation.id)
 
@@ -352,6 +357,26 @@ class AutomationTable:
                 items=[AutomationModel.model_validate(r) for r in rows],
                 total=total,
             )
+
+    async def get_owners(
+        self, user_id: str, group_ids: Optional[list[str]] = None, db: Optional[AsyncSession] = None
+    ) -> list[dict]:
+        """Who owns the automations the list shows, for its owner filter."""
+        async with get_async_db_context(db) as db:
+            ids = AccessGrants.has_permission_filter(
+                select(Automation.id),
+                Automation,
+                {'user_id': user_id, 'group_ids': group_ids or []},
+                'automation',
+                'read',
+                db=db,
+            )
+            result = await db.execute(
+                select(User.id, User.name)
+                .where(User.id.in_(select(Automation.user_id).where(Automation.id.in_(ids))))
+                .order_by(func.lower(User.name))
+            )
+            return [dict(row) for row in result.mappings()]
 
     async def update_by_id(
         self,
@@ -498,12 +523,21 @@ class AutomationTable:
         double-claimed. On PostgreSQL, uses FOR UPDATE SKIP LOCKED
         for zero-contention distributed work claiming.
         """
+        from open_webui.utils.auth import VERIFIED_USER_ROLES
+
         async with get_async_db_context(db) as db:
             stmt = (
                 select(Automation)
                 .where(
                     Automation.is_active == True,
                     Automation.next_run_at <= now_ns,
+                    select(User.id)
+                    .where(
+                        User.id == Automation.user_id,
+                        User.archived_at.is_(None),
+                        User.role.in_(VERIFIED_USER_ROLES),
+                    )
+                    .exists(),
                 )
                 .order_by(Automation.next_run_at)
                 .limit(limit)
@@ -523,8 +557,6 @@ class AutomationTable:
             user_ids = list({row.user_id for row in rows})
             timezone_by_user_id: dict[str, Optional[str]] = {}
             if user_ids:
-                from open_webui.models.users import User
-
                 tz_result = await db.execute(select(User.id, User.timezone).where(User.id.in_(user_ids)))
                 timezone_by_user_id = {uid: tz for uid, tz in tz_result.all()}
 

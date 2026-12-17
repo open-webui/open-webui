@@ -309,6 +309,29 @@ class QdrantClient(VectorDBBase):
         points = self._scroll_points(mt_collection, combined_filter, limit)
         return self._result_to_get_result(points)
 
+    def list_collections(self) -> List[str]:
+        """
+        Logical collection names: the tenant IDs in each shared collection.
+        """
+        if not self.client:
+            return []
+        names = []
+        for mt_collection in (
+            self.MEMORY_COLLECTION,
+            self.KNOWLEDGE_COLLECTION,
+            self.FILE_COLLECTION,
+            self.WEB_SEARCH_COLLECTION,
+            self.HASH_BASED_COLLECTION,
+        ):
+            if not self.client.collection_exists(collection_name=mt_collection):
+                continue
+            # A collection holds at most as many tenants as points
+            count = self.client.count(collection_name=mt_collection, exact=False).count
+            if count:
+                response = self.client.facet(collection_name=mt_collection, key=TENANT_ID_FIELD, limit=count)
+                names.extend(str(hit.value) for hit in response.hits)
+        return names
+
     def get(self, collection_name: str) -> Optional[GetResult]:
         """
         Get all items in a collection with tenant isolation.

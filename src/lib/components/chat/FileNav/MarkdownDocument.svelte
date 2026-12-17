@@ -2,9 +2,10 @@
 	import { Marked } from 'marked';
 	import markedKatexExtension from '$lib/utils/marked/katex-extension';
 	import { footnoteExtension } from '$lib/utils/marked/footnote-extension';
+	import { emptyTaskExtension } from '$lib/utils/marked/empty-task-extension';
 
 	// Documents must not inherit chat's global extensions or soft-line-break settings.
-	const documentMarkdown = new Marked(markedKatexExtension(), {
+	const documentMarkdown = new Marked(markedKatexExtension(), emptyTaskExtension, {
 		breaks: false,
 		extensions: [
 			{

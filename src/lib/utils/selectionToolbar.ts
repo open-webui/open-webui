@@ -16,7 +16,11 @@ export function positionSelectionToolbar(node: HTMLElement, range: Range | null)
 			void computePosition(reference, node, {
 				strategy: 'fixed',
 				placement: 'bottom-start',
-				middleware: [offset(12), flip(), shift({ padding: 8 })]
+				middleware: [
+					offset(12),
+					flip({ padding: 8 }),
+					shift({ padding: 8, crossAxis: !!node.querySelector('input') })
+				]
 			}).then(({ x, y }) => {
 				if (!active) return;
 				node.style.left = `${x}px`;
