@@ -2426,8 +2426,8 @@ class OAuthManager(OAuthSessionRefresher):
                 log.error(f'Failed to store OAuth session server-side: {e}')
 
         from open_webui.routers.mfa import CHALLENGE_COOKIE
-        from open_webui.utils.sessions import clear_browser_cookies
         from open_webui.utils.auth import create_signin_response
+        from open_webui.utils.sessions import clear_browser_cookies
 
         result = await create_signin_response(
             request,

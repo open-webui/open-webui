@@ -320,7 +320,7 @@
 				heartbeatInterval = null;
 			}
 
-			if (reason === 'io server disconnect') {
+			if (reason === 'io server disconnect' && getAccessToken()) {
 				_socket.connect();
 			}
 

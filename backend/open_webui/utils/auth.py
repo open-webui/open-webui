@@ -745,7 +745,6 @@ async def create_session_response(
     from open_webui.events import EVENTS, publish_event
     from open_webui.utils.access_control import get_permissions
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
-
     from open_webui.utils.sessions import set_browser_cookies, start_session
 
     current = await get_auth(user.id)
