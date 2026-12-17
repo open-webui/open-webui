@@ -28,6 +28,7 @@
 		type AgentView
 	} from '$lib/components/chat/Messages/agentViews';
 	import { toolCallLabel } from '$lib/components/chat/Messages/builtinToolLabels';
+	import { isToolResultError } from '$lib/components/chat/Messages/structuredOutput';
 	import { machines, settings } from '$lib/stores';
 	import { resolveMachineTarget, type MachineProcessOutput } from '$lib/apis/machines';
 	import { readTerminalStream } from '$lib/apis/machines/socket';
@@ -110,54 +111,13 @@
 		}
 	}
 
-	function isToolResultError(value: unknown): boolean {
-		if (typeof value === 'string') {
-			const text = value.trim().toLowerCase();
-			if (
-				text.startsWith('error:') ||
-				text.startsWith('exception:') ||
-				text.startsWith('traceback') ||
-				text.startsWith('http error!')
-			) {
-				return true;
-			}
-		}
-
-		let parsed = value;
-		while (typeof parsed === 'string') {
-			try {
-				parsed = JSON.parse(parsed);
-			} catch {
-				break;
-			}
-		}
-		if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
-
-		const result = parsed as Record<string, unknown>;
-		const error = result.error;
-		if (
-			(typeof error === 'string' && error.trim().length > 0) ||
-			(typeof error === 'object' && error !== null)
-		) {
-			return true;
-		}
-
-		const status = typeof result.status === 'string' ? result.status.trim().toLowerCase() : '';
-		if (status === 'error' || status === 'failed') return true;
-
-		const message = result.message;
-		return (
-			(result.success === false || result.ok === false) &&
-			((typeof message === 'string' && message.trim().length > 0) ||
-				(typeof message === 'object' && message !== null))
-		);
-	}
-
 	export let resultContent: string = '';
 
 	$: result = resultContent || decode(attributes?.result ?? '');
-	$: files = parseJSONString(decode(attributes?.files ?? ''));
-	$: embeds = parseJSONString(decode(attributes?.embeds ?? ''));
+	$: rawFiles = attributes?.files ?? '';
+	$: rawEmbeds = attributes?.embeds ?? '';
+	$: files = rawFiles ? parseJSONString(decode(rawFiles)) : '';
+	$: embeds = rawEmbeds ? parseJSONString(decode(rawEmbeds)) : '';
 	$: isAskUser = attributes?.name === 'ask_user';
 	$: needsInput = isAskUser && attributes?.status === 'pending';
 	$: needsApproval = !isAskUser && attributes?.status === 'pending' && resolvable;
@@ -245,7 +205,8 @@
 			? { ...view, output: view.output + live.output, exitCode: live.exitCode }
 			: view;
 	$: isActive = isPreparing || isExecuting || liveRunning;
-	$: isError = attributes?.status === 'failed' || (isDone && isToolResultError(result));
+	$: status = attributes?.status;
+	$: isError = status === 'failed' || (isDone && isToolResultError(result));
 	$: toolName = view ? agentViewName(view) : attributes.name;
 	// Literal keys so the i18n parser picks them up.
 	const viewText = (kind: AgentView['kind'], done: boolean, NAME: string) => {
@@ -304,8 +265,10 @@
 					)
 			: null;
 
-	$: parsedArgs = parseArguments(args);
-	$: parsedResult = parseJSONString(result);
+	let parsedArgs: Record<string, unknown> | null = null;
+	$: if (open) parsedArgs = !view && args ? parseArguments(args) : null;
+	let parsedResult: unknown = null;
+	$: if (open) parsedResult = !view && isDone && result ? parseJSONString(result) : null;
 
 	const toggleOpen = () => {
 		open = !open;

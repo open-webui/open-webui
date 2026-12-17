@@ -78,14 +78,18 @@
 
 	let selectedModelIdx = null;
 
-	let message = structuredClone(history.messages[messageId]);
+	let message = { ...history.messages[messageId] };
 	$: if (history.messages) {
 		const source = history.messages[messageId];
 		if (source) {
-			if (message.content !== source.content || message.done !== source.done) {
-				message = structuredClone(source);
+			if (
+				message.content !== source.content ||
+				message.done !== source.done ||
+				message.output !== source.output
+			) {
+				message = { ...source };
 			} else if (!equal(message, source)) {
-				message = structuredClone(source);
+				message = { ...source };
 			}
 		}
 	}
