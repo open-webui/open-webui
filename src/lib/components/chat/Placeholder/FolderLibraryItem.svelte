@@ -32,6 +32,7 @@
 	export let onOpen: (href: string) => void;
 	/** Null when the user may not delete it. */
 	export let onDelete: (() => void) | null = null;
+	export let onChange: () => Promise<void> = async () => {};
 
 	let menu: Dropdown;
 	let menuOpen = false;
@@ -55,6 +56,7 @@
 		toast.success(
 			isCanvas ? $i18n.t('Canvas moved successfully') : $i18n.t('Artifact moved successfully')
 		);
+		await onChange();
 		// The folder pages on screen load their lists again.
 		for (const id of [previous, folderId]) if (id) void refreshFolderChatLists(id);
 	};
@@ -132,6 +134,7 @@
 					<button
 						class="flex size-5 shrink-0 items-center justify-center rounded-lg text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-200"
 						type="button"
+						data-focus-row={item.id}
 						aria-label={$i18n.t('More')}
 					>
 						<EllipsisHorizontal className="size-3.5" />

@@ -35,11 +35,17 @@
 	let shareMounted = false;
 	let deleteMounted = false;
 	let busy = false;
+	let menuButtonElement: HTMLButtonElement;
 
 	// Same actions as the sidebar chat item, refreshing this view and the sidebar after each.
 	async function run(action: () => Promise<unknown>, removed = false) {
 		if (busy) return;
 		busy = true;
+		const menus = Array.from(document.getElementsByName('folder-chat-menu'));
+		const index = menus.indexOf(menuButtonElement);
+		const neighbors = [...menus.slice(index + 1), ...menus.slice(0, index).reverse()].map(
+			(button) => button.id
+		);
 		try {
 			const result = await action();
 			if (result === null) return;
@@ -56,6 +62,14 @@
 				getAllTags(getAccessToken()).then((value) => tags.set(value)),
 				onChange()
 			]);
+			busy = false;
+			await tick();
+			if (document.activeElement === document.body) {
+				[`folder-chat-menu-${chat.id}`, ...neighbors]
+					.map((id) => document.getElementById(id))
+					.find(Boolean)
+					?.focus();
+			}
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {
@@ -140,7 +154,10 @@
 	onPinChange={() => onChange()}
 >
 	<button
+		bind:this={menuButtonElement}
 		type="button"
+		id="folder-chat-menu-{chat.id}"
+		name="folder-chat-menu"
 		aria-label={$i18n.t('More')}
 		class="flex size-5 items-center justify-center rounded-md text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-0"
 		disabled={busy}
