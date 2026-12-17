@@ -16,6 +16,7 @@
 		setNotificationSoundEnabled,
 		unlockNotificationAudio
 	} from '$lib/utils/audio';
+	import Modal from '$lib/components/common/Modal.svelte';
 	import ConfirmIdentity from '$lib/components/auth/ConfirmIdentity.svelte';
 	import { confirmation } from '$lib/apis/auths/reauth';
 	import CommentsHost from '$lib/components/comments/CommentsHost.svelte';
@@ -1373,8 +1374,17 @@
 			{/if}
 		</div>
 		<CommentsHost />
-		{#if $confirmation}
-			<ConfirmIdentity />
+		{#if $confirmation?.action === 'key'}
+			<Modal
+				size="sm"
+				className="bg-base-0 dark:bg-base-950 rounded-3xl sm:max-w-[22.5rem]"
+				onRequestClose={() => $confirmation?.finish(false)}
+				ariaLabel={$i18n.t('Confirm your identity')}
+			>
+				<div class="p-5">
+					<ConfirmIdentity />
+				</div>
+			</Modal>
 		{/if}
 	</div>
 {/if}

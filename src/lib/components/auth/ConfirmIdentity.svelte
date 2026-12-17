@@ -1,9 +1,17 @@
 <script lang="ts">
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { confirmation } from '$lib/apis/auths/reauth';
-	import { user } from '$lib/stores';
-	import Modal from '$lib/components/common/Modal.svelte';
+	import { user, config } from '$lib/stores';
+	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
+	import Spinner from '$lib/components/common/Spinner.svelte';
+	import {
+		labelClass,
+		inputClass,
+		primaryButtonClass,
+		secondaryButtonClass,
+		linkClass
+	} from './styles';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const prompt = $confirmation;
@@ -18,8 +26,13 @@
 	let error = '';
 	let popup: Window | null = null;
 	let timer: ReturnType<typeof setTimeout>;
-	const inputClass =
-		'mt-1 w-full rounded-lg border border-base-200 bg-transparent px-3 py-2 dark:border-base-700';
+	const device = prompt?.action === 'device';
+	let form: HTMLFormElement;
+
+	async function focusInput() {
+		await tick();
+		form?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
+	}
 
 	function finish(confirmed = false) {
 		if (prompt === $confirmation) prompt?.finish(confirmed && account === $user?.id);
@@ -34,6 +47,7 @@
 			const data = await response.json();
 			if (!response.ok) throw new Error(data.detail);
 			options = data;
+			await focusInput();
 			if (!data.password && !data.factor && !data.providers.length)
 				error = $i18n.t('No verification method available. Sign in again.');
 		} catch (cause) {
@@ -64,6 +78,7 @@
 			error = cause instanceof Error ? cause.message : String(cause);
 		} finally {
 			password = code = '';
+			await focusInput();
 			busy = false;
 		}
 	}
@@ -100,80 +115,110 @@
 	}
 </script>
 
-<Modal size="sm" onRequestClose={() => finish()} ariaLabel={$i18n.t('Confirm your identity')}>
-	<form
-		class="space-y-4 p-4 text-sm text-base-900 dark:text-base-100"
-		on:submit|preventDefault={verify}
-	>
-		<div>
-			<h2 class="text-base font-medium">{$i18n.t('Confirm your identity')}</h2>
-			<p class="mt-1 text-base-500">
-				{prompt?.action === 'device'
-					? $i18n.t('Verify your identity to sign in on a new device.')
-					: $i18n.t('Verify your identity to create an API key.')}
-			</p>
-		</div>
-		{#if options?.ldap}
-			<label class="block"
-				>{$i18n.t('Username')}<input
-					class={inputClass}
-					autocomplete="username"
-					bind:value={username}
-					required
-				/></label
-			>
-		{/if}
-		{#if options?.password}
-			<label class="block"
-				>{$i18n.t('Password')}<input
-					type="password"
-					class={inputClass}
-					autocomplete="current-password"
-					bind:value={password}
-					required
-				/></label
-			>
-		{/if}
-		{#if options?.factor}
-			<label class="block"
-				>{$i18n.t('Authenticator code')}<input
-					class={inputClass}
-					inputmode="numeric"
-					autocomplete="one-time-code"
-					maxlength="6"
-					pattern="[0-9]{6}"
-					bind:value={code}
-					required
-				/></label
-			>
-		{/if}
-		{#each options?.providers ?? [] as provider}
-			<button
-				type="button"
-				class="w-full rounded-xl border border-base-200 py-2 dark:border-base-700"
-				disabled={busy}
-				on:click={() => verifyProvider(provider)}
-				>{$i18n.t('Continue with {{provider}}', { provider })}</button
-			>
-		{/each}
-		{#if error}<p role="alert" class="text-red-500">{error}</p>{/if}
-		<div class="flex justify-end gap-2">
-			<button type="button" class="px-4 py-2" on:click={() => finish()}>{$i18n.t('Cancel')}</button>
-			{#if prompt?.action === 'device' && options && !options.password && !options.factor && !options.providers.length}
-				<!-- The authorization page saved the pending PKCE request in this tab. -->
-				<a
-					class="rounded-xl bg-base-900 px-4 py-2 text-base-0 dark:bg-base-100 dark:text-base-900"
-					href="/auth?state=logout&form=signin"
-					data-sveltekit-reload>{$i18n.t('Sign in again')}</a
-				>
-			{:else if options?.password || options?.factor}
-				<button
-					type="submit"
-					disabled={busy}
-					class="rounded-xl bg-base-900 px-4 py-2 text-base-0 disabled:opacity-50 dark:bg-base-100 dark:text-base-900"
-					>{$i18n.t('Confirm')}</button
-				>
+<form
+	bind:this={form}
+	class="flex flex-col text-start text-base-900 dark:text-base-100"
+	on:submit|preventDefault={verify}
+>
+	<h1 class="text-base font-medium tracking-tight">
+		{device ? $i18n.t('Sign in on a new device') : $i18n.t('Confirm your identity')}
+	</h1>
+	{#if !options && !error}
+		<div role="status" class="my-5 flex justify-center"><Spinner className="size-4" /></div>
+	{:else if options}
+		<div class="mt-5 flex flex-col gap-2.5">
+			{#if options.ldap}
+				<div>
+					<label for="reauth-username" class={labelClass}>{$i18n.t('Username')}</label>
+					<input
+						id="reauth-username"
+						class={inputClass}
+						autocomplete="username"
+						bind:value={username}
+						placeholder={$i18n.t('Enter Your Username')}
+						required
+					/>
+				</div>
+			{:else if device}
+				<div>
+					<label for="reauth-email" class={labelClass}>{$i18n.t('Email')}</label>
+					<input
+						id="reauth-email"
+						class={inputClass}
+						autocomplete="username"
+						value={$user?.email ?? ''}
+						readonly
+					/>
+				</div>
+			{/if}
+			{#if options.password}
+				<div>
+					<label for="reauth-password" class={labelClass}>{$i18n.t('Password')}</label>
+					<SensitiveInput
+						variant="settings"
+						bind:value={password}
+						type="password"
+						id="reauth-password"
+						placeholder={$i18n.t('Enter Your Password')}
+						autocomplete="current-password"
+						name="password"
+						screenReader={false}
+						required
+					/>
+				</div>
+			{/if}
+			{#if options.factor}
+				<div>
+					<label for="reauth-code" class={labelClass}>{$i18n.t('Authenticator code')}</label>
+					<input
+						id="reauth-code"
+						class={inputClass}
+						inputmode="numeric"
+						autocomplete="one-time-code"
+						placeholder={$i18n.t('Enter your authenticator code')}
+						maxlength="6"
+						pattern="[0-9]{6}"
+						bind:value={code}
+						required
+					/>
+				</div>
 			{/if}
 		</div>
-	</form>
-</Modal>
+	{/if}
+	{#if error}
+		<p role="alert" class="mt-2 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
+	{/if}
+	{#if options?.password || options?.factor}
+		<button class="mt-5 {primaryButtonClass}" type="submit" disabled={busy} aria-disabled={busy}>
+			{device ? $i18n.t('Sign in') : $i18n.t('Create new key')}
+			{#if busy}<Spinner className="size-3" />{/if}
+		</button>
+	{:else if device && options && !options.providers.length}
+		<a class="mt-5 {primaryButtonClass}" href="/auth?state=logout&form=signin" data-sveltekit-reload
+			>{$i18n.t('Sign in again')}</a
+		>
+	{/if}
+	{#if options?.providers.length}
+		<div class="mt-4 flex flex-col gap-1.5">
+			{#each options.providers as provider}
+				<button
+					type="button"
+					class={secondaryButtonClass}
+					disabled={busy}
+					on:click={() => verifyProvider(provider)}
+				>
+					{$i18n.t('Continue with {{provider}}', {
+						provider: $config?.oauth?.providers?.[provider] || provider
+					})}
+				</button>
+			{/each}
+		</div>
+	{/if}
+	<button
+		type="button"
+		class="mt-4 self-center text-[0.6875rem] font-medium {linkClass}"
+		on:click={() => finish()}
+	>
+		{$i18n.t('Cancel')}
+	</button>
+</form>

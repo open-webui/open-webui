@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { confirmedPost } from '$lib/apis/auths/reauth';
+	import ConfirmIdentity from '$lib/components/auth/ConfirmIdentity.svelte';
+	import { confirmation, confirmedPost } from '$lib/apis/auths/reauth';
 	import { getContext, onMount } from 'svelte';
 	import { get, type Readable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
@@ -43,25 +44,36 @@
 			location.assign(callback.href);
 		} catch (cause) {
 			sessionStorage.removeItem('auth:continue');
-			error = cause instanceof Error ? cause.message : String(cause);
+			error =
+				cause instanceof DOMException && cause.name === 'AbortError'
+					? $i18n.t('Sign-in cancelled.')
+					: cause instanceof Error
+						? cause.message
+						: String(cause);
 		}
 	});
 </script>
 
 <svelte:head>
 	<title
-		>{error ? $i18n.t('Could not complete sign-in') : $i18n.t('Completing sign-in…')} · {$WEBUI_NAME}</title
+		>{$confirmation
+			? $i18n.t('Confirm sign-in')
+			: error
+				? $i18n.t('Could not complete sign-in')
+				: $i18n.t('Completing sign-in…')} · {$WEBUI_NAME}</title
 	>
 </svelte:head>
 
-<div class="min-h-dvh bg-base-0 text-base-1000 dark:bg-base-1000 dark:text-base-0 relative">
+<div
+	class="h-dvh overflow-y-auto bg-base-0 text-base-900 dark:bg-base-1000 dark:text-base-100 relative"
+>
 	<div class="w-full absolute top-0 start-0 end-0 h-8 drag-region"></div>
 	<main
 		id="main-content"
 		tabindex="-1"
 		class="min-h-dvh w-full p-6 flex flex-col items-center justify-center text-center"
 	>
-		<div class="my-auto w-full sm:max-w-md py-20 sm:pb-10 sm:pt-0 dark:text-base-100">
+		<div class="my-auto w-full sm:max-w-xs shrink-0">
 			{#if $config?.metadata?.auth_logo_position === 'center'}
 				<div class="flex justify-center mb-6">
 					<img
@@ -73,7 +85,9 @@
 				</div>
 			{/if}
 
-			{#if error}
+			{#if $confirmation?.action === 'device'}
+				<ConfirmIdentity />
+			{:else if error}
 				<h1 class="text-base font-medium tracking-tight">
 					{$i18n.t('Could not complete sign-in')}
 				</h1>
