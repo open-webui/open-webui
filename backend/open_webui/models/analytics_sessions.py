@@ -189,30 +189,49 @@ async def list_sessions(
     **filters,
 ):
     statement, stats = session_query(db, **filters)
+    columns = stats.element.selected_columns
     order = {
         'title': func.lower(Chat.title),
         'user': func.lower(User.name),
-        'recent': stats.c.last_active,
-        'tokens': case((stats.c.recorded_responses > 0, stats.c.tokens)),
-        'responses': stats.c.responses,
-        'errors': stats.c.errors,
-        'duration': stats.c.span_seconds,
+        'recent': columns.last_active,
+        'tokens': case((columns.recorded_responses > 0, columns.tokens)),
+        'responses': columns.responses,
+        'errors': columns.errors,
+        'duration': columns.span_seconds,
     }[order_by]
-    order = order.asc() if direction == 'asc' else order.desc()
+    ranked = stats.element.with_only_columns(columns.chat_id)
+    if order_by not in ('title', 'user'):
+        ranked = ranked.add_columns(order.label('rank'))
     # The overview stays on the full search scope while its bars filter the table.
-    page_statement = statement
     if token_min is not None or token_max is not None:
-        page_statement = page_statement.where(stats.c.recorded_responses > 0)
+        ranked = ranked.having(columns.recorded_responses > 0)
     if token_min is not None:
-        page_statement = page_statement.where(stats.c.tokens >= token_min)
+        ranked = ranked.having(columns.tokens >= token_min)
     if token_max is not None:
-        page_statement = page_statement.where(stats.c.tokens < token_max)
-    rows = (
-        (await db.execute(page_statement.order_by(order.nulls_last(), Chat.id).offset(skip).limit(limit + 1)))
-        .mappings()
+        ranked = ranked.having(columns.tokens < token_max)
+    ranked = ranked.subquery()
+    order = ranked.c.get('rank', order)
+    order = order.asc() if direction == 'asc' else order.desc()
+    chat_ids = (
+        (
+            await db.execute(
+                select(Chat.id)
+                .join(ranked, ranked.c.chat_id == Chat.id)
+                .outerjoin(User, User.id == Chat.user_id)
+                .outerjoin(Folder, Folder.id == Chat.folder_id)
+                .where(*chat_filters(db, **filters))
+                .order_by(order.nulls_last(), Chat.id)
+                .offset(skip)
+                .limit(limit + 1)
+            )
+        )
+        .scalars()
         .all()
     )
-    result = page_result(rows, limit)
+    # Filtering on the stats key lets the database add up only the chats on this page.
+    rows = (await db.execute(statement.where(stats.c.chat_id.in_(chat_ids[:limit])))).mappings().all()
+    result = page_result(sorted(rows, key=lambda row: chat_ids.index(row['id'])), limit)
+    result['has_more'] = len(chat_ids) > limit
     if include_summary:
         eligible = statement.subquery()
         totals = (
