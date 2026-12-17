@@ -30,7 +30,7 @@
 		type HuggingFaceVariant,
 		type Runtime
 	} from '$lib/apis/runtimes';
-	import { socket } from '$lib/stores';
+	import { mobile, socket } from '$lib/stores';
 	import { formatFileSize } from '$lib/utils';
 
 	const i18n = getContext<any>('i18n');
@@ -258,7 +258,7 @@
 					aria-label={$i18n.t('Search Hugging Face')}
 					autocomplete="off"
 					spellcheck="false"
-					autofocus
+					autofocus={!$mobile}
 					on:input={() => {
 						clearTimeout(debounce);
 						debounce = setTimeout(() => search(query.trim()), 300);

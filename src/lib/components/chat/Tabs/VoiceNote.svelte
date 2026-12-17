@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, onDestroy, tick } from 'svelte';
-	import { config, settings } from '$lib/stores';
+	import { config, mobile, settings } from '$lib/stores';
 	import { transcribeAudio } from '$lib/apis/audio';
 	import { getCwd, uploadNewFileToMachine, type MachineTarget } from '$lib/apis/machines';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
@@ -145,7 +145,7 @@
 				};
 				busy = false;
 				void tick().then(() => {
-					if (!disposed) nameInput?.focus();
+					if (!disposed && !$mobile) nameInput?.focus();
 				});
 			};
 			recorder.onerror = () => {
@@ -310,7 +310,7 @@
 	};
 	export const finishRecording = () => {
 		if (recording) stop();
-		else nameInput?.focus();
+		else if (!$mobile) nameInput?.focus();
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.defaultPrevented || event.repeat || event.isComposing) return;
@@ -343,7 +343,7 @@
 		stop();
 		releaseMicrophone();
 		if (audioUrl) URL.revokeObjectURL(audioUrl);
-		if (panel?.contains(document.activeElement) && returnFocus?.isConnected) {
+		if (!$mobile && panel?.contains(document.activeElement) && returnFocus?.isConnected) {
 			returnFocus.focus({ preventScroll: true });
 		}
 	});

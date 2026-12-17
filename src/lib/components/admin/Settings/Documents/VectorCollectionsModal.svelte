@@ -3,6 +3,7 @@
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
+	import { mobile } from '$lib/stores';
 	import { getVectorCollection, getVectorCollections } from '$lib/apis/retrieval';
 
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -87,7 +88,7 @@
 		query = '';
 		sources = [];
 		await tick();
-		searchInput?.focus();
+		if (!$mobile) searchInput?.focus();
 	};
 
 	const loadCollections = async () => {

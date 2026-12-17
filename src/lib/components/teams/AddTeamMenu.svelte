@@ -3,6 +3,7 @@
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
+	import { mobile } from '$lib/stores';
 	import { joinTeamById, type Team } from '$lib/apis/teams';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -52,7 +53,7 @@
 		if (!state) return;
 		query = '';
 		await tick();
-		searchInput?.focus();
+		if (!$mobile) searchInput?.focus();
 	}}
 >
 	<button

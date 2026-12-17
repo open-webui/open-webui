@@ -22,7 +22,7 @@
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { baseModels, user, config, settings } from '$lib/stores';
+	import { baseModels, user, config, mobile, settings } from '$lib/stores';
 	import { getModels } from '$lib/apis';
 	import ModelSelector from '$lib/components/chat/ModelSelector/Selector.svelte';
 	import FolderOpen from '$lib/components/icons/FolderOpen.svelte';
@@ -187,6 +187,7 @@
 	};
 
 	const focusInput = async () => {
+		if ($mobile) return;
 		await tick();
 		const input = document.getElementById('folder-name') as HTMLInputElement;
 		if (input) {

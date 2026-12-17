@@ -10,7 +10,7 @@
 		type TeamPermissions,
 		type TeamRole
 	} from '$lib/apis/teams';
-	import { user } from '$lib/stores';
+	import { mobile, user } from '$lib/stores';
 
 	import Modal from '$lib/components/common/Modal.svelte';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
@@ -72,6 +72,7 @@
 		permissions = { ...(team?.permissions ?? {}) };
 		isPrivate = team?.is_private ?? true;
 		selectedTab = 'general';
+		if ($mobile) return;
 		await tick();
 		const input = document.getElementById('team-name') as HTMLInputElement | null;
 		input?.focus();

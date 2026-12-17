@@ -88,6 +88,7 @@
 </script>
 
 <Modal
+	autofocus
 	size="sm"
 	ariaLabel={$i18n.t('settings.personal.shortcuts.quickOpen.label')}
 	onRequestClose={onclose}

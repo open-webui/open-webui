@@ -5,6 +5,7 @@
 	import type { Editor } from '@tiptap/core';
 	import { getFolderById } from '$lib/apis/folders';
 	import { createTask, type Task, type TaskPerson, type TaskPriority } from '$lib/apis/tasks';
+	import { mobile } from '$lib/stores';
 	import { taskStatuses } from '$lib/utils/tasks';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -86,6 +87,7 @@
 		dueDate = null;
 		tags = [];
 		await chooseFolder(folder ?? lastFolder());
+		if ($mobile) return;
 		await tick();
 		document.getElementById('task-title')?.focus();
 	};
@@ -134,7 +136,7 @@
 			description = '';
 			descriptionEditor?.commands.clearContent();
 			await tick();
-			document.getElementById('task-title')?.focus();
+			if (!$mobile) document.getElementById('task-title')?.focus();
 		} else {
 			show = false;
 		}

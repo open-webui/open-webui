@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
 	import { flyAndScale } from '$lib/utils/transitions';
 	import * as FocusTrap from 'focus-trap';
-	import { settings } from '$lib/stores';
+	import { mobile, settings } from '$lib/stores';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	export let show = true;
 	export let size = 'md';
@@ -12,6 +13,7 @@
 	export let className = 'bg-base-0 dark:bg-base-900 rounded-3xl';
 	export let onRequestClose: (() => void) | null = null;
 	export let ariaLabel: string | undefined = undefined;
+	export let autofocus = false;
 	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
 
 	let backdropClick = false;
@@ -102,8 +104,12 @@
 	$: if (show && modalElement) {
 		document.body.appendChild(modalElement);
 		returnFocusTarget = null;
+		const isMobile = get(mobile);
 		focusTrap = FocusTrap.createFocusTrap(modalElement, {
 			escapeDeactivates: false,
+			returnFocusOnDeactivate: !isMobile,
+			initialFocus: isMobile && !autofocus ? modalElement : undefined,
+			delayInitialFocus: !(isMobile && autofocus),
 			setReturnFocus: getReturnFocus,
 			allowOutsideClick: (e) => {
 				return (

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount, tick } from 'svelte';
-	import { config } from '$lib/stores';
+	import { config, mobile } from '$lib/stores';
 
 	import { toast } from 'svelte-sonner';
 	import { copyToClipboard } from '$lib/utils';
@@ -86,6 +86,7 @@
 		}
 		variableValues = newValues;
 		loading = false;
+		if ($mobile) return;
 
 		await tick();
 

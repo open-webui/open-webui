@@ -4,6 +4,7 @@
 	import type { FitAddon } from '@xterm/addon-fit';
 	import { machineRequest, MachineRequestError, type MachineTarget } from '$lib/apis/machines';
 	import { assignTerminalChat, openMachineSocket } from '$lib/apis/machines/socket';
+	import { mobile } from '$lib/stores';
 
 	export let target: MachineTarget;
 
@@ -162,7 +163,7 @@
 					connecting = false;
 					reportActivity(active);
 					fit();
-					if (active) term?.focus();
+					if (active && !touch && !$mobile) term?.focus();
 					if (term) ws?.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
 					if (initialCommand) {
 						// Line breaks as Enter, the way xterm pastes them.

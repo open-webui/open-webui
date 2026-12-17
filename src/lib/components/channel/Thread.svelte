@@ -3,7 +3,7 @@
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, active } = getPageContext();
 
-	import { socket, user } from '$lib/stores';
+	import { mobile, socket, user } from '$lib/stores';
 
 	import { getChannelThreadMessages, sendMessage } from '$lib/apis/channels';
 	import {
@@ -427,7 +427,7 @@
 							replyToMessage = message;
 
 							await tick();
-							chatInputElement?.focus();
+							if (!$mobile) chatInputElement?.focus();
 						}}
 						onLoad={async () => {
 							const newMessages = await getChannelThreadMessages(

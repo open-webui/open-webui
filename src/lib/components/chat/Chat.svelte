@@ -3496,7 +3496,7 @@
 				'model-search-input'
 			) as HTMLInputElement | null;
 			if (modelSelectorInput) {
-				modelSelectorInput.focus();
+				if (!$mobile) modelSelectorInput.focus();
 				modelSelectorInput.value = modelId;
 				modelSelectorInput.dispatchEvent(new Event('input', { bubbles: true }));
 			}
@@ -4943,7 +4943,18 @@
 	// Note chats can't be forked.
 	const forkHandler = embedded && !tabbed ? null : handleForkChat;
 
+	const blurMobileInput = () => {
+		if (
+			$mobile &&
+			document.activeElement instanceof HTMLElement &&
+			document.getElementById(inputId)?.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+	};
+
 	const clearCommandInput = () => {
+		blurMobileInput();
 		messageInput?.setText('');
 		prompt = '';
 	};
@@ -5253,6 +5264,7 @@
 			.trim()
 			.match(/^\/model(?:\s+([\s\S]+))?$/);
 		if (modelCommandMatch) {
+			blurMobileInput();
 			handleModelCommand(modelCommandMatch[1]?.trim() ?? '');
 			return { status: 'rejected' };
 		}
@@ -5308,6 +5320,8 @@
 			openWebSearchConfirm();
 			return { status: 'deferred' };
 		}
+
+		if (!bridgeRequest) blurMobileInput();
 
 		// Uploads need the chat first. Otherwise the message shows at once and submitPrompt sets
 		// up the chat, which can take several round trips (e.g. a folder's working directory).
@@ -6061,6 +6075,9 @@
 		if (selectedModels.includes('')) {
 			toast.error($i18n.t('Model not selected'));
 			return;
+		}
+		if ($mobile && document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
 		}
 		let userPrompt = prompt;
 		let userMessageId = uuidv4();

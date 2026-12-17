@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 
 	import { updateUserStatus } from '$lib/apis/users';
-	import { settings, user } from '$lib/stores';
+	import { mobile, settings, user } from '$lib/stores';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -57,6 +57,7 @@
 	const init = async () => {
 		emoji = $user?.status_emoji || '';
 		message = $user?.status_message || '';
+		if ($mobile) return;
 
 		await tick();
 		const input = document.getElementById('status-message') as HTMLInputElement;
