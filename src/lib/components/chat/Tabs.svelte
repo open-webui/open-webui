@@ -2507,7 +2507,8 @@
 									sourceChat.showMessage(node.data.message, true);
 									return;
 								}
-								if (!visibleTabIds.has(mainChatTabId)) focusMainChat();
+								if (!isLargeScreen) showTabs.set(false);
+								else if (!visibleTabIds.has(mainChatTabId)) focusMainChat();
 								showMessage(node.data.message, true);
 							}}
 						/>

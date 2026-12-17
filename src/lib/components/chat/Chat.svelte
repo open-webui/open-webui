@@ -759,6 +759,8 @@
 			tabs?.focusMainChat();
 			await tick();
 			if (!$voiceCall) messageInput?.focus({ preventScroll: true });
+		} else if ($showTabs) {
+			showTabs.set(false);
 		}
 		const last = history.currentId ? history.messages[history.currentId] : null;
 		if (last?.role === 'assistant' && !last.done) {
@@ -779,9 +781,11 @@
 		if (fullWidthTabs) {
 			tabs?.focusMainChat();
 			await tick();
+		} else if ($showTabs) {
+			showTabs.set(false);
 		}
 		messageInput?.setText(prompt.trim() ? `${prompt.trimEnd()}\n\n${text}` : text);
-		messageInput?.focus({ preventScroll: true });
+		if (!$mobile && !$voiceCall) messageInput?.focus({ preventScroll: true });
 	};
 
 	let params = {};

@@ -212,6 +212,9 @@
 						<input
 							bind:this={serverInput}
 							class="min-w-0 flex-1 bg-transparent text-xs text-base-800 outline-hidden placeholder:text-base-400 dark:text-base-200 dark:placeholder:text-base-600"
+							autocapitalize="off"
+							autocorrect="off"
+							spellcheck="false"
 							bind:value={server}
 							placeholder="git.example.com"
 							aria-label={$i18n.t('Server address')}

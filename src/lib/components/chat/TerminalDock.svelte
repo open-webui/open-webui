@@ -231,6 +231,7 @@
 			</button>
 		{:else}
 			<div
+				data-swipe-no-gesture
 				role="tablist"
 				tabindex="-1"
 				aria-label={$i18n.t('Sessions')}

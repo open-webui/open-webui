@@ -9,6 +9,8 @@
 	export let code = '';
 	export let mode: 'unified' | 'split' = 'unified';
 	export let hideWhitespace = false;
+	let containerWidth = 0;
+	$: effectiveMode = containerWidth > 0 && containerWidth < 480 ? 'unified' : mode;
 	$: files = code
 		.split(/(?=^diff --git )/m)
 		.filter(Boolean)
@@ -63,32 +65,37 @@
 	</div>
 {/snippet}
 
-<div class="git-diff font-mono text-[0.6875rem] leading-[1.125rem]" class:split={mode === 'split'}>
-	{#each files as file}
-		{#if files.length > 1}<div
-				class="sticky top-0 z-10 bg-base-0 dark:bg-[var(--chat-tabs-dark-background,var(--color-base-900))] px-2 py-1 text-[0.625rem] text-base-500 dark:text-base-400 border-b border-base-100/50 dark:border-base-0/2"
-			>
-				{file.path}
-			</div>{/if}
-		{#each file.hunks as hunk, index}
-			<div
-				class="border-b border-base-100/50 bg-base-50 px-2 py-0.5 text-base-400 dark:border-base-0/2 dark:bg-base-0/3 dark:text-base-600"
-			>
-				{file.headers[index]}
-			</div>
-			{#each hunk.rows as row}
-				{#if !(hideWhitespace && row.before?.type === 'deletion' && row.after?.type === 'addition' && row.before.content.replace(/\s/g, '') === row.after.content.replace(/\s/g, ''))}
-					{#if mode === 'split'}<div class="split-row">
-							{@render cell(row.before)}{@render cell(row.after)}
-						</div>
-					{:else if row.before?.type === 'context'}{@render cell(row.before)}
-					{:else}{#if row.before}{@render cell(row.before)}{/if}{#if row.after}{@render cell(
-								row.after
-							)}{/if}{/if}
-				{/if}
+<div data-swipe-no-gesture class="w-full min-h-full" bind:clientWidth={containerWidth}>
+	<div
+		class="git-diff font-mono text-[0.6875rem] leading-[1.125rem]"
+		class:split={effectiveMode === 'split'}
+	>
+		{#each files as file}
+			{#if files.length > 1}<div
+					class="sticky top-0 z-10 bg-base-0 dark:bg-[var(--chat-tabs-dark-background,var(--color-base-900))] px-2 py-1 text-[0.625rem] text-base-500 dark:text-base-400 border-b border-base-100/50 dark:border-base-0/2"
+				>
+					{file.path}
+				</div>{/if}
+			{#each file.hunks as hunk, index}
+				<div
+					class="border-b border-base-100/50 bg-base-50 px-2 py-0.5 text-base-400 dark:border-base-0/2 dark:bg-base-0/3 dark:text-base-600"
+				>
+					{file.headers[index]}
+				</div>
+				{#each hunk.rows as row}
+					{#if !(hideWhitespace && row.before?.type === 'deletion' && row.after?.type === 'addition' && row.before.content.replace(/\s/g, '') === row.after.content.replace(/\s/g, ''))}
+						{#if effectiveMode === 'split'}<div class="split-row">
+								{@render cell(row.before)}{@render cell(row.after)}
+							</div>
+						{:else if row.before?.type === 'context'}{@render cell(row.before)}
+						{:else}{#if row.before}{@render cell(row.before)}{/if}{#if row.after}{@render cell(
+									row.after
+								)}{/if}{/if}
+					{/if}
+				{/each}
 			{/each}
 		{/each}
-	{/each}
+	</div>
 </div>
 
 <style>
