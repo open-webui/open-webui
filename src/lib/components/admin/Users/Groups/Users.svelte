@@ -30,6 +30,7 @@
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { parseCsv } from '$lib/utils';
 	import { withListFocus } from '$lib/utils/listFocus';
 
 	type GroupUser = {
@@ -68,13 +69,12 @@
 	const unique = <T,>(items: T[]) => [...new Set(items)];
 
 	const parseCsvRows = (csv: string): CsvParseResult =>
-		csv
-			.split(/\r?\n/)
+		parseCsv(csv, ',')
 			.slice(1)
 			.map((row, index) => ({ row, idx: index + 1 }))
 			.reduce<CsvParseResult>(
 				(acc, { row, idx }) => {
-					const columns = row.split(',').map((col) => col.trim());
+					const columns = row.map((col) => col.trim());
 					const isBlank = columns.length === 1 && columns[0] === '';
 					const email = columns[1]?.toLowerCase();
 

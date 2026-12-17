@@ -8,7 +8,7 @@
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import { generateInitialsImage } from '$lib/utils';
+	import { generateInitialsImage, parseCsv } from '$lib/utils';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 
@@ -70,12 +70,12 @@
 
 				reader.onload = async (e) => {
 					const csv = e.target.result;
-					const rows = csv.split('\n');
+					const rows = parseCsv(csv, ',');
 
 					const validRows = [];
 
 					for (const [idx, row] of rows.entries()) {
-						const columns = row.split(',').map((col) => col.trim());
+						const columns = row.map((col) => col.trim());
 						console.debug(idx, columns);
 
 						if (idx > 0 && !(columns.length === 1 && columns[0] === '')) {
