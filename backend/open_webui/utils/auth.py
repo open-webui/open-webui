@@ -712,6 +712,7 @@ async def create_signin_response(
     *,
     oauth_session_id=None,
     provider=None,
+    auth_time=None,
 ):
     """Gate every human login before issuing an application credential."""
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required, start_mfa_login
@@ -728,7 +729,7 @@ async def create_signin_response(
     if is_mfa_required(source, config):
         return await start_mfa_login(current, source, oauth_session_id=oauth_session_id, provider=provider)
     return await create_session_response(
-        request, user, db, response, set_cookie=set_cookie, source=source, auth=current
+        request, user, db, response, set_cookie=set_cookie, source=source, auth=current, auth_time=auth_time
     )
 
 
@@ -767,7 +768,7 @@ async def create_session_response(
         user.id,
         {
             'auth_method': source,
-            'auth_time': auth_time or int(time.time()),
+            'auth_time': int(time.time()) if auth_time is None else auth_time,
             'session_stamp': auth.session_stamp,
             'mfa_verified': mfa_verified,
         },

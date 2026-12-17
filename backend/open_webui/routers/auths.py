@@ -1939,4 +1939,5 @@ async def token_exchange(
             db=db,
         )
 
-    return await create_signin_response(request, user, db, response=response, source='oauth')
+    # Exchanging a provider access token does not prove interactive authentication.
+    return await create_signin_response(request, user, db, response=response, source='oauth', auth_time=0)
