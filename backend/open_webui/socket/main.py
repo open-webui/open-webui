@@ -421,6 +421,8 @@ async def periodic_session_pool_cleanup():
                                         await sio.leave_room(sid, f'chat:{chat_id}')
                                     for note_id in entry.get('note_ids', []):
                                         await sio.leave_room(sid, f'note:{note_id}')
+                                    for artifact_id in entry.get('artifact_ids', []):
+                                        await sio.leave_room(sid, f'artifact:{artifact_id}')
                                     await remove_document_session(sid)
                             for chat_id in chat_ids:
                                 await publish_chat_presence(chat_id)
@@ -630,6 +632,8 @@ async def leave_room_for_users(room: str, user_ids: list[str]):
                         await publish_canvas_presence(document_id)
             elif room.startswith('note:'):
                 await leave_note(sid, {'note_id': room.removeprefix('note:')})
+            elif room.startswith('artifact:'):
+                await leave_artifact(sid, {'artifact_id': room.removeprefix('artifact:')})
             else:
                 await sio.leave_room(sid, room)
         except Exception as e:
@@ -832,14 +836,28 @@ async def refresh_chat_access(chat_id=None):
         await publish_chat_presence(cid)
 
 
+async def get_user_ids_by_open_resource(resource_type: str, resource_id: str | None = None) -> dict[str, set[str]]:
+    """Users who have each note, canvas or artifact of this type open, by its id."""
+    user_ids_by_resource: dict[str, set[str]] = {}
+    async for batch in get_session_pool_batches():
+        # Canvases, and notes opened only as a document, have no ids in the session pool.
+        open_documents = await YDOC_MANAGER.get_documents_for_users([sid for sid, _ in batch])
+        for (_, session), document_ids in zip(batch, open_documents):
+            if not session:
+                continue
+            ids = set(session.get(f'{resource_type}_ids') or [])
+            ids.update(
+                document_id.split(':')[1] for document_id in document_ids if document_id.startswith(f'{resource_type}:')
+            )
+            for id in ids:
+                if not resource_id or id == resource_id:
+                    user_ids_by_resource.setdefault(id, set()).add(session['id'])
+    return user_ids_by_resource
+
+
 async def refresh_note_access(note_id=None):
     """Make users who lost access to notes they have open, e.g. through a folder, leave their rooms."""
-    user_ids_by_note: dict[str, set[str]] = {}
-    async for batch in get_session_pool_batches():
-        for _, session in batch:
-            for id in (session or {}).get('note_ids') or []:
-                if not note_id or id == note_id:
-                    user_ids_by_note.setdefault(id, set()).add(session['id'])
+    user_ids_by_note = await get_user_ids_by_open_resource('note', note_id)
 
     for id, user_ids in user_ids_by_note.items():
         note = await Notes.get_note_by_id(id)
@@ -853,6 +871,50 @@ async def refresh_note_access(note_id=None):
             continue
         for room in note_rooms(note):
             await leave_room_for_users(room, revoked)
+
+
+async def refresh_canvas_access(canvas_id: str | None = None):
+    """Make users who lost access to canvases they have open, e.g. through a folder, leave them."""
+    user_ids_by_canvas = await get_user_ids_by_open_resource('canvas', canvas_id)
+
+    for id, user_ids in user_ids_by_canvas.items():
+        canvas = await Canvases.get_canvas_by_id(id)
+        if not canvas:
+            continue
+        users = await Users.get_users_by_user_ids(list(user_ids))
+        revoked = [
+            user.id for user in users if user.role != 'admin' and not await has_canvas_access(user.id, canvas, 'read')
+        ]
+        if not revoked:
+            continue
+        await sio.emit(
+            'events', {'data': {'type': 'canvas:access:updated', 'data': {'id': id}}}, room=f'doc_canvas:{id}'
+        )
+        await leave_room_for_users(f'doc_canvas:{id}', revoked)
+
+
+async def refresh_artifact_access(artifact_id: str | None = None):
+    """Make users who lost access to artifacts they have open, e.g. through a folder, leave them."""
+    from open_webui.models.artifacts import Artifacts
+    from open_webui.utils.access_control.artifacts import has_artifact_access
+    from open_webui.utils.artifacts import emit_to_artifact
+
+    user_ids_by_artifact = await get_user_ids_by_open_resource('artifact', artifact_id)
+
+    for id, user_ids in user_ids_by_artifact.items():
+        artifact = await Artifacts.get_artifact_by_id(id)
+        if not artifact:
+            continue
+        users = await Users.get_users_by_user_ids(list(user_ids))
+        revoked = [
+            user.id
+            for user in users
+            if user.role != 'admin' and not await has_artifact_access(user.id, artifact, 'read')
+        ]
+        if not revoked:
+            continue
+        await emit_to_artifact(id, 'artifact:access:updated', {})
+        await leave_room_for_users(f'artifact:{id}', revoked)
 
 
 @sio.on('heartbeat')
@@ -965,6 +1027,22 @@ async def join_artifact(sid, data):
     ):
         return False
     await sio.enter_room(sid, f'artifact:{artifact.id}')
+
+    def add_artifact() -> bool:
+        entry = SESSION_POOL.get(sid)
+        if not entry:
+            return False
+        SESSION_POOL[sid] = {**entry, 'artifact_ids': list(set(entry.get('artifact_ids', [])) | {artifact.id})}
+        return True
+
+    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+        has_session = await asyncio.to_thread(add_artifact)
+    current = await Artifacts.get_artifact_by_id(artifact.id)
+    if not has_session or (
+        user.role != 'admin' and (not current or not await has_artifact_access(user.id, current, 'read'))
+    ):
+        await leave_artifact(sid, {'artifact_id': artifact.id})
+        return False
     return True
 
 
@@ -973,6 +1051,18 @@ async def leave_artifact(sid, data):
     artifact_id = data.get('artifact_id')
     if isinstance(artifact_id, str):
         await sio.leave_room(sid, f'artifact:{artifact_id}')
+
+        def remove_artifact() -> None:
+            session = SESSION_POOL.get(sid)
+            if not session:
+                return
+            SESSION_POOL[sid] = {
+                **session,
+                'artifact_ids': [id for id in session.get('artifact_ids', []) if id != artifact_id],
+            }
+
+        async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+            await asyncio.to_thread(remove_artifact)
 
 
 @sio.on('events:channel')
@@ -1259,6 +1349,19 @@ async def ydoc_document_join(sid, data):
 
             log.debug('User %s joining document %s', user_id, document_id)
             await YDOC_MANAGER.add_user(document_id=document_id, user_id=sid)
+
+        # A revoke during the join misses the session pool scan, as does a session missing from the pool.
+        if document_id.startswith('note:'):
+            current = await Notes.get_note_by_id(note_id)
+            has_access = bool(current) and (
+                user.get('role') == 'admin' or await has_note_access(user.get('id'), current, 'read')
+            )
+        else:
+            canvas = await get_canvas_for_document(document_id, user, 'read')
+            has_access = bool(canvas)
+        if not has_access or not await asyncio.to_thread(SESSION_POOL.get, sid):
+            await YDOC_MANAGER.remove_user(document_id, sid)
+            return
 
         # Join Socket.IO room
         await sio.enter_room(sid, f'doc_{document_id}')

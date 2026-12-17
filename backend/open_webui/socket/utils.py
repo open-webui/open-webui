@@ -355,6 +355,15 @@ class YdocManager:
             return await self._redis.scard(session_key)
         return sum(1 for members in self._users.values() if user_id in members)
 
+    async def get_documents_for_users(self, user_ids: list[str]) -> list[list[str]]:
+        """Documents each of these sessions currently participates in."""
+        if self._redis:
+            pipe = self._redis.pipeline(transaction=False)
+            for user_id in user_ids:
+                pipe.smembers(f'{self._redis_key_prefix}:session:{user_id}:documents')
+            return [list(document_ids) for document_ids in await pipe.execute()]
+        return [[document_id for document_id, users in self._users.items() if user_id in users] for user_id in user_ids]
+
     async def _compact_updates_redis(self, document_id: str):
         """Rolling compaction: squash oldest half into one snapshot."""
         redis_key = f'{self._redis_key_prefix}:{document_id}:updates'

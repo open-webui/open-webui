@@ -10,7 +10,7 @@ from open_webui.models.artifacts import ArtifactListResponse, ArtifactModel, Art
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel, UserResponse, Users
-from open_webui.socket.main import leave_room_for_users
+from open_webui.socket.main import leave_room_for_users, refresh_artifact_access
 from open_webui.utils.access_control import filter_allowed_access_grants, validate_access_grants
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
@@ -224,6 +224,7 @@ async def update_artifact_folder_id_by_id(
     if form_data.folder_id is not None and not await has_folder_write_access(user.id, form_data.folder_id, db=db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     artifact = await Artifacts.update_artifact_folder_id_by_id(id, form_data.folder_id, db=db)
+    await refresh_artifact_access(id)
     return artifact_response(artifact, True)
 
 

@@ -1221,7 +1221,12 @@ class NotificationEventSink:
 
 class SocketSessionEventSink:
     async def handle_event(self, request: Request, event: Event) -> None:
-        from open_webui.socket.main import refresh_chat_access, refresh_note_access
+        from open_webui.socket.main import (
+            refresh_artifact_access,
+            refresh_canvas_access,
+            refresh_chat_access,
+            refresh_note_access,
+        )
 
         if event.event in {
             EVENTS.FOLDER_ACCESS_UPDATED.name,
@@ -1233,6 +1238,8 @@ class SocketSessionEventSink:
             await refresh_chat_access()
             if event.event != EVENTS.CHAT_ALL_DELETED.name:
                 await refresh_note_access()
+                await refresh_canvas_access()
+                await refresh_artifact_access()
         elif event.event == EVENTS.NOTE_FOLDER_UPDATED.name:
             await refresh_note_access((event.subject or {}).get('id'))
         elif event.event in {

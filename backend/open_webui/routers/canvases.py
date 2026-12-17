@@ -9,7 +9,7 @@ from open_webui.models.canvases import Canvases, CanvasForm, CanvasListResponse,
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel
-from open_webui.socket.main import close_canvas, leave_room_for_users, sio
+from open_webui.socket.main import close_canvas, leave_room_for_users, refresh_canvas_access, sio
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
@@ -178,7 +178,9 @@ async def update_canvas_folder_id_by_id(
     # None is allowed: it moves the canvas out of any folder.
     if form_data.folder_id is not None and not await has_folder_write_access(user.id, form_data.folder_id, db=db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
-    return await Canvases.update_canvas_folder_id_by_id(id, form_data.folder_id, db=db)
+    canvas = await Canvases.update_canvas_folder_id_by_id(id, form_data.folder_id, db=db)
+    await refresh_canvas_access(id)
+    return canvas
 
 
 class CanvasAccessGrantsForm(BaseModel):
