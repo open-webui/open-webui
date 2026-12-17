@@ -376,9 +376,8 @@ async def realtime_call(ws: WebSocket):
         token = await socket_token(ws, auth.get('token'))
         if not token:
             raise ValueError('Authentication required')
-        redis = getattr(ws.app.state, 'redis', None)
         via_cookie = not auth.get('token')
-        user = await get_verified_user_by_token(token, redis, via_cookie=via_cookie)
+        user = await get_verified_user_by_token(token, via_cookie=via_cookie)
         if not user:
             raise ValueError('Authentication expired or invalid')
         config = await Config.get_many(
@@ -564,7 +563,7 @@ async def realtime_call(ws: WebSocket):
             # Also limits a call to the provider's one-hour session lifetime.
             for _ in range(60):
                 await asyncio.sleep(60)
-                current = await get_verified_user_by_token(token, redis, via_cookie=via_cookie)
+                current = await get_verified_user_by_token(token, via_cookie=via_cookie)
                 if not current or not await Config.get('audio.realtime.enabled'):
                     raise ValueError('Call authorization expired')
                 if current.role != 'admin' and not await has_permission(

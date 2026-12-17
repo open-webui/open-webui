@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.routers.mfa import MfaRoute
-from open_webui.utils.auth import create_token, decode_token, get_human_user
+from open_webui.utils.auth import create_token, decode_token, get_human_user, verify_proof
 from open_webui.utils.rate_limit import RateLimiter
 from open_webui.utils.sessions import (
     REFRESH_COOKIE,
@@ -24,7 +24,6 @@ from open_webui.utils.sessions import (
     session_expiry,
     set_browser_cookies,
     start_session,
-    verify_proof,
 )
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -94,7 +93,7 @@ def require_native_client(request: Request):
 @router.post('', dependencies=[Depends(require_native_client)])
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
-    proof = await verify_proof(request.state.claims, request)
+    proof = await verify_proof(request.state.claims)
     return await start_session(user.id, proof, name=form.name)
 
 
@@ -135,7 +134,7 @@ async def exchange(form: ExchangeForm, request: Request):
         or not hmac.compare_digest(authorization.get('code_challenge', ''), challenge(form.code_verifier))
     ):
         raise HTTPException(401, 'Invalid or expired login code.')
-    proof = await verify_proof(claims, request)
+    proof = await verify_proof(claims)
     values = dict(
         refresh_token_id=str(uuid4()),
         expires_at=await session_expiry(),
@@ -158,7 +157,7 @@ async def exchange(form: ExchangeForm, request: Request):
 @router.post('/refresh', dependencies=[Depends(require_native_client)])
 async def refresh(form: RefreshForm, request: Request):
     await throttle(request)
-    return await rotate_session(request, form.refresh_token, form.request_id, browser=False)
+    return await rotate_session(form.refresh_token, form.request_id, browser=False)
 
 
 class BrowserRefreshForm(BaseModel):
@@ -174,7 +173,7 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
         # An ordinary visit to the sign-in page has no session to resume.
         return None
     await throttle(request)
-    result = await rotate_session(request, token, form.request_id, browser=True)
+    result = await rotate_session(token, form.request_id, browser=True)
     set_browser_cookies(request, response, result)
     return {'expires_at': result['expires_at']}
 
@@ -195,7 +194,7 @@ async def request_info(session_id: UUID, user=Depends(get_human_user)):
 @router.post('/{session_id}/authorize', dependencies=[Depends(require_bearer_sessions)])
 async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user)):
     await throttle(request)
-    proof = await verify_proof(request.state.claims, request)
+    proof = await verify_proof(request.state.claims)
     row = await AuthSessions.get(str(session_id))
     authorization = row.data.get('authorization', {}) if row else {}
     if (

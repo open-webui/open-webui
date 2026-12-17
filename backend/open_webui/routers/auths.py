@@ -960,7 +960,7 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
         data = decode_token(token)
         if data and data.get('id'):
             actor = await Users.get_user_by_id(data['id'], db=db)
-        await invalidate_token(request, token)
+        await invalidate_token(data)
         if session and data and session.user_id == data.get('id'):
             sessions = await OAuthSessions.get_sessions_by_user_id(session.user_id, db=db)
             # Keep the only session for this provider: automations and API key calls use it

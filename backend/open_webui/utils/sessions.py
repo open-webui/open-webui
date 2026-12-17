@@ -12,14 +12,13 @@ from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY, SESSION_MAX_AGE_KEY
 from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.models.config import Config
-from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, get_token_user
+from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, verify_proof
 from open_webui.utils.misc import parse_duration
 from starlette.requests import HTTPConnection
 
 REFRESH_COOKIE = 'refresh_token'
 AUTH_PATH = '/api/v1/auths'
 ACCESS_LIFETIME = 15 * 60
-PROOF_KEYS = ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')
 
 
 def digest(value: str) -> str:
@@ -39,30 +38,6 @@ async def session_expiry(*, browser=False) -> int:
     if duration is None or duration.total_seconds() < 1:
         raise ValueError('Session max age must be at least 1 second')
     return int(time.time()) + int(duration.total_seconds())
-
-
-async def verify_proof(claims, request, *, browser=False):
-    # Codes and refresh tokens are never passed to ordinary API authentication.
-    proof = {key: claims.get(key) for key in PROOF_KEYS}
-    user_id = claims.get('id')
-    if not user_id or not isinstance(proof['auth_time'], int) or not proof['auth_method']:
-        raise HTTPException(401, 'Sign in again.')
-    user = await get_token_user(
-        {
-            'id': user_id,
-            'typ': 'session',
-            'sid': claims.get('sid') if browser else None,
-            'iat': claims.get('iat'),
-            **proof,
-        },
-        getattr(request.app.state, 'redis', None),
-        via_cookie=browser,
-    )
-    if not user:
-        raise HTTPException(401, 'Sign in again.')
-    if not browser and user.role not in ('user', 'admin'):
-        raise HTTPException(403, 'Account approval is required.')
-    return proof
 
 
 def credentials(row, proof, refresh_issued_at=None):
@@ -166,7 +141,7 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     return None
 
 
-async def rotate_session(request: Request, token: str, request_id: UUID | None, *, browser: bool):
+async def rotate_session(token: str, request_id: UUID | None, *, browser: bool):
     claims = decode_token(token)
     if not claims or claims.get('typ') != 'refresh' or not claims.get('jti') or not claims.get('sid'):
         raise HTTPException(401, 'Invalid refresh token.')
@@ -176,7 +151,7 @@ async def rotate_session(request: Request, token: str, request_id: UUID | None, 
         raise HTTPException(401, 'Session expired or revoked.')
     if (row.data.get('type') == 'browser') != browser:
         raise HTTPException(401, 'Invalid refresh token.')
-    proof = await verify_proof(claims, request, browser=browser)
+    proof = await verify_proof(claims, browser=browser)
     if row.refresh_token_id == token_id:
         issued_at = int(time.time())
         data = {key: value for key, value in row.data.items() if key != 'refresh_retry'}

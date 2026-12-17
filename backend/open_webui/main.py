@@ -2386,7 +2386,7 @@ async def get_app_config(request: Request):
                 detail='Invalid token',
             )
         if data is not None and 'id' in data:
-            user = await get_token_user(data, request.app.state.redis, via_cookie=not auth_header)
+            user = await get_token_user(data, via_cookie=not auth_header)
 
     group_defaults = None
     if user is not None and user.role in ('admin', 'user'):

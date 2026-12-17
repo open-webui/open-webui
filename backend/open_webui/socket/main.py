@@ -539,7 +539,7 @@ async def get_socket_session_user(sid: str, *, wait_for_disconnect: bool = True)
     try:
         session = await sio.get_session(sid)
         if session.get('user') and await get_verified_user_by_token(
-            session.get('token', ''), REDIS, via_cookie=session.get('via_cookie', False)
+            session.get('token', ''), via_cookie=session.get('via_cookie', False)
         ):
             return session['user']
     except Exception:
@@ -723,9 +723,7 @@ async def _join_user(sid, token, *, via_cookie=False):
         via_cookie = previous.get('via_cookie', False)
     if not token:
         return
-    scope = (sio.get_environ(sid) or {}).get('asgi.scope') or {}
-    redis = getattr(getattr(scope.get('app'), 'state', None), 'redis', None) or REDIS
-    user = await get_verified_user_by_token(token, redis, via_cookie=via_cookie)
+    user = await get_verified_user_by_token(token, via_cookie=via_cookie)
     if not user:
         return
     if previous.get('user', {}).get('id') not in (None, user.id):
