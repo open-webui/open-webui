@@ -8,6 +8,7 @@ from open_webui.models.users import User, UserModel
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 log = logging.getLogger(__name__)
 
@@ -277,12 +278,13 @@ class FeedbackTable:
             if limit:
                 stmt = stmt.limit(limit)
 
+            stmt = stmt.options(defer(Feedback.snapshot))
             result = await db.execute(stmt)
             items = result.all()
 
             feedbacks = []
             for feedback, user in items:
-                feedback_model = FeedbackModel.model_validate(feedback)
+                feedback_model = FeedbackResponse.model_validate(feedback, from_attributes=True)
                 user_model = UserResponse.model_validate(user)
                 feedbacks.append(FeedbackUserResponse(**feedback_model.model_dump(), user=user_model))
 
@@ -473,12 +475,13 @@ class FeedbackTable:
             if limit:
                 stmt = stmt.limit(limit)
 
+            stmt = stmt.options(defer(Feedback.snapshot))
             result = await db.execute(stmt)
             items = result.all()
 
             feedbacks = []
             for feedback, user in items:
-                feedback_model = FeedbackModel.model_validate(feedback)
+                feedback_model = FeedbackResponse.model_validate(feedback, from_attributes=True)
                 user_model = UserResponse.model_validate(user)
                 feedbacks.append(FeedbackUserResponse(**feedback_model.model_dump(), user=user_model))
 
