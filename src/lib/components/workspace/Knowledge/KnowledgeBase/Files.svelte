@@ -13,6 +13,7 @@
 		removeFileFromKnowledgeById
 	} from '$lib/apis/knowledge';
 	import { deleteFileById, renameFileById, getFileBlobById } from '$lib/apis/files';
+	import { withListFocus } from '$lib/utils/listFocus';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import EntryRow from './EntryRow.svelte';
@@ -74,6 +75,7 @@
 	} | null = null;
 	let showDelete = false;
 	let deleteContents = true;
+	let listElement: HTMLDivElement;
 	const key = (id: string | null) => id ?? 'root';
 	const directoryOf = (file: KnowledgeFile) =>
 		file.directory_id ?? file.meta?.data?.directory_id ?? null;
@@ -373,7 +375,12 @@
 		: deletion?.failed
 			? $i18n.t('This action cannot be undone. Do you wish to continue?')
 			: ''}
-	on:confirm={remove}
+	on:confirm={() =>
+		withListFocus(
+			listElement,
+			deletion?.file?.id ?? deletion?.directory?.id ?? deletion?.failed?.id ?? '',
+			remove
+		)}
 >
 	{#if deletion?.directory}<label class="flex items-center gap-2 text-xs"
 			><input type="checkbox" bind:checked={deleteContents} />{$i18n.t(
@@ -383,6 +390,7 @@
 </ConfirmDialog>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+	bind:this={listElement}
 	class="min-h-0 flex-1 overflow-auto p-1.5"
 	on:keydown={(event) => {
 		if (

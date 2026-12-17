@@ -21,6 +21,7 @@
 	import { getFolderById, updateFolderById } from '$lib/apis/folders';
 	import { uploadFile } from '$lib/apis/files';
 	import { decodeString, formatFileSize } from '$lib/utils';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	import FilesOverlay from '$lib/components/chat/MessageInput/FilesOverlay.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -57,6 +58,7 @@
 	let saving = 0;
 	let dragging = false;
 	let inputElement: HTMLInputElement;
+	let listElement: HTMLUListElement;
 
 	$: files = (folder?.data?.files ?? []) as Item[];
 	/** Everything shown, saved first, so the count in the toolbar matches the list. */
@@ -385,7 +387,11 @@
 			{$i18n.t('No results found')}
 		</div>
 	{:else}
-		<ul class="scrollbar-hidden h-full overflow-y-auto px-3" aria-label={$i18n.t('Knowledge')}>
+		<ul
+			bind:this={listElement}
+			class="scrollbar-hidden h-full overflow-y-auto px-3"
+			aria-label={$i18n.t('Knowledge')}
+		>
 			{#each shown as item (keyOf(item))}
 				{@const busy = item.status === 'uploading' || removing.has(keyOf(item))}
 				<li
@@ -438,10 +444,12 @@
 						<button
 							type="button"
 							class="flex size-5 shrink-0 items-center justify-center rounded-full text-base-400 transition hover:text-base-700 disabled:opacity-50 dark:text-base-500 dark:hover:text-base-200"
+							data-focus-row={keyOf(item)}
 							aria-label={$i18n.t('Remove File')}
 							title={$i18n.t('Remove')}
 							disabled={busy}
-							on:click={() => remove(item)}><XMark className="size-3" /></button
+							on:click={() => withListFocus(listElement, keyOf(item), () => remove(item))}
+							><XMark className="size-3" /></button
 						>
 					{/if}
 				</li>
