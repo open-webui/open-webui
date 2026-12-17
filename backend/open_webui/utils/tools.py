@@ -1994,7 +1994,7 @@ async def get_machine_tools(
                 if (
                     fn_name == 'read_file'
                     and connection_config.get('content_extraction')
-                    and connection_config.get('open_webui_access', True)
+                    and connection_config.get('open_webui_access', False)
                     and needs_content_extraction(path)
                 ):
                     if not posixpath.isabs(path) and not ntpath.isabs(path):

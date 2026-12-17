@@ -586,6 +586,7 @@ async def get_machine_connections(user, include_templates=True):
                 'owner_id': user_id,
                 'config': {
                     'chat_uploads': 'filesystem',
+                    'open_webui_access': True,
                     'access_grants': [{'principal_type': 'user', 'principal_id': user_id, 'permission': 'read'}],
                 },
             }
@@ -603,6 +604,7 @@ async def get_machine_connections(user, include_templates=True):
                 'owner_id': user_id,
                 'config': {
                     'chat_uploads': 'filesystem',
+                    'open_webui_access': True,
                     'access_grants': [{'principal_type': 'user', 'principal_id': user_id, 'permission': 'read'}],
                 },
             }
