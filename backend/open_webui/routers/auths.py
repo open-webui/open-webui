@@ -80,7 +80,13 @@ from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_account, update_mfa_config
 from open_webui.utils.misc import validate_email_format
 from open_webui.utils.rate_limit import RateLimiter
-from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, is_browser_request, require_same_origin, start_session
+from open_webui.utils.sessions import (
+    REFRESH_COOKIE,
+    clear_browser_cookies,
+    is_browser_request,
+    require_same_origin,
+    start_session,
+)
 from pydantic import AliasChoices, BaseModel, Field, StrictStr, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -641,7 +647,7 @@ async def ldap_auth(
                     except Exception as e:
                         log.error(f'Failed to sync groups for user {user.id}: {e}')
 
-                return await create_signin_response(request, user, db, response, set_cookie=True, source='ldap')
+                return await create_signin_response(request, user, db, response, source='ldap')
             else:
                 raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
         else:
@@ -794,7 +800,7 @@ async def signin(
         user, auth = authenticated if authenticated else (None, None)
 
     if user:
-        return await create_signin_response(request, user, db, response, set_cookie=True, source=auth_source, auth=auth)
+        return await create_signin_response(request, user, db, response, source=auth_source, auth=auth)
     else:
         raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
 
@@ -908,7 +914,7 @@ async def signup(
             subject_type='user',
             data={'email': user.email},
         )
-        return await create_signin_response(request, user, db, response, set_cookie=True, source='password')
+        return await create_signin_response(request, user, db, response, source='password')
     except HTTPException:
         raise
     except Exception as err:
@@ -1193,9 +1199,7 @@ class AdminConfig(MfaConfigForm):
     DEFAULT_GROUP_ID: str
     DEFAULT_INTERFACE_SETTINGS: dict | None = None
     I18N: dict[str, dict[str, StrictStr]] | None = None
-    BROWSER_SESSION_MAX_AGE: str = Field(
-        validation_alias=AliasChoices('BROWSER_SESSION_MAX_AGE', 'JWT_EXPIRES_IN')
-    )
+    BROWSER_SESSION_MAX_AGE: str = Field(validation_alias=AliasChoices('BROWSER_SESSION_MAX_AGE', 'JWT_EXPIRES_IN'))
     ENABLE_COMMUNITY_SHARING: bool
     ENABLE_MESSAGE_RATING: bool
     ENABLE_FOLDERS: bool

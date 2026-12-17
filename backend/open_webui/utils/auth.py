@@ -754,7 +754,7 @@ async def create_session_response(
         raise HTTPException(401, 'Authenticator verification is required.')
     # Scope-backed, so outer middleware (audit) can reuse the resolved user
     request.state.user = user
-    browser = is_browser_request(request) or (set_cookie and source == 'oauth')
+    browser = set_cookie or is_browser_request(request)
     if response is not None:
         response.headers['Cache-Control'] = 'no-store'
     result = await start_session(

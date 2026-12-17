@@ -9,7 +9,6 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 import aiohttp
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPAuthorizationCredentials
-from open_webui.utils.machines import machine_id_of
 from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL, DEFAULT_REALTIME_CALL_PROMPT_TEMPLATE
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, BYPASS_MODEL_ACCESS_CONTROL, ENABLE_FORWARD_USER_INFO_HEADERS
 from open_webui.models.chats import Chats
@@ -17,11 +16,12 @@ from open_webui.models.config import Config
 from open_webui.models.models import Models, ModelVoice
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_verified_user_by_token
-from open_webui.utils.sessions import socket_token
 from open_webui.utils.headers import get_microsoft_entra_id_access_token, include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.machines import machine_id_of
 from open_webui.utils.models import check_model_access, get_all_models
 from open_webui.utils.session_pool import get_session
+from open_webui.utils.sessions import socket_token
 from open_webui.utils.voice_avatar import avatar_animation_tools
 
 router = APIRouter()

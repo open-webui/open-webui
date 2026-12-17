@@ -4764,8 +4764,6 @@
 	"settings.personal.account.currentPassword.label": "Current Password",
 	"settings.personal.account.gender.description": "Choose the gender value stored on your profile.",
 	"settings.personal.account.gender.label": "Gender",
-	"settings.personal.account.jwtToken.description": "Copy the current session token for authenticated requests.",
-	"settings.personal.account.jwtToken.label": "JWT Token",
 	"settings.personal.account.name.description": "Set the display name shown across your account.",
 	"settings.personal.account.name.label": "Name",
 	"settings.personal.account.newPassword.label": "New Password",

@@ -111,13 +111,17 @@ def clear_browser_cookies(response: Response):
     response.delete_cookie(REFRESH_COOKIE, path=AUTH_PATH)
 
 
+def has_session_cookie(request: HTTPConnection) -> bool:
+    return any(key in request.cookies for key in ('token', REFRESH_COOKIE, 'mfa_challenge'))
+
+
 def is_browser_request(request: HTTPConnection) -> bool:
     # Fetch Metadata and Origin are set by the browser. Cookie credentials must
     # never be convertible into bearer credentials by choosing a different header.
     return (
         any(key in request.headers for key in ('sec-fetch-site', 'sec-fetch-mode', 'origin', 'referer'))
         or request.headers.get('x-webui-client') == 'browser'
-        or any(key in request.cookies for key in ('token', REFRESH_COOKIE, 'mfa_challenge'))
+        or has_session_cookie(request)
     )
 
 

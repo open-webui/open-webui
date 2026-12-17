@@ -117,6 +117,7 @@ export const ldapUserSignIn = async (user: string, password: string) => {
 	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/ldap`, {
 		method: 'POST',
 		headers: {
+			'X-WebUI-Client': 'browser',
 			'Content-Type': 'application/json'
 		},
 		credentials: 'include',
@@ -316,6 +317,7 @@ export const userSignIn = async (email: string, password: string) => {
 	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/signin`, {
 		method: 'POST',
 		headers: {
+			'X-WebUI-Client': 'browser',
 			'Content-Type': 'application/json'
 		},
 		credentials: 'include',
@@ -353,6 +355,7 @@ export const userSignUp = async (
 	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/signup`, {
 		method: 'POST',
 		headers: {
+			'X-WebUI-Client': 'browser',
 			'Content-Type': 'application/json'
 		},
 		credentials: 'include',

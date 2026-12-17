@@ -24,6 +24,7 @@ export const mfaRequest = async (
 		credentials: 'same-origin',
 		cache: 'no-store',
 		headers: {
+			'X-WebUI-Client': 'browser',
 			'Content-Type': 'application/json',
 			...(token ? { Authorization: `Bearer ${token}` } : {})
 		},

@@ -11,10 +11,10 @@ Routes:
 import asyncio
 import json
 import logging
+import posixpath
 import re
 from contextlib import suppress
 from html import escape
-import posixpath
 from typing import Literal
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
@@ -30,21 +30,24 @@ from open_webui.models.groups import Groups
 from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
-from open_webui.utils.sessions import socket_token
 from open_webui.utils.browser import browser_access, create_browser_token
-from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.machines import MachineError, managed, local as local_machines, ssh as ssh_machines
-from open_webui.utils.machines.managed import describe
 from open_webui.utils.machines import (
-    has_machine_access,
-    get_machine_client,
+    MachineError,
     find_machine_connection,
-    machine_headers,
+    get_machine_client,
     get_machine_url,
+    has_machine_access,
     machine_chat_uploads,
+    machine_headers,
+    managed,
 )
+from open_webui.utils.machines import local as local_machines
+from open_webui.utils.machines import ssh as ssh_machines
+from open_webui.utils.machines.managed import describe
+from open_webui.utils.sessions import socket_token
+from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.requests import ClientDisconnect

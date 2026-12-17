@@ -73,7 +73,6 @@ async def finish_login(request, response, user, auth, challenge):
         request,
         user,
         response=response,
-        set_cookie=True,
         source=challenge.auth_method,
         auth=auth,
         mfa_verified=True,
@@ -133,7 +132,9 @@ async def start_mfa_enrollment(form_data: MfaChallengeForm):
     return await mfa.start_mfa_enrollment(form_data.challenge_token.get_secret_value())
 
 
-@router.post('/enroll/confirm', response_model=BearerMfaEnrollmentResponse | MfaEnrollmentResponse | MfaRecoveryCodesResponse)
+@router.post(
+    '/enroll/confirm', response_model=BearerMfaEnrollmentResponse | MfaEnrollmentResponse | MfaRecoveryCodesResponse
+)
 async def confirm_mfa_enrollment(request: Request, response: Response, form_data: MfaVerifyForm):
     user, auth, challenge, codes = await mfa.confirm_mfa_enrollment(
         form_data.challenge_token.get_secret_value(), form_data.code.get_secret_value(), request=request
