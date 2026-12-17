@@ -2308,7 +2308,14 @@ CORS_ALLOW_ORIGIN = os.getenv('CORS_ALLOW_ORIGIN', '*').split(';')
 CORS_ALLOW_CUSTOM_SCHEME = os.getenv('CORS_ALLOW_CUSTOM_SCHEME', '').split(';')
 
 if CORS_ALLOW_ORIGIN == ['*']:
-    log.warning("\n\nWARNING: CORS_ALLOW_ORIGIN IS SET TO '*' - NOT RECOMMENDED FOR PRODUCTION DEPLOYMENTS.\n")
+    log.warning(
+        "\n\nSECURITY WARNING: CORS_ALLOW_ORIGIN IS '*'. OTHER SITES CAN READ YOUR USERS' PRIVATE DATA.\n"
+        '    Any page on a sibling subdomain, or on another port of this host, can silently read\n'
+        "    a signed-in user's chats and other data, just by being open in their browser.\n"
+        "    With WEBUI_AUTH_COOKIE_SAME_SITE='none', ANY website may be able to.\n"
+        '    DO NOT RUN THIS IN PRODUCTION. Set it to the exact URL people use to open Open WebUI:\n'
+        "    CORS_ALLOW_ORIGIN='https://chat.example.com'\n"
+    )
 else:
     # You have to pick between a single wildcard or a list of origins.
     # Doing both will result in CORS errors in the browser.
