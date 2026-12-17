@@ -360,6 +360,20 @@ def _start_tag_pattern(start_tag: str) -> str:
     return re.escape(start_tag)
 
 
+def _ends_inside_code(text: str) -> bool:
+    """Whether markdown text ends inside an open code block or inline code."""
+    *lines, last_line = text.split('\n')
+    fence = None
+    for line in lines:
+        marker = re.match(r'[ \t>]*(`{3,}|~{3,})(.*)$', line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+        elif marker and (marker[1][0] == '~' or '`' not in marker[2]):
+            fence = marker[1]
+    return fence is not None or last_line.count('`') % 2 == 1
+
+
 def output_id(prefix: str) -> str:
     """Generate OR-style ID: prefix + 24-char hex UUID."""
     return f'{prefix}_{uuid4().hex[:24]}'
@@ -4889,6 +4903,14 @@ async def streaming_chat_response_handler(response, ctx):
 
                     for start_tag, end_tag in tags:
                         match = re.compile(_start_tag_pattern(start_tag)).search(item_text, search_start)
+                        # a reasoning tag quoted in code is part of the answer
+                        while (
+                            match
+                            and start_tag
+                            and content_type == 'reasoning'
+                            and _ends_inside_code(item_text[: match.start()])
+                        ):
+                            match = match.re.search(item_text, match.end())
                         if match:
                             clear_scanned_length(item)
                             try:
@@ -5002,13 +5024,12 @@ async def streaming_chat_response_handler(response, ctx):
 
                         # Strip start and end tags from content
                         start_tag_pattern = _start_tag_pattern(start_tag)
-                        block_content = re.sub(start_tag_pattern, '', block_content)
 
                         end_tag_pattern = rf'{re.escape(end_tag)}'
                         end_tag_regex = re.compile(end_tag_pattern, re.DOTALL)
                         split_content = end_tag_regex.split(block_content, maxsplit=1)
 
-                        block_content = split_content[0].strip() if split_content else ''
+                        block_content = re.sub(start_tag_pattern, '', split_content[0]).strip() if split_content else ''
                         leftover_content = split_content[1].lstrip() if len(split_content) > 1 else ''
 
                         if block_content:
