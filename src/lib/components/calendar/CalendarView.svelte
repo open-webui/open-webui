@@ -31,6 +31,10 @@
 		(acc, c) => ({ ...acc, [c.id]: c.color }),
 		{} as Record<string, string | null>
 	);
+	$: calNameMap = calendars.reduce(
+		(acc, c) => ({ ...acc, [c.id]: c.name }),
+		{} as Record<string, string>
+	);
 	$: filteredEvents = events.filter((e) => visibleCalendarIds.has(e.calendar_id));
 
 	// Pre-group events by day key so the template reactively updates when events change
@@ -397,6 +401,7 @@
 								<CalendarEventChip
 									event={evt}
 									calendarColor={calColorMap[evt.calendar_id]}
+									calendarName={calNameMap[evt.calendar_id]}
 									draggable={canMove(evt)}
 									on:dragstart={(e) => startDrag(e, evt)}
 									on:dragend={endDrag}
@@ -472,6 +477,7 @@
 											<CalendarEventChip
 												event={evt}
 												calendarColor={calColorMap[evt.calendar_id]}
+												calendarName={calNameMap[evt.calendar_id]}
 												draggable={canMove(evt)}
 												on:dragstart={(e) => startDrag(e, evt)}
 												on:dragend={endDrag}
@@ -582,6 +588,9 @@
 													? ` · ${formatMinutes((p.event.end_at - p.event.start_at) / NS / 60_000)}`
 													: ''}
 											</div>
+											{#if calNameMap[p.event.calendar_id]}
+												<span class="sr-only">, {calNameMap[p.event.calendar_id]}</span>
+											{/if}
 										</button>
 									{/each}
 
