@@ -824,6 +824,7 @@
 	let focusedNoteId = '';
 	const focusOpenedNote = (instance) => {
 		if (!instance || instance.isDestroyed || !note?.id || note.id === focusedNoteId) return;
+		if (!instance.isEditable) return;
 		focusedNoteId = note.id;
 		if (note.write_access && !$mobile && document.activeElement === document.body)
 			instance.view.focus();

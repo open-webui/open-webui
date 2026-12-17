@@ -67,7 +67,7 @@
 
 	/** Does what the click that started the writing was for: ticks the box, or puts the cursor there. */
 	const start = () => {
-		if (ready || !editor) return;
+		if (ready || !editor?.isEditable) return;
 		ready = true;
 		requestAnimationFrame(() => {
 			const target = document.elementFromPoint(clicked.x, clicked.y);
