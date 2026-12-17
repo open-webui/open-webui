@@ -875,12 +875,10 @@
 	/** @param {typeof fetch} originalFetch */
 	const renewSession = async (originalFetch, force = false) => {
 		if (getAccessToken()) return renewTetherSession(force);
-		const session = await renewBrowserSession(originalFetch);
+		const session = await renewBrowserSession(originalFetch, $socket);
 		if (!session) return false;
 		if ($user) {
 			user.update((current) => current && { ...current, ...session });
-			// An established transport retains its original handshake cookies.
-			$socket?.disconnect().connect();
 		}
 		return true;
 	};

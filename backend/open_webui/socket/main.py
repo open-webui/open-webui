@@ -69,7 +69,7 @@ from open_webui.utils.redis import (
     get_redis_connection,
     get_sentinels_from_env,
 )
-from open_webui.utils.sessions import socket_token
+from open_webui.utils.sessions import refresh_socket_token, socket_token
 from redis.exceptions import RedisError
 from socketio.packet import Packet
 from starlette.requests import HTTPConnection
@@ -745,7 +745,10 @@ async def _join_user(sid, token, *, via_cookie=False):
 
     async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
         await asyncio.to_thread(mark_session_seen, sid, socket_user)
-    await sio.save_session(sid, {'user': socket_user, 'token': token, 'via_cookie': via_cookie})
+        # A concurrent cookie refresh may have replaced the handshake token.
+        if via_cookie and previous.get('via_cookie'):
+            token = (await sio.get_session(sid)).get('token', token)
+        await sio.save_session(sid, {'user': socket_user, 'token': token, 'via_cookie': via_cookie})
     LOCAL_AUTHENTICATED_SIDS.add(sid)
     await sio.enter_room(sid, f'user:{user.id}')
 
@@ -760,6 +763,22 @@ async def user_join(sid, data=None):
     user = await _join_user(sid, ((data or {}).get('auth') or {}).get('token'))
     if user:
         return {'id': user.id, 'name': user.name}
+
+
+@sio.on('session:refresh')
+async def refresh_socket_session(sid, request_id=None):
+    if not isinstance(request_id, str) or len(request_id) != 36:
+        return False
+    async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
+        session = await sio.get_session(sid)
+        if not session.get('via_cookie') or not session.get('user'):
+            return False
+        token = await refresh_socket_token(sid, session.get('token', ''), request_id)
+        user = await get_verified_user_by_token(token, via_cookie=True) if token else None
+        if not user or user.id != session['user']['id']:
+            return False
+        await sio.save_session(sid, {**session, 'token': token})
+        return True
 
 
 async def refresh_chat_access(chat_id=None):

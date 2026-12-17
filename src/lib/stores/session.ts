@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import type { Socket } from 'socket.io-client';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import { signBrowserChallenge } from './sessionBinding';
 
@@ -116,19 +117,23 @@ export async function completeBrowserSignIn(response: Response) {
 	return { ...result, ...bound };
 }
 
-export function renewBrowserSession(fetcher: typeof fetch): Promise<BrowserSession | null> {
+export function renewBrowserSession(
+	fetcher: typeof fetch,
+	socket?: Socket | null
+): Promise<BrowserSession | null> {
 	if (renewal) return renewal;
 	const expected = generation;
 	renewal = withSessionLock(async () => {
 		if (generation !== expected) return session;
 		const request_id = uuid();
+		const socket_id = socket?.connected ? socket.id : undefined;
 		const post = (proof?: Awaited<ReturnType<typeof signBrowserChallenge>>) =>
 			fetcher(`${WEBUI_API_BASE_URL}/auths/sessions/refresh/browser`, {
 				method: 'POST',
 				credentials: 'same-origin',
 				cache: 'no-store',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ request_id, proof })
+				body: JSON.stringify({ request_id, proof, socket_id })
 			});
 		const request = async () => {
 			const response = await post();
@@ -149,7 +154,16 @@ export function renewBrowserSession(fetcher: typeof fetch): Promise<BrowserSessi
 		if (generation !== expected) return session;
 		if (!result) return null;
 		if (!Number.isFinite(result.expires_at)) throw new Error('Invalid session expiry');
-		return remember(result.expires_at);
+		remember(result.expires_at);
+		if (socket_id && socket?.connected && socket.id === socket_id) {
+			// Finish before another tab rotates the same cookie and replaces the refresh record.
+			// A missed acknowledgement must not undo a successful HTTP refresh.
+			await socket
+				.timeout(5000)
+				.emitWithAck('session:refresh', request_id)
+				.catch(() => false);
+		}
+		return session;
 	}).finally(() => {
 		renewal = undefined;
 	});

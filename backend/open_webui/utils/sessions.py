@@ -54,6 +54,8 @@ async def session_expiry(*, browser=False) -> int:
 def credentials(row, proof, refresh_issued_at=None):
     now = int(time.time())
     access_expiry = min(now + ACCESS_TOKEN_MAX_AGE_SECONDS, session_deadline(row))
+    if refresh_issued_at is not None:
+        access_expiry = row.data.get('refresh_retry', {}).get('access_expires_at', access_expiry)
     access = None
     if 'session_expires_at' not in row.data.get('browser_binding', {}):
         access = create_token(
@@ -167,6 +169,29 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     return None
 
 
+async def refresh_socket_token(socket_id: str, token: str, request_id: str) -> str | None:
+    """Only the cookie socket named by the latest completed rotation may use its deadline."""
+    claims = decode_token(token)
+    if not claims or claims.get('typ') != 'session' or not claims.get('sid'):
+        return None
+    row = await AuthSessions.get(claims['sid'])
+    if not row or row.user_id != claims.get('id') or row.data.get('type') != 'browser':
+        return None
+    retry = row.data.get('refresh_retry', {})
+    if (
+        retry.get('socket_id') != socket_id
+        or time.time() - retry.get('issued_at', 0) >= 30
+        or not hmac.compare_digest(retry.get('request_hash', ''), digest(request_id))
+    ):
+        return None
+    expires_at = min(retry.get('access_expires_at', 0), session_deadline(row))
+    if expires_at <= time.time():
+        return None
+    if expires_at <= claims['exp']:
+        return token
+    return create_token({**claims, 'exp': expires_at})
+
+
 def matches_retry(row, token, request_id, browser):
     retry = row.data.get('refresh_retry', {})
     return (
@@ -177,7 +202,7 @@ def matches_retry(row, token, request_id, browser):
     )
 
 
-async def commit_rotation(row, proof, token, request_id, browser, public_key):
+async def commit_rotation(row, proof, token, request_id, browser, public_key, socket_id):
     issued_at = int(time.time())
     data = {key: value for key, value in row.data.items() if key != 'refresh_retry'}
     if request_id:
@@ -191,6 +216,11 @@ async def commit_rotation(row, proof, token, request_id, browser, public_key):
         if 'session_expires_at' in data['browser_binding']:
             values['expires_at'] = data['browser_binding']['session_expires_at']
         data['browser_binding'] = {'public_key': public_key}
+    if browser and socket_id and request_id:
+        data['refresh_retry']['socket_id'] = socket_id
+        data['refresh_retry']['access_expires_at'] = min(
+            issued_at + ACCESS_TOKEN_MAX_AGE_SECONDS, session_deadline(row.model_copy(update=values))
+        )
     conditions = [
         AuthSession.user_id == row.user_id,
         AuthSession.refresh_token_id == row.refresh_token_id,
@@ -207,7 +237,12 @@ async def commit_rotation(row, proof, token, request_id, browser, public_key):
 
 
 async def rotate_session(
-    token: str, request_id: UUID | None, *, browser: bool, browser_proof: BrowserProof | None = None
+    token: str,
+    request_id: UUID | None,
+    *,
+    browser: bool,
+    browser_proof: BrowserProof | None = None,
+    socket_id: str | None = None,
 ):
     claims = decode_token(token)
     if not claims or claims.get('typ') != 'refresh' or not claims.get('jti') or not claims.get('sid'):
@@ -223,7 +258,7 @@ async def rotate_session(
 
     # A bound retry must consume a fresh challenge by rotating again.
     if row.refresh_token_id == token_id or (public_key and matches_retry(row, token, request_id, browser)):
-        result = await commit_rotation(row, proof, token, request_id, browser, public_key)
+        result = await commit_rotation(row, proof, token, request_id, browser, public_key, socket_id)
         if result:
             return result
         if public_key:

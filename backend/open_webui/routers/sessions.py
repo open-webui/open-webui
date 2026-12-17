@@ -173,6 +173,7 @@ class BrowserRefreshForm(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
     proof: BrowserProof | None = None
+    socket_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 @router.post('/refresh/browser')
@@ -183,7 +184,9 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
         # An ordinary visit to the sign-in page has no session to resume.
         return None
     await throttle(request)
-    result = await rotate_session(token, form.request_id, browser=True, browser_proof=form.proof)
+    result = await rotate_session(
+        token, form.request_id, browser=True, browser_proof=form.proof, socket_id=form.socket_id
+    )
     set_browser_cookies(request, response, result)
     return {'expires_at': result['expires_at']}
 
