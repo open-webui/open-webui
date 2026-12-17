@@ -37,7 +37,7 @@
 	export let commentToolbarId: string | undefined = undefined;
 	export let compactPreview = false;
 	export let renderMarkdown = true;
-	export let editCodeBlock = true;
+	export let editCodeBlock = false;
 	export let topPadding = false;
 	export let allowEmbeds = false;
 	export let allowToolApproval: boolean = false;

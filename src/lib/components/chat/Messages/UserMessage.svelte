@@ -405,7 +405,7 @@
 										<Markdown
 											id={`${chatId}-${message.id}`}
 											content={message.content}
-											{editCodeBlock}
+											editCodeBlock={!readOnly && editCodeBlock}
 											{topPadding}
 										/>
 									</div>

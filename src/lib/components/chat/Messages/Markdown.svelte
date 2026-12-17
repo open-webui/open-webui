@@ -53,7 +53,7 @@
 	export let compactPreview = false;
 
 	export let paragraphTag = 'p';
-	export let editCodeBlock = true;
+	export let editCodeBlock = false;
 	export let topPadding = false;
 	export let allowEmbeds = false;
 	export let allowHtml = true;

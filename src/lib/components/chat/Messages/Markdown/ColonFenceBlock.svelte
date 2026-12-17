@@ -13,7 +13,7 @@
 	export let tokenIdx: number = 0;
 
 	export let done: boolean = true;
-	export let editCodeBlock: boolean = true;
+	export let editCodeBlock: boolean = false;
 	export let allowEmbeds: boolean = false;
 	export let sourceIds: string[] = [];
 	export let onTaskClick: Function = () => {};

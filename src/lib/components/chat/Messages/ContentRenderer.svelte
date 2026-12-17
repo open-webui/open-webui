@@ -361,6 +361,7 @@
 					{compactPreview}
 					{done}
 					{allowEmbeds}
+					{editCodeBlock}
 					{onToolCallResolved}
 				/>
 			</div>

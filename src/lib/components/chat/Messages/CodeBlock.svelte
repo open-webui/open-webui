@@ -26,7 +26,6 @@
 	import 'highlight.js/styles/github-dark.min.css';
 	import equal from 'fast-deep-equal';
 
-	import CodeEditor from '$lib/components/common/CodeEditor.svelte';
 	import DiffBlock from './DiffBlock.svelte';
 	import SvgPanZoom from '$lib/components/common/SVGPanZoom.svelte';
 
@@ -43,7 +42,7 @@
 	);
 
 	export let id = '';
-	export let edit = true;
+	export let edit = false;
 
 	export let onSave = (e) => {};
 	export let onUpdate = (e, codeBlockId = '') => {};
@@ -74,7 +73,7 @@
 		!!$selectedMachineId &&
 		markdown?.allowRemoteContent !== false &&
 		['bash', 'sh', 'shell', 'zsh'].includes(lang.trim().toLowerCase());
-	let editingDiff = false;
+	let editing = false;
 
 	let _token = null;
 
@@ -509,16 +508,16 @@
 				</div>
 
 				<div class="buttons flex max-w-full items-center gap-0.5 shrink-0 overflow-x-auto">
-					{#if isDiff && edit}
+					{#if edit}
 						<button
 							class="flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-normal text-base-600 transition-colors duration-100 hover:bg-base-100/40 disabled:opacity-60 dark:text-base-400 dark:hover:bg-base-0/5"
-							aria-pressed={editingDiff}
+							aria-pressed={editing}
 							on:click={() => {
-								editingDiff = !editingDiff;
+								editing = !editing;
 								collapsed = false;
 							}}
 						>
-							{editingDiff ? $i18n.t('Done') : $i18n.t('Edit')}
+							{editing ? $i18n.t('Done') : $i18n.t('Edit')}
 						</button>
 					{/if}
 					<button
@@ -602,22 +601,34 @@
 				<div class=" pt-6.5 bg-base-0 dark:bg-base-1000"></div>
 
 				{#if !collapsed}
-					{#if isDiff && !(edit && editingDiff)}
+					{#if isDiff && !(edit && editing)}
 						<DiffBlock code={_code} />
-					{:else if edit || markdown?.allowRemoteContent === false}
-						<CodeEditor
-							value={_code}
-							readOnly={!edit}
-							{id}
-							ariaLabel={$i18n.t('Code Editor')}
-							{lang}
-							onSave={() => {
-								saveCode();
-							}}
-							onChange={(value) => {
-								_code = value;
-							}}
-						/>
+					{:else if (edit && editing) || markdown?.allowRemoteContent === false}
+						{#await import('$lib/components/common/CodeEditor.svelte')}
+							<pre
+								class=" hljs p-4 px-5 overflow-x-auto"
+								style="border-top-left-radius: 0px; border-top-right-radius: 0px; {(executing ||
+									stdout ||
+									stderr ||
+									result) &&
+									'border-bottom-left-radius: 0px; border-bottom-right-radius: 0px;'}"><code
+									class="language-{lang} rounded-t-none whitespace-pre text-sm">{_code}</code
+								></pre>
+						{:then { default: CodeEditor }}
+							<CodeEditor
+								value={_code}
+								readOnly={!edit}
+								{id}
+								ariaLabel={$i18n.t('Code Editor')}
+								{lang}
+								onSave={() => {
+									saveCode();
+								}}
+								onChange={(value) => {
+									_code = value;
+								}}
+							/>
+						{/await}
 					{:else if markdown?.document}
 						<div class="document-code">
 							{#if highlightedCode}
@@ -635,13 +646,13 @@
 								result) &&
 								'border-bottom-left-radius: 0px; border-bottom-right-radius: 0px;'}"><code
 								class="language-{lang} rounded-t-none whitespace-pre text-sm"
-								>{#await import('highlight.js')}{code}{:then { default: hljs }}{#if lang && hljs.getLanguage(lang)}{@html hljs.highlight(
-											code,
+								>{#await import('highlight.js')}{_code}{:then { default: hljs }}{#if lang && hljs.getLanguage(lang)}{@html hljs.highlight(
+											_code,
 											{
 												language: lang,
 												ignoreIllegals: true
 											}
-										).value}{:else}{code}{/if}{:catch}{code}{/await}</code
+										).value}{:else}{_code}{/if}{:catch}{_code}{/await}</code
 							></pre>
 					{/if}
 				{:else}
@@ -650,7 +661,7 @@
 					>
 						<span class="text-base-500 italic">
 							{$i18n.t('{{COUNT}} hidden lines', {
-								COUNT: (isDiff ? _code : code).split('\n').length
+								COUNT: _code.split('\n').length
 							})}
 						</span>
 					</div>
