@@ -116,6 +116,9 @@ def _clean(element: dict, fields: dict, kind: str) -> dict:
         expected = fields[field]
         if isinstance(value, bool) and expected is not bool:
             raise CanvasOperationError(f'{kind} {field} has the wrong type')
+        # Yjs returns whole numbers as floats when reading a live document.
+        if expected is int and isinstance(value, float) and value.is_integer():
+            value = int(value)
         if not isinstance(value, expected):
             raise CanvasOperationError(f'{kind} {field} has the wrong type')
         cleaned[field] = value
