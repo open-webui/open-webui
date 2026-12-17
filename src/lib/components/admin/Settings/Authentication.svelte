@@ -325,7 +325,7 @@
 								bind:value={adminConfig.API_KEYS_ALLOWED_ENDPOINTS}
 							/>
 							<a
-								href="https://docs.openwebui.com/reference/api-endpoints"
+								href="https://docs.openwebui.com/reference/api"
 								target="_blank"
 								class="mt-1 block text-[0.6875rem] text-base-400 underline hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 							>
