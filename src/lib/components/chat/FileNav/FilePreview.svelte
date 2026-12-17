@@ -8,7 +8,7 @@
 	import MarkdownDocument from './MarkdownDocument.svelte';
 	import { settings, config } from '$lib/stores';
 	import { injectCsp } from '$lib/utils/csp';
-	import { sanitizeSvg } from '$lib/utils';
+	import { parseCsv, sanitizeSvg } from '$lib/utils';
 	import Spinner from '../../common/Spinner.svelte';
 	import PdfPagesPreview from '../../common/PdfPagesPreview.svelte';
 	import PanzoomContainer from '../../common/PanzoomContainer.svelte';
@@ -167,46 +167,11 @@
 		JSON.stringify([isHtml, selectedFile, target?.baseUrl, target?.context])
 	);
 	onDestroy(() => previewGeneration++);
-	// Simple CSV parser that handles quoted fields
-	const parseCsv = (text: string, delimiter: string): string[][] => {
-		const rows: string[][] = [];
-		let row: string[] = [];
-		let field = '';
-		let inQuotes = false;
-		for (let i = 0; i < text.length; i++) {
-			const ch = text[i];
-			if (inQuotes) {
-				if (ch === '"') {
-					if (text[i + 1] === '"') {
-						field += '"';
-						i++;
-					} else {
-						inQuotes = false;
-					}
-				} else {
-					field += ch;
-				}
-			} else if (ch === '"') {
-				inQuotes = true;
-			} else if (ch === delimiter) {
-				row.push(field);
-				field = '';
-			} else if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
-				if (ch === '\r') i++;
-				row.push(field);
-				field = '';
-				if (row.some((c) => c !== '')) rows.push(row);
-				row = [];
-			} else {
-				field += ch;
-			}
-		}
-		row.push(field);
-		if (row.some((c) => c !== '')) rows.push(row);
-		return rows;
-	};
 
-	$: csvRows = isCsv && fileContent ? parseCsv(fileContent, csvDelimiter) : [];
+	$: csvRows =
+		isCsv && fileContent
+			? parseCsv(fileContent, csvDelimiter).filter((row) => row.some((cell) => cell !== ''))
+			: [];
 	$: csvHeader = csvRows.length > 0 ? csvRows[0] : [];
 	$: csvBody = csvRows.length > 1 ? csvRows.slice(1) : [];
 
