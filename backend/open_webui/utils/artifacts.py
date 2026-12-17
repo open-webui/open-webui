@@ -30,6 +30,7 @@ from open_webui.utils.auth import create_token, decode_token, is_verified_user
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
 from open_webui.utils.skill_files import MAX_FILES, MAX_IMPORT_BYTES, validate_path
+from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -456,7 +457,7 @@ async def delete_artifact(artifact: ArtifactModel) -> None:
 async def set_artifact_preview(artifact: ArtifactModel, version_id: str, data: bytes) -> bool:
     def encode() -> bytes:
         # Encoding it again makes sure that what is served is a picture.
-        with Image.open(io.BytesIO(data)) as image:
+        with Image.open(io.BytesIO(data), formats=IMAGE_FORMATS) as image:
             output = io.BytesIO()
             image.convert('RGB').save(output, 'PNG', optimize=True)
             return output.getvalue()
