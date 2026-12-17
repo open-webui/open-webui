@@ -13,6 +13,7 @@
 	import { deleteArtifactById } from '$lib/apis/artifacts';
 	import type { FolderLibraryItem } from '$lib/apis/folders';
 	import { createNoteHandler, groupNotes } from '$lib/components/notes/utils';
+	import { withListFocus } from '$lib/utils/listFocus';
 	import NoteItem from '$lib/components/notes/Notes/NoteItem.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
@@ -35,6 +36,7 @@
 
 	let deleting: FolderLibraryItem | null = null;
 	let showDelete = false;
+	let listElement: HTMLDivElement;
 
 	const hrefOf = (item: FolderLibraryItem) =>
 		`/${{ note: 'notes', canvas: 'canvases', artifact: 'artifacts' }[item.type]}/${item.id}`;
@@ -101,7 +103,7 @@
 		: deleting?.type === 'artifact'
 			? $i18n.t('Delete artifact?')
 			: $i18n.t('Delete note?')}
-	on:confirm={() => deleting && remove(deleting)}
+	on:confirm={() => deleting && withListFocus(listElement, deleting, remove)}
 >
 	<div class="truncate text-sm text-base-500">
 		{$i18n.t('This will delete')} <span class="font-normal">{deleting?.title}</span>.
@@ -137,7 +139,10 @@
 	</div>
 {:else}
 	{@const groups = groupNotes(items)}
-	<div class="scrollbar-hidden h-full overflow-y-auto px-3 pt-1.5 pb-6 @container">
+	<div
+		bind:this={listElement}
+		class="scrollbar-hidden h-full overflow-y-auto px-3 pt-1.5 pb-6 @container"
+	>
 		{#each groups as [timeRange, group], idx (timeRange)}
 			<div class="w-full px-2 pb-1 text-xs text-base-500 dark:text-base-500">
 				{$i18n.t(timeRange)}
@@ -154,7 +159,7 @@
 							editable={item.write_access}
 							showIcon
 							onOpen={(href) => open(href, item.title)}
-							onChange={onReload}
+							onChange={() => withListFocus(listElement, item, onReload)}
 							onDelete={deleteFor(item)}
 						/>
 					{:else}
@@ -162,6 +167,7 @@
 							{item}
 							href={hrefOf(item)}
 							onOpen={(href) => open(href, item.title)}
+							onChange={() => withListFocus(listElement, item, onReload)}
 							onDelete={deleteFor(item)}
 						/>
 					{/if}
