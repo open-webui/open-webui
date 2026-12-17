@@ -2,7 +2,7 @@
 	import { getContext, onDestroy } from 'svelte';
 	import { readable, type Readable } from 'svelte/store';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
-	import { getFileById, getFileContentById } from '$lib/apis/files';
+	import { getFileById } from '$lib/apis/files';
 	import { safeLinkUrl } from '$lib/utils';
 	import {
 		QUOTE_CONTEXT_LENGTH,
@@ -73,7 +73,12 @@
 			}
 			if (fileImageUrl || fileVideoUrl || fileAudioUrl) return;
 
-			const data = await getFileContentById(id);
+			const response = await fetch(url, {
+				headers: { Accept: 'application/json' },
+				credentials: 'include'
+			});
+			if (!response.ok) throw await response.json().catch(() => new Error(response.statusText));
+			const data = await response.arrayBuffer();
 			if (fileId !== id || !data) return;
 			if (ext === 'pdf') fileData = data;
 			else if (ext === 'docx') fileDocxData = data;
@@ -92,7 +97,15 @@
 				}
 			} else {
 				// Anything that is not readable as text fails here
-				const text = new TextDecoder('utf-8', { fatal: true }).decode(data);
+				const contentType = response.headers.get('content-type') ?? '';
+				const charset = /;\s*charset="?([^";\s]+)"?/i.exec(contentType)?.[1]?.toLowerCase() ?? '';
+				let text: string;
+				try {
+					text = new TextDecoder(charset || 'utf-8', { fatal: true }).decode(data);
+				} catch (e) {
+					if (!charset || charset === 'utf-8') throw e;
+					text = new TextDecoder('utf-8', { fatal: true }).decode(data);
+				}
 				if (text.includes('\0')) throw new Error('The file is not text');
 				if (fileId === id) fileContent = text;
 			}
