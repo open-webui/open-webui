@@ -783,7 +783,7 @@
 									on:click={() => {
 										toolApprovalMode = mode.value;
 										onToolApprovalModeChange(mode.value);
-										tab = '';
+										show = false;
 									}}
 								>
 									<div class="flex items-center w-full justify-between min-w-0">

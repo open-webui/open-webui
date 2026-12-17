@@ -190,7 +190,7 @@
 							>
 								<span class="truncate">{name}</span>
 								<span
-									class="flex shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-100"
+									class="flex shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 transition-all duration-100"
 									style="transform: rotate({open ? '90deg' : '0deg'})"
 								>
 									<ChevronRight className="size-[0.6875rem]" />
