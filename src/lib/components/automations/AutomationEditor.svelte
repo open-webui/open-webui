@@ -786,7 +786,7 @@
 								<Dropdown bind:show={showActionTypeMenu} align="start" sideOffset={4}>
 									<button
 										type="button"
-										aria-label={$i18n.t('Action')}
+										aria-label={`${$i18n.t('Action')}: ${action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}`}
 										class="flex w-fit min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300"
 									>
 										{action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}
@@ -796,6 +796,8 @@
 											{#each actionTypes as value (value)}
 												<button
 													type="button"
+													role="menuitemradio"
+													aria-checked={action_type === value}
 													class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 													on:click={() => {
 														action_type = value;
