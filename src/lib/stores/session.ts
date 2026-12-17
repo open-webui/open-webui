@@ -21,10 +21,12 @@ export const expiresSoon = () => hasSession() && Date.now() >= renewAt;
 
 function remember(expires_at: number) {
 	revision++;
-	session = { expires_at };
-	// Near the absolute session deadline, refreshing cannot extend the final access token.
 	const expiry = expires_at * 1000;
-	renewAt = expiry - (expiry - Date.now() > 60_000 ? 60_000 : 0);
+	// If an early refresh hit the session deadline, wait until expiry before retrying.
+	const atDeadline = session?.expires_at === expires_at && expiresSoon();
+	const lead = Math.min(60_000, Math.max(0, expiry - Date.now()) / 3);
+	renewAt = atDeadline ? expiry : expiry - lead;
+	session = { expires_at };
 	return session;
 }
 

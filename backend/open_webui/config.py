@@ -2723,6 +2723,16 @@ def reauthentication_seconds(value: str) -> int:
 
 reauthentication_seconds(REAUTHENTICATION_MAX_AGE)
 
+ACCESS_TOKEN_MAX_AGE = os.getenv('ACCESS_TOKEN_MAX_AGE', '15m').strip()
+if not re.fullmatch(r'(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', ACCESS_TOKEN_MAX_AGE):
+    raise ValueError('ACCESS_TOKEN_MAX_AGE must be a duration such as 5m or 15m')
+try:
+    ACCESS_TOKEN_MAX_AGE_SECONDS = int(parse_duration(ACCESS_TOKEN_MAX_AGE).total_seconds())
+except OverflowError:
+    raise ValueError('ACCESS_TOKEN_MAX_AGE is too large') from None
+if ACCESS_TOKEN_MAX_AGE_SECONDS < 1:
+    raise ValueError('ACCESS_TOKEN_MAX_AGE must be at least 1 second')
+
 # Keep the persisted keys so existing settings continue to apply.
 SESSION_MAX_AGE_KEY = 'auth.session_expiry'
 BROWSER_SESSION_MAX_AGE_KEY = 'auth.jwt_expiry'

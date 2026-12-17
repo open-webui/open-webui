@@ -8,7 +8,12 @@ from uuid import UUID, uuid4
 
 import jwt
 from fastapi import HTTPException, Request, Response
-from open_webui.config import BROWSER_SESSION_IDLE_SECONDS, BROWSER_SESSION_MAX_AGE_KEY, SESSION_MAX_AGE_KEY
+from open_webui.config import (
+    ACCESS_TOKEN_MAX_AGE_SECONDS,
+    BROWSER_SESSION_IDLE_SECONDS,
+    BROWSER_SESSION_MAX_AGE_KEY,
+    SESSION_MAX_AGE_KEY,
+)
 from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions, session_deadline
 from open_webui.models.config import Config
@@ -19,7 +24,6 @@ from starlette.requests import HTTPConnection
 
 REFRESH_COOKIE = 'refresh_token'
 AUTH_PATH = '/api/v1/auths'
-ACCESS_LIFETIME = 15 * 60
 
 
 def digest(value: str) -> str:
@@ -49,7 +53,7 @@ async def session_expiry(*, browser=False) -> int:
 
 def credentials(row, proof, refresh_issued_at=None):
     now = int(time.time())
-    access_expiry = min(now + ACCESS_LIFETIME, session_deadline(row))
+    access_expiry = min(now + ACCESS_TOKEN_MAX_AGE_SECONDS, session_deadline(row))
     access = None
     if 'session_expires_at' not in row.data.get('browser_binding', {}):
         access = create_token(
