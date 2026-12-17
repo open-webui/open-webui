@@ -89,6 +89,7 @@ from open_webui.env import (
     DEPLOYMENT_ID,
     ENABLE_AUDIT_ANONYMOUS_REQUESTS,
     ENABLE_AUDIT_GET_REQUESTS,
+    ENABLE_BEARER_SESSIONS,
     ENABLE_COMPRESSION_MIDDLEWARE,
     ENABLE_CUSTOM_MODEL_FALLBACK,
     ENABLE_EASTER_EGGS,
@@ -2500,7 +2501,7 @@ async def get_app_config(request: Request):
         },
         'features': {
             'slim': USE_SLIM,
-            'auth_sessions': True,
+            'auth_sessions': ENABLE_BEARER_SESSIONS,
             'tether': ENABLE_WEBSOCKET_SUPPORT
             and (UVICORN_WORKERS == 1 or bool(REDIS_URL))
             and (await can_use_tether(user) if user else config.get('tether.enable')),

@@ -1400,13 +1400,8 @@
 			target: { ...selectedConnection }
 		});
 	};
-	const openBrowser = (
-		port?: number,
-		machineId = $selectedMachineId,
-		initialUrl?: string
-	) => {
-		if (!machineId)
-			return askForMachine(() => openBrowser(port, $selectedMachineId, initialUrl));
+	const openBrowser = (port?: number, machineId = $selectedMachineId, initialUrl?: string) => {
+		if (!machineId) return askForMachine(() => openBrowser(port, $selectedMachineId, initialUrl));
 		if (!isMachineReachable(machineId)) return;
 		const url = initialUrl ?? (port ? `http://localhost:${port}/` : undefined);
 		const existing =
