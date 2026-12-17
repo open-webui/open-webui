@@ -40,13 +40,14 @@ from mcp.shared.auth import (
     OAuthMetadata,
 )
 from open_webui.config import (
+    BROWSER_SESSION_MAX_AGE,
+    BROWSER_SESSION_MAX_AGE_KEY,
     DEFAULT_USER_ROLE,
     ENABLE_OAUTH,
     ENABLE_OAUTH_GROUP_CREATION,
     ENABLE_OAUTH_GROUP_MANAGEMENT,
     ENABLE_OAUTH_ROLE_MANAGEMENT,
     ENABLE_OAUTH_SIGNUP,
-    JWT_EXPIRES_IN,
     OAUTH_ACCESS_TOKEN_REQUEST_INCLUDE_CLIENT_ID,
     OAUTH_ADMIN_ROLES,
     OAUTH_ALLOWED_DOMAINS,
@@ -225,7 +226,7 @@ OAUTH_RUNTIME_CONFIG = {
     'OAUTH_ADMIN_ROLES': ('oauth.admin_roles', OAUTH_ADMIN_ROLES),
     'OAUTH_ALLOWED_DOMAINS': ('oauth.allowed_domains', OAUTH_ALLOWED_DOMAINS),
     'WEBHOOK_URL': ('webhook_url', WEBHOOK_URL),
-    'JWT_EXPIRES_IN': ('auth.jwt_expiry', JWT_EXPIRES_IN),
+    'BROWSER_SESSION_MAX_AGE': (BROWSER_SESSION_MAX_AGE_KEY, BROWSER_SESSION_MAX_AGE),
     'OAUTH_UPDATE_PICTURE_ON_LOGIN': (
         'oauth.update_picture_on_login',
         OAUTH_UPDATE_PICTURE_ON_LOGIN,
@@ -2386,8 +2387,8 @@ class OAuthManager(OAuthSessionRefresher):
 
         response = RedirectResponse(url=redirect_url, headers=response.headers)
 
-        # Compute cookie expiry from JWT lifetime
-        expires_delta = parse_duration(auth_config.JWT_EXPIRES_IN)
+        # Match the OAuth cookie to the browser session timeout.
+        expires_delta = parse_duration(auth_config.BROWSER_SESSION_MAX_AGE)
         cookie_max_age = int(expires_delta.total_seconds()) if expires_delta else None
 
         session = None

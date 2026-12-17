@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY
 from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auths import (
     MfaChallengeForm,
@@ -80,7 +81,7 @@ async def finish_login(request, response, user, auth, challenge):
     if challenge.oauth_session_id:
         session = await OAuthSessions.get_session_by_id(challenge.oauth_session_id)
         if session and session.user_id == user.id:
-            expires_delta = parse_duration(await Config.get('auth.jwt_expiry'))
+            expires_delta = parse_duration(await Config.get(BROWSER_SESSION_MAX_AGE_KEY))
             response.set_cookie(
                 'oauth_session_id',
                 session.id,

@@ -70,7 +70,7 @@
 			'settings.admin.authentication.apiKeyEndpointRestrictions.label'
 		),
 		API_KEYS_ALLOWED_ENDPOINTS: $i18n.t('settings.admin.authentication.allowedEndpoints.label'),
-		JWT_EXPIRES_IN: $i18n.t('settings.admin.authentication.jwtExpiration.label'),
+		BROWSER_SESSION_MAX_AGE: $i18n.t('settings.admin.authentication.browserSessionMaxAge.label'),
 		ENABLE_MFA: $i18n.t('Require an authenticator for all users'),
 		MFA_ALLOW_OAUTH_BYPASS: $i18n.t('Allow OAuth sign-in without an authenticator'),
 		MFA_ALLOW_TRUSTED_HEADER_BYPASS: $i18n.t(
@@ -337,26 +337,24 @@
 				{/if}
 
 				<AdminSettingField
-					label={$i18n.t('settings.admin.authentication.jwtExpiration.label')}
-					description={$i18n.t('settings.admin.authentication.jwtExpiration.description')}
-					forId="jwt-expiration"
+					label={$i18n.t('settings.admin.authentication.browserSessionMaxAge.label')}
+					description={$i18n.t('settings.admin.authentication.browserSessionMaxAge.description')}
+					forId="browser-session-max-age"
 				>
 					<input
-						id="jwt-expiration"
+						id="browser-session-max-age"
 						class={inputClass}
 						type="text"
-						placeholder={`e.g.) "30m","1h", "10d". `}
-						bind:value={adminConfig.JWT_EXPIRES_IN}
+						placeholder="4w"
+						bind:value={adminConfig.BROWSER_SESSION_MAX_AGE}
 					/>
 
-					{#if adminConfig.JWT_EXPIRES_IN === '-1'}
-						<a
-							href="https://docs.openwebui.com/reference/env-configuration#jwt_expires_in"
-							target="_blank"
-							class="mt-1 block rounded-lg bg-yellow-500/10 px-2 py-1.5 text-[0.6875rem] text-yellow-700 underline dark:text-yellow-200"
+					{#if ['-1', '0'].includes(adminConfig.BROWSER_SESSION_MAX_AGE)}
+						<p
+							class="mt-1 rounded-lg bg-yellow-500/10 px-2 py-1.5 text-[0.6875rem] text-yellow-700 dark:text-yellow-200"
 						>
 							{$i18n.t('No expiration can pose security risks.')}
-						</a>
+						</p>
 					{/if}
 				</AdminSettingField>
 			</AdminSettingSection>

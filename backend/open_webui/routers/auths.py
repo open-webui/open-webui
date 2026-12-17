@@ -17,6 +17,7 @@ from ldap3 import NONE, Connection, Server, Tls
 from ldap3.utils.conv import escape_filter_chars
 from ldap3.utils.dn import escape_rdn, parse_dn
 from open_webui.config import (
+    BROWSER_SESSION_MAX_AGE_KEY,
     ENABLE_PASSWORD_AUTH,
     OAUTH_PROVIDERS,
     oauth_client_kwargs,
@@ -84,7 +85,7 @@ from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config,
 from open_webui.utils.misc import validate_email_format
 from open_webui.utils.rate_limit import RateLimiter
 from open_webui.utils.sessions import REFRESH_COOKIE, clear_browser_cookies, require_same_origin, start_session
-from pydantic import BaseModel, Field, StrictStr, field_validator
+from pydantic import AliasChoices, BaseModel, Field, StrictStr, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -122,7 +123,7 @@ ADMIN_CONFIG_KEYS = {
     'DEFAULT_GROUP_ID': 'ui.default_group_id',
     'DEFAULT_INTERFACE_SETTINGS': 'ui.default_interface_settings',
     'I18N': 'ui.i18n',
-    'JWT_EXPIRES_IN': 'auth.jwt_expiry',
+    'BROWSER_SESSION_MAX_AGE': BROWSER_SESSION_MAX_AGE_KEY,
     'ENABLE_COMMUNITY_SHARING': 'ui.enable_community_sharing',
     'ENABLE_MESSAGE_RATING': 'ui.enable_message_rating',
     'ENABLE_FOLDERS': 'folders.enable',
@@ -1231,7 +1232,9 @@ class AdminConfig(MfaConfigForm):
     DEFAULT_GROUP_ID: str
     DEFAULT_INTERFACE_SETTINGS: dict | None = None
     I18N: dict[str, dict[str, StrictStr]] | None = None
-    JWT_EXPIRES_IN: str
+    BROWSER_SESSION_MAX_AGE: str = Field(
+        validation_alias=AliasChoices('BROWSER_SESSION_MAX_AGE', 'JWT_EXPIRES_IN')
+    )
     ENABLE_COMMUNITY_SHARING: bool
     ENABLE_MESSAGE_RATING: bool
     ENABLE_FOLDERS: bool
@@ -1361,8 +1364,8 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
     pattern = r'^(-1|0|(-?\d+(\.\d+)?)(ms|s|m|h|d|w))$'
 
     # Check if the input string matches the pattern
-    if not re.match(pattern, form_data.JWT_EXPIRES_IN):
-        updates.pop('auth.jwt_expiry', None)
+    if not re.match(pattern, form_data.BROWSER_SESSION_MAX_AGE):
+        updates.pop(BROWSER_SESSION_MAX_AGE_KEY, None)
 
     changed = await update_mfa_config(request, updates)
     return {**(await get_config_values(ADMIN_CONFIG_KEYS)), 'sessions_revoked': changed}

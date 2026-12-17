@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import jwt
 from fastapi import HTTPException, Request, Response
+from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY
 from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.models.config import Config
@@ -83,7 +84,7 @@ async def start_session(user_id, proof, *, name, browser=False):
     if browser:
         data['type'] = 'browser'
         # Keep existing deployments' browser sign-in deadline across rotations.
-        lifetime = parse_duration(await Config.get('auth.jwt_expiry'))
+        lifetime = parse_duration(await Config.get(BROWSER_SESSION_MAX_AGE_KEY))
         if lifetime:
             data['deadline'] = int(time.time() + lifetime.total_seconds())
             expires_at = min(expires_at, data['deadline'])
