@@ -152,6 +152,9 @@ class AppHTTPMiddleware:
                 for key, value in self._security_headers:
                     if is_artifact_page and (key in headers or key == 'X-Frame-Options'):
                         continue
+                    if key == 'Content-Security-Policy':
+                        headers.append(key, value)
+                        continue
                     headers[key] = value
             await send(message)
 
