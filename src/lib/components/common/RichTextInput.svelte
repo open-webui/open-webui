@@ -166,7 +166,7 @@
 	} from 'prosemirror-model';
 	import { EditorState, Plugin, PluginKey, TextSelection, Selection } from 'prosemirror-state';
 	import { Decoration, DecorationSet } from 'prosemirror-view';
-	import { Editor, Extension, markInputRule, mergeAttributes } from '@tiptap/core';
+	import { Editor, Extension, markInputRule, markPasteRule, mergeAttributes } from '@tiptap/core';
 
 	import { AIAutocompletion, setFollowUpSuggestion } from './RichTextInput/AutoCompletion.js';
 
@@ -291,11 +291,20 @@
 	// Use lookbehind so the backtick rule does not capture and delete the preceding character.
 	// Upstream fix: https://github.com/ueberdosis/tiptap/pull/7124
 	const backtickInputRegex = /(?<=\s|^)`([^`]+)`(?!`)$/;
+	const backtickPasteRegex = /(?<!`)`([^`]+)`(?!`)/g;
 	const FixedCode = Code.extend({
 		addInputRules() {
 			return [
 				markInputRule({
 					find: backtickInputRegex,
+					type: this.type
+				})
+			];
+		},
+		addPasteRules() {
+			return [
+				markPasteRule({
+					find: backtickPasteRegex,
 					type: this.type
 				})
 			];
