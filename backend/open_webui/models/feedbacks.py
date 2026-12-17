@@ -25,7 +25,7 @@ class Feedback(Base):
     meta = Column(JSON, nullable=True)
     snapshot = Column(JSON, nullable=True)
     created_at = Column(BigInteger)
-    updated_at = Column(BigInteger)
+    updated_at = Column(BigInteger, index=True)
 
 
 class FeedbackModel(BaseModel):
