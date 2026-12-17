@@ -153,12 +153,17 @@ class FilesTable:
     async def get_file_by_id(
         self,
         id: str,
+        content: bool = True,
         db: AsyncSession | None = None,
     ) -> FileModel | None:
         """Look up a file by its primary key."""
         try:
             async with get_async_db_context(db) as db:
-                file = await db.get(File, id)
+                if content:
+                    file = await db.get(File, id)
+                else:
+                    result = await db.execute(select(*self._file_columns(False)).filter_by(id=id))
+                    file = result.first()
                 if not file:
                     return None
                 return FileModel.model_validate(file)
