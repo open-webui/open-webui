@@ -91,11 +91,17 @@ def require_native_client(request: Request):
         raise HTTPException(403, 'Use the browser session endpoints.')
 
 
+async def confirm_session_proof(request: Request, proof: dict):
+    proof['auth_time'] = await require_recent_auth(request)
+    if proof['auth_method'] in ('oauth', 'trusted_header'):
+        proof['auth_time_verified'] = True
+
+
 @router.post('', dependencies=[Depends(require_native_client)])
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
     proof = await verify_proof(request.state.claims)
-    proof['auth_time'] = await require_recent_auth(request)
+    await confirm_session_proof(request, proof)
     return await start_session(user.id, proof, name=form.name)
 
 
@@ -203,11 +209,46 @@ async def request_info(session_id: UUID, user=Depends(get_human_user)):
     return {'name': row.data['name'], 'expires_at': row.expires_at}
 
 
+@router.post('/{session_id}/login', dependencies=[Depends(require_bearer_sessions)], status_code=204)
+async def begin_device_login(session_id: UUID, request: Request):
+    # Remember the exact PKCE request in this browser *before* leaving for SSO.
+    await require_same_origin(request)
+    await throttle(request)
+    row = await AuthSessions.get(str(session_id))
+    if not row or row.user_id or 'authorization' not in row.data or row.expires_at <= time.time():
+        raise HTTPException(404, 'Login request expired.')
+    request.session['device_login'] = {'id': row.id, 'started_ns': time.time_ns()}
+
+
+async def is_direct_device_login(request: Request, session_id: UUID, proof: dict) -> bool:
+    # Some IdPs cannot attest to auth_time. They can sign in to this one
+    # device with explicit approval, never confer general recent-auth status.
+    intent = request.session.get('device_login')
+    if (
+        not intent
+        or intent.get('id') != str(session_id)
+        or proof['auth_method'] not in ('oauth', 'trusted_header')
+        or proof['auth_time'] != 0
+        or request.headers.get('authorization')
+        or not request.cookies.get('token')
+    ):
+        return False
+    await require_same_origin(request)
+    browser = await AuthSessions.get(request.state.claims['sid'])
+    return bool(
+        browser
+        and browser.data.get('type') == 'browser'
+        and browser.data.get('sso_callback_ns', 0) > intent['started_ns']
+    )
+
+
 @router.post('/{session_id}/authorize', dependencies=[Depends(require_bearer_sessions)])
-async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user)):
+async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user), confirm: bool = False):
     await throttle(request)
     proof = await verify_proof(request.state.claims)
-    proof['auth_time'] = await require_recent_auth(request)
+    direct_login = await is_direct_device_login(request, session_id, proof)
+    if not direct_login:
+        await confirm_session_proof(request, proof)
     row = await AuthSessions.get(str(session_id))
     authorization = row.data.get('authorization', {}) if row else {}
     if (
@@ -219,6 +260,12 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
         or authorization.get('code_hash')
     ):
         raise HTTPException(409, 'Login request expired or already authorized.')
+    if direct_login:
+        intent = request.session['device_login']
+        sid = request.state.claims['sid']
+        if not confirm or intent.get('sid') != sid:
+            request.session['device_login'] = {**intent, 'sid': sid}
+            raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
     code = create_token({'typ': 'session_code', 'id': user.id, 'sid': row.id, **proof}, dt.timedelta(seconds=60))
     if not await AuthSessions.change(
         row.id,
@@ -232,6 +279,8 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
         data={**row.data, 'authorization': {**authorization, 'code_hash': digest(code)}},
     ):
         raise HTTPException(409, 'Login request changed.')
+    if request.session.get('device_login', {}).get('id') == row.id:
+        request.session.pop('device_login')
     callback = urlsplit(authorization['redirect_uri'])
     return {
         'redirect_uri': urlunsplit(callback._replace(query=urlencode({'code': code, 'state': authorization['state']})))

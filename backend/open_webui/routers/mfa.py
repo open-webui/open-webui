@@ -76,7 +76,6 @@ async def finish_login(request, response, user, auth, challenge):
         source=challenge.auth_method,
         auth=auth,
         mfa_verified=True,
-        # The authenticator was verified now, even if the SSO login was silent.
     )
     if challenge.oauth_session_id:
         session = await OAuthSessions.get_session_by_id(challenge.oauth_session_id)

@@ -742,7 +742,15 @@ async def create_signin_response(
     if is_mfa_required(source, config):
         return await start_mfa_login(current, source, oauth_session_id=oauth_session_id, provider=provider)
     return await create_session_response(
-        request, user, db, response, set_cookie=set_cookie, source=source, auth=current, auth_time=auth_time
+        request,
+        user,
+        db,
+        response,
+        set_cookie=set_cookie,
+        source=source,
+        auth=current,
+        auth_time=auth_time,
+        sso_callback=bool(provider) or source == 'trusted_header',
     )
 
 
@@ -757,6 +765,7 @@ async def create_session_response(
     auth,
     mfa_verified=False,
     auth_time=None,
+    sso_callback=False,
 ):
     """Issue a completed human session using the credential snapshot that authorized it."""
     import time
@@ -791,6 +800,7 @@ async def create_session_response(
         },
         name='Browser' if browser else 'API client',
         browser=browser,
+        sso_callback=sso_callback and not auth_time,
     )
     if browser and response is not None:
         set_browser_cookies(request, response, result)

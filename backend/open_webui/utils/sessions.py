@@ -75,13 +75,17 @@ def credentials(row, proof, refresh_issued_at=None):
     }
 
 
-async def start_session(user_id, proof, *, name, browser=False):
+async def start_session(user_id, proof, *, name, browser=False, sso_callback=False):
     if not browser:
         require_bearer_sessions()
     data = {'name': name}
     expires_at = await session_expiry(browser=browser)
     if browser:
         data['type'] = 'browser'
+        if sso_callback:
+            # Only a browser provider callback may finish a pending native login.
+            # This is not an authentication timestamp and refresh never updates it.
+            data['sso_callback_ns'] = time.time_ns()
     row = await AuthSessions.create(user_id=user_id, data=data, expires_at=expires_at, refresh_token_id=str(uuid4()))
     return credentials(row, proof)
 

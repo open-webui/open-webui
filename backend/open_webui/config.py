@@ -2703,7 +2703,6 @@ ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS = (
 
 API_KEYS_ALLOWED_ENDPOINTS = os.getenv('API_KEYS_ALLOWED_ENDPOINTS', os.getenv('API_KEY_ALLOWED_ENDPOINTS', ''))
 
-# Keep the persisted keys so existing settings continue to apply.
 REAUTHENTICATION_MAX_AGE_KEY = 'auth.reauthentication_max_age'
 REAUTHENTICATION_MAX_AGE = os.getenv('REAUTHENTICATION_MAX_AGE', '5m').strip()
 
@@ -2721,6 +2720,8 @@ def reauthentication_seconds(value: str) -> int:
 
 
 reauthentication_seconds(REAUTHENTICATION_MAX_AGE)
+
+# Keep the persisted keys so existing settings continue to apply.
 SESSION_MAX_AGE_KEY = 'auth.session_expiry'
 BROWSER_SESSION_MAX_AGE_KEY = 'auth.jwt_expiry'
 SESSION_MAX_AGE = os.getenv('SESSION_MAX_AGE', os.getenv('SESSION_EXPIRES_IN', '90d'))

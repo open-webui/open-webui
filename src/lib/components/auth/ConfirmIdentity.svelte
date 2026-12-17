@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
-	import { confirmation } from '$lib/apis/auths/reauth';
+	import { page } from '$app/stores';
+	import { beginDeviceLogin, confirmation } from '$lib/apis/auths/reauth';
 	import { user, config } from '$lib/stores';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -28,6 +29,24 @@
 	let timer: ReturnType<typeof setTimeout>;
 	const device = prompt?.action === 'device';
 	let form: HTMLFormElement;
+	$: noVerifier = options && !options.password && !options.factor && !options.providers.length;
+	$: showSignIn =
+		options && ((!options.password && !options.factor) || (error && options.providers.length));
+
+	async function signInAgain() {
+		if (busy) return;
+		busy = true;
+		try {
+			if (device) await beginDeviceLogin($page.params.id!);
+			// A full sign-in can switch accounts. Return to the page without
+			// replaying the original key or settings request.
+			sessionStorage.setItem('auth:continue', location.pathname);
+			location.assign('/auth?state=logout&form=signin');
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : String(cause);
+			busy = false;
+		}
+	}
 
 	async function focusInput() {
 		await tick();
@@ -39,6 +58,7 @@
 	}
 
 	onMount(async () => {
+		if (prompt?.deviceName) return;
 		try {
 			const response = await fetch(endpoint + '/options', {
 				method: 'POST',
@@ -48,8 +68,6 @@
 			if (!response.ok) throw new Error(data.detail);
 			options = data;
 			await focusInput();
-			if (!data.password && !data.factor && !data.providers.length)
-				error = $i18n.t('No verification method available. Sign in again.');
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : String(cause);
 		}
@@ -62,6 +80,7 @@
 	});
 
 	async function verify() {
+		if (prompt?.deviceName) return finish(true);
 		if (busy) return;
 		busy = true;
 		error = '';
@@ -125,7 +144,22 @@
 	{:else}
 		<h2 class="text-sm font-medium dark:text-base-0">{$i18n.t('Confirm your identity')}</h2>
 	{/if}
-	{#if !options && !error}
+	{#if prompt?.deviceName}
+		<p class="mt-2 break-words text-sm text-base-600 dark:text-base-300">
+			{$i18n.t('Allow {{device}} to sign in as {{email}}?', {
+				device: prompt.deviceName,
+				email: $user?.email
+			})}
+		</p>
+	{:else if noVerifier}
+		<p class="mt-2 text-xs leading-4 text-base-500 dark:text-base-400">
+			{device
+				? $i18n.t('Sign in again to approve this device.')
+				: $i18n.t(
+						'Your provider didn’t confirm your sign-in time. Try a password or another provider.'
+					)}
+		</p>
+	{:else if !options && !error}
 		<div role="status" class="mt-3 flex justify-center"><Spinner className="size-4" /></div>
 	{:else if options}
 		{#if device || options.password || options.factor}
@@ -215,16 +249,19 @@
 		</div>
 	{/if}
 	{#if device}
-		{#if options?.password || options?.factor}
+		{#if prompt?.deviceName || options?.password || options?.factor}
 			<button class="mt-3 {primaryButtonClass}" type="submit" disabled={busy} aria-disabled={busy}>
 				{$i18n.t('Sign in')}
 				{#if busy}<Spinner className="size-3" />{/if}
 			</button>
-		{:else if options && !options.providers.length}
-			<a
-				class="mt-3 {primaryButtonClass}"
-				href="/auth?state=logout&form=signin"
-				data-sveltekit-reload>{$i18n.t('Sign in again')}</a
+		{/if}
+		{#if showSignIn}
+			<button
+				type="button"
+				disabled={busy}
+				on:click={signInAgain}
+				class="mt-3 {noVerifier ? primaryButtonClass : secondaryButtonClass}"
+				>{$i18n.t('Sign in again')}</button
 			>
 		{/if}
 		<button
@@ -243,13 +280,21 @@
 			>
 				{$i18n.t('Cancel')}
 			</button>
+			{#if showSignIn}
+				<button
+					type="button"
+					disabled={busy}
+					on:click={signInAgain}
+					class="text-xs font-medium {linkClass}">{$i18n.t('Sign in again')}</button
+				>
+			{/if}
 			{#if options?.password || options?.factor}
 				<button
 					type="submit"
 					class="flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0"
 					disabled={busy}
 				>
-					{$i18n.t('Create new key')}
+					{prompt?.action === 'settings' ? $i18n.t('Save') : $i18n.t('Create new key')}
 					{#if busy}<Spinner className="size-3" />{/if}
 				</button>
 			{/if}

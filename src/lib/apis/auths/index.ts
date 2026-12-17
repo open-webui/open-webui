@@ -57,31 +57,10 @@ export const getAdminConfig = async (token: string) => {
 };
 
 export const updateAdminConfig = async (token: string, body: object) => {
-	let error = null;
-
-	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/admin/config`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			...(token && { Authorization: `Bearer ${token}` })
-		},
-		body: JSON.stringify(body)
-	})
-		.then(async (res) => {
-			if (!res.ok) throw await res.json();
-			return res.json();
-		})
-		.catch((err) => {
-			console.error(err);
-			error = err.detail;
-			return null;
-		});
-
-	if (error) {
-		throw error;
-	}
-
-	return res;
+	const response = await confirmedPost('/auths/admin/config', 'settings', body, token);
+	const result = await response.json();
+	if (!response.ok) throw result.detail || 'Failed to update authentication settings.';
+	return result;
 };
 
 export const getSessionUser = async (token: string) => {

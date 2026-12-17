@@ -70,6 +70,7 @@
 			'settings.admin.authentication.apiKeyEndpointRestrictions.label'
 		),
 		API_KEYS_ALLOWED_ENDPOINTS: $i18n.t('settings.admin.authentication.allowedEndpoints.label'),
+		REAUTHENTICATION_MAX_AGE: $i18n.t('Reauthentication window'),
 		BROWSER_SESSION_MAX_AGE: $i18n.t('settings.admin.authentication.browserSessionMaxAge.label'),
 		ENABLE_MFA: $i18n.t('Require an authenticator for all users'),
 		MFA_ALLOW_OAUTH_BYPASS: $i18n.t('Allow OAuth sign-in without an authenticator'),
@@ -180,6 +181,7 @@
 	const updateAdminHandler = async () => {
 		if (!adminConfig) return true;
 		const res = await updateAdminConfig(getAccessToken(), adminConfig).catch((error) => {
+			if (error?.name === 'AbortError') return null;
 			toast.error(`${error}`);
 			return null;
 		});
@@ -347,6 +349,22 @@
 						type="text"
 						placeholder="4w"
 						bind:value={adminConfig.BROWSER_SESSION_MAX_AGE}
+					/>
+				</AdminSettingField>
+
+				<AdminSettingField
+					label={$i18n.t('Reauthentication window')}
+					description={$i18n.t(
+						'How long a verified sign-in counts for sensitive actions. Enter a duration such as 5m or 1h.'
+					)}
+					forId="reauthentication-max-age"
+				>
+					<input
+						id="reauthentication-max-age"
+						class={inputClass}
+						type="text"
+						placeholder="5m"
+						bind:value={adminConfig.REAUTHENTICATION_MAX_AGE}
 					/>
 				</AdminSettingField>
 			</AdminSettingSection>

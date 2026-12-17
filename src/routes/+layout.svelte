@@ -1000,7 +1000,7 @@
 				// and the protected actions also need the HttpOnly step-up cookie.
 				const confirmationRequest =
 					init?.credentials === 'same-origin' &&
-					/^\/api\/v1\/(auths\/(reauth(\/options)?|api_key|sessions\/[^/]+\/authorize)|users\/[^/]+\/api_key\/rotate)$/.test(
+					/^\/api\/v1\/(auths\/(reauth(\/options)?|api_key|admin\/config|sessions\/[^/]+\/(authorize|login))|users\/[^/]+\/api_key\/rotate)$/.test(
 						resolveFetchUrl(input).pathname
 					);
 				return originalFetch(input, {
@@ -1391,7 +1391,7 @@
 			{/if}
 		</div>
 		<CommentsHost />
-		{#if $confirmation?.action === 'key'}
+		{#if $confirmation?.action === 'key' || $confirmation?.action === 'settings'}
 			<Modal
 				size="sm"
 				className="bg-base-0 dark:bg-base-900 rounded-2xl sm:max-w-[22rem]"

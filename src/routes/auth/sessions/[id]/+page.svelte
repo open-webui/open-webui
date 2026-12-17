@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ConfirmIdentity from '$lib/components/auth/ConfirmIdentity.svelte';
-	import { confirmation, confirmedPost } from '$lib/apis/auths/reauth';
+	import { beginDeviceLogin, confirmation, confirmedPost } from '$lib/apis/auths/reauth';
 	import { getContext, onMount } from 'svelte';
 	import { get, type Readable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
@@ -23,6 +23,7 @@
 		sessionStorage.setItem('auth:continue', continuation);
 		try {
 			if (!get(user)) {
+				await beginDeviceLogin($page.params.id!);
 				const provider = $page.url.searchParams.get('provider');
 				if (provider && Object.hasOwn(get(config)?.oauth?.providers ?? {}, provider)) {
 					location.href = `${WEBUI_BASE_URL}/oauth/${encodeURIComponent(provider)}/login`;

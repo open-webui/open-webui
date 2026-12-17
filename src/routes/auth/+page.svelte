@@ -94,6 +94,7 @@
 					sessionStorage.getItem('auth:continue') || $page.url.searchParams.get('redirect') || '/';
 			}
 
+			sessionStorage.removeItem('auth:continue');
 			await goto(redirectPath);
 			localStorage.removeItem('redirectPath');
 		}

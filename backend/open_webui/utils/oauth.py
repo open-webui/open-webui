@@ -2486,7 +2486,9 @@ class OAuthManager(OAuthSessionRefresher):
 
         # A silent OIDC sign-in must not reset a known authentication time.
         identity = (token or {}).get('userinfo')
-        auth_time = identity.get('auth_time') if (token or {}).get('id_token') and isinstance(identity, UserInfo) else None
+        auth_time = (
+            identity.get('auth_time') if (token or {}).get('id_token') and isinstance(identity, UserInfo) else None
+        )
         result = await create_signin_response(
             request,
             user,
