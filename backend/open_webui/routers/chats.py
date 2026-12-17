@@ -2489,9 +2489,9 @@ async def update_shared_chat_access_by_id(
     await AccessGrants.set_access_grants('shared_chat', id, form_data.access_grants, db=db)
     if 'share_mode' in form_data.model_fields_set and chat.share_id:
         await SharedChats.set_share_mode(chat.share_id, form_data.share_mode, db=db)
-    from open_webui.socket.main import refresh_chat_access
+    from open_webui.socket.main import refresh_access
 
-    await refresh_chat_access(id)
+    await refresh_access(f'chat:{id}')
 
     return await chat_response(chat, db=db)
 

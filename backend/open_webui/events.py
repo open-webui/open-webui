@@ -1221,7 +1221,7 @@ class NotificationEventSink:
 
 class SocketSessionEventSink:
     async def handle_event(self, request: Request, event: Event) -> None:
-        from open_webui.socket.main import refresh_chat_access, refresh_note_access
+        from open_webui.socket.main import refresh_access
 
         if event.event in {
             EVENTS.FOLDER_ACCESS_UPDATED.name,
@@ -1230,11 +1230,9 @@ class SocketSessionEventSink:
             EVENTS.FOLDER_DELETED.name,
             EVENTS.CHAT_ALL_DELETED.name,
         }:
-            await refresh_chat_access()
-            if event.event != EVENTS.CHAT_ALL_DELETED.name:
-                await refresh_note_access()
+            await refresh_access()
         elif event.event == EVENTS.NOTE_FOLDER_UPDATED.name:
-            await refresh_note_access((event.subject or {}).get('id'))
+            await refresh_access(f'note:{(event.subject or {}).get("id")}')
         elif event.event in {
             EVENTS.CHAT_SHARED.name,
             EVENTS.CHAT_UNSHARED.name,
@@ -1244,7 +1242,7 @@ class SocketSessionEventSink:
         }:
             subject = event.subject or {}
             # User-scoped events (archive all, unshare all) recheck every chat.
-            await refresh_chat_access(subject.get('id') if subject.get('type') == 'chat' else None)
+            await refresh_access(f'chat:{subject["id"]}' if subject.get('type') == 'chat' else None)
         elif event.actor and event.event in {
             EVENTS.AUTOMATION_CREATED.name,
             EVENTS.AUTOMATION_UPDATED.name,
