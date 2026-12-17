@@ -15,9 +15,10 @@ from open_webui.models.access_grants import AccessGrant, AccessGrantModel, Acces
 from open_webui.models.groups import Groups
 from open_webui.models.tool_history import ToolHistories, ToolHistory, tool_snapshot
 from open_webui.models.users import UserResponse, Users
+from open_webui.utils.validate import validate_image_url
 from open_webui.utils.valves import decrypt_valves, encrypt_valves, validate_valves
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import BigInteger, Boolean, Column, String, Text, delete, select, true, update
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import BigInteger, Boolean, Column, String, Text, cast, delete, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -42,10 +43,21 @@ class Tool(Base):  # database table definition
 
 class ToolMeta(BaseModel):
     model_config = ConfigDict(extra='allow')
+    profile_image_url: str | None = None
     i18n: dict[str, dict[str, str]] | None = None
     description: str | None = None
     manifest: dict | None = {}
     has_user_valves: bool = False
+
+    @field_validator('profile_image_url', mode='before')
+    @classmethod
+    def check_profile_image_url(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        try:
+            return validate_image_url(v, file_only=str(v).startswith('/api/v1/files/'))
+        except ValueError:
+            return None
 
 
 class ToolModel(BaseModel):
@@ -449,6 +461,21 @@ class ToolsTable:
             except Exception:
                 await session.rollback()
                 raise
+
+    async def get_tool_owner_ids_by_file_id(
+        self, file_id: str, db: AsyncSession | None = None
+    ) -> dict[str, str | None]:
+        """Find tools that use this file as their profile image, mapped to owner user_id."""
+        file_content_url = f'/api/v1/files/{file_id}/content'
+        async with get_async_db_context(db) as session:
+            result = await session.execute(
+                select(Tool.id, Tool.user_id, Tool.meta).filter(cast(Tool.meta, Text).like(f'%{file_id}%'))
+            )
+            return {
+                tool_id: user_id
+                for tool_id, user_id, meta in result.all()
+                if isinstance(meta, dict) and meta.get('profile_image_url') == file_content_url
+            }
 
 
 Tools = ToolsTable()  # singleton tool registry

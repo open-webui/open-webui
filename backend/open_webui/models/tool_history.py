@@ -132,6 +132,8 @@ def tool_snapshot(resource):
     meta.setdefault('description', None)
     if not meta.get('i18n'):
         meta.pop('i18n', None)
+    if not meta.get('profile_image_url'):
+        meta.pop('profile_image_url', None)
     for key in ('manifest', 'has_user_valves'):
         meta.pop(key, None)
     return {'name': data.get('name'), 'content': data.get('content') or '', 'meta': meta}

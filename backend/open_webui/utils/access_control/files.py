@@ -1,6 +1,6 @@
 import logging
 
-from open_webui.env import ENABLE_TOOL_SERVERS
+from open_webui.env import ENABLE_TOOL_SERVERS, ENABLE_TOOLS, PROFILE_IMAGE_ALLOWED_MIME_TYPES
 from open_webui.models.access_grants import AccessGrants
 from open_webui.models.canvases import Canvases
 from open_webui.models.channels import Channels
@@ -12,6 +12,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.knowledge import Knowledges
 from open_webui.models.models import Models
 from open_webui.models.notes import NoteModel, Notes, get_note_files
+from open_webui.models.tools import Tools
 from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.access_control.canvases import has_canvas_access
@@ -67,6 +68,7 @@ async def has_access_to_file(
     - The canvas the file was uploaded to (read only)
     - Shared chats where the file owner owns the chat or attached the file (read only)
     - Shared notes whose owner owns the attached file (read only)
+    - Shared workspace tools that use the file as their icon (read only)
     - Tool server connections that use the file as their icon (read only)
 
     NOTE: This does NOT check direct file ownership — callers should check
@@ -110,9 +112,9 @@ async def has_access_to_file(
         return True
 
     # An image on a canvas is uploaded to it: the file itself says which canvas, as only its owner can set.
-    if access_type == 'read':
-        file = await Files.get_file_by_id(file_id, db=db)
-        data = (file.meta or {}).get('data') if file else None
+    file = await Files.get_file_by_id(file_id, db=db) if access_type == 'read' else None
+    if file:
+        data = (file.meta or {}).get('data')
         canvas_id = data.get('canvas_id') if isinstance(data, dict) else None
         canvas = await Canvases.get_canvas_by_id(canvas_id, db=db) if canvas_id else None
         if canvas and await has_canvas_access(user.id, canvas, 'read', db):
@@ -169,6 +171,25 @@ async def has_access_to_file(
         db=db,
     ):
         return True
+
+    if (
+        access_type == 'read'
+        and ENABLE_TOOLS
+        and file
+        and (file.meta or {}).get('content_type') in PROFILE_IMAGE_ALLOWED_MIME_TYPES
+    ):
+        tool_owners = await Tools.get_tool_owner_ids_by_file_id(file_id, db=db)
+        if user.id in tool_owners.values():
+            return True
+        if tool_owners and await AccessGrants.get_accessible_resource_ids(
+            user_id=user.id,
+            resource_type='tool',
+            resource_ids=list(tool_owners),
+            permission='read',
+            user_group_ids=user_group_ids,
+            db=db,
+        ):
+            return True
 
     if access_type == 'read' and ENABLE_TOOL_SERVERS:
         file_content_url = f'/api/v1/files/{file_id}/content'
