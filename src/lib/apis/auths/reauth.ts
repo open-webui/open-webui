@@ -20,16 +20,12 @@ export async function confirmedPost(path: string, action: Confirmation['action']
 		});
 	};
 	const response = await send();
-	if (
-		response.status !== 403 ||
-		(
-			await response
-				.clone()
-				.json()
-				.catch(() => null)
-		)?.detail !== 'reauthentication_required'
-	)
-		return response;
+	if (response.status !== 403) return response;
+	const error = await response
+		.clone()
+		.json()
+		.catch(() => null);
+	if (error?.detail !== 'reauthentication_required') return response;
 	if (get(confirmation)) throw new Error('Another confirmation is in progress.');
 	const verified = await new Promise<boolean>((resolve) => {
 		confirmation.set({

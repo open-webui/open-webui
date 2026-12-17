@@ -159,7 +159,14 @@
 		{#if error}<p role="alert" class="text-red-500">{error}</p>{/if}
 		<div class="flex justify-end gap-2">
 			<button type="button" class="px-4 py-2" on:click={() => finish()}>{$i18n.t('Cancel')}</button>
-			{#if options?.password || options?.factor}
+			{#if prompt?.action === 'device' && options && !options.password && !options.factor && !options.providers.length}
+				<!-- The authorization page saved the pending PKCE request in this tab. -->
+				<a
+					class="rounded-xl bg-base-900 px-4 py-2 text-base-0 dark:bg-base-100 dark:text-base-900"
+					href="/auth?state=logout&form=signin"
+					data-sveltekit-reload>{$i18n.t('Sign in again')}</a
+				>
+			{:else if options?.password || options?.factor}
 				<button
 					type="submit"
 					disabled={busy}

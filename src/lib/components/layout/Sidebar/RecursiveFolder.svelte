@@ -728,7 +728,7 @@
 			!($pendingChatRequest && $pendingChatRequest.id === $page.params.id);
 
 	const openFolderHandler = async () => {
-		await goto(`/folders/${folderId}`, { keepFocus: true });
+		await goto(`/folders/${folderId}`, { keepFocus: !$mobile });
 		if ($mobile) showSidebar.set(false);
 	};
 
