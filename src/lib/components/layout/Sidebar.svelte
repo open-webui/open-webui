@@ -1431,7 +1431,10 @@
 			await initChannels();
 			showCreateChannel = false;
 			showChannels = true;
-			if (!openSidebarPage(`/channels/${res.id}`, res.name)) goto(`/channels/${res.id}`);
+			if (!openSidebarPage(`/channels/${res.id}`, res.name)) {
+				closeMobileSidebar();
+				goto(`/channels/${res.id}`);
+			}
 		}
 	}}
 />
@@ -1441,6 +1444,7 @@
 	onSaved={async (team) => {
 		await initTeams();
 		showTeams = true;
+		closeMobileSidebar();
 		goto(`/teams/${team.id}`);
 	}}
 />
@@ -2003,7 +2007,10 @@
 												<AddTeamMenu
 													teams={browsableTeams}
 													onCreate={canCreateTeams ? () => (showCreateTeam = true) : null}
-													onOpen={(team) => goto(`/teams/${team.id}`)}
+													onOpen={(team) => {
+														closeMobileSidebar();
+														goto(`/teams/${team.id}`);
+													}}
 													onJoined={async () => {
 														await initTeams();
 														showTeams = true;
