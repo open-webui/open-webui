@@ -119,14 +119,19 @@
 		if (event?.data?.type !== 'canvas:access:updated' || event.data.data?.id !== id) return;
 		try {
 			const { write_access } = await getCanvasById(localStorage.token, id);
-			if (canvas) canvas.write_access = write_access;
+			if (canvas) canvas = { ...canvas, write_access };
 		} catch (e) {
 			canvas = null;
 			error = `${e}`;
 		}
 	};
-	onMount(() => $socket?.on('events', onEvent));
-	onDestroy(() => $socket?.off('events', onEvent));
+	let attachedSocket: typeof $socket = null;
+	$: if ($socket !== attachedSocket) {
+		attachedSocket?.off('events', onEvent);
+		attachedSocket = $socket;
+		attachedSocket?.on('events', onEvent);
+	}
+	onDestroy(() => attachedSocket?.off('events', onEvent));
 
 	onMount(async () => {
 		try {
