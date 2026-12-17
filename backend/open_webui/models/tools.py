@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -15,8 +16,9 @@ from open_webui.models.access_grants import AccessGrant, AccessGrantModel, Acces
 from open_webui.models.groups import Groups
 from open_webui.models.tool_history import ToolHistories, ToolHistory, tool_snapshot
 from open_webui.models.users import UserResponse, Users
+from open_webui.utils.validate import validate_image_url
 from open_webui.utils.valves import decrypt_valves, encrypt_valves, validate_valves
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import BigInteger, Boolean, Column, String, Text, cast, delete, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +48,18 @@ class ToolMeta(BaseModel):
     description: str | None = None
     manifest: dict | None = {}
     has_user_valves: bool = False
+
+    @model_validator(mode='before')
+    @classmethod
+    def check_profile_image_url(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get('profile_image_url') is not None:
+            url = data['profile_image_url']
+            try:
+                validated = validate_image_url(url, file_only=str(url).startswith('/api/v1/files/'))
+            except ValueError:
+                validated = None
+            return {**data, 'profile_image_url': validated}
+        return data
 
 
 class ToolModel(BaseModel):
