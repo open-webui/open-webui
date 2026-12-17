@@ -775,6 +775,11 @@ class ChatTable:
             result = await session.execute(select(Chat.id).filter_by(user_id=user_id))
             return list(result.scalars().all())
 
+    async def get_shared_chat_ids_by_user_id(self, user_id: str, db: AsyncSession | None = None) -> list[str]:
+        async with get_async_db_context(db) as session:
+            result = await session.execute(select(Chat.id).filter_by(user_id=user_id).filter(Chat.share_id.isnot(None)))
+            return list(result.scalars().all())
+
     async def get_chat_ids_by_user_id_and_folder_id(
         self, user_id: str, folder_id: str, db: AsyncSession | None = None
     ) -> list[str]:

@@ -1322,8 +1322,7 @@ async def unshare_all_chats(
     request: Request, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
     # Collect chat_ids that have shares so we can clear share_id and access grants
-    shared_list = await SharedChats.get_by_user_id(user.id, db=db)
-    chat_ids = [s.chat_id for s in shared_list]
+    chat_ids = await Chats.get_shared_chat_ids_by_user_id(user.id, db=db)
 
     # Delete all shared_chat rows for this user
     result = await SharedChats.delete_all_by_user_id(user.id, db=db)
