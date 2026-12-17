@@ -87,6 +87,7 @@ from open_webui.utils.sessions import (
     is_browser_request,
     require_bearer_sessions,
     require_same_origin,
+    session_max_age_seconds,
     start_session,
 )
 from pydantic import AliasChoices, BaseModel, Field, StrictStr, field_validator
@@ -1279,8 +1280,18 @@ class AdminConfig(MfaConfigForm):
         return cleaned
 
 
+async def validate_browser_session_max_age(value: str) -> None:
+    if not re.fullmatch(r'-1|0|\d+(?:\.\d+)?(?:ms|s|m|h|d|w)', value):
+        raise HTTPException(422, 'Enter a browser session duration such as 30m or 4w. Use -1 or 0 for SESSION_MAX_AGE.')
+    try:
+        await session_max_age_seconds(value)
+    except (ValueError, OverflowError):
+        raise HTTPException(422, 'Browser session max age must be a valid duration of at least 1 second.') from None
+
+
 @router.post('/admin/config')
 async def update_admin_config(request: Request, form_data: AdminConfig, user=Depends(get_admin_user)):
+    await validate_browser_session_max_age(form_data.BROWSER_SESSION_MAX_AGE)
     updates = config_updates(form_data.model_dump(), ADMIN_CONFIG_KEYS)
     for field, key in MFA_CONFIG_KEYS.items():
         if field not in form_data.model_fields_set:
@@ -1330,12 +1341,6 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
 
     if form_data.CHANNEL_MODEL_RESPONSE_MODE not in ['thread', 'channel']:
         updates.pop('channels.model_response_mode', None)
-
-    pattern = r'^(-1|0|(-?\d+(\.\d+)?)(ms|s|m|h|d|w))$'
-
-    # Check if the input string matches the pattern
-    if not re.match(pattern, form_data.BROWSER_SESSION_MAX_AGE):
-        updates.pop(BROWSER_SESSION_MAX_AGE_KEY, None)
 
     changed = await update_mfa_config(request, updates)
     return {**(await get_config_values(ADMIN_CONFIG_KEYS)), 'sessions_revoked': changed}

@@ -30,14 +30,20 @@ def require_bearer_sessions():
         raise HTTPException(403, 'Bearer sessions are disabled.')
 
 
-async def session_expiry(*, browser=False) -> int:
-    """Set the deadline once, when the session is issued."""
-    duration = parse_duration(await Config.get(BROWSER_SESSION_MAX_AGE_KEY)) if browser else None
+async def session_max_age_seconds(browser_override: str | None = None) -> int:
+    duration = parse_duration(browser_override) if browser_override is not None else None
     if duration is None:
         duration = parse_duration(await Config.get(SESSION_MAX_AGE_KEY))
     if duration is None or duration.total_seconds() < 1:
         raise ValueError('Session max age must be at least 1 second')
-    return int(time.time()) + int(duration.total_seconds())
+    return int(duration.total_seconds())
+
+
+async def session_expiry(*, browser=False) -> int:
+    """Set the deadline once, when the session is issued."""
+    override = await Config.get(BROWSER_SESSION_MAX_AGE_KEY) if browser else None
+    max_age = await session_max_age_seconds(override)
+    return int(time.time()) + max_age
 
 
 def credentials(row, proof, refresh_issued_at=None):
