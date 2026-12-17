@@ -114,7 +114,7 @@ async def has_access_to_file(
     # An image on a canvas is uploaded to it: the file itself says which canvas, as only its owner can set.
     is_profile_image = False
     if access_type == 'read':
-        file = await Files.get_file_by_id(file_id, db=db)
+        file = await Files.get_file_by_id(file_id, content=False, db=db)
         # A profile image reference must not grant access to other kinds of files.
         # Legacy records can hold a list as content_type.
         content_type = (file.meta or {}).get('content_type') if file else None
