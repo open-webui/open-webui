@@ -4892,6 +4892,11 @@ async def streaming_chat_response_handler(response, ctx):
                     for start_tag, end_tag in tags:
                         match = re.compile(_start_tag_pattern(start_tag)).search(item_text, search_start)
                         if match:
+                            before_tag = item_text[: match.start()]
+                            # A tag quoted in a code block or inline code is part of the answer
+                            if before_tag.count('```') % 2 or before_tag.rsplit('\n', 1)[-1].count('`') % 2:
+                                continue
+
                             clear_scanned_length(item)
                             try:
                                 attr_content = match.group(1) if match.group(1) else ''
@@ -4900,7 +4905,6 @@ async def streaming_chat_response_handler(response, ctx):
 
                             attributes = extract_attributes(attr_content)
 
-                            before_tag = item_text[: match.start()]
                             after_tag = item_text[match.end() :]
 
                             # Keep only text before the tag in the message
@@ -5004,13 +5008,13 @@ async def streaming_chat_response_handler(response, ctx):
 
                         # Strip start and end tags from content
                         start_tag_pattern = _start_tag_pattern(start_tag)
-                        block_content = re.sub(start_tag_pattern, '', block_content)
 
                         end_tag_pattern = rf'{re.escape(end_tag)}'
                         end_tag_regex = re.compile(end_tag_pattern, re.DOTALL)
                         split_content = end_tag_regex.split(block_content, maxsplit=1)
 
-                        block_content = split_content[0].strip() if split_content else ''
+                        # Only the block's own text loses start tags; the reply after it keeps any it quotes
+                        block_content = re.sub(start_tag_pattern, '', split_content[0]).strip() if split_content else ''
                         leftover_content = split_content[1].lstrip() if len(split_content) > 1 else ''
 
                         if block_content:
