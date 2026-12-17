@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 # Active runs on this instance, by run id
 runs: dict[str, asyncio.Task] = {}
 item_runs = {}
-response_streams: dict[str, dict] = {}
+response_streams: dict[str, list[dict]] = {}
 
 
 # The keys keep their old ':tasks' names, so runs in flight survive an upgrade.
@@ -232,10 +232,7 @@ async def save_response_stream(
             return 0
         return len(snapshot)
     else:
-        response_streams[run_id] = {
-            **data,
-            'output': copy.deepcopy(output),
-        }
+        response_streams[run_id] = [{**data, 'output': copy.deepcopy(output)}]
         return 1
 
 
@@ -266,7 +263,10 @@ async def append_response_stream(
     stream = response_streams.get(run_id)
     if not stream:
         return 0
-    response_streams[run_id] = apply_response_stream_events(stream, [copy.deepcopy(event) for event in events])
+    # Deltas never change after sending, but other events carry live items.
+    stream.extend(event if get_response_delta_key(event) else copy.deepcopy(event) for event in events)
+    if len(stream) > 100:
+        response_streams[run_id] = [apply_response_stream_events(stream[0], stream[1:])]
     return 1
 
 
@@ -324,11 +324,12 @@ async def get_response_streams_by_chat_id(redis, chat_id: str) -> list[dict]:
                 streams.append(data)
         return streams
 
-    return [
-        {**stream, 'content': get_output_text(stream['output'])}
-        for run_id in run_ids
-        if (stream := response_streams.get(run_id)) and stream.get('chat_id') == chat_id
-    ]
+    streams = []
+    for run_id in run_ids:
+        if (stream := response_streams.get(run_id)) and stream[0].get('chat_id') == chat_id:
+            data = apply_response_stream_events(stream[0], stream[1:])
+            streams.append({**data, 'content': get_output_text(data['output'])})
+    return streams
 
 
 async def clear_response_stream(redis, run_id: str | None):
