@@ -116,7 +116,7 @@
 <li
 	bind:this={element}
 	data-note-item
-	class="group flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
+	class="group flex min-h-8 w-full cursor-pointer flex-wrap items-center gap-2 rounded-xl px-2 py-[0.375rem] text-start transition hover:bg-base-50 focus-within:bg-base-50 dark:hover:bg-base-900 dark:focus-within:bg-base-900"
 	draggable={!renaming}
 	on:dragstart={(event) => setNoteDragData(event, note, href)}
 	on:click={clickHandler}
@@ -280,6 +280,12 @@
 			</div>
 		</div>
 	</div>
+
+	{#if note.tags?.length}
+		<div class="flex basis-full @md:hidden {showIcon ? 'ps-6' : ''}">
+			<FolderTags resourceType="notes" chat={note} {editable} {onChange} />
+		</div>
+	{/if}
 </li>
 
 <style>
