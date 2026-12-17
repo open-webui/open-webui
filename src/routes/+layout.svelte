@@ -322,7 +322,7 @@
 			}
 
 			if (reason === 'io server disconnect' && hasSession()) {
-				_socket.connect();
+				renewSession(window.fetch, true).finally(() => _socket.connect());
 			}
 
 			if (details) {
