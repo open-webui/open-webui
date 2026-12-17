@@ -379,16 +379,38 @@ async def check_model_access(
     Enforce per-model read access for the given user.
 
     Raises HTTPException(403) if the user is not authorized.
-    Does nothing if bypass_filter is True.
+    Skips the read access checks if bypass_filter is True.
 
     Args:
         user: The authenticated user.
         model_info: The model record from await Models.get_model_by_id(),
                     or None if the model is not registered.
-        bypass_filter: If True, skip all access checks (used by
+        bypass_filter: If True, skip the read access checks (used by
                        internal callers and BYPASS_MODEL_ACCESS_CONTROL).
     """
     from fastapi import HTTPException
+
+    if model_info:
+        if not model_info.is_active:
+            log.warning(
+                'Model access denied: user_id=%r model_id=%r reason=model_inactive',
+                user.id,
+                model_info.id,
+            )
+            raise HTTPException(status_code=403, detail='Model not found')
+
+        if model_info.base_model_id:
+            from open_webui.models.models import Models
+
+            base_model_info = await Models.get_model_by_id(model_info.base_model_id)
+            if base_model_info and not base_model_info.is_active:
+                log.warning(
+                    'Model access denied: user_id=%r model_id=%r base_model_id=%r reason=base_model_inactive',
+                    user.id,
+                    model_info.id,
+                    model_info.base_model_id,
+                )
+                raise HTTPException(status_code=403, detail='Model not found')
 
     if bypass_filter:
         return
