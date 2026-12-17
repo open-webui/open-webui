@@ -532,12 +532,26 @@
 						{/if}
 						<button type="button" on:click={() => handleCreateCalendar()}>
 							<Plus className="size-3.5" strokeWidth="2" />
-							<span class="flex-1 text-start">{$i18n.t('New calendar')}</span>
+							<Tooltip
+								as="span"
+								content={$i18n.t('New calendar')}
+								placement="top-start"
+								className="min-w-0 flex-1 truncate text-start"
+							>
+								{$i18n.t('New calendar')}
+							</Tooltip>
 						</button>
 						{#if $config?.features?.enable_calendar_subscriptions}
 							<button type="button" on:click={() => handleCreateCalendar(true)}>
 								<Link className="size-3.5" />
-								<span class="flex-1 text-start">{$i18n.t('Subscribe to calendar…')}</span>
+								<Tooltip
+									as="span"
+									content={$i18n.t('Subscribe to calendar…')}
+									placement="top-start"
+									className="min-w-0 flex-1 truncate text-start"
+								>
+									{$i18n.t('Subscribe to calendar…')}
+								</Tooltip>
 							</button>
 						{/if}
 						{#if $config?.features?.enable_calendar_caldav}
@@ -549,7 +563,14 @@
 								}}
 							>
 								<Link className="size-3.5" />
-								<span class="flex-1 text-start">{$i18n.t('Add CalDAV account…')}</span>
+								<Tooltip
+									as="span"
+									content={$i18n.t('Add CalDAV account…')}
+									placement="top-start"
+									className="min-w-0 flex-1 truncate text-start"
+								>
+									{$i18n.t('Add CalDAV account…')}
+								</Tooltip>
 							</button>
 						{/if}
 					</DropdownMenu>

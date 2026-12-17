@@ -1366,7 +1366,13 @@
 
 	{#if ctx.canEdit || commentsEnabled}
 		<div
-			class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
+			class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-8.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto scrollbar-none rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
+			on:wheel={(e) => {
+				if (e.deltaY !== 0) {
+					e.preventDefault();
+					e.currentTarget.scrollLeft += e.deltaY;
+				}
+			}}
 		>
 			{#each [{ id: 'select', label: $i18n.t('Select') }, { id: 'hand', label: $i18n.t('Hand') }, ...(commentsEnabled ? [{ id: 'comment', label: $i18n.t('Comment') }] : [])] as item (item.id)}
 				<Tooltip content={item.label}>
@@ -1383,7 +1389,7 @@
 			{/each}
 
 			{#if ctx.canEdit}
-				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px shrink-0 bg-base-100 dark:bg-base-800"></div>
 
 				{#each [{ id: 'text', label: $i18n.t('Text') }, { id: 'sticky', label: $i18n.t('Sticky note') }] as item (item.id)}
 					<Tooltip content={item.label}>
@@ -1442,7 +1448,7 @@
 					}}
 				/>
 
-				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px shrink-0 bg-base-100 dark:bg-base-800"></div>
 
 				<!-- One color button; its swatches open above it. -->
 				<Dropdown side="top" align="center" sideOffset={8} closeOnSelect>
@@ -1561,7 +1567,7 @@
 					</button>
 				</Tooltip>
 
-				<div class="mx-1 h-5 w-px bg-base-100 dark:bg-base-800"></div>
+				<div class="mx-1 h-5 w-px shrink-0 bg-base-100 dark:bg-base-800"></div>
 
 				<Tooltip content={$i18n.t('Undo')}>
 					<button

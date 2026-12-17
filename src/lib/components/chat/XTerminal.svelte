@@ -380,7 +380,7 @@
 	</div>
 	{#if touch && !readOnly}
 		<div
-			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 py-1"
+			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 pt-1 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)/2))]"
 			class:pointer-events-none={overlay}
 		>
 			{#each keys as key (key.label)}
