@@ -118,7 +118,7 @@
 				>
 				<span class="flex-1"></span>
 				<!-- The owner's avatar beside the last run, as on the automations page. -->
-				<div class="flex w-28 shrink-0 items-center justify-end gap-2">
+				<div class="flex shrink-0 items-center justify-end gap-2 @sm:w-28">
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 					<div class="hidden shrink-0 @sm:flex" on:click|stopPropagation>
 						<ChatParticipants owner={{ id: automation.user_id, name: automation.user_name }} />

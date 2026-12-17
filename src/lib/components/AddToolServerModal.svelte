@@ -585,7 +585,7 @@
 			</h1>
 
 			<div class="flex items-center gap-3">
-				<div class="flex gap-1.5 text-xs justify-end">
+				<div class="flex gap-1.5 text-xs justify-end whitespace-nowrap">
 					<button
 						class=" hover:underline"
 						type="button"
@@ -601,6 +601,7 @@
 					</button>
 				</div>
 				<AccessButton
+					className="max-sm:[&>span]:sr-only"
 					on:click={() => {
 						showAccessControlModal = true;
 					}}

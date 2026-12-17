@@ -719,7 +719,7 @@
 							</div>
 
 							<!-- The owner's avatar beside the last run, like chats in the folder view. -->
-							<div class="flex w-28 shrink-0 items-center justify-end gap-2 self-center">
+							<div class="flex shrink-0 items-center justify-end gap-2 self-center md:w-28">
 								<div class="hidden shrink-0 md:flex" role="presentation" on:click|stopPropagation>
 									<ChatParticipants
 										owner={{ id: automation.user_id, name: automation.user?.name ?? null }}
