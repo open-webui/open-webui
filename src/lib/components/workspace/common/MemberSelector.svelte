@@ -372,13 +372,18 @@
 									>
 										<button
 											type="button"
-											class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0 flex-1"
+											class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0 flex-1 min-w-0"
 											on:click={() => toggleGroup(group)}
 										>
 											<div class="flex items-center gap-2">
-												<Tooltip content={group.name} placement="top-start">
-													<div class="font-normal truncate flex items-center gap-1">
-														{group.name} <span class="text-base-500">{group.member_count}</span>
+												<Tooltip
+													content={group.name}
+													placement="top-start"
+													className="flex min-w-0"
+												>
+													<div class="font-normal flex min-w-0 items-center gap-1">
+														<span class="truncate">{group.name}</span>
+														<span class="shrink-0 text-base-500">{group.member_count}</span>
 													</div>
 												</Tooltip>
 											</div>

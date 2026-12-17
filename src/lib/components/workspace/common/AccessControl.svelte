@@ -670,10 +670,10 @@
 							</div>
 						{/if}
 
-						<div class="truncate text-sm flex items-center gap-2">
-							{group.name}
+						<div class="min-w-0 text-sm flex items-center gap-2">
+							<span class="truncate">{group.name}</span>
 							{#if group.member_count != null}
-								<span class="text-xs text-base-400 font-normal"
+								<span class="shrink-0 text-xs text-base-400 font-normal"
 									>{group.member_count} {$i18n.t('members')}</span
 								>
 							{/if}
