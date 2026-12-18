@@ -1018,7 +1018,9 @@
 										<Tooltip content={$i18n.t('Compare')}>
 											<button
 												type="button"
-												class="focus-ring flex size-[1.375rem] shrink-0 items-center justify-center rounded-lg transition-colors duration-100 {compareEnabled
+												class="focus-ring flex {($settings?.highContrastMode ?? false)
+													? 'size-6'
+													: 'size-[1.375rem]'} shrink-0 items-center justify-center rounded-lg transition-colors duration-100 {compareEnabled
 													? ($settings?.highContrastMode ?? false)
 														? 'bg-base-200 text-base-900 hover:bg-base-200 dark:bg-base-800 dark:text-base-100 dark:hover:bg-base-800'
 														: 'bg-base-50 text-base-700 hover:bg-base-50 dark:bg-base-800/60 dark:text-base-200 dark:hover:bg-base-800/60'
@@ -1059,7 +1061,9 @@
 										<Tooltip content={$i18n.t('Settings')}>
 											<button
 												type="button"
-												class="focus-ring flex h-[1.375rem] w-5 shrink-0 items-center justify-center rounded-lg transition-colors duration-100 {($settings?.highContrastMode ??
+												class="focus-ring flex {($settings?.highContrastMode ?? false)
+													? 'size-6'
+													: 'h-[1.375rem] w-5'} shrink-0 items-center justify-center rounded-lg transition-colors duration-100 {($settings?.highContrastMode ??
 												false)
 													? 'text-base-700 hover:bg-base-200 hover:text-base-900 dark:text-base-300 dark:hover:bg-base-800 dark:hover:text-base-100'
 													: 'text-base-500 hover:bg-base-50/40 hover:text-base-900 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-100'}"
