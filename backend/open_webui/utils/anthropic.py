@@ -113,6 +113,7 @@ def _copy_cache_control(source: dict, target: dict) -> dict:
 
 
 def strip_cache_control(payload: dict) -> None:
+    payload.pop('cache_control', None)
     for message in payload.get('messages') or []:
         content = message.get('content')
         parts = content if isinstance(content, list) else []
