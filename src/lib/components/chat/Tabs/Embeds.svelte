@@ -137,7 +137,11 @@
 			passage
 				.split('\n')
 				.map((line) => line.trim())
-				.filter((line) => line.length >= 6)
+				.filter(
+					(line) =>
+						line.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '$&$&')
+							.length >= 6
+				)
 		)
 	];
 	// Only the lines in view are drawn, so the first cited one is scrolled to
