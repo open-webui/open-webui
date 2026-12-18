@@ -533,7 +533,7 @@ class UsersTable:
                     stmt = stmt.where(User.id == user_id)
 
                 email = filter.get('email')
-                if email:
+                if email is not None:
                     stmt = stmt.where(func.lower(User.email) == email.lower())
 
             order_by = sort.get('order_by') if sort else None
