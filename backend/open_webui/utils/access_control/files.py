@@ -159,8 +159,8 @@ async def has_access_to_file(
             if note and note.folder_id and await has_note_access(user.id, note, 'read', db):
                 return True
 
-    # Check if the file is directly attached to a shared workspace model (per the ownership
-    # note above, model access is conferred only for files the model owner owns).
+    # Check if a shared workspace model attaches the file or uses it as an image or avatar.
+    # Only models whose owner owns the file count, so revoking access to the file takes effect.
     model_owners = await Models.get_model_owner_ids_by_file_id(
         file_id,
         owner_id=file_owner_id,
@@ -168,9 +168,6 @@ async def has_access_to_file(
         include_background=access_type == 'read',
         include_profile_image=is_profile_image,
     )
-    if user.id in model_owners.values():
-        return True
-
     if await AccessGrants.get_accessible_resource_ids(
         user_id=user.id,
         resource_type='model',

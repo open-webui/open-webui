@@ -47,6 +47,7 @@ from open_webui.models.models import (
     ModelResponse,
     Models,
 )
+from open_webui.models.users import Users
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import (
     filter_allowed_access_grants,
@@ -148,27 +149,30 @@ async def _verify_image_access(url: str, user, db):
     return file
 
 
-async def _copy_file(request, file, user, db):
-    """Give the user their own copy, so the original's owner can still revoke access to it."""
+async def _copy_file(request, file, owner_id, db):
+    """Give the model's owner their own copy: a model grants access only to files its owner owns."""
     from open_webui.routers.files import upload_file_handler
 
-    if file.user_id == user.id:
+    if file.user_id == owner_id:
         return file
+    owner = await Users.get_user_by_id(owner_id, db=db)
+    if not owner:
+        raise HTTPException(status_code=404, detail='Model owner not found.')
     content_type = (file.meta or {}).get('content_type')
     headers = Headers({'content-type': content_type}) if isinstance(content_type, str) else None
     with open(await asyncio.to_thread(Storage.get_file, file.path), 'rb') as source:
         upload = UploadFile(source, filename=file.filename, headers=headers)
-        return await upload_file_handler(request, upload, metadata=None, process=False, user=user, db=db)
+        return await upload_file_handler(request, upload, metadata=None, process=False, user=owner, db=db)
 
 
-async def _verify_images(request, meta: ModelMeta, user, db, previous: ModelMeta | None = None) -> None:
+async def _verify_images(request, meta: ModelMeta, user, owner_id, db, previous: ModelMeta | None = None) -> None:
     url = meta.profile_image_url
     if url and url.startswith('/api/v1/files/') and not (previous and url == previous.profile_image_url):
         file = await _verify_image_access(url, user, db)
         content_type = (file.meta or {}).get('content_type')
         if not isinstance(content_type, str) or content_type not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
             raise HTTPException(status_code=400, detail='Profile image must be a supported image.')
-        file = await _copy_file(request, file, user, db)
+        file = await _copy_file(request, file, owner_id, db)
         meta.profile_image_url = f'/api/v1/files/{file.id}/content'
 
     url = meta.background_image_url
@@ -182,14 +186,14 @@ async def _verify_images(request, meta: ModelMeta, user, db, previous: ModelMeta
         content_type = await asyncio.to_thread(validate_background_image, data)
     except (ValueError, OSError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    file = await _copy_file(request, file, user, db)
+    file = await _copy_file(request, file, owner_id, db)
     meta.background_image_url = f'/api/v1/files/{file.id}/content'
     if (file.meta or {}).get('content_type') != content_type:
         if not await Files.update_file_metadata_by_id(file.id, {'content_type': content_type}, db=db):
             raise HTTPException(status_code=500, detail='Could not validate background image.')
 
 
-async def _verify_voice_avatar(request, avatar, user, db, previous=None) -> None:
+async def _verify_voice_avatar(request, avatar, user, owner_id, db, previous=None) -> None:
     if not avatar:
         return
     assets = {avatar.file_id: (AVATAR_MAX_BYTES, validate_voice_avatar)}
@@ -220,7 +224,7 @@ async def _verify_voice_avatar(request, avatar, user, db, previous=None) -> None
             await asyncio.to_thread(validate, data)
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-        file = await _copy_file(request, file, user, db)
+        file = await _copy_file(request, file, owner_id, db)
         for asset in [avatar, *avatar.states.values(), *avatar.gestures]:
             if asset.file_id == file_id:
                 asset.file_id = file.id
@@ -463,8 +467,8 @@ async def create_new_model(
         db,
     )
 
-    await _verify_images(request, form_data.meta, user, db)
-    await _verify_voice_avatar(request, form_data.meta.voice_avatar, user, db)
+    await _verify_images(request, form_data.meta, user, user.id, db)
+    await _verify_voice_avatar(request, form_data.meta.voice_avatar, user, user.id, db)
 
     form_data.access_grants = await filter_allowed_access_grants(
         await Config.get('user.permissions'),
@@ -749,8 +753,14 @@ async def import_models(
                                 db=db,
                             )
                             imported_model.meta.background_image_url = f'/api/v1/files/{uploaded.id}/content'
+                        owner_id = existing_model.user_id if existing_model else user.id
                         await _verify_images(
-                            request, imported_model.meta, user, db, existing_model.meta if existing_model else None
+                            request,
+                            imported_model.meta,
+                            user,
+                            owner_id,
+                            db,
+                            existing_model.meta if existing_model else None,
                         )
                         if existing_model and 'voice_avatar' not in imported_model.meta.model_fields_set:
                             imported_model.meta.voice_avatar = existing_model.meta.voice_avatar
@@ -758,6 +768,7 @@ async def import_models(
                             request,
                             imported_model.meta.voice_avatar,
                             user,
+                            owner_id,
                             db,
                             existing_model.meta.voice_avatar if existing_model else None,
                         )
@@ -824,12 +835,13 @@ async def sync_models(
         await _check_model_controls(model, previous, user, request)
         if previous and 'voice_avatar' not in model.meta.model_fields_set:
             model.meta.voice_avatar = previous.meta.voice_avatar
+        owner_id = previous.user_id if previous else user.id
         await _verify_voice_avatar(
-            request, model.meta.voice_avatar, user, db, previous.meta.voice_avatar if previous else None
+            request, model.meta.voice_avatar, user, owner_id, db, previous.meta.voice_avatar if previous else None
         )
         if previous and 'background_image_url' not in model.meta.model_fields_set:
             model.meta.background_image_url = previous.meta.background_image_url
-        await _verify_images(request, model.meta, user, db, previous.meta if previous else None)
+        await _verify_images(request, model.meta, user, owner_id, db, previous.meta if previous else None)
     models = await Models.sync_models(user.id, form_data.models, db=db)
     await publish_event(
         request,
@@ -1035,8 +1047,8 @@ async def set_model_version(
         raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _check_model_controls(form, model, user, request)
     await _verify_version_dependencies(request, form, user, db, model.meta.knowledge)
-    await _verify_images(request, form.meta, user, db)
-    await _verify_voice_avatar(request, form.meta.voice_avatar, user, db)
+    await _verify_images(request, form.meta, user, model.user_id, db)
+    await _verify_voice_avatar(request, form.meta.voice_avatar, user, model.user_id, db)
     result = await Models.update_model_by_id(id, form, db=db, user_id=user.id, production_version_id=entry.id)
     if result is None:
         raise HTTPException(404, ERROR_MESSAGES.NOT_FOUND)
@@ -1315,10 +1327,10 @@ async def update_model_by_id(
 
     if 'voice_avatar' not in form_data.meta.model_fields_set:
         form_data.meta.voice_avatar = model.meta.voice_avatar
-    await _verify_voice_avatar(request, form_data.meta.voice_avatar, user, db, model.meta.voice_avatar)
+    await _verify_voice_avatar(request, form_data.meta.voice_avatar, user, model.user_id, db, model.meta.voice_avatar)
     if 'background_image_url' not in form_data.meta.model_fields_set:
         form_data.meta.background_image_url = model.meta.background_image_url
-    await _verify_images(request, form_data.meta, user, db, model.meta)
+    await _verify_images(request, form_data.meta, user, model.user_id, db, model.meta)
 
     await _check_model_controls(form_data, model, user, request)
     model = await Models.update_model_by_id(form_data.id, form_data, db=db, user_id=user.id)
