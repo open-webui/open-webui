@@ -248,7 +248,16 @@
 		<div class="min-h-0 flex-1"><slot /></div>
 	{/if}
 	<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" class:hidden={!showTree}>
-		<div role="tree" aria-label={$i18n.t('Pages')} use:sortable={!editable || busy || !!renaming}>
+		<div
+			role="tree"
+			aria-label={$i18n.t('Pages')}
+			aria-owns={rows
+				.filter(({ page }) => page.id !== renaming)
+				.map(({ page }) => `note-page-tab-${page.id}`)
+				.join(' ')}
+			class="sr-only"
+		></div>
+		<div role="presentation" use:sortable={!editable || busy || !!renaming}>
 			{#each rows as { page, depth, hasChildren, position, siblings, path } (page.id)}
 				<div
 					data-page-id={page.id}
