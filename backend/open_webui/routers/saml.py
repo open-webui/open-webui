@@ -14,14 +14,12 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import REDIS_KEY_PREFIX
 from open_webui.internal.db import get_async_session
 from open_webui.models.config import Config
+from open_webui.models.nonces import Nonces
 from open_webui.utils.oauth import get_oauth_runtime_config
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import RedirectResponse
 
 log = logging.getLogger(__name__)
-
-# Assertion ID -> NotOnOrAfter, used when Redis is not configured
-used_assertions: dict[str, int] = {}
 
 
 async def check_oauth_enabled():
@@ -81,18 +79,13 @@ def get_saml_auth(settings: dict, post_data: dict | None = None) -> OneLogin_Sam
 
 async def mark_assertion_used(request: Request, assertion_id: str, not_on_or_after: int) -> bool:
     """Record an assertion ID until it expires; False if it was already used."""
-    ttl = max(not_on_or_after - int(time.time()), 1)
+    key = f'auth:saml:{assertion_id}'
     redis = request.app.state.redis
     if redis:
-        return bool(await redis.set(f'{REDIS_KEY_PREFIX}:auth:saml:{assertion_id}', '1', ex=ttl, nx=True))
-
-    now = int(time.time())
-    for expired_id in [key for key, expiry in used_assertions.items() if expiry < now]:
-        used_assertions.pop(expired_id)
-    if assertion_id in used_assertions:
-        return False
-    used_assertions[assertion_id] = now + ttl
-    return True
+        ttl = max(not_on_or_after - int(time.time()), 1)
+        return bool(await redis.set(f'{REDIS_KEY_PREFIX}:{key}', '1', ex=ttl, nx=True))
+    # Shared by every worker and kept across restarts, like Redis
+    return await Nonces.claim(key, not_on_or_after)
 
 
 async def get_error_redirect(request: Request, error: str) -> RedirectResponse:
