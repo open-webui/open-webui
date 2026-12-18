@@ -165,7 +165,11 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     if bearer:
         return bearer if isinstance(bearer, str) else None
     cookie = connection.cookies.get('token')
-    if cookie and await same_origin(connection):
+    # Plain HTTP polling sends neither header; cross-origin script cannot set a custom header without Origin.
+    is_polling = connection.headers.get('x-webui-client') == 'browser' and not any(
+        key in connection.headers for key in ('origin', 'sec-fetch-site')
+    )
+    if cookie and (is_polling or await same_origin(connection)):
         return cookie
     return None
 

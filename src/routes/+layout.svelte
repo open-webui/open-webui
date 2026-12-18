@@ -220,6 +220,7 @@
 			randomizationFactor: 0.5,
 			path: '/ws/socket.io',
 			transports: enableWebsocket ? ['websocket', 'polling'] : ['polling', 'websocket'],
+			extraHeaders: { 'X-WebUI-Client': 'browser' },
 			auth: (cb) => cb(getAccessToken() ? { token: getAccessToken() } : {})
 		});
 		await socket.set(_socket);
