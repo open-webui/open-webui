@@ -698,7 +698,7 @@
 									{/key}
 								{/if}
 								{#if !writable && variant !== 'workspace'}
-									<span title={$i18n.t('Read-only')} aria-label={$i18n.t('Read-only')}
+									<span title={$i18n.t('Read-only')} role="img" aria-label={$i18n.t('Read-only')}
 										><Icon name="lock" class="size-2.5" strokeWidth={1.5} /></span
 									>
 								{/if}

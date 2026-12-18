@@ -1257,6 +1257,7 @@
 						>
 							<span
 								class="flex shrink-0 text-base-400 dark:text-base-500"
+								role="img"
 								aria-label={run.status === 'success' ? $i18n.t('Succeeded') : $i18n.t('Failed')}
 							>
 								{#if run.status === 'success'}<Check className="size-3" />{:else}<XMark

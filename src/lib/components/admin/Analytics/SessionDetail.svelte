@@ -302,7 +302,7 @@
 		{:else if !loading && !error}
 			<SessionWaterfall {items} {page} {label} {status} {modelNames} />
 		{/if}
-		<div class="flex items-center gap-3 mb-2" aria-label={$i18n.t('Trace filter')}>
+		<div class="flex items-center gap-3 mb-2" role="group" aria-label={$i18n.t('Trace filter')}>
 			{#each [{ id: 'all', label: $i18n.t('All') }, { id: 'tools', label: $i18n.t('Tools') }, { id: 'errors', label: $i18n.t('Errors') }] as filter}
 				<button
 					type="button"
@@ -314,7 +314,7 @@
 				>
 			{/each}
 		</div>
-		<div aria-busy={loading} aria-label={$i18n.t('Saved execution sequence')}>
+		<div aria-busy={loading} role="group" aria-label={$i18n.t('Saved execution sequence')}>
 			{#if loading}<div
 					class="flex justify-center py-12"
 					role="status"
@@ -374,13 +374,6 @@
 							<div
 								data-operation
 								title={item.error_type || undefined}
-								aria-label={[
-									label(item),
-									status(item),
-									item.duration_seconds !== null ? duration(item.duration_seconds) : ''
-								]
-									.filter(Boolean)
-									.join(' · ')}
 								class="flex items-center gap-2 w-full text-start px-2.5 py-1.5"
 							>
 								<span

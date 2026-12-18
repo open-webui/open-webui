@@ -656,6 +656,7 @@
 				</div>
 				{#if loading && !results.length}<div
 						class="flex flex-1 items-center justify-center text-base-400"
+						role="status"
 						aria-label={$i18n.t('Searching')}
 					>
 						<Spinner className="size-4" />
