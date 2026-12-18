@@ -315,9 +315,9 @@ async def rag_template(template: str, context: str, query: str):
 
 async def render_template(template: str, messages: list[dict], user: Optional[Any] = None) -> str:
     """Fill {{prompt}}, {{MESSAGES}} and user variables in a task template."""
+    template = await prompt_template(template, user)
     template = replace_prompt_variable(template, get_last_user_message(messages) or '')
-    template = replace_messages_variable(template, messages)
-    return await prompt_template(template, user)
+    return replace_messages_variable(template, messages)
 
 
 async def title_generation_template(template: str, messages: list[dict], user: Optional[Any] = None) -> str:
@@ -349,11 +349,11 @@ async def follow_up_generation_template(
         normalized.append({**message, 'content': content})
     messages = normalized
 
+    template = await prompt_template(template, user)
     prompt = get_last_user_message(messages)
     template = replace_prompt_variable(template, prompt)
     template = replace_messages_variable(template, messages)
 
-    template = await prompt_template(template, user)
     return template
 
 
@@ -386,8 +386,8 @@ async def image_prompt_generation_template(template: str, messages: list[dict], 
 
 
 async def emoji_generation_template(template: str, prompt: str, user: Optional[Any] = None) -> str:
-    template = replace_prompt_variable(template, prompt)
     template = await prompt_template(template, user)
+    template = replace_prompt_variable(template, prompt)
 
     return template
 
@@ -399,11 +399,11 @@ async def autocomplete_generation_template(
     type: Optional[str] = None,
     user: Optional[Any] = None,
 ) -> str:
+    template = await prompt_template(template, user)
     template = template.replace('{{TYPE}}', type if type else '')
     template = replace_prompt_variable(template, prompt)
     template = replace_messages_variable(template, messages)
 
-    template = await prompt_template(template, user)
     return template
 
 
