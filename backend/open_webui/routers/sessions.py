@@ -101,6 +101,9 @@ async def confirm_session_proof(request: Request, proof: dict):
 @router.post('', dependencies=[Depends(require_native_client)])
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
+    row = await AuthSessions.get(request.state.claims['sid'])
+    if row and row.data.get('type') == 'browser':
+        raise HTTPException(403, 'Use the browser session endpoints.')
     proof = await verify_proof(request.state.claims)
     await confirm_session_proof(request, proof)
     return await start_session(user.id, proof, name=form.name)
