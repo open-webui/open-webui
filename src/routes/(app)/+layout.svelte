@@ -303,7 +303,7 @@
 	});
 
 	const gotoAuth = async () => {
-		const currentUrl = `${$page.url.pathname}${$page.url.search}`;
+		const currentUrl = `${location.pathname}${location.search}`;
 		await goto(`/auth?redirect=${encodeURIComponent(currentUrl)}`);
 	};
 
