@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
 	import { toast } from 'svelte-sonner';
 
@@ -55,11 +56,11 @@
 	const getUserValves = async () => {
 		loading = true;
 		if (tab === 'tools') {
-			valves = await getToolUserValvesById(localStorage.token, selectedId);
-			valvesSpec = await getToolUserValvesSpecById(localStorage.token, selectedId);
+			valves = await getToolUserValvesById(getAccessToken(), selectedId);
+			valvesSpec = await getToolUserValvesSpecById(getAccessToken(), selectedId);
 		} else if (tab === 'functions') {
-			valves = await getFunctionUserValvesById(localStorage.token, selectedId);
-			valvesSpec = await getFunctionUserValvesSpecById(localStorage.token, selectedId);
+			valves = await getFunctionUserValvesById(getAccessToken(), selectedId);
+			valvesSpec = await getFunctionUserValvesSpecById(getAccessToken(), selectedId);
 		}
 
 		if (valvesSpec) {
@@ -103,7 +104,7 @@
 			}
 
 			if (tab === 'tools') {
-				const res = await updateToolUserValvesById(localStorage.token, selectedId, valves).catch(
+				const res = await updateToolUserValvesById(getAccessToken(), selectedId, valves).catch(
 					(error) => {
 						toast.error(`${error}`);
 						return null;
@@ -115,14 +116,12 @@
 					valves = res;
 				}
 			} else if (tab === 'functions') {
-				const res = await updateFunctionUserValvesById(
-					localStorage.token,
-					selectedId,
-					valves
-				).catch((error) => {
-					toast.error(`${error}`);
-					return null;
-				});
+				const res = await updateFunctionUserValvesById(getAccessToken(), selectedId, valves).catch(
+					(error) => {
+						toast.error(`${error}`);
+						return null;
+					}
+				);
 
 				if (res) {
 					toast.success($i18n.t('Valves updated'));
@@ -148,10 +147,10 @@
 		loading = true;
 
 		if ($functions === null) {
-			functions.set(await getFunctions(localStorage.token));
+			functions.set(await getFunctions(getAccessToken()));
 		}
 		if ($tools === null) {
-			tools.set(await getTools(localStorage.token));
+			tools.set(await getTools(getAccessToken()));
 		}
 
 		loading = false;

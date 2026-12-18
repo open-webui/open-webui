@@ -2,9 +2,11 @@ import asyncio
 import errno
 import hashlib
 import logging
+import mimetypes
 import os
 import uuid
 from contextlib import nullcontext
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
@@ -112,6 +114,89 @@ def _is_text_file(file_path: str, chunk_size: int = 8192) -> bool:
         return True
     except Exception:
         return False
+
+
+CHARSET_ALIASES = {
+    'latin-1': 'windows-1252',
+    'cp932': 'shift_jis',
+    'cp949': 'euc-kr',
+    'macroman': 'macintosh',
+    'maccyrillic': 'x-mac-cyrillic',
+    'cp874': 'windows-874',
+    'iso8859-16': 'iso-8859-16',
+    'utf-16-le': 'utf-16le',
+    'utf-16-be': 'utf-16be',
+}
+MAX_CHARSET_DETECT_BYTES = 10 * 1024 * 1024
+
+
+@lru_cache(maxsize=1)
+def _text_charset_extensions() -> frozenset[str]:
+    from open_webui.retrieval.loaders.main import known_source_ext
+
+    return frozenset(
+        {
+            *known_source_ext,
+            'csv',
+            'tsv',
+            'txt',
+            'md',
+            'markdown',
+            'rst',
+            'xml',
+            'htm',
+            'html',
+            'jsonc',
+            'jsonl',
+            'json5',
+            'ipynb',
+        }
+    )
+
+
+@lru_cache(maxsize=256)
+def _detect_content_charset(file_path: str, mtime_ns: int, size: int) -> str | None:
+    with open(file_path, 'rb') as f:
+        head = f.read(8192)
+    if b'\x00' in head and not head.startswith((b'\xff\xfe', b'\xfe\xff')):
+        return None
+    from open_webui.retrieval.loaders.main import Loader
+
+    encoding = Loader.detect_text_encoding(file_path).lower()
+    if encoding == 'utf-8':
+        return None
+    if encoding == 'utf-16':
+        return 'utf-16be' if head.startswith(b'\xfe\xff') else 'utf-16le'
+    return CHARSET_ALIASES.get(encoding, encoding)
+
+
+async def _resolve_content_type(file_path: Path, filename: str, content_type: str | None) -> str | None:
+    """Append the detected charset to content_type for non-UTF-8 text files."""
+    lower_content_type = (content_type or '').lower()
+    media_type = lower_content_type.split(';', 1)[0].strip()
+    if 'charset=' in lower_content_type or media_type == 'application/pdf':
+        return content_type
+    if media_type.startswith(('video/', 'audio/')) or (
+        media_type.startswith('image/') and media_type != 'image/svg+xml'
+    ):
+        return content_type
+
+    file_extension = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+    is_text_media = media_type.startswith('text/')
+
+    def read_charset() -> str | None:
+        if not is_text_media and file_extension not in _text_charset_extensions():
+            return None
+        stat = file_path.stat()
+        if stat.st_size == 0 or stat.st_size > MAX_CHARSET_DETECT_BYTES:
+            return None
+        return _detect_content_charset(str(file_path), stat.st_mtime_ns, stat.st_size)
+
+    charset = await asyncio.to_thread(read_charset)
+    if not charset:
+        return content_type
+    base_type = (content_type or mimetypes.guess_type(filename)[0] or 'text/plain').rstrip('; ')
+    return f'{base_type}; charset={charset}'
 
 
 def _cleanup_local_cache(file_path: str) -> None:
@@ -869,7 +954,7 @@ async def get_file_content_by_id(
     attachment: bool = Query(False),
     db: AsyncSession = Depends(get_async_session),
 ):
-    file = await Files.get_file_by_id(id, db=db)
+    file = await Files.get_file_by_id(id, content=False, db=db)
 
     if not file:
         raise HTTPException(
@@ -903,6 +988,7 @@ async def get_file_content_by_id(
                         content_type = 'application/pdf'
                     elif content_type != 'text/plain':
                         headers['Content-Disposition'] = f"attachment; filename*=UTF-8''{encoded_filename}"
+                    content_type = await _resolve_content_type(file_path, filename, content_type)
 
                 return FileResponse(file_path, headers=headers, media_type=content_type)
 
@@ -931,7 +1017,7 @@ async def get_file_content_by_id(
 async def get_html_file_content_by_id(
     id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
-    file = await Files.get_file_by_id(id, db=db)
+    file = await Files.get_file_by_id(id, content=False, db=db)
 
     if not file:
         raise HTTPException(
@@ -1097,8 +1183,6 @@ async def delete_file_by_id(
             # Clean KB embeddings (same logic as /knowledge/{id}/file/remove)
             try:
                 await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=knowledge.id, filter={'file_id': id})
-                if file.hash:
-                    await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=knowledge.id, filter={'hash': file.hash})
             except Exception as e:
                 log.debug('KB embedding cleanup for %s: %s', knowledge.id, e)
 

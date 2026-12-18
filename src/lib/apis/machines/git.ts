@@ -134,6 +134,9 @@ export function gitAction<T>(
 	return gitRequest<T>(target, directory, operation, {}, body, method);
 }
 
+const normalizeGitUrl = (value: string) =>
+	value.trim().replace(/^(https?|ssh):\/\//i, (scheme) => scheme.toLowerCase());
+
 const repositoryFolderName = (url: string) =>
 	url
 		.trim()
@@ -148,7 +151,7 @@ export async function cloneRepository(
 	url: string,
 	signal?: AbortSignal
 ): Promise<string> {
-	url = url.trim();
+	url = normalizeGitUrl(url);
 	const name = repositoryFolderName(url);
 	if (
 		/[\s\x00-\x1f\x7f]/.test(url) ||
@@ -206,7 +209,10 @@ export type GitAccount = {
 
 // `host` is a host name or a clone URL; sign-ins belong to the machine, not a repository.
 export const getGitAccount = (target: MachineTarget, host: string, wait?: number) =>
-	gitRequest<GitAccount>(target, '.', 'account', { host, ...(wait ? { wait: String(wait) } : {}) });
+	gitRequest<GitAccount>(target, '.', 'account', {
+		host: normalizeGitUrl(host),
+		...(wait ? { wait: String(wait) } : {})
+	});
 
 export const connectGitHost = (
 	target: MachineTarget,
@@ -217,6 +223,15 @@ export const connectGitHost = (
 
 export const disconnectGitHost = (target: MachineTarget, host: string) =>
 	gitRequest<{ message: string }>(target, '.', 'account', {}, { host }, 'DELETE');
+
+// The name and email the machine commits under. Until `saved`, the values are a suggestion.
+export type GitIdentity = { name: string; email: string; saved: boolean };
+
+export const getGitIdentity = (target: MachineTarget) =>
+	gitRequest<GitIdentity>(target, '.', 'identity');
+
+export const setGitIdentity = (target: MachineTarget, name: string, email: string) =>
+	gitRequest<GitIdentity>(target, '.', 'identity', {}, { name, email });
 
 // Git's own messages when a host wants a sign-in it doesn't have.
 export const needsGitSignIn = (message: string) =>

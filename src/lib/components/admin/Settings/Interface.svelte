@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, clearAccessToken } from '$lib/stores/session';
 	import { v4 as uuidv4 } from 'uuid';
 
 	import { getBackendConfig } from '$lib/apis';
@@ -75,22 +76,22 @@
 		try {
 			const cleaned = entriesToI18n(uiI18nEntries, await loadBundledResource('en-US'));
 			const [res, savedVisibility] = await Promise.all([
-				updateAdminConfig(localStorage.token, {
+				updateAdminConfig(getAccessToken(), {
 					...adminConfig,
 					DEFAULT_INTERFACE_SETTINGS: defaultInterfaceSettings,
 					I18N: cleaned
 				}),
-				setInterfaceVisibility(localStorage.token, visibility)
+				setInterfaceVisibility(getAccessToken(), visibility)
 			]);
 			if (!res) throw new Error($i18n.t('Failed to update settings'));
 			if (res.sessions_revoked) {
-				localStorage.removeItem('token');
+				clearAccessToken();
 				window.location.href = '/auth?state=logout&form=signin';
 				return;
 			}
 			visibility = savedVisibility;
 			await updateI18n(res.I18N ?? cleaned);
-			_banners.set(await setBanners(localStorage.token, banners));
+			_banners.set(await setBanners(getAccessToken(), banners));
 			await config.set(await getBackendConfig());
 			await tick();
 			savedConfig = structuredClone(settings);
@@ -109,7 +110,7 @@
 	};
 
 	onMount(async () => {
-		adminConfig = await getAdminConfig(localStorage.token);
+		adminConfig = await getAdminConfig(getAccessToken());
 		defaultInterfaceSettings = getDefaultInterfaceSettings();
 		uiI18nEntries = i18nToEntries(adminConfig.I18N ?? {});
 

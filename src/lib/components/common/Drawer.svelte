@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import { flyAndScale } from '$lib/utils/transitions';
 	import { fade, fly, slide } from 'svelte/transition';
 	import * as FocusTrap from 'focus-trap';
-	import { settings } from '$lib/stores';
+	import { mobile, settings } from '$lib/stores';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 
 	export let show = false;
@@ -57,8 +58,11 @@
 	$: if (show && modalElement) {
 		if (modalElement.parentElement !== document.body) document.body.appendChild(modalElement);
 		if (!focusTrap) {
+			const isMobile = get(mobile);
 			focusTrap = FocusTrap.createFocusTrap(modalElement, {
 				escapeDeactivates: false,
+				returnFocusOnDeactivate: !isMobile,
+				initialFocus: isMobile ? modalElement : undefined,
 				allowOutsideClick: true,
 				fallbackFocus: modalElement
 			});

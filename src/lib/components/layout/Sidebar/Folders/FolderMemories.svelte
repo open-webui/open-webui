@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
@@ -26,7 +27,7 @@
 	let memoryMode = folder.data?.memory ?? '';
 
 	const saveMemoryMode = async () => {
-		const updated = await updateFolderById(localStorage.token, folder.id, {
+		const updated = await updateFolderById(getAccessToken(), folder.id, {
 			data: { memory: memoryMode || null }
 		}).catch((error) => {
 			toast.error(`${error}`);
@@ -57,7 +58,7 @@
 	const loadMemories = async () => {
 		loading = true;
 		const folderMemories: Memory[] =
-			(await getMemories(localStorage.token, folder.id).catch((error) => {
+			(await getMemories(getAccessToken(), folder.id).catch((error) => {
 				toast.error(`${error}`);
 				return [];
 			})) ?? [];
@@ -158,7 +159,7 @@
 			memoryListElement,
 			selectedMemory,
 			async (memory) => {
-				const deleted = await deleteMemoryById(localStorage.token, memory.id).catch((error) => {
+				const deleted = await deleteMemoryById(getAccessToken(), memory.id).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});

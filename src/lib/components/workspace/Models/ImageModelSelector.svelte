@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { imageModels } from '$lib/stores';
 	import { getImageModels } from '$lib/apis/images';
@@ -18,7 +19,7 @@
 
 	onMount(async () => {
 		if ($imageModels === null) {
-			imageModels.set(await getImageModels(localStorage.token).catch(() => []));
+			imageModels.set(await getImageModels(getAccessToken()).catch(() => []));
 		}
 	});
 

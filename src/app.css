@@ -4,12 +4,18 @@
 	font-family: 'Inter';
 	src: url('/assets/fonts/Inter-Variable.ttf');
 	font-display: swap;
+	unicode-range:
+		U+0000-052F, U+0E3F, U+1D00-1FFF, U+2000-200B, U+2010-20CF, U+20DB-20DE, U+20E8, U+20F0,
+		U+2100-2318, U+2320-23CF, U+2400-25EF, U+2605-2606, U+263C, U+2661, U+2713, U+2717, U+2756,
+		U+2780-2788, U+27EF, U+27F5-27FA, U+2B12-2B13, U+2C7C, U+2C7F, U+2DFF, U+2E18, U+A69F, U+A7FF,
+		U+A92E, U+FE20-FE2F, U+FEFF, U+1F12F-1F149, U+1F16A-1F16B, U+1F850, U+1F852;
 }
 
 @font-face {
 	font-family: 'Vazirmatn';
 	src: url('/assets/fonts/Vazirmatn-Variable.ttf');
 	font-display: swap;
+	unicode-range: U+0600-06FF, U+0750-077F, U+200C, U+FB50-FDFF, U+FE70-FEFC;
 }
 
 /* --app-text-scale is updated via the UI Scale slider (Interface.svelte) */
@@ -1041,6 +1047,14 @@ body {
 
 html.high-contrast .pm-list-drag-handle {
 	opacity: 1;
+	left: -2.625rem;
+	top: -2px;
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
+html.high-contrast .tiptap ul[data-type='taskList'] .pm-list-drag-handle {
+	left: -1.375rem;
 }
 
 :root {
@@ -1177,6 +1191,15 @@ html.high-contrast:not(.dark)
 html.high-contrast.dark
 	:is(.app-muted, .app-icon-muted, .tiptap table, .cm-placeholder, .svelte-flow__attribution a) {
 	color: var(--color-base-300);
+}
+
+html.high-contrast .svelte-flow__attribution a {
+	display: inline-block;
+	line-height: 1.5rem;
+}
+
+html.high-contrast .svelte-flow__panel.svelte-flow__controls.bottom.right {
+	margin-bottom: 2.5rem;
 }
 
 html.high-contrast:not(.dark)

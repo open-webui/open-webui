@@ -33,7 +33,10 @@ export type NotePageOperation = {
 export const updateNotePages = async (token: string, id: string, operation: NotePageOperation) => {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/notes/${id}/pages/update`, {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json', authorization: `Bearer ${token}` },
+		headers: {
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		},
 		body: JSON.stringify(operation)
 	});
 	const result = await response.json();
@@ -49,7 +52,7 @@ export const createNewNote = async (token: string, note: NoteItem) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			...note
@@ -80,7 +83,7 @@ export const getNotes = async (token: string = '', raw: boolean = false) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -178,7 +181,7 @@ export const searchNotes = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -215,7 +218,7 @@ export const getNoteList = async (token: string = '', page: number | null = null
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -246,7 +249,7 @@ export const getNoteById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -281,7 +284,7 @@ export const getNoteChatById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -315,7 +318,7 @@ export const getNoteChatsById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -343,7 +346,7 @@ export const createNoteChatById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -374,7 +377,7 @@ export const updateNoteById = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			...note,
@@ -410,7 +413,7 @@ export const updateNoteAccessGrants = async (token: string, id: string, accessGr
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ access_grants: accessGrants })
 	})
@@ -439,7 +442,7 @@ export const deleteNoteById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -485,7 +488,7 @@ export const getNoteTags = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -521,7 +524,7 @@ export const getNoteOwners = async (token: string, permission: string | null = n
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -549,7 +552,7 @@ export const getNoteTagsById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -580,7 +583,7 @@ export const addNoteTagById = async (token: string, id: string, tagName: string)
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			name: tagName
@@ -619,7 +622,7 @@ export const updateNoteTagColorById = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			name: tagName,
@@ -654,7 +657,7 @@ export const deleteNoteTagById = async (token: string, id: string, tagName: stri
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			name: tagName
@@ -692,7 +695,7 @@ export const updateNoteFolderIdById = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			folder_id: folderId
@@ -721,7 +724,10 @@ export const updateNoteFolderIdById = async (
 const request = async (token: string, path: string, method = 'GET', body?: object) => {
 	const response = await fetch(`${WEBUI_API_BASE_URL}/notes${path}`, {
 		method,
-		headers: { 'Content-Type': 'application/json', authorization: `Bearer ${token}` },
+		headers: {
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		},
 		...(body ? { body: JSON.stringify(body) } : {})
 	});
 	const result = await response.json();

@@ -104,6 +104,7 @@
 	<button
 		type="button"
 		data-knowledge-entry
+		data-focus-row={item.id}
 		class="flex h-full min-w-0 flex-1 items-center gap-1.5 pe-1 text-start text-xs"
 		title={(status === 'failed' && file.data?.error) || details || name}
 		aria-expanded={directory ? expanded : undefined}

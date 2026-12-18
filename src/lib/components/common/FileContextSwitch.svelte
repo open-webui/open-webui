@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 
 	import { getBackendConfig } from '$lib/apis';
@@ -30,7 +31,7 @@
 		if (item?.type === 'file') {
 			const file =
 				item.file?.full_text === undefined
-					? await getFileById(localStorage.token, item.id).catch(() => null)
+					? await getFileById(getAccessToken(), item.id).catch(() => null)
 					: item.file;
 			fullText = Boolean(file?.full_text);
 		}

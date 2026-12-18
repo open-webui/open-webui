@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import dayjs from 'dayjs';
 	import { marked } from 'marked';
@@ -58,7 +59,7 @@
 	let picker: 'status' | 'priority' | 'assignee' | null = null;
 
 	const load = async () => {
-		const next = await getTaskById(localStorage.token, id).catch(() => null);
+		const next = await getTaskById(getAccessToken(), id).catch(() => null);
 		if (!next) {
 			missing = true;
 			return;
@@ -68,8 +69,8 @@
 	};
 	const refreshSide = async () => {
 		[history, chats] = await Promise.all([
-			getTaskHistory(localStorage.token, id).catch(() => history),
-			getTaskChats(localStorage.token, id).catch(() => chats)
+			getTaskHistory(getAccessToken(), id).catch(() => history),
+			getTaskChats(getAccessToken(), id).catch(() => chats)
 		]);
 	};
 	// The editor's own copy, as a note's content is, unless the description was changed elsewhere (a model, the API).
@@ -96,7 +97,7 @@
 		if (!task) return;
 		const previous = task;
 		task = { ...task, ...changes };
-		const next = await updateTaskById(localStorage.token, previous.id, changes).catch((error) => {
+		const next = await updateTaskById(getAccessToken(), previous.id, changes).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -122,7 +123,7 @@
 	const remove = async () => {
 		if (!task) return;
 		const folderId = task.folder_id;
-		const ok = await deleteTaskById(localStorage.token, task.id).catch((error) => {
+		const ok = await deleteTaskById(getAccessToken(), task.id).catch((error) => {
 			toast.error(`${error}`);
 			return false;
 		});

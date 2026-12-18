@@ -53,7 +53,7 @@ export const getActivity = async (
 	const res = await fetch(`${WEBUI_API_BASE_URL}/activity/?${query}`, {
 		headers: {
 			Accept: 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	});
 	if (!res.ok) throw await res.json();
@@ -75,7 +75,7 @@ export const getWaitingChats = async (
 	const res = await fetch(`${WEBUI_API_BASE_URL}/activity/waiting?limit=${limit}`, {
 		headers: {
 			Accept: 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	});
 	if (!res.ok) throw await res.json();

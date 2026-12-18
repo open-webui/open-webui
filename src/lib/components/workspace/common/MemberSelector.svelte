@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, onDestroy } from 'svelte';
@@ -109,7 +110,7 @@
 		const { signal } = searchController;
 		try {
 			const res = await searchUsers(
-				localStorage.token,
+				getAccessToken(),
 				query,
 				orderBy,
 				direction,
@@ -159,10 +160,10 @@
 	onMount(async () => {
 		teams =
 			includeTeams && $config?.features?.enable_teams
-				? await getTeams(localStorage.token).catch(() => [])
+				? await getTeams(getAccessToken()).catch(() => [])
 				: [];
 		groups = includeGroups
-			? await getGroups(localStorage.token, true).catch((error) => {
+			? await getGroups(getAccessToken(), true).catch((error) => {
 					console.error(error);
 					return [];
 				})
@@ -170,7 +171,7 @@
 
 		if (userIds.length > 0) {
 			userIds.forEach(async (id) => {
-				const res = await getUserInfoById(localStorage.token, id).catch((error) => {
+				const res = await getUserInfoById(getAccessToken(), id).catch((error) => {
 					console.error(error);
 					return null;
 				});

@@ -15,7 +15,7 @@ export const createNewFolder = async (token: string, folderForm: FolderForm) => 
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(folderForm)
 	})
@@ -52,7 +52,7 @@ export const getActiveFolders = async (token: string = ''): Promise<ActiveFolder
 	const res = await fetch(`${WEBUI_API_BASE_URL}/folders/active`, {
 		headers: {
 			Accept: 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	});
 	if (!res.ok) throw await res.json();
@@ -67,7 +67,7 @@ export const getFolders = async (token: string = '') => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -98,7 +98,7 @@ export const getFolderById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -132,7 +132,7 @@ export const updateFolderById = async (token: string, id: string, folderForm: Fo
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(folderForm)
 	})
@@ -168,7 +168,7 @@ export const updateFolderIsExpandedById = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			is_expanded: isExpanded
@@ -206,7 +206,7 @@ export const updateFolderParentIdById = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			parent_id: parentId
@@ -243,7 +243,7 @@ export const deleteFolderById = async (token: string, id: string, deleteContents
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -274,7 +274,7 @@ export const markFolderChatsReadById = async (token: string, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -307,7 +307,7 @@ export const updateFolderAccessById = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ access_grants: accessGrants, share_mode: shareMode })
 	})
@@ -369,7 +369,7 @@ export const getSharedFolderChats = async (
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				authorization: `Bearer ${token}`
+				...(token && { authorization: `Bearer ${token}` })
 			}
 		}
 	)
@@ -401,7 +401,7 @@ export const getFolderUsers = async (token: string, id: string, signal?: AbortSi
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -454,7 +454,7 @@ export const getFolderLibrary = async (
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				authorization: `Bearer ${token}`
+				...(token && { authorization: `Bearer ${token}` })
 			}
 		}
 	)
@@ -484,7 +484,7 @@ export const getFolderTags = async (token: string, id: string, signal?: AbortSig
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -520,7 +520,7 @@ export const updateFolderChatPriority = async (
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				authorization: `Bearer ${token}`
+				...(token && { authorization: `Bearer ${token}` })
 			},
 			body: JSON.stringify({ priority })
 		}
@@ -557,7 +557,7 @@ export const updateFolderChatStatus = async (
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				authorization: `Bearer ${token}`
+				...(token && { authorization: `Bearer ${token}` })
 			},
 			body: JSON.stringify({ status })
 		}

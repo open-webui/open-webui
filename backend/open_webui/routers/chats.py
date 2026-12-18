@@ -1322,8 +1322,7 @@ async def unshare_all_chats(
     request: Request, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
     # Collect chat_ids that have shares so we can clear share_id and access grants
-    shared_list = await SharedChats.get_by_user_id(user.id, db=db)
-    chat_ids = [s.chat_id for s in shared_list]
+    chat_ids = await Chats.get_shared_chat_ids_by_user_id(user.id, db=db)
 
     # Delete all shared_chat rows for this user
     result = await SharedChats.delete_all_by_user_id(user.id, db=db)
@@ -2034,7 +2033,7 @@ async def delete_chat_by_id(
 async def get_pinned_status_by_id(
     id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
-    chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
+    chat = await Chats.get_chat_pinned_by_id_and_user_id(id, user.id, db=db)
     if chat:
         return chat.pinned
     else:
@@ -2048,8 +2047,7 @@ async def get_pinned_status_by_id(
 async def pin_chat_by_id(
     request: Request, id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
 ):
-    chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
-    if chat:
+    if await Chats.is_chat_owner(id, user.id, db=db):
         chat = await Chats.toggle_chat_pinned_by_id(id, db=db)
         await publish_event(
             request,
@@ -2491,9 +2489,9 @@ async def update_shared_chat_access_by_id(
     await AccessGrants.set_access_grants('shared_chat', id, form_data.access_grants, db=db)
     if 'share_mode' in form_data.model_fields_set and chat.share_id:
         await SharedChats.set_share_mode(chat.share_id, form_data.share_mode, db=db)
-    from open_webui.socket.main import refresh_chat_access
+    from open_webui.socket.main import refresh_access
 
-    await refresh_chat_access(id)
+    await refresh_access(f'chat:{id}')
 
     return await chat_response(chat, db=db)
 

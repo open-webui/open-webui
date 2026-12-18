@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { readable, type Readable } from 'svelte/store';
 
@@ -47,9 +48,7 @@
 	};
 
 	onMount(async () => {
-		knowledge = await getKnowledgeById(localStorage.token, embed.file.knowledgeId).catch(
-			() => null
-		);
+		knowledge = await getKnowledgeById(getAccessToken(), embed.file.knowledgeId).catch(() => null);
 		loading = false;
 	});
 	onDestroy(() => clearTimeout(debounce));

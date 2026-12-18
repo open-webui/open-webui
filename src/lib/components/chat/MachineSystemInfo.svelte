@@ -139,6 +139,9 @@
 				</div>
 				{#if data.setup.log_tail}
 					<pre
+						tabindex="0"
+						role="region"
+						aria-label={$i18n.t('Logs')}
 						class="mt-1.5 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-base-50 p-2 font-mono text-[0.6875rem] text-base-600 dark:bg-base-850 dark:text-base-400">{data.setup.log_tail.trim()}</pre>
 				{/if}
 			</div>

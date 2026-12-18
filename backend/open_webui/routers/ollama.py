@@ -32,7 +32,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.models import Models
 from open_webui.models.users import UserModel
 from open_webui.socket.utils import RedisDict
-from open_webui.utils.access_control import check_model_access
+from open_webui.utils.access_control import check_model_access, get_model_info
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
@@ -455,7 +455,11 @@ async def get_all_models(request: Request, user: UserModel | None = None):
 async def get_filtered_models(models, user, db=None):
     """Return only the models the given *user* is allowed to access."""
     model_ids = [m['model'] for m in models.get('models', [])]
-    model_infos = {mi.id: mi for mi in await Models.get_models_by_ids(model_ids, db=db)}
+    model_infos = {
+        model_info.id: model_info
+        for model_info in await Models.get_models_by_ids(model_ids, db=db)
+        if not model_info.base_model_id
+    }
     user_group_ids = {g.id for g in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)}
 
     accessible_ids = await AccessGrants.get_accessible_resource_ids(
@@ -469,7 +473,8 @@ async def get_filtered_models(models, user, db=None):
     return [
         m
         for m in models.get('models', [])
-        if (mi := model_infos.get(m['model'])) and (user.id == mi.user_id or mi.id in accessible_ids)
+        if (model_info := model_infos.get(m['model']))
+        and (user.id == model_info.user_id or model_info.id in accessible_ids)
     ]
 
 
@@ -895,7 +900,7 @@ async def show_model_info(
     model = payload.get('model')
 
     if url_idx is None:
-        await check_model_access(user, await Models.get_model_by_id(model), BYPASS_MODEL_ACCESS_CONTROL)
+        await check_model_access(user, await get_model_info(request, model), BYPASS_MODEL_ACCESS_CONTROL)
 
         await get_all_models(request, user=user)
         models = request.app.state.OLLAMA_MODELS
@@ -946,7 +951,7 @@ async def embed(
 
     log.debug('generate_ollama_batch_embeddings %s', form_data)
     set_audit_model(form_data.model)
-    await check_model_access(user, await Models.get_model_by_id(form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
+    await check_model_access(user, await get_model_info(request, form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
 
     if url_idx is None:
@@ -1000,7 +1005,7 @@ async def embeddings(
 
     log.debug('generate_ollama_embeddings %s', form_data)
     set_audit_model(form_data.model)
-    await check_model_access(user, await Models.get_model_by_id(form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
+    await check_model_access(user, await get_model_info(request, form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
 
     if url_idx is None:
@@ -1061,7 +1066,7 @@ async def generate_completion(
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
     set_audit_model(form_data.model)
-    await check_model_access(user, await Models.get_model_by_id(form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
+    await check_model_access(user, await get_model_info(request, form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
 
     if url_idx is None:
@@ -1190,7 +1195,7 @@ async def generate_chat_completion(
 
     model_id = payload['model']
     set_audit_model(model_id)
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
 
     if model_info is not None:
         if model_info.base_model_id:
@@ -1290,7 +1295,7 @@ async def generate_openai_completion(
 
     model_id = form_data.model
     set_audit_model(model_id)
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     if model_info is not None:
         if model_info.base_model_id:
             payload['model'] = model_info.base_model_id
@@ -1346,7 +1351,7 @@ async def generate_openai_embeddings(
 
     model_id = form_data.model
     set_audit_model(model_id)
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     if model_info is not None:
         if model_info.base_model_id:
             payload['model'] = model_info.base_model_id
@@ -1393,7 +1398,7 @@ async def generate_openai_chat_completion(
 
     model_id = form_data.model
     set_audit_model(model_id)
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     if model_info is not None:
         if model_info.base_model_id:
             payload['model'] = model_info.base_model_id
@@ -1452,7 +1457,7 @@ async def generate_anthropic_messages(
     model_id = payload.get('model', '')
     set_audit_model(model_id)
 
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     if model_info:
         if model_info.base_model_id:
             payload['model'] = model_info.base_model_id
@@ -1511,7 +1516,7 @@ async def generate_responses(
     model_id = form_data.model
     set_audit_model(model_id)
 
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     if model_info:
         if model_info.base_model_id:
             payload['model'] = model_info.base_model_id
@@ -1572,7 +1577,11 @@ async def get_openai_models(
 
     if user.role == 'user' and not BYPASS_MODEL_ACCESS_CONTROL:
         model_ids = [m['id'] for m in models]
-        model_infos = {mi.id: mi for mi in await Models.get_models_by_ids(model_ids, db=db)}
+        model_infos = {
+            model_info.id: model_info
+            for model_info in await Models.get_models_by_ids(model_ids, db=db)
+            if not model_info.base_model_id
+        }
         user_group_ids = {g.id for g in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)}
         accessible_ids = await AccessGrants.get_accessible_resource_ids(
             user_id=user.id,
@@ -1583,7 +1592,10 @@ async def get_openai_models(
             db=db,
         )
         models = [
-            m for m in models if (mi := model_infos.get(m['id'])) and (user.id == mi.user_id or mi.id in accessible_ids)
+            m
+            for m in models
+            if (model_info := model_infos.get(m['id']))
+            and (user.id == model_info.user_id or model_info.id in accessible_ids)
         ]
 
     return {'data': models, 'object': 'list'}

@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onMount, onDestroy, getContext, createEventDispatcher, tick } from 'svelte';
-	import { config, user } from '$lib/stores';
+	import { config, mobile, user } from '$lib/stores';
 	import { searchNotes } from '$lib/apis/notes';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
 
@@ -72,7 +73,7 @@
 	const getNoteItems = async () => {
 		if (!canUseNotes) return;
 
-		const res = await searchNotes(localStorage.token, query).catch(() => {
+		const res = await searchNotes(getAccessToken(), query).catch(() => {
 			return null;
 		});
 
@@ -88,7 +89,7 @@
 	};
 
 	const getKnowledgeItems = async () => {
-		const res = await searchKnowledgeBases(localStorage.token, query).catch(() => {
+		const res = await searchKnowledgeBases(getAccessToken(), query).catch(() => {
 			return null;
 		});
 
@@ -103,7 +104,7 @@
 	};
 
 	const getKnowledgeFileItems = async () => {
-		const res = await searchKnowledgeFiles(localStorage.token, query).catch(() => {
+		const res = await searchKnowledgeFiles(getAccessToken(), query).catch(() => {
 			return null;
 		});
 
@@ -136,7 +137,7 @@
 		}
 		if (state) {
 			await tick();
-			inputElement?.focus();
+			if (!$mobile) inputElement?.focus();
 		} else {
 			onClose();
 			query = '';
@@ -192,7 +193,7 @@
 						class="flex min-h-7 w-full items-center gap-2 rounded-xl px-2 py-1 text-start text-xs hover:bg-base-50 dark:hover:bg-base-800"
 						on:click={() => {
 							if (!disabled) dispatch('select', item);
-							inputElement?.focus();
+							if (!$mobile) inputElement?.focus();
 						}}
 					>
 						<span class="shrink-0 text-base-500">

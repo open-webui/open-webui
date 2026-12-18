@@ -7,6 +7,7 @@ from open_webui.internal.db import Base, JSONField, get_async_db_context
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Column, ForeignKey, Text, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 log = logging.getLogger(__name__)
 
@@ -165,12 +166,12 @@ class SharedChatsTable:
     ) -> list[SharedChatResponse]:
         """List all shared chats created by a user."""
         async with get_async_db_context(db) as db:
-            stmt = select(SharedChat).filter_by(user_id=user_id)
+            stmt = select(SharedChat).options(defer(SharedChat.chat)).filter_by(user_id=user_id)
 
             if filter:
                 query_key = filter.get('query')
                 if query_key:
-                    stmt = stmt.filter(SharedChat.title.ilike(f'%{query_key}%'))
+                    stmt = stmt.filter(SharedChat.title.icontains(query_key, autoescape=True))
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')

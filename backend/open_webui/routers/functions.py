@@ -50,7 +50,7 @@ async def get_functions(user=Depends(get_verified_user), db: AsyncSession = Depe
     if not ENABLE_FUNCTIONS:
         return []
 
-    return await Functions.get_functions(db=db)
+    return await Functions.get_functions(defer_content=True, db=db)
 
 
 @router.get('/list', response_model=list[FunctionUserResponse])
@@ -169,7 +169,7 @@ async def sync_functions(
     try:
         modules = {}
         source_modules = {}
-        previous_ids = {entry.id for entry in await Functions.get_functions(db=db)}
+        previous_ids = {entry.id for entry in await Functions.get_functions(defer_content=True, db=db)}
         for function in form_data.functions:
             function.content = upgrade_source(function.content)
             module, function.type, frontmatter, source_module = await load_function_module_by_id(

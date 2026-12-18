@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
@@ -21,7 +22,7 @@
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { baseModels, user, config, settings } from '$lib/stores';
+	import { baseModels, user, config, mobile, settings } from '$lib/stores';
 	import { getModels } from '$lib/apis';
 	import ModelSelector from '$lib/components/chat/ModelSelector/Selector.svelte';
 	import FolderOpen from '$lib/components/icons/FolderOpen.svelte';
@@ -77,7 +78,7 @@
 
 		modelTimer = setTimeout(async () => {
 			try {
-				const available = await getModels(localStorage.token, false, false, {
+				const available = await getModels(getAccessToken(), false, false, {
 					machineId,
 					cwd: cwd.trim()
 				});
@@ -159,7 +160,7 @@
 	const init = async () => {
 		folder = null;
 		if (folderId) {
-			folder = await getFolderById(localStorage.token, folderId).catch((error) => {
+			folder = await getFolderById(getAccessToken(), folderId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -186,6 +187,7 @@
 	};
 
 	const focusInput = async () => {
+		if ($mobile) return;
 		await tick();
 		const input = document.getElementById('folder-name') as HTMLInputElement;
 		if (input) {

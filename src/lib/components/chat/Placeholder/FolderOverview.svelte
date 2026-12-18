@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	// @ts-expect-error The installed SortableJS package has no type declarations.
@@ -76,7 +77,7 @@
 	$: chats = ((chatPage?.chats ?? []) as WorkspaceChat[]).slice(0, RECENT);
 	// Without the guard a 403/404 folder would reload forever.
 	$: if (folderState && (!chatPage || chatPage.dirty))
-		loadFolderChatPage(localStorage.token, folder.id).catch(() => {});
+		loadFolderChatPage(getAccessToken(), folder.id).catch(() => {});
 
 	// Open tasks, newest first, when tasks are on.
 	let tasks: Task[] = [];
@@ -85,7 +86,7 @@
 		tasksFor = folder.id;
 		tasks = [];
 		const folderId = folder.id;
-		getTasks(localStorage.token, {
+		getTasks(getAccessToken(), {
 			folder_id: folderId,
 			category: ['backlog', 'todo', 'in_progress', 'waiting', 'none'],
 			sort_by: 'updated_at'
@@ -180,7 +181,7 @@
 		const found = await Promise.all(
 			pending.map(async (grant) => {
 				const info = await (grant.principal_type === 'user' ? getUserInfoById : getGroupInfoById)(
-					localStorage.token,
+					getAccessToken(),
 					grant.principal_id
 				).catch(() => null);
 				return [grant.principal_id, info?.name ?? ''] as const;

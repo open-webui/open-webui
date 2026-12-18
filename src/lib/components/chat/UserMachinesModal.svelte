@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -43,6 +44,19 @@
 	export let onCreate: (id: string) => Promise<void> = async () => {};
 
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Each person gets their own instance.')
+	// $i18n.t('Each chat gets its own instance.')
+	// $i18n.t('Each model gets its own instance.')
+	// $i18n.t('All chats share one instance.')
+	// $i18n.t('Restart {{name}}?')
+	// $i18n.t('Running work stops and the instance starts again. Files are kept.')
+	// $i18n.t('Stop {{name}}?')
+	// $i18n.t('Running work stops. Files are kept, and the instance starts again when it is next used.')
+	// $i18n.t('The instance and its files are deleted.')
+	// $i18n.t('Restarting...')
+	// $i18n.t('Starting...')
+	// $i18n.t('Deleting...')
 	const path = (id: string) => `/${encodeURIComponent(id)}`;
 	const connectionOf = (id: string) => id.slice('template:'.length, id.lastIndexOf(':'));
 
@@ -173,7 +187,7 @@
 		}
 	}
 
-	const refreshServers = async () => machines.set(await getMachines(localStorage.token));
+	const refreshServers = async () => machines.set(await getMachines(getAccessToken()));
 
 	async function loadInstances() {
 		if (machineId) instances = await templatesApi(`${path(machineId)}/instances`);
@@ -277,7 +291,7 @@
 	function instanceTarget(instance: any) {
 		if (!machineId || instance.status !== 'running') return null;
 		const context = instance.context ?? {};
-		return resolveMachineTarget(machineId, $machines ?? [], localStorage.token ?? '', {
+		return resolveMachineTarget(machineId, $machines ?? [], getAccessToken() ?? '', {
 			userId: context.user_id ?? null,
 			chatId: context.chat_id ?? null,
 			modelId: context.model_id ?? null

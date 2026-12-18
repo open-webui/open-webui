@@ -16,6 +16,7 @@
 </script>
 
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { visibleControls } from '$lib/stores';
 	import { toast } from 'svelte-sonner';
 	import dayjs, { getDayjsLocale } from '$lib/dayjs';
@@ -266,13 +267,13 @@
 	const loadChat = async () => {
 		if (!chat) {
 			draggable = false;
-			chat = await getChatById(localStorage.token, id);
+			chat = await getChatById(getAccessToken(), id);
 			draggable = true;
 		}
 	};
 
 	const markUnreadHandler = async () => {
-		const res = await markChatUnreadById(localStorage.token, id).catch((error) => {
+		const res = await markChatUnreadById(getAccessToken(), id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -294,7 +295,7 @@
 		if (!title) {
 			toast.error($i18n.t('Title cannot be an empty string.'));
 		} else {
-			const res = await updateChatById(localStorage.token, id, {
+			const res = await updateChatById(getAccessToken(), id, {
 				title: title
 			}).catch((error) => {
 				toast.error(`${error}`);
@@ -307,7 +308,7 @@
 				_chatTitle.set(title);
 			}
 
-			await refreshSidebar(localStorage.token);
+			await refreshSidebar(getAccessToken());
 
 			dispatch('change');
 		}
@@ -320,7 +321,7 @@
 		}
 
 		const res = await cloneChatById(
-			localStorage.token,
+			getAccessToken(),
 			id,
 			$i18n.t('Clone of {{TITLE}}', {
 				TITLE: title
@@ -333,7 +334,7 @@
 		if (res) {
 			goto(`/c/${res.id}`);
 
-			await refreshSidebar(localStorage.token);
+			await refreshSidebar(getAccessToken());
 		}
 	};
 
@@ -347,8 +348,8 @@
 		);
 
 		await Promise.all([
-			refreshSidebar(localStorage.token),
-			getAllTags(localStorage.token).then((value) => tags.set(value))
+			refreshSidebar(getAccessToken()),
+			getAllTags(getAccessToken()).then((value) => tags.set(value))
 		]);
 		await tick();
 		if (!restoreFocus || document.activeElement !== document.body) return;
@@ -375,7 +376,7 @@
 		if (deleting) return;
 		deleting = true;
 
-		const res = await deleteChatById(localStorage.token, id).catch((error) => {
+		const res = await deleteChatById(getAccessToken(), id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -404,7 +405,7 @@
 
 		try {
 			// The endpoint toggles, so an archived chat (shown under Archived or All) is unarchived.
-			await archiveChatById(localStorage.token, id);
+			await archiveChatById(getAccessToken(), id);
 			updateFolderChatLists({ id }, undefined, true);
 
 			if (!archived && $chatId === id) {
@@ -424,7 +425,7 @@
 
 	const moveChatHandler = async (chatId, folderId) => {
 		if (chatId) {
-			const res = await updateChatFolderIdById(localStorage.token, chatId, folderId).catch(
+			const res = await updateChatFolderIdById(getAccessToken(), chatId, folderId).catch(
 				(error) => {
 					toast.error(`${error}`);
 					return null;
@@ -568,7 +569,7 @@
 
 	const generateTitleHandler = async () => {
 		generating = true;
-		chat = await getChatById(localStorage.token, id);
+		chat = await getChatById(getAccessToken(), id);
 
 		const chatContent = chat.chat;
 
@@ -621,12 +622,10 @@
 
 		chatTitle = '';
 
-		const generatedTitle = await generateTitle(localStorage.token, model, messages).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
+		const generatedTitle = await generateTitle(getAccessToken(), model, messages).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
 
 		if (generatedTitle) {
 			if (generatedTitle !== title) {
@@ -701,19 +700,23 @@
 	{/if}
 {/snippet}
 
-<ShareChatModal bind:show={showShareChatModal} chatId={id} />
+{#if showShareChatModal}
+	<ShareChatModal bind:show={showShareChatModal} chatId={id} />
+{/if}
 
-<DeleteConfirmDialog
-	bind:show={showDeleteConfirm}
-	title={$i18n.t('Delete chat?')}
-	on:confirm={() => {
-		deleteChatHandler(id);
-	}}
->
-	<div class=" text-sm text-base-500 flex-1 line-clamp-3">
-		{$i18n.t('This will delete')} <span class="  font-normal">{title}</span>.
-	</div>
-</DeleteConfirmDialog>
+{#if showDeleteConfirm}
+	<DeleteConfirmDialog
+		bind:show={showDeleteConfirm}
+		title={$i18n.t('Delete chat?')}
+		on:confirm={() => {
+			deleteChatHandler(id);
+		}}
+	>
+		<div class=" text-sm text-base-500 flex-1 line-clamp-3">
+			{$i18n.t('This will delete')} <span class="  font-normal">{title}</span>.
+		</div>
+	</DeleteConfirmDialog>
+{/if}
 
 {#if dragged && x && y}
 	<DragGhost {x} {y}>

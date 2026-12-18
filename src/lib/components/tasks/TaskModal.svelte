@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { Editor } from '@tiptap/core';
 	import { getFolderById } from '$lib/apis/folders';
 	import { createTask, type Task, type TaskPerson, type TaskPriority } from '$lib/apis/tasks';
+	import { mobile } from '$lib/stores';
 	import { taskStatuses } from '$lib/utils/tasks';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -65,7 +67,7 @@
 		target = next;
 		statuses = [];
 		if (next) {
-			const details = await getFolderById(localStorage.token, next.id).catch(() => null);
+			const details = await getFolderById(getAccessToken(), next.id).catch(() => null);
 			if (target?.id !== next.id) return;
 			if (!details) {
 				target = null;
@@ -85,6 +87,7 @@
 		dueDate = null;
 		tags = [];
 		await chooseFolder(folder ?? lastFolder());
+		if ($mobile) return;
 		await tick();
 		document.getElementById('task-title')?.focus();
 	};
@@ -101,7 +104,7 @@
 		if (!title.trim()) return toast.error($i18n.t('Enter a title'));
 		if (!target) return toast.error($i18n.t('Choose a folder'));
 		saving = true;
-		const task = await createTask(localStorage.token, {
+		const task = await createTask(getAccessToken(), {
 			folder_id: target.id,
 			title: title.trim(),
 			description: description.trim() || null,
@@ -133,7 +136,7 @@
 			description = '';
 			descriptionEditor?.commands.clearContent();
 			await tick();
-			document.getElementById('task-title')?.focus();
+			if (!$mobile) document.getElementById('task-title')?.focus();
 		} else {
 			show = false;
 		}

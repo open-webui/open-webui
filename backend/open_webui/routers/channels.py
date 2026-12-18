@@ -1153,7 +1153,7 @@ async def send_notification(request, channel, message, active_user_ids, db=None)
 
     # Batch fetch channel members in 1 query (fixes N+1)
     members = {m.user_id: m for m in await Channels.get_members_by_channel_id(channel.id, db=db)}
-    if channel.type in ['group', 'dm']:
+    if channel.type in ['group', 'dm'] or has_public_read_access_grant(channel.access_grants):
         users = await Users.get_users_by_user_ids(list(members), db=db)
     else:
         users = await get_channel_users_with_access(channel, 'read', db=db)

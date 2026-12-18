@@ -21,7 +21,7 @@ from open_webui.utils.machines import get_machine_file, get_machine_json, upload
 from open_webui.utils.machines.tunnel import get_tunnel
 from open_webui.utils.subagents import get_queued_messages, insert_queued_turn
 
-from .session import get_resume_point
+from .session import get_resume_point, instance_user_id_of
 from .output import Output
 from .transport import MachineTransport
 from . import acp, codex, claude_code, pi
@@ -136,7 +136,12 @@ async def run(request, form_data, user, metadata, model):
         if parent
         else (None, False, False)
     )
-    if previous and any(previous.get(key) != agent[key] for key in ('machine_id', 'provider')):
+    metadata['machine_id'] = agent['machine_id']
+    transport = await MachineTransport.resolve(request, user, metadata)
+    if previous and (
+        any(previous.get(key) != agent[key] for key in ('machine_id', 'provider'))
+        or instance_user_id_of(previous) != transport.user_id
+    ):
         previous = None
     # Regenerated and edited messages branch off a reply whose native conversation went on without them;
     # a forked chat's first reply continues the conversation of the chat it was forked from.
@@ -152,8 +157,6 @@ async def run(request, form_data, user, metadata, model):
         else:
             # The agent can't continue from an earlier turn: start a new conversation from the transcript.
             previous = {key: value for key, value in previous.items() if key != 'session_id'}
-    metadata['machine_id'] = agent['machine_id']
-    transport = await MachineTransport.resolve(request, user, metadata)
     output = Output(metadata, user, transport.raise_if_failed, form_data)
     output.state = {
         # A fork is a new native conversation, which records its own id once the agent reports it.
@@ -163,7 +166,7 @@ async def run(request, form_data, user, metadata, model):
             if previous and key in previous
         },
         **agent,
-        'instance_user_id': (previous or {}).get('instance_user_id') or (previous or {}).get('user') or user.id,
+        'instance_user_id': transport.user_id,
     }
     # Browsing files must not move an existing agent conversation's workspace.
     cwd = (previous or {}).get('cwd') or metadata.get('initial_machine_cwd')

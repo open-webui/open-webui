@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { resolveMachineTarget, type MachineTarget } from '$lib/apis/machines';
 	import Fuse from 'fuse.js';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -147,7 +148,7 @@
 	};
 
 	const getSelectedMachine = (): MachineTarget | null => {
-		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
 			chatId: $activeChatId || null,
 			modelId: modelId
 		});
@@ -170,7 +171,7 @@
 
 	const getKnowledgeItems = async (signal: AbortSignal) => {
 		const res = await searchKnowledgeBases(
-			localStorage.token,
+			getAccessToken(),
 			query,
 			null,
 			null,
@@ -190,7 +191,7 @@
 
 	const getKnowledgeFileItems = async (signal: AbortSignal) => {
 		const res = await searchKnowledgeFiles(
-			localStorage.token,
+			getAccessToken(),
 			query,
 			null,
 			null,
@@ -251,7 +252,7 @@
 
 	onMount(async () => {
 		if ($folders === null) {
-			await folders.set(await getFolders(localStorage.token));
+			await folders.set(await getFolders(getAccessToken()));
 		}
 
 		await tick();

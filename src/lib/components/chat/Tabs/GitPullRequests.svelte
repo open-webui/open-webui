@@ -73,6 +73,9 @@
 		updatedAt?: string;
 	};
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('No pull requests')
+	// $i18n.t('Create pull request')
 	let prs: PullRequest[] = [];
 	let selected: PullRequest | null = null;
 	let state = 'open';
@@ -412,12 +415,12 @@
 	>
 		{#if showingDetail}
 			<div
-				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+				class="flex items-center gap-2 px-2 h-7 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
 			>
 				<button
-					class="@min-[560px]:hidden"
+					class="-ms-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:text-base-700 dark:hover:text-base-300 @min-[560px]:hidden"
 					aria-label={$i18n.t('Back to pull requests')}
-					on:click={back}><Icon name="chevron-left" class="size-3" /></button
+					on:click={back}><Icon name="chevron-left" class="size-3.5" /></button
 				><span class="min-w-0 flex-1 truncate"
 					>{selected && !creating
 						? `#${selected.number} · ${selected.title}`
@@ -510,12 +513,18 @@
 								class="min-w-0 flex-1 bg-transparent font-mono text-[0.625rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
 								aria-label={$i18n.t('Base branch')}
 								placeholder={$i18n.t('Base branch')}
+								autocapitalize="off"
+								autocorrect="off"
+								spellcheck="false"
 								bind:value={base}
 								required
 							/><span class="shrink-0 font-mono text-[0.625rem]">←</span><input
 								class="min-w-0 flex-1 bg-transparent font-mono text-[0.625rem] text-base-700 dark:text-base-300 placeholder:text-base-400 dark:placeholder:text-base-600 outline-none"
 								aria-label={$i18n.t('Head branch')}
 								placeholder={$i18n.t('Head branch')}
+								autocapitalize="off"
+								autocorrect="off"
+								spellcheck="false"
 								bind:value={head}
 								required
 							/>
@@ -737,7 +746,7 @@
 										? ` · ${label(item.state)}`
 										: ''}{item.path ? ` · ${noteLocation(item)}` : ''}</span
 								>{#if onDraft && item.body?.trim()}<button
-										class="opacity-0 group-hover:opacity-100 focus:opacity-100 flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
+										class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus:opacity-100 flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
 										on:click={() => selected && sendToChat(notePrompt($i18n.t, selected, item))}
 										><Icon name="chat-plus" class="size-2.75" />{$i18n.t('Add to chat')}</button
 									>{/if}

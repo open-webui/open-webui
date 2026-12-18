@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { onMount, getContext } from 'svelte';
 	import { page } from '$app/stores';
@@ -37,7 +38,7 @@
 
 	/** @param {any} _group */
 	const updateHandler = async (_group) => {
-		const res = await updateGroupById(localStorage.token, group.id, _group).catch((error) => {
+		const res = await updateGroupById(getAccessToken(), group.id, _group).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -50,7 +51,7 @@
 	};
 
 	const deleteHandler = async () => {
-		const res = await deleteGroupById(localStorage.token, group.id).catch((error) => {
+		const res = await deleteGroupById(getAccessToken(), group.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

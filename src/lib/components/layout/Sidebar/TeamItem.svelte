@@ -7,7 +7,7 @@
 	import { getContext } from 'svelte';
 	import { page } from '$app/stores';
 
-	import { mobile, showSidebar, teams, user } from '$lib/stores';
+	import { mobile, settings, showSidebar, teams, user } from '$lib/stores';
 	import type { Team } from '$lib/apis/teams';
 
 	import DragGhost from '$lib/components/common/DragGhost.svelte';
@@ -158,7 +158,9 @@
 		{/if}
 		{#if subTeams.length}
 			<button
-				class="rounded-lg p-1 text-base-600 transition-all hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-900"
+				class="rounded-lg {($settings?.highContrastMode ?? false)
+					? 'p-[0.3125rem]'
+					: 'p-1'} text-base-600 transition-all hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-900"
 				aria-label={open
 					? $i18n.t('Collapse {{name}}', { name: team.name })
 					: $i18n.t('Expand {{name}}', { name: team.name })}
@@ -209,7 +211,7 @@
 		{/if}
 	</div>
 
-	{#if canManageTeam}
+	{#if canManageTeam && showEdit}
 		<TeamModal
 			bind:show={showEdit}
 			{team}

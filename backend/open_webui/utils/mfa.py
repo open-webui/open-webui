@@ -326,8 +326,9 @@ async def verify_mfa_challenge(token: str, code: str, recovery: bool, *, request
 
 
 async def manage_mfa(user_id: str, claims: dict, code: str, recovery: bool, *, replace: bool, request=None):
-    if int(time.time()) - claims.get('auth_time', 0) > CHALLENGE_SECONDS:
-        raise HTTPException(403, 'reauthentication_required')
+    from open_webui.utils.auth import require_recent_auth
+
+    auth_time = await require_recent_auth(request)
     if not (await get_mfa_config()).ENABLE_MFA:
         raise HTTPException(403, 'MFA is disabled.')
     auth = await limit_account(user_id, 'factor', expected_stamp=claims.get('session_stamp'), check_stamp=True)
@@ -338,7 +339,7 @@ async def manage_mfa(user_id: str, claims: dict, code: str, recovery: bool, *, r
         await record_mfa_event('auth.mfa.failed', user_id, request=request)
         raise
     if replace:
-        token, challenge = new_challenge(auth, 'replace', claims['auth_method'], claims['auth_time'])
+        token, challenge = new_challenge(auth, 'replace', claims['auth_method'], auth_time)
         mfa.manage_challenge = challenge
         await save_mfa(auth, mfa)
         if recovery:

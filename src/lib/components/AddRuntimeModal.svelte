@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -22,7 +23,7 @@
 		type RuntimeTarget,
 		type RuntimeType
 	} from '$lib/apis/runtimes';
-	import { socket } from '$lib/stores';
+	import { settings, socket } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
 
 	const i18n = getContext<any>('i18n');
@@ -98,7 +99,7 @@
 	}
 
 	const check = async (runtimeTarget: RuntimeTarget) => {
-		const res = await probeRuntimes(localStorage.token, runtimeTarget);
+		const res = await probeRuntimes(getAccessToken(), runtimeTarget);
 		target = runtimeTarget;
 		system = res.system;
 		offers = res.runtimes;
@@ -116,21 +117,21 @@
 	const checkHost = () =>
 		run(async () => {
 			if (!sshTarget) throw new Error($i18n.t('Use ssh://user@host or ssh://user@host:port'));
-			hostKey = await probeSSHMachine(localStorage.token, sshTarget);
+			hostKey = await probeSSHMachine(getAccessToken(), sshTarget);
 			phase = 'fingerprint';
 		});
 
 	const authorize = () =>
 		run(async () => {
 			if (!sshTarget || !hostKey) return;
-			keypair ??= await createSSHKeypair(localStorage.token);
+			keypair ??= await createSSHKeypair(getAccessToken());
 			if (phase === 'fingerprint') {
 				if (signIn === 'manual') {
 					phase = 'authorize';
 					return;
 				}
 				try {
-					await installSSHKey(localStorage.token, {
+					await installSSHKey(getAccessToken(), {
 						...sshTarget,
 						host_key: hostKey.host_key,
 						id: keypair.id,
@@ -152,7 +153,7 @@
 		phase = 'installing';
 		steps = [];
 		error = '';
-		const request = installRuntime(localStorage.token, {
+		const request = installRuntime(getAccessToken(), {
 			...runtimeTarget,
 			type,
 			name: name.trim(),
@@ -401,7 +402,9 @@
 								href={choice.website}
 								target="_blank"
 								rel="noopener noreferrer"
-								class="-ms-1 shrink-0 text-base-400 transition hover:text-base-900 dark:text-base-500 dark:hover:text-base-100"
+								class="-ms-1 shrink-0 {($settings?.highContrastMode ?? false)
+									? 'inline-flex -my-1.5 p-1.5'
+									: ''} text-base-400 transition hover:text-base-900 dark:text-base-500 dark:hover:text-base-100"
 								aria-label={$i18n.t('Website')}
 								title={choice.website}
 								on:click|stopPropagation><ArrowUpRight className="size-3" strokeWidth="2" /></a

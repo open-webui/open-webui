@@ -2,6 +2,8 @@
 	import ModelSettingsLabel from './ModelSettingsLabel.svelte';
 	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
 	import { createEventDispatcher, getContext, tick } from 'svelte';
+	import { get } from 'svelte/store';
+	import { mobile } from '$lib/stores';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
@@ -83,7 +85,9 @@
 		.map((item) => resolveLocalizedResource(item, $i18n.language))
 		.join(', ');
 	$: if (variant === 'dropdown' && show) {
-		tick().then(() => inputElement?.focus());
+		tick().then(() => {
+			if (!get(mobile)) inputElement?.focus();
+		});
 	}
 
 	const selectItem = (item: Item) => {
@@ -92,7 +96,7 @@
 		if (selectedIds === null) {
 			show = false;
 			value = '';
-		} else {
+		} else if (!$mobile) {
 			inputElement?.focus();
 		}
 	};
@@ -103,7 +107,7 @@
 			'enableall',
 			matchedItems.filter((item) => !item.is_global)
 		);
-		inputElement?.focus();
+		if (!$mobile) inputElement?.focus();
 	};
 </script>
 

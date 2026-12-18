@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getToolSpecs } from '$lib/apis/tools';
 	import { resolveLocalizedResource } from '$lib/utils/localizedContent';
 	import { getContext } from 'svelte';
@@ -23,7 +24,7 @@
 		if (discovery[tool.id]?.loading) return;
 		discovery = { ...discovery, [tool.id]: { loading: true } };
 		try {
-			const specs = await getToolSpecs(localStorage.token, tool.id);
+			const specs = await getToolSpecs(getAccessToken(), tool.id);
 			discovery = { ...discovery, [tool.id]: { specs } };
 		} catch (error) {
 			discovery = {

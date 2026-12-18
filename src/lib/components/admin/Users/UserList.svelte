@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { adminUserCount, config, settings, user } from '$lib/stores';
@@ -69,12 +70,12 @@
 	let showEditUserModal = false;
 
 	const refreshConfig = async () => {
-		const res = await getBackendConfig(localStorage.token).catch(() => null);
+		const res = await getBackendConfig(getAccessToken()).catch(() => null);
 		if (res) config.set(res);
 	};
 
 	const deleteUserHandler = async (id) => {
-		const res = await deleteUserById(localStorage.token, id).catch((error) => {
+		const res = await deleteUserById(getAccessToken(), id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -90,7 +91,7 @@
 	};
 
 	const archiveUserHandler = async (id, archive) => {
-		const res = await archiveUserById(localStorage.token, id, archive).catch((error) => {
+		const res = await archiveUserById(getAccessToken(), id, archive).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -138,7 +139,7 @@
 		const { signal } = searchController;
 		try {
 			const res = await getUsers(
-				localStorage.token,
+				getAccessToken(),
 				query,
 				orderBy,
 				direction,
@@ -192,7 +193,7 @@
 
 	onMount(async () => {
 		refreshConfig();
-		groups = (await getGroups(localStorage.token).catch(() => null)) ?? [];
+		groups = (await getGroups(getAccessToken()).catch(() => null)) ?? [];
 	});
 
 	onDestroy(() => {

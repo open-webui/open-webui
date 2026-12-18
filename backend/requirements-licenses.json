@@ -103,7 +103,7 @@
  },
  {
   "name": "Authlib",
-  "version": "1.7.2",
+  "version": "1.9.11",
   "license": "BSD License",
   "url": "https://pypi.org/project/authlib/"
  },
@@ -571,7 +571,7 @@
  },
  {
   "name": "joserfc",
-  "version": "1.7.4",
+  "version": "1.7.7",
   "license": "BSD License",
   "url": "https://pypi.org/project/joserfc/"
  },
@@ -1087,7 +1087,7 @@
  },
  {
   "name": "PyJWT",
-  "version": "2.13.0",
+  "version": "2.15.1",
   "license": "MIT",
   "url": "https://pypi.org/project/pyjwt/"
  },
@@ -1261,8 +1261,8 @@
  },
  {
   "name": "sentence-transformers",
-  "version": "5.5.1",
-  "license": "Apache Software License",
+  "version": "5.7.0",
+  "license": "Apache-2.0",
   "url": "https://pypi.org/project/sentence-transformers/"
  },
  {

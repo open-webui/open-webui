@@ -14,6 +14,7 @@
 	import type { MCPAppEmbed } from '$lib/components/chat/Messages/MCPApp.svelte';
 	import { agentViewName, type AgentView } from '$lib/components/chat/Messages/agentViews';
 	import { toolCallLabel } from '$lib/components/chat/Messages/builtinToolLabels';
+	import { isToolResultError } from '$lib/components/chat/Messages/structuredOutput';
 
 	import { settings } from '$lib/stores';
 
@@ -24,6 +25,7 @@
 		summary?: string;
 		text?: string;
 		view?: AgentView | null;
+		isError?: boolean;
 		attributes?: {
 			type?: string;
 			name?: string;
@@ -57,49 +59,6 @@
 		}
 	}
 
-	function isToolResultError(value: unknown): boolean {
-		if (typeof value === 'string') {
-			const text = value.trim().toLowerCase();
-			if (
-				text.startsWith('error:') ||
-				text.startsWith('exception:') ||
-				text.startsWith('traceback') ||
-				text.startsWith('http error!')
-			) {
-				return true;
-			}
-		}
-
-		let parsed = value;
-		while (typeof parsed === 'string') {
-			try {
-				parsed = JSON.parse(parsed);
-			} catch {
-				break;
-			}
-		}
-		if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
-
-		const result = parsed as Record<string, unknown>;
-		const error = result.error;
-		if (
-			(typeof error === 'string' && error.trim().length > 0) ||
-			(typeof error === 'object' && error !== null)
-		) {
-			return true;
-		}
-
-		const status = typeof result.status === 'string' ? result.status.trim().toLowerCase() : '';
-		if (status === 'error' || status === 'failed') return true;
-
-		const message = result.message;
-		return (
-			(result.success === false || result.ok === false) &&
-			((typeof message === 'string' && message.trim().length > 0) ||
-				(typeof message === 'object' && message !== null))
-		);
-	}
-
 	$: toolCallCount = tokens.filter((t) => t?.attributes?.type === 'tool_calls').length;
 	$: reasoningCount = tokens.filter((t) => t?.attributes?.type === 'reasoning').length;
 	$: pendingToolTokens = tokens.filter(
@@ -123,8 +82,9 @@
 	$: hasError = tokens.some(
 		(t) =>
 			t?.attributes?.type === 'tool_calls' &&
-			(t?.attributes?.status === 'failed' ||
-				(t?.attributes?.done === 'true' && isToolResultError(decode(t?.text ?? ''))))
+			(t?.isError ??
+				(t?.attributes?.status === 'failed' ||
+					(t?.attributes?.done === 'true' && isToolResultError(decode(t?.text ?? '')))))
 	);
 
 	$: codeInterpreterCount = tokens.filter((t) => t?.attributes?.type === 'code_interpreter').length;
@@ -136,7 +96,8 @@
 		const result: Array<{ name: string; embed: string | MCPAppEmbed; args: string }> = [];
 		for (const t of tokens) {
 			if (t?.attributes?.type !== 'tool_calls') continue;
-			const raw = decode(t.attributes?.embeds ?? '');
+			if (!t.attributes?.embeds) continue;
+			const raw = decode(t.attributes.embeds);
 			try {
 				const parsed = parseJSONString(raw);
 				if (Array.isArray(parsed) && parsed.length > 0) {
@@ -308,8 +269,9 @@
 				: toolCallLabel(
 						token.attributes,
 						token.attributes?.done === 'true',
-						token.attributes?.status === 'failed' ||
-							(token.attributes?.done === 'true' && isToolResultError(decode(token.text ?? ''))),
+						token.isError ??
+							(token.attributes?.status === 'failed' ||
+								(token.attributes?.done === 'true' && isToolResultError(decode(token.text ?? '')))),
 						$i18n.t
 					)
 		);
@@ -335,12 +297,12 @@
 			class="flex-1 min-w-0 py-0.5 text-start {compactPreview
 				? 'text-xs'
 				: 'text-[0.90625rem]'} text-base-400 dark:text-base-500 hover:text-base-500 dark:hover:text-base-400 transition cursor-pointer"
-			aria-label={$i18n.t('Toggle details')}
 			aria-expanded={open}
 			on:click={() => {
 				open = !open;
 			}}
 			on:keydown={(event) => {
+				if (event.target !== event.currentTarget) return;
 				if (event.key === 'Enter' || event.key === ' ') {
 					event.preventDefault();
 					open = !open;

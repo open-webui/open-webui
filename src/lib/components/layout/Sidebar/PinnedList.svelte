@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext } from 'svelte';
 
@@ -67,7 +68,7 @@
 		if (!draggedId) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (dropTarget) void movePin(localStorage.token, draggedId, dropTarget);
+		if (dropTarget) void movePin(getAccessToken(), draggedId, dropTarget);
 		draggedId = null;
 		dropTarget = null;
 	};
@@ -154,7 +155,7 @@
 							class="hover-reveal self-center py-0.5 rounded-lg transition hover:text-base-900 dark:hover:text-base-100 text-base-500 dark:text-base-400 px-0"
 							type="button"
 							on:click|preventDefault|stopPropagation={() =>
-								togglePin(localStorage.token, item.type, item.id)}
+								togglePin(getAccessToken(), item.type, item.id)}
 							aria-label={$i18n.t('Unpin')}
 						>
 							<XMarkIcon className="size-3.5" strokeWidth="1.5" />

@@ -40,6 +40,7 @@ export type OutputDetailToken = {
 	summary: string;
 	text: string;
 	view?: AgentView | null;
+	isError?: boolean;
 	attributes: {
 		type: string;
 		id?: string;
@@ -201,6 +202,42 @@ function parseJSONStringValue(value: unknown): unknown {
 	return parsed;
 }
 
+export function isToolResultError(value: unknown): boolean {
+	if (typeof value === 'string') {
+		const text = value.trim().toLowerCase();
+		if (
+			text.startsWith('error:') ||
+			text.startsWith('exception:') ||
+			text.startsWith('traceback') ||
+			text.startsWith('http error!')
+		) {
+			return true;
+		}
+	}
+
+	const parsed = parseJSONStringValue(value);
+	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+
+	const result = parsed as Record<string, unknown>;
+	const error = result.error;
+	if (
+		(typeof error === 'string' && error.trim().length > 0) ||
+		(typeof error === 'object' && error !== null)
+	) {
+		return true;
+	}
+
+	const status = typeof result.status === 'string' ? result.status.trim().toLowerCase() : '';
+	if (status === 'error' || status === 'failed') return true;
+
+	const message = result.message;
+	return (
+		(result.success === false || result.ok === false) &&
+		((typeof message === 'string' && message.trim().length > 0) ||
+			(typeof message === 'object' && message !== null))
+	);
+}
+
 function getInlineFileFromToolOutput(callItem?: OutputItem, resultItem?: OutputItem) {
 	if (!callItem || !resultItem || callItem.name !== 'display_file') {
 		return null;
@@ -275,15 +312,26 @@ function getToolMethod(item: OutputItem): string | undefined {
 	return typeof method === 'string' ? method : undefined;
 }
 
+const completedToolCallTokens = new WeakMap<
+	OutputItem,
+	{ resultItem: OutputItem | undefined; token: OutputDetailToken }
+>();
+
 export function buildToolCallToken(
 	item: OutputItem,
 	toolOutputByCallId: Record<string, OutputItem>
-) {
+): OutputDetailToken {
 	const callId = item.call_id ?? item.id ?? '';
 	const resultItem = toolOutputByCallId[callId];
 	const status = String(item.status ?? '');
 	const isPending = status === 'pending';
 	const isDone = !!resultItem || status === 'failed' || status === 'incomplete';
+	if (isDone) {
+		const cached = completedToolCallTokens.get(item);
+		if (cached && cached.resultItem === resultItem) {
+			return cached.token;
+		}
+	}
 	const isExecuting = !isDone && status === 'completed';
 	let name = item.name ?? '';
 	if (name === 'delegate_task') {
@@ -299,7 +347,7 @@ export function buildToolCallToken(
 	}
 
 	const text = getToolResultText(resultItem);
-	return {
+	const token: OutputDetailToken = {
 		summary: isPending
 			? 'Tool Approval Needed'
 			: isDone
@@ -309,6 +357,7 @@ export function buildToolCallToken(
 					: 'Preparing...',
 		text,
 		view: agentView(item, text) ?? terminalView(item, text),
+		isError: status === 'failed' || (isDone && isToolResultError(text)),
 		attributes: {
 			type: 'tool_calls',
 			id: callId,
@@ -332,6 +381,10 @@ export function buildToolCallToken(
 			embeds: encode(stringifyAttribute(resultItem?.embeds))
 		}
 	};
+	if (isDone) {
+		completedToolCallTokens.set(item, { resultItem, token });
+	}
+	return token;
 }
 
 function buildReasoningToken(item: OutputItem, isLastItem: boolean) {

@@ -211,9 +211,12 @@ async def get_knowledge_bases(
             KnowledgeAccessResponse(
                 **knowledge_base.model_dump(),
                 write_access=(
-                    user.id == knowledge_base.user_id
-                    or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
-                    or knowledge_base.id in writable_knowledge_base_ids
+                    not is_virtual_knowledge_id(knowledge_base.id)
+                    and (
+                        user.id == knowledge_base.user_id
+                        or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
+                        or knowledge_base.id in writable_knowledge_base_ids
+                    )
                 ),
             )
             for knowledge_base in result.items
@@ -300,9 +303,12 @@ async def search_knowledge_bases(
             KnowledgeAccessResponse(
                 **knowledge_base.model_dump(),
                 write_access=(
-                    user.id == knowledge_base.user_id
-                    or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
-                    or knowledge_base.id in writable_knowledge_base_ids
+                    not is_virtual_knowledge_id(knowledge_base.id)
+                    and (
+                        user.id == knowledge_base.user_id
+                        or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
+                        or knowledge_base.id in writable_knowledge_base_ids
+                    )
                 ),
             )
             for knowledge_base in result.items
@@ -1065,6 +1071,8 @@ async def update_external_knowledge_source(
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    if is_virtual_knowledge_id(id):
+        external_knowledge_error()
     knowledge = await Knowledges.get_knowledge_by_id(id=id, db=db)
     if not knowledge or not is_external_knowledge(knowledge):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
@@ -1146,14 +1154,17 @@ async def get_knowledge_by_id(id: str, user=Depends(get_verified_user), db: Asyn
             return KnowledgeFilesResponse(
                 **knowledge.model_dump(),
                 write_access=(
-                    user.id == knowledge.user_id
-                    or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
-                    or await AccessGrants.has_access(
-                        user_id=user.id,
-                        resource_type='knowledge',
-                        resource_id=knowledge.id,
-                        permission='write',
-                        db=db,
+                    not is_virtual_knowledge_id(knowledge.id)
+                    and (
+                        user.id == knowledge.user_id
+                        or (user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL)
+                        or await AccessGrants.has_access(
+                            user_id=user.id,
+                            resource_type='knowledge',
+                            resource_id=knowledge.id,
+                            permission='write',
+                            db=db,
+                        )
                     )
                 ),
             )
@@ -1179,6 +1190,8 @@ async def update_knowledge_by_id(
     form_data: KnowledgeForm,
     user=Depends(get_verified_user),
 ):
+    if is_virtual_knowledge_id(id):
+        external_knowledge_error()
     # Let DB helpers own short-lived sessions so remote calls and streams do not hold pool connections.
     knowledge = await Knowledges.get_knowledge_by_id(id=id)
     if not knowledge:
@@ -1251,6 +1264,8 @@ async def update_knowledge_access_by_id(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
+    if is_virtual_knowledge_id(id):
+        external_knowledge_error()
     knowledge = await Knowledges.get_knowledge_by_id(id=id, db=db)
     if not knowledge:
         raise HTTPException(
@@ -1795,8 +1810,6 @@ async def remove_file_from_knowledge_by_id(
     # Remove content from the vector database
     try:
         await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=knowledge.id, filter={'file_id': form_data.file_id})
-        if file.hash:
-            await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=knowledge.id, filter={'hash': file.hash})
     except Exception as e:
         log.debug('This was most likely caused by bypassing embedding processing')
         log.debug(e)
@@ -2158,8 +2171,6 @@ async def sync_knowledge_cleanup(
 
         try:
             await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=id, filter={'file_id': file_id})
-            if file.hash:
-                await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=id, filter={'hash': file.hash})
         except Exception:
             pass
 
@@ -2519,8 +2530,6 @@ async def delete_knowledge_directory(
     for file in files:
         try:
             await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=id, filter={'file_id': file.id})
-            if file.hash:
-                await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=id, filter={'hash': file.hash})
         except Exception as e:
             log.debug('This was most likely caused by bypassing embedding processing')
             log.debug(e)

@@ -156,7 +156,7 @@ export const downloadProviderModel = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ model })
 	})
@@ -192,7 +192,7 @@ export const getProviderModelDownloadStatus = async (
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			}
 		}
 	)
@@ -220,7 +220,7 @@ export const loadProviderModel = async (token: string, urlIdx: number, model: st
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ model })
 	})
@@ -253,7 +253,7 @@ export const unloadProviderModel = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ model, ...(instanceId ? { instance_id: instanceId } : {}) })
 	})
@@ -283,7 +283,7 @@ export const deleteProviderModel = async (token: string, urlIdx: number, model: 
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			}
 		}
 	)
@@ -319,7 +319,7 @@ export const verifyOpenAIConnection = async (
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			'Content-Type': 'application/json'
 		},
 		body: JSON.stringify({
@@ -356,7 +356,7 @@ export const chatCompletion = async (
 		signal: controller.signal,
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			'Content-Type': 'application/json'
 		},
 		body: JSON.stringify(body)
@@ -383,7 +383,7 @@ export const generateOpenAIChatCompletion = async (
 	const res = await fetch(`${url}/chat/completions`, {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			'Content-Type': 'application/json'
 		},
 		credentials: 'include',
@@ -416,7 +416,7 @@ export const synthesizeOpenAISpeech = async (
 	const res = await fetch(`${OPENAI_API_BASE_URL}/audio/speech`, {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			'Content-Type': 'application/json'
 		},
 		body: JSON.stringify({

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { settings } from '$lib/stores';
@@ -71,7 +72,7 @@
 		indexedLoading = true;
 		indexedError = '';
 		try {
-			const content = await getFileIndexedText(localStorage.token, file.id!, signal);
+			const content = await getFileIndexedText(getAccessToken(), file.id!, signal);
 			if (!signal.aborted)
 				state = {
 					...state,
@@ -99,7 +100,7 @@
 		if (objectUrl) URL.revokeObjectURL(objectUrl);
 		objectUrl = '';
 		try {
-			const blob = await getFileBlobById(localStorage.token, file.id!, { signal });
+			const blob = await getFileBlobById(getAccessToken(), file.id!, { signal });
 			if (signal.aborted || key !== request) return;
 			const mime = (file.meta?.content_type || blob.type).split(';')[0].toLowerCase();
 			const ext = name.split('.').pop()?.toLowerCase() || '';
@@ -110,7 +111,7 @@
 				data = { filePdfData: await blob.arrayBuffer() };
 			else if (ext === 'svg' || mime === 'image/svg+xml') {
 				previewName = `${name}.svg`;
-				data = { fileContent: await getFileIndexedText(localStorage.token, file.id!, signal) };
+				data = { fileContent: await getFileIndexedText(getAccessToken(), file.id!, signal) };
 				sourceToggle = true;
 			} else if (mime.startsWith('image/') || /^(png|jpe?g|gif|webp|avif|bmp|ico)$/.test(ext)) {
 				objectUrl = URL.createObjectURL(blob);
@@ -143,7 +144,7 @@
 				) ||
 				mime.includes('json')
 			) {
-				data = { fileContent: await getFileIndexedText(localStorage.token, file.id!, signal) };
+				data = { fileContent: await getFileIndexedText(getAccessToken(), file.id!, signal) };
 				if (mime === 'text/csv' && ext !== 'csv') previewName = `${name}.csv`;
 				if (mime === 'text/html' && !/^html?$/.test(ext)) previewName = `${name}.html`;
 				if (mime.includes('json') && !/^(json|jsonc|jsonl|json5|ipynb)$/.test(ext))
@@ -168,7 +169,7 @@
 	const download = async () => {
 		try {
 			const blob = await getFileBlobById(
-				localStorage.token,
+				getAccessToken(),
 				file.id!,
 				noOriginal ? { filename: name } : { attachment: true }
 			);
@@ -187,7 +188,7 @@
 		state.draft = indexedEditor?.getValue() ?? state.draft;
 		saving = true;
 		try {
-			const result = await updateFileDataContentById(localStorage.token, file.id!, state.draft);
+			const result = await updateFileDataContentById(getAccessToken(), file.id!, state.draft);
 			state = { ...state, indexed: result.content, draft: result.content, editing: false };
 			toast.success($i18n.t('File content updated successfully.'));
 			await onSaved();

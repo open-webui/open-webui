@@ -832,7 +832,7 @@ class MessageTable:
         async with get_async_db_context(db) as db:
             stmt = select(Message).filter(
                 Message.channel_id.in_(channel_ids),
-                Message.content.ilike(f'%{query}%'),
+                Message.content.icontains(query, autoescape=True),
             )
 
             if start_timestamp:

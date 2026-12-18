@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { getNoteById } from '$lib/apis/notes';
 	import PreviewMarkdown from './PreviewMarkdown.svelte';
@@ -19,7 +20,7 @@
 		loading = true;
 		error = false;
 		content = '';
-		const note = await getNoteById(localStorage.token, noteId).catch(() => null);
+		const note = await getNoteById(getAccessToken(), noteId).catch(() => null);
 		if (version !== generation) return;
 		if (note) {
 			const terms = search.toLowerCase().split(/\s+/).filter(Boolean);

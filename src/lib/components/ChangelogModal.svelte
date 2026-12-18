@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import DOMPurify from 'dompurify';
 
 	import { getContext } from 'svelte';
@@ -41,7 +42,7 @@
 	const closeModal = async () => {
 		localStorage.version = $config.version;
 		await settings.set({ ...$settings, ...{ version: $config.version } });
-		await updateUserSettings(localStorage.token, { ui: { version: $config.version } });
+		await updateUserSettings(getAccessToken(), { ui: { version: $config.version } });
 		show = false;
 	};
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import AdminSettingField from './AdminSettingField.svelte';
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
@@ -69,7 +70,7 @@
 
 	onMount(async () => {
 		try {
-			const config = await getSubagentsConfig(localStorage.token);
+			const config = await getSubagentsConfig(getAccessToken());
 			enabled = config?.ENABLE_SUBAGENTS ?? false;
 			maxConcurrent = config?.SUBAGENTS_MAX_CONCURRENT ?? null;
 			maxAsync = config?.SUBAGENTS_MAX_ASYNC ?? null;
@@ -90,7 +91,7 @@
 	const save = async () => {
 		saving = true;
 		try {
-			await setSubagentsConfig(localStorage.token, {
+			await setSubagentsConfig(getAccessToken(), {
 				ENABLE_SUBAGENTS: enabled,
 				SUBAGENTS_MAX_CONCURRENT: maxConcurrent ?? null,
 				SUBAGENTS_MAX_ASYNC: maxAsync ?? null,

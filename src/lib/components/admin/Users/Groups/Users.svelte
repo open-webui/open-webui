@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -30,6 +31,7 @@
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { parseCsv } from '$lib/utils';
 	import { withListFocus } from '$lib/utils/listFocus';
 
 	type GroupUser = {
@@ -68,13 +70,12 @@
 	const unique = <T,>(items: T[]) => [...new Set(items)];
 
 	const parseCsvRows = (csv: string): CsvParseResult =>
-		csv
-			.split(/\r?\n/)
+		parseCsv(csv, ',')
 			.slice(1)
 			.map((row, index) => ({ row, idx: index + 1 }))
 			.reduce<CsvParseResult>(
 				(acc, { row, idx }) => {
-					const columns = row.split(',').map((col) => col.trim());
+					const columns = row.map((col) => col.trim());
 					const isBlank = columns.length === 1 && columns[0] === '';
 					const email = columns[1]?.toLowerCase();
 
@@ -138,7 +139,7 @@
 	const getUserList = async () => {
 		try {
 			const res = await getUsers(
-				localStorage.token,
+				getAccessToken(),
 				query,
 				orderBy,
 				direction,
@@ -165,12 +166,12 @@
 		let res = null;
 
 		if (state === 'checked') {
-			res = await addUserToGroup(localStorage.token, groupId, [userId]).catch((error) => {
+			res = await addUserToGroup(getAccessToken(), groupId, [userId]).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
 		} else {
-			res = await removeUserFromGroup(localStorage.token, groupId, [userId]).catch((error) => {
+			res = await removeUserFromGroup(getAccessToken(), groupId, [userId]).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -192,7 +193,7 @@
 	};
 
 	const getExactUserIdByEmail = async ({ idx, email }: CsvImportRow) =>
-		getUsers(localStorage.token, email)
+		getUsers(getAccessToken(), email)
 			.then((res) => {
 				const user = ((res?.users ?? []) as { id?: string; email?: string }[]).find(
 					(u) => u.email?.toLowerCase() === email
@@ -219,7 +220,7 @@
 	};
 
 	const addUserIdToCurrentGroup = async (userId: string) =>
-		addUserToGroup(localStorage.token, groupId, [userId]).catch((error) => {
+		addUserToGroup(getAccessToken(), groupId, [userId]).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

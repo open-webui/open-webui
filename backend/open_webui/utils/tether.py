@@ -565,48 +565,68 @@ async def notify(user_id, notification_id, title, body, path):
             )
 
 
+def _build_tether_machine_connection(user_id: str, presence: dict, item: dict | None = None) -> dict:
+    connection_id = presence['connection_id']
+    connection = {
+        'id': f'tether:{connection_id}:{item["service"]}' if item else f'tether:{connection_id}',
+        'name': f'{presence["name"]} · {item["name"]}' if item else presence['name'],
+        'url': f'tether://{connection_id}',
+        'auth_type': 'none',
+        'enabled': True,
+        'owner_id': user_id,
+        'config': {
+            'chat_uploads': 'filesystem',
+            'open_webui_access': True,
+            'access_grants': [{'principal_type': 'user', 'principal_id': user_id, 'permission': 'read'}],
+        },
+    }
+    if item:
+        connection['service'] = item['service']
+    return connection
+
+
+async def get_tether_machine_connection(user_id: str, machine_id: str) -> dict | None:
+    """Resolve one Tether machine by id without scanning all presences."""
+    connection_id, sep, service = machine_id.removeprefix('tether:').partition(':')
+    if not connection_id or (sep and not service):
+        return None
+    presence = await hub.presence(user_id, connection_id)
+    if not presence or presence['user'] != user_id or presence['connection_id'] != connection_id:
+        return None
+    services = presence.get('services', [])
+    if not service:
+        if 'open_terminal' not in services:
+            return None
+        row = await AuthSessions.get(presence['session'])
+        if not row or row.user_id != user_id or row.refresh_token_id is None or row.expires_at <= time.time():
+            return None
+        return _build_tether_machine_connection(user_id, presence)
+    if service not in services:
+        return None
+    for item in presence.get('connections', []):
+        if item['type'] == 'terminal' and item['service'] == service:
+            return _build_tether_machine_connection(user_id, presence, item)
+    return None
+
+
 async def get_machine_connections(user, include_templates=True):
     """Resolve personal targets alongside existing configured servers."""
     user_id = user['id'] if isinstance(user, dict) else user.id
     connections = list(await Config.get('machines.connections', []) or [])
-    for presence in await hub.presences(user_id):
+    presences = await hub.presences(user_id)
+    for presence in presences:
         if 'open_terminal' not in presence.get('services', []):
             continue
         row = await AuthSessions.get(presence['session'])
         if not row or row.user_id != user_id or row.refresh_token_id is None or row.expires_at <= time.time():
             continue
-        connection_id = presence['connection_id']
-        connections.append(
-            {
-                'id': 'tether:' + connection_id,
-                'name': presence['name'],
-                'url': 'tether://' + connection_id,
-                'auth_type': 'none',
-                'enabled': True,
-                'owner_id': user_id,
-                'config': {
-                    'chat_uploads': 'filesystem',
-                    'access_grants': [{'principal_type': 'user', 'principal_id': user_id, 'permission': 'read'}],
-                },
-            }
-        )
+        connections.append(_build_tether_machine_connection(user_id, presence))
     # Machines the user added in Tether: like the built-in one, but each under its own service.
-    for presence, item in await get_tether_connections(user_id, 'terminal'):
-        connections.append(
-            {
-                'id': f'tether:{presence["connection_id"]}:{item["service"]}',
-                'name': f'{presence["name"]} · {item["name"]}',
-                'url': f'tether://{presence["connection_id"]}',
-                'service': item['service'],
-                'auth_type': 'none',
-                'enabled': True,
-                'owner_id': user_id,
-                'config': {
-                    'chat_uploads': 'filesystem',
-                    'access_grants': [{'principal_type': 'user', 'principal_id': user_id, 'permission': 'read'}],
-                },
-            }
-        )
+    for presence in presences:
+        services = presence.get('services', [])
+        for item in presence.get('connections', []):
+            if item['type'] == 'terminal' and item['service'] in services:
+                connections.append(_build_tether_machine_connection(user_id, presence, item))
     if include_templates:
         from open_webui.utils.machines import list_template_connections
 

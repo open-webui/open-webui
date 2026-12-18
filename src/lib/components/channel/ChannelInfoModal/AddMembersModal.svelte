@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
 	const i18n = getContext<any>('i18n');
@@ -34,7 +35,7 @@
 		let changed = false;
 		try {
 			if (userIds.length || groupIds.length) {
-				await addMembersById(localStorage.token, channel.id, {
+				await addMembersById(getAccessToken(), channel.id, {
 					user_ids: userIds,
 					group_ids: groupIds
 				});
@@ -43,7 +44,7 @@
 				changed = true;
 			}
 			for (const id of [...appIds]) {
-				await inviteAppToChannel(localStorage.token, channel.id, id);
+				await inviteAppToChannel(getAccessToken(), channel.id, id);
 				appIds = appIds.filter((appId) => appId !== id);
 				changed = true;
 			}
@@ -63,7 +64,7 @@
 	$: if (show && !opened) {
 		opened = true;
 		if ($config?.features?.enable_apps && channel?.type !== 'dm') {
-			getApps(localStorage.token)
+			getApps(getAccessToken())
 				.then((value) => (apps = value))
 				.catch((error) => toast.error(`${error}`));
 		}

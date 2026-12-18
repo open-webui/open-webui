@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import fileSaver from 'file-saver';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, tick } from 'svelte';
@@ -59,7 +60,7 @@
 	const loadUsage = async () => {
 		loading = true;
 		try {
-			usage = await getUserUsage(localStorage.token);
+			usage = await getUserUsage(getAccessToken());
 		} catch (error) {
 			console.error('Usage load failed:', error);
 			usage = null;
@@ -72,7 +73,7 @@
 		exporting = true;
 		const year = exportYear;
 		try {
-			exportUsage = await getUserUsage(localStorage.token, {
+			exportUsage = await getUserUsage(getAccessToken(), {
 				startDate: new Date(year, 0, 1).getTime() / 1000,
 				endDate: new Date(year + 1, 0, 1).getTime() / 1000 - 1
 			});

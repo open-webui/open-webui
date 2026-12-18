@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
 	import { goto as gotoApp } from '$app/navigation';
@@ -183,7 +184,7 @@
 		loading = true;
 		try {
 			const res = await getAutomationItems(
-				localStorage.token,
+				getAccessToken(),
 				query,
 				statusFilter,
 				page,
@@ -199,7 +200,7 @@
 				automations = res.items;
 				total = res.total;
 				// Not awaited, so the list's spinner doesn't wait on it.
-				getAutomationOwners(localStorage.token)
+				getAutomationOwners(getAccessToken())
 					.then((res) => (owners = res ?? owners))
 					.catch(() => {});
 			}
@@ -212,20 +213,20 @@
 
 	const ensureFolders = async () => {
 		if (foldersLoaded || ($folders ?? []).length > 0) return;
-		const res = await getFolders(localStorage.token).catch(() => null);
+		const res = await getFolders(getAccessToken()).catch(() => null);
 		if (res) folders.set(res);
 		foldersLoaded = true;
 	};
 
 	const ensureChannels = async () => {
 		if (channelsLoaded || ($channels ?? []).length > 0) return;
-		const res = await getChannels(localStorage.token).catch(() => null);
+		const res = await getChannels(getAccessToken()).catch(() => null);
 		if (res) channels.set(res);
 		channelsLoaded = true;
 	};
 
 	const toggleHandler = async (automation: AutomationResponse) => {
-		const res = await toggleAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await toggleAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -248,7 +249,7 @@
 		if (targets.length === 0) return;
 
 		try {
-			await Promise.all(targets.map((a) => toggleAutomationById(localStorage.token, a.id)));
+			await Promise.all(targets.map((a) => toggleAutomationById(getAccessToken(), a.id)));
 			if (statusFilter !== 'all') page = 1;
 			await getAutomationList();
 		} catch (err) {
@@ -274,19 +275,17 @@
 	};
 
 	const run = async (automation: AutomationResponse, variables?: Record<string, any>) => {
-		const res = await runAutomationById(localStorage.token, automation.id, variables).catch(
-			(err) => {
-				toast.error(`${err}`);
-				return null;
-			}
-		);
+		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch((err) => {
+			toast.error(`${err}`);
+			return null;
+		});
 		if (res) {
 			toast.success($i18n.t('Automation triggered'));
 		}
 	};
 
 	const deleteHandler = async (automation: AutomationResponse) => {
-		const res = await deleteAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await deleteAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -333,7 +332,7 @@
 
 		do {
 			const res = await getAutomationItems(
-				localStorage.token,
+				getAccessToken(),
 				query,
 				status,
 				currentPage,
@@ -391,7 +390,7 @@
 		);
 
 		for (const automation of automationItems) {
-			await createAutomation(localStorage.token, {
+			await createAutomation(getAccessToken(), {
 				name: automation.name,
 				folder_id: validFolderIds.has(automation.folder_id) ? automation.folder_id : null,
 				data: automation.data,

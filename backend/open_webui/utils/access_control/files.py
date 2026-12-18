@@ -114,7 +114,7 @@ async def has_access_to_file(
     # An image on a canvas is uploaded to it: the file itself says which canvas, as only its owner can set.
     is_profile_image = False
     if access_type == 'read':
-        file = await Files.get_file_by_id(file_id, db=db)
+        file = await Files.get_file_by_id(file_id, content=False, db=db)
         # A profile image reference must not grant access to other kinds of files.
         # Legacy records can hold a list as content_type.
         content_type = (file.meta or {}).get('content_type') if file else None
@@ -159,8 +159,8 @@ async def has_access_to_file(
             if note and note.folder_id and await has_note_access(user.id, note, 'read', db):
                 return True
 
-    # Check if the file is directly attached to a shared workspace model (per the ownership
-    # note above, model access is conferred only for files the model owner owns).
+    # Check if a shared workspace model attaches the file or uses it as an image or avatar.
+    # Only models whose owner owns the file count, so revoking access to the file takes effect.
     model_owners = await Models.get_model_owner_ids_by_file_id(
         file_id,
         owner_id=file_owner_id,
@@ -168,9 +168,6 @@ async def has_access_to_file(
         include_background=access_type == 'read',
         include_profile_image=is_profile_image,
     )
-    if user.id in model_owners.values():
-        return True
-
     if await AccessGrants.get_accessible_resource_ids(
         user_id=user.id,
         resource_type='model',

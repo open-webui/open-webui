@@ -1,11 +1,13 @@
 <script lang="ts">
+	import ConfirmIdentity from '$lib/components/auth/ConfirmIdentity.svelte';
+	import { beginDeviceLogin, confirmation, confirmedPost } from '$lib/apis/auths/reauth';
 	import { getContext, onMount } from 'svelte';
 	import { get, type Readable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { user, config, WEBUI_NAME } from '$lib/stores';
-	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
+	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 
 	const i18n = getContext<Readable<I18n>>('i18n');
@@ -21,6 +23,7 @@
 		sessionStorage.setItem('auth:continue', continuation);
 		try {
 			if (!get(user)) {
+				await beginDeviceLogin($page.params.id!);
 				const provider = $page.url.searchParams.get('provider');
 				if (provider && Object.hasOwn(get(config)?.oauth?.providers ?? {}, provider)) {
 					location.href = `${WEBUI_BASE_URL}/oauth/${encodeURIComponent(provider)}/login`;
@@ -29,13 +32,9 @@
 				}
 				return;
 			}
-			const response = await fetch(
-				`${WEBUI_API_BASE_URL}/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
-				{
-					method: 'POST',
-					headers: { Authorization: `Bearer ${localStorage.token}` },
-					credentials: 'include'
-				}
+			const response = await confirmedPost(
+				`/auths/sessions/${encodeURIComponent($page.params.id ?? '')}/authorize`,
+				'device'
 			);
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.detail || $i18n.t('Could not complete sign-in.'));
@@ -46,25 +45,37 @@
 			location.assign(callback.href);
 		} catch (cause) {
 			sessionStorage.removeItem('auth:continue');
-			error = cause instanceof Error ? cause.message : String(cause);
+			error =
+				cause instanceof DOMException && cause.name === 'AbortError'
+					? $i18n.t('Sign-in cancelled.')
+					: cause instanceof Error
+						? cause.message
+						: String(cause);
 		}
 	});
 </script>
 
 <svelte:head>
 	<title
-		>{error ? $i18n.t('Could not complete sign-in') : $i18n.t('Completing sign-in…')} · {$WEBUI_NAME}</title
+		>{$confirmation
+			? $i18n.t('Confirm sign-in')
+			: error
+				? $i18n.t('Could not complete sign-in')
+				: $i18n.t('Completing sign-in…')} · {$WEBUI_NAME}</title
 	>
 </svelte:head>
 
-<div class="min-h-dvh bg-base-0 text-base-1000 dark:bg-base-1000 dark:text-base-0 relative">
+<div
+	class="h-dvh overflow-y-auto bg-base-0 text-base-900 dark:bg-base-1000 dark:text-base-100 relative"
+>
 	<div class="w-full absolute top-0 start-0 end-0 h-8 drag-region"></div>
 	<main
 		id="main-content"
 		tabindex="-1"
-		class="min-h-dvh w-full p-6 flex flex-col items-center justify-center text-center"
+		class:pt-14={$config?.metadata?.auth_logo_position !== 'center'}
+		class="min-h-dvh w-full px-4 pb-4 flex flex-col items-center justify-center text-center"
 	>
-		<div class="my-auto w-full sm:max-w-md py-20 sm:pb-10 sm:pt-0 dark:text-base-100">
+		<div class="my-auto w-full max-w-xs shrink-0">
 			{#if $config?.metadata?.auth_logo_position === 'center'}
 				<div class="flex justify-center mb-6">
 					<img
@@ -76,7 +87,9 @@
 				</div>
 			{/if}
 
-			{#if error}
+			{#if $confirmation?.action === 'device'}
+				<ConfirmIdentity />
+			{:else if error}
 				<h1 class="text-base font-medium tracking-tight">
 					{$i18n.t('Could not complete sign-in')}
 				</h1>
@@ -97,7 +110,7 @@
 
 	{#if !$config?.metadata?.auth_logo_position || $config?.metadata?.auth_logo_position === 'top-right'}
 		<div
-			class="fixed top-0 m-10 z-50"
+			class="absolute top-0 m-4 sm:m-10 z-50"
 			class:start-0={!$config?.metadata?.auth_logo_position}
 			class:end-0={$config?.metadata?.auth_logo_position === 'top-right'}
 		>

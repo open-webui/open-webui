@@ -12,6 +12,7 @@
 </script>
 
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import FolderTaskCount from '$lib/components/tasks/FolderTaskCount.svelte';
 	import { getContext, createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
 
@@ -204,7 +205,7 @@
 	};
 
 	const markAllReadHandler = async () => {
-		const res = await markFolderChatsReadById(localStorage.token, folderId).catch((error) => {
+		const res = await markFolderChatsReadById(getAccessToken(), folderId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -225,16 +226,24 @@
 	};
 
 	/** The row is drawn again where the folder lands, which drops the focus. */
-	const focusMovedFolder = async () => {
+	const focusMovedFolder = async (parentId = null, sectionId = null) => {
 		await refreshFolderChatLists(null);
 		await tick();
-		if (document.activeElement === document.body) {
-			document.getElementById(`folder-${folderId}-expand-button`)?.focus();
+		if (document.activeElement !== document.body) return;
+
+		let target = document.getElementById(`folder-${folderId}-expand-button`);
+		while (!target && parentId) {
+			target = document.getElementById(`folder-${parentId}-expand-button`);
+			parentId = folders[parentId]?.parent_id ?? null;
 		}
+		target ??= document.getElementById(
+			sectionId ? `sidebar-folder-section-${sectionId}-button` : 'sidebar-folders-button'
+		);
+		target?.focus();
 	};
 
 	const moveHandler = async (parentId) => {
-		const res = await updateFolderParentIdById(localStorage.token, folderId, parentId).catch(
+		const res = await updateFolderParentIdById(getAccessToken(), folderId, parentId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -244,7 +253,7 @@
 		if (res) {
 			updateFolderDetails(folderId, res);
 			dispatch('update');
-			await focusMovedFolder();
+			await focusMovedFolder(parentId);
 		}
 	};
 
@@ -376,7 +385,7 @@
 									return;
 								}
 								// Move the folder
-								const res = await updateFolderParentIdById(localStorage.token, id, folderId).catch(
+								const res = await updateFolderParentIdById(getAccessToken(), id, folderId).catch(
 									(error) => {
 										toast.error(`${error}`);
 										return null;
@@ -388,7 +397,7 @@
 									dispatch('update');
 								}
 							} else if (type === 'note') {
-								const res = await updateNoteFolderIdById(localStorage.token, id, folderId).catch(
+								const res = await updateNoteFolderIdById(getAccessToken(), id, folderId).catch(
 									(error) => {
 										toast.error(`${error}`);
 										return null;
@@ -402,7 +411,7 @@
 							} else if (type === 'chat') {
 								open = true;
 
-								let chat = await getChatById(localStorage.token, id).catch((error) => {
+								let chat = await getChatById(getAccessToken(), id).catch((error) => {
 									return null;
 								});
 								if (!chat && item) {
@@ -411,7 +420,7 @@
 										return;
 									}
 
-									chat = await importChats(localStorage.token, [
+									chat = await importChats(getAccessToken(), [
 										{
 											chat: item.chat,
 											meta: item?.meta ?? {},
@@ -429,7 +438,7 @@
 								if (chat && chat.folder_id !== folderId) {
 									// Move the chat
 									const res = await updateChatFolderIdById(
-										localStorage.token,
+										getAccessToken(),
 										chat.id,
 										folderId
 									).catch((error) => {
@@ -571,7 +580,7 @@
 	let showDeleteConfirm = false;
 
 	const deleteHandler = async () => {
-		const res = await deleteFolderById(localStorage.token, folderId, deleteFolderContents).catch(
+		const res = await deleteFolderById(getAccessToken(), folderId, deleteFolderContents).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -596,7 +605,7 @@
 
 		folders[folderId].name = name;
 
-		const res = await updateFolderById(localStorage.token, folderId, {
+		const res = await updateFolderById(getAccessToken(), folderId, {
 			name,
 			...(meta ? { meta } : {}),
 			...(data ? { data } : {})
@@ -618,12 +627,10 @@
 			toast.success($i18n.t('Folder updated successfully'));
 
 			if ($selectedFolder?.id === folderId) {
-				const folder = await loadFolderDetails(localStorage.token, folderId, true).catch(
-					(error) => {
-						toast.error(`${error}`);
-						return null;
-					}
-				);
+				const folder = await loadFolderDetails(getAccessToken(), folderId, true).catch((error) => {
+					toast.error(`${error}`);
+					return null;
+				});
 
 				if (folder) {
 					await selectedFolder.set(folder);
@@ -635,7 +642,7 @@
 	};
 
 	const isExpandedUpdateHandler = async () => {
-		const res = await updateFolderIsExpandedById(localStorage.token, folderId, open).catch(
+		const res = await updateFolderIsExpandedById(getAccessToken(), folderId, open).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -688,7 +695,7 @@
 			await Promise.all(
 				Array.from({ length: append ? 1 : nextPage }, (_, index) =>
 					loadFolderChatPage(
-						localStorage.token,
+						getAccessToken(),
 						folderId,
 						{ page: append ? nextPage : index + 1 },
 						!append && refresh
@@ -719,7 +726,7 @@
 			!($pendingChatRequest && $pendingChatRequest.id === $page.params.id);
 
 	const openFolderHandler = async () => {
-		await goto(`/folders/${folderId}`, { keepFocus: true });
+		await goto(`/folders/${folderId}`, { keepFocus: !$mobile });
 		if ($mobile) showSidebar.set(false);
 	};
 
@@ -756,7 +763,7 @@
 	};
 
 	const exportHandler = async () => {
-		const chats = await getChatsByFolderId(localStorage.token, folderId).catch((error) => {
+		const chats = await getChatsByFolderId(getAccessToken(), folderId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -778,7 +785,7 @@
 			return;
 		}
 
-		const res = await createNewFolder(localStorage.token, {
+		const res = await createNewFolder(getAccessToken(), {
 			name,
 			data,
 			meta,
@@ -798,47 +805,55 @@
 	};
 </script>
 
-<DeleteConfirmDialog
-	bind:show={showDeleteConfirm}
-	title={$i18n.t('Delete folder?')}
-	on:confirm={() => {
-		deleteHandler();
-	}}
->
-	<div class=" text-sm text-base-700 dark:text-base-300 flex-1 line-clamp-3 mb-2">
-		<!-- {$i18n.t('This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.', {
+{#if showDeleteConfirm}
+	<DeleteConfirmDialog
+		bind:show={showDeleteConfirm}
+		title={$i18n.t('Delete folder?')}
+		on:confirm={() => {
+			deleteHandler();
+		}}
+	>
+		<div class=" text-sm text-base-700 dark:text-base-300 flex-1 line-clamp-3 mb-2">
+			<!-- {$i18n.t('This will delete <strong>{{NAME}}</strong> and <strong>all its contents</strong>.', {
+					NAME: folders[folderId].name
+				})} -->
+
+			{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, {
 				NAME: folders[folderId].name
-			})} -->
-
-		{$i18n.t(`Are you sure you want to delete "{{NAME}}"?`, {
-			NAME: folders[folderId].name
-		})}
-	</div>
-
-	{#if showDeleteConfirm}<FolderTaskCount {folderId} />{/if}
-
-	<div class="flex items-center gap-1.5">
-		<input
-			aria-label={$i18n.t('Delete all contents inside this folder')}
-			type="checkbox"
-			bind:checked={deleteFolderContents}
-		/>
-
-		<div class="text-xs text-base-500">
-			{$i18n.t('Delete all contents inside this folder')}
+			})}
 		</div>
-	</div>
-</DeleteConfirmDialog>
 
-<FolderShareModal bind:show={showShareModal} folder={folders[folderId]} />
+		<FolderTaskCount {folderId} />
 
-<FolderModal bind:show={showFolderModal} edit={true} {folderId} onSubmit={updateHandler} />
+		<div class="flex items-center gap-1.5">
+			<input
+				aria-label={$i18n.t('Delete all contents inside this folder')}
+				type="checkbox"
+				bind:checked={deleteFolderContents}
+			/>
 
-<FolderModal
-	bind:show={showCreateSubFolderModal}
-	parentId={createSubFolderParentId}
-	onSubmit={createSubFolderHandler}
-/>
+			<div class="text-xs text-base-500">
+				{$i18n.t('Delete all contents inside this folder')}
+			</div>
+		</div>
+	</DeleteConfirmDialog>
+{/if}
+
+{#if showShareModal}
+	<FolderShareModal bind:show={showShareModal} folder={folders[folderId]} />
+{/if}
+
+{#if showFolderModal}
+	<FolderModal bind:show={showFolderModal} edit={true} {folderId} onSubmit={updateHandler} />
+{/if}
+
+{#if showCreateSubFolderModal}
+	<FolderModal
+		bind:show={showCreateSubFolderModal}
+		parentId={createSubFolderParentId}
+		onSubmit={createSubFolderHandler}
+	/>
+{/if}
 
 {#if dragged && x && y}
 	<DragGhost {x} {y}>
@@ -1104,7 +1119,7 @@
 						onSection={onSection && (!folders[folderId]?.shared || isSharedRoot(folderId))
 							? async (sectionId) => {
 									await onSection(folderId, sectionId);
-									await focusMovedFolder();
+									await focusMovedFolder(null, sectionId);
 								}
 							: null}
 					>

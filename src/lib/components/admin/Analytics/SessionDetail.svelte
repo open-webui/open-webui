@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, onDestroy, tick } from 'svelte';
 	import dayjs from 'dayjs';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
@@ -100,7 +101,7 @@
 		error = false;
 		try {
 			const result = await getSessionTrace(
-				localStorage.token,
+				getAccessToken(),
 				session.id,
 				scope,
 				page * 50,

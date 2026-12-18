@@ -500,8 +500,6 @@ type Settings = {
 	iframeSandboxAllowForms?: boolean;
 	iframeSandboxAllowSameOrigin?: boolean;
 	iframeSandboxAllowDownloads?: boolean;
-	machinePreviewAllowSameOrigin?: boolean;
-	terminalPreviewAllowSameOrigin?: boolean; // former name
 	scrollOnBranchChange?: boolean;
 	scrollOnResponseGeneration?: boolean;
 	machineFileDisplay?: 'sidebar' | 'inline';
@@ -685,6 +683,7 @@ type Config = {
 		enable_pyodide_file_persistence?: boolean;
 		folder_max_file_count?: number;
 		websocket_heartbeat_interval?: number | null;
+		browser_session_idle_timeout?: number;
 	};
 	oauth: {
 		providers: {
@@ -708,6 +707,7 @@ type PromptSuggestion = {
 };
 
 export type SessionUser = {
+	expires_at?: number | null;
 	permissions: any;
 	id: string;
 	email: string;

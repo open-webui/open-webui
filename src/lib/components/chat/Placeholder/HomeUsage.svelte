@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onMount } from 'svelte';
 
@@ -11,7 +12,7 @@
 	let usage: UserDailyUsage | null = null;
 
 	onMount(async () => {
-		usage = await getUserDailyUsage(localStorage.token).catch(() => null);
+		usage = await getUserDailyUsage(getAccessToken()).catch(() => null);
 	});
 	$: today = usage?.heatmap.at(-1);
 </script>

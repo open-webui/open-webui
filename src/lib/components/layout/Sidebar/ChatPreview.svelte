@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { getChatById, getChatByShareId } from '$lib/apis/chats';
 	import { convertMessagesToHistory, createMessagesList, getDeepestChildId } from '$lib/utils';
@@ -37,7 +38,7 @@
 			return;
 		}
 		const chat = await (
-			shared ? getChatByShareId(localStorage.token, shared) : getChatById(localStorage.token, id)
+			shared ? getChatByShareId(getAccessToken(), shared) : getChatById(getAccessToken(), id)
 		).catch(() => null);
 		if (version !== generation) return;
 		if (chat) {

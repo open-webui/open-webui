@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -130,7 +131,7 @@
 		error = '';
 		try {
 			const response = await searchWorkspace(
-				localStorage.token,
+				getAccessToken(),
 				{ q: query, kind, sharing, scope, page: nextPage },
 				controller.signal
 			);
@@ -329,6 +330,7 @@
 
 <Modal
 	bind:show
+	autofocus
 	size={preview ? 'xl' : 'lg'}
 	ariaLabel={$i18n.t('Search workspace')}
 	onRequestClose={close}

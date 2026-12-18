@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { getTaskById, type Task } from '$lib/apis/tasks';
 	import { taskStatusDef } from '$lib/utils/tasks';
@@ -10,7 +11,7 @@
 	export let id: string;
 
 	let task: Task | null = null;
-	$: void getTaskById(localStorage.token, id)
+	$: void getTaskById(getAccessToken(), id)
 		.then((next) => (task = next))
 		.catch(() => (task = null));
 	$: def = task ? taskStatusDef(task, (key) => $i18n.t(key)) : null;

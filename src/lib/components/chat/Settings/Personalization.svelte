@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import { config, settings } from '$lib/stores';
 	import { createEventDispatcher, onMount, getContext } from 'svelte';
@@ -53,7 +54,7 @@
 	const loadMemories = async () => {
 		loadingMemories = true;
 		memories =
-			(await getMemories(localStorage.token).catch((error) => {
+			(await getMemories(getAccessToken()).catch((error) => {
 				toast.error(`${error}`);
 				return [];
 			})) ?? [];
@@ -71,7 +72,7 @@
 	};
 
 	let onClearConfirmed = async () => {
-		const res = await deleteMemoriesByUserId(localStorage.token).catch((error) => {
+		const res = await deleteMemoriesByUserId(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -291,7 +292,7 @@
 		if (!selectedMemory) return;
 
 		withListFocus(memoryListElement, selectedMemory, async (memory) => {
-			const res = await deleteMemoryById(localStorage.token, memory.id).catch((error) => {
+			const res = await deleteMemoryById(getAccessToken(), memory.id).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

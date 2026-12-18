@@ -94,7 +94,7 @@
 			// A new chat ID remounts this menu before its session cwd may be ready.
 			if (chatId && !selectedContext) cwd = result?.cwd ?? '';
 		});
-		void refreshRecentFolders();
+		if (inMenu && tab === 'directory') void refreshRecentFolders();
 	});
 	onDestroy(() => (disposed = true));
 
@@ -208,7 +208,7 @@
 					<div
 						class="absolute inset-y-0 {selected
 							? 'end-6'
-							: 'end-1'} flex items-center opacity-0 pointer-events-none transition-opacity group-hover/directory:opacity-100 group-hover/directory:pointer-events-auto group-focus-within/directory:opacity-100 group-focus-within/directory:pointer-events-auto"
+							: 'end-1'} flex items-center opacity-0 pointer-events-none transition-opacity group-hover/directory:opacity-100 group-hover/directory:pointer-events-auto group-focus-within/directory:opacity-100 group-focus-within/directory:pointer-events-auto pointer-coarse:opacity-100 pointer-coarse:pointer-events-auto"
 					>
 						<Tooltip content={$i18n.t('Open folder')} placement="top">
 							<button

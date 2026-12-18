@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -32,7 +33,7 @@
 		}
 
 		if (modelInfo) {
-			const res = await createNewModel(localStorage.token, {
+			const res = await createNewModel(getAccessToken(), {
 				...modelInfo,
 				meta: {
 					...modelInfo.meta,
@@ -53,7 +54,7 @@
 
 			if (res) {
 				try {
-					await models.set(await getModels(localStorage.token));
+					await models.set(await getModels(getAccessToken()));
 					toast.success($i18n.t('Model created successfully!'));
 					await goto('/workspace/models');
 				} catch (error: any) {

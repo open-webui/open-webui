@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import { toast } from 'svelte-sonner';
 	import fileSaver from 'file-saver';
@@ -83,7 +84,7 @@
 	const getFeedbacks = async () => {
 		try {
 			const res = await getFeedbackItems(
-				localStorage.token,
+				getAccessToken(),
 				orderBy,
 				direction,
 				page,
@@ -122,7 +123,7 @@
 
 	const loadModelIds = async () => {
 		try {
-			const res = await getFeedbackModelIds(localStorage.token);
+			const res = await getFeedbackModelIds(getAccessToken());
 			if (res) {
 				modelIds = res;
 			}
@@ -132,7 +133,7 @@
 	};
 
 	const deleteFeedbackHandler = async (feedbackId: string) => {
-		const response = await deleteFeedbackById(localStorage.token, feedbackId).catch((err) => {
+		const response = await deleteFeedbackById(getAccessToken(), feedbackId).catch((err) => {
 			toast.error(err);
 			return null;
 		});
@@ -210,12 +211,10 @@
 	};
 
 	const exportHandler = async (format: 'json' | 'csv' = 'json') => {
-		const _feedbacks = await exportAllFeedbacks(localStorage.token, selectedModelId).catch(
-			(err) => {
-				toast.error(err);
-				return null;
-			}
-		);
+		const _feedbacks = await exportAllFeedbacks(getAccessToken(), selectedModelId).catch((err) => {
+			toast.error(err);
+			return null;
+		});
 
 		if (_feedbacks) {
 			if (format === 'csv') {

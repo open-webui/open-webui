@@ -26,6 +26,7 @@
 	import { languages } from '@codemirror/language-data';
 	import { oneDark } from '@codemirror/theme-one-dark';
 	import { onMount, onDestroy } from 'svelte';
+	import { mobile } from '$lib/stores';
 
 	export let value = '';
 	export let readOnly = false;
@@ -169,7 +170,7 @@
 			selection: { anchor: from, head: to },
 			effects: EditorView.scrollIntoView(from, { y: 'center' })
 		});
-		editor.focus();
+		if (!$mobile) editor.focus();
 	};
 
 	let languageGeneration = 0;

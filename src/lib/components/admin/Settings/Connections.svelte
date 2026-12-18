@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { createEventDispatcher, onDestroy, onMount, getContext, tick } from 'svelte';
 
@@ -59,7 +60,7 @@
 	const i18n: any = getContext('i18n');
 
 	const getModels = async () => {
-		const models = await _getModels(localStorage.token, false, true);
+		const models = await _getModels(getAccessToken(), false, true);
 		return models;
 	};
 
@@ -149,7 +150,7 @@
 				}
 			}
 
-			const res = await updateOpenAIConfig(localStorage.token, {
+			const res = await updateOpenAIConfig(getAccessToken(), {
 				ENABLE_OPENAI_API: ENABLE_OPENAI_API,
 				OPENAI_API_BASE_URLS: OPENAI_API_BASE_URLS,
 				OPENAI_API_KEYS: OPENAI_API_KEYS,
@@ -170,7 +171,7 @@
 			// Remove trailing slashes
 			OLLAMA_BASE_URLS = OLLAMA_BASE_URLS.map((url) => url.replace(/\/$/, ''));
 
-			const res = await updateOllamaConfig(localStorage.token, {
+			const res = await updateOllamaConfig(getAccessToken(), {
 				ENABLE_OLLAMA_API: ENABLE_OLLAMA_API,
 				OLLAMA_BASE_URLS: OLLAMA_BASE_URLS,
 				OLLAMA_API_CONFIGS: OLLAMA_API_CONFIGS
@@ -204,7 +205,7 @@
 	};
 
 	const loadRuntimes = async () => {
-		runtimes = await getRuntimes(localStorage.token).catch(() => []);
+		runtimes = await getRuntimes(getAccessToken()).catch(() => []);
 	};
 
 	const runtimeChanged = async () => {
@@ -260,7 +261,7 @@
 		runtimeLogs = '';
 		try {
 			await streamRuntimeLogs(
-				localStorage.token,
+				getAccessToken(),
 				runtime.id,
 				async (text) => {
 					const atEnd =
@@ -286,14 +287,14 @@
 	onDestroy(() => runtimeLogsAbort?.abort());
 
 	const toggleRuntime = async (runtime: Runtime, enabled: boolean) => {
-		await runtimeAction(runtime, () => setRuntimeEnabled(localStorage.token, runtime.id, enabled));
+		await runtimeAction(runtime, () => setRuntimeEnabled(getAccessToken(), runtime.id, enabled));
 		await runtimeChanged();
 	};
 
 	const updateRuntimeHandler = async (runtime: Runtime) => {
 		runtimeBusy = runtime.id;
 		try {
-			const result = await updateRuntime(localStorage.token, runtime.id);
+			const result = await updateRuntime(getAccessToken(), runtime.id);
 			if (result.updating) await loadRuntimes();
 			else toast.success($i18n.t('{{name}} is up to date', { name: runtime.name }));
 		} catch (e) {
@@ -305,7 +306,7 @@
 
 	const removeRuntimeHandler = async (runtime: Runtime, force = false) => {
 		const removed = await runtimeAction(runtime, () =>
-			removeRuntime(localStorage.token, runtime.id, force)
+			removeRuntime(getAccessToken(), runtime.id, force)
 		);
 		if (!removed) {
 			showForceRemoveRuntime = !force;
@@ -321,10 +322,10 @@
 
 			await Promise.all([
 				(async () => {
-					ollamaConfig = await getOllamaConfig(localStorage.token);
+					ollamaConfig = await getOllamaConfig(getAccessToken());
 				})(),
 				(async () => {
-					openaiConfig = await getOpenAIConfig(localStorage.token);
+					openaiConfig = await getOpenAIConfig(getAccessToken());
 				})()
 			]);
 
@@ -352,7 +353,7 @@
 					if (!(OPENAI_API_CONFIGS[idx]?.enable ?? true)) {
 						return;
 					}
-					const res = await getOpenAIModels(localStorage.token, idx);
+					const res = await getOpenAIModels(getAccessToken(), idx);
 					if (res.pipelines) {
 						pipelineUrls[url] = true;
 					}
@@ -407,7 +408,7 @@
 	bind:show={showProviderCatalogModal}
 	title={$i18n.t('settings.admin.connections.searchProviders.label')}
 	emptyText={$i18n.t('No providers found')}
-	load={async () => (await getConnectionsCatalog(localStorage.token)).providers}
+	load={async () => (await getConnectionsCatalog(getAccessToken())).providers}
 	subtitle={(provider) => new URL(provider.base_url).host}
 	tooltip={(provider) => provider.base_url}
 	badge={(provider) => (provider.protocol === 'responses' ? $i18n.t('Responses') : '')}
@@ -481,6 +482,9 @@
 	<div class="px-4 pb-4">
 		<pre
 			bind:this={runtimeLogsElement}
+			tabindex="0"
+			role="region"
+			aria-label={$i18n.t('Logs')}
 			class="h-[24rem] max-h-[60vh] overflow-auto whitespace-pre rounded-lg bg-base-50 p-2 font-mono text-[0.6875rem] leading-relaxed text-base-600 dark:bg-base-850 dark:text-base-400">{runtimeLogs ||
 				$i18n.t('No logs yet.')}</pre>
 	</div>
@@ -882,7 +886,7 @@
 														on:click={async () => {
 															if (
 																await runtimeAction(runtime, () =>
-																	restartRuntime(localStorage.token, runtime.id)
+																	restartRuntime(getAccessToken(), runtime.id)
 																)
 															)
 																toast.success($i18n.t('Runtime restarted'));

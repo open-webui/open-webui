@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
+	import { mobile } from '$lib/stores';
 	import { joinTeamById, type Team } from '$lib/apis/teams';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -30,7 +32,7 @@
 
 	const join = async (team: Team) => {
 		joining = team.id;
-		const res = await joinTeamById(localStorage.token, team.id).catch((error) => {
+		const res = await joinTeamById(getAccessToken(), team.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -51,7 +53,7 @@
 		if (!state) return;
 		query = '';
 		await tick();
-		searchInput?.focus();
+		if (!$mobile) searchInput?.focus();
 	}}
 >
 	<button

@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import { onMount } from 'svelte';
 	import { baseModels, config, models, settings } from '$lib/stores';
 	import { getModels } from '$lib/apis';
@@ -7,7 +8,7 @@
 	onMount(async () => {
 		await Promise.all([
 			(async () => {
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(getAccessToken()));
 			})()
 		]);
 	});

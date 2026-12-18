@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import dayjs from 'dayjs';
@@ -47,11 +48,11 @@
 		if (isTemporaryChatId(id)) return { name: $i18n.t('Temporary chat'), href: null };
 		if (isFolderSessionId(id)) {
 			const folderId = folderIdOf(id);
-			const folder = await getFolderById(localStorage.token, folderId).catch(() => null);
+			const folder = await getFolderById(getAccessToken(), folderId).catch(() => null);
 			return { name: folder?.name ?? $i18n.t('Folder'), href: `/folders/${folderId}` };
 		}
 		if (isSavedChatId(id)) {
-			const chat = await getChatById(localStorage.token, id).catch(() => null);
+			const chat = await getChatById(getAccessToken(), id).catch(() => null);
 			return chat
 				? { name: chat.title || $i18n.t('Untitled'), href: `/c/${id}` }
 				: { name: $i18n.t('Deleted chat'), href: null };
@@ -194,7 +195,7 @@
 							aria-label={$i18n.t('Stop {{name}}', { name: nameOf(session) })}
 							title={$i18n.t('Stop')}
 							data-focus-row={`${session.kind}:${session.id}`}
-							class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-base-700 dark:hover:text-base-200"
+							class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 hover:text-base-700 dark:hover:text-base-200"
 							on:click={() => {
 								stopping = session;
 								showConfirm = true;

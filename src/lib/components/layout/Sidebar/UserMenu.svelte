@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import HotkeyHint from '$lib/components/common/HotkeyHint.svelte';
 	import { createEventDispatcher, getContext, onMount, tick } from 'svelte';
@@ -57,7 +58,6 @@
 	let confirmSignOut = false;
 	const signOut = async () => {
 		const res = await userSignOut();
-		localStorage.removeItem('token');
 		location.href = getLogoutRedirectUrl(res?.redirect_url);
 		show = false;
 	};
@@ -100,12 +100,12 @@
 			updated = [...pinnedItems, id];
 		}
 		await settings.set({ ...$settings, pinnedMenuItems: updated });
-		await updateUserSettings(localStorage.token, { ui: { pinnedMenuItems: updated } });
+		await updateUserSettings(getAccessToken(), { ui: { pinnedMenuItems: updated } });
 	};
 
 	let usage = null;
 	const getUsageInfo = async () => {
-		const res = await getUsage(localStorage.token).catch((error) => {
+		const res = await getUsage(getAccessToken()).catch((error) => {
 			console.error('Error fetching usage info:', error);
 		});
 
@@ -141,7 +141,7 @@
 <UserStatusModal
 	bind:show={showUserStatusModal}
 	onSave={async () => {
-		user.set(await getSessionUser(localStorage.token));
+		user.set(await getSessionUser(getAccessToken()));
 	}}
 />
 
@@ -232,21 +232,23 @@
 									<button
 										role="menuitem"
 										aria-label={$i18n.t('Clear status')}
-										class="flex size-5 items-center justify-center"
+										class="flex {($settings?.highContrastMode ?? false)
+											? 'size-6'
+											: 'size-5'} items-center justify-center"
 										type="button"
 										on:click={async (e) => {
 											e.preventDefault();
 											e.stopPropagation();
 											e.stopImmediatePropagation();
 
-											const res = await updateUserStatus(localStorage.token, {
+											const res = await updateUserStatus(getAccessToken(), {
 												status_emoji: '',
 												status_message: ''
 											});
 
 											if (res) {
 												toast.success($i18n.t('Status cleared successfully'));
-												user.set(await getSessionUser(localStorage.token));
+												user.set(await getSessionUser(getAccessToken()));
 											} else {
 												toast.error($i18n.t('Failed to clear status'));
 											}

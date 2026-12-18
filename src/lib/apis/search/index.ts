@@ -28,7 +28,7 @@ export const searchWorkspace = async (
 ): Promise<SearchResponse> => {
 	const params = new URLSearchParams({ ...filters, page: String(filters.page) });
 	const response = await fetch(`${WEBUI_API_BASE_URL}/search?${params}`, {
-		headers: { Authorization: `Bearer ${token}` },
+		headers: { ...(token && { Authorization: `Bearer ${token}` }) },
 		signal
 	});
 	if (!response.ok) throw new Error('Search is unavailable. Please try again.');

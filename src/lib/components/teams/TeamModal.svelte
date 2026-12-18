@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -9,7 +10,7 @@
 		type TeamPermissions,
 		type TeamRole
 	} from '$lib/apis/teams';
-	import { user } from '$lib/stores';
+	import { mobile, user } from '$lib/stores';
 
 	import Modal from '$lib/components/common/Modal.svelte';
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
@@ -71,6 +72,7 @@
 		permissions = { ...(team?.permissions ?? {}) };
 		isPrivate = team?.is_private ?? true;
 		selectedTab = 'general';
+		if ($mobile) return;
 		await tick();
 		const input = document.getElementById('team-name') as HTMLInputElement | null;
 		input?.focus();
@@ -97,9 +99,7 @@
 			...(canSetPermissions ? { is_private: isPrivate, permissions } : {})
 		};
 		const res = await (
-			team
-				? updateTeamById(localStorage.token, team.id, form)
-				: createNewTeam(localStorage.token, form)
+			team ? updateTeamById(getAccessToken(), team.id, form) : createNewTeam(getAccessToken(), form)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;

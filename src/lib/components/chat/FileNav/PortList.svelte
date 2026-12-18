@@ -3,7 +3,7 @@
 	export let target: MachineTarget;
 	import { onMount, onDestroy, getContext, createEventDispatcher } from 'svelte';
 	import type { ListeningPort } from '$lib/apis/machines';
-	import { getListeningPorts, getPortProxyUrl, getMachineFeatures } from '$lib/apis/machines';
+	import { getListeningPorts, getMachineFeatures } from '$lib/apis/machines';
 	import { watchMachinePorts } from '$lib/apis/machines/events';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from './Icon.svelte';
@@ -12,7 +12,6 @@
 	const dispatch = createEventDispatcher<{ previewPort: number }>();
 
 	export let active = true;
-	export let previewBaseUrl: string | null = null;
 
 	let ports: ListeningPort[] = [];
 	let loading = false;
@@ -59,11 +58,6 @@
 
 	const previewPort = (port: number) => {
 		dispatch('previewPort', port);
-	};
-
-	const openPortExternal = (port: number) => {
-		const url = getPortProxyUrl(previewBaseUrl ?? target.baseUrl, port);
-		window.open(url, '_blank', 'noopener,noreferrer');
 	};
 
 	// Only discover ports while the browser start view is visible.
@@ -128,15 +122,6 @@
 							{port.process ?? ''}
 						</span>
 					</button>
-					<Tooltip content={$i18n.t('Open in new tab')}>
-						<button
-							class="text-base-400 dark:text-base-500 transition shrink-0 flex size-6 items-center justify-center rounded hover:text-base-600 dark:hover:text-base-300"
-							aria-label={$i18n.t('Open in new tab')}
-							on:click={() => openPortExternal(port.port)}
-						>
-							<Icon name="external-link" class="size-3" strokeWidth={1.4} />
-						</button>
-					</Tooltip>
 				</div>
 			{/each}
 		{/if}

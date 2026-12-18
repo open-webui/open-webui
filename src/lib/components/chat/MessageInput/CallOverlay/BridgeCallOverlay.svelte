@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { createEventDispatcher, getContext, onMount } from 'svelte';
 	import { settings, voiceCall } from '$lib/stores';
 	import type { RealtimeCall } from '$lib/utils/realtime';
@@ -136,11 +137,7 @@
 		{#if bridge.error}
 			<div class="call-error">
 				<p role="alert">{bridge.error}</p>
-				<button
-					type="button"
-					class="text-action"
-					on:click={() => bridge.connect(localStorage.token)}
-				>
+				<button type="button" class="text-action" on:click={() => bridge.connect(getAccessToken())}>
 					{$i18n.t('Retry')}
 				</button>
 			</div>

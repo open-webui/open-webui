@@ -5,7 +5,7 @@
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import { baseModels, models } from '$lib/stores';
+	import { baseModels, models, settings } from '$lib/stores';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import Minus from '$lib/components/icons/Minus.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
@@ -404,12 +404,16 @@
 										{locale}
 										field="name"
 										placeholder={$i18n.t('Model Name')}
-										className="w-full bg-transparent text-sm text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-0 dark:placeholder:text-base-700"
+										className="w-full {($settings?.highContrastMode ?? false)
+											? 'min-h-6'
+											: ''} bg-transparent text-sm text-base-900 outline-hidden placeholder:text-base-300 dark:text-base-0 dark:placeholder:text-base-700"
 										required
 									/>
 								</div>
 								<input
-									class="block w-full bg-transparent py-0.5 text-xs text-base-500 outline-hidden placeholder:text-base-300 dark:text-base-500 dark:placeholder:text-base-700"
+									class="block w-full {($settings?.highContrastMode ?? false)
+										? 'min-h-6'
+										: ''} bg-transparent py-0.5 text-xs text-base-500 outline-hidden placeholder:text-base-300 dark:text-base-500 dark:placeholder:text-base-700"
 									type="text"
 									bind:value={id}
 									placeholder={$i18n.t('Model ID')}

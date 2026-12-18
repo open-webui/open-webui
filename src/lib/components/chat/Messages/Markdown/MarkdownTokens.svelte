@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { decode } from 'html-entities';
 	import { onMount, getContext } from 'svelte';
 	import type { Readable } from 'svelte/store';
@@ -146,7 +147,7 @@
 		resolvingCallId = callId;
 		try {
 			const res = await resolveChatMessageToolCall(
-				localStorage.token,
+				getAccessToken(),
 				chatId,
 				messageId,
 				callId,

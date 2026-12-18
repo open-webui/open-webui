@@ -19,6 +19,7 @@ import uuid
 import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
 from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel, normalize_canvas_data, strokes_of
+from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 # A point is an arrow's free end: a place on the canvas, not a box.
@@ -116,6 +117,9 @@ def _clean(element: dict, fields: dict, kind: str) -> dict:
         expected = fields[field]
         if isinstance(value, bool) and expected is not bool:
             raise CanvasOperationError(f'{kind} {field} has the wrong type')
+        # Yjs returns whole numbers as floats when reading a live document.
+        if expected is int and isinstance(value, float) and value.is_integer():
+            value = int(value)
         if not isinstance(value, expected):
             raise CanvasOperationError(f'{kind} {field} has the wrong type')
         cleaned[field] = value
@@ -1489,7 +1493,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             continue
         (px, py), (qx, qy) = at([seen[:2], seen[2:]])
         try:
-            with Image.open(io.BytesIO(images[id])) as picture:
+            with Image.open(io.BytesIO(images[id]), formats=IMAGE_FORMATS) as picture:
                 picture = ImageOps.exif_transpose(picture).convert('RGBA')
             across, down = picture.width / (x1 - x0), picture.height / (y1 - y0)
             part = ((seen[0] - x0) * across, (seen[1] - y0) * down, (seen[2] - x0) * across, (seen[3] - y0) * down)

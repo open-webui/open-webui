@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -47,7 +48,7 @@
 		saving = true;
 		const channelId = channel.id;
 		try {
-			const result = await updateChannelMemberMuteStatusById(localStorage.token, channelId, muted);
+			const result = await updateChannelMemberMuteStatusById(getAccessToken(), channelId, muted);
 			channels.update((items) =>
 				items.map((item) => (item.id === channelId ? { ...item, ...result } : item))
 			);

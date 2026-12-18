@@ -51,12 +51,12 @@ async def connect(ws: WebSocket):
         notifications = hello.get('notifications') is True
         connections = get_connections(hello.get('connections'))
         token = hello.get('token', '')
-        user = await get_verified_user_by_token(token, getattr(ws.app.state, 'redis', None))
+        user = await get_verified_user_by_token(token)
         claims = decode_token(token)
         if not user or not claims or not claims.get('sid') or claims.get('typ') != 'session':
             raise ValueError('A renewable human session is required')
         row = await AuthSessions.get(claims['sid'])
-        if not row or row.user_id != user.id or row.refresh_token_id is None:
+        if not row or row.user_id != user.id or row.refresh_token_id is None or row.data.get('type') == 'browser':
             raise ValueError('Invalid session')
         if not await can_use_tether(user):
             raise ValueError('Tether is turned off for this user')
@@ -98,7 +98,7 @@ async def connect(ws: WebSocket):
         async def watch():
             while True:
                 await asyncio.sleep(15)
-                current = await get_verified_user_by_token(token, getattr(ws.app.state, 'redis', None))
+                current = await get_verified_user_by_token(token)
                 if not current or current.id != user.id or not await can_use_tether(current):
                     await ws.close(code=4001)
                     return
@@ -158,9 +158,7 @@ async def connect(ws: WebSocket):
                     await changed(user.id)
                     continue
                 updated = decode_token(update.get('token', ''))
-                current = await get_verified_user_by_token(
-                    update.get('token', ''), getattr(ws.app.state, 'redis', None)
-                )
+                current = await get_verified_user_by_token(update.get('token', ''))
                 if (
                     update.get('type') != 'auth'
                     or not current

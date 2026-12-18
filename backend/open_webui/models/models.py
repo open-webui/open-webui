@@ -451,11 +451,12 @@ class ModelsTable:
         include_background: bool = False,
         include_profile_image: bool = False,
     ) -> dict[str, str]:
-        """Find owner_id's file references; include_background adds read-only background/avatar assets."""
+        """Find owner_id's models that reference the file; include_background adds read-only image/avatar assets."""
         async with get_async_db_context(db) as db:
             # File ids are server-generated uuids, so the text match can only over-match.
             result = await db.execute(
                 select(Model.id, Model.user_id, Model.meta).filter(
+                    Model.user_id == owner_id,
                     (Model.base_model_id.is_not(None) if not include_background else True),
                     cast(Model.meta, String).like(f'%{file_id}%'),
                 )
@@ -463,12 +464,9 @@ class ModelsTable:
             return {
                 model_id: user_id
                 for model_id, user_id, meta in result.all()
-                if (
-                    user_id == owner_id
-                    and any(
-                        isinstance(item, dict) and item.get('type') == 'file' and item.get('id') == file_id
-                        for item in meta.get('knowledge') or []
-                    )
+                if any(
+                    isinstance(item, dict) and item.get('type') == 'file' and item.get('id') == file_id
+                    for item in meta.get('knowledge') or []
                 )
                 or (
                     include_background
@@ -566,12 +564,12 @@ class ModelsTable:
                 if query_key:
                     stmt = stmt.filter(
                         or_(
-                            Model.name.ilike(f'%{query_key}%'),
-                            Model.id.ilike(f'%{query_key}%'),
-                            Model.base_model_id.ilike(f'%{query_key}%'),
-                            User.name.ilike(f'%{query_key}%'),
-                            User.email.ilike(f'%{query_key}%'),
-                            User.username.ilike(f'%{query_key}%'),
+                            Model.name.icontains(query_key, autoescape=True),
+                            Model.id.icontains(query_key, autoescape=True),
+                            Model.base_model_id.icontains(query_key, autoescape=True),
+                            User.name.icontains(query_key, autoescape=True),
+                            User.email.icontains(query_key, autoescape=True),
+                            User.username.icontains(query_key, autoescape=True),
                         )
                     )
 

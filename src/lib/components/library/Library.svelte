@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type { LibraryContext } from '$lib/types';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
@@ -55,10 +56,10 @@
 	const loadLibraryCounts = async () => {
 		const [notes, canvases, artifacts] = await Promise.all([
 			canViewNotes
-				? searchNotes(localStorage.token, null, null, null, null, 1).catch(() => null)
+				? searchNotes(getAccessToken(), null, null, null, null, 1).catch(() => null)
 				: null,
-			$canUseCanvas ? searchCanvases(localStorage.token, { page: 1 }).catch(() => null) : null,
-			$canUseArtifacts ? searchArtifacts(localStorage.token, { page: 1 }).catch(() => null) : null
+			$canUseCanvas ? searchCanvases(getAccessToken(), { page: 1 }).catch(() => null) : null,
+			$canUseArtifacts ? searchArtifacts(getAccessToken(), { page: 1 }).catch(() => null) : null
 		]);
 		libraryCounts.set({
 			notes: notes?.total ?? null,
@@ -106,6 +107,7 @@
 								interactive={true}
 							>
 								<button
+									id="sidebar-toggle-button"
 									class="cursor-pointer flex rounded-lg hover:bg-base-100 dark:hover:bg-base-850 transition"
 									aria-label={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}
 									on:click={() => showSidebar.set(!$showSidebar)}

@@ -9,6 +9,9 @@
 	$: tickUnit = Math.max(1, 10 ** Math.floor(Math.log10(peak / 4)));
 	$: ceiling = Math.ceil(peak / 4 / tickUnit) * tickUnit * 4;
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('session without recorded usage')
+	// $i18n.t('sessions without recorded usage')
 	$: number = new Intl.NumberFormat($i18n.language, {
 		notation: 'compact',
 		maximumFractionDigits: 1

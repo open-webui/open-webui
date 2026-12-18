@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import dayjs from 'dayjs';
 	import { onDestroy, onMount, tick, getContext } from 'svelte';
 
@@ -73,13 +74,13 @@
 		itemsLoading = true;
 		const [notes, canvases, artifacts] = await Promise.all([
 			$canUseNotes
-				? searchNotes(localStorage.token, query.trim(), null, 'read', null, page).catch(() => null)
+				? searchNotes(getAccessToken(), query.trim(), null, 'read', null, page).catch(() => null)
 				: null,
 			$canUseCanvas
-				? searchCanvases(localStorage.token, { query: query.trim(), page }).catch(() => null)
+				? searchCanvases(getAccessToken(), { query: query.trim(), page }).catch(() => null)
 				: null,
 			$canUseArtifacts
-				? searchArtifacts(localStorage.token, { query: query.trim(), page }).catch(() => null)
+				? searchArtifacts(getAccessToken(), { query: query.trim(), page }).catch(() => null)
 				: null
 		]);
 		if (activeRequestId !== requestId) return;

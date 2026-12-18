@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, clearAccessToken } from '$lib/stores/session';
 	import { getMachines } from '$lib/apis/machines';
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
@@ -594,7 +595,7 @@
 
 	const openPath = async (path: string, modelId?: string) => {
 		const signal = chatLoadController.signal;
-		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
 			chatId: $chatId,
 			modelId: modelId ?? selectedModelIds[0]
 		});
@@ -619,7 +620,7 @@
 	let chat: any = null;
 	$: chatFolderId = (chat ? chat.folder_id : (draftFolderId ?? $selectedFolder?.id)) ?? null;
 	$: if ($machines && chatFolderId)
-		void loadFolderDetails(localStorage.token, chatFolderId).catch(() => null);
+		void loadFolderDetails(getAccessToken(), chatFolderId).catch(() => null);
 	$: chatFolder = chatFolderId ? ($folderStates[chatFolderId]?.details ?? null) : null;
 	$: folderMachineId = machineIdOf(chatFolder?.data);
 	$: folderWorkingDirectory = chatFolder?.data?.working_directory ?? '';
@@ -668,7 +669,7 @@
 		if (!canClone || cloning) return;
 		cloning = true;
 		try {
-			const [copy] = await importChats(localStorage.token, [
+			const [copy] = await importChats(getAccessToken(), [
 				{
 					chat: {
 						...chat.chat,
@@ -680,7 +681,7 @@
 			]);
 			if (copy) {
 				if (!embedded) await goto(`/c/${copy.id}`);
-				await refreshChatList(localStorage.token);
+				await refreshChatList(getAccessToken());
 			}
 		} catch (error) {
 			toast.error(`${error}`);
@@ -696,7 +697,7 @@
 			return;
 		}
 
-		chatOwner = await getUserInfoById(localStorage.token, userId).catch((error) => {
+		chatOwner = await getUserInfoById(getAccessToken(), userId).catch((error) => {
 			console.error(error);
 			return null;
 		});
@@ -758,6 +759,8 @@
 			tabs?.focusMainChat();
 			await tick();
 			if (!$voiceCall) messageInput?.focus({ preventScroll: true });
+		} else if ($showTabs) {
+			showTabs.set(false);
 		}
 		const last = history.currentId ? history.messages[history.currentId] : null;
 		if (last?.role === 'assistant' && !last.done) {
@@ -778,9 +781,11 @@
 		if (fullWidthTabs) {
 			tabs?.focusMainChat();
 			await tick();
+		} else if ($showTabs) {
+			showTabs.set(false);
 		}
 		messageInput?.setText(prompt.trim() ? `${prompt.trimEnd()}\n\n${text}` : text);
-		messageInput?.focus({ preventScroll: true });
+		if (!$mobile && !$voiceCall) messageInput?.focus({ preventScroll: true });
 	};
 
 	let params = {};
@@ -814,7 +819,7 @@
 			}
 		});
 		await saveParam('tool_approval_mode', tool_approval_mode);
-		await updateUserSettings(localStorage.token, { ui: { params: $settings.params } }).catch(
+		await updateUserSettings(getAccessToken(), { ui: { params: $settings.params } }).catch(
 			(err) => {
 				console.error('[tool permissions settings]', err);
 			}
@@ -854,7 +859,7 @@
 				}
 
 				const res = await resolveChatMessageToolCall(
-					localStorage.token,
+					getAccessToken(),
 					$chatId,
 					message.id,
 					callId,
@@ -903,7 +908,7 @@
 		}
 
 		const res = await resolveChatMessageToolCall(
-			localStorage.token,
+			getAccessToken(),
 			$chatId,
 			messageId,
 			callId,
@@ -925,7 +930,7 @@
 		}
 
 		const res = await resolveChatMessageToolCall(
-			localStorage.token,
+			getAccessToken(),
 			$chatId,
 			messageId,
 			callId,
@@ -1053,7 +1058,7 @@
 		if (isShared) return;
 
 		if ($chatId && !$temporaryChat && !isTemporaryChatId($chatId)) {
-			const res = await updateChatById(localStorage.token, $chatId, {}, chatVariables).catch(
+			const res = await updateChatById(getAccessToken(), $chatId, {}, chatVariables).catch(
 				(err) => {
 					console.error('[chat variables save]', err);
 					toast.error($i18n.t('Failed to save chat variables'));
@@ -1428,8 +1433,8 @@
 		const refresh = async () => {
 			try {
 				const discovered = folder
-					? await loadFolderAgentModels(localStorage.token, folder, !!folderModels)
-					: await getModels(localStorage.token, false, false, {
+					? await loadFolderAgentModels(getAccessToken(), folder, !!folderModels)
+					: await getModels(getAccessToken(), false, false, {
 							machineId,
 							chatId: $chatId,
 							cwd: machineContext?.currentDirectory ?? null
@@ -1491,7 +1496,7 @@
 	$: {
 		const machineId = $selectedMachineId;
 		void listMachineSkills(
-			resolveMachineTarget(machineId, $machines ?? [], localStorage.token, {
+			resolveMachineTarget(machineId, $machines ?? [], getAccessToken(), {
 				chatId: $chatId || null,
 				modelId: selectedModels[0] ?? null
 			})
@@ -1524,7 +1529,7 @@
 		if (machineSwitch) pendingMachineSwitch = machineSwitch;
 		try {
 			if (isSaved) {
-				const updatedChat = await updateChatById(localStorage.token, id, {
+				const updatedChat = await updateChatById(getAccessToken(), id, {
 					machine_id: machineId,
 					working_directory: workingDirectory
 				});
@@ -1559,9 +1564,9 @@
 		settingDefaults = new Promise<void>((resolve) => (resolveDefaults = resolve));
 
 		try {
-			if (!$tools) tools.set(await getTools(localStorage.token));
-			if (!$functions) functions.set(await getFunctions(localStorage.token));
-			if (!$skills) skills.set(await getSkills(localStorage.token));
+			if (!$tools) tools.set(await getTools(getAccessToken()));
+			if (!$functions) functions.set(await getFunctions(getAccessToken()));
+			if (!$skills) skills.set(await getSkills(getAccessToken()));
 			if ($tools === null || $functions === null || $skills === null) return;
 			if (
 				signal.aborted ||
@@ -2020,7 +2025,7 @@
 		const signal = chatLoadController.signal;
 		const promise = (async () => {
 			try {
-				const fresh = await getChatById(localStorage.token, id, signal);
+				const fresh = await getChatById(getAccessToken(), id, signal);
 				if ($chatId !== id || joinedChatId !== id || signal.aborted) return;
 				// Nothing happened since the chat was shown from the cache: load the server's copy.
 				if (fresh && cachedHistory && !loading && !generating && equal(history, cachedHistory)) {
@@ -2239,7 +2244,7 @@
 				queueMicrotask(() => bridge?.update());
 				if (type === 'status') {
 					if (message?.statusHistory) {
-						message.statusHistory.push(data);
+						message.statusHistory = [...message.statusHistory, data];
 					} else {
 						message.statusHistory = [data];
 					}
@@ -2376,18 +2381,16 @@
 					if (embedded && $chatId) {
 						await onEmbeddedChatTitle?.($chatId, data);
 					}
-					await refreshChatList(localStorage.token);
+					await refreshChatList(getAccessToken());
 					return; // The message copy is stale after the await; skip the trailing write-back.
 				} else if (type === 'chat:tags') {
-					chat = await getChatById(localStorage.token, $chatId);
-					allTags.set(await getAllTags(localStorage.token));
+					chat = await getChatById(getAccessToken(), $chatId);
+					allTags.set(await getAllTags(getAccessToken()));
 					return;
 				} else if (type === 'source' || type === 'citation') {
 					if (data?.type === 'code_execution') {
 						// Code execution; update existing code execution by ID, or add new one.
-						if (!message?.code_executions) {
-							message.code_executions = [];
-						}
+						message.code_executions = [...(message?.code_executions ?? [])];
 
 						const existingCodeExecutionIndex = message.code_executions.findIndex(
 							(execution) => execution.id === data.id
@@ -2398,12 +2401,10 @@
 						} else {
 							message.code_executions.push(data);
 						}
-
-						message.code_executions = message.code_executions;
 					} else {
 						// Regular source.
 						if (message?.sources) {
-							message.sources.push(data);
+							message.sources = [...message.sources, data];
 						} else {
 							message.sources = [data];
 						}
@@ -2581,7 +2582,7 @@
 		if (isTemporaryChatId($chatId)) {
 			const id = $chatId;
 			try {
-				const result = await resumeTemporaryChat(localStorage.token, id, $socket.id);
+				const result = await resumeTemporaryChat(getAccessToken(), id, $socket.id);
 				if ($chatId !== id) return;
 				runIds = result.run_ids.length ? result.run_ids : null;
 				for (const stream of result.streams) {
@@ -2622,7 +2623,7 @@
 		// Updates sent while disconnected were missed.
 		void refreshChat();
 		const id = $chatId;
-		const runs = await getRunIdsByChatId(localStorage.token, id).catch(() => null);
+		const runs = await getRunIdsByChatId(getAccessToken(), id).catch(() => null);
 		if ($chatId !== id || !runs) return;
 		runIds = runs.run_ids?.length ? runs.run_ids : null;
 		if (!runIds && hasPendingAssistantLeaf()) {
@@ -2740,7 +2741,7 @@
 				roomJoined = false;
 				messageStreams = {};
 				if (embedded && $chatId) {
-					if ($temporaryChat) cancelRunsByChatId(localStorage.token, $chatId).catch(console.error);
+					if ($temporaryChat) cancelRunsByChatId(getAccessToken(), $chatId).catch(console.error);
 					openEmbeddedChatIds.update((ids) => {
 						const next = new Set(ids);
 						next.delete($chatId);
@@ -2767,15 +2768,6 @@
 	// File upload functions
 
 	const uploadGoogleDriveFile = async (fileData) => {
-		console.log('Starting uploadGoogleDriveFile with:', {
-			id: fileData.id,
-			name: fileData.name,
-			url: fileData.url,
-			headers: {
-				Authorization: `Bearer ${token}`
-			}
-		});
-
 		// Validate input
 		if (!fileData?.id || !fileData?.name || !fileData?.url || !fileData?.headers?.Authorization) {
 			throw new Error('Invalid file data provided');
@@ -2862,7 +2854,7 @@
 
 			// Upload file to server
 			console.log('Uploading file to server...');
-			const uploadedFile = await uploadFile(localStorage.token, file, metadata);
+			const uploadedFile = await uploadFile(getAccessToken(), file, metadata);
 
 			if (!uploadedFile) {
 				throw new Error('Server returned null response for file upload');
@@ -2921,7 +2913,7 @@
 
 		for (const fileItem of fileItems) {
 			try {
-				const res = await processUrl(localStorage.token, fileItem.url);
+				const res = await processUrl(getAccessToken(), fileItem.url);
 
 				if (res) {
 					const uploadedFile = res.file;
@@ -3038,7 +3030,7 @@
 		content: string,
 		initialTitle: string
 	) => {
-		const token = localStorage.token;
+		const token = getAccessToken();
 		const messages = [{ role: 'user', content }];
 		const autoTitle = $settings?.title?.auto ?? true;
 		const autoTags = $settings?.autoTags ?? true;
@@ -3096,7 +3088,7 @@
 		const changedMessages: Record<string, any> = { [id]: message };
 		history.messages[id] = message;
 		if (parentId && history.messages[parentId]) {
-			history.messages[parentId].childrenIds.push(id);
+			history.messages[parentId].childrenIds = [...history.messages[parentId].childrenIds, id];
 			// A second transcript can arrive before the first spoken reply finishes.
 			// Insert that reply before the next user message without switching branches.
 			if (role === 'assistant' && nextMessage?.role === 'user') {
@@ -3121,7 +3113,7 @@
 			}
 		} else if (!$temporaryChat) {
 			// Patch only the new message, so a running backend turn keeps its current output.
-			await updateChatById(localStorage.token, $chatId, {
+			await updateChatById(getAccessToken(), $chatId, {
 				history: { currentId: history.currentId, messages: changedMessages }
 			});
 		}
@@ -3141,7 +3133,7 @@
 			const response = await fetch(`${WEBUI_API_BASE_URL}/chats/${$chatId}/messages/${id}`, {
 				method: 'POST',
 				headers: {
-					Authorization: `Bearer ${localStorage.token}`,
+					...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }),
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({ voice: merged })
@@ -3227,7 +3219,7 @@
 			cachedChats.get(id) ??
 			(await ($pendingChatRequest?.promise ?? requestChat(id)).catch(() => null));
 		const folder = found?.folder_id
-			? await loadFolderDetails(localStorage.token, found.folder_id).catch(() => null)
+			? await loadFolderDetails(getAccessToken(), found.folder_id).catch(() => null)
 			: null;
 		if ($page.params.id !== id) return true;
 		if (!folder) return false;
@@ -3244,7 +3236,7 @@
 		return true;
 	};
 	const refreshFolder = async (id: string) => {
-		const folder = await loadFolderDetails(localStorage.token, id, true).catch(() => null);
+		const folder = await loadFolderDetails(getAccessToken(), id, true).catch(() => null);
 		// The sidebar copies the rest.
 		if (folder && $selectedFolder?.id === id && !equal($selectedFolder.data, folder.data))
 			selectedFolder.set({ ...$selectedFolder, data: folder.data });
@@ -3263,7 +3255,7 @@
 			chatIdProp = id;
 		} else if ($page.params.folderId || $page.url.pathname === '/') {
 			selectedFolder.set($page.data.folder ?? null);
-			if ($page.data.folder) void refreshFolder($page.data.folder.id);
+			if ($page.data.folder && $page.data.cached) void refreshFolder($page.data.folder.id);
 			// On a first load the input is on screen before set-up, so what was entered there stays.
 			await initNewChat({ preserveTabs, preserveInput: !preserveTabs, url: $page.url });
 		} else if (mainTeamId) {
@@ -3494,10 +3486,6 @@
 					(temporary ?? (param ? param === 'true' : !!$settings?.temporaryChatByDefault)))
 		);
 
-		const availableModels = ($models ?? [])
-			.filter((m) => !(m?.info?.meta?.hidden ?? false))
-			.map((m) => m.id);
-
 		const defaultModels = normalizeSelectedModels();
 		let agentModels: Promise<void> | null = null;
 
@@ -3512,7 +3500,7 @@
 				'model-search-input'
 			) as HTMLInputElement | null;
 			if (modelSelectorInput) {
-				modelSelectorInput.focus();
+				if (!$mobile) modelSelectorInput.focus();
 				modelSelectorInput.value = modelId;
 				modelSelectorInput.dispatchEvent(new Event('input', { bubbles: true }));
 			}
@@ -3545,9 +3533,6 @@
 				applyFolderMachine(destinationFolder);
 				if (machineIdOf(destinationFolder.data)) {
 					agentModels = refreshAgentModels(destinationFolder, signal);
-					// Without models of its own, the folder may default to one of the machine's agents.
-					if (!destinationFolder.data?.model_ids?.length) await agentModels;
-					if (signal.aborted) return;
 				}
 				selectedModels = normalizeSelectedModels(destinationFolder.data?.model_ids ?? []);
 			} else {
@@ -3572,6 +3557,9 @@
 
 		// Ensure at least one model is selected
 		if (selectedModels.length === 0 || (selectedModels.length === 1 && selectedModels[0] === '')) {
+			const availableModels = ($models ?? [])
+				.filter((m) => !(m?.info?.meta?.hidden ?? false))
+				.map((m) => m.id);
 			if (availableModels.length > 0) {
 				if (defaultModels && defaultModels.length > 0) {
 					selectedModels = defaultModels.filter((modelId) => availableModels.includes(modelId));
@@ -3592,6 +3580,7 @@
 		if (!($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true))) {
 			selectedModels = selectedModels.length > 0 ? [selectedModels[0]] : [''];
 		}
+		const initialModels = [...selectedModels];
 
 		if ($mobile) {
 			await showTabs.set(false);
@@ -3651,7 +3640,24 @@
 		if (signal.aborted) return;
 		// An agent's defaults wait for the machine to list it.
 		void agentModels?.then(() => {
-			if (!signal.aborted && !$chatId && !history.currentId) return setDefaults(true);
+			if (
+				signal.aborted ||
+				$chatId ||
+				history.currentId ||
+				$selectedFolder?.id !== destinationFolder?.id ||
+				$selectedMachineId !== machineIdOf(destinationFolder?.data)
+			)
+				return;
+			if (!$selectedFolder?.data?.model_ids?.length && equal(selectedModels, initialModels)) {
+				let nextModels = normalizeSelectedModels();
+				if (!($user?.role === 'admin' || ($user?.permissions?.chat?.multiple_models ?? true))) {
+					nextModels = [nextModels[0]];
+				}
+				if (!equal(nextModels, selectedModels)) {
+					selectedModels = nextModels;
+				}
+			}
+			return setDefaults(true);
 		});
 		// A chat opened or a message sent in the meantime keeps its id and history
 		if ($chatId || history.currentId) {
@@ -3805,7 +3811,7 @@
 		const loadedChat =
 			fresh ??
 			cached ??
-			(await (pending ?? getChatById(localStorage.token, id, signal)).catch((error) => {
+			(await (pending ?? getChatById(getAccessToken(), id, signal)).catch((error) => {
 				if (tabbed && !signal.aborted) toast.error(`${error}`);
 				console.error('[note-chat] getChatById failed', {
 					chatIdProp,
@@ -3840,7 +3846,7 @@
 						? chatContent.models
 						: [chatContent.models ?? ''];
 				if ($machines === null) {
-					const servers = await getMachines(localStorage.token);
+					const servers = await getMachines(getAccessToken());
 					if (signal.aborted) return;
 					machines.set(servers);
 				}
@@ -4208,7 +4214,7 @@
 
 	const removeFromBackendQueue = async (id: string) => {
 		const message = history.messages[id];
-		await deleteChatMessageById(localStorage.token, $chatId, id);
+		await deleteChatMessageById(getAccessToken(), $chatId, id);
 		const parent = history.messages[message?.parentId];
 		if (parent) parent.childrenIds = parent.childrenIds.filter((childId: string) => childId !== id);
 		delete history.messages[id];
@@ -4314,7 +4320,7 @@
 		// Backend handles outlet filters and persistence inline.
 		// Just refresh the sidebar chat list.
 		if ($chatId == _chatId && !$temporaryChat) {
-			await refreshChatList(localStorage.token);
+			await refreshChatList(getAccessToken());
 		}
 	};
 
@@ -4323,7 +4329,7 @@
 		// Actions can also update this message through events.
 		const original = structuredClone(history.messages[responseMessageId]);
 
-		const res = await chatAction(localStorage.token, actionId, {
+		const res = await chatAction(getAccessToken(), actionId, {
 			model: modelId,
 			messages: messages.map((m) => ({
 				id: m.id,
@@ -4369,14 +4375,14 @@
 		}
 
 		if (changed && !$temporaryChat) {
-			chat = await updateChatById(localStorage.token, _chatId, {
+			chat = await updateChatById(getAccessToken(), _chatId, {
 				models: selectedModels,
 				messages: createMessagesList(history, responseMessageId),
 				history: history,
 				files: chatFiles
 			});
 
-			await refreshChatList(localStorage.token);
+			await refreshChatList(getAccessToken());
 		}
 	};
 
@@ -4442,7 +4448,7 @@
 			};
 
 			if (parentMessage) {
-				parentMessage.childrenIds.push(userMessageId);
+				parentMessage.childrenIds = [...parentMessage.childrenIds, userMessageId];
 				history.messages[parentMessage.id] = parentMessage;
 			}
 			history.messages[userMessageId] = userMessage;
@@ -4465,7 +4471,7 @@
 			} else if (!$temporaryChat) {
 				const pair = [userMessage, ...responseMessages];
 				await addChatMessagesById(
-					localStorage.token,
+					getAccessToken(),
 					_chatId,
 					Object.fromEntries(pair.map((message) => [message.id, message]))
 				).catch((error) => toast.error(`${error}`));
@@ -4491,7 +4497,7 @@
 				};
 
 				if (parentMessage) {
-					parentMessage.childrenIds.push(messageId);
+					parentMessage.childrenIds = [...parentMessage.childrenIds, messageId];
 					history.messages[parentMessage.id] = parentMessage;
 				}
 
@@ -4512,7 +4518,7 @@
 				};
 
 				if (parentMessage) {
-					parentMessage.childrenIds.push(messageId);
+					parentMessage.childrenIds = [...parentMessage.childrenIds, messageId];
 					history.messages[parentMessage.id] = parentMessage;
 				}
 
@@ -4765,7 +4771,10 @@
 
 		// Append messageId to childrenIds of parent message
 		if (!existingUserMessage && history.currentId !== null) {
-			history.messages[history.currentId].childrenIds.push(userMessageId);
+			history.messages[history.currentId].childrenIds = [
+				...history.messages[history.currentId].childrenIds,
+				userMessageId
+			];
 		}
 
 		// A queued message waits in the queue list; the running reply stays the end of the transcript.
@@ -4826,7 +4835,7 @@
 		const toastId = toast.loading($i18n.t('Compacting context...'), { duration: Infinity });
 
 		try {
-			const result = await compactChatById(localStorage.token, compactChatId, model);
+			const result = await compactChatById(getAccessToken(), compactChatId, model);
 			if (!result?.compacted) {
 				const skippedReason =
 					result?.reason === 'too_short'
@@ -4914,19 +4923,15 @@
 		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 
 		try {
-			const result = await forkChatById(
-				localStorage.token,
-				$chatId,
-				messageId ?? history.currentId
-			);
+			const result = await forkChatById(getAccessToken(), $chatId, messageId ?? history.currentId);
 
 			if (result?.id) {
 				if (!embedded) {
 					await goto(`/c/${result.id}`);
-					await refreshChatList(localStorage.token, { refreshPinned: true });
+					await refreshChatList(getAccessToken(), { refreshPinned: true });
 				} else if (tabbed) {
 					await onSelectEmbeddedChat?.(result.id);
-					await refreshChatList(localStorage.token, { refreshPinned: true });
+					await refreshChatList(getAccessToken(), { refreshPinned: true });
 				}
 				toast.success($i18n.t('Chat forked'), { id: toastId, duration: 4000 });
 			} else {
@@ -4942,7 +4947,18 @@
 	// Note chats can't be forked.
 	const forkHandler = embedded && !tabbed ? null : handleForkChat;
 
+	const blurMobileInput = () => {
+		if (
+			$mobile &&
+			document.activeElement instanceof HTMLElement &&
+			document.getElementById(inputId)?.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+	};
+
 	const clearCommandInput = () => {
+		blurMobileInput();
 		messageInput?.setText('');
 		prompt = '';
 	};
@@ -5034,14 +5050,14 @@
 		}
 		const id = $chatId;
 		try {
-			const updated = await updateChatById(localStorage.token, id, { title });
+			const updated = await updateChatById(getAccessToken(), id, { title });
 			if (!updated) return;
 			setChatTitle(id, title);
 			if ($chatId === id) {
 				chatTitle.set(title);
 				if (embedded) await onEmbeddedChatTitle?.(id, title);
 			}
-			await refreshChatList(localStorage.token, { refreshPinned: true });
+			await refreshChatList(getAccessToken(), { refreshPinned: true });
 			await refreshFolderChatLists();
 		} catch (error) {
 			toast.error(`${error}`);
@@ -5062,7 +5078,7 @@
 			.filter((message) => message.role === 'assistant' && message.model === modelId)
 			.at(-1);
 		const generatedTitle = await generateTitle(
-			localStorage.token,
+			getAccessToken(),
 			responseMessage?.selectedModelId ?? modelId,
 			messages
 		).catch((error) => {
@@ -5091,13 +5107,13 @@
 	// Renaming the folder from its tab saves like the Edit Folder modal.
 	const renameFolder = async (folderId: string, name: string) => {
 		try {
-			const updated = await updateFolderById(localStorage.token, folderId, { name });
+			const updated = await updateFolderById(getAccessToken(), folderId, { name });
 			if (!updated) return;
 			updateFolderDetails(folderId, updated);
 			selectedFolder.update((current) =>
 				current?.id === folderId ? { ...current, ...updated } : current
 			);
-			await Promise.all([refreshChatList(localStorage.token), refreshFolderChatLists(null)]);
+			await Promise.all([refreshChatList(getAccessToken()), refreshFolderChatLists(null)]);
 		} catch (error) {
 			toast.error(String(error));
 		}
@@ -5108,7 +5124,7 @@
 		if (initializedMachineChatId === id) return;
 		if (!$config?.features?.enable_tool_servers || !context?.currentDirectory) return;
 		const userSettings: any = $settings;
-		const target = resolveMachineTarget(context.machineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget(context.machineId, $machines ?? [], getAccessToken(), {
 			chatId: id,
 			modelId: selectedModels[0] ?? null
 		});
@@ -5252,6 +5268,7 @@
 			.trim()
 			.match(/^\/model(?:\s+([\s\S]+))?$/);
 		if (modelCommandMatch) {
+			blurMobileInput();
 			handleModelCommand(modelCommandMatch[1]?.trim() ?? '');
 			return { status: 'rejected' };
 		}
@@ -5307,6 +5324,8 @@
 			openWebSearchConfirm();
 			return { status: 'deferred' };
 		}
+
+		if (!bridgeRequest) blurMobileInput();
 
 		// Uploads need the chat first. Otherwise the message shows at once and submitPrompt sets
 		// up the chat, which can take several round trips (e.g. a folder's working directory).
@@ -5682,7 +5701,7 @@
 
 		let userLocation;
 		if ($settings?.userLocation) {
-			userLocation = await getAndUpdateUserLocation(localStorage.token).catch((err) => {
+			userLocation = await getAndUpdateUserLocation(getAccessToken()).catch((err) => {
 				console.error(err);
 				return undefined;
 			});
@@ -5774,7 +5793,7 @@
 		const useChatVariablesFallback = !_chatId || $temporaryChat || isTemporaryChatId(_chatId);
 
 		const res = await generateOpenAIChatCompletion(
-			localStorage.token,
+			getAccessToken(),
 			{
 				stream: stream,
 				model: model.id,
@@ -5901,7 +5920,8 @@
 				if (!_history.messages[id]) continue;
 				getMessageStream(_chatId, id);
 				history.messages[id] = _history.messages[id];
-				if (!sentMessage.childrenIds.includes(id)) sentMessage.childrenIds.push(id);
+				if (!sentMessage.childrenIds.includes(id))
+					sentMessage.childrenIds = [...sentMessage.childrenIds, id];
 			}
 			history.currentId = responseMessageId;
 			history = history;
@@ -5945,12 +5965,21 @@
 							]
 						};
 					});
-					for (const file of userMessage?.files ?? [])
-						if (file.type === 'filesystem' && file.session_id == null)
-							file.session_id = res.chat_id;
-					for (const file of history.messages[userMessage.id]?.files ?? [])
-						if (file.type === 'filesystem' && file.session_id == null)
-							file.session_id = res.chat_id;
+					const attachSessionId = (files: any[]) =>
+						files.map((file) =>
+							file.type === 'filesystem' && file.session_id == null
+								? { ...file, session_id: res.chat_id }
+								: file
+						);
+					if (userMessage?.files) userMessage.files = attachSessionId(userMessage.files);
+					const historyUserMessage = history.messages[userMessage.id];
+					if (
+						historyUserMessage &&
+						historyUserMessage !== userMessage &&
+						historyUserMessage.files
+					) {
+						historyUserMessage.files = attachSessionId(historyUserMessage.files);
+					}
 					await chatId.set(res.chat_id);
 					if (!$temporaryChat && !embedded) {
 						// Move the picks made on the new-chat page over to this chat, so the next new chat starts empty
@@ -5958,11 +5987,11 @@
 						sessionStorage.removeItem(getChatInputKey());
 						if (!initialPage)
 							window.history.replaceState(window.history.state, '', `/c/${res.chat_id}`);
-						await refreshChatList(localStorage.token);
+						await refreshChatList(getAccessToken());
 
 						// Save chat params omitted from the completion request; the backend already saves files.
 						if (Object.keys(params).length > 0) {
-							await updateChatParams(localStorage.token, res.chat_id, params);
+							await updateChatParams(getAccessToken(), res.chat_id, params);
 						}
 						// Load the chat the backend created so later Controls changes save to it.
 						void refreshChat();
@@ -6007,13 +6036,13 @@
 
 		if (hasRunIds || hasPendingAssistantResponse) {
 			if ($chatId) {
-				await cancelRunsByChatId(localStorage.token, $chatId).catch((error) => {
+				await cancelRunsByChatId(getAccessToken(), $chatId).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});
 			} else {
 				for (const runId of runIds ?? []) {
-					const res = await cancelRun(localStorage.token, runId).catch((error) => {
+					const res = await cancelRun(getAccessToken(), runId).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					});
@@ -6050,6 +6079,9 @@
 		if (selectedModels.includes('')) {
 			toast.error($i18n.t('Model not selected'));
 			return;
+		}
+		if ($mobile && document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
 		}
 		let userPrompt = prompt;
 		let userMessageId = uuidv4();
@@ -6155,7 +6187,7 @@
 	const mergeResponses = async (messageId, responses, _chatId) => {
 		console.log('mergeResponses', messageId, responses);
 		const message = history.messages[messageId];
-		const mergedResponse = {
+		let mergedResponse = {
 			status: true,
 			content: ''
 		};
@@ -6165,7 +6197,7 @@
 		try {
 			generating = true;
 			const [res, controller] = await generateMoACompletion(
-				localStorage.token,
+				getAccessToken(),
 				message.model ?? '',
 				message.parentId ? history.messages[message.parentId].content : '',
 				responses
@@ -6188,7 +6220,8 @@
 					if (mergedResponse.content == '' && value == '\n') {
 						continue;
 					} else {
-						mergedResponse.content += value;
+						mergedResponse = { ...mergedResponse, content: mergedResponse.content + value };
+						message.merged = mergedResponse;
 						history.messages[messageId] = message;
 					}
 
@@ -6219,7 +6252,7 @@
 			const context = machineContext?.machineId === $selectedMachineId ? machineContext : null;
 
 			const savedChat = await createNewChat(
-				localStorage.token,
+				getAccessToken(),
 				{
 					id: uuidv4(),
 					title: title.length > 50 ? `${title.slice(0, 50)}...` : title,
@@ -6251,13 +6284,13 @@
 			} else {
 				await goto(`/c/${savedChat.id}`);
 			}
-			await refreshChatList(localStorage.token);
+			await refreshChatList(getAccessToken());
 			if (selectedFolderId) void refreshFolderChatLists(selectedFolderId, savedChat);
 			toast.success($i18n.t('Conversation saved successfully'));
 
 			if ($settings?.title?.auto ?? true) {
 				const generatedTitle = await generateTitle(
-					localStorage.token,
+					getAccessToken(),
 					selectedModels.find((modelId) => modelId) ?? '',
 					messages.map((message) => ({
 						role: message.role,
@@ -6266,12 +6299,12 @@
 					savedChat.id
 				).catch(() => null);
 				if (generatedTitle) {
-					await updateChatById(localStorage.token, savedChat.id, { title: generatedTitle });
+					await updateChatById(getAccessToken(), savedChat.id, { title: generatedTitle });
 					if ($chatId === savedChat.id) {
 						chatTitle.set(generatedTitle);
 						if (embedded) await onEmbeddedChatTitle?.(savedChat.id, generatedTitle);
 					}
-					await refreshChatList(localStorage.token);
+					await refreshChatList(getAccessToken());
 				}
 			}
 		} catch (error) {
@@ -6287,7 +6320,7 @@
 
 		if (!$temporaryChat) {
 			const createdChat = await createNewChat(
-				localStorage.token,
+				getAccessToken(),
 				{
 					id: _chatId,
 					title: draftTitle || 'New Chat',
@@ -6314,8 +6347,7 @@
 			if (!Object.values(_history.messages).some((message) => message.role === 'assistant')) {
 				// A refused first message leaves no chat behind.
 				await initializeMachineDirectory(createdChat.id, context).catch(async (error) => {
-					if (await deleteChatById(localStorage.token, createdChat.id).catch(() => null))
-						throw error;
+					if (await deleteChatById(getAccessToken(), createdChat.id).catch(() => null)) throw error;
 				});
 			}
 			if (history !== _history || $chatId !== _chatId) return '';
@@ -6338,7 +6370,7 @@
 			await tick();
 
 			// The sidebar catches up on its own; the reply does not wait for it.
-			void refreshChatList(localStorage.token);
+			void refreshChatList(getAccessToken());
 			if (selectedFolderId) void refreshFolderChatLists(selectedFolderId, chat);
 
 			if ($chatId === _chatId && $selectedFolder?.id === selectedFolderId) selectedFolder.set(null);
@@ -6356,7 +6388,7 @@
 		if (isShared) return;
 		if ($chatId == _chatId) {
 			if (!$temporaryChat) {
-				chat = await updateChatById(localStorage.token, _chatId, {
+				chat = await updateChatById(getAccessToken(), _chatId, {
 					models: selectedModels,
 					history: history,
 					messages: createMessagesList(history, history.currentId),
@@ -6368,7 +6400,7 @@
 
 	const saveParam = async (key: string, value: unknown) => {
 		if (isShared || !$chatId || $temporaryChat || isTemporaryChatId($chatId)) return;
-		await updateChatParams(localStorage.token, $chatId, { [key]: value }).catch((error) => {
+		await updateChatParams(getAccessToken(), $chatId, { [key]: value }).catch((error) => {
 			toast.error(`${error}`);
 		});
 	};
@@ -6382,7 +6414,7 @@
 		if (!models && equal(chatFiles, chat.chat?.files ?? [])) return;
 		const id = $chatId;
 
-		const res = await updateChatById(localStorage.token, id, {
+		const res = await updateChatById(getAccessToken(), id, {
 			...(!isShared ? { files: chatFiles } : {}),
 			...(models ? { models } : {})
 		}).catch((err) => {
@@ -6492,7 +6524,7 @@
 		await saveDraft(draft, null, false);
 		if (isSystemOAuthTool(tool.id)) {
 			sessionStorage.setItem('pendingOAuthToolId', tool.id);
-			localStorage.removeItem('token');
+			clearAccessToken();
 			window.location.href = '/auth?state=logout&form=signin';
 			return;
 		}
@@ -6508,7 +6540,7 @@
 
 	const moveChatHandler = async (id, folderId) => {
 		if (id) {
-			const res = await updateChatFolderIdById(localStorage.token, id, folderId).catch((error) => {
+			const res = await updateChatFolderIdById(getAccessToken(), id, folderId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -6516,7 +6548,7 @@
 			if (res) {
 				if ($chatId === id) chat = res;
 				updateFolderChatLists(res, folderId);
-				await refreshChatList(localStorage.token, { refreshPinned: true });
+				await refreshChatList(getAccessToken(), { refreshPinned: true });
 				await refreshFolderChatLists();
 
 				toast.success($i18n.t('Chat moved successfully'));
@@ -6528,7 +6560,7 @@
 
 	const archiveChatHandler = async (id: string) => {
 		try {
-			const res = await archiveChatById(localStorage.token, id);
+			const res = await archiveChatById(getAccessToken(), id);
 			updateFolderChatLists({ id }, undefined, true);
 			if (embedded) {
 				if (chat) chat.archived = !!res?.archived;
@@ -6537,7 +6569,7 @@
 				initNewChat();
 				await goto('/');
 			}
-			await refreshChatList(localStorage.token, { refreshPinned: true });
+			await refreshChatList(getAccessToken(), { refreshPinned: true });
 			await refreshFolderChatLists();
 			toast.success(res?.archived ? $i18n.t('Chat archived.') : $i18n.t('Chat unarchived.'));
 		} catch (error) {
@@ -6569,7 +6601,7 @@
 		if (!id) return;
 
 		try {
-			const res = await deleteChatById(localStorage.token, id);
+			const res = await deleteChatById(getAccessToken(), id);
 			if (res) {
 				updateFolderChatLists({ id }, undefined, true);
 				closeChatTabs(id);
@@ -6577,9 +6609,9 @@
 					initNewChat();
 					await goto('/');
 				}
-				await refreshChatList(localStorage.token, { refreshPinned: true });
+				await refreshChatList(getAccessToken(), { refreshPinned: true });
 				await refreshFolderChatLists();
-				allTags.set(await getAllTags(localStorage.token));
+				allTags.set(await getAllTags(getAccessToken()));
 				toast.success($i18n.t('Chat deleted.'));
 			}
 		} catch (error) {
@@ -6619,7 +6651,7 @@
 			type="button"
 			class="flex shrink-0 cursor-pointer items-center justify-center {tabbed || fullWidthTabs
 				? `${($settings?.highContrastMode ?? false) ? 'size-6' : 'size-4'} rounded text-base-400 hover:bg-base-200 hover:text-base-700 dark:hover:bg-base-0/10 dark:hover:text-base-0`
-				: 'size-6 rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200'}"
+				: 'size-6 max-md:size-9 rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200'}"
 			id={embedded ? undefined : 'chat-context-menu-button'}
 			aria-label={$i18n.t('Chat actions')}
 		>
@@ -6648,7 +6680,9 @@
 	<Tooltip content={$i18n.t('Save Chat')}>
 		<button
 			type="button"
-			class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+			class="flex size-6 {tabbed || fullWidthTabs
+				? ''
+				: 'max-md:size-9'} cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 			id={embedded ? undefined : 'save-temporary-chat-button'}
 			on:click={saveTemporaryChat}
 			aria-label={$i18n.t('Save Chat')}
@@ -6685,7 +6719,9 @@
 
 	<Tooltip content={$i18n.t('Generate')}>
 		<button
-			class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 disabled:cursor-not-allowed dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+			class="flex size-6 {tabbed || fullWidthTabs
+				? ''
+				: 'max-md:size-9'} shrink-0 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 disabled:cursor-not-allowed dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 			aria-label={$i18n.t('Generate')}
 			disabled={generatingTitle}
 			on:mousedown={(e) => e.preventDefault()}
@@ -6848,7 +6884,11 @@
 		>
 			<div class="text-sm text-base-500">
 				<div class="font-medium break-all">{interaction.data.tool_call.name}</div>
-				<pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(
+				<pre
+					tabindex="0"
+					role="region"
+					aria-label={$i18n.t('Details')}
+					class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(
 						interaction.data.tool_call.arguments,
 						null,
 						2

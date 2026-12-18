@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
 	import { gitRequest, type GitStatus } from '$lib/apis/machines/git';
 	let fileGitStatuses: Record<string, GitStatus | null> = {};
@@ -150,6 +151,9 @@
 	import { getChatView } from '$lib/apis/chats/view';
 
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Start new terminal')
+	// $i18n.t('Reopen browser')
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	export let chatHistory: any = { messages: {}, currentId: null };
@@ -543,7 +547,7 @@
 		const target = resolveMachineTarget(
 			tab.machineId,
 			$machines ?? [],
-			localStorage.token ?? '',
+			getAccessToken() ?? '',
 			tab.target?.context ?? {
 				// A session that came along with a chat stays under that chat.
 				chatId: (tab.kind !== 'chat' && tab.chatId) || panelChatId,
@@ -661,7 +665,14 @@
 		}
 	};
 	let releasePanel: (target: HTMLElement) => void = () => {};
-	const preservePanel = (target: HTMLElement) => ({ destroy: () => releasePanel(target) });
+	const preservePanel = (node: HTMLElement, target: HTMLElement | null = node) => ({
+		update: (next: HTMLElement | null) => {
+			target = next;
+		},
+		destroy: () => {
+			if (target) releasePanel(target);
+		}
+	});
 
 	// Move a single mounted panel between desktop, mobile, and its hidden parking spot.
 	const placePanel = (node: HTMLElement, target: HTMLElement | null) => {
@@ -685,8 +696,7 @@
 			}
 			// Wait until the drawer has attached its destination to the document.
 			void tick().then(() => {
-				if (panelVisible && panelTarget === destination && destination.isConnected)
-					move(destination);
+				if (panelTarget === destination && destination.isConnected) move(destination);
 			});
 		};
 		update(target);
@@ -824,7 +834,7 @@
 		if (tab.machineId) {
 			const target =
 				tab.target ??
-				resolveMachineTarget(tab.machineId, $machines ?? [], localStorage.token, {
+				resolveMachineTarget(tab.machineId, $machines ?? [], getAccessToken(), {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				});
@@ -903,7 +913,7 @@
 	};
 	const openNewCanvas = async () => {
 		const canvas = await createCanvas(
-			localStorage.token,
+			getAccessToken(),
 			$i18n.t('Untitled canvas'),
 			mainTabFolder?.id
 		).catch((error) => {
@@ -1040,7 +1050,7 @@
 	};
 	const openGit = (machineId: string, root: string, sourceModelId = modelId) => {
 		if (!isMachineReachable(machineId)) return;
-		const target = resolveMachineTarget(machineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget(machineId, $machines ?? [], getAccessToken(), {
 			chatId: panelChatId,
 			modelId: sourceModelId ?? null
 		});
@@ -1399,20 +1409,8 @@
 			target: { ...selectedConnection }
 		});
 	};
-	const getBrowserBaseUrl = (target: MachineTarget) => {
-		const machine = ($machines ?? []).find((item) => item.id === target.selector);
-		return chatContextNeedsSavedChat(machine) && target.context.chatId
-			? `${target.baseUrl}/chats/${encodeURIComponent(target.context.chatId)}`
-			: target.baseUrl;
-	};
-	const openBrowser = (
-		port?: number,
-		machineId = $selectedMachineId,
-		baseUrl?: string,
-		initialUrl?: string
-	) => {
-		if (!machineId)
-			return askForMachine(() => openBrowser(port, $selectedMachineId, baseUrl, initialUrl));
+	const openBrowser = (port?: number, machineId = $selectedMachineId, initialUrl?: string) => {
+		if (!machineId) return askForMachine(() => openBrowser(port, $selectedMachineId, initialUrl));
 		if (!isMachineReachable(machineId)) return;
 		const url = initialUrl ?? (port ? `http://localhost:${port}/` : undefined);
 		const existing =
@@ -1429,18 +1427,12 @@
 			return;
 		}
 		const target = machineId
-			? resolveMachineTarget(machineId, $machines ?? [], localStorage.token ?? '', {
+			? resolveMachineTarget(machineId, $machines ?? [], getAccessToken() ?? '', {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				})
 			: null;
 		if (!target) return;
-		const machine = ($machines ?? []).find((item) => item.id === machineId);
-		const proxyBase =
-			baseUrl ??
-			(target && chatContextNeedsSavedChat(machine) && panelChatId
-				? `${target.baseUrl}/chats/${encodeURIComponent(panelChatId)}`
-				: target?.baseUrl);
 		const id = uuidv4();
 		openPanel({
 			id,
@@ -1448,7 +1440,6 @@
 			label: port ? `localhost:${port}` : $i18n.t('Browser'),
 			path: url,
 			machineId: machineId ?? undefined,
-			browserBaseUrl: proxyBase,
 			target: target ?? undefined
 		});
 		if (viewEntry && viewReady) startSession(viewEntry, tabs.tabs.find((tab) => tab.id === id)!);
@@ -1919,7 +1910,7 @@
 	};
 	$: selectedConnection =
 		supportsMachineFiles && isMounted
-			? resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token ?? '', {
+			? resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken() ?? '', {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				})
@@ -2037,7 +2028,7 @@
 		const request = $showFileNav;
 		showFileNav.set(null);
 		if (request.chatId === chatId && isMachineReachable(request.machineId)) {
-			const target = resolveMachineTarget(request.machineId, $machines ?? [], localStorage.token, {
+			const target = resolveMachineTarget(request.machineId, $machines ?? [], getAccessToken(), {
 				chatId: panelChatId,
 				modelId
 			});
@@ -2114,7 +2105,6 @@
 		document.addEventListener('keydown', handleWorkspaceShortcut, true);
 		const unsubscribeVisibility = showTabs.subscribe((visible) => {
 			if ($mobile && visible && $showSidebar) showSidebar.set(false);
-			if (!isLargeScreen && !visible && panelTarget) releasePanel(panelTarget);
 		});
 		const mediaQuery = window.matchMedia('(min-width: 768px)');
 		mediaQuery.addEventListener('change', handleMediaQuery);
@@ -2322,8 +2312,8 @@
 	on:dragover|capture={handleChatDragOver}
 	on:drop|capture={handleChatDrop}
 	on:dragleave={handleChatDragLeave}
-	class:hidden={!panelVisible || !panelTarget}
-	use:placePanel={panelVisible ? panelTarget : null}
+	class:hidden={!panelTarget}
+	use:placePanel={panelTarget}
 	class="h-full w-full min-h-0 flex flex-col {fullWidth
 		? 'absolute inset-0 pointer-events-none'
 		: ''}"
@@ -2520,7 +2510,8 @@
 									sourceChat.showMessage(node.data.message, true);
 									return;
 								}
-								if (!visibleTabIds.has(mainChatTabId)) focusMainChat();
+								if (!isLargeScreen) showTabs.set(false);
+								else if (!visibleTabIds.has(mainChatTabId)) focusMainChat();
 								showMessage(node.data.message, true);
 							}}
 						/>
@@ -2637,7 +2628,6 @@
 							{:else}
 								<Browser
 									bind:this={browserViews[tab.id]}
-									baseUrl={getBrowserBaseUrl(target!)}
 									{target}
 									sessionId={tab.sessionId}
 									active={panelVisible && visibleTabIds.has(tab.id)}
@@ -2800,12 +2790,18 @@
 			: ''} gap-1 shrink-0 pointer-events-auto select-none col-start-1 row-start-1 min-w-0 z-10"
 	>
 		<div class="flex items-center gap-0.5 flex-1 min-w-0 py-0.5">
+			<!-- A tab list may hold only tabs, so it owns them and their buttons stay in the strip. -->
 			<div
 				role="tablist"
+				aria-label={$i18n.t('Tabs')}
+				aria-owns={group.tabIds.map(toTabDomId).join(' ')}
+				class="sr-only"
+			></div>
+			<div
+				role="presentation"
 				data-swipe-no-gesture
 				use:makeTabsSortable
 				tabindex="-1"
-				aria-label={$i18n.t('Tabs')}
 				on:keydown={navigateTabs}
 				class="panel-tab-strip flex items-center gap-0.5 min-w-0 overflow-x-auto"
 				on:wheel|nonpassive={(event) => {
@@ -3103,6 +3099,8 @@
 		let:backdropStyle
 	>
 		{#if visible}
+			<!-- Release before Drawer detaches its DOM so moveBefore keeps iframes alive. -->
+			<span hidden use:preservePanel={panelTarget}></span>
 			<Drawer
 				show={true}
 				ariaLabel={$i18n.t('Tabs')}
@@ -3113,7 +3111,7 @@
 				swipeSide={$mobile ? 'right' : undefined}
 				className="min-h-[100dvh] !bg-base-0 dark:!bg-base-900"
 			>
-				<div use:preservePanel bind:this={panelTarget} class="h-[100dvh] flex flex-col"></div>
+				<div bind:this={panelTarget} class="h-[100dvh] flex flex-col"></div>
 			</Drawer>
 		{/if}
 	</MobileSwipePanel>

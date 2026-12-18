@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { videoModels } from '$lib/stores';
 	import { getVideoModels } from '$lib/apis/videos';
@@ -18,7 +19,7 @@
 
 	onMount(async () => {
 		if ($videoModels === null) {
-			videoModels.set(await getVideoModels(localStorage.token).catch(() => []));
+			videoModels.set(await getVideoModels(getAccessToken()).catch(() => []));
 		}
 	});
 

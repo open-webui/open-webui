@@ -27,6 +27,9 @@
 	// Goes to a comment's spot on the canvas, false when it is gone; null where the spot is already shown.
 	export let onLocate: ((comment: ResourceComment) => boolean) | null | undefined = undefined;
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Page comment')
+	// $i18n.t('Message comment')
 	let editing = false;
 	let confirmDelete = false;
 	let unavailable = false;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { WEBUI_NAME, config, user as _user, showSidebar } from '$lib/stores';
@@ -68,7 +69,7 @@
 	const getUserList = async () => {
 		try {
 			const res = await getChannelMembersById(
-				localStorage.token,
+				getAccessToken(),
 				channel.id,
 				query,
 				orderBy,

@@ -20,13 +20,18 @@ const withDayjsLocale = async <T>(value: T) => {
 export const loadBundledResource = async (language: string): Promise<Record<string, string>> =>
 	(await import(`./locales/${language}/translation.json`)).default;
 
-const loadResource = async (language: string) =>
-	assembleSettingsTranslations(
-		await loadBundledResource(language),
-		await loadBundledResource('en-US'),
+const loadResource = async (language: string) => {
+	const [resource, english] = await Promise.all([
+		loadBundledResource(language),
+		language === 'en-US' ? undefined : loadBundledResource('en-US')
+	]);
+	return assembleSettingsTranslations(
+		resource,
+		english ?? resource,
 		overrides[language],
 		overrides['en-US']
 	);
+};
 
 export const updateI18n = async (value: I18nOverrides = {}) => {
 	overrides = value;

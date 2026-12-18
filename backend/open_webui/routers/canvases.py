@@ -9,7 +9,7 @@ from open_webui.models.canvases import Canvases, CanvasForm, CanvasListResponse,
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel
-from open_webui.socket.main import close_canvas, leave_room_for_users, sio
+from open_webui.socket.main import close_canvas, refresh_access
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
@@ -178,7 +178,9 @@ async def update_canvas_folder_id_by_id(
     # None is allowed: it moves the canvas out of any folder.
     if form_data.folder_id is not None and not await has_folder_write_access(user.id, form_data.folder_id, db=db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
-    return await Canvases.update_canvas_folder_id_by_id(id, form_data.folder_id, db=db)
+    canvas = await Canvases.update_canvas_folder_id_by_id(id, form_data.folder_id, db=db)
+    await refresh_access(f'canvas:{id}')
+    return canvas
 
 
 class CanvasAccessGrantsForm(BaseModel):
@@ -192,27 +194,13 @@ async def update_canvas_access_by_id(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    canvas = await get_canvas_with_access(id, user, 'write', db)
+    await get_canvas_with_access(id, user, 'write', db)
     grants = await validate_access_grants(
         await Config.get('user.permissions'), user.id, user.role, form_data.access_grants, resource_type='canvas'
     )
     await AccessGrants.set_access_grants('canvas', id, grants, db=db)
-    revoked = await AccessGrants.get_revoked_user_ids_by_resource('canvas', id, canvas.access_grants, db=db)
-    canvas = await Canvases.get_canvas_by_id(id, db=db)
-    # Open boards check again what their user may do.
-    await sio.emit('events', {'data': {'type': 'canvas:access:updated', 'data': {'id': id}}}, room=f'doc_canvas:{id}')
-    # Whoever lost access leaves the open canvas.
-    revoked.discard(canvas.user_id)
-    from open_webui.models.users import Users
-
-    left = [
-        other.id
-        for other in await Users.get_users_by_user_ids(list(revoked), db=db)
-        if other.role != 'admin' and not await has_canvas_access(other.id, canvas, 'read', db)
-    ]
-    if left:
-        await leave_room_for_users(f'doc_canvas:{id}', left)
-    return canvas
+    await refresh_access(f'canvas:{id}')
+    return await Canvases.get_canvas_by_id(id, db=db)
 
 
 @router.delete('/{id}/delete', response_model=bool, dependencies=[Depends(check_canvas_enabled)])

@@ -2,8 +2,9 @@
 	import DOMPurify from 'dompurify';
 
 	import { onMount, getContext, createEventDispatcher, onDestroy, tick } from 'svelte';
+	import { get } from 'svelte/store';
 	import * as FocusTrap from 'focus-trap';
-	import { settings } from '$lib/stores';
+	import { mobile, settings } from '$lib/stores';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
@@ -113,7 +114,12 @@
 		if (show && modalElement) {
 			document.body.appendChild(modalElement);
 			returnFocusTarget = null;
-			focusTrap = FocusTrap.createFocusTrap(modalElement, { setReturnFocus: getReturnFocus });
+			const isMobile = get(mobile);
+			focusTrap = FocusTrap.createFocusTrap(modalElement, {
+				returnFocusOnDeactivate: !isMobile,
+				initialFocus: isMobile ? modalElement : undefined,
+				setReturnFocus: getReturnFocus
+			});
 			focusTrap.activate();
 
 			window.addEventListener('keydown', handleKeyDown);
@@ -139,7 +145,7 @@
 		if (focusTrap) {
 			focusTrap.deactivate();
 		}
-		if (modalElement) {
+		if (modalElement && modalElement.parentNode === document.body) {
 			document.body.removeChild(modalElement);
 		}
 	});
@@ -150,8 +156,9 @@
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<div
 		bind:this={modalElement}
+		tabindex="-1"
 		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/60 w-full h-screen max-h-[100dvh] flex justify-center z-99999999 overflow-hidden overscroll-contain"
-		in:fade={{ duration: 10 }}
+		in:fade|global={{ duration: 10 }}
 		on:mousedown|capture={(e) => {
 			backdropClick = e.button === 0 && e.target === e.currentTarget;
 		}}
@@ -170,7 +177,7 @@
 			aria-label={title !== '' ? title : $i18n.t('Confirm your action')}
 			tabindex="-1"
 			class="m-auto max-w-full w-[32rem] mx-2 bg-base-0 dark:bg-base-950 rounded-3xl max-h-[100dvh] overflow-y-auto scrollbar-hidden shadow-3xl border border-base-0 dark:border-base-900"
-			in:flyAndScale
+			in:flyAndScale|global
 			on:mousedown={(e) => {
 				e.stopPropagation();
 			}}

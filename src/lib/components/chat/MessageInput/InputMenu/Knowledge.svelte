@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onDestroy, onMount, tick, getContext } from 'svelte';
 
 	import { decodeString } from '$lib/utils';
@@ -58,7 +59,7 @@
 		selectedFileItemsLoading = true;
 
 		const res = await searchKnowledgeFilesById(
-			localStorage.token,
+			getAccessToken(),
 			selectedItem.id,
 			query.trim() || null,
 			null,
@@ -142,7 +143,7 @@
 	const getItemsPage = async (activeRequestId = requestId) => {
 		itemsLoading = true;
 		const res = await searchKnowledgeBases(
-			localStorage.token,
+			getAccessToken(),
 			query.trim() || null,
 			null,
 			page

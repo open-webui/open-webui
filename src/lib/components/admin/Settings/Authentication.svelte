@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken, clearAccessToken } from '$lib/stores/session';
 	import { getBackendConfig } from '$lib/apis';
 	import {
 		getAdminConfig,
@@ -69,7 +70,9 @@
 			'settings.admin.authentication.apiKeyEndpointRestrictions.label'
 		),
 		API_KEYS_ALLOWED_ENDPOINTS: $i18n.t('settings.admin.authentication.allowedEndpoints.label'),
-		JWT_EXPIRES_IN: $i18n.t('settings.admin.authentication.jwtExpiration.label'),
+		ENABLE_REAUTHENTICATION: $i18n.t('Require reauthentication'),
+		REAUTHENTICATION_MAX_AGE: $i18n.t('Reauthentication window'),
+		BROWSER_SESSION_MAX_AGE: $i18n.t('settings.admin.authentication.browserSessionMaxAge.label'),
 		ENABLE_MFA: $i18n.t('Require an authenticator for all users'),
 		MFA_ALLOW_OAUTH_BYPASS: $i18n.t('Allow OAuth sign-in without an authenticator'),
 		MFA_ALLOW_TRUSTED_HEADER_BYPASS: $i18n.t(
@@ -141,7 +144,7 @@
 		'w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 py-1.5 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
 
 	const updateLdapServerHandler = async () => {
-		await updateLdapConfig(localStorage.token, ENABLE_LDAP);
+		await updateLdapConfig(getAccessToken(), ENABLE_LDAP);
 		savedConfig = { ...savedConfig, ENABLE_LDAP };
 		if (!ENABLE_LDAP) return true;
 
@@ -152,7 +155,7 @@
 			LDAP_SERVER.attribute_for_groups = 'memberOf';
 		}
 
-		const res = await updateLdapServer(localStorage.token, LDAP_SERVER).catch((error) => {
+		const res = await updateLdapServer(getAccessToken(), LDAP_SERVER).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -165,7 +168,7 @@
 
 	const updateOAuthHandler = async () => {
 		if (!oauthConfig || !oauthEditable) return true;
-		const res = await updateOAuthConfig(localStorage.token, oauthConfig).catch((error) => {
+		const res = await updateOAuthConfig(getAccessToken(), oauthConfig).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -178,12 +181,13 @@
 
 	const updateAdminHandler = async () => {
 		if (!adminConfig) return true;
-		const res = await updateAdminConfig(localStorage.token, adminConfig).catch((error) => {
+		const res = await updateAdminConfig(getAccessToken(), adminConfig).catch((error) => {
+			if (error?.name === 'AbortError') return null;
 			toast.error(`${error}`);
 			return null;
 		});
 		if (res?.sessions_revoked) {
-			localStorage.removeItem('token');
+			clearAccessToken();
 			window.location.href = '/auth?state=logout&form=signin';
 			return false;
 		}
@@ -210,22 +214,22 @@
 	onMount(async () => {
 		await Promise.all([
 			(async () => {
-				adminConfig = await getAdminConfig(localStorage.token);
+				adminConfig = await getAdminConfig(getAccessToken());
 			})(),
 			(async () => {
-				groups = await getGroups(localStorage.token);
+				groups = await getGroups(getAccessToken());
 			})(),
 			(async () => {
 				// Merge into the defaults so any key the backend omits (e.g. an
 				// older backend without the group settings) keeps its default.
-				LDAP_SERVER = { ...LDAP_SERVER, ...(await getLdapServer(localStorage.token)) };
+				LDAP_SERVER = { ...LDAP_SERVER, ...(await getLdapServer(getAccessToken())) };
 			})(),
 			(async () => {
-				oauthConfig = await getOAuthConfig(localStorage.token).catch(() => null);
+				oauthConfig = await getOAuthConfig(getAccessToken()).catch(() => null);
 			})()
 		]);
 
-		const ldapConfig = await getLdapConfig(localStorage.token);
+		const ldapConfig = await getLdapConfig(getAccessToken());
 		ENABLE_LDAP = ldapConfig.ENABLE_LDAP;
 
 		await tick();
@@ -336,28 +340,54 @@
 				{/if}
 
 				<AdminSettingField
-					label={$i18n.t('settings.admin.authentication.jwtExpiration.label')}
-					description={$i18n.t('settings.admin.authentication.jwtExpiration.description')}
-					forId="jwt-expiration"
+					label={$i18n.t('settings.admin.authentication.browserSessionMaxAge.label')}
+					description={$i18n.t('settings.admin.authentication.browserSessionMaxAge.description')}
+					forId="browser-session-max-age"
 				>
 					<input
-						id="jwt-expiration"
+						id="browser-session-max-age"
 						class={inputClass}
 						type="text"
-						placeholder={`e.g.) "30m","1h", "10d". `}
-						bind:value={adminConfig.JWT_EXPIRES_IN}
+						placeholder="4w"
+						bind:value={adminConfig.BROWSER_SESSION_MAX_AGE}
 					/>
-
-					{#if adminConfig.JWT_EXPIRES_IN === '-1'}
-						<a
-							href="https://docs.openwebui.com/reference/env-configuration#jwt_expires_in"
-							target="_blank"
-							class="mt-1 block rounded-lg bg-yellow-500/10 px-2 py-1.5 text-[0.6875rem] text-yellow-700 underline dark:text-yellow-200"
-						>
-							{$i18n.t('No expiration can pose security risks.')}
-						</a>
-					{/if}
 				</AdminSettingField>
+
+				<AdminSettingRow
+					label={$i18n.t('Require reauthentication')}
+					description={$i18n.t(
+						'Ask users to confirm their identity before sensitive actions such as creating API keys or signing in on a new device.'
+					)}
+					let:labelId
+				>
+					<Switch
+						bind:state={adminConfig.ENABLE_REAUTHENTICATION}
+						ariaLabelledbyId={labelId}
+						on:change={({ detail: enabled }) => {
+							if (!enabled && savedConfig) {
+								adminConfig.REAUTHENTICATION_MAX_AGE = savedConfig.REAUTHENTICATION_MAX_AGE;
+							}
+						}}
+					/>
+				</AdminSettingRow>
+
+				{#if adminConfig.ENABLE_REAUTHENTICATION}
+					<AdminSettingField
+						label={$i18n.t('Reauthentication window')}
+						description={$i18n.t(
+							'How long a verified sign-in counts for sensitive actions. Enter a duration such as 5m or 1h.'
+						)}
+						forId="reauthentication-max-age"
+					>
+						<input
+							id="reauthentication-max-age"
+							class={inputClass}
+							type="text"
+							placeholder="5m"
+							bind:value={adminConfig.REAUTHENTICATION_MAX_AGE}
+						/>
+					</AdminSettingField>
+				{/if}
 			</AdminSettingSection>
 
 			<AdminSettingSection title={$i18n.t('Multi-factor authentication')}>

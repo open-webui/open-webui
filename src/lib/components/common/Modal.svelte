@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 
 	import { flyAndScale } from '$lib/utils/transitions';
 	import * as FocusTrap from 'focus-trap';
-	import { settings } from '$lib/stores';
+	import { mobile, settings } from '$lib/stores';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
 	export let show = true;
 	export let size = 'md';
@@ -12,6 +13,7 @@
 	export let className = 'bg-base-0 dark:bg-base-900 rounded-3xl';
 	export let onRequestClose: (() => void) | null = null;
 	export let ariaLabel: string | undefined = undefined;
+	export let autofocus = false;
 	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
 
 	let backdropClick = false;
@@ -102,8 +104,12 @@
 	$: if (show && modalElement) {
 		document.body.appendChild(modalElement);
 		returnFocusTarget = null;
+		const isMobile = get(mobile);
 		focusTrap = FocusTrap.createFocusTrap(modalElement, {
 			escapeDeactivates: false,
+			returnFocusOnDeactivate: !isMobile,
+			initialFocus: isMobile && !autofocus ? modalElement : undefined,
+			delayInitialFocus: !(isMobile && autofocus),
 			setReturnFocus: getReturnFocus,
 			allowOutsideClick: (e) => {
 				return (
@@ -178,7 +184,7 @@
 		tabindex="-1"
 		class="modal fixed top-0 end-0 start-0 bottom-0 bg-base-1000/45 dark:bg-base-1000/60 w-full h-screen max-h-[100dvh] {containerClassName}  flex justify-center z-9999 overflow-y-auto overscroll-contain"
 		style="scrollbar-gutter: stable;"
-		in:fade={{ duration: 10 }}
+		in:fade|global={{ duration: 10 }}
 		on:mousedown|capture={(e) => {
 			backdropClick = e.button === 0 && e.target === e.currentTarget;
 		}}
@@ -195,7 +201,7 @@
 			class="m-auto max-w-full {sizeToWidth(size)} {size !== 'full'
 				? 'mx-2'
 				: ''} shadow-3xl min-h-fit scrollbar-hidden {className} border border-base-0 dark:border-base-850"
-			in:flyAndScale
+			in:flyAndScale|global
 			on:mousedown={(e) => {
 				e.stopPropagation();
 			}}

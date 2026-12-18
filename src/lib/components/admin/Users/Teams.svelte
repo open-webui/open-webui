@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import dayjs from 'dayjs';
 	import { goto } from '$app/navigation';
@@ -31,7 +32,7 @@
 	let showEdit = false;
 
 	const load = async () => {
-		teams = await getAllTeams(localStorage.token).catch((error) => {
+		teams = await getAllTeams(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return [];
 		});

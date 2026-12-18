@@ -43,6 +43,12 @@
 		comments?: { id?: string; body: string; createdAt?: string; author?: { login: string } }[];
 	};
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('No issues')
+	// $i18n.t('Create issue')
+	// $i18n.t('Close with comment')
+	// $i18n.t('Close issue')
+	// $i18n.t('Reopen with comment')
 	let issues: Issue[] = [];
 	let selected: Issue | null = null;
 	let state = 'open';
@@ -303,10 +309,12 @@
 	>
 		{#if showingDetail}
 			<div
-				class="flex items-center gap-2 px-2 h-6 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
+				class="flex items-center gap-2 px-2 h-7 shrink-0 border-b border-base-100/50 dark:border-base-0/2 text-[0.625rem] font-mono text-base-400 dark:text-base-600"
 			>
-				<button class="@min-[560px]:hidden" aria-label={$i18n.t('Back to issues')} on:click={back}
-					><Icon name="chevron-left" class="size-3" /></button
+				<button
+					class="-ms-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:text-base-700 dark:hover:text-base-300 @min-[560px]:hidden"
+					aria-label={$i18n.t('Back to issues')}
+					on:click={back}><Icon name="chevron-left" class="size-3.5" /></button
 				><span class="min-w-0 flex-1 truncate"
 					>{selected && !creating
 						? `#${selected.number} · ${selected.title}`
@@ -470,7 +478,7 @@
 											? ` · ${relativeTime(item.createdAt)}`
 											: ''}</span
 									>{#if onDraft && item.body?.trim()}<button
-											class="opacity-0 group-hover:opacity-100 focus:opacity-100 flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
+											class="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus:opacity-100 flex shrink-0 items-center gap-1 h-5 px-1.5 rounded-md font-sans text-[0.625rem] text-base-500 dark:text-base-400 hover:bg-base-100/50 hover:text-base-800 dark:hover:bg-base-0/5 dark:hover:text-base-200 transition-colors duration-75"
 											on:click={() => selected && onDraft?.(commentPrompt(selected, item))}
 											><Icon name="chat-plus" class="size-2.75" />{$i18n.t('Add to chat')}</button
 										>{/if}

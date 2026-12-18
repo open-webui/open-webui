@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 import shutil
 import socket
 from concurrent.futures import ThreadPoolExecutor
@@ -38,6 +39,7 @@ from open_webui.env import (
 )
 from open_webui.models.config import Config
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.misc import parse_duration
 
 
 async def seed_registered_defaults():
@@ -2308,7 +2310,14 @@ CORS_ALLOW_ORIGIN = os.getenv('CORS_ALLOW_ORIGIN', '*').split(';')
 CORS_ALLOW_CUSTOM_SCHEME = os.getenv('CORS_ALLOW_CUSTOM_SCHEME', '').split(';')
 
 if CORS_ALLOW_ORIGIN == ['*']:
-    log.warning("\n\nWARNING: CORS_ALLOW_ORIGIN IS SET TO '*' - NOT RECOMMENDED FOR PRODUCTION DEPLOYMENTS.\n")
+    log.warning(
+        "\n\nSECURITY WARNING: CORS_ALLOW_ORIGIN IS '*'. OTHER SITES CAN READ YOUR USERS' PRIVATE DATA.\n"
+        '    Any page on a sibling subdomain, or on another port of this host, can silently read\n'
+        "    a signed-in user's chats and other data, just by being open in their browser.\n"
+        "    With WEBUI_AUTH_COOKIE_SAME_SITE='none', ANY website may be able to.\n"
+        '    DO NOT RUN THIS IN PRODUCTION. Set it to the exact URL people use to open Open WebUI:\n'
+        "    CORS_ALLOW_ORIGIN='https://chat.example.com'\n"
+    )
 else:
     # You have to pick between a single wildcard or a list of origins.
     # Doing both will result in CORS errors in the browser.
@@ -2694,14 +2703,49 @@ ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS = (
 
 API_KEYS_ALLOWED_ENDPOINTS = os.getenv('API_KEYS_ALLOWED_ENDPOINTS', os.getenv('API_KEY_ALLOWED_ENDPOINTS', ''))
 
-JWT_EXPIRES_IN = os.getenv('JWT_EXPIRES_IN', '4w')
-SESSION_EXPIRES_IN = os.getenv('SESSION_EXPIRES_IN', '90d')
+ENABLE_REAUTHENTICATION_KEY = 'auth.enable_reauthentication'
+ENABLE_REAUTHENTICATION = os.getenv('ENABLE_REAUTHENTICATION', 'True').strip().lower() != 'false'
+REAUTHENTICATION_MAX_AGE_KEY = 'auth.reauthentication_max_age'
+REAUTHENTICATION_MAX_AGE = os.getenv('REAUTHENTICATION_MAX_AGE', '5m').strip()
 
-if JWT_EXPIRES_IN == '-1':
-    log.warning(
-        "⚠️  SECURITY WARNING: JWT_EXPIRES_IN is set to '-1'\n"
-        '    See: https://docs.openwebui.com/reference/env-configuration\n'
-    )
+
+def reauthentication_seconds(value: str) -> int:
+    if not isinstance(value, str) or not re.fullmatch(r'(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', value):
+        raise ValueError('Enter a reauthentication duration such as 5m or 1h.')
+    try:
+        seconds = int(parse_duration(value).total_seconds())
+    except OverflowError:
+        raise ValueError('Reauthentication duration is too large.') from None
+    if seconds < 1:
+        raise ValueError('Reauthentication duration must be at least 1 second.')
+    return seconds
+
+
+reauthentication_seconds(REAUTHENTICATION_MAX_AGE)
+
+ACCESS_TOKEN_MAX_AGE = os.getenv('ACCESS_TOKEN_MAX_AGE', '15m').strip()
+if not re.fullmatch(r'(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', ACCESS_TOKEN_MAX_AGE):
+    raise ValueError('ACCESS_TOKEN_MAX_AGE must be a duration such as 5m or 15m')
+try:
+    ACCESS_TOKEN_MAX_AGE_SECONDS = int(parse_duration(ACCESS_TOKEN_MAX_AGE).total_seconds())
+except OverflowError:
+    raise ValueError('ACCESS_TOKEN_MAX_AGE is too large') from None
+if ACCESS_TOKEN_MAX_AGE_SECONDS < 1:
+    raise ValueError('ACCESS_TOKEN_MAX_AGE must be at least 1 second')
+
+# Keep the persisted keys so existing settings continue to apply.
+SESSION_MAX_AGE_KEY = 'auth.session_expiry'
+BROWSER_SESSION_MAX_AGE_KEY = 'auth.jwt_expiry'
+SESSION_MAX_AGE = os.getenv('SESSION_MAX_AGE', os.getenv('SESSION_EXPIRES_IN', '90d'))
+BROWSER_SESSION_MAX_AGE = os.getenv('BROWSER_SESSION_MAX_AGE', os.getenv('JWT_EXPIRES_IN', '4w'))
+BROWSER_SESSION_IDLE_TIMEOUT = os.getenv('BROWSER_SESSION_IDLE_TIMEOUT', '-1').strip()
+BROWSER_SESSION_IDLE_SECONDS = -1
+if BROWSER_SESSION_IDLE_TIMEOUT != '-1':
+    if not re.fullmatch(r'(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', BROWSER_SESSION_IDLE_TIMEOUT):
+        raise ValueError('BROWSER_SESSION_IDLE_TIMEOUT must be -1 or a duration such as 30m')
+    BROWSER_SESSION_IDLE_SECONDS = int(parse_duration(BROWSER_SESSION_IDLE_TIMEOUT).total_seconds())
+    if BROWSER_SESSION_IDLE_SECONDS < 1:
+        raise ValueError('BROWSER_SESSION_IDLE_TIMEOUT must be at least 1 second')
 
 # OAuth config
 
@@ -3499,8 +3543,10 @@ DEFAULT_CONFIG = {
     'auth.enable_api_keys': ENABLE_API_KEYS,
     'auth.api_key.endpoint_restrictions': ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS,
     'auth.api_key.allowed_endpoints': API_KEYS_ALLOWED_ENDPOINTS,
-    'auth.jwt_expiry': JWT_EXPIRES_IN,
-    'auth.session_expiry': SESSION_EXPIRES_IN,
+    ENABLE_REAUTHENTICATION_KEY: ENABLE_REAUTHENTICATION,
+    REAUTHENTICATION_MAX_AGE_KEY: REAUTHENTICATION_MAX_AGE,
+    SESSION_MAX_AGE_KEY: SESSION_MAX_AGE,
+    BROWSER_SESSION_MAX_AGE_KEY: BROWSER_SESSION_MAX_AGE,
     'auth.mfa.enable': ENABLE_MFA,
     'auth.mfa.allow_oauth_bypass': MFA_ALLOW_OAUTH_BYPASS,
     'auth.mfa.allow_trusted_header_bypass': MFA_ALLOW_TRUSTED_HEADER_BYPASS,

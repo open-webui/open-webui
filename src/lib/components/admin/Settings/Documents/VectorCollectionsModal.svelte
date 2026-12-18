@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
+	import { mobile } from '$lib/stores';
 	import { getVectorCollection, getVectorCollections } from '$lib/apis/retrieval';
 
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -42,7 +44,7 @@
 		selectedChunk = null;
 		query = '';
 		sources = [];
-		const res = await getVectorCollection(localStorage.token, collection.name).catch((error) => {
+		const res = await getVectorCollection(getAccessToken(), collection.name).catch((error) => {
 			toast.error(`${error}`);
 			return { items: [], has_more: false };
 		});
@@ -58,7 +60,7 @@
 		const collection = selected;
 		const page = chunks.page + 1;
 		chunksLoading = true;
-		const res = await getVectorCollection(localStorage.token, collection.name, page).catch(
+		const res = await getVectorCollection(getAccessToken(), collection.name, page).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -86,7 +88,7 @@
 		query = '';
 		sources = [];
 		await tick();
-		searchInput?.focus();
+		if (!$mobile) searchInput?.focus();
 	};
 
 	const loadCollections = async () => {
@@ -97,7 +99,7 @@
 		query = '';
 		types = [];
 		sources = [];
-		collections = await getVectorCollections(localStorage.token).catch((error) => {
+		collections = await getVectorCollections(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return { vector_db: '', supported: true, items: [] };
 		});

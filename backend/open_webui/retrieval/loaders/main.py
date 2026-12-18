@@ -2,6 +2,7 @@ import asyncio
 import csv
 import logging
 import os
+import re
 import sys
 import time
 import zipfile
@@ -39,6 +40,12 @@ from open_webui.utils.json_codec import JSONCodec
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
+
+_CJK_RE = re.compile(
+    r'[\u4e00-\u9fff\u3400-\u4dbf\U00020000-\U0002a6df\U0002a700-\U0002b73f\U0002b740-\U0002b81f'
+    r'\uf900-\ufaff\u3001-\u303f\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af\uff00-\uffef]+'
+)
+_OTHER_WS_RE = re.compile(r'[^\S \n\r\t]+')
 
 known_source_ext = [
     'go',
@@ -395,7 +402,8 @@ class Loader:
             and not file_content_type.find('html') >= 0
         )
 
-    def _detect_text_encoding(self, file_path: str) -> str:
+    @staticmethod
+    def detect_text_encoding(file_path: str) -> str:
         """Detect the encoding of a text file with CJK-aware fallbacks.
 
         Langchain's ``TextLoader`` uses chardet internally when
@@ -467,7 +475,7 @@ class Loader:
         for enc in ordered:
             try:
                 text = raw.decode(enc)
-                if text.strip() and self._has_cjk_characters(text):
+                if text.strip() and Loader._has_cjk_characters(text):
                     log.debug(
                         'Detected encoding %s for %s (chardet guessed %s)',
                         enc,
@@ -508,34 +516,25 @@ class Loader:
         A genuine CJK document should have at least ``threshold`` fraction of
         its non-whitespace characters in CJK Unicode blocks.
         """
-        if not text:
+        if not text or text.isascii():
             return False
 
+        needed_upper = len(text) * threshold
         cjk_count = 0
-        total = 0
-        for ch in text:
-            if ch.isspace():
-                continue
-            total += 1
-            cp = ord(ch)
-            if (
-                0x4E00 <= cp <= 0x9FFF  # CJK Unified Ideographs
-                or 0x3400 <= cp <= 0x4DBF  # CJK Extension A
-                or 0x20000 <= cp <= 0x2A6DF  # CJK Extension B
-                or 0x2A700 <= cp <= 0x2B73F  # CJK Extension C
-                or 0x2B740 <= cp <= 0x2B81F  # CJK Extension D
-                or 0xF900 <= cp <= 0xFAFF  # CJK Compatibility Ideographs
-                or 0x3000 <= cp <= 0x303F  # CJK Symbols and Punctuation
-                or 0x3040 <= cp <= 0x309F  # Hiragana
-                or 0x30A0 <= cp <= 0x30FF  # Katakana
-                or 0xAC00 <= cp <= 0xD7AF  # Hangul Syllables
-                or 0xFF00 <= cp <= 0xFFEF  # Halfwidth and Fullwidth Forms
-            ):
-                cjk_count += 1
-
-        if total == 0:
+        for match in _CJK_RE.finditer(text):
+            cjk_count += match.end() - match.start()
+            if cjk_count >= needed_upper:
+                return True
+        if cjk_count == 0:
             return False
-
+        total = (
+            len(text)
+            - text.count(' ')
+            - text.count('\n')
+            - text.count('\r')
+            - text.count('\t')
+            - sum(match.end() - match.start() for match in _OTHER_WS_RE.finditer(text))
+        )
         return (cjk_count / total) >= threshold
 
     def _get_loader(self, filename: str, file_content_type: str, file_path: str):
@@ -589,7 +588,7 @@ class Loader:
             )
         elif self.engine == 'tika' and self.config['rag.tika_server_url']:
             if self._is_text_file(file_ext, file_content_type):
-                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                loader = TextLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
             else:
                 loader = TikaLoader(
                     url=self.config['rag.tika_server_url'],
@@ -642,7 +641,7 @@ class Loader:
             )
         elif self.engine == 'docling' and self.config['rag.docling_server_url']:
             if self._is_text_file(file_ext, file_content_type):
-                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                loader = TextLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
             else:
                 # Build params for DoclingLoader
                 params = self.config['rag.docling_params']
@@ -736,13 +735,13 @@ class Loader:
         else:
             if USE_SLIM:
                 if file_ext == 'csv':
-                    return CSVLoaderWithSummary(file_path, filename, self._detect_text_encoding(file_path))
+                    return CSVLoaderWithSummary(file_path, filename, Loader.detect_text_encoding(file_path))
                 if file_ext in ['htm', 'html']:
-                    return HTMLLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                    return HTMLLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
                 if file_ext in ['txt', 'md', 'markdown', 'rst', 'xml'] or self._is_text_file(
                     file_ext, file_content_type
                 ):
-                    return TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                    return TextLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
                 raise HTTPException(
                     503,
                     'This file type requires an external document extractor in slim. Configure one that supports it.',
@@ -757,12 +756,12 @@ class Loader:
                 loader = CSVLoaderWithSummary(
                     file_path,
                     filename,
-                    self._detect_text_encoding(file_path),
+                    Loader.detect_text_encoding(file_path),
                 )
             elif file_ext in ['md', 'rst', 'xml']:
-                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                loader = TextLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
             elif file_ext in ['htm', 'html']:
-                loader = HTMLLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                loader = HTMLLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
             elif file_ext == 'epub' or file_content_type == 'application/epub+zip':
                 loader = EpubLoader(file_path)
             elif file_ext == 'odt' or file_content_type == 'application/vnd.oasis.opendocument.text':
@@ -793,6 +792,6 @@ class Loader:
                     )
                 loader = PptxLoader(file_path)
             else:
-                loader = TextLoader(file_path, encoding=self._detect_text_encoding(file_path))
+                loader = TextLoader(file_path, encoding=Loader.detect_text_encoding(file_path))
 
         return loader

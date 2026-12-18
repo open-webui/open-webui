@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
 
@@ -229,7 +230,7 @@
 		if (!machineId || target !== 'chat' || automation.user_id !== $user?.id) return;
 		try {
 			const available = await getAutomationModels(
-				localStorage.token,
+				getAccessToken(),
 				machineId,
 				cwd.trim(),
 				automation.id
@@ -300,7 +301,7 @@
 						: dayjs(expiresAt).valueOf() * 1_000_000
 					: null
 			};
-			await updateAutomationById(localStorage.token, automation.id, form);
+			await updateAutomationById(getAccessToken(), automation.id, form);
 			await editSavedHandler();
 			await resetFields(automation);
 			toast.success($i18n.t('Automation updated'));
@@ -344,7 +345,7 @@
 		try {
 			const response = await fetch(
 				`${WEBUI_API_BASE_URL}/automations/${encodeURIComponent(automation.id)}/runs/${encodeURIComponent(id)}`,
-				{ headers: { Authorization: `Bearer ${localStorage.token}` } }
+				{ headers: { ...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` }) } }
 			);
 			if (!response.ok) throw new Error($i18n.t('Run not found'));
 			const run = await response.json();
@@ -366,14 +367,14 @@
 
 	const ensureFolders = async () => {
 		if (foldersLoaded || ($folders ?? []).length > 0) return;
-		const res = await getFolders(localStorage.token).catch(() => null);
+		const res = await getFolders(getAccessToken()).catch(() => null);
 		if (res) folders.set(res);
 		foldersLoaded = true;
 	};
 
 	const ensureChannels = async () => {
 		if (channelsLoaded || ($channels ?? []).length > 0) return;
-		const res = await getChannels(localStorage.token).catch(() => null);
+		const res = await getChannels(getAccessToken()).catch(() => null);
 		if (res) channels.set(res);
 		channelsLoaded = true;
 	};
@@ -420,7 +421,7 @@
 
 	const toggleHandler = async () => {
 		const previousState = automation.is_active;
-		const res = await toggleAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await toggleAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -449,7 +450,7 @@
 	};
 
 	const regenerateHookUrlHandler = async () => {
-		const res = await regenerateAutomationToken(localStorage.token, automation.id).catch((err) => {
+		const res = await regenerateAutomationToken(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -461,12 +462,10 @@
 
 	const run = async (variables?: Record<string, any>) => {
 		loading = true;
-		const res = await runAutomationById(localStorage.token, automation.id, variables).catch(
-			(err) => {
-				toast.error(`${err}`);
-				return null;
-			}
-		);
+		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch((err) => {
+			toast.error(`${err}`);
+			return null;
+		});
 		if (res) {
 			automation = res;
 			toast.success($i18n.t('Automation triggered'));
@@ -476,7 +475,7 @@
 	};
 
 	const editSavedHandler = async () => {
-		const updated = await getAutomationById(localStorage.token, automation.id).catch((err) => {
+		const updated = await getAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -489,7 +488,7 @@
 	};
 
 	const deleteHandler = async () => {
-		const res = await deleteAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await deleteAutomationById(getAccessToken(), automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -512,7 +511,7 @@
 		try {
 			const fetchedRuns =
 				(await getAutomationRuns(
-					localStorage.token,
+					getAccessToken(),
 					automation.id,
 					runsPage * RUNS_PAGE_SIZE,
 					// One extra row tells us whether another page exists without an empty "Show more".
@@ -568,7 +567,7 @@
 		showPrompt = !prompt.trim();
 		await ensureFolders();
 		await ensureChannels();
-		machines = await getMachines(localStorage.token).catch(() => []);
+		machines = await getMachines(getAccessToken()).catch(() => []);
 		await loadRuns();
 	});
 
@@ -616,7 +615,7 @@
 		onChange={async () => {
 			try {
 				automation = await updateAutomationAccessGrants(
-					localStorage.token,
+					getAccessToken(),
 					automation.id,
 					accessGrants
 				);
@@ -786,7 +785,7 @@
 								<Dropdown bind:show={showActionTypeMenu} align="start" sideOffset={4}>
 									<button
 										type="button"
-										aria-label={$i18n.t('Action')}
+										aria-label={`${$i18n.t('Action')}: ${action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}`}
 										class="flex w-fit min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300"
 									>
 										{action_type === 'code' ? $i18n.t('Code') : $i18n.t('Prompt')}
@@ -796,6 +795,8 @@
 											{#each actionTypes as value (value)}
 												<button
 													type="button"
+													role="menuitemradio"
+													aria-checked={action_type === value}
 													class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 													on:click={() => {
 														action_type = value;
@@ -1287,6 +1288,9 @@
 							<!-- What the code printed and returned, under the run's text. -->
 							<pre
 								transition:slide={{ duration: 300, easing: quintOut, axis: 'y' }}
+								tabindex="0"
+								role="region"
+								aria-label={$i18n.t('Output')}
 								class="ps-7 pe-2 pt-1 pb-1.5 text-xs text-base-700 dark:text-base-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{run.output}</pre>
 						{/if}
 					{/each}

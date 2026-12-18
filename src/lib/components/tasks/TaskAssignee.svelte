@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { user } from '$lib/stores';
@@ -26,9 +27,7 @@
 	const load = async () => {
 		const id = ++request;
 		loading = true;
-		const result = await getTaskAssignees(localStorage.token, folderId, query.trim()).catch(
-			() => []
-		);
+		const result = await getTaskAssignees(getAccessToken(), folderId, query.trim()).catch(() => []);
 		if (id !== request) return;
 		people = result.filter((person) => !person.archived_at);
 		loading = false;

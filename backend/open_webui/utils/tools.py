@@ -10,6 +10,7 @@ import ntpath
 import os
 import posixpath
 import re
+import time
 from functools import cache, partial, update_wrapper, wraps
 from typing import (
     Any,
@@ -1607,20 +1608,42 @@ def convert_openapi_to_tool_payload(openapi_spec):
     return tool_payload
 
 
+TOOL_SERVERS_RETRY_COOLDOWN_SECONDS = 30
+
+
+def _has_enabled_openapi_tool_servers(connections: list[dict[str, Any]]) -> bool:
+    return any(
+        connection.get('config', {}).get('enable') and connection.get('type', 'openapi') == 'openapi'
+        for connection in connections
+    )
+
+
 async def set_tool_servers(request: Request):
     if not ENABLE_TOOL_SERVERS:
         return []
 
+    connections = await Config.get('tool_server.connections', []) or []
+    has_enabled_openapi = _has_enabled_openapi_tool_servers(connections)
+
     try:
-        request.app.state.TOOL_SERVERS = await get_tool_servers_data(await Config.get('tool_server.connections', []))
+        request.app.state.TOOL_SERVERS = await get_tool_servers_data(connections)
     except Exception as e:
         log.error(f'Error fetching tool server data: {e}')
         request.app.state.TOOL_SERVERS = getattr(request.app.state, 'TOOL_SERVERS', None) or []
 
+    # Short negative-cache cooldown so offline OpenAPI servers do not stall every request.
+    is_negative_cache = not request.app.state.TOOL_SERVERS and has_enabled_openapi
+    request.app.state.TOOL_SERVERS_RETRY_AFTER = (
+        time.monotonic() + TOOL_SERVERS_RETRY_COOLDOWN_SECONDS if is_negative_cache else None
+    )
+
     try:
         if request.app.state.redis is not None:
+            redis_kwargs = {'ex': TOOL_SERVERS_RETRY_COOLDOWN_SECONDS} if is_negative_cache else {}
             await request.app.state.redis.set(
-                f'{REDIS_KEY_PREFIX}:tool_servers', JSONCodec.dumps(request.app.state.TOOL_SERVERS)
+                f'{REDIS_KEY_PREFIX}:tool_servers',
+                JSONCodec.dumps(request.app.state.TOOL_SERVERS),
+                **redis_kwargs,
             )
     except Exception as e:
         log.error(f'Error caching tool_servers to Redis: {e}')
@@ -1634,22 +1657,24 @@ async def get_tool_servers(request: Request):
 
     try:
         tool_servers = None
+        use_memory_cache = request.app.state.redis is None
         if request.app.state.redis is not None:
+            data = None
             try:
                 data = await request.app.state.redis.get(f'{REDIS_KEY_PREFIX}:tool_servers')
                 if data is not None:
                     tool_servers = JSONCodec.loads(data)
-                    if tool_servers or not any(
-                        connection.get('config', {}).get('enable') and connection.get('type', 'openapi') == 'openapi'
-                        for connection in await Config.get('tool_server.connections', []) or []
-                    ):
-                        request.app.state.TOOL_SERVERS = tool_servers
-                    else:
-                        tool_servers = None
+                    request.app.state.TOOL_SERVERS = tool_servers
             except Exception as e:
                 log.error(f'Error fetching tool_servers from Redis: {e}')
-        elif request.app.state.TOOL_SERVERS:
-            tool_servers = request.app.state.TOOL_SERVERS
+                # Rebuild a value that fails to parse, so Redis gets a fresh copy.
+                use_memory_cache = data is None
+
+        cached_tool_servers = getattr(request.app.state, 'TOOL_SERVERS', None)
+        if use_memory_cache and cached_tool_servers is not None:
+            retry_after = getattr(request.app.state, 'TOOL_SERVERS_RETRY_AFTER', None)
+            if retry_after is None or time.monotonic() < retry_after:
+                tool_servers = cached_tool_servers
 
         if tool_servers is None:
             tool_servers = await set_tool_servers(request)
@@ -1994,7 +2019,7 @@ async def get_machine_tools(
                 if (
                     fn_name == 'read_file'
                     and connection_config.get('content_extraction')
-                    and connection_config.get('open_webui_access', True)
+                    and connection_config.get('open_webui_access', False)
                     and needs_content_extraction(path)
                 ):
                     if not posixpath.isabs(path) and not ntpath.isabs(path):
@@ -2441,10 +2466,15 @@ async def execute_tool_server(
                     return (response_data, response_headers)
 
     except RelayInterrupted as err:
-        return (err.result(), None)
+        result = err.result()
+        if err.disconnected:
+            result['code'] = 'tether_unavailable'
+        return (result, None)
     except Exception as err:
         error = str(err) or type(err).__name__
         log.warning(f'API Request Error: {error}')
+        if isinstance(err, HTTPException) and err.status_code == 503 and url.startswith('tether://'):
+            return ({'error': error, 'code': 'tether_unavailable', 'retryable': False}, None)
         return ({'error': error}, None)
 
 

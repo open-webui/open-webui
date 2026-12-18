@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
 	import { getPageContext, onTabLeave } from '$lib/utils/page';
@@ -206,8 +207,7 @@
 		liveParticipants = event.users.filter((person) => person.id !== $user?.id);
 	};
 	const joinNote = () => {
-		if (note?.id)
-			$socket?.emit('note:join', { note_id: note.id, auth: { token: localStorage.token } });
+		if (note?.id) $socket?.emit('note:join', { note_id: note.id });
 	};
 	const goToParticipant = async (person) => {
 		const target = liveParticipants.find((participant) => participant.id === person.id);
@@ -327,7 +327,7 @@
 	const loadGraph = (fresh = false) =>
 		(graphRequest =
 			(!fresh && graphRequest) ||
-			getNoteGraph(localStorage.token)
+			getNoteGraph(getAccessToken())
 				.then((result) => (graph = result))
 				.catch(() => null));
 
@@ -452,7 +452,7 @@
 
 	let tagList: { id: string; name: string }[] | null = null;
 	async function tagItems(query: string) {
-		tagList ??= await getNoteTags(localStorage.token).catch(() => []);
+		tagList ??= await getNoteTags(getAccessToken()).catch(() => []);
 		const search = query.toLowerCase();
 		return (tagList ?? [])
 			.filter((tag) => tag.name.toLowerCase().includes(search) && tag.name.toLowerCase() !== search)
@@ -493,7 +493,7 @@
 			...(note.meta ?? {}),
 			properties: Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== null))
 		};
-		await updateNoteById(localStorage.token, id, { meta: { properties: changes } }).catch((error) =>
+		await updateNoteById(getAccessToken(), id, { meta: { properties: changes } }).catch((error) =>
 			toast.error(String(error))
 		);
 	}
@@ -525,7 +525,7 @@
 		const container = document.createElement('div');
 		container.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(doc.content));
 		const html = container.innerHTML;
-		const saved = await updateNoteById(localStorage.token, id, {
+		const saved = await updateNoteById(getAccessToken(), id, {
 			data: { content: { json, html, md: inputElement.htmlToMarkdown(html) } },
 			page_id: pageId
 		});
@@ -682,7 +682,7 @@
 			const previous = note.data.pages;
 			const activeIndex = previous.findIndex((p) => p.id === activePageId);
 			const newId = ['create', 'duplicate'].includes(operation.action) ? uuidv4() : undefined;
-			const saved = await updateNotePages(localStorage.token, id, {
+			const saved = await updateNotePages(getAccessToken(), id, {
 				...operation,
 				new_id: newId,
 				revision: note.data.pages_revision
@@ -706,7 +706,7 @@
 			return newId ?? target;
 		} catch (error) {
 			toast.error(String(error));
-			const current = await getNoteById(localStorage.token, id).catch(() => null);
+			const current = await getNoteById(getAccessToken(), id).catch(() => null);
 			if (current) mergePages(current.data.pages, current.data.pages_revision);
 			return null;
 		} finally {
@@ -824,6 +824,7 @@
 	let focusedNoteId = '';
 	const focusOpenedNote = (instance) => {
 		if (!instance || instance.isDestroyed || !note?.id || note.id === focusedNoteId) return;
+		if (!instance.isEditable) return;
 		focusedNoteId = note.id;
 		if (note.write_access && !$mobile && document.activeElement === document.body)
 			instance.view.focus();
@@ -870,7 +871,7 @@
 		const noteId = id;
 		autoFormat = true;
 		loading = true;
-		const res = await getNoteById(localStorage.token, id).catch((error) => {
+		const res = await getNoteById(getAccessToken(), id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -912,7 +913,7 @@
 
 	const moveHandler = async (folderId: string | null) => {
 		const previous = note.folder_id;
-		const res = await updateNoteFolderIdById(localStorage.token, id, folderId).catch((e) => {
+		const res = await updateNoteFolderIdById(getAccessToken(), id, folderId).catch((e) => {
 			toast.error(`${e}`);
 			return null;
 		});
@@ -927,7 +928,7 @@
 
 	const saveHandler = async (propagateError = false) => {
 		if (!note) return;
-		const res = await updateNoteById(localStorage.token, id, {
+		const res = await updateNoteById(getAccessToken(), id, {
 			title: note?.title === '' ? $i18n.t('Untitled') : note.title
 		}).catch((e) => {
 			toast.error(`${e}`);
@@ -935,7 +936,7 @@
 		});
 
 		if (res) {
-			await refreshPins(localStorage.token);
+			await refreshPins(getAccessToken());
 		}
 	};
 
@@ -996,7 +997,7 @@ ${content}
 		titleGenerating = true;
 
 		const res = await generateOpenAIChatCompletion(
-			localStorage.token,
+			getAccessToken(),
 			{
 				model: selectedModelId,
 				stream: false,
@@ -1037,7 +1038,7 @@ ${content}
 
 		titleGenerating = false;
 		await tick();
-		if (document.activeElement === document.body) titleInputElement?.focus();
+		if (!$mobile && document.activeElement === document.body) titleInputElement?.focus();
 		changeDebounceHandler();
 	};
 
@@ -1181,7 +1182,7 @@ ${content}
 					? { language: $settings.audio.stt.language }
 					: null;
 			// Save the attachment as soon as it is uploaded; transcription runs on the server.
-			const uploaded = await uploadFile(localStorage.token, file, metadata, null, false);
+			const uploaded = await uploadFile(getAccessToken(), file, metadata, null, false);
 			if (!uploaded?.id) return null;
 			if (uploaded.error) toast.warning(uploaded.error);
 			return { type: 'file', id: uploaded.id, name: file.name, size: file.size };
@@ -1218,7 +1219,7 @@ ${content}
 		noteChatExpanded = false;
 		noteChatEngaged = false;
 		noteChatLoading = true;
-		const chats = await getNoteChatsById(localStorage.token, noteId).catch((error) => {
+		const chats = await getNoteChatsById(getAccessToken(), noteId).catch((error) => {
 			console.error('[note-chat] history failed', { noteId, error });
 			return [];
 		});
@@ -1246,13 +1247,13 @@ ${content}
 
 		noteChatCreating = true;
 		try {
-			const chat = await createNoteChatById(localStorage.token, note.id).catch((error) => {
+			const chat = await createNoteChatById(getAccessToken(), note.id).catch((error) => {
 				console.error('[note-chat] create failed', { noteId: note?.id, error });
 				toast.error(`${error}`);
 				return null;
 			});
 			const chats = chat
-				? await getNoteChatsById(localStorage.token, note.id).catch((error) => {
+				? await getNoteChatsById(getAccessToken(), note.id).catch((error) => {
 						console.error('[note-chat] history failed', { noteId: note?.id, error });
 						return null;
 					})
@@ -1271,7 +1272,7 @@ ${content}
 	const deleteNoteChat = async (chatId) => {
 		if (!note?.id || !chatId) return;
 
-		const deleted = await deleteChatById(localStorage.token, chatId).catch((error) => {
+		const deleted = await deleteChatById(getAccessToken(), chatId).catch((error) => {
 			console.error('[note-chat] delete failed', { noteId: note?.id, chatId, error });
 			toast.error(`${error}`);
 			return null;
@@ -1282,7 +1283,7 @@ ${content}
 		closeChatTabs(chatId);
 
 		let chats =
-			(await getNoteChatsById(localStorage.token, note.id).catch((error) => {
+			(await getNoteChatsById(getAccessToken(), note.id).catch((error) => {
 				console.error('[note-chat] history failed', { noteId: note?.id, error });
 				return null;
 			})) ?? [];
@@ -1298,7 +1299,7 @@ ${content}
 	const downloadHandler = async (type, pageId: string | null = null) => {
 		try {
 			await flushActivePage();
-			const saved = await getNoteById(localStorage.token, id);
+			const saved = await getNoteById(getAccessToken(), id);
 			await downloadNote(saved, type, pageId);
 		} catch (error) {
 			toast.error(String(error));
@@ -1306,7 +1307,7 @@ ${content}
 	};
 
 	const deleteNoteHandler = async (id) => {
-		const res = await deleteNoteById(localStorage.token, id).catch((error) => {
+		const res = await deleteNoteById(getAccessToken(), id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -1316,7 +1317,7 @@ ${content}
 			debounceTimeout = null;
 			$socket?.emit('note:leave', { note_id: id });
 			note = null;
-			await refreshPins(localStorage.token);
+			await refreshPins(getAccessToken());
 			toast.success($i18n.t('Note deleted successfully'));
 			goto('/library/notes');
 		} else {
@@ -1473,7 +1474,7 @@ ${content}
 			if (id) {
 				try {
 					const saved = await updateNoteAccessGrants(
-						localStorage.token,
+						getAccessToken(),
 						id,
 						note.access_grants ?? []
 					);
@@ -1784,7 +1785,7 @@ ${content}
 										showDeleteConfirm = true;
 									}}
 									isPinned={isPinned($pins, 'note', note.id)}
-									onPin={() => togglePin(localStorage.token, 'note', note.id)}
+									onPin={() => togglePin(getAccessToken(), 'note', note.id)}
 								>
 									<button
 										type="button"

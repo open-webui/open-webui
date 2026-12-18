@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
@@ -44,10 +45,10 @@
 		loading = true;
 		error = '';
 		try {
-			history = await getFunctionHistory(localStorage.token, resource.id, page);
+			history = await getFunctionHistory(getAccessToken(), resource.id, page);
 			production =
 				history.find((entry) => entry.id === resource.version_id) ||
-				(await getFunctionHistoryEntry(localStorage.token, resource.id, resource.version_id));
+				(await getFunctionHistoryEntry(getAccessToken(), resource.id, resource.version_id));
 		} catch (e) {
 			error = message(e);
 		} finally {
@@ -65,7 +66,7 @@
 		}
 		selecting = true;
 		try {
-			const entry = await getFunctionHistoryEntry(localStorage.token, resource.id, id);
+			const entry = await getFunctionHistoryEntry(getAccessToken(), resource.id, id);
 			if (request === selection) {
 				selected = entry;
 			}
@@ -81,7 +82,7 @@
 			return;
 		deleting = true;
 		try {
-			await deleteFunctionHistoryVersion(localStorage.token, resource.id, deleteVersionId);
+			await deleteFunctionHistoryVersion(getAccessToken(), resource.id, deleteVersionId);
 			// Invalidate an in-flight preview response for the deleted version.
 			selection++;
 			selecting = false;
@@ -105,11 +106,7 @@
 		if (!selected || promoting || deleting) return;
 		promoting = true;
 		try {
-			const result = await setProductionFunctionVersion(
-				localStorage.token,
-				resource.id,
-				selected.id
-			);
+			const result = await setProductionFunctionVersion(getAccessToken(), resource.id, selected.id);
 			await onProduction(result);
 			selected = null;
 			production = null;

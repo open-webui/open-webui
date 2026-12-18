@@ -81,7 +81,7 @@ export const createNewChat = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			chat: chat,
@@ -179,7 +179,7 @@ export const importChats = async (token: string, chats: object[]) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			chats
@@ -1516,7 +1516,7 @@ export const getChatChildren = async (token: string, id: string): Promise<ChatCh
 	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${id}/children`, {
 		headers: {
 			Accept: 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	});
 	if (!res.ok) throw getErrorDetail(await res.json());
@@ -1848,7 +1848,7 @@ export const downloadChatStats = async (
 		method: 'GET',
 		headers: {
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		}
 	}).catch((err) => {
 		console.error(err);

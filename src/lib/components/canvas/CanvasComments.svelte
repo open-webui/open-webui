@@ -7,6 +7,7 @@
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { socket, user } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import {
 		commentsRequest,
 		getComments,
@@ -44,6 +45,7 @@
 	let alive = true;
 	let comments: ResourceComment[] = [];
 	let openId: string | null = null;
+	let createdId: string | null = null;
 	let linkedReplyId: string | null = null;
 	let draft: Pin | null = null;
 	let revision = 0;
@@ -123,12 +125,19 @@
 		refreshTimer = setTimeout(load, 150);
 	};
 
-	const close = () => {
+	const close = (restoreFocus = false) => {
+		const pinId =
+			restoreFocus &&
+			(document.activeElement === document.body || card?.contains(document.activeElement))
+				? (openId ?? createdId)
+				: null;
 		openId = null;
+		createdId = null;
 		linkedReplyId = null;
 		replyTo = null;
 		postedComment = null;
 		draft = null;
+		if (pinId) tick().then(() => focusIfLost(document.getElementById(`comment-pin-${pinId}`)));
 	};
 
 	// The list shows the same comments, so only one of them is open at a time.
@@ -137,6 +146,7 @@
 	const openThread = (id: string) => {
 		close();
 		openId = id;
+		tick().then(() => card?.focus());
 	};
 
 	// Opens a comment at its pin and brings it into view; false when it has none.
@@ -176,6 +186,7 @@
 		});
 		if (!alive) return;
 		comments = [...comments.filter(({ id }) => id !== created.id), created];
+		createdId = created.id;
 	};
 
 	const resetReply = () => {
@@ -243,7 +254,7 @@
 	}}
 	on:keydown={(event) => {
 		if (event.isComposing || event.keyCode === 229) return;
-		if (event.key === 'Escape' && !document.getElementById('suggestions-container')) close();
+		if (event.key === 'Escape' && !document.getElementById('suggestions-container')) close(true);
 	}}
 />
 
@@ -251,6 +262,7 @@
 	{@const { x, y } = toScreen(at)}
 	<!-- Its bottom-left corner points at the spot. -->
 	<button
+		id={id ? `comment-pin-${id}` : undefined}
 		type="button"
 		class="pointer-events-auto absolute top-0 left-0 rounded-full rounded-bl-none border bg-base-0 p-0.5 shadow-sm transition-colors dark:bg-base-900 {id ===
 		openId
@@ -303,6 +315,7 @@
 					bind:this={card}
 					role="dialog"
 					aria-label={$i18n.t('Comments')}
+					tabindex="-1"
 					class="pointer-events-auto max-h-96 min-w-0 flex-1 cursor-auto overflow-y-auto rounded-2xl border border-base-100/50 bg-base-0 shadow-lg dark:border-base-800/50 dark:bg-base-900"
 				>
 					{#if draftAt}
@@ -312,7 +325,7 @@
 								{resource}
 								draftKey={`${$user?.id}:${resourceQuery(resource)}:pin`}
 								onSubmit={submit}
-								onSubmitted={close}
+								onSubmitted={() => close(true)}
 							/>
 						</div>
 					{:else if thread}

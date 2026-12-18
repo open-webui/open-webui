@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { createEventDispatcher } from 'svelte';
 	import { onMount, getContext } from 'svelte';
@@ -71,23 +72,21 @@
 
 			if (userValves) {
 				if (type === 'tool') {
-					res = await updateToolUserValvesById(localStorage.token, id, valves).catch((error) => {
+					res = await updateToolUserValvesById(getAccessToken(), id, valves).catch((error) => {
 						toast.error(`${error}`);
 					});
 				} else if (type === 'function') {
-					res = await updateFunctionUserValvesById(localStorage.token, id, valves).catch(
-						(error) => {
-							toast.error(`${error}`);
-						}
-					);
+					res = await updateFunctionUserValvesById(getAccessToken(), id, valves).catch((error) => {
+						toast.error(`${error}`);
+					});
 				}
 			} else {
 				if (type === 'tool') {
-					res = await updateToolValvesById(localStorage.token, id, valves).catch((error) => {
+					res = await updateToolValvesById(getAccessToken(), id, valves).catch((error) => {
 						toast.error(`${error}`);
 					});
 				} else if (type === 'function') {
-					res = await updateFunctionValvesById(localStorage.token, id, valves).catch((error) => {
+					res = await updateFunctionValvesById(getAccessToken(), id, valves).catch((error) => {
 						toast.error(`${error}`);
 					});
 				}
@@ -110,19 +109,19 @@
 		try {
 			if (userValves) {
 				if (type === 'tool') {
-					valves = await getToolUserValvesById(localStorage.token, id);
-					valvesSpec = await getToolUserValvesSpecById(localStorage.token, id);
+					valves = await getToolUserValvesById(getAccessToken(), id);
+					valvesSpec = await getToolUserValvesSpecById(getAccessToken(), id);
 				} else if (type === 'function') {
-					valves = await getFunctionUserValvesById(localStorage.token, id);
-					valvesSpec = await getFunctionUserValvesSpecById(localStorage.token, id);
+					valves = await getFunctionUserValvesById(getAccessToken(), id);
+					valvesSpec = await getFunctionUserValvesSpecById(getAccessToken(), id);
 				}
 			} else {
 				if (type === 'tool') {
-					valves = await getToolValvesById(localStorage.token, id);
-					valvesSpec = await getToolValvesSpecById(localStorage.token, id);
+					valves = await getToolValvesById(getAccessToken(), id);
+					valvesSpec = await getToolValvesSpecById(getAccessToken(), id);
 				} else if (type === 'function') {
-					valves = await getFunctionValvesById(localStorage.token, id);
-					valvesSpec = await getFunctionValvesSpecById(localStorage.token, id);
+					valves = await getFunctionValvesById(getAccessToken(), id);
+					valvesSpec = await getFunctionValvesSpecById(getAccessToken(), id);
 				}
 			}
 

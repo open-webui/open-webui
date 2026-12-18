@@ -26,6 +26,7 @@
 	// The editor loads after the composer shows, so an early focus waits for it.
 	let focusRequested = false;
 	export function focus() {
+		if ($mobile) return;
 		focusRequested = true;
 	}
 	$: if (editor && focusRequested) {
@@ -97,6 +98,13 @@
 			drafts.delete(draftKey);
 			tempId = uuidv4();
 			editor?.commands.clearContent();
+			if (
+				$mobile &&
+				document.activeElement instanceof HTMLElement &&
+				root?.contains(document.activeElement)
+			) {
+				document.activeElement.blur();
+			}
 			onSubmitted();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);

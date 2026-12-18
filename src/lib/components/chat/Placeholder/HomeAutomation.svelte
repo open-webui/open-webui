@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount } from 'svelte';
 
@@ -16,7 +17,7 @@
 
 	const load = async () => {
 		try {
-			result = await getAutomationResult(localStorage.token, id);
+			result = await getAutomationResult(getAccessToken(), id);
 			unavailable = false;
 		} catch {
 			unavailable = true;

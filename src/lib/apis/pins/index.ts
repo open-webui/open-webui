@@ -20,7 +20,7 @@ export const getPins = async (token: string): Promise<Pin[]> => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {
@@ -48,7 +48,7 @@ export const pinResource = async (token: string, type: PinType, id: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ resource_type: type, resource_id: id })
 	})
@@ -77,7 +77,7 @@ export const unpinResource = async (token: string, type: PinType, id: string) =>
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			authorization: `Bearer ${token}`
+			...(token && { authorization: `Bearer ${token}` })
 		}
 	})
 		.then(async (res) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, tick } from 'svelte';
+	import { settings } from '$lib/stores';
 	// @ts-expect-error The installed SortableJS package has no type declarations.
 	import Sortable from 'sortablejs';
 	import type { NotePage, NotePageOperation } from '$lib/apis/notes';
@@ -20,6 +21,9 @@
 
 	import NoteTabMenu from './NoteTabMenu.svelte';
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Expand {{title}}')
+	// $i18n.t('Collapse {{title}}')
 	export let pages: NotePage[] = [];
 	export let activeId = '';
 	export let editable = false;
@@ -308,7 +312,9 @@
 					{/if}
 					{#if editable}
 						<button
-							class="flex size-5 shrink-0 items-center justify-center rounded-lg text-base-500 hover:text-base-900 dark:hover:text-base-0 {activeId ===
+							class="flex {($settings?.highContrastMode ?? false)
+								? 'size-6'
+								: 'size-5'} shrink-0 items-center justify-center rounded-lg text-base-500 hover:text-base-900 dark:hover:text-base-0 {activeId ===
 							page.id
 								? ''
 								: 'sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'}"

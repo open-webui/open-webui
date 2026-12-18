@@ -18,6 +18,8 @@
 	export let onClose: () => void;
 	export let onSelect: (item: InboxItem) => Promise<void>;
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Notification')
 	let items: InboxItem[] = [];
 	let cursor: string | null = null;
 	let loading = true;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl } = getPageContext();
 
@@ -19,11 +20,11 @@
 	$: skillId = $pageUrl.searchParams.get('id');
 
 	const onSubmit = async (_skill: any) => {
-		const updatedSkill = await updateSkillById(localStorage.token, skillId!, _skill);
+		const updatedSkill = await updateSkillById(getAccessToken(), skillId!, _skill);
 
 		if (updatedSkill) {
 			toast.success($i18n.t('Skill updated successfully'));
-			await skills.set(await getSkills(localStorage.token));
+			await skills.set(await getSkills(getAccessToken()));
 			skill = updatedSkill;
 		}
 		return updatedSkill;
@@ -31,7 +32,7 @@
 
 	onMount(async () => {
 		if (skillId) {
-			const _skill = await getSkillById(localStorage.token, skillId).catch((error) => {
+			const _skill = await getSkillById(getAccessToken(), skillId).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

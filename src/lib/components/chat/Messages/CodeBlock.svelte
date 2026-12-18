@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { highlightCodeBlock } from '$lib/utils/codeHighlight';
 	import { toast } from 'svelte-sonner';
 	import { getContext, onMount, tick, onDestroy } from 'svelte';
@@ -175,7 +176,7 @@
 		executing = true;
 
 		if ($config?.code?.engine === 'jupyter') {
-			const output = await executeCode(localStorage.token, code).catch((error) => {
+			const output = await executeCode(getAccessToken(), code).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -591,12 +592,17 @@
 				</div>
 			</div>
 
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
 				class="language-{lang} rounded-t-2xl -mt-8 {editorClassName
 					? editorClassName
 					: executing || stdout || stderr || result
 						? ''
 						: 'rounded-b-2xl'} overflow-hidden"
+				on:keydown|capture={(event) => {
+					// Tab moves focus on, so keyboard users are not trapped in the code block
+					if (event.key === 'Tab') event.stopPropagation();
+				}}
 			>
 				<div class=" pt-6.5 bg-base-0 dark:bg-base-1000"></div>
 

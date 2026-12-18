@@ -12,6 +12,7 @@ from open_webui.utils.telemetry.constants import SPAN_REDIS_TYPE, SpanAttributes
 from opentelemetry.instrumentation.aiohttp_client import AioHttpClientInstrumentor
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import (
+    HTTPX2ClientInstrumentor,
     HTTPXClientInstrumentor,
     RequestInfo,
     ResponseInfo,
@@ -177,6 +178,12 @@ class Instrumentor(BaseInstrumentor):
         RequestsInstrumentor().instrument(request_hook=requests_hook, response_hook=response_hook)
         LoggingInstrumentor().instrument(enable_log_auto_instrumentation=False)
         HTTPXClientInstrumentor().instrument(
+            request_hook=httpx_request_hook,
+            response_hook=httpx_response_hook,
+            async_request_hook=httpx_async_request_hook,
+            async_response_hook=httpx_async_response_hook,
+        )
+        HTTPX2ClientInstrumentor().instrument(
             request_hook=httpx_request_hook,
             response_hook=httpx_response_hook,
             async_request_hook=httpx_async_request_hook,

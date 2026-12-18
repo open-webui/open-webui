@@ -3,6 +3,7 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as I18n } from 'i18next';
 	import { v4 as uuidv4 } from 'uuid';
+	import { mobile } from '$lib/stores';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	const i18n = getContext<Writable<I18n>>('i18n');
@@ -59,7 +60,7 @@
 	};
 
 	const focusNew = (node: HTMLInputElement, empty: boolean) => {
-		if (empty) node.focus();
+		if (empty && !$mobile) node.focus();
 	};
 </script>
 

@@ -36,7 +36,6 @@
 		<meta name="robots" content="noindex,nofollow" />
 
 		<script src="/static/loader.js" defer crossorigin="use-credentials"></script>
-		<link rel="stylesheet" href="/static/custom.css" crossorigin="use-credentials" />
 
 		<script>
 			function resizeIframe(obj) {
@@ -138,26 +137,10 @@
 						applyThemeColors();
 					}
 				});
-				const isDarkMode = document.documentElement.classList.contains('dark');
-
-				const logo = document.createElement('img');
-				logo.id = 'logo';
-				logo.style =
-					'position: absolute; width: auto; height: 6rem; top: 44%; left: 50%; transform: translateX(-50%); display:block;';
-				logo.loading = 'eager';
-				logo.fetchPriority = 'high';
-				// LICENSE covers this Open WebUI splash logo.
-				// Do not alter, remove, obscure, or replace it except as LICENSE permits:
-				// https://docs.openwebui.com/license.
-				logo.src = isDarkMode ? '/static/splash-dark.png' : '/static/splash.png';
-				logo.alt = '';
-
-				document.addEventListener('DOMContentLoaded', function () {
-					const splash = document.getElementById('splash-screen');
-					if (splash) splash.prepend(logo);
-				});
 			})();
 		</script>
+
+		<link rel="stylesheet" href="/static/custom.css" crossorigin="use-credentials" />
 
 		<title>Open WebUI</title>
 
@@ -176,6 +159,25 @@
 					overflow-y: scroll !important;
 				}
 			</style>
+			<script>
+				(() => {
+					const splash = document.getElementById('splash-screen');
+					const logo = document.createElement('img');
+					logo.id = 'logo';
+					logo.style =
+						'position: absolute; width: auto; height: 6rem; top: 44%; left: 50%; transform: translateX(-50%); display:block;';
+					logo.loading = 'eager';
+					logo.fetchPriority = 'high';
+					// LICENSE covers this Open WebUI splash logo.
+					// Do not alter, remove, obscure, or replace it except as LICENSE permits:
+					// https://docs.openwebui.com/license.
+					logo.src = document.documentElement.classList.contains('dark')
+						? '/static/splash-dark.png'
+						: '/static/splash.png';
+					logo.alt = '';
+					splash.prepend(logo);
+				})();
+			</script>
 
 			<!-- <span style="position: absolute; bottom: 32px; left: 50%; margin: -36px 0 0 -36px">
 				Footer content

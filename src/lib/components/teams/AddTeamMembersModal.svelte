@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -22,7 +23,7 @@
 	const submitHandler = async () => {
 		if (userIds.length === 0) return;
 		loading = true;
-		const res = await addTeamMembers(localStorage.token, teamId, userIds).catch((error) => {
+		const res = await addTeamMembers(getAccessToken(), teamId, userIds).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -41,7 +42,7 @@
 	async function loadAutomation(id: string) {
 		loaded = false;
 		if (id) {
-			const res = await getAutomationById(localStorage.token, id).catch((error) => {
+			const res = await getAutomationById(getAccessToken(), id).catch((error) => {
 				if (ready && loadingId === id) toast.error(`${error}`);
 				return null;
 			});

@@ -84,14 +84,13 @@ export function canSearchSetting(
 		/\.(notificationTargets|addNotificationTarget)\./.test(key)
 	)
 		return !!canUseNotificationTargets(context);
+	// Ignore legacy JWT settings still present in translated catalogs.
+	if (/^settings\.personal\.account\.(jwtToken|copyToken)\./.test(key)) return false;
 	if (
 		key.startsWith('settings.personal.account.') &&
-		/\.(apiKeys|secrets|jwtToken|copyToken|apiKey|copyApiKey|createNewSecretKey)\./.test(key)
-	) {
-		return (
-			canUseApiKeys(context) && (!/\.(jwtToken|copyToken)\./.test(key) || isSettingsAdmin(context))
-		);
-	}
+		/\.(apiKeys|secrets|apiKey|copyApiKey|createNewSecretKey)\./.test(key)
+	)
+		return canUseApiKeys(context);
 	if (stem === 'settings.personal.interface.toastNotificationsForNewUpdates')
 		return isSettingsAdmin(context);
 	if (stem === 'settings.personal.interface.temporaryChatByDefault')

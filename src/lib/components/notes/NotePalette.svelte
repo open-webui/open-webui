@@ -107,6 +107,7 @@
 <Modal
 	bind:show
 	size="sm"
+	autofocus
 	ariaLabel={mode === 'switch' ? $i18n.t('Open page') : $i18n.t('Commands')}
 >
 	<div class="note-palette flex max-h-[60dvh] flex-col">

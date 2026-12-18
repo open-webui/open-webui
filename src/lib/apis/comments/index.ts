@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 export type CommentResource = {
@@ -66,7 +67,10 @@ export async function commentsRequest<T>(
 	const response = await fetch(`${WEBUI_API_BASE_URL}/comments${path}`, {
 		method,
 		signal,
-		headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.token}` },
+		headers: {
+			'Content-Type': 'application/json',
+			...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` })
+		},
 		...(body === undefined ? {} : { body: JSON.stringify(body) })
 	});
 	const data = await response.json();

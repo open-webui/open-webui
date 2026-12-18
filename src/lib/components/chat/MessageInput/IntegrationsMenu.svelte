@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { resolveLocalizedResource, resolveLocalizedFunction } from '$lib/utils/localizedContent';
 	import { functions as localizedFunctions } from '$lib/stores';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -186,7 +187,7 @@
 	const loadImageModels = async () => {
 		if (!showImageGenerationButton) return;
 		if ($_imageModels === null) {
-			_imageModels.set(await getImageModels(localStorage.token).catch(() => []));
+			_imageModels.set(await getImageModels(getAccessToken()).catch(() => []));
 		}
 		// A pick the user can no longer use (removed or restricted by an admin) falls back to the default.
 		if (selectedImageModelId && !($_imageModels ?? []).some((m) => m.id === selectedImageModelId)) {
@@ -197,7 +198,7 @@
 	const loadVideoModels = async () => {
 		if (!showVideoGenerationButton) return;
 		if ($_videoModels === null) {
-			_videoModels.set(await getVideoModels(localStorage.token).catch(() => []));
+			_videoModels.set(await getVideoModels(getAccessToken()).catch(() => []));
 		}
 		// A pick the user can no longer use (removed or restricted by an admin) falls back to the default.
 		if (selectedVideoModelId && !($_videoModels ?? []).some((m) => m.id === selectedVideoModelId)) {
@@ -256,7 +257,7 @@
 	};
 
 	const getMachineSkillItems = async (): Promise<MachineSkill[]> => {
-		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
 			chatId: $chatId || null,
 			modelId: selectedModels[0] ?? null
 		});
@@ -271,7 +272,7 @@
 		searchedToolQuery = query;
 
 		if ($_tools === null) {
-			await _tools.set(await getTools(localStorage.token));
+			await _tools.set(await getTools(getAccessToken()));
 		}
 		if (requestId !== toolRequestId) return;
 		setTools($_tools, q);
@@ -283,7 +284,7 @@
 		searchedSkillQuery = query;
 
 		if ($_skills === null) {
-			await _skills.set(await getSkills(localStorage.token));
+			await _skills.set(await getSkills(getAccessToken()));
 		}
 		if (requestId !== skillRequestId) return;
 		const machineItems = await getMachineSkillItems();
@@ -803,11 +804,11 @@
 													const provider = `mcp:${serverId}`;
 
 													try {
-														await deleteOAuthSession(localStorage.token, provider);
+														await deleteOAuthSession(getAccessToken(), provider);
 														toast.success($i18n.t('OAuth session disconnected'));
 
 														// Refresh tools to update authenticated state
-														_tools.set(await getTools(localStorage.token));
+														_tools.set(await getTools(getAccessToken()));
 														selectedToolIds = selectedToolIds.filter((id) => id !== toolId);
 														await init();
 													} catch (err) {

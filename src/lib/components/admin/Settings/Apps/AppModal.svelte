@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -59,7 +60,10 @@
 		'w-full min-w-0 bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 disabled:text-base-400 dark:disabled:text-base-600';
 	const buttonClass =
 		'flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0';
-	// Keep the dynamic scope label visible to i18next-parser.
+	// Keep the dynamic scope labels visible to i18next-parser.
+	// $i18n.t('Read app mentions in joined channels')
+	// $i18n.t('Send messages and edit own messages in joined channels')
+	// $i18n.t('Read joined channel details')
 	// $i18n.t('Read messages and history in joined channels');
 	const scopeLabels: Record<string, string> = {
 		'channels:mentions:read': 'Read app mentions in joined channels',
@@ -86,7 +90,7 @@
 	async function submit() {
 		await run(async () => {
 			if (!manifest) {
-				manifest = await previewAppManifest(localStorage.token, url, {
+				manifest = await previewAppManifest(getAccessToken(), url, {
 					...(apiKey ? { api_key: apiKey } : {}),
 					...(app ? { app_id: app.id } : {})
 				});
@@ -112,7 +116,7 @@
 				}
 				if (!app) {
 					manifest = { ...manifest, name };
-					app = await createNewApp(localStorage.token, {
+					app = await createNewApp(getAccessToken(), {
 						manifest,
 						url,
 						api_key: apiKey,
@@ -122,7 +126,7 @@
 					});
 					apiKey = '';
 				} else {
-					app = await updateAppById(localStorage.token, app.id, {
+					app = await updateAppById(getAccessToken(), app.id, {
 						name,
 						access_grants: grants,
 						granted_scopes: scopes,
@@ -133,7 +137,7 @@
 				try {
 					if (!app!.is_active || apiKey) {
 						app = await connectAppById(
-							localStorage.token,
+							getAccessToken(),
 							app!.id,
 							apiKey ? { api_key: apiKey } : {}
 						);
@@ -149,7 +153,7 @@
 	}
 	async function destructive() {
 		await run(async () => {
-			await deleteAppById(localStorage.token, app!.id);
+			await deleteAppById(getAccessToken(), app!.id);
 			show = false;
 			await onChange();
 		});
@@ -173,7 +177,7 @@
 		loading = !!app;
 		if (app)
 			await run(async () => {
-				grants = (await getAppById(localStorage.token, app!.id)).access_grants;
+				grants = (await getAppById(getAccessToken(), app!.id)).access_grants;
 			});
 		loading = false;
 	}
@@ -416,7 +420,7 @@
 										class="self-center flex size-6 shrink-0 items-center justify-center bg-transparent hover:bg-base-100 dark:hover:bg-base-850 rounded-lg transition disabled:opacity-50"
 										on:click={() =>
 											run(async () => {
-												manifest = await previewAppManifest(localStorage.token, url, {
+												manifest = await previewAppManifest(getAccessToken(), url, {
 													...(apiKey ? { api_key: apiKey } : {}),
 													app_id: app!.id
 												});

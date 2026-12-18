@@ -130,9 +130,16 @@ class Tunnel:
         # Decoded, as ASGI's `path` is.
         path = unquote(header.get('path', ''))
         try:
+            # Signing in here would turn access to a machine into an Open WebUI account.
+            if path.startswith(('/api/v1/auths', '/oauth/')):
+                while (await queue.get())[0]['type'] == 'data':
+                    pass
+                await self.send(stream, 'http-response', status=403, headers=[['content-length', '0']])
+                await self.send(stream, 'end')
+                return
             connections = await Config.get('machines.connections', []) or []
             connection = next((c for c in connections if c.get('id') == self.connection_id), {})
-            if not (connection.get('config') or {}).get('open_webui_access', True):
+            if connection and not (connection.get('config') or {}).get('open_webui_access', False):
                 # Turned off after the tunnel opened, maybe on another worker.
                 while (await queue.get())[0]['type'] == 'data':
                     pass
@@ -216,7 +223,7 @@ async def get_tunnel(request, user, metadata):
         and (k != 'X-Machine-Chat-Id' or connection.get('scope') == 'chat')
     }
     key = (url, user_id, tuple(sorted(instance.items())))
-    if not (connection.get('config') or {}).get('open_webui_access', True):
+    if not (connection.get('config') or {}).get('open_webui_access', False):
         # Turned off: also close a tunnel opened while it was on.
         tunnel = tunnels.pop(key, None)
         if tunnel:

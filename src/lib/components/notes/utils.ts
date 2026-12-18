@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import DOMPurify from 'dompurify';
 import { toast } from 'svelte-sonner';
 
@@ -163,7 +164,7 @@ export const createNoteHandler = async (
 	folderId: string | null = null
 ) => {
 	//  $i18n.t('New Note'),
-	const res = await createNewNote(localStorage.token, {
+	const res = await createNewNote(getAccessToken(), {
 		// YYYY-MM-DD
 		title: title,
 		data: {

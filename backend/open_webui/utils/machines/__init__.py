@@ -28,6 +28,7 @@ from open_webui.utils.skill_files import (
     skill_content_page,
     skill_overview,
 )
+from open_webui.utils.session_pool import get_session
 
 
 # Machines were called terminals, and saved data and older clients can still use the old names.
@@ -141,23 +142,24 @@ async def server_request(connection, path, *, method='GET', body=None, params=No
         raise HTTPException(503, 'A Terminals server key is required')
     url = connection['url'].rstrip('/') + '/' + path.lstrip('/')
     try:
-        async with aiohttp.ClientSession(trust_env=True, timeout=aiohttp.ClientTimeout(total=180)) as session:
-            async with session.request(
-                method,
-                url,
-                headers=bearer_auth_header(connection['key']),
-                json=body,
-                params=params,
-                ssl=AIOHTTP_CLIENT_SESSION_SSL,
-                allow_redirects=False,
-            ) as response:
-                if response.status >= 300:
-                    try:
-                        detail = (await response.json()).get('detail', 'Terminals request failed')
-                    except Exception:
-                        detail = 'Terminals request failed'
-                    raise HTTPException(response.status if response.status >= 400 else 502, detail)
-                return await response.json()
+        session = await get_session()
+        async with session.request(
+            method,
+            url,
+            headers=bearer_auth_header(connection['key']),
+            json=body,
+            params=params,
+            ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=180),
+        ) as response:
+            if response.status >= 300:
+                try:
+                    detail = (await response.json()).get('detail', 'Terminals request failed')
+                except Exception:
+                    detail = 'Terminals request failed'
+                raise HTTPException(response.status if response.status >= 400 else 502, detail)
+            return await response.json()
     except (aiohttp.ClientError, asyncio.TimeoutError):
         raise HTTPException(503, 'Terminals is unavailable')
 
@@ -421,11 +423,43 @@ def machine_headers(connection):
     return headers
 
 
+async def can_use_session_machine(user, chat, state: dict) -> bool:
+    """Whether a chat's agent machine is the caller's own, or belongs to someone who shared the chat for replies."""
+    from open_webui.models.access_grants import AccessGrants
+    from open_webui.models.folders import Folders
+    from open_webui.models.shared_chats import SharedChats
+    from open_webui.utils.access_control.folders import has_folder_access
+    from open_webui.utils.agents.session import instance_user_id_of
+
+    instance_user_id = instance_user_id_of(state)
+    if instance_user_id == user.id:
+        return True
+    # Mirrors the write channels of Chats.has_chat_access.
+    shared = await SharedChats.get_by_chat_id(chat.id)
+    if (
+        shared
+        and shared.user_id == instance_user_id
+        and shared.chat.get('share_mode') == 'continue'
+        and await AccessGrants.has_access(user.id, 'shared_chat', chat.id, 'read')
+    ):
+        return True
+    folder = await Folders.get_folder_by_id(chat.folder_id) if chat.folder_id else None
+    if (
+        folder
+        and folder.user_id == instance_user_id
+        and (folder.data or {}).get('share_mode') == 'continue'
+        and await has_folder_access(user.id, folder, 'write', None)
+    ):
+        return True
+    return False
+
+
 async def find_machine_connection(user, machine_id, metadata=None, request=None):
     from open_webui.models.chats import Chats
+    from open_webui.models.config import Config
     from open_webui.utils.access_control import has_connection_access
     from open_webui.utils.auth import get_verified_user_by_id
-    from open_webui.utils.tether import get_machine_connections
+    from open_webui.utils.tether import get_tether_machine_connection
 
     if not ENABLE_TOOL_SERVERS:
         raise HTTPException(403, 'Tool servers are disabled')
@@ -469,7 +503,7 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
             # A sub-agent shares the instance and files of its parent chat.
             metadata['chat_id'] = chat_meta.get('parent_chat_id')
             return await find_machine_connection(user, machine_id, metadata, request=request)
-        from open_webui.utils.agents.session import get_session, model_id
+        from open_webui.utils.agents.session import get_session, instance_user_id_of, model_id
 
         folder_id = chat.folder_id
         if folder_id and await get_folder_machine_mismatch(folder_id, machine_id):
@@ -483,11 +517,13 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
             if chat is None:
                 raise HTTPException(403, 'Chat access denied')
         shared_session = await get_session(chat)
-        if shared_session and shared_session['machine_id'] != machine_id:
+        if shared_session and (
+            shared_session['machine_id'] != machine_id or not await can_use_session_machine(user, chat, shared_session)
+        ):
             shared_session = None
         if shared_session:
             metadata['model_id'] = model_id(shared_session)
-            instance_user_id = shared_session.get('instance_user_id') or shared_session['user']
+            instance_user_id = instance_user_id_of(shared_session)
             instance_user = user if instance_user_id == user.id else await get_verified_user_by_id(instance_user_id)
             if instance_user is None:
                 raise HTTPException(403, 'Agent machine owner is unavailable')
@@ -514,8 +550,11 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
         return connection
 
     if not machine_id.startswith('template:'):
-        connections = await get_machine_connections(instance_user, include_templates=False)
-        connection = next((c for c in connections if c.get('id') == machine_id), None)
+        if machine_id.startswith('tether:'):
+            connection = await get_tether_machine_connection(instance_user.id, machine_id)
+        else:
+            connections = await Config.get('machines.connections', []) or []
+            connection = next((c for c in connections if c.get('id') == machine_id), None)
         if (
             not connection
             or not connection.get('enabled', True)

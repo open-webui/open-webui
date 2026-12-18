@@ -20,9 +20,9 @@ dependencies = [
     "qrcode==8.2",
     "bcrypt==5.0.0",
     "argon2-cffi==25.1.0",
-    "PyJWT[crypto]==2.13.0",
-    "authlib==1.7.2",
-    "joserfc==1.7.4",
+    "PyJWT[crypto]==2.15.1",
+    "authlib==1.9.11",
+    "joserfc==1.7.7",
 
     "requests==2.34.2",
     "aiohttp==3.14.5", # do not update to 3.13.3 - broken
@@ -63,7 +63,7 @@ dependencies = [
     "boto3==1.42.62",
     
     "transformers==5.5.4",
-    "sentence-transformers==5.5.1",
+    "sentence-transformers==5.7.0",
     "accelerate==1.13.0",
     "datasets==4.0.0",
     "pyarrow==20.0.0", # fix: pin pyarrow version to 20 for rpi compatibility #15897

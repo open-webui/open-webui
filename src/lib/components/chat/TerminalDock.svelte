@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	export let modelId: string | null = null;
 	import { getContext, onMount, tick } from 'svelte';
 	import type { Readable } from 'svelte/store';
@@ -182,7 +183,7 @@
 		target = resolveMachineTarget(
 			machineId ?? $selectedMachineId,
 			$machines ?? [],
-			localStorage.getItem('token') ?? '',
+			getAccessToken(),
 			{ chatId: chatId, modelId: modelId }
 		);
 		if (target) {
@@ -230,6 +231,7 @@
 			</button>
 		{:else}
 			<div
+				data-swipe-no-gesture
 				role="tablist"
 				tabindex="-1"
 				aria-label={$i18n.t('Sessions')}

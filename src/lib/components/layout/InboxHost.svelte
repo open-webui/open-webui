@@ -39,8 +39,11 @@
 		const current = await inboxRequest<InboxItem>(`/${encodeURIComponent(item.id)}`, 'PATCH');
 		if (!alive) return;
 		if (!current.resource_type) return;
-		const state = { inbox: $page.state.inbox, inboxUserId: $page.state.inboxUserId };
-		if ($mobile) showSidebar.set(false);
+		const state = $mobile ? {} : { inbox: $page.state.inbox, inboxUserId: $page.state.inboxUserId };
+		if ($mobile) {
+			close();
+			showSidebar.set(false);
+		}
 		if (
 			current.object_type === 'comment' &&
 			(current.resource_type === 'chat' || current.resource_type === 'canvas')

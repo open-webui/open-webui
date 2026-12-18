@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl } = getPageContext();
 
@@ -19,7 +20,7 @@
 	onMount(async () => {
 		const _id = $pageUrl.searchParams.get('id');
 		if (_id) {
-			model = await getModelById(localStorage.token, _id).catch((e) => {
+			model = await getModelById(getAccessToken(), _id).catch((e) => {
 				return null;
 			});
 
@@ -38,11 +39,11 @@
 	});
 
 	const onSubmit = async (modelInfo) => {
-		const res = await updateModelById(localStorage.token, modelInfo.id, modelInfo);
+		const res = await updateModelById(getAccessToken(), modelInfo.id, modelInfo);
 
 		if (res) {
 			try {
-				await models.set(await getModels(localStorage.token));
+				await models.set(await getModels(getAccessToken()));
 				toast.success($i18n.t('Model updated successfully'));
 				await goto('/workspace/models');
 			} catch (error) {

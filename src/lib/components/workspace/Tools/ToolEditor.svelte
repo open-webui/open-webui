@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext, onTabLeave } from '$lib/utils/page';
 	import { beforeNavigate } from '$app/navigation';
 	const { goto } = getPageContext();
@@ -75,7 +76,7 @@
 		const request = ++comparisonRequest;
 		comparing = true;
 		try {
-			const result = await getToolHistoryDiff(localStorage.token, id, selected.id, version_id);
+			const result = await getToolHistoryDiff(getAccessToken(), id, selected.id, version_id);
 			if (request === comparisonRequest) comparison = result;
 		} catch (error: any) {
 			if (request === comparisonRequest) toast.error(error?.detail || String(error));
@@ -303,7 +304,7 @@ class Tools:
 			if (meta.profile_image_url?.startsWith('data:')) {
 				const blob = await (await fetch(meta.profile_image_url)).blob();
 				const uploaded = await uploadFile(
-					localStorage.token,
+					getAccessToken(),
 					new File([blob], `profile.${blob.type.split('/')[1].split('+')[0]}`, {
 						type: blob.type
 					}),
@@ -372,7 +373,7 @@ class Tools:
 	onChange={async () => {
 		if (edit && id) {
 			try {
-				const saved = await updateToolAccessGrants(localStorage.token, id, accessGrants);
+				const saved = await updateToolAccessGrants(getAccessToken(), id, accessGrants);
 				savedAccessGrants = structuredClone(saved.access_grants);
 				toast.success($i18n.t('Saved'));
 			} catch (error: any) {

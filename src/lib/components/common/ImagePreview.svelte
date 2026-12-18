@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { onDestroy, getContext } from 'svelte';
+	import { get } from 'svelte/store';
 
 	import { toast } from 'svelte-sonner';
 	import fileSaver from 'file-saver';
@@ -7,7 +9,7 @@
 	import { v4 as uuidv4 } from 'uuid';
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
-	import { settings, imageModels, temporaryChat, user } from '$lib/stores';
+	import { mobile, settings, imageModels, temporaryChat, user } from '$lib/stores';
 	import { getImageModels } from '$lib/apis/images';
 	import { uploadFile } from '$lib/apis/files';
 	import { matchKeybinding, Shortcut } from '$lib/shortcuts';
@@ -79,7 +81,7 @@
 	let markupDirty = false;
 
 	$: if (show && onEdit && $imageModels === null) {
-		getImageModels(localStorage.token)
+		getImageModels(getAccessToken())
 			.then((models) => imageModels.set(models))
 			.catch(() => imageModels.set([]));
 	}
@@ -111,8 +113,8 @@
 		const isBackendUrl = new URL(url, window.location.origin).origin === backendOrigin;
 		const res = await fetch(
 			url,
-			isBackendUrl && localStorage.token
-				? { headers: { Authorization: `Bearer ${localStorage.token}` } }
+			isBackendUrl && getAccessToken()
+				? { headers: { Authorization: `Bearer ${getAccessToken()}` } }
 				: undefined
 		);
 		if (!res.ok) throw new Error(`${res.status}`);
@@ -167,8 +169,8 @@
 
 			fetch(
 				src,
-				isBackendUrl && localStorage.token
-					? { headers: { Authorization: `Bearer ${localStorage.token}` } }
+				isBackendUrl && getAccessToken()
+					? { headers: { Authorization: `Bearer ${getAccessToken()}` } }
 					: undefined
 			)
 				.then((response) => {
@@ -227,9 +229,9 @@
 							'original'
 						];
 
-			const uploadedFirst = await uploadFile(localStorage.token, first, null, false);
+			const uploadedFirst = await uploadFile(getAccessToken(), first, null, false);
 			const uploaded = await uploadFile(
-				localStorage.token,
+				getAccessToken(),
 				second,
 				{ [key]: uploadedFirst.id },
 				false
@@ -286,8 +288,11 @@
 
 	$: if (show && previewElement) {
 		document.body.appendChild(previewElement);
+		const isMobile = get(mobile);
 		focusTrap = FocusTrap.createFocusTrap(previewElement, {
 			escapeDeactivates: false,
+			initialFocus: isMobile ? previewElement : undefined,
+			returnFocusOnDeactivate: !isMobile,
 			allowOutsideClick: true
 		});
 		focusTrap.activate();

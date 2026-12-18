@@ -1,4 +1,5 @@
 <script>
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto } = getPageContext();
 
@@ -52,12 +53,12 @@
 		try {
 			const res =
 				edit && knowledge
-					? await updateKnowledgeById(localStorage.token, knowledge.id, {
+					? await updateKnowledgeById(getAccessToken(), knowledge.id, {
 							name,
 							description,
 							meta
 						})
-					: await createNewKnowledge(localStorage.token, name, description, accessGrants, meta);
+					: await createNewKnowledge(getAccessToken(), name, description, accessGrants, meta);
 			if (res) {
 				// Preserve the dynamic creation message for i18n extraction: $i18n.t('Knowledge created successfully.')
 				toast.success($i18n.t(edit ? 'Saved' : 'Knowledge created successfully.'));

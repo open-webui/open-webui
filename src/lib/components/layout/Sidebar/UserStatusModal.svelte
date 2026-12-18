@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, createEventDispatcher, onMount, tick } from 'svelte';
 	const i18n = getContext('i18n');
 
@@ -7,7 +8,7 @@
 	import { goto } from '$app/navigation';
 
 	import { updateUserStatus } from '$lib/apis/users';
-	import { settings, user } from '$lib/stores';
+	import { mobile, settings, user } from '$lib/stores';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -29,7 +30,7 @@
 
 	const submitHandler = async () => {
 		loading = true;
-		const res = await updateUserStatus(localStorage.token, {
+		const res = await updateUserStatus(getAccessToken(), {
 			status_emoji: emoji,
 			status_message: message
 		}).catch((error) => {
@@ -56,6 +57,7 @@
 	const init = async () => {
 		emoji = $user?.status_emoji || '';
 		message = $user?.status_message || '';
+		if ($mobile) return;
 
 		await tick();
 		const input = document.getElementById('status-message') as HTMLInputElement;

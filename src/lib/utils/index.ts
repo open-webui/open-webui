@@ -1963,9 +1963,7 @@ export const splitProperties = (str: string, delimiter: string): string[] => {
 		current += char;
 	}
 
-	if (current.trim()) {
-		result.push(current.trim());
-	}
+	result.push(current.trim());
 
 	return result;
 };
@@ -2765,4 +2763,43 @@ export const autoResizeTextarea = (textarea: HTMLTextAreaElement) => {
 	for (const { element, top } of scrolledAncestors) {
 		if (element.scrollTop !== top) element.scrollTop = top;
 	}
+};
+
+// Simple CSV parser that handles quoted fields
+export const parseCsv = (text: string, delimiter: string): string[][] => {
+	const rows: string[][] = [];
+	let row: string[] = [];
+	let field = '';
+	let inQuotes = false;
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i];
+		if (inQuotes) {
+			if (ch === '"') {
+				if (text[i + 1] === '"') {
+					field += '"';
+					i++;
+				} else {
+					inQuotes = false;
+				}
+			} else {
+				field += ch;
+			}
+		} else if (ch === '"' && field.trim() === '') {
+			inQuotes = true;
+		} else if (ch === delimiter) {
+			row.push(field);
+			field = '';
+		} else if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+			if (ch === '\r') i++;
+			row.push(field);
+			field = '';
+			rows.push(row);
+			row = [];
+		} else {
+			field += ch;
+		}
+	}
+	row.push(field);
+	rows.push(row);
+	return rows;
 };

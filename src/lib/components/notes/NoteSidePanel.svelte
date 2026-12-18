@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import type { Editor } from '@tiptap/core';
 
@@ -76,7 +77,7 @@
 	$: if (view === 'links' && `${noteId}:${pageId}` !== loadedFor) loadLinks();
 	async function loadLinks() {
 		loadedFor = `${noteId}:${pageId}`;
-		backlinks = await getNoteBacklinks(localStorage.token, noteId, pageId).catch(() => []);
+		backlinks = await getNoteBacklinks(getAccessToken(), noteId, pageId).catch(() => []);
 	}
 
 	// Takes the directory version so titles re-render when a target loads or is renamed.

@@ -8,6 +8,7 @@
 	import MachineSystemInfo from './MachineSystemInfo.svelte';
 	import MachineSessions from './MachineSessions.svelte';
 	import MachineGitAccounts from './MachineGitAccounts.svelte';
+	import MachineGitIdentity from './MachineGitIdentity.svelte';
 
 	export let target: MachineTarget;
 	/** The machine's name, when the caller knows it. */
@@ -94,6 +95,7 @@
 					<MachineSessions {target} {label} {onClose} />
 				{:else}
 					<MachineGitAccounts {target} {host} />
+					<MachineGitIdentity {target} />
 				{/if}
 			{/key}
 		</div>

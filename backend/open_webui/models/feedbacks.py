@@ -8,6 +8,7 @@ from open_webui.models.users import User, UserModel
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 log = logging.getLogger(__name__)
 
@@ -223,11 +224,11 @@ class FeedbackTable:
                 query_key = filter.get('query')
                 if query_key:
                     query_filter = or_(
-                        User.name.ilike(f'%{query_key}%'),
-                        User.email.ilike(f'%{query_key}%'),
-                        Feedback.data['model_id'].as_string().ilike(f'%{query_key}%'),
-                        Feedback.data['reason'].as_string().ilike(f'%{query_key}%'),
-                        Feedback.data['comment'].as_string().ilike(f'%{query_key}%'),
+                        User.name.icontains(query_key, autoescape=True),
+                        User.email.icontains(query_key, autoescape=True),
+                        Feedback.data['model_id'].as_string().icontains(query_key, autoescape=True),
+                        Feedback.data['reason'].as_string().icontains(query_key, autoescape=True),
+                        Feedback.data['comment'].as_string().icontains(query_key, autoescape=True),
                     )
                     stmt = stmt.filter(query_filter)
                     count_stmt = count_stmt.filter(query_filter)
@@ -277,12 +278,13 @@ class FeedbackTable:
             if limit:
                 stmt = stmt.limit(limit)
 
+            stmt = stmt.options(defer(Feedback.snapshot))
             result = await db.execute(stmt)
             items = result.all()
 
             feedbacks = []
             for feedback, user in items:
-                feedback_model = FeedbackModel.model_validate(feedback)
+                feedback_model = FeedbackResponse.model_validate(feedback, from_attributes=True)
                 user_model = UserResponse.model_validate(user)
                 feedbacks.append(FeedbackUserResponse(**feedback_model.model_dump(), user=user_model))
 
@@ -473,12 +475,13 @@ class FeedbackTable:
             if limit:
                 stmt = stmt.limit(limit)
 
+            stmt = stmt.options(defer(Feedback.snapshot))
             result = await db.execute(stmt)
             items = result.all()
 
             feedbacks = []
             for feedback, user in items:
-                feedback_model = FeedbackModel.model_validate(feedback)
+                feedback_model = FeedbackResponse.model_validate(feedback, from_attributes=True)
                 user_model = UserResponse.model_validate(user)
                 feedbacks.append(FeedbackUserResponse(**feedback_model.model_dump(), user=user_model))
 

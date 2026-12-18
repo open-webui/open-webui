@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	export let modelId: string | null = null;
 	export let target: MachineTarget | null | undefined = undefined;
 	import { resolveMachineTarget } from '$lib/apis/machines';
@@ -83,6 +84,8 @@
 	const treeContentsCache = new Map<string, [string, FileEntry[]][]>();
 
 	const i18n = getContext<Readable<I18n>>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Editor')
 	// Keep the error fallback discoverable by the i18n extractor.
 	// t('Unknown error')
 
@@ -431,27 +434,8 @@
 		setTimeout(() => (opener?.isConnected ? opener : containerEl)?.focus(), 0);
 	};
 
-	const onHandleMouseDown = (e: MouseEvent) => {
-		e.preventDefault();
-		isDraggingHandle = true;
-		const startY = e.clientY;
-		const startHeight = terminalHeight;
-
-		const onMouseMove = (ev: MouseEvent) => {
-			const delta = startY - ev.clientY;
-			const maxH = containerEl ? containerEl.clientHeight - 100 : 500;
-			terminalHeight = Math.max(80, Math.min(maxH, startHeight + delta));
-		};
-
-		const onMouseUp = () => {
-			isDraggingHandle = false;
-			window.removeEventListener('mousemove', onMouseMove);
-			window.removeEventListener('mouseup', onMouseUp);
-		};
-
-		window.addEventListener('mousemove', onMouseMove);
-		window.addEventListener('mouseup', onMouseUp);
-	};
+	let resizeY = 0;
+	let resizeHeight = 0;
 
 	// Directory state
 	let currentPath = savedPath;
@@ -857,7 +841,7 @@
 		return resolveMachineTarget(
 			effectiveMachineId ?? systemMachine?.id ?? null,
 			$machines ?? [],
-			localStorage.token,
+			getAccessToken(),
 			{ chatId: chatId, modelId: modelId }
 		);
 	};
@@ -2848,7 +2832,7 @@
 			class="flex-1 overflow-y-auto min-h-0 min-w-0"
 			style:padding-bottom={listPadding}
 			on:scroll|capture={() => {
-				fileAsk = null;
+				if (!usingFileAsk) fileAsk = null;
 			}}
 			on:click={(e) => {
 				closeDirectoryMenu();
@@ -3305,7 +3289,25 @@
 				{#if terminalExpanded}
 					<!-- Drag handle (at top of panel) -->
 					<!-- svelte-ignore a11y-no-static-element-interactions -->
-					<div class="relative cursor-row-resize group" on:mousedown={onHandleMouseDown}>
+					<div
+						class="relative cursor-row-resize touch-none group"
+						on:pointerdown={(event) => {
+							if (event.button !== 0) return;
+							event.preventDefault();
+							(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+							isDraggingHandle = true;
+							resizeY = event.clientY;
+							resizeHeight = terminalHeight;
+						}}
+						on:pointermove={(event) => {
+							if (!isDraggingHandle) return;
+							const maxH = containerEl ? containerEl.clientHeight - 100 : 500;
+							terminalHeight = Math.max(80, Math.min(maxH, resizeHeight + resizeY - event.clientY));
+						}}
+						on:pointerup={() => (isDraggingHandle = false)}
+						on:pointercancel={() => (isDraggingHandle = false)}
+						on:lostpointercapture={() => (isDraggingHandle = false)}
+					>
 						<div
 							class="h-px bg-transparent group-hover:bg-base-1000/10 dark:group-hover:bg-base-0/10 transition"
 						/>

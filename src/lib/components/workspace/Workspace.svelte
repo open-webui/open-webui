@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type { WorkspaceContext } from '$lib/types';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
@@ -60,16 +61,16 @@
 
 		const [modelRes, knowledgeRes, promptRes, skillRes, toolRes] = await Promise.all([
 			canViewModels
-				? getModelItems(localStorage.token, null, null, null, null, null, 1).catch(() => null)
+				? getModelItems(getAccessToken(), null, null, null, null, null, 1).catch(() => null)
 				: null,
 			canViewKnowledge
-				? searchKnowledgeBases(localStorage.token, null, null, 1, null).catch(() => null)
+				? searchKnowledgeBases(getAccessToken(), null, null, 1, null).catch(() => null)
 				: null,
 			canViewPrompts
-				? getPromptItems(localStorage.token, null, null, null, null, null, 1).catch(() => null)
+				? getPromptItems(getAccessToken(), null, null, null, null, null, 1).catch(() => null)
 				: null,
-			canViewSkills ? getSkillItems(localStorage.token, null, null, 1).catch(() => null) : null,
-			canViewTools ? getToolList(localStorage.token).catch(() => null) : null
+			canViewSkills ? getSkillItems(getAccessToken(), null, null, 1).catch(() => null) : null,
+			canViewTools ? getToolList(getAccessToken()).catch(() => null) : null
 		]);
 
 		workspaceCounts.set({

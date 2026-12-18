@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -29,7 +30,7 @@
 	const loadUser = async (id: string) => {
 		user = null;
 		failed = false;
-		const loadedUser = await getUserInfoById(localStorage.token, id).catch(() => null);
+		const loadedUser = await getUserInfoById(getAccessToken(), id).catch(() => null);
 		if (userId !== id) return;
 		user = loadedUser;
 		failed = !loadedUser;
@@ -71,7 +72,7 @@
 	const close = () => (userId = null);
 
 	const sendMessage = async () => {
-		const channel = await getDMChannelByUserId(localStorage.token, user.id).catch((error) => {
+		const channel = await getDMChannelByUserId(getAccessToken(), user.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

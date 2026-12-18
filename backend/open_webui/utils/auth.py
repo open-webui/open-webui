@@ -21,27 +21,26 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, 
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
+    ENABLE_BEARER_SESSIONS,
     ENABLE_OTEL,
     ENABLE_PASSWORD_VALIDATION,
     LICENSE_BLOB,
     PASSWORD_HASH_ALGORITHM,
     PASSWORD_VALIDATION_HINT,
     PASSWORD_VALIDATION_REGEX_PATTERN,
-    REDIS_KEY_PREFIX,
     STATIC_DIR,
     TRUSTED_SIGNATURE_KEY,
     WEBUI_AUTH_TRUSTED_EMAIL_HEADER,
     WEBUI_SECRET_KEY,
     pk,
 )
+from open_webui.models.auth_sessions import AuthSessions, session_deadline
 from open_webui.models.auths import Auths
 from open_webui.models.config import Config
 from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import parse_duration
 from pydantic import ValidationError
-from redis.asyncio import Redis
 from redis.exceptions import RedisClusterException, RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -269,15 +268,78 @@ revocation_log = logging.getLogger(f'{__name__}.revocation')
 revocation_log.addFilter(RateLimitFilter())
 
 
-async def get_token_user(
-    decoded: dict,
-    redis: Redis | None = None,
-) -> UserModel | None:
-    """Validate token claims and return the user; DB failures fail closed, Redis failures preserve availability."""
+async def get_token_user(decoded: dict, *, via_cookie: bool = False) -> UserModel | None:
+    """Only access tokens can authenticate ordinary HTTP and socket requests."""
+    if decoded.get('typ', 'session') not in {'session', 'automation', 'subagent'}:
+        return None
+    return await _get_user_for_claims(decoded, via_cookie=via_cookie)
+
+
+def is_recent_auth(auth_time, max_age: int) -> bool:
+    return type(auth_time) is int and auth_time > 0 and 0 <= int(time.time()) - auth_time <= max_age
+
+
+def verified_auth_time(claims: dict) -> int:
+    # Older SSO sessions recorded the callback time even for silent sign-ins.
+    if claims.get('auth_method') in ('oauth', 'trusted_header') and not (
+        claims.get('mfa_verified') is True or claims.get('auth_time_verified') is True
+    ):
+        return 0
+    return claims.get('auth_time', 0)
+
+
+async def require_recent_auth(request: Request) -> int:
+    """Only an interactive login or a confirmation bound to this session counts."""
+    claims = getattr(request.state, 'claims', None) or {}
+    if request.state.auth_type != 'jwt' or claims.get('typ') != 'session' or not claims.get('sid'):
+        raise HTTPException(403, 'A human session is required.')
+    from open_webui.config import ENABLE_REAUTHENTICATION_KEY, REAUTHENTICATION_MAX_AGE_KEY, reauthentication_seconds
+
+    policy = await Config.get_many(ENABLE_REAUTHENTICATION_KEY, REAUTHENTICATION_MAX_AGE_KEY)
+    authenticated = verified_auth_time(claims)
+    # Disabling the check must never make an old or unverified login fresh.
+    if policy[ENABLE_REAUTHENTICATION_KEY] is False:
+        return authenticated
+    max_age = reauthentication_seconds(policy[REAUTHENTICATION_MAX_AGE_KEY])
+    if is_recent_auth(authenticated, max_age):
+        return authenticated
+    # Keep confirmation in the existing HttpOnly middleware session. A copied
+    # access token alone must not inherit a later confirmation on another device.
+    confirmation = request.session.get('recent_auth', {})
+    if confirmation.get('sid') == claims['sid'] and is_recent_auth(confirmation.get('time'), max_age):
+        return confirmation['time']
+    raise HTTPException(403, 'reauthentication_required')
+
+
+async def verify_proof(claims: dict, *, browser: bool = False) -> dict:
+    """Recheck the signed login proof before creating, exchanging or refreshing a session."""
+    proof = {key: claims.get(key) for key in ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')}
+    if (
+        claims.get('typ', 'session') not in {'session', 'session_code', 'refresh'}
+        or not isinstance(proof['auth_time'], int)
+        or not proof['auth_method']
+    ):
+        raise HTTPException(401, 'Sign in again.')
+    proof['auth_time'] = verified_auth_time(claims)
+    if claims.get('auth_time_verified') is True:
+        proof['auth_time_verified'] = True
+    user = await _get_user_for_claims(claims, via_cookie=browser)
+    if not user:
+        raise HTTPException(401, 'Sign in again.')
+    if not browser and user.role not in ('user', 'admin'):
+        raise HTTPException(403, 'Account approval is required.')
+    return proof
+
+
+async def _get_user_for_claims(decoded: dict, *, via_cookie: bool) -> UserModel | None:
     from open_webui.utils.mfa import get_mfa_config, is_mfa_required
 
-    user_id = decoded.get('id') or ''
+    user_id = decoded.get('id')
     session_id = decoded.get('sid')
+    token_type = decoded.get('typ', 'session')
+    human = token_type in {'session', 'session_code', 'refresh'}
+    if not user_id or (human and (not isinstance(session_id, str) or not session_id)):
+        return None
     try:
         auth, user, session = await Auths.get_auth_user_session(user_id, session_id)
     except (SQLAlchemyError, ValidationError):
@@ -290,18 +352,18 @@ async def get_token_user(
 
     if decoded.get('session_stamp') != auth.session_stamp:
         return None
-    token_type = decoded.get('typ', 'session')
-    if token_type not in {'session', 'automation', 'subagent'}:
-        return None
     if session_id:
-        if (
-            not session
-            or session.user_id != user_id
-            or session.refresh_token_id is None
-            or session.expires_at <= int(time.time())
-        ):
+        if not session or session.user_id != user_id or session_deadline(session) <= int(time.time()):
             return None
-    if token_type == 'session':
+        # Only a validated authorization code can reference a pending session.
+        if token_type == 'session_code':
+            if session.refresh_token_id is not None or not session.data.get('authorization'):
+                return None
+        elif session.refresh_token_id is None and session.data.get('type') != 'browser':
+            return None
+    if human:
+        if not ENABLE_BEARER_SESSIONS and (not via_cookie or session.data.get('type') != 'browser'):
+            return None
         config = await get_mfa_config()
         if is_mfa_required(decoded.get('auth_method', ''), config):
             if (
@@ -311,72 +373,20 @@ async def get_token_user(
                 or auth.mfa.reset_required
             ):
                 return None
-    if not redis:
-        return user
-
-    try:
-        # Per-token revocation
-        jti = decoded.get('jti')
-        if jti:
-            revoked = await redis.get(f'{REDIS_KEY_PREFIX}:auth:token:{jti}:revoked')
-            if revoked:
-                return None
-
-        # Per-user revocation (password change, OIDC back-channel logout)
-        if user_id:
-            revoked_at = await redis.get(f'{REDIS_KEY_PREFIX}:auth:user:{user_id}:revoked_at')
-            if revoked_at:
-                try:
-                    revoked_at_ts = int(revoked_at)
-                    token_iat = decoded.get('iat')
-                    # No iat means legacy token — reject since we can't verify issue time
-                    if token_iat is None or token_iat <= revoked_at_ts:
-                        return None
-                except (ValueError, TypeError):
-                    pass
-    except (RedisClusterException, RedisError) as e:
-        revocation_log.warning('Revocation check failed; accepting token: %s', e)
-
     return user
 
 
-async def is_valid_token(decoded, redis=None) -> bool:
-    """Check persistent account revocation, then optional Redis per-token revocation."""
-    return await get_token_user(decoded, redis) is not None
-
-
-async def invalidate_token(request, token):
-    decoded = decode_token(token)
-
-    # If token is invalid/expired, nothing to revoke
-    if not decoded:
+async def revoke_session(session_id: str, user_id: str):
+    """Revoke the session before notifying any live connections."""
+    if not await AuthSessions.revoke(session_id, user_id):
         return
 
-    # Require Redis to store revoked tokens
-    if request.app.state.redis:
-        jti = decoded.get('jti')
-        exp = decoded.get('exp')
+    from open_webui.socket.main import disconnect_user_sessions
 
-        if jti and exp:
-            ttl = exp - int(datetime.now(UTC).timestamp())  # Calculate time-to-live for the token
-
-            if ttl > 0:
-                # Revoked tokens must not be able to disconnect newer sessions.
-                if not await is_valid_token(decoded, request.app.state.redis):
-                    return
-
-                # Store the revoked token in Redis with an expiration time
-                await request.app.state.redis.set(
-                    f'{REDIS_KEY_PREFIX}:auth:token:{jti}:revoked',
-                    '1',
-                    ex=ttl,
-                )
-
-                user_id = decoded.get('id')
-                if user_id:
-                    from open_webui.socket.main import disconnect_user_sessions
-
-                    await disconnect_user_sessions(user_id)
+    try:
+        await disconnect_user_sessions(user_id)
+    except (RedisClusterException, RedisError) as e:
+        revocation_log.warning('Session revoked but could not notify live connections: %s', e)
 
 
 async def revoke_user_tokens(request, user_id: str):
@@ -477,7 +487,10 @@ async def get_current_user(
             )
 
         if data is not None and 'id' in data:
-            user = await get_token_user(data, getattr(request.app.state, 'redis', None))
+            user = await get_token_user(
+                data,
+                via_cookie=auth_token is None and 'token' in request.cookies,
+            )
             if user is None:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -612,13 +625,13 @@ def get_verified_user(user=Depends(get_current_user)):
     return user
 
 
-async def get_verified_user_by_token(token: str, redis=None):
+async def get_verified_user_by_token(token: str, *, via_cookie: bool = False):
     """Resolve a verified user from a raw token, for WebSocket handshakes that run outside the HTTP dependency chain."""
     decoded = decode_token(token)
     if decoded is None or 'id' not in decoded:
         return None
 
-    user = await get_token_user(decoded, redis)
+    user = await get_token_user(decoded, via_cookie=via_cookie)
     if not is_verified_user(user):
         return None
 
@@ -653,7 +666,10 @@ async def get_optional_verified_user_from_request(request: Request):
             user = await get_current_user_by_api_key(request, token)
             return user if is_verified_user(user) else None
 
-        return await get_verified_user_by_token(token, getattr(request.app.state, 'redis', None))
+        return await get_verified_user_by_token(
+            token,
+            via_cookie=auth_token is None and 'token' in request.cookies,
+        )
     except HTTPException:
         return None
 
@@ -713,6 +729,7 @@ async def create_signin_response(
     *,
     oauth_session_id=None,
     provider=None,
+    auth_time=None,
 ):
     """Gate every human login before issuing an application credential."""
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required, start_mfa_login
@@ -729,7 +746,15 @@ async def create_signin_response(
     if is_mfa_required(source, config):
         return await start_mfa_login(current, source, oauth_session_id=oauth_session_id, provider=provider)
     return await create_session_response(
-        request, user, db, response, set_cookie=set_cookie, source=source, auth=current
+        request,
+        user,
+        db,
+        response,
+        set_cookie=set_cookie,
+        source=source,
+        auth=current,
+        auth_time=auth_time,
+        sso_callback=bool(provider) or source == 'trusted_header',
     )
 
 
@@ -744,14 +769,16 @@ async def create_session_response(
     auth,
     mfa_verified=False,
     auth_time=None,
+    sso_callback=False,
 ):
     """Issue a completed human session using the credential snapshot that authorized it."""
     import time
 
-    from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
+    from open_webui.env import ENABLE_BROWSER_SESSION_BINDING, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
     from open_webui.events import EVENTS, publish_event
     from open_webui.utils.access_control import get_permissions
     from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
+    from open_webui.utils.sessions import is_browser_request, set_browser_cookies, start_session
 
     current = await get_auth(user.id)
     if current.session_stamp != auth.session_stamp:
@@ -760,28 +787,28 @@ async def create_session_response(
         raise HTTPException(401, 'Authenticator verification is required.')
     # Scope-backed, so outer middleware (audit) can reuse the resolved user
     request.state.user = user
-    expires_delta = parse_duration(await Config.get('auth.jwt_expiry'))
-    expires_at = int(time.time()) + int(expires_delta.total_seconds()) if expires_delta else None
-    token = create_token(
+    browser = set_cookie or is_browser_request(request)
+    if response is not None:
+        response.headers['Cache-Control'] = 'no-store'
+    federated = source in ('oauth', 'trusted_header') and not mfa_verified
+    if federated and (type(auth_time) is not int or not 0 < auth_time <= int(time.time())):
+        auth_time = 0
+    result = await start_session(
+        user.id,
         {
-            'id': user.id,
-            'typ': 'session',
             'auth_method': source,
-            'auth_time': auth_time or int(time.time()),
+            'auth_time': int(time.time()) if auth_time is None else auth_time,
+            **({'auth_time_verified': True} if federated and auth_time else {}),
             'session_stamp': auth.session_stamp,
             'mfa_verified': mfa_verified,
         },
-        expires_delta=expires_delta,
+        name='Browser' if browser else 'API client',
+        browser=browser,
+        bind_browser=browser and ENABLE_BROWSER_SESSION_BINDING and request.url.scheme == 'https',
+        sso_callback=sso_callback and not auth_time,
     )
-    if set_cookie and response is not None:
-        response.set_cookie(
-            'token',
-            token,
-            httponly=True,
-            secure=WEBUI_AUTH_COOKIE_SECURE,
-            samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-            max_age=int(expires_delta.total_seconds()) if expires_delta else None,
-        )
+    if browser and response is not None:
+        set_browser_cookies(request, response, result)
         if source == 'password':
             device_expires_delta = timedelta(days=365)
             response.set_cookie(
@@ -792,7 +819,7 @@ async def create_session_response(
                 ),
                 path='/api/v1/auths/signin',
                 httponly=True,
-                secure=WEBUI_AUTH_COOKIE_SECURE,
+                secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
                 samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
                 max_age=int(device_expires_delta.total_seconds()),
             )
@@ -806,9 +833,8 @@ async def create_session_response(
         data={'auth_method': source},
     )
     return {
-        'token': token,
-        'token_type': 'Bearer',
-        'expires_at': expires_at,
+        **({} if browser else {'token': result['token'], 'token_type': 'Bearer'}),
+        'expires_at': result['expires_at'],
         'id': user.id,
         'email': user.email,
         'name': user.name,

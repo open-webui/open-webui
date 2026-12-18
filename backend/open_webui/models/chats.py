@@ -151,7 +151,7 @@ def chat_search_message_content_match_sql(dialect_name: str, key: str) -> str:
         SELECT 1
         FROM chat_message AS message
         WHERE message.chat_id = Chat.id
-        AND LOWER({content}) LIKE '%' || :{key} || '%'
+        AND LOWER({content}) LIKE '%' || :{key} || '%' ESCAPE '\\'
     )
     """
 
@@ -773,6 +773,11 @@ class ChatTable:
     async def get_chat_ids_by_user_id(self, user_id: str, db: AsyncSession | None = None) -> list[str]:
         async with get_async_db_context(db) as session:
             result = await session.execute(select(Chat.id).filter_by(user_id=user_id))
+            return list(result.scalars().all())
+
+    async def get_shared_chat_ids_by_user_id(self, user_id: str, db: AsyncSession | None = None) -> list[str]:
+        async with get_async_db_context(db) as session:
+            result = await session.execute(select(Chat.id).filter_by(user_id=user_id).filter(Chat.share_id.isnot(None)))
             return list(result.scalars().all())
 
     async def get_chat_ids_by_user_id_and_folder_id(
@@ -1616,7 +1621,7 @@ class ChatTable:
             if filter:
                 query_key = filter.get('query')
                 if query_key:
-                    stmt = stmt.filter(Chat.title.ilike(f'%{query_key}%'))
+                    stmt = stmt.filter(Chat.title.icontains(query_key, autoescape=True))
 
                 order_by = filter.get('order_by')
                 direction = filter.get('direction')
@@ -1697,7 +1702,7 @@ class ChatTable:
             if filter:
                 query_key = filter.get('query')
                 if query_key:
-                    stmt = stmt.filter(Chat.title.ilike(f'%{query_key}%'))
+                    stmt = stmt.filter(Chat.title.icontains(query_key, autoescape=True))
                 if filter.get('archived') is not None:
                     stmt = stmt.filter_by(archived=filter['archived'])
 
@@ -2086,6 +2091,13 @@ class ChatTable:
         except Exception:
             return None
 
+    async def get_chat_pinned_by_id_and_user_id(
+        self, id: str, user_id: str, db: AsyncSession | None = None
+    ) -> Row | None:
+        async with get_async_db_context(db) as session:
+            result = await session.execute(select(Chat.pinned).filter_by(id=id, user_id=user_id))
+            return result.first()
+
     async def count_unread_by_folder_ids(
         self,
         user_id: str,
@@ -2369,14 +2381,15 @@ class ChatTable:
             search_params = {}
             exact_match_clause = None
             if phrase_query:
+                escaped_phrase = phrase_query.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
                 exact_match_clause = or_(
-                    Chat.title.ilike(bindparam('phrase_title_key')),
+                    Chat.title.ilike(bindparam('phrase_title_key'), escape='\\'),
                     text(chat_search_message_content_match_sql(dialect_name, 'phrase_content_key')),
                 )
                 search_params.update(
                     {
-                        'phrase_title_key': f'%{phrase_query}%',
-                        'phrase_content_key': phrase_query,
+                        'phrase_title_key': f'%{escaped_phrase}%',
+                        'phrase_content_key': escaped_phrase,
                     }
                 )
 
@@ -2577,9 +2590,10 @@ class ChatTable:
         if phrase:
 
             def match(key: str, value: str):
+                escaped = value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
                 return or_(
-                    Chat.title.ilike(f'%{value}%'),
-                    text(chat_search_message_content_match_sql(dialect_name, key)).bindparams(**{key: value}),
+                    Chat.title.ilike(f'%{escaped}%', escape='\\'),
+                    text(chat_search_message_content_match_sql(dialect_name, key)).bindparams(**{key: escaped}),
                 )
 
             terms = [term for term in chat_search_terms(phrase) if term != phrase]

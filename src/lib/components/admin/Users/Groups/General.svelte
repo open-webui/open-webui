@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { getModelsConfig } from '$lib/apis/configs';
@@ -50,7 +51,7 @@
 	let globalDefaultModels: string[] = [];
 	onMount(async () => {
 		try {
-			const modelConfig = await getModelsConfig(localStorage.token);
+			const modelConfig = await getModelsConfig(getAccessToken());
 			globalDefaultModels = modelConfig.DEFAULT_MODELS?.split(',').filter(Boolean) ?? [];
 		} catch (error) {
 			toast.error(String(error));

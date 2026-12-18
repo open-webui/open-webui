@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import type { AppLayoutContext, LibraryContext } from '$lib/types';
 	import { getContext, onDestroy } from 'svelte';
@@ -121,7 +122,7 @@
 		appLayout?.openPageTab ? appLayout.openPageTab({ href, label: '' }) : goto(href);
 
 	const load = async () => {
-		const res = await searchArtifacts(localStorage.token, {
+		const res = await searchArtifacts(getAccessToken(), {
 			query,
 			page,
 			view_option: filters.viewOption,
@@ -138,7 +139,7 @@
 			artifacts = res.items;
 			total = res.total;
 			if (!hasFilters) libraryCounts.update((counts) => ({ ...counts, artifacts: total }));
-			owners = await getArtifactOwners(localStorage.token).catch(() => owners);
+			owners = await getArtifactOwners(getAccessToken()).catch(() => owners);
 		}
 	};
 
@@ -151,12 +152,12 @@
 	};
 
 	const remove = async (artifact: Artifact) => {
-		const ok = await deleteArtifactById(localStorage.token, artifact.id).catch((error) => {
+		const ok = await deleteArtifactById(getAccessToken(), artifact.id).catch((error) => {
 			toast.error(`${error}`);
 			return false;
 		});
 		if (!ok) return;
-		void refreshPins(localStorage.token);
+		void refreshPins(getAccessToken());
 		await load();
 	};
 
@@ -164,7 +165,7 @@
 	const menus: Record<string, Dropdown> = {};
 	const move = async (artifact: Artifact, folderId: string | null) => {
 		menus[artifact.id]?.close();
-		const moved = await updateArtifactFolderId(localStorage.token, artifact.id, folderId).catch(
+		const moved = await updateArtifactFolderId(getAccessToken(), artifact.id, folderId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -195,7 +196,7 @@
 </ConfirmDialog>
 
 {#snippet itemMenu(artifact: Artifact)}
-	<button type="button" on:click={() => togglePin(localStorage.token, 'artifact', artifact.id)}>
+	<button type="button" on:click={() => togglePin(getAccessToken(), 'artifact', artifact.id)}>
 		{#if isPinned($pins, 'artifact', artifact.id)}
 			<PinSlash className="size-3.5" />
 			<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>

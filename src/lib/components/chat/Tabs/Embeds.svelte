@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import { readable, type Readable } from 'svelte/store';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
-	import { getFileById, getFileContentById } from '$lib/apis/files';
+	import { getFileById } from '$lib/apis/files';
 	import { safeLinkUrl } from '$lib/utils';
+	import { findQuoteSheet, readExcelWorkbook } from '$lib/utils/excelToTable';
 	import {
 		QUOTE_CONTEXT_LENGTH,
 		quoteLines,
@@ -68,12 +70,17 @@
 			else if (VIDEO_EXTS.has(ext)) fileVideoUrl = url;
 			else if (AUDIO_EXTS.has(ext)) fileAudioUrl = url;
 			if (fileVideoUrl || fileAudioUrl) {
-				const file = await getFileById(localStorage.token, id).catch(() => null);
+				const file = await getFileById(getAccessToken(), id).catch(() => null);
 				if (fileId === id) fileText = file?.data?.content ?? '';
 			}
 			if (fileImageUrl || fileVideoUrl || fileAudioUrl) return;
 
-			const data = await getFileContentById(id);
+			const response = await fetch(url, {
+				headers: { Accept: 'application/json' },
+				credentials: 'include'
+			});
+			if (!response.ok) throw await response.json().catch(() => new Error(response.statusText));
+			const data = await response.arrayBuffer();
 			if (fileId !== id || !data) return;
 			if (ext === 'pdf') fileData = data;
 			else if (ext === 'docx') fileDocxData = data;
@@ -84,7 +91,6 @@
 				const slides = (await pptxToImages(data)).images;
 				if (fileId === id) fileOfficeSlides = slides;
 			} else if (EXCEL_EXTS.has(ext)) {
-				const { readExcelWorkbook } = await import('$lib/utils/excelToTable');
 				const workbook = await readExcelWorkbook(data);
 				if (fileId === id && workbook.SheetNames.length > 0) {
 					selectedExcelSheet = workbook.SheetNames[0];
@@ -92,13 +98,21 @@
 				}
 			} else {
 				// Anything that is not readable as text fails here
-				const text = new TextDecoder('utf-8', { fatal: true }).decode(data);
+				const contentType = response.headers.get('content-type') ?? '';
+				const charset = /;\s*charset="?([^";\s]+)"?/i.exec(contentType)?.[1]?.toLowerCase() ?? '';
+				let text: string;
+				try {
+					text = new TextDecoder(charset || 'utf-8', { fatal: true }).decode(data);
+				} catch (e) {
+					if (!charset || charset === 'utf-8') throw e;
+					text = new TextDecoder('utf-8', { fatal: true }).decode(data);
+				}
 				if (text.includes('\0')) throw new Error('The file is not text');
 				if (fileId === id) fileContent = text;
 			}
 		} catch (e) {
 			console.error(e);
-			const file = await getFileById(localStorage.token, id).catch(() => null);
+			const file = await getFileById(getAccessToken(), id).catch(() => null);
 			if (fileId === id) fileText = file?.data?.content ?? '';
 		} finally {
 			if (fileId === id) fileLoading = false;
@@ -246,6 +260,9 @@
 			distance: passage.distance
 		}));
 		hoveredText = null;
+	}
+	$: if (excelWorkbook) {
+		selectedExcelSheet = findQuoteSheet(excelWorkbook, fileQuotes) ?? excelWorkbook.SheetNames[0];
 	}
 
 	const i18n = getContext<any>('i18n');

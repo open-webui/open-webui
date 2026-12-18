@@ -100,6 +100,8 @@ export class SocketIOCollaborationProvider {
 
 				const plugins = [
 					new Plugin({
+						// No cursor until the saved content is in, as typing before that gets lost.
+						props: { editable: () => yXmlFragment.length > 0 },
 						filterTransaction: (tr) => {
 							// Wait for the saved content before accepting local edits.
 							if (

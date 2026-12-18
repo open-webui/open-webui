@@ -168,7 +168,7 @@ export class RealtimeCall {
 			ws.onopen = () =>
 				this.send({
 					type: 'auth',
-					token,
+					...(token && { token }),
 					chat_id: context.chatId,
 					model_id: context.modelId,
 					machine_id: context.machineId

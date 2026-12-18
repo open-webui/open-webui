@@ -7,7 +7,7 @@ export const verifyOllamaConnection = async (token: string = '', connection: dic
 		method: 'POST',
 		headers: {
 			Accept: 'application/json',
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			'Content-Type': 'application/json'
 		},
 		body: JSON.stringify({
@@ -215,7 +215,7 @@ export const generatePrompt = async (token: string = '', model: string, conversa
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -250,7 +250,7 @@ export const generateEmbeddings = async (token: string = '', model: string, text
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -276,7 +276,7 @@ export const generateTextCompletion = async (token: string = '', model: string, 
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: model,
@@ -305,7 +305,7 @@ export const generateChatCompletion = async (token: string = '', body: object) =
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify(body)
 	}).catch((err) => {
@@ -328,7 +328,7 @@ export const unloadModel = async (token: string, tagName: string) => {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			model: tagName
@@ -355,7 +355,7 @@ export const createModel = async (token: string, payload: object, urlIdx: string
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			},
 			body: JSON.stringify(payload)
 		}
@@ -383,7 +383,7 @@ export const showOllamaModel = async (
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({ model })
 	});
@@ -402,7 +402,7 @@ export const deleteModel = async (token: string, tagName: string, urlIdx: string
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			},
 			body: JSON.stringify({
 				model: tagName
@@ -445,7 +445,7 @@ export const pullModel = async (token: string, tagName: string, urlIdx: number |
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			Authorization: `Bearer ${token}`
+			...(token && { Authorization: `Bearer ${token}` })
 		},
 		body: JSON.stringify({
 			name: tagName
@@ -480,7 +480,7 @@ export const downloadModel = async (
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			},
 			body: JSON.stringify({
 				url: download_url
@@ -513,7 +513,7 @@ export const uploadModel = async (token: string, file: File, urlIdx: string | nu
 		{
 			method: 'POST',
 			headers: {
-				Authorization: `Bearer ${token}`
+				...(token && { Authorization: `Bearer ${token}` })
 			},
 			body: formData
 		}

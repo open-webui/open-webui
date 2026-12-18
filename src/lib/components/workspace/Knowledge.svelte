@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { withListFocus } from '$lib/utils/listFocus';
 	import type { WorkspaceContext } from '$lib/types';
 	import { getPageContext } from '$lib/utils/page';
@@ -176,7 +177,7 @@
 		if (!loaded) return;
 
 		reset();
-		getKnowledgeOwners(localStorage.token)
+		getKnowledgeOwners(getAccessToken())
 			.then((res) => (owners = res))
 			.catch(() => {});
 		await getItemsPage();
@@ -190,7 +191,7 @@
 
 		itemsLoading = true;
 		const res = await searchKnowledgeBases(
-			localStorage.token,
+			getAccessToken(),
 			query,
 			filters.viewOption,
 			page,
@@ -234,7 +235,7 @@
 	const deleteHandler = async (item: KnowledgeListItem | null) => {
 		if (!item) return;
 
-		const res = await deleteKnowledgeById(localStorage.token, item.id).catch((e) => {
+		const res = await deleteKnowledgeById(getAccessToken(), item.id).catch((e) => {
 			toast.error(`${e}`);
 		});
 
@@ -254,7 +255,7 @@
 
 	const exportHandler = async (item: KnowledgeListItem) => {
 		try {
-			const blob = await exportKnowledgeById(localStorage.token, item.id);
+			const blob = await exportKnowledgeById(getAccessToken(), item.id);
 			if (blob) {
 				const url = URL.createObjectURL(blob);
 				const a = document.createElement('a');
@@ -557,7 +558,7 @@
 										className="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 transition dark:text-base-500"
 										resource={{ resource_type: 'knowledge', resource_id: item.id }}
 									/>
-									{#if item?.write_access || $user?.role === 'admin'}
+									{#if item?.write_access}
 										<div class="flex shrink-0 flex-row items-center self-center">
 											<ItemMenu
 												onComment={(request) => (comments = request)}

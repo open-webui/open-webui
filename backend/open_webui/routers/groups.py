@@ -474,7 +474,9 @@ async def inspect_group_members(
     elif membership == 'inherited':
         stmt = stmt.where(User.id.not_in(direct))
     if query:
-        stmt = stmt.where(or_(User.name.ilike(f'%{query}%'), User.email.ilike(f'%{query}%')))
+        stmt = stmt.where(
+            or_(User.name.icontains(query, autoescape=True), User.email.icontains(query, autoescape=True))
+        )
     total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar_one()
     users = (await db.execute(stmt.order_by(User.name, User.id).offset((page - 1) * 30).limit(30))).scalars().all()
     descendant = descendant_groups([id])

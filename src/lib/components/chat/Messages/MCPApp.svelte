@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import fileSaver from 'file-saver';
 	import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
@@ -24,6 +25,9 @@
 	export let app: MCPAppEmbed;
 	const { saveAs } = fileSaver;
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('App communication failed')
+	// $i18n.t('App did not initialize')
 	const { submitPrompt } = getChatContext();
 	const lifetime = new AbortController();
 	let iframe: HTMLIFrameElement;
@@ -47,7 +51,7 @@
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
-					Authorization: `Bearer ${localStorage.token}`
+					...(getAccessToken() && { Authorization: `Bearer ${getAccessToken()}` })
 				},
 				body: JSON.stringify({ tool_name: app.tool_name, binding: app.binding, method, params }),
 				signal: AbortSignal.any([

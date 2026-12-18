@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	// Keep keys in nested template expressions visible to i18next-parser.
 	// $i18n.t("and");
 	// $i18n.t("and {{COUNT}} others");
@@ -203,7 +204,7 @@
 
 	const loadMessageData = async () => {
 		if (message && message?.data === true) {
-			const res = await getMessageData(localStorage.token, channel?.id, message.id);
+			const res = await getMessageData(getAccessToken(), channel?.id, message.id);
 			if (res) {
 				message.data = res;
 			}

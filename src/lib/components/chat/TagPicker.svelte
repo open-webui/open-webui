@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { tags as userTags } from '$lib/stores';
+	import { mobile, tags as userTags } from '$lib/stores';
 	import {
 		addTagById,
 		deleteTagById,
@@ -72,17 +73,17 @@
 	const isAssigned = (tag: FolderTag) => current.some((item) => item.id === tag.id);
 
 	const refresh = async () => {
-		if (resourceType === 'tasks') folderTags = await getTaskTags(localStorage.token, folderId);
-		else $userTags = await getAllTags(localStorage.token);
+		if (resourceType === 'tasks') folderTags = await getTaskTags(getAccessToken(), folderId);
+		else $userTags = await getAllTags(getAccessToken());
 	};
 
 	const add = (name: string): Promise<FolderTag[]> =>
 		id
-			? adders[resourceType](localStorage.token, id, name)
+			? adders[resourceType](getAccessToken(), id, name)
 			: Promise.resolve([...current, { id: name.toLowerCase().replaceAll(' ', '_'), name }]);
 	const remove = (tag: FolderTag): Promise<FolderTag[]> =>
 		id
-			? removers[resourceType](localStorage.token, id, tag.name)
+			? removers[resourceType](getAccessToken(), id, tag.name)
 			: Promise.resolve(current.filter((item) => item.id !== tag.id));
 
 	async function mutate(action: () => Promise<FolderTag[]>, reset = false) {
@@ -98,18 +99,18 @@
 		} finally {
 			busy = false;
 			await tick();
-			input?.focus();
+			if (!$mobile) input?.focus();
 		}
 	}
 
 	const toggle = (tag: FolderTag) => mutate(() => (isAssigned(tag) ? remove(tag) : add(tag.name)));
 
 	onMount(async () => {
-		input?.focus();
+		if (!$mobile) input?.focus();
 		try {
 			const [, mine] = await Promise.all([
 				refresh(),
-				assigned || !id ? Promise.resolve(assigned) : loaders[resourceType](localStorage.token, id)
+				assigned || !id ? Promise.resolve(assigned) : loaders[resourceType](getAccessToken(), id)
 			]);
 			assigned = mine ?? [];
 		} catch (error) {
@@ -195,7 +196,7 @@
 						class="flex size-5 items-center justify-center rounded-md hover:bg-base-50 dark:hover:bg-base-800"
 						disabled={busy}
 						on:click={() =>
-							mutate(() => colorers[resourceType](localStorage.token, id, tag.name, color))}
+							mutate(() => colorers[resourceType](getAccessToken(), id, tag.name, color))}
 					>
 						<span
 							class="size-2 rounded-full {colorDot(color)} {tagColor(tag) === color

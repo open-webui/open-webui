@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -31,7 +32,7 @@
 		results = [];
 		items = [];
 		try {
-			const previewItems = await importSkillBundles(localStorage.token, previewFiles);
+			const previewItems = await importSkillBundles(getAccessToken(), previewFiles);
 			if (files !== previewFiles) return;
 			items = previewItems.map((item: any) => ({
 				...item,
@@ -51,7 +52,7 @@
 		loading = true;
 		try {
 			const importResults: any[] = await importSkillBundles(
-				localStorage.token,
+				getAccessToken(),
 				importFiles,
 				items.map(({ action, id, name, expected_version_id }) => ({
 					action,

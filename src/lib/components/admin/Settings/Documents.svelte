@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { config, socket } from '$lib/stores';
 	import { getBackendConfig } from '$lib/apis';
 	import { toast } from 'svelte-sonner';
@@ -299,7 +300,7 @@
 			};
 		}
 
-		const res = await updateEmbeddingConfig(localStorage.token, payload).catch(async (error) => {
+		const res = await updateEmbeddingConfig(getAccessToken(), payload).catch(async (error) => {
 			toast.error(`${error}`);
 			await setEmbeddingConfig();
 			return null;
@@ -422,7 +423,7 @@
 		}
 
 		try {
-			const res = await updateRAGConfig(localStorage.token, {
+			const res = await updateRAGConfig(getAccessToken(), {
 				...RAGConfig,
 				// Convert null (from cleared number inputs) to empty string so the backend
 				// can distinguish "clear this field" from "don't change this field"
@@ -480,7 +481,7 @@
 	};
 
 	const setEmbeddingConfig = async () => {
-		const embeddingConfig = await getEmbeddingConfig(localStorage.token);
+		const embeddingConfig = await getEmbeddingConfig(getAccessToken());
 
 		if (embeddingConfig) {
 			RAG_EMBEDDING_ENGINE = embeddingConfig.RAG_EMBEDDING_ENGINE;
@@ -506,7 +507,7 @@
 	onMount(async () => {
 		await setEmbeddingConfig();
 
-		const config = await getRAGConfig(localStorage.token);
+		const config = await getRAGConfig(getAccessToken());
 		config.ALLOWED_FILE_EXTENSIONS = (config?.ALLOWED_FILE_EXTENSIONS ?? []).join(', ');
 
 		config.DOCLING_PARAMS =
@@ -566,7 +567,7 @@
 					.join(' · ');
 
 	onMount(() => {
-		getReindexStatus(localStorage.token)
+		getReindexStatus(getAccessToken())
 			.then((res) => {
 				if (res?.running) reindex ??= { stage: null, done: 0, total: 0, failed: 0 };
 			})
@@ -611,7 +612,7 @@
 <ResetUploadDirConfirmDialog
 	bind:show={showResetUploadDirConfirm}
 	on:confirm={async () => {
-		const res = await deleteAllFiles(localStorage.token).catch((error) => {
+		const res = await deleteAllFiles(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -625,7 +626,7 @@
 <ResetVectorDBConfirmDialog
 	bind:show={showResetConfirm}
 	on:confirm={async () => {
-		const res = await resetVectorDB(localStorage.token).catch((error) => {
+		const res = await resetVectorDB(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -645,7 +646,7 @@
 		'Rebuild memory, knowledge search, and file vectors with the current embedding model. It runs in the background; search may return partial results until it finishes.'
 	)}
 	on:confirm={async () => {
-		const res = await startReindex(localStorage.token).catch((error) => {
+		const res = await startReindex(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -899,7 +900,7 @@
 						</Tooltip>
 						<button
 							type="button"
-							class="mt-1 text-[0.6875rem] text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							class="header-variables-toggle mt-1 text-[0.6875rem] text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 							on:click={() =>
 								(showExternalDocumentLoaderHeadersHint = !showExternalDocumentLoaderHeadersHint)}
 						>
@@ -2104,7 +2105,7 @@
 								return;
 							}
 
-							const res = await stopReindex(localStorage.token).catch((error) => {
+							const res = await stopReindex(getAccessToken()).catch((error) => {
 								toast.error(`${error}`);
 								return null;
 							});
@@ -2126,3 +2127,9 @@
 		</div>
 	{/if}
 </form>
+
+<style>
+	:global(:where(html.high-contrast)) .header-variables-toggle {
+		min-height: 1.5rem;
+	}
+</style>

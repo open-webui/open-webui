@@ -5,6 +5,7 @@
 	// @ts-expect-error The existing SortableJS dependency does not ship declarations.
 	import Sortable from 'sortablejs';
 	import type { ModelControl } from '$lib/apis';
+	import { mobile } from '$lib/stores';
 	import CustomParams from '$lib/components/chat/Settings/Advanced/CustomParams.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import NativeSelect from '$lib/components/common/NativeSelect.svelte';
@@ -40,7 +41,9 @@
 		while (key in items) key = `${base}_${index++}`;
 		return key;
 	};
-	const focus = (node: HTMLInputElement) => node.focus();
+	const focus = (node: HTMLInputElement) => {
+		if (!$mobile) node.focus();
+	};
 	const addOption = () => {
 		options = [...options, { id: uuidv4(), label: '', params: { '': '' } }];
 	};
@@ -60,6 +63,7 @@
 		show = true;
 		await tick();
 		if (!options.length) addOption();
+		if ($mobile) return;
 		await tick();
 		nameInput?.focus();
 	};

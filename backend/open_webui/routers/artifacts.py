@@ -10,7 +10,7 @@ from open_webui.models.artifacts import ArtifactListResponse, ArtifactModel, Art
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.users import UserModel, UserResponse, Users
-from open_webui.socket.main import leave_room_for_users
+from open_webui.socket.main import refresh_access
 from open_webui.utils.access_control import filter_allowed_access_grants, validate_access_grants
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
@@ -23,7 +23,6 @@ from open_webui.utils.artifacts import (
     create_artifact_view,
     delete_artifact,
     delete_artifact_version,
-    emit_to_artifact,
     get_artifact_page,
     get_artifact_preview,
     set_artifact_preview,
@@ -224,6 +223,7 @@ async def update_artifact_folder_id_by_id(
     if form_data.folder_id is not None and not await has_folder_write_access(user.id, form_data.folder_id, db=db):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
     artifact = await Artifacts.update_artifact_folder_id_by_id(id, form_data.folder_id, db=db)
+    await refresh_access(f'artifact:{id}')
     return artifact_response(artifact, True)
 
 
@@ -238,25 +238,13 @@ async def update_artifact_access_by_id(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    artifact = await get_artifact_with_access(id, user, 'write', db)
+    await get_artifact_with_access(id, user, 'write', db)
     grants = await validate_access_grants(
         await Config.get('user.permissions'), user.id, user.role, form_data.access_grants, resource_type='artifact'
     )
     await AccessGrants.set_access_grants('artifact', id, grants, db=db)
-    revoked = await AccessGrants.get_revoked_user_ids_by_resource('artifact', id, artifact.access_grants, db=db)
-    artifact = await Artifacts.get_artifact_by_id(id, db=db)
-    # Open pages check again what their user may do.
-    await emit_to_artifact(id, 'artifact:access:updated', {})
-    # Whoever lost access stops hearing about changes.
-    revoked.discard(artifact.user_id)
-    left = [
-        other.id
-        for other in await Users.get_users_by_user_ids(list(revoked), db=db)
-        if other.role != 'admin' and not await has_artifact_access(other.id, artifact, 'read', db)
-    ]
-    if left:
-        await leave_room_for_users(f'artifact:{id}', left)
-    return artifact_response(artifact, True)
+    await refresh_access(f'artifact:{id}')
+    return artifact_response(await Artifacts.get_artifact_by_id(id, db=db), True)
 
 
 @router.delete('/{id}/delete', response_model=bool, dependencies=[Depends(check_artifacts_enabled)])

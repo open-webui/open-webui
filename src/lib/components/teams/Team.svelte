@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { goto } from '$app/navigation';
@@ -151,7 +152,7 @@
 			members = null;
 			membersPage = 1;
 		}
-		const res = await getTeamById(localStorage.token, teamId).catch(() => null);
+		const res = await getTeamById(getAccessToken(), teamId).catch(() => null);
 		if (!res) {
 			team = null;
 			notFound = true;
@@ -160,7 +161,7 @@
 		team = res;
 		items =
 			res.role || $user?.role === 'admin'
-				? await getTeamItems(localStorage.token, teamId).catch((error) => {
+				? await getTeamItems(getAccessToken(), teamId).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					})
@@ -168,7 +169,7 @@
 	};
 
 	const loadMembers = async () => {
-		const res = await getTeamMembers(localStorage.token, id, query.trim(), membersPage).catch(
+		const res = await getTeamMembers(getAccessToken(), id, query.trim(), membersPage).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -203,7 +204,7 @@
 	const saveIcon = async (icon: string | null) => {
 		if (!team) return;
 		const res = await run(() =>
-			updateTeamById(localStorage.token, team!.id, {
+			updateTeamById(getAccessToken(), team!.id, {
 				name: team!.name,
 				description: team!.description,
 				meta: { icon }
@@ -216,7 +217,7 @@
 	const savePins = async (pins: TeamPin[]) => {
 		if (!team) return;
 		const res = await run(() =>
-			updateTeamById(localStorage.token, team!.id, {
+			updateTeamById(getAccessToken(), team!.id, {
 				name: team!.name,
 				description: team!.description,
 				data: { pinned: pins }
@@ -230,7 +231,7 @@
 
 	const setArchived = async (archive: boolean) => {
 		const res = await run(() =>
-			archive ? archiveTeamById(localStorage.token, id) : restoreTeamById(localStorage.token, id)
+			archive ? archiveTeamById(getAccessToken(), id) : restoreTeamById(getAccessToken(), id)
 		);
 		if (res) setTeam(res);
 	};
@@ -242,17 +243,17 @@
 
 	const joinHandler = async () => {
 		if (!team) return;
-		const res = await run(() => joinTeamById(localStorage.token, team!.id));
+		const res = await run(() => joinTeamById(getAccessToken(), team!.id));
 		if (!res) return;
 		// Joining also joins the teams above, so reload the user's teams rather than adding one.
-		const active = await getTeams(localStorage.token).catch(() => null);
+		const active = await getTeams(getAccessToken()).catch(() => null);
 		if (active) teams.update((list) => [...active, ...list.filter((item) => item.archived_at)]);
 		await load(id);
 	};
 
 	const leaveHandler = async () => {
 		if (!team || !$user) return;
-		const res = await run(() => removeTeamMembers(localStorage.token, team!.id, [$user!.id]));
+		const res = await run(() => removeTeamMembers(getAccessToken(), team!.id, [$user!.id]));
 		if (res) {
 			teams.update((list) => list.filter((item) => item.id !== team?.id));
 			goto('/');
@@ -261,7 +262,7 @@
 
 	const deleteHandler = async () => {
 		if (!team) return;
-		const res = await run(() => deleteTeamById(localStorage.token, team!.id));
+		const res = await run(() => deleteTeamById(getAccessToken(), team!.id));
 		if (res) {
 			teams.update((list) => list.filter((item) => item.id !== team?.id));
 			goto('/');
@@ -273,11 +274,11 @@
 		name = name?.trim();
 		if (!name || !team) return toast.error($i18n.t('Folder name cannot be empty.'));
 		const teamId = team.id;
-		const folder = await run(() => createNewFolder(localStorage.token, { name, data, meta }));
+		const folder = await run(() => createNewFolder(getAccessToken(), { name, data, meta }));
 		if (!folder) return null;
 		const shared = await run(() =>
 			updateFolderAccessById(
-				localStorage.token,
+				getAccessToken(),
 				folder.id,
 				['read', 'write'].map((permission) => ({
 					principal_type: 'team',
@@ -468,6 +469,7 @@
 				{#if !$showSidebar}
 					<Tooltip content={$i18n.t('Open Sidebar')}>
 						<button
+							id="sidebar-toggle-button"
 							class="me-1 flex cursor-pointer rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
 							aria-label={$i18n.t('Open Sidebar')}
 							type="button"
@@ -571,7 +573,7 @@
 												on:change={(e) =>
 													changeMembers(() =>
 														setTeamMemberRole(
-															localStorage.token,
+															getAccessToken(),
 															id,
 															[member.id],
 															(e.target as HTMLSelectElement).value as TeamRole
@@ -596,9 +598,7 @@
 											data-focus-row={member.id}
 											on:click={() =>
 												withListFocus(listElement, member.id, () =>
-													changeMembers(() =>
-														removeTeamMembers(localStorage.token, id, [member.id])
-													)
+													changeMembers(() => removeTeamMembers(getAccessToken(), id, [member.id]))
 												)}><XMark className="size-3.5" /></button
 										>
 									{:else if canManageMembers}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { onMount, getContext, tick, onDestroy } from 'svelte';
 	const i18n = getContext('i18n');
@@ -51,29 +52,31 @@
 		}).format(count);
 </script>
 
-<ChannelModal
-	bind:show={showEditChannelModal}
-	{channel}
-	edit={true}
-	{onUpdate}
-	onSubmit={async (payload: any) => {
-		const { name, is_private, group_ids, user_ids } = payload ?? {};
-		const res = await updateChannelById(localStorage.token, channel.id, {
-			name,
-			is_private,
-			group_ids,
-			user_ids
-		}).catch((error) => {
-			toast.error(`${error}`);
-		});
+{#if showEditChannelModal}
+	<ChannelModal
+		bind:show={showEditChannelModal}
+		{channel}
+		edit={true}
+		{onUpdate}
+		onSubmit={async (payload: any) => {
+			const { name, is_private, group_ids, user_ids } = payload ?? {};
+			const res = await updateChannelById(getAccessToken(), channel.id, {
+				name,
+				is_private,
+				group_ids,
+				user_ids
+			}).catch((error) => {
+				toast.error(`${error}`);
+			});
 
-		if (res) {
-			toast.success($i18n.t('Channel updated successfully'));
-		}
+			if (res) {
+				toast.success($i18n.t('Channel updated successfully'));
+			}
 
-		onUpdate();
-	}}
-/>
+			onUpdate();
+		}}
+	/>
+{/if}
 
 <div
 	id="sidebar-channel-item"
@@ -222,7 +225,7 @@
 			onHide={channel.type === 'dm'
 				? async () => {
 						try {
-							await updateChannelMemberActiveStatusById(localStorage.token, channel.id, false);
+							await updateChannelMemberActiveStatusById(getAccessToken(), channel.id, false);
 							channels.update((items) => items.filter((item) => item.id !== channel.id));
 						} catch (error) {
 							toast.error(`${error}`);

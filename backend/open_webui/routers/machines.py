@@ -11,12 +11,10 @@ Routes:
 import asyncio
 import json
 import logging
-import re
-from contextlib import suppress
-from html import escape
 import posixpath
+from contextlib import suppress
 from typing import Literal
-from urllib.parse import quote, unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote
 
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
@@ -31,19 +29,23 @@ from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
 from open_webui.utils.browser import browser_access, create_browser_token
-from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.machines import MachineError, managed, local as local_machines, ssh as ssh_machines
-from open_webui.utils.machines.managed import describe
 from open_webui.utils.machines import (
-    has_machine_access,
-    get_machine_client,
+    MachineError,
     find_machine_connection,
-    machine_headers,
+    get_machine_client,
     get_machine_url,
+    has_machine_access,
     machine_chat_uploads,
+    machine_headers,
+    managed,
 )
+from open_webui.utils.machines import local as local_machines
+from open_webui.utils.machines import ssh as ssh_machines
+from open_webui.utils.machines.managed import describe
+from open_webui.utils.sessions import socket_token
+from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.requests import ClientDisconnect
@@ -55,7 +57,8 @@ router = APIRouter()
 router.include_router(templates_router, prefix='/templates')
 
 STREAMING_CONTENT_TYPES = ('application/octet-stream', 'image/', 'application/pdf', 'text/event-stream')
-ADMIN_API_PATHS = ('api/v1/policies', 'api/v1/status', 'api/v1/terminals')
+# Admin APIs, and `proxy`: a machine's ports open only in its own Chrome, never on our origin.
+BLOCKED_PATHS = ('api/v1/policies', 'api/v1/status', 'api/v1/terminals', 'proxy')
 # Drop the upstream's server and date: uvicorn adds its own and forwarding both duplicates them.
 STRIPPED_RESPONSE_HEADERS = frozenset(
     ('transfer-encoding', 'connection', 'content-encoding', 'content-length', 'server', 'date')
@@ -313,76 +316,6 @@ async def uninstall_machine(machine_id: str, force: bool = False, user=Depends(g
     return {'status': True}
 
 
-def _port_browser_html(body: bytes, prefix: str, port: int) -> bytes:
-    """Keep port links inside the proxy and report navigation from sandboxed frames."""
-    config = json.dumps({'prefix': prefix, 'origin': f'http://localhost:{port}'}).replace('<', '\\u003c')
-    script = r"""
-(() => {
-  const config = __CONFIG__;
-  const remote = (value = location.href) => {
-    const url = new URL(value, location.href);
-    return url.pathname.startsWith(config.prefix)
-      ? config.origin + '/' + url.pathname.slice(config.prefix.length) + url.search + url.hash
-      : url.href;
-  };
-  const destination = value => new URL(value, remote());
-  const proxy = value => {
-    const url = destination(value);
-    return url.origin === config.origin ? config.prefix + url.pathname.slice(1) + url.search + url.hash : url.href;
-  };
-  const report = () => parent.postMessage({type: 'terminal-browser-state', url: remote(), title: document.title}, '*');
-  for (const method of ['pushState', 'replaceState']) {
-    const original = history[method].bind(history);
-    history[method] = (state, title, value) => {
-      try { const result = original(state, title, value == null ? value : proxy(value)); queueMicrotask(report); return result; }
-      catch (error) {
-        if (error.name !== 'SecurityError' || value == null) throw error;
-        parent.postMessage({type: 'terminal-browser-navigate', url: destination(value).href, replace: method === 'replaceState'}, '*');
-      }
-    };
-  }
-  addEventListener('popstate', report);
-  addEventListener('hashchange', report);
-  document.addEventListener('click', event => {
-    const link = event.target.closest?.('a[href]');
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.hasAttribute('download')) return;
-    const url = destination(remote(link.href));
-    if (!/^https?:$/.test(url.protocol)) return;
-    event.preventDefault();
-    parent.postMessage({type: 'terminal-browser-navigate', url: url.href}, '*');
-  }, true);
-  document.addEventListener('submit', event => {
-    const form = event.target;
-    if (form instanceof HTMLFormElement) form.action = proxy(form.getAttribute('action') || remote());
-  }, true);
-  const nativeFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => nativeFetch(input instanceof Request ? new Request(proxy(input.url), input) : proxy(input), init);
-  const nativeOpen = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function(method, url, ...rest) { return nativeOpen.call(this, method, proxy(url), ...rest); };
-  addEventListener('DOMContentLoaded', () => {
-    new MutationObserver(report).observe(document.querySelector('title') || document.head || document.documentElement, {childList:true,subtree:true,characterData:true});
-    report();
-  });
-  report();
-})();
-""".replace('__CONFIG__', config)
-    html = body.decode('utf-8', errors='replace')
-    # Root-relative assets otherwise resolve against WebUI instead of the port.
-    html = re.sub(
-        r"""(\b(?:href|src|action)\s*=\s*["'])/(?!/)""",
-        lambda match: match[1] + escape(prefix, quote=True),
-        html,
-        flags=re.I,
-    )
-    bridge = '<script>' + script + '</script>'
-    head = re.search(r'<head\b[^>]*>', html, re.I)
-    if head:
-        html = html[: head.end()] + bridge + html[head.end() :]
-    else:
-        html = bridge + html
-    return html.encode('utf-8')
-
-
 def _sanitize_proxy_path(path: str) -> str | None:
     """Sanitize a proxy path to prevent directory traversal / SSRF.
 
@@ -630,7 +563,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     target_path = URL(target_url).path
     if any(
         target_path == f'{base_path}/{prefix}' or target_path.startswith(f'{base_path}/{prefix}/')
-        for prefix in ADMIN_API_PATHS
+        for prefix in BLOCKED_PATHS
     ):
         return JSONResponse({'error': 'Path not allowed'}, status_code=403)
 
@@ -747,22 +680,8 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             if key.lower() not in STRIPPED_RESPONSE_HEADERS
         )
         filtered_headers.update(MACHINE_PROXY_HEADERS)
-
-        port_match = re.match(r'^proxy/(\d+)/', safe_path)
-        port_prefix = None
-        if port_match:
-            port_prefix = request.url.path[: request.url.path.index('/proxy/') + len(port_match[0]) + 1]
-            location = upstream_response.headers.get('location')
-            if location:
-                remote_origin = f'http://localhost:{port_match[1]}'
-                destination = urlsplit(urljoin(f'{remote_origin}/{safe_path[len(port_match[0]) :]}', location))
-                if destination.netloc == urlsplit(remote_origin).netloc:
-                    filtered_headers['Location'] = (
-                        port_prefix
-                        + destination.path.lstrip('/')
-                        + (f'?{destination.query}' if destination.query else '')
-                        + (f'#{destination.fragment}' if destination.fragment else '')
-                    )
+        # Machine files share our origin; without this, an HTML page's scripts could act as the user.
+        filtered_headers.add('Content-Security-Policy', 'sandbox allow-scripts allow-downloads allow-forms')
 
         # Stream binary responses directly
         if any(t in upstream_content_type for t in STREAMING_CONTENT_TYPES):
@@ -798,8 +717,6 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
                     session_stamp=session_stamp,
                 )
                 response_body = json.dumps(browser_session).encode()
-        if port_prefix and 'text/html' in upstream_content_type:
-            response_body = _port_browser_html(response_body, port_prefix, int(port_match[1]))
         status_code = upstream_response.status
         await upstream_response.release()
         await session.close()
@@ -828,8 +745,8 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
 async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
     """Authenticate a WebSocket via first-message auth and resolve the terminal server.
 
-    The client must send ``{"type": "auth", "token": "<jwt>"}`` as its first
-    message after connecting.
+    The first auth message carries terminal context and an optional native bearer.
+    Browsers authenticate with the same-origin handshake cookie.
 
     Returns ``(user, connection, chat_id, token)`` on success, or ``None`` after
     closing *ws* with an appropriate error code.
@@ -841,7 +758,10 @@ async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
         if payload.get('type') != 'auth':
             await ws.close(code=4001, reason='Expected auth message')
             return None
-        token = payload.get('token', '')
+        token = await socket_token(ws, payload.get('token'))
+        if not token:
+            await ws.close(code=4001, reason='Authentication required')
+            return None
     except (TimeoutError, JSONCodec.JSONDecodeError):
         await ws.close(code=4001, reason='Auth timeout or invalid payload')
         return None
@@ -867,7 +787,7 @@ async def _resolve_machine_access(ws: WebSocket, server_id: str, token: str):
         return None
 
     try:
-        user = await get_verified_user_by_token(token, getattr(ws.app.state, 'redis', None))
+        user = await get_verified_user_by_token(token, via_cookie=not ws.state.auth.get('token'))
         if user is None:
             await ws.close(code=4001, reason='Invalid token')
             return None
@@ -932,9 +852,8 @@ async def _proxy_terminal_websocket(
 ):
     """Proxy terminal sessions and filesystem notifications to a terminal server.
 
-    Uses first-message auth: the client sends ``{"type": "auth", "token": "<jwt>"}``
-    as its first message. The proxy validates the JWT, then connects to the
-    upstream terminal server using the configured terminal auth mode.
+    The proxy validates browser cookies or native bearer credentials before
+    connecting to the upstream server using its configured auth mode.
     """
     await ws.accept()
 

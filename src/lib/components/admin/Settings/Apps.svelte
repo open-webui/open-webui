@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -21,7 +22,7 @@
 	let busy = '';
 	async function load(silent = false) {
 		try {
-			apps = await getApps(localStorage.token);
+			apps = await getApps(getAccessToken());
 		} catch (error) {
 			if (!silent) {
 				toast.error(String(error));
@@ -40,7 +41,7 @@
 		}
 		busy = app.id;
 		try {
-			await updateAppById(localStorage.token, app.id, { is_active: false });
+			await updateAppById(getAccessToken(), app.id, { is_active: false });
 			await load();
 		} catch (error) {
 			toast.error(String(error));

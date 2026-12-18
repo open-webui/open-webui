@@ -15,6 +15,7 @@ from open_webui.utils.skill_files import SkillFile, SkillFileOperation, apply_op
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import JSON, BigInteger, Boolean, Column, String, Text, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 log = logging.getLogger(__name__)
 
@@ -48,8 +49,9 @@ class SkillModel(BaseModel):
     user_id: str
     name: str
     description: Optional[str] = None
-    content: str
-    data: dict
+    # None when listed with defer_content=True (content and files skipped for listings)
+    content: str | None = None
+    data: dict | None = None
     version_id: str | None = None
     meta: SkillMeta
     is_active: bool = True
@@ -79,6 +81,8 @@ class SkillResponse(BaseModel):
     access_grants: list[AccessGrantModel] = Field(default_factory=list)
     updated_at: int  # timestamp in epoch
     created_at: int  # timestamp in epoch
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SkillUserResponse(SkillResponse):
@@ -137,6 +141,10 @@ def skill_snapshot(skill) -> dict:
 
 async def get_skill_snapshot(skill, version_id=None, db=None) -> dict:
     if not version_id or version_id == skill.version_id:
+        if skill.content is None or skill.data is None:
+            skill = await Skills.get_skill_by_id(skill.id, db=db)
+            if not skill:
+                raise HTTPException(404, 'Skill version not found')
         return skill_snapshot(skill)
     entry = await SkillHistories.get_history_by_id(skill.id, version_id, db=db)
     if not entry:
@@ -227,10 +235,25 @@ class SkillsTable:
         self,
         user_id: str | None = None,
         ids: list[str] | None = None,
+        defer_content: bool = False,
         db: AsyncSession | None = None,
     ) -> list[SkillUserModel]:
         async with get_async_db_context(db) as db:
-            stmt = select(Skill).order_by(Skill.updated_at.desc())
+            stmt = (
+                select(
+                    Skill.id,
+                    Skill.user_id,
+                    Skill.name,
+                    Skill.description,
+                    Skill.version_id,
+                    Skill.meta,
+                    Skill.is_active,
+                    Skill.updated_at,
+                    Skill.created_at,
+                )
+                if defer_content
+                else select(Skill)
+            ).order_by(Skill.updated_at.desc())
 
             if ids is not None:
                 stmt = stmt.filter(Skill.id.in_(ids))
@@ -249,7 +272,7 @@ class SkillsTable:
                 )
 
             result = await db.execute(stmt)
-            all_skills = result.scalars().all()
+            all_skills = result.all() if defer_content else result.scalars().all()
 
             user_ids = list(set(skill.user_id for skill in all_skills))
             skill_ids = [skill.id for skill in all_skills]
@@ -295,11 +318,11 @@ class SkillsTable:
                     if query_key:
                         stmt = stmt.filter(
                             or_(
-                                Skill.name.ilike(f'%{query_key}%'),
-                                Skill.description.ilike(f'%{query_key}%'),
-                                Skill.id.ilike(f'%{query_key}%'),
-                                User.name.ilike(f'%{query_key}%'),
-                                User.email.ilike(f'%{query_key}%'),
+                                Skill.name.icontains(query_key, autoescape=True),
+                                Skill.description.icontains(query_key, autoescape=True),
+                                Skill.id.icontains(query_key, autoescape=True),
+                                User.name.icontains(query_key, autoescape=True),
+                                User.email.icontains(query_key, autoescape=True),
                                 *(
                                     cast(Skill.meta, String).icontains(variant, autoescape=True)
                                     for variant in json_text_variants(query_key)
@@ -358,6 +381,7 @@ class SkillsTable:
                 if limit:
                     stmt = stmt.limit(limit)
 
+                stmt = stmt.options(defer(Skill.content), defer(Skill.data))
                 result = await db.execute(stmt)
                 items = result.all()
 
@@ -368,13 +392,8 @@ class SkillsTable:
                 for skill, user in items:
                     skills.append(
                         SkillUserResponse(
-                            **(
-                                await self._to_skill_model(
-                                    skill,
-                                    access_grants=grants_map.get(skill.id, []),
-                                    db=db,
-                                )
-                            ).model_dump(),
+                            **SkillResponse.model_validate(skill).model_dump(exclude={'access_grants'}),
+                            access_grants=grants_map.get(skill.id, []),
                             user=(UserResponse(**UserModel.model_validate(user).model_dump()) if user else None),
                         )
                     )

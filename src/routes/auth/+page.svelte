@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { applyTetherToken } from '$lib/utils/tether';
+	import {
+		getAccessToken,
+		setBrowserSession,
+		hasSession,
+		clearAccessToken,
+		notifySignIn
+	} from '$lib/stores/session';
 
 	import DOMPurify from 'dompurify';
 	import MfaChallengeForm from '$lib/components/auth/MfaChallenge.svelte';
@@ -17,13 +23,7 @@
 	import { getBackendConfig } from '$lib/apis';
 	import { getUserSettings } from '$lib/apis/users';
 	import { setAppFontFamily, setTextScale } from '$lib/utils/text-scale';
-	import {
-		ldapUserSignIn,
-		getSessionUser,
-		userSignIn,
-		userSignUp,
-		updateUserTimezone
-	} from '$lib/apis/auths';
+	import { ldapUserSignIn, userSignIn, userSignUp, updateUserTimezone } from '$lib/apis/auths';
 
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
 	import { WEBUI_NAME, config, user, socket } from '$lib/stores';
@@ -32,6 +32,13 @@
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import OnBoarding from '$lib/components/OnBoarding.svelte';
+	import {
+		labelClass,
+		inputClass,
+		primaryButtonClass,
+		secondaryButtonClass,
+		linkClass
+	} from '$lib/components/auth/styles';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 	import { redirect } from '@sveltejs/kit';
 
@@ -53,16 +60,6 @@
 	let submitting = false;
 	let signInError = '';
 
-	const labelClass = 'mb-1 block text-xs text-base-800 dark:text-base-200';
-	const inputClass =
-		'h-7 w-full rounded-lg border border-base-100/50 bg-base-50/40 px-2 text-xs text-base-700 outline-hidden transition-colors placeholder:text-base-300 focus:border-blue-400 dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300 dark:placeholder:text-base-700 dark:focus:border-blue-500';
-	const primaryButtonClass =
-		'flex h-7 w-full items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 aria-disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0';
-	const secondaryButtonClass =
-		'flex h-7 w-full items-center justify-center gap-2 rounded-lg bg-base-100 px-2.5 text-xs font-normal text-base-800 transition hover:bg-base-100/70 dark:bg-base-850 dark:text-base-0 dark:hover:bg-base-850/60';
-	const linkClass =
-		'text-base-800 transition-colors hover:text-base-900 dark:text-base-200 dark:hover:text-base-0';
-
 	const setSessionUser = async (sessionUser, redirectPath: string | null = null) => {
 		if (sessionUser) {
 			if (sessionUser.next_step === 'pending') {
@@ -75,45 +72,29 @@
 				confirmPassword = '';
 				return;
 			}
-			if (window.tether && sessionUser.token) {
-				try {
-					const access = await window.tether.signedIn(sessionUser.token);
-					sessionUser = { ...sessionUser, token: access.token, expires_at: access.expiresAt };
-					await applyTetherToken(access);
-				} catch (error) {
-					toast.error(String(error));
-					signInError = String(error);
-					return;
-				}
-			}
-			if (sessionUser.token) {
-				try {
-					const userSettings = await getUserSettings(sessionUser.token);
-					setTextScale(userSettings?.ui?.textScale ?? 1);
-					setAppFontFamily(userSettings?.ui?.fontFamily ?? null);
-				} catch (error) {
-					console.error('Failed to load Interface settings:', error);
-				}
+			setBrowserSession(sessionUser.expires_at);
+			notifySignIn();
+			$socket?.disconnect().connect();
+			await user.set(sessionUser);
+			try {
+				const userSettings = await getUserSettings(getAccessToken());
+				setTextScale(userSettings?.ui?.textScale ?? 1);
+				setAppFontFamily(userSettings?.ui?.fontFamily ?? null);
+			} catch (error) {
+				console.error('Failed to load Interface settings:', error);
 			}
 			toast.success($i18n.t(`You're now logged in.`));
-			if (sessionUser.token) {
-				localStorage.token = sessionUser.token;
-			}
-			$socket.emit('user-join', { auth: { token: sessionUser.token } });
-			await user.set(sessionUser);
 			await config.set(await getBackendConfig());
 
-			// Update user timezone
 			const timezone = getUserTimezone();
-			if (sessionUser.token && timezone) {
-				updateUserTimezone(sessionUser.token, timezone);
-			}
+			if (timezone) updateUserTimezone(getAccessToken(), timezone);
 
 			if (!redirectPath) {
 				redirectPath =
 					sessionStorage.getItem('auth:continue') || $page.url.searchParams.get('redirect') || '/';
 			}
 
+			sessionStorage.removeItem('auth:continue');
 			await goto(redirectPath);
 			localStorage.removeItem('redirectPath');
 		}
@@ -174,36 +155,6 @@
 		}
 	};
 
-	const oauthCallbackHandler = async () => {
-		// Get the value of the 'token' cookie
-		function getCookie(name) {
-			const match = document.cookie.match(
-				new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)')
-			);
-			return match ? decodeURIComponent(match[1]) : null;
-		}
-
-		const token = getCookie('token');
-		if (!token) {
-			return;
-		}
-
-		const sessionUser = await getSessionUser(token).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
-
-		if (!sessionUser) {
-			return;
-		}
-
-		localStorage.token = token;
-		await setSessionUser(
-			sessionUser,
-			sessionStorage.getItem('auth:continue') || localStorage.getItem('redirectPath') || null
-		);
-	};
-
 	let onboarding = false;
 
 	onMount(async () => {
@@ -211,20 +162,34 @@
 		const logout = $page.url.searchParams.get('state') === 'logout';
 
 		if ($user && !logout) {
-			goto(redirectPath || '/');
+			const target =
+				redirectPath ||
+				sessionStorage.getItem('auth:continue') ||
+				localStorage.getItem('redirectPath') ||
+				'/';
+			localStorage.removeItem('redirectPath');
+			sessionStorage.removeItem('auth:continue');
+			await goto(target);
+			return;
 		} else {
 			if (redirectPath) {
 				localStorage.setItem('redirectPath', redirectPath);
 			}
 		}
 
-		const error = $page.url.searchParams.get('error');
+		// A failed callback (including blocked browser key storage) must not restart SSO.
+		const callbackFailed = $page.url.searchParams.get('oauth') === '1' && !hasSession();
+		const error =
+			$page.url.searchParams.get('error') ||
+			(callbackFailed
+				? $i18n.t('Could not start a browser session. Please try signing in again.')
+				: '');
 		if (error) {
 			toast.error(error);
 		}
 
 		if ($page.url.searchParams.has('mfa')) {
-			localStorage.removeItem('token');
+			clearAccessToken(false);
 			try {
 				mfaChallenge = await mfaRequest('challenge');
 			} catch (error) {
@@ -238,7 +203,6 @@
 			loaded = true;
 			return;
 		}
-		if (!logout) await oauthCallbackHandler();
 		form = $page.url.searchParams.get('form');
 
 		// Auto-redirect to SSO when OAUTH_AUTO_REDIRECT is enabled and the
@@ -254,8 +218,7 @@
 				!$config?.features?.enable_ldap &&
 				!$config?.features?.auth_trusted_header &&
 				!$config?.onboarding &&
-				!localStorage.token &&
-				!document.cookie.split('; ').some((c) => c.startsWith('token='))
+				!hasSession()
 			) {
 				window.location.href = `${WEBUI_BASE_URL}/oauth/${providers[0]}/login`;
 				return;

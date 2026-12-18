@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { cancelRunsByChatId } from '$lib/apis';
@@ -39,8 +40,8 @@
 
 	const stop = async (child: ChatChild) => {
 		try {
-			if (child.type === 'timer') await deleteChatById(localStorage.token, child.id);
-			else await cancelRunsByChatId(localStorage.token, child.id);
+			if (child.type === 'timer') await deleteChatById(getAccessToken(), child.id);
+			else await cancelRunsByChatId(getAccessToken(), child.id);
 		} catch (error) {
 			toast.error(`${error}`);
 		}

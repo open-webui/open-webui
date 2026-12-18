@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, active } = getPageContext();
 
-	import { socket, user } from '$lib/stores';
+	import { mobile, socket, user } from '$lib/stores';
 
 	import { getChannelThreadMessages, sendMessage } from '$lib/apis/channels';
 	import {
@@ -63,7 +64,7 @@
 		typingUsersTimeout = {};
 
 		if (channel) {
-			loading = getChannelThreadMessages(localStorage.token, channel.id, threadId, 0, 50, {
+			loading = getChannelThreadMessages(getAccessToken(), channel.id, threadId, 0, 50, {
 				around: anchor
 			}).catch((error) => {
 				if (request === loading) toast.error(String(error));
@@ -205,7 +206,7 @@
 			return;
 		}
 
-		const res = await sendMessage(localStorage.token, channel_id, {
+		const res = await sendMessage(getAccessToken(), channel_id, {
 			parent_id: parent_id ?? undefined,
 			reply_to_id: reply_to_message?.id ?? null,
 			content: content,
@@ -247,7 +248,7 @@
 		const previousIds = new Set(messages.map((message) => message.id));
 		const newestPreviousAt = messages[0]?.created_at ?? 0;
 		const request = getChannelThreadMessages(
-			localStorage.token,
+			getAccessToken(),
 			channelId,
 			currentThreadId,
 			0,
@@ -426,11 +427,11 @@
 							replyToMessage = message;
 
 							await tick();
-							chatInputElement?.focus();
+							if (!$mobile) chatInputElement?.focus();
 						}}
 						onLoad={async () => {
 							const newMessages = await getChannelThreadMessages(
-								localStorage.token,
+								getAccessToken(),
 								channel.id,
 								threadId,
 								searchAnchor ? 0 : messages.length,

@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { getContext, onMount, onDestroy } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import type { Terminal } from '@xterm/xterm';
 	import type { FitAddon } from '@xterm/addon-fit';
 	import { machineRequest, MachineRequestError, type MachineTarget } from '$lib/apis/machines';
 	import { assignTerminalChat, openMachineSocket } from '$lib/apis/machines/socket';
+	import { mobile } from '$lib/stores';
 
 	export let target: MachineTarget;
 
@@ -14,6 +16,7 @@
 	export let connecting = false;
 	export let onTitleChange: (title: string, process: string) => void = () => {};
 
+	const i18n: any = getContext('i18n');
 	let terminalEl: HTMLDivElement;
 	let term: Terminal | null = null;
 	let fitAddon: FitAddon;
@@ -89,10 +92,19 @@
 
 	// Keys a touch keyboard lacks.
 	const touch = window.matchMedia('(pointer: coarse)').matches;
-	const keys: { label: string; name?: string; value: string; arrow?: boolean }[] = [
+	const keys: {
+		label: string;
+		name?: string;
+		value: string;
+		arrow?: boolean;
+		ctrl?: boolean;
+		paste?: boolean;
+	}[] = [
 		{ label: 'Tab', value: '\t' },
 		{ label: 'Esc', value: '\x1b' },
-		{ label: 'Ctrl', value: '' },
+		{ label: 'Ctrl', value: '', ctrl: true },
+		{ label: '^C', name: 'Interrupt', value: '\x03' },
+		...(navigator.clipboard?.readText ? [{ label: 'Paste', value: '', paste: true }] : []),
 		{ label: '↑', name: 'Up', value: 'A', arrow: true },
 		{ label: '↓', name: 'Down', value: 'B', arrow: true },
 		{ label: '←', name: 'Left', value: 'D', arrow: true },
@@ -103,13 +115,29 @@
 
 	function withCtrl(char: string) {
 		if (char === ' ') return '\0';
+		if (char === '/') return '\x1f';
 		const code = char.toUpperCase().charCodeAt(0);
 		return code >= 64 && code <= 95 ? String.fromCharCode(code - 64) : char;
 	}
 
 	function pressKey(key: (typeof keys)[number]) {
 		if (!term) return;
-		if (!key.value) {
+		if (key.paste) {
+			ctrlHeld = false;
+			navigator.clipboard
+				.readText()
+				.then((text) => {
+					if (text) term?.paste(text);
+				})
+				.catch(() => {
+					if (!destroyed) toast.error($i18n.t('Failed to read clipboard contents'));
+				})
+				.finally(() => {
+					term?.focus();
+				});
+			return;
+		}
+		if (key.ctrl) {
 			ctrlHeld = !ctrlHeld;
 		} else if (key.arrow) {
 			// Full-screen programs may ask for the other form of the arrow keys.
@@ -162,7 +190,7 @@
 					connecting = false;
 					reportActivity(active);
 					fit();
-					if (active) term?.focus();
+					if (active && !touch && !$mobile) term?.focus();
 					if (term) ws?.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
 					if (initialCommand) {
 						// Line breaks as Enter, the way xterm pastes them.
@@ -380,6 +408,7 @@
 	</div>
 	{#if touch && !readOnly}
 		<div
+			data-swipe-no-gesture
 			class="flex shrink-0 items-center gap-1 overflow-x-auto scrollbar-none px-2 pt-1 pb-[max(0.25rem,calc(env(safe-area-inset-bottom)/2))]"
 			class:pointer-events-none={overlay}
 		>
@@ -387,14 +416,14 @@
 				<!-- Keeps focus in the terminal, so the keyboard stays open. -->
 				<button
 					type="button"
-					class="min-w-8 shrink-0 rounded-md px-2.5 py-1 font-mono text-xs transition {!key.value &&
+					class="min-w-8 shrink-0 rounded-md px-2.5 py-1 font-mono text-xs transition {key.ctrl &&
 					ctrlHeld
 						? 'bg-base-900 text-base-0 dark:bg-base-100 dark:text-base-900'
 						: 'bg-base-50 text-base-600 dark:bg-base-850 dark:text-base-300'}"
 					aria-label={key.name}
-					aria-pressed={key.value ? undefined : ctrlHeld}
+					aria-pressed={key.ctrl ? ctrlHeld : undefined}
 					on:mousedown|preventDefault
-					on:click={() => pressKey(key)}>{key.label}</button
+					on:click={() => pressKey(key)}>{key.paste ? $i18n.t('Paste') : key.label}</button
 				>
 			{/each}
 		</div>

@@ -1,33 +1,36 @@
-"""Persistent sessions for native clients, using existing human authentication."""
+"""Human session routes for browsers and native clients."""
 
 import base64
+import datetime as dt
 import hashlib
 import hmac
 import time
-from datetime import timedelta
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
-import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
-from open_webui.models.config import Config
 from open_webui.routers.mfa import MfaRoute
-from open_webui.utils.auth import (
-    ALGORITHM,
-    SESSION_SECRET,
-    create_token,
-    decode_token,
-    get_human_user,
-    get_token_user,
-)
-from open_webui.utils.misc import parse_duration
+from open_webui.utils.auth import create_token, decode_token, get_human_user, require_recent_auth, verify_proof
 from open_webui.utils.rate_limit import RateLimiter
+from open_webui.utils.session_binding import BrowserProof
+from open_webui.utils.sessions import (
+    REFRESH_COOKIE,
+    credentials,
+    digest,
+    is_browser_request,
+    require_bearer_sessions,
+    require_same_origin,
+    rotate_session,
+    session_expiry,
+    set_browser_cookies,
+    start_session,
+)
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 router = APIRouter(route_class=MfaRoute)
 limiter = RateLimiter(limit=30, window=60)
-PROOF_KEYS = ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')
 
 
 class SessionForm(BaseModel):
@@ -73,88 +76,37 @@ class RefreshForm(BaseModel):
     request_id: UUID | None = None
 
 
-def digest(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
 def challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
 
 
-async def throttle(request):
-    ip = request.client.host if request.client else 'unknown'
-    if await limiter.is_limited(getattr(request.app.state, 'redis', None), 'sessions:' + digest(ip)):
+async def throttle(request, key: str | None = None):
+    key = key or (request.client.host if request.client else 'unknown')
+    if await limiter.is_limited(getattr(request.app.state, 'redis', None), 'sessions:' + digest(key)):
         raise HTTPException(429, 'Too many login attempts. Try again shortly.')
 
 
-async def idle_expiry():
-    duration = parse_duration(await Config.get('auth.session_expiry'))
-    if duration is None or duration.total_seconds() < 1:
-        raise ValueError('SESSION_EXPIRES_IN must be at least 1 second')
-    return int(time.time()) + int(duration.total_seconds())
+def require_native_client(request: Request):
+    require_bearer_sessions()
+    if is_browser_request(request):
+        raise HTTPException(403, 'Use the browser session endpoints.')
 
 
-async def verify_proof(claims, request):
-    # Codes and refresh tokens are never passed to ordinary API authentication.
-    proof = {key: claims.get(key) for key in PROOF_KEYS}
-    user_id = claims.get('id')
-    if not user_id or not isinstance(proof['auth_time'], int) or not proof['auth_method']:
-        raise HTTPException(401, 'Sign in again.')
-    user = await get_token_user(
-        {'id': user_id, 'typ': 'session', 'iat': claims.get('iat'), **proof},
-        getattr(request.app.state, 'redis', None),
-    )
-    if not user:
-        raise HTTPException(401, 'Sign in again.')
-    if user.role not in ('user', 'admin'):
-        raise HTTPException(403, 'Account approval is required.')
-    return proof
+async def confirm_session_proof(request: Request, proof: dict):
+    proof['auth_time'] = await require_recent_auth(request)
+    if proof['auth_time'] and proof['auth_method'] in ('oauth', 'trusted_header'):
+        proof['auth_time_verified'] = True
 
 
-def credentials(row, proof, refresh_issued_at=None):
-    now = int(time.time())
-    access_expiry = min(now + 900, row.expires_at)
-    access = create_token(
-        {'id': row.user_id, 'sid': row.id, 'typ': 'session', **proof},
-        timedelta(seconds=access_expiry - now),
-    )
-    refresh = jwt.encode(
-        {
-            'id': row.user_id,
-            'sid': row.id,
-            'typ': 'refresh',
-            **proof,
-            'jti': row.refresh_token_id,
-            'iat': now if refresh_issued_at is None else refresh_issued_at,
-            'exp': row.expires_at,
-        },
-        SESSION_SECRET,
-        algorithm=ALGORITHM,
-    )
-    return {
-        'session_id': row.id,
-        'token': access,
-        'token_type': 'Bearer',
-        'expires_at': access_expiry,
-        'refresh_token': refresh,
-        'refresh_expires_at': row.expires_at,
-    }
-
-
-@router.post('')
+@router.post('', dependencies=[Depends(require_native_client)])
 async def create_session(form: SessionForm, request: Request, user=Depends(get_human_user)):
     await throttle(request)
-    proof = await verify_proof(request.state.claims, request)
-    row = await AuthSessions.create(
-        user_id=user.id,
-        data={'name': form.name},
-        expires_at=await idle_expiry(),
-        refresh_token_id=str(uuid4()),
-    )
-    return credentials(row, proof)
+    proof = await verify_proof(request.state.claims)
+    await confirm_session_proof(request, proof)
+    return await start_session(user.id, proof, name=form.name)
 
 
-@router.post('/requests')
+@router.post('/requests', dependencies=[Depends(require_bearer_sessions)])
 async def authorization_request(form: AuthorizationRequest, request: Request):
     await throttle(request)
     row = await AuthSessions.create(
@@ -171,7 +123,7 @@ async def authorization_request(form: AuthorizationRequest, request: Request):
     return {'session_id': row.id}
 
 
-@router.post('/exchange')
+@router.post('/exchange', dependencies=[Depends(require_native_client)])
 async def exchange(form: ExchangeForm, request: Request):
     await throttle(request)
     claims = decode_token(form.code)
@@ -191,10 +143,10 @@ async def exchange(form: ExchangeForm, request: Request):
         or not hmac.compare_digest(authorization.get('code_challenge', ''), challenge(form.code_verifier))
     ):
         raise HTTPException(401, 'Invalid or expired login code.')
-    proof = await verify_proof(claims, request)
+    proof = await verify_proof(claims)
     values = dict(
         refresh_token_id=str(uuid4()),
-        expires_at=await idle_expiry(),
+        expires_at=await session_expiry(),
         data={key: value for key, value in row.data.items() if key != 'authorization'},
     )
     if not await AuthSessions.change(
@@ -211,53 +163,43 @@ async def exchange(form: ExchangeForm, request: Request):
     return credentials(row.model_copy(update=values), proof)
 
 
-@router.post('/refresh')
+@router.post('/refresh', dependencies=[Depends(require_native_client)])
 async def refresh(form: RefreshForm, request: Request):
     await throttle(request)
-    claims = decode_token(form.refresh_token)
-    if not claims or claims.get('typ') != 'refresh' or not claims.get('jti') or not claims.get('sid'):
-        raise HTTPException(401, 'Invalid refresh token.')
-    proof = await verify_proof(claims, request)
-    session_id, token_id = claims['sid'], claims['jti']
-    row = await AuthSessions.get(session_id)
-    if not row or row.user_id != claims.get('id') or row.expires_at <= time.time():
-        raise HTTPException(401, 'Session expired or revoked.')
-    if row.refresh_token_id == token_id:
-        issued_at = int(time.time())
-        data = {key: value for key, value in row.data.items() if key != 'refresh_retry'}
-        if form.request_id:
-            data['refresh_retry'] = {
-                'token_hash': digest(form.refresh_token),
-                'request_hash': digest(str(form.request_id)),
-                'issued_at': issued_at,
-            }
-        values = dict(refresh_token_id=str(uuid4()), expires_at=await idle_expiry(), data=data)
-        if await AuthSessions.change(
-            row.id,
-            [
-                AuthSession.user_id == claims['id'],
-                AuthSession.refresh_token_id == token_id,
-                AuthSession.expires_at > int(time.time()),
-            ],
-            **values,
-        ):
-            return credentials(row.model_copy(update=values), proof, issued_at)
-        # Another worker may have completed the same request while we were rotating.
-        row = await AuthSessions.get(session_id)
+    return await rotate_session(form.refresh_token, form.request_id, browser=False)
 
-    retry = row.data.get('refresh_retry', {}) if row else {}
-    if (
-        row
-        and row.user_id == claims['id']
-        and row.refresh_token_id is not None
-        and row.expires_at > time.time()
-        and form.request_id
-        and hmac.compare_digest(retry.get('token_hash', ''), digest(form.refresh_token))
-        and hmac.compare_digest(retry.get('request_hash', ''), digest(str(form.request_id)))
-    ):
-        # Only the last rotation is recoverable; token verification still enforces its original expiry.
-        return credentials(row, proof, retry['issued_at'])
-    raise HTTPException(401, 'Invalid refresh token. Sign in again.')
+
+class BrowserRefreshForm(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    request_id: UUID
+    proof: BrowserProof | None = None
+    socket_id: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+@router.post('/refresh/browser')
+async def refresh_browser(form: BrowserRefreshForm, request: Request, response: Response):
+    await require_same_origin(request)
+    token = request.cookies.get(REFRESH_COOKIE)
+    if not token:
+        # An ordinary visit to the sign-in page has no session to resume.
+        return None
+    # Every page load renews, so limit each session rather than a shared address.
+    await throttle(request, (decode_token(token) or {}).get('sid'))
+    result = await rotate_session(
+        token, form.request_id, browser=True, browser_proof=form.proof, socket_id=form.socket_id
+    )
+    set_browser_cookies(request, response, result)
+    return {'expires_at': result['expires_at']}
+
+
+@router.post('/activity', status_code=204)
+async def record_browser_activity(request: Request, user=Depends(get_human_user)):
+    await require_same_origin(request)
+    if not request.cookies.get('token') or request.headers.get('authorization'):
+        raise HTTPException(403, 'A browser session is required.')
+    if BROWSER_SESSION_IDLE_SECONDS > 0:
+        if not await AuthSessions.record_activity(request.state.claims['sid'], user.id):
+            raise HTTPException(401, 'Session expired or revoked.')
 
 
 @router.get('')
@@ -265,18 +207,52 @@ async def list_sessions(user=Depends(get_human_user)):
     return await AuthSessions.list(user.id)
 
 
-@router.get('/{session_id}/request')
+@router.get('/{session_id}/request', dependencies=[Depends(require_bearer_sessions)])
 async def request_info(session_id: UUID, user=Depends(get_human_user)):
     row = await AuthSessions.get(str(session_id))
-    if not row or row.refresh_token_id is not None or row.expires_at <= time.time():
+    if not row or 'authorization' not in row.data or row.refresh_token_id is not None or row.expires_at <= time.time():
         raise HTTPException(404, 'Login request expired.')
     return {'name': row.data['name'], 'expires_at': row.expires_at}
 
 
-@router.post('/{session_id}/authorize')
-async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user)):
+@router.post('/{session_id}/login', dependencies=[Depends(require_bearer_sessions)], status_code=204)
+async def begin_device_login(session_id: UUID, request: Request):
+    # Remember the exact PKCE request in this browser *before* leaving for SSO.
+    await require_same_origin(request)
     await throttle(request)
-    proof = await verify_proof(request.state.claims, request)
+    row = await AuthSessions.get(str(session_id))
+    if not row or row.user_id or 'authorization' not in row.data or row.expires_at <= time.time():
+        raise HTTPException(404, 'Login request expired.')
+    request.session['device_login'] = {'id': row.id, 'started_ns': time.time_ns()}
+
+
+async def is_direct_device_login(request: Request, session_id: UUID, proof: dict) -> bool:
+    # Some IdPs cannot attest to auth_time. They can sign in to this one
+    # device with explicit approval, never confer general recent-auth status.
+    intent = request.session.get('device_login')
+    if (
+        not intent
+        or intent.get('id') != str(session_id)
+        or proof['auth_method'] not in ('oauth', 'trusted_header')
+        or proof['auth_time'] != 0
+        or request.headers.get('authorization')
+        or not request.cookies.get('token')
+    ):
+        return False
+    await require_same_origin(request)
+    browser = await AuthSessions.get(request.state.claims['sid'])
+    return bool(
+        browser
+        and browser.data.get('type') == 'browser'
+        and browser.data.get('sso_callback_ns', 0) > intent['started_ns']
+    )
+
+
+@router.post('/{session_id}/authorize', dependencies=[Depends(require_bearer_sessions)])
+async def authorize(session_id: UUID, request: Request, user=Depends(get_human_user), confirm: bool = False):
+    await throttle(request)
+    proof = await verify_proof(request.state.claims)
+    direct_login = await is_direct_device_login(request, session_id, proof)
     row = await AuthSessions.get(str(session_id))
     authorization = row.data.get('authorization', {}) if row else {}
     if (
@@ -288,7 +264,17 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
         or authorization.get('code_hash')
     ):
         raise HTTPException(409, 'Login request expired or already authorized.')
-    code = create_token({'typ': 'session_code', 'id': user.id, 'sid': row.id, **proof}, timedelta(seconds=60))
+    if direct_login:
+        intent = request.session['device_login']
+        sid = request.state.claims['sid']
+        if not confirm or intent.get('sid') != sid:
+            request.session['device_login'] = {**intent, 'sid': sid}
+            raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
+    elif not confirm:
+        raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
+    else:
+        await confirm_session_proof(request, proof)
+    code = create_token({'typ': 'session_code', 'id': user.id, 'sid': row.id, **proof}, dt.timedelta(seconds=60))
     if not await AuthSessions.change(
         row.id,
         [
@@ -301,6 +287,8 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
         data={**row.data, 'authorization': {**authorization, 'code_hash': digest(code)}},
     ):
         raise HTTPException(409, 'Login request changed.')
+    if request.session.get('device_login', {}).get('id') == row.id:
+        request.session.pop('device_login')
     callback = urlsplit(authorization['redirect_uri'])
     return {
         'redirect_uri': urlunsplit(callback._replace(query=urlencode({'code': code, 'state': authorization['state']})))

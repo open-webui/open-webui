@@ -2,6 +2,7 @@
 	import type { MachineTarget } from '$lib/apis/machines';
 	export let target: MachineTarget;
 	import { getContext, onDestroy, onMount } from 'svelte';
+	import { mobile } from '$lib/stores';
 	import { readComparisonSource } from '$lib/apis/machines';
 	import DiffEditorModal from '$lib/components/common/DiffEditorModal.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
@@ -89,7 +90,7 @@
 		closed = true;
 		cancel();
 		setTimeout(() => {
-			if (opener?.isConnected) opener.focus();
+			if (!$mobile && opener?.isConnected) opener.focus();
 		}, 0);
 	});
 	const preventSave = (event: KeyboardEvent) => {

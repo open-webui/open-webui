@@ -40,13 +40,14 @@ from mcp.shared.auth import (
     OAuthMetadata,
 )
 from open_webui.config import (
+    BROWSER_SESSION_MAX_AGE,
+    BROWSER_SESSION_MAX_AGE_KEY,
     DEFAULT_USER_ROLE,
     ENABLE_OAUTH,
     ENABLE_OAUTH_GROUP_CREATION,
     ENABLE_OAUTH_GROUP_MANAGEMENT,
     ENABLE_OAUTH_ROLE_MANAGEMENT,
     ENABLE_OAUTH_SIGNUP,
-    JWT_EXPIRES_IN,
     OAUTH_ACCESS_TOKEN_REQUEST_INCLUDE_CLIENT_ID,
     OAUTH_ADMIN_ROLES,
     OAUTH_ALLOWED_DOMAINS,
@@ -97,12 +98,14 @@ from open_webui.utils.auth import (
     get_optional_verified_user_from_request,
     get_password_hash,
     get_verified_user_by_id,
+    is_recent_auth,
     revoke_user_tokens,
 )
 from open_webui.utils.groups import apply_default_group_assignment
+from open_webui.utils.mfa import CHALLENGE_SECONDS
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.validate import validate_image_url
-from starlette.responses import RedirectResponse
+from starlette.responses import PlainTextResponse, RedirectResponse
 
 # Some IdPs put private params in ID token JOSE headers (CAS: client_id, CyberArk: app_id).
 # Authlib exposes no way to pass a registry, so relax it globally; crit, alg and signature checks still apply.
@@ -225,7 +228,7 @@ OAUTH_RUNTIME_CONFIG = {
     'OAUTH_ADMIN_ROLES': ('oauth.admin_roles', OAUTH_ADMIN_ROLES),
     'OAUTH_ALLOWED_DOMAINS': ('oauth.allowed_domains', OAUTH_ALLOWED_DOMAINS),
     'WEBHOOK_URL': ('webhook_url', WEBHOOK_URL),
-    'JWT_EXPIRES_IN': ('auth.jwt_expiry', JWT_EXPIRES_IN),
+    'BROWSER_SESSION_MAX_AGE': (BROWSER_SESSION_MAX_AGE_KEY, BROWSER_SESSION_MAX_AGE),
     'OAUTH_UPDATE_PICTURE_ON_LOGIN': (
         'oauth.update_picture_on_login',
         OAUTH_UPDATE_PICTURE_ON_LOGIN,
@@ -1448,7 +1451,8 @@ class OAuthClientManager(OAuthSessionRefresher):
 
             # A client with no discovery URL got its metadata from the server origin, so there is no issuer to check
             if client_info.issuer:
-                validate_authorization_response_iss(request.query_params.get('iss'), client_info.server_metadata)
+                server_metadata = OAuthMetadata.model_validate(await client.load_server_metadata())
+                validate_authorization_response_iss(request.query_params.get('iss'), server_metadata)
 
             # Note: Do NOT pass client_id/client_secret explicitly here.
             # The Authlib client already has these configured during add_client().
@@ -2041,7 +2045,7 @@ class OAuthManager(OAuthSessionRefresher):
             log.error(f"Error processing profile picture '{picture_url}': {e}")
             return None
 
-    async def handle_login(self, request, provider):
+    async def handle_login(self, request, provider, *, reauthenticate=False):
         auth_config = await get_oauth_runtime_config()
         if not auth_config.ENABLE_OAUTH:
             raise HTTPException(404)
@@ -2061,9 +2065,24 @@ class OAuthManager(OAuthSessionRefresher):
         if OAUTH_AUTHORIZE_PARAMS:
             kwargs.update(OAUTH_AUTHORIZE_PARAMS)
 
+        if reauthenticate:
+            import time
+
+            start = request.session.pop('reauth_start', {})
+            if provider not in start.get('providers', []) or not is_recent_auth(start.get('time'), CHALLENGE_SECONDS):
+                raise HTTPException(403, 'Confirmation expired. Please try again.')
+            state = 'reauth-' + uuid.uuid4().hex
+            request.session['reauth_pending'] = {
+                **start,
+                'state': state,
+                'provider': provider,
+                'time': int(time.time()),
+            }
+            kwargs.update(state=state, max_age='0', prompt='login')
+
         return await client.authorize_redirect(request, redirect_uri, **kwargs)
 
-    async def _get_oidc_user_data(self, request, provider, auth_config) -> tuple[dict, dict]:
+    async def _get_oidc_token(self, request, provider) -> dict:
         client = self.get_client(provider)
 
         auth_params = {}
@@ -2105,6 +2124,11 @@ class OAuthManager(OAuthSessionRefresher):
             )
             raise HTTPException(400, detail=ERROR_MESSAGES.OAUTH_LOGIN_FAILED)
 
+        return token
+
+    async def _get_oidc_user_data(self, request, provider, auth_config) -> tuple[dict, dict]:
+        client = self.get_client(provider)
+        token = await self._get_oidc_token(request, provider)
         # Try to get userinfo from the token first, some providers include it there
         user_data: UserInfo = token.get('userinfo')
         # Preserve extra claims from the ID token (e.g. roles, groups for
@@ -2139,6 +2163,37 @@ class OAuthManager(OAuthSessionRefresher):
             raise HTTPException(404)
         if provider not in OAUTH_PROVIDERS:
             raise HTTPException(404)
+
+        state = request.query_params.get('state', '')
+        if state.startswith('reauth-'):
+            pending = request.session.pop('reauth_pending', {})
+            if (
+                pending.get('state') != state
+                or pending.get('provider') != provider
+                or not is_recent_auth(pending.get('time'), CHALLENGE_SECONDS)
+            ):
+                raise HTTPException(403, 'Confirmation expired. Please try again.')
+            token = await self._get_oidc_token(request, provider)
+            # Authlib verifies the ID token and nonce. Never substitute claims
+            # from the userinfo endpoint, an email match or a silent redirect.
+            identity = token.get('userinfo') or {}
+            authenticated = identity.get('auth_time')
+            sub = identity.get(auth_config.OAUTH_SUB_CLAIM or 'sub')
+            if (
+                not token.get('id_token')
+                or not isinstance(identity, UserInfo)
+                or not sub
+                or not is_recent_auth(authenticated, CHALLENGE_SECONDS)
+                or authenticated < pending['time']
+            ):
+                raise HTTPException(403, 'The provider did not confirm a fresh sign-in.')
+            verified_user = await Users.get_user_by_oauth_sub(provider, str(sub), db=db)
+            if not verified_user or verified_user.id != pending['user']:
+                raise HTTPException(403, 'Sign in with the same account.')
+            request.session['recent_auth'] = {'sid': pending['sid'], 'time': authenticated}
+            return PlainTextResponse(
+                'Identity confirmed. You can close this window.', headers={'Cache-Control': 'no-store'}
+            )
 
         error_message = None
         try:
@@ -2386,8 +2441,8 @@ class OAuthManager(OAuthSessionRefresher):
 
         response = RedirectResponse(url=redirect_url, headers=response.headers)
 
-        # Compute cookie expiry from JWT lifetime
-        expires_delta = parse_duration(auth_config.JWT_EXPIRES_IN)
+        # Match the OAuth cookie to the browser session timeout.
+        expires_delta = parse_duration(auth_config.BROWSER_SESSION_MAX_AGE)
         cookie_max_age = int(expires_delta.total_seconds()) if expires_delta else None
 
         session = None
@@ -2427,13 +2482,27 @@ class OAuthManager(OAuthSessionRefresher):
 
         from open_webui.routers.mfa import CHALLENGE_COOKIE
         from open_webui.utils.auth import create_signin_response
+        from open_webui.utils.sessions import clear_browser_cookies
 
+        # A silent OIDC sign-in must not reset a known authentication time.
+        identity = (token or {}).get('userinfo')
+        auth_time = (
+            identity.get('auth_time') if (token or {}).get('id_token') and isinstance(identity, UserInfo) else None
+        )
         result = await create_signin_response(
-            request, user, db=db, source='oauth', oauth_session_id=session.id if session else None, provider=provider
+            request,
+            user,
+            db=db,
+            auth_time=auth_time if type(auth_time) is int else 0,
+            response=response,
+            set_cookie=True,
+            source='oauth',
+            oauth_session_id=session.id if session else None,
+            provider=provider,
         )
         response.headers['Cache-Control'] = 'no-store'
         if result.get('next_step'):
-            response.delete_cookie('token')
+            clear_browser_cookies(response)
             if result['next_step'] == 'pending':
                 response.headers['location'] = f'{redirect_url}?pending=1'
             else:
@@ -2448,14 +2517,7 @@ class OAuthManager(OAuthSessionRefresher):
                 )
                 response.headers['location'] = f'{redirect_url}?mfa=1'
         else:
-            response.set_cookie(
-                'token',
-                result['token'],
-                httponly=False,
-                samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-                secure=WEBUI_AUTH_COOKIE_SECURE,
-                **({'max_age': cookie_max_age} if cookie_max_age is not None else {}),
-            )
+            response.headers['location'] = f'{redirect_url}?oauth=1'
             if session:
                 response.set_cookie(
                     'oauth_session_id',
@@ -2481,7 +2543,7 @@ class OAuthManager(OAuthSessionRefresher):
         """
         Handle an OIDC Back-Channel Logout request.
         Validates the logout_token, identifies the user, revokes their
-        sessions via Redis, and deletes their OAuth sessions.
+        sessions in the database, and deletes their OAuth sessions.
         Returns a JSONResponse per the OIDC Back-Channel Logout 1.0 spec.
         """
         from fastapi.responses import JSONResponse
@@ -2633,15 +2695,7 @@ class OAuthManager(OAuthSessionRefresher):
             )
             return JSONResponse(status_code=200, content={})
 
-        # 9. Revoke tokens and delete sessions
-        redis = request.app.state.redis
-        if not redis:
-            log.warning(
-                'Back-channel logout: Redis not configured, cannot revoke JWT tokens. '
-                'OAuth sessions will be deleted but existing JWTs will remain valid until expiry.'
-            )
-
-        revoked_count = 0
+        # 9. Account-wide revocation is persisted in the database, even without Redis.
         for user in users_to_logout:
             sessions = await OAuthSessions.get_sessions_by_user_id(user.id, db=db)
             for oauth_session in sessions:
@@ -2653,9 +2707,7 @@ class OAuthManager(OAuthSessionRefresher):
                 )
                 await OAuthSessions.delete_session_by_id(oauth_session.id, db=db)
 
-            if redis:
-                await revoke_user_tokens(request, user.id)
-                revoked_count += 1
+            await revoke_user_tokens(request, user.id)
 
             log.info(
                 'Back-channel logout: revoked sessions for user %s (email=%s, provider=%s, sessions_deleted=%s)',
@@ -2665,7 +2717,5 @@ class OAuthManager(OAuthSessionRefresher):
                 len(sessions),
             )
 
-        log.info(
-            'Back-channel logout: completed for %s user(s), %s revocation(s) set', len(users_to_logout), revoked_count
-        )
+        log.info('Back-channel logout: completed for %s user(s)', len(users_to_logout))
         return JSONResponse(status_code=200, content={})

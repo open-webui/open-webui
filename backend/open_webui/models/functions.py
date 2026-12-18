@@ -14,6 +14,7 @@ from open_webui.utils.valves import decrypt_valves, encrypt_valves, validate_val
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import BigInteger, Boolean, Column, Index, String, Text, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ class FunctionModel(BaseModel):
     user_id: str | None = None  # may be null for legacy/malformed records
     name: str
     type: str
-    content: str
+    content: str | None = None
     meta: FunctionMeta
     is_active: bool = False
     is_global: bool = False
@@ -253,15 +254,34 @@ class FunctionsTable:
             return []
 
     async def get_functions(
-        self, active_only=False, include_valves=False, db: AsyncSession | None = None
+        self,
+        active_only=False,
+        include_valves=False,
+        defer_content: bool = False,
+        db: AsyncSession | None = None,
     ) -> list[FunctionModel | FunctionWithValvesModel]:
         async with get_async_db_context(db) as db:
+            stmt = (
+                select(
+                    Function.id,
+                    Function.version_id,
+                    Function.user_id,
+                    Function.name,
+                    Function.type,
+                    Function.meta,
+                    Function.is_active,
+                    Function.is_global,
+                    Function.updated_at,
+                    Function.created_at,
+                )
+                if defer_content and not include_valves
+                else select(Function)
+            )
             if active_only:
-                result = await db.execute(select(Function).filter_by(is_active=True))
-            else:
-                result = await db.execute(select(Function))
+                stmt = stmt.where(Function.is_active.is_(True))
 
-            functions = result.scalars().all()
+            result = await db.execute(stmt)
+            functions = result.all() if defer_content and not include_valves else result.scalars().all()
 
             if include_valves:
                 return [
@@ -278,7 +298,11 @@ class FunctionsTable:
 
     async def get_function_list(self, db: AsyncSession | None = None) -> list[FunctionUserResponse]:
         async with get_async_db_context(db) as db:
-            result = await db.execute(select(Function).order_by(Function.updated_at.desc()))
+            result = await db.execute(
+                select(Function)
+                .options(defer(Function.content), defer(Function.valves))
+                .order_by(Function.updated_at.desc())
+            )
             functions = result.scalars().all()
             user_ids = list(set(func.user_id for func in functions))
 

@@ -11,7 +11,7 @@ from open_webui.config import (
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
-from open_webui.models.access_grants import AccessGrantModel, AccessGrants, has_public_write_access_grant
+from open_webui.models.access_grants import AccessGrants, has_public_write_access_grant
 from open_webui.models.chats import ChatForm, ChatResponse, Chats
 from open_webui.models.config import Config
 from open_webui.models.groups import Groups
@@ -30,7 +30,7 @@ from open_webui.models.notes import (
 )
 from open_webui.models.tags import TagModel, Tags, get_tag_id
 from open_webui.models.users import UserModel, UserResponse, Users
-from open_webui.socket.main import close_changed_note_documents, close_note, leave_room_for_users, note_rooms, sio
+from open_webui.socket.main import close_changed_note_documents, close_note, refresh_access, sio
 from open_webui.utils.access_control import (
     filter_allowed_access_grants,
     has_permission,
@@ -79,25 +79,6 @@ def truncate_note_data(data: Optional[dict], max_length: int = 1000, query: str 
         'page_id': page['id'],
         'page_title': page['title'],
     }
-
-
-async def leave_note_rooms_for_revoked_users(
-    note: NoteModel, previous_access_grants: list[AccessGrantModel], db: AsyncSession | None = None
-):
-    revoked_user_ids = await AccessGrants.get_revoked_user_ids_by_resource(
-        'note', note.id, previous_access_grants, db=db
-    )
-    revoked_user_ids.discard(note.user_id)
-    if not revoked_user_ids:
-        return
-
-    users = await Users.get_users_by_user_ids(list(revoked_user_ids), db=db)
-    # Admins retain access to notes regardless of grants, and the note's folder may still give it.
-    user_ids = [
-        user.id for user in users if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db)
-    ]
-    for room in note_rooms(note):
-        await leave_room_for_users(room, user_ids)
 
 
 # Get Notes
@@ -835,7 +816,7 @@ async def update_note_access_by_id(
     )
 
     await AccessGrants.set_access_grants('note', id, form_data.access_grants, db=db)
-    await leave_note_rooms_for_revoked_users(note, note.access_grants, db=db)
+    await refresh_access(f'note:{id}')
 
     note = await Notes.get_note_by_id(id, db=db)
     pinned_note_ids = await Notes.get_pinned_note_ids(user.id, db=db)

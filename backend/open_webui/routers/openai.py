@@ -39,7 +39,7 @@ from open_webui.models.models import Models
 from open_webui.utils.tether import RelayClient, get_tether_connections
 from open_webui.models.users import UserModel
 from open_webui.socket.utils import RedisDict
-from open_webui.utils.access_control import check_model_access, has_connection_access, has_permission
+from open_webui.utils.access_control import check_model_access, get_model_info, has_connection_access, has_permission
 from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url, strip_cache_control
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -421,7 +421,7 @@ async def get_anthropic_request_target(request: Request, form_data: dict, user: 
 
     payload = {**form_data}
     model_id = requested_model
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     await check_model_access(user, model_info, BYPASS_MODEL_ACCESS_CONTROL)
 
     if model_info and model_info.base_model_id:
@@ -674,7 +674,6 @@ async def get_all_models_responses(request: Request, user: UserModel) -> list:
                                 'id': model_id,
                                 'name': model_id,
                                 'owned_by': 'openai',
-                                'openai': {'id': model_id},
                                 'urlIdx': idx,
                             }
                             for model_id in model_ids
@@ -731,7 +730,11 @@ async def get_all_models_responses(request: Request, user: UserModel) -> list:
 async def get_filtered_models(models, user, db=None):
     # Filter models based on user access control
     model_ids = [model['id'] for model in models.get('data', [])]
-    model_infos = {model_info.id: model_info for model_info in await Models.get_models_by_ids(model_ids, db=db)}
+    model_infos = {
+        model_info.id: model_info
+        for model_info in await Models.get_models_by_ids(model_ids, db=db)
+        if not model_info.base_model_id
+    }
     user_group_ids = {
         group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
     }
@@ -802,7 +805,6 @@ async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
                             **model,
                             'name': model.get('name', model_id),
                             'owned_by': 'openai',
-                            'openai': model,
                             'connection_type': model.get('connection_type', 'external'),
                             'provider': provider,
                             'urlIdx': idx,
@@ -1508,7 +1510,7 @@ async def generate_chat_completion(
 
     model_id = form_data.get('model')
     set_audit_model(model_id)
-    model_info = await Models.get_model_by_id(model_id)
+    model_info = await get_model_info(request, model_id)
     # The user's own connection, reached through their Tether. Only they can resolve it.
     tether_model = None if model_info else await get_tether_model(request, user, model_id)
 
@@ -1922,7 +1924,7 @@ async def responses(
     set_audit_model(model_id)
 
     # Enforce per-model access control
-    await check_model_access(user, await Models.get_model_by_id(model_id), BYPASS_MODEL_ACCESS_CONTROL)
+    await check_model_access(user, await get_model_info(request, model_id), BYPASS_MODEL_ACCESS_CONTROL)
 
     models = request.app.state.OPENAI_MODELS
     if not models or model_id not in models:
