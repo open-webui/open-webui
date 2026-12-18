@@ -322,7 +322,10 @@
 			}
 
 			if (reason === 'io server disconnect' && hasSession()) {
-				checkTokenExpiry().finally(() => _socket.connect());
+				checkTokenExpiry().finally(() => {
+					// Reconnecting while signing out reloads the open page without access.
+					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
+				});
 			}
 
 			if (details) {
