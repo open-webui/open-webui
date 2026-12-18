@@ -149,7 +149,7 @@ async def _verify_image_access(url: str, user, db):
     return file
 
 
-async def _copy_file(request, file, owner_id, db):
+async def _copy_file(request, file, owner_id, file_extension: str, db):
     """Give the model's owner their own copy: a model grants access only to files its owner owns."""
     from open_webui.routers.files import upload_file_handler
 
@@ -161,7 +161,9 @@ async def _copy_file(request, file, owner_id, db):
     content_type = (file.meta or {}).get('content_type')
     headers = Headers({'content-type': content_type}) if isinstance(content_type, str) else None
     with open(await asyncio.to_thread(Storage.get_file, file.path), 'rb') as source:
-        upload = UploadFile(source, filename=file.filename, headers=headers)
+        upload = UploadFile(
+            source, filename=f'{posixpath.splitext(file.filename)[0]}.{file_extension}', headers=headers
+        )
         return await upload_file_handler(request, upload, metadata=None, process=False, user=owner, db=db)
 
 
@@ -172,7 +174,7 @@ async def _verify_images(request, meta: ModelMeta, user, owner_id, db, previous:
         content_type = (file.meta or {}).get('content_type')
         if not isinstance(content_type, str) or content_type not in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
             raise HTTPException(status_code=400, detail='Profile image must be a supported image.')
-        file = await _copy_file(request, file, owner_id, db)
+        file = await _copy_file(request, file, owner_id, content_type.split('/')[-1], db)
         meta.profile_image_url = f'/api/v1/files/{file.id}/content'
 
     url = meta.background_image_url
@@ -186,7 +188,7 @@ async def _verify_images(request, meta: ModelMeta, user, owner_id, db, previous:
         content_type = await asyncio.to_thread(validate_background_image, data)
     except (ValueError, OSError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    file = await _copy_file(request, file, owner_id, db)
+    file = await _copy_file(request, file, owner_id, content_type.split('/')[-1], db)
     meta.background_image_url = f'/api/v1/files/{file.id}/content'
     if (file.meta or {}).get('content_type') != content_type:
         if not await Files.update_file_metadata_by_id(file.id, {'content_type': content_type}, db=db):
@@ -196,11 +198,11 @@ async def _verify_images(request, meta: ModelMeta, user, owner_id, db, previous:
 async def _verify_voice_avatar(request, avatar, user, owner_id, db, previous=None) -> None:
     if not avatar:
         return
-    assets = {avatar.file_id: (AVATAR_MAX_BYTES, validate_voice_avatar)}
+    assets = {avatar.file_id: (AVATAR_MAX_BYTES, validate_voice_avatar, 'vrm')}
     for asset in [*avatar.states.values(), *avatar.gestures]:
         if asset.file_id == avatar.file_id:
             raise HTTPException(status_code=400, detail='An animation must be a VRMA file, not the avatar.')
-        assets[asset.file_id] = (ANIMATION_MAX_BYTES, validate_voice_animation)
+        assets[asset.file_id] = (ANIMATION_MAX_BYTES, validate_voice_animation, 'vrma')
     previous_assets = (
         (
             {previous.file_id: validate_voice_avatar}
@@ -209,7 +211,7 @@ async def _verify_voice_avatar(request, avatar, user, owner_id, db, previous=Non
         if previous
         else {}
     )
-    for file_id, (limit, validate) in assets.items():
+    for file_id, (limit, validate, file_extension) in assets.items():
         if previous_assets.get(file_id) is validate:
             continue
         file = await Files.get_file_by_id(file_id, db=db)
@@ -224,7 +226,7 @@ async def _verify_voice_avatar(request, avatar, user, owner_id, db, previous=Non
             await asyncio.to_thread(validate, data)
         except (ValueError, OSError) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-        file = await _copy_file(request, file, owner_id, db)
+        file = await _copy_file(request, file, owner_id, file_extension, db)
         for asset in [avatar, *avatar.states.values(), *avatar.gestures]:
             if asset.file_id == file_id:
                 asset.file_id = file.id
