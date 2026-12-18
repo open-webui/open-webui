@@ -84,6 +84,8 @@
 	const treeContentsCache = new Map<string, [string, FileEntry[]][]>();
 
 	const i18n = getContext<Readable<I18n>>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Editor')
 	// Keep the error fallback discoverable by the i18n extractor.
 	// t('Unknown error')
 

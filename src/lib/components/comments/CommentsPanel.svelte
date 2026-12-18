@@ -32,6 +32,11 @@
 	export let onCountChange: (count: number) => void = () => {};
 	let total: number | null = null;
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Comment on this page')
+	// $i18n.t('Comment on this message')
+	// $i18n.t('Skill')
+	// $i18n.t('Tool')
 	const resourceLabels = {
 		model: 'Model',
 		knowledge: 'Knowledge',

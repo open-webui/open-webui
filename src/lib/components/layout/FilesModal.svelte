@@ -28,6 +28,9 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 
 	const i18n: Writable<any> = getContext('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Preparing {{processed}} of {{total}}')
+	// $i18n.t('Processed {{processed}} of {{total}}')
 	const PAGE_SIZE = 50;
 	export let show = false;
 

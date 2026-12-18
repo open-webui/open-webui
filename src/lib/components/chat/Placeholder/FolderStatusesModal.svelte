@@ -22,6 +22,10 @@
 	import StatusIcon from './FolderStatusIcon.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Ring')
+	// $i18n.t('Half')
+	// $i18n.t('Three quarters')
 
 	export let show = false;
 	/** In board order, "No status" included. */

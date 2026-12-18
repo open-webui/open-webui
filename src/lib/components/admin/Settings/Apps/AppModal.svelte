@@ -60,7 +60,10 @@
 		'w-full min-w-0 bg-transparent text-sm outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 disabled:text-base-400 dark:disabled:text-base-600';
 	const buttonClass =
 		'flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-base-900 px-2.5 text-xs font-normal text-base-0 transition hover:bg-base-1000 disabled:opacity-60 dark:bg-base-100 dark:text-base-900 dark:hover:bg-base-0';
-	// Keep the dynamic scope label visible to i18next-parser.
+	// Keep the dynamic scope labels visible to i18next-parser.
+	// $i18n.t('Read app mentions in joined channels')
+	// $i18n.t('Send messages and edit own messages in joined channels')
+	// $i18n.t('Read joined channel details')
 	// $i18n.t('Read messages and history in joined channels');
 	const scopeLabels: Record<string, string> = {
 		'channels:mentions:read': 'Read app mentions in joined channels',

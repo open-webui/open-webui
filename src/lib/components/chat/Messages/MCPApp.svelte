@@ -25,6 +25,9 @@
 	export let app: MCPAppEmbed;
 	const { saveAs } = fileSaver;
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('App communication failed')
+	// $i18n.t('App did not initialize')
 	const { submitPrompt } = getChatContext();
 	const lifetime = new AbortController();
 	let iframe: HTMLIFrameElement;

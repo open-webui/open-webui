@@ -64,6 +64,13 @@
 	export let onClose: () => void = () => {};
 
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('{{count}} removal')
+	// $i18n.t('{{count}} removals')
+	// $i18n.t('{{count}} addition')
+	// $i18n.t('{{count}} additions')
+	// $i18n.t('{{count}} line')
+	// $i18n.t('{{count}} lines')
 	let session: {
 		original: string;
 		proposal: string;

@@ -34,6 +34,13 @@
 	const { chatId: activeChatId, temporary } = getChatContext();
 
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Restarting {{name}}…')
+	// $i18n.t('Stopping {{name}}…')
+	// $i18n.t('Starting {{name}}…')
+	// $i18n.t('{{name}} restarted')
+	// $i18n.t('{{name}} stopped')
+	// $i18n.t('{{name}} started')
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
 
 	const rowClass =

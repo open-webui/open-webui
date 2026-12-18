@@ -7,6 +7,9 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('This time since {{date}}')
+	// $i18n.t('Since {{date}}')
 	const defs = getContext<Readable<StatusDef[]> | undefined>('folder-statuses');
 
 	export let chat: Pick<

@@ -151,6 +151,9 @@
 	import { getChatView } from '$lib/apis/chats/view';
 
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Start new terminal')
+	// $i18n.t('Reopen browser')
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	export let chatHistory: any = { messages: {}, currentId: null };

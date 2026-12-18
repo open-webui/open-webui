@@ -16,6 +16,9 @@
 	import Tooltip from '../../common/Tooltip.svelte';
 
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Balanced')
+	// $i18n.t('Crisp')
 	export let target: MachineTarget | null = null;
 
 	export let active = true;

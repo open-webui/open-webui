@@ -73,6 +73,9 @@
 		updatedAt?: string;
 	};
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('No pull requests')
+	// $i18n.t('Create pull request')
 	let prs: PullRequest[] = [];
 	let selected: PullRequest | null = null;
 	let state = 'open';

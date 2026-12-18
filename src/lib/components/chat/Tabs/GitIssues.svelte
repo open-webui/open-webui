@@ -43,6 +43,12 @@
 		comments?: { id?: string; body: string; createdAt?: string; author?: { login: string } }[];
 	};
 	const i18n = getContext<any>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('No issues')
+	// $i18n.t('Create issue')
+	// $i18n.t('Close with comment')
+	// $i18n.t('Close issue')
+	// $i18n.t('Reopen with comment')
 	let issues: Issue[] = [];
 	let selected: Issue | null = null;
 	let state = 'open';

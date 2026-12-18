@@ -21,6 +21,9 @@
 
 	import NoteTabMenu from './NoteTabMenu.svelte';
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
+	// Dynamic keys for i18next-parser.
+	// $i18n.t('Expand {{title}}')
+	// $i18n.t('Collapse {{title}}')
 	export let pages: NotePage[] = [];
 	export let activeId = '';
 	export let editable = false;

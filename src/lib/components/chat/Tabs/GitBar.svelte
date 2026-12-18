@@ -168,7 +168,26 @@
 				? 'push'
 				: 'fetch';
 	$: syncLabel = { publish: 'Publish', pull: 'Pull', push: 'Push', fetch: 'Fetch' }[syncAction];
-	// Extraction hints for the dynamic feedback labels below.
+	// Extraction hints for dynamic Git labels.
+	// $i18n.t('Changes')
+	// $i18n.t('Issues')
+	// $i18n.t('Pull requests')
+	// $i18n.t('Unstage all')
+	// $i18n.t('Stage all')
+	// $i18n.t('changed file')
+	// $i18n.t('changed files')
+	// $i18n.t('Unstage')
+	// $i18n.t('Stage')
+	// $i18n.t('Commit {{count}} file to {{branch}}')
+	// $i18n.t('Commit {{count}} files to {{branch}}')
+	// $i18n.t('Commit & Publish')
+	// $i18n.t('Commit & Push')
+	// $i18n.t('Publish')
+	// $i18n.t('Push')
+	// $i18n.t('Select a commit to view changes')
+	// $i18n.t('Select a file to view changes')
+	// $i18n.t('Pull')
+	// $i18n.t('Fetch')
 	// $i18n.t('Published')
 	// $i18n.t('Pulled')
 	// $i18n.t('Pushed')
