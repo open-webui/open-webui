@@ -85,11 +85,15 @@ def credentials(row, proof, refresh_issued_at=None):
     }
 
 
-async def start_session(user_id, proof, *, name, browser=False, sso_callback=False, bind_browser=False):
+async def start_session(
+    user_id, proof, *, name, browser=False, sso_callback=False, bind_browser=False, renewable: bool = False
+):
     if not browser:
         require_bearer_sessions()
     data = {'name': name}
     expires_at = await session_expiry(browser=browser)
+    if not renewable:
+        expires_at = min(expires_at, int(time.time()) + ACCESS_TOKEN_MAX_AGE_SECONDS)
     if browser:
         data['type'] = 'browser'
         if bind_browser:

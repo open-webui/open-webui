@@ -113,7 +113,7 @@ async def create_session(form: SessionForm, request: Request, user=Depends(get_h
         raise HTTPException(403, 'Use the browser session endpoints.')
     proof = await verify_proof(request.state.claims)
     await confirm_session_proof(request, proof)
-    return await start_session(user.id, proof, name=form.name)
+    return await start_session(user.id, proof, name=form.name, renewable=True)
 
 
 @router.post('/requests', dependencies=[Depends(require_bearer_sessions)])
