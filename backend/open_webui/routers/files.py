@@ -1183,8 +1183,6 @@ async def delete_file_by_id(
             # Clean KB embeddings (same logic as /knowledge/{id}/file/remove)
             try:
                 await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=knowledge.id, filter={'file_id': id})
-                if file.hash:
-                    await ASYNC_VECTOR_DB_CLIENT.delete(collection_name=knowledge.id, filter={'hash': file.hash})
             except Exception as e:
                 log.debug('KB embedding cleanup for %s: %s', knowledge.id, e)
 
