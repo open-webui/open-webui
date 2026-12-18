@@ -7,6 +7,5 @@ export function injectCsp(html: string, csp: string): string {
 	if (!csp) return html;
 	const escaped = csp.replace(/"/g, '&quot;');
 	const tag = `<meta http-equiv="Content-Security-Policy" content="${escaped}">`;
-	const idx = html.indexOf('<head>');
-	return idx !== -1 ? html.slice(0, idx + 6) + tag + html.slice(idx + 6) : tag + html;
+	return tag + html;
 }
