@@ -12,7 +12,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from open_webui.config import BROWSER_SESSION_IDLE_SECONDS
 from open_webui.models.auth_sessions import AuthSession, AuthSessions
 from open_webui.routers.mfa import MfaRoute
-from open_webui.utils.auth import create_token, decode_token, get_human_user, require_recent_auth, verify_proof
+from open_webui.utils.auth import (
+    create_token,
+    decode_token,
+    get_human_user,
+    require_recent_auth,
+    revoke_session,
+    verify_proof,
+)
 from open_webui.utils.rate_limit import RateLimiter
 from open_webui.utils.session_binding import BrowserProof
 from open_webui.utils.sessions import (
@@ -300,6 +307,6 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
 
 @router.delete('/{session_id}')
 async def revoke(session_id: UUID, user=Depends(get_human_user)):
-    if not await AuthSessions.revoke(str(session_id), user.id):
+    if not await revoke_session(str(session_id), user.id):
         raise HTTPException(404, 'Session not found.')
     return {'status': True}
