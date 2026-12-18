@@ -130,10 +130,18 @@ export const getQuoteSelector = ({ document, start, end }: CitedSpan): TextQuote
 	suffix: document.slice(end, end + QUOTE_CONTEXT_LENGTH)
 });
 
+let wordSegmenter: Intl.Segmenter | null = null;
+
 const getWords = (text: string): string[] =>
 	text
 		.normalize('NFKC')
 		.toLowerCase()
+		// The whole run also counts as a word, so a quoted clause finds its own sentence
+		.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+/gu, (run) => {
+			wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
+			const words = [...wordSegmenter.segment(run)].map(({ segment }) => segment);
+			return ` ${words.length > 1 ? run : ''} ${words.join(' ')} `;
+		})
 		.match(/[\p{L}\p{N}]+/gu) ?? [];
 
 const countWords = (words: string[]) =>

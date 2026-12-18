@@ -152,7 +152,12 @@ export function quoteLines(passage: string, limit = 400): string[] {
 				.replace(/[*_`]|\$(?!\d)/g, '')
 				.trim()
 		)
-		.filter((line) => line.replace(/\s/g, '').length >= 6);
+		.filter(
+			(line) =>
+				line
+					.replace(/\s/g, '')
+					.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '$&$&').length >= 6
+		);
 	return [...new Set(lines)].slice(0, limit);
 }
 
