@@ -68,6 +68,9 @@ export function watchSession() {
 		if (data !== 'logout' && data !== 'login') return;
 		clearAccessToken(false);
 		if (data === 'logout') location.replace('/auth?state=logout');
+		// Reloading the signed-out page would not restore the session.
+		else if (new URLSearchParams(location.search).get('state') === 'logout')
+			location.replace('/auth');
 		else location.reload();
 	};
 	return () => channel?.close();
