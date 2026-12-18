@@ -232,7 +232,9 @@
 									<button
 										role="menuitem"
 										aria-label={$i18n.t('Clear status')}
-										class="flex size-5 items-center justify-center"
+										class="flex {($settings?.highContrastMode ?? false)
+											? 'size-6'
+											: 'size-5'} items-center justify-center"
 										type="button"
 										on:click={async (e) => {
 											e.preventDefault();

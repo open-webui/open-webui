@@ -23,7 +23,7 @@
 		type RuntimeTarget,
 		type RuntimeType
 	} from '$lib/apis/runtimes';
-	import { socket } from '$lib/stores';
+	import { settings, socket } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
 
 	const i18n = getContext<any>('i18n');
@@ -402,7 +402,9 @@
 								href={choice.website}
 								target="_blank"
 								rel="noopener noreferrer"
-								class="-ms-1 shrink-0 text-base-400 transition hover:text-base-900 dark:text-base-500 dark:hover:text-base-100"
+								class="-ms-1 shrink-0 {($settings?.highContrastMode ?? false)
+									? 'inline-flex -my-1.5 p-1.5'
+									: ''} text-base-400 transition hover:text-base-900 dark:text-base-500 dark:hover:text-base-100"
 								aria-label={$i18n.t('Website')}
 								title={choice.website}
 								on:click|stopPropagation><ArrowUpRight className="size-3" strokeWidth="2" /></a

@@ -4,7 +4,7 @@
 	import { getContext } from 'svelte';
 	const i18n: any = getContext('i18n');
 
-	import { models, MODEL_DOWNLOAD_POOL } from '$lib/stores';
+	import { models, MODEL_DOWNLOAD_POOL, settings } from '$lib/stores';
 	import { formatFileSize, splitStream } from '$lib/utils';
 
 	import {
@@ -777,7 +777,9 @@
 				{#if selected}
 					<Tooltip content={$i18n.t('Update')}>
 						<button
-							class="flex rounded-lg p-1 text-base-500 transition hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
+							class="flex rounded-lg {($settings?.highContrastMode ?? false)
+								? 'p-[0.3125rem]'
+								: 'p-1'} text-base-500 transition hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
 							type="button"
 							aria-label={$i18n.t('Update')}
 							disabled={modelLoading}
@@ -788,7 +790,9 @@
 					</Tooltip>
 					<Tooltip content={$i18n.t('Delete')}>
 						<button
-							class="flex rounded-lg p-1 text-base-500 transition hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
+							class="flex rounded-lg {($settings?.highContrastMode ?? false)
+								? 'p-[0.3125rem]'
+								: 'p-1'} text-base-500 transition hover:text-base-700 disabled:opacity-50 dark:text-base-400 dark:hover:text-base-200"
 							type="button"
 							aria-label={$i18n.t('Delete')}
 							on:click={() => {
@@ -801,7 +805,9 @@
 					</Tooltip>
 				{/if}
 				<button
-					class="rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
+					class="rounded-lg {($settings?.highContrastMode ?? false)
+						? 'p-1'
+						: 'py-1'} text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 					aria-label={$i18n.t('Close')}
 					type="button"
 					on:click={onClose}
