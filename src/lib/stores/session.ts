@@ -67,8 +67,17 @@ export function watchSession() {
 		}
 		if (data !== 'logout' && data !== 'login') return;
 		clearAccessToken(false);
-		if (data === 'logout') location.replace('/auth?state=logout');
-		else location.reload();
+		if (data === 'logout') {
+			location.replace('/auth?state=logout');
+		} else {
+			const url = new URL(location.href);
+			if (url.pathname === '/auth' && url.searchParams.get('state') === 'logout') {
+				url.searchParams.delete('state');
+				location.replace(url.toString());
+			} else {
+				location.reload();
+			}
+		}
 	};
 	return () => channel?.close();
 }
