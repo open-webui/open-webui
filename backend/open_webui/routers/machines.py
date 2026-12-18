@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import posixpath
+import time
 from contextlib import suppress
 from typing import Literal
 from urllib.parse import quote, unquote
@@ -23,11 +24,20 @@ from multidict import CIMultiDict
 from open_webui.config import MACHINE_PROXY_HEADERS
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, ENABLE_TOOL_SERVERS
 from open_webui.events import EVENTS, publish_event
+from open_webui.models.auth_sessions import AuthSessions
 from open_webui.models.auths import Auths
 from open_webui.models.groups import Groups
+from open_webui.models.users import UserModel
 from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
-from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
+from open_webui.utils.auth import (
+    decode_session_token,
+    get_admin_user,
+    get_token_user,
+    get_verified_user,
+    get_verified_user_by_token,
+    is_verified_user,
+)
 from open_webui.utils.browser import browser_access, create_browser_token
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
 from open_webui.utils.json_codec import JSONCodec
@@ -44,9 +54,10 @@ from open_webui.utils.machines import (
 from open_webui.utils.machines import local as local_machines
 from open_webui.utils.machines import ssh as ssh_machines
 from open_webui.utils.machines.managed import describe
-from open_webui.utils.sessions import socket_token
+from open_webui.utils.sessions import refresh_machine_token, socket_token
 from open_webui.utils.tether import RelayInterrupted, get_machine_connections
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.background import BackgroundTask
 from starlette.requests import ClientDisconnect
 from yarl import URL
@@ -784,8 +795,25 @@ async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
     return user, connection, chat_id if isinstance(chat_id, str) else '', token
 
 
+async def _resolve_user_connection(ws: WebSocket, server_id: str, user: UserModel) -> dict | None:
+    try:
+        connection = await find_machine_connection(user, server_id, socket_metadata(ws), request=ws)
+    except HTTPException as exc:
+        await ws.close(code=4003, reason=str(exc.detail))
+        return None
+
+    if connection is None:
+        if server_id.startswith('tether:'):
+            await ws.close(code=1013, reason='Tether is offline. Reconnecting.')
+        else:
+            await ws.close(code=4004, reason='Machine not found')
+        return None
+
+    return connection
+
+
 async def _resolve_machine_access(ws: WebSocket, server_id: str, token: str):
-    """Resolve current access for both the handshake and an open terminal session."""
+    """Resolve current access for the WebSocket handshake."""
     if not ENABLE_TOOL_SERVERS:
         await ws.close(code=4003, reason='Tool servers are disabled')
         return None
@@ -799,18 +827,8 @@ async def _resolve_machine_access(ws: WebSocket, server_id: str, token: str):
         await ws.close(code=4001, reason='Invalid token')
         return None
 
-    # Resolve the machine
-    try:
-        connection = await find_machine_connection(user, server_id, socket_metadata(ws), request=ws)
-    except HTTPException as exc:
-        await ws.close(code=4003, reason=str(exc.detail))
-        return None
-
+    connection = await _resolve_user_connection(ws, server_id, user)
     if connection is None:
-        if server_id.startswith('tether:'):
-            await ws.close(code=1013, reason='Tether is offline. Reconnecting.')
-        else:
-            await ws.close(code=4004, reason='Machine not found')
         return None
 
     return user, connection
@@ -848,6 +866,41 @@ async def ws_terminal(ws: WebSocket, server_id: str, session_id: str):
     await _proxy_terminal_websocket(ws, server_id, session_id)
 
 
+async def _resolve_expired_cookie_user(token: str) -> UserModel | None:
+    """Resolve a verified browser session user only when *token* has a valid signature and expired exp."""
+    claims = decode_session_token(token)
+    if not claims or claims['exp'] > int(time.time()):
+        return None
+    row = await AuthSessions.get(claims['sid'])
+    if row is None or row.data.get('type') != 'browser':
+        return None
+    candidate = await get_token_user(claims, via_cookie=True)
+    return candidate if is_verified_user(candidate) else None
+
+
+async def _handle_session_refresh(text: str, token: str, user_id: str) -> tuple[bool, str]:
+    """Intercept machine WebSocket session:refresh frames and return (handled, token)."""
+    if not ('"session:refresh"' in text and text.lstrip().startswith('{')):
+        return False, token
+    try:
+        payload = JSONCodec.loads(text)
+    except JSONCodec.JSONDecodeError:
+        return False, token
+    if not isinstance(payload, dict) or payload.get('type') != 'session:refresh':
+        return False, token
+    request_id = payload.get('request_id')
+    if isinstance(request_id, str) and len(request_id) == 36:
+        try:
+            refreshed = await refresh_machine_token(token, request_id)
+            if refreshed and refreshed != token:
+                refreshed_user = await get_verified_user_by_token(refreshed, via_cookie=True)
+                if refreshed_user and refreshed_user.id == user_id:
+                    return True, refreshed
+        except (HTTPException, SQLAlchemyError, ValidationError) as exc:
+            log.debug('Could not refresh machine WebSocket token: %s', type(exc).__name__)
+    return True, token
+
+
 async def _proxy_terminal_websocket(
     ws: WebSocket,
     server_id: str,
@@ -865,6 +918,7 @@ async def _proxy_terminal_websocket(
     if result is None:
         return
     user, connection, chat_id, token = result
+    via_cookie = not ws.state.auth.get('token')
 
     base_url = get_machine_url(connection)
     if not base_url:
@@ -927,6 +981,7 @@ async def _proxy_terminal_websocket(
 
             async def _client_to_upstream():
                 """Forward client → upstream."""
+                nonlocal token
                 try:
                     while True:
                         msg = await ws.receive()
@@ -935,6 +990,10 @@ async def _proxy_terminal_websocket(
                         elif 'bytes' in msg and msg['bytes']:
                             await upstream.send_bytes(msg['bytes'])
                         elif 'text' in msg and msg['text']:
+                            if via_cookie:
+                                handled, token = await _handle_session_refresh(msg['text'], token, user.id)
+                                if handled:
+                                    continue
                             await upstream.send_str(msg['text'])
                 except Exception:
                     with suppress(Exception):
@@ -954,7 +1013,7 @@ async def _proxy_terminal_websocket(
                         ):
                             break
                     code = upstream.close_code or 1011
-                    await ws.close(code=1011 if code in (1005, 1006, 1015) else code)
+                    await ws.close(code=1011 if code in (1005, 1006, 1015, 4012) else code)
                 except Exception:
                     with suppress(Exception):
                         await ws.close(code=1011, reason='Terminal connection interrupted. Reconnecting.')
@@ -964,7 +1023,24 @@ async def _proxy_terminal_websocket(
                     while True:
                         # Poll current state so revocation also works across workers.
                         await asyncio.sleep(10)
-                        if await _resolve_machine_access(ws, server_id, token) is None:
+                        checked_token = token
+                        if not ENABLE_TOOL_SERVERS:
+                            await ws.close(code=4003, reason='Tool servers are disabled')
+                            return
+                        current_user = await get_verified_user_by_token(checked_token, via_cookie=via_cookie)
+                        token_expired = False
+                        if current_user is None and via_cookie:
+                            current_user = await _resolve_expired_cookie_user(checked_token)
+                            token_expired = current_user is not None
+                        if current_user is None:
+                            await ws.close(code=4001, reason='Invalid token')
+                            return
+                        if await _resolve_user_connection(ws, server_id, current_user) is None:
+                            return
+                        if token_expired:
+                            if token != checked_token:
+                                continue
+                            await ws.close(code=4012, reason='Session token expired. Reconnecting.')
                             return
                 except Exception:
                     log.exception('Terminal access recheck failed')

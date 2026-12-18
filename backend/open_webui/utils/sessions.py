@@ -17,7 +17,15 @@ from open_webui.config import (
 from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions, session_deadline
 from open_webui.models.config import Config
-from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, revoke_session, verify_proof
+from open_webui.utils.auth import (
+    ALGORITHM,
+    SESSION_SECRET,
+    create_token,
+    decode_session_token,
+    decode_token,
+    revoke_session,
+    verify_proof,
+)
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.session_binding import BrowserProof, verify_browser_binding
 from starlette.requests import HTTPConnection
@@ -178,9 +186,10 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     return None
 
 
-async def refresh_socket_token(socket_id: str, token: str, request_id: str) -> str | None:
-    """Only the cookie socket named by the latest completed rotation may use its deadline."""
-    claims = decode_token(token)
+async def _refresh_browser_token(
+    token: str, request_id: str, socket_id: str | None = None, *, allow_expired: bool = False
+) -> str | None:
+    claims = decode_session_token(token) if allow_expired else decode_token(token)
     if not claims or claims.get('typ') != 'session' or not claims.get('sid'):
         return None
     row = await AuthSessions.get(claims['sid'])
@@ -188,7 +197,7 @@ async def refresh_socket_token(socket_id: str, token: str, request_id: str) -> s
         return None
     retry = row.data.get('refresh_retry', {})
     if (
-        retry.get('socket_id') != socket_id
+        (socket_id is not None and retry.get('socket_id') != socket_id)
         or time.time() - retry.get('issued_at', 0) >= 30
         or not hmac.compare_digest(retry.get('request_hash', ''), digest(request_id))
     ):
@@ -199,6 +208,18 @@ async def refresh_socket_token(socket_id: str, token: str, request_id: str) -> s
     if expires_at <= claims['exp']:
         return token
     return create_token({**claims, 'exp': expires_at})
+
+
+async def refresh_socket_token(socket_id: str, token: str, request_id: str) -> str | None:
+    """Only the cookie socket named by the latest completed rotation may use its deadline."""
+    if not socket_id:
+        return None
+    return await _refresh_browser_token(token, request_id, socket_id)
+
+
+async def refresh_machine_token(token: str, request_id: str) -> str | None:
+    """Only a cookie machine socket carrying the latest completed rotation's request id may renew."""
+    return await _refresh_browser_token(token, request_id, allow_expired=True)
 
 
 def matches_retry(row, token, request_id, browser):
@@ -226,8 +247,10 @@ async def commit_rotation(row, proof, token, request_id, browser, public_key, so
             values['expires_at'] = data['browser_binding']['session_expires_at']
         data['browser_binding'] = {'public_key': public_key}
     result = credentials(row.model_copy(update=values), proof, issued_at)
-    if browser and socket_id and request_id:
-        data['refresh_retry'].update(socket_id=socket_id, access_expires_at=result['expires_at'])
+    if browser and request_id:
+        data['refresh_retry']['access_expires_at'] = result['expires_at']
+        if socket_id:
+            data['refresh_retry']['socket_id'] = socket_id
     conditions = [
         AuthSession.user_id == row.user_id,
         AuthSession.refresh_token_id == row.refresh_token_id,
