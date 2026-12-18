@@ -112,6 +112,11 @@ const lockHolder = () => JSON.parse(localStorage.getItem(LOCK_KEY) ?? 'null');
 // Web Locks need HTTPS or localhost, so plain-HTTP tabs take turns through localStorage.
 async function withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
 	const id = uuid();
+	const release = () => {
+		if (lockHolder()?.id === id) localStorage.removeItem(LOCK_KEY);
+	};
+	// A page closed or left mid-renewal never reaches finally.
+	window.addEventListener('pagehide', release);
 	for (;;) {
 		const holder = lockHolder();
 		if (!holder || holder.expires < Date.now()) {
@@ -124,7 +129,8 @@ async function withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
 	try {
 		return await operation();
 	} finally {
-		if (lockHolder()?.id === id) localStorage.removeItem(LOCK_KEY);
+		window.removeEventListener('pagehide', release);
+		release();
 	}
 }
 
