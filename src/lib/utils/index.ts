@@ -271,32 +271,44 @@ export const sanitizeHistory = (history) => {
 		}
 	}
 
+	// Prune childrenIds referencing deleted/missing nodes
+	for (const message of Object.values(history.messages)) {
+		message.childrenIds = message.childrenIds.filter((childId) => history.messages[childId]);
+	}
+
+	// Fill missing parentId links before currentId recovery checks child ownership.
+	for (const [id, message] of Object.entries(history.messages)) {
+		if (message.parentId === undefined) {
+			message.parentId = parentByChildId[id] ?? null;
+		}
+	}
+
 	// Recover currentId before role reconstruction can make a malformed node
 	// look valid.
 	const currentMessage = history.messages?.[history.currentId];
-	if (!currentMessage?.id || !currentMessage?.role) {
+	if (!currentMessage?.id || !currentMessage?.role || isPendingMessage(currentMessage)) {
 		let latestLeafId = null;
 		let latestTimestamp = -1;
 
 		for (const [id, message] of Object.entries(history.messages)) {
-			if (message.childrenIds.length === 0 && (message.timestamp ?? 0) > latestTimestamp) {
+			if (
+				!isPendingMessage(message) &&
+				getVisibleChildIds(history, id).length === 0 &&
+				(message.timestamp ?? 0) > latestTimestamp
+			) {
 				latestLeafId = id;
 				latestTimestamp = message.timestamp ?? 0;
 			}
 		}
 
-		history.currentId = latestLeafId ?? Object.keys(history.messages)[0] ?? null;
+		history.currentId =
+			latestLeafId ??
+			Object.keys(history.messages).find((id) => !isPendingMessage(history.messages[id])) ??
+			null;
 	}
 
-	// Reconstruct missing parentId and role
-	for (const [id, message] of Object.entries(history.messages)) {
-		// Well-formed: has role and explicit parentId (null is valid for root)
-		if (message.role && message.parentId !== undefined) continue;
-
-		if (message.parentId === undefined) {
-			message.parentId = parentByChildId[id] ?? null;
-		}
-
+	// Reconstruct missing role
+	for (const message of Object.values(history.messages)) {
 		if (!message.role) {
 			const parent = message.parentId ? history.messages[message.parentId] : null;
 			message.role =
@@ -308,11 +320,6 @@ export const sanitizeHistory = (history) => {
 							? 'assistant'
 							: 'user';
 		}
-	}
-
-	// Prune childrenIds referencing deleted/missing nodes
-	for (const message of Object.values(history.messages)) {
-		message.childrenIds = message.childrenIds.filter((childId) => history.messages[childId]);
 	}
 };
 
@@ -1584,6 +1591,31 @@ export const isInternalMessage = (message: any): boolean =>
 	message?.meta?.internal === true &&
 	['subagent', 'timer', 'process', 'message'].includes(message.meta.type);
 
+const isPendingMessage = (message: any): boolean => {
+	if (message?.role !== 'user' || message.childrenIds?.length > 0) return false;
+	const meta = message.meta ?? {};
+	if (isInternalMessage(message)) {
+		return meta.status == null || meta.status === 'pending';
+	}
+	return meta.internal !== true && meta.status === 'pending';
+};
+
+/** Visible non-pending children of parentId (or root messages when parentId is null). */
+export const getVisibleChildIds = (history: any, parentId: string | null): string[] => {
+	const childIds =
+		parentId !== null
+			? (history.messages[parentId]?.childrenIds ?? [])
+			: Object.values(history.messages)
+					.filter((entry: any) => entry.parentId === null)
+					.map((entry: any) => entry.id);
+	return childIds.filter(
+		(id: string) =>
+			history.messages[id] &&
+			(parentId === null || history.messages[id].parentId === parentId) &&
+			!isPendingMessage(history.messages[id])
+	);
+};
+
 export const createMessagesList = (history, messageId) => {
 	const list = [];
 	let currentId = messageId;
@@ -1609,10 +1641,16 @@ export const createMessagesList = (history, messageId) => {
 export const getDeepestChildId = (history, messageId) => {
 	let deepestId = messageId;
 	const visitedMessageIds = new Set([deepestId]);
-	let childrenIds =
-		deepestId === null
-			? Object.keys(history.messages).filter((id) => history.messages[id].parentId === null)
-			: (history.messages[deepestId]?.childrenIds ?? []);
+	while (deepestId != null && isPendingMessage(history.messages[deepestId])) {
+		const parentId = history.messages[deepestId].parentId ?? null;
+		if (visitedMessageIds.has(parentId) || (parentId !== null && !history.messages[parentId])) {
+			deepestId = null;
+			break;
+		}
+		visitedMessageIds.add(parentId);
+		deepestId = parentId;
+	}
+	let childrenIds = getVisibleChildIds(history, deepestId);
 
 	while (childrenIds.length !== 0) {
 		const childId = childrenIds.at(-1);
@@ -1623,7 +1661,7 @@ export const getDeepestChildId = (history, messageId) => {
 
 		visitedMessageIds.add(childId);
 		deepestId = childId;
-		childrenIds = history.messages[deepestId]?.childrenIds ?? [];
+		childrenIds = getVisibleChildIds(history, deepestId);
 	}
 
 	return deepestId;

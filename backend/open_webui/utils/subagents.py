@@ -183,6 +183,43 @@ async def queue_user_message(
     return True
 
 
+def _get_process_ids(meta: dict) -> list[str]:
+    return meta.get('process_ids') or ([meta['process_id']] if meta.get('process_id') else [])
+
+
+def _set_process_ids(meta: dict, process_ids: list[str]) -> None:
+    meta.pop('process_id', None)
+    meta.pop('process_ids', None)
+    if len(process_ids) == 1:
+        meta['process_id'] = process_ids[0]
+    elif process_ids:
+        meta['process_ids'] = process_ids
+
+
+def _reparent_pending_messages(
+    messages: dict,
+    source_parent_ids: set[str],
+    target_id: str,
+) -> tuple[list[str], set[str]]:
+    moved_ids = [
+        message_id
+        for message_id, message in messages.items()
+        if Chats._is_pending_message(message) and message.get('parentId') in source_parent_ids
+    ]
+    old_parent_ids: set[str] = set()
+    for moved_id in moved_ids:
+        moved = messages[moved_id]
+        old_parent_id = moved.get('parentId')
+        if old_parent_id in messages:
+            old_parent_ids.add(old_parent_id)
+            messages[old_parent_id]['childrenIds'] = [
+                child_id for child_id in messages[old_parent_id].get('childrenIds', []) if child_id != moved_id
+            ]
+        moved['parentId'] = target_id
+        messages[target_id].setdefault('childrenIds', []).append(moved_id)
+    return moved_ids, old_parent_ids
+
+
 def is_read_while_working(meta: dict) -> bool:
     return meta.get('internal') is not True or meta.get('type') == 'message'
 
@@ -203,8 +240,11 @@ async def get_queued_messages(chat_id: str, user_id: str, reply_id: str) -> list
         and (message.get('meta') or {}).get('status') == 'pending'
         and is_read_while_working(message['meta'])
     ]
+    if not queued:
+        return []
+    first = next((message for message in queued if message['meta'].get('internal') is not True), queued[0])
     # What the user wrote stays apart from what another chat sent.
-    return [message for message in queued if message['meta'].get('type') == queued[0]['meta'].get('type')]
+    return [message for message in queued if message['meta'].get('type') == first['meta'].get('type')]
 
 
 async def has_upcoming_reply(request: Request, user_id: str, chat_id: str, message_id: str) -> bool:
@@ -264,12 +304,18 @@ async def insert_queued_turn(
                 *(child_id for child_id in reply.get('childrenIds', []) if child_id not in queued_ids),
                 user_message['id'],
             ]
+            messages[assistant_message['id']] = assistant_message
+            source_parent_ids = {entry.get('id') for entry in get_message_list(messages, reply_id)} - {None}
+            moved_ids, old_parent_ids = _reparent_pending_messages(messages, source_parent_ids, assistant_message['id'])
             chat.current_message_id = assistant_message['id']
             chat.updated_at = now
             await ChatMessages.delete_message_ids_by_chat_id(chat_id, queued_ids, db=session)
             await ChatMessages.upsert_message(reply_id, chat_id, user.id, reply, db=session)
             for message in (user_message, assistant_message):
                 await ChatMessages.upsert_message(message['id'], chat_id, user.id, message, db=session)
+            for message_id in dict.fromkeys((*old_parent_ids, *moved_ids)):
+                if message_id != reply_id:
+                    await ChatMessages.upsert_message(message_id, chat_id, user.id, messages[message_id], db=session)
     return {
         'user_message': user_message,
         'assistant_message': assistant_message,
@@ -328,23 +374,7 @@ async def process_pending_internal_messages(
             current = messages.get(chat.current_message_id) or {}
             if current.get('done') is not True and has_pending_tool_approval(current.get('output')):
                 return
-            pending = [
-                message
-                for message in messages.values()
-                for meta in [message.get('meta') or {}]
-                if message.get('role') == 'user'
-                and not message.get('childrenIds')
-                and (
-                    (
-                        meta.get('internal') is True
-                        and meta.get('type') in ('subagent', 'process', 'message')
-                        and meta.get('status') in (None, 'pending')
-                    )
-                    or (meta.get('internal') is True and meta.get('type') == 'timer')
-                    # The user's own message, held while its reply was running.
-                    or (meta.get('internal') is not True and meta.get('status') == 'pending')
-                )
-            ]
+            pending = [message for message in messages.values() if Chats._is_pending_message(message)]
             if reply_id is not None:
                 pending = [
                     message
@@ -354,7 +384,14 @@ async def process_pending_internal_messages(
             if not pending:
                 return
 
-            first = pending[0]
+            branch_pending = pending
+            if reply_id is None:
+                branch_ids = {entry.get('id') for entry in get_message_list(messages, chat.current_message_id)} - {None}
+                branch_pending = [message for message in pending if message.get('parentId') in branch_ids] or pending
+            first = next(
+                (message for message in branch_pending if (message.get('meta') or {}).get('internal') is not True),
+                branch_pending[0],
+            )
             first_meta = first.get('meta') or {}
             kind = first_meta['type'] if first_meta.get('internal') is True else 'queued'
             parent_id = first.get('parentId')
@@ -400,13 +437,10 @@ async def process_pending_internal_messages(
                 combined_meta = {}
             elif kind == 'process':
                 process_ids = [
-                    message['meta']['process_id'] for message in batch if (message.get('meta') or {}).get('process_id')
+                    process_id for message in batch for process_id in _get_process_ids(message.get('meta') or {})
                 ]
                 combined_meta = {'internal': True, 'type': 'process'}
-                if len(process_ids) == 1:
-                    combined_meta['process_id'] = process_ids[0]
-                elif process_ids:
-                    combined_meta['process_ids'] = process_ids
+                _set_process_ids(combined_meta, process_ids)
             else:
                 delegation_ids = [
                     message['meta']['delegation_id']
@@ -492,12 +526,23 @@ async def process_pending_internal_messages(
                 messages[parent_id]['childrenIds'] = parent_children
             messages[user_message_id] = {**messages.get(user_message_id, {}), **user_message}
             messages[assistant_message_id] = assistant_message
+            source_parent_ids = {entry.get('id') for entry in message_list} - {None}
+            moved_ids, old_parent_ids = _reparent_pending_messages(messages, source_parent_ids, assistant_message_id)
             chat.current_message_id = assistant_message_id
             chat.updated_at = int(time.time())
 
             if removed_ids:
                 await ChatMessages.delete_message_ids_by_chat_id(parent_chat_id, removed_ids, db=session)
-            for message_id in dict.fromkeys((first.get('parentId'), parent_id, user_message_id, assistant_message_id)):
+            for message_id in dict.fromkeys(
+                (
+                    *old_parent_ids,
+                    first.get('parentId'),
+                    parent_id,
+                    user_message_id,
+                    assistant_message_id,
+                    *moved_ids,
+                )
+            ):
                 if message_id in messages:
                     await ChatMessages.upsert_message(
                         message_id, parent_chat_id, user_id, messages[message_id], db=session
@@ -585,34 +630,62 @@ async def insert_internal_message(
             parent = messages.get(parent_id)
             is_active = await has_active_runs(request.app.state.redis, chat_id)
             replies = [
-                reply
+                (reply_id, reply)
                 for reply_id, reply in messages.items()
                 if reply.get('role') == 'assistant'
                 and (is_active or reply.get('done') is not False)
                 and (parent is None or any(entry is parent for entry in get_message_list(messages, reply_id)))
             ]
             if replies:
-                message['parentId'] = max(replies, key=lambda reply: reply.get('timestamp', 0))['id']
+                latest_timestamp = max(reply.get('timestamp') or 0 for _, reply in replies)
+                latest_reply_ids = [
+                    reply_id for reply_id, reply in replies if (reply.get('timestamp') or 0) == latest_timestamp
+                ]
+                if len(latest_reply_ids) == 1:
+                    message['parentId'] = latest_reply_ids[0]
+                else:
+                    message['parentId'] = max(
+                        latest_reply_ids,
+                        key=lambda reply_id: (
+                            len(get_message_list(messages, reply_id)),
+                            reply_id == chat.current_message_id,
+                        ),
+                    )
             # The reply keeps the model the user picked, so a router model routes this turn again.
             message['model'] = (messages.get(message['parentId']) or {}).get('model') or run['model_id']
             if is_active:
                 message['meta']['status'] = 'pending'
-            if message['parentId'] in messages:
-                messages[message['parentId']].setdefault('childrenIds', []).append(message['id'])
-                await ChatMessages.upsert_message(
-                    message['parentId'], chat_id, user.id, messages[message['parentId']], db=session
+            existing = None
+            if meta.get('type') == 'process':
+                existing = next(
+                    (
+                        entry
+                        for entry in messages.values()
+                        if Chats._is_pending_message(entry)
+                        and entry.get('parentId') == message['parentId']
+                        and (entry.get('model') or message['model']) == message['model']
+                        and (entry.get('meta') or {}).get('internal') is True
+                        and (entry.get('meta') or {}).get('type') == 'process'
+                    ),
+                    None,
                 )
             chat.updated_at = int(time.time())
-            await ChatMessages.upsert_message(message['id'], chat_id, user.id, message, db=session)
+            if existing is not None:
+                existing['content'] = '\n\n'.join(part for part in (existing.get('content'), content) if part)
+                existing['model'] = existing.get('model') or message['model']
+                if is_active:
+                    existing['meta']['status'] = 'pending'
+                process_ids = _get_process_ids(existing['meta']) + _get_process_ids(meta)
+                _set_process_ids(existing['meta'], process_ids)
+                await ChatMessages.upsert_message(existing['id'], chat_id, user.id, existing, db=session)
+            else:
+                if message['parentId'] in messages:
+                    messages[message['parentId']].setdefault('childrenIds', []).append(message['id'])
+                    await ChatMessages.upsert_message(
+                        message['parentId'], chat_id, user.id, messages[message['parentId']], db=session
+                    )
+                await ChatMessages.upsert_message(message['id'], chat_id, user.id, message, db=session)
 
-    if is_active:
-        from open_webui.socket.main import sio
-
-        await sio.emit(
-            'events',
-            {'chat_id': chat_id, 'message_id': message['id'], 'data': {'type': 'chat:reload'}},
-            room=f'user:{user.id}',
-        )
     if not await has_active_runs(request.app.state.redis, chat_id):
         await process_pending_internal_messages(request, chat_id, user.id, run)
 
