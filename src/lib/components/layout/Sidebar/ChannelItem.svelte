@@ -4,7 +4,7 @@
 	import { onMount, getContext, tick, onDestroy } from 'svelte';
 	const i18n = getContext('i18n');
 
-	import { channels, mobile, showSidebar, user } from '$lib/stores';
+	import { channels, mobile, settings, showSidebar, user } from '$lib/stores';
 	import { getUserActiveStatusById } from '$lib/apis/users';
 	import { updateChannelById, updateChannelMemberActiveStatusById } from '$lib/apis/channels';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
@@ -94,7 +94,13 @@
 		<div class="self-center me-1">
 			<div class="flex ms-[0.0625rem] me-0.5 relative">
 				{#each channelMembers.slice(0, 2) as u, index}
-					<div class={index === 1 ? '-ms-2.5' : ''}>
+					<div
+						class={index === 1
+							? ($settings?.highContrastMode ?? false)
+								? 'ms-0.5'
+								: '-ms-2.5'
+							: ''}
+					>
 						<ProfilePreview user={u} onClick={() => itemElement?.querySelector('a')?.click()}>
 							<img
 								src={`${WEBUI_API_BASE_URL}/users/${u.id}/profile/image`}
