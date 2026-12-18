@@ -105,8 +105,33 @@ export function watchBrowserActivity(timeoutSeconds: number) {
 	};
 }
 
+const LOCK_KEY = 'webui-session-lock';
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const lockHolder = () => JSON.parse(localStorage.getItem(LOCK_KEY) ?? 'null');
+
+// Web Locks need HTTPS or localhost, so plain-HTTP tabs take turns through localStorage.
+async function withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
+	const id = uuid();
+	for (;;) {
+		const holder = lockHolder();
+		if (!holder || holder.expires < Date.now()) {
+			localStorage.setItem(LOCK_KEY, JSON.stringify({ id, expires: Date.now() + 15_000 }));
+			await sleep(50);
+			if (lockHolder()?.id === id) break;
+		}
+		await sleep(50 + Math.random() * 100);
+	}
+	try {
+		return await operation();
+	} finally {
+		if (lockHolder()?.id === id) localStorage.removeItem(LOCK_KEY);
+	}
+}
+
 export async function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
-	return navigator.locks ? await navigator.locks.request('webui-session', operation) : operation();
+	return navigator.locks
+		? await navigator.locks.request('webui-session', operation)
+		: withStorageLock(operation);
 }
 
 export async function completeBrowserSignIn(response: Response) {
