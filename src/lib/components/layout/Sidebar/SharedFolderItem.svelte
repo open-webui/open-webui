@@ -119,7 +119,7 @@
 	{#if expanded}
 		<div class="ps-3">
 			{#if loading && !loaded}
-				<div class="flex gap-1 px-2 py-1.5" aria-label={$i18n.t('Loading')}>
+				<div class="flex gap-1 px-2 py-1.5" role="status" aria-label={$i18n.t('Loading')}>
 					<span class="size-1 rounded-full bg-base-400 animate-pulse dark:bg-base-600"></span>
 					<span
 						class="size-1 rounded-full bg-base-400 animate-pulse [animation-delay:150ms] dark:bg-base-600"
@@ -156,7 +156,7 @@
 						on:click={() => loadChats(true)}
 					>
 						{#if loading}
-							<div class="flex gap-1 px-2 py-1.5" aria-label={$i18n.t('Loading')}>
+							<div class="flex gap-1 px-2 py-1.5" role="status" aria-label={$i18n.t('Loading')}>
 								<span class="size-1 rounded-full bg-base-400 animate-pulse dark:bg-base-600"></span>
 								<span
 									class="size-1 rounded-full bg-base-400 animate-pulse [animation-delay:150ms] dark:bg-base-600"

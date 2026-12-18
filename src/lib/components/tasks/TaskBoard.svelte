@@ -299,6 +299,7 @@
 	<!-- Columns only: each column runs full height and scrolls on its own. -->
 	<div
 		class="scrollbar-hidden flex h-full min-h-0 gap-2 overflow-x-auto px-3 pt-1 pb-2"
+		role="region"
 		aria-label={$i18n.t('Task board')}
 	>
 		{#each shownColumns as column (column.id)}
@@ -338,6 +339,7 @@
 	<!-- Swimlanes: the board scrolls as one; column headers stick to the top. -->
 	<div
 		class="scrollbar-hidden h-full min-h-0 overflow-auto px-3 pt-1 pb-2"
+		role="region"
 		aria-label={$i18n.t('Task board')}
 	>
 		<div class="inline-flex min-w-full flex-col">

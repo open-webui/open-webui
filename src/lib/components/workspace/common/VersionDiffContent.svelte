@@ -14,6 +14,7 @@
 				>{/each}{#if line.noNewline}<span
 					class="newline-marker"
 					title={$i18n.t('No newline at end of file')}
+					role="img"
 					aria-label={$i18n.t('No newline at end of file')}>↵</span
 				>{/if}{:else}{' '}{/if}</span
 	>

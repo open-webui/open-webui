@@ -94,7 +94,7 @@
 			</DropdownMenu>
 		</Dropdown>
 	{:else}
-		<span class="flex size-5 shrink-0 items-center justify-center" aria-label={label}>
+		<span class="flex size-5 shrink-0 items-center justify-center" role="img" aria-label={label}>
 			<PriorityIcon priority={current} />
 		</span>
 	{/if}

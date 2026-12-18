@@ -122,6 +122,7 @@
 
 <div
 	class="flex h-full min-h-0 flex-col text-xs font-normal text-base-600 dark:text-base-400"
+	role="region"
 	aria-label={$i18n.t('Compare')}
 >
 	<div class="flex shrink-0 flex-wrap items-center gap-3 px-5 pt-4 pb-2">
@@ -230,11 +231,13 @@
 		>
 			<span
 				class="text-green-600 dark:text-green-400"
+				role="img"
 				aria-label={$i18n.t('{{count}} added lines', { count: result.additions })}
 				>+{result.additions}</span
 			>
 			<span
 				class="text-base-500 dark:text-base-400"
+				role="img"
 				aria-label={$i18n.t('{{count}} removed lines', { count: result.deletions })}
 				>−{result.deletions}</span
 			>

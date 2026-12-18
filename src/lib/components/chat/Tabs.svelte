@@ -2912,6 +2912,7 @@
 						{@render titleEditor?.()}
 						{#if tab.untitled || dirtyFiles[tab.id]}<span
 								class="ms-1 size-1.5 shrink-0 rounded-full bg-base-400"
+								role="img"
 								aria-label={$i18n.t('Unsaved changes')}
 							></span>{/if}
 						{#if tab.id === mainChatTabId}
