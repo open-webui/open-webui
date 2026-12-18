@@ -199,11 +199,9 @@
 
 		if (!validate()) return;
 
-		const res = await verifyVideoConnection(getAccessToken(), buildConnection()).catch(
-			(error) => {
-				toast.error(`${error}`);
-			}
-		);
+		const res = await verifyVideoConnection(getAccessToken(), buildConnection()).catch((error) => {
+			toast.error(`${error}`);
+		});
 
 		if (show && Array.isArray(res)) {
 			// LiteLLM labels its video models; suggest only those when it does.

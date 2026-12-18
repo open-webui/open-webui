@@ -106,11 +106,7 @@
 		if (!selected || promoting || deleting) return;
 		promoting = true;
 		try {
-			const result = await setProductionFunctionVersion(
-				getAccessToken(),
-				resource.id,
-				selected.id
-			);
+			const result = await setProductionFunctionVersion(getAccessToken(), resource.id, selected.id);
 			await onProduction(result);
 			selected = null;
 			production = null;

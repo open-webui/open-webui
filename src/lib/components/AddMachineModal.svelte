@@ -252,8 +252,7 @@
 		busy = true;
 		error = '';
 		try {
-			const type = (await verifyMachineConnection(getAccessToken(), { url, key, auth_type }))
-				.type;
+			const type = (await verifyMachineConnection(getAccessToken(), { url, key, auth_type })).type;
 			if (!type) throw new Error('Failed to connect to the machine');
 			serverType = type;
 			if (announce) toast.success($i18n.t('Server connection verified'));

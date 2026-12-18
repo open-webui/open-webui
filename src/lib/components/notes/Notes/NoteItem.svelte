@@ -78,12 +78,10 @@
 
 	const moveHandler = async (folderId: string | null) => {
 		const previous = note.folder_id;
-		const res = await updateNoteFolderIdById(getAccessToken(), note.id, folderId).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
+		const res = await updateNoteFolderIdById(getAccessToken(), note.id, folderId).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
 		if (!res) return;
 
 		toast.success($i18n.t('Note moved successfully'));

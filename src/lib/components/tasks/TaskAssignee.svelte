@@ -27,9 +27,7 @@
 	const load = async () => {
 		const id = ++request;
 		loading = true;
-		const result = await getTaskAssignees(getAccessToken(), folderId, query.trim()).catch(
-			() => []
-		);
+		const result = await getTaskAssignees(getAccessToken(), folderId, query.trim()).catch(() => []);
 		if (id !== request) return;
 		people = result.filter((person) => !person.archived_at);
 		loading = false;

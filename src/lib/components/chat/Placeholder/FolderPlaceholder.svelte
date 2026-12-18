@@ -136,14 +136,9 @@
 	// Set when the folder is on a machine whose files can be opened.
 	$: filesTarget =
 		!readOnly && folder?.id && $user?.id
-			? resolveMachineTarget(
-					machineIdOf(folder.data) ?? null,
-					$machines ?? [],
-					getAccessToken(),
-					{
-						chatId: folderSessionId(folder.id, $user.id)
-					}
-				)
+			? resolveMachineTarget(machineIdOf(folder.data) ?? null, $machines ?? [], getAccessToken(), {
+					chatId: folderSessionId(folder.id, $user.id)
+				})
 			: null;
 
 	// Notes, canvases and artifacts in one list.

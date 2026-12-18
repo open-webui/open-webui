@@ -99,9 +99,7 @@
 			...(canSetPermissions ? { is_private: isPrivate, permissions } : {})
 		};
 		const res = await (
-			team
-				? updateTeamById(getAccessToken(), team.id, form)
-				: createNewTeam(getAccessToken(), form)
+			team ? updateTeamById(getAccessToken(), team.id, form) : createNewTeam(getAccessToken(), form)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;

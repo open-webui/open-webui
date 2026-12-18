@@ -31,9 +31,7 @@
 			kind === 'tool'
 				? [getToolValvesSpecById, getToolUserValvesSpec]
 				: [getFunctionValvesSpecById, getFunctionUserValvesSpec];
-		const results = await Promise.allSettled(
-			loaders.map((loader) => loader(getAccessToken(), id))
-		);
+		const results = await Promise.allSettled(loaders.map((loader) => loader(getAccessToken(), id)));
 		fields = Object.assign(
 			{},
 			...results.map((result, index) => {

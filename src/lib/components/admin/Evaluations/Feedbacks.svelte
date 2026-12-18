@@ -211,12 +211,10 @@
 	};
 
 	const exportHandler = async (format: 'json' | 'csv' = 'json') => {
-		const _feedbacks = await exportAllFeedbacks(getAccessToken(), selectedModelId).catch(
-			(err) => {
-				toast.error(err);
-				return null;
-			}
-		);
+		const _feedbacks = await exportAllFeedbacks(getAccessToken(), selectedModelId).catch((err) => {
+			toast.error(err);
+			return null;
+		});
 
 		if (_feedbacks) {
 			if (format === 'csv') {

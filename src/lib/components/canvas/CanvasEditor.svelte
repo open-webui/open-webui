@@ -68,12 +68,10 @@
 			title = canvas?.title ?? '';
 			return;
 		}
-		const saved = await updateCanvasTitle(getAccessToken(), canvas.id, title.trim()).catch(
-			(e) => {
-				toast.error(`${e}`);
-				return null;
-			}
-		);
+		const saved = await updateCanvasTitle(getAccessToken(), canvas.id, title.trim()).catch((e) => {
+			toast.error(`${e}`);
+			return null;
+		});
 		if (saved) {
 			canvas = { ...canvas, title: saved.title };
 			void refreshPins(getAccessToken());

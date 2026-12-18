@@ -221,11 +221,9 @@
 
 		if (!validate()) return;
 
-		const res = await verifyImageConnection(getAccessToken(), buildConnection()).catch(
-			(error) => {
-				toast.error(`${error}`);
-			}
-		);
+		const res = await verifyImageConnection(getAccessToken(), buildConnection()).catch((error) => {
+			toast.error(`${error}`);
+		});
 
 		if (show && Array.isArray(res)) {
 			// LiteLLM labels its image models; suggest only those when it does.

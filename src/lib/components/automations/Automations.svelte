@@ -275,12 +275,10 @@
 	};
 
 	const run = async (automation: AutomationResponse, variables?: Record<string, any>) => {
-		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch(
-			(err) => {
-				toast.error(`${err}`);
-				return null;
-			}
-		);
+		const res = await runAutomationById(getAccessToken(), automation.id, variables).catch((err) => {
+			toast.error(`${err}`);
+			return null;
+		});
 		if (res) {
 			toast.success($i18n.t('Automation triggered'));
 		}

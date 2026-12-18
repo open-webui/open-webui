@@ -121,9 +121,7 @@
 	].filter((tag) => tag.name.toLowerCase().includes(tagQuery.trim().toLowerCase()));
 
 	const loadTagOptions = async () => {
-		tagOptions = await getNoteTags(getAccessToken(), permission, folderId).catch(
-			() => tagOptions
-		);
+		tagOptions = await getNoteTags(getAccessToken(), permission, folderId).catch(() => tagOptions);
 	};
 	const toggleTag = (id: string) => {
 		selectedTags = selectedTags.includes(id)
@@ -199,12 +197,10 @@
 	};
 
 	const moveNoteHandler = async (note, folderId: string | null) => {
-		const res = await updateNoteFolderIdById(getAccessToken(), note.id, folderId).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
+		const res = await updateNoteFolderIdById(getAccessToken(), note.id, folderId).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
 		if (!res) return;
 
 		toast.success($i18n.t('Note moved successfully'));

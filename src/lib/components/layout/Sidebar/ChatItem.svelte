@@ -622,12 +622,10 @@
 
 		chatTitle = '';
 
-		const generatedTitle = await generateTitle(getAccessToken(), model, messages).catch(
-			(error) => {
-				toast.error(`${error}`);
-				return null;
-			}
-		);
+		const generatedTitle = await generateTitle(getAccessToken(), model, messages).catch((error) => {
+			toast.error(`${error}`);
+			return null;
+		});
 
 		if (generatedTitle) {
 			if (generatedTitle !== title) {

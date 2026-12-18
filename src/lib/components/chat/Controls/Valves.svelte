@@ -116,14 +116,12 @@
 					valves = res;
 				}
 			} else if (tab === 'functions') {
-				const res = await updateFunctionUserValvesById(
-					getAccessToken(),
-					selectedId,
-					valves
-				).catch((error) => {
-					toast.error(`${error}`);
-					return null;
-				});
+				const res = await updateFunctionUserValvesById(getAccessToken(), selectedId, valves).catch(
+					(error) => {
+						toast.error(`${error}`);
+						return null;
+					}
+				);
 
 				if (res) {
 					toast.success($i18n.t('Valves updated'));

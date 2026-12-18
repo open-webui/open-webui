@@ -427,9 +427,9 @@
 	};
 
 	const loadSuggestionTags = async () => {
-		const res: string[] = await (preset ? getModelTags : getBaseModelTags)(
-			getAccessToken()
-		).catch(() => []);
+		const res: string[] = await (preset ? getModelTags : getBaseModelTags)(getAccessToken()).catch(
+			() => []
+		);
 		suggestionTags = res.map((tag) => ({ name: tag }));
 	};
 

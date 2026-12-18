@@ -48,9 +48,7 @@
 	};
 
 	onMount(async () => {
-		knowledge = await getKnowledgeById(getAccessToken(), embed.file.knowledgeId).catch(
-			() => null
-		);
+		knowledge = await getKnowledgeById(getAccessToken(), embed.file.knowledgeId).catch(() => null);
 		loading = false;
 	});
 	onDestroy(() => clearTimeout(debounce));

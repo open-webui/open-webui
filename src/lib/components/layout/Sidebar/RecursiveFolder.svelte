@@ -627,12 +627,10 @@
 			toast.success($i18n.t('Folder updated successfully'));
 
 			if ($selectedFolder?.id === folderId) {
-				const folder = await loadFolderDetails(getAccessToken(), folderId, true).catch(
-					(error) => {
-						toast.error(`${error}`);
-						return null;
-					}
-				);
+				const folder = await loadFolderDetails(getAccessToken(), folderId, true).catch((error) => {
+					toast.error(`${error}`);
+					return null;
+				});
 
 				if (folder) {
 					await selectedFolder.set(folder);

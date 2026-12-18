@@ -598,9 +598,7 @@
 											data-focus-row={member.id}
 											on:click={() =>
 												withListFocus(listElement, member.id, () =>
-													changeMembers(() =>
-														removeTeamMembers(getAccessToken(), id, [member.id])
-													)
+													changeMembers(() => removeTeamMembers(getAccessToken(), id, [member.id]))
 												)}><XMark className="size-3.5" /></button
 										>
 									{:else if canManageMembers}

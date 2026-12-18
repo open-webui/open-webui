@@ -76,11 +76,9 @@
 						toast.error(`${error}`);
 					});
 				} else if (type === 'function') {
-					res = await updateFunctionUserValvesById(getAccessToken(), id, valves).catch(
-						(error) => {
-							toast.error(`${error}`);
-						}
-					);
+					res = await updateFunctionUserValvesById(getAccessToken(), id, valves).catch((error) => {
+						toast.error(`${error}`);
+					});
 				}
 			} else {
 				if (type === 'tool') {

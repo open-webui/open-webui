@@ -71,14 +71,12 @@
 	}
 
 	export async function startNewCanvas() {
-		const canvas = await createCanvas(
-			getAccessToken(),
-			$i18n.t('Untitled canvas'),
-			folderId
-		).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
+		const canvas = await createCanvas(getAccessToken(), $i18n.t('Untitled canvas'), folderId).catch(
+			(error) => {
+				toast.error(`${error}`);
+				return null;
+			}
+		);
 		if (!canvas) return;
 		open(`/canvases/${canvas.id}`, canvas.title);
 		await onReload();

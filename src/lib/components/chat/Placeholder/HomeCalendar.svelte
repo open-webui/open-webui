@@ -38,9 +38,7 @@
 		const end = new Date(Math.max(+addDays(shown.at(-1)!, 1), +addDays(today, 7)));
 		const [calendars, found] = await Promise.all([
 			getCalendars(getAccessToken()).catch(() => []),
-			getCalendarEvents(getAccessToken(), shown[0].toISOString(), end.toISOString()).catch(
-				() => []
-			)
+			getCalendarEvents(getAccessToken(), shown[0].toISOString(), end.toISOString()).catch(() => [])
 		]);
 		colors = Object.fromEntries((calendars ?? []).map(({ id, color }) => [id, color]));
 		// Automation runs are not something to attend.

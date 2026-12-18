@@ -113,11 +113,7 @@
 			pipelines[idx].id,
 			selectedPipelinesUrlIdx
 		);
-		valves = await getPipelineValves(
-			getAccessToken(),
-			pipelines[idx].id,
-			selectedPipelinesUrlIdx
-		);
+		valves = await getPipelineValves(getAccessToken(), pipelines[idx].id, selectedPipelinesUrlIdx);
 
 		for (const property in valves_spec.properties) {
 			if (valves_spec.properties[property]?.type === 'array') {
@@ -211,14 +207,12 @@
 			return;
 		}
 
-		const res = await deletePipeline(
-			getAccessToken(),
-			pipeline.id,
-			selectedPipelinesUrlIdx
-		).catch((error) => {
-			toast.error(`${error}`);
-			return null;
-		});
+		const res = await deletePipeline(getAccessToken(), pipeline.id, selectedPipelinesUrlIdx).catch(
+			(error) => {
+				toast.error(`${error}`);
+				return null;
+			}
+		);
 
 		if (res) {
 			toast.success($i18n.t('Pipeline deleted successfully'));

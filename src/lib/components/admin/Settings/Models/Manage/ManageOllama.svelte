@@ -356,12 +356,10 @@
 			}
 		} else {
 			uploadProgress = 0;
-			fileResponse = await downloadModel(getAccessToken(), modelFileUrl, urlIdx).catch(
-				(error) => {
-					toast.error(`${error}`);
-					return null;
-				}
-			);
+			fileResponse = await downloadModel(getAccessToken(), modelFileUrl, urlIdx).catch((error) => {
+				toast.error(`${error}`);
+				return null;
+			});
 		}
 
 		if (fileResponse && fileResponse.ok) {

@@ -149,9 +149,7 @@
 					[artifact.id]: tools.map((tool) => tool.name)
 				};
 				settings.set({ ...$settings, artifactTools });
-				await updateUserSettings(getAccessToken(), { ui: { artifactTools } }).catch(
-					console.error
-				);
+				await updateUserSettings(getAccessToken(), { ui: { artifactTools } }).catch(console.error);
 			}
 			return accepted;
 		})());
@@ -233,9 +231,7 @@
 		const version = picturing;
 		picturing = null;
 		if (!version || called || !(image instanceof Blob)) return;
-		await updateArtifactPreview(getAccessToken(), artifact.id, version, image).catch(
-			console.error
-		);
+		await updateArtifactPreview(getAccessToken(), artifact.id, version, image).catch(console.error);
 	};
 
 	const onPageMessage = async ({ data }: MessageEvent, from: MessagePort) => {

@@ -137,11 +137,7 @@
 		{#if bridge.error}
 			<div class="call-error">
 				<p role="alert">{bridge.error}</p>
-				<button
-					type="button"
-					class="text-action"
-					on:click={() => bridge.connect(getAccessToken())}
-				>
+				<button type="button" class="text-action" on:click={() => bridge.connect(getAccessToken())}>
 					{$i18n.t('Retry')}
 				</button>
 			</div>

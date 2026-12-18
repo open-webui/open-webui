@@ -579,14 +579,12 @@
 
 		let feedback = null;
 		if (message?.feedbackId) {
-			feedback = await updateFeedbackById(
-				getAccessToken(),
-				message.feedbackId,
-				feedbackItem
-			).catch((error) => {
-				console.error(error);
-				return null;
-			});
+			feedback = await updateFeedbackById(getAccessToken(), message.feedbackId, feedbackItem).catch(
+				(error) => {
+					console.error(error);
+					return null;
+				}
+			);
 		}
 
 		if (!feedback) {
@@ -628,13 +626,11 @@
 					feedbackItem.data = { ...feedbackItem.data, ...taggedMessage.annotation };
 
 					saveMessage(message.id, taggedMessage);
-					await updateFeedbackById(
-						getAccessToken(),
-						taggedMessage.feedbackId,
-						feedbackItem
-					).catch((error) => {
-						toast.error(`${error}`);
-					});
+					await updateFeedbackById(getAccessToken(), taggedMessage.feedbackId, feedbackItem).catch(
+						(error) => {
+							toast.error(`${error}`);
+						}
+					);
 				}
 			}
 		}
