@@ -901,6 +901,15 @@ MINERU_MAX_MARKDOWN_BYTES = (
     int(os.getenv('MINERU_MAX_MARKDOWN_BYTES')) if os.getenv('MINERU_MAX_MARKDOWN_BYTES') else None
 )
 
+# Per-PDF limits for the built-in PDF extractor: a small crafted PDF can unpack and emit
+# enough data to stall the server. Unset means no limit beyond pypdf's own.
+PDF_LOADER_MAX_CONTENT_BYTES = (
+    int(os.getenv('PDF_LOADER_MAX_CONTENT_BYTES')) if os.getenv('PDF_LOADER_MAX_CONTENT_BYTES') else None
+)
+PDF_LOADER_MAX_TEXT_CHARS = (
+    int(os.getenv('PDF_LOADER_MAX_TEXT_CHARS')) if os.getenv('PDF_LOADER_MAX_TEXT_CHARS') else None
+)
+
 rapidocr_params = os.getenv('RAPIDOCR_PARAMS', '{"EngineConfig.onnxruntime.intra_op_num_threads": 1}')
 try:
     rapidocr_params = json.loads(rapidocr_params)
