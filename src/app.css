@@ -1181,6 +1181,14 @@ html.high-contrast .tiptap ul[data-type='taskList'] .pm-list-drag-handle {
 	html:where(.high-contrast):not(:where(.dark)) .text-sky-600 {
 		color: var(--color-sky-800);
 	}
+
+	html:where(.high-contrast):not(:where(.dark)) .text-green-700 {
+		color: var(--color-green-800);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .text-yellow-700 {
+		color: var(--color-yellow-800);
+	}
 }
 
 html.high-contrast:not(.dark)
