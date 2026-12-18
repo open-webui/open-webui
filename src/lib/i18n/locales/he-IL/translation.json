@@ -4018,7 +4018,7 @@
 	"settings.admin.authentication.autoRedirect.label": "הפניה אוטומטית",
 	"settings.admin.authentication.blockedGroups.description": "קבוצות אצל הספק שנחסמות מהתחברות.",
 	"settings.admin.authentication.blockedGroups.label": "קבוצות חסומות",
-	"settings.admin.authentication.browserSessionMaxAge.description": "משך הזמן שבו משתמשים יכולים להישאר מחוברים בדפדפן, גם בזמן פעילות. השתמש ביחידות s, m, h, d או w. הזן ‎-1 או 0 כדי להשתמש בערך של SESSION_MAX_AGE.",
+	"settings.admin.authentication.browserSessionMaxAge.description": "משך הזמן שבו משתמשים יכולים להישאר מחוברים בדפדפן, גם בזמן פעילות. השתמש ביחידות s, m, h, d או w. הזן \u200e-1 או 0 כדי להשתמש בערך של SESSION_MAX_AGE.",
 	"settings.admin.authentication.browserSessionMaxAge.label": "משך ההתחברות המרבי בדפדפן",
 	"settings.admin.authentication.certificatePath.description": "קובץ התעודה המשמש לאימות TLS.",
 	"settings.admin.authentication.certificatePath.label": "נתיב התעודה",
