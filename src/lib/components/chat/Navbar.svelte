@@ -74,9 +74,7 @@
 		{#if !chat?.id}
 			<Tooltip content={$i18n.t(`Temporary Chat`)}>
 				<button
-					class="flex size-6 {tabbed
-						? ''
-						: 'max-md:size-9'} cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+					class="flex size-6 cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 					id="temporary-chat-button"
 					on:click={() => onTemporaryChange?.(!$temporaryChat)}
 					aria-label={$i18n.t(`Temporary Chat`)}
@@ -109,9 +107,9 @@
 	{#if $mobile && !$temporaryChat && chat && chat.id}
 		<Tooltip content={$i18n.t('New Chat')}>
 			<button
-				class="flex {tabbed ? 'size-6' : 'size-9'} {$showSidebar
+				class="flex size-6 {$showSidebar
 					? 'md:hidden'
-					: ''} cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+					: ''} cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 				on:click={() => {
 					initNewChat();
 				}}
@@ -160,12 +158,12 @@
 
 		<div class=" flex max-w-full w-full mx-auto bg-transparent">
 			<div class="flex items-center w-full max-w-full">
-				{#if $mobile}
-					<div class="me-1 flex flex-none items-center self-center">
+				{#if $mobile && !$showSidebar}
+					<div class="me-1 flex flex-none items-center self-start">
 						<Tooltip content={$showSidebar ? $i18n.t('Close Sidebar') : $i18n.t('Open Sidebar')}>
 							<button
 								id="sidebar-toggle-button"
-								class="flex size-9 items-center justify-center cursor-pointer rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+								class="flex cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 								on:click={() => {
 									showSidebar.set(!$showSidebar);
 								}}
@@ -183,8 +181,7 @@
 				{/if}
 
 				<div
-					class="flex-1 min-w-0 overflow-hidden max-w-full md:mt-0.5 md:py-0.5 ps-1 {$showSidebar &&
-					!$mobile
+					class="flex-1 min-w-0 overflow-hidden max-w-full md:mt-0.5 md:py-0.5 ps-1 {$showSidebar
 						? 'ms-1'
 						: ''}"
 				>
@@ -226,7 +223,7 @@
 					{/if}
 				</div>
 
-				<div class="lg:me-1 flex flex-none items-center gap-0.5 md:gap-2 self-center">
+				<div class="lg:me-1 flex flex-none items-center gap-2 self-center">
 					<!-- <div class="md:hidden flex self-center w-[0.0625rem] h-5 mx-2 bg-base-300 dark:bg-stone-700" /> -->
 
 					{#if !tabbed}{@render renderChatActions()}{/if}
@@ -234,7 +231,7 @@
 					{#if history.currentId || $selectedMachineId || $user?.role === 'admin' || ($user?.role === 'user' && ($user.permissions?.chat?.side_chat ?? false))}
 						<Tooltip content={$i18n.t('Tabs')}>
 							<button
-								class="flex size-6 max-md:size-9 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+								class="flex size-6 cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 								on:click={() => showTabs.set(!$showTabs)}
 								aria-label={$i18n.t('Tabs')}
 								aria-expanded={!!$showTabs}

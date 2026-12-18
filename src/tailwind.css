@@ -234,3 +234,4 @@
 }
 
 @custom-variant hover (&:hover);
+@custom-variant high-contrast (&:where(html.high-contrast *));

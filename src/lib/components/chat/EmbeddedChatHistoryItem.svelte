@@ -41,9 +41,7 @@
 	</button>
 
 	<div
-		class="{showMenu
-			? 'visible'
-			: 'hover-reveal'} pointer-coarse:opacity-100! pointer-coarse:pointer-events-auto! ms-auto flex shrink-0 items-center gap-1.5 ps-2"
+		class="{showMenu ? 'visible' : 'hover-reveal'} ms-auto flex shrink-0 items-center gap-1.5 ps-2"
 	>
 		<Dropdown
 			bind:show={showMenu}
@@ -56,7 +54,7 @@
 		>
 			<Tooltip
 				content={$i18n.t('More')}
-				className="group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 opacity-0"
+				className="group-hover:opacity-100 group-focus-within:opacity-100 opacity-0"
 			>
 				<button
 					type="button"
