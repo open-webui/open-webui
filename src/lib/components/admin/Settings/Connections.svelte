@@ -482,6 +482,9 @@
 	<div class="px-4 pb-4">
 		<pre
 			bind:this={runtimeLogsElement}
+			tabindex="0"
+			role="region"
+			aria-label={$i18n.t('Logs')}
 			class="h-[24rem] max-h-[60vh] overflow-auto whitespace-pre rounded-lg bg-base-50 p-2 font-mono text-[0.6875rem] leading-relaxed text-base-600 dark:bg-base-850 dark:text-base-400">{runtimeLogs ||
 				$i18n.t('No logs yet.')}</pre>
 	</div>

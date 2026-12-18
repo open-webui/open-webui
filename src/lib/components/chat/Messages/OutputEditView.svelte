@@ -300,6 +300,9 @@
 								{/if}
 								{#if di.outputItem}
 									<pre
+										tabindex="0"
+										role="region"
+										aria-label={$i18n.t('Output')}
 										class="text-xs font-mono whitespace-pre-wrap overflow-x-auto mt-1 max-h-32 overflow-y-auto">{JSON.stringify(
 											di.outputItem.output,
 											null,
@@ -314,6 +317,9 @@
 								{/if}
 								{#if di.item.output}
 									<pre
+										tabindex="0"
+										role="region"
+										aria-label={$i18n.t('Output')}
 										class="text-xs font-mono whitespace-pre-wrap overflow-x-auto mt-1 max-h-32 overflow-y-auto">{typeof di
 											.item.output === 'object'
 											? JSON.stringify(di.item.output, null, 2)

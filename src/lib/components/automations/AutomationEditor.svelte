@@ -1288,6 +1288,9 @@
 							<!-- What the code printed and returned, under the run's text. -->
 							<pre
 								transition:slide={{ duration: 300, easing: quintOut, axis: 'y' }}
+								tabindex="0"
+								role="region"
+								aria-label={$i18n.t('Output')}
 								class="ps-7 pe-2 pt-1 pb-1.5 text-xs text-base-700 dark:text-base-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{run.output}</pre>
 						{/if}
 					{/each}

@@ -142,6 +142,9 @@
 	>
 		<pre
 			slot="content"
+			tabindex="0"
+			role="region"
+			aria-label={key}
 			class="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-base-50 p-3 font-mono text-[0.6875rem] text-base-700 scrollbar-hover dark:bg-base-0/[0.03] dark:text-base-300">{value}</pre>
 	</Collapsible>
 {/each}
