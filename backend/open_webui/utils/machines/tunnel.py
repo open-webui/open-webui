@@ -130,6 +130,13 @@ class Tunnel:
         # Decoded, as ASGI's `path` is.
         path = unquote(header.get('path', ''))
         try:
+            # Signing in here would turn access to a machine into an Open WebUI account.
+            if path.startswith(('/api/v1/auths', '/oauth/')):
+                while (await queue.get())[0]['type'] == 'data':
+                    pass
+                await self.send(stream, 'http-response', status=403, headers=[['content-length', '0']])
+                await self.send(stream, 'end')
+                return
             connections = await Config.get('machines.connections', []) or []
             connection = next((c for c in connections if c.get('id') == self.connection_id), {})
             if connection and not (connection.get('config') or {}).get('open_webui_access', False):
