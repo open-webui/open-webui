@@ -252,8 +252,6 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
     await throttle(request)
     proof = await verify_proof(request.state.claims)
     direct_login = await is_direct_device_login(request, session_id, proof)
-    if not direct_login:
-        await confirm_session_proof(request, proof)
     row = await AuthSessions.get(str(session_id))
     authorization = row.data.get('authorization', {}) if row else {}
     if (
@@ -271,6 +269,10 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
         if not confirm or intent.get('sid') != sid:
             request.session['device_login'] = {**intent, 'sid': sid}
             raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
+    elif not confirm:
+        raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
+    else:
+        await confirm_session_proof(request, proof)
     code = create_token({'typ': 'session_code', 'id': user.id, 'sid': row.id, **proof}, dt.timedelta(seconds=60))
     if not await AuthSessions.change(
         row.id,

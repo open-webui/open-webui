@@ -41,26 +41,31 @@ export async function confirmedPost(
 			body: payload
 		});
 	};
-	const response = await send();
-	if (response.status !== 403) return response;
-	const error = await response
-		.clone()
-		.json()
-		.catch(() => null);
-	const confirmDevice = action === 'device' && error?.detail?.code === 'confirm_device_login';
-	if (!confirmDevice && error?.detail !== 'reauthentication_required') return response;
-	if (get(confirmation)) throw new Error('Another confirmation is in progress.');
-	const verified = await new Promise<boolean>((resolve) => {
-		confirmation.set({
-			action,
-			deviceName: confirmDevice ? error.detail.name : undefined,
-			finish: (confirmed) => {
-				confirmation.set(null);
-				resolve(confirmed);
-			}
+	let response = await send();
+	let approved = false;
+	// Approving the app and confirming identity can both be required, in that order.
+	for (let round = 0; round < 2 && response.status === 403; round++) {
+		const error = await response
+			.clone()
+			.json()
+			.catch(() => null);
+		const confirmDevice = action === 'device' && error?.detail?.code === 'confirm_device_login';
+		if (!confirmDevice && error?.detail !== 'reauthentication_required') return response;
+		if (get(confirmation)) throw new Error('Another confirmation is in progress.');
+		const verified = await new Promise<boolean>((resolve) => {
+			confirmation.set({
+				action,
+				deviceName: confirmDevice ? error.detail.name : undefined,
+				finish: (confirmed) => {
+					confirmation.set(null);
+					resolve(confirmed);
+				}
+			});
 		});
-	});
-	if (!verified) throw new DOMException('Confirmation cancelled.', 'AbortError');
-	token = getAccessToken() || token;
-	return send(confirmDevice);
+		if (!verified) throw new DOMException('Confirmation cancelled.', 'AbortError');
+		token = getAccessToken() || token;
+		approved ||= confirmDevice;
+		response = await send(approved);
+	}
+	return response;
 }
