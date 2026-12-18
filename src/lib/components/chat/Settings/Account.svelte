@@ -352,21 +352,26 @@
 		params = { ...params, ...$settings.params };
 		params.stop = $settings?.params?.stop ? ($settings?.params?.stop ?? []).join(',') : null;
 
+		// Fields edited while the account reloads keep the edit.
+		const saved = { name, profileImageUrl, bio, gender, _gender, dateOfBirth };
 		const user = await getSessionUser(getAccessToken()).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 
 		if (user) {
-			name = user?.name ?? '';
-			profileImageUrl = user?.profile_image_url ?? '';
+			if (name === saved.name) name = user?.name ?? '';
+			if (profileImageUrl === saved.profileImageUrl)
+				profileImageUrl = user?.profile_image_url ?? '';
 			savedBannerUrl = bannerUrl = bannerSrc(user.id, user?.profile_banner_image_url ?? null);
-			bio = user?.bio ?? '';
+			if (bio === saved.bio) bio = user?.bio ?? '';
 
-			gender = user?.gender ?? '';
-			_gender = ['', 'male', 'female'].includes(gender) ? gender : 'custom';
+			if (gender === saved.gender && _gender === saved._gender) {
+				gender = user?.gender ?? '';
+				_gender = ['', 'male', 'female'].includes(gender) ? gender : 'custom';
+			}
 
-			dateOfBirth = user?.date_of_birth ?? '';
+			if (dateOfBirth === saved.dateOfBirth) dateOfBirth = user?.date_of_birth ?? '';
 		}
 
 		const userVariables = await getUserVariables(getAccessToken()).catch((error) => {
