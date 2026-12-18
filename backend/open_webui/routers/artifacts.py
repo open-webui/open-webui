@@ -268,6 +268,7 @@ class ArtifactViewForm(BaseModel):
 
 @router.post('/{id}/view', response_model=dict, dependencies=[Depends(check_artifacts_enabled)])
 async def view_artifact(
+    request: Request,
     id: str,
     form_data: ArtifactViewForm,
     user=Depends(get_verified_user),
@@ -275,7 +276,7 @@ async def view_artifact(
 ):
     artifact = await get_artifact_with_access(id, user, 'read', db)
     return {
-        **await create_artifact_view(user, artifact, form_data.version_id, form_data.origin),
+        **await create_artifact_view(request, user, artifact, form_data.version_id, form_data.origin),
         'state': artifact.state or {},
     }
 
