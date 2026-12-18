@@ -80,9 +80,9 @@ def challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
 
 
-async def throttle(request):
-    ip = request.client.host if request.client else 'unknown'
-    if await limiter.is_limited(getattr(request.app.state, 'redis', None), 'sessions:' + digest(ip)):
+async def throttle(request, key: str | None = None):
+    key = key or (request.client.host if request.client else 'unknown')
+    if await limiter.is_limited(getattr(request.app.state, 'redis', None), 'sessions:' + digest(key)):
         raise HTTPException(429, 'Too many login attempts. Try again shortly.')
 
 
@@ -183,7 +183,8 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
     if not token:
         # An ordinary visit to the sign-in page has no session to resume.
         return None
-    await throttle(request)
+    # Every page load renews, so limit each session rather than a shared address.
+    await throttle(request, (decode_token(token) or {}).get('sid'))
     result = await rotate_session(
         token, form.request_id, browser=True, browser_proof=form.proof, socket_id=form.socket_id
     )
