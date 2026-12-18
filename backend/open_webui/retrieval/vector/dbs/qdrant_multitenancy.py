@@ -55,6 +55,7 @@ class QdrantClient(VectorDBBase):
         self.GRPC_PORT = QDRANT_GRPC_PORT
         self.QDRANT_TIMEOUT = QDRANT_TIMEOUT
         self.QDRANT_HNSW_M = QDRANT_HNSW_M
+        self.indexed_collections: set[str] = set()
 
         if not self.QDRANT_URI:
             raise ValueError('QDRANT_URI is not set. Please configure it in the environment variables.')
@@ -178,7 +179,10 @@ class QdrantClient(VectorDBBase):
             ),
         )
 
-        for field in ('metadata.hash', 'metadata.file_id'):
+        self._create_payload_indexes(mt_collection_name)
+
+    def _create_payload_indexes(self, mt_collection_name: str):
+        for field in ('metadata.hash', 'metadata.file_id', 'metadata.knowledge_base_id', 'metadata.folder_id'):
             self.client.create_payload_index(
                 collection_name=mt_collection_name,
                 field_name=field,
@@ -186,6 +190,7 @@ class QdrantClient(VectorDBBase):
                     type=models.KeywordIndexType.KEYWORD,
                     on_disk=self.QDRANT_ON_DISK,
                 ),
+                wait=False,
             )
 
     def _create_points(self, items: List[VectorItem], tenant_id: str) -> List[PointStruct]:
@@ -278,6 +283,9 @@ class QdrantClient(VectorDBBase):
 
         conditions = [_tenant_filter(tenant_id)]
         if filter:
+            if mt_collection not in self.indexed_collections:
+                self._create_payload_indexes(mt_collection)
+                self.indexed_collections.add(mt_collection)
             conditions.extend(_metadata_filter(key, op, value) for key, op, value in iter_filter_conditions(filter))
         query_response = self.client.query_points(
             collection_name=mt_collection,
