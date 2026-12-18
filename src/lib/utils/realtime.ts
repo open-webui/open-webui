@@ -1,6 +1,10 @@
 import { v4 as uuidv4 } from 'uuid';
 import { AUDIO_API_BASE_URL } from '$lib/constants';
 
+export function getRealtimeAudioWorkletUrl() {
+	return new URL('./realtime-audio.js', import.meta.url);
+}
+
 export type BridgeSubmission = {
 	status: 'submitted' | 'deferred' | 'rejected';
 	chatId?: string;
@@ -136,7 +140,10 @@ export class RealtimeCall {
 			]);
 			if (!context.modelId) throw new Error('Select one chat model or agent.');
 			this.context = new AudioContext({ sampleRate: 24000 });
-			if (this.context.sampleRate !== 24000 || !this.context.audioWorklet) {
+			if (!this.context.audioWorklet) {
+				throw new Error('This browser does not support AudioWorklet audio.');
+			}
+			if (this.context.sampleRate !== 24000) {
 				throw new Error(
 					'This browser cannot use 24 kHz AudioWorklet audio. Use Standard call mode.'
 				);
@@ -150,7 +157,7 @@ export class RealtimeCall {
 				return;
 			}
 			this.stream = stream;
-			await this.context.audioWorklet.addModule(new URL('./realtime-audio.js', import.meta.url));
+			await this.context.audioWorklet.addModule(getRealtimeAudioWorkletUrl());
 			if (session !== this.session) return;
 			this.audio = new AudioWorkletNode(this.context, 'realtime-audio', {
 				outputChannelCount: [1]

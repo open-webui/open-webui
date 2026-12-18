@@ -16,7 +16,7 @@
 	import VideoInputMenu from './CallOverlay/VideoInputMenu.svelte';
 	import { KokoroWorker } from '$lib/workers/KokoroWorker';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
-	import type { RealtimeCall } from '$lib/utils/realtime';
+	import { getRealtimeAudioWorkletUrl, type RealtimeCall } from '$lib/utils/realtime';
 	import VoiceAvatar from './CallOverlay/VoiceAvatar.svelte';
 	import type { AvatarAnimationCommand } from '$lib/utils/voice-avatar';
 	import { getChatContext } from '$lib/components/chat/context';
@@ -37,7 +37,6 @@
 	let model = null;
 
 	let loading = false;
-	let confirmed = false;
 	let interrupted = false;
 	let assistantSpeaking = false;
 	let muted = false;
@@ -48,10 +47,14 @@
 
 	let rmsLevel = 0;
 	let hasStartedSpeaking = false;
-	let mediaRecorder;
 	let audioStream = null;
 	let audioContext: AudioContext | undefined;
-	let audioChunks = [];
+	let audioStreamSource: MediaStreamAudioSourceNode | undefined;
+	let audioWorkletNode: AudioWorkletNode | undefined;
+	let audioChunks: ArrayBuffer[] = [];
+	let preRollChunks: ArrayBuffer[] = [];
+	let preRollBytes = 0;
+	let captureEnabled = false;
 	let destroyed = false;
 	let avatarView: VoiceAvatar | undefined;
 	let failedAvatar = '';
@@ -246,7 +249,50 @@
 	};
 
 	const MIN_DECIBELS = -55;
+	const PRE_ROLL_MS = 500;
 	const VISUALIZER_BUFFER_LENGTH = 300;
+
+	const isMicSuppressed = () =>
+		muted || (assistantSpeaking && !($settings?.voiceInterruption ?? false));
+
+	const clearPreRoll = () => {
+		preRollChunks = [];
+		preRollBytes = 0;
+	};
+
+	const setCaptureEnabled = (enabled: boolean) => {
+		if (captureEnabled === enabled) return;
+		captureEnabled = enabled;
+		audioWorkletNode?.port.postMessage({ type: 'capture', enabled });
+		if (!enabled) {
+			hasStartedSpeaking = false;
+			audioChunks = [];
+			clearPreRoll();
+		}
+	};
+
+	const encodeWav = (chunks: ArrayBuffer[], sampleRate: number) => {
+		const totalBytes = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+		const header = new ArrayBuffer(44);
+		const view = new DataView(header);
+		const writeString = (offset: number, text: string) => {
+			for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+		};
+		writeString(0, 'RIFF');
+		view.setUint32(4, 36 + totalBytes, true);
+		writeString(8, 'WAVE');
+		writeString(12, 'fmt ');
+		view.setUint32(16, 16, true);
+		view.setUint16(20, 1, true);
+		view.setUint16(22, 1, true);
+		view.setUint32(24, sampleRate, true);
+		view.setUint32(28, sampleRate * 2, true);
+		view.setUint16(32, 2, true);
+		view.setUint16(34, 16, true);
+		writeString(36, 'data');
+		view.setUint32(40, totalBytes, true);
+		return new Blob([header, ...chunks], { type: 'audio/wav' });
+	};
 
 	const transcribeHandler = async (audioBlob) => {
 		// Create a blob from the audio chunks
@@ -277,107 +323,49 @@
 		}
 	};
 
-	const stopRecordingCallback = async (_continue = true) => {
-		// $voiceCall stays true when the chat page unmounts
-		if ($voiceCall && !destroyed) {
-			console.log('%c%s', 'color: red; font-size: 20px;', '🚨 stopRecordingCallback 🚨');
+	const submitRecording = async (chunks: ArrayBuffer[], sampleRate: number) => {
+		if (!chunks.length) return;
 
-			// deep copy the audioChunks array
-			const _audioChunks = audioChunks.slice(0);
+		loading = true;
+		emoji = null;
 
-			audioChunks = [];
-			mediaRecorder = false;
+		try {
+			if (cameraStream) {
+				const imageUrl = takeScreenshot();
 
-			if (_continue) {
-				startRecording();
-			}
-
-			if (confirmed) {
-				loading = true;
-				emoji = null;
-
-				if (cameraStream) {
-					const imageUrl = takeScreenshot();
-
-					files = [
-						{
-							type: 'image',
-							url: imageUrl
-						}
-					];
-				}
-
-				const audioBlob = new Blob(_audioChunks, { type: 'audio/wav' });
-				await transcribeHandler(audioBlob);
-
-				confirmed = false;
-				loading = false;
-			}
-		} else {
-			audioChunks = [];
-			mediaRecorder = false;
-
-			if (audioStream) {
-				const tracks = audioStream.getTracks();
-				tracks.forEach((track) => track.stop());
-			}
-			audioStream = null;
-		}
-	};
-
-	const startRecording = async () => {
-		if ($voiceCall && !destroyed) {
-			if (!audioStream) {
-				audioStream = await navigator.mediaDevices.getUserMedia({
-					audio: {
-						echoCancellation: true,
-						noiseSuppression: true,
-						autoGainControl: true
+				files = [
+					{
+						type: 'image',
+						url: imageUrl
 					}
-				});
+				];
 			}
 
-			if (audioStream) {
-				// hardware track muting disabled to prevent backend translation errors with malformed WebM files
-			}
-
-			mediaRecorder = new MediaRecorder(audioStream);
-
-			mediaRecorder.onstart = () => {
-				console.log('Recording started');
-				audioChunks = [];
-			};
-
-			mediaRecorder.ondataavailable = (event) => {
-				if (hasStartedSpeaking) {
-					audioChunks.push(event.data);
-				}
-			};
-
-			mediaRecorder.onstop = (e) => {
-				console.log('Recording stopped', audioStream, e);
-				stopRecordingCallback();
-			};
-
-			analyseAudio(audioStream);
+			await transcribeHandler(encodeWav(chunks, sampleRate));
+		} finally {
+			loading = false;
 		}
 	};
 
 	// Chrome on Android caps open audio outputs at 10.
 	const closeAudioContext = () => {
+		audioStreamSource?.disconnect();
+		audioStreamSource = undefined;
+		if (audioWorkletNode) {
+			audioWorkletNode.port.onmessage = null;
+			audioWorkletNode.disconnect();
+			audioWorkletNode.port.close();
+			audioWorkletNode = undefined;
+		}
+		captureEnabled = false;
+		hasStartedSpeaking = false;
+		audioChunks = [];
+		clearPreRoll();
 		void audioContext?.close();
 		audioContext = undefined;
 	};
 
 	const stopAudioStream = async () => {
-		try {
-			if (mediaRecorder) {
-				mediaRecorder.stop();
-			}
-		} catch (error) {
-			console.log('Error stopping audio stream:', error);
-		}
-
 		closeAudioContext();
 
 		if (!audioStream) return;
@@ -399,14 +387,93 @@
 		return Math.sqrt(sumSquares / data.length);
 	};
 
-	const analyseAudio = (stream) => {
-		closeAudioContext();
-		audioContext = new AudioContext();
-		const audioStreamSource = audioContext.createMediaStreamSource(stream);
+	const startRecording = async () => {
+		if (!$voiceCall || destroyed) return;
 
-		const analyser = audioContext.createAnalyser();
-		analyser.minDecibels = MIN_DECIBELS;
-		audioStreamSource.connect(analyser);
+		let context: AudioContext | undefined;
+		let analyser: AnalyserNode;
+		let workletNode: AudioWorkletNode;
+		const stopIfStale = async (stream?: MediaStream) => {
+			if ($voiceCall && !destroyed && audioContext === context) return false;
+			stream?.getTracks().forEach((track) => track.stop());
+			if (audioContext === context) await stopAudioStream();
+			return true;
+		};
+		const failAudio = async (error: unknown) => {
+			if (audioContext !== context) return;
+			console.error(error);
+			await stopAudioStream();
+			if ($voiceCall && !destroyed) {
+				toast.error(error instanceof Error ? error.message : `${error}`);
+				voiceCall.set(false);
+				dispatch('close');
+			}
+		};
+		try {
+			context = new AudioContext();
+			audioContext = context;
+			if (!context.audioWorklet) {
+				throw new Error($i18n.t('This browser does not support AudioWorklet audio.'));
+			}
+			const stream = await navigator.mediaDevices.getUserMedia({
+				audio: {
+					channelCount: 1,
+					echoCancellation: true,
+					noiseSuppression: true,
+					autoGainControl: true
+				}
+			});
+			if (await stopIfStale(stream)) return;
+			audioStream = stream;
+			void context.resume().catch((error) => void failAudio(error));
+			await context.audioWorklet.addModule(getRealtimeAudioWorkletUrl());
+			if (await stopIfStale()) return;
+
+			const source = context.createMediaStreamSource(stream);
+			audioStreamSource = source;
+			analyser = context.createAnalyser();
+			analyser.minDecibels = MIN_DECIBELS;
+			analyser.maxDecibels = -30;
+			source.connect(analyser);
+
+			workletNode = new AudioWorkletNode(context, 'realtime-audio', {
+				outputChannelCount: [1]
+			});
+			audioWorkletNode = workletNode;
+			source.connect(workletNode);
+			// Connected with silent output so browsers keep pulling process().
+			workletNode.connect(context.destination);
+		} catch (error) {
+			await failAudio(error);
+			return;
+		}
+		const activeContext = context;
+
+		const maxPreRollBytes = Math.ceil((activeContext.sampleRate * 2 * PRE_ROLL_MS) / 1000);
+		workletNode.port.onmessage = ({ data }: MessageEvent<{ type: string; pcm?: ArrayBuffer }>) => {
+			if (
+				audioContext !== activeContext ||
+				!$voiceCall ||
+				destroyed ||
+				data.type !== 'input' ||
+				!data.pcm
+			) {
+				return;
+			}
+			if (!captureEnabled || isMicSuppressed()) {
+				return;
+			}
+			if (hasStartedSpeaking) {
+				audioChunks.push(data.pcm);
+				return;
+			}
+			preRollChunks.push(data.pcm);
+			preRollBytes += data.pcm.byteLength;
+			while (preRollBytes - preRollChunks[0].byteLength >= maxPreRollBytes) {
+				preRollBytes -= preRollChunks.shift()!.byteLength;
+			}
+		};
+		setCaptureEnabled(!isMicSuppressed());
 
 		const bufferLength = analyser.frequencyBinCount;
 
@@ -414,23 +481,21 @@
 		const timeDomainData = new Uint8Array(analyser.fftSize);
 
 		let lastSoundTime = Date.now();
-		hasStartedSpeaking = false;
 
 		console.log('🔊 Sound detection started', lastSoundTime, hasStartedSpeaking);
 
 		const detectSound = () => {
 			const processFrame = () => {
-				if (!mediaRecorder || !$voiceCall) {
+				if (audioContext !== activeContext || !$voiceCall || destroyed) {
 					return;
 				}
 
-				if (muted || (assistantSpeaking && !($settings?.voiceInterruption ?? false))) {
-					// Suppress mic input when muted or when assistant is speaking without interruption enabled
-					analyser.maxDecibels = 0;
-					analyser.minDecibels = -1;
-				} else {
-					analyser.minDecibels = MIN_DECIBELS;
-					analyser.maxDecibels = -30;
+				const suppressed = isMicSuppressed();
+				setCaptureEnabled(!suppressed);
+				if (suppressed) {
+					rmsLevel = 0;
+					window.requestAnimationFrame(processFrame);
+					return;
 				}
 
 				analyser.getByteTimeDomainData(timeDomainData);
@@ -439,21 +504,16 @@
 				// Calculate RMS level from time domain data
 				rmsLevel = calculateRMS(timeDomainData);
 
-				if (muted || (assistantSpeaking && !($settings?.voiceInterruption ?? false))) {
-					rmsLevel = 0;
-				}
-
 				// Check if initial speech/noise has started
 				const hasSound = domainData.some((value) => value > 0);
 				if (hasSound) {
 					// Big red text
 					console.log('%c%s', 'color: red; font-size: 20px;', '🔊 Sound detected');
-					if (mediaRecorder && mediaRecorder.state !== 'recording') {
-						mediaRecorder.start();
-					}
 
 					if (!hasStartedSpeaking) {
 						hasStartedSpeaking = true;
+						audioChunks = preRollChunks;
+						clearPreRoll();
 						stopAllAudio();
 					}
 
@@ -463,13 +523,11 @@
 				// Start silence detection only after initial speech/noise has been detected
 				if (hasStartedSpeaking) {
 					if (Date.now() - lastSoundTime > 2000) {
-						confirmed = true;
-
-						if (mediaRecorder) {
-							console.log('%c%s', 'color: red; font-size: 20px;', '🔇 Silence detected');
-							mediaRecorder.stop();
-							return;
-						}
+						console.log('%c%s', 'color: red; font-size: 20px;', '🔇 Silence detected');
+						const utteranceChunks = audioChunks;
+						audioChunks = [];
+						hasStartedSpeaking = false;
+						void submitRecording(utteranceChunks, activeContext.sampleRate);
 					}
 				}
 
@@ -747,6 +805,7 @@
 			audioAbortController = new AbortController();
 
 			assistantSpeaking = true;
+			if (isMicSuppressed()) setCaptureEnabled(false);
 			// Start monitoring and playing audio for the message ID
 			monitorAndPlayAudio(id, audioAbortController.signal);
 		}
@@ -787,14 +846,9 @@
 	const toggleMute = () => {
 		if (bridge) return bridge.mute();
 		muted = !muted;
-		if (muted && hasStartedSpeaking) {
+		if (muted) {
 			// Abort the ongoing recording so it doesn't accidentally send a partial sentence
-			hasStartedSpeaking = false;
-			confirmed = false;
-			audioChunks = [];
-			if (mediaRecorder && mediaRecorder.state === 'recording') {
-				mediaRecorder.stop();
-			}
+			setCaptureEnabled(false);
 		}
 	};
 
@@ -890,7 +944,7 @@
 
 			await stopAllAudio();
 
-			await stopRecordingCallback(false);
+			await stopAudioStream();
 			await stopCamera();
 		};
 	});
@@ -906,10 +960,9 @@
 		playbackAnalyser?.disconnect();
 		void playbackContext?.close();
 		await stopAllAudio();
-		await stopRecordingCallback(false);
+		await stopAudioStream();
 		await stopCamera();
 
-		await stopAudioStream();
 		eventTarget.removeEventListener('chat:start', chatStartHandler);
 		eventTarget.removeEventListener('chat', chatEventHandler);
 		eventTarget.removeEventListener('chat:finish', chatFinishHandler);
