@@ -852,7 +852,9 @@
 								></div>
 								<button
 									type="button"
-									class="absolute bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+									class="absolute {($settings?.highContrastMode ?? false)
+										? 'inline-flex min-h-6 items-center px-1.5'
+										: ''} bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 									on:click={() => (showCode = true)}>{$i18n.t('Expand')}</button
 								>
 							{/if}
@@ -901,7 +903,9 @@
 								></div>
 								<button
 									type="button"
-									class="absolute bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+									class="absolute {($settings?.highContrastMode ?? false)
+										? 'inline-flex min-h-6 items-center px-1.5'
+										: ''} bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 									on:click={() => (showPrompt = true)}>{$i18n.t('Expand')}</button
 								>
 							</div>
