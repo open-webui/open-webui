@@ -532,7 +532,6 @@ async def create_artifact_view(
     return {
         'path': f'/api/v1/artifacts/view/{token}/',
         'closed': closed,
-        'sandbox': SANDBOX if closed else OPEN_SANDBOX,
         'tools': [tool_summary(tool) for tool in snapshot['data']['tools']],
     }
 
