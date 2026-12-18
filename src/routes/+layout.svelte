@@ -128,6 +128,7 @@
 		'showMfaManagement',
 		/** @param {import('$lib/components/auth/MfaManagement.svelte').MfaManagementFlow} flow */
 		(flow) => {
+			clearReconnectTimer();
 			mfaManagement = flow;
 		}
 	);
@@ -154,6 +155,7 @@
 	let stopActivity = () => {};
 	let tokenTimer = null;
 	let isAuthRedirectInProgress = false;
+	const originalFetch = window.fetch.bind(window);
 
 	let showRefresh = false;
 
@@ -162,6 +164,10 @@
 
 	let heartbeatInterval = null;
 	let disconnectToastTimer = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let reconnectTimer = null;
+	let reconnectGeneration = 0;
+	let reconnecting = false;
 	let disconnectWarningShown = false;
 	let pageIsVisible = true;
 	let pageWasHidden = false;
@@ -170,6 +176,7 @@
 
 	const BREAKPOINT = 768;
 	const DISCONNECT_TOAST_DELAY_MS = 2000;
+	const RECONNECT_RETRY_DELAY_MS = 5000;
 	const RECENT_RESUME_GRACE_MS = 8000;
 	const RESUME_DISCONNECT_REASONS = new Set(['ping timeout', 'transport close', 'transport error']);
 
@@ -178,6 +185,57 @@
 			clearTimeout(disconnectToastTimer);
 			disconnectToastTimer = null;
 		}
+	};
+
+	const clearReconnectTimer = () => {
+		reconnectGeneration++;
+		reconnecting = false;
+		if (reconnectTimer) {
+			clearTimeout(reconnectTimer);
+			reconnectTimer = null;
+		}
+	};
+
+	const ensureDisconnectToast = () => {
+		if (!disconnectWarningShown && !disconnectToastTimer) scheduleDisconnectToast();
+	};
+
+	const reconnect = async () => {
+		clearReconnectTimer();
+		const expected = reconnectGeneration;
+		const sent = sessionRevision();
+		const isCurrent = () =>
+			expected === reconnectGeneration &&
+			hasSession() &&
+			!isAuthRedirectInProgress &&
+			!mfaManagement;
+		if (!isCurrent() || !$socket || $socket.active) return;
+		reconnecting = true;
+		try {
+			const shouldRenew = expiresSoon() || (await isCurrentSessionUnauthorized(originalFetch));
+			if (!isCurrent()) return;
+			if (shouldRenew && sent === sessionRevision()) {
+				const renewed = await renewSession(originalFetch, true);
+				if (!isCurrent()) return;
+				if (!renewed && sent === sessionRevision()) {
+					await clearExpiredSession();
+					return;
+				}
+			}
+		} catch {
+			if (!isCurrent()) return;
+			if (sent === sessionRevision()) {
+				reconnectTimer = setTimeout(reconnect, RECONNECT_RETRY_DELAY_MS * (0.5 + Math.random()));
+				ensureDisconnectToast();
+				return;
+			}
+		} finally {
+			if (expected === reconnectGeneration) reconnecting = false;
+		}
+		// Reconnecting while signing out reloads the open page without access.
+		if (!isCurrent() || !$socket) return;
+		if (!$socket.active) $socket.connect();
+		if (!$socket.connected) ensureDisconnectToast();
 	};
 
 	const recentlyResumed = () =>
@@ -198,8 +256,8 @@
 			disconnectToastTimer = null;
 
 			if (
-				!$socket?.active ||
-				$socket.connected ||
+				(!$socket?.active && !reconnectTimer) ||
+				$socket?.connected ||
 				!pageIsVisible ||
 				isLikelyResumeDisconnect(disconnectReason)
 			) {
@@ -247,6 +305,7 @@
 
 			// Cancel any pending disconnect toast if we reconnected quickly
 			clearDisconnectToastTimer();
+			clearReconnectTimer();
 
 			socketLost.set(false);
 			// Only show "Reconnected" if the user actually saw the disconnect warning
@@ -322,11 +381,8 @@
 				heartbeatInterval = null;
 			}
 
-			if (reason === 'io server disconnect' && hasSession()) {
-				checkTokenExpiry().finally(() => {
-					// Reconnecting while signing out reloads the open page without access.
-					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
-				});
+			if (reason === 'io server disconnect') {
+				reconnect();
 			}
 
 			if (details) {
@@ -847,11 +903,12 @@
 	};
 
 	const clearExpiredSession = async () => {
-		if (isAuthRedirectInProgress) {
+		if (isAuthRedirectInProgress || !hasSession()) {
 			return;
 		}
 
 		isAuthRedirectInProgress = true;
+		clearReconnectTimer();
 		if (tokenTimer) {
 			clearInterval(tokenTimer);
 			tokenTimer = null;
@@ -871,9 +928,10 @@
 		return originalFetch(`${WEBUI_API_BASE_URL}/auths/`, {
 			headers: token ? { Authorization: `Bearer ${token}` } : {},
 			credentials: token ? 'omit' : 'same-origin'
-		})
-			.then((res) => res.status === 401)
-			.catch(() => false);
+		}).then((res) => {
+			if (!res.ok && res.status !== 401) throw new Error(`Session check failed (${res.status})`);
+			return res.status === 401;
+		});
 	};
 
 	/** @param {typeof fetch} originalFetch */
@@ -968,7 +1026,6 @@
 	};
 
 	onMount(async () => {
-		const originalFetch = window.fetch.bind(window);
 		stopSession = watchSession();
 		stopTether = await initializeTether(originalFetch);
 		const params = new URLSearchParams(location.search);
@@ -1014,7 +1071,10 @@
 			const sent = sessionRevision();
 			const response = await send();
 			if (response.status !== 401 || !hasSession()) return response;
-			if (sent === sessionRevision() && (await isCurrentSessionUnauthorized(originalFetch))) {
+			if (
+				sent === sessionRevision() &&
+				(await isCurrentSessionUnauthorized(originalFetch).catch(() => false))
+			) {
 				try {
 					if (sent === sessionRevision() && !(await renewSession(originalFetch, true))) {
 						await clearExpiredSession();
@@ -1181,7 +1241,20 @@
 				$socket?.on('events', chatEventHandler);
 				$socket?.on('events:channel', channelEventHandler);
 
-				if (!$socket?.active) $socket?.connect();
+				if (
+					$socket &&
+					!$socket.active &&
+					hasSession() &&
+					!isAuthRedirectInProgress &&
+					!mfaManagement &&
+					!reconnecting
+				) {
+					if (reconnectTimer) {
+						reconnect();
+					} else {
+						$socket.connect();
+					}
+				}
 
 				// Set up the token expiry check
 				if (tokenTimer) {
@@ -1189,7 +1262,10 @@
 				}
 				tokenTimer = setInterval(checkTokenExpiry, 15000);
 			} else {
+				clearReconnectTimer();
 				$socket?.disconnect();
+				clearDisconnectToastTimer();
+				disconnectWarningShown = false;
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('events:channel', channelEventHandler);
 			}
@@ -1342,6 +1418,7 @@
 	};
 
 	onDestroy(() => {
+		clearReconnectTimer();
 		stopTether();
 		stopSession();
 		stopActivity();
@@ -1387,7 +1464,13 @@
 	<div class="flex h-dvh w-full overflow-hidden">
 		<div class="min-w-0 flex-1">
 			{#if mfaManagement}
-				<MfaManagement flow={mfaManagement} onClose={() => (mfaManagement = null)} />
+				<MfaManagement
+					flow={mfaManagement}
+					onClose={() => {
+						mfaManagement = null;
+						reconnect();
+					}}
+				/>
 			{:else}
 				<slot />
 			{/if}
