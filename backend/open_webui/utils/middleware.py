@@ -3693,7 +3693,7 @@ async def execute_tool_call(form_data, metadata, event_caller, tool_call, histor
     if tool_type in ('terminal', 'external') and isinstance(result, tuple) and len(result) == 2:
         body, headers = result
         if headers is None and isinstance(body, dict) and body.get('code') == 'tether_unavailable':
-            tool_call['execution_error'] = f"Error: {body['error']}"
+            tool_call['execution_error'] = f'Error: {body["error"]}'
             result = body
     tool_call['status'] = 'failed' if _is_tool_result_error(result) else 'completed'
     return params, result, tool, tool_type
