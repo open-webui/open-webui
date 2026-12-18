@@ -17,7 +17,8 @@
 	const getMessageContent = (nodeData: any) =>
 		getOutputText(nodeData?.message?.output) || nodeData?.message?.content || '';
 
-	$: messageContent = getMessageContent(data);
+	$: content = data?.message?.error ? data.message.error.content : getMessageContent(data);
+	$: previewContent = typeof content === 'string' ? content.trimStart().slice(0, 300) : content;
 	$: isCompacted =
 		data?.message?.contextSummary ||
 		data?.message?.output?.some(
@@ -32,11 +33,7 @@
 <div
 	class="px-4 py-3 shadow-md rounded-xl dark:bg-base-1000 bg-base-0 border border-base-100 dark:border-base-900 w-60 h-20 group"
 >
-	<Tooltip
-		content={data?.message?.error ? data.message.error.content : messageContent}
-		class="w-full"
-		allowHTML={false}
-	>
+	<Tooltip {content} class="w-full" allowHTML={false}>
 		{#if data.message.role === 'user'}
 			<div class="flex w-full">
 				<ProfileImage
@@ -52,11 +49,11 @@
 
 					{#if data?.message?.error}
 						<div class="text-red-500 {previewClass}">
-							{data.message.error.content}
+							{previewContent}
 						</div>
 					{:else}
 						<div class="text-base-500 {previewClass}">
-							{messageContent}
+							{previewContent}
 						</div>
 					{/if}
 				</div>
@@ -94,11 +91,11 @@
 
 					{#if data?.message?.error}
 						<div class="text-red-500 {previewClass}">
-							{data.message.error.content}
+							{previewContent}
 						</div>
 					{:else}
 						<div class="text-base-500 {previewClass}">
-							{messageContent}
+							{previewContent}
 						</div>
 					{/if}
 				</div>
