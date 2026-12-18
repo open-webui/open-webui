@@ -15,6 +15,7 @@ import ntpath
 import re
 import time
 import uuid
+from collections import ChainMap
 
 import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
@@ -46,6 +47,9 @@ HEX_COLOR = re.compile(r'#[0-9a-fA-F]{6}')
 SIDES = ('top', 'right', 'bottom', 'left')
 ENDS = ('none', 'arrow')
 REF_TYPES = ('task', 'note', 'chat', 'user')
+MAX_ELEMENTS = 5_000
+MAX_GROUP_DEPTH = 20
+OPERATIONS_BUDGET_SECONDS = 2
 
 NODE_FIELDS = {
     'type': str,
@@ -234,10 +238,14 @@ def _elliptical_arc(
 
 PATH_TOKEN = re.compile(r'[\s,]*(?:([MLHVCSQTAZ])|([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?))', re.IGNORECASE)
 PATH_ARGUMENTS = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'C': 6, 'S': 4, 'Q': 4, 'T': 2, 'A': 7, 'Z': 0}
+MAX_PATH_LENGTH = 100_000
+MAX_PATH_POINTS = 20_000
 
 
 def path_strokes(path: str) -> list[list[tuple[float, float]]]:
     """SVG path data as strokes, one for each part the pen draws without lifting."""
+    if len(path) > MAX_PATH_LENGTH:
+        raise CanvasOperationError(f'A path is at most {MAX_PATH_LENGTH} characters')
     commands: list[tuple[str, list[float]]] = []
     at = 0
     path = path.rstrip()
@@ -256,6 +264,7 @@ def path_strokes(path: str) -> list[list[tuple[float, float]]]:
         raise CanvasOperationError('A path starts with M')
 
     strokes: list[list[tuple[float, float]]] = []
+    drawn_points = 0
     x = y = 0.0
     start = (0.0, 0.0)
     # The last curve's kind and control point, which S and T carry on from.
@@ -294,6 +303,9 @@ def path_strokes(path: str) -> list[list[tuple[float, float]]]:
                     control = points[-2]
                 line = _curve(here, *points)
             strokes[-1] += line[1:]
+            drawn_points += len(line) - 1
+            if drawn_points > MAX_PATH_POINTS:
+                raise CanvasOperationError(f'A path draws at most {MAX_PATH_POINTS} points')
             x, y = line[-1]
             last = command
     strokes = [stroke for stroke in strokes if len(stroke) > 1]
@@ -389,12 +401,25 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
     nodes, edges = dict(data['nodes']), dict(data['edges'])
     stamp = {'updated_by': user_id, 'updated_at': int(time.time() * 1000)}
     applied = []
+    deadline = time.monotonic() + OPERATIONS_BUDGET_SECONDS
+    added = 0
+
+    def check_budget():
+        if time.monotonic() > deadline:
+            raise CanvasOperationError(f'Operations exceeded {OPERATIONS_BUDGET_SECONDS}s, send fewer at once')
+
+    def count_added():
+        nonlocal added
+        added += 1
+        if added > MAX_ELEMENTS:
+            raise CanvasOperationError(f'One request adds at most {MAX_ELEMENTS} elements')
 
     # Nodes added without a place in one request are laid out together, as one diagram.
     added_batch = _new_id(())
 
     def add_node(node: dict) -> str:
-        id = node.get('id') or _new_id(nodes.keys() | edges.keys())
+        count_added()
+        id = node.get('id') or _new_id(ChainMap(nodes, edges))
         if not isinstance(id, str) or id in nodes or id in edges:
             raise CanvasOperationError(f'Id "{id}" is already used on this canvas')
         node = _clean_node(node)
@@ -404,7 +429,8 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         return id
 
     def add_edge(edge: dict) -> str:
-        id = edge.get('id') or _new_id(nodes.keys() | edges.keys())
+        count_added()
+        id = edge.get('id') or _new_id(ChainMap(nodes, edges))
         if not isinstance(id, str) or id in nodes or id in edges:
             raise CanvasOperationError(f'Id "{id}" is already used on this canvas')
         edges[id] = {**_clean_edge(edge, nodes), **stamp}
@@ -437,18 +463,29 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
             node['on'] = {'id': target, 'box': [round(value) for value in box]}
         return add_node(node)
 
-    def remove(id: str):
-        if id in nodes:
-            del nodes[id]
-            # What was drawn on it goes with it.
-            for mark_id in [mark_id for mark_id, node in nodes.items() if marked_id(node) == id]:
-                remove(mark_id)
-            for edge_id in [edge_id for edge_id, edge in edges.items() if id in (edge['fromNode'], edge['toNode'])]:
-                del edges[edge_id]
-        elif id in edges:
-            del edges[id]
-        else:
-            raise CanvasOperationError(f'"{id}" is not on this canvas')
+    def remove(ids: list[str]):
+        known = nodes.keys() | edges.keys()
+        marks: dict[str, list[str]] = {}
+        for mark_id, node in nodes.items():
+            if target := marked_id(node):
+                marks.setdefault(target, []).append(mark_id)
+        removed = set()
+        queue = list(ids)
+        for id in queue:
+            if id in nodes:
+                del nodes[id]
+                removed.add(id)
+                # What was drawn on it goes with it.
+                queue += marks.get(id, [])
+            elif id in edges:
+                del edges[id]
+            # It may have gone already, with an element named before it.
+            elif id not in known:
+                raise CanvasOperationError(f'"{id}" is not on this canvas')
+        for edge_id in [
+            edge_id for edge_id, edge in edges.items() if edge['fromNode'] in removed or edge['toNode'] in removed
+        ]:
+            del edges[edge_id]
         # A free end goes with the last arrow that used it.
         used = {end for edge in edges.values() for end in (edge['fromNode'], edge['toNode'])}
         for point_id in [id for id, node in nodes.items() if node.get('type') == 'point' and id not in used]:
@@ -463,14 +500,17 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
             if node.get('type') in ('text', 'ref', 'file', 'group') and node.get('shape') != 'lifeline'
         ]
         ids = ids or movable
+        movable_ids = set(movable)
         for id in ids:
-            if id not in movable:
+            if id not in movable_ids:
                 raise CanvasOperationError(f'"{id}" is not a box or group that can be laid out')
         batch = _new_id(())
         # A group keeps what is inside it now as its members, so it wraps them again where they land.
         boxes = {id: _box(nodes[id]) for id in ids}
         laid_out = {}
+        depth: dict[str, int] = {}
         for id in ids:
+            check_budget()
             node = nodes[id]
             layout = {'batch': batch, 'direction': direction or 'TB'}
             if node.get('type') == 'group' and boxes[id]:
@@ -486,6 +526,10 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
                     and boxes[other][2] <= outer[2]
                     and boxes[other][3] <= outer[3]
                 ]
+                for member in layout['members']:
+                    depth[member] = depth.get(member, 0) + 1
+                    if depth[member] > MAX_GROUP_DEPTH:
+                        raise CanvasOperationError(f'Groups nest at most {MAX_GROUP_DEPTH} deep')
             # Boxes keep their measured size; a group's comes from what it wraps.
             dropped = ('x', 'y', 'width', 'height') if node.get('type') == 'group' else ('x', 'y')
             laid_out[id] = {**{k: v for k, v in node.items() if k not in dropped}, 'layout': layout, **stamp}
@@ -496,6 +540,7 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         try:
             if not isinstance(operation, dict):
                 raise CanvasOperationError('Each operation is an object with an action')
+            check_budget()
             action = operation.get('action')
             if action == 'add_node':
                 applied.append({'action': action, 'id': add_node(operation.get('node') or {})})
@@ -517,11 +562,8 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
                 applied.append({'action': action, 'id': id})
             elif action == 'remove':
                 ids = operation.get('ids') or []
-                known = nodes.keys() | edges.keys()
-                for id in ids:
-                    # It may have gone already, with an element named before it.
-                    if id in nodes or id in edges or id not in known:
-                        remove(id)
+                if ids:
+                    remove(ids)
                 applied.append({'action': action, 'ids': ids})
             elif action == 'draw':
                 applied.append({'action': action, 'id': draw(operation)})
@@ -750,7 +792,7 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
                 'height': round(max(box[1] + box[3] for box in inside) + pad - y),
             }
 
-        origin_x = max([origin_x] + [node['x'] + node['width'] for id, node in nodes.items() if id in dict(batch)])
+        origin_x = max([origin_x] + [nodes[id]['x'] + nodes[id]['width'] for id, _ in batch])
 
 
 # Mermaid
@@ -826,8 +868,7 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
         if shape:
             nodes[id]['text'], nodes[id]['shape'] = _mermaid_shape(shape)
         for group in stack:
-            if id not in group['members']:
-                group['members'].append(id)
+            group['members'][id] = True
 
     def group_of(statement: str, at: int) -> tuple[list[str], int]:
         ids = []
@@ -848,6 +889,8 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
             if not statement or MERMAID_SKIP.match(statement):
                 continue
             if statement.startswith('subgraph'):
+                if len(stack) >= MAX_GROUP_DEPTH:
+                    raise CanvasOperationError(f'Mermaid: subgraphs nest at most {MAX_GROUP_DEPTH} deep')
                 rest = statement[len('subgraph') :].strip()
                 match = re.match(rf'({MERMAID_ID})\s*(\[.*\])?$', rest)
                 if match:
@@ -855,7 +898,7 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
                     title = _mermaid_shape(match.group(2))[0] if match.group(2) else id
                 else:
                     id, title = f'group{len(groups)}', _mermaid_text(rest)
-                group = {'id': id, 'label': title, 'members': []}
+                group = {'id': id, 'label': title, 'members': {}}
                 groups.append(group)
                 stack.append(group)
                 continue
@@ -870,6 +913,8 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
                 if not link:
                     raise CanvasOperationError(f'Mermaid: cannot read "{statement}"')
                 targets, at = group_of(statement, link.end())
+                if len(edges) + len(sources) * len(targets) > MAX_ELEMENTS:
+                    raise CanvasOperationError(f'Mermaid: one request adds at most {MAX_ELEMENTS} elements')
                 for source in sources:
                     for target in targets:
                         edge = {'fromNode': source, 'toNode': target}
@@ -889,7 +934,7 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
                 'id': group['id'],
                 'type': 'group',
                 'label': group['label'],
-                'layout': {**layout, 'members': group['members']},
+                'layout': {**layout, 'members': list(group['members'])},
             }
         }
         for group in groups
@@ -973,7 +1018,7 @@ async def write_canvas(canvas_id: str, operations: list[dict], user_id: str) -> 
         if not canvas:
             raise CanvasOperationError('Canvas not found')
         if not await YDOC_MANAGER.document_exists(document_id):
-            data, applied = apply_operations(canvas.data, operations, user_id)
+            data, applied = await asyncio.to_thread(apply_operations, canvas.data, operations, user_id)
             return await Canvases.update_canvas_by_id(canvas_id, data=data), applied
 
         # Someone has it open: change the live document as a peer, so their edits and ours both land.
@@ -983,7 +1028,7 @@ async def write_canvas(canvas_id: str, operations: list[dict], user_id: str) -> 
             doc.apply_update(bytes(update))
         maps = {key: doc.get(key, type=Y.Map) for key in CANVAS_MAPS}
         base = {key: maps[key].to_py() for key in CANVAS_MAPS} if updates else canvas.data
-        data, applied = apply_operations(base, operations, user_id)
+        data, applied = await asyncio.to_thread(apply_operations, base, operations, user_id)
 
         state = doc.get_state()
         with doc.transaction():
