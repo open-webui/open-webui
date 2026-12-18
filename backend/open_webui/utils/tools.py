@@ -1659,6 +1659,7 @@ async def get_tool_servers(request: Request):
         tool_servers = None
         use_memory_cache = request.app.state.redis is None
         if request.app.state.redis is not None:
+            data = None
             try:
                 data = await request.app.state.redis.get(f'{REDIS_KEY_PREFIX}:tool_servers')
                 if data is not None:
@@ -1666,7 +1667,8 @@ async def get_tool_servers(request: Request):
                     request.app.state.TOOL_SERVERS = tool_servers
             except Exception as e:
                 log.error(f'Error fetching tool_servers from Redis: {e}')
-                use_memory_cache = True
+                # Rebuild a value that fails to parse, so Redis gets a fresh copy.
+                use_memory_cache = data is None
 
         cached_tool_servers = getattr(request.app.state, 'TOOL_SERVERS', None)
         if use_memory_cache and cached_tool_servers is not None:
