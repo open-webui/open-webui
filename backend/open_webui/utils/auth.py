@@ -807,6 +807,7 @@ async def create_session_response(
         browser=browser,
         bind_browser=browser and ENABLE_BROWSER_SESSION_BINDING and request.url.scheme == 'https',
         sso_callback=sso_callback and not auth_time,
+        renewable=browser,
     )
     if browser and response is not None:
         set_browser_cookies(request, response, result)
