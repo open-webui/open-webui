@@ -18,7 +18,7 @@
 			const [head, ...output] = report.split('--- OUTPUT ---');
 			const field = (pattern: RegExp) => head.match(pattern)?.[1]?.trim() ?? '';
 			return {
-				command: field(/^Command: (.*)$/m),
+				command: field(/^Command: ([\s\S]*)\nStatus: /m) || field(/^Command: (.*)$/m),
 				status: field(/^Status: (\S+)/m),
 				exitCode: field(/Exit code: (\S+)/),
 				output: output.join('--- OUTPUT ---').trim()
