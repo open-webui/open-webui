@@ -18,6 +18,11 @@ def model_id(state):
     return f'agent:{quote(state["machine_id"], safe="")}:{state["provider"]}:{model}'
 
 
+def instance_user_id_of(state: dict) -> str:
+    """The user whose machine instance an agent session ran on."""
+    return state.get('instance_user_id') or state['user']
+
+
 async def ensure_chat_selections(chat):
     data = normalize_machine_id(dict(chat.chat or {}))
     if all(key in data for key in ('models', 'machine_id', 'working_directory')):
@@ -59,9 +64,7 @@ def _find(chat, messages, message_id, user_id=None):
             return None, None
         state = _state(message)
         if state:
-            if state.get('chat') != chat.id and (
-                not user_id or (state.get('instance_user_id') or state.get('user')) != user_id
-            ):
+            if state.get('chat') != chat.id and (not user_id or instance_user_id_of(state) != user_id):
                 return None, None
             if all(
                 isinstance(state.get(key), str) and state[key]
