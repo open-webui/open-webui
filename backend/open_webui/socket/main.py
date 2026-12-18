@@ -1549,9 +1549,9 @@ async def yjs_document_update(sid, data):
         async def debounced_save():
             await asyncio.sleep(0.5)
             async with YDOC_MANAGER.lock(document_id):
-                if await document_save_handler(document_id, data.get('data', {}), user):
-                    if not await YDOC_MANAGER.get_users(document_id):
-                        await YDOC_MANAGER.clear_document(document_id)
+                await document_save_handler(document_id, data.get('data', {}), user)
+                if not await YDOC_MANAGER.get_users(document_id):
+                    await YDOC_MANAGER.clear_document(document_id)
                 # A waiting disconnect must see that this save has finished.
                 await cleanup_run(REDIS, run_id, document_id)
 
