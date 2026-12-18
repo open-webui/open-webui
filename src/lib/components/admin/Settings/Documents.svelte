@@ -900,7 +900,7 @@
 						</Tooltip>
 						<button
 							type="button"
-							class="mt-1 text-[0.6875rem] text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							class="header-variables-toggle mt-1 text-[0.6875rem] text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 							on:click={() =>
 								(showExternalDocumentLoaderHeadersHint = !showExternalDocumentLoaderHeadersHint)}
 						>
@@ -2127,3 +2127,9 @@
 		</div>
 	{/if}
 </form>
+
+<style>
+	:global(:where(html.high-contrast)) .header-variables-toggle {
+		min-height: 1.5rem;
+	}
+</style>
