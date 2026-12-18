@@ -363,13 +363,16 @@
 			</blockquote>
 		{/if}
 	{:else if token.type === 'list'}
+		<!-- Avoids redundant dir updates while streaming. -->
 		{#if token.ordered}
-			<ol start={token.start || 1} dir="auto">
+			{@const start = token.start || 1}
+			<ol {start} dir="auto">
 				{#each token.items as item, itemIdx}
+					{@const isTask = !!item?.task}
 					<li
 						dir="auto"
 						class="text-start"
-						id={item?.task ? `${taskId}-${tokenIdx}-${itemIdx}` : undefined}
+						id={isTask ? `${taskId}-${tokenIdx}-${itemIdx}` : undefined}
 					>
 						{#if item?.task}
 							<input
@@ -416,10 +419,11 @@
 		{:else}
 			<ul dir="auto" class="">
 				{#each token.items as item, itemIdx}
+					{@const isTask = !!item?.task}
 					<li
 						dir="auto"
-						class="text-start {item?.task ? 'relative list-none' : ''}"
-						id={item?.task ? `${taskId}-${tokenIdx}-${itemIdx}` : undefined}
+						class="text-start {isTask ? 'relative list-none' : ''}"
+						id={isTask ? `${taskId}-${tokenIdx}-${itemIdx}` : undefined}
 					>
 						{#if item?.task}
 							<input
