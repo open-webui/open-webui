@@ -28,6 +28,7 @@
 		config,
 		folders,
 		mobile,
+		settings,
 		showSidebar,
 		socket,
 		user,
@@ -670,7 +671,9 @@
 				<div class="w-full min-w-0 flex items-center">
 					<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ms-px md:-ms-1">
 						<button
-							class="flex h-6 w-4 items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							class="flex h-6 {($settings?.highContrastMode ?? false)
+								? 'w-6'
+								: 'w-4'} items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 							aria-label={$i18n.t('Back')}
 							type="button"
 							on:click={() => goto('/automations')}
