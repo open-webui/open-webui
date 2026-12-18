@@ -429,6 +429,9 @@
 						{#if view.kind === 'program'}
 							<!-- Token colors follow the theme through .program-code in app.css. -->
 							<pre
+								tabindex="0"
+								role="region"
+								aria-label={$i18n.t('Code')}
 								class="program-code text-xs text-base-800 dark:text-base-200 bg-base-50 dark:bg-base-900 rounded-lg p-2.5 max-h-80 overflow-auto"><code
 									class="language-python whitespace-pre font-mono"
 									>{#await import('highlight.js')}{view.code}{:then { default: hljs }}{@html hljs.highlight(
@@ -439,6 +442,9 @@
 						{/if}
 						{#if view.kind === 'command' || viewOutput}
 							<pre
+								tabindex="0"
+								role="region"
+								aria-label={$i18n.t('Output')}
 								class="text-xs text-base-600 dark:text-base-300 whitespace-pre-wrap break-words font-mono max-h-80 overflow-y-auto">{#if view.kind === 'command'}<span
 										class="text-base-400 dark:text-base-500 select-none"
 										>$ </span><span class="text-base-900 dark:text-base-100">{view.command}</span

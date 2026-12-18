@@ -6884,7 +6884,11 @@
 		>
 			<div class="text-sm text-base-500">
 				<div class="font-medium break-all">{interaction.data.tool_call.name}</div>
-				<pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(
+				<pre
+					tabindex="0"
+					role="region"
+					aria-label={$i18n.t('Details')}
+					class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(
 						interaction.data.tool_call.arguments,
 						null,
 						2
