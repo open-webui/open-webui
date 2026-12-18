@@ -530,7 +530,7 @@
 									{messageId}
 									tokens={detailToken.tokens ?? []}
 									attributes={detailToken?.attributes}
-									{done}
+									done={done || detailToken?.attributes?.done === 'true'}
 									{allowEmbeds}
 									{save}
 									{preview}
@@ -593,7 +593,7 @@
 						{messageId}
 						tokens={token.tokens ?? []}
 						attributes={token?.attributes}
-						{done}
+						done={done || token?.attributes?.done === 'true'}
 						{allowEmbeds}
 						{save}
 						{preview}
