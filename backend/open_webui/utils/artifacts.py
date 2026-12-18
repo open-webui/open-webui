@@ -527,7 +527,6 @@ async def create_artifact_view(user, artifact: ArtifactModel, version_id: str | 
     return {
         'path': f'/api/v1/artifacts/view/{token}/',
         'closed': closed,
-        'sandbox': SANDBOX if closed else OPEN_SANDBOX,
         'tools': [tool_summary(tool) for tool in snapshot['data']['tools']],
     }
 
