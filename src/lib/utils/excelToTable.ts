@@ -2,7 +2,7 @@ import type * as SheetJS from 'xlsx';
 import type JSZip from 'jszip';
 import DOMPurify from 'dompurify';
 import { OfficePackage, attr, children, elements } from './comments/package';
-import type { TextQuoteSelector } from './comments/highlights';
+import { normalizeRawQuote, type TextQuoteSelector } from './comments/highlights';
 import type { CellObject, Range, WorkBook, WorkSheet } from 'xlsx';
 
 // SheetJS is large, so it loads with the first workbook instead of with the app.
@@ -12,6 +12,7 @@ let XLSX: typeof SheetJS;
 export type PreviewSheet = WorkSheet & {
 	'!previewStyles'?: Record<string, string>;
 	'!tooLarge'?: boolean;
+	'!date1904'?: boolean;
 };
 
 const decodeRange = (ref?: string): Range | null => {
@@ -31,13 +32,20 @@ const tooLargeSheet = (worksheet: PreviewSheet): boolean => {
 export async function readExcelWorkbook(data: ArrayBuffer): Promise<WorkBook> {
 	XLSX ??= await import('xlsx');
 	const readOptions = { type: 'array' as const, cellStyles: true, cellNF: true };
+	const read = (source: ArrayBuffer, extra?: SheetJS.ParsingOptions): WorkBook => {
+		const workbook = XLSX.read(source, { ...readOptions, ...extra });
+		if (workbook.Workbook?.WBProps?.date1904)
+			for (const sheet of Object.values(workbook.Sheets))
+				(sheet as PreviewSheet)['!date1904'] = true;
+		return workbook;
+	};
 	const bytes = new Uint8Array(data);
 	if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04)
-		return XLSX.read(data, readOptions); // XLS / CSV have no OOXML styles.
+		return read(data); // XLS / CSV have no OOXML styles.
 	const pkg = await OfficePackage.open(data);
 	const main = await pkg.main();
 	const doc = await pkg.xml(main);
-	if (!doc) return XLSX.read(data, readOptions);
+	if (!doc) return read(data);
 	const rels = await pkg.relationships(main);
 	const sheets = elements(doc, 'sheet');
 	const sheetHead = (file: JSZip.JSZipObject): Promise<string> =>
@@ -101,10 +109,7 @@ export async function readExcelWorkbook(data: ArrayBuffer): Promise<WorkBook> {
 	const input = tooLarge.size
 		? await pkg.zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' })
 		: data;
-	const workbook = XLSX.read(input, {
-		...readOptions,
-		...(tooLarge.size ? { sheets: readable } : {})
-	});
+	const workbook = read(input, tooLarge.size ? { sheets: readable } : undefined);
 	for (const [index, sheet] of tooLarge) {
 		const name = workbook.SheetNames[index];
 		if (name) workbook.Sheets[name] = sheet;
@@ -350,12 +355,50 @@ export interface ExcelTableResult {
 	colCount: number;
 }
 
+const rawCellValue = (cell: CellObject, date1904: boolean): string => {
+	if (cell.t !== 'n' || typeof cell.v !== 'number') return '';
+	if (typeof cell.z === 'string' && XLSX.SSF.is_date(cell.z)) {
+		const unquoted = cell.z.replace(/"[^"]*"|[\\_]./g, '');
+		if (cell.v >= 1 && /\[[hms]+\]/i.test(unquoted)) return String(cell.v);
+		const isTimeOnly =
+			cell.v >= 0 &&
+			cell.v < 1 &&
+			(!date1904 || !/[yd]/i.test(unquoted.replace(/\[[^\]]*\]/g, '')));
+		const format = isTimeOnly ? 'hh:mm:ss' : 'yyyy-mm-dd hh:mm:ss';
+		const formatted: string = XLSX.SSF.format(format, cell.v, { date1904 });
+		if (formatted) return formatted.replace(/ 00:00:00$/, '');
+	}
+	return String(cell.v);
+};
+
+const rawSheetText = (worksheet: PreviewSheet, date1904: boolean): string => {
+	if (!worksheet['!ref']) return '';
+	const range = XLSX.utils.decode_range(worksheet['!ref']);
+	const rows: string[] = [];
+	for (let r = range.s.r; r <= range.e.r; r++) {
+		if (worksheet['!rows']?.[r]?.hidden) continue;
+		const cells: string[] = [];
+		for (let c = range.s.c; c <= range.e.c; c++) {
+			if (worksheet['!cols']?.[c]?.hidden) continue;
+			const cell: CellObject | undefined = worksheet[XLSX.utils.encode_cell({ r, c })];
+			if (!cell) continue;
+			const value = cell.w ?? (cell.v == null ? '' : XLSX.utils.format_cell(cell));
+			if (value) cells.push(normalizeRawQuote(rawCellValue(cell, date1904) || value));
+		}
+		if (cells.length) rows.push(cells.join(''));
+	}
+	return rows.join('\0');
+};
+
 /** The sheet holding the most of the quotes in a multi-sheet workbook, the first on a tie. */
 export function findQuoteSheet(workbook: WorkBook, quotes: TextQuoteSelector[]): string | null {
 	if (workbook.SheetNames.length <= 1) return null;
 	const squash = (text: string) => text.normalize('NFKC').replace(/\s/g, '');
-	const needles = quotes.map((quote) => squash(quote.exact)).filter(Boolean);
+	const needles = quotes
+		.map((quote) => ({ exact: squash(quote.exact), raw: normalizeRawQuote(quote.exact) }))
+		.filter(({ exact }) => exact);
 	if (!needles.length) return null;
+	const date1904 = !!workbook.Workbook?.WBProps?.date1904;
 	let best: { sheet: string; count: number } | null = null;
 	for (const sheet of workbook.SheetNames) {
 		const worksheet: PreviewSheet | undefined = workbook.Sheets[sheet];
@@ -371,7 +414,12 @@ export function findQuoteSheet(workbook: WorkBook, quotes: TextQuoteSelector[]):
 				.map((row) => row.join(''))
 				.join('\0')
 		);
-		const count = needles.filter((needle) => text.includes(needle)).length;
+		let rawText: string | null = null;
+		const count = needles.filter(({ exact, raw }) => {
+			if (text.includes(exact)) return true;
+			rawText ??= rawSheetText(worksheet, date1904);
+			return rawText.includes(raw);
+		}).length;
 		if (count === needles.length) return sheet;
 		if (count > (best?.count ?? 0)) best = { sheet, count };
 	}
@@ -451,6 +499,7 @@ export function excelToTable(worksheet: PreviewSheet): ExcelTableResult {
 			const address = XLSX.utils.encode_cell(merge?.merge.s ?? { r, c });
 			const cell: CellObject | undefined = worksheet[address];
 			const value = cell ? (cell.w ?? (cell.v == null ? '' : XLSX.utils.format_cell(cell))) : '';
+			const raw = cell && value ? rawCellValue(cell, !!worksheet['!date1904']) : '';
 			const formula = cell?.f ? `=${cell.f}` : '';
 			const styles = worksheet['!previewStyles'];
 			const style =
@@ -468,7 +517,7 @@ export function excelToTable(worksheet: PreviewSheet): ExcelTableResult {
 					? `<a href="#" data-sheet-link="${esc(target.slice(1))}" tabindex="-1">${esc(value || target.slice(1))}</a>`
 					: esc(value);
 			parts.push(
-				`<td role="gridcell" aria-selected="false" data-cell="${address}" data-row="${r}" data-col="${c}" data-end-row="${merge?.merge.e.r ?? r}" data-end-col="${merge?.merge.e.c ?? c}" data-value="${esc(value)}" data-formula="${esc(formula)}" tabindex="-1"${merge ? ` rowspan="${merge.rowSpan}" colspan="${merge.colSpan}"` : ''} style="text-align:${cell?.t === 'n' ? 'right' : 'left'};${esc(style)}">${content}${cell?.c?.length ? '<span class="excel-comment" aria-label="Has comment">◥</span>' : ''}</td>`
+				`<td role="gridcell" aria-selected="false" data-cell="${address}" data-row="${r}" data-col="${c}" data-end-row="${merge?.merge.e.r ?? r}" data-end-col="${merge?.merge.e.c ?? c}" data-value="${esc(value)}"${raw && raw !== value ? ` data-raw="${esc(raw)}"` : ''} data-formula="${esc(formula)}" tabindex="-1"${merge ? ` rowspan="${merge.rowSpan}" colspan="${merge.colSpan}"` : ''} style="text-align:${cell?.t === 'n' ? 'right' : 'left'};${esc(style)}">${content}${cell?.c?.length ? '<span class="excel-comment" aria-label="Has comment">◥</span>' : ''}</td>`
 			);
 		}
 		parts.push('</tr>');
