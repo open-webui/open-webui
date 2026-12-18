@@ -28,6 +28,7 @@
 		config,
 		folders,
 		mobile,
+		settings,
 		showSidebar,
 		socket,
 		user,
@@ -670,7 +671,9 @@
 				<div class="w-full min-w-0 flex items-center">
 					<Tooltip content={$i18n.t('Back')} className="flex shrink-0 ms-px md:-ms-1">
 						<button
-							class="flex h-6 w-4 items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
+							class="flex h-6 {($settings?.highContrastMode ?? false)
+								? 'w-6'
+								: 'w-4'} items-center justify-center rounded-md text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 							aria-label={$i18n.t('Back')}
 							type="button"
 							on:click={() => goto('/automations')}
@@ -849,7 +852,9 @@
 								></div>
 								<button
 									type="button"
-									class="absolute bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+									class="absolute {($settings?.highContrastMode ?? false)
+										? 'inline-flex min-h-6 items-center px-1.5'
+										: ''} bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 									on:click={() => (showCode = true)}>{$i18n.t('Expand')}</button
 								>
 							{/if}
@@ -898,7 +903,9 @@
 								></div>
 								<button
 									type="button"
-									class="absolute bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
+									class="absolute {($settings?.highContrastMode ?? false)
+										? 'inline-flex min-h-6 items-center px-1.5'
+										: ''} bottom-0 left-1/2 -translate-x-1/2 text-xs text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 									on:click={() => (showPrompt = true)}>{$i18n.t('Expand')}</button
 								>
 							</div>
@@ -1254,6 +1261,7 @@
 						>
 							<span
 								class="flex shrink-0 text-base-400 dark:text-base-500"
+								role="img"
 								aria-label={run.status === 'success' ? $i18n.t('Succeeded') : $i18n.t('Failed')}
 							>
 								{#if run.status === 'success'}<Check className="size-3" />{:else}<XMark

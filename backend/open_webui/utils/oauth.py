@@ -2512,7 +2512,7 @@ class OAuthManager(OAuthSessionRefresher):
                     max_age=300,
                     httponly=True,
                     path='/api/v1/auths/mfa',
-                    secure=WEBUI_AUTH_COOKIE_SECURE,
+                    secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
                     samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
                 )
                 response.headers['location'] = f'{redirect_url}?mfa=1'
@@ -2524,7 +2524,7 @@ class OAuthManager(OAuthSessionRefresher):
                     session.id,
                     httponly=True,
                     samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-                    secure=WEBUI_AUTH_COOKIE_SECURE,
+                    secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
                     **({'max_age': cookie_max_age} if cookie_max_age is not None else {}),
                 )
             if ENABLE_OAUTH_ID_TOKEN_COOKIE and token.get('id_token'):
@@ -2533,7 +2533,7 @@ class OAuthManager(OAuthSessionRefresher):
                     token['id_token'],
                     httponly=True,
                     samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
-                    secure=WEBUI_AUTH_COOKIE_SECURE,
+                    secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
                     **({'max_age': cookie_max_age} if cookie_max_age is not None else {}),
                 )
 

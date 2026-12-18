@@ -879,7 +879,7 @@ async def delegate(
             f'The lead agent is chat {parent_chat_id}. The lead gets your final reply, so put all findings there. '
             'Message it only if you are blocked. If a message wakes you later, the lead does not get your reply; '
             'answer with send_message.',
-            [*chat_context.get('messages', [])],
+            [] if parent_chat_id.startswith('channel:') else [*chat_context.get('messages', [])],
             append=True,
         )
         user_message = {

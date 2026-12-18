@@ -2605,10 +2605,6 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                 or metadata.get('params', {}).get('function_calling') == 'legacy'
             ):
                 form_data['messages'], context_summary, _ = await compact_history(form_data.get('messages', []), None)
-                if context_summary:
-                    form_data['messages'] = add_or_update_system_message(
-                        f'[CONVERSATION SUMMARY]\n{context_summary}', form_data['messages'], append=True
-                    )
             else:
                 compaction_messages = form_data.get('messages', [])
                 form_data['messages'], context_summary = await apply_summary_checkpoint(compaction_messages)
@@ -2640,14 +2636,20 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     form_data['messages'] = sanitize_tool_pairs(form_data['messages'])
     history_messages = [message for message in form_data['messages'] if message.get('role') != 'system']
 
+    # Channel prompts quote other members' messages, so they never get this user's variables.
     system_message = get_system_message(form_data.get('messages', []))
-    if system_message:  # Chat Controls/User Settings
+    if system_message and not chat_id.startswith('channel:'):  # Chat Controls/User Settings
         try:
             form_data = await apply_system_prompt_to_body(
                 system_message.get('content'), form_data, metadata, user, replace=True
             )  # Required to handle system prompt variables
         except Exception:
             pass
+
+    if context_summary and compaction_messages is None:
+        form_data['messages'] = add_or_update_system_message(
+            f'[CONVERSATION SUMMARY]\n{context_summary}', form_data['messages'], append=True
+        )
 
     form_data = await convert_url_images_to_base64(form_data, user=user)
 

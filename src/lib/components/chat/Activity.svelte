@@ -361,7 +361,10 @@
 						{/if}
 					</span>
 					{#if fresh}
-						<span class="size-1.5 shrink-0 rounded-full bg-sky-500" aria-label={$i18n.t('New')}
+						<span
+							class="size-1.5 shrink-0 rounded-full bg-sky-500"
+							role="img"
+							aria-label={$i18n.t('New')}
 						></span>
 					{/if}
 					<span class="shrink-0 text-xs tabular-nums text-base-400 dark:text-base-600">

@@ -481,6 +481,7 @@ async def _generate_summary(
         raise ValueError('No available model for context compaction')
 
     summary_prompt_template = summary_prompt_template.strip() or DEFAULT_CONTEXT_COMPACTION_PROMPT
+    summary_prompt_template = await prompt_template(summary_prompt_template, user)
     boundary_prefix = _message_prefix(messages[0])
     has_unique_prefix = (
         boundary_prefix and sum(_message_prefix(message) == boundary_prefix for message in [*compacted, *messages]) == 1
@@ -505,8 +506,7 @@ async def _generate_summary(
         prompt = replace_messages_variable(prompt, all_messages)
         prompt = replace_messages_variable(prompt, compacted, 'COMPACTED_MESSAGES')
         prompt = replace_messages_variable(prompt, messages, 'RECENT_MESSAGES')
-        prompt = prompt_variables_template(prompt, {'{{PREVIOUS_SUMMARY}}': summary or ''})
-        return await prompt_template(prompt, user)
+        return prompt_variables_template(prompt, {'{{PREVIOUS_SUMMARY}}': summary or ''})
 
     system_model_params = task_config.get('system_model.params') or {}
     if not isinstance(system_model_params, dict):

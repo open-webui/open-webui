@@ -57,7 +57,7 @@
 		if (prompt === $confirmation) prompt?.finish(confirmed && account === $user?.id);
 	}
 
-	onMount(async () => {
+	async function loadOptions() {
 		if (prompt?.deviceName) return;
 		try {
 			const response = await fetch(endpoint + '/options', {
@@ -71,7 +71,9 @@
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : String(cause);
 		}
-	});
+	}
+
+	onMount(loadOptions);
 
 	onDestroy(() => {
 		clearTimeout(timer);
@@ -125,6 +127,8 @@
 			if (popup?.closed || Date.now() > deadline) {
 				popup?.close();
 				error = $i18n.t('Could not confirm your identity. Please try again.');
+				// The server allows one SSO try per options request.
+				await loadOptions();
 				busy = false;
 				return;
 			}

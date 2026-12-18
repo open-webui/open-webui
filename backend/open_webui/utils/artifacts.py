@@ -9,16 +9,18 @@ import mimetypes
 import os
 import posixpath
 import re
+import time
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Literal
 
-from fastapi import HTTPException, Response
+from fastapi import HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from open_webui.config import IFRAME_CSP, UPLOAD_DIR
 from open_webui.models.artifact_history import ArtifactHistories
 from open_webui.models.artifacts import ArtifactModel, ArtifactResponse, Artifacts, get_artifact_snapshot
+from open_webui.models.auth_sessions import session_deadline
 from open_webui.models.auths import Auths
 from open_webui.models.config import Config
 from open_webui.models.files import Files
@@ -504,7 +506,9 @@ SANDBOX = 'allow-scripts allow-forms allow-modals'
 OPEN_SANDBOX = f'{SANDBOX} allow-downloads allow-popups'
 
 
-async def create_artifact_view(user, artifact: ArtifactModel, version_id: str | None, origin: str) -> dict:
+async def create_artifact_view(
+    request: Request, user, artifact: ArtifactModel, version_id: str | None, origin: str
+) -> dict:
     """The address of a page's files, for this user in this session."""
     if not ORIGIN.fullmatch(origin):
         raise HTTPException(400, 'Invalid origin')
@@ -519,6 +523,7 @@ async def create_artifact_view(user, artifact: ArtifactModel, version_id: str | 
             'version': version_id or artifact.version_id,
             'user': user.id,
             'session_stamp': auth.session_stamp,
+            'sid': getattr(request.state, 'claims', {}).get('sid'),
             # The page's policy names its own address, which only the browser knows for sure behind a proxy.
             'origin': origin,
         }
@@ -527,7 +532,6 @@ async def create_artifact_view(user, artifact: ArtifactModel, version_id: str | 
     return {
         'path': f'/api/v1/artifacts/view/{token}/',
         'closed': closed,
-        'sandbox': SANDBOX if closed else OPEN_SANDBOX,
         'tools': [tool_summary(tool) for tool in snapshot['data']['tools']],
     }
 
@@ -567,8 +571,10 @@ async def get_artifact_page(token: str, path: str) -> Response:
     data = decode_token(token)
     if not data or data.get('typ') != 'artifact_view':
         raise HTTPException(401, 'This page has expired')
-    auth, user, _ = await Auths.get_auth_user_session(data['user'])
+    auth, user, session = await Auths.get_auth_user_session(data['user'], data.get('sid'))
     if auth is None or not is_verified_user(user) or data['session_stamp'] != auth.session_stamp:
+        raise HTTPException(401, 'This page has expired')
+    if data.get('sid') and (not session or session_deadline(session) <= time.time()):
         raise HTTPException(401, 'This page has expired')
     artifact = await Artifacts.get_artifact_by_id(data['artifact'])
     if (

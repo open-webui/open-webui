@@ -184,6 +184,7 @@
 					{#if item.is_new}
 						<span
 							class="absolute -bottom-0.5 -end-0.5 size-1.5 rounded-full bg-sky-500 ring-2 ring-base-50 dark:bg-sky-400 dark:ring-base-950"
+							role="img"
 							aria-label={$i18n.t('New')}
 						></span>
 					{/if}

@@ -195,7 +195,7 @@
 							aria-label={$i18n.t('Stop {{name}}', { name: nameOf(session) })}
 							title={$i18n.t('Stop')}
 							data-focus-row={`${session.kind}:${session.id}`}
-							class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 hover:text-base-700 dark:hover:text-base-200"
+							class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 hover:text-base-700 dark:hover:text-base-200"
 							on:click={() => {
 								stopping = session;
 								showConfirm = true;

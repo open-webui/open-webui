@@ -150,6 +150,7 @@
 		<div
 			bind:this={previewContainer}
 			class="preview rounded-xl bg-base-50 dark:bg-base-900"
+			role="img"
 			aria-label={$i18n.t('Avatar preview')}
 		>
 			{#key file ?? value.file_id}

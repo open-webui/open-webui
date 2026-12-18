@@ -149,7 +149,10 @@
 	<slot />
 
 	<div slot="content">
-		<DropdownMenu className="{className} font-sans text-xs" {style}>
+		<DropdownMenu
+			className="{className} font-sans text-xs high-contrast:max-md:[&>div>button[role=menuitem]]:min-h-9 high-contrast:max-md:[&_.user-menu-row>button]:min-h-9 high-contrast:max-md:[&_.user-menu-row>a]:min-h-9"
+			{style}
+		>
 			{#if $user}
 				<div>
 					<button

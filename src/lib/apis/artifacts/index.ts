@@ -45,7 +45,6 @@ export type ArtifactView = {
 	path: string;
 	// The page may call tools, so it reaches nothing but its own files.
 	closed: boolean;
-	sandbox: string;
 	tools: ArtifactTool[];
 	state: Record<string, unknown>;
 };
@@ -101,7 +100,11 @@ export const createArtifact = (
 	artifact: { title: string; operations: object[]; tools?: string[]; folder_id?: string }
 ) => request<Artifact>(token, '/create', 'POST', artifact);
 
-export const getArtifactById = (token: string, id: string) => request<Artifact>(token, `/${id}`);
+export const getArtifactById = async (token: string, id: string) => {
+	// An address bar supplies this one.
+	if (!/^[a-f0-9-]{36}$/i.test(id)) throw 'Not found';
+	return request<Artifact>(token, `/${encodeURIComponent(id)}`);
+};
 
 export const updateArtifactTitle = (
 	token: string,
@@ -109,7 +112,7 @@ export const updateArtifactTitle = (
 	title: string,
 	expectedVersionId: string
 ) =>
-	request<Artifact>(token, `/${id}/update`, 'POST', {
+	request<Artifact>(token, `/${encodeURIComponent(id)}/update`, 'POST', {
 		title,
 		expected_version_id: expectedVersionId
 	});
@@ -118,16 +121,19 @@ export const updateArtifactAccessGrants = (
 	token: string,
 	id: string,
 	accessGrants: Artifact['access_grants']
-) => request<Artifact>(token, `/${id}/access/update`, 'POST', { access_grants: accessGrants });
+) =>
+	request<Artifact>(token, `/${encodeURIComponent(id)}/access/update`, 'POST', {
+		access_grants: accessGrants
+	});
 
 export const updateArtifactFolderId = (token: string, id: string, folderId: string | null) =>
-	request<Artifact>(token, `/${id}/folder`, 'POST', { folder_id: folderId });
+	request<Artifact>(token, `/${encodeURIComponent(id)}/folder`, 'POST', { folder_id: folderId });
 
 export const deleteArtifactById = (token: string, id: string) =>
-	request<boolean>(token, `/${id}/delete`, 'DELETE');
+	request<boolean>(token, `/${encodeURIComponent(id)}/delete`, 'DELETE');
 
 export const viewArtifact = (token: string, id: string, versionId?: string) =>
-	request<ArtifactView>(token, `/${id}/view`, 'POST', {
+	request<ArtifactView>(token, `/${encodeURIComponent(id)}/view`, 'POST', {
 		// The page's policy names its own address, which the server can't be sure of behind a proxy.
 		origin: new URL(WEBUI_API_BASE_URL, window.location.href).origin,
 		version_id: versionId
@@ -135,7 +141,7 @@ export const viewArtifact = (token: string, id: string, versionId?: string) =>
 
 export const getArtifactPreviewUrl = (artifact: Artifact) =>
 	artifact.meta?.preview
-		? `${WEBUI_API_BASE_URL}/artifacts/${artifact.id}/preview?version=${artifact.meta.preview.version_id}`
+		? `${WEBUI_API_BASE_URL}/artifacts/${encodeURIComponent(artifact.id)}/preview?version=${encodeURIComponent(artifact.meta.preview.version_id)}`
 		: null;
 
 export const updateArtifactPreview = (
@@ -147,34 +153,49 @@ export const updateArtifactPreview = (
 	const form = new FormData();
 	form.append('version_id', versionId);
 	form.append('file', image, 'preview.png');
-	return request<boolean>(token, `/${id}/preview`, 'POST', form);
+	return request<boolean>(token, `/${encodeURIComponent(id)}/preview`, 'POST', form);
 };
 
 export const getArtifactState = (token: string, id: string) =>
-	request<Record<string, unknown>>(token, `/${id}/state`);
+	request<Record<string, unknown>>(token, `/${encodeURIComponent(id)}/state`);
 
 export const updateArtifactState = (
 	token: string,
 	id: string,
 	changes: Record<string, unknown>,
 	clientId: string
-) => request<boolean>(token, `/${id}/state/update`, 'POST', { changes, client_id: clientId });
+) =>
+	request<boolean>(token, `/${encodeURIComponent(id)}/state/update`, 'POST', {
+		changes,
+		client_id: clientId
+	});
 
 export const callArtifactTool = (
 	token: string,
 	id: string,
 	name: string,
 	args: Record<string, unknown>
-) => request<{ result: unknown }>(token, `/${id}/call`, 'POST', { name, arguments: args });
+) =>
+	request<{ result: unknown }>(token, `/${encodeURIComponent(id)}/call`, 'POST', {
+		name,
+		arguments: args
+	});
 
 export const getArtifactHistory = (token: string, id: string, page = 1) =>
-	request<ArtifactHistoryEntry[]>(token, `/${id}/history?page=${page}`);
+	request<ArtifactHistoryEntry[]>(token, `/${encodeURIComponent(id)}/history?page=${page}`);
 
 export const getArtifactHistoryEntry = (token: string, id: string, historyId: string) =>
-	request<ArtifactHistoryEntry>(token, `/${id}/history/${historyId}`);
+	request<ArtifactHistoryEntry>(
+		token,
+		`/${encodeURIComponent(id)}/history/${encodeURIComponent(historyId)}`
+	);
 
 export const deleteArtifactHistoryVersion = (token: string, id: string, historyId: string) =>
-	request<boolean>(token, `/${id}/history/${historyId}`, 'DELETE');
+	request<boolean>(
+		token,
+		`/${encodeURIComponent(id)}/history/${encodeURIComponent(historyId)}`,
+		'DELETE'
+	);
 
 export const setArtifactVersion = (
 	token: string,
@@ -182,7 +203,7 @@ export const setArtifactVersion = (
 	versionId: string,
 	expectedVersionId: string
 ) =>
-	request<Artifact>(token, `/${id}/update/version`, 'POST', {
+	request<Artifact>(token, `/${encodeURIComponent(id)}/update/version`, 'POST', {
 		version_id: versionId,
 		expected_version_id: expectedVersionId
 	});

@@ -85,7 +85,7 @@ async def finish_login(request, response, user, auth, challenge):
                 'oauth_session_id',
                 session.id,
                 httponly=True,
-                secure=WEBUI_AUTH_COOKIE_SECURE,
+                secure=WEBUI_AUTH_COOKIE_SECURE or request.url.scheme == 'https',
                 samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
                 max_age=int(expires_delta.total_seconds()) if expires_delta else None,
             )

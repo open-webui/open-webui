@@ -1,4 +1,7 @@
 <script context="module" lang="ts">
+	const SANDBOX = 'allow-scripts allow-forms allow-modals';
+	const OPEN_SANDBOX = `${SANDBOX} allow-downloads allow-popups`;
+
 	// The same artifact may show in several places at once, all on one connection. Only the last to close leaves.
 	const frames = new Map<string, number>();
 
@@ -71,6 +74,8 @@
 	});
 	$: hasWidgetPage = !!artifact.data.files?.some((file) => file.path === 'widget.html');
 
+	const sandboxOf = (view: ArtifactView) => (view.closed ? SANDBOX : OPEN_SANDBOX);
+
 	// The page has no origin of its own and runs inside this wrapper. A page's policy can't stop it from
 	// navigating itself, which would carry what it read to another site; the frame around it can.
 	const wrap = (view: ArtifactView) => {
@@ -82,9 +87,9 @@
 			view.closed ? `<meta http-equiv="Content-Security-Policy" content="${escape(csp)}">` : ''
 		}<style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style><iframe title="${escape(
 			artifact.title
-		)}" src="${escape(`${base}${page}?${new URLSearchParams(getContextOfPage())}`)}" sandbox="${
-			view.sandbox
-		}" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`;
+		)}" src="${escape(
+			`${base}${page}?${new URLSearchParams(getContextOfPage())}`
+		)}" sandbox="${sandboxOf(view)}" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`;
 	};
 
 	let opening = 0;
@@ -340,7 +345,7 @@
 					? 'h-full w-full'
 					: 'h-[200%] w-[200%] origin-top-left scale-50 rounded-[2rem] bg-base-0 rtl:origin-top-right'}"
 			style={widget ? 'color-scheme: light' : ''}
-			sandbox={view.sandbox}
+			sandbox={sandboxOf(view)}
 			srcdoc={wrap(view)}
 			referrerpolicy="no-referrer"
 			allow="fullscreen"

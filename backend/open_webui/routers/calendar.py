@@ -806,7 +806,9 @@ async def get_published_calendar(request: Request, calendar_id: str, token: str)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
     body = build_ics(cal, await CalendarEvents.get_events_by_calendar(calendar_id), owner.timezone)
-    etag = f'"{hashlib.sha256(body).hexdigest()}"'
+    # DTSTAMP is the time of the request, so it stays out of the ETag
+    stable_body = b''.join(line for line in body.splitlines(keepends=True) if not line.startswith(b'DTSTAMP'))
+    etag = f'W/"{hashlib.sha256(stable_body).hexdigest()}"'
     headers = {'ETag': etag, 'Cache-Control': 'private, no-cache'}
     if request.headers.get('If-None-Match') == etag:
         return Response(status_code=304, headers=headers)

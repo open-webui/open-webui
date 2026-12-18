@@ -2380,6 +2380,14 @@ async def post_webhook_message(
     if not channel:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
+    # A webhook only works while its creator could still create it.
+    creator = await get_verified_user_by_id(webhook.user_id)
+    if not creator:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.INVALID_URL)
+    await check_channels_access(request, creator)
+    if not await Channels.is_user_channel_manager(channel.id, creator.id, db=db) and creator.role != 'admin':
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.INVALID_URL)
+
     # Create message with webhook identity stored in meta
     message = await Messages.insert_new_message(
         MessageForm(content=form_data.content, meta={'webhook': {'id': webhook.id}}),

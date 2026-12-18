@@ -139,7 +139,10 @@ class Tunnel:
                 return
             connections = await Config.get('machines.connections', []) or []
             connection = next((c for c in connections if c.get('id') == self.connection_id), {})
-            if connection and not (connection.get('config') or {}).get('open_webui_access', False):
+            if connection and (
+                not connection.get('enabled', True)
+                or not (connection.get('config') or {}).get('open_webui_access', False)
+            ):
                 # Turned off after the tunnel opened, maybe on another worker.
                 while (await queue.get())[0]['type'] == 'data':
                     pass

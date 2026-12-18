@@ -376,10 +376,10 @@ async def _get_user_for_claims(decoded: dict, *, via_cookie: bool) -> UserModel 
     return user
 
 
-async def revoke_session(session_id: str, user_id: str):
+async def revoke_session(session_id: str, user_id: str) -> bool:
     """Revoke the session before notifying any live connections."""
     if not await AuthSessions.revoke(session_id, user_id):
-        return
+        return False
 
     from open_webui.socket.main import disconnect_user_sessions
 
@@ -387,6 +387,7 @@ async def revoke_session(session_id: str, user_id: str):
         await disconnect_user_sessions(user_id)
     except (RedisClusterException, RedisError) as e:
         revocation_log.warning('Session revoked but could not notify live connections: %s', e)
+    return True
 
 
 async def revoke_user_tokens(request, user_id: str):
@@ -806,6 +807,7 @@ async def create_session_response(
         browser=browser,
         bind_browser=browser and ENABLE_BROWSER_SESSION_BINDING and request.url.scheme == 'https',
         sso_callback=sso_callback and not auth_time,
+        renewable=browser,
     )
     if browser and response is not None:
         set_browser_cookies(request, response, result)

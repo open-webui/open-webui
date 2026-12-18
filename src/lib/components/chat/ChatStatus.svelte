@@ -93,7 +93,7 @@
 	<Tooltip content={$i18n.t('Status')}>
 		<button
 			type="button"
-			class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+			class="flex size-6 cursor-pointer items-center justify-center high-contrast:max-md:in-[nav]:size-9 rounded-lg text-base-500 transition-colors hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 			aria-label={$i18n.t('Status')}
 		>
 			<List className="size-4.5" strokeWidth="1" />

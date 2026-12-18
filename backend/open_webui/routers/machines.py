@@ -628,11 +628,13 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     ):
         if getattr(request.state, 'auth_type', None) == 'jwt':
             session_stamp = request.state.claims.get('session_stamp')
+            sid = request.state.claims.get('sid')
         else:
             auth = await Auths.get_auth_by_id(user.id)
             if auth is None:
                 return JSONResponse({'error': 'Invalid token'}, status_code=401)
             session_stamp = auth.session_stamp
+            sid = None
 
     if connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST':
         browser_token = create_browser_token(
@@ -645,6 +647,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             cookies,
             resource='files',
             session_stamp=session_stamp,
+            sid=sid,
         )
         base = request.url.path.removesuffix('/files/preview')
         return {'url': f'{base}/browser/view/files/{quote(browser_token, safe="")}/'}
@@ -715,6 +718,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
                     headers,
                     cookies,
                     session_stamp=session_stamp,
+                    sid=sid,
                 )
                 response_body = json.dumps(browser_session).encode()
         status_code = upstream_response.status

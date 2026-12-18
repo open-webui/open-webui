@@ -17,7 +17,7 @@ from open_webui.config import (
 from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
 from open_webui.models.auth_sessions import AuthSession, AuthSessions, session_deadline
 from open_webui.models.config import Config
-from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, verify_proof
+from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, revoke_session, verify_proof
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.session_binding import BrowserProof, verify_browser_binding
 from starlette.requests import HTTPConnection
@@ -85,11 +85,15 @@ def credentials(row, proof, refresh_issued_at=None):
     }
 
 
-async def start_session(user_id, proof, *, name, browser=False, sso_callback=False, bind_browser=False):
+async def start_session(
+    user_id, proof, *, name, browser=False, sso_callback=False, bind_browser=False, renewable: bool = False
+):
     if not browser:
         require_bearer_sessions()
     data = {'name': name}
     expires_at = await session_expiry(browser=browser)
+    if not renewable:
+        expires_at = min(expires_at, int(time.time()) + ACCESS_TOKEN_MAX_AGE_SECONDS)
     if browser:
         data['type'] = 'browser'
         if bind_browser:
@@ -165,7 +169,11 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     if bearer:
         return bearer if isinstance(bearer, str) else None
     cookie = connection.cookies.get('token')
-    if cookie and await same_origin(connection):
+    # Plain HTTP polling sends neither header; cross-origin script cannot set a custom header without Origin.
+    is_polling = connection.headers.get('x-webui-client') == 'browser' and not any(
+        key in connection.headers for key in ('origin', 'sec-fetch-site')
+    )
+    if cookie and (is_polling or await same_origin(connection)):
         return cookie
     return None
 
@@ -277,5 +285,5 @@ async def rotate_session(
         return credentials(row, proof, row.data['refresh_retry']['issued_at'])
     # A signed, previously consumed credential outside its retry window is a replay.
     if row and row.user_id == claims['id'] and row.refresh_token_id != token_id:
-        await AuthSessions.revoke(session_id, row.user_id)
+        await revoke_session(session_id, row.user_id)
     raise HTTPException(401, 'Invalid refresh token. Sign in again.')

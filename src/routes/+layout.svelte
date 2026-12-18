@@ -220,6 +220,7 @@
 			randomizationFactor: 0.5,
 			path: '/ws/socket.io',
 			transports: enableWebsocket ? ['websocket', 'polling'] : ['polling', 'websocket'],
+			extraHeaders: { 'X-WebUI-Client': 'browser' },
 			auth: (cb) => cb(getAccessToken() ? { token: getAccessToken() } : {})
 		});
 		await socket.set(_socket);
@@ -322,7 +323,10 @@
 			}
 
 			if (reason === 'io server disconnect' && hasSession()) {
-				checkTokenExpiry().finally(() => _socket.connect());
+				checkTokenExpiry().finally(() => {
+					// Reconnecting while signing out reloads the open page without access.
+					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
+				});
 			}
 
 			if (details) {

@@ -370,6 +370,7 @@
 				<span
 					class="mt-1 flex shrink-0 text-base-400 dark:text-base-500"
 					title={$i18n.t('Made by an automation')}
+					role="img"
 					aria-label={$i18n.t('Made by an automation')}><Icon name="clock" class="size-3" /></span
 				>
 			{/if}
@@ -445,6 +446,7 @@
 	<!-- Columns only: each column runs full height and scrolls on its own. -->
 	<div
 		class="scrollbar-hidden flex h-full min-h-0 gap-2 overflow-x-auto px-3 pt-1 pb-2"
+		role="region"
 		aria-label={$i18n.t('Conversation board')}
 	>
 		{#each shownColumns as column (column.id)}
@@ -489,6 +491,7 @@
 	<div
 		class="scrollbar-hidden h-full min-h-0 overflow-auto px-3 pt-1"
 		style="padding-bottom: calc(var(--folder-composer-space, 0px) + 0.5rem)"
+		role="region"
 		aria-label={$i18n.t('Conversation board')}
 	>
 		<div class="inline-flex min-w-full flex-col">

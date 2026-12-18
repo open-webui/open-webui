@@ -784,7 +784,7 @@ app.add_middleware(AppHTTPMiddleware)
 app.add_middleware(
     BrowserCORSMiddleware,
     allow_origins=CORS_ALLOW_ORIGIN,
-    allow_credentials=True,
+    allow_credentials=CORS_ALLOW_ORIGIN != ['*'],
     allow_methods=['*'],
     allow_headers=['*'],
 )
