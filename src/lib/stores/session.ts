@@ -106,6 +106,7 @@ export function watchBrowserActivity(timeoutSeconds: number) {
 }
 
 const LOCK_KEY = 'webui-session-lock';
+const REQUEST_ID_KEY = 'webui-session-request-id';
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const lockHolder = () => JSON.parse(localStorage.getItem(LOCK_KEY) ?? 'null');
 
@@ -156,7 +157,9 @@ export function renewBrowserSession(
 	const expected = generation;
 	renewal = withSessionLock(async () => {
 		if (generation !== expected) return session;
-		const request_id = uuid();
+		// Reuse the id of a renewal that a closed page never finished.
+		const request_id = localStorage.getItem(REQUEST_ID_KEY) ?? uuid();
+		localStorage.setItem(REQUEST_ID_KEY, request_id);
 		const socket_id = socket?.connected ? socket.id : undefined;
 		const post = (proof?: Awaited<ReturnType<typeof signBrowserChallenge>>) =>
 			fetcher(`${WEBUI_API_BASE_URL}/auths/sessions/refresh/browser`, {
@@ -181,6 +184,7 @@ export function renewBrowserSession(
 		if (generation !== expected) return session;
 		if (!response || response.status === 401) return null;
 		if (!response.ok) throw new Error(`Session refresh failed (${response.status})`);
+		localStorage.removeItem(REQUEST_ID_KEY);
 		const result: BrowserSession | null = await response.json();
 		if (generation !== expected) return session;
 		if (!result) return null;
