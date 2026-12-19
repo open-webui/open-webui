@@ -459,7 +459,10 @@ def merge_tool_call_batches(output: list[dict]) -> list[dict]:
             {
                 'type': 'function_call_output',
                 'call_id': batch_id,
-                'output': [{'type': 'input_text', 'text': JSONCodec.dumps({'results': entries})}, *images],
+                'output': [
+                    {'type': 'input_text', 'text': JSONCodec.dumps({'results': entries}, ensure_ascii=False)},
+                    *images,
+                ],
                 'status': 'completed',
             }
         )

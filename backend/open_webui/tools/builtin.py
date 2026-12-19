@@ -4367,7 +4367,7 @@ async def search_tools(
         return JSONCodec.dumps(
             {'tools': [], 'message': 'No matching tools found. Try different keywords or the exact tool name.'}
         )
-    return JSONCodec.dumps({'tools': [candidates[name] for name in matches]})
+    return JSONCodec.dumps({'tools': [candidates[name] for name in matches]}, ensure_ascii=False)
 
 
 # To-do tools
