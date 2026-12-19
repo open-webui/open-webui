@@ -2,7 +2,7 @@
 	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onDestroy, onMount, setContext, tick } from 'svelte';
-	import { get, writable } from 'svelte/store';
+	import { get, derived, writable } from 'svelte/store';
 	import { toast } from 'svelte-sonner';
 	import * as Y from 'yjs';
 	import {
@@ -23,8 +23,13 @@
 
 	import { canUseArtifacts, config, machines, socket, theme, user } from '$lib/stores';
 	import { searchArtifacts } from '$lib/apis/artifacts';
-	import { getFileContentById, uploadFile } from '$lib/apis/files';
-	import { downloadFileBlob, resolveMachineTarget, type FilesystemFile } from '$lib/apis/machines';
+	import { deleteFileById, getFileContentById, uploadFile } from '$lib/apis/files';
+	import {
+		downloadFileBlob,
+		resolveMachineTarget,
+		uploadToMachine,
+		type FilesystemFile
+	} from '$lib/apis/machines';
 	import {
 		getCanvasRefs,
 		type Canvas,
@@ -75,6 +80,8 @@
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import HomeWidgetPicker from '$lib/components/chat/Placeholder/HomeWidgetPicker.svelte';
 	import FitView from '$lib/components/icons/FitView.svelte';
+	import ArrowUpTray from '$lib/components/icons/ArrowUpTray.svelte';
+	import Server from '$lib/components/icons/Server.svelte';
 	import Document from '$lib/components/icons/Document.svelte';
 	import Cube from '$lib/components/icons/Cube.svelte';
 	import Minus from '$lib/components/icons/Minus.svelte';
@@ -88,6 +95,7 @@
 	import CanvasInkNode from './CanvasInkNode.svelte';
 	import CanvasFileNode from './CanvasFileNode.svelte';
 	import CanvasLiveNode from './CanvasLiveNode.svelte';
+	import CanvasMachineFiles from './CanvasMachineFiles.svelte';
 	import CanvasEdgeComponent from './CanvasEdge.svelte';
 	import CanvasCursors from './CanvasCursors.svelte';
 	import CanvasComments from './CanvasComments.svelte';
@@ -137,6 +145,10 @@
 
 	const nodes = writable<Node[]>([]);
 	const edges = writable<Edge[]>([]);
+	const onlySelected = derived(nodes, ($nodes) => {
+		const selected = $nodes.filter((node) => node.selected);
+		return selected.length === 1 ? selected[0].id : null;
+	});
 	const refs = writable({});
 	const others = writable<Record<string, { name: string; color: string }[]>>({});
 	const editing = writable<string | null>(null);
@@ -164,6 +176,8 @@
 	// How many times its tool's own width a pen draws.
 	let widthScale = 1;
 	let fileInput: HTMLInputElement;
+	let showFileMenu = false;
+	let showMachineFiles = false;
 	let colorInput: HTMLInputElement;
 	let container: HTMLDivElement;
 	let hovering = false;
@@ -334,6 +348,7 @@
 	const ctx: CanvasContext = {
 		canEdit: !!canvas.write_access,
 		refs,
+		onlySelected,
 		others,
 		editing,
 		hoveredEdge,
@@ -346,6 +361,7 @@
 		reveals,
 		revealed: (id) => reveals.update((ids) => ids.filter((other) => other !== id)),
 		fitPage,
+		saveFile: (...edit) => saveFile(...edit),
 		pictures,
 		updateNode,
 		updateEdge,
@@ -802,6 +818,27 @@
 		}
 	};
 
+	// Centered here, a step aside from what was just put in that place.
+	const besideLast = (
+		center: { x: number; y: number },
+		size: { width: number; height: number }
+	) => {
+		let x = Math.round(center.x - size.width / 2);
+		let y = Math.round(center.y - size.height / 2);
+		const isTaken = () =>
+			Object.values(canvasNodes).some(
+				(node) =>
+					(node.file || isLive(node)) &&
+					Math.abs((node.x ?? 0) - x) < 20 &&
+					Math.abs((node.y ?? 0) - y) < 20
+			);
+		while (isTaken()) {
+			x += 40;
+			y += 40;
+		}
+		return { x, y };
+	};
+
 	// An image is drawn as it is; anything else, such as an image this browser can't read, gets a preview.
 	const addFile = async (
 		file: File,
@@ -824,8 +861,9 @@
 			label: upload.name,
 			...(natural ? {} : { name: upload.name }),
 			...(source ? { source } : {}),
-			x: Math.round(left ?? at.x - (width * scale) / 2),
-			y: Math.round(at.y - (height * scale) / 2),
+			...(left === undefined
+				? besideLast(at, { width: width * scale, height: height * scale })
+				: { x: Math.round(left), y: Math.round(at.y - (height * scale) / 2) }),
 			width: Math.round(width * scale),
 			height: Math.round(height * scale)
 		});
@@ -853,16 +891,10 @@
 		[...(files ?? [])].map((file) => async () => ({ file }));
 
 	// Files dragged from the Files panel are on a machine, and stay linked to it.
-	const machineFiles = (data: string) =>
-		(JSON.parse(data) as FilesystemFile[]).map((item) => async () => {
-			const target = resolveMachineTarget(
-				item.machine_id ?? null,
-				$machines ?? [],
-				getAccessToken(),
-				{
-					chatId: item.session_id
-				}
-			);
+	type MachineFile = Pick<FilesystemFile, 'machine_id' | 'session_id' | 'path' | 'name'>;
+	const machineFiles = (items: MachineFile[]) =>
+		items.map((item) => async () => {
+			const target = targetOf(item.machine_id, item.session_id);
 			const result = target && (await downloadFileBlob(target, item.path));
 			if (!result) throw $i18n.t('Could not read file.');
 			return {
@@ -870,20 +902,42 @@
 				source: { machine: item.machine_id!, path: item.path, user: me.id }
 			};
 		});
+	const targetOf = (machine?: string | null, chatId?: string | null) =>
+		resolveMachineTarget(machine ?? null, $machines ?? [], getAccessToken(), { chatId });
+
+	const sameBytes = (a: ArrayBuffer | null | undefined, b: ArrayBuffer) => {
+		if (a?.byteLength !== b.byteLength) return false;
+		const [one, other] = [new Uint8Array(a), new Uint8Array(b)];
+		return one.every((byte, at) => byte === other[at]);
+	};
+
+	// Every change of a file is a new one. Of those made here, only the last is kept; the rest go once whoever was
+	// still loading them has them.
+	const replaced = new Set<string>();
+	const replaceFile = (id: string, changes: Partial<CanvasNode>) => {
+		const node: CanvasNode | undefined = session?.nodes.get(id);
+		if (!node) return;
+		transact(() => session!.nodes.set(id, clean({ ...node, ...changes })), 'layout');
+		if (!changes.file) return;
+		const old = node.file!;
+		if (replaced.delete(old))
+			setTimeout(() => {
+				if (Object.values(canvasNodes).some(({ file }) => file === old)) return;
+				deleteFileById(getAccessToken(), old).catch(() => {});
+			}, 10000);
+		replaced.add(changes.file);
+	};
 
 	// My linked files: copied again when they change on my machine, in the place they have here.
 	const links = new FileLinks(async ({ id, source }, blob, version) => {
 		const node: CanvasNode | undefined = session?.nodes.get(id);
 		if (!node?.file) return;
-		const now = { source: { ...source, version } } as Partial<CanvasNode>;
+		const now: Partial<CanvasNode> = { source: { ...source, version } };
 		const [before, after] = await Promise.all([
 			getFileContentById(node.file).catch(() => null),
 			blob.arrayBuffer()
 		]);
-		const same =
-			before?.byteLength === after.byteLength &&
-			new Uint8Array(after).every((byte, at) => byte === new Uint8Array(before)[at]);
-		if (!same) {
+		if (!sameBytes(before, after)) {
 			const file = new File([blob], source.path.split(/[\\/]/).pop()!, { type: blob.type });
 			// An image that is being written can't be read yet: the next change brings the whole of it.
 			const size = node.name ? null : await naturalSize(file);
@@ -893,8 +947,30 @@
 		const latest: CanvasNode | undefined = session?.nodes.get(id);
 		// Unlinked, replaced or removed in the meantime.
 		if (latest?.file !== node.file || latest?.source?.path !== source.path) return;
-		transact(() => session!.nodes.set(id, clean({ ...latest, ...now })), 'layout');
+		replaceFile(id, now);
 	});
+
+	// An edit of a linked file goes to the machine as well, if it is mine and nothing changed there meanwhile.
+	const writeBack = async (source: CanvasSource, file: File, before: ArrayBuffer) => {
+		const target = source.user === me.id ? targetOf(source.machine) : null;
+		const there = target && (await downloadFileBlob(target, source.path));
+		if (!target || !there || !sameBytes(await there.blob.arrayBuffer(), before)) return false;
+		const name = source.path.split(/[\\/]/).pop()!;
+		const folder = source.path.slice(0, -name.length) || '/';
+		return !!(await uploadToMachine(target, folder, new File([file], name, { type: file.type })));
+	};
+
+	const saveFile: CanvasContext['saveFile'] = async (id, file, before, accept) => {
+		const source: CanvasSource | undefined = session?.nodes.get(id)?.source;
+		if (!ctx.canEdit) return;
+		const uploaded = await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false);
+		const linked = source && (await writeBack(source, file, before));
+		// Both versions are kept: this one here, and the other where it is.
+		if (source && !linked)
+			toast.info($i18n.t('Saved on the canvas only. The file is no longer linked to its machine.'));
+		accept(uploaded.id);
+		replaceFile(id, { file: uploaded.id, ...(linked ? {} : { source: undefined }), ...stamp() });
+	};
 	$: if (synced && ctx.canEdit && $machines)
 		links.watch(
 			Object.entries(canvasNodes).flatMap(([id, { source }]) =>
@@ -962,18 +1038,9 @@
 			name: title
 		}));
 
-	// In the middle of the view, a step aside from one that was just put there.
 	const addArtifact = (id: string) => {
-		const center = viewCenter();
-		let x = Math.round(center.x - ARTIFACT_SIZE.width / 2);
-		let y = Math.round(center.y - ARTIFACT_SIZE.height / 2);
-		const isTaken = () =>
-			Object.values(canvasNodes).some((node) => isLive(node) && node.x === x && node.y === y);
-		while (isTaken()) {
-			x += 40;
-			y += 40;
-		}
-		addNode({ type: 'ref', ref: { type: 'artifact', id }, x, y, ...ARTIFACT_SIZE });
+		const at = besideLast(viewCenter(), ARTIFACT_SIZE);
+		addNode({ type: 'ref', ref: { type: 'artifact', id }, ...at, ...ARTIFACT_SIZE });
 		tool = 'select';
 	};
 
@@ -1308,7 +1375,9 @@
 	}}
 	on:drop={(event) => {
 		const onMachine = event.dataTransfer?.getData('application/x-machine-file');
-		const files = onMachine ? machineFiles(onMachine) : localFiles(event.dataTransfer?.files);
+		const files = onMachine
+			? machineFiles(JSON.parse(onMachine))
+			: localFiles(event.dataTransfer?.files);
 		if (!ctx.canEdit || !files.length) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -1533,6 +1602,14 @@
 
 	<CanvasCursors {people} {cursors} />
 
+	{#if showMachineFiles && $machines?.length}
+		<CanvasMachineFiles
+			bind:show={showMachineFiles}
+			machines={$machines}
+			onPick={(file) => addFiles(machineFiles([file]), viewCenter())}
+		/>
+	{/if}
+
 	<div
 		class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
 	>
@@ -1597,16 +1674,40 @@
 					{activeClass}
 				/>
 
-				<Tooltip content={$i18n.t('File')}>
-					<button
-						type="button"
-						class="{buttonClass} {idleClass}"
-						aria-label={$i18n.t('File')}
-						on:click={() => fileInput.click()}
-					>
-						<Document className="size-3.5" />
-					</button>
-				</Tooltip>
+				{#if $machines?.length}
+					<Dropdown bind:show={showFileMenu} side="top" align="center" sideOffset={8} closeOnSelect>
+						<Tooltip content={$i18n.t('File')}>
+							<button
+								type="button"
+								class="{buttonClass} {showFileMenu ? activeClass : idleClass}"
+								aria-label={$i18n.t('File')}
+							>
+								<Document className="size-3.5" />
+							</button>
+						</Tooltip>
+						<DropdownMenu slot="content" className="w-48">
+							<button type="button" on:click={() => fileInput.click()}>
+								<ArrowUpTray />
+								{$i18n.t('From this device')}
+							</button>
+							<button type="button" on:click={() => (showMachineFiles = true)}>
+								<Server />
+								{$i18n.t('From a machine')}
+							</button>
+						</DropdownMenu>
+					</Dropdown>
+				{:else}
+					<Tooltip content={$i18n.t('File')}>
+						<button
+							type="button"
+							class="{buttonClass} {idleClass}"
+							aria-label={$i18n.t('File')}
+							on:click={() => fileInput.click()}
+						>
+							<Document className="size-3.5" />
+						</button>
+					</Tooltip>
+				{/if}
 				<input
 					bind:this={fileInput}
 					type="file"
@@ -1849,6 +1950,8 @@
 	}
 	/* Corners resize; the outline shows what is selected. */
 	.canvas-board :global(.svelte-flow__resize-control.handle) {
+		/* Over a live page, which would take the half of it that lies inside. */
+		z-index: 1;
 		width: 8px;
 		height: 8px;
 		border-radius: 2px;

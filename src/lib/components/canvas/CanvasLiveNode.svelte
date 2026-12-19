@@ -8,10 +8,14 @@
 	import { getArtifactById, type Artifact } from '$lib/apis/artifacts';
 	import type { CanvasNode } from '$lib/apis/canvases';
 	import ArtifactFrame from '$lib/components/artifacts/ArtifactFrame.svelte';
-	import Link from '$lib/components/icons/Link.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Eye from '$lib/components/icons/Eye.svelte';
+	import Pencil from '$lib/components/icons/Pencil.svelte';
 	import CanvasFileActions from './CanvasFileActions.svelte';
+	import CanvasFileLink from './CanvasFileLink.svelte';
 	import CanvasFilePreview from './CanvasFilePreview.svelte';
 	import CanvasPage from './CanvasPage.svelte';
+	import { isDrawnText, isMarkdownFile } from './filePreview';
 	import { colorValue, type CanvasContext } from './elements';
 
 	type $$Props = NodeProps;
@@ -21,12 +25,15 @@
 
 	const i18n: typeof i18nType = getContext('i18n');
 	const canvas = getContext<CanvasContext>('canvas');
-	const { refs, others, joined, snap } = canvas;
+	const { refs, others, joined, snap, onlySelected } = canvas;
 
 	let box: HTMLDivElement;
+	let content: HTMLDivElement;
 	let page: CanvasPage | undefined;
 	let frame: ArtifactFrame | undefined;
 	let preview: CanvasFilePreview | undefined;
+	// A table or a page is edited as the text it is made of.
+	let source = false;
 	// A page takes the pointer only while it is used, so the canvas can be moved and zoomed over it; its title still
 	// moves it then.
 	let using = false;
@@ -71,14 +78,12 @@
 	};
 
 	$: usable = !!(file || stored || artifact);
-	// A click on the node uses it, unless it was one of several being picked. A drag is no click, and only moves it.
-	const use = async (event: MouseEvent | KeyboardEvent) => {
-		if (event.shiftKey || event.metaKey || event.ctrlKey) return;
-		// The canvas selects it on this same click, with the tools that select.
-		await tick();
-		if (usable && selected) using = true;
-	};
-	$: if (!selected) using = false;
+	// Selected on its own, a node is used; Escape stops that until it is picked again.
+	let left = false;
+	$: if ($onlySelected !== id) left = false;
+	$: using = usable && $onlySelected === id && !left;
+	// While the button is down, the canvas still has the pointer: the press that selects a node may be a drag.
+	let pressed = false;
 
 	const draw = async () => {
 		started = true;
@@ -87,8 +92,6 @@
 		await tick();
 		return (await (page ?? frame ?? preview)?.draw()) ?? null;
 	};
-
-	const nodeOf = (element?: Element) => element?.closest('.svelte-flow__node');
 
 	onMount(() => {
 		const observer = new IntersectionObserver(([entry]) => {
@@ -109,12 +112,13 @@
 
 <svelte:window
 	on:pointerdown|capture={(event) => {
-		if (using && !nodeOf(box)?.contains(event.target as Element)) using = false;
+		pressed = !(using && content.contains(event.target as Element));
+		if (box.contains(event.target as Element)) left = false;
 	}}
+	on:pointerup|capture={() => (pressed = false)}
+	on:pointercancel|capture={() => (pressed = false)}
 	on:keydown={(event) => {
-		if (event.key === 'Escape') using = false;
-		// With the keyboard, on the node itself.
-		if (event.key === 'Enter' && event.target === nodeOf(box)) use(event);
+		if (event.key === 'Escape') left = true;
 	}}
 />
 
@@ -133,7 +137,6 @@
 />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
 	bind:this={box}
 	class="group/live relative size-full {$joined.has(id) ? 'canvas-joined' : ''} {$snap?.nodeId ===
@@ -141,7 +144,6 @@
 		? 'canvas-snap'
 		: ''}"
 	style={seenBy.length ? `outline: 2px solid ${seenBy[0].color}; outline-offset: 3px;` : ''}
-	on:click={use}
 	on:dblclick|stopPropagation
 >
 	<!-- As wide as the node, to take hold of it by. -->
@@ -157,8 +159,7 @@
 					on:click|preventDefault|stopPropagation={() => canvas.open(href)}>{title}</a
 				>
 			{:else}
-				{#if node.source}<Link className="me-0.5 inline size-3" />{/if}{title ||
-					$i18n.t('Untitled')}
+				{#if node.source}<CanvasFileLink source={node.source} />{/if}{title || $i18n.t('Untitled')}
 			{/if}
 		</div>
 		{#if stored}
@@ -166,16 +167,27 @@
 				class="flex shrink-0 gap-1 transition focus-within:opacity-100 group-hover/live:opacity-100 {using
 					? ''
 					: 'opacity-0'}"
-				on:click|stopPropagation
 			>
+				{#if canvas.canEdit && (isDrawnText(node.name ?? '') || isMarkdownFile(node.name ?? ''))}
+					<Tooltip content={source ? $i18n.t('Preview') : $i18n.t('Edit')}>
+						<button
+							type="button"
+							class="nodrag flex size-5 items-center justify-center rounded-md bg-base-900/80 text-white"
+							aria-label={source ? $i18n.t('Preview') : $i18n.t('Edit')}
+							on:click={() => (source = !source)}
+						>
+							{#if source}<Eye className="size-3" />{:else}<Pencil className="size-3" />{/if}
+						</button>
+					</Tooltip>
+				{/if}
 				<CanvasFileActions {id} {node} />
 			</div>
 		{/if}
 	</div>
 
 	<div
-		class="relative size-full overflow-hidden rounded-lg border border-base-300 bg-base-0 dark:border-base-700 dark:bg-base-950 {using
-			? 'nodrag nokey nowheel'
+		class="nokey relative size-full overflow-hidden rounded-lg border border-base-300 bg-base-0 dark:border-base-700 dark:bg-base-950 {using
+			? 'nodrag nowheel'
 			: ''}"
 		style={color
 			? `border-color: ${color};`
@@ -183,7 +195,7 @@
 				? 'border-color: var(--canvas-selection);'
 				: ''}
 	>
-		<div class="size-full {using ? '' : 'pointer-events-none'}">
+		<div bind:this={content} class="size-full {using && !pressed ? '' : 'pointer-events-none'}">
 			{#if unavailable}
 				<div class="flex size-full items-center justify-center text-[0.8125rem] text-base-400">
 					{$i18n.t('Not available')}
@@ -196,7 +208,14 @@
 					onDrawn={(height) => canvas.fitPage(id, height)}
 				/>
 			{:else if started && stored}
-				<CanvasFilePreview bind:this={preview} {id} file={stored} name={node.name ?? ''} {using} />
+				<CanvasFilePreview
+					bind:this={preview}
+					{id}
+					file={stored}
+					name={node.name ?? ''}
+					{using}
+					{source}
+				/>
 			{:else if artifact}
 				<ArtifactFrame bind:this={frame} {artifact} embedded />
 			{/if}

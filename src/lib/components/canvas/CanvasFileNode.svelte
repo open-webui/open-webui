@@ -4,8 +4,8 @@
 	import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/svelte';
 
 	import type { CanvasNode } from '$lib/apis/canvases';
-	import Link from '$lib/components/icons/Link.svelte';
 	import CanvasFileActions from './CanvasFileActions.svelte';
+	import CanvasFileLink from './CanvasFileLink.svelte';
 	import { colorValue, fileUrl, type CanvasContext } from './elements';
 
 	type $$Props = NodeProps;
@@ -66,7 +66,7 @@
 		<div
 			class="absolute bottom-full left-0 mb-1 max-w-full truncate text-[0.6875rem] text-base-500"
 		>
-			<Link className="me-0.5 inline size-3" />{node.label ?? ''}
+			<CanvasFileLink source={node.source} />{node.label ?? ''}
 		</div>
 	{/if}
 	<div

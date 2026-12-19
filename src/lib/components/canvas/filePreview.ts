@@ -6,12 +6,17 @@ const AUDIO = new Set(['mp3', 'wav', 'ogg', 'oga', 'flac', 'm4a', 'aac', 'wma', 
 const SQLITE = new Set(['db', 'sqlite', 'sqlite3', 'db3']);
 const MODEL = new Set(['glb', 'gltf', 'stl', 'obj', 'ply']);
 const HTML = new Set(['html', 'htm']);
+const MARKDOWN = new Set(['md', 'markdown', 'mdx']);
+const DRAWN_TEXT = new Set('csv tsv html htm json jsonc jsonl json5 svg ipynb'.split(' '));
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 
 export const extensionOf = (name: string) =>
 	name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
 export const isModelFile = (name: string) => MODEL.has(extensionOf(name));
 export const isHtmlFile = (name: string) => HTML.has(extensionOf(name));
+export const isMarkdownFile = (name: string) => MARKDOWN.has(extensionOf(name));
+/** Text shown as something other than its lines, so it is edited in a view of its own. */
+export const isDrawnText = (name: string) => DRAWN_TEXT.has(extensionOf(name));
 
 export type LoadedPreview = {
 	fileImageUrl?: string;
@@ -57,4 +62,13 @@ export const loadFilePreview = async (
 	} catch {
 		return null;
 	}
+};
+
+// Editors work on plain lines. What a file had besides those, Windows line ends and a byte order mark, goes back in
+// when it is saved, so an edit changes only what was edited.
+export const textFormat = (data: ArrayBuffer) => {
+	const start = new Uint8Array(data, 0, Math.min(3, data.byteLength));
+	const mark = start[0] === 0xef && start[1] === 0xbb && start[2] === 0xbf ? '\ufeff' : '';
+	const windows = new TextDecoder().decode(data).includes('\r\n');
+	return (text: string) => mark + (windows ? text.replace(/\r?\n/g, '\r\n') : text);
 };

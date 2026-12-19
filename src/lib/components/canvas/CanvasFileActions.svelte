@@ -3,7 +3,6 @@
 	import { getContext } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
-	import { user } from '$lib/stores';
 	import { getFileContentById } from '$lib/apis/files';
 	import type { CanvasNode } from '$lib/apis/canvases';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -34,16 +33,11 @@
 </script>
 
 {#if node.source && canvas.canEdit}
-	<!-- The path is on someone's own machine, so only they see it. -->
-	<Tooltip
-		content={node.source.user === $user?.id
-			? `${$i18n.t('Stop updating from this file')}: ${node.source.path}`
-			: $i18n.t('Stop updating from this file')}
-	>
+	<Tooltip content={$i18n.t('Unlink from machine')}>
 		<button
 			type="button"
 			class={buttonClass}
-			aria-label={$i18n.t('Stop updating from this file')}
+			aria-label={$i18n.t('Unlink from machine')}
 			on:click={() => canvas.updateNode(id, { source: undefined })}
 		>
 			<LinkSlash className="size-3" />
