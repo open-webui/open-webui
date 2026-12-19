@@ -180,7 +180,7 @@
 						</button>
 					</Tooltip>
 				{/if}
-				<CanvasFileActions {id} {node} />
+				<CanvasFileActions {node} />
 			</div>
 		{/if}
 	</div>

@@ -72,7 +72,7 @@
 	<div
 		class="absolute top-2 right-2 flex gap-1 opacity-0 transition group-hover/file:opacity-100 focus-within:opacity-100"
 	>
-		<CanvasFileActions {id} {node} />
+		<CanvasFileActions {node} />
 	</div>
 
 	{#if seenBy.length}
