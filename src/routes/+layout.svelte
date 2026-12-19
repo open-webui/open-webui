@@ -167,6 +167,7 @@
 	let pageWasHidden = false;
 	let lastVisibleAt = Date.now();
 	let disconnectReason = null;
+	let connectedAt = 0;
 
 	const BREAKPOINT = 768;
 	const DISCONNECT_TOAST_DELAY_MS = 2000;
@@ -244,6 +245,7 @@
 
 		_socket.on('connect', async () => {
 			console.log('connected', _socket.id);
+			connectedAt = Date.now();
 
 			// Cancel any pending disconnect toast if we reconnected quickly
 			clearDisconnectToastTimer();
@@ -323,10 +325,14 @@
 			}
 
 			if (reason === 'io server disconnect' && hasSession()) {
-				checkTokenExpiry().finally(() => {
-					// Reconnecting while signing out reloads the open page without access.
-					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
-				});
+				// Wait if the server closed a new connection, or the page can reconnect in a tight loop.
+				const delay = Date.now() - connectedAt < 10000 ? 5000 : 0;
+				setTimeout(() => {
+					checkTokenExpiry().finally(() => {
+						// Reconnecting while signing out reloads the open page without access.
+						if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
+					});
+				}, delay);
 			}
 
 			if (details) {

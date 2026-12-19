@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import logging
 import time
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -21,6 +22,8 @@ from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decod
 from open_webui.utils.misc import parse_duration
 from open_webui.utils.session_binding import BrowserProof, verify_browser_binding
 from starlette.requests import HTTPConnection
+
+log = logging.getLogger(__name__)
 
 REFRESH_COOKIE = 'refresh_token'
 AUTH_PATH = '/api/v1/auths'
@@ -175,6 +178,8 @@ async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | 
     )
     if cookie and (is_polling or await same_origin(connection)):
         return cookie
+    if cookie:
+        log.warning('WebSocket sign-in ignored: Origin does not match. Set the WebUI URL or preserve the Host header.')
     return None
 
 

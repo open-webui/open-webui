@@ -70,7 +70,7 @@ export default defineConfig({
 		proxy: {
 			'/api': {
 				target: backendTarget,
-				changeOrigin: true,
+				changeOrigin: false, // WebSocket sign-in compares Host with Origin
 				ws: true
 			},
 			'/ollama': {
@@ -87,7 +87,7 @@ export default defineConfig({
 			},
 			'/ws': {
 				target: backendTarget,
-				changeOrigin: true,
+				changeOrigin: false, // WebSocket sign-in compares Host with Origin
 				ws: true
 			}
 		}
