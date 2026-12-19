@@ -305,7 +305,7 @@ def _bm25_search(
     bm25_texts = get_enriched_texts(collection_result) if enable_enriched_texts else original_texts
     scores = bm25_scores([text.split() for text in bm25_texts], query.split())
     ranked = sorted(range(len(bm25_texts)), key=scores.__getitem__, reverse=True)[:k]
-    return [Document(page_content=bm25_texts[idx], metadata=metadatas[idx]) for idx in ranked]
+    return [Document(page_content=original_texts[idx], metadata=metadatas[idx]) for idx in ranked]
 
 
 async def _vector_search(collection_name: str, query: str, embedding_function: Any, k: int) -> list[Document]:
