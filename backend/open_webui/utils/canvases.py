@@ -20,11 +20,13 @@ from collections import ChainMap
 import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
 from open_webui.models.canvases import CANVAS_MAPS, Canvases, CanvasModel, normalize_canvas_data, strokes_of
+from open_webui.tools.visualizations import MAX_HTML_BYTES
 from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+from starlette.datastructures import Headers
 
 # A point is an arrow's free end: a place on the canvas, not a box.
-NODE_TYPES = ('text', 'group', 'drawing', 'line', 'ref', 'point', 'file')
+NODE_TYPES = ('text', 'group', 'drawing', 'line', 'ref', 'point', 'file', 'html')
 SHAPES = (
     'rectangle',
     'ellipse',
@@ -46,7 +48,10 @@ COLORS = ('1', '2', '3', '4', '5', '6')
 HEX_COLOR = re.compile(r'#[0-9a-fA-F]{6}')
 SIDES = ('top', 'right', 'bottom', 'left')
 ENDS = ('none', 'arrow')
-REF_TYPES = ('task', 'note', 'chat', 'user')
+REF_TYPES = ('task', 'note', 'chat', 'user', 'artifact')
+# What a live page takes up when nobody says. An artifact's is ARTIFACT_SIZE in elements.ts too.
+HTML_SIZE = (480, 320)
+ARTIFACT_SIZE = (640, 480)
 MAX_ELEMENTS = 5_000
 MAX_GROUP_DEPTH = 20
 OPERATIONS_BUDGET_SECONDS = 2
@@ -69,8 +74,10 @@ NODE_FIELDS = {
     'tool': str,
     # The element a drawing marks, and that element's box when it was drawn: the drawing follows it.
     'on': dict,
-    # The id of an image's file.
+    # The id of an image's file, or of an HTML node's page.
     'file': str,
+    # The browser still has to fit the height of an HTML node to its page.
+    'fit': bool,
     'dashed': bool,
     'toEnd': str,
     'layout': dict,
@@ -148,6 +155,9 @@ def _clean_node(node: dict) -> dict:
         if not isinstance(ref.get('id'), str) or not ref['id']:
             raise CanvasOperationError('A ref node needs ref: {"type": ..., "id": ...}')
         node['ref'] = {'type': ref['type'], 'id': ref['id']}
+        if ref['type'] == 'artifact':
+            node.setdefault('width', ARTIFACT_SIZE[0])
+            node.setdefault('height', ARTIFACT_SIZE[1])
     if node['type'] in ('drawing', 'line'):
         strokes = strokes_of(node)
         if not strokes or not all(
@@ -167,6 +177,12 @@ def _clean_node(node: dict) -> dict:
             node.update(_ink([[[x + p[0], y + p[1], *p[2:]] for p in stroke] for stroke in strokes]))
     if node['type'] == 'file' and not (node.get('file') and node.get('width') and node.get('height')):
         raise CanvasOperationError('An image needs file: the URL of an image')
+    if node['type'] == 'html':
+        if not node.get('file'):
+            raise CanvasOperationError('An HTML node needs html: the page to show')
+        node.setdefault('width', HTML_SIZE[0])
+        if not node.get('height'):
+            node.update(height=HTML_SIZE[1], fit=True)
     if ('x' in node) != ('y' in node):
         raise CanvasOperationError('Give both x and y, or neither to have the node laid out')
     if node['type'] == 'point' and 'x' not in node:
@@ -497,7 +513,7 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
         movable = [
             id
             for id, node in nodes.items()
-            if node.get('type') in ('text', 'ref', 'file', 'group') and node.get('shape') != 'lifeline'
+            if node.get('type') in ('text', 'ref', 'file', 'html', 'group') and node.get('shape') != 'lifeline'
         ]
         ids = ids or movable
         movable_ids = set(movable)
@@ -554,6 +570,11 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
                         # An image keeps its proportions.
                         side, other = ('width', 'height') if 'width' in changes else ('height', 'width')
                         changes = {**changes, other: round(node[other] * changes[side] / node[side])}
+                    if changes.get('type') == 'html' and node.get('type') != 'html':
+                        # A box that becomes a page is no longer the size of its text.
+                        node = {key: value for key, value in node.items() if key not in ('width', 'height')}
+                    if changes.get('height'):
+                        changes = {**changes, 'fit': None}
                     nodes[id] = {**_clean_node({**node, **changes}), **stamp}
                 elif id in edges:
                     edges[id] = {**_clean_edge({**edges[id], **changes}, nodes), **stamp}
@@ -600,9 +621,41 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
     return {**data, 'nodes': nodes, 'edges': edges}, applied
 
 
-async def place_files(operations: list, canvas_id: str, request, user, metadata: dict) -> list:
-    """Copy each image the operations place to this canvas, so everyone who can open the canvas sees it."""
+async def read_html(file_id: str, user) -> str | None:
+    """The page of an HTML node, if this user may see it."""
     from open_webui.models.files import Files
+    from open_webui.storage.provider import Storage
+    from open_webui.utils.access_control.files import has_access_to_file
+
+    file = await Files.get_file_by_id(file_id, content=False)
+    if not file or not file.path:
+        return None
+    if file.user_id != user.id and user.role != 'admin' and not await has_access_to_file(file.id, 'read', user):
+        return None
+
+    def read():
+        with open(Storage.get_file(file.path), 'rb') as page:
+            # One byte more than fits, so a file that is too large is refused rather than cut.
+            return page.read(MAX_HTML_BYTES + 1).decode('utf-8', errors='replace')
+
+    return await asyncio.to_thread(read)
+
+
+def check_html(html: str) -> None:
+    """Refuse a page that could not run on a canvas, while the model can still fix it."""
+    if not html.strip():
+        raise ValueError('it is empty')
+    if len(html.encode('utf-8', errors='replace')) > MAX_HTML_BYTES:
+        raise ValueError(f'it is over {MAX_HTML_BYTES // 1024} KiB')
+    if re.search(r'<script\b[^>]*\s(?:src|type\s*=\s*["\']?module)\b', html, re.IGNORECASE):
+        raise ValueError('scripts must be classic and inline: a canvas page has no network. Chart.js is built in')
+
+
+async def place_files(operations: list, canvas_id: str, request, user, metadata: dict) -> list:
+    """Copy each image and page the operations place to this canvas, so everyone who can open the canvas sees it."""
+    from fastapi import UploadFile
+    from open_webui.models.files import Files
+    from open_webui.routers.files import upload_file_handler
     from open_webui.routers.images import get_image_data_url, upload_image
     from open_webui.utils.files import FILE_CONTENT_URL_PATTERN, get_image_base64_from_url
     from open_webui.utils.machines import get_machine_file
@@ -629,7 +682,26 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             size['width'] = round(size['height'] * width / height) if size['height'] else width
         if not size['height']:
             size['height'] = round(size['width'] * height / width)
-        return {'label': (file.meta or {}).get('name') or file.filename, **element, 'file': file.id, **size}
+        label = (file.meta or {}).get('name') or file.filename
+        return {'label': label, **element, 'type': 'file', 'file': file.id, **size}
+
+    async def place_html(element: dict) -> dict:
+        # Stored on its own: the live document keeps every version of a node, and moving one is a version.
+        html = element['html']
+        element = {key: value for key, value in element.items() if key != 'html'}
+        check_html(html)
+        file = await upload_file_handler(
+            request,
+            file=UploadFile(
+                file=io.BytesIO(html.encode('utf-8', errors='replace')),
+                filename='page.html',
+                headers=Headers({'content-type': 'text/html'}),
+            ),
+            metadata={'canvas_id': canvas_id},
+            process=False,
+            user=user,
+        )
+        return {**element, 'type': 'html', 'file': file.id, **({} if element.get('height') else {'fit': True})}
 
     placed = []
     for index, operation in enumerate(operations):
@@ -637,7 +709,14 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             operation.get('action') if isinstance(operation, dict) else None
         )
         element = operation.get(key) if key else None
-        if isinstance(element, dict) and isinstance(element.get('file'), str):
+        if isinstance(element, dict) and isinstance(element.get('html'), str):
+            try:
+                operation = {**operation, key: await place_html(element)}
+            except Exception as e:
+                raise CanvasOperationError(f'Operation {index}: cannot use the HTML: {e}') from e
+        elif isinstance(element, dict) and element.get('type') == 'html' and 'file' in element:
+            raise CanvasOperationError(f'Operation {index}: an HTML node takes html, the page itself, not a file')
+        elif isinstance(element, dict) and isinstance(element.get('file'), str):
             try:
                 operation = {**operation, key: await place(element)}
             except Exception as e:
@@ -693,8 +772,8 @@ def _rank(ids: list[str], edges: dict) -> dict[str, int]:
 
 
 def needs_place(node: dict) -> bool:
-    """A box, ref, image or group with no position yet; ink and free arrow ends always have one."""
-    return node.get('type') in ('text', 'ref', 'file', 'group') and node.get('x') is None
+    """A box, ref, image, page or group with no position yet; ink and free arrow ends always have one."""
+    return node.get('type') in ('text', 'ref', 'file', 'html', 'group') and node.get('x') is None
 
 
 def place_unplaced(nodes: dict, edges: dict) -> None:
@@ -1108,8 +1187,8 @@ def describe_ink(node: dict, nodes: dict) -> str:
     if over:
 
         def part(id):
-            # On an image, which part of the picture it marks.
-            if nodes[id].get('type') != 'file':
+            # On an image or a page, which part of it it marks.
+            if nodes[id].get('type') not in ('file', 'html'):
                 return ''
             left, top, right, bottom = boxes[id]
             across = [round(100 * (min(max(x, left), right) - left) / (right - left)) for x in bounds[::2]]
@@ -1129,13 +1208,16 @@ def describe_ink(node: dict, nodes: dict) -> str:
 
 async def resolve_refs(nodes: dict, user) -> dict:
     """Each ref node's live state, as far as this user may see it."""
+    from open_webui.models.artifacts import Artifacts
     from open_webui.models.chats import Chats
     from open_webui.models.folders import Folders
     from open_webui.models.notes import Notes
     from open_webui.models.tasks import Tasks, task_statuses
     from open_webui.models.users import Users
+    from open_webui.utils.access_control.artifacts import has_artifact_access
     from open_webui.utils.access_control.notes import has_note_access
     from open_webui.utils.access_control.tasks import has_task_access
+    from open_webui.utils.artifacts import can_use_artifacts
 
     is_admin = user.role == 'admin'
     states = {}
@@ -1167,6 +1249,14 @@ async def resolve_refs(nodes: dict, user) -> dict:
             chat = await Chats.get_chat_by_id_and_user_id(ref['id'], user.id)
             if chat:
                 state = {'title': chat.title, 'href': f'/c/{chat.id}'}
+        elif ref['type'] == 'artifact':
+            artifact = await Artifacts.get_artifact_by_id(ref['id'])
+            if (
+                artifact
+                and await can_use_artifacts(user)
+                and (is_admin or await has_artifact_access(user.id, artifact, 'read'))
+            ):
+                state = {'title': artifact.title, 'href': f'/artifacts/{artifact.id}'}
         elif ref['type'] == 'user':
             other = await Users.get_user_by_id(ref['id'])
             if other:
@@ -1212,14 +1302,21 @@ async def canvas_comments(canvas_id: str, nodes: dict) -> list[dict]:
     return list(threads.values())
 
 
-async def view_canvas(canvas: CanvasModel, user, view_key: str | None = None) -> dict:
+async def view_canvas(
+    canvas: CanvasModel, user, view_key: str | None = None, html_ids: list[str] | None = None
+) -> dict:
     """The canvas for a model: its elements and the user's selection, and with a view_key, what changed since that
-    view last looked."""
+    view last looked. The pages of HTML nodes are long, so they come only for html_ids."""
     from open_webui.models.users import Users
 
     data = await read_canvas_data(canvas)
     nodes, edges = data['nodes'], data['edges']
     refs = await resolve_refs(nodes, user)
+    pages = {
+        id: await read_html(nodes[id]['file'], user)
+        for id in html_ids or []
+        if nodes.get(id, {}).get('type') == 'html' and isinstance(nodes[id].get('file'), str)
+    }
 
     def shown_node(id, node):
         if node.get('type') in ('drawing', 'line'):
@@ -1230,7 +1327,12 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str | None = None) ->
             if marked_id(node) in nodes:
                 shown['on'] = marked_id(node)
             return shown
-        shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout')}}
+        shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout', 'fit')}}
+        if node.get('type') == 'html':
+            # Where the page is stored means nothing to a model.
+            shown.pop('file', None)
+            if id in pages:
+                shown['html'] = pages[id]
         if id in refs:
             shown['state'] = refs[id]
         if 'layout' in node:
@@ -1261,8 +1363,11 @@ async def view_canvas(canvas: CanvasModel, user, view_key: str | None = None) ->
             elif seen[id] != now:
                 # The canvas placing a node and measuring its text are not anyone's edit.
                 automatic = {'layout', 'points', 'strokes'}
-                if element.get('type') not in ('group', 'drawing', 'line', 'file'):
+                if element.get('type') not in ('group', 'drawing', 'line', 'file', 'html'):
                     automatic |= {'width', 'height'}
+                # Nor is fitting a page's height.
+                if seen[id].get('fit'):
+                    automatic |= {'height', 'fit'}
                 # A drawing that follows the element it marks moves by itself.
                 follows = marked_id(element) in elements
                 if follows:
@@ -1529,7 +1634,8 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             draw.text(at([(x + 4, y - 22)])[0], node.get('label') or '', fill='#525252', font=text_font)
 
     for id, node in nodes.items():
-        if id not in boxes or node['type'] != 'file':
+        # Only a browser can draw a page: here it is a box with its title, like an image that can't be read.
+        if id not in boxes or node['type'] not in ('file', 'html'):
             continue
         x0, y0, x1, y1 = boxes[id]
         # Only the part in the frame: a close look at a large image would otherwise draw all of it that close.
@@ -1546,7 +1652,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             image.paste(picture, (round(px), round(py)), picture)
         except (KeyError, OSError, ValueError):
             draw.rectangle((px, py, qx, qy), outline='#d4d4d4', width=thick(1))
-            write(node.get('label') or 'Image', (x0 + x1) / 2, (y0 + y1) / 2)
+            write(node.get('label') or ('HTML' if node['type'] == 'html' else 'Image'), (x0 + x1) / 2, (y0 + y1) / 2)
 
     for id, (line, _) in lines.items():
         edge = edges[id]

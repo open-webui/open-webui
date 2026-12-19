@@ -45,6 +45,8 @@
 	export let versionId: string | null = null;
 	/** Shown as a widget on Home: its compact page, without questions of its own. */
 	export let widget = false;
+	/** Shown among other things, as on a canvas: the full page, which doesn't ask to use tools by itself. */
+	export let embedded = false;
 	/** A widget was clicked where it has nothing to use. */
 	export let onOpen: () => void = () => {};
 	/** The page's tools are known, so it can be asked about. */
@@ -173,7 +175,8 @@
 		const tool = tools.find((tool) => tool.name === name);
 		if (!tool) throw new Error(`This artifact may not call "${name}".`);
 		if (versionId) throw new Error('An earlier version cannot call tools.');
-		if (widget && !isApproved(name)) throw new Error('Open this artifact to allow its tools.');
+		if ((widget || embedded) && !isApproved(name))
+			throw new Error('Open this artifact to allow its tools.');
 		if (!isApproved(name) && !(await approve(tools)))
 			throw new Error('The tools of this artifact were not allowed.');
 		if (
@@ -222,6 +225,7 @@
 	const requestPreview = () => {
 		if (
 			widget ||
+			embedded ||
 			versionId ||
 			called ||
 			!artifact.write_access ||
@@ -239,10 +243,31 @@
 		await updateArtifactPreview(getAccessToken(), artifact.id, version, image).catch(console.error);
 	};
 
+	// Nothing outside can see into the page, so a picture of what is around it needs one from the page.
+	let drawn: ((image: Blob | null) => void) | null = null;
+	const requestPicture = () =>
+		port?.postMessage({ type: 'preview', width: frame.clientWidth, height: frame.clientHeight });
+
+	/** The page as it looks now, or null when it can't be drawn. */
+	export const draw = () =>
+		new Promise<Blob | null>((resolve) => {
+			drawn?.(null);
+			const timeout = setTimeout(() => drawn?.(null), 5000);
+			drawn = (image) => {
+				clearTimeout(timeout);
+				drawn = null;
+				resolve(image);
+			};
+			requestPicture();
+		});
+
 	const onPageMessage = async ({ data }: MessageEvent, from: MessagePort) => {
 		const { id, type } = data ?? {};
 		if (type === 'open') return onOpen();
-		if (type === 'preview') return savePreview(data.image);
+		if (type === 'preview')
+			return drawn
+				? drawn(data.image instanceof Blob ? data.image : null)
+				: savePreview(data.image);
 		try {
 			let value: unknown = null;
 			if (type === 'set') await set(String(data.key), data.value);
@@ -272,7 +297,8 @@
 		port = channel.port1;
 		port.onmessage = (message) => onPageMessage(message, channel.port1);
 		page.postMessage({ type: 'artifact:connected', state }, '*', [channel.port2]);
-		requestPreview();
+		if (drawn) requestPicture();
+		else requestPreview();
 		loadFonts()
 			.then((fonts) => channel.port1.postMessage({ type: 'fonts', fonts }))
 			.catch(console.error);
@@ -316,6 +342,7 @@
 	onDestroy(() => {
 		closed = true;
 		answer?.(false);
+		drawn?.(null);
 		port?.close();
 		window.removeEventListener('message', onMessage);
 		themeObserver.disconnect();

@@ -13,11 +13,21 @@ const styles = `
 *{box-sizing:border-box}h1,h2,h3,h4,h5,h6,strong,b,th{font-weight:500}h1,h2,h3,h4,h5,h6,p,ul,ol,figure{margin:0.25rem 0}ul,ol{padding-inline-start:1.25rem}body{margin:0;padding:0;font-size:0.90625rem}#visualization-root{display:flow-root;min-width:0}svg{max-width:100%;height:auto}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea,summary{accent-color:var(--owui-accent)}button,input,select,textarea{border:0.0625rem solid var(--owui-border);border-radius:0.375rem;padding:0.1875rem 0.375rem;background:var(--owui-surface)}button,summary{cursor:pointer}button:hover{filter:brightness(.95)}label{display:block;margin:0.25rem 0}input[type=range]{width:100%;padding:0}table{border-collapse:collapse;width:100%}th,td{text-align:start;border-bottom:0.0625rem solid var(--owui-border);padding:0.25rem 0.375rem}details{padding:0.25rem 0}:focus-visible{outline:0.125rem solid var(--owui-accent);outline-offset:0.1875rem}.chart-container{position:relative;width:100%;min-width:0;height:15rem}:root[data-reduced-motion=true] *{animation:none!important;transition:none!important}
 `;
 
-export function visualizationDocument(additionalCsp = '') {
+/** What a page is told about the app around it. */
+export const visualizationContext = (language?: string) => ({
+	theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+	textScale:
+		getComputedStyle(document.documentElement).getPropertyValue('--app-text-scale').trim() || '1',
+	language: language || document.documentElement.lang || navigator.language,
+	direction: document.documentElement.dir || 'ltr',
+	reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+});
+
+export function visualizationDocument(additionalCsp = '', additionalStyles = '') {
 	// Only trusted code is serialized here; generated content travels over the port.
 	const code = `(${visualizationRuntime.toString()})(${findSafeCut.toString()});`;
 	const safeCode = code.replace(/<\/script/gi, '<\\/script');
-	let html = `<!doctype html><html><head><meta charset="utf-8"><style>${styles}</style></head><body><main id="visualization-root" inert></main><script>${safeCode}</script></body></html>`;
+	let html = `<!doctype html><html><head><meta charset="utf-8"><style>${styles}${additionalStyles}</style></head><body><main id="visualization-root" inert></main><script>${safeCode}</script></body></html>`;
 	html = injectCsp(html, VISUALIZATION_CSP);
 	return additionalCsp ? injectCsp(html, additionalCsp) : html;
 }

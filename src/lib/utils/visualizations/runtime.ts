@@ -83,30 +83,96 @@ export function visualizationRuntime(safeCut: (source: string) => number) {
 		}
 	};
 
+	function measureHeight() {
+		let bottom = Math.max(root.getBoundingClientRect().bottom, root.scrollHeight);
+		for (const svg of root.querySelectorAll('svg')) {
+			try {
+				const box = svg.getBBox();
+				const matrix = svg.getScreenCTM();
+				if (matrix)
+					bottom = Math.max(
+						bottom,
+						new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(matrix).y
+					);
+			} catch {
+				/* Hidden SVGs have no bounding box. */
+			}
+		}
+		// A page that pads its own <body> keeps that room below too.
+		const body = getComputedStyle(document.body);
+		bottom += (parseFloat(body.paddingBottom) || 0) + (parseFloat(body.marginBottom) || 0);
+		return Math.ceil(bottom + window.scrollY);
+	}
+
 	function scheduleHeight() {
 		if (heightFrame) return;
 		heightFrame = requestAnimationFrame(() => {
 			heightFrame = 0;
-			let bottom = Math.max(root.getBoundingClientRect().bottom, root.scrollHeight);
-			for (const svg of root.querySelectorAll('svg')) {
-				try {
-					const box = svg.getBBox();
-					const matrix = svg.getScreenCTM();
-					if (matrix)
-						bottom = Math.max(
-							bottom,
-							new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(matrix).y
-						);
-				} catch {
-					/* Hidden SVGs have no bounding box. */
-				}
-			}
-			const height = Math.ceil(bottom + window.scrollY);
+			const height = measureHeight();
 			if (height !== lastHeight && Number.isFinite(height)) {
 				lastHeight = height;
 				send({ type: 'height', value: height });
 			}
 		});
+	}
+
+	// Nothing outside can see into the sandbox, so the page draws itself: its elements and styles in an SVG image.
+	async function drawPicture() {
+		const controls = 'canvas, input, textarea, select, script';
+		const body = document.body.cloneNode(true) as HTMLElement;
+		const copies = body.querySelectorAll(controls);
+		// What scripts drew and people typed is not in the markup.
+		document.body.querySelectorAll(controls).forEach((element, index) => {
+			const copy = copies[index];
+			if (element instanceof HTMLCanvasElement) {
+				const image = document.createElement('img');
+				image.src = element.toDataURL();
+				image.className = element.className;
+				image.id = element.id;
+				const { width, height } = getComputedStyle(element);
+				image.style.cssText = `${element.style.cssText};width:${width};height:${height}`;
+				copy.replaceWith(image);
+			} else if (element instanceof HTMLInputElement) {
+				copy.setAttribute('value', element.value);
+				copy.toggleAttribute('checked', element.checked);
+			} else if (element instanceof HTMLTextAreaElement) copy.textContent = element.value;
+			else if (element instanceof HTMLSelectElement)
+				Array.from(element.options).forEach((option, at) =>
+					(copy as HTMLSelectElement).options[at].toggleAttribute('selected', option.selected)
+				);
+			else copy.remove();
+		});
+
+		const width = window.innerWidth;
+		const height = window.innerHeight;
+		if (!width || !height) return null;
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		// Rules for :root apply to the image's own root; without motion, what fades in is already there.
+		for (const { name, value } of Array.from(document.documentElement.attributes))
+			svg.setAttribute(name, value);
+		svg.setAttribute('data-reduced-motion', 'true');
+		svg.setAttribute('width', String(width));
+		svg.setAttribute('height', String(height));
+		const content = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+		content.setAttribute('width', '100%');
+		content.setAttribute('height', '100%');
+		const page = document.createElement('html');
+		page.append(...Array.from(document.head.querySelectorAll('style'), (s) => s.cloneNode(true)));
+		page.append(body);
+		content.append(page);
+		svg.append(content);
+
+		const image = new Image();
+		image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+		await image.decode();
+		const canvas = document.createElement('canvas');
+		canvas.width = width * 2;
+		canvas.height = height * 2;
+		const pen = canvas.getContext('2d')!;
+		pen.fillStyle = getComputedStyle(document.documentElement).backgroundColor;
+		pen.fillRect(0, 0, canvas.width, canvas.height);
+		pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+		return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
 	}
 
 	function prepare(source: string, final: boolean) {
@@ -235,11 +301,15 @@ export function visualizationRuntime(safeCut: (source: string) => number) {
 				}
 				initialized = true;
 				initializing = false;
-				send({ type: 'initialized' });
+				send({ type: 'initialized', height: measureHeight() });
 				scheduleHeight();
 			} else if (data?.type === 'send-message-result') {
 				requests.get(data.requestId)?.({ sent: data.sent === true });
 				requests.delete(data.requestId);
+			} else if (data?.type === 'picture' && initialized) {
+				drawPicture()
+					.catch(() => null)
+					.then((image) => send({ type: 'picture', image }));
 			}
 		} catch (error) {
 			initializing = false;

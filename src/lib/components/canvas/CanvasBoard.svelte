@@ -9,7 +9,6 @@
 		Background,
 		BackgroundVariant,
 		ConnectionMode,
-		Controls,
 		SvelteFlow,
 		useNodesInitialized,
 		useSvelteFlow,
@@ -22,7 +21,8 @@
 	// @ts-ignore file-saver ships without local typings in this repo.
 	import fileSaver from 'file-saver';
 
-	import { config, socket, theme, user } from '$lib/stores';
+	import { canUseArtifacts, config, socket, theme, user } from '$lib/stores';
+	import { searchArtifacts } from '$lib/apis/artifacts';
 	import { uploadFile } from '$lib/apis/files';
 	import {
 		getCanvasRefs,
@@ -34,9 +34,11 @@
 	import { convertHeicToJpeg, isHeicImage } from '$lib/utils';
 	import { CanvasSession, type CanvasPerson } from './session';
 	import {
+		ARTIFACT_SIZE,
 		COLORS,
 		INK_WIDTH,
 		MAX_ZOOM,
+		MIN_ZOOM,
 		colorOf,
 		colorValue,
 		distanceToInk,
@@ -46,6 +48,7 @@
 		inkPath,
 		inkWidth,
 		isInk,
+		isLive,
 		layoutNodes,
 		needsPlace,
 		newId,
@@ -65,6 +68,12 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
+	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
+	import HomeWidgetPicker from '$lib/components/chat/Placeholder/HomeWidgetPicker.svelte';
+	import ArrowsPointingOut from '$lib/components/icons/ArrowsPointingOut.svelte';
+	import Cube from '$lib/components/icons/Cube.svelte';
+	import Minus from '$lib/components/icons/Minus.svelte';
+	import Plus from '$lib/components/icons/Plus.svelte';
 	import type { ResourceComment } from '$lib/apis/comments';
 	import type { CommentsRequest } from '$lib/components/comments/CommentsPanel.svelte';
 	import ArrowUturnLeft from '$lib/components/icons/ArrowUturnLeft.svelte';
@@ -73,6 +82,7 @@
 	import CanvasGroupNode from './CanvasGroupNode.svelte';
 	import CanvasInkNode from './CanvasInkNode.svelte';
 	import CanvasFileNode from './CanvasFileNode.svelte';
+	import CanvasLiveNode from './CanvasLiveNode.svelte';
 	import CanvasEdgeComponent from './CanvasEdge.svelte';
 	import CanvasCursors from './CanvasCursors.svelte';
 	import CanvasComments from './CanvasComments.svelte';
@@ -115,6 +125,7 @@
 		group: CanvasGroupNode,
 		ink: CanvasInkNode,
 		file: CanvasFileNode,
+		live: CanvasLiveNode,
 		point: CanvasPointNode
 	};
 	const edgeTypes = { canvas: CanvasEdgeComponent, message: CanvasEdgeComponent };
@@ -299,6 +310,22 @@
 		});
 	};
 
+	// An HTML node without a height of its own takes its page's, once, so people can still resize it.
+	const unfittable = new Set<string>();
+	const fitPage: CanvasContext['fitPage'] = (id, height) => {
+		const node = session?.nodes.get(id);
+		if (!node?.fit || !ctx.canEdit) return;
+		if (!height) {
+			unfittable.add(id);
+			return;
+		}
+		transact(
+			() => session!.nodes.set(id, clean({ ...node, height: Math.round(height), fit: undefined })),
+			'layout'
+		);
+	};
+	const pictures: CanvasContext['pictures'] = new Map();
+
 	const ctx: CanvasContext = {
 		canEdit: !!canvas.write_access,
 		refs,
@@ -313,6 +340,8 @@
 		snap,
 		reveals,
 		revealed: (id) => reveals.update((ids) => ids.filter((other) => other !== id)),
+		fitPage,
+		pictures,
 		updateNode,
 		updateEdge,
 		open
@@ -350,7 +379,12 @@
 	const measure = () => {
 		if (!session || !ctx.canEdit) return;
 		const sizes: Record<string, { width: number; height: number }> = {};
-		for (const id of Object.keys(canvasNodes)) {
+		for (const [id, node] of Object.entries(canvasNodes)) {
+			if (node.type === 'html' && node.width && node.height) {
+				// A page waiting for a place is placed once its height is known.
+				if (!node.fit || unfittable.has(id)) sizes[id] = { width: node.width, height: node.height };
+				continue;
+			}
 			const measured = flow.getInternalNode(id)?.measured;
 			if (measured?.width && measured?.height)
 				sizes[id] = { width: Math.round(measured.width), height: Math.round(measured.height) };
@@ -387,8 +421,8 @@
 				!node.layout &&
 				node.type !== 'group' &&
 				!isInk(node) &&
-				// An image has its size from the start; one that lost it takes the picture's own.
-				(node.type !== 'file' || !node.width) &&
+				// An image or a page has its size from the start; one that lost it takes what it measures.
+				((node.type !== 'file' && !isLive(node)) || !node.width) &&
 				node.shape !== 'lifeline' &&
 				node.type !== 'point' &&
 				sizes[id] &&
@@ -846,7 +880,29 @@
 		}
 	};
 
-	// Pasting a link to a task, note or chat adds it with its live state; other text becomes a note on the canvas,
+	let showArtifacts = false;
+	const findArtifacts = async (query: string) =>
+		(await searchArtifacts(getAccessToken(), { query })).items.map(({ id, title }) => ({
+			id,
+			name: title
+		}));
+
+	// In the middle of the view, a step aside from one that was just put there.
+	const addArtifact = (id: string) => {
+		const center = viewCenter();
+		let x = Math.round(center.x - ARTIFACT_SIZE.width / 2);
+		let y = Math.round(center.y - ARTIFACT_SIZE.height / 2);
+		const isTaken = () =>
+			Object.values(canvasNodes).some((node) => isLive(node) && node.x === x && node.y === y);
+		while (isTaken()) {
+			x += 40;
+			y += 40;
+		}
+		addNode({ type: 'ref', ref: { type: 'artifact', id }, x, y, ...ARTIFACT_SIZE });
+		tool = 'select';
+	};
+
+	// Pasting a link to a task, note, chat or artifact adds it with its live state; other text becomes a note on the canvas,
 	// and images go on it as they are.
 	const onPaste = (event: ClipboardEvent) => {
 		if (!hovering || isTyping(event.target) || !ctx.canEdit) return;
@@ -860,9 +916,10 @@
 		if (!text) return;
 		event.preventDefault();
 		const { x, y } = viewCenter();
-		const link = text.match(/^(?:https?:\/\/[^/]+)?\/(tasks|notes|c)\/([\w-]+)\/?$/);
+		const link = text.match(/^(?:https?:\/\/[^/]+)?\/(tasks|notes|c|artifacts)\/([\w-]+)\/?$/);
 		const sameSite = !text.startsWith('http') || text.startsWith(location.origin);
-		if (link && sameSite) {
+		if (link && sameSite && link[1] === 'artifacts') addArtifact(link[2]);
+		else if (link && sameSite) {
 			const type = ({ tasks: 'task', notes: 'note', c: 'chat' } as const)[
 				link[1] as 'tasks' | 'notes' | 'c'
 			];
@@ -887,6 +944,14 @@
 		);
 	};
 
+	const toDataUrl = (blob: Blob) =>
+		new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(reader.result as string);
+			reader.onerror = () => reject(reader.error);
+			reader.readAsDataURL(blob);
+		});
+
 	// The whole canvas at full size, wherever the view is, or a close look at the area some elements take up: only
 	// the copy html2canvas draws from changes.
 	const drawImage = async (ids?: string[]) => {
@@ -895,6 +960,12 @@
 		reveals.set([]);
 		await tick();
 		await Promise.allSettled([...target.querySelectorAll('img')].map((image) => image.decode()));
+		// The live pages each draw their own.
+		const pages = await Promise.all(
+			[...pictures]
+				.filter(([id]) => !ids?.length || ids.includes(id))
+				.map(async ([id, draw]) => [id, await draw().catch(() => null)] as const)
+		);
 		const rects = [
 			...target.querySelectorAll(
 				ids?.length
@@ -933,11 +1004,21 @@
 			),
 			logging: false,
 			ignoreElements: (element) =>
-				element.classList.contains('svelte-flow__controls') ||
 				element.classList.contains('svelte-flow__background') ||
 				element.classList.contains('canvas-comments') ||
 				element.classList.contains('canvas-toolbar'),
-			onclone: (_, clone) => {
+			onclone: async (_, clone) => {
+				for (const [id, picture] of pages) {
+					const page = clone.querySelector(
+						`.svelte-flow__node[data-id="${CSS.escape(id)}"] iframe`
+					);
+					if (!picture || !page) continue;
+					const image = clone.ownerDocument.createElement('img');
+					image.src = await toDataUrl(picture);
+					image.style.cssText = 'display: block; width: 100%; height: 100%;';
+					await image.decode().catch(() => {});
+					page.replaceWith(image);
+				}
 				clone.style.width = `${width}px`;
 				clone.style.height = `${height}px`;
 				clone.querySelector<HTMLElement>('.svelte-flow__viewport')!.style.transform =
@@ -984,14 +1065,18 @@
 				JSON.parse(await file.text()),
 				new Set([...Object.keys(canvasNodes), ...Object.keys(canvasEdges)])
 			);
-			// This canvas gets its own copy of each image; one that can't be read stays as its address.
+			// This canvas gets its own copy of each image and page; one that can't be read stays as its address.
 			for (const node of Object.values(parsed.nodes)) {
 				if (node.type !== 'file' || !node.file) continue;
 				try {
 					const res = await fetch(node.file);
 					const blob = await res.blob();
-					if (!res.ok || !blob.type.startsWith('image/')) throw new Error(res.statusText);
-					const copy = new File([blob], node.label || 'image', { type: blob.type });
+					const isPage = blob.type.startsWith('text/html');
+					if (!res.ok || !(isPage || blob.type.startsWith('image/')))
+						throw new Error(res.statusText);
+					if (isPage) node.type = 'html';
+					const name = node.label || (isPage ? 'page.html' : 'image');
+					const copy = new File([blob], name, { type: blob.type });
 					const metadata = { canvas_id: canvas.id };
 					node.file = (await uploadFile(getAccessToken(), copy, metadata, false)).id;
 				} catch {
@@ -1212,7 +1297,7 @@
 		{edgeTypes}
 		{colorMode}
 		connectionMode={ConnectionMode.Loose}
-		minZoom={0.05}
+		minZoom={MIN_ZOOM}
 		maxZoom={MAX_ZOOM}
 		nodesDraggable={ctx.canEdit && tool === 'select'}
 		elementsSelectable={tool !== 'hand'}
@@ -1256,7 +1341,6 @@
 			if (ctx.canEdit && event.detail.event.detail === 2) editing.set(event.detail.edge.id);
 		}}
 	>
-		<Controls showLock={false} position="bottom-right" />
 		<Background variant={BackgroundVariant.Dots} />
 
 		{#if commentsEnabled}
@@ -1269,7 +1353,7 @@
 			/>
 		{/if}
 
-		<!-- Over the board but under the zoom buttons, so they work with any tool. -->
+		<!-- Over the board but under the toolbar, so its zoom buttons work with any tool. -->
 		{#if drawingTool}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
@@ -1365,9 +1449,11 @@
 
 	<CanvasCursors {people} {cursors} />
 
-	{#if ctx.canEdit || commentsEnabled}
+	<div
+		class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
+	>
 		<div
-			class="canvas-toolbar absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-8.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto scrollbar-none rounded-xl border border-base-100 bg-base-0/90 p-1 backdrop-blur dark:border-base-850 dark:bg-base-950/90"
+			class="flex min-w-0 items-center gap-0.5 overflow-x-auto scrollbar-none"
 			on:wheel={(e) => {
 				if (e.deltaY !== 0) {
 					e.preventDefault();
@@ -1448,6 +1534,30 @@
 						imageInput.value = '';
 					}}
 				/>
+
+				{#if $canUseArtifacts}
+					<Dropdown bind:show={showArtifacts} side="top" align="center" sideOffset={8}>
+						<Tooltip content={$i18n.t('Artifact')}>
+							<button
+								type="button"
+								class="{buttonClass} {showArtifacts ? activeClass : idleClass}"
+								aria-label={$i18n.t('Artifact')}
+							>
+								<Cube className="size-3.5" strokeWidth="1.5" />
+							</button>
+						</Tooltip>
+						<DropdownMenu slot="content" className="w-60 max-w-[calc(100vw-2rem)]">
+							<HomeWidgetPicker
+								placeholder={$i18n.t('Search artifacts')}
+								search={findArtifacts}
+								onPick={(id) => {
+									showArtifacts = false;
+									addArtifact(id);
+								}}
+							/>
+						</DropdownMenu>
+					</Dropdown>
+				{/if}
 
 				<div class="mx-1 h-5 w-px shrink-0 bg-base-100 dark:bg-base-800"></div>
 
@@ -1594,7 +1704,42 @@
 				</Tooltip>
 			{/if}
 		</div>
-	{/if}
+
+		<!-- Zoom stays in reach when the tools are wider than the canvas and scroll. -->
+		<div class="mx-1 h-5 w-px shrink-0 bg-base-100 dark:bg-base-800"></div>
+		<Tooltip content={$i18n.t('Zoom out')}>
+			<button
+				type="button"
+				class="{buttonClass} {idleClass}"
+				aria-label={$i18n.t('Zoom out')}
+				disabled={$viewport.zoom <= MIN_ZOOM}
+				on:click={() => flow.zoomOut({ duration: 150 })}
+			>
+				<Minus className="size-3.5" strokeWidth="1.5" />
+			</button>
+		</Tooltip>
+		<Tooltip content={$i18n.t('Zoom in')}>
+			<button
+				type="button"
+				class="{buttonClass} {idleClass}"
+				aria-label={$i18n.t('Zoom in')}
+				disabled={$viewport.zoom >= MAX_ZOOM}
+				on:click={() => flow.zoomIn({ duration: 150 })}
+			>
+				<Plus className="size-3.5" strokeWidth="1.5" />
+			</button>
+		</Tooltip>
+		<Tooltip content={$i18n.t('Fit to view')}>
+			<button
+				type="button"
+				class="{buttonClass} {idleClass}"
+				aria-label={$i18n.t('Fit to view')}
+				on:click={() => flow.fitView({ duration: 200, maxZoom: 1 })}
+			>
+				<ArrowsPointingOut className="size-3.5" strokeWidth="1.5" />
+			</button>
+		</Tooltip>
+	</div>
 </div>
 
 <style>
@@ -1646,10 +1791,6 @@
 	/* Handles and resize corners stay usable on nodes that otherwise let clicks through. */
 	.canvas-board :global(.svelte-flow__resize-control),
 	.canvas-board :global(.svelte-flow__handle) {
-		pointer-events: all;
-	}
-	/* xyflow turns its panels off during a box selection and, with selectionOnDrag, never back on. */
-	.canvas-board :global(.svelte-flow__controls-button) {
 		pointer-events: all;
 	}
 	.canvas-board :global(.canvas-point-handle) {

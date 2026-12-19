@@ -7,7 +7,7 @@
 
 	type Choice = { id: string; name: string };
 
-	/** What a widget can be about, such as notes. */
+	/** What there is to pick from, such as notes a widget can be about. */
 	export let search: (query: string) => Promise<Choice[]>;
 	export let placeholder: string;
 	export let onPick: (id: string) => void;

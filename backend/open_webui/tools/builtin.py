@@ -1700,10 +1700,10 @@ async def manage_canvas(
     __event_call__: callable = None,
 ) -> str | dict:
     """
-    View, screenshot, create, update or delete a canvas: a shared whiteboard of nodes (boxes, sticky notes, groups, images, drawings) and edges (arrows) that people edit live.
+    View, screenshot, create, update or delete a canvas: a shared whiteboard of nodes (boxes, sticky notes, groups, images, drawings, live HTML pages, artifacts) and edges (arrows) that people edit live.
 
     When the user says "this" or "here", or asks about something on the canvas, view it before you answer: they may have drawn on it or selected something since you last looked.
-    view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch, and on an image by which part of it they mark. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at).
+    view returns every node and edge, what people changed since you last viewed it in this chat (who, and each changed field), and the ids the user has selected, so "change this" means the selection. Drawings and lines are described by what they touch, and on an image by which part of it they mark. It also returns people's comments, each with its replies and the id of the node it is on (or the x and y it is at). An HTML node's own html comes only when its id is in ids.
     screenshot returns a picture of the whole canvas, or a close look at the area of the elements in ids. Use it to check how your changes look, to see images, or to read handwriting and sketches. It is exact while the canvas is open in the user's browser, and drawn from the saved canvas otherwise.
     create makes a new canvas from title and optional operations. In a saved chat inside a folder, it goes in that folder and everyone who can open the folder can see it, unless folder is false; otherwise it is private. update applies operations to an existing canvas. delete removes it.
     Operations apply all or none, in order, and the result says what each one did. Ids are short strings; give your own (like "auth") to refer to them later in the same request.
@@ -1713,11 +1713,13 @@ async def manage_canvas(
     - {"action": "draw", "around": "auth", "color": "1"}: circle a node by hand, to point it out
     - {"action": "draw", "path": "M0 40 C20 0 60 0 80 40 M20 60 L60 60", "x": 300, "y": 0}: draw freehand with a pen that follows SVG path data, moved to x and y. Use it for sketches and marks, not for diagrams. Put one color's strokes in one path, and everything you want to move as one thing. With "on": "photo", the path is measured from that node's top left corner and the drawing stays on it. Optional: color, strokeWidth (default 2), tool ("pen" or "highlighter"), id
     - {"action": "add_node", "node": {"id": "photo", "type": "file", "file": "/api/v1/files/.../content", "width": 400}}: place an image by its URL, such as one from generate_image or an attached image. It keeps its proportions; leave out width for its full size
+    - {"action": "add_node", "node": {"id": "tip", "type": "html", "label": "Tip calculator", "html": "<style>...</style><label>Bill <input id=bill></label><script>...</script>", "width": 360}}: draw a live, working page right on the canvas, with no artifact. Use it for what boxes can't show: interface mockups, charts, calculators, animations, games. Write one self-contained fragment with inline CSS and classic inline scripts, at most 256 KiB: it has no network, outside files or storage, and images must be data URIs or SVG. new Chart(...) loads Chart.js by itself; put its canvas in a .chart-container. Text, buttons, inputs and tables are already styled, and --owui-background, --owui-surface, --owui-text, --owui-muted, --owui-border and --owui-accent follow light and dark. Leave out height to fit the page. #visualization-root{padding:0} makes it edge to edge. To change it, update its html with the whole new page
+    - {"action": "add_node", "node": {"type": "ref", "ref": {"type": "artifact", "id": "..."}, "width": 640, "height": 480}}: show an existing artifact live
     - {"action": "update", "id": "auth", "changes": {"color": "1", "text": "Auth (slow)"}}: a field set to null is removed
     - {"action": "remove", "ids": ["auth"]}: removing a node removes its edges
     - {"action": "clear"}
     - {"action": "layout", "ids": ["auth", "db"], "direction": "TB"}: lay boxes out again automatically, top to bottom (TB) or left to right (LR); leave out ids for the whole canvas. Use this to tidy a canvas instead of setting x and y yourself.
-    Node fields: type (text, group, ref, file, point; default text; a point is an arrow's free end and needs x and y), text, shape (rectangle, ellipse, pill, diamond, hexagon, parallelogram, cylinder for data stores, speech, cloud, person, sticky, none), color ("1" red, "2" orange, "3" yellow, "4" green, "5" cyan, "6" purple, or a hex color like "#1e90ff"), label (groups and images), ref ({"type": "task" | "note" | "chat" | "user", "id": ...} on type ref, shown with its live state).
+    Node fields: type (text, group, ref, file, html, point; default text; a point is an arrow's free end and needs x and y), text, shape (rectangle, ellipse, pill, diamond, hexagon, parallelogram, cylinder for data stores, speech, cloud, person, sticky, none), color ("1" red, "2" orange, "3" yellow, "4" green, "5" cyan, "6" purple, or a hex color like "#1e90ff"), label (groups, images and HTML), ref ({"type": "task" | "note" | "chat" | "user" | "artifact", "id": ...} on type ref, shown with its live state).
     Leave out x, y, width and height: nodes fit their text, and nodes without a place are laid out as soon as they are saved (refined to their text once the canvas is open). Give x and y only to place a node by other nodes; a node shown as laid_out is already being placed, so leave it, and use the layout action rather than moving nodes to tidy or space them.
     Edge fields: fromNode, toNode, label, color, dashed, fromEnd and toEnd ("none" or "arrow"; toEnd defaults to an arrow), fromSide and toSide (top, right, bottom, left; chosen for you when left out).
 
@@ -1725,7 +1727,7 @@ async def manage_canvas(
     :param id: The canvas id from an attached canvas, search_canvases or create. Not for create.
     :param title: The canvas title: required for create, renames on update
     :param operations: Element operations for create or update
-    :param ids: For screenshot: show only the area these elements take up, close up
+    :param ids: For screenshot: show only the area these elements take up, close up. For view: also return the html of these HTML nodes
     :param folder: For create: false keeps it out of the chat's folder, though people who can open the folder can still read this chat
     :param open: Open the canvas beside the chat. Create and update open it unless this is false; view opens it only when true
     :return: JSON with the canvas, or what was applied; an image for screenshot
@@ -1787,7 +1789,7 @@ async def manage_canvas(
             if open:
                 await open_beside_chat(canvas.id)
             view_key = (__metadata__ or {}).get('chat_id') or f'user:{user.id}'
-            return JSONCodec.dumps(await view_canvas(canvas, user, view_key), ensure_ascii=False)
+            return JSONCodec.dumps(await view_canvas(canvas, user, view_key, ids), ensure_ascii=False)
 
         if method == 'screenshot':
             data = await read_canvas_data(canvas)
@@ -1819,6 +1821,10 @@ async def manage_canvas(
                     ' Boxes that view shows as laid_out are only placed roughly: opening the canvas fits them to '
                     'their text and lays them out, so do not fix their size or spacing.'
                 )
+            if any(
+                node['type'] == 'html' or (node.get('ref') or {}).get('type') == 'artifact' for node in nodes.values()
+            ):
+                note += ' HTML nodes and artifacts are plain boxes here: they only run in an open canvas.'
             return {'image': image, 'note': note}
 
         if method == 'delete':

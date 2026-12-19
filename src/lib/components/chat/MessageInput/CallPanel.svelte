@@ -43,7 +43,8 @@
 		['se', '-bottom-1 -right-1 size-6 cursor-nwse-resize']
 	];
 	// An error and its Retry button need the full window.
-	$: callError = bridge?.error;
+	// Until it starts, the bridge can still hold the last call's error.
+	$: callError = started && bridge?.error;
 	$: if (callError) minimized = false;
 	const dispatch = createEventDispatcher();
 
