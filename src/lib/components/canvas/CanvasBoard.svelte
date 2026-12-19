@@ -803,7 +803,12 @@
 	};
 
 	// An image is drawn as it is; anything else, such as an image this browser can't read, gets a preview.
-	const addFile = async (file: File, at: { x: number; y: number }, source?: CanvasSource) => {
+	const addFile = async (
+		file: File,
+		at: { x: number; y: number },
+		source?: CanvasSource,
+		left?: number
+	) => {
 		const upload = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
 		const natural = isImage(file) ? await naturalSize(upload).catch(() => null) : null;
 		const uploaded = await uploadFile(getAccessToken(), upload, { canvas_id: canvas.id }, false);
@@ -819,7 +824,7 @@
 			label: upload.name,
 			...(natural ? {} : { name: upload.name }),
 			...(source ? { source } : {}),
-			x: Math.round(at.x - (width * scale) / 2),
+			x: Math.round(left ?? at.x - (width * scale) / 2),
 			y: Math.round(at.y - (height * scale) / 2),
 			width: Math.round(width * scale),
 			height: Math.round(height * scale)
@@ -831,12 +836,13 @@
 		at: { x: number; y: number }
 	) => {
 		tool = 'select';
+		let left: number | undefined;
 		for (const read of files) {
 			try {
 				const { file, source } = await read();
-				const node = session!.nodes.get(await addFile(file, at, source));
+				const node = session!.nodes.get(await addFile(file, at, source, left));
 				// The next one goes beside it.
-				at = { x: at.x + (node?.width ?? 0) + 20, y: at.y };
+				if (node) left = node.x + node.width + 20;
 			} catch (error) {
 				toast.error(`${error}`);
 			}

@@ -276,6 +276,8 @@
 	};
 
 	const MIN_DECIBELS = -55;
+	// Speech is only noticed once it has begun, so it is recorded this many seconds late.
+	const PRE_ROLL = 0.5;
 	const VISUALIZER_BUFFER_LENGTH = 300;
 
 	const transcribeHandler = async (audioBlob) => {
@@ -365,13 +367,16 @@
 						autoGainControl: true
 					}
 				});
+				// The call can end while the browser asks for permission.
+				if (!$voiceCall || destroyed) {
+					stopTracks(audioStream);
+					audioStream = null;
+					return;
+				}
 			}
 
-			if (audioStream) {
-				// hardware track muting disabled to prevent backend translation errors with malformed WebM files
-			}
-
-			mediaRecorder = new MediaRecorder(audioStream);
+			// hardware track muting disabled to prevent backend translation errors with malformed WebM files
+			mediaRecorder = new MediaRecorder(analyseAudio(audioStream));
 
 			mediaRecorder.onstart = () => {
 				console.log('Recording started');
@@ -388,8 +393,6 @@
 				console.log('Recording stopped', audioStream, e);
 				stopRecordingCallback();
 			};
-
-			analyseAudio(audioStream);
 		}
 	};
 
@@ -429,6 +432,7 @@
 		return Math.sqrt(sumSquares / data.length);
 	};
 
+	/** Listens for speech in the stream, and returns the stream to record it from. */
 	const analyseAudio = (stream) => {
 		closeAudioContext();
 		audioContext = new AudioContext();
@@ -437,6 +441,12 @@
 		const analyser = audioContext.createAnalyser();
 		analyser.minDecibels = MIN_DECIBELS;
 		audioStreamSource.connect(analyser);
+
+		const gate = audioContext.createGain();
+		const delay = audioContext.createDelay(PRE_ROLL);
+		delay.delayTime.value = PRE_ROLL;
+		const recording = audioContext.createMediaStreamDestination();
+		audioStreamSource.connect(gate).connect(delay).connect(recording);
 
 		const bufferLength = analyser.frequencyBinCount;
 
@@ -450,11 +460,14 @@
 
 		const detectSound = () => {
 			const processFrame = () => {
-				if (!mediaRecorder || !$voiceCall) {
+				// A restarted recording has its own context and loop.
+				if (!mediaRecorder || !$voiceCall || analyser.context !== audioContext) {
 					return;
 				}
 
-				if (muted || (assistantSpeaking && !($settings?.voiceInterruption ?? false))) {
+				const suppressed = muted || (assistantSpeaking && !($settings?.voiceInterruption ?? false));
+				gate.gain.value = suppressed ? 0 : 1;
+				if (suppressed) {
 					// Suppress mic input when muted or when assistant is speaking without interruption enabled
 					analyser.maxDecibels = 0;
 					analyser.minDecibels = -1;
@@ -469,7 +482,7 @@
 				// Calculate RMS level from time domain data
 				rmsLevel = calculateRMS(timeDomainData);
 
-				if (muted || (assistantSpeaking && !($settings?.voiceInterruption ?? false))) {
+				if (suppressed) {
 					rmsLevel = 0;
 				}
 
@@ -510,6 +523,7 @@
 		};
 
 		detectSound();
+		return recording.stream;
 	};
 
 	let finishedMessages = {};

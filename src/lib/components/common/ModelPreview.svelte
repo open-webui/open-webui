@@ -285,7 +285,8 @@
 		data: ArrayBuffer,
 		path: string,
 		signal: AbortSignal,
-		loadResource?: ModelResourceLoader
+		loadResource?: ModelResourceLoader,
+		onDrawn: () => void = () => {}
 	) {
 		signal.throwIfAborted();
 		const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -377,6 +378,7 @@
 				if (!fitted) {
 					reset();
 					fitted = true;
+					onDrawn();
 				} else render();
 			});
 			observer.observe(canvas);
@@ -405,6 +407,7 @@
 			return {
 				// The browser clears what was drawn once it is on screen, so draw it again to copy it.
 				picture: () => {
+					if (!fitted) return '';
 					render();
 					return canvas.toDataURL();
 				},
@@ -446,12 +449,21 @@
 
 	onMount(() => {
 		const abort = new AbortController();
+		// Not `preview`: when this ends in the step that set it, Svelte still gives its value from before.
+		let created: typeof preview | undefined;
 		void (async () => {
 			try {
 				if (abort.signal.aborted) return;
-				const result = await createModelPreview(canvas, data, path, abort.signal, loadResource);
+				const result = await createModelPreview(
+					canvas,
+					data,
+					path,
+					abort.signal,
+					loadResource,
+					() => onReady(true)
+				);
 				if (abort.signal.aborted) result.dispose();
-				else preview = result;
+				else preview = created = result;
 			} catch (e) {
 				if (!abort.signal.aborted) {
 					console.error('Error rendering model preview:', e);
@@ -460,13 +472,13 @@
 			} finally {
 				if (!abort.signal.aborted) {
 					loading = false;
-					onReady(!!preview);
+					if (!created) onReady(false);
 				}
 			}
 		})();
 		return () => {
 			abort.abort();
-			preview?.dispose();
+			created?.dispose();
 		};
 	});
 </script>
