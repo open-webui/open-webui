@@ -6,16 +6,13 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 
 	/** Picks one of this machine's files. */
+	export let show = false;
 	export let machine: { id: string; name?: string };
 	export let onPick: (file: { machine_id: string; path: string; name: string }) => void;
-	export let onClose: () => void;
 
 	const i18n: typeof i18nType = getContext('i18n');
 
 	$: name = machine.name || $i18n.t('Machine');
-
-	let show = true;
-	$: if (!show) onClose();
 </script>
 
 <Modal bind:show ariaLabel={name} size="md">

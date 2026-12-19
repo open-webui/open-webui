@@ -179,6 +179,7 @@
 	let showFileMenu = false;
 	// The machine whose files are being looked through.
 	let machineBrowsed: { id: string; name?: string } | null = null;
+	let showMachineFiles = false;
 	let colorInput: HTMLInputElement;
 	let container: HTMLDivElement;
 	let hovering = false;
@@ -1603,10 +1604,10 @@
 
 	<CanvasCursors {people} {cursors} />
 
-	{#if machineBrowsed}
+	{#if showMachineFiles && machineBrowsed}
 		<CanvasMachineFiles
+			bind:show={showMachineFiles}
 			machine={machineBrowsed}
-			onClose={() => (machineBrowsed = null)}
 			onPick={(file) => addFiles(machineFiles([file]), viewCenter())}
 		/>
 	{/if}
@@ -1692,7 +1693,13 @@
 								{$i18n.t('Upload Files')}
 							</button>
 							{#each $machines as machine (machine.id)}
-								<button type="button" on:click={() => (machineBrowsed = machine)}>
+								<button
+									type="button"
+									on:click={() => {
+										machineBrowsed = machine;
+										showMachineFiles = true;
+									}}
+								>
 									<Server />
 									<span class="truncate" dir="auto">{machine.name || $i18n.t('Machine')}</span>
 								</button>
