@@ -82,6 +82,52 @@ export function textIndex(container: HTMLElement, within: string | null = '.text
 	return { text, chars };
 }
 
+function rawTextIndex(container: HTMLElement): TextIndex {
+	const chars: TextIndex['chars'] = [];
+	const seen = new Set<Element>();
+	let text = '';
+	const append = (value: string, node: Text, offset: number, end: number) => {
+		text += value;
+		for (let i = 0; i < value.length; i++) chars.push({ node, offset, end });
+	};
+	const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+	let next: Node | null;
+	while ((next = walker.nextNode())) {
+		const node = next as Text;
+		const parent = node.parentElement;
+		if (parent?.closest('style, script')) continue;
+		const rawElement = parent?.closest('[data-raw]');
+		const raw = rawElement?.getAttribute('data-raw');
+		if (rawElement && raw) {
+			if (seen.has(rawElement)) continue;
+			seen.add(rawElement);
+			append(normalizeRawQuote(raw), node, 0, node.length);
+			continue;
+		}
+		const source = node.data.normalize('NFKC');
+		if (source !== node.data) {
+			append(normalizeRawQuote(source), node, 0, node.length);
+			continue;
+		}
+		for (const match of source.matchAll(/\d{4}-\d{2}-\d{2}[ T]00:00:00(?=$|\s)|\S+/g)) {
+			const token = match[0];
+			const start = match.index;
+			const end = start + token.length;
+			const normalized = normalizeRawQuote(token);
+			if (normalized === token) {
+				let offset = start;
+				for (const char of token) {
+					append(char, node, offset, offset + char.length);
+					offset += char.length;
+				}
+			} else {
+				append(normalized, node, start, end);
+			}
+		}
+	}
+	return { text, chars };
+}
+
 /**
  * A W3C Web Annotation TextQuoteSelector: the quoted text, with the text just before and after
  * it to tell repeated quotes apart. https://www.w3.org/TR/annotation-model/#text-quote-selector
@@ -98,11 +144,20 @@ export const QUOTE_CONTEXT_LENGTH = 64;
 
 const squash = (text: string) => text.normalize('NFKC').replace(/\s/g, '');
 
-/**
- * The range of a quote in the indexed text. Where it appears more than once, the place whose
- * surrounding text shares the most characters with the prefix and suffix wins; a tie is left unmarked.
- */
-export function rangeOf({ text, chars }: TextIndex, selector: TextQuoteSelector): Range | null {
+/** Collapse raw numeric and ISO-date formatting differences before matching. */
+export function normalizeRawQuote(text: string): string {
+	return text
+		.normalize('NFKC')
+		.replace(/(?<=^|\s)(\d{4}-\d{2}-\d{2})[ T]00:00:00(?=$|\s)/g, '$1')
+		.replace(/(?<=^|\s)(\d{4}-\d{2}-\d{2})T(?=\d{2}:\d{2}:\d{2}(?=$|\s))/g, '$1')
+		.replace(/(?<=^|\s)([+-]?\d+)(?:\.0+|(\.\d*?[1-9])0+)(?=$|\s)/g, '$1$2')
+		.replace(/\s/g, '');
+}
+
+function findMatch(
+	{ text, chars }: TextIndex,
+	selector: TextQuoteSelector
+): { range: Range; score: number } | null {
 	const exact = squash(selector.exact);
 	const prefix = squash(selector.prefix ?? '');
 	const suffix = squash(selector.suffix ?? '');
@@ -129,7 +184,15 @@ export function rangeOf({ text, chars }: TextIndex, selector: TextQuoteSelector)
 	const range = document.createRange();
 	range.setStart(start.node, start.offset);
 	range.setEnd(end.node, end.end);
-	return range;
+	return { range, score: bestScore };
+}
+
+/**
+ * The range of a quote in the indexed text. Where it appears more than once, the place whose
+ * surrounding text shares the most characters with the prefix and suffix wins; a tie is left unmarked.
+ */
+export function rangeOf(index: TextIndex, selector: TextQuoteSelector): Range | null {
+	return findMatch(index, selector)?.range ?? null;
 }
 
 export function findTextRange(container: HTMLElement, quote: string): Range | null {
@@ -232,9 +295,34 @@ export function quoteMarks(node: HTMLElement, options: QuoteMarkOptions) {
 		layer?.remove();
 		layer = null;
 		const index = options.quotes.length ? textIndex(node, null) : null;
-		const ranges = options.quotes
-			.map((quote, i) => ({ i, range: index && rangeOf(index, quote) }))
-			.filter((found): found is { i: number; range: Range } => !!found.range);
+		let hasRaw: boolean | undefined;
+		let rawIndex: TextIndex | undefined;
+		const findQuote = (formattedIndex: TextIndex, quote: TextQuoteSelector) => {
+			if (!squash(quote.exact)) return null;
+			const match = findMatch(formattedIndex, quote);
+			const contextLength = squash(quote.prefix ?? '').length + squash(quote.suffix ?? '').length;
+			if (match && match.score === contextLength) return match.range;
+			if (!(hasRaw ??= !!node.querySelector('table[data-used-range]'))) return match?.range ?? null;
+			rawIndex ??= rawTextIndex(node);
+			const prefix = normalizeRawQuote(quote.prefix ?? '');
+			const suffix = normalizeRawQuote(quote.suffix ?? '');
+			const rawMatch = findMatch(rawIndex, {
+				type: 'TextQuoteSelector',
+				exact: normalizeRawQuote(quote.exact),
+				prefix,
+				suffix
+			});
+			if (!rawMatch) return match?.range ?? null;
+			if (!match) return rawMatch.range;
+			return rawMatch.score * contextLength > match.score * (prefix.length + suffix.length)
+				? rawMatch.range
+				: match.range;
+		};
+		const ranges = index
+			? options.quotes
+					.map((quote, i) => ({ i, range: findQuote(index, quote) }))
+					.filter((found): found is { i: number; range: Range } => !!found.range)
+			: [];
 		if (ranges.length) {
 			// The marks scroll with the text, so they live inside whatever scrolls it
 			let scroller = ranges[0].range.startContainer.parentElement ?? node;
