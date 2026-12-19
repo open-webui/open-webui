@@ -1,4 +1,47 @@
+import { get } from 'svelte/store';
+import { socket as appSocket } from '$lib/stores';
+import { onSessionRenew, renewBrowserSession } from '$lib/stores/session';
 import type { MachineTarget } from './index';
+
+const TOKEN_EXPIRED_CLOSE_CODE = 4012;
+const cookieSockets = new Set<WebSocket>();
+
+onSessionRenew((request_id) => {
+	const message = JSON.stringify({ type: 'session:refresh', request_id });
+	for (const socket of cookieSockets) {
+		if (socket.readyState !== WebSocket.OPEN) continue;
+		try {
+			socket.send(message);
+		} catch {
+			/* Ignore sockets closing mid-send. */
+		}
+	}
+});
+
+export async function reconnectOnExpiredToken(
+	event: CloseEvent,
+	isActive: () => boolean,
+	reconnect: () => void,
+	onRetry?: () => void
+): Promise<boolean> {
+	if (event.code !== TOKEN_EXPIRED_CLOSE_CODE) return false;
+	let delay = 1000;
+	while (isActive()) {
+		try {
+			const renewed = await renewBrowserSession(window.fetch, get(appSocket));
+			if (!isActive()) return true;
+			if (!renewed) return false;
+			reconnect();
+			return true;
+		} catch {
+			if (!isActive()) return true;
+			onRetry?.();
+			await new Promise((resolve) => setTimeout(resolve, delay));
+			delay = Math.min(delay * 2, 30000);
+		}
+	}
+	return true;
+}
 
 export function assignTerminalChat(socket: WebSocket, chatId: string): Promise<void> {
 	return new Promise((resolve, reject) => {
@@ -46,16 +89,21 @@ export function openMachineSocket(
 	const socket = new WebSocket(url);
 	socket.binaryType = 'arraybuffer';
 	socket.onopen = () => {
+		const token = target.key.trim();
 		socket.send(
 			JSON.stringify({
 				...resume,
 				type: 'auth',
 				...(target.context.userId ? { instance_user_id: target.context.userId } : {}),
 				...(target.context.modelId ? { model_id: target.context.modelId } : {}),
-				...(target.key.trim() && { token: target.key.trim() }),
+				...(token && { token }),
 				chat_id: target.context.chatId ?? ''
 			})
 		);
+		if (!token) {
+			cookieSockets.add(socket);
+			socket.addEventListener('close', () => cookieSockets.delete(socket), { once: true });
+		}
 		onOpen?.(socket);
 	};
 	return socket;
@@ -95,7 +143,20 @@ export function readTerminalStream<T>(
 		socket.onclose = async (event) => {
 			await pending;
 			if (stopped) return;
-			if (!received && onUnavailable && event.code !== 4001 && event.code !== 4003) {
+			if (
+				await reconnectOnExpiredToken(
+					event,
+					() => !stopped,
+					() => void connect(),
+					() => onError('Live updates unavailable')
+				)
+			)
+				return;
+			if (
+				!received &&
+				onUnavailable &&
+				![4001, 4003, TOKEN_EXPIRED_CLOSE_CODE].includes(event.code)
+			) {
 				stopped = true;
 				onUnavailable();
 				return;

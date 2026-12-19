@@ -2,7 +2,7 @@
 	import { getContext, onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { MachineTarget } from '$lib/apis/machines';
-	import { openMachineSocket } from '$lib/apis/machines/socket';
+	import { openMachineSocket, reconnectOnExpiredToken } from '$lib/apis/machines/socket';
 	import Icon from '../FileNav/Icon.svelte';
 
 	const i18n = getContext<any>('i18n');
@@ -17,7 +17,7 @@
 	let queuedBytes = 0;
 	let url = '';
 
-	const stop = () => {
+	const resetStream = () => {
 		if (socket) {
 			socket.onopen = socket.onmessage = socket.onclose = null;
 			socket.close();
@@ -27,6 +27,9 @@
 		buffer = null;
 		queue = [];
 		queuedBytes = 0;
+	};
+	const stop = () => {
+		resetStream();
 		if (audio) {
 			audio.onerror = null;
 			audio.pause();
@@ -62,18 +65,14 @@
 			failed();
 		}
 	};
-	const toggle = () => {
-		if (audio) return stop();
-		if (typeof MediaSource === 'undefined' || !MediaSource.isTypeSupported(mime)) {
-			toast.error($i18n.t('Desktop audio is not supported by this browser.'));
-			return;
-		}
-		const current = new Audio();
-		audio = current;
+	const openStream = (current: HTMLAudioElement) => {
 		try {
+			resetStream();
+			const previousUrl = url;
 			const source = new MediaSource();
 			url = URL.createObjectURL(source);
 			current.src = url;
+			if (previousUrl) URL.revokeObjectURL(previousUrl);
 			current.onerror = failed;
 			source.addEventListener(
 				'sourceopen',
@@ -91,7 +90,18 @@
 							queue.push(event.data);
 							append();
 						};
-						socket.onclose = failed;
+						socket.onclose = async (event) => {
+							if (audio !== current) return;
+							if (
+								await reconnectOnExpiredToken(
+									event,
+									() => audio === current,
+									() => openStream(current)
+								)
+							)
+								return;
+							failed();
+						};
 					} catch {
 						failed();
 					}
@@ -104,6 +114,16 @@
 		} catch {
 			failed();
 		}
+	};
+	const toggle = () => {
+		if (audio) return stop();
+		if (typeof MediaSource === 'undefined' || !MediaSource.isTypeSupported(mime)) {
+			toast.error($i18n.t('Desktop audio is not supported by this browser.'));
+			return;
+		}
+		const current = new Audio();
+		audio = current;
+		openStream(current);
 	};
 	onDestroy(stop);
 </script>

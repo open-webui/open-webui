@@ -14,6 +14,11 @@ let revision = 0;
 let renewal: Promise<BrowserSession | null> | undefined;
 let channel: BroadcastChannel | undefined;
 let lastActivityReport = -Infinity;
+const renewListeners = new Set<(request_id: string) => void>();
+
+export function onSessionRenew(listener: (request_id: string) => void) {
+	renewListeners.add(listener);
+}
 
 export const getAccessToken = () => nativeToken;
 export const hasSession = () => session !== null;
@@ -63,6 +68,11 @@ export function watchSession() {
 	channel.onmessage = ({ data }) => {
 		if (data === 'activity') {
 			lastActivityReport = performance.now();
+			return;
+		}
+		if (data?.type === 'session:refresh' && typeof data.request_id === 'string') {
+			if (!hasSession() || nativeToken) return;
+			for (const listener of renewListeners) listener(data.request_id);
 			return;
 		}
 		if (data !== 'logout' && data !== 'login') return;
@@ -193,6 +203,8 @@ export function renewBrowserSession(
 		if (!result) return null;
 		if (!Number.isFinite(result.expires_at)) throw new Error('Invalid session expiry');
 		remember(result.expires_at);
+		for (const listener of renewListeners) listener(request_id);
+		channel?.postMessage({ type: 'session:refresh', request_id });
 		if (socket_id && socket?.connected && socket.id === socket_id) {
 			// Finish before another tab rotates the same cookie and replaces the refresh record.
 			// A missed acknowledgement must not undo a successful HTTP refresh.
