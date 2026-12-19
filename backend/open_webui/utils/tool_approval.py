@@ -31,6 +31,16 @@ def pending_tool_calls(output):
     ]
 
 
+def reject_tool_approvals(output):
+    """Close unstarted calls on Stop, including calls approved while another was running."""
+    if not isinstance(output, list):
+        return
+    for item in output:
+        if item.get('type') == 'function_call' and item.get('status') in {'pending', 'queued', 'requires_approval'}:
+            item['status'] = 'rejected'
+            item.pop('approved', None)
+
+
 def tool_continuation():
     return {
         'type': 'message',
@@ -53,6 +63,7 @@ async def complete_tool_call(chat_id, message_id, call, result):
         output.append(result)
         pending = pending_tool_calls(output)
         if result.get('status') == 'incomplete':
+            reject_tool_approvals(pending)
             message['done'] = True
         elif not pending:
             # Only the transaction completing the last call may start the model again.
@@ -126,7 +137,8 @@ async def resolve_tool_call_output(
             return {'chat': chat, 'output': output, 'resume': None}
 
         if (
-            any(
+            message.get('done')
+            or any(
                 item.get('type') == 'function_call_output' and item.get('call_id') == form_data.call_id
                 for item in output
             )

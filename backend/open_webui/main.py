@@ -314,6 +314,7 @@ from open_webui.utils.tether import can_use_tether
 from open_webui.utils.tool_approval import (
     ResolveToolCallForm,
     build_tool_approval_resume_payload,
+    reject_tool_approvals,
     resolve_tool_call_output,
 )
 from open_webui.utils.tools import set_machines, set_tool_servers
@@ -1684,6 +1685,9 @@ async def chat_completion(
                 if run_id:
                     response_meta['run_id'] = run_id
                 message['meta'] = response_meta
+                # Older stopped replies can still contain queued approvals. Continue must not run them.
+                if message.get('done') and not agent_model:
+                    reject_tool_approvals(message.get('output'))
                 message['done'] = False
                 message['error'] = None
                 if agent_model:
@@ -1691,6 +1695,7 @@ async def chat_completion(
 
     async def process_chat(request, form_data, user, metadata, model, tasks=None):
         error_detail = None
+        resuming_tools = metadata.get('tool_approval_resume') == 'tools'
         try:
             try:
                 routed = model.get('owned_by') == 'router'
@@ -1750,6 +1755,7 @@ async def chat_completion(
                 form_data, metadata, events, paused = await process_chat_payload(
                     request, form_data, user, metadata, model
                 )
+                resuming_tools = False
                 if paused:
                     return {'status': True, 'chat_id': metadata.get('chat_id'), 'paused': True}
                 # Titled after routing, on the model the router picked.
@@ -1786,6 +1792,7 @@ async def chat_completion(
                 try:
 
                     async def emit_cancel_event():
+                        event = {'type': 'chat:runs:cancel'}
                         if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('message_id'):
                             async with Chats.edit_message_output(
                                 metadata['chat_id'], metadata['message_id']
@@ -1794,10 +1801,14 @@ async def chat_completion(
                                     response_meta = dict(message.get('meta') or {})
                                     response_meta.setdefault('response_ended_at', time.time())
                                     message['meta'] = response_meta
+                                    if resuming_tools:
+                                        # Stop can also land between calls, outside complete_tool_call.
+                                        reject_tool_approvals(message.get('output'))
+                                        event['data'] = {'output': message.get('output')}
                                     message['done'] = True
                         event_emitter = await get_event_emitter(metadata)
                         if event_emitter:
-                            await event_emitter({'type': 'chat:runs:cancel'})
+                            await event_emitter(event)
 
                     await asyncio.shield(emit_cancel_event())
                 except Exception:
@@ -2335,15 +2346,7 @@ async def cancel_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=D
                 continue
 
             output = message.get('output')
-            if isinstance(output, list):
-                for item in output:
-                    if item.get('type') == 'function_call' and item.get('status') in {
-                        'pending',
-                        'queued',
-                        'requires_approval',
-                    }:
-                        item['status'] = 'rejected'
-                        item.pop('approved', None)
+            reject_tool_approvals(output)
 
             await Chats.upsert_message_to_chat_by_id_and_message_id(
                 chat_id,
