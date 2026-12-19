@@ -6535,109 +6535,63 @@ async def streaming_chat_response_handler(response, ctx):
 
                     await emit_output()
 
-                    results = []
-
                     # Provider calls have been resolved and staged; execute their saved items directly.
                     response_tool_calls = [output_by_call_id[call['id']] for call in response_tool_calls]
-                    tool_results = {}
-                    if tool_approval_mode != 'auto':
-                        delegate_calls = [call for call in response_tool_calls if call.get('name') == 'delegate_task']
-                        for tool_call in response_tool_calls:
-                            if tool_call.get('name') != 'delegate_task':
-                                tool_results[tool_call['call_id']] = await execute_tool_call(
-                                    form_data, metadata, event_caller, tool_call, tool_history
-                                )
-                        tool_results.update(
-                            zip(
-                                [tool_call['call_id'] for tool_call in delegate_calls],
-                                await asyncio.gather(
-                                    *(
-                                        execute_tool_call(form_data, metadata, event_caller, tool_call, tool_history)
-                                        for tool_call in delegate_calls
-                                    )
-                                ),
-                            )
-                        )
+                    results = {}
 
-                    for tool_call in response_tool_calls:
-                        tool_call_id = tool_call['call_id']
+                    async def execute_and_record(tool_call):
                         tool_function_name = tool_call.get('name', '')
-                        if tool_approval_mode == 'auto':
-                            try:
-                                tool_results[tool_call_id] = await execute_tool_call(
-                                    form_data, metadata, event_caller, tool_call, tool_history
-                                )
-                            except ToolApprovalRequired:
-                                break
-                        stop_reason = stop_reason or tool_call.get('execution_error')
-                        tool_function_params, tool_result, tool, tool_type = tool_results[tool_call['call_id']]
+                        tool_function_params, tool_result, tool, tool_type = await execute_tool_call(
+                            form_data, metadata, event_caller, tool_call, tool_history
+                        )
+                        tool_result_files, tool_result_embeds = [], []
                         if tool_result is None:
-                            results.append(
-                                {
-                                    'tool_call_id': tool_call_id,
-                                    'content': (
-                                        'Error: Tool call arguments could not be parsed. The model generated '
-                                        f'malformed or incomplete JSON for `{tool_function_name}`. Please try again.'
-                                    ),
-                                }
+                            content = (
+                                'Error: Tool call arguments could not be parsed. The model generated '
+                                f'malformed or incomplete JSON for `{tool_function_name}`. Please try again.'
                             )
-                            continue
+                        else:
+                            machine_file_result = build_machine_file_tool_result(
+                                tool_function_name,
+                                tool_function_params,
+                                tool_result,
+                                tool,
+                                metadata,
+                            )
+                            if machine_file_result:
+                                tool_result = machine_file_result
 
-                        machine_file_result = build_machine_file_tool_result(
-                            tool_function_name,
-                            tool_function_params,
-                            tool_result,
-                            tool,
-                            metadata,
-                        )
-                        if machine_file_result:
-                            tool_result = machine_file_result
+                            tool_result, tool_result_files, tool_result_embeds = await process_tool_result(
+                                request,
+                                tool_function_name,
+                                tool_result,
+                                tool_type,
+                                metadata,
+                                user,
+                            )
 
-                        tool_result, tool_result_files, tool_result_embeds = await process_tool_result(
-                            request,
-                            tool_function_name,
-                            tool_result,
-                            tool_type,
-                            metadata,
-                            user,
-                        )
+                            await machine_event_handler(
+                                tool_function_name,
+                                tool_function_params,
+                                tool_result,
+                                event_emitter,
+                            )
 
-                        await machine_event_handler(
-                            tool_function_name,
-                            tool_function_params,
-                            tool_result,
-                            event_emitter,
-                        )
+                            content = await tool_result_with_citations(
+                                tool_function_name,
+                                tool_function_params,
+                                tool_result,
+                                tool,
+                                model,
+                                citation_source_ids,
+                                user_message,
+                                event_emitter,
+                            )
 
-                        results.append(
-                            {
-                                'tool_call_id': tool_call_id,
-                                'content': await tool_result_with_citations(
-                                    tool_function_name,
-                                    tool_function_params,
-                                    tool_result,
-                                    tool,
-                                    model,
-                                    citation_source_ids,
-                                    user_message,
-                                    event_emitter,
-                                ),
-                                **({'files': tool_result_files} if tool_result_files else {}),
-                                **({'embeds': tool_result_embeds} if tool_result_embeds else {}),
-                            }
-                        )
-
-                    result_status_by_call_id = {}
-                    for result in results:
-                        output_parts = [{'type': 'input_text', 'text': result.get('content', '')}]
-                        local_output_status = (
-                            'failed' if _is_tool_result_error(result.get('content', '')) else 'completed'
-                        )
-                        result_status_by_call_id[result.get('tool_call_id', '')] = local_output_status
-
+                        output_parts = [{'type': 'input_text', 'text': content}]
                         # Data-URI images: LLM only. File-URL images: LLM and frontend. Other files: frontend.
                         display_files = []
-                        for file_item in result.get('files', []):
+                        for file_item in tool_result_files:
                             if file_item.get('type') == 'image' and file_item.get('url', '').startswith('data:'):
                                 # LLM-only: add as input_image part, not frontend display output.
                                 image_url = await store_tool_result_image(request, file_item['url'], metadata, user)
@@ -6647,21 +6601,38 @@ async def streaming_chat_response_handler(response, ctx):
                                 if file_item.get('type') == 'image' and file_item.get('url'):
                                     output_parts.append({'type': 'input_image', 'image_url': file_item['url']})
 
-                        output.append(
-                            {
-                                'type': 'function_call_output',
-                                'id': output_id('fco'),
-                                'call_id': result.get('tool_call_id', ''),
-                                'output': output_parts,
-                                'status': local_output_status,
-                                **({'files': display_files} if display_files else {}),
-                                **({'embeds': result.get('embeds')} if result.get('embeds') else {}),
-                            }
-                        )
+                        results[tool_call['call_id']] = {
+                            'type': 'function_call_output',
+                            'id': output_id('fco'),
+                            'call_id': tool_call['call_id'],
+                            'output': output_parts,
+                            'status': 'failed' if _is_tool_result_error(content) else 'completed',
+                            **({'files': display_files} if display_files else {}),
+                            **({'embeds': tool_result_embeds} if tool_result_embeds else {}),
+                        }
 
-                    for item in response_tool_calls:
-                        if item['call_id'] in result_status_by_call_id:
-                            item['status'] = result_status_by_call_id[item['call_id']]
+                    try:
+                        if tool_approval_mode == 'auto':
+                            for tool_call in response_tool_calls:
+                                try:
+                                    await execute_and_record(tool_call)
+                                except ToolApprovalRequired:
+                                    break
+                        else:
+                            delegates = []
+                            for tool_call in response_tool_calls:
+                                if tool_call.get('name') == 'delegate_task':
+                                    delegates.append(tool_call)
+                                else:
+                                    await execute_and_record(tool_call)
+                            await asyncio.gather(*(execute_and_record(call) for call in delegates))
+                    finally:
+                        # Keep finished results in provider order even if a later call is cancelled.
+                        for item in response_tool_calls:
+                            if result := results.get(item['call_id']):
+                                stop_reason = stop_reason or item.get('execution_error')
+                                item['status'] = result['status']
+                                output.append(result)
 
                     if any(call.get('status') == 'pending' for call in response_tool_calls):
                         # Include all completed results before pausing the remaining calls.
