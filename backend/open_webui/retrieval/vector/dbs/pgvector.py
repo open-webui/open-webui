@@ -614,10 +614,37 @@ class PgvectorClient(VectorDBBase):
 
             fts_results = []
             if bm25_weight > 0 and query and query.strip():
+                # Match on any of the first query lexemes instead of all of them, which
+                # plainto_tsquery requires and long model-written queries never satisfy.
+                # A chunk qualifies when it shares at least two lexemes (one for a
+                # single-word query) and is ranked by how many it shares.
                 fts_rows = self.session.execute(
                     text("""
-                        WITH fts_query AS (
-                            SELECT plainto_tsquery('simple', :query) AS query
+                        WITH query_lexemes AS (
+                            SELECT lexeme
+                            FROM unnest(to_tsvector('simple', :query))
+                            ORDER BY (positions)[1]
+                            LIMIT :max_lexemes
+                        ),
+                        fts_query AS (
+                            SELECT
+                                count(*) AS lexeme_count,
+                                string_agg(quote_literal(lexeme), ' | ')::tsquery AS query
+                            FROM query_lexemes
+                        ),
+                        matched AS (
+                            SELECT
+                                document_chunk.id AS id,
+                                count(*) AS matched_lexemes
+                            FROM query_lexemes
+                            JOIN document_chunk
+                              ON document_chunk.collection_name = :collection_name
+                             AND to_tsvector('simple', coalesce(document_chunk.text, ''))
+                                 @@ quote_literal(query_lexemes.lexeme)::tsquery
+                            GROUP BY document_chunk.id
+                            HAVING count(*) >= LEAST(2, (SELECT count(*) FROM query_lexemes))
+                            ORDER BY matched_lexemes DESC
+                            LIMIT :candidate_limit
                         )
                         SELECT
                             document_chunk.id AS id,
@@ -627,15 +654,18 @@ class PgvectorClient(VectorDBBase):
                                 to_tsvector('simple', coalesce(document_chunk.text, '')),
                                 fts_query.query
                             ) AS rank
-                        FROM document_chunk, fts_query
-                        WHERE document_chunk.collection_name = :collection_name
-                          AND to_tsvector('simple', coalesce(document_chunk.text, '')) @@ fts_query.query
-                        ORDER BY rank DESC
+                        FROM matched
+                        JOIN document_chunk ON document_chunk.id = matched.id
+                        CROSS JOIN fts_query
+                        WHERE fts_query.lexeme_count > 0
+                        ORDER BY matched.matched_lexemes DESC, rank DESC
                         LIMIT :limit
                     """),
                     {
                         'collection_name': collection_name,
                         'query': query,
+                        'max_lexemes': 8,
+                        'candidate_limit': max(limit * 50, 500),
                         'limit': limit,
                     },
                 )
