@@ -314,6 +314,7 @@ from open_webui.utils.tether import can_use_tether
 from open_webui.utils.tool_approval import (
     ResolveToolCallForm,
     build_tool_approval_resume_payload,
+    reject_pending_tool_approvals,
     resolve_tool_call_output,
 )
 from open_webui.utils.tools import set_machines, set_tool_servers
@@ -1677,6 +1678,8 @@ async def chat_completion(
             return
         async with Chats.edit_message_output(metadata['chat_id'], message_id) as message:
             if message is not None:
+                if message.get('done') is not False and isinstance(message.get('output'), list):
+                    reject_pending_tool_approvals(message['output'])
                 # Continuations retain the original start, including approval pauses.
                 # A historical response without a recorded start remains unknown.
                 response_meta = dict(message.get('meta') or {})
@@ -1786,6 +1789,7 @@ async def chat_completion(
                 try:
 
                     async def emit_cancel_event():
+                        cancelled_output = None
                         if is_saved_chat_id(metadata.get('chat_id')) and metadata.get('message_id'):
                             async with Chats.edit_message_output(
                                 metadata['chat_id'], metadata['message_id']
@@ -1795,9 +1799,16 @@ async def chat_completion(
                                     response_meta.setdefault('response_ended_at', time.time())
                                     message['meta'] = response_meta
                                     message['done'] = True
+                                    if isinstance(message.get('output'), list) and reject_pending_tool_approvals(
+                                        message['output']
+                                    ):
+                                        cancelled_output = message['output']
                         event_emitter = await get_event_emitter(metadata)
                         if event_emitter:
-                            await event_emitter({'type': 'chat:runs:cancel'})
+                            event = {'type': 'chat:runs:cancel'}
+                            if cancelled_output is not None:
+                                event['data'] = {'output': cancelled_output}
+                            await event_emitter(event)
 
                     await asyncio.shield(emit_cancel_event())
                 except Exception:
@@ -2336,14 +2347,7 @@ async def cancel_runs_by_chat_id_endpoint(request: Request, chat_id: str, user=D
 
             output = message.get('output')
             if isinstance(output, list):
-                for item in output:
-                    if item.get('type') == 'function_call' and item.get('status') in {
-                        'pending',
-                        'queued',
-                        'requires_approval',
-                    }:
-                        item['status'] = 'rejected'
-                        item.pop('approved', None)
+                reject_pending_tool_approvals(output)
 
             await Chats.upsert_message_to_chat_by_id_and_message_id(
                 chat_id,

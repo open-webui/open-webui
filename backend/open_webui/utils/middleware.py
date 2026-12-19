@@ -179,7 +179,7 @@ from open_webui.utils.machines import (
     save_tool_result_to_machine,
     upload_files_to_machine,
 )
-from open_webui.utils.tool_approval import complete_tool_call, pending_tool_calls
+from open_webui.utils.tool_approval import complete_tool_call, pending_tool_calls, reject_pending_tool_approvals
 from open_webui.utils.tool_permissions import (
     ToolApprovalRequired,
     get_tool_permissions_auto_config,
@@ -3848,7 +3848,7 @@ async def resume_tool_calls(request, form_data, user, model, metadata, message) 
             return True
         except BaseException:
             item['status'] = 'incomplete'
-            await asyncio.shield(
+            output = await asyncio.shield(
                 complete_tool_call(
                     chat_id,
                     message_id,
@@ -3871,6 +3871,11 @@ async def resume_tool_calls(request, form_data, user, model, metadata, message) 
                     },
                 )
             )
+            if event_emitter:
+                try:
+                    await asyncio.shield(event_emitter({'type': 'chat:completion', 'data': {'output': output}}))
+                except Exception:
+                    pass
             raise
         if event_emitter:
             await event_emitter({'type': 'chat:completion', 'data': {'done': False, 'output': output}})
@@ -7153,6 +7158,7 @@ async def streaming_chat_response_handler(response, ctx):
                         if item.get('status') == 'in_progress' or is_running_tool_call:
                             item['status'] = 'incomplete'
 
+                    reject_pending_tool_approvals(cancelled_output)
                     await event_emitter({'type': 'chat:runs:cancel', 'data': {'output': cancelled_output}})
                     if save_to_chat:
                         await Chats.upsert_message_to_chat_by_id_and_message_id(
