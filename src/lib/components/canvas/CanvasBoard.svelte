@@ -177,7 +177,8 @@
 	let widthScale = 1;
 	let fileInput: HTMLInputElement;
 	let showFileMenu = false;
-	let showMachineFiles = false;
+	// The machine whose files are being looked through.
+	let machineBrowsed: { id: string; name?: string } | null = null;
 	let colorInput: HTMLInputElement;
 	let container: HTMLDivElement;
 	let hovering = false;
@@ -1602,10 +1603,10 @@
 
 	<CanvasCursors {people} {cursors} />
 
-	{#if showMachineFiles && $machines?.length}
+	{#if machineBrowsed}
 		<CanvasMachineFiles
-			bind:show={showMachineFiles}
-			machines={$machines}
+			machine={machineBrowsed}
+			onClose={() => (machineBrowsed = null)}
 			onPick={(file) => addFiles(machineFiles([file]), viewCenter())}
 		/>
 	{/if}
@@ -1688,12 +1689,14 @@
 						<DropdownMenu slot="content" className="w-48">
 							<button type="button" on:click={() => fileInput.click()}>
 								<ArrowUpTray />
-								{$i18n.t('From this device')}
+								{$i18n.t('Upload Files')}
 							</button>
-							<button type="button" on:click={() => (showMachineFiles = true)}>
-								<Server />
-								{$i18n.t('From a machine')}
-							</button>
+							{#each $machines as machine (machine.id)}
+								<button type="button" on:click={() => (machineBrowsed = machine)}>
+									<Server />
+									<span class="truncate" dir="auto">{machine.name || $i18n.t('Machine')}</span>
+								</button>
+							{/each}
 						</DropdownMenu>
 					</Dropdown>
 				{:else}
