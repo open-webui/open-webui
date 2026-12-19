@@ -327,11 +327,12 @@
 			if (reason === 'io server disconnect' && hasSession()) {
 				// Wait if the server closed a new connection, or the page can reconnect in a tight loop.
 				const delay = Date.now() - connectedAt < 10000 ? 5000 : 0;
-				setTimeout(() => {
-					checkTokenExpiry().finally(() => {
-						// Reconnecting while signing out reloads the open page without access.
-						if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
-					});
+				setTimeout(async () => {
+					// If the session was ended elsewhere, this signs out before a reconnect reloads the open page.
+					// Changing MFA settings also ends the session, but its recovery codes must stay on screen.
+					if (hasSession() && !mfaManagement)
+						await getSessionUser(getAccessToken()).catch(() => {});
+					if (hasSession() && !isAuthRedirectInProgress) _socket.connect();
 				}, delay);
 			}
 
