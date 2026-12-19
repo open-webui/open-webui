@@ -70,7 +70,7 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import HomeWidgetPicker from '$lib/components/chat/Placeholder/HomeWidgetPicker.svelte';
-	import ArrowsPointingOut from '$lib/components/icons/ArrowsPointingOut.svelte';
+	import FitView from '$lib/components/icons/FitView.svelte';
 	import Cube from '$lib/components/icons/Cube.svelte';
 	import Minus from '$lib/components/icons/Minus.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
@@ -1736,7 +1736,7 @@
 				aria-label={$i18n.t('Fit to view')}
 				on:click={() => flow.fitView({ duration: 200, maxZoom: 1 })}
 			>
-				<ArrowsPointingOut className="size-3.5" strokeWidth="1.5" />
+				<FitView className="size-3.5" strokeWidth="1.5" />
 			</button>
 		</Tooltip>
 	</div>

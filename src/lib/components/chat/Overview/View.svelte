@@ -212,6 +212,7 @@
 			{nodeTypes}
 			{edges}
 			{setLayoutDirection}
+			{layoutDirection}
 			bind:pinned
 			on:nodeclick={(e) => {
 				onNodeClick(e.detail);
