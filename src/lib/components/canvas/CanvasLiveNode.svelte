@@ -27,7 +27,8 @@
 	let page: CanvasPage | undefined;
 	let frame: ArtifactFrame | undefined;
 	let preview: CanvasFilePreview | undefined;
-	// A page takes the pointer only while it is used, so the canvas can be moved and zoomed over it.
+	// A page takes the pointer only while it is used, so the canvas can be moved and zoomed over it; its title still
+	// moves it then.
 	let using = false;
 	// It starts once it comes into view, and then keeps running.
 	let started = false;
@@ -70,9 +71,14 @@
 	};
 
 	$: usable = !!(file || stored || artifact);
-	const use = () => {
-		if (usable) using = true;
+	// A click on the node uses it, unless it was one of several being picked. A drag is no click, and only moves it.
+	const use = async (event: MouseEvent | KeyboardEvent) => {
+		if (event.shiftKey || event.metaKey || event.ctrlKey) return;
+		// The canvas selects it on this same click, with the tools that select.
+		await tick();
+		if (usable && selected) using = true;
 	};
+	$: if (!selected) using = false;
 
 	const draw = async () => {
 		started = true;
@@ -81,6 +87,8 @@
 		await tick();
 		return (await (page ?? frame ?? preview)?.draw()) ?? null;
 	};
+
+	const nodeOf = (element?: Element) => element?.closest('.svelte-flow__node');
 
 	onMount(() => {
 		const observer = new IntersectionObserver(([entry]) => {
@@ -101,15 +109,17 @@
 
 <svelte:window
 	on:pointerdown|capture={(event) => {
-		if (using && !box.contains(event.target as Element)) using = false;
+		if (using && !nodeOf(box)?.contains(event.target as Element)) using = false;
 	}}
 	on:keydown={(event) => {
 		if (event.key === 'Escape') using = false;
+		// With the keyboard, on the node itself.
+		if (event.key === 'Enter' && event.target === nodeOf(box)) use(event);
 	}}
 />
 
 <NodeResizer
-	isVisible={selected && canvas.canEdit && !using}
+	isVisible={selected && canvas.canEdit}
 	minWidth={80}
 	minHeight={40}
 	onResizeEnd={(_, params) =>
@@ -123,6 +133,7 @@
 />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
 	bind:this={box}
 	class="group/live relative size-full {$joined.has(id) ? 'canvas-joined' : ''} {$snap?.nodeId ===
@@ -130,21 +141,37 @@
 		? 'canvas-snap'
 		: ''}"
 	style={seenBy.length ? `outline: 2px solid ${seenBy[0].color}; outline-offset: 3px;` : ''}
-	on:dblclick|stopPropagation={use}
+	on:click={use}
+	on:dblclick|stopPropagation
 >
-	{#if title}
-		<div
-			class="absolute bottom-full left-0 mb-1 max-w-full truncate text-[0.6875rem] text-base-500"
-		>
+	<!-- As wide as the node, to take hold of it by. -->
+	<div
+		class="absolute bottom-full left-0 flex w-full items-center gap-1 pb-1 text-[0.6875rem] text-base-500"
+	>
+		<div class="min-w-0 flex-1 truncate">
 			{#if href}
-				<a {href} class="nodrag hover:underline" on:click|preventDefault={() => canvas.open(href)}
-					>{title}</a
+				<a
+					{href}
+					draggable="false"
+					class="hover:underline"
+					on:click|preventDefault|stopPropagation={() => canvas.open(href)}>{title}</a
 				>
 			{:else}
-				{#if node.source}<Link className="me-0.5 inline size-3" />{/if}{title}
+				{#if node.source}<Link className="me-0.5 inline size-3" />{/if}{title ||
+					$i18n.t('Untitled')}
 			{/if}
 		</div>
-	{/if}
+		{#if stored}
+			<div
+				class="flex shrink-0 gap-1 transition focus-within:opacity-100 group-hover/live:opacity-100 {using
+					? ''
+					: 'opacity-0'}"
+				on:click|stopPropagation
+			>
+				<CanvasFileActions {id} {node} />
+			</div>
+		{/if}
+	</div>
 
 	<div
 		class="relative size-full overflow-hidden rounded-lg border border-base-300 bg-base-0 dark:border-base-700 dark:bg-base-950 {using
@@ -174,28 +201,11 @@
 				<ArtifactFrame bind:this={frame} {artifact} embedded />
 			{/if}
 		</div>
-
-		{#if !using && usable}
-			<div
-				class="absolute top-2 right-2 flex gap-1 opacity-0 transition group-hover/live:opacity-100 focus-within:opacity-100"
-			>
-				<button
-					type="button"
-					class="nodrag rounded-md bg-base-900/80 px-2 py-0.5 text-[0.6875rem] text-white"
-					on:click={use}
-				>
-					{$i18n.t('Interact')}
-				</button>
-				{#if stored}
-					<CanvasFileActions {id} {node} />
-				{/if}
-			</div>
-		{/if}
 	</div>
 
 	{#if seenBy.length}
 		<div
-			class="pointer-events-none absolute -top-5 right-0 rounded px-1 text-[0.625rem] whitespace-nowrap text-white"
+			class="pointer-events-none absolute top-full right-0 mt-1 rounded px-1 text-[0.625rem] whitespace-nowrap text-white"
 			style="background: {seenBy[0].color};"
 		>
 			{seenBy.map((other) => other.name).join(', ')}
