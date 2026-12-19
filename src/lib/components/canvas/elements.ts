@@ -37,7 +37,7 @@ export type CanvasContext = {
 	// A page was drawn: its height, or null when it can't say.
 	fitPage: (id: string, height: number | null) => void;
 	// Pictures of the live pages, which nothing outside their sandbox can see.
-	pictures: Map<string, () => Promise<Blob | null>>;
+	pictures: Map<string, () => Promise<Blob | string | null>>;
 	// Boxes joined by a selected arrow, which show their side dots.
 	joined: Readable<Set<string>>;
 	removeIds: (ids: string[]) => void;
@@ -116,8 +116,17 @@ export const OUTLINES: Record<string, string> = {
 
 export const isInk = (node: CanvasNode) => node.type === 'drawing' || node.type === 'line';
 
-// Nodes that run a page: HTML on the canvas itself, or an artifact.
-export const isLive = (node: CanvasNode) => node.type === 'html' || node.ref?.type === 'artifact';
+// Nodes people can use where they are: HTML on the canvas itself, an artifact, or the preview of a file.
+export const isLive = (node: CanvasNode) =>
+	node.type === 'html' || node.ref?.type === 'artifact' || (node.type === 'file' && !!node.name);
+
+// The room a file's preview gets when nobody says. Keep in step with file_size in utils/canvases.py.
+export const fileSize = (name: string) =>
+	/\.(mp3|wav|ogg|oga|flac|m4a|aac|wma|opus)$/i.test(name)
+		? { width: 360, height: 96 }
+		: /\.(pdf|docx)$/i.test(name)
+			? { width: 480, height: 620 }
+			: { width: 480, height: 360 };
 // Keep in step with ARTIFACT_SIZE in utils/canvases.py.
 export const ARTIFACT_SIZE = { width: 640, height: 480 };
 
@@ -192,10 +201,10 @@ export const toFlowNode = (id: string, node: CanvasNode, previous?: Node, laysOu
 			? 'group'
 			: node.type === 'point'
 				? 'point'
-				: node.type === 'file'
-					? 'file'
-					: isLive(node)
-						? 'live'
+				: isLive(node)
+					? 'live'
+					: node.type === 'file'
+						? 'file'
 						: isInk(node)
 							? 'ink'
 							: 'shape';
@@ -669,7 +678,12 @@ export const toJsonCanvas = (
 			};
 			if (node.type === 'group') return { ...base, type: 'group', label: node.label ?? '' };
 			if (node.type === 'file' || node.type === 'html')
-				return { ...base, type: 'file', file: fileUrl(node.file) };
+				return {
+					...base,
+					type: 'file',
+					file: fileUrl(node.file),
+					...(node.name ? { name: node.name } : {})
+				};
 			const url = node.type === 'ref' ? refHref(node) : undefined;
 			if (url) return { ...base, type: 'link', url };
 			return { ...base, type: 'text', text: node.text ?? '' };
@@ -720,7 +734,12 @@ export const fromJsonCanvas = (
 		if (node.type === 'group') nodes[id] = { ...base, type: 'group', label: node.label ?? '' };
 		else if (node.type === 'file' && node.file)
 			// Still the address in the file: the canvas it is added to makes its own copy.
-			nodes[id] = { ...base, type: 'file', file: String(node.file) };
+			nodes[id] = {
+				...base,
+				type: 'file',
+				file: String(node.file),
+				name: typeof node.name === 'string' ? node.name : undefined
+			};
 		else
 			nodes[id] = {
 				...base,

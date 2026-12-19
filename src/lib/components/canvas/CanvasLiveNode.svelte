@@ -8,6 +8,9 @@
 	import { getArtifactById, type Artifact } from '$lib/apis/artifacts';
 	import type { CanvasNode } from '$lib/apis/canvases';
 	import ArtifactFrame from '$lib/components/artifacts/ArtifactFrame.svelte';
+	import Link from '$lib/components/icons/Link.svelte';
+	import CanvasFileActions from './CanvasFileActions.svelte';
+	import CanvasFilePreview from './CanvasFilePreview.svelte';
 	import CanvasPage from './CanvasPage.svelte';
 	import { colorValue, type CanvasContext } from './elements';
 
@@ -23,6 +26,7 @@
 	let box: HTMLDivElement;
 	let page: CanvasPage | undefined;
 	let frame: ArtifactFrame | undefined;
+	let preview: CanvasFilePreview | undefined;
 	// A page takes the pointer only while it is used, so the canvas can be moved and zoomed over it.
 	let using = false;
 	// It starts once it comes into view, and then keeps running.
@@ -35,6 +39,7 @@
 	$: color = colorValue(node.color);
 	$: seenBy = $others[id] ?? [];
 	$: file = node.type === 'html' ? node.file : undefined;
+	$: stored = node.type === 'file' ? node.file : undefined;
 	$: artifactId = node.type === 'ref' ? node.ref?.id : undefined;
 	$: title = artifact?.title ?? $refs[id]?.title ?? node.label ?? '';
 	$: href = artifact && `/artifacts/${artifact.id}`;
@@ -64,8 +69,9 @@
 			loading = loadArtifact(artifactId);
 	};
 
+	$: usable = !!(file || stored || artifact);
 	const use = () => {
-		if (file || artifact) using = true;
+		if (usable) using = true;
 	};
 
 	const draw = async () => {
@@ -73,7 +79,7 @@
 		await tick();
 		await loading;
 		await tick();
-		return (await (page ?? frame)?.draw()) ?? null;
+		return (await (page ?? frame ?? preview)?.draw()) ?? null;
 	};
 
 	onMount(() => {
@@ -135,14 +141,14 @@
 					>{title}</a
 				>
 			{:else}
-				{title}
+				{#if node.source}<Link className="me-0.5 inline size-3" />{/if}{title}
 			{/if}
 		</div>
 	{/if}
 
 	<div
 		class="relative size-full overflow-hidden rounded-lg border border-base-300 bg-base-0 dark:border-base-700 dark:bg-base-950 {using
-			? 'nodrag nowheel'
+			? 'nodrag nokey nowheel'
 			: ''}"
 		style={color
 			? `border-color: ${color};`
@@ -162,19 +168,28 @@
 					{title}
 					onDrawn={(height) => canvas.fitPage(id, height)}
 				/>
+			{:else if started && stored}
+				<CanvasFilePreview bind:this={preview} {id} file={stored} name={node.name ?? ''} {using} />
 			{:else if artifact}
 				<ArtifactFrame bind:this={frame} {artifact} embedded />
 			{/if}
 		</div>
 
-		{#if !using && (file || artifact)}
-			<button
-				type="button"
-				class="nodrag absolute right-2 bottom-2 rounded-md bg-base-900/80 px-2 py-0.5 text-[0.6875rem] text-white opacity-0 transition group-hover/live:opacity-100 focus-visible:opacity-100"
-				on:click={use}
+		{#if !using && usable}
+			<div
+				class="absolute top-2 right-2 flex gap-1 opacity-0 transition group-hover/live:opacity-100 focus-within:opacity-100"
 			>
-				{$i18n.t('Interact')}
-			</button>
+				<button
+					type="button"
+					class="nodrag rounded-md bg-base-900/80 px-2 py-0.5 text-[0.6875rem] text-white"
+					on:click={use}
+				>
+					{$i18n.t('Interact')}
+				</button>
+				{#if stored}
+					<CanvasFileActions {id} {node} />
+				{/if}
+			</div>
 		{/if}
 	</div>
 

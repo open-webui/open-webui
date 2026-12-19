@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import math
+import mimetypes
 import ntpath
 import re
 import time
@@ -52,6 +53,9 @@ REF_TYPES = ('task', 'note', 'chat', 'user', 'artifact')
 # What a live page takes up when nobody says. An artifact's is ARTIFACT_SIZE in elements.ts too.
 HTML_SIZE = (480, 320)
 ARTIFACT_SIZE = (640, 480)
+MAX_FILE_BYTES = 50 * 1024 * 1024
+# Drawn as they are; any other file is shown in a preview. Keep in step with elements.ts.
+IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
 MAX_ELEMENTS = 5_000
 MAX_GROUP_DEPTH = 20
 OPERATIONS_BUDGET_SECONDS = 2
@@ -74,8 +78,12 @@ NODE_FIELDS = {
     'tool': str,
     # The element a drawing marks, and that element's box when it was drawn: the drawing follows it.
     'on': dict,
-    # The id of an image's file, or of an HTML node's page.
+    # The id of a file, or of an HTML node's page.
     'file': str,
+    # The file's own name, which says how to preview it. An image has none: it is drawn as it is.
+    'name': str,
+    # Where on someone's machine the file came from: their canvas copies it again when it changes there.
+    'source': dict,
     # The browser still has to fit the height of an HTML node to its page.
     'fit': bool,
     'dashed': bool,
@@ -137,6 +145,14 @@ def _clean(element: dict, fields: dict, kind: str) -> dict:
     return cleaned
 
 
+def file_size(name: str) -> tuple[int, int]:
+    """The room a file's preview gets when nobody says. Keep in step with fileSize in elements.ts."""
+    extension = ntpath.splitext(name)[1].lower()
+    if extension in ('.mp3', '.wav', '.ogg', '.oga', '.flac', '.m4a', '.aac', '.wma', '.opus'):
+        return 360, 96
+    return (480, 620) if extension in ('.pdf', '.docx') else (480, 360)
+
+
 def _clean_node(node: dict) -> dict:
     node = _clean(node, NODE_FIELDS, 'Node')
     node.setdefault('type', 'text')
@@ -175,8 +191,13 @@ def _clean_node(node: dict) -> dict:
             x, y = node['x'], node['y']
             node.pop('points', None)
             node.update(_ink([[[x + p[0], y + p[1], *p[2:]] for p in stroke] for stroke in strokes]))
-    if node['type'] == 'file' and not (node.get('file') and node.get('width') and node.get('height')):
-        raise CanvasOperationError('An image needs file: the URL of an image')
+    if node['type'] == 'file':
+        if node.get('file') and node.get('name'):
+            width, height = file_size(node['name'])
+            node.setdefault('width', width)
+            node.setdefault('height', height)
+        if not (node.get('file') and node.get('width') and node.get('height')):
+            raise CanvasOperationError('A file node needs file: the URL or machine path of a file')
     if node['type'] == 'html':
         if not node.get('file'):
             raise CanvasOperationError('An HTML node needs html: the page to show')
@@ -566,7 +587,11 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
                 id, changes = operation.get('id'), operation.get('changes') or {}
                 if id in nodes:
                     node = nodes[id]
-                    if node.get('type') == 'file' and ('width' in changes) != ('height' in changes):
+                    if (
+                        node.get('type') == 'file'
+                        and not node.get('name')
+                        and ('width' in changes) != ('height' in changes)
+                    ):
                         # An image keeps its proportions.
                         side, other = ('width', 'height') if 'width' in changes else ('height', 'width')
                         changes = {**changes, other: round(node[other] * changes[side] / node[side])}
@@ -621,8 +646,8 @@ def apply_operations(data: dict, operations: list[dict], user_id: str) -> tuple[
     return {**data, 'nodes': nodes, 'edges': edges}, applied
 
 
-async def read_html(file_id: str, user) -> str | None:
-    """The page of an HTML node, if this user may see it."""
+async def read_file(file_id: str, user, max_bytes: int) -> tuple[bytes, str] | None:
+    """A file's contents and name, if this user may see it."""
     from open_webui.models.files import Files
     from open_webui.storage.provider import Storage
     from open_webui.utils.access_control.files import has_access_to_file
@@ -634,11 +659,19 @@ async def read_html(file_id: str, user) -> str | None:
         return None
 
     def read():
-        with open(Storage.get_file(file.path), 'rb') as page:
-            # One byte more than fits, so a file that is too large is refused rather than cut.
-            return page.read(MAX_HTML_BYTES + 1).decode('utf-8', errors='replace')
+        with open(Storage.get_file(file.path), 'rb') as stored:
+            return stored.read(max_bytes + 1)
 
-    return await asyncio.to_thread(read)
+    data = await asyncio.to_thread(read)
+    if len(data) > max_bytes:
+        raise ValueError(f'it is over {max_bytes // 1024 // 1024} MiB')
+    return data, (file.meta or {}).get('name') or file.filename
+
+
+async def read_html(file_id: str, user) -> str | None:
+    """The page of an HTML node, if this user may see it."""
+    page = await read_file(file_id, user, MAX_FILE_BYTES)
+    return page[0].decode('utf-8', errors='replace') if page else None
 
 
 def check_html(html: str) -> None:
@@ -652,7 +685,7 @@ def check_html(html: str) -> None:
 
 
 async def place_files(operations: list, canvas_id: str, request, user, metadata: dict) -> list:
-    """Copy each image and page the operations place to this canvas, so everyone who can open the canvas sees it."""
+    """Copy each file and page the operations place to this canvas, so everyone who can open the canvas sees it."""
     from fastapi import UploadFile
     from open_webui.models.files import Files
     from open_webui.routers.files import upload_file_handler
@@ -660,17 +693,43 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
     from open_webui.utils.files import FILE_CONTENT_URL_PATTERN, get_image_base64_from_url
     from open_webui.utils.machines import get_machine_file
 
+    async def upload(data: bytes, name: str, content_type: str):
+        return await upload_file_handler(
+            request,
+            file=UploadFile(
+                file=io.BytesIO(data), filename=name, headers=Headers({'content-type': content_type}), size=len(data)
+            ),
+            metadata={'canvas_id': canvas_id},
+            process=False,
+            user=user,
+        )
+
     async def place(element: dict) -> dict:
         url = element['file']
         file_id = match.group(1) if (match := FILE_CONTENT_URL_PATTERN.match(url)) else url
         file = await Files.get_file_by_id(file_id)
-        if file is None and (url.startswith('/') or ntpath.isabs(url)):
-            data = await get_machine_file(request, user, metadata, url, max_bytes=50 * 1024 * 1024)
+        from_machine = url.startswith('/') or ntpath.isabs(url)
+        name = None
+        if file:
+            stored = await read_file(file.id, user, MAX_FILE_BYTES)
+            if not stored:
+                raise ValueError('it was not found')
+            data, name = stored
+        elif from_machine:
+            data = await get_machine_file(request, user, metadata, url, max_bytes=MAX_FILE_BYTES)
+            name = re.split(r'[\\/]', url)[-1]
         else:
             data_url = url if url.startswith('data:') else await get_image_base64_from_url(url, user)
             if not data_url:
                 raise ValueError('it could not be read')
             data = base64.b64decode(data_url.split(',', 1)[1])
+        source = None
+        if file is None and from_machine:
+            source = {'machine': metadata.get('machine_id'), 'path': url, 'user': user.id}
+        if name and ntpath.splitext(name)[1].lower() not in IMAGE_EXTENSIONS:
+            if not file or ((file.meta or {}).get('data') or {}).get('canvas_id') != canvas_id:
+                file = await upload(data, name, mimetypes.guess_type(name)[0] or 'application/octet-stream')
+            return {'label': name, **element, 'type': 'file', 'file': file.id, 'name': name, 'source': source}
         content_type = (await asyncio.to_thread(get_image_data_url, data)).split(';', 1)[0].removeprefix('data:')
         with Image.open(io.BytesIO(data)) as image:
             width, height = ImageOps.exif_transpose(image).size
@@ -683,24 +742,14 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
         if not size['height']:
             size['height'] = round(size['width'] * height / width)
         label = (file.meta or {}).get('name') or file.filename
-        return {'label': label, **element, 'type': 'file', 'file': file.id, **size}
+        return {'label': label, **element, 'type': 'file', 'file': file.id, 'name': None, 'source': source, **size}
 
     async def place_html(element: dict) -> dict:
         # Stored on its own: the live document keeps every version of a node, and moving one is a version.
         html = element['html']
         element = {key: value for key, value in element.items() if key != 'html'}
         check_html(html)
-        file = await upload_file_handler(
-            request,
-            file=UploadFile(
-                file=io.BytesIO(html.encode('utf-8', errors='replace')),
-                filename='page.html',
-                headers=Headers({'content-type': 'text/html'}),
-            ),
-            metadata={'canvas_id': canvas_id},
-            process=False,
-            user=user,
-        )
+        file = await upload(html.encode('utf-8', errors='replace'), 'page.html', 'text/html')
         return {**element, 'type': 'html', 'file': file.id, **({} if element.get('height') else {'fit': True})}
 
     placed = []
@@ -709,6 +758,10 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
             operation.get('action') if isinstance(operation, dict) else None
         )
         element = operation.get(key) if key else None
+        if isinstance(element, dict) and element.get('source') is not None:
+            # Only a file this call reads from a machine is linked to it.
+            element = {field: value for field, value in element.items() if field != 'source'}
+            operation = {**operation, key: element}
         if isinstance(element, dict) and isinstance(element.get('html'), str):
             try:
                 operation = {**operation, key: await place_html(element)}
@@ -721,7 +774,7 @@ async def place_files(operations: list, canvas_id: str, request, user, metadata:
                 operation = {**operation, key: await place(element)}
             except Exception as e:
                 raise CanvasOperationError(
-                    f'Operation {index}: cannot use the image "{element["file"][:200]}": {e}'
+                    f'Operation {index}: cannot use the file "{element["file"][:200]}": {e}'
                 ) from e
         placed.append(operation)
     return placed
@@ -1138,7 +1191,7 @@ async def write_canvas(canvas_id: str, operations: list[dict], user_id: str) -> 
 def _fingerprint(element: dict) -> dict:
     """What an element looks like, without who changed it; long point lists become a hash."""
     # A route is the layout's, not anyone's edit, and is redrawn whenever boxes move.
-    shown = {key: value for key, value in element.items() if key not in (*STAMP_FIELDS, 'route', 'on')}
+    shown = {key: value for key, value in element.items() if key not in (*STAMP_FIELDS, 'route', 'on', 'source')}
     for key in ('points', 'strokes'):
         if key in shown:
             shown[key] = hashlib.sha1(json.dumps(shown[key]).encode()).hexdigest()[:12]
@@ -1328,6 +1381,9 @@ async def view_canvas(
                 shown['on'] = marked_id(node)
             return shown
         shown = {'id': id, **{k: v for k, v in node.items() if k not in (*STAMP_FIELDS, 'layout', 'fit')}}
+        if node.get('type') == 'file' and (source := shown.pop('source', None)) and source.get('user') == user.id:
+            # Paths on someone else's machine are theirs.
+            shown['linked_to'] = source.get('path')
         if node.get('type') == 'html':
             # Where the page is stored means nothing to a model.
             shown.pop('file', None)
@@ -1512,7 +1568,7 @@ async def read_images(nodes: dict, user) -> dict[str, bytes]:
 
     images = {}
     for id, node in nodes.items():
-        if node.get('type') == 'file' and isinstance(node.get('file'), str):
+        if node.get('type') == 'file' and not node.get('name') and isinstance(node.get('file'), str):
             data_url = await get_image_base64_from_file_id(node['file'], user)
             if data_url:
                 images[id] = base64.b64decode(data_url.split(',', 1)[1])
@@ -1634,7 +1690,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             draw.text(at([(x + 4, y - 22)])[0], node.get('label') or '', fill='#525252', font=text_font)
 
     for id, node in nodes.items():
-        # Only a browser can draw a page: here it is a box with its title, like an image that can't be read.
+        # Only a browser can draw a page or a preview: here it is a box with its title, like an unreadable image.
         if id not in boxes or node['type'] not in ('file', 'html'):
             continue
         x0, y0, x1, y1 = boxes[id]
@@ -1652,7 +1708,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             image.paste(picture, (round(px), round(py)), picture)
         except (KeyError, OSError, ValueError):
             draw.rectangle((px, py, qx, qy), outline='#d4d4d4', width=thick(1))
-            write(node.get('label') or ('HTML' if node['type'] == 'html' else 'Image'), (x0 + x1) / 2, (y0 + y1) / 2)
+            write(node.get('label') or ('HTML' if node['type'] == 'html' else node.get('name') or 'Image'), (x0 + x1) / 2, (y0 + y1) / 2)
 
     for id, (line, _) in lines.items():
         edge = edges[id]

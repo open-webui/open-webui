@@ -21,18 +21,21 @@
 	// @ts-ignore file-saver ships without local typings in this repo.
 	import fileSaver from 'file-saver';
 
-	import { canUseArtifacts, config, socket, theme, user } from '$lib/stores';
+	import { canUseArtifacts, config, machines, socket, theme, user } from '$lib/stores';
 	import { searchArtifacts } from '$lib/apis/artifacts';
-	import { uploadFile } from '$lib/apis/files';
+	import { getFileContentById, uploadFile } from '$lib/apis/files';
+	import { downloadFileBlob, resolveMachineTarget, type FilesystemFile } from '$lib/apis/machines';
 	import {
 		getCanvasRefs,
 		type Canvas,
 		type CanvasEdge,
 		type CanvasNode,
+		type CanvasSource,
 		type CanvasStroke
 	} from '$lib/apis/canvases';
 	import { convertHeicToJpeg, isHeicImage } from '$lib/utils';
 	import { CanvasSession, type CanvasPerson } from './session';
+	import { FileLinks } from './fileLinks';
 	import {
 		ARTIFACT_SIZE,
 		COLORS,
@@ -42,6 +45,7 @@
 		colorOf,
 		colorValue,
 		distanceToInk,
+		fileSize,
 		fromJsonCanvas,
 		imageUnder,
 		inkNode,
@@ -71,6 +75,7 @@
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import HomeWidgetPicker from '$lib/components/chat/Placeholder/HomeWidgetPicker.svelte';
 	import FitView from '$lib/components/icons/FitView.svelte';
+	import Document from '$lib/components/icons/Document.svelte';
 	import Cube from '$lib/components/icons/Cube.svelte';
 	import Minus from '$lib/components/icons/Minus.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
@@ -158,7 +163,7 @@
 	let dashed = false;
 	// How many times its tool's own width a pen draws.
 	let widthScale = 1;
-	let imageInput: HTMLInputElement;
+	let fileInput: HTMLInputElement;
 	let colorInput: HTMLInputElement;
 	let container: HTMLDivElement;
 	let hovering = false;
@@ -782,54 +787,115 @@
 		applyStyle({ color: value });
 	};
 
-	// Images are uploaded to the canvas, so whoever can open it can see them.
+	// Files are uploaded to the canvas, so whoever can open it can see them.
 
-	const addImage = async (file: File, at: { x: number; y: number }) => {
-		const image = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+	const isImage = (file: File) => file.type.startsWith('image/') || isHeicImage(file);
+
+	const naturalSize = async (image: Blob) => {
 		const picture = new Image();
 		picture.src = URL.createObjectURL(image);
 		try {
 			await picture.decode();
+			return { width: picture.naturalWidth, height: picture.naturalHeight };
 		} finally {
 			URL.revokeObjectURL(picture.src);
 		}
-		const uploaded = await uploadFile(getAccessToken(), image, { canvas_id: canvas.id }, false);
+	};
+
+	// An image is drawn as it is; anything else, such as an image this browser can't read, gets a preview.
+	const addFile = async (file: File, at: { x: number; y: number }, source?: CanvasSource) => {
+		const upload = isHeicImage(file) ? await convertHeicToJpeg(file) : file;
+		const natural = isImage(file) ? await naturalSize(upload).catch(() => null) : null;
+		const uploaded = await uploadFile(getAccessToken(), upload, { canvas_id: canvas.id }, false);
+		const { width, height } = natural ?? fileSize(upload.name);
 		// Full size, or as much as fits the view.
 		const zoom = flow.getZoom();
-		const scale = Math.min(
-			1,
-			container.clientWidth / zoom / picture.naturalWidth,
-			container.clientHeight / zoom / picture.naturalHeight
-		);
-		const width = Math.round(picture.naturalWidth * scale);
-		const height = Math.round(picture.naturalHeight * scale);
+		const scale = natural
+			? Math.min(1, container.clientWidth / zoom / width, container.clientHeight / zoom / height)
+			: 1;
 		return addNode({
 			type: 'file',
 			file: uploaded.id,
-			label: image.name,
-			x: Math.round(at.x - width / 2),
-			y: Math.round(at.y - height / 2),
-			width,
-			height
+			label: upload.name,
+			...(natural ? {} : { name: upload.name }),
+			...(source ? { source } : {}),
+			x: Math.round(at.x - (width * scale) / 2),
+			y: Math.round(at.y - (height * scale) / 2),
+			width: Math.round(width * scale),
+			height: Math.round(height * scale)
 		});
 	};
 
-	const addImages = async (files: File[], at: { x: number; y: number }) => {
+	const addFiles = async (
+		files: (() => Promise<{ file: File; source?: CanvasSource }>)[],
+		at: { x: number; y: number }
+	) => {
 		tool = 'select';
-		for (const file of files) {
+		for (const read of files) {
 			try {
-				const id = await addImage(file, at);
-				const node = session!.nodes.get(id);
+				const { file, source } = await read();
+				const node = session!.nodes.get(await addFile(file, at, source));
 				// The next one goes beside it.
-				at = { x: at.x + (node?.width ?? 0), y: at.y };
+				at = { x: at.x + (node?.width ?? 0) + 20, y: at.y };
 			} catch (error) {
 				toast.error(`${error}`);
 			}
 		}
 	};
 
-	const imagesIn = (data?: DataTransfer | null) =>
-		[...(data?.files ?? [])].filter((file) => file.type.startsWith('image/') || isHeicImage(file));
+	const localFiles = (files?: FileList | null) =>
+		[...(files ?? [])].map((file) => async () => ({ file }));
+
+	// Files dragged from the Files panel are on a machine, and stay linked to it.
+	const machineFiles = (data: string) =>
+		(JSON.parse(data) as FilesystemFile[]).map((item) => async () => {
+			const target = resolveMachineTarget(
+				item.machine_id ?? null,
+				$machines ?? [],
+				getAccessToken(),
+				{
+					chatId: item.session_id
+				}
+			);
+			const result = target && (await downloadFileBlob(target, item.path));
+			if (!result) throw $i18n.t('Could not read file.');
+			return {
+				file: new File([result.blob], item.name, { type: result.blob.type }),
+				source: { machine: item.machine_id!, path: item.path, user: me.id }
+			};
+		});
+
+	// My linked files: copied again when they change on my machine, in the place they have here.
+	const links = new FileLinks(async ({ id, source }, blob, version) => {
+		const node: CanvasNode | undefined = session?.nodes.get(id);
+		if (!node?.file) return;
+		const now = { source: { ...source, version } } as Partial<CanvasNode>;
+		const [before, after] = await Promise.all([
+			getFileContentById(node.file).catch(() => null),
+			blob.arrayBuffer()
+		]);
+		const same =
+			before?.byteLength === after.byteLength &&
+			new Uint8Array(after).every((byte, at) => byte === new Uint8Array(before)[at]);
+		if (!same) {
+			const file = new File([blob], source.path.split(/[\\/]/).pop()!, { type: blob.type });
+			// An image that is being written can't be read yet: the next change brings the whole of it.
+			const size = node.name ? null : await naturalSize(file);
+			now.file = (await uploadFile(getAccessToken(), file, { canvas_id: canvas.id }, false)).id;
+			if (size && node.width) now.height = Math.round((node.width * size.height) / size.width);
+		}
+		const latest: CanvasNode | undefined = session?.nodes.get(id);
+		// Unlinked, replaced or removed in the meantime.
+		if (latest?.file !== node.file || latest?.source?.path !== source.path) return;
+		transact(() => session!.nodes.set(id, clean({ ...latest, ...now })), 'layout');
+	});
+	$: if (synced && ctx.canEdit && $machines)
+		links.watch(
+			Object.entries(canvasNodes).flatMap(([id, { source }]) =>
+				source?.user === me.id ? [{ id, source }] : []
+			),
+			$machines
+		);
 
 	const viewCenter = () => {
 		const rect = container.getBoundingClientRect();
@@ -844,7 +910,10 @@
 
 	const isTyping = (target: EventTarget | null) =>
 		target instanceof HTMLElement &&
-		(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+		(target.isContentEditable ||
+			['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+			// In a preview that is being used.
+			!!target.closest('.nokey'));
 
 	const onKeydown = (event: KeyboardEvent) => {
 		if (!hovering || isTyping(event.target)) return;
@@ -903,13 +972,13 @@
 	};
 
 	// Pasting a link to a task, note, chat or artifact adds it with its live state; other text becomes a note on the canvas,
-	// and images go on it as they are.
+	// and files go on it as they are.
 	const onPaste = (event: ClipboardEvent) => {
 		if (!hovering || isTyping(event.target) || !ctx.canEdit) return;
-		const images = imagesIn(event.clipboardData);
-		if (images.length) {
+		const files = localFiles(event.clipboardData?.files);
+		if (files.length) {
 			event.preventDefault();
-			addImages(images, viewCenter());
+			addFiles(files, viewCenter());
 			return;
 		}
 		const text = event.clipboardData?.getData('text/plain')?.trim();
@@ -1010,11 +1079,11 @@
 			onclone: async (_, clone) => {
 				for (const [id, picture] of pages) {
 					const page = clone.querySelector(
-						`.svelte-flow__node[data-id="${CSS.escape(id)}"] iframe`
+						`.svelte-flow__node[data-id="${CSS.escape(id)}"] :is(iframe, canvas)`
 					);
 					if (!picture || !page) continue;
 					const image = clone.ownerDocument.createElement('img');
-					image.src = await toDataUrl(picture);
+					image.src = typeof picture === 'string' ? picture : await toDataUrl(picture);
 					image.style.cssText = 'display: block; width: 100%; height: 100%;';
 					await image.decode().catch(() => {});
 					page.replaceWith(image);
@@ -1071,11 +1140,16 @@
 				try {
 					const res = await fetch(node.file);
 					const blob = await res.blob();
-					const isPage = blob.type.startsWith('text/html');
-					if (!res.ok || !(isPage || blob.type.startsWith('image/')))
+					// Another app's canvas names files in its own folders, and for those this site answers with its own
+					// page: only a file that was stored here can be more than an image.
+					const stored = /\/api\/v1\/files\/[^/]+\/content$/.test(
+						new URL(node.file, location.href).pathname
+					);
+					if (!res.ok || !(stored || blob.type.startsWith('image/')))
 						throw new Error(res.statusText);
-					if (isPage) node.type = 'html';
-					const name = node.label || (isPage ? 'page.html' : 'image');
+					if (blob.type.startsWith('text/html') && !node.name) node.type = 'html';
+					else if (!blob.type.startsWith('image/')) node.name ??= 'file';
+					const name = node.name || node.label || (node.type === 'html' ? 'page.html' : 'image');
 					const copy = new File([blob], name, { type: blob.type });
 					const metadata = { canvas_id: canvas.id };
 					node.file = (await uploadFile(getAccessToken(), copy, metadata, false)).id;
@@ -1150,6 +1224,7 @@
 		if (session && ctx.canEdit && session.synced) {
 			transact(() => session!.selection.delete(me.id), 'presence');
 		}
+		links.close();
 		undoManager?.destroy();
 		session?.destroy();
 		window.removeEventListener('keydown', onKeydown);
@@ -1221,14 +1296,17 @@
 		if (people.length) session?.moveCursor(null);
 	}}
 	on:dragover={(event) => {
-		if (ctx.canEdit && event.dataTransfer?.types.includes('Files')) event.preventDefault();
+		const types = event.dataTransfer?.types;
+		if (ctx.canEdit && (types?.includes('Files') || types?.includes('application/x-machine-file')))
+			event.preventDefault();
 	}}
 	on:drop={(event) => {
-		const images = imagesIn(event.dataTransfer);
-		if (!ctx.canEdit || !images.length) return;
+		const onMachine = event.dataTransfer?.getData('application/x-machine-file');
+		const files = onMachine ? machineFiles(onMachine) : localFiles(event.dataTransfer?.files);
+		if (!ctx.canEdit || !files.length) return;
 		event.preventDefault();
 		event.stopPropagation();
-		addImages(images, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+		addFiles(files, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
 	}}
 	on:pointermove={(event) => {
 		const rect = container.getBoundingClientRect();
@@ -1513,25 +1591,24 @@
 					{activeClass}
 				/>
 
-				<Tooltip content={$i18n.t('Image')}>
+				<Tooltip content={$i18n.t('File')}>
 					<button
 						type="button"
 						class="{buttonClass} {idleClass}"
-						aria-label={$i18n.t('Image')}
-						on:click={() => imageInput.click()}
+						aria-label={$i18n.t('File')}
+						on:click={() => fileInput.click()}
 					>
-						<CanvasToolIcon name="image" />
+						<Document className="size-3.5" />
 					</button>
 				</Tooltip>
 				<input
-					bind:this={imageInput}
+					bind:this={fileInput}
 					type="file"
-					accept="image/*"
 					multiple
 					hidden
 					on:change={() => {
-						addImages([...(imageInput.files ?? [])], viewCenter());
-						imageInput.value = '';
+						addFiles(localFiles(fileInput.files), viewCenter());
+						fileInput.value = '';
 					}}
 				/>
 

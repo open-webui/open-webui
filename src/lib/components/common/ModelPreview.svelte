@@ -403,6 +403,11 @@
 				);
 			};
 			return {
+				// The browser clears what was drawn once it is on screen, so draw it again to copy it.
+				picture: () => {
+					render();
+					return canvas.toDataURL();
+				},
 				reset,
 				zoom,
 				dispose,
@@ -426,6 +431,12 @@
 	export let path = '';
 	export let loadResource: ((path: string, signal: AbortSignal) => Promise<Blob>) | undefined =
 		undefined;
+	/** The buttons over the model. */
+	export let controls = true;
+	/** It was drawn, or could not be. */
+	export let onReady: (drawn: boolean) => void = () => {};
+	/** The model as it looks now, as a data URL; nothing while it isn't drawn. */
+	export const picture = () => preview?.picture() ?? '';
 	let canvas: HTMLCanvasElement;
 	let loading = true;
 	let error = '';
@@ -447,7 +458,10 @@
 					error = e instanceof Error ? e.message : $i18n.t('Preview failed');
 				}
 			} finally {
-				if (!abort.signal.aborted) loading = false;
+				if (!abort.signal.aborted) {
+					loading = false;
+					onReady(!!preview);
+				}
 			}
 		})();
 		return () => {
@@ -476,7 +490,7 @@
 		>
 			{$i18n.t('Error previewing file: {{error}}', { error })}
 		</div>
-	{:else}
+	{:else if controls}
 		<div
 			class="absolute bottom-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-lg border border-base-200/60 bg-base-0/90 p-1 text-xs text-base-500 shadow-lg dark:border-base-700/60 dark:bg-base-850/90 dark:text-base-400"
 		>

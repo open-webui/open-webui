@@ -5392,6 +5392,7 @@
 	"Stop this command?": "Stop this command?",
 	"Stop this shell?": "Stop this shell?",
 	"Stop this terminal and close the tab?": "Stop this terminal and close the tab?",
+	"Stop updating from this file": "Stop updating from this file",
 	"Stopped": "Stopped",
 	"Stopping {{name}}…": "Stopping {{name}}…",
 	"Stopping...": "Stopping...",
