@@ -9,6 +9,7 @@
 
 	export let onClose: Function = () => {};
 	export let devices: any;
+	export let zIndex = 9999;
 
 	let show = false;
 </script>
@@ -17,6 +18,7 @@
 	bind:show
 	side="top"
 	sideOffset={6}
+	{zIndex}
 	onOpenChange={(state) => {
 		if (state === false) {
 			onClose();

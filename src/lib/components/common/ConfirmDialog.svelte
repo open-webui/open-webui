@@ -118,7 +118,10 @@
 			focusTrap = FocusTrap.createFocusTrap(modalElement, {
 				returnFocusOnDeactivate: !isMobile,
 				initialFocus: isMobile ? modalElement : undefined,
-				setReturnFocus: getReturnFocus
+				setReturnFocus: getReturnFocus,
+				// The call window stays usable above the dialog.
+				allowOutsideClick: (e) =>
+					e.target instanceof Element && e.target.closest('#call-panel, [data-dropdown]') !== null
 			});
 			focusTrap.activate();
 

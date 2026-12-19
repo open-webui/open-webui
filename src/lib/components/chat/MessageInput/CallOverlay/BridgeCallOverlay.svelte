@@ -5,6 +5,7 @@
 	import type { RealtimeCall } from '$lib/utils/realtime';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import VoiceOrb from './VoiceOrb.svelte';
+	import MinimizeButton from './MinimizeButton.svelte';
 	import VoiceAvatar from './VoiceAvatar.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 
@@ -12,6 +13,11 @@
 
 	export let bridge: RealtimeCall;
 	export let modelId = '';
+	/** Show the call as one row: a small picture, the status, mute and end. */
+	export let minimized = false;
+	/** Bound by the window: the least height, in pixels, that the full layout fits in. */
+	export let minHeight = 184;
+	$: minHeight = bridge.error ? 300 : 184;
 	let failedAvatar = '';
 	let avatarView: VoiceAvatar;
 	$: bridge.animationPlayer = (name) =>
@@ -64,62 +70,75 @@
 	});
 </script>
 
-<section class="bridge-call" class:avatar-call={showAvatar} aria-label={$i18n.t('Voice call')}>
+<div class="bridge-call" class:avatar-call={showAvatar} class:minimized>
 	<div class="call-stage">
-		<button
-			type="button"
-			class="orb-button"
-			class:avatar-button={showAvatar}
-			disabled={!bridge.speaking}
-			aria-label={$i18n.t('Stop speaking')}
-			on:click={() => bridge.stopSpeaking()}
-		>
-			{#if showAvatar && avatar}
-				{@const selectedAvatar = avatar}
-				{#key selectedAvatar.file_id}
-					<div
-						class="avatar-content"
-						class:unavailable-avatar={unavailable}
-						class:loading-avatar={readyAvatar !== selectedAvatar.file_id}
-					>
-						<VoiceAvatar
-							bind:this={avatarView}
-							interruption={bridge.animationInterruption}
-							config={selectedAvatar}
-							speaking={bridge.playbackActive && !unavailable}
-							listening={bridge.userSpeaking && !bridge.muted && !unavailable}
-							level={bridge.outputLevel}
-							active={!unavailable}
-							on:ready={() => {
-								readyAvatar = selectedAvatar.file_id;
-							}}
-							on:error={() => {
-								failedAvatar = selectedAvatar.file_id;
-							}}
-						/>
-					</div>
-				{/key}
-				{#if readyAvatar !== selectedAvatar.file_id}
-					<div class="avatar-loading" role="status">
-						<Spinner className="size-6 text-base-400 dark:text-base-500" />
-						<span class="sr-only">{$i18n.t('Loading avatar...')}</span>
-					</div>
+		<div class="picture">
+			<button
+				type="button"
+				class="orb-button"
+				class:avatar-button={showAvatar}
+				disabled={!bridge.speaking}
+				aria-label={$i18n.t('Stop speaking')}
+				on:click={() => bridge.stopSpeaking()}
+			>
+				{#if showAvatar && avatar}
+					{@const selectedAvatar = avatar}
+					{#key selectedAvatar.file_id}
+						<div
+							class="avatar-content"
+							class:unavailable-avatar={unavailable}
+							class:loading-avatar={readyAvatar !== selectedAvatar.file_id}
+						>
+							<VoiceAvatar
+								bind:this={avatarView}
+								interruption={bridge.animationInterruption}
+								config={selectedAvatar}
+								speaking={bridge.playbackActive && !unavailable}
+								listening={bridge.userSpeaking && !bridge.muted && !unavailable}
+								level={bridge.outputLevel}
+								active={!unavailable}
+								on:ready={() => {
+									readyAvatar = selectedAvatar.file_id;
+								}}
+								on:error={() => {
+									failedAvatar = selectedAvatar.file_id;
+								}}
+							/>
+						</div>
+					{/key}
+					{#if readyAvatar !== selectedAvatar.file_id}
+						<div class="avatar-loading" role="status">
+							<Spinner className="size-6 text-base-400 dark:text-base-500" />
+							<span class="sr-only">{$i18n.t('Loading avatar...')}</span>
+						</div>
+					{/if}
+				{:else}
+					<VoiceOrb
+						speaking={bridge.speaking && !unavailable}
+						level={unavailable
+							? 0
+							: bridge.speaking
+								? bridge.outputLevel
+								: bridge.muted
+									? 0
+									: bridge.inputLevel}
+						muted={unavailable || (bridge.muted && !bridge.speaking)}
+					/>
 				{/if}
-			{:else}
-				<VoiceOrb
-					speaking={bridge.speaking && !unavailable}
-					level={unavailable
-						? 0
-						: bridge.speaking
-							? bridge.outputLevel
-							: bridge.muted
-								? 0
-								: bridge.inputLevel}
-					muted={unavailable || (bridge.muted && !bridge.speaking)}
-				/>
-			{/if}
-		</button>
+			</button>
+		</div>
 
+		{#if bridge.error && !minimized}
+			<div class="call-error">
+				<p role="alert">{bridge.error}</p>
+				<button type="button" class="text-action" on:click={() => bridge.connect(getAccessToken())}>
+					{$i18n.t('Retry')}
+				</button>
+			</div>
+		{/if}
+	</div>
+
+	<footer>
 		<div class="call-status" role="status" aria-live="polite" aria-atomic="true">
 			<p class="status-label">
 				{#if bridge.connecting}<span class="connecting-dot" aria-hidden="true"></span>{/if}
@@ -134,21 +153,10 @@
 			</p>
 		</div>
 
-		{#if bridge.error}
-			<div class="call-error">
-				<p role="alert">{bridge.error}</p>
-				<button type="button" class="text-action" on:click={() => bridge.connect(getAccessToken())}>
-					{$i18n.t('Retry')}
-				</button>
-			</div>
-		{/if}
-	</div>
-
-	<footer>
 		<div class="call-controls">
 			<button
 				type="button"
-				class="call-control mute-control"
+				class="call-control"
 				class:is-muted={bridge.muted}
 				aria-label={bridge.muted ? $i18n.t('Unmute') : $i18n.t('Mute')}
 				aria-pressed={bridge.muted}
@@ -170,9 +178,14 @@
 					/>
 					{#if bridge.muted}<path stroke-linecap="round" d="m3 3 18 18" />{/if}
 				</svg>
-				<span>{bridge.muted ? $i18n.t('Unmute') : $i18n.t('Mute')}</span>
 			</button>
-			<button type="button" class="call-control end-control" on:click={endCall}>
+			<button
+				type="button"
+				class="call-control"
+				aria-label={$i18n.t('End call')}
+				title={$i18n.t('End call')}
+				on:click={endCall}
+			>
 				<svg
 					viewBox="0 0 24 24"
 					fill="none"
@@ -186,56 +199,66 @@
 						d="M3.3 15.4c-.8.3-1.7-.3-1.7-1.2v-2.1c0-.8.3-1.5 1-1.9 5.5-3.5 13.3-3.5 18.8 0 .7.4 1 1.1 1 1.9v2.1c0 .9-.9 1.5-1.7 1.2l-4-1.4a1.3 1.3 0 0 1-.9-1.2v-1.3a15 15 0 0 0-7.6 0v1.3c0 .5-.4 1-.9 1.2Z"
 					/>
 				</svg>
-				<span>{$i18n.t('End call')}</span>
 			</button>
+			<MinimizeButton {minimized} className="call-control" on:click={() => dispatch('toggle')} />
 		</div>
 	</footer>
-</section>
+</div>
 
 <style>
 	.bridge-call {
+		flex: 1 1 auto;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		width: 100%;
-		min-height: 100%;
-		padding: 0 16px max(24px, env(safe-area-inset-bottom));
+		padding: 0 12px 12px;
 		color: var(--color-base-900);
 	}
+
 	:global(.dark) .bridge-call {
 		color: var(--color-base-100);
 	}
 	.call-stage {
-		flex: 1;
+		flex: 1 1 auto;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		min-height: 260px;
-		padding: 40px 16px;
+		padding-bottom: 8px;
+	}
+	/* The orb grows with the space it is in. */
+	.picture {
+		flex: 1 1 136px;
+		min-height: 80px;
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		container-type: size;
+	}
+	.avatar-call .picture {
+		flex-basis: 288px;
 	}
 	.orb-button {
+		--voice-orb-size: calc(min(100cqmin, 384px) - 24px);
 		flex-shrink: 0;
 		padding: 12px;
 		border-radius: 50%;
 	}
 	.avatar-call {
-		height: 100%;
 		padding-inline: 0;
 	}
 	.avatar-call .call-stage {
-		min-height: 0;
-		padding: 0;
-	}
-	.avatar-call .call-status {
-		margin-bottom: 24px;
+		padding-top: 0;
 	}
 	.avatar-call footer {
-		padding-inline: 16px;
+		padding-inline: 12px;
 	}
 	.avatar-button {
-		flex: 1;
 		width: 100%;
-		min-height: 160px;
+		height: 100%;
 		position: relative;
 		padding: 0;
 		border-radius: 16px;
@@ -264,24 +287,23 @@
 		cursor: default;
 	}
 	.call-status {
-		margin-top: 16px;
-		text-align: center;
+		min-width: 0;
+		padding-inline-start: 4px;
 	}
+
 	.status-label {
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		font-size: 14px;
-		line-height: 20px;
+		gap: 6px;
+		font-size: 13px;
+		line-height: 18px;
 		font-weight: 400;
 	}
+
 	.status-hint {
-		min-height: 18px;
-		margin-top: 8px;
-		color: var(--color-base-600);
-		font-size: 12px;
-		line-height: 18px;
+		color: var(--color-base-500);
+		font-size: 11px;
+		line-height: 14px;
 	}
 	:global(.dark) .status-hint {
 		color: var(--color-base-400);
@@ -297,20 +319,23 @@
 		animation: pulse 1.4s ease-in-out infinite;
 	}
 	.call-error {
+		flex-shrink: 0;
 		max-width: 260px;
-		margin-top: 12px;
+		margin-top: 8px;
 		text-align: center;
 		font-size: 12px;
 		line-height: 18px;
 	}
-	.call-error .text-action {
-		margin-top: 8px;
-	}
 	footer {
 		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
 	}
+
 	.text-action {
-		min-height: 44px;
+		min-height: 32px;
 		text-align: start;
 		font-size: 12px;
 		font-weight: 500;
@@ -320,70 +345,81 @@
 		text-decoration: underline;
 	}
 	.call-controls {
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.call-controls :global(.call-control) {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		flex-wrap: wrap;
-		gap: 12px;
-	}
-	.call-control {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		min-width: 104px;
-		min-height: 44px;
-		padding: 10px 16px;
-		border-radius: 999px;
-		font-size: 12px;
-		line-height: 20px;
-		font-weight: 500;
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+		color: var(--color-base-500);
 		transition:
 			background 160ms ease,
 			color 160ms ease;
 	}
 	.call-control svg {
-		width: 18px;
-		height: 18px;
-		flex-shrink: 0;
+		width: 16px;
+		height: 16px;
 	}
-	.mute-control {
-		background: var(--color-base-100);
-	}
-	.mute-control:hover {
-		background: var(--color-base-200);
-	}
-	:global(.dark) .mute-control {
-		background: var(--color-base-800);
-	}
-	:global(.dark) .mute-control:hover {
-		background: var(--color-base-700);
-	}
-	.mute-control.is-muted {
-		background: var(--color-base-900);
-		color: white;
-	}
-	:global(.dark) .mute-control.is-muted {
+	.call-controls :global(.call-control:hover),
+	.call-controls :global(.call-control.is-muted) {
 		background: var(--color-base-100);
 		color: var(--color-base-900);
 	}
-	.end-control {
-		background: #fff0ef;
-		color: #b42324;
+	:global(.dark) .call-controls :global(.call-control) {
+		color: var(--color-base-400);
 	}
-	.end-control:hover {
-		background: #ffe1df;
+	:global(.dark) .call-controls :global(.call-control:hover),
+	:global(.dark) .call-controls :global(.call-control.is-muted) {
+		background: var(--color-base-800);
+		color: var(--color-base-50);
 	}
-	:global(.dark) .end-control {
-		background: #392526;
-		color: #f2a3a3;
+	.minimized {
+		flex: none;
+		flex-direction: row;
+		align-items: center;
+		gap: 10px;
+		padding: 0;
 	}
-	:global(.dark) .end-control:hover {
-		background: #482a2c;
+	.minimized .call-stage {
+		flex: none;
+		padding: 0;
+	}
+	.minimized .picture {
+		flex: none;
+		width: 32px;
+		height: 32px;
+		min-height: 0;
+	}
+	.minimized .orb-button {
+		--voice-orb-size: 32px;
+		padding: 0;
+	}
+	.minimized footer {
+		flex: 1;
+		min-width: 0;
+		padding: 0;
+	}
+	.minimized .call-status {
+		padding: 0;
+	}
+	.minimized .status-label {
+		white-space: nowrap;
+	}
+	.minimized .status-hint {
+		display: none;
+	}
+	.minimized .call-controls :global(.call-control) {
+		border-radius: 999px;
 	}
 	button:focus-visible {
 		outline: 2px solid currentColor;
-		outline-offset: 4px;
+		outline-offset: 1px;
 	}
 	.call-control:disabled,
 	.text-action:disabled {

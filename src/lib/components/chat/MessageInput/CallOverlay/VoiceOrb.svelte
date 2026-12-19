@@ -172,7 +172,9 @@
 			const size = Math.max(1, Math.round(canvas.clientWidth * 2));
 			canvas.width = canvas.height = size;
 			gl.viewport(0, 0, size, size);
-			refresh();
+			// Resizing clears the canvas, so draw again before this frame is shown.
+			cancelAnimationFrame(frame);
+			draw(lastTime);
 		};
 		const onVisibility = () => {
 			cancelAnimationFrame(frame);
@@ -219,7 +221,7 @@
 	.voice-orb {
 		display: block;
 		position: relative;
-		width: 112px;
+		width: var(--voice-orb-size, 112px);
 		aspect-ratio: 1;
 		transition: opacity 240ms ease;
 	}

@@ -14,6 +14,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import VideoInputMenu from './CallOverlay/VideoInputMenu.svelte';
+	import MinimizeButton from './CallOverlay/MinimizeButton.svelte';
 	import { KokoroWorker } from '$lib/workers/KokoroWorker';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import type { RealtimeCall } from '$lib/utils/realtime';
@@ -33,6 +34,12 @@
 	export let modelId;
 	export let chatStreaming = false;
 	export let bridge: RealtimeCall | undefined = undefined;
+	/** Show the call as one row: a small picture, the status, mute and end. */
+	export let minimized = false;
+	/** Bound by the window: the least height, in pixels, that the full layout fits in. */
+	export let minHeight = 184;
+	/** Keeps tooltips and menus above the window the call is in. */
+	export let overlayZIndex = 9999;
 
 	let model = null;
 
@@ -44,7 +51,7 @@
 
 	let emoji = null;
 	let camera = false;
-	let cameraStream = null;
+	let cameraStream: MediaStream | null = null;
 
 	let rmsLevel = 0;
 	let hasStartedSpeaking = false;
@@ -65,6 +72,18 @@
 	let playbackFrame = 0;
 	$: avatar = ($models ?? []).find((m) => m.id === modelId)?.info?.meta?.voice_avatar;
 	$: showAvatar = !!avatar?.file_id && failedAvatar !== avatar.file_id;
+	$: minHeight = camera ? 320 : 184;
+	$: controlClass = `flex size-8 shrink-0 cursor-pointer items-center justify-center text-base-500 outline-none transition-colors hover:bg-base-100 hover:text-base-800 focus-visible:ring-2 focus-visible:ring-base-300 dark:text-base-400 dark:hover:bg-base-800 dark:hover:text-base-100 dark:focus-visible:ring-base-600 ${minimized ? 'rounded-full' : 'rounded-lg'}`;
+	$: loudness = [1, 2, 4].filter((threshold) => rmsLevel * 100 > threshold).length;
+	// The picture grows with the space it is in (cqmin), and with the caller's voice.
+	const pictureSize = (share: number) => `calc(min(100cqmin, 20rem) * ${share})`;
+	$: emojiSize = minimized
+		? `${[1.25, 1.375, 1.5, 1.625][loudness]}rem`
+		: pictureSize([0.6, 0.65, 0.7, 0.75][loudness]);
+	$: imageSize = minimized
+		? `${[1.625, 1.75, 1.875, 2][loudness]}rem`
+		: pictureSize([0.6, 0.65, 0.7, 0.75][loudness]);
+	$: spinnerSize = minimized ? '1.5rem' : pictureSize(0.6);
 	$: if (camera) {
 		avatarView?.cancelAnimation();
 		readyAvatar = '';
@@ -133,7 +152,7 @@
 	};
 
 	let videoInputDevices = [];
-	let selectedVideoInputDeviceId = null;
+	let selectedVideoInputDeviceId: string | null = null;
 
 	$: if (bridge) {
 		assistantSpeaking = bridge.speaking;
@@ -167,7 +186,13 @@
 		}
 	};
 
+	const stopTracks = (stream: MediaStream | null) =>
+		stream?.getTracks().forEach((track) => track.stop());
+
 	const startCamera = async () => {
+		// Devices can only be listed once the camera is allowed. This stream is not shown.
+		stopTracks(await navigator.mediaDevices.getUserMedia({ video: true }));
+		if (destroyed) return;
 		await getVideoInputDevices();
 
 		if (cameraStream === null) {
@@ -184,20 +209,29 @@
 	const startVideoStream = async () => {
 		const video = document.getElementById('camera-feed');
 		if (video) {
+			let stream: MediaStream;
 			if (selectedVideoInputDeviceId === 'screen') {
-				cameraStream = await navigator.mediaDevices.getDisplayMedia({
+				stream = await navigator.mediaDevices.getDisplayMedia({
 					video: {
 						cursor: 'always'
 					},
 					audio: false
 				});
 			} else {
-				cameraStream = await navigator.mediaDevices.getUserMedia({
+				stream = await navigator.mediaDevices.getUserMedia({
 					video: {
 						deviceId: selectedVideoInputDeviceId ? { exact: selectedVideoInputDeviceId } : undefined
 					}
 				});
 			}
+
+			// The camera can be stopped, or the call end, while the browser asks for permission.
+			if (destroyed || !camera) {
+				stopTracks(stream);
+				return;
+			}
+			stopTracks(cameraStream);
+			cameraStream = stream;
 
 			if (cameraStream) {
 				await getVideoInputDevices();
@@ -208,11 +242,7 @@
 	};
 
 	const stopVideoStream = async () => {
-		if (cameraStream) {
-			const tracks = cameraStream.getTracks();
-			tracks.forEach((track) => track.stop());
-		}
-
+		stopTracks(cameraStream);
 		cameraStream = null;
 	};
 
@@ -270,7 +300,8 @@
 		if (res) {
 			console.log(res.text);
 
-			if (res.text !== '') {
+			// The call can end, or the chat change, while the audio is transcribed.
+			if (res.text !== '' && !destroyed) {
 				const _responses = await submitPrompt(res.text, { _raw: true });
 				console.log(_responses);
 			}
@@ -278,7 +309,6 @@
 	};
 
 	const stopRecordingCallback = async (_continue = true) => {
-		// $voiceCall stays true when the chat page unmounts
 		if ($voiceCall && !destroyed) {
 			console.log('%c%s', 'color: red; font-size: 20px;', '🚨 stopRecordingCallback 🚨');
 
@@ -928,9 +958,11 @@
 	<!-- A media element can only have one Web Audio source, even after its context closes. -->
 	<audio bind:this={callAudioElement} class="hidden"></audio>
 	<div
-		class="max-w-lg w-full h-full max-h-[100dvh] flex flex-col justify-between px-3 pb-3 md:px-6 md:pb-6"
+		class="flex w-full {minimized
+			? 'items-center gap-2.5'
+			: 'min-h-0 flex-auto flex-col px-3 pb-3'}"
 	>
-		{#if camera}
+		{#if camera && !minimized}
 			<button
 				type="button"
 				class="flex justify-center items-center w-full h-20 min-h-20"
@@ -1006,13 +1038,19 @@
 			</button>
 		{/if}
 
-		<div class="flex justify-center items-center flex-1 h-full w-full max-h-full">
+		<div
+			class="flex items-center justify-center {minimized
+				? 'size-8 shrink-0'
+				: camera
+					? 'mb-3 aspect-[4/3] min-h-24 w-full flex-auto'
+					: showAvatar
+						? 'min-h-24 w-full flex-[1_1_18rem]'
+						: 'min-h-24 w-full flex-[1_1_10rem] [container-type:size]'}"
+		>
 			{#if !camera}
 				<button
 					type="button"
-					class={showAvatar
-						? 'relative w-full h-full min-h-64 flex items-center justify-center'
-						: ''}
+					class={showAvatar ? 'relative flex size-full items-center justify-center' : ''}
 					aria-label={assistantSpeaking ? $i18n.t('Stop speaking') : $i18n.t('Voice call')}
 					on:click={() => {
 						if (assistantSpeaking) {
@@ -1053,19 +1091,15 @@
 						{#if emoji}
 							<div
 								class="  transition-all rounded-full"
-								style="font-size:{rmsLevel * 100 > 4
-									? '13'
-									: rmsLevel * 100 > 2
-										? '12'
-										: rmsLevel * 100 > 1
-											? '11.5'
-											: '11'}rem;width:100%;text-align:center;"
+								style="font-size:{emojiSize};width:100%;text-align:center;"
 							>
 								{emoji}
 							</div>
 						{:else if loading || assistantSpeaking}
 							<svg
-								class="size-44 text-base-900 dark:text-base-400"
+								class="text-base-900 dark:text-base-400"
+								style:width={spinnerSize}
+								style:height={spinnerSize}
 								viewBox="0 0 24 24"
 								fill="currentColor"
 								xmlns="http://www.w3.org/2000/svg"
@@ -1102,57 +1136,59 @@
 							>
 						{:else}
 							<div
-								class=" {rmsLevel * 100 > 4
-									? ' size-52'
-									: rmsLevel * 100 > 2
-										? 'size-48'
-										: rmsLevel * 100 > 1
-											? 'size-44'
-											: 'size-40'} transition-all rounded-[25%] bg-cover bg-center bg-no-repeat"
-								style={`background-image: url('${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}');`}
+								class="transition-all bg-cover bg-center bg-no-repeat {minimized
+									? 'rounded-full'
+									: 'rounded-[25%]'}"
+								style={`width: ${imageSize}; height: ${imageSize}; background-image: url('${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model?.id}&lang=${$i18n.language}&voice=true&v=${model?.info?.updated_at}');`}
 							/>
 						{/if}
 					{/if}
 				</button>
 			{:else}
-				<div class="relative flex video-container w-full max-h-full pt-2 pb-4 md:py-6 px-2 h-full">
+				<div class="relative size-full">
 					<!-- svelte-ignore a11y-media-has-caption -->
 					<video
 						id="camera-feed"
 						autoplay
-						class="rounded-2xl h-full min-w-full object-cover object-center"
+						class="absolute inset-0 size-full object-center {minimized
+							? 'rounded-full'
+							: 'rounded-xl'} {selectedVideoInputDeviceId === 'screen' && !minimized
+							? 'object-contain'
+							: 'object-cover'}"
 						playsinline
 					/>
 
 					<canvas id="camera-canvas" style="display:none;" />
 
-					<div class=" absolute top-4 md:top-8 start-4">
+					<div class="absolute top-2 start-2" class:hidden={minimized}>
 						<button
 							type="button"
 							aria-label={$i18n.t('Stop camera')}
-							class="p-1.5 text-white cursor-pointer backdrop-blur-xl bg-base-1000/10 rounded-full"
-							on:click={() => {
-								stopCamera();
-							}}
+							title={$i18n.t('Stop camera')}
+							class="flex size-7 cursor-pointer items-center justify-center rounded-lg bg-base-1000/40 text-white outline-none backdrop-blur-md transition-colors hover:bg-base-1000/60 focus-visible:ring-2 focus-visible:ring-white/70"
+							on:click={stopCamera}
 						>
 							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								viewBox="0 0 16 16"
-								fill="currentColor"
-								class="size-6"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.75"
+								stroke-linecap="round"
+								class="size-4"
+								aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg
 							>
-								<path
-									d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L6.94 8l-2.72 2.72a.75.75 0 1 0 1.06 1.06L8 9.06l2.72 2.72a.75.75 0 1 0 1.06-1.06L9.06 8l2.72-2.72a.75.75 0 0 0-1.06-1.06L8 6.94 5.28 4.22Z"
-								/>
-							</svg>
 						</button>
 					</div>
 				</div>
 			{/if}
 		</div>
 
-		<div class="flex flex-col items-center gap-4 pb-4 w-full">
-			<div class="z-10 line-clamp-1 text-sm font-normal" role="status" aria-live="polite">
+		<div
+			class="flex min-w-0 items-center justify-between gap-2 {minimized
+				? 'flex-1'
+				: 'w-full shrink-0 ps-1'}"
+		>
+			<div class="z-10 line-clamp-1 text-[0.8125rem] font-normal" role="status" aria-live="polite">
 				<button
 					type="button"
 					on:click={() => {
@@ -1177,9 +1213,12 @@
 				</button>
 			</div>
 
-			<div class="flex items-center justify-center gap-4 z-10">
-				{#if camera}
+			<div class="z-10 flex shrink-0 items-center gap-0.5">
+				{#if minimized}
+					<!-- The camera's controls are in the full window. -->
+				{:else if camera}
 					<VideoInputMenu
+						zIndex={overlayZIndex}
 						devices={videoInputDevices.map((device) =>
 							device.deviceId === 'screen' ? { ...device, label: $i18n.t('Screen Share') } : device
 						)}
@@ -1191,16 +1230,12 @@
 							await startVideoStream();
 						}}
 					>
-						<button
-							aria-label={$i18n.t('Switch camera')}
-							class="p-3 rounded-full bg-base-50 dark:bg-base-900"
-							type="button"
-						>
+						<button aria-label={$i18n.t('Switch camera')} class={controlClass} type="button">
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
 								viewBox="0 0 20 20"
 								fill="currentColor"
-								class="size-5"
+								class="size-4"
 							>
 								<path
 									fill-rule="evenodd"
@@ -1211,15 +1246,12 @@
 						</button>
 					</VideoInputMenu>
 				{:else if !bridge}
-					<Tooltip content={$i18n.t('Camera')}>
+					<Tooltip content={$i18n.t('Camera')} tippyOptions={{ zIndex: overlayZIndex }}>
 						<button
 							aria-label={$i18n.t('Camera')}
-							class="p-3 rounded-full bg-base-50 dark:bg-base-900"
+							class={controlClass}
 							type="button"
-							on:click={async () => {
-								await navigator.mediaDevices.getUserMedia({ video: true });
-								startCamera();
-							}}
+							on:click={startCamera}
 						>
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
@@ -1227,7 +1259,7 @@
 								viewBox="0 0 24 24"
 								stroke-width="1.5"
 								stroke="currentColor"
-								class="size-5"
+								class="size-4"
 							>
 								<path
 									stroke-linecap="round"
@@ -1244,11 +1276,15 @@
 					</Tooltip>
 				{/if}
 
-				<Tooltip content={muted ? $i18n.t('Unmute') + ' (M)' : $i18n.t('Mute') + ' (M)'}>
+				<Tooltip
+					content={muted ? $i18n.t('Unmute') + ' (M)' : $i18n.t('Mute') + ' (M)'}
+					tippyOptions={{ zIndex: overlayZIndex }}
+				>
 					<button
-						class="p-3 rounded-full transition-colors duration-200 {muted
-							? 'bg-red-500 text-white'
-							: 'bg-base-50 dark:bg-base-900'}"
+						class="{controlClass} {muted
+							? 'bg-base-100 text-base-900 dark:bg-base-800 dark:text-base-50'
+							: ''}"
+						aria-pressed={muted}
 						type="button"
 						aria-label={muted ? $i18n.t('Unmute') : $i18n.t('Mute')}
 						on:click={toggleMute}
@@ -1261,7 +1297,7 @@
 								viewBox="0 0 24 24"
 								stroke-width="1.5"
 								stroke="currentColor"
-								class="size-5"
+								class="size-4"
 							>
 								<path
 									stroke-linecap="round"
@@ -1286,7 +1322,7 @@
 								viewBox="0 0 24 24"
 								stroke-width="1.5"
 								stroke="currentColor"
-								class="size-5"
+								class="size-4"
 							>
 								<path
 									stroke-linecap="round"
@@ -1299,14 +1335,14 @@
 				</Tooltip>
 
 				{#if bridge?.working}
-					<Tooltip content={$i18n.t('Stop')}>
+					<Tooltip content={$i18n.t('Stop')} tippyOptions={{ zIndex: overlayZIndex }}>
 						<button
 							type="button"
 							aria-label={$i18n.t('Stop')}
-							class="p-3 rounded-full bg-base-50 dark:bg-base-900"
+							class={controlClass}
 							on:click={() => bridge?.stopBackend()}
 						>
-							<svg class="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+							<svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
 								<rect x="4" y="4" width="12" height="12" rx="2" />
 							</svg>
 						</button>
@@ -1315,7 +1351,8 @@
 
 				<button
 					aria-label={$i18n.t('End call')}
-					class="p-3 rounded-full bg-base-50 dark:bg-base-900"
+					title={$i18n.t('End call')}
+					class={controlClass}
 					on:click={async () => {
 						if (bridge) bridge.end();
 						else {
@@ -1329,16 +1366,22 @@
 					type="button"
 				>
 					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 20 20"
-						fill="currentColor"
-						class="size-5"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.5"
+						class="size-4"
+						aria-hidden="true"
 					>
 						<path
-							d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							d="M3.3 15.4c-.8.3-1.7-.3-1.7-1.2v-2.1c0-.8.3-1.5 1-1.9 5.5-3.5 13.3-3.5 18.8 0 .7.4 1 1.1 1 1.9v2.1c0 .9-.9 1.5-1.7 1.2l-4-1.4a1.3 1.3 0 0 1-.9-1.2v-1.3a15 15 0 0 0-7.6 0v1.3c0 .5-.4 1-.9 1.2Z"
 						/>
 					</svg>
 				</button>
+
+				<MinimizeButton {minimized} className={controlClass} on:click={() => dispatch('toggle')} />
 			</div>
 		</div>
 	</div>

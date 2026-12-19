@@ -331,14 +331,10 @@ export const showSettings: Writable<boolean | string | SettingsModalRequest> = w
 export const showChangelog = writable(false);
 
 export const showTabs = writable<
-	| boolean
-	| 'comments'
-	| 'chat'
-	| 'voice'
-	| (CommentTarget & { tab: 'comments'; comment_id?: string })
+	boolean | 'comments' | 'chat' | (CommentTarget & { tab: 'comments'; comment_id?: string })
 >(false);
 export const showEmbeds = writable(false);
-/** A voice call is open in the main chat's voice tab. */
+/** A voice call is open in the main chat's floating call window. */
 export const voiceCall = writable(false);
 export const showFileNav = writable<{
 	machineId: string;

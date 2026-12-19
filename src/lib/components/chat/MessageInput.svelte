@@ -3158,8 +3158,7 @@
 														type="button"
 														on:click={async () => {
 															if (callActive) {
-																voiceCall.set(true);
-																showTabs.set('voice');
+																document.getElementById('call-panel')?.focus();
 																return;
 															}
 															if (selectedModels.length > 1) {
@@ -3170,7 +3169,6 @@
 
 															if ($config?.audio?.realtime?.enabled) {
 																voiceCall.set(true);
-																showTabs.set(true);
 																return;
 															}
 
@@ -3202,7 +3200,6 @@
 																}
 
 																voiceCall.set(true);
-																showTabs.set(true);
 															} catch (err) {
 																// If the user denies the permission or an error occurs, show an error message
 																toast.error(

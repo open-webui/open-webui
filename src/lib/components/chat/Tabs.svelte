@@ -54,7 +54,6 @@
 		chatTabRequest,
 		showSidebar,
 		mobile,
-		voiceCall,
 		showEmbeds,
 		settings,
 		showFileNav,
@@ -129,7 +128,6 @@
 	import Browser from './Tabs/Browser.svelte';
 	import Desktop from './Tabs/Desktop.svelte';
 	import XTerminal from './XTerminal.svelte';
-	import CallPanel from './MessageInput/CallPanel.svelte';
 	import Drawer from '../common/Drawer.svelte';
 	import MobileSwipePanel from '../common/MobileSwipePanel.svelte';
 	import GitBar from './Tabs/GitBar.svelte';
@@ -166,17 +164,11 @@
 	export let chatUser = null;
 	export let mainPreviews: Readable<{ type: string; content: string }[]> = readable([]);
 
-	export let bridge: import('$lib/utils/realtime').RealtimeCall | undefined = undefined;
-	export let callMode = 'current';
-	export let eventTarget = new EventTarget();
-	export let submitPrompt: Function = () => {};
 	export let onAskFile:
 		| ((instruction: string, file: import('$lib/apis/machines').FilesystemFile) => Promise<void>)
 		| null = null;
 	export let onDraftPrompt: ((text: string) => void) | null = null;
-	export let stopResponse: Function = () => {};
 	export let showMessage: Function = () => {};
-	export let files: any[] = [];
 	export let modelId: string | null = null;
 	export let systemPrompt = '';
 	export let canOpenChatTab = false;
@@ -726,7 +718,6 @@
 			desktop: 'monitor',
 			preview: 'code',
 			source: 'browser',
-			voice: 'microphone',
 			comments: 'chat-bubble',
 			overview: 'grid'
 		})[kind];
@@ -1114,7 +1105,7 @@
 		openPreview(code);
 	}
 	export const openFeatureTab = (
-		kind: 'preview' | 'source' | 'voice' | 'comments' | 'chat',
+		kind: 'preview' | 'source' | 'comments' | 'chat',
 		inSplit = false,
 		draft?: ReturnType<typeof getEmbeddedDraft>
 	) => {
@@ -1509,10 +1500,6 @@
 				selectTab(id);
 				if (!(await fileViews[id].requestClose())) return;
 			}
-			if (tab.kind === 'voice') {
-				bridge?.end();
-				voiceCall.set(false);
-			}
 			if (tab.kind === 'source') showEmbeds.set(false);
 			chatView.drafts.delete(id);
 			const previousPanels = chatView.state.panels;
@@ -1780,13 +1767,10 @@
 		{ kind: 'chat', label: $i18n.t('New Chat'), available: canCreate },
 		{ kind: 'preview', label: $i18n.t('Preview'), available: showPreviewTab },
 		{ kind: 'source', label: $i18n.t('Source'), available: showSourceTab },
-		{ kind: 'voice', label: $i18n.t('Voice'), available: !!bridge && $voiceCall },
 		{ kind: 'comments', label: $i18n.t('Comments'), available: showCommentsTab }
 	];
 
-	$: newTabViews = availableViews.filter(
-		(view) => view.kind !== 'files' && view.kind !== 'voice' && view.available
-	);
+	$: newTabViews = availableViews.filter((view) => view.kind !== 'files' && view.available);
 	$: canOpenNewTab =
 		showFilesTab ||
 		supportsMachineFiles ||
@@ -1799,7 +1783,7 @@
 			const view = availableViews.find((view) => view.available);
 			if (!view) return;
 			if (view.kind === 'files') openFiles();
-			else openFeatureTab(view.kind as 'preview' | 'source' | 'voice' | 'comments' | 'chat');
+			else openFeatureTab(view.kind as 'preview' | 'source' | 'comments' | 'chat');
 		}
 		tabs = setSplitTabs(tabs, true);
 	};
@@ -1984,7 +1968,7 @@
 				.filter((view) => view.available && view.kind !== 'chat')
 				.map((view) => () => {
 					if (view.kind === 'files') openFiles();
-					else openFeatureTab(view.kind as 'preview' | 'source' | 'voice' | 'comments' | 'chat');
+					else openFeatureTab(view.kind as 'preview' | 'source' | 'comments' | 'chat');
 				}),
 			...(supportsMachineFiles ? [openNewFileTab] : []),
 			...(supportsMachine ? [openNewTerminalTab] : []),
@@ -2020,10 +2004,6 @@
 		openSource();
 		showEmbeds.set(false);
 	}
-	$: if (viewReady && $voiceCall) openFeatureTab('voice');
-	$: if (viewReady && !$voiceCall && tabs.tabs.some((tab) => tab.kind === 'voice'))
-		closeTab('voice');
-	$: if (viewReady && $showTabs === 'voice') openFeatureTab('voice');
 	$: if (viewReady && $showFileNav) {
 		const request = $showFileNav;
 		showFileNav.set(null);
@@ -2460,19 +2440,6 @@
 					/>
 					<!-- A page may hold a frame, which would swallow the drag. -->
 					{#if isDragging}<div class="absolute inset-0 z-10"></div>{/if}
-				{:else if tab.kind === 'voice' && bridge}
-					<CallPanel
-						{bridge}
-						bind:callMode
-						bind:files
-						{submitPrompt}
-						{stopResponse}
-						{modelId}
-						chatId={chatId ?? ''}
-						{chatStreaming}
-						{eventTarget}
-						on:close={() => closeTab(tab.id)}
-					/>
 				{:else if tab.kind === 'source'}
 					{#if tab.embed?.file?.knowledgeId}
 						<Knowledge embed={tab.embed} chatId={chatId ?? ''} />
@@ -2951,9 +2918,7 @@
 								]
 									.filter(Boolean)
 									.join(' · ')}
-								aria-label={tab.kind === 'voice'
-									? $i18n.t('End call')
-									: `${$i18n.t('Close')} ${tabLabel(tab)}`}
+								aria-label={`${$i18n.t('Close')} ${tabLabel(tab)}`}
 								on:click|stopPropagation={() => closeTab(tab.id)}
 								><Icon name="xmark" class="size-3" /></button
 							>{/if}
@@ -3015,9 +2980,7 @@
 							{#each newTabViews.filter((view) => view.kind !== 'preview') as view}
 								<button
 									on:click={() =>
-										openFeatureTab(
-											view.kind as 'preview' | 'source' | 'voice' | 'comments' | 'chat'
-										)}
+										openFeatureTab(view.kind as 'preview' | 'source' | 'comments' | 'chat')}
 								>
 									{#if view.kind === 'comments'}
 										<Annotation className="size-3.5 shrink-0" />

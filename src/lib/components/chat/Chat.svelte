@@ -187,6 +187,7 @@
 	import Placeholder from './Placeholder.svelte';
 	import Team from '$lib/components/teams/Team.svelte';
 	import FilesOverlay from './MessageInput/FilesOverlay.svelte';
+	import CallPanel from './MessageInput/CallPanel.svelte';
 	import NotificationToast from '../NotificationToast.svelte';
 	import Spinner from '../common/Spinner.svelte';
 	import Modal from '../common/Modal.svelte';
@@ -235,7 +236,7 @@
 		!!$user?.permissions?.chat?.temporary_enforced;
 	const selectedFolder = embedded ? writable<FolderDetails | null>(null) : _selectedFolder;
 	const showTabs = embedded ? writable(get(_showTabs)) : _showTabs;
-	// the call lives in the main chat's voice tab, so a side chat is never in it
+	// the call belongs to the main chat, so a side chat is never in it
 	const voiceCall = embedded ? writable(false) : _voiceCall;
 	const showEmbeds = embedded ? writable(false) : _showEmbeds;
 	const selectedMachineId = tabbed ? writable(get(_selectedMachineId)) : _selectedMachineId;
@@ -1200,7 +1201,7 @@
 		const signal = startChatLoad();
 		modelDefaults = null;
 		cancelBrowserInteractions();
-		bridge?.end();
+		endCall();
 		noteChatDebug('navigateHandler start');
 		// Mark the outgoing chat as read before loading the new one.
 		// $chatId still holds the previous chat here — loadChat() updates it.
@@ -3010,6 +3011,11 @@
 
 	let callMode = 'current';
 	let bridge: RealtimeCall;
+	// A call belongs to the chat it started in.
+	const endCall = () => {
+		bridge?.end();
+		voiceCall.set(false);
+	};
 	let releaseCallWakeLock = () => {};
 	const updateCallWakeLock = (active: boolean) => {
 		releaseCallWakeLock();
@@ -3206,7 +3212,7 @@
 			},
 			error: (message) => toast.error(message)
 		});
-		return () => bridge?.end();
+		return endCall;
 	});
 	/** A chat in a folder opens as one of the folder's tabs. */
 	const openInFolder = async (id: string, preserveTabs: boolean) => {
@@ -3288,9 +3294,11 @@
 		routeChanged = !embedded;
 		stopAudio();
 	});
-	beforeNavigate(() => {
+	beforeNavigate(({ to }) => {
 		if (!loading && !$temporaryChat) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
 		bridge?.end();
+		// Another chat may open in a tab beside this one, which then stays mounted.
+		if (to?.route.id === '/(app)/c/[id]') endCall();
 		pendingUrlActions = null;
 	});
 	$: if (!$user && (bridge?.connected || bridge?.connecting)) bridge.end();
@@ -3423,7 +3431,6 @@
 		}
 
 		voiceCall.set(true);
-		showTabs.set(true);
 	};
 
 	// New Chat buttons swap the page without navigating, so the router doesn't announce it.
@@ -3469,7 +3476,7 @@
 		if (signal.aborted) return;
 		if ($chatId) machineContext = null;
 		cancelBrowserInteractions();
-		bridge?.end();
+		endCall();
 		console.log('initNewChat');
 		resetWebSearchConfirmation();
 
@@ -3585,7 +3592,6 @@
 		if ($mobile) {
 			await showTabs.set(false);
 		}
-		await voiceCall.set(false);
 
 		if (!embedded && !preserveTabs && $page.url.pathname.includes('/c/')) {
 			window.history.replaceState(window.history.state, '', `/`);
@@ -6894,6 +6900,21 @@
 	{/key}
 {/if}
 
+{#if !embedded && bridge && $voiceCall}
+	<CallPanel
+		{bridge}
+		bind:callMode
+		bind:files
+		submitPrompt={submitHandler}
+		{stopResponse}
+		modelId={selectedModelIds?.at(0) ?? ''}
+		chatId={$chatId}
+		chatStreaming={streaming}
+		{eventTarget}
+		on:close={endCall}
+	/>
+{/if}
+
 <div
 	class="{embedded
 		? 'h-full'
@@ -7121,7 +7142,7 @@
 										bind:machineContext
 										{typingUsers}
 										on:typing={(event) => emitTyping(event.detail)}
-										callActive={!!(bridge?.connected || bridge?.connecting)}
+										callActive={callInProgress}
 										callEnabled={!isShared}
 										bind:this={messageInput}
 										history={inputHistory}
@@ -7254,7 +7275,7 @@
 										bind:machineContext
 										{typingUsers}
 										on:typing={(event) => emitTyping(event.detail)}
-										callActive={!!(bridge?.connected || bridge?.connecting)}
+										callActive={callInProgress}
 										callEnabled={!isShared}
 										bind:this={messageInput}
 										history={inputHistory}
@@ -7346,7 +7367,7 @@
 									chatId={$chatId}
 									{onTemporaryChange}
 									bind:machineContext
-									callActive={!!(bridge?.connected || bridge?.connecting)}
+									callActive={callInProgress}
 									callEnabled={!isShared}
 									bind:selectedModelIdx
 									{history}
@@ -7452,7 +7473,6 @@
 					tabBarActions={loading || mainTeamId ? undefined : tabBarActions}
 					{machineContext}
 					bind:chatHistory={history}
-					bind:files
 					chatId={$chatId}
 					mainPreviews={previews}
 					bind:this={tabs}
@@ -7461,14 +7481,9 @@
 					modelId={selectedModelIds?.at(0) ?? null}
 					{canOpenChatTab}
 					systemPrompt={params?.system || $settings.system || ''}
-					submitPrompt={submitHandler}
 					onAskFile={askFile}
 					onDraftPrompt={draftPrompt}
-					{stopResponse}
-					{bridge}
-					bind:callMode
 					{showMessage}
-					{eventTarget}
 					{codeInterpreterEnabled}
 				/>
 			{/if}

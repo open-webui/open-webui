@@ -14,7 +14,6 @@ export type TabKind =
 	| 'desktop'
 	| 'preview'
 	| 'source'
-	| 'voice'
 	| 'comments'
 	| 'overview';
 export type Tab = {

@@ -39,6 +39,9 @@
 	/** Position against the visual viewport, e.g. when the mobile keyboard is open */
 	export let visualViewportAware = false;
 
+	/** Stacking order of the content, for triggers inside something above the default */
+	export let zIndex = 9999;
+
 	export let role: 'menu' | 'dialog' = 'menu';
 	export let ariaLabel: string | undefined = undefined;
 
@@ -164,7 +167,7 @@
 		resolvedMaxHeight = effectiveMaxHeight;
 
 		contentEl.style.position = 'fixed';
-		contentEl.style.zIndex = '9999';
+		contentEl.style.zIndex = `${zIndex}`;
 
 		const contentHeight = naturalContentHeight();
 		const spaceBelow = window.innerHeight - rect.bottom - sideOffset;
@@ -243,7 +246,7 @@
 		const pad = 8;
 
 		contentEl.style.position = 'fixed';
-		contentEl.style.zIndex = '9999';
+		contentEl.style.zIndex = `${zIndex}`;
 
 		const contentHeight = naturalContentHeight();
 		const spaceBelow = viewportBottom - rect.bottom - sideOffset - pad;
