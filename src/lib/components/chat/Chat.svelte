@@ -94,6 +94,7 @@
 		getMessageContentParts,
 		createMessagesList,
 		getDeepestChildId,
+		getVisibleChildIds,
 		sanitizeHistory,
 		getPromptVariables,
 		processDetails,
@@ -2295,8 +2296,10 @@
 					if (!event.shared && event.message_id === history.currentId) {
 						runIds = null;
 						// Set all response messages to done
-						for (const messageId of history.messages[message.parentId].childrenIds) {
-							history.messages[messageId].done = true;
+						if (message.parentId && history.messages[message.parentId]) {
+							for (const messageId of getVisibleChildIds(history, message.parentId)) {
+								history.messages[messageId].done = true;
+							}
 						}
 						message.done = true;
 						await processNextInQueue($chatId);
@@ -2573,7 +2576,9 @@
 	const hasPendingAssistantLeaf = (messageId: string | null = null) =>
 		(messageId ? [history.messages[messageId]] : Object.values(history.messages)).some(
 			(message: any) =>
-				message?.role === 'assistant' && !message.done && (message.childrenIds?.length ?? 0) === 0
+				message?.role === 'assistant' &&
+				!message.done &&
+				getVisibleChildIds(history, message.id).length === 0
 		);
 
 	const handleSocketConnect = async () => {
@@ -6059,7 +6064,7 @@
 
 			// Set all response messages to done
 			if (responseMessage?.parentId && history.messages[responseMessage.parentId]) {
-				for (const messageId of history.messages[responseMessage.parentId].childrenIds) {
+				for (const messageId of getVisibleChildIds(history, responseMessage.parentId)) {
 					delete messageStreams[messageId];
 					history.messages[messageId].done = true;
 				}
