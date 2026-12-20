@@ -56,6 +56,8 @@ export type ChatContext = {
 	dismissBesideItem?: () => void;
 	/** Attaches an edited image to the composer, ready to send with the change to make. */
 	editImage?: (file: object) => void;
+	/** Subscribes a mounted message view to direct streaming updates. */
+	subscribeMessageUpdate?: (messageId: string, handler: (message: any) => void) => () => void;
 };
 
 export type LibraryContext = {

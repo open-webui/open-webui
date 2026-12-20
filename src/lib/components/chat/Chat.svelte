@@ -244,6 +244,8 @@
 	const models = tabbed ? writable(get(_models)) : _models;
 	// What the composer shows of `besideItem`, and the first message takes along.
 	const shownBesideItem = writable<Record<string, any> | null>(null);
+	const messageUpdateListeners = new Map<string, Set<(message: any) => void>>();
+
 	setChatContext({
 		besideItem: shownBesideItem,
 		dismissBesideItem: () => (besideDismissed = true),
@@ -257,6 +259,20 @@
 			files = [...files, file];
 			imageGenerationEnabled = true;
 			messageInput?.focus();
+		},
+		subscribeMessageUpdate: (messageId, handler) => {
+			let listeners = messageUpdateListeners.get(messageId);
+			if (!listeners) {
+				listeners = new Set();
+				messageUpdateListeners.set(messageId, listeners);
+			}
+			listeners.add(handler);
+			return () => {
+				listeners.delete(handler);
+				if (listeners.size === 0) {
+					messageUpdateListeners.delete(messageId);
+				}
+			};
 		}
 	});
 	export let embeddedTitle = '';
@@ -2311,6 +2327,8 @@
 					}
 				} else if (type === 'chat:message:delta' || type === 'message') {
 					message.content += data.content;
+					flushMessageUpdate(message, true);
+					return;
 				} else if (type === 'chat:message' || type === 'replace') {
 					message.content = data.content;
 				} else if (type === 'chat:message:voice') {
@@ -4556,6 +4574,29 @@
 		}
 	};
 
+	const flushMessageUpdate = (message: any, directOnly: boolean) => {
+		// Alias avoids Svelte invalidating history on every streaming delta.
+		const messages = history.messages;
+		messages[message.id] = message;
+		const listeners = messageUpdateListeners.get(message.id);
+		if (
+			directOnly &&
+			(listeners?.size || (message.role === 'assistant' && message.id !== history.currentId))
+		) {
+			listeners?.forEach((listener) => listener(message));
+			if (!contentsRAF && message.id === history.currentId) {
+				contentsRAF = setTimeout(() => {
+					getContents();
+					contentsRAF = null;
+				}, 1000);
+			}
+			return;
+		}
+		history = history;
+	};
+
+	onDestroy(() => clearTimeout(contentsRAF));
+
 	const responseCompletionEventHandler = (data, message) => {
 		message.output = applyResponseStreamEvent(message.output ?? [], data);
 
@@ -4573,8 +4614,7 @@
 			message.content = getOutputText(message.output) || message.content;
 		}
 
-		history.messages[message.id] = message;
-		history = history;
+		flushMessageUpdate(message, Boolean(data?.type?.endsWith('.delta')));
 	};
 
 	const chatCompletionEventHandler = async (data, message, chatId, shared = false) => {
@@ -4661,8 +4701,14 @@
 			message.contextBreakdown = context_breakdown;
 		}
 
-		history.messages[message.id] = message;
-		history = history;
+		const hasMetadata = Boolean(
+			done || error || sources || selected_model_id || usage || context_breakdown
+		);
+		const isDelta = Boolean(
+			data?.type?.endsWith('.delta') ||
+			(!output && (content !== undefined || choices?.[0]?.delta !== undefined))
+		);
+		flushMessageUpdate(message, !hasMetadata && isDelta);
 
 		if (done) {
 			message.done = true;

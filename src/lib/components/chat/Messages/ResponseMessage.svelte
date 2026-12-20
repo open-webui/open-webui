@@ -74,7 +74,7 @@
 	import { getOutputText, replaceOutputMessageText, type OutputItem } from './structuredOutput';
 	import { getChatContext } from '$lib/components/chat/context';
 
-	const { audioQueue, models } = getChatContext();
+	const { audioQueue, models, subscribeMessageUpdate } = getChatContext();
 
 	interface MessageType {
 		user_id?: string;
@@ -144,6 +144,16 @@
 
 	let messageSource = history.messages[messageId];
 	let message: MessageType = { ...messageSource };
+	let unsubscribeMessageUpdate: (() => void) | undefined;
+	$: {
+		unsubscribeMessageUpdate?.();
+		unsubscribeMessageUpdate = messageId
+			? subscribeMessageUpdate?.(messageId, (next) => {
+					messageSource = next;
+					message = { ...next };
+				})
+			: undefined;
+	}
 	$: isAgent =
 		message.model?.startsWith('agent:') || selectedModels.some((id) => id.startsWith('agent:'));
 	// Agents regenerate on a fork of their own conversation; continuing or copying a reply has no turn to fork.
@@ -726,6 +736,7 @@
 	});
 
 	onDestroy(() => {
+		unsubscribeMessageUpdate?.();
 		clearInterval(getVoicesLoop);
 
 		if (buttonsContainerElement) {

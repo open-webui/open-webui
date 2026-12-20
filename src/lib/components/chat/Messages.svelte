@@ -206,6 +206,7 @@
 	const updateChat = async () => {
 		if (!$temporary) {
 			history = history;
+			buildMessages();
 			await tick();
 			const res = await updateChatById(getAccessToken(), chatId, {
 				history: history,
