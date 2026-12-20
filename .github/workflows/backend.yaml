@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.11', '3.12']
+        python-version: ['3.11', '3.12', '3.13']
     steps:
       - uses: actions/checkout@v5.1.0
 
@@ -55,7 +55,7 @@ jobs:
 
       - uses: actions/setup-python@v6.3.0
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
       - name: Install uv
         run: pip install uv==0.12.10

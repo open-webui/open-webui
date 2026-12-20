@@ -58,7 +58,7 @@ RUN chown -R $UID:$GID /app/backend && \
     chmod -R g=u /app/backend/open_webui/static
 
 ######## WebUI backend ########
-FROM python:3.12-slim-trixie AS base
+FROM python:3.13-slim-trixie AS base
 
 # Use args
 ARG USE_CUDA
