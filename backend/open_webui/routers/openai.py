@@ -1511,8 +1511,6 @@ async def generate_chat_completion(
     model_id = form_data.get('model')
     set_audit_model(model_id)
     model_info = await get_model_info(request, model_id)
-    # The user's own connection, reached through their Tether. Only they can resolve it.
-    tether_model = None if model_info else await get_tether_model(request, user, model_id)
 
     # Check model info and override the payload
     if model_info:
@@ -1533,7 +1531,11 @@ async def generate_chat_completion(
                 payload = await apply_system_prompt_to_body(system, payload, metadata, user)
 
         await check_model_access(user, model_info, bypass_filter)
-    elif tether_model is None:
+
+    # The user's own connection, reached through their Tether. Only they can resolve it.
+    # Resolve after model_info overrides so saved model-specific settings still route to Tether.
+    tether_model = await get_tether_model(request, user, model_id)
+    if not model_info and tether_model is None:
         await check_model_access(user, None, bypass_filter)
 
     # `relay` is closed with the response; the shared pool session never is.
@@ -1555,7 +1557,7 @@ async def generate_chat_completion(
         else:
             raise HTTPException(
                 status_code=404,
-                detail=ERROR_MESSAGES.MODEL_NOT_FOUND(),
+                detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model_id),
             )
 
         url, key, api_config = await get_openai_connection(idx)
