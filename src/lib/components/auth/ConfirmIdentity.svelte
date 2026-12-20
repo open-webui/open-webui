@@ -224,7 +224,7 @@
 							autocomplete="one-time-code"
 							placeholder={$i18n.t('Enter your authenticator code')}
 							maxlength="6"
-							pattern="[0-9]{6}"
+							pattern={'[0-9]{6}'}
 							bind:value={code}
 							required
 						/>
