@@ -1510,9 +1510,15 @@ async def generate_chat_completion(
 
     model_id = form_data.get('model')
     set_audit_model(model_id)
-    model_info = await get_model_info(request, model_id)
     # The user's own connection, reached through their Tether. Only they can resolve it.
-    tether_model = None if model_info else await get_tether_model(request, user, model_id)
+    tether_model = await get_tether_model(request, user, model_id)
+    if tether_model is not None and not request.app.state.MODELS:
+        from open_webui.utils.models import get_all_models as get_all_app_models
+
+        await get_all_app_models(request, user=user)
+        if request.app.state.MODELS.get(model_id) is not None:
+            tether_model = None
+    model_info = None if tether_model is not None else await get_model_info(request, model_id)
 
     # Check model info and override the payload
     if model_info:
