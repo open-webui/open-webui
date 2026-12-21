@@ -4,6 +4,7 @@ NOTE: This vector database integration is community-supported and maintained on 
 
 import logging
 import re
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from open_webui.config import (
@@ -77,6 +78,8 @@ class MilvusClient(VectorDBBase):
     def __init__(self):
         # Milvus collection names can only contain numbers, letters, and underscores.
         self.collection_prefix = MILVUS_COLLECTION_PREFIX.replace('-', '_')
+        if MILVUS_URI.endswith('.db'):
+            Path(MILVUS_URI).parent.mkdir(parents=True, exist_ok=True)
         self.client = Client(
             uri=MILVUS_URI, token=MILVUS_TOKEN, db_name=MILVUS_DB, server_pem_path=MILVUS_SERVER_PEM_PATH
         )
