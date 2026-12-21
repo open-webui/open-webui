@@ -27,6 +27,25 @@ const tooLargeSheet = (worksheet: PreviewSheet): boolean => {
 	return !!range && (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1) > 200000;
 };
 
+// SheetJS SSF throws on unescaped literal dots in date formats, leaving cell.w unset.
+const formatDotDate = (cell: CellObject, date1904: boolean): void => {
+	if (
+		cell.w !== undefined ||
+		cell.t !== 'n' ||
+		typeof cell.v !== 'number' ||
+		typeof cell.z !== 'string' ||
+		!XLSX.SSF.is_date(cell.z)
+	)
+		return;
+	const format = cell.z.replace(/"[^"]*"|\[[^\]]*\]|[\\_].|(\.)(?![0#])/g, (match, dot?: string) =>
+		dot ? '\\.' : match
+	);
+	if (format === cell.z) return;
+	try {
+		cell.w = XLSX.SSF.format(format, cell.v, { date1904 });
+	} catch {}
+};
+
 // SheetJS CE reads values and number formats, but not fonts, borders or alignment.
 // Keep presentation metadata separate from the workbook's editable cell values.
 export async function readExcelWorkbook(data: ArrayBuffer): Promise<WorkBook> {
@@ -34,9 +53,12 @@ export async function readExcelWorkbook(data: ArrayBuffer): Promise<WorkBook> {
 	const readOptions = { type: 'array' as const, cellStyles: true, cellNF: true };
 	const read = (source: ArrayBuffer, extra?: SheetJS.ParsingOptions): WorkBook => {
 		const workbook = XLSX.read(source, { ...readOptions, ...extra });
-		if (workbook.Workbook?.WBProps?.date1904)
-			for (const sheet of Object.values(workbook.Sheets))
-				(sheet as PreviewSheet)['!date1904'] = true;
+		const date1904 = !!workbook.Workbook?.WBProps?.date1904;
+		for (const sheet of Object.values(workbook.Sheets)) {
+			if (date1904) (sheet as PreviewSheet)['!date1904'] = true;
+			for (const address of Object.keys(sheet))
+				if (!address.startsWith('!')) formatDotDate(sheet[address], date1904);
+		}
 		return workbook;
 	};
 	const bytes = new Uint8Array(data);
@@ -783,6 +805,14 @@ export class ExcelWorkbookEditor {
 			) {
 				after.t = 'n';
 				after.v = Number(text.replace(/%$/, '')) / (text.endsWith('%') ? 100 : 1);
+				if (typeof after.z === 'string') {
+					const date1904 = !!(ws as PreviewSheet)['!date1904'];
+					try {
+						after.w = XLSX.SSF.format(after.z, after.v, { date1904 });
+					} catch {
+						formatDotDate(after, date1904);
+					}
+				}
 			} else {
 				after.t = 's';
 				after.v = text;
