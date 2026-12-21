@@ -219,9 +219,8 @@
 								on:click|stopPropagation={() => {
 									closeMenu();
 									showFileNav.set({
-										machineId: target.selector,
-										directory: path,
-										chatId
+										target,
+										directory: path
 									});
 								}}><FolderOpen className="size-3.5" /></button
 							>

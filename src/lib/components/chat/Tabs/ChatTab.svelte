@@ -27,7 +27,10 @@
 	export let chatId = '';
 	export let tabActive = true;
 	export let streaming = false;
+	export let loading = true;
+	export let selectedModelId: string | null = null;
 	export let previews: Writable<{ type: string; content: string }[]> = writable([]);
+	export let selectedMachineId: Writable<string | null> = writable(null);
 	export let onOpenPreview: (code?: string) => void = () => {};
 	export let onOpenMachinePath: OpenMachinePath;
 	export let onChatUpdate: (chat: { id: string; title?: string }) => void = () => {};
@@ -137,8 +140,11 @@
 		initialPrompt={restored ? '' : initialPrompt}
 		bind:prompt={draft}
 		bind:streaming
+		bind:loading
+		bind:selectedModelId
 		bind:files
 		{previews}
+		{selectedMachineId}
 		{onOpenPreview}
 		{onOpenMachinePath}
 		draftTitle={title}

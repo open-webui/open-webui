@@ -239,7 +239,9 @@
 	// the call belongs to the main chat, so a side chat is never in it
 	const voiceCall = embedded ? writable(false) : _voiceCall;
 	const showEmbeds = embedded ? writable(false) : _showEmbeds;
-	const selectedMachineId = tabbed ? writable(get(_selectedMachineId)) : _selectedMachineId;
+	export let selectedMachineId: Writable<string | null> = tabbed
+		? writable(get(_selectedMachineId))
+		: _selectedMachineId;
 	const machineSkills = tabbed ? writable<any[]>([]) : _machineSkills;
 	const models = tabbed ? writable(get(_models)) : _models;
 	// What the composer shows of `besideItem`, and the first message takes along.
@@ -251,6 +253,7 @@
 		models,
 		temporary: temporaryChat,
 		audioQueue,
+		selectedMachineId,
 		submitPrompt: (prompt) => submitHandler(prompt),
 		getCurrentDirectory: (machineId) => tabs?.getCurrentDirectory(machineId),
 		editImage: (file) => {
@@ -318,7 +321,7 @@
 	export let onOpenPreview: ((code?: string) => void) | null = null;
 	export let onOpenMachinePath: OpenMachinePath | null = null;
 
-	let loading = true;
+	export let loading = true;
 	const instanceId = uuidv4();
 	const messagesContainerId = embedded ? `note-messages-${instanceId}` : 'messages-container';
 	const inputId = embedded ? `note-chat-input-${instanceId}` : 'chat-input';
@@ -395,9 +398,11 @@
 		}
 	};
 
+	export let selectedModelId: string | null = null;
 	let selectedModels = [''];
 	let selectedModelIdx = 0;
 	$: selectedModelIdx = Math.max(0, selectedModels.length - 1);
+	$: selectedModelId = selectedModelIds?.at(0) || null;
 	$: backgroundImage = embedded
 		? null
 		: ($selectedFolder as { meta?: { background_image_url?: string } } | null)?.meta
@@ -1806,15 +1811,28 @@
 		);
 		if (machineIdOf(attachment) && machineIdOf(attachment) !== $selectedMachineId) return;
 		const event = machineEventName(type);
+		const resolveEventTarget = () =>
+			resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken(), {
+				chatId: $chatId || null,
+				modelId: message?.selectedModelId || message?.model || selectedModelId
+			});
 		if (event === 'display_file') {
 			if (!data?.path || attachment) return;
 			if (($settings?.machineFileDisplay ?? $settings?.terminalFileDisplay) === 'inline') return;
-			displayFileHandler(data.path, { showTabs, showFileNavPath }, { page: data?.page });
+			const target = resolveEventTarget();
+			if (!target) return;
+			displayFileHandler(
+				data.path,
+				{ showTabs: tabbed ? _showTabs : showTabs, showFileNavPath },
+				{ page: data?.page, target }
+			);
 		} else if (event === 'write_file' || event === 'replace_file_content') {
 			if (!data?.path) return;
-			showFileNavDir.set(data.path);
+			const target = resolveEventTarget();
+			if (target) showFileNavDir.set({ path: data.path, target });
 		} else if (event === 'run_command' && !machineContext?.file) {
-			showFileNavDir.set('/');
+			const target = resolveEventTarget();
+			if (target) showFileNavDir.set({ path: '/', target });
 		}
 	};
 

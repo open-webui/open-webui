@@ -67,7 +67,9 @@ export function serializeChatView(state: ChatViewState): ChatViewState {
 		if (
 			tab.untitled ||
 			['preview', 'source'].includes(tab.kind) ||
-			(tab.kind === 'chat' && tab.id !== mainChatTabId && !isSavedChatId(tab.chatId))
+			(tab.kind === 'chat' && tab.id !== mainChatTabId && !isSavedChatId(tab.chatId)) ||
+			((tab.chatId || (tab.sourceTabId && tab.sourceTabId !== mainChatTabId)) &&
+				!isSavedChatId(tab.chatId))
 		)
 			panels = removeTab(panels, tab.id);
 	}
@@ -317,7 +319,7 @@ export async function promoteChatView(
 		entries.delete(key(entry.userId, entry.chatId));
 		entry.chatId = chatId;
 		for (const tab of entry.state.panels.tabs) {
-			if (tab.target) tab.target.context.chatId = chatId;
+			if (tab.target && !tab.chatId && !tab.sourceTabId) tab.target.context.chatId = chatId;
 		}
 		entry.persistent = isSavedChatId(chatId) && !temporary;
 		entries.set(key(entry.userId, chatId), entry);

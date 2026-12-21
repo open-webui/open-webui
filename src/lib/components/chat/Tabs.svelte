@@ -289,11 +289,27 @@
 	let chatTabActions: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatTabBarActions: Record<string, import('svelte').Snippet | undefined> = {};
 	let chatStreamingStates: Record<string, boolean> = {};
+	let chatLoadingStates: Record<string, boolean> = {};
+	let chatModelIds: Record<string, string | null> = {};
+	let chatLastMachineIds: Record<string, string | null> = {};
 	// Each chat writes its previews here; its preview tab reads them.
 	const chatPreviews: Record<string, Writable<{ type: string; content: string }[]>> = {};
 	const getChatPreviews = (id: string) => (chatPreviews[id] ??= writable([]));
 	const getPreviewsStore = (sourceTabId = mainChatTabId) =>
 		sourceTabId === mainChatTabId ? mainPreviews : getChatPreviews(sourceTabId);
+	let chatMachineIds: Record<string, Writable<string | null>> = {};
+	const getChatMachineId = (id: string, saved = false) =>
+		(chatMachineIds[id] ??= writable(saved ? null : get(selectedMachineId)));
+	const clearChatTabStates = () => {
+		chatStreamingStates = {};
+		chatLoadingStates = {};
+		chatModelIds = {};
+		chatTitleEditors = {};
+		chatTabActions = {};
+		chatTabBarActions = {};
+		chatMachineIds = {};
+		chatLastMachineIds = {};
+	};
 	// The code block each preview tab was last asked to show.
 	let previewSelections: Record<string, { code: string }> = {};
 	let queuedPreviewCode: { code?: string } | null = null;
@@ -366,10 +382,7 @@
 		leaveChatView();
 		setView({ status: 'idle' });
 		tabs = createTabsState();
-		chatStreamingStates = {};
-		chatTitleEditors = {};
-		chatTabActions = {};
-		chatTabBarActions = {};
+		clearChatTabStates();
 		queuedPreviewCode = null;
 	}
 	export function attachChatViewTo(id: string): Promise<void> {
@@ -385,7 +398,7 @@
 			async () => {
 				await tick();
 				for (const tab of entry.state.panels.tabs) {
-					if (!tab.sessionId) continue;
+					if (!tab.sessionId || tab.chatId || tab.sourceTabId) continue;
 					if (tab.kind === 'terminal') {
 						if (!terminalViews[tab.id]) throw new Error('Terminal is not connected');
 						await terminalViews[tab.id].bindChat(id);
@@ -428,10 +441,7 @@
 			: setMainChatTab(createTabsState(), true, mainTabTitle);
 		terminalTitles = {};
 		terminalProcesses = {};
-		chatStreamingStates = {};
-		chatTitleEditors = {};
-		chatTabActions = {};
-		chatTabBarActions = {};
+		clearChatTabStates();
 		seenTabIds = new Set();
 		const entry = chatViewEntry($user.id, id, $temporaryChat);
 		const loading: ViewState = { status: 'loading', entry, chatId: id };
@@ -500,33 +510,40 @@
 			void attachChatViewTo(id).catch(() => {});
 		else void restoreChatView(id);
 	}
+	const moveFilesTabs = (
+		nextTabs: typeof tabs,
+		machineId: string,
+		matches: (tab: Tab) => boolean
+	) => {
+		const moved = nextTabs.tabs.filter(
+			(tab) => tab.kind === 'files' && tab.machineId !== machineId && matches(tab)
+		);
+		if (!moved.length) return nextTabs;
+		for (const tab of moved) {
+			viewEntry?.drafts.delete(tab.id);
+			delete fileContexts[tab.id];
+		}
+		return {
+			...nextTabs,
+			tabs: nextTabs.tabs.map((tab) =>
+				moved.includes(tab)
+					? {
+							...tab,
+							label: $i18n.t('Files'),
+							machineId,
+							target: undefined,
+							path: undefined,
+							directory: undefined
+						}
+					: tab
+			)
+		};
+	};
 	const persistPanels = (nextTabs: typeof tabs, machineId: string | null, ready: boolean) => {
 		if (!ready || !viewEntry || chatLoading || viewEntry.promoting) return;
 		// The Files tab follows the machine picked for the chat and starts over there.
-		if (machineId && machineId !== viewEntry.state.selectedMachineId) {
-			const moved = nextTabs.tabs.filter(
-				(tab) => tab.kind === 'files' && tab.machineId !== machineId
-			);
-			for (const tab of moved) {
-				viewEntry.drafts.delete(tab.id);
-				delete fileContexts[tab.id];
-			}
-			nextTabs = {
-				...nextTabs,
-				tabs: nextTabs.tabs.map((tab) =>
-					moved.includes(tab)
-						? {
-								...tab,
-								label: $i18n.t('Files'),
-								machineId: machineId,
-								target: undefined,
-								path: undefined,
-								directory: undefined
-							}
-						: tab
-				)
-			};
-		}
+		if (machineId && machineId !== viewEntry.state.selectedMachineId)
+			nextTabs = moveFilesTabs(nextTabs, machineId, (tab) => !tab.chatId && !tab.sourceTabId);
 		if (viewEntry.state.panels !== nextTabs || viewEntry.state.selectedMachineId !== machineId)
 			changeChatView(viewEntry, {
 				...viewEntry.state,
@@ -535,36 +552,87 @@
 			});
 	};
 	$: persistPanels(tabs, $selectedMachineId, viewReady);
+	const syncChatTabFiles = (
+		chatTab: Tab | undefined,
+		machineId: string | null,
+		loading: boolean,
+		ready: boolean
+	) => {
+		if (!ready || !viewEntry || chatLoading || viewEntry.promoting || !chatTab || loading) return;
+		const previous = chatLastMachineIds[chatTab.id];
+		if (chatTab.id in chatLastMachineIds && machineId && machineId !== previous) {
+			const nextTabs = moveFilesTabs(
+				tabs,
+				machineId,
+				(tab) => ownerChatTab(tabs, tab)?.id === chatTab.id
+			);
+			if (nextTabs !== tabs) changeChatView(viewEntry, { ...viewEntry.state, panels: nextTabs });
+		}
+		chatLastMachineIds[chatTab.id] = machineId;
+	};
+	$: syncChatTabFiles(
+		activeChatTab,
+		$activeMachineStore,
+		activeChatTab ? (chatLoadingStates[activeChatTab.id] ?? true) : true,
+		viewReady
+	);
 	$: if (viewEntry && viewEntry.userId !== $user?.id) {
 		setView({ status: 'idle' });
 		tabs = createTabsState();
-		chatStreamingStates = {};
-		chatTitleEditors = {};
-		chatTabActions = {};
-		chatTabBarActions = {};
+		clearChatTabStates();
 		clearChatViews();
 	}
+	const findChatTab = (state: typeof tabs, id: string | null | undefined) =>
+		id
+			? state.tabs.find(
+					(tab) => tab.kind === 'chat' && tab.id !== mainChatTabId && tab.chatId === id
+				)
+			: undefined;
+	const ownerChatTab = (state: typeof tabs, tab: Tab | undefined) =>
+		!tab
+			? undefined
+			: tab.kind === 'chat' && tab.id !== mainChatTabId
+				? tab
+				: ((tab.sourceTabId && tab.sourceTabId !== mainChatTabId
+						? state.tabs.find((item) => item.id === tab.sourceTabId && item.kind === 'chat')
+						: undefined) ?? findChatTab(state, tab.chatId));
+	const tabChatId = (tab: Tab) => {
+		if (tab.chatId) return tab.chatId;
+		const owner = ownerChatTab(tabs, tab);
+		if (owner) return owner.chatId ?? null;
+		return tab.sourceTabId ? null : panelChatId;
+	};
 	const forgetDraftsForUnreachableMachines = (..._connections: unknown[]) => {
 		captureView();
 		// A returning component must read disk before restoring its cached draft.
 		for (const tab of tabs.tabs) {
-			if (tab.machineId && !isMachineReachable(tab.machineId, tab.chatId))
+			if (tab.machineId && !isMachineReachable(tab.machineId, tabChatId(tab)))
 				delete dirtyFiles[tab.id];
 		}
 		dirtyFiles = { ...dirtyFiles };
 	};
 	$: if (isMounted && viewReady)
 		forgetDraftsForUnreachableMachines($machines, $settings, $config, $user);
+	const tabModelId = (tab: Tab) => {
+		const owner = ownerChatTab(tabs, tab);
+		if (owner) return chatModelIds[owner.id] ?? null;
+		if (
+			(tab.chatId && tab.chatId !== panelChatId) ||
+			(tab.sourceTabId && tab.sourceTabId !== mainChatTabId)
+		)
+			return null;
+		return modelId ?? null;
+	};
 	const resolveTabConnection = (tab: Tab) => {
-		if (!tab.machineId || !isMachineReachable(tab.machineId, tab.chatId)) return null;
+		if (!tab.machineId || !isMachineReachable(tab.machineId, tabChatId(tab))) return null;
 		const target = resolveMachineTarget(
 			tab.machineId,
 			$machines ?? [],
 			getAccessToken() ?? '',
 			tab.target?.context ?? {
 				// A session that came along with a chat stays under that chat.
-				chatId: (tab.kind !== 'chat' && tab.chatId) || panelChatId,
-				modelId: modelId ?? null
+				chatId: tabChatId(tab),
+				modelId: tabModelId(tab)
 			}
 		);
 		if (target) tab.target = target;
@@ -593,16 +661,22 @@
 	const updateTabTarget = async (chatView: ChatViewEntry, id: string) => {
 		// A session that is still starting can only be stopped once it has started.
 		await chatView.pending.get(id);
-		if (chatView !== viewEntry || !modelId) return;
+		if (chatView !== viewEntry) return;
 		const tab = chatView.state.panels.tabs.find((tab) => tab.id === id);
+		const nextModelId = tab ? tabModelId(tab) : null;
 		const previousTarget = tab?.target;
-		if (!tab || !previousTarget?.context.modelId || previousTarget.context.modelId === modelId)
+		if (
+			!tab ||
+			!nextModelId ||
+			!previousTarget?.context.modelId ||
+			previousTarget.context.modelId === nextModelId
+		)
 			return;
 		// Unsaved edits stay on the instance their file was opened from.
 		if (dirtyFiles[id] ?? chatView.drafts.get(id)?.dirty) return;
 		const nextTab = {
 			...tab,
-			target: { ...previousTarget, context: { ...previousTarget.context, modelId } },
+			target: { ...previousTarget, context: { ...previousTarget.context, modelId: nextModelId } },
 			sessionId: undefined
 		};
 		updateViewTab(chatView, id, nextTab);
@@ -611,7 +685,7 @@
 			startSession(chatView, nextTab);
 		}
 	};
-	$: if (viewReady && !chatLoading && modelId) {
+	$: if (viewReady && !chatLoading && (modelId || Object.values(chatModelIds).some(Boolean))) {
 		for (const tab of viewEntry?.state.panels.tabs ?? []) void updateTabTarget(viewEntry!, tab.id);
 	}
 
@@ -721,9 +795,27 @@
 	// The repo the working directory is in, checked each time the + menu opens.
 	let gitRoot: string | null = null;
 	let gitRootKey = '';
+	let openPlusMenu: string | null = null;
+	$: if (
+		!canOpenNewTab ||
+		!viewReady ||
+		chatLoading ||
+		(openPlusMenu && !tabs.groups.some((group) => group.id === openPlusMenu))
+	)
+		openPlusMenu = null;
+	$: if (!supportsGit || !selectedConnection) {
+		gitRoot = null;
+		gitRootKey = '';
+	}
+	$: if (openPlusMenu && supportsGit && selectedConnection) void checkGitRoot();
 	const checkGitRoot = async () => {
 		const target = selectedConnection;
-		const key = JSON.stringify([target?.selector, target && workingDirectory(target)]);
+		const key = JSON.stringify([
+			target?.selector,
+			target?.context.chatId,
+			target?.context.modelId,
+			target && workingDirectory(target)
+		]);
 		if (key !== gitRootKey) gitRoot = null;
 		gitRootKey = key;
 		if (!target || !supportsGit) return (gitRoot = null);
@@ -802,10 +894,51 @@
 	const toTabDomId = (id: string) => `chat-panel-${encodeURIComponent(id)}`;
 	$: activeTabId = tabs.activeId;
 	$: activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId);
-	$: contextTab =
-		activeTab?.id === mainChatTabId
-			? tabs.tabs.find((tab) => tab.id === tabs.history.at(-1))
-			: activeTab;
+	const findContextTab = (
+		state: typeof tabs,
+		current: Tab | undefined,
+		visible: Set<string>,
+		machineId: string | null
+	) => {
+		if (!current) return undefined;
+		if (current.kind === 'files' || current.kind === 'file') return current;
+		const ownerId = ownerChatTab(state, current)?.id;
+		const matchesOwner = (candidate: Tab) => {
+			if (ownerId) return ownerChatTab(state, candidate)?.id === ownerId;
+			if (current.chatId) return candidate.chatId === current.chatId;
+			return !current.sourceTabId && !candidate.chatId && !candidate.sourceTabId;
+		};
+		for (const id of new Set([...[...state.history].reverse(), ...visible])) {
+			const candidate = state.tabs.find((tab) => tab.id === id);
+			if (
+				candidate &&
+				(candidate.kind === 'files' || candidate.kind === 'file') &&
+				(!machineId || candidate.machineId === machineId) &&
+				matchesOwner(candidate)
+			)
+				return candidate;
+		}
+		return undefined;
+	};
+	$: activeChatTab = panelVisible ? ownerChatTab(tabs, activeTab) : undefined;
+	$: activeMachineStore = activeChatTab
+		? getChatMachineId(activeChatTab.id, !!activeChatTab.chatId)
+		: selectedMachineId;
+	$: activeMachineId =
+		$activeMachineStore ??
+		(activeChatTab && mainTabFolder && !seenTabIds.has(activeChatTab.id)
+			? (activeTab?.machineId ?? null)
+			: null);
+	$: activeChatId = activeChatTab ? (activeChatTab.chatId ?? null) : panelChatId;
+	$: activeModelId = activeChatTab
+		? (chatModelIds[activeChatTab.id] ?? activeTab?.target?.context.modelId ?? null)
+		: (modelId ?? null);
+	$: contextTab = findContextTab(
+		tabs,
+		panelVisible ? activeTab : tabs.tabs.find((tab) => tab.id === mainChatTabId),
+		visibleTabIds,
+		activeMachineId
+	);
 	$: activeFileContext = (contextTab && fileContexts[contextTab.id]) ?? contextTab?.context ?? null;
 	/** The folder the active file panel shows on `machineId`, if it shows one there. */
 	export const getCurrentDirectory = (machineId: string | null) =>
@@ -904,8 +1037,8 @@
 			const target =
 				tab.target ??
 				resolveMachineTarget(tab.machineId, $machines ?? [], getAccessToken(), {
-					chatId: panelChatId,
-					modelId: modelId ?? null
+					chatId: tabChatId(tab),
+					modelId: tabModelId(tab)
 				});
 			tab = { ...tab, target: target ?? undefined };
 		}
@@ -998,9 +1131,10 @@
 		const saved = await getChatView(id).catch(() => null);
 		const entry = viewEntry;
 		if (!entry || !isFolderSessionId(panelChatId) || entry.chatId !== panelChatId) return;
+		const chatTab = findChatTab(tabs, id);
 		for (const tab of saved?.state?.panels.tabs ?? []) {
 			if (!tab.sessionId || !tab.machineId || !['terminal', 'browser'].includes(tab.kind)) continue;
-			const joined = { ...tab, chatId: id };
+			const joined = { ...tab, chatId: id, sourceTabId: chatTab?.id };
 			const target = resolveTabConnection(joined);
 			const path = tab.kind === 'terminal' ? '/api/terminals' : '/browser/sessions';
 			const alive =
@@ -1053,13 +1187,26 @@
 
 	// Keep a side chat's files on the connection that produced them.
 	const fileChatId = (target: MachineTarget | null) =>
-		target?.context.chatId && target.context.chatId !== panelChatId
-			? target.context.chatId
+		isSavedChatId(target?.context.chatId) && target?.context.chatId !== panelChatId
+			? target!.context.chatId!
 			: undefined;
-	const sameFileTarget = (tab: Tab, target: MachineTarget | null) =>
-		tab.machineId === target?.selector &&
-		(tab.chatId ?? undefined) === fileChatId(target) &&
-		(tab.target?.context.modelId ?? null) === (target?.context.modelId ?? null);
+	const targetSourceTabId = (target: MachineTarget | null) => {
+		if (!target) return undefined;
+		const targetChatId = target.context.chatId || null;
+		if (targetChatId && (targetChatId === chatId || targetChatId === panelChatId)) return undefined;
+		if (!targetChatId || isTemporaryChatId(targetChatId))
+			return activeChatTab && !activeChatTab.chatId ? activeChatTab.id : undefined;
+		return findChatTab(tabs, targetChatId)?.id;
+	};
+	const sameFileTarget = (tab: Tab, target: MachineTarget | null) => {
+		if (tab.machineId !== target?.selector) return false;
+		if ((tab.target?.context.modelId ?? null) !== (target?.context.modelId ?? null)) return false;
+		const sourceTabId = targetSourceTabId(target);
+		if (ownerChatTab(tabs, tab)?.id !== sourceTabId) return false;
+		if (sourceTabId) return true;
+		if (tab.sourceTabId && !tab.chatId) return false;
+		return (tab.chatId ?? undefined) === fileChatId(target);
+	};
 
 	export const openMachinePath: OpenMachinePath = (target, path, type) => {
 		if (type === 'directory') openFiles(target, path);
@@ -1070,12 +1217,13 @@
 		if (!target && !showFilesTab)
 			return askForMachine(() => openFiles(selectedConnection, directory, newTab));
 		const machineId = target?.selector;
+		const sourceTabId = targetSourceTabId(target);
 		const matches = (tab: Tab) => tab.kind === 'files' && sameFileTarget(tab, target);
 		const existing = newTab
 			? undefined
 			: (tabs.tabs.find((tab) => tab.id === tabs.activeId && matches(tab)) ??
 				tabs.tabs.find(matches));
-		if (!existing && machineContext?.machineId === machineId)
+		if (!existing && !sourceTabId && machineContext?.machineId === machineId)
 			directory ??= machineContext?.currentDirectory || undefined;
 		const id = existing?.id ?? uuidv4();
 		openPanel({
@@ -1085,6 +1233,7 @@
 			machineId,
 			target: target ?? undefined,
 			chatId: fileChatId(target),
+			sourceTabId,
 			path: directory
 		});
 		const view = fileViews[id];
@@ -1098,13 +1247,18 @@
 		if (!target) return;
 		const { selector: machineId, context } = target;
 		const sourceChatId = fileChatId(target);
+		const sourceTabId = targetSourceTabId(target);
 		path = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
 		const existing = tabs.tabs.find(
 			(tab) =>
 				tab.kind === 'file' && !tab.untitled && tab.path === path && sameFileTarget(tab, target)
 		);
 		const id =
-			existing?.id ?? fileTabId(JSON.stringify([machineId, context.modelId, sourceChatId]), path);
+			existing?.id ??
+			fileTabId(
+				JSON.stringify([machineId, context.modelId, sourceChatId ?? sourceTabId ?? null]),
+				path
+			);
 		openPanel({
 			id,
 			kind: 'file',
@@ -1112,23 +1266,35 @@
 			machineId,
 			target,
 			chatId: sourceChatId,
+			sourceTabId,
 			path,
 			page
 		});
 		if (page != null) fileViews[id]?.revealPage?.(page);
 	};
-	const openGit = (machineId: string, root: string, sourceModelId = modelId) => {
-		if (!isMachineReachable(machineId)) return;
-		const target = resolveMachineTarget(machineId, $machines ?? [], getAccessToken(), {
-			chatId: panelChatId,
-			modelId: sourceModelId ?? null
-		});
+	const openGit = (target: MachineTarget, root: string) => {
+		const machineId = target.selector;
+		const sourceChatId = fileChatId(target);
+		const sourceTabId = targetSourceTabId(target);
+		const existing = tabs.tabs.find(
+			(tab) => tab.kind === 'git' && tab.directory === root && sameFileTarget(tab, target)
+		);
 		openPanel({
-			id: JSON.stringify(['git', machineId, target?.context.modelId ?? null, root]),
+			id:
+				existing?.id ??
+				JSON.stringify([
+					'git',
+					machineId,
+					target.context.modelId ?? null,
+					sourceChatId ?? sourceTabId ?? null,
+					root
+				]),
 			kind: 'git',
 			label: root.split('/').filter(Boolean).pop() || $i18n.t('Git'),
 			machineId,
-			target: target ?? undefined,
+			target,
+			chatId: sourceChatId,
+			sourceTabId,
 			directory: root
 		});
 	};
@@ -1142,6 +1308,8 @@
 			label: `Untitled-${number}`,
 			machineId: selectedConnection.selector,
 			target: { ...selectedConnection },
+			chatId: fileChatId(selectedConnection),
+			sourceTabId: activeChatTab?.id,
 			untitled: true,
 			context:
 				activeFileContext?.machineId === selectedConnection.selector ? activeFileContext : undefined
@@ -1468,52 +1636,54 @@
 			terminalNumber,
 			initialCommand,
 			machineId: selectedConnection.selector,
-			target: { ...selectedConnection }
+			target: { ...selectedConnection },
+			chatId: fileChatId(selectedConnection),
+			sourceTabId: activeChatTab?.id
 		});
 		if (viewEntry && viewReady) startSession(viewEntry, tabs.tabs.find((tab) => tab.id === id)!);
 	};
+	const desktopTabId = (target: MachineTarget, ownerId?: string) =>
+		JSON.stringify(['desktop', target.baseUrl, target.context.modelId ?? null, ownerId ?? null]);
 	const openDesktop = () => {
 		if (!selectedConnection) return askForMachine(openDesktop);
+		const sourceChatId = fileChatId(selectedConnection);
+		const sourceTabId = activeChatTab?.id;
+		const existing = tabs.tabs.find(
+			(tab) => tab.kind === 'desktop' && sameFileTarget(tab, selectedConnection)
+		);
 		openPanel({
-			id: JSON.stringify(['desktop', selectedConnection.baseUrl]),
+			id: existing?.id ?? desktopTabId(selectedConnection, sourceChatId ?? sourceTabId),
 			kind: 'desktop',
 			label: $i18n.t('Desktop'),
 			machineId: selectedConnection.selector,
-			target: { ...selectedConnection }
+			target: { ...selectedConnection },
+			chatId: sourceChatId,
+			sourceTabId
 		});
 	};
-	const openBrowser = (port?: number, machineId = $selectedMachineId, initialUrl?: string) => {
-		if (!machineId) return askForMachine(() => openBrowser(port, $selectedMachineId, initialUrl));
-		if (!isMachineReachable(machineId)) return;
+	const openBrowser = (port?: number, initialUrl?: string) => {
+		if (!selectedConnection) return askForMachine(() => openBrowser(port, initialUrl));
+		const target = selectedConnection;
 		const url = initialUrl ?? (port ? `http://localhost:${port}/` : undefined);
 		const existing =
 			url &&
 			tabs.tabs.find(
-				(tab) =>
-					tab.kind === 'browser' &&
-					tab.machineId === machineId &&
-					tab.path === url &&
-					(tab.target?.context.modelId ?? null) === (selectedConnection?.context.modelId ?? null)
+				(tab) => tab.kind === 'browser' && tab.path === url && sameFileTarget(tab, target)
 			);
 		if (existing) {
 			selectTab(existing.id);
 			return;
 		}
-		const target = machineId
-			? resolveMachineTarget(machineId, $machines ?? [], getAccessToken() ?? '', {
-					chatId: panelChatId,
-					modelId: modelId ?? null
-				})
-			: null;
-		if (!target) return;
 		const id = uuidv4();
 		openPanel({
 			id,
 			kind: 'browser',
 			label: port ? `localhost:${port}` : $i18n.t('Browser'),
 			path: url,
-			machineId: machineId ?? undefined,
-			target: target ?? undefined
+			machineId: target.selector,
+			target,
+			chatId: fileChatId(target),
+			sourceTabId: activeChatTab?.id
 		});
 		if (viewEntry && viewReady) startSession(viewEntry, tabs.tabs.find((tab) => tab.id === id)!);
 	};
@@ -1527,6 +1697,14 @@
 	}) => {
 		if (!viewReady) return;
 		const terminalNumber = kind === 'terminal' ? nextTerminalNumber() : undefined;
+		const chatTab =
+			findChatTab(tabs, sourceChatId) ??
+			(sourceChatId !== chatId &&
+			isTemporaryChatId(sourceChatId) &&
+			activeChatTab &&
+			!activeChatTab.chatId
+				? activeChatTab
+				: undefined);
 		const tab: Tab = {
 			id: `${kind}:${sessionId}`,
 			kind,
@@ -1538,15 +1716,20 @@
 			path: url,
 			machineId,
 			sessionId,
-			chatId: sourceChatId === panelChatId ? undefined : sourceChatId
+			chatId: sourceChatId === panelChatId ? undefined : sourceChatId,
+			sourceTabId: chatTab?.id
 		};
 		const target = resolveTabConnection(tab);
 		if (!target) return;
-		if (kind === 'desktop') tab.id = JSON.stringify(['desktop', target.baseUrl]);
+		if (kind === 'desktop')
+			tab.id = desktopTabId(target, isSavedChatId(tab.chatId) ? tab.chatId : tab.sourceTabId);
 		const existing = tabs.tabs.find((item) =>
-			sessionId ? item.sessionId === sessionId : item.id === tab.id
+			sessionId
+				? item.sessionId === sessionId
+				: kind === 'desktop'
+					? item.kind === 'desktop' && sameFileTarget(item, target)
+					: item.id === tab.id
 		);
-		const chatTab = tabs.tabs.find((item) => item.kind === 'chat' && item.chatId === sourceChatId);
 		if (chatTab && !visibleTabIds.has(chatTab.id)) {
 			// The user is looking at something else: add the tab without switching to it.
 			if (!existing) tabs = activateTab(openTab(tabs, tab), tabs.activeId);
@@ -1594,6 +1777,8 @@
 				delete dirtyFiles[id];
 				delete fileContexts[id];
 				delete chatStreamingStates[id];
+				delete chatLoadingStates[id];
+				delete chatModelIds[id];
 				delete chatTitleEditors[id];
 				delete pageTabActions[id];
 				delete pageTitleEditors[id];
@@ -1602,6 +1787,8 @@
 				delete previewSelections[id];
 				if (tab.kind === 'chat') {
 					delete chatPreviews[id];
+					delete chatMachineIds[id];
+					delete chatLastMachineIds[id];
 					delete previewSelections[`preview:${id}`];
 				}
 				if (
@@ -1762,14 +1949,14 @@
 
 	const chatContextNeedsSavedChat = (machine: any) => machine?.scope === 'chat';
 	$: selectedSystemMachine = ($machines ?? []).find(
-		(t) => !!$selectedMachineId && t.id === $selectedMachineId
+		(t) => !!activeMachineId && t.id === activeMachineId
 	);
 	$: selectedSystemMachineAvailable =
 		selectedSystemMachine &&
-		!(chatContextNeedsSavedChat(selectedSystemMachine) && !isSavedChatId(chatId));
+		!(chatContextNeedsSavedChat(selectedSystemMachine) && !isSavedChatId(activeChatId));
 	$: supportsMachineFiles = !!(
 		$config?.features?.enable_tool_servers &&
-		$selectedMachineId &&
+		activeMachineId &&
 		selectedSystemMachineAvailable
 	);
 	$: showFilesTab =
@@ -1910,7 +2097,7 @@
 					action = async () => {
 						const connection = selectedConnection!;
 						await checkGitRoot();
-						if (gitRoot) openGit(connection.selector, gitRoot);
+						if (gitRoot && selectedConnection === connection) openGit(connection, gitRoot);
 					};
 				break;
 			case Shortcut.NEW_CHAT_TAB:
@@ -1967,18 +2154,16 @@
 		action();
 	};
 
-	const isMachineReachable = (machineId: string, sourceChatId?: string) => {
+	const isMachineReachable = (machineId: string, sourceChatId: string | null) => {
 		if (!$config?.features?.enable_tool_servers) return false;
 		const system = ($machines ?? []).find((machine) => !!machineId && machine.id === machineId);
-		return (
-			!!system && !(chatContextNeedsSavedChat(system) && !isSavedChatId(sourceChatId ?? chatId))
-		);
+		return !!system && !(chatContextNeedsSavedChat(system) && !isSavedChatId(sourceChatId));
 	};
 	$: selectedConnection =
 		supportsMachineFiles && isMounted
-			? resolveMachineTarget($selectedMachineId, $machines ?? [], getAccessToken() ?? '', {
-					chatId: panelChatId,
-					modelId: modelId ?? null
+			? resolveMachineTarget(activeMachineId, $machines ?? [], getAccessToken() ?? '', {
+					chatId: activeChatId,
+					modelId: activeModelId
 				})
 			: null;
 	// Machines this chat can use, offered when terminal tabs are opened before one is selected.
@@ -1988,7 +2173,7 @@
 				...($machines ?? [])
 					.filter(
 						(machine) =>
-							machine.id && !(chatContextNeedsSavedChat(machine) && !isSavedChatId(chatId))
+							machine.id && !(chatContextNeedsSavedChat(machine) && !isSavedChatId(activeChatId))
 					)
 					.map((machine) => ({
 						id: machine.id,
@@ -1997,7 +2182,10 @@
 					}))
 			]
 		: [];
-	$: canSelectMachine = !selectedConnection && availableMachines.length > 0;
+	$: canSelectMachine =
+		!selectedConnection &&
+		availableMachines.length > 0 &&
+		!(activeChatTab && (chatLoadingStates[activeChatTab.id] ?? true));
 	let pendingMachineAction: (() => void) | null = null;
 	const askForMachine = (action: () => void) => {
 		if (availableMachines.length) pendingMachineAction = action;
@@ -2005,7 +2193,7 @@
 	const runWithMachine = async (id: string) => {
 		const action = pendingMachineAction;
 		pendingMachineAction = null;
-		selectMachine(selectedMachineId, id, chatId);
+		selectMachine(activeMachineStore, id, activeChatId);
 		await tick();
 		if (selectedConnection) action?.();
 	};
@@ -2032,7 +2220,7 @@
 	};
 	$: {
 		selectedConnection;
-		panelChatId;
+		activeChatId;
 		void loadMachineFeatures();
 	}
 
@@ -2086,25 +2274,55 @@
 		openSource();
 		showEmbeds.set(false);
 	}
+	const matchesChatRequest = (requestChatId: string | null) =>
+		requestChatId
+			? requestChatId === chatId ||
+				requestChatId === panelChatId ||
+				isTemporaryChatId(requestChatId) ||
+				tabs.tabs.some((tab) => tab.chatId === requestChatId || tab.kind === 'page')
+			: !chatId || (!!activeChatTab && !activeChatTab.chatId) || activeTab?.kind === 'page';
 	$: if (viewReady && $showFileNav) {
 		const request = $showFileNav;
 		showFileNav.set(null);
-		if (request.chatId === chatId && isMachineReachable(request.machineId)) {
-			const target = resolveMachineTarget(request.machineId, $machines ?? [], getAccessToken(), {
-				chatId: panelChatId,
-				modelId
-			});
-			if (target) openFiles(target, request.directory, true);
-		}
+		const requestChatId = request.target.context.chatId;
+		const target =
+			!requestChatId &&
+			(!panelVisible || activeTab?.id === mainChatTabId) &&
+			!chatId &&
+			isFolderSessionId(panelChatId)
+				? resolveMachineTarget(request.target.selector, $machines ?? [], getAccessToken(), {
+						chatId: panelChatId,
+						modelId: request.target.context.modelId
+					})
+				: request.target;
+		if (
+			target &&
+			matchesChatRequest(requestChatId) &&
+			isMachineReachable(target.selector, target.context.chatId)
+		)
+			openFiles(target, request.directory, true);
 	}
-	$: if (viewReady && $showFileNavPath && selectedConnection) {
+	$: if (
+		viewReady &&
+		$showFileNavPath &&
+		((typeof $showFileNavPath !== 'string' && $showFileNavPath.target) || selectedConnection)
+	) {
 		const request = $showFileNavPath;
 		showFileNavPath.set(null);
-		openFile(
-			typeof request === 'string' ? request : request.path,
-			selectedConnection,
-			typeof request === 'string' ? null : request.page
-		);
+		const target =
+			typeof request === 'string' ? selectedConnection : (request.target ?? selectedConnection);
+		const requestChatId = target?.context.chatId || null;
+		if (
+			target &&
+			matchesChatRequest(requestChatId) &&
+			isMachineReachable(target.selector, requestChatId)
+		) {
+			openFile(
+				typeof request === 'string' ? request : request.path,
+				target,
+				typeof request === 'string' ? null : request.page
+			);
+		}
 	}
 
 	beforeNavigate(({ from, to, cancel, willUnload, type }) => {
@@ -2225,6 +2443,71 @@
 	let seenTabIds = new Set<string>();
 	$: if ([...visibleTabIds].some((id) => !seenTabIds.has(id)))
 		seenTabIds = new Set([...seenTabIds, ...visibleTabIds]);
+	const bindingSessionTabs = new Set<string>();
+	const updateChatTab = (
+		chatView: ChatViewEntry,
+		tabId: string,
+		chat: { id: string; title?: string }
+	) => {
+		const panels = chatView.state.panels;
+		if (!panels.tabs.some((item) => item.id === tabId)) return;
+		const isSaved = isSavedChatId(chat.id) && chat.id !== panelChatId;
+		const nextTabs = panels.tabs.map((item) => {
+			if (item.id === tabId)
+				return {
+					...item,
+					chatId: chat.id,
+					...(chat.title ? { label: chat.title } : {})
+				};
+			if (item.sourceTabId === tabId && isSavedChatId(item.chatId) && item.chatId !== chat.id)
+				return { ...item, sourceTabId: undefined };
+			if (isSaved && item.sourceTabId === tabId && !item.chatId && item.machineId) {
+				if (
+					(item.kind === 'terminal' || item.kind === 'browser') &&
+					(item.sessionId || chatView.pending.has(item.id))
+				) {
+					if (bindingSessionTabs.has(item.id)) return item;
+					bindingSessionTabs.add(item.id);
+					const promoteUnbound = () => {
+						const current = chatView.state.panels.tabs.find((panel) => panel.id === item.id);
+						if (current && !current.chatId)
+							updateViewTab(chatView, item.id, {
+								chatId: chat.id,
+								target: undefined,
+								sessionId: undefined
+							});
+					};
+					void (async () => {
+						await chatView.pending.get(item.id);
+						await tick();
+						const current = chatView.state.panels.tabs.find((panel) => panel.id === item.id);
+						if (!current || current.chatId) return;
+						const view =
+							chatView === viewEntry
+								? current.kind === 'terminal'
+									? terminalViews[item.id]
+									: browserViews[item.id]
+								: undefined;
+						if (!current.sessionId || !view) {
+							promoteUnbound();
+							return;
+						}
+						await view.bindChat(chat.id);
+						const bound = chatView.state.panels.tabs.find((panel) => panel.id === item.id);
+						if (!bound || bound.chatId) return;
+						if (bound.target) bound.target.context.chatId = chat.id;
+						updateViewTab(chatView, item.id, { chatId: chat.id });
+					})()
+						.catch(promoteUnbound)
+						.finally(() => bindingSessionTabs.delete(item.id));
+					return item;
+				}
+				return { ...item, chatId: chat.id, target: undefined };
+			}
+			return item;
+		});
+		changeChatView(chatView, { ...chatView.state, panels: { ...panels, tabs: nextTabs } }, true);
+	};
 	// Hiding the chat before its layout loads drops the input's focus.
 	$: mainChatActive =
 		fullWidth &&
@@ -2349,14 +2632,15 @@
 {/if}
 
 {#if showQuickOpen && supportsMachineFiles && selectedConnection}
-	{#key JSON.stringify( [selectedConnection.baseUrl, selectedConnection.context.modelId, panelChatId] )}
+	{@const target = selectedConnection}
+	{#key JSON.stringify([target.baseUrl, target.context.modelId, activeChatId])}
 		<QuickOpen
-			target={selectedConnection}
-			chatId={panelChatId}
+			{target}
+			chatId={activeChatId}
 			onclose={() => {
 				showQuickOpen = false;
 			}}
-			onselect={(path) => openFile(path)}
+			onselect={(path) => openFile(path, target)}
 		/>
 	{/key}
 {/if}
@@ -2485,7 +2769,13 @@
 		{#each (viewReady ? tabs.tabs : []).filter((tab) => tab.id !== mainChatTabId && (tab.kind !== 'chat' || !mainTabFolder || seenTabIds.has(tab.id))) as tab (tab.kind === 'page' ? tab.id : `${viewEntry?.instanceId}:${tab.id}`)}
 			{@const chatView = viewEntry!}
 			{@const target =
-				isMounted && $config && $user && $settings && $machines !== null
+				isMounted &&
+				$config &&
+				$user &&
+				$settings &&
+				$machines !== null &&
+				chatModelIds &&
+				modelId !== undefined
 					? resolveTabConnection(tab)
 					: null}
 			{@const failure = sessionFailures[tab.id]}
@@ -2572,19 +2862,18 @@
 						bind:this={chatViews[tab.id]}
 						tabActive={tab.id === tabs.activeId}
 						bind:streaming={chatStreamingStates[tab.id]}
+						bind:loading={chatLoadingStates[tab.id]}
+						bind:selectedModelId={chatModelIds[tab.id]}
 						bind:tabTitleEditor={chatTitleEditors[tab.id]}
 						bind:tabActions={chatTabActions[tab.id]}
 						bind:tabBarActions={chatTabBarActions[tab.id]}
 						previews={getChatPreviews(tab.id)}
+						selectedMachineId={getChatMachineId(tab.id, !!tab.chatId)}
 						onOpenPreview={(code) => openPreview(code, tab.id)}
 						onOpenMachinePath={openMachinePath}
 						initialView={chatView.transient[`chat:${tab.id}`]}
 						chatId={tab.chatId ?? ''}
-						onChatUpdate={(chat) =>
-							updateViewTab(chatView, tab.id, {
-								chatId: chat.id,
-								...(chat.title ? { label: chat.title } : {})
-							})}
+						onChatUpdate={(chat) => updateChatTab(chatView, tab.id, chat)}
 						parentChatId={tab.parentChatId ?? ''}
 						besideItem={besideItems[tab.id] ?? null}
 						onSaveBeside={() => saveBeside(tab.id)}
@@ -2611,7 +2900,7 @@
 					{#key target.context.modelId}
 						<Desktop
 							target={target!}
-							chatId={chatView.chatId}
+							chatId={target.context.chatId}
 							active={panelVisible && visibleTabIds.has(tab.id)}
 							overlay={isDragging}
 						/>
@@ -2708,7 +2997,7 @@
 									item.id !== tab.id &&
 									item.kind === 'file' &&
 									!item.untitled &&
-									item.machineId === tab.machineId &&
+									sameFileTarget(item, target) &&
 									item.path === path
 							)}
 						onSaved={(path) => {
@@ -2729,7 +3018,7 @@
 						bind:diffMode={fileGitDiffModes[tab.machineId]}
 						bind:hideWhitespace={fileGitHideWhitespace[tab.machineId]}
 						{target}
-						chatId={chatView.chatId}
+						chatId={target.context.chatId}
 						directory={tab.directory ?? '.'}
 						active={panelVisible && visibleTabIds.has(tab.id)}
 						onOpenFile={(path) => openFile(path, target)}
@@ -2737,7 +3026,7 @@
 						{onDraftPrompt}
 					/>
 				{:else if (tab.kind === 'files' || tab.kind === 'file') && tab.machineId}
-					{@const fileTarget = isMounted ? resolveTabConnection(tab) : null}
+					{@const fileTarget = target}
 					<div class="flex h-full min-h-0 flex-col">
 						<div class="min-h-0 flex-1">
 							{#key tab.kind === 'file' ? fileTarget?.context.modelId : null}
@@ -2792,7 +3081,7 @@
 										onBrowseDirectory={(path) => openFiles(fileTarget, path)}
 										{onAskFile}
 										overlay={isDragging}
-										chatId={tab.chatId ?? chatView.chatId}
+										chatId={fileTarget?.context.chatId ?? null}
 										bind:machineContext={fileContexts[tab.id]}
 									/>
 								{/await}
@@ -2806,7 +3095,7 @@
 								bind:diffMode={fileGitDiffModes[tab.machineId]}
 								bind:hideWhitespace={fileGitHideWhitespace[tab.machineId]}
 								target={fileTarget}
-								chatId={chatView.chatId}
+								chatId={fileTarget.context.chatId}
 								directory={fileContexts[tab.id]?.currentDirectory ??
 									tab.directory ??
 									tab.path ??
@@ -2814,7 +3103,7 @@
 								active={panelVisible && visibleTabIds.has(tab.id)}
 								onOpenFile={(path) => openFile(path, fileTarget)}
 								onOpenDirectory={(path) => openFiles(fileTarget, path)}
-								onOpenTab={(root) => openGit(tab.machineId!, root, fileTarget?.context.modelId)}
+								onOpenTab={(root) => openGit(fileTarget, root)}
 								{onDraftPrompt}
 							/>
 						{/if}
@@ -3012,7 +3301,13 @@
 				{/each}
 			</div>
 			{#if canOpenNewTab && viewReady && !chatLoading}
-				<Dropdown align="start" closeOnSelect onOpenChange={(open) => open && checkGitRoot()}>
+				<Dropdown
+					align="start"
+					closeOnSelect
+					onOpenChange={(open) => {
+						openPlusMenu = open ? group.id : openPlusMenu === group.id ? null : openPlusMenu;
+					}}
+				>
 					<button
 						type="button"
 						class="flex items-center justify-center w-7 h-7 rounded-lg text-base-400 hover:text-base-600 dark:hover:text-base-300 transition-colors duration-100 shrink-0"
@@ -3027,10 +3322,10 @@
 									><HotkeyHint name="openFiles" className="ms-auto" /></button
 								>
 							{/if}
-							{#if gitRoot && selectedConnection}
+							{#if supportsGit && gitRoot && selectedConnection}
 								{@const root = gitRoot}
 								{@const connection = selectedConnection}
-								<button on:click={() => openGit(connection.selector, root)}
+								<button on:click={() => openGit(connection, root)}
 									><Icon name="git-branch" class="size-3.5" /><span class="flex-1 text-start"
 										>{$i18n.t('Git')}</span
 									><HotkeyHint name="openGit" className="ms-auto" /></button

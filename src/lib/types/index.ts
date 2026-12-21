@@ -48,6 +48,7 @@ export type ChatContext = {
 	models: typeof import('$lib/stores').models;
 	temporary: typeof import('$lib/stores').temporaryChat;
 	audioQueue: typeof import('$lib/stores').audioQueue;
+	selectedMachineId: typeof import('$lib/stores').selectedMachineId;
 	submitPrompt?: (prompt: string) => void;
 	/** The folder the chat's file panel shows on a machine, if it shows one there. */
 	getCurrentDirectory?: (machineId: string | null) => string | undefined;

@@ -9,7 +9,8 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	import { toast } from 'svelte-sonner';
-	import { settings, selectedMachineId, showTabs, showFileNavPath, machines } from '$lib/stores';
+	import { settings, showTabs, showFileNavPath, machines } from '$lib/stores';
+	import { getChatContext } from '$lib/components/chat/context';
 	import { downloadFileBlob, downloadFilePreview, readFile } from '$lib/apis/machines';
 	import { getFileContentById } from '$lib/apis/files';
 	import FilePreview from '$lib/components/chat/FileNav/FilePreview.svelte';
@@ -22,6 +23,7 @@
 	export let modelId: string | null = null;
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
+	const { selectedMachineId } = getChatContext();
 
 	let expanded = true;
 	let loading = false;
@@ -201,7 +203,7 @@
 	function openInFiles() {
 		if (unavailable || !path) return;
 		showTabs.set(true);
-		showFileNavPath.set(targetPage ? { path, page: targetPage } : path);
+		showFileNavPath.set({ path, page: targetPage, target: machine });
 	}
 
 	async function downloadFile() {

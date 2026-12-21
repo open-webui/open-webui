@@ -6,12 +6,8 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	import type { AppLayoutContext } from '$lib/types';
-	import {
-		config,
-		pyodideWorker as pyodideWorkerStore,
-		selectedMachineId,
-		visibleControls
-	} from '$lib/stores';
+	import { config, pyodideWorker as pyodideWorkerStore, visibleControls } from '$lib/stores';
+	import { getChatContext } from '$lib/components/chat/context';
 
 	import { createPyodideWorker } from '$lib/pyodide/createPyodideWorker';
 	import { executeCode } from '$lib/apis/utils';
@@ -38,6 +34,7 @@
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
+	const { selectedMachineId } = getChatContext();
 	const markdown = getContext<{ allowRemoteContent: boolean; document?: boolean } | undefined>(
 		'markdown'
 	);

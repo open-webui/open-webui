@@ -1,4 +1,5 @@
 import type { ResourceComment } from '$lib/apis/comments';
+import type { MachineTarget } from '$lib/apis/machines';
 import type { Writable } from 'svelte/store';
 import { v4 as uuidv4 } from 'uuid';
 import sha256 from 'js-sha256';
@@ -2655,12 +2656,14 @@ export const displayFileHandler = (
 		showTabs: Pick<Writable<boolean>, 'set'>;
 		showFileNavPath: Writable<FileNavOpenRequest | null>;
 	},
-	options: { page?: unknown } = {}
+	options: { page?: unknown; target?: MachineTarget | null } = {}
 ) => {
 	if (path) {
 		stores.showTabs.set(true);
 		const page = normalizeDocumentTargetPage(options.page);
-		stores.showFileNavPath.set(page ? { path, page } : path);
+		stores.showFileNavPath.set(
+			page || options.target ? { path, page, target: options.target } : path
+		);
 	}
 };
 

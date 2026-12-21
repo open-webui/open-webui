@@ -29,7 +29,7 @@ export type Tab = {
 	chatNumber?: number;
 	/** Set only when a new conversation explicitly inherits another chat's context. */
 	parentChatId?: string;
-	/** For a preview or Overview tab: the tab of the chat it shows. */
+	/** The chat tab this tab belongs to. */
 	sourceTabId?: string;
 	machineId?: string;
 	terminalNumber?: number;

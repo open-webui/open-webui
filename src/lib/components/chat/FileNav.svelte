@@ -2232,15 +2232,22 @@
 		const machine = getMachine();
 
 		let handledDisplayFile = false;
+		const matchesTarget = (requestTarget: MachineTarget) =>
+			selectedMachine?.selector === requestTarget.selector &&
+			(!isPerChatMachine ||
+				(selectedMachine.context.chatId || null) === (requestTarget.context.chatId || null)) &&
+			selectedMachine.context.modelId === requestTarget.context.modelId;
 
 		const unsubFileNav = showFileNavPath.subscribe(async (request) => {
+			const requestTarget = typeof request === 'string' ? null : request?.target;
 			if (
 				onSelectDirectory ||
 				!manageFileRequests ||
 				!active ||
 				!request ||
 				!selectedMachine ||
-				comparison
+				comparison ||
+				(requestTarget && !matchesTarget(requestTarget))
 			)
 				return;
 			handledDisplayFile = true;
@@ -2275,16 +2282,19 @@
 			}
 		});
 
-		const unsubFileNavDir = showFileNavDir.subscribe(async (filePath) => {
+		// Skip a stale update left unread for another machine before mount.
+		let dirSubscribed = false;
+		const unsubFileNavDir = showFileNavDir.subscribe(async (request) => {
 			if (
+				!dirSubscribed ||
 				onSelectDirectory ||
-				!filePath ||
+				!request?.path ||
 				!selectedMachine ||
-				effectiveMachineId !== $selectedMachineId
+				!matchesTarget(request.target)
 			)
 				return;
 			showFileNavDir.set(null);
-			filePath = normalizePath(filePath);
+			let filePath = normalizePath(request.path);
 			if (!isInsideFileRoot(filePath)) {
 				filePath = fileRoot?.path ?? '/';
 			}
@@ -2306,6 +2316,7 @@
 				await refreshBrowser();
 			}
 		});
+		dirSubscribed = true;
 
 		if (!handledDisplayFile && machine) {
 			loading = true;
@@ -2902,7 +2913,9 @@
 							{chatId}
 							resourceVersion={commentGeneration}
 							onLocalLink={(path) =>
-								onOpenFile ? onOpenFile(path) : showFileNavPath.set({ path })}
+								onOpenFile
+									? onOpenFile(path)
+									: showFileNavPath.set({ path, target: selectedMachine })}
 							bind:currentSlide
 							{selectedFile}
 							readOnly={!selectedFileWritable}

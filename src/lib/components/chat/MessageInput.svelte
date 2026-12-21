@@ -1108,7 +1108,7 @@
 			}
 			fileItem.size = uploadedFile.size ?? fileItem.size;
 			delete fileItem.upload;
-			showFileNavDir.set(uploadedFile.path);
+			showFileNavDir.set({ path: uploadedFile.path, target: machine });
 		} catch (error) {
 			fileItem.status = 'error';
 			fileItem.error = `${error}`;
