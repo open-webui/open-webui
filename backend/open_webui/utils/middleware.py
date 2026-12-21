@@ -5811,6 +5811,25 @@ async def streaming_chat_response_handler(response, ctx):
 
                                         # Emit pending tool calls in real-time as Responses events.
                                         if response_tool_calls:
+                                            if (
+                                                output
+                                                and output[-1].get('type') == 'reasoning'
+                                                and output[-1].get('ended_at') is None
+                                            ):
+                                                reasoning_item = output[-1]
+                                                reasoning_item['ended_at'] = time.time()
+                                                reasoning_item['duration'] = int(
+                                                    reasoning_item['ended_at'] - reasoning_item['started_at']
+                                                )
+                                                reasoning_item['status'] = 'completed'
+                                                await emit_response_completion_event(
+                                                    {
+                                                        'type': 'response.output_item.done',
+                                                        'output_index': len(output) - 1,
+                                                        'item': reasoning_item.copy(),
+                                                    }
+                                                )
+
                                             output_by_call_id = {
                                                 item.get('call_id'): (idx, item)
                                                 for idx, item in enumerate(output)
