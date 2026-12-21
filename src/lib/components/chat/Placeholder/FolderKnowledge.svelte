@@ -154,10 +154,6 @@
 			toast.error($i18n.t(`File size should not exceed {{maxSize}} MB.`, { maxSize }));
 			return;
 		}
-		if (file.type.startsWith('image/')) {
-			toast.error($i18n.t(`Unsupported file type.`));
-			return;
-		}
 		const max = maxFiles();
 		if (max && items.length >= max) {
 			toast.error($i18n.t('Maximum number of files per folder is {{max}}.', { max }));
