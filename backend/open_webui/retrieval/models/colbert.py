@@ -44,7 +44,7 @@ class ColBERT(BaseReranker):
         if DOCKER:
             # Remove the stale build lock so Docker can load the segmented_maxsim_cpp extension.
 
-            lock_file = '/root/.cache/torch_extensions/py312_cpu/segmented_maxsim_cpp/lock'
+            lock_file = '/root/.cache/torch_extensions/py313_cpu/segmented_maxsim_cpp/lock'
             if os.path.exists(lock_file):
                 os.remove(lock_file)
 

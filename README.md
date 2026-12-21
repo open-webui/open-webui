@@ -45,9 +45,9 @@
 
 ```bash
 # With uv installed (macOS/Linux)
-DATA_DIR=~/.open-webui uvx --python 3.12 open-webui@latest serve
+DATA_DIR=~/.open-webui uvx --python 3.13 open-webui@latest serve
 
-# Or install and run with pip (Python 3.12)
+# Or install and run with pip (Python 3.13)
 pip install open-webui
 open-webui serve
 ```
