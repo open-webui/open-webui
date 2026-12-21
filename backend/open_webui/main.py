@@ -277,6 +277,7 @@ from open_webui.utils.logger import start_logger
 from open_webui.utils.middleware import (
     background_tasks_handler,
     build_chat_response_context,
+    get_reasoning_format,
     process_chat_payload,
     process_chat_response,
     publish_chat_failed_event,
@@ -2173,8 +2174,15 @@ async def generate_messages(
             return await passthrough_anthropic_messages(request, form_data, user)
         passthrough_params = api_config.get('passthrough_params') or []
 
+    if not request.app.state.MODELS:
+        await get_all_models(request, user=user)
+    model = request.app.state.MODELS.get(requested_model)
+    reasoning_format = get_reasoning_format(model) if model else None
+
     # Translate Anthropic into OpenAI before sending it through the house plumbing.
-    openai_payload = convert_anthropic_payload_to_chat_completions(form_data, passthrough_params)
+    openai_payload = convert_anthropic_payload_to_chat_completions(
+        form_data, passthrough_params, reasoning_format=reasoning_format
+    )
 
     # Route through the existing chat_completion handler
     response = await chat_completion(request, openai_payload, user)
