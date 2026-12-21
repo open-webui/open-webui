@@ -1804,15 +1804,10 @@
 		const attachment = history.messages[message?.parentId]?.files?.find(
 			(file: any) => file.type === 'filesystem'
 		);
-		if (attachment) {
-			if (machineIdOf(attachment) && machineIdOf(attachment) !== $selectedMachineId) return;
-			if (machineEventName(type) === 'display_file' && machineContext?.file?.path === data.path)
-				showFileNavDir.set(data.path);
-			return;
-		}
+		if (machineIdOf(attachment) && machineIdOf(attachment) !== $selectedMachineId) return;
 		const event = machineEventName(type);
 		if (event === 'display_file') {
-			if (!data?.path) return;
+			if (!data?.path || attachment) return;
 			if (($settings?.machineFileDisplay ?? $settings?.terminalFileDisplay) === 'inline') return;
 			displayFileHandler(data.path, { showTabs, showFileNavPath }, { page: data?.page });
 		} else if (event === 'write_file' || event === 'replace_file_content') {
