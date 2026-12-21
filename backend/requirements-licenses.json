@@ -109,8 +109,8 @@
  },
  {
   "name": "av",
-  "version": "14.0.1",
-  "license": "BSD License",
+  "version": "18.1.1",
+  "license": "BSD-3-Clause",
   "url": "https://pypi.org/project/av/"
  },
  {
