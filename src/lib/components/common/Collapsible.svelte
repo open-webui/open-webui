@@ -57,6 +57,12 @@
 			type="button"
 			class="{buttonClassName} block text-start disabled:cursor-default"
 			aria-expanded={open}
+			data-reasoning={attributes?.type === 'reasoning' &&
+			attributes?.done &&
+			attributes?.done !== 'true' &&
+			!messageDone
+				? 'active'
+				: undefined}
 			{disabled}
 			on:click={toggleOpen}
 		>
