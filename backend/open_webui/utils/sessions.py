@@ -15,7 +15,12 @@ from open_webui.config import (
     BROWSER_SESSION_MAX_AGE_KEY,
     SESSION_MAX_AGE_KEY,
 )
-from open_webui.env import ENABLE_BEARER_SESSIONS, WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
+from open_webui.env import (
+    ENABLE_BEARER_SESSIONS,
+    WEBUI_AUTH_COOKIE_SAME_SITE,
+    WEBUI_AUTH_COOKIE_SECURE,
+    get_cookie_name,
+)
 from open_webui.models.auth_sessions import AuthSession, AuthSessions, session_deadline
 from open_webui.models.config import Config
 from open_webui.utils.auth import ALGORITHM, SESSION_SECRET, create_token, decode_token, revoke_session, verify_proof
@@ -25,7 +30,9 @@ from starlette.requests import HTTPConnection
 
 log = logging.getLogger(__name__)
 
-REFRESH_COOKIE = 'refresh_token'
+TOKEN_COOKIE = get_cookie_name('token')
+REFRESH_COOKIE = get_cookie_name('refresh_token')
+MFA_CHALLENGE_COOKIE = get_cookie_name('mfa_challenge')
 AUTH_PATH = '/api/v1/auths'
 
 
@@ -121,10 +128,10 @@ def set_browser_cookies(request: Request, response: Response, result: dict):
     )
     # Same-origin media and file requests cannot attach a bearer header.
     if result['token'] is None:
-        response.delete_cookie('token', **options)
+        response.delete_cookie(TOKEN_COOKIE, **options)
         response.headers['X-WebUI-Session-Binding'] = 'required'
     else:
-        response.set_cookie('token', result['token'], max_age=result['expires_at'] - now, **options)
+        response.set_cookie(TOKEN_COOKIE, result['token'], max_age=result['expires_at'] - now, **options)
     response.set_cookie(
         REFRESH_COOKIE, result['refresh_token'], path=AUTH_PATH, max_age=result['refresh_expires_at'] - now, **options
     )
@@ -132,12 +139,12 @@ def set_browser_cookies(request: Request, response: Response, result: dict):
 
 
 def clear_browser_cookies(response: Response):
-    response.delete_cookie('token')
+    response.delete_cookie(TOKEN_COOKIE)
     response.delete_cookie(REFRESH_COOKIE, path=AUTH_PATH)
 
 
 def has_session_cookie(request: HTTPConnection) -> bool:
-    return any(key in request.cookies for key in ('token', REFRESH_COOKIE, 'mfa_challenge'))
+    return any(key in request.cookies for key in (TOKEN_COOKIE, REFRESH_COOKIE, MFA_CHALLENGE_COOKIE))
 
 
 def is_browser_request(request: HTTPConnection) -> bool:
@@ -171,7 +178,7 @@ async def require_same_origin(request: Request):
 async def socket_token(connection: HTTPConnection, bearer: str | None) -> str | None:
     if bearer:
         return bearer if isinstance(bearer, str) else None
-    cookie = connection.cookies.get('token')
+    cookie = connection.cookies.get(TOKEN_COOKIE)
     # Plain HTTP polling sends neither header; cross-origin script cannot set a custom header without Origin.
     is_polling = connection.headers.get('x-webui-client') == 'browser' and not any(
         key in connection.headers for key in ('origin', 'sec-fetch-site')

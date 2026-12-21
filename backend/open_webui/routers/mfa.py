@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from open_webui.config import BROWSER_SESSION_MAX_AGE_KEY
-from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE
+from open_webui.env import WEBUI_AUTH_COOKIE_SAME_SITE, WEBUI_AUTH_COOKIE_SECURE, get_cookie_name
 from open_webui.models.auths import (
     BearerMfaEnrollmentResponse,
     MfaChallengeForm,
@@ -31,7 +31,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 ip_limiter = RateLimiter(limit=100, window=900)
-CHALLENGE_COOKIE = 'mfa_challenge'
+CHALLENGE_COOKIE = get_cookie_name('mfa_challenge')
 
 
 class MfaRoute(APIRoute):

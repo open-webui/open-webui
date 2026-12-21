@@ -102,6 +102,7 @@ from open_webui.env import (
     ENABLE_PUBLIC_ACTIVE_USERS_COUNT,
     ENABLE_PYODIDE_FILE_PERSISTENCE,
     ENABLE_RUNTIMES,
+    get_cookie_name,
     # SCIM
     ENABLE_SCIM,
     ENABLE_SIGNUP_PASSWORD_CONFIRMATION,
@@ -2386,8 +2387,8 @@ async def get_app_config(request: Request):
         if cred:
             token = cred.credentials
 
-    if not token and 'token' in request.cookies:
-        token = request.cookies.get('token')
+    if not token and get_cookie_name('token') in request.cookies:
+        token = request.cookies.get(get_cookie_name('token'))
 
     if token:
         try:
@@ -2896,7 +2897,7 @@ try:
         app.add_middleware(
             StarSessionsMiddleware,
             store=redis_session_store,
-            cookie_name='owui-session',
+            cookie_name=get_cookie_name('owui-session'),
             cookie_same_site=WEBUI_SESSION_COOKIE_SAME_SITE,
             cookie_https_only=WEBUI_SESSION_COOKIE_SECURE,
         )
@@ -2907,7 +2908,7 @@ except Exception as e:
     app.add_middleware(
         SessionMiddleware,
         secret_key=WEBUI_SECRET_KEY,
-        session_cookie='owui-session',
+        session_cookie=get_cookie_name('owui-session'),
         same_site=WEBUI_SESSION_COOKIE_SAME_SITE,
         https_only=WEBUI_SESSION_COOKIE_SECURE,
     )

@@ -815,6 +815,13 @@ WEBUI_SECRET_KEY = os.getenv(
 
 ENABLE_VALVE_ENCRYPTION = os.getenv('ENABLE_VALVE_ENCRYPTION', 'False').lower() == 'true'
 
+WEBUI_COOKIE_PREFIX = os.getenv('WEBUI_COOKIE_PREFIX', '').strip()
+
+
+def get_cookie_name(name: str) -> str:
+    return f'{WEBUI_COOKIE_PREFIX}{name}' if WEBUI_COOKIE_PREFIX else name
+
+
 WEBUI_SESSION_COOKIE_SAME_SITE = os.getenv('WEBUI_SESSION_COOKIE_SAME_SITE', 'lax')
 WEBUI_SESSION_COOKIE_SECURE = os.getenv('WEBUI_SESSION_COOKIE_SECURE', 'false').lower() == 'true'
 WEBUI_AUTH_COOKIE_SAME_SITE = os.getenv('WEBUI_AUTH_COOKIE_SAME_SITE', WEBUI_SESSION_COOKIE_SAME_SITE)

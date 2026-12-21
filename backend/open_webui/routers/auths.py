@@ -36,6 +36,7 @@ from open_webui.env import (
     OAUTH_TOKEN_EXCHANGE_RATE_LIMIT_WINDOW,
     OAUTH_TOKEN_EXCHANGE_TRUSTED_CLIENT_IDS,
     WEBUI_AUTH,
+    get_cookie_name,
     WEBUI_AUTH_SIGNOUT_REDIRECT_URL,
     WEBUI_AUTH_TRUSTED_EMAIL_HEADER,
     WEBUI_AUTH_TRUSTED_GROUPS_HEADER,
@@ -885,7 +886,7 @@ async def signin(
             user, auth = authenticated if authenticated else (None, None)
     else:
         # Repeated wrong passwords from elsewhere must not lock out browsers that already signed in
-        device_claims = decode_token(request.cookies.get('device_cookie', '')) or {}
+        device_claims = decode_token(request.cookies.get(get_cookie_name('device_cookie'), '')) or {}
         device_auth = (
             await Auths.get_auth_by_id(device_claims['id'], db=db)
             if device_claims.get('typ') == 'device_cookie'
@@ -1048,7 +1049,7 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
         if auth_cred is not None:
             token = auth_cred.credentials
     if token is None:
-        token = request.cookies.get('token')
+        token = request.cookies.get(get_cookie_name('token'))
 
     data = decode_token(token) if token else None
     refresh_cookie = request.cookies.get(REFRESH_COOKIE)
@@ -1060,7 +1061,7 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
             if not data or not data.get('sid') or data['sid'] == refresh_claims['sid']:
                 data = refresh_claims
 
-    oauth_session_id = request.cookies.get('oauth_session_id')
+    oauth_session_id = request.cookies.get(get_cookie_name('oauth_session_id'))
     session = await OAuthSessions.get_session_by_id(oauth_session_id, db=db) if oauth_session_id else None
 
     if data and data.get('typ', 'session') in {'session', 'refresh'} and data.get('id') and data.get('sid'):
@@ -1085,12 +1086,12 @@ async def signout(request: Request, response: Response, db: AsyncSession = Depen
         request.session.clear()
     except Exception:
         pass
-    response.delete_cookie('owui-session')
-    response.delete_cookie('oui-session')
-    response.delete_cookie('oauth_id_token')
+    response.delete_cookie(get_cookie_name('owui-session'))
+    response.delete_cookie(get_cookie_name('oui-session'))
+    response.delete_cookie(get_cookie_name('oauth_id_token'))
 
     if oauth_session_id:
-        response.delete_cookie('oauth_session_id')
+        response.delete_cookie(get_cookie_name('oauth_session_id'))
 
         # If a custom end_session_endpoint is configured (e.g. AWS Cognito), redirect
         # there directly instead of attempting OIDC discovery.

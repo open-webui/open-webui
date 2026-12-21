@@ -86,6 +86,7 @@ from open_webui.env import (
     REDIS_KEY_PREFIX,
     WEBUI_AUTH_COOKIE_SAME_SITE,
     WEBUI_AUTH_COOKIE_SECURE,
+    get_cookie_name,
 )
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.auths import Auths
@@ -162,7 +163,7 @@ async def get_system_oauth_token(request, user):
     """
     oauth_token = None
     try:
-        oauth_session_id = request.cookies.get('oauth_session_id', None)
+        oauth_session_id = request.cookies.get(get_cookie_name('oauth_session_id'), None)
         if oauth_session_id:
             oauth_token = await request.app.state.oauth_manager.get_oauth_token(
                 user.id,
@@ -2520,7 +2521,7 @@ class OAuthManager(OAuthSessionRefresher):
             response.headers['location'] = f'{redirect_url}?oauth=1'
             if session:
                 response.set_cookie(
-                    'oauth_session_id',
+                    get_cookie_name('oauth_session_id'),
                     session.id,
                     httponly=True,
                     samesite=WEBUI_AUTH_COOKIE_SAME_SITE,
@@ -2529,7 +2530,7 @@ class OAuthManager(OAuthSessionRefresher):
                 )
             if ENABLE_OAUTH_ID_TOKEN_COOKIE and token.get('id_token'):
                 response.set_cookie(
-                    'oauth_id_token',
+                    get_cookie_name('oauth_id_token'),
                     token['id_token'],
                     httponly=True,
                     samesite=WEBUI_AUTH_COOKIE_SAME_SITE,

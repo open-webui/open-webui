@@ -37,7 +37,7 @@ from urllib.parse import parse_qs, urlencode
 
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials
-from open_webui.env import CUSTOM_API_KEY_HEADER
+from open_webui.env import CUSTOM_API_KEY_HEADER, get_cookie_name
 from open_webui.internal.db import ScopedSession
 from open_webui.utils.auth import get_http_authorization_cred
 from open_webui.utils.security_headers import set_security_headers
@@ -145,7 +145,7 @@ class AppHTTPMiddleware:
 
     def _set_token(self, request: Request) -> None:
         token = get_http_authorization_cred(request.headers.get('Authorization'))
-        if token is None and (cookie_token := request.cookies.get('token')):
+        if token is None and (cookie_token := request.cookies.get(get_cookie_name('token'))):
             token = HTTPAuthorizationCredentials(scheme='Bearer', credentials=cookie_token)
         if token is None and (api_key := request.headers.get(CUSTOM_API_KEY_HEADER)):
             token = HTTPAuthorizationCredentials(scheme='Bearer', credentials=api_key)

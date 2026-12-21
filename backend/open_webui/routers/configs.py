@@ -15,6 +15,7 @@ from open_webui.env import (
     ENABLE_TOOL_SERVERS,
     OFFLINE_MODE,
     VERSION,
+    get_cookie_name,
 )
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.config import Config
@@ -600,10 +601,10 @@ async def verify_tool_servers_config(request: Request, form_data: ToolServerConn
                     elif form_data.auth_type == 'system_oauth':
                         oauth_token = None
                         try:
-                            if request.cookies.get('oauth_session_id', None):
+                            if request.cookies.get(get_cookie_name('oauth_session_id'), None):
                                 oauth_token = await request.app.state.oauth_manager.get_oauth_token(
                                     user.id,
-                                    request.cookies.get('oauth_session_id', None),
+                                    request.cookies.get(get_cookie_name('oauth_session_id'), None),
                                 )
 
                                 if oauth_token:
@@ -643,10 +644,10 @@ async def verify_tool_servers_config(request: Request, form_data: ToolServerConn
                 token = request.state.token.credentials
             elif form_data.auth_type == 'system_oauth':
                 try:
-                    if request.cookies.get('oauth_session_id', None):
+                    if request.cookies.get(get_cookie_name('oauth_session_id'), None):
                         oauth_token = await request.app.state.oauth_manager.get_oauth_token(
                             user.id,
-                            request.cookies.get('oauth_session_id', None),
+                            request.cookies.get(get_cookie_name('oauth_session_id'), None),
                         )
 
                         if oauth_token:

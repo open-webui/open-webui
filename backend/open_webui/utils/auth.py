@@ -32,6 +32,7 @@ from open_webui.env import (
     TRUSTED_SIGNATURE_KEY,
     WEBUI_AUTH_TRUSTED_EMAIL_HEADER,
     WEBUI_SECRET_KEY,
+    get_cookie_name,
     pk,
 )
 from open_webui.models.auth_sessions import AuthSessions, session_deadline
@@ -447,8 +448,8 @@ async def get_current_user(
     if auth_token is not None:
         token = auth_token.credentials
 
-    if token is None and 'token' in request.cookies:
-        token = request.cookies.get('token')
+    if token is None and get_cookie_name('token') in request.cookies:
+        token = request.cookies.get(get_cookie_name('token'))
 
     # Fallback to request.state.token (set by middleware, e.g. for x-api-key)
     if token is None and hasattr(request.state, 'token') and request.state.token:
@@ -490,7 +491,7 @@ async def get_current_user(
         if data is not None and 'id' in data:
             user = await get_token_user(
                 data,
-                via_cookie=auth_token is None and 'token' in request.cookies,
+                via_cookie=auth_token is None and get_cookie_name('token') in request.cookies,
             )
             if user is None:
                 raise HTTPException(
@@ -533,15 +534,15 @@ async def get_current_user(
             )
     except Exception as e:
         # Delete the token cookie
-        if request.cookies.get('token'):
-            response.delete_cookie('token')
+        if request.cookies.get(get_cookie_name('token')):
+            response.delete_cookie(get_cookie_name('token'))
 
-        if request.cookies.get('oauth_id_token'):
-            response.delete_cookie('oauth_id_token')
+        if request.cookies.get(get_cookie_name('oauth_id_token')):
+            response.delete_cookie(get_cookie_name('oauth_id_token'))
 
         # Delete OAuth session if present
-        if request.cookies.get('oauth_session_id'):
-            response.delete_cookie('oauth_session_id')
+        if request.cookies.get(get_cookie_name('oauth_session_id')):
+            response.delete_cookie(get_cookie_name('oauth_session_id'))
 
         raise e
 
@@ -656,7 +657,7 @@ async def get_optional_verified_user_from_request(request: Request):
     if auth_token:
         token = auth_token.credentials
     if token is None:
-        token = request.cookies.get('token')
+        token = request.cookies.get(get_cookie_name('token'))
     if token is None and getattr(request.state, 'token', None):
         token = request.state.token.credentials
     if not token:
@@ -669,7 +670,7 @@ async def get_optional_verified_user_from_request(request: Request):
 
         return await get_verified_user_by_token(
             token,
-            via_cookie=auth_token is None and 'token' in request.cookies,
+            via_cookie=auth_token is None and get_cookie_name('token') in request.cookies,
         )
     except HTTPException:
         return None
@@ -814,7 +815,7 @@ async def create_session_response(
         if source == 'password':
             device_expires_delta = timedelta(days=365)
             response.set_cookie(
-                'device_cookie',
+                get_cookie_name('device_cookie'),
                 create_token(
                     {'typ': 'device_cookie', 'id': user.id, 'session_stamp': auth.session_stamp},
                     expires_delta=device_expires_delta,

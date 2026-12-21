@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, WebSoc
 from fastapi.responses import JSONResponse, StreamingResponse
 from multidict import CIMultiDict
 from open_webui.config import MACHINE_PROXY_HEADERS
-from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, ENABLE_TOOL_SERVERS
+from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, ENABLE_TOOL_SERVERS, get_cookie_name
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.auths import Auths
 from open_webui.models.groups import Groups
@@ -595,10 +595,10 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
         # Resolve the token server-side from the caller's OAuth session; never trust a client header.
         oauth_token = None
         try:
-            if request.cookies.get('oauth_session_id', None):
+            if request.cookies.get(get_cookie_name('oauth_session_id'), None):
                 oauth_token = await request.app.state.oauth_manager.get_oauth_token(
                     user.id,
-                    request.cookies.get('oauth_session_id', None),
+                    request.cookies.get(get_cookie_name('oauth_session_id'), None),
                 )
         except Exception as e:
             log.error(f'Error getting OAuth token: {e}')

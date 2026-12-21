@@ -24,6 +24,7 @@ from open_webui.utils.rate_limit import RateLimiter
 from open_webui.utils.session_binding import BrowserProof
 from open_webui.utils.sessions import (
     REFRESH_COOKIE,
+    TOKEN_COOKIE,
     credentials,
     digest,
     is_browser_request,
@@ -205,7 +206,7 @@ async def refresh_browser(form: BrowserRefreshForm, request: Request, response: 
 @router.post('/activity', status_code=204)
 async def record_browser_activity(request: Request, user=Depends(get_human_user)):
     await require_same_origin(request)
-    if not request.cookies.get('token') or request.headers.get('authorization'):
+    if not request.cookies.get(TOKEN_COOKIE) or request.headers.get('authorization'):
         raise HTTPException(403, 'A browser session is required.')
     if BROWSER_SESSION_IDLE_SECONDS > 0:
         if not await AuthSessions.record_activity(request.state.claims['sid'], user.id):
@@ -246,7 +247,7 @@ async def is_direct_device_login(request: Request, session_id: UUID, proof: dict
         or proof['auth_method'] not in ('oauth', 'trusted_header')
         or proof['auth_time'] != 0
         or request.headers.get('authorization')
-        or not request.cookies.get('token')
+        or not request.cookies.get(TOKEN_COOKIE)
     ):
         return False
     await require_same_origin(request)
