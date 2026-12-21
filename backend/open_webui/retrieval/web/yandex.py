@@ -8,7 +8,7 @@ from xml.etree.ElementTree import Element
 
 import requests
 from fastapi import Request
-from open_webui.env import FORWARD_SESSION_INFO_HEADER_CHAT_ID
+from open_webui.env import ENABLE_FORWARD_USER_INFO_HEADERS, FORWARD_SESSION_INFO_HEADER_CHAT_ID
 from open_webui.retrieval.web.main import SearchResult, get_filtered_results
 from open_webui.utils.headers import include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
@@ -48,12 +48,12 @@ def search_yandex(
             'Authorization': f'Api-Key {yandex_search_api_key}',
         }
 
-        if user is not None:
+        if ENABLE_FORWARD_USER_INFO_HEADERS and user is not None:
             headers = include_user_info_headers(headers, user)
 
-        chat_id = getattr(request.state, 'chat_id', None)
-        if chat_id:
-            headers[FORWARD_SESSION_INFO_HEADER_CHAT_ID] = str(chat_id)
+            chat_id = getattr(request.state, 'chat_id', None)
+            if chat_id:
+                headers[FORWARD_SESSION_INFO_HEADER_CHAT_ID] = str(chat_id)
 
         payload = {} if yandex_search_config == '' else JSONCodec.loads(yandex_search_config)
 
