@@ -6,34 +6,19 @@
 		canUseApiKeys
 	} from '$lib/utils/settings-access';
 	import { toast } from 'svelte-sonner';
-	import { onMount, getContext, tick } from 'svelte';
+	import { onMount, getContext } from 'svelte';
 
 	import { user, config, settings } from '$lib/stores';
-	import {
-		updateUserProfile,
-		createAPIKey,
-		deleteAPIKey,
-		getAPIKey,
-		getSessionUser
-	} from '$lib/apis/auths';
+	import { updateUserProfile, getSessionUser } from '$lib/apis/auths';
 	import { getUserVariables, updateUserBanner, updateUserVariables } from '$lib/apis/users';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
+	import ApiKeys from './Account/ApiKeys.svelte';
 	import UpdatePassword from './Account/UpdatePassword.svelte';
 	import Mfa from './Account/Mfa.svelte';
 	import { generateInitialsImage } from '$lib/utils';
-	import { copyToClipboard } from '$lib/utils';
-	import Dropdown from '$lib/components/common/Dropdown.svelte';
-	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
-	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
-	import Plus from '$lib/components/icons/Plus.svelte';
-	import Refresh from '$lib/components/icons/Refresh.svelte';
-	import XMark from '$lib/components/icons/XMark.svelte';
-	import Tooltip from '$lib/components/common/Tooltip.svelte';
-	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
 	import Textarea from '$lib/components/common/Textarea.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
-	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import UserProfileBanner from './Account/UserProfileBanner.svelte';
 	import UserProfileImage from './Account/UserProfileImage.svelte';
 	import UserSettingField from './UserSettingField.svelte';
@@ -41,13 +26,12 @@
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	import UserSettingSection from './UserSettingSection.svelte';
 	import AdvancedParams from './Advanced/AdvancedParams.svelte';
-	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import ModelSettingsSection from '$lib/components/workspace/Models/ModelSettingsSection.svelte';
 
 	const i18n = getContext('i18n');
 
 	export let saveHandler: () => void | Promise<void>;
-	export let saveSettings: Function;
+	export let saveSettings: (updated: Record<string, unknown>) => void | Promise<void>;
 
 	let profileImageUrl = $user?.profile_image_url ?? '';
 	let savedBannerUrl: string | null = null;
@@ -61,14 +45,10 @@
 	let dateOfBirth = $user?.date_of_birth ?? '';
 
 	let showAPIKeys = false;
+	let hasShownAPIKeys = false;
 
-	let APIKey = '';
-	let APIKeyRevealed = false;
-	let APIKeyCopied = false;
-	let showAPIKeyMenu = false;
-	let showDeleteAPIKeyConfirm = false;
-	let createAPIKeyButton: HTMLButtonElement;
-	let APIKeyMenuButton: HTMLButtonElement;
+	$: if (showAPIKeys) hasShownAPIKeys = true;
+
 	let variableRows: { key: string; value: string }[] = [];
 	let variableModalOpen = false;
 	let variableFormIndex: number | null = null;
@@ -212,7 +192,7 @@
 
 	const saveAdvancedSettings = async () => {
 		if (!canEditSystemPrompt && !canEditParams) return true;
-		const updated: Record<string, any> = {};
+		const updated: Record<string, unknown> = {};
 		if (canEditSystemPrompt) {
 			updated.system = system !== '' ? system : null;
 		}
@@ -314,39 +294,6 @@
 		return false;
 	};
 
-	const createAPIKeyHandler = async () => {
-		try {
-			APIKey = await createAPIKey();
-		} catch (error) {
-			if (!(error instanceof DOMException && error.name === 'AbortError'))
-				toast.error(error instanceof Error ? error.message : String(error));
-			return;
-		}
-		APIKeyRevealed = !!APIKey;
-		if (APIKey) {
-			toast.success($i18n.t('API Key created.'));
-			await tick();
-			APIKeyMenuButton?.focus();
-		} else {
-			toast.error($i18n.t('Failed to create API Key.'));
-		}
-	};
-
-	const deleteAPIKeyHandler = async () => {
-		const res = await deleteAPIKey(getAccessToken()).catch((error) => {
-			toast.error(`${error}`);
-			return false;
-		});
-
-		if (res) {
-			APIKey = '';
-			APIKeyRevealed = false;
-			toast.success($i18n.t('API Key deleted.'));
-			await tick();
-			createAPIKeyButton?.focus();
-		}
-	};
-
 	onMount(async () => {
 		system = $settings.system ?? '';
 		params = { ...params, ...$settings.params };
@@ -379,18 +326,6 @@
 			return null;
 		});
 		setVariableRows(userVariables?.variables ?? {});
-
-		// Only fetch API key if the feature is enabled and user has permission
-		if (
-			user &&
-			($config?.features?.enable_api_keys ?? true) &&
-			(user?.role === 'admin' || (user?.permissions?.features?.api_keys ?? false))
-		) {
-			APIKey = await getAPIKey(getAccessToken()).catch((error) => {
-				console.log(error);
-				return '';
-			});
-		}
 	});
 </script>
 
@@ -600,127 +535,9 @@
 					>
 				</UserSettingRow>
 
-				{#if showAPIKeys}
-					<div class="flex flex-col gap-2">
-						{#if canUseApiKeys({ user: $user, config: $config })}
-							<UserSettingField
-								label={$i18n.t('settings.personal.account.apiKey.label')}
-								description={$i18n.t('settings.personal.account.apiKey.description')}
-							>
-								<div class="flex">
-									{#if APIKey}
-										<SensitiveInput
-											variant="settings"
-											placeholder={$i18n.t('settings.personal.account.apiKey.label')}
-											value={APIKey}
-											readOnly={true}
-										/>
-
-										{#if APIKeyRevealed}
-											<button
-												type="button"
-												class="ms-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
-												aria-label={$i18n.t('Copy API Key')}
-												on:click={() => {
-													copyToClipboard(APIKey);
-													APIKeyCopied = true;
-													setTimeout(() => {
-														APIKeyCopied = false;
-													}, 2000);
-												}}
-											>
-												{#if APIKeyCopied}
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														viewBox="0 0 20 20"
-														fill="currentColor"
-														class="w-4 h-4"
-													>
-														<path
-															fill-rule="evenodd"
-															d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
-															clip-rule="evenodd"
-														/>
-													</svg>
-												{:else}
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														viewBox="0 0 16 16"
-														fill="currentColor"
-														class="w-4 h-4"
-													>
-														<path
-															fill-rule="evenodd"
-															d="M11.986 3H12a2 2 0 0 1 2 2v6a2 2 0 0 1-1.5 1.937V7A2.5 2.5 0 0 0 10 4.5H4.063A2 2 0 0 1 6 3h.014A2.25 2.25 0 0 1 8.25 1h1.5a2.25 2.25 0 0 1 2.236 2ZM10.5 4v-.75a.75.75 0 0 0-.75-.75h-1.5a.75.75 0 0 0-.75.75V4h3Z"
-															clip-rule="evenodd"
-														/>
-														<path
-															fill-rule="evenodd"
-															d="M3 6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H3Zm1.75 2.5a.75.75 0 0 0 0 1.5h3.5a.75.75 0 0 0 0-1.5h-3.5ZM4 11.75a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 0 1.5h-3.5a.75.75 0 0 1-.75-.75Z"
-															clip-rule="evenodd"
-														/>
-													</svg>
-												{/if}
-											</button>
-										{/if}
-
-										<Dropdown bind:show={showAPIKeyMenu} align="end" sideOffset={4}>
-											<Tooltip content={$i18n.t('More')}>
-												<button
-													bind:this={APIKeyMenuButton}
-													type="button"
-													class="rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
-													aria-label={$i18n.t('More')}
-												>
-													<EllipsisHorizontal strokeWidth="2" className="size-4" />
-												</button>
-											</Tooltip>
-
-											<div slot="content">
-												<DropdownMenu className="min-w-[10.625rem]">
-													<button
-														type="button"
-														on:click={() => {
-															showAPIKeyMenu = false;
-															createAPIKeyHandler();
-														}}
-													>
-														<Refresh strokeWidth="2" className="size-3.5 scale-90" />
-														<div class="flex items-center">{$i18n.t('Create new key')}</div>
-													</button>
-
-													<hr class="border-base-50 dark:border-base-850/30" />
-
-													<button
-														type="button"
-														on:click={() => {
-															showAPIKeyMenu = false;
-															showDeleteAPIKeyConfirm = true;
-														}}
-													>
-														<XMark strokeWidth="2" className="size-3.5" />
-														<div class="flex items-center">{$i18n.t('Delete')}</div>
-													</button>
-												</DropdownMenu>
-											</div>
-										</Dropdown>
-									{:else}
-										<button
-											bind:this={createAPIKeyButton}
-											class="inline-flex items-center gap-1.5 {actionButtonClass}"
-											type="button"
-											on:click={() => {
-												createAPIKeyHandler();
-											}}
-										>
-											<Plus strokeWidth="2" className="size-3.5" />
-
-											{$i18n.t('settings.personal.account.createNewSecretKey.label')}</button
-										>
-									{/if}
-								</div>
-							</UserSettingField>
-						{/if}
+				{#if hasShownAPIKeys}
+					<div class={showAPIKeys ? 'flex flex-col gap-2' : 'hidden'}>
+						<ApiKeys visible={showAPIKeys} />
 					</div>
 				{/if}
 			</UserSettingSection>
@@ -737,16 +554,7 @@
 	</div>
 </form>
 
-<ConfirmDialog
-	bind:show={showDeleteAPIKeyConfirm}
-	title={$i18n.t('Delete API Key?')}
-	confirmLabel={$i18n.t('Delete')}
-	on:confirm={deleteAPIKeyHandler}
->
-	<div class="text-sm text-base-500">
-		{$i18n.t('This will revoke the current API key.')}
-	</div>
-</ConfirmDialog>
+<form id="api-keys-draft-form" class="hidden" aria-hidden="true" on:submit|preventDefault></form>
 
 <Modal
 	ariaLabel={variableFormIndex === null

@@ -1009,7 +1009,7 @@
 				// and the protected actions also need the HttpOnly step-up cookie.
 				const confirmationRequest =
 					init?.credentials === 'same-origin' &&
-					/^\/api\/v1\/(auths\/(reauth(\/options)?|api_key|admin\/config|sessions\/[^/]+\/(authorize|login))|users\/[^/]+\/api_key\/rotate)$/.test(
+					/^\/api\/v1\/(auths\/(reauth(\/options)?|api_keys?|admin\/config|sessions\/[^/]+\/(authorize|login))|users\/[^/]+\/api_key\/rotate)$/.test(
 						resolveFetchUrl(input).pathname
 					);
 				return originalFetch(input, {

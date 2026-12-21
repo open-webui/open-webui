@@ -60,6 +60,9 @@ from open_webui.models.config import Config
 from open_webui.models.groups import Groups
 from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.models.users import (
+    ApiKeyCreateForm,
+    ApiKeyCreatedResponse,
+    ApiKeyResponse,
     UpdateProfileForm,
     UserModel,
     UserProfileImageResponse,
@@ -1732,7 +1735,7 @@ async def delete_api_key(
     request: Request, user=Depends(get_current_user), db: AsyncSession = Depends(get_async_session)
 ):
     await _check_api_key_permission(request, user, db)
-    success = await Users.delete_user_api_key_by_id(user.id, db=db)
+    success = await Users.delete_user_api_key_by_key_id(f'key_{user.id}', user.id, db=db)
     if success:
         await publish_event(
             request,
@@ -1755,6 +1758,98 @@ async def get_api_key(request: Request, user=Depends(get_current_user), db: Asyn
         }
     else:
         raise HTTPException(404, detail=ERROR_MESSAGES.API_KEY_NOT_FOUND)
+
+
+# list user api keys
+@router.get('/api_keys', response_model=list[ApiKeyResponse])
+async def list_api_keys(
+    request: Request,
+    user=Depends(get_human_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    await _check_api_key_permission(request, user, db)
+    return await Users.get_user_api_keys_by_user_id(user.id, db=db)
+
+
+# create named user api key
+@router.post('/api_keys', response_model=ApiKeyCreatedResponse, status_code=status.HTTP_201_CREATED)
+async def create_user_api_key_endpoint(
+    request: Request,
+    response: Response,
+    form_data: ApiKeyCreateForm,
+    user=Depends(get_human_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    await _check_api_key_permission(request, user, db)
+    await require_recent_auth(request)
+
+    if form_data.expires_at is not None and form_data.expires_at <= int(time.time()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Expiration timestamp must be in the future.',
+        )
+
+    api_key = create_api_key()
+    try:
+        created = await Users.create_user_api_key(
+            user_id=user.id,
+            key=api_key,
+            name=form_data.name,
+            expires_at=form_data.expires_at,
+            db=db,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    await publish_event(
+        request,
+        EVENTS.AUTH_API_KEY_CREATED,
+        actor=user,
+        subject_id=user.id,
+        subject_type='user',
+        data={'key_id': created.id},
+    )
+    response.headers['Cache-Control'] = 'no-store'
+    return created
+
+
+# revoke specific user api key
+@router.delete('/api_keys/{key_id}', response_model=bool)
+async def delete_user_api_key_endpoint(
+    key_id: str,
+    request: Request,
+    key_prefix: str | None = None,
+    user=Depends(get_human_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    await _check_api_key_permission(request, user, db)
+    try:
+        deleted = await Users.delete_user_api_key_by_key_id(
+            key_id,
+            user.id,
+            db=db,
+            expected_key_prefix=key_prefix,
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+        ) from None
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ERROR_MESSAGES.API_KEY_NOT_FOUND,
+        )
+
+    await publish_event(
+        request,
+        EVENTS.AUTH_API_KEY_DELETED,
+        actor=user,
+        subject_id=user.id,
+        subject_type='user',
+        data={'key_id': key_id},
+    )
+    return True
 
 
 # Token Exchange
