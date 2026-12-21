@@ -21,6 +21,7 @@
 		taskId: chatId ? null : embeddedDraft.taskId,
 		files,
 		context,
+		besideDismissed,
 		temporary: chatView?.isTemporary() ?? embeddedDraft.temporary
 	});
 	export let chatId = '';
@@ -31,6 +32,9 @@
 	export let onOpenMachinePath: OpenMachinePath;
 	export let onChatUpdate: (chat: { id: string; title?: string }) => void = () => {};
 	export let parentChatId = '';
+	export let besideItem: Record<string, any> | null = null;
+	export let onSaveBeside: (() => Promise<void>) | null = null;
+	let besideDismissed = !!initialView?.besideDismissed;
 	export let parentFolderId: string | null = null;
 	export let history;
 	export let modelId: string | null = null;
@@ -124,6 +128,9 @@
 		tabbed={true}
 		{tabActive}
 		{parentChatId}
+		{besideItem}
+		{onSaveBeside}
+		bind:besideDismissed
 		chatIdProp={chatId}
 		embeddedDraftKey={chatId ? '' : draftKey}
 		embeddedDraft={restored || !chatId ? embeddedDraft : null}

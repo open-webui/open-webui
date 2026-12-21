@@ -35,6 +35,8 @@ export type AppLayoutContext = {
 	initNewChat?: (options?: {
 		preserveTabs?: boolean;
 		preserveInput?: boolean;
+		/** Keeps the note, file or other item beside the chat open beside the new one. */
+		keepBeside?: boolean;
 		temporary?: boolean;
 		url?: URL;
 	}) => Promise<void>;
@@ -49,6 +51,9 @@ export type ChatContext = {
 	submitPrompt?: (prompt: string) => void;
 	/** The folder the chat's file panel shows on a machine, if it shows one there. */
 	getCurrentDirectory?: (machineId: string | null) => string | undefined;
+	/** The item in the pane beside a new chat, sent with its first message unless dismissed. */
+	besideItem?: import('svelte/store').Readable<Record<string, any> | null>;
+	dismissBesideItem?: () => void;
 	/** Attaches an edited image to the composer, ready to send with the change to make. */
 	editImage?: (file: object) => void;
 };

@@ -73,6 +73,8 @@
 		createTabsState,
 		openTab,
 		openTabInSplit,
+		getTabBeside,
+		pageAttachment,
 		activateTab,
 		removeTab,
 		moveTab,
@@ -356,7 +358,11 @@
 		captureView();
 		if (viewEntry) void flushChatView(viewEntry);
 	};
-	export function resetForChatSwitch() {
+	// The tab beside the chat being left, shown again beside the new chat.
+	let keptTab: Tab | null = null;
+	export function resetForChatSwitch(keepBeside = false) {
+		const beside = keepBeside && fullWidth ? getTabBeside(tabs, mainChatTabId) : undefined;
+		keptTab = beside && tabAttachment(beside) ? beside : null;
 		leaveChatView();
 		setView({ status: 'idle' });
 		tabs = createTabsState();
@@ -412,6 +418,8 @@
 	let lastFolderView: string | null = null;
 	async function restoreChatView(id: string | null) {
 		if (!$user?.id) return;
+		const kept = id ? null : keptTab;
+		keptTab = null;
 		captureView();
 		if (viewEntry) void flushChatView(viewEntry);
 		// A chat shows while its layout loads. A folder opens as it was left, so it waits.
@@ -446,6 +454,19 @@
 				)
 			)
 				panels = activateTab(panels, mainChatTabId);
+			if (kept) {
+				const key = kept.href && pageTabKey(new URL(kept.href, location.origin));
+				const existing = panels.tabs.find(
+					(tab) =>
+						tab.id === kept.id ||
+						(key && tab.href && pageTabKey(new URL(tab.href, location.origin)) === key)
+				);
+				// A connection belongs to the chat it was made for, so the tab makes its own.
+				panels = activateTab(
+					openTabInSplit(panels, existing ?? { ...kept, target: undefined }),
+					mainChatTabId
+				);
+			}
 			if (poppedHref) pendingPageTab = { href: poppedHref, label: '', replace: true };
 			poppedHref = '';
 			entry.state.panels = panels;
@@ -607,6 +628,63 @@
 	> = {};
 	let dirtyFiles: Record<string, boolean> = {};
 	let fileContexts: Record<string, MachineContext | null> = {};
+	/** What `tab` shows, as a chat attachment; null when it can't be attached. */
+	const tabAttachment = (tab: Tab): Record<string, any> | null => {
+		if (tab.kind === 'page') {
+			// A page names its tab once it has loaded.
+			const item =
+				tab.href && tab.label !== $i18n.t('Loading...') ? pageAttachment(tab.href) : null;
+			return item && { ...item, name: tab.label, status: 'processed' };
+		}
+		if (tab.kind === 'chat') {
+			const main = tab.id === mainChatTabId;
+			const id = main ? (mainTabFolder || mainTabTeam ? null : chatId) : tab.chatId;
+			if (!isSavedChatId(id)) return null;
+			return {
+				type: 'chat',
+				id,
+				name: main ? mainTabTitle : tab.label,
+				collection_name: '',
+				status: 'processed'
+			};
+		}
+		const file = ['file', 'files'].includes(tab.kind) ? fileContexts[tab.id]?.file : null;
+		const machine = file && ($machines ?? []).find((item) => item.id === machineIdOf(file));
+		// Each chat has its own copy of a per-chat machine, where the file doesn't exist.
+		if (!file || !machine || machine.scope === 'chat') return null;
+		return { ...file, session_id: null };
+	};
+	/** The item in the pane beside the main chat. */
+	export let besideItem: Record<string, any> | null = null;
+	let besideItems: Record<string, Record<string, any> | null> = {};
+	const updateBesideItems = (..._dependencies: unknown[]) => {
+		const itemBeside = (id: string) => {
+			const tab = fullWidth && viewReady ? getTabBeside(tabs, id) : undefined;
+			return tab ? tabAttachment(tab) : null;
+		};
+		besideItem = itemBeside(mainChatTabId);
+		besideItems = Object.fromEntries(
+			tabs.tabs
+				.filter((tab) => tab.kind === 'chat' && tab.id !== mainChatTabId && !tab.chatId)
+				.map((tab) => [tab.id, itemBeside(tab.id)])
+		);
+	};
+	$: updateBesideItems(
+		tabs,
+		fullWidth,
+		viewReady,
+		fileContexts,
+		$machines,
+		chatId,
+		mainTabFolder,
+		mainTabTeam,
+		mainTabTitle
+	);
+	/** Saves pending edits of the page beside `id`, so the chat reads what is on screen. */
+	export const saveBeside = async (id = mainChatTabId) => {
+		const tab = getTabBeside(tabs, id);
+		if (tab?.kind === 'page') await pageViews[tab.id]?.savePending();
+	};
 	let panelTarget: HTMLElement | null = null;
 	let hasExtraTabs = false;
 	let commentAnchor: { comment_id?: string } = {};
@@ -1125,6 +1203,10 @@
 			const pending = $chatTabRequest && 'parentChatId' in $chatTabRequest ? $chatTabRequest : null;
 			const initialPrompt = pending?.parentChatId === chatId ? pending.prompt : '';
 			if (pending?.parentChatId === chatId) chatTabRequest.set(null);
+			// A new chat opens beside the page or file in use, not over it.
+			const covers = activeTab && activeTab.kind !== 'chat' && tabAttachment(activeTab);
+			if (!inSplit && fullWidth && covers && mainChatGroupId !== tabs.activeGroupId)
+				focusMainChat();
 			openPanel(
 				{
 					id,
@@ -2502,6 +2584,8 @@
 								...(chat.title ? { label: chat.title } : {})
 							})}
 						parentChatId={tab.parentChatId ?? ''}
+						besideItem={besideItems[tab.id] ?? null}
+						onSaveBeside={() => saveBeside(tab.id)}
 						parentFolderId={tab.href ? null : folderId}
 						history={chatHistory}
 						modelId={tab.href

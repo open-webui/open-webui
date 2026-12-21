@@ -2,7 +2,7 @@
 	import { getAccessToken } from '$lib/stores/session';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
-	import { getPageContext, onTabLeave } from '$lib/utils/page';
+	import { getPageContext, onTabAttach, onTabLeave } from '$lib/utils/page';
 	import type { AppLayoutContext } from '$lib/types';
 	const { goto, url: pageUrl, tab: pageTab } = getPageContext();
 
@@ -962,6 +962,7 @@
 	};
 	onNavigate(flushBeforeLeave);
 	onTabLeave(flushBeforeLeave);
+	onTabAttach(flushBeforeLeave);
 
 	$: if (id) {
 		init();

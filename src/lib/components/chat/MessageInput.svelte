@@ -20,7 +20,7 @@
 	dayjs.extend(relativeTime);
 
 	import { onDestroy, onMount, tick, getContext, createEventDispatcher } from 'svelte';
-	import { writable } from 'svelte/store';
+	import { readable, writable } from 'svelte/store';
 	import type { Writable } from 'svelte/store';
 
 	import { createPicker, getAuthToken } from '$lib/utils/google-drive-picker';
@@ -141,7 +141,13 @@
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
 
-	const { models, temporary, getCurrentDirectory } = getChatContext();
+	const {
+		models,
+		temporary,
+		getCurrentDirectory,
+		besideItem = readable(null),
+		dismissBesideItem
+	} = getChatContext();
 
 	const i18n: any = getContext('i18n');
 	export let selectedMachineId: Pick<Writable<string | null>, 'subscribe' | 'set'>;
@@ -2332,7 +2338,7 @@
 								</div>
 							{/if}
 
-							{#if files.length > 0}
+							{#if files.length > 0 || $besideItem}
 								<div class="mx-2 mt-2 pb-1 flex items-center flex-wrap gap-1.5">
 									{#each files as file, fileIdx}
 										{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
@@ -2433,6 +2439,20 @@
 											/>
 										{/if}
 									{/each}
+									{#if $besideItem}
+										<FileItem
+											item={$besideItem}
+											name={$besideItem.name}
+											type={$besideItem.type}
+											size={$besideItem.size}
+											dismissible={true}
+											small={true}
+											on:dismiss={() => {
+												dismissBesideItem?.();
+												focus();
+											}}
+										/>
+									{/if}
 								</div>
 							{/if}
 
@@ -2452,7 +2472,7 @@
 
 								<div
 									class="scrollbar-hidden rtl:text-right ltr:text-left bg-transparent dark:text-base-100 outline-hidden w-full pb-0.5 px-1 resize-none h-fit max-h-96 overflow-auto {files.length ===
-									0
+										0 && !$besideItem
 										? atSelectedModel !== undefined
 											? 'pt-1'
 											: 'pt-2'

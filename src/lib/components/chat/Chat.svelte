@@ -242,7 +242,11 @@
 	const selectedMachineId = tabbed ? writable(get(_selectedMachineId)) : _selectedMachineId;
 	const machineSkills = tabbed ? writable<any[]>([]) : _machineSkills;
 	const models = tabbed ? writable(get(_models)) : _models;
+	// What the composer shows of `besideItem`, and the first message takes along.
+	const shownBesideItem = writable<Record<string, any> | null>(null);
 	setChatContext({
+		besideItem: shownBesideItem,
+		dismissBesideItem: () => (besideDismissed = true),
 		chatId,
 		models,
 		temporary: temporaryChat,
@@ -257,6 +261,11 @@
 	});
 	export let embeddedTitle = '';
 	export let embeddedChats = [];
+	/** What the pane beside this chat shows, as an attachment. */
+	export let besideItem: Record<string, any> | null = null;
+	export let onSaveBeside: (() => Promise<void>) | null = null;
+	/** Removed from the composer; it stays off until another new chat starts. */
+	export let besideDismissed = false;
 	export let embeddedDraftKey = '';
 	export let embeddedDraft: {
 		controls?: ReturnType<typeof getChatInputControls>;
@@ -1304,7 +1313,9 @@
 		if (embeddedDraft?.submit || initialPrompt) {
 			await tick();
 			if (!signal.aborted)
-				submitHandler(embeddedDraft?.submit ? embeddedDraft.prompt : initialPrompt);
+				submitHandler(embeddedDraft?.submit ? embeddedDraft.prompt : initialPrompt, {
+					attachBeside: false
+				});
 		}
 	};
 
@@ -3435,13 +3446,14 @@
 
 	// New Chat buttons swap the page without navigating, so the router doesn't announce it.
 	const startNewChat: typeof initNewChat = async (options) => {
-		await initNewChat(options);
+		await initNewChat({ ...options, keepBeside: true });
 		if (!embedded) announce(document.title);
 	};
 
 	const initNewChat: NonNullable<AppLayoutContext['initNewChat']> = async ({
 		preserveTabs = false,
 		preserveInput = false,
+		keepBeside = false,
 		temporary,
 		url = initialPage || preserveTabs ? undefined : $page.url
 	} = {}) => {
@@ -3460,7 +3472,8 @@
 		}
 		if (destinationFolder?.id) mainChatHref = `/folders/${destinationFolder.id}`;
 
-		tabs?.resetForChatSwitch();
+		tabs?.resetForChatSwitch(keepBeside);
+		besideDismissed = false;
 		cacheOpenChat();
 		loading = true;
 		if (
@@ -3759,7 +3772,7 @@
 					await tick();
 					if (event.handoff.isCurrent()) {
 						event.handoff.complete();
-						void submitHandler(event.data.query ?? '');
+						void submitHandler(event.data.query ?? '', { attachBeside: false });
 					} else {
 						event.handoff.complete('The handoff expired. Send again from Spotlight.');
 					}
@@ -3779,7 +3792,7 @@
 
 		await tick();
 		if (!$mobile) messageInput?.focus({ preventScroll: true });
-		if (queuedPrompt) submitHandler(queuedPrompt);
+		if (queuedPrompt) submitHandler(queuedPrompt, { attachBeside: false });
 	};
 
 	// The history of a chat shown from the cache, until the server's copy replaces it.
@@ -5202,13 +5215,44 @@
 		return _chatId;
 	};
 
+	const getShownBesideItem = (..._dependencies: unknown[]) => {
+		const item = besideItem;
+		if (!item || besideDismissed || loading || $chatId || history.currentId) return null;
+		if (files.some((file) => file.type === item.type && file.id === item.id)) return null;
+		const maxCount = $config?.file?.max_count ?? null;
+		if (maxCount !== null && files.length + chatFiles.length >= maxCount) return null;
+		// A message's files share one machine.
+		const machineFile = item.type === 'filesystem' && files.find((f) => f.type === 'filesystem');
+		return machineFile && machineIdOf(machineFile) !== machineIdOf(item) ? null : item;
+	};
+	$: shownBesideItem.set(
+		getShownBesideItem(
+			besideItem,
+			besideDismissed,
+			loading,
+			$chatId,
+			history,
+			files,
+			chatFiles,
+			$config
+		)
+	);
+
 	const submitHandler = async (
 		userPrompt: string,
 		{
 			_raw = false,
-			bridge: bridgeRequest = null
-		}: { _raw?: boolean; bridge?: { userMessageId: string; modelId: string } | null } = {}
+			bridge: bridgeRequest = null,
+			attachBeside = true
+		}: {
+			_raw?: boolean;
+			bridge?: { userMessageId: string; modelId: string } | null;
+			attachBeside?: boolean;
+		} = {}
 	): Promise<BridgeSubmission> => {
+		// Setting up the chat clears it, so it is read first.
+		const beside = attachBeside ? $shownBesideItem : null;
+		const withBeside = (list: any[]) => (beside ? [...list, beside] : list);
 		if (embedded && onBeforeNoteSubmit) {
 			try {
 				await onBeforeNoteSubmit();
@@ -5333,6 +5377,20 @@
 
 		if (!bridgeRequest) blurMobileInput();
 
+		if (beside) {
+			const currentHistory = history;
+			processing = 'uploading';
+			try {
+				await (onSaveBeside ?? tabs?.saveBeside)?.();
+			} catch {
+				// The page has said why its edits could not be saved.
+				return { status: 'rejected' };
+			} finally {
+				processing = '';
+			}
+			if (history !== currentHistory) return { status: 'rejected' };
+		}
+
 		// Uploads need the chat first. Otherwise the message shows at once and submitPrompt sets
 		// up the chat, which can take several round trips (e.g. a folder's working directory).
 		if (
@@ -5342,7 +5400,7 @@
 			const currentHistory = history;
 			processing = 'uploading';
 			try {
-				const _chatId = await getChatId(currentHistory);
+				const _chatId = await getChatId(currentHistory, withBeside(files));
 				if (_chatId === null || history !== currentHistory) return { status: 'rejected' };
 				if (!(await messageInput?.uploadPendingFiles(_chatId || (await initChatHandler(history)))))
 					return { status: 'rejected' };
@@ -5364,7 +5422,10 @@
 			if (bridgeRequest) return { status: 'deferred' };
 			chatRequestQueues.update((q) => ({
 				...q,
-				[$chatId]: [...(q[$chatId] ?? []), { id: uuidv4(), prompt: userPrompt, files }]
+				[$chatId]: [
+					...(q[$chatId] ?? []),
+					{ id: uuidv4(), prompt: userPrompt, files: withBeside(files) }
+				]
 			}));
 			messageInput?.setText('');
 			prompt = '';
@@ -5405,7 +5466,7 @@
 		// Clear input and submit
 		messageInput?.setText('');
 		prompt = '';
-		const _files = structuredClone(files);
+		const _files = structuredClone(withBeside(files));
 		files = [];
 		messageInput?.setText('');
 
@@ -7436,6 +7497,7 @@
 					{getEmbeddedDraft}
 					chatLoading={loading}
 					chatStreaming={streaming}
+					bind:besideItem
 					bind:fullWidth={fullWidthTabs}
 					bind:mainChatActive
 					bind:mainChatStyle

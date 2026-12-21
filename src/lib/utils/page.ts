@@ -15,6 +15,8 @@ export type PageContext = {
 	/** What double-clicking the tab's title does. */
 	setRename: (rename: (() => void) | undefined) => void;
 	beforeLeave: Set<() => boolean | void | Promise<boolean | void>>;
+	/** Saves pending edits without asking, so a chat beside the page reads what is on screen. */
+	beforeAttach: Set<() => void | Promise<void>>;
 };
 
 export function getPageContext() {
@@ -25,6 +27,12 @@ export function getPageContext() {
 		url: tab?.url ?? derived(page, ($page) => $page.url),
 		goto: tab?.goto ?? goto
 	};
+}
+
+export function onTabAttach(callback: () => void | Promise<void>) {
+	const { tab } = getPageContext();
+	tab?.beforeAttach.add(callback);
+	onDestroy(() => tab?.beforeAttach.delete(callback));
 }
 
 export function onTabLeave(callback: () => boolean | void | Promise<boolean | void>) {

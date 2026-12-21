@@ -29,6 +29,10 @@
 		for (const callback of beforeLeave) if ((await callback()) === false) return false;
 		return true;
 	}
+	const beforeAttach: PageContext['beforeAttach'] = new Set();
+	export async function savePending() {
+		for (const callback of beforeAttach) await callback();
+	}
 	async function navigate(target: string | URL, options?: Parameters<typeof goto>[1]) {
 		const next = new URL(target, $url);
 		if (next.origin !== location.origin || !pageTabKey(next)) return goto(next, options);
@@ -40,6 +44,7 @@
 		active: visible,
 		goto: navigate,
 		beforeLeave,
+		beforeAttach,
 		setActions: (snippet) => (actions = snippet),
 		setTitleEditor: (snippet) => (titleEditor = snippet),
 		setRename: (handler) => (rename = handler),
