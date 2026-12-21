@@ -4,8 +4,11 @@ NOTE: This vector database integration is community-supported and maintained on 
 
 import logging
 import re
+import threading
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager, nullcontext
+from functools import wraps
 from typing import Any, Optional
 
 from open_webui.config import (
@@ -48,6 +51,15 @@ BM25_BACKFILL_BATCH_SIZE = 128
 BM25_BACKFILL_WORKERS = 8
 BM25_BACKFILL_INSERTS_IN_FLIGHT = 4
 _SAFE_METADATA_KEY_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')
+
+
+def _locked(func: Callable[..., Any]) -> Callable[..., Any]:
+    @wraps(func)
+    def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
+        with self.lock:
+            return func(self, *args, **kwargs)
+
+    return wrapper
 
 
 def _escape_milvus_string(value: str) -> str:
@@ -219,18 +231,22 @@ def _copy_to_bm25_collection(
                 output_fields=output_fields,
                 batch_size=BM25_BACKFILL_BATCH_SIZE,
             )
-            with ThreadPoolExecutor(max_workers=BM25_BACKFILL_INSERTS_IN_FLIGHT) as insert_executor:
-                inserts = []
+            if MILVUS_URI.endswith('.db'):
                 while batch := iterator.next():
-                    if len(inserts) == BM25_BACKFILL_INSERTS_IN_FLIGHT:
-                        inserts.pop(0).result()
-                    inserts.append(
-                        insert_executor.submit(
-                            client.insert, collection_name=staging_collection, data=to_bm25_rows(batch)
+                    client.insert(collection_name=staging_collection, data=to_bm25_rows(batch))
+            else:
+                with ThreadPoolExecutor(max_workers=BM25_BACKFILL_INSERTS_IN_FLIGHT) as insert_executor:
+                    inserts = []
+                    while batch := iterator.next():
+                        if len(inserts) == BM25_BACKFILL_INSERTS_IN_FLIGHT:
+                            inserts.pop(0).result()
+                        inserts.append(
+                            insert_executor.submit(
+                                client.insert, collection_name=staging_collection, data=to_bm25_rows(batch)
+                            )
                         )
-                    )
-                for insert in inserts:
-                    insert.result()
+                    for insert in inserts:
+                        insert.result()
             iterator.close()
         finally:
             if was_released:
@@ -244,6 +260,7 @@ def _copy_to_bm25_collection(
 class MilvusClient(VectorDBBase):
     def __init__(self):
         self.collection_prefix = 'open_webui'
+        self.lock: AbstractContextManager[Any] = threading.RLock() if MILVUS_URI.endswith('.db') else nullcontext()
         if MILVUS_TOKEN is None:
             self.client = Client(uri=MILVUS_URI, db_name=MILVUS_DB, server_pem_path=MILVUS_SERVER_PEM_PATH)
         else:
@@ -408,11 +425,13 @@ class MilvusClient(VectorDBBase):
             metric_type,
         )
 
+    @_locked
     def has_collection(self, collection_name: str) -> bool:
         # Check if the collection exists based on the collection name.
         collection_name = collection_name.replace('-', '_')
         return self.client.has_collection(collection_name=f'{self.collection_prefix}_{collection_name}')
 
+    @_locked
     def list_collections(self) -> list[str]:
         prefix = f'{self.collection_prefix}_'
         return [
@@ -421,11 +440,13 @@ class MilvusClient(VectorDBBase):
             if collection_name_full.startswith(prefix) and not collection_name_full.endswith(BM25_STAGING_SUFFIX)
         ]
 
+    @_locked
     def delete_collection(self, collection_name: str):
         # Delete the collection based on the collection name.
         collection_name = collection_name.replace('-', '_')
         return self.client.drop_collection(collection_name=f'{self.collection_prefix}_{collection_name}')
 
+    @_locked
     def search(
         self,
         collection_name: str,
@@ -452,6 +473,7 @@ class MilvusClient(VectorDBBase):
         )
         return self._result_to_search_result(result)
 
+    @_locked
     def hybrid_search(
         self,
         collection_name: str,
@@ -497,6 +519,7 @@ class MilvusClient(VectorDBBase):
             hybrid_bm25_weight=hybrid_bm25_weight,
         )
 
+    @_locked
     def query(self, collection_name: str, filter: dict, limit: Optional[int] = None):
         collection_name = collection_name.replace('-', '_')
         if not self.has_collection(collection_name):
@@ -552,6 +575,7 @@ class MilvusClient(VectorDBBase):
             )
             return None
 
+    @_locked
     def get(self, collection_name: str) -> Optional[GetResult]:
         # Get all the items in the collection. This can be very resource-intensive for large collections.
         collection_name = collection_name.replace('-', '_')
@@ -562,6 +586,7 @@ class MilvusClient(VectorDBBase):
         # This will use the paginated query logic.
         return self.query(collection_name=collection_name, filter={}, limit=-1)
 
+    @_locked
     def insert(self, collection_name: str, items: list[VectorItem]):
         # Insert the items into the collection, if the collection does not exist, it will be created.
         collection_name = collection_name.replace('-', '_')
@@ -601,6 +626,7 @@ class MilvusClient(VectorDBBase):
             log.error(f'Milvus insert failed for {self.collection_prefix}_{collection_name} ({len(items)} items): {e}')
             raise
 
+    @_locked
     def upsert(self, collection_name: str, items: list[VectorItem]):
         # Update the items in the collection, if the items are not present, insert them. If the collection does not exist, it will be created.
         collection_name = collection_name.replace('-', '_')
@@ -644,6 +670,7 @@ class MilvusClient(VectorDBBase):
             log.error(f'Milvus upsert failed for {self.collection_prefix}_{collection_name} ({len(items)} items): {e}')
             raise
 
+    @_locked
     def delete(
         self,
         collection_name: str,
@@ -682,6 +709,7 @@ class MilvusClient(VectorDBBase):
             )
             return None
 
+    @_locked
     def reset(self):
         # Resets the database. This will delete all collections and item entries that match the prefix.
         log.warning(f"Resetting Milvus: Deleting all collections with prefix '{self.collection_prefix}'.")

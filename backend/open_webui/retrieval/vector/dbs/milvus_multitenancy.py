@@ -4,6 +4,8 @@ NOTE: This vector database integration is community-supported and maintained on 
 
 import logging
 import re
+import threading
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any, Dict, List, Optional, Tuple
 
 from open_webui.config import (
@@ -24,6 +26,7 @@ from open_webui.retrieval.vector.dbs.milvus import (
     _add_bm25_fields,
     _backfill_bm25_collections,
     _has_bm25_field,
+    _locked,
     _metadata_exprs,
     _supports_bm25,
     _truncate_text,
@@ -77,6 +80,7 @@ class MilvusClient(VectorDBBase):
     def __init__(self):
         # Milvus collection names can only contain numbers, letters, and underscores.
         self.collection_prefix = MILVUS_COLLECTION_PREFIX.replace('-', '_')
+        self.lock: AbstractContextManager[Any] = threading.RLock() if MILVUS_URI.endswith('.db') else nullcontext()
         self.client = Client(
             uri=MILVUS_URI, token=MILVUS_TOKEN, db_name=MILVUS_DB, server_pem_path=MILVUS_SERVER_PEM_PATH
         )
@@ -193,6 +197,7 @@ class MilvusClient(VectorDBBase):
         if not self.client.has_collection(mt_collection_name):
             self._create_shared_collection(mt_collection_name, dimension)
 
+    @_locked
     def has_collection(self, collection_name: str) -> bool:
         mt_collection, resource_id = self._get_collection_and_resource_id(collection_name)
         _validate_resource_id(resource_id)
@@ -208,6 +213,7 @@ class MilvusClient(VectorDBBase):
         )
         return len(res) > 0
 
+    @_locked
     def upsert(self, collection_name: str, items: List[VectorItem]):
         if not items:
             return
@@ -249,6 +255,7 @@ class MilvusClient(VectorDBBase):
             )
             raise
 
+    @_locked
     def search(
         self,
         collection_name: str,
@@ -293,6 +300,7 @@ class MilvusClient(VectorDBBase):
 
         return SearchResult(ids=ids, documents=documents, metadatas=metadatas, distances=distances)
 
+    @_locked
     def hybrid_search(
         self,
         collection_name: str,
@@ -336,6 +344,7 @@ class MilvusClient(VectorDBBase):
             hybrid_bm25_weight=hybrid_bm25_weight,
         )
 
+    @_locked
     def delete(
         self,
         collection_name: str,
@@ -360,12 +369,14 @@ class MilvusClient(VectorDBBase):
 
         self.client.delete(collection_name=mt_collection, filter=' and '.join(expr))
 
+    @_locked
     def reset(self):
         for collection_name in self.shared_collections:
             if self.client.has_collection(collection_name):
                 self.client.drop_collection(collection_name)
             self.client.drop_collection(f'{collection_name}{BM25_STAGING_SUFFIX}')
 
+    @_locked
     def delete_collection(self, collection_name: str):
         mt_collection, resource_id = self._get_collection_and_resource_id(collection_name)
         _validate_resource_id(resource_id)
@@ -374,6 +385,7 @@ class MilvusClient(VectorDBBase):
 
         self.client.delete(collection_name=mt_collection, filter=f"{RESOURCE_ID_FIELD} == '{resource_id}'")
 
+    @_locked
     def query(self, collection_name: str, filter: Dict[str, Any], limit: Optional[int] = None) -> Optional[GetResult]:
         mt_collection, resource_id = self._get_collection_and_resource_id(collection_name)
         _validate_resource_id(resource_id)
@@ -416,8 +428,10 @@ class MilvusClient(VectorDBBase):
 
         return GetResult(ids=[ids], documents=[documents], metadatas=[metadatas])
 
+    @_locked
     def get(self, collection_name: str) -> Optional[GetResult]:
         return self.query(collection_name, filter={}, limit=None)
 
+    @_locked
     def insert(self, collection_name: str, items: List[VectorItem]):
         return self.upsert(collection_name, items)
