@@ -232,12 +232,18 @@ def get_message_list(messages_map, message_id):
 
 
 def get_messages_content(messages: list[dict]) -> str:
-    return '\n'.join([f'{message["role"].upper()}: {get_content_from_message(message) or ""}' for message in messages])
+    return '\n'.join(
+        [
+            f'{role.upper()}: {get_content_from_message(message) or ""}'
+            for message in messages
+            if (role := message.get('role'))
+        ]
+    )
 
 
 def get_last_user_message_item(messages: list[dict]) -> dict | None:
     for message in reversed(messages):
-        if message['role'] == 'user':
+        if message.get('role') == 'user':
             return message
     return None
 
@@ -750,7 +756,7 @@ def get_last_assistant_message(messages: list[dict]) -> str | None:
 
 def get_system_message(messages: list[dict]) -> dict | None:
     for message in messages:
-        if message['role'] == 'system':
+        if message.get('role') == 'system':
             return message
     return None
 

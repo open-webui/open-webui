@@ -1617,8 +1617,9 @@ async def get_sources_from_items(
                     message_list = get_message_list(messages_map, message_id)
                     message_history = '\n'.join(
                         [
-                            f'#### {m.get("role", "user").capitalize()}\n{get_content_from_message(m) or ""}\n'
-                            for m in message_list
+                            f'#### {role.capitalize()}\n{get_content_from_message(message) or ""}\n'
+                            for message in message_list
+                            if (role := message.get('role'))
                         ]
                     )
 
