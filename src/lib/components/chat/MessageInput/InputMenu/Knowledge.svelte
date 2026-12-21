@@ -250,6 +250,7 @@
 						<Tooltip content={$i18n.t('Show Files')} placement="top">
 							<button
 								aria-label={$i18n.t('Show Files')}
+								aria-expanded={selectedItem?.id === item.id}
 								type="button"
 								class=" ms-2 opacity-50 hover:opacity-100 transition"
 								on:click={() => {
