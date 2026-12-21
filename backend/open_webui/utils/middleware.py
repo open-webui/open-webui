@@ -208,6 +208,7 @@ from open_webui.utils.tools import (
     get_updated_tool_function,
     is_file_context_enabled,
 )
+from open_webui.utils.validate import validate_tool_image_data_uri
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
@@ -941,19 +942,27 @@ async def tool_result_with_citations(name, params, result, tool, model, source_i
 BASE64_IMAGE_DATA_URI_RE = re.compile(r'data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}', re.IGNORECASE)
 
 
-def extract_base64_images(value: Any, files: list) -> Any:
+def _valid_tool_image_url(value: Any) -> bool:
+    return validate_tool_image_data_uri(value)
+
+
+def extract_base64_images(value: Any, files: list, invalid_images: list | None = None) -> Any:
     """Move base64 image data URIs out of a tool result so they do not reach the model as text."""
     if isinstance(value, str):
         if BASE64_IMAGE_DATA_URI_RE.fullmatch(value):
-            files.append({'type': 'image', 'url': value})
-            return '[image]'
+            if _valid_tool_image_url(value):
+                files.append({'type': 'image', 'url': value})
+                return '[image]'
+            if invalid_images is not None:
+                invalid_images.append(value)
+            return '[invalid image]'
         return value
     if isinstance(value, dict):
-        return {key: extract_base64_images(item, files) for key, item in value.items()}
+        return {key: extract_base64_images(item, files, invalid_images) for key, item in value.items()}
     if isinstance(value, list):
-        return [extract_base64_images(item, files) for item in value]
+        return [extract_base64_images(item, files, invalid_images) for item in value]
     if isinstance(value, tuple):
-        return tuple(extract_base64_images(item, files) for item in value)
+        return tuple(extract_base64_images(item, files, invalid_images) for item in value)
     return value
 
 
@@ -1103,8 +1112,11 @@ async def process_tool_result(
     # responses from execute_tool_server).  Move the data URI to
     # tool_result_files and replace tool_result with a text summary.
     if isinstance(tool_result, str) and tool_result.startswith('data:image/'):
-        tool_result_files.append({'type': 'image', 'url': tool_result})
-        tool_result = f'{tool_function_name}: Image file read successfully.'
+        if _valid_tool_image_url(tool_result):
+            tool_result_files.append({'type': 'image', 'url': tool_result})
+            tool_result = f'{tool_function_name}: Image file read successfully.'
+        else:
+            tool_result = f'{tool_function_name}: Error: the returned image is invalid or truncated.'
 
     if isinstance(tool_result, list):
         if tool_type == 'mcp':  # MCP
@@ -1120,9 +1132,15 @@ async def process_tool_result(
                                 pass
                         tool_response.append(text)
                     elif item.get('type') in ['image', 'audio']:
+                        image_data_url = f'data:{item.get("mimeType")};base64,{item.get("data", item.get("blob", ""))}'
+                        if item.get('type') == 'image' and not _valid_tool_image_url(image_data_url):
+                            tool_response.append(
+                                f'{tool_function_name}: Error: the returned image is invalid or truncated.'
+                            )
+                            continue
                         file_url = await get_file_url_from_base64(
                             request,
-                            f'data:{item.get("mimeType")};base64,{item.get("data", item.get("blob", ""))}',
+                            image_data_url,
                             {
                                 'chat_id': metadata.get('chat_id', None),
                                 'message_id': metadata.get('message_id', None),
@@ -1150,12 +1168,18 @@ async def process_tool_result(
                             resource_mime_type = resource.get('mimeType') or 'application/octet-stream'
                             resource_blob = resource.get('blob', '')
                             if resource_mime_type.startswith('image/'):
-                                tool_result_files.append(
-                                    {
-                                        'type': 'image',
-                                        'url': f'data:{resource_mime_type};base64,{resource_blob}',
-                                    }
-                                )
+                                resource_image_url = f'data:{resource_mime_type};base64,{resource_blob}'
+                                if _valid_tool_image_url(resource_image_url):
+                                    tool_result_files.append(
+                                        {
+                                            'type': 'image',
+                                            'url': resource_image_url,
+                                        }
+                                    )
+                                else:
+                                    tool_response.append(
+                                        f'{tool_function_name}: Error: the returned image is invalid or truncated.'
+                                    )
                             else:
                                 resource_uri = resource.get('uri', 'resource')
                                 tool_response.append(
@@ -1176,7 +1200,10 @@ async def process_tool_result(
                     )
                     tool_result.remove(item)
 
-    tool_result = extract_base64_images(tool_result, tool_result_files)
+    invalid_images = []
+    tool_result = extract_base64_images(tool_result, tool_result_files, invalid_images)
+    if invalid_images:
+        tool_result = f'{tool_function_name}: Error: the returned image is invalid or truncated.'
 
     if isinstance(tool_result, list):
         tool_result = {'results': tool_result}

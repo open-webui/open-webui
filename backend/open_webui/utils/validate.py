@@ -1,5 +1,7 @@
 """Validation utilities for user-supplied input."""
 
+import base64
+import binascii
 import io
 import re
 from urllib.parse import urlparse
@@ -101,6 +103,36 @@ IMAGE_FORMATS = ('PNG', 'JPEG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'AVIF', 'ICO')
 BACKGROUND_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 BACKGROUND_IMAGE_MAX_PIXELS = 25_000_000
 BACKGROUND_IMAGE_MIME_TYPES = {'PNG': 'image/png', 'JPEG': 'image/jpeg', 'WEBP': 'image/webp', 'GIF': 'image/gif'}
+
+
+def validate_tool_image(data: bytes) -> bool:
+    """Return whether bytes from a tool are a decodable raster image.
+
+    Tool output can be persisted and replayed on every following turn, so it
+    needs the same decode check as uploaded images before it is exposed to a
+    model.  ``Image.verify`` catches truncated structure while ``load`` forces
+    formats that defer pixel decoding to read the complete image.
+    """
+    try:
+        with Image.open(io.BytesIO(data), formats=IMAGE_FORMATS) as image:
+            image.verify()
+        with Image.open(io.BytesIO(data), formats=IMAGE_FORMATS) as image:
+            image.load()
+        return True
+    except (OSError, SyntaxError, Image.DecompressionBombError, ValueError):
+        return False
+
+
+def validate_tool_image_data_uri(value: str) -> bool:
+    """Return whether a base64 image data URI contains a decodable image."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r'data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}', value, re.IGNORECASE
+    ):
+        return False
+    try:
+        return validate_tool_image(base64.b64decode(value.split(',', 1)[1], validate=True))
+    except (binascii.Error, ValueError, TypeError):
+        return False
 
 
 def validate_background_image(data: bytes) -> str:
