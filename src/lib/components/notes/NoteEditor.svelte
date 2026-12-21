@@ -567,8 +567,10 @@
 			let targetJson = target.content.json;
 			if (!targetJson) {
 				// A page written as Markdown elsewhere has no editor JSON yet: parse it like the editor would.
-				const element = document.createElement('div');
-				element.innerHTML = target.content.html || noteMarkdownToHtml(target.content.md ?? '');
+				const element = new DOMParser().parseFromString(
+					target.content.html || noteMarkdownToHtml(target.content.md ?? ''),
+					'text/html'
+				).body;
 				targetJson = PMDOMParser.fromSchema(editor.schema).parse(element).toJSON();
 			}
 			const json = {
