@@ -4,6 +4,7 @@ import logging
 from urllib.parse import urlparse
 
 import requests
+from open_webui.env import ENABLE_FORWARD_USER_INFO_HEADERS
 from open_webui.retrieval.web.main import SearchResult, get_filtered_results
 from open_webui.utils.headers import include_user_info_headers
 
@@ -26,7 +27,7 @@ def search_microsoft_web_iq(
             'x-apikey': api_key,
             'content-type': 'application/json',
         }
-        if user is not None:
+        if ENABLE_FORWARD_USER_INFO_HEADERS and user is not None:
             headers = include_user_info_headers(headers, user)
 
         response = requests.post(
