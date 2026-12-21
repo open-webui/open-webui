@@ -2295,9 +2295,11 @@
 				activeTab.id !== mainChatTabId &&
 				$settings.showChatTitleInTab !== false)
 				? `${activeTab.label} / ${$WEBUI_NAME}`
-				: $settings.showChatTitleInTab !== false && chatId && title
-					? `${title.length > 30 ? `${title.slice(0, 30)}...` : title} / ${$WEBUI_NAME}`
-					: $WEBUI_NAME}</title
+				: mainTabTeam && activeTab?.id === mainChatTabId
+					? `${mainTabTeam.name} / ${$WEBUI_NAME}`
+					: $settings.showChatTitleInTab !== false && chatId && title
+						? `${title.length > 30 ? `${title.slice(0, 30)}...` : title} / ${$WEBUI_NAME}`
+						: $WEBUI_NAME}</title
 		>
 	{/if}
 </svelte:head>
