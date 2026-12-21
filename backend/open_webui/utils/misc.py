@@ -750,7 +750,7 @@ def get_last_assistant_message(messages: list[dict]) -> str | None:
 
 def get_system_message(messages: list[dict]) -> dict | None:
     for message in messages:
-        if message['role'] == 'system':
+        if message.get('role') == 'system':
             return message
     return None
 

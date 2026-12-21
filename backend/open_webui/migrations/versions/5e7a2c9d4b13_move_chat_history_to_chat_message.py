@@ -176,6 +176,8 @@ def _move_chat_history(
                 columns.id,
                 columns.user_id,
                 columns.role,
+                columns.parent_id,
+                columns.model_id,
                 columns.content,
                 columns.output,
                 columns.usage,
@@ -210,6 +212,14 @@ def _move_chat_history(
                 'created_at': created_at or stored.created_at,
                 **_message_columns(message),
             }
+            # Some older saves left these keys out of the chat; the row keeps the values it already has.
+            for column, keys in (
+                ('role', ('role',)),
+                ('parent_id', ('parent_id', 'parentId')),
+                ('model_id', ('model_id', 'model')),
+            ):
+                if not any(key in message for key in keys):
+                    row[column] = getattr(stored, column) or row[column]
             updates.append(_with_data(row, message))
         else:
             row = {

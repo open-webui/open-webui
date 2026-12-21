@@ -426,8 +426,9 @@ class ChatMessageTable:
                 if column.key not in cls.EXCLUDED_COLUMNS and message[column.key] is not None
             },
         }
+        # Some older chats saved a message without its role; the chat shows those as replies.
         if message_dict.get('role') == '':
-            del message_dict['role']
+            message_dict['role'] = 'assistant'
         message_dict.setdefault('content', '')
         return message_dict
 
