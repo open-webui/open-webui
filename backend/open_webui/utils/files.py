@@ -25,11 +25,12 @@ from open_webui.models.files import Files
 from open_webui.retrieval.web.utils import get_ssrf_safe_session, validate_url
 from open_webui.routers.audio import convert_audio_to_wav
 from open_webui.routers.files import get_max_file_size_bytes, upload_file_handler
-from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.routers.images import (
     get_image_data,
     upload_image,
 )
+from open_webui.utils.access_control.files import has_access_to_file
+from open_webui.utils.validate import validate_tool_image_data_uri
 from open_webui.storage.provider import Storage
 
 BASE64_IMAGE_URL_PREFIX = re.compile(r'data:image/\w+;base64,', re.IGNORECASE)
@@ -116,7 +117,7 @@ async def get_image_url_from_base64(request, base64_image_string, metadata, user
         image_url = ''
         # Extract base64 image data from the line
         image_data, content_type = await get_image_data(base64_image_string)
-        if image_data is not None:
+        if image_data is not None and validate_tool_image_data_uri(base64_image_string):
             _, image_file = await upload_image(
                 request,
                 image_data,
