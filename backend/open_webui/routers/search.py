@@ -21,6 +21,7 @@ from open_webui.models.tags import resource_tag_filter
 from open_webui.models.users import User
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_verified_user
+from open_webui.utils.misc import limit_search_terms
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, and_, case, cast, func, literal, or_, select, text, union_all
 from sqlalchemy.exc import DBAPIError
@@ -59,7 +60,7 @@ class SearchResponse(BaseModel):
 
 
 def terms_for(query: str) -> list[str]:
-    return list(dict.fromkeys(query.lower().split()))[:12]
+    return limit_search_terms(query.lower().split())
 
 
 def pattern(value: str) -> str:
@@ -312,7 +313,7 @@ async def search_workspace(  # noqa: C901 — keep permission scoping and source
         if folder_names:
             matched_folders = await Folders.search_folders_by_names(user.id, folder_names, db=db)
             stmt = stmt.where(Chat.folder_id.in_([folder.id for folder in matched_folders]))
-        for tag_id in tag_ids:
+        for tag_id in limit_search_terms(tag_ids):
             stmt = stmt.where(resource_tag_filter('chat', Chat.id, [tag_id]))
         sources['chat'] = (Chat, apply_match(stmt, Chat), rank, Chat.updated_at)
         if not scope and sharing != 'mine' and not chat_filtered:

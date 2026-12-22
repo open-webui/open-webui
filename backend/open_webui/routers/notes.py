@@ -40,6 +40,7 @@ from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.misc import limit_search_terms
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,7 +71,7 @@ def truncate_note_data(data: Optional[dict], max_length: int = 1000, query: str 
     page = matching_page(data, query)
     md = page['content'].get('md') or ''
     text = md.lower()
-    hits = [text.find(term) for term in query.lower().split() if term in text]
+    hits = [text.find(term) for term in limit_search_terms(query.lower().split()) if term in text]
     # Start a little before the first search hit so the list can show the words around it.
     start = max(0, min(hits) - 100) if hits else 0
     return {
@@ -197,6 +198,7 @@ async def search_notes(
 
     filter = {}
     if query:
+        query = query[:500]
         filter['query'] = query
     if folder_id:
         filter['folder_id'] = folder_id
