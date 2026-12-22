@@ -194,7 +194,15 @@ async def update_canvas_access_by_id(
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    await get_canvas_with_access(id, user, 'write', db)
+    canvas = await get_canvas_with_access(id, user, 'write', db)
+    if (
+        user.role != 'admin'
+        and canvas.user_id != user.id
+        and not await AccessGrants.has_access(
+            user_id=user.id, resource_type='canvas', resource_id=canvas.id, permission='write', db=db
+        )
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
     grants = await validate_access_grants(
         await Config.get('user.permissions'), user.id, user.role, form_data.access_grants, resource_type='canvas'
     )
