@@ -284,6 +284,14 @@
 	ariaLabel={$i18n.t('Files')}
 >
 	<div class="px-4 pb-3 pt-3 text-base-700 dark:text-base-200">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{selectionStatus === 'error'
+				? $i18n.t('Could not select all matching files. Your selection has not changed.')
+				: loadError
+					? $i18n.t('Could not load files.')
+					: ''}
+		</div>
+
 		<div class="mb-2 flex h-6 items-center gap-2">
 			<div class="flex flex-1 items-center gap-1.5 text-sm font-medium">
 				{$i18n.t('Files')}
@@ -394,7 +402,7 @@
 				<Spinner className="size-3" /><span>{$i18n.t('Selecting all matching files...')}</span>
 			</div>
 		{:else if selectionStatus === 'error'}
-			<div class="flex items-center gap-2 px-1 py-1 text-[0.6875rem] text-base-500" role="alert">
+			<div class="flex items-center gap-2 px-1 py-1 text-[0.6875rem] text-base-500">
 				<span
 					>{$i18n.t('Could not select all matching files. Your selection has not changed.')}</span
 				><button disabled={busy} class="shrink-0 underline" on:click={selectAllMatching}
@@ -536,7 +544,7 @@
 					</div>
 				{/each}
 				{#if loadError}
-					<div role="alert" class="py-2 text-center text-xs text-base-500">
+					<div class="py-2 text-center text-xs text-base-500">
 						{$i18n.t('Could not load files.')}
 						<button disabled={busy} class="underline" on:click={() => loadFiles()}
 							>{$i18n.t('Retry')}</button

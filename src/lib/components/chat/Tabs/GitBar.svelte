@@ -612,6 +612,8 @@
 			: 'shrink-0 border-t border-base-200/40 dark:border-base-850/20'}"
 		aria-label={$i18n.t('Git')}
 	>
+		<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 		{#if expanded && !standalone}
 			<div
 				role="separator"
@@ -926,10 +928,7 @@
 				>
 			{/if}
 		</div>
-		{#if error}<div
-				role="alert"
-				class="px-3 py-2 text-xs text-base-500 dark:text-base-400 break-words"
-			>
+		{#if error}<div class="px-3 py-2 text-xs text-base-500 dark:text-base-400 break-words">
 				{error}
 				{#if target && gitHost?.host && needsGitSignIn(error)}<button
 						type="button"

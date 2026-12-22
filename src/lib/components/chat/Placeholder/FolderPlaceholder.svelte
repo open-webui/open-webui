@@ -1423,6 +1423,8 @@
 	aria-label={$i18n.t('Folder')}
 	aria-busy={loading}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	<FolderTitle
 		bind:showFolderModal={showEditFolder}
 		{folder}
@@ -1961,7 +1963,6 @@
 
 	{#if error}
 		<div
-			role="alert"
 			class="mx-3 mb-1.5 flex items-center justify-between gap-3 rounded-xl bg-red-50/60 px-3 py-2 text-xs text-red-600 dark:bg-red-500/5 dark:text-red-400"
 		>
 			<span class="min-w-0 truncate">{error}</span>

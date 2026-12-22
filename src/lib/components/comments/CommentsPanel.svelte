@@ -242,6 +242,8 @@
 		? ''
 		: 'bg-base-0 dark:bg-base-900'}"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{loading ? '' : error}</div>
+
 	{#if !embedded}
 		<header class="sticky top-0 flex min-h-10 shrink-0 items-center justify-between px-4 py-1.5">
 			<h2 class="flex items-center gap-1 font-normal text-sm" {title}>
@@ -282,7 +284,7 @@
 					? 'px-4 py-2'
 					: 'flex flex-1 flex-col items-center justify-center px-4 py-6 text-center'}
 			>
-				<p role="alert" class="text-xs text-base-500 dark:text-base-400">{error}</p>
+				<p class="text-xs text-base-500 dark:text-base-400">{error}</p>
 				<button
 					type="button"
 					class="mt-1 text-xs text-base-500 hover:text-base-700 dark:hover:text-base-300"

@@ -143,6 +143,8 @@
 	class="flex flex-col text-start text-base-900 dark:text-base-100"
 	on:submit|preventDefault={verify}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	{#if device}
 		<h1 class="text-base font-medium tracking-tight">{$i18n.t('Sign in on a new device')}</h1>
 	{:else}
@@ -234,7 +236,7 @@
 		{/if}
 	{/if}
 	{#if error}
-		<p role="alert" class="mt-2 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
+		<p class="mt-2 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
 	{/if}
 	{#if options?.providers.length}
 		<div class="mt-3 flex flex-col gap-1.5">

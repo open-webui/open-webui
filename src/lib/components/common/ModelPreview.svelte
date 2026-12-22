@@ -484,6 +484,10 @@
 </script>
 
 <div class="relative h-full w-full overflow-hidden bg-base-50 dark:bg-base-950">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{error ? $i18n.t('Error previewing file: {{error}}', { error }) : ''}
+	</div>
+
 	<canvas
 		bind:this={canvas}
 		class="block h-full w-full touch-none"
@@ -497,7 +501,6 @@
 		</div>
 	{:else if error}
 		<div
-			role="alert"
 			class="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-red-500"
 		>
 			{$i18n.t('Error previewing file: {{error}}', { error })}

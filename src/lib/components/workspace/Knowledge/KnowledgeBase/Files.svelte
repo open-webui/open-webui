@@ -418,7 +418,7 @@
 	}}
 >
 	<div class="sr-only" aria-live="polite" aria-atomic="true">
-		{#if query && !results.loading}
+		{#if query && !results.loading && !results.error}
 			{results.total === 0
 				? $i18n.t('No results found')
 				: results.total === 1
@@ -473,6 +473,10 @@
 	{#if cache[key(id)]}{@render listing(id, cache[key(id)], depth, false)}{/if}
 {/snippet}
 {#snippet listing(id: string | null, data: Listing, depth: number, search: boolean)}
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{data.loading ? '' : (data.error ?? '')}
+	</div>
+
 	{#if !search}
 		{#each data.directories as directory (directory.id)}
 			<EntryRow
@@ -522,7 +526,7 @@
 		/>{/each}
 	{#if data.loading}<div class="p-2"><Spinner className="size-3" /></div>
 	{:else if data.error}<div class="p-2 text-xs">
-			<p role="alert">{data.error}</p>
+			<p>{data.error}</p>
 			<button type="button" on:click={() => load(id, false, search)}>{$i18n.t('Retry')}</button>
 		</div>
 	{:else if data.items.length < data.total}<button

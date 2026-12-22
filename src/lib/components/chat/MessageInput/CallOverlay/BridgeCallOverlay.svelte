@@ -71,6 +71,8 @@
 </script>
 
 <div class="bridge-call" class:avatar-call={showAvatar} class:minimized>
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{bridge.error ?? ''}</div>
+
 	<div class="call-stage">
 		<div class="picture">
 			<button
@@ -130,7 +132,7 @@
 
 		{#if bridge.error && !minimized}
 			<div class="call-error">
-				<p role="alert">{bridge.error}</p>
+				<p>{bridge.error}</p>
 				<button type="button" class="text-action" on:click={() => bridge.connect(getAccessToken())}>
 					{$i18n.t('Retry')}
 				</button>

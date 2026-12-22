@@ -306,6 +306,8 @@
 	style:translate={$position ? 'none' : undefined}
 	class="voice-note-panel fixed bottom-6 left-1/2 z-[9998] max-w-[calc(100vw-2rem)] -translate-x-1/2 font-normal text-base-700 outline-none dark:text-base-200"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	<span id="voice-note-move-hint" class="sr-only">{$i18n.t('Use arrow keys to move.')}</span>
 	{#if recording || initializing}
 		<div class="group relative">
@@ -471,7 +473,7 @@
 					<button class={primaryButtonClass} on:click={start}>{$i18n.t('Record')}</button>
 				</div>
 			{/if}
-			{#if error}<p role="alert" class="mt-3 text-xs text-red-500">{error}</p>{/if}
+			{#if error}<p class="mt-3 text-xs text-red-500">{error}</p>{/if}
 		</div>
 	{/if}
 </div>

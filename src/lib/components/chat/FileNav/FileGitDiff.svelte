@@ -65,8 +65,9 @@
 	aria-label={$i18n.t('File changes')}
 	aria-busy={loading}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	{#if error}<div
-			role="alert"
 			class="flex h-full flex-col items-center justify-center gap-2 p-3 text-center text-xs text-base-500 dark:text-base-400"
 		>
 			{error}<button

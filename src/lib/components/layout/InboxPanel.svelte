@@ -146,12 +146,14 @@
 	class="flex min-h-0 flex-1 flex-col pt-2.5"
 	style:display={active ? undefined : 'none'}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	<div
 		class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3"
 		class:flex={!items.length}
 		class:flex-col={!items.length}
 	>
-		{#if error}<div role="alert" class="px-2.5 py-2 text-xs text-red-500">
+		{#if error}<div class="px-2.5 py-2 text-xs text-red-500">
 				<p>{error}</p>
 				<button
 					type="button"

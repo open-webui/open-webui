@@ -342,7 +342,7 @@
 				/>
 			</div>
 		{:else if isHtml && !showRaw && (previewPending || previewError)}
-			{#if previewError}<p role="alert">{previewError}</p>{:else}<Spinner />{/if}
+			{#if previewError}<p>{previewError}</p>{:else}<Spinner />{/if}
 		{:else if isHtml && !showRaw && serveUrl}
 			{#if overlay}
 				<div class="absolute top-0 start-0 end-0 bottom-0 z-10"></div>
@@ -522,6 +522,8 @@
 			<slot name="toolbar" />
 		</div>
 	{/if}
+
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{showRaw ? '' : previewError}</div>
 </div>
 
 <style>

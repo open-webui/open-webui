@@ -187,6 +187,10 @@
 	aria-label={$i18n.t('Session details')}
 	class="flex max-h-[calc(100dvh-6rem)] min-w-0 flex-col text-xs font-normal text-base-500 dark:text-base-400"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{error ? $i18n.t('Unable to load session.') : ''}
+	</div>
+
 	<div class="flex shrink-0 items-start gap-3 mb-3">
 		<h3 class="min-w-0 flex-1 text-sm font-normal text-base-900 dark:text-base-100 line-clamp-2">
 			{session.title || $i18n.t('Untitled chat')}
@@ -322,7 +326,7 @@
 				>
 					<Spinner className="size-5" />
 				</div>
-			{:else if error}<div role="alert" class="py-12 text-center">
+			{:else if error}<div class="py-12 text-center">
 					{$i18n.t('Unable to load session.')}
 					<button type="button" class="underline ms-2" on:click={load}>{$i18n.t('Retry')}</button>
 				</div>

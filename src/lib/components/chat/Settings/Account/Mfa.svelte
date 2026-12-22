@@ -54,6 +54,8 @@
 	};
 </script>
 
+<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 {#if status?.required || error}
 	<UserSettingSection title={$i18n.t('Multi-factor authentication')}>
 		<div class="space-y-2.5 text-xs">
@@ -121,7 +123,7 @@
 					</div>
 				{/if}
 			{/if}
-			{#if error}<p role="alert" class="text-[0.6875rem] text-red-500">{error}</p>{/if}
+			{#if error}<p class="text-[0.6875rem] text-red-500">{error}</p>{/if}
 			{#if reauthenticate}<button type="button" class={actionButtonClass} on:click={signIn}
 					>{$i18n.t('Sign in again')}</button
 				>{/if}
