@@ -4027,6 +4027,8 @@
 	"settings.admin.authentication.oauthOidc.label": "OAuth / OIDC",
 	"settings.admin.authentication.oauthSignup.description": "Allow users to create accounts through OAuth.",
 	"settings.admin.authentication.oauthSignup.label": "OAuth Signup",
+	"settings.admin.authentication.passwordChangeForm.description": "Show users the change password form in their profile settings.",
+	"settings.admin.authentication.passwordChangeForm.label": "Password Change Form",
 	"settings.admin.authentication.pendingUserOverlayContent.description": "Custom message shown while an account waits for approval.",
 	"settings.admin.authentication.pendingUserOverlayContent.label": "Pending User Overlay Content",
 	"settings.admin.authentication.pendingUserOverlayTitle.description": "Custom title shown while an account waits for approval.",
