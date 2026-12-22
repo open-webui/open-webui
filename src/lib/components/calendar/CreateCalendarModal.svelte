@@ -217,9 +217,15 @@
 			<!-- Color -->
 			<div>
 				<div class="mb-1 text-xs text-base-500">{$i18n.t('Color')}</div>
-				<div class="flex items-center gap-2 flex-wrap">
+				<div
+					class="flex items-center gap-2 flex-wrap"
+					role="radiogroup"
+					aria-label={$i18n.t('Color')}
+				>
 					{#each PRESET_COLORS as c}
 						<button
+							role="radio"
+							aria-checked={color === c}
 							class="size-6 rounded-full transition-all border-2 {color === c
 								? 'border-base-800 dark:border-base-0 scale-110'
 								: 'border-transparent hover:scale-110'}"
