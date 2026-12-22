@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any, Optional
 
-VARIABLE_PATTERN = re.compile(r'{{\s*([^|}\s]+)\s*(?:\|\s*([^}]+?)\s*)?}}')
+VARIABLE_PATTERN = re.compile(r'{{\s*([^|{}\s]+)\s*(?:\|([^{}]+))?}}')
 
 NUMBER_TYPES = {'number', 'range'}
 

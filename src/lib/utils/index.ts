@@ -1897,8 +1897,8 @@ export const nameToId = (name: string): string => {
 };
 
 export const extractInputVariables = (text: string): Record<string, any> => {
-	const regex = /{{\s*([^|}\s]+)\s*\|\s*([^}]+)\s*}}/g;
-	const regularRegex = /{{\s*([^|}\s]+)\s*}}/g;
+	const regex = /{{\s*([^|{}\s]+)\s*\|([^{}]+)}}/g;
+	const regularRegex = /{{\s*([^|{}\s]+)\s*}}/g;
 	const variables: Record<string, any> = {};
 	let match;
 	// Use exec() loop instead of matchAll() for better compatibility

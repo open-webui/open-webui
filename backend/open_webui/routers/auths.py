@@ -1370,7 +1370,7 @@ class AdminConfig(MfaConfigForm):
         unsafe_keys = {'__proto__', 'prototype', 'constructor'}
 
         def placeholders(text):
-            return {match.strip() for match in re.findall(r'\{\{\s*-?\s*([^},]+)(?:,[^}]+)?\s*\}\}', text)}
+            return {match.strip() for match in re.findall(r'\{\{(?:\s*-)?([^},]+)(?:,[^}]+)?\}\}', text)}
 
         cleaned = {}
         for locale, entries in value.items():

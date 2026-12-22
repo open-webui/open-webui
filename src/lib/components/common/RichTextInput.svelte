@@ -809,7 +809,7 @@
 		doc.descendants((node, pos) => {
 			if (node.isText && node.text) {
 				const text = node.text;
-				const replacedText = text.replace(/{{\s*([^|}]+)(?:\|[^}]*)?\s*}}/g, (match, varName) => {
+				const replacedText = text.replace(/{{([^|{}]+)(?:\|[^{}]*)?}}/g, (match, varName) => {
 					const trimmedVarName = varName.trim();
 					return variables.hasOwnProperty(trimmedVarName)
 						? String(variables[trimmedVarName])
