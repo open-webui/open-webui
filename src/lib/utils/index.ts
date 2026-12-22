@@ -2733,15 +2733,63 @@ export const getChangedKeys = (
 // A catalog.openwebui.com logo, embedded once so avatars never load it from the catalog. It sits on a white rounded
 // square, so black logos show in both themes. SVG, PNG, JPEG or WebP; undefined if it can't be fetched.
 export const catalogLogoImage = async (url: string) => {
-	const logo = await fetch(url)
+	const logo = await fetch(url, { cache: 'no-store' })
 		.then((res) => (res.ok ? res.blob() : null))
 		.catch(() => null);
 	if (!logo) return undefined;
-	const toBase64 = (bytes: Uint8Array) =>
-		btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
-	const logoData = `data:${logo.type};base64,${toBase64(new Uint8Array(await logo.arrayBuffer()))}`;
-	const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#fff"/><image x="6" y="6" width="20" height="20" href="${logoData}"/></svg>`;
-	return `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(tile))}`;
+
+	const size = 128;
+	const logoSize = 80;
+	let source = logo;
+	if (logo.type.split(';')[0].trim().toLowerCase() === 'image/svg+xml') {
+		const doc = new DOMParser().parseFromString(await logo.text(), 'image/svg+xml');
+		if (doc.querySelector('parsererror')) return undefined;
+		const svg = doc.documentElement;
+		const viewBox = (svg.getAttribute('viewBox') ?? '')
+			.trim()
+			.split(/[\s,]+/)
+			.map(Number);
+		if (viewBox.length === 4 && viewBox.every(Number.isFinite)) {
+			if (viewBox[2] <= 0 || viewBox[3] <= 0) return undefined;
+			const scale = Math.min(logoSize / viewBox[2], logoSize / viewBox[3]);
+			svg.setAttribute('width', String(Math.max(1, viewBox[2] * scale)));
+			svg.setAttribute('height', String(Math.max(1, viewBox[3] * scale)));
+		} else {
+			for (const attr of ['width', 'height']) {
+				const value = svg.getAttribute(attr)?.trim();
+				if (!value || value.includes('%')) svg.setAttribute(attr, String(logoSize));
+			}
+		}
+		source = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
+	}
+
+	const objectUrl = URL.createObjectURL(source);
+	try {
+		const img = new Image();
+		img.src = objectUrl;
+		const loaded = await img.decode().then(
+			() => true,
+			() => false
+		);
+		if (!loaded || !img.naturalWidth || !img.naturalHeight) return undefined;
+
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = size;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return undefined;
+
+		ctx.fillStyle = '#fff';
+		ctx.beginPath();
+		ctx.roundRect(0, 0, size, size, size / 4);
+		ctx.fill();
+		const scale = Math.min(logoSize / img.naturalWidth, logoSize / img.naturalHeight);
+		const drawWidth = img.naturalWidth * scale;
+		const drawHeight = img.naturalHeight * scale;
+		ctx.drawImage(img, (size - drawWidth) / 2, (size - drawHeight) / 2, drawWidth, drawHeight);
+		return canvas.toDataURL('image/png');
+	} finally {
+		URL.revokeObjectURL(objectUrl);
+	}
 };
 
 export const autoResizeTextarea = (textarea: HTMLTextAreaElement) => {
