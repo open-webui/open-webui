@@ -119,6 +119,7 @@
 		applyResponseStreamEvent,
 		getOutputText,
 		getPendingAskUserFromMessage,
+		isActiveReasoningDelta,
 		setOutputText
 	} from './Messages/structuredOutput';
 
@@ -1836,7 +1837,7 @@
 		event: any,
 		message: any,
 		allowRefresh = true
-	): Promise<'applied' | 'skipped' | 'gap'> => {
+	): Promise<'applied' | 'deferred' | 'skipped' | 'gap'> => {
 		const type = event?.data?.type;
 		const data = event?.data?.data ?? null;
 		const messageId = event.message_id;
@@ -1861,8 +1862,7 @@
 				}
 				getMessageStream(event.chat_id, messageId).sequence = sequence;
 			}
-			responseCompletionEventHandler(data, message);
-			return 'applied';
+			return responseCompletionEventHandler(data, message) ? 'applied' : 'deferred';
 		}
 
 		if (data?.done) {
@@ -2019,7 +2019,7 @@
 		}
 		if ((!currentId || follow) && incoming.currentId && next[incoming.currentId]) {
 			history.currentId = incoming.currentId;
-			autoScrollToBottom();
+			if (shouldAutoScrollResponse()) scrollToBottom();
 		}
 		history = history;
 	};
@@ -2261,7 +2261,7 @@
 						history.messages[data.checkpoint_message_id].contextSummaryReplyId =
 							data.context_summary_reply_id;
 					}
-					autoScrollToBottom();
+					if (shouldAutoScrollResponse()) scrollToBottom();
 				} else if (type === 'chat:active') {
 					if (!data?.active) {
 						runIds = null;
@@ -2759,6 +2759,8 @@
 				chatTitle.set('');
 
 				window.removeEventListener('message', onMessageHandler);
+				cancelAnimationFrame(scrollRAF);
+				scrollRAF = 0;
 				$socket?.off('events', chatEventHandler);
 				$socket?.off('connect', handleSocketConnect);
 				$socket?.off('disconnect', clearTyping);
@@ -3000,7 +3002,29 @@
 		}
 	};
 
+	let deferredReasoning = false;
+	$: if ($settings?.expandDetails && deferredReasoning) {
+		deferredReasoning = false;
+		history = history;
+	}
+
+	const observeReasoningOpen = (node: HTMLElement) => {
+		const handler = (event: MouseEvent) => {
+			if (
+				deferredReasoning &&
+				event.target instanceof Element &&
+				event.target.closest('button[data-reasoning="active"][aria-expanded="false"]')
+			) {
+				deferredReasoning = false;
+				history = history;
+			}
+		};
+		node.addEventListener('click', handler, true);
+		return { destroy: () => node.removeEventListener('click', handler, true) };
+	};
+
 	const onHistoryChange = (history) => {
+		deferredReasoning = false;
 		if (history) {
 			bridge?.update();
 			clearTimeout(contentsRAF);
@@ -4082,8 +4106,12 @@
 		return false;
 	};
 
+	let scrollRAF = 0;
+
 	const scrollToBottom = async (behavior = 'auto') => {
 		await tick();
+		cancelAnimationFrame(scrollRAF);
+		scrollRAF = 0;
 		if (messagesContainerElement) {
 			messagesContainerElement.scrollTo({
 				top: messagesContainerElement.scrollHeight,
@@ -4092,14 +4120,16 @@
 			lastScrollTop = messagesContainerElement.scrollTop;
 
 			// Re-scroll over two frames as content-visibility resolves estimated message heights.
-			requestAnimationFrame(() => {
+			scrollRAF = requestAnimationFrame(() => {
+				scrollRAF = 0;
 				if (messagesContainerElement && autoScroll) {
 					messagesContainerElement.scrollTo({
 						top: messagesContainerElement.scrollHeight,
 						behavior
 					});
 					lastScrollTop = messagesContainerElement.scrollTop;
-					requestAnimationFrame(() => {
+					scrollRAF = requestAnimationFrame(() => {
+						scrollRAF = 0;
 						if (messagesContainerElement && autoScroll) {
 							messagesContainerElement.scrollTo({
 								top: messagesContainerElement.scrollHeight,
@@ -4129,17 +4159,21 @@
 	const shouldAutoScrollResponse = () =>
 		autoScroll && ($settings?.scrollOnResponseGeneration ?? true);
 
-	let scrollRAF = null;
 	let contentsRAF = null;
 	const autoScrollToBottom = () => {
-		if (!shouldAutoScrollResponse()) return;
+		if (!shouldAutoScrollResponse() || scrollRAF) return;
 
-		if (!scrollRAF) {
-			scrollRAF = requestAnimationFrame(async () => {
-				scrollRAF = null;
-				if (shouldAutoScrollResponse()) await scrollToBottom();
+		scrollRAF = requestAnimationFrame(() => {
+			scrollRAF = 0;
+			if (!shouldAutoScrollResponse() || !messagesContainerElement) return;
+			const { scrollHeight, scrollTop, clientHeight } = messagesContainerElement;
+			if (scrollHeight - scrollTop <= clientHeight + 1) return;
+			messagesContainerElement.scrollTo({
+				top: scrollHeight,
+				behavior: 'auto'
 			});
-		}
+			lastScrollTop = messagesContainerElement.scrollTop;
+		});
 	};
 
 	let processingQueueChats = new Set<string>();
@@ -4556,8 +4590,10 @@
 		}
 	};
 
-	const responseCompletionEventHandler = (data, message) => {
-		message.output = applyResponseStreamEvent(message.output ?? [], data);
+	const responseCompletionEventHandler = (data, message): boolean => {
+		const previousOutput = message.output ?? [];
+		const canDeferReasoning = isActiveReasoningDelta(previousOutput, data);
+		message.output = applyResponseStreamEvent(previousOutput, data);
 
 		if (data?.type === 'response.output_text.delta') {
 			const value = data.delta ?? '';
@@ -4573,8 +4609,23 @@
 			message.content = getOutputText(message.output) || message.content;
 		}
 
+		if (
+			canDeferReasoning &&
+			!$settings?.expandDetails &&
+			!messagesContainerElement?.querySelector(
+				`#${CSS.escape(`message-${message.id}`)} button[data-reasoning="active"][aria-expanded="true"]`
+			)
+		) {
+			// Alias avoids Svelte invalidating history while the reasoning block stays collapsed.
+			const messages = history.messages;
+			messages[message.id] = message;
+			deferredReasoning = true;
+			return false;
+		}
+
 		history.messages[message.id] = message;
 		history = history;
+		return true;
 	};
 
 	const chatCompletionEventHandler = async (data, message, chatId, shared = false) => {
@@ -6287,6 +6338,7 @@
 						history.messages[messageId] = message;
 					}
 
+					await tick();
 					autoScrollToBottom();
 				}
 
@@ -7105,6 +7157,7 @@
 								class:px-2={embeddedInset}
 								id={messagesContainerId}
 								bind:this={messagesContainerElement}
+								use:observeReasoningOpen
 								on:wheel={(e) => (userScrolled = e.deltaY < 0)}
 								on:touchmove={() => (userScrolled = true)}
 								on:scroll={(e) => {

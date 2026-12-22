@@ -795,6 +795,35 @@ function responseEventUpdatesOutputItem(eventType: string): boolean {
 	);
 }
 
+function getEventOutputIndex(output: OutputItem[], event: ResponseStreamEvent): number {
+	const eventItemIndex = event.item_id
+		? output.findIndex((item) => item?.id === event.item_id || item?.call_id === event.item_id)
+		: -1;
+	return eventItemIndex >= 0
+		? eventItemIndex
+		: (event.output_index ?? Math.max(output.length - 1, 0));
+}
+
+export function isActiveReasoningDelta(
+	output: OutputItem[] = [],
+	event?: ResponseStreamEvent | null
+): boolean {
+	if (
+		event?.type !== 'response.reasoning_text.delta' &&
+		event?.type !== 'response.reasoning_summary_text.delta'
+	) {
+		return false;
+	}
+	const outputIndex = getEventOutputIndex(output, event);
+	const item = output[outputIndex];
+	return (
+		item?.type === 'reasoning' &&
+		outputIndex === output.length - 1 &&
+		!isDoneStatus(item.status) &&
+		item.duration === undefined
+	);
+}
+
 export function applyResponseStreamEvent(
 	output: OutputItem[] = [],
 	event: ResponseStreamEvent
@@ -821,11 +850,7 @@ export function applyResponseStreamEvent(
 	}
 
 	const nextOutput = [...output];
-	const eventItemIndex = event.item_id
-		? nextOutput.findIndex((item) => item?.id === event.item_id || item?.call_id === event.item_id)
-		: -1;
-	const outputIndex =
-		eventItemIndex >= 0 ? eventItemIndex : (event.output_index ?? Math.max(output.length - 1, 0));
+	const outputIndex = getEventOutputIndex(nextOutput, event);
 
 	if (eventType === 'response.output_item.added') {
 		if (!event.item) {
