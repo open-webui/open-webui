@@ -94,7 +94,7 @@ export const MathInline = Node.create({
 	renderHTML: ({ node, HTMLAttributes }) => [
 		'span',
 		{ 'data-type': 'math-inline', ...HTMLAttributes },
-		node.attrs.latex
+		String(node.attrs.latex)
 	],
 	renderText: ({ node }) => `$${node.attrs.latex}$`,
 	addNodeView: () => mathView(false),
@@ -122,7 +122,7 @@ export const MathBlock = Node.create({
 	renderHTML: ({ node, HTMLAttributes }) => [
 		'div',
 		{ 'data-type': 'math-block', ...HTMLAttributes },
-		node.attrs.latex
+		String(node.attrs.latex)
 	],
 	renderText: ({ node }) => `$$\n${node.attrs.latex}\n$$`,
 	addNodeView: () => mathView(true),

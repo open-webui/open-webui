@@ -89,7 +89,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
 	},
 
 	renderHTML({ node }) {
-		const text = linkText(this.options, node.attrs);
+		const text = String(linkText(this.options, node.attrs));
 		return [
 			'a',
 			mergeAttributes({
