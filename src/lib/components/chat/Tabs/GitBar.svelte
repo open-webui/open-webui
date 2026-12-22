@@ -653,7 +653,14 @@
 			</div>
 		{/if}
 		<div class="flex min-w-0 items-center h-7 ps-3 pe-1 text-base-400 dark:text-base-600">
-			<Dropdown side="top" maxHeight="15rem" bind:show={showBranches} onOpenChange={loadBranches}>
+			<Dropdown
+				role="dialog"
+				ariaLabel={$i18n.t('Switch branch')}
+				side="top"
+				maxHeight="15rem"
+				bind:show={showBranches}
+				onOpenChange={loadBranches}
+			>
 				<button
 					class="group/selector flex min-w-0 max-w-32 shrink items-center gap-1.5 h-6 -ms-1.5 px-1.5 rounded-md hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
 					aria-label={`${$i18n.t('Switch branch')}: ${branchLabel}`}
@@ -677,7 +684,7 @@
 							/>
 						</div>
 
-						<div class="max-h-36 overflow-y-auto scrollbar-hidden py-0.5">
+						<div role="menu" class="max-h-36 overflow-y-auto scrollbar-hidden py-0.5">
 							{#each branches.filter((branch) => branch.name
 									.toLowerCase()
 									.includes(branchSearch.toLowerCase())) as branch}
@@ -760,7 +767,7 @@
 									><Icon name="xmark" class="size-3" /></button
 								>
 							</form>
-						{:else}<div>
+						{:else}<div role="menu">
 								<button
 									class="flex items-center gap-2 w-full h-7 px-2 rounded-xl text-xs text-base-600 dark:text-base-300 hover:bg-base-50 dark:hover:bg-base-0/5"
 									on:click={() => (creatingBranch = true)}
@@ -770,7 +777,14 @@
 					</DropdownMenu>
 				</div>
 			</Dropdown>
-			<Dropdown side="top" maxHeight="15rem" bind:show={showWorktrees} onOpenChange={loadWorktrees}>
+			<Dropdown
+				role="dialog"
+				ariaLabel={$i18n.t('Worktrees')}
+				side="top"
+				maxHeight="15rem"
+				bind:show={showWorktrees}
+				onOpenChange={loadWorktrees}
+			>
 				<button
 					class="group/selector flex min-w-0 max-w-32 shrink items-center gap-1.5 h-6 px-1.5 rounded-md hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
 					aria-label={`${$i18n.t('Worktrees')}: ${status.root?.split('/').pop()}`}
@@ -794,7 +808,7 @@
 								bind:value={worktreeSearch}
 							/>
 						</div>
-						<div class="max-h-36 overflow-y-auto scrollbar-hidden py-0.5">
+						<div role="menu" class="max-h-36 overflow-y-auto scrollbar-hidden py-0.5">
 							{#each worktrees.filter((tree) => `${tree.branch} ${tree.path}`
 									.toLowerCase()
 									.includes(worktreeSearch.toLowerCase())) as tree}<button
@@ -847,7 +861,7 @@
 									>
 								</div>
 							</form>
-						{:else}<div>
+						{:else}<div role="menu">
 								<button
 									class="flex items-center gap-2 w-full h-7 px-2 rounded-xl text-xs text-base-600 dark:text-base-300 hover:bg-base-50 dark:hover:bg-base-0/5"
 									on:click={() => (creatingWorktree = true)}

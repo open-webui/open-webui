@@ -142,6 +142,8 @@
 </script>
 
 <Dropdown
+	role="dialog"
+	ariaLabel={$i18n.t('Destination')}
 	bind:show
 	{side}
 	{align}
@@ -190,6 +192,7 @@
 		<DropdownMenu className="w-72 max-h-72 overflow-hidden shadow-lg">
 			{#if tab === ''}
 				<div
+					role="menu"
 					class="max-h-72 overflow-y-auto overflow-x-hidden scrollbar-thin"
 					in:fly={{ x: -20, duration: 150 }}
 				>
@@ -265,53 +268,56 @@
 					<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
 
 					{#if target_type === 'channel'}
-						<div
+						<button
+							type="button"
+							role="menuitemcheckbox"
+							aria-checked={replyInThread}
 							class="flex h-[1.6875rem] w-full items-center justify-between gap-2 px-2 text-[0.8125rem] text-base-700 dark:text-base-300"
+							on:click={() => {
+								reply_in_thread = !replyInThread;
+								// A reply in the channel can't continue a thread.
+								if (!reply_in_thread) start_new = true;
+								onChange();
+							}}
 						>
-							<span id="automation-reply-in-thread" class="min-w-0 truncate">
-								{$i18n.t('Reply in thread')}
-							</span>
-							<Switch
-								state={replyInThread}
-								ariaLabelledbyId="automation-reply-in-thread"
-								on:change={(e) => {
-									reply_in_thread = e.detail;
-									// A reply in the channel can't continue a thread.
-									if (!e.detail) start_new = true;
-									onChange();
-								}}
-							/>
-						</div>
+							<span class="min-w-0 truncate">{$i18n.t('Reply in thread')}</span>
+							<div class="shrink-0" inert><Switch state={replyInThread} /></div>
+						</button>
 					{/if}
 
-					<div
+					<button
+						type="button"
+						role="menuitemcheckbox"
+						aria-checked={start_new}
 						class="flex h-[1.6875rem] w-full items-center justify-between gap-2 px-2 text-[0.8125rem] text-base-700 dark:text-base-300 {target_type ===
 							'channel' && !replyInThread
 							? 'hidden'
 							: ''}"
+						on:click={() => {
+							start_new = !start_new;
+							onChange();
+						}}
 					>
-						<span id="automation-start-new" class="min-w-0 truncate">
+						<span class="min-w-0 truncate">
 							{target_type === 'channel'
 								? $i18n.t('Start each run in new thread')
 								: $i18n.t('Start each run in new chat')}
 						</span>
-						<Switch
-							bind:state={start_new}
-							ariaLabelledbyId="automation-start-new"
-							on:change={() => onChange()}
-						/>
-					</div>
+						<div class="shrink-0" inert><Switch state={start_new} /></div>
+					</button>
 				</div>
 			{:else if tab === 'folders'}
 				<div class="flex max-h-72 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-					<button
-						type="button"
-						class="flex h-[1.6875rem] w-full shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => (tab = '')}
-					>
-						<ChevronLeft />
-						<span>{$i18n.t('Folders')}</span>
-					</button>
+					<div role="menu" class="shrink-0">
+						<button
+							type="button"
+							class="flex h-[1.6875rem] w-full shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							on:click={() => (tab = '')}
+						>
+							<ChevronLeft />
+							<span>{$i18n.t('Folders')}</span>
+						</button>
+					</div>
 
 					<div class="flex shrink-0 items-center gap-1.5 px-2 py-1">
 						<Search className="size-3.5 shrink-0" strokeWidth="2.5" />
@@ -333,7 +339,10 @@
 						/>
 					</div>
 
-					<div class="overflow-y-auto scrollbar-thin">
+					<div
+						role={filteredFolderOptions.length ? 'menu' : undefined}
+						class="overflow-y-auto scrollbar-thin"
+					>
 						{#each filteredFolderOptions as folder (folder.id)}
 							{@const path = folderPath(folder)}
 							<button
@@ -371,14 +380,16 @@
 				</div>
 			{:else if tab === 'channels'}
 				<div class="flex max-h-72 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-					<button
-						type="button"
-						class="flex h-[1.6875rem] w-full shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => (tab = '')}
-					>
-						<ChevronLeft />
-						<span>{$i18n.t('Channels')}</span>
-					</button>
+					<div role="menu" class="shrink-0">
+						<button
+							type="button"
+							class="flex h-[1.6875rem] w-full shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-[0.8125rem] hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							on:click={() => (tab = '')}
+						>
+							<ChevronLeft />
+							<span>{$i18n.t('Channels')}</span>
+						</button>
+					</div>
 
 					<div class="flex shrink-0 items-center gap-1.5 px-2 py-1">
 						<Search className="size-3.5 shrink-0" strokeWidth="2.5" />
@@ -400,7 +411,10 @@
 						/>
 					</div>
 
-					<div class="overflow-y-auto scrollbar-thin">
+					<div
+						role={filteredChannelOptions.length ? 'menu' : undefined}
+						class="overflow-y-auto scrollbar-thin"
+					>
 						{#each filteredChannelOptions as channel (channel.id)}
 							<button
 								role="menuitemradio"

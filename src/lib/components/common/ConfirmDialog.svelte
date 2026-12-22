@@ -52,7 +52,7 @@
 		if (
 			event.target instanceof HTMLElement &&
 			!modalElement?.contains(event.target) &&
-			!event.target.closest('[role="menu"], [role="listbox"]')
+			!event.target.closest('[role="menu"], [role="listbox"], [data-dropdown]')
 		) {
 			returnFocusTarget = event.target;
 		}

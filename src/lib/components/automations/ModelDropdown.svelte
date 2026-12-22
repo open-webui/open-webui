@@ -39,7 +39,7 @@
 	).filter((m) => !(m?.info?.meta?.hidden ?? false));
 </script>
 
-<Dropdown bind:show={showDropdown} {side} {align}>
+<Dropdown role="dialog" ariaLabel={$i18n.t('Model')} bind:show={showDropdown} {side} {align}>
 	<button
 		{disabled}
 		type="button"
@@ -101,7 +101,10 @@
 			/>
 		</div>
 
-		<div class="overflow-y-auto scrollbar-thin max-h-60">
+		<div
+			role={filteredModels.length ? 'menu' : undefined}
+			class="overflow-y-auto scrollbar-thin max-h-60"
+		>
 			<div class="px-2 text-[0.6875rem] text-base-500 py-0.5">
 				{$i18n.t('Models')}
 			</div>

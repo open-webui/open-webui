@@ -35,7 +35,7 @@
 
 <SearchInput bind:value={query} {placeholder} />
 {#if found?.length}
-	<div class="max-h-56 overflow-y-auto scrollbar-thin">
+	<div role="menu" class="max-h-56 overflow-y-auto scrollbar-thin">
 		{#each found as { id, name } (id)}
 			<button
 				type="button"

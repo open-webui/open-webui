@@ -28,13 +28,16 @@
 	/** Side offset from the trigger in px (visual gap, bridged by invisible padding) */
 	export let sideOffset = 8;
 
+	export let role: 'menu' | 'dialog' = 'menu';
+	export let ariaLabel: string | undefined = undefined;
+
 	let open = false;
 	let triggerEl: HTMLElement | null = null;
 	let contentEl: HTMLElement | null = null;
 
 	function trigger(node: HTMLElement, expanded: boolean) {
 		triggerEl = (node.firstElementChild as HTMLElement | null) || node;
-		triggerEl.setAttribute('aria-haspopup', 'menu');
+		triggerEl.setAttribute('aria-haspopup', role);
 		triggerEl.setAttribute('aria-expanded', String(expanded));
 
 		async function handleClick(event: MouseEvent) {
@@ -137,7 +140,7 @@
 	function markMenuItems() {
 		contentEl
 			?.querySelectorAll('button:not([role]), a[href]:not([role])')
-			.forEach((item) => item.setAttribute('role', 'menuitem'));
+			.forEach((item) => item.closest('[role="menu"]') && item.setAttribute('role', 'menuitem'));
 	}
 
 	async function openSub(focus = false) {
@@ -199,7 +202,7 @@
 	function handleFocusOut(event: FocusEvent) {
 		const relatedTarget = event.relatedTarget as Node | null;
 
-		if (!relatedTarget) return;
+		if (!relatedTarget || !contentEl) return;
 		if (holds(contentEl, relatedTarget) || triggerEl?.contains(relatedTarget)) return;
 		open = false;
 	}
@@ -269,8 +272,10 @@
 	<div
 		use:portal
 		bind:this={contentEl}
+		data-dropdown
 		class="no-drag-region"
-		role="menu"
+		{role}
+		aria-label={ariaLabel}
 		tabindex="-1"
 		on:mouseleave={handleContentMouseLeave}
 		on:keydown={handleContentKeydown}

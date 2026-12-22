@@ -239,6 +239,8 @@
 					? section.items
 					: [{ value: '', label: $i18n.t('All') }, ...section.items]}
 			<DropdownSub
+				role={section.search ? 'dialog' : 'menu'}
+				ariaLabel={section.label}
 				contentClass="select-none z-50 max-h-80 overflow-y-auto"
 				maxWidth={multiple ? 224 : 320}
 				sideOffset={6}
@@ -276,34 +278,38 @@
 						/>
 					</div>
 				{/if}
-				{#each items as item (item.value)}
-					{@const checked = multiple
-						? (section.value as string[]).includes(item.value)
-						: section.value === item.value}
-					<button
-						type="button"
-						role={multiple ? 'menuitemcheckbox' : 'menuitemradio'}
-						aria-checked={checked}
-						on:click={() => (multiple ? toggle(section, item.value) : section.onChange(item.value))}
-					>
-						{#if item.image}
-							<img src={item.image} alt="" class="size-3.5 shrink-0 rounded-full object-cover" />
-						{:else if item.dot}
-							<span class="flex size-3.5 shrink-0 items-center justify-center"
-								><span class="size-2 rounded-full {item.dot}"></span></span
+				<div role={section.search && items.length ? 'menu' : 'group'} class="dropdown-items">
+					{#each items as item (item.value)}
+						{@const checked = multiple
+							? (section.value as string[]).includes(item.value)
+							: section.value === item.value}
+						<button
+							type="button"
+							role={multiple ? 'menuitemcheckbox' : 'menuitemradio'}
+							aria-checked={checked}
+							on:click={() =>
+								multiple ? toggle(section, item.value) : section.onChange(item.value)}
+						>
+							{#if item.image}
+								<img src={item.image} alt="" class="size-3.5 shrink-0 rounded-full object-cover" />
+							{:else if item.dot}
+								<span class="flex size-3.5 shrink-0 items-center justify-center"
+									><span class="size-2 rounded-full {item.dot}"></span></span
+								>
+							{/if}
+							<span class="min-w-0 flex-1 truncate text-start" title={item.label}>{item.label}</span
 							>
-						{/if}
-						<span class="min-w-0 flex-1 truncate text-start" title={item.label}>{item.label}</span>
-						{#if item.count !== undefined}<span class="text-xs tabular-nums text-base-400"
-								>{item.count}</span
-							>{/if}
-						{#if checked}<Check className="size-3! shrink-0" />{/if}
-					</button>
-				{:else}
-					<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
-						{$i18n.t('No results')}
-					</div>
-				{/each}
+							{#if item.count !== undefined}<span class="text-xs tabular-nums text-base-400"
+									>{item.count}</span
+								>{/if}
+							{#if checked}<Check className="size-3! shrink-0" />{/if}
+						</button>
+					{:else}
+						<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
+							{$i18n.t('No results')}
+						</div>
+					{/each}
+				</div>
 			</DropdownSub>
 		{/each}
 

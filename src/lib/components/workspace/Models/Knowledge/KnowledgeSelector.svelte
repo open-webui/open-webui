@@ -126,6 +126,8 @@
 </script>
 
 <Dropdown
+	role="dialog"
+	ariaLabel={$i18n.t('Knowledge')}
 	bind:this={dropdown}
 	{anchorElement}
 	{align}
@@ -162,7 +164,11 @@
 				placeholder={$i18n.t('Search knowledge')}
 			/>
 		</div>
-		<div class="max-h-72 overflow-y-auto">
+		<div
+			role={items.length || (selectedItems.length && $$slots.selected) ? 'menu' : undefined}
+			aria-label={$i18n.t('Knowledge')}
+			class="max-h-72 overflow-y-auto"
+		>
 			{#if selectedItems.length && $$slots.selected}
 				<div class="px-2 py-1 text-[0.6875rem] text-base-500 dark:text-base-400">
 					{$i18n.t('Selected')}
@@ -209,6 +215,8 @@
 			{/if}
 		</div>
 		<div
+			role="menu"
+			aria-label={$i18n.t('Actions')}
 			class="mt-1 flex items-center justify-between gap-3 px-2 py-1.5 text-xs text-base-500 dark:text-base-400"
 		>
 			<slot name="actions" />

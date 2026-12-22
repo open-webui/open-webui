@@ -56,7 +56,13 @@
 		{@render icon(folder)}<span class="truncate">{folder?.name ?? ''}</span>
 	</span>
 {:else}
-	<Dropdown bind:show align="start" onOpenChange={() => (query = '')}>
+	<Dropdown
+		role="dialog"
+		ariaLabel={$i18n.t('Folder')}
+		bind:show
+		align="start"
+		onOpenChange={() => (query = '')}
+	>
 		<button
 			type="button"
 			class="flex h-6 min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1 text-xs transition-colors hover:text-base-900 dark:hover:text-base-0 {folder
@@ -92,22 +98,24 @@
 				/>
 			</div>
 			<hr class="border-base-50/30 dark:border-base-800/30" />
-			{#each matches as item (item.id)}
-				<button
-					type="button"
-					role="menuitemradio"
-					aria-checked={folder?.id === item.id}
-					on:click={() => pick(item)}
-				>
-					{@render icon(item)}
-					<span class="min-w-0 flex-1 truncate text-start">{item.name}</span>
-					{#if folder?.id === item.id}<Check className="size-3! shrink-0" />{/if}
-				</button>
-			{:else}
-				<div class="px-2 py-1 text-xs text-base-400 dark:text-base-500">
-					{options ? $i18n.t('No folders found') : $i18n.t('Loading...')}
-				</div>
-			{/each}
+			<div role={matches.length ? 'menu' : undefined} class="dropdown-items">
+				{#each matches as item (item.id)}
+					<button
+						type="button"
+						role="menuitemradio"
+						aria-checked={folder?.id === item.id}
+						on:click={() => pick(item)}
+					>
+						{@render icon(item)}
+						<span class="min-w-0 flex-1 truncate text-start">{item.name}</span>
+						{#if folder?.id === item.id}<Check className="size-3! shrink-0" />{/if}
+					</button>
+				{:else}
+					<div class="px-2 py-1 text-xs text-base-400 dark:text-base-500">
+						{options ? $i18n.t('No folders found') : $i18n.t('Loading...')}
+					</div>
+				{/each}
+			</div>
 		</DropdownMenu>
 	</Dropdown>
 {/if}

@@ -25,7 +25,7 @@
 	};
 </script>
 
-<Dropdown bind:show align="start">
+<Dropdown role="dialog" {ariaLabel} bind:show align="start">
 	<button
 		type="button"
 		class="{className} cursor-pointer text-start tabular-nums"

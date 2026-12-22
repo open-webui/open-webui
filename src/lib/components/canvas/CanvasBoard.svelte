@@ -1730,7 +1730,14 @@
 				/>
 
 				{#if $canUseArtifacts}
-					<Dropdown bind:show={showArtifacts} side="top" align="center" sideOffset={8}>
+					<Dropdown
+						role="dialog"
+						ariaLabel={$i18n.t('Artifact')}
+						bind:show={showArtifacts}
+						side="top"
+						align="center"
+						sideOffset={8}
+					>
 						<Tooltip content={$i18n.t('Artifact')}>
 							<button
 								type="button"

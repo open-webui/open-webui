@@ -73,7 +73,7 @@
 
 <div class="px-1.5 pb-1.5">
 	<div class="flex h-7 items-center justify-between ps-1">
-		<span class="text-xs text-base-700 dark:text-base-200">{title}</span>
+		<span class="text-xs text-base-700 dark:text-base-200" aria-hidden="true">{title}</span>
 		<div class="flex items-center">
 			<button
 				type="button"

@@ -212,7 +212,7 @@
 									/>
 								</div>
 							{:else if property.type === 'date'}
-								<Dropdown align="start">
+								<Dropdown role="dialog" ariaLabel={name} align="start">
 									<button
 										type="button"
 										class="flex h-full min-w-0 flex-1 items-center text-start"

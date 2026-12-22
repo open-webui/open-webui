@@ -47,7 +47,7 @@
 		</span>
 	{/if}
 {:else}
-	<Dropdown bind:show align="start">
+	<Dropdown role="dialog" ariaLabel={$i18n.t('Due date')} bind:show align="start">
 		<button
 			type="button"
 			class="flex h-6 shrink-0 items-center gap-1.5 rounded-md px-1 text-xs tabular-nums transition-colors hover:text-base-900 dark:hover:text-base-0 {date
@@ -59,20 +59,24 @@
 			{#if labeled || date}<span class="truncate">{label}</span>{/if}
 		</button>
 		<DropdownMenu slot="content" className="w-60">
-			{#each quick as [label, value]}
-				<button type="button" on:click={() => pick(value)}>
-					<CalendarIcon className="size-3.5 shrink-0 text-base-400" strokeWidth="1.75" />
-					<span class="flex-1 text-start">{label}</span>
-					<span class="text-xs text-base-400 tabular-nums dark:text-base-500"
-						>{dayjs(value).locale($i18n.language).format('ddd, MMM D')}</span
-					>
-				</button>
-			{/each}
+			<div role="menu" class="dropdown-items">
+				{#each quick as [label, value]}
+					<button type="button" on:click={() => pick(value)}>
+						<CalendarIcon className="size-3.5 shrink-0 text-base-400" strokeWidth="1.75" />
+						<span class="flex-1 text-start">{label}</span>
+						<span class="text-xs text-base-400 tabular-nums dark:text-base-500"
+							>{dayjs(value).locale($i18n.language).format('ddd, MMM D')}</span
+						>
+					</button>
+				{/each}
+			</div>
 			<hr class="border-base-50/30 dark:border-base-800/30" />
 			<DatePicker value={date} onSelect={pick} />
 			{#if date}
 				<hr class="border-base-50/30 dark:border-base-800/30" />
-				<button type="button" on:click={() => pick(null)}>{$i18n.t('Clear')}</button>
+				<div role="menu" class="dropdown-items">
+					<button type="button" on:click={() => pick(null)}>{$i18n.t('Clear')}</button>
+				</div>
 			{/if}
 		</DropdownMenu>
 	</Dropdown>

@@ -110,6 +110,8 @@
 		let:labelId
 	>
 		<Dropdown
+			role="dialog"
+			ariaLabel={$i18n.t('Parent group')}
 			align="end"
 			bind:show={showParents}
 			contentClass="w-80 max-w-[calc(100vw-2rem)]"
@@ -122,7 +124,6 @@
 			<button
 				id={`${labelId}-control`}
 				type="button"
-				aria-haspopup="menu"
 				aria-expanded={showParents}
 				class="flex h-7 max-w-56 items-center gap-1.5 rounded-lg border border-base-100/50 bg-base-50/40 ps-2.5 pe-2 text-xs text-base-700 transition-colors dark:border-base-0/[0.04] dark:bg-base-0/[0.03] dark:text-base-300"
 			>
@@ -149,44 +150,48 @@
 							bind:value={parentSearch}
 						/>
 					</div>
-					<button
-						type="button"
-						role="menuitemradio"
-						aria-checked={!parent_group_id}
-						class="my-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-base-100 dark:hover:bg-base-800"
-						on:click={() => {
-							parent_group_id = null;
-							showParents = false;
-						}}
-					>
-						<span class="flex-1">{$i18n.t('No parent')}</span>
-						{#if !parent_group_id}<Check className="size-4" />{/if}
-					</button>
-					{#each candidates as candidate (candidate.id)}
+					<div role="menu" class="dropdown-items">
 						<button
 							type="button"
 							role="menuitemradio"
-							aria-checked={candidate.id === parent_group_id}
-							class="relative flex w-full items-center gap-2 rounded-lg py-2 pe-2 text-start text-sm hover:bg-base-100 dark:hover:bg-base-800"
-							title={candidate.path}
+							aria-checked={!parent_group_id}
+							class="my-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm hover:bg-base-100 dark:hover:bg-base-800"
 							on:click={() => {
-								parent_group_id = candidate.id;
+								parent_group_id = null;
 								showParents = false;
 							}}
 						>
-							{#if candidate.ancestor_ids.length}<span
-									aria-hidden="true"
-									class="absolute top-0 h-1/2 w-2 border-b border-s border-base-200 dark:border-base-700"
-									style:inset-inline-start={`${Math.min(candidate.ancestor_ids.length, 6) * 16 - 4}px`}
-								></span>{/if}
-							<span
-								class="flex-1 truncate"
-								style:margin-left={`${Math.min(candidate.ancestor_ids.length, 6) * 16}px`}
-								>{candidate.name}</span
-							>
-							{#if candidate.id === parent_group_id}<Check className="size-4 shrink-0" />{/if}
+							<span class="flex-1">{$i18n.t('No parent')}</span>
+							{#if !parent_group_id}<Check className="size-4" />{/if}
 						</button>
-					{:else}<p class="px-2 py-3 text-xs text-base-500">{$i18n.t('No groups found')}</p>{/each}
+						{#each candidates as candidate (candidate.id)}
+							<button
+								type="button"
+								role="menuitemradio"
+								aria-checked={candidate.id === parent_group_id}
+								class="relative flex w-full items-center gap-2 rounded-lg py-2 pe-2 text-start text-sm hover:bg-base-100 dark:hover:bg-base-800"
+								title={candidate.path}
+								on:click={() => {
+									parent_group_id = candidate.id;
+									showParents = false;
+								}}
+							>
+								{#if candidate.ancestor_ids.length}<span
+										aria-hidden="true"
+										class="absolute top-0 h-1/2 w-2 border-b border-s border-base-200 dark:border-base-700"
+										style:inset-inline-start={`${Math.min(candidate.ancestor_ids.length, 6) * 16 - 4}px`}
+									></span>{/if}
+								<span
+									class="flex-1 truncate"
+									style:margin-left={`${Math.min(candidate.ancestor_ids.length, 6) * 16}px`}
+									>{candidate.name}</span
+								>
+								{#if candidate.id === parent_group_id}<Check className="size-4 shrink-0" />{/if}
+							</button>
+						{:else}<p class="px-2 py-3 text-xs text-base-500">
+								{$i18n.t('No groups found')}
+							</p>{/each}
+					</div>
 				</DropdownMenu>
 			</div>
 		</Dropdown>

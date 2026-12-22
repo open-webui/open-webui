@@ -76,8 +76,8 @@
 		if (triggerEl) triggerResizeObserver.observe(anchorElement ?? triggerEl);
 
 		// Items can render after the menu opens, e.g. an async list.
-		const mutationObserver = role === 'menu' ? new MutationObserver(markMenuItems) : null;
-		mutationObserver?.observe(node, { childList: true, subtree: true });
+		const mutationObserver = new MutationObserver(markMenuItems);
+		mutationObserver.observe(node, { childList: true, subtree: true });
 
 		// Only an open menu listens on the window; long lists hold many closed ones.
 		window.addEventListener('click', handleOutsideInteraction, true);
@@ -90,7 +90,7 @@
 			destroy() {
 				resizeObserver.disconnect();
 				triggerResizeObserver.disconnect();
-				mutationObserver?.disconnect();
+				mutationObserver.disconnect();
 				window.removeEventListener('click', handleOutsideInteraction, true);
 				window.removeEventListener('dragstart', handleOutsideInteraction, true);
 				window.removeEventListener('keydown', handleKeydown);
@@ -337,12 +337,12 @@
 	function markMenuItems() {
 		contentEl
 			?.querySelectorAll('button:not([role]), a[href]:not([role])')
-			.forEach((item) => item.setAttribute('role', 'menuitem'));
+			.forEach((item) => item.closest('[role="menu"]') && item.setAttribute('role', 'menuitem'));
 	}
 
 	async function afterOpen() {
 		await tick();
-		if (role === 'menu') markMenuItems();
+		markMenuItems();
 		positionContent();
 
 		// Re-check after transition renders real dimensions

@@ -68,7 +68,13 @@
 		{#if labeled}<span class="truncate text-xs">{label}</span>{/if}
 	</span>
 {:else}
-	<Dropdown bind:show align="start" onOpenChange={() => (query = '')}>
+	<Dropdown
+		role="dialog"
+		ariaLabel={$i18n.t('Assignee')}
+		bind:show
+		align="start"
+		onOpenChange={() => (query = '')}
+	>
 		<button
 			type="button"
 			class="flex min-w-0 shrink-0 items-center gap-1.5 rounded-md transition-colors {labeled
@@ -96,37 +102,39 @@
 				/>
 			</div>
 			<hr class="border-base-50/30 dark:border-base-800/30" />
-			<button
-				type="button"
-				role="menuitemradio"
-				aria-checked={!assignee}
-				on:click={() => pick(null)}
-			>
-				{@render avatar(null)}
-				<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Unassigned')}</span>
-				{#if !assignee}<Check className="size-3! shrink-0" />{/if}
-			</button>
-			{#each people as person (person.id)}
+			<div role="menu" class="dropdown-items">
 				<button
 					type="button"
 					role="menuitemradio"
-					aria-checked={assignee?.id === person.id}
-					on:click={() => pick(person)}
+					aria-checked={!assignee}
+					on:click={() => pick(null)}
 				>
-					{@render avatar(person)}
-					<span class="min-w-0 flex-1 truncate text-start"
-						>{person.name}{#if person.id === $user?.id}{' '}<span
-								class="text-base-400 dark:text-base-500">{$i18n.t('You')}</span
-							>{/if}</span
-					>
-					{#if assignee?.id === person.id}<Check className="size-3! shrink-0" />{/if}
+					{@render avatar(null)}
+					<span class="min-w-0 flex-1 truncate text-start">{$i18n.t('Unassigned')}</span>
+					{#if !assignee}<Check className="size-3! shrink-0" />{/if}
 				</button>
-			{/each}
-			{#if loading && !people.length}
-				<div class="px-2 py-1 text-xs text-base-400 dark:text-base-500">
-					{$i18n.t('Loading...')}
-				</div>
-			{/if}
+				{#each people as person (person.id)}
+					<button
+						type="button"
+						role="menuitemradio"
+						aria-checked={assignee?.id === person.id}
+						on:click={() => pick(person)}
+					>
+						{@render avatar(person)}
+						<span class="min-w-0 flex-1 truncate text-start"
+							>{person.name}{#if person.id === $user?.id}{' '}<span
+									class="text-base-400 dark:text-base-500">{$i18n.t('You')}</span
+								>{/if}</span
+						>
+						{#if assignee?.id === person.id}<Check className="size-3! shrink-0" />{/if}
+					</button>
+				{/each}
+				{#if loading && !people.length}
+					<div class="px-2 py-1 text-xs text-base-400 dark:text-base-500">
+						{$i18n.t('Loading...')}
+					</div>
+				{/if}
+			</div>
 		</DropdownMenu>
 	</Dropdown>
 {/if}
