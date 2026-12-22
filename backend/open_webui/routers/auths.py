@@ -165,6 +165,10 @@ ADMIN_CONFIG_KEYS = {
     'ENABLE_CALENDAR_CALDAV': 'calendar.caldav.enable',
     'ENABLE_MEMORIES': 'memories.enable',
     'ENABLE_MEMORY_SYSTEM_CONTEXT': 'memories.system_context.enable',
+    'ENABLE_MEMORY_BACKGROUND_REVIEW': 'memories.background_review.enable',
+    'MEMORIES_REVIEW_INTERVAL_TURNS': 'memories.review_interval_turns',
+    'MEMORIES_USER_CHAR_LIMIT': 'memories.user_char_limit',
+    'MEMORIES_CONTEXT_CHAR_LIMIT': 'memories.context_char_limit',
     'ENABLE_SKILL_LAZY_LOADING': 'skills.lazy_loading.enable',
     'SKILL_CONTENT_MAX_CHARS': 'skills.content_max_chars',
     'SKILL_PREVIEW_MAX_CHARS': 'skills.preview_max_chars',
@@ -1342,6 +1346,10 @@ class AdminConfig(MfaConfigForm):
     ENABLE_CALENDAR_CALDAV: bool = True
     ENABLE_MEMORIES: bool
     ENABLE_MEMORY_SYSTEM_CONTEXT: bool
+    ENABLE_MEMORY_BACKGROUND_REVIEW: bool = False
+    MEMORIES_REVIEW_INTERVAL_TURNS: int | None = None
+    MEMORIES_USER_CHAR_LIMIT: int | None = None
+    MEMORIES_CONTEXT_CHAR_LIMIT: int | None = None
     ENABLE_SKILL_LAZY_LOADING: bool = False
     SKILL_CONTENT_MAX_CHARS: int | None = Field(default=None, gt=0, strict=True)
     SKILL_PREVIEW_MAX_CHARS: int | None = Field(default=None, gt=0, strict=True)
@@ -1446,6 +1454,11 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
         updates.pop('tools.sandbox.enable', None)
     if 'TOOL_SANDBOX_ENGINE' not in form_data.model_fields_set or form_data.TOOL_SANDBOX_ENGINE not in ['monty']:
         updates.pop('tools.sandbox.engine', None)
+    if 'ENABLE_MEMORY_BACKGROUND_REVIEW' not in form_data.model_fields_set:
+        updates.pop('memories.background_review.enable', None)
+    for field in ('MEMORIES_REVIEW_INTERVAL_TURNS', 'MEMORIES_USER_CHAR_LIMIT', 'MEMORIES_CONTEXT_CHAR_LIMIT'):
+        if getattr(form_data, field) is None:
+            updates.pop(ADMIN_CONFIG_KEYS[field], None)
     updates['ui.default_interface_settings'] = form_data.DEFAULT_INTERFACE_SETTINGS or {}
     updates['folders.max_file_count'] = int(form_data.FOLDER_MAX_FILE_COUNT) if form_data.FOLDER_MAX_FILE_COUNT else ''
     updates['automations.max_count'] = int(form_data.AUTOMATION_MAX_COUNT) if form_data.AUTOMATION_MAX_COUNT else ''
