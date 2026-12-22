@@ -4581,11 +4581,20 @@ async def non_streaming_chat_response_handler(response, ctx):
             content = (choices[0].get('message', {}).get('content') or '') if choices else ''
             # Native tools only run on the streaming path; still finish the turn.
             tool_calls = choices[0].get('message', {}).get('tool_calls') if choices else None
+            usage = normalize_usage(response_data.get('usage', {}) or {})
+            finish_reason = choices[0].get('finish_reason') if choices else None
 
             if (continuing and 'error' not in response_data) or (
-                not continuing and choices and (content or response_output or tool_calls)
+                not continuing
+                and choices
+                and (
+                    content
+                    or response_output
+                    or tool_calls
+                    or ('error' not in response_data and (finish_reason or usage))
+                )
             ):
-                if content or response_output or tool_calls or continuing:
+                if content or response_output or tool_calls or finish_reason or usage or continuing:
                     if not continuing:
                         await event_emitter(
                             {
@@ -4681,12 +4690,10 @@ async def non_streaming_chat_response_handler(response, ctx):
                     )
 
                     # Save message in the database
-                    usage = normalize_usage(response_data.get('usage', {}) or {})
                     if continuing:
                         usage = merge_usage(
                             (ctx.get('assistant_message') or {}).get('usage'), usage or {'incomplete': True}
                         )
-                    finish_reason = choices[0].get('finish_reason') if choices else None
 
                     if save_to_chat:
                         await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -4723,9 +4730,11 @@ async def non_streaming_chat_response_handler(response, ctx):
     choices = response_data.get('choices', [])
     output = response_data.get('output')
     content = choices[0].get('message', {}).get('content') if choices else ''
-    if ENABLE_API_OUTLET_FILTERS and (content or output):
-        usage = normalize_usage(response_data.get('usage', {}) or {})
-        finish_reason = choices[0].get('finish_reason') if choices else None
+    usage = normalize_usage(response_data.get('usage', {}) or {}) if ENABLE_API_OUTLET_FILTERS else {}
+    finish_reason = choices[0].get('finish_reason') if choices else None
+    if ENABLE_API_OUTLET_FILTERS and (
+        content or output or (not response_data.get('error') and finish_reason != 'error' and (finish_reason or usage))
+    ):
         ctx['assistant_message'] = {
             **({'content': content} if content else {}),
             **({'output': output} if output else {}),
