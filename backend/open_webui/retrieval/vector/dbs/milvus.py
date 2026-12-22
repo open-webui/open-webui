@@ -53,7 +53,10 @@ _SAFE_METADATA_KEY_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')
 def _escape_milvus_string(value: str) -> str:
     if not isinstance(value, str):
         raise TypeError(f'Expected str, got {type(value).__name__}')
-    return value.replace('\\', '\\\\').replace("'", "\\'")
+    escaped = value.replace('\\', '\\\\').replace("'", "\\'")
+    if MILVUS_URI.endswith('.db'):
+        escaped = escaped.replace('\n', '\\n').replace('\r', '\\r')
+    return escaped
 
 
 def _milvus_literal(value: Any) -> str:
@@ -506,7 +509,10 @@ class MilvusClient(VectorDBBase):
         filter_expressions = []
         for key, value in filter.items():
             if isinstance(value, str):
-                filter_expressions.append(f'metadata["{key}"] == "{value}"')
+                if MILVUS_URI.endswith('.db'):
+                    filter_expressions.append(f"metadata['{key}'] == '{_escape_milvus_string(value)}'")
+                else:
+                    filter_expressions.append(f'metadata["{key}"] == "{value}"')
             else:
                 filter_expressions.append(f'metadata["{key}"] == {value}')
 
@@ -664,7 +670,12 @@ class MilvusClient(VectorDBBase):
             )
         elif filter:
             filter_string = ' && '.join(
-                [f'metadata["{key}"] == {JSONCodec.dumps(value)}' for key, value in filter.items()]
+                [
+                    f"metadata['{key}'] == '{_escape_milvus_string(value)}'"
+                    if MILVUS_URI.endswith('.db') and isinstance(value, str)
+                    else f'metadata["{key}"] == {JSONCodec.dumps(value)}'
+                    for key, value in filter.items()
+                ]
             )
             log.info(
                 'Deleting items by filter from %s_%s. Filter: %s',
