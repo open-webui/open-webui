@@ -438,6 +438,8 @@ class MilvusClient(VectorDBBase):
         kwargs = {}
         if filter:
             kwargs['filter'] = ' and '.join(_metadata_exprs(filter))
+        if MILVUS_URI.endswith('.db'):
+            self.client.load_collection(collection_name=f'{self.collection_prefix}_{collection_name}')
         # For some index types like IVF_FLAT, search params like nprobe can be set.
         # Example: search_params = {"nprobe": 10} if using IVF_FLAT
         # For simplicity, not adding configurable search_params here, but could be extended.
