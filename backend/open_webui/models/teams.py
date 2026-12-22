@@ -5,7 +5,7 @@ from typing import Literal, Optional
 
 from open_webui.internal.db import Base, get_async_db_context
 from open_webui.models.access_grants import AccessGrant
-from open_webui.models.groups import refresh_group_sessions
+from open_webui.models.groups import hierarchy_transaction, refresh_group_sessions
 from open_webui.models.users import User
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import (
@@ -328,7 +328,9 @@ async def team_chain_ids(db, team_id: str) -> list[str]:
 def is_visible(team, teams_by_id: dict, member_team_ids: set[str]) -> bool:
     """Members see their team. Others see it while it and every team above it, up to one they are in, is public
     and active: a private team hides everything inside it."""
-    while team is not None:
+    seen = set()
+    while team is not None and team.id not in seen:
+        seen.add(team.id)
         if team.id in member_team_ids:
             return True
         if team.is_private or team.archived_at:
@@ -353,7 +355,7 @@ class TeamsTable:
     async def insert_new_team(self, user_id: str, form_data: TeamForm, db: Optional[AsyncSession] = None) -> TeamModel:
         """Create a team owned by its creator. Under a parent, the creator also joins every ancestor."""
         now = int(time.time())
-        async with get_async_db_context(db) as db:
+        async with hierarchy_transaction() as db:
             if form_data.parent_id and not await db.get(Team, form_data.parent_id):
                 raise TeamMembershipError('Parent team not found.')
             await check_identifier(db, form_data.identifier)
@@ -379,8 +381,6 @@ class TeamsTable:
                 if form_data.parent_id
                 else set()
             )
-            await db.commit()
-            await db.refresh(team)
             result = TeamModel.model_validate(team)
         await refresh_group_sessions(joined)
         return result
@@ -653,7 +653,7 @@ class TeamsTable:
         """Update a team. A new parent must not sit below it; its members join the parent's teams."""
         now = int(time.time())
         joined = set()
-        async with get_async_db_context(db) as db:
+        async with hierarchy_transaction() as db:
             team = await db.get(Team, id)
             if team is None:
                 return None
@@ -692,8 +692,7 @@ class TeamsTable:
             if form_data.meta is not None:
                 team.meta = form_data.meta
             team.updated_at = now
-            await db.commit()
-            await db.refresh(team)
+            await db.flush()
             result = TeamModel.model_validate(team)
         await refresh_group_sessions(joined)
         return result
@@ -729,7 +728,7 @@ class TeamsTable:
         """Delete a team; its sub-teams move up to its parent. Sub-teams that become top-level teams
         keep their owners: the deleted team's owners, who owned them through it, become their owners."""
         now = int(time.time())
-        async with get_async_db_context(db) as db:
+        async with hierarchy_transaction() as db:
             team = await db.get(Team, id)
             if team is None:
                 return False
@@ -737,7 +736,8 @@ class TeamsTable:
                 (await db.execute(select(TeamMember.user_id).where(TeamMember.team_id == id, JOINED))).scalars()
             )
             children = list((await db.execute(select(Team.id).where(Team.parent_id == id))).scalars())
-            if children and team.parent_id is None:
+            parent_id = None if team.parent_id in children else team.parent_id
+            if children and parent_id is None:
                 owners = {user_id for _, user_id in await db.execute(active_owners([id]))}
                 if owners:
                     owned = {team_id for team_id, _ in await db.execute(active_owners(children))}
@@ -748,11 +748,10 @@ class TeamsTable:
                             .values(role='owner', updated_at=now)
                         )
                         await add_to_teams(db, [child_id], owners, now, role='owner')
-            await db.execute(update(Team).where(Team.parent_id == id).values(parent_id=team.parent_id, updated_at=now))
+            await db.execute(update(Team).where(Team.parent_id == id).values(parent_id=parent_id, updated_at=now))
             await db.execute(delete(AccessGrant).filter_by(principal_type='team', principal_id=id))
             await db.execute(delete(TeamMember).where(TeamMember.team_id == id))
             await db.execute(delete(Team).where(Team.id == id))
-            await db.commit()
         await refresh_group_sessions(members)
         return True
 
