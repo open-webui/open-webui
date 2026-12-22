@@ -101,6 +101,8 @@ export const setChatListView = async (token: string, patch: Partial<ChatListView
 	return refreshChatList(token);
 };
 
+const CHAT_LIST_PAGE_SIZE = 60;
+
 let currentPage = 1;
 let paginationReady = false;
 let requestGeneration = 0;
@@ -126,7 +128,10 @@ export const refreshChatList = async (
 	loadingNextPage = false;
 
 	const [nextChats, nextPinnedChats] = await Promise.all([
-		getChatList(token, 1, false, false, get(chatListViewStore)) as Promise<ChatListItem[]>,
+		getChatList(token, 1, false, false, {
+			...get(chatListViewStore),
+			limit: CHAT_LIST_PAGE_SIZE
+		}) as Promise<ChatListItem[]>,
 		options.refreshPinned && !options.clearPinned
 			? (getPinnedChatList(token) as Promise<ChatListItem[]>)
 			: Promise.resolve(undefined as ChatListItem[] | undefined)
@@ -137,7 +142,7 @@ export const refreshChatList = async (
 	}
 
 	currentPage = 1;
-	allLoaded = nextChats.length === 0;
+	allLoaded = nextChats.length < CHAT_LIST_PAGE_SIZE;
 	chatsStore.set(nextChats);
 
 	if (options.clearPinned) {
@@ -178,6 +183,106 @@ export const setChatTitle = (id: string, title: string) => {
 	renameChatTabs(id, title);
 };
 
+const dropPinnedChats = (chatIds: Set<string>) => {
+	const pinned = get(pinnedChatsStore);
+	const remaining = pinned.filter((chat) => !chatIds.has(chat.id));
+	if (remaining.length !== pinned.length) {
+		pinnedChatsStore.set(remaining);
+	}
+};
+
+const dropLoadedChats = (items: ChatListItem[], chatIds: Set<string>) => {
+	const remaining = items.filter((chat) => !chatIds.has(chat.id));
+	if (remaining.length === items.length) return;
+
+	if (!allLoaded) {
+		currentPage = Math.floor(remaining.length / CHAT_LIST_PAGE_SIZE);
+	}
+	chatsStore.set(remaining);
+};
+
+export const removeChats = async (token: string, chatIds: string[]) => {
+	const items = get(chatsStore);
+	if (!paginationReady || !items) {
+		await refreshChatList(token, { refreshPinned: true });
+		return;
+	}
+
+	requestGeneration += 1;
+	loadingNextPage = false;
+
+	const removedIds = new Set(chatIds);
+	dropPinnedChats(removedIds);
+	dropLoadedChats(items, removedIds);
+};
+
+type ChatArchiveUpdate = {
+	id: string;
+	archived: boolean;
+	pinned: boolean;
+};
+
+export const setChatsArchived = async (token: string, updates: ChatArchiveUpdate[]) => {
+	const items = get(chatsStore);
+	if (!paginationReady || !items) {
+		await refreshChatList(token, { refreshPinned: true });
+		return;
+	}
+
+	const { status } = get(chatListViewStore);
+	const loadedIds = status === 'all' ? new Set(items.map((chat) => chat.id)) : null;
+
+	const archivedUpdates = updates.filter((entry) => entry.archived);
+	const unarchivedUpdates = updates.filter((entry) => !entry.archived);
+
+	const needsListRefresh =
+		(status === 'active' && unarchivedUpdates.some((entry) => !entry.pinned)) ||
+		(status === 'archived' && archivedUpdates.some((entry) => !entry.pinned)) ||
+		(loadedIds !== null &&
+			archivedUpdates.some((entry) => !entry.pinned && !loadedIds.has(entry.id)));
+
+	if (needsListRefresh) {
+		await refreshChatList(token, { refreshPinned: true });
+		return;
+	}
+
+	requestGeneration += 1;
+	loadingNextPage = false;
+
+	const archivedIds = new Set(archivedUpdates.map((entry) => entry.id));
+	dropPinnedChats(archivedIds);
+
+	if (loadedIds !== null) {
+		if (updates.some((entry) => loadedIds.has(entry.id))) {
+			const archivedById = new Map(updates.map((entry) => [entry.id, entry.archived]));
+			chatsStore.set(
+				items.map((chat) =>
+					archivedById.has(chat.id) ? { ...chat, archived: archivedById.get(chat.id) } : chat
+				)
+			);
+		}
+	} else {
+		const removedIds =
+			status === 'active' ? archivedIds : new Set(unarchivedUpdates.map((entry) => entry.id));
+		dropLoadedChats(items, removedIds);
+	}
+
+	if (unarchivedUpdates.some((entry) => entry.pinned)) {
+		const generation = requestGeneration;
+		paginationReady = false;
+		try {
+			const nextPinned = (await getPinnedChatList(token)) as ChatListItem[];
+			if (generation === requestGeneration) {
+				pinnedChatsStore.set(nextPinned ?? []);
+			}
+		} finally {
+			if (generation === requestGeneration) {
+				paginationReady = true;
+			}
+		}
+	}
+};
+
 export const refreshSidebar = async (token: string = '') => {
 	await Promise.all([
 		refreshChatList(token, { refreshPinned: true }),
@@ -196,19 +301,16 @@ export const loadNextChatListPage = async (token: string = ''): Promise<ChatList
 	loadingNextPage = true;
 
 	try {
-		const nextChats = (await getChatList(
-			token,
-			nextPage,
-			false,
-			false,
-			get(chatListViewStore)
-		)) as ChatListItem[];
+		const nextChats = (await getChatList(token, nextPage, false, false, {
+			...get(chatListViewStore),
+			limit: CHAT_LIST_PAGE_SIZE
+		})) as ChatListItem[];
 
 		if (generation !== requestGeneration) {
 			return { accepted: false, allLoaded };
 		}
 
-		allLoaded = nextChats.length === 0;
+		allLoaded = nextChats.length < CHAT_LIST_PAGE_SIZE;
 		currentPage = nextPage;
 
 		const existingIds = new Set((get(chatsStore) ?? []).map((chat) => chat.id));
@@ -217,7 +319,9 @@ export const loadNextChatListPage = async (token: string = ''): Promise<ChatList
 
 		return { accepted: true, allLoaded };
 	} finally {
-		loadingNextPage = false;
+		if (generation === requestGeneration) {
+			loadingNextPage = false;
+		}
 	}
 };
 
