@@ -1323,7 +1323,10 @@ class OAuthClientManager(OAuthSessionRefresher):
             if should_send_oauth_resource(client_info):
                 refresh_data['resource'] = client_info.resource
 
-            refresh_headers = {'Content-Type': 'application/x-www-form-urlencoded'}
+            refresh_headers = {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Accept': 'application/json',
+            }
             if hasattr(client, 'client_secret') and client.client_secret:
                 if client.client_kwargs.get('token_endpoint_auth_method') == 'client_secret_basic':
                     refresh_headers['Authorization'] = aiohttp.encode_basic_auth(
@@ -1352,6 +1355,14 @@ class OAuthClientManager(OAuthSessionRefresher):
                 ) as r:
                     if r.status == 200:
                         new_token_data = await r.json()
+                        if not new_token_data.get('access_token'):
+                            error_desc = (
+                                new_token_data.get('error_description')
+                                or new_token_data.get('error')
+                                or 'Unknown error'
+                            )
+                            log.error('Token refresh failed for client_id %s: %s', client_id, error_desc)
+                            return None
 
                         # Merge with existing token data (preserve refresh_token if not provided)
                         if 'refresh_token' not in new_token_data:
@@ -1676,7 +1687,10 @@ class OAuthManager(OAuthSessionRefresher):
                 'refresh_token': token_data['refresh_token'],
                 'client_id': client.client_id,
             }
-            refresh_headers = {'Content-Type': 'application/x-www-form-urlencoded'}
+            refresh_headers = {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Accept': 'application/json',
+            }
             # Add client_secret if available (some providers require it)
             if hasattr(client, 'client_secret') and client.client_secret:
                 if client.client_kwargs.get('token_endpoint_auth_method') == 'client_secret_basic':
@@ -1706,6 +1720,14 @@ class OAuthManager(OAuthSessionRefresher):
                 ) as r:
                     if r.status == 200:
                         new_token_data = await r.json()
+                        if not new_token_data.get('access_token'):
+                            error_desc = (
+                                new_token_data.get('error_description')
+                                or new_token_data.get('error')
+                                or 'Unknown error'
+                            )
+                            log.error('Token refresh failed for provider %s: %s', provider, error_desc)
+                            return None
 
                         # Merge with existing token data (preserve refresh_token if not provided)
                         if 'refresh_token' not in new_token_data:
