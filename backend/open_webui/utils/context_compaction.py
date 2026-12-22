@@ -197,10 +197,12 @@ async def compact_chat_branch(request, user, chat: Any, model_id: str, models: d
     if not messages_map:
         messages_map = history.get('messages') or {}
 
+    visited_message_ids = set()
     # A summary on an empty reply would be left out of the next request along with the reply.
-    while current_id and is_empty_reply(messages_map.get(current_id) or {}):
+    while current_id and current_id not in visited_message_ids and is_empty_reply(messages_map.get(current_id) or {}):
+        visited_message_ids.add(current_id)
         current_id = messages_map[current_id].get('parentId')
-    if not current_id:
+    if not current_id or current_id in visited_message_ids:
         return {'ok': True, 'compacted': False, 'reason': 'empty'}
 
     history, summary = _apply_latest_summary_checkpoint(get_message_list(messages_map, current_id))
