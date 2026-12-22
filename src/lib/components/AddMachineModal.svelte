@@ -750,8 +750,12 @@
 						<button type="button" class={action} disabled={busy || running} on:click={restart}
 							>{$i18n.t('Restart')}</button
 						>
-						<button type="button" class={action} disabled={busy || running} on:click={toggleLogs}
-							>{logs === null ? $i18n.t('Logs') : $i18n.t('Hide logs')}</button
+						<button
+							type="button"
+							class={action}
+							disabled={busy || running}
+							aria-expanded={logs !== null}
+							on:click={toggleLogs}>{logs === null ? $i18n.t('Logs') : $i18n.t('Hide logs')}</button
 						>
 					</div>
 				</div>

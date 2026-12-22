@@ -281,6 +281,7 @@
 								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
 								type="button"
 								disabled={loading}
+								aria-expanded={changingPassword}
 								on:click={() => (changingPassword = !changingPassword)}
 							>
 								{$i18n.t('Change password')}
