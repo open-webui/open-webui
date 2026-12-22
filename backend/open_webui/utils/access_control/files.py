@@ -113,12 +113,17 @@ async def has_access_to_file(
 
     # An image on a canvas is uploaded to it: the file itself says which canvas, as only its owner can set.
     is_profile_image = False
+    is_icon_image = False
     if access_type == 'read':
         file = await Files.get_file_by_id(file_id, content=False, db=db)
         # A profile image reference must not grant access to other kinds of files.
         # Legacy records can hold a list as content_type.
         content_type = (file.meta or {}).get('content_type') if file else None
         is_profile_image = isinstance(content_type, str) and content_type in PROFILE_IMAGE_ALLOWED_MIME_TYPES
+        # Tool and connection icons may be SVG even though SVG is not an allowed
+        # profile image type; the icon branches below still require access to
+        # the tool or connection that references the file.
+        is_icon_image = is_profile_image or content_type == 'image/svg+xml'
         data = (file.meta or {}).get('data') if file else None
         canvas_id = data.get('canvas_id') if isinstance(data, dict) else None
         canvas = await Canvases.get_canvas_by_id(canvas_id, db=db) if canvas_id else None
@@ -178,7 +183,7 @@ async def has_access_to_file(
     ):
         return True
 
-    if is_profile_image and ENABLE_TOOLS:
+    if is_icon_image and ENABLE_TOOLS:
         tool_owners = await Tools.get_tool_owner_ids_by_file_id(file_id, db=db)
         if user.id in tool_owners.values() or await AccessGrants.get_accessible_resource_ids(
             user_id=user.id,
@@ -190,7 +195,7 @@ async def has_access_to_file(
         ):
             return True
 
-    if is_profile_image and ENABLE_TOOL_SERVERS:
+    if is_icon_image and ENABLE_TOOL_SERVERS:
         file_content_url = f'/api/v1/files/{file_id}/content'
         for connection in await Config.get('tool_server.connections', [], db=db) or []:
             if (
