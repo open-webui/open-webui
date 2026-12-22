@@ -3910,6 +3910,8 @@
 	"settings.admin.analytics.title": "Analytics",
 	"settings.admin.audio.additionalParameters.description": "Enter additional OpenAI-compatible TTS request parameters as JSON.",
 	"settings.admin.audio.additionalParameters.label": "Additional Parameters",
+	"settings.admin.audio.allowedFileExtensions.description": "Comma-separated audio file extensions accepted for voice input. Leave empty to accept any.",
+	"settings.admin.audio.allowedFileExtensions.label": "Allowed File Extensions",
 	"settings.admin.audio.languageLocales.label": "Language Locales",
 	"settings.admin.audio.maxSpeakers.label": "Max Speakers",
 	"settings.admin.audio.mistralSttModel.description": "Leave empty to use the default model (voxtral-mini-latest).",
