@@ -2935,7 +2935,7 @@ async def register_client(request, client_id: str) -> bool:
         log.warning(f'Unable to locate MCP tool server configuration for client {client_id} during re-registration')
         return False
 
-    server_url = connection.get('url')
+    server_url = (connection.get('info') or {}).get('oauth_server_url') or connection.get('url')
     auth_type = connection.get('auth_type', 'none')
     oauth_scope = (connection.get('info') or {}).get('oauth_scope') or (connection.get('config') or {}).get(
         'oauth_scope'
@@ -2977,6 +2977,10 @@ async def register_client(request, client_id: str) -> bool:
                 oauth_server_key,
                 oauth_scope=oauth_scope,
             )
+
+        # Without a discovery document the default endpoints would replace the saved ones
+        if not oauth_client_info.issuer and resolve_oauth_client_info(connection).get('issuer'):
+            raise ValueError(f'Could not discover the OAuth authorization server metadata for {server_url}')
     except InvalidToken:
         log.error(
             'OAuth client re-registration failed for %s: InvalidToken. '
@@ -3007,10 +3011,6 @@ async def register_client(request, client_id: str) -> bool:
         return False
 
     oauth_client_manager.remove_client(client_id)
-    oauth_client_info = OAuthClientInformationFull(
-        **apply_connection_oauth_options(connection, oauth_client_info.model_dump(mode='json'))
-    )
-    oauth_client_manager.add_client(client_id, oauth_client_info)
     log.info('Re-registered OAuth client %s for tool server', client_id)
     return True
 
