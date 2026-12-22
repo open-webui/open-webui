@@ -1187,37 +1187,166 @@ export const getNativeEmojiUrl = (emoji: string) => {
 	return url;
 };
 
+const INLINE_CODE_REGEX = /\\\\|\\`|(`+)(?!`)([\s\S]+?)(?<!`)\1(?!`)|`+/g;
+const BOLD_UNDERSCORE_REGEX =
+	/(?<![\p{L}\p{M}\p{N}]_?)__(?![\s_])((?:(?!(?<![\p{L}\p{M}\p{N}]_?)__(?![\s_])).)+?)(?<![\s_])__(?!_?[\p{L}\p{M}\p{N}])/gu;
+const ITALIC_UNDERSCORE_REGEX =
+	/(?<![\p{L}\p{M}\p{N}_])_(?![\s_])((?:(?!(?<![\p{L}\p{M}\p{N}_])_(?![\s_])).)+?)(?<![\s_])_(?![\p{L}\p{M}\p{N}_])/gu;
+const BOLD_ASTERISK_REGEX = /\*\*(?![\s*])((?:(?!\*\*(?![\s*])).)+?)(?<![\s*])\*\*/g;
+const ITALIC_ASTERISK_REGEX =
+	/(?<!\*)\*(?![\s*])((?:(?!(?<!\*)\*(?![\s*])).)+?)(?<![\s*])\*(?!\*)/g;
+
+const removeCodeBlocksAndReplaceInlineCode = (
+	text: string,
+	inlineReplacer: (match: string, code: string) => string
+): string => {
+	if (!text.includes('`')) return text;
+
+	const stripQuotePrefix = (
+		line: string,
+		maxDepth: number = Infinity
+	): { text: string; depth: number } => {
+		const regex = / {0,3}>[ \t]?/y;
+		let offset = 0;
+		let depth = 0;
+		while (depth < maxDepth && regex.test(line)) {
+			offset = regex.lastIndex;
+			depth++;
+		}
+		return { text: offset ? line.slice(offset) : line, depth };
+	};
+
+	let output = '';
+	let pendingText = '';
+	let pendingQuoteDepth = 0;
+	let fenceTicks = 0;
+	let fenceQuoteDepth = 0;
+
+	const flushPending = () => {
+		if (!pendingText) return;
+		output += pendingText.includes('`')
+			? pendingText.replace(
+					INLINE_CODE_REGEX,
+					(match: string, ticks: string | undefined, code: string | undefined) => {
+						if (code === undefined) return match;
+						const normalized = code.includes('\n')
+							? code
+									.split(/\r?\n/)
+									.map((part, lineIndex) =>
+										lineIndex > 0 && pendingQuoteDepth
+											? stripQuotePrefix(part, pendingQuoteDepth).text
+											: part
+									)
+									.join(' ')
+							: code;
+						return inlineReplacer(`${ticks}${normalized}${ticks}`, normalized);
+					}
+				)
+			: pendingText;
+		pendingText = '';
+		pendingQuoteDepth = 0;
+	};
+
+	for (const rawLine of text.split(/(?<=\n)/)) {
+		const line = rawLine.replace(/\r?\n$/, '');
+
+		if (fenceTicks > 0) {
+			const { text: stripped, depth } = stripQuotePrefix(line, fenceQuoteDepth);
+			if (depth === fenceQuoteDepth) {
+				const closeMatch = stripped.match(/^[ \t]*(`{3,})[ \t]*$/);
+				if (closeMatch && closeMatch[1].length >= fenceTicks) {
+					fenceTicks = 0;
+					fenceQuoteDepth = 0;
+					output += rawLine.slice(line.length);
+				}
+				continue;
+			}
+			fenceTicks = 0;
+			fenceQuoteDepth = 0;
+		}
+
+		const { text: stripped, depth: quoteDepth } = stripQuotePrefix(line);
+		if (stripped.trim() === '') {
+			flushPending();
+			output += rawLine;
+			continue;
+		}
+
+		// Require a newline so split fragments and a final line like "``` now." stay eligible as inline code
+		const openMatch =
+			rawLine.length > line.length
+				? stripped.match(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,})[^`]*$/)
+				: null;
+		if (openMatch) {
+			flushPending();
+			fenceTicks = openMatch[1].length;
+			fenceQuoteDepth = quoteDepth;
+			continue;
+		}
+
+		if (pendingText && quoteDepth > pendingQuoteDepth) flushPending();
+		if (!pendingText) pendingQuoteDepth = quoteDepth;
+		pendingText += rawLine;
+	}
+
+	flushPending();
+	return output;
+};
+
 export const removeFormattings = (str: string) => {
-	return (
-		str
-			// Block elements (remove completely)
-			.replace(/(```[\s\S]*?```)/g, '') // Code blocks
-			.replace(/^\|.*\|$/gm, '') // Tables
-			// Inline elements (preserve content)
-			.replace(/(?:\*\*|__)(.*?)(?:\*\*|__)/g, '$1') // Bold
-			.replace(/(?:[*_])(.*?)(?:[*_])/g, '$1') // Italic
-			.replace(/~~(.*?)~~/g, '$1') // Strikethrough
-			.replace(/`([^`]+)`/g, '$1') // Inline code
+	const inlineCodes: string[] = [];
+	let result = removeCodeBlocksAndReplaceInlineCode(str, (_match: string, code: string) => {
+		const content =
+			code.startsWith(' ') && code.endsWith(' ') && /[^ ]/.test(code) ? code.slice(1, -1) : code;
+		const index = inlineCodes.length;
+		inlineCodes.push(content);
+		return `\uFDD0${index}\uFDD0`;
+	})
+		// Block elements (remove completely)
+		.replace(/^\|.*\|$/gm, ''); // Tables
 
-			// Links and images
-			.replace(/!?\[([^\]]*)\](?:\([^)]+\)|\[[^\]]*\])/g, '$1') // Links & images
-			.replace(/^\[[^\]]+\]:\s*.*$/gm, '') // Reference definitions
+	// Inline elements (preserve content)
+	let previous = '';
+	for (let pass = 0; pass < 2 && result !== previous; pass++) {
+		previous = result;
+		if (result.includes('_')) {
+			result = result.replace(BOLD_UNDERSCORE_REGEX, '$1').replace(ITALIC_UNDERSCORE_REGEX, '$1');
+		}
+		if (result.includes('*')) {
+			result = result.replace(BOLD_ASTERISK_REGEX, '$1').replace(ITALIC_ASTERISK_REGEX, '$1');
+		}
+	}
 
-			// Block formatting
-			.replace(/^#{1,6}\s+/gm, '') // Headers
-			.replace(/^\s*[-*+]\s+/gm, '') // Lists
-			.replace(/^\s*(?:\d+\.)\s+/gm, '') // Numbered lists
-			.replace(/^\s*>[> ]*/gm, '') // Blockquotes
-			.replace(/^\s*:\s+/gm, '') // Definition lists
+	result = result
+		.replace(/~~(.*?)~~/g, '$1') // Strikethrough
 
-			// Cleanup
-			.replace(/\[\^[^\]]*\]/g, '') // Footnotes
-			.replace(/\n{2,}/g, '\n')
-	); // Multiple newlines
+		// Links and images
+		.replace(/!?\[([^\]]*)\](?:\([^)]+\)|\[[^\]]*\])/g, '$1') // Links & images
+		.replace(/^\[[^\]]+\]:\s*.*$/gm, '') // Reference definitions
+
+		// Block formatting
+		.replace(/^#{1,6}\s+/gm, '') // Headers
+		.replace(/^\s*[-*+]\s+/gm, '') // Lists
+		.replace(/^\s*(?:\d+\.)\s+/gm, '') // Numbered lists
+		.replace(/^\s*>[> ]*/gm, '') // Blockquotes
+		.replace(/^\s*:\s+/gm, '') // Definition lists
+
+		// Cleanup
+		.replace(/\[\^[^\]]*\]/g, '') // Footnotes
+		.replace(/\n{2,}/g, '\n'); // Multiple newlines
+
+	return inlineCodes.length
+		? result.replace(
+				/\uFDD0(\d+)\uFDD0/g,
+				(match: string, index: string) => inlineCodes[Number(index)] ?? match
+			)
+		: result;
 };
 
 export const cleanText = (content: string) => {
-	return removeFormattings(removeEmojis(content.trim()));
+	return removeEmojis(removeFormattings(content.trimStart()))
+		.replace(/(?:\r?\n){2,}/g, '\n')
+		.trim();
 };
 
 export const removeDetails = (content, types) => {
@@ -1277,15 +1406,12 @@ export const processDetails = (content) => {
 	return content;
 };
 
-// This regular expression matches code blocks marked by triple backticks
-const codeBlockRegex = /```[\s\S]*?```/g;
-
 export const extractSentences = (text: string) => {
 	const codeBlocks: string[] = [];
 	let index = 0;
 
 	// Temporarily replace code blocks with placeholders and store the blocks separately
-	text = text.replace(codeBlockRegex, (match) => {
+	text = removeCodeBlocksAndReplaceInlineCode(text, (match: string) => {
 		const placeholder = `\u0000${index}\u0000`; // Use a unique placeholder
 		codeBlocks[index++] = match;
 		return placeholder;
@@ -1308,7 +1434,7 @@ export const extractParagraphsForAudio = (text: string) => {
 	let index = 0;
 
 	// Temporarily replace code blocks with placeholders and store the blocks separately
-	text = text.replace(codeBlockRegex, (match) => {
+	text = removeCodeBlocksAndReplaceInlineCode(text, (match: string) => {
 		const placeholder = `\u0000${index}\u0000`; // Use a unique placeholder
 		codeBlocks[index++] = match;
 		return placeholder;
