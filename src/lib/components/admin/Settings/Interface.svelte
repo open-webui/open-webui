@@ -62,7 +62,12 @@
 	};
 
 	const saveDefaultInterfaceSettings = (updated: Record<string, any>) => {
-		defaultInterfaceSettings = { ...defaultInterfaceSettings, ...updated };
+		const next = { ...defaultInterfaceSettings };
+		for (const [key, value] of Object.entries(updated)) {
+			if (value === null) delete next[key];
+			else next[key] = value;
+		}
+		defaultInterfaceSettings = next;
 	};
 
 	const getDefaultInterfaceSettings = () => {
