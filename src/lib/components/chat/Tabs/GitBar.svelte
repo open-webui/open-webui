@@ -920,6 +920,7 @@
 			{#if !standalone}
 				<button
 					class="flex h-6 w-5 items-center justify-center text-base-500 dark:text-base-400 hover:text-base-700 dark:hover:text-base-200 ms-0.5 shrink-0"
+					aria-expanded={expanded}
 					aria-label={expanded ? $i18n.t('Collapse Git panel') : $i18n.t('Expand Git panel')}
 					on:click={toggle}
 					><Icon name={expanded ? 'chevron-down' : 'chevron-up'} class="size-3.5" /></button

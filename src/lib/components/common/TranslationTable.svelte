@@ -116,6 +116,7 @@
 						class="flex size-6 items-center justify-center text-base-400 dark:text-base-600"
 						type="button"
 						aria-label={$i18n.t('Add translation')}
+						aria-expanded={adding}
 						on:click={() => (adding = !adding)}><Plus className="size-3.5" /></button
 					>
 				</Tooltip>

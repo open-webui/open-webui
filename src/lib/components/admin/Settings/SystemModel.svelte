@@ -280,6 +280,7 @@
 						<button
 							class="flex w-full items-center justify-between gap-4 py-0.5 text-start"
 							type="button"
+							aria-expanded={showTaskParameters}
 							on:click={() => {
 								showTaskParameters = !showTaskParameters;
 							}}

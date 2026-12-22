@@ -148,6 +148,7 @@
 								type="button"
 								class="shrink-0 text-base-500 hover:text-base-800 dark:hover:text-base-200"
 								data-focus-row={row.name}
+								aria-expanded={row.account.account ? undefined : open === row.name}
 								aria-busy={busy === row.name}
 								on:click={() => {
 									if (busy) return;
