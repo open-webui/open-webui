@@ -1111,7 +1111,8 @@
 			fileItem.size = uploadedFile.size ?? fileItem.size;
 			delete fileItem.upload;
 			announce($i18n.t('File uploaded successfully'));
-			showFileNavDir.set(uploadedFile.path);
+			showFileNavDir.set({ path: uploadedFile.path, target: machine });
+			showFileNavDir.set(null);
 		} catch (error) {
 			fileItem.status = 'error';
 			fileItem.error = `${error}`;

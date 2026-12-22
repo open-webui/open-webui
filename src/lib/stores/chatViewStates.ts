@@ -63,11 +63,19 @@ let captureActive: (() => void) | undefined;
 
 export function serializeChatView(state: ChatViewState): ChatViewState {
 	let panels = state.panels;
+	const strippedChatIds = new Set(
+		panels.tabs
+			.filter(
+				(tab) => tab.kind === 'chat' && tab.id !== mainChatTabId && !isSavedChatId(tab.chatId)
+			)
+			.map((tab) => tab.id)
+	);
 	for (const tab of panels.tabs) {
 		if (
 			tab.untitled ||
 			['preview', 'source'].includes(tab.kind) ||
-			(tab.kind === 'chat' && tab.id !== mainChatTabId && !isSavedChatId(tab.chatId))
+			strippedChatIds.has(tab.id) ||
+			(tab.sourceTabId && (strippedChatIds.has(tab.sourceTabId) || (tab.machineId && !tab.chatId)))
 		)
 			panels = removeTab(panels, tab.id);
 	}
@@ -317,7 +325,8 @@ export async function promoteChatView(
 		entries.delete(key(entry.userId, entry.chatId));
 		entry.chatId = chatId;
 		for (const tab of entry.state.panels.tabs) {
-			if (tab.target) tab.target.context.chatId = chatId;
+			if (tab.target && !tab.chatId && !tab.sourceTabId && isSavedChatId(chatId))
+				tab.target.context.chatId = chatId;
 		}
 		entry.persistent = isSavedChatId(chatId) && !temporary;
 		entries.set(key(entry.userId, chatId), entry);

@@ -1,10 +1,25 @@
 <script lang="ts">
 	import { createEventDispatcher, getContext } from 'svelte';
+	import { get } from 'svelte/store';
+	import { toast } from 'svelte-sonner';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 
 	import { formatFileSize, resourceLink, safeLinkUrl } from '$lib/utils';
+	import { resolveMachineTarget } from '$lib/apis/machines';
+	import { getAccessToken } from '$lib/stores/session';
+	import { machineIdOf } from '$lib/utils/machines';
+	import { isSavedChatId } from '$lib/utils/chatId';
+	import { getChatContext } from '$lib/components/chat/context';
 	import type { AppLayoutContext } from '$lib/types';
-	import { embed, settings, showEmbeds, showFileNavPath, showTabs, user } from '$lib/stores';
+	import {
+		embed,
+		machines,
+		settings,
+		showEmbeds,
+		showFileNavPath,
+		showTabs,
+		user
+	} from '$lib/stores';
 
 	import FileItemModal from './FileItemModal.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
@@ -15,6 +30,7 @@
 
 	const i18n = getContext('i18n');
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
+	const { chatId: activeChatId, getModelId } = getChatContext();
 	const dispatch = createEventDispatcher();
 
 	export let className = 'w-60';
@@ -107,7 +123,23 @@
 				item?.type === 'filesystem' ? (item.path ?? item.url ?? item.id) : null;
 
 			if (filesystemPath) {
-				showFileNavPath.set(filesystemPath);
+				const selector = machineIdOf(item);
+				if (!selector) {
+					showFileNavPath.set(filesystemPath);
+				} else {
+					const effectiveChatId = item?.session_id || chatId || get(activeChatId);
+					const savedChatId = isSavedChatId(effectiveChatId) ? effectiveChatId : null;
+					const machine = ($machines ?? []).find((entry) => entry.id === selector);
+					const target =
+						machine?.scope !== 'chat' || savedChatId
+							? resolveMachineTarget(selector, $machines ?? [], getAccessToken(), {
+									chatId: savedChatId,
+									modelId: getModelId?.() ?? null
+								})
+							: null;
+					if (target) showFileNavPath.set({ path: filesystemPath, target });
+					else toast.error($i18n.t('Machine unavailable'));
+				}
 			} else if (['note', 'canvas', 'artifact'].includes(item?.type) && item.id) {
 				const href = resourceLink(item.type, item.id);
 				if (appLayout?.openPageTab) appLayout.openPageTab({ href, label: name, inSplit: true });

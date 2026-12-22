@@ -9,19 +9,22 @@
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
 	import { toast } from 'svelte-sonner';
-	import { settings, selectedMachineId, showTabs, showFileNavPath, machines } from '$lib/stores';
+	import { settings, showFileNavPath, machines } from '$lib/stores';
+	import { getChatContext } from '$lib/components/chat/context';
 	import { downloadFileBlob, downloadFilePreview, readFile } from '$lib/apis/machines';
 	import { getFileContentById } from '$lib/apis/files';
 	import FilePreview from '$lib/components/chat/FileNav/FilePreview.svelte';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import { fileIconName } from '$lib/components/chat/FileNav/fileIcon';
 	import { normalizeDocumentTargetPage } from '$lib/utils/documentPreview';
+	import { isSavedChatId } from '$lib/utils/chatId';
 
 	export let item: any;
 	export let chatId = '';
 	export let modelId: string | null = null;
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
+	const { selectedMachineId } = getChatContext();
 
 	let expanded = true;
 	let loading = false;
@@ -61,7 +64,7 @@
 	$: machine =
 		selector && $selectedMachineId === selector
 			? resolveMachineTarget(selector, $machines ?? [], getAccessToken(), {
-					chatId,
+					chatId: isSavedChatId(chatId) ? chatId : null,
 					modelId: item?.model_id ?? modelId
 				})
 			: null;
@@ -199,9 +202,8 @@
 	}
 
 	function openInFiles() {
-		if (unavailable || !path) return;
-		showTabs.set(true);
-		showFileNavPath.set(targetPage ? { path, page: targetPage } : path);
+		if (!machine || !path) return;
+		showFileNavPath.set({ path, page: targetPage, target: machine });
 	}
 
 	async function downloadFile() {

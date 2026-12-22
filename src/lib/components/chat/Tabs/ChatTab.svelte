@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import { writable, type Writable } from 'svelte/store';
+	import { get, writable, type Writable } from 'svelte/store';
 	import { v4 as uuidv4 } from 'uuid';
 	import { user } from '$lib/stores';
 	import { convertMessagesToHistory, isRasterImageContentType } from '$lib/utils';
@@ -9,6 +9,7 @@
 	let chatView: Chat | undefined;
 	export const startRename = () => chatView?.startRename();
 	export const getOverview = () => chatView?.getOverview();
+	export const getCurrentChatId = () => chatView?.getCurrentChatId() ?? chatId;
 	export let tabTitleEditor: import('svelte').Snippet | undefined = undefined;
 	export let tabActions: import('svelte').Snippet | undefined = undefined;
 	export let tabBarActions: import('svelte').Snippet | undefined = undefined;
@@ -22,15 +23,21 @@
 		files,
 		context,
 		besideDismissed,
-		temporary: chatView?.isTemporary() ?? embeddedDraft.temporary
+		temporary: chatView?.isTemporary() ?? embeddedDraft.temporary,
+		machineId: get(selectedMachineId)
 	});
 	export let chatId = '';
 	export let tabActive = true;
 	export let streaming = false;
+	export let selectedModelId: string | null = null;
 	export let previews: Writable<{ type: string; content: string }[]> = writable([]);
+	export let selectedMachineId: Writable<string | null> = writable(null);
 	export let onOpenPreview: (code?: string) => void = () => {};
 	export let onOpenMachinePath: OpenMachinePath;
-	export let onChatUpdate: (chat: { id: string; title?: string }) => void = () => {};
+	export let onChatUpdate: (chat: {
+		id: string;
+		title?: string;
+	}) => void | Promise<void> = () => {};
 	export let parentChatId = '';
 	export let besideItem: Record<string, any> | null = null;
 	export let onSaveBeside: (() => Promise<void>) | null = null;
@@ -110,6 +117,7 @@
 		chatFiles: contextFiles(),
 		temporary: initialView?.temporary,
 		taskId: initialView?.taskId,
+		...(initialView && 'machineId' in initialView ? { machineId: initialView.machineId } : {}),
 		prompt: draft,
 		files
 	};
@@ -137,8 +145,10 @@
 		initialPrompt={restored ? '' : initialPrompt}
 		bind:prompt={draft}
 		bind:streaming
+		bind:selectedModelId
 		bind:files
 		{previews}
+		{selectedMachineId}
 		{onOpenPreview}
 		{onOpenMachinePath}
 		draftTitle={title}

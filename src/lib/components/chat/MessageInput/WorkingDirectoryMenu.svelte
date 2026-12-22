@@ -224,7 +224,7 @@
 									on:click|stopPropagation={() => {
 										closeMenu();
 										showFileNav.set({
-											machineId: target.selector,
+											target,
 											directory: path,
 											chatId
 										});
