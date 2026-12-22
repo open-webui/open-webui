@@ -237,6 +237,7 @@
 							{#each TIME_RANGES as range}
 								<button
 									type="button"
+									aria-pressed={selectedRange === range.key}
 									class="rounded-lg transition-all duration-200 px-2.5 py-0.5 text-xs font-normal {selectedRange ===
 									range.key
 										? 'bg-base-0 text-base-900 shadow-sm dark:bg-base-700 dark:text-base-0'
