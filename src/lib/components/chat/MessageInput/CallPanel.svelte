@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
-	import { createEventDispatcher, getContext, onMount } from 'svelte';
+	import { createEventDispatcher, getContext, onDestroy, onMount, tick } from 'svelte';
 	import { config, mobile, voiceCall } from '$lib/stores';
 	import { createFloatingPanel } from '$lib/utils/floatingPanel';
+	import { focusIfLost } from '$lib/utils/listFocus';
 	import type { RealtimeCall } from '$lib/utils/realtime';
 	import CallOverlay from './CallOverlay.svelte';
 	import BridgeCallOverlay from './CallOverlay/BridgeCallOverlay.svelte';
@@ -19,6 +20,7 @@
 	export let chatStreaming = false;
 	export let eventTarget: EventTarget;
 	let started = false;
+	let returnFocus: HTMLElement | null = null;
 	// Above every dialog and menu, and just below toasts, which report the call's own errors.
 	const zIndex = 999999990;
 	// A small screen starts with the small window, so that the chat stays readable.
@@ -54,6 +56,7 @@
 	};
 
 	onMount(() => {
+		returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		callMode =
 			bridge?.connected || bridge?.connecting || $config?.audio?.realtime?.enabled
 				? 'bridge'
@@ -66,6 +69,10 @@
 			return;
 		}
 		started = true;
+	});
+
+	onDestroy(() => {
+		tick().then(() => focusIfLost(returnFocus));
 	});
 
 	$: if (

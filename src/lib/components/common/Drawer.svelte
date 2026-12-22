@@ -18,7 +18,7 @@
 	export let ariaLabel: string | undefined = undefined;
 	const requestClose = () => (onRequestClose ? onRequestClose() : (show = false));
 
-	let modalElement = null;
+	let modalElement: HTMLElement;
 	let mounted = false;
 	let focusTrap: FocusTrap.FocusTrap | null = null;
 
@@ -61,8 +61,14 @@
 			const isMobile = get(mobile);
 			focusTrap = FocusTrap.createFocusTrap(modalElement, {
 				escapeDeactivates: false,
-				returnFocusOnDeactivate: !isMobile,
-				initialFocus: isMobile ? modalElement : undefined,
+				setReturnFocus: (previous) =>
+					isMobile && previous.matches('input, textarea, [contenteditable="true"]')
+						? false
+						: previous,
+				initialFocus: isMobile
+					? () =>
+							modalElement.contains(document.activeElement) ? document.activeElement : modalElement
+					: undefined,
 				allowOutsideClick: true,
 				fallbackFocus: modalElement
 			});

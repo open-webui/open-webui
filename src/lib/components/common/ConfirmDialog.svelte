@@ -42,6 +42,7 @@
 
 	let backdropClick = false;
 	let modalElement = null;
+	let dialogElement: HTMLElement;
 	let mounted = false;
 
 	let focusTrap: FocusTrap.FocusTrap | null = null;
@@ -57,8 +58,12 @@
 		}
 	};
 
-	const getReturnFocus = (previous: HTMLElement | SVGElement) =>
-		previous.isConnected ? previous : (returnFocusTarget ?? previous);
+	const getReturnFocus = (previous: HTMLElement | SVGElement) => {
+		const target = previous.isConnected ? previous : (returnFocusTarget ?? previous);
+		return get(mobile) && target.matches('input, textarea, [contenteditable="true"]')
+			? false
+			: target;
+	};
 
 	let previousOverflow: string | null = null;
 	const restoreOverflow = () => {
@@ -116,8 +121,7 @@
 			returnFocusTarget = null;
 			const isMobile = get(mobile);
 			focusTrap = FocusTrap.createFocusTrap(modalElement, {
-				returnFocusOnDeactivate: !isMobile,
-				initialFocus: isMobile ? modalElement : undefined,
+				initialFocus: isMobile ? dialogElement : undefined,
 				setReturnFocus: getReturnFocus,
 				// The call window stays usable above the dialog.
 				allowOutsideClick: (e) =>
@@ -175,6 +179,7 @@
 		}}
 	>
 		<div
+			bind:this={dialogElement}
 			role="dialog"
 			aria-modal="true"
 			aria-label={title !== '' ? title : $i18n.t('Confirm your action')}
