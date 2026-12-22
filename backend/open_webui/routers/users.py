@@ -73,6 +73,11 @@ def merge_user_ui_settings(defaults: dict, settings: dict) -> dict:
         if value is None:
             continue
 
+        if key == 'imageCompressionSize' and isinstance(value, dict):
+            value = {dimension: size for dimension, size in value.items() if size not in ('', None)}
+            if not value:
+                continue
+
         default_value = merged.get(key)
         merged[key] = (
             merge_user_ui_settings(default_value, value)

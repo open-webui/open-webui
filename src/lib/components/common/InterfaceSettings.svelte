@@ -14,6 +14,7 @@
 	import { updateUserInfo } from '$lib/apis/users';
 	import { getUserPosition } from '$lib/utils';
 	import { normalizeAppFontFamily, setAppFontFamily, setTextScale } from '$lib/utils/text-scale';
+	import { isBlankImageCompressionSize } from '$lib/utils/settings-merge';
 	import InterfaceSettingsSection from './InterfaceSettingsSection.svelte';
 
 	import Minus from '$lib/components/icons/Minus.svelte';
@@ -336,7 +337,10 @@
 		}
 
 		saveSettings({
-			...(isDefaultSetting('imageCompressionSize') ? {} : { imageCompressionSize }),
+			...(isDefaultSetting('imageCompressionSize') ||
+			isBlankImageCompressionSize(imageCompressionSize)
+				? {}
+				: { imageCompressionSize }),
 			...(isDefaultSetting('fontFamily') && fontFamily === defaultFontFamily()
 				? {}
 				: { fontFamily })
@@ -514,7 +518,11 @@
 	bind:show={showManageImageCompressionModal}
 	bind:size={imageCompressionSize}
 	onSave={() => {
-		saveSettings({ imageCompressionSize });
+		saveSettings({
+			imageCompressionSize: isBlankImageCompressionSize(imageCompressionSize)
+				? null
+				: imageCompressionSize
+		});
 	}}
 />
 

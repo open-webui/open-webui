@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
 	import { canUseNotificationTargets } from '$lib/utils/settings-access';
+	import { mergeUiSettings } from '$lib/utils/settings-merge';
 	import { CONTROL_LABELS } from '$lib/utils/ui-visibility';
 	import english from '$lib/i18n/locales/en-US/translation.json';
 	import {
@@ -57,23 +58,6 @@
 	let lastShow: boolean | string | SettingsModalRequest = false;
 	let tabState: Record<string, unknown> | null = null;
 	let personalUiSettings: Record<string, any> = {};
-
-	const mergeUiSettings = (defaults: Record<string, any>, userSettings: Record<string, any>) => {
-		const merged = { ...defaults };
-		for (const [key, value] of Object.entries(userSettings)) {
-			const defaultValue = merged[key];
-			merged[key] =
-				defaultValue &&
-				value &&
-				typeof defaultValue === 'object' &&
-				typeof value === 'object' &&
-				!Array.isArray(defaultValue) &&
-				!Array.isArray(value)
-					? mergeUiSettings(defaultValue, value)
-					: value;
-		}
-		return merged;
-	};
 
 	const loadPersonalUiSettings = async () => {
 		const userSettings = await getUserSettings(getAccessToken(), true).catch((error) => {
