@@ -146,6 +146,7 @@ ADMIN_CONFIG_KEYS = {
     'AUTOMATION_MIN_INTERVAL': 'automations.min_interval',
     'AUTOMATION_MAX_CONCURRENT': 'automations.max_concurrent',
     'AUTOMATION_CODE_TIMEOUT': 'automations.code_timeout',
+    'AUTOMATION_AUTH_TOKEN_EXPIRES_IN': 'automations.auth_token_expires_in',
     'ENABLE_AUTOMATIONS': 'automations.enable',
     'ENABLE_AUTOMATION_WEBHOOKS': 'automations.webhooks.enable',
     'ENABLE_CHANNELS': 'channels.enable',
@@ -1323,6 +1324,7 @@ class AdminConfig(MfaConfigForm):
     AUTOMATION_MIN_INTERVAL: int | str | None = None
     AUTOMATION_MAX_CONCURRENT: int | None = Field(default=None, gt=0)
     AUTOMATION_CODE_TIMEOUT: int | None = Field(default=None, gt=0)
+    AUTOMATION_AUTH_TOKEN_EXPIRES_IN: str | None = None
     ENABLE_AUTOMATIONS: bool
     ENABLE_AUTOMATION_WEBHOOKS: bool = True
     ENABLE_CHANNELS: bool
@@ -1455,6 +1457,11 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
     # Code runs always need a limit, so an empty field keeps the current one.
     if form_data.AUTOMATION_CODE_TIMEOUT is None:
         updates.pop('automations.code_timeout', None)
+    token_lifetime = form_data.AUTOMATION_AUTH_TOKEN_EXPIRES_IN
+    if token_lifetime is None or token_lifetime == await Config.get('automations.auth_token_expires_in'):
+        updates.pop('automations.auth_token_expires_in', None)
+    elif token_lifetime and not re.fullmatch(r'(?=.*[1-9])(?:\d+(?:\.\d+)?(?:ms|s|m|h|d|w))+', token_lifetime):
+        raise HTTPException(422, 'Enter an automation token lifetime such as 30m or 24h.')
     if 'AUTOMATION_MAX_CONCURRENT' not in form_data.model_fields_set:
         updates.pop('automations.max_concurrent', None)
 

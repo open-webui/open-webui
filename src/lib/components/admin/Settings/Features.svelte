@@ -95,6 +95,12 @@
 		ENABLE_AUTOMATIONS: $i18n.t('settings.admin.general.automations.label'),
 		ENABLE_AUTOMATION_WEBHOOKS: $i18n.t('settings.admin.general.automationWebhooks.label'),
 		AUTOMATION_CODE_TIMEOUT: $i18n.t('settings.admin.general.automationCodeTimeout.label'),
+		AUTOMATION_MAX_COUNT: $i18n.t('settings.admin.general.automationMaxCount.label'),
+		AUTOMATION_MIN_INTERVAL: $i18n.t('settings.admin.general.automationMinInterval.label'),
+		AUTOMATION_MAX_CONCURRENT: $i18n.t('settings.admin.general.automationMaxConcurrent.label'),
+		AUTOMATION_AUTH_TOKEN_EXPIRES_IN: $i18n.t(
+			'settings.admin.general.automationAuthTokenExpiresIn.label'
+		),
 		ENABLE_USER_WEBHOOKS: $i18n.t('settings.admin.general.userWebhooks.label'),
 		ENABLE_USER_STATUS: $i18n.t('settings.admin.general.userStatus.label'),
 		RESPONSE_WATERMARK: $i18n.t('settings.admin.general.responseWatermark.label'),
@@ -420,6 +426,64 @@
 							min="1"
 							step="1"
 							bind:value={adminConfig.AUTOMATION_CODE_TIMEOUT}
+						/>
+					</AdminSettingRow>
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.automationMaxCount.label')}
+						description={$i18n.t('settings.admin.general.automationMaxCount.description')}
+						let:labelId
+					>
+						<input
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
+							type="number"
+							min="0"
+							step="1"
+							placeholder={$i18n.t('No limit')}
+							bind:value={adminConfig.AUTOMATION_MAX_COUNT}
+						/>
+					</AdminSettingRow>
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.automationMinInterval.label')}
+						description={$i18n.t('settings.admin.general.automationMinInterval.description')}
+						let:labelId
+					>
+						<input
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
+							type="number"
+							min="0"
+							step="1"
+							placeholder={$i18n.t('No limit')}
+							bind:value={adminConfig.AUTOMATION_MIN_INTERVAL}
+						/>
+					</AdminSettingRow>
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.automationMaxConcurrent.label')}
+						description={$i18n.t('settings.admin.general.automationMaxConcurrent.description')}
+						let:labelId
+					>
+						<input
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
+							type="number"
+							min="1"
+							step="1"
+							placeholder={$i18n.t('No limit')}
+							bind:value={adminConfig.AUTOMATION_MAX_CONCURRENT}
+						/>
+					</AdminSettingRow>
+					<AdminSettingRow
+						label={$i18n.t('settings.admin.general.automationAuthTokenExpiresIn.label')}
+						description={$i18n.t('settings.admin.general.automationAuthTokenExpiresIn.description')}
+						let:labelId
+					>
+						<input
+							id={`${labelId}-control`}
+							class="{inputClass} w-28!"
+							type="text"
+							placeholder="1h"
+							bind:value={adminConfig.AUTOMATION_AUTH_TOKEN_EXPIRES_IN}
 						/>
 					</AdminSettingRow>
 				{/if}
