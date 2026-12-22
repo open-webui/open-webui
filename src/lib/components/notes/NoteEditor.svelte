@@ -822,6 +822,17 @@
 		noteChatExpanded || noteChatHovered || noteChatEngaged || noteChatPrompt.trim() !== '';
 	// The chat composer records audio; in a note chat it lands in the note instead of the message.
 	$: noteAudioHandler = note?.write_access ? (file: File) => inputFileHandler(file) : null;
+	const insertToNote = (content: string) => {
+		if (!editor || editor.isDestroyed) return;
+		if (showSource) {
+			const base = sourceText.replace(/\n+$/, '');
+			sourceText = base ? `${base}\n\n${content}` : content;
+			editor.commands.setContent(noteMarkdownToHtml(sourceText));
+			return;
+		}
+		editor.commands.insertContent(noteMarkdownToHtml(content));
+		inputElement?.focus();
+	};
 	// Opening a note lands in its body; the docked chat composer no longer takes focus.
 	let focusedNoteId = '';
 	const focusOpenedNote = (instance) => {
@@ -1773,7 +1784,7 @@ ${content}
 									onCopyToClipboard={async () => {
 										const res = await copyToClipboard(
 											activePage.content.md,
-											activePage.content.html,
+											editorHtml,
 											true
 										).catch((error) => {
 											toast.error(`${error}`);
@@ -2224,9 +2235,7 @@ ${content}
 																noteChatExpanded = true;
 																await flushActivePage();
 															}}
-															onInsertToNote={note?.write_access
-																? (content) => inputElement?.insertContent(content)
-																: null}
+															onInsertToNote={note?.write_access ? insertToNote : null}
 															onNewEmbeddedChat={createNoteChat}
 															onCreateEmbeddedChat={createNoteChatOnFirstMessage}
 															onSelectEmbeddedChat={(chatId) => {
