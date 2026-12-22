@@ -229,6 +229,7 @@
 						{#each heatmapModes as mode}
 							<button
 								type="button"
+								aria-pressed={heatmapMode === mode.value}
 								class="min-w-0 shrink truncate whitespace-nowrap text-xs transition-colors {heatmapMode ===
 								mode.value
 									? 'text-base-900 dark:text-base-0'
