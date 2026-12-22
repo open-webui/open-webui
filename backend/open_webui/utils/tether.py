@@ -339,6 +339,9 @@ class Hub:
     def key(self, user, connection_id):
         return f'{REDIS_KEY_PREFIX}:tether:presence:{user}:{connection_id}'
 
+    def presences_key(self, user_id: str) -> str:
+        return f'{REDIS_KEY_PREFIX}:tether:presences:{user_id}'
+
     async def start(self):
         async with self.lock:
             if self.listener and not self.listener.done():
@@ -444,13 +447,12 @@ class Hub:
         await self.start()
         if self.redis:
             records = []
-            async for key in self.redis.scan_iter(match=self.key(user_id, '*'), count=100):
-                raw = await self.redis.get(key)
+            for raw_connection_id in await self.redis.zrangebyscore(self.presences_key(user_id), time.time(), '+inf'):
+                raw = await self.redis.get(self.key(user_id, raw_connection_id.decode()))
                 if raw:
                     records.append(json.loads(raw))
         else:
             records = [connection.presence for connection in self.connections.values()]
-        # SCAN may return a key more than once while connections are changing.
         return list({record['connection_id']: record for record in records if record['user'] == user_id}.values())
 
     async def open(self, user_id, connection_id, service):
