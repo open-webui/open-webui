@@ -20,6 +20,7 @@ from open_webui.models.teams import (
     TeamResponse,
     TeamRole,
     Teams,
+    team_chain_ids,
     team_permission,
 )
 from open_webui.models.tools import Tool
@@ -71,6 +72,14 @@ async def require_parent_owner(parent_id: Optional[str], user, db) -> None:
     """Placing a team under a parent takes owning that parent too."""
     if parent_id:
         await require_team(parent_id, user, db, owner=True, writable=True)
+
+
+async def require_member_management(id: Optional[str], user_ids: set[str], user, db: AsyncSession) -> None:
+    """Adding people takes member management in every private team they newly join."""
+    for team_id in await team_chain_ids(db, id):
+        team = await Teams.get_team_by_id(team_id, db=db)
+        if team.is_private and user_ids - await Teams.get_user_ids_by_team_ids([team_id], db=db):
+            await require_team(team_id, user, db, permission='manage_members')
 
 
 class UserIdsForm(BaseModel):
@@ -224,6 +233,8 @@ async def update_team_by_id(
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
     if moved:
         await require_parent_owner(form_data.parent_id, user, db)
+        members = await Teams.get_user_ids_by_team_ids([id], db=db)
+        await require_member_management(form_data.parent_id, members, user, db)
     try:
         team = await Teams.update_team_by_id(id, form_data, db=db)
     except TeamMembershipError as e:
@@ -247,6 +258,7 @@ async def add_team_members(
     db: AsyncSession = Depends(get_async_session),
 ):
     await require_team(id, user, db, permission='manage_members', writable=True)
+    await require_member_management(id, set(form_data.user_ids), user, db)
     added = await Teams.add_members(id, form_data.user_ids, invited_by=user.id, db=db)
     if added:
         await publish_event(request, EVENTS.TEAM_MEMBER_ADDED, actor=user, subject_id=id, data={'user_ids': added})
