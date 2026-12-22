@@ -62,7 +62,13 @@
 		chatRequestQueues,
 		desktopEvent
 	} from '$lib/stores';
-	import { refreshChatList, refreshFolderChatLists, setChatTitle } from '$lib/stores/chatList';
+	import {
+		refreshChatList,
+		refreshFolderChatLists,
+		removeChats,
+		setChatsArchived,
+		setChatTitle
+	} from '$lib/stores/chatList';
 	import { updateFolderById } from '$lib/apis/folders';
 	import {
 		folderStates,
@@ -6623,6 +6629,7 @@
 	const archiveChatHandler = async (id: string) => {
 		try {
 			const res = await archiveChatById(getAccessToken(), id);
+			if (!res) throw new Error('Failed to archive chat');
 			updateFolderChatLists({ id }, undefined, true);
 			if (embedded) {
 				if (chat) chat.archived = !!res?.archived;
@@ -6631,7 +6638,9 @@
 				initNewChat();
 				await goto('/');
 			}
-			await refreshChatList(getAccessToken(), { refreshPinned: true });
+			await setChatsArchived(getAccessToken(), [
+				{ id, archived: !!res.archived, pinned: !!res.pinned }
+			]);
 			await refreshFolderChatLists();
 			toast.success(res?.archived ? $i18n.t('Chat archived.') : $i18n.t('Chat unarchived.'));
 		} catch (error) {
@@ -6671,7 +6680,7 @@
 					initNewChat();
 					await goto('/');
 				}
-				await refreshChatList(getAccessToken(), { refreshPinned: true });
+				await removeChats(getAccessToken(), [id]);
 				await refreshFolderChatLists();
 				allTags.set(await getAllTags(getAccessToken()));
 				toast.success($i18n.t('Chat deleted.'));
