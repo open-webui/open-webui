@@ -673,6 +673,7 @@
 {:else if tab === 'tools' && tools}
 	<div class="flex min-h-0 flex-col gap-0.5 overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
 		<div
+			role="menu"
 			class="flex shrink-0 items-center rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
 		>
 			<button
@@ -721,7 +722,11 @@
 		</div>
 		<SearchInput bind:value={toolQuery} placeholder={$i18n.t('Search tools')} />
 
-		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
+		<div
+			role={toolIds.length ? 'menu' : undefined}
+			aria-label={$i18n.t('Tools')}
+			class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin"
+		>
 			{#if toolIds.length === 0}
 				<div class="text-center text-xs text-base-500 py-3">{$i18n.t('No tools found')}</div>
 			{:else}
@@ -856,23 +861,25 @@
 	</div>
 {:else if tab === 'skills' && skills}
 	<div class="flex min-h-0 flex-col gap-0.5 overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-		<button
-			role="menuitem"
-			class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-			on:click={() => {
-				skillQuery = '';
-				tab = '';
-			}}
-		>
-			<ChevronLeft />
+		<div role="menu" class="shrink-0">
+			<button
+				role="menuitem"
+				class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+				on:click={() => {
+					skillQuery = '';
+					tab = '';
+				}}
+			>
+				<ChevronLeft />
 
-			<div class="flex items-center w-full justify-between">
-				<div>
-					{$i18n.t('Skills')}
-					<span class="ms-0.5 text-base-500">{skillIds.length}</span>
+				<div class="flex items-center w-full justify-between">
+					<div>
+						{$i18n.t('Skills')}
+						<span class="ms-0.5 text-base-500">{skillIds.length}</span>
+					</div>
 				</div>
-			</div>
-		</button>
+			</button>
+		</div>
 
 		<div class="sr-only" aria-live="polite" aria-atomic="true">
 			{#if skillQuery.trim() && skillQuery === searchedSkillQuery && skills !== null}
@@ -885,7 +892,11 @@
 		</div>
 		<SearchInput bind:value={skillQuery} placeholder={$i18n.t('Search skills')} />
 
-		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
+		<div
+			role={skillIds.length ? 'menu' : undefined}
+			aria-label={$i18n.t('Skills')}
+			class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin"
+		>
 			{#if skillIds.length === 0}
 				<div class="text-center text-xs text-base-500 py-3">{$i18n.t('No skills found')}</div>
 			{:else}
@@ -944,23 +955,25 @@
 	</div>
 {:else if tab === 'image'}
 	<div class="flex min-h-0 flex-col gap-0.5 overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-		<button
-			role="menuitem"
-			class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-			on:click={() => {
-				imageModelQuery = '';
-				tab = '';
-			}}
-		>
-			<ChevronLeft />
+		<div role="menu" class="shrink-0">
+			<button
+				role="menuitem"
+				class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+				on:click={() => {
+					imageModelQuery = '';
+					tab = '';
+				}}
+			>
+				<ChevronLeft />
 
-			<div class="flex items-center w-full justify-between">
-				<div>
-					{$i18n.t('Image model')}
-					<span class="ms-0.5 text-base-500">{imageModelOptions.length}</span>
+				<div class="flex items-center w-full justify-between">
+					<div>
+						{$i18n.t('Image model')}
+						<span class="ms-0.5 text-base-500">{imageModelOptions.length}</span>
+					</div>
 				</div>
-			</div>
-		</button>
+			</button>
+		</div>
 
 		<div class="sr-only" aria-live="polite" aria-atomic="true">
 			{#if imageModelQuery.trim()}
@@ -978,7 +991,11 @@
 		{/if}
 
 		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
-			<div class="flex flex-col gap-0.5" role="group" aria-label={$i18n.t('Image model')}>
+			<div
+				class="flex flex-col gap-0.5"
+				role={imageModelGroups.length || !imageModelQuery.trim() ? 'menu' : 'group'}
+				aria-label={$i18n.t('Image model')}
+			>
 				{#if !imageModelQuery.trim()}
 					<button
 						type="button"
@@ -1044,30 +1061,36 @@
 	</div>
 {:else if tab === 'video'}
 	<div class="flex min-h-0 flex-col gap-0.5 overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-		<button
-			role="menuitem"
-			class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-			on:click={() => {
-				videoModelQuery = '';
-				tab = '';
-			}}
-		>
-			<ChevronLeft />
+		<div role="menu" class="shrink-0">
+			<button
+				role="menuitem"
+				class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+				on:click={() => {
+					videoModelQuery = '';
+					tab = '';
+				}}
+			>
+				<ChevronLeft />
 
-			<div class="flex items-center w-full justify-between">
-				<div>
-					{$i18n.t('Video model')}
-					<span class="ms-0.5 text-base-500">{videoModelOptions.length}</span>
+				<div class="flex items-center w-full justify-between">
+					<div>
+						{$i18n.t('Video model')}
+						<span class="ms-0.5 text-base-500">{videoModelOptions.length}</span>
+					</div>
 				</div>
-			</div>
-		</button>
+			</button>
+		</div>
 
 		{#if videoModelOptions.length > 6}
 			<SearchInput bind:value={videoModelQuery} placeholder={$i18n.t('Search video models')} />
 		{/if}
 
 		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
-			<div class="flex flex-col gap-0.5" role="group" aria-label={$i18n.t('Video model')}>
+			<div
+				class="flex flex-col gap-0.5"
+				role={videoModelGroups.length || !videoModelQuery.trim() ? 'menu' : 'group'}
+				aria-label={$i18n.t('Video model')}
+			>
 				{#if !videoModelQuery.trim()}
 					<button
 						type="button"

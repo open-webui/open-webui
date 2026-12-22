@@ -84,6 +84,17 @@
 		'terminal',
 		'directory'
 	].includes(tab);
+	$: searchLabel = {
+		tools: $i18n.t('Tools'),
+		skills: $i18n.t('Skills'),
+		image: $i18n.t('Image model'),
+		video: $i18n.t('Video model'),
+		files: $i18n.t('Files'),
+		library: $i18n.t('Library'),
+		knowledge: $i18n.t('Knowledge'),
+		chats: $i18n.t('Chats'),
+		directory: $i18n.t('Working Directory')
+	}[tab];
 
 	$: showImageCapture = visionCapableModels.length > 0 && $visibleControls['chat.capture'];
 	$: showCapture = showImageCapture || !!recordActions;
@@ -205,6 +216,8 @@
 />
 
 <Dropdown
+	role={searchLabel ? 'dialog' : 'menu'}
+	ariaLabel={searchLabel}
 	bind:show
 	{closeOnOutsideClick}
 	visualViewportAware
@@ -809,81 +822,89 @@
 				</div>
 			{:else if tab === 'knowledge'}
 				<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-					<button
-						role="menuitem"
-						class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => {
-							tab = 'attachments';
-						}}
-					>
-						<ChevronLeft />
+					<div role="menu" class="shrink-0">
+						<button
+							role="menuitem"
+							class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							on:click={() => {
+								tab = 'attachments';
+							}}
+						>
+							<ChevronLeft />
 
-						<div class="flex items-center w-full justify-between">
-							<div>
-								{$i18n.t('Knowledge')}
+							<div class="flex items-center w-full justify-between">
+								<div>
+									{$i18n.t('Knowledge')}
+								</div>
 							</div>
-						</div>
-					</button>
+						</button>
+					</div>
 
 					<Knowledge {onSelect} />
 				</div>
 			{:else if tab === 'library'}
 				<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-					<button
-						role="menuitem"
-						class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => {
-							tab = 'attachments';
-						}}
-					>
-						<ChevronLeft />
+					<div role="menu" class="shrink-0">
+						<button
+							role="menuitem"
+							class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							on:click={() => {
+								tab = 'attachments';
+							}}
+						>
+							<ChevronLeft />
 
-						<div class="flex items-center w-full justify-between">
-							<div>
-								{$i18n.t('Library')}
+							<div class="flex items-center w-full justify-between">
+								<div>
+									{$i18n.t('Library')}
+								</div>
 							</div>
-						</div>
-					</button>
+						</button>
+					</div>
 
 					<Library {onSelect} />
 				</div>
 			{:else if tab === 'files'}
 				<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-					<button
-						role="menuitem"
-						class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => {
-							tab = 'attachments';
-						}}
-					>
-						<ChevronLeft />
+					<div role="menu" class="shrink-0">
+						<button
+							role="menuitem"
+							class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							on:click={() => {
+								tab = 'attachments';
+							}}
+						>
+							<ChevronLeft />
 
-						<div class="flex items-center w-full justify-between">
-							<div>
-								{$i18n.t('Files')}
+							<div class="flex items-center w-full justify-between">
+								<div>
+									{$i18n.t('Files')}
+								</div>
 							</div>
-						</div>
-					</button>
+						</button>
+					</div>
 
 					<Files {onSelect} />
 				</div>
 			{:else if tab === 'chats'}
 				<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-					<button
-						role="menuitem"
-						class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-						on:click={() => {
-							tab = 'attachments';
-						}}
-					>
-						<ChevronLeft />
+					<div role="menu" class="shrink-0">
+						<button
+							role="menuitem"
+							class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+							on:click={() => {
+								tab = 'attachments';
+							}}
+						>
+							<ChevronLeft />
 
-						<div class="flex items-center w-full justify-between">
-							<div>
-								{$i18n.t('Chats')}
+							<div class="flex items-center w-full justify-between">
+								<div>
+									{$i18n.t('Chats')}
+								</div>
 							</div>
-						</div>
-					</button>
+						</button>
+					</div>
 
 					<Chats {chatId} {onSelect} />
 				</div>
