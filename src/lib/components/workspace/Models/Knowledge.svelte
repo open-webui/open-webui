@@ -253,7 +253,7 @@
 										{disabled}
 										type="button"
 										class="flex min-w-0 flex-1 items-center gap-2 text-start"
-										aria-label={$i18n.t('Edit')}
+										aria-label={`${$i18n.t('Edit')}: ${file.name || file.id}`}
 										on:click={() => {
 											selectedItemIdx = fileIdx;
 											showPicker = false;

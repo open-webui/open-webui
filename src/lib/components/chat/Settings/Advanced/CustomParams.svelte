@@ -156,7 +156,6 @@
 		class={compact
 			? 'flex w-fit items-center gap-1.5 whitespace-nowrap py-1 text-xs text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300 disabled:opacity-40'
 			: 'mt-1 mb-5 flex w-full items-center justify-center gap-2 text-center'}
-		aria-label={$i18n.t('Add Custom Parameter')}
 		title={$i18n.t('Add Custom Parameter')}
 		disabled={Object.hasOwn(value ?? {}, '')}
 		on:click={() => {

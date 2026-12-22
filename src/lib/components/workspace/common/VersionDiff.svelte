@@ -121,7 +121,7 @@
 		<Dropdown bind:show={showMode} align="end">
 			<button
 				type="button"
-				aria-label={$i18n.t('Diff layout')}
+				aria-label={`${$i18n.t('Diff layout')}: ${mode === 'split' ? $i18n.t('Split') : $i18n.t('Unified')}`}
 				class="flex items-center gap-1 px-1 text-base-500"
 				><Icon
 					name={mode === 'split' ? 'split-horizontal' : 'list'}

@@ -345,7 +345,7 @@
 			<Dropdown align="end" closeOnSelect>
 				<button
 					class="flex shrink-0 items-center gap-1 h-6 px-1.5 rounded-md text-base-400 dark:text-base-500 hover:text-base-700 dark:hover:text-base-300 transition-colors duration-75"
-					aria-label={$i18n.t('Filter pull requests')}
+					aria-label={`${$i18n.t('Filter pull requests')}: ${states.find((option) => option.value === state)?.label}`}
 					><span class="text-[0.6875rem]"
 						>{states.find((option) => option.value === state)?.label}</span
 					><Icon name="chevron-down" class="size-2.25" /></button

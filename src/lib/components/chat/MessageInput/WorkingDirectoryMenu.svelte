@@ -300,7 +300,9 @@
 				<button
 					type="button"
 					disabled={disabled || saving}
-					aria-label={$i18n.t('Choose working directory')}
+					aria-label={directory
+						? `${$i18n.t('Choose working directory')}: ${folderName(directory)}`
+						: $i18n.t('Choose working directory')}
 					class="flex min-w-0 items-center text-[0.8125rem] transition gap-1.5 translate-y-[1px] rounded-lg p-1 {disabled ||
 					saving
 						? 'cursor-not-allowed opacity-40 text-base-400 dark:text-base-600'

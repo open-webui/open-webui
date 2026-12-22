@@ -257,8 +257,10 @@
 				/>
 			{:else}
 				<Dropdown bind:show={showDays} align="start" sideOffset={4}>
-					<button type="button" aria-label={$i18n.t('Days')} class="{fieldClass} text-start"
-						>{daysLabel}</button
+					<button
+						type="button"
+						aria-label={`${$i18n.t('Days')}: ${daysLabel}`}
+						class="{fieldClass} text-start">{daysLabel}</button
 					>
 					<div slot="content">
 						<DropdownMenu className="min-w-[9.375rem]">

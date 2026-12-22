@@ -2874,7 +2874,9 @@
 											>
 												<button
 													class="translate-y-[0.5px] px-1 flex gap-1 items-center text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 rounded-lg self-center transition"
-													aria-label={$i18n.t('Available Tools')}
+													aria-label={$i18n.t('{{COUNT}} Available Tools', {
+														COUNT: (selectedToolIds ?? []).length
+													})}
 													type="button"
 													on:click={() => {
 														showTools = !showTools;
@@ -2897,7 +2899,9 @@
 											>
 												<button
 													class="translate-y-[0.5px] px-1 flex gap-1 items-center text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 rounded-lg self-center transition"
-													aria-label={$i18n.t('Available Skills')}
+													aria-label={$i18n.t('{{COUNT}} Available Skills', {
+														COUNT: (selectedSkillIds ?? []).length
+													})}
 													type="button"
 													on:click={() => {
 														showSkills = !showSkills;

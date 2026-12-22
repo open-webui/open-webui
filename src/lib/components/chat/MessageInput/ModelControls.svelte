@@ -150,7 +150,11 @@
 				className="w-70 max-w-[calc(100vw-2rem)] max-h-[min(21rem,calc(100dvh-2rem))] overflow-y-auto overscroll-contain scrollbar-thin"
 			>
 				{#if $mobile && active}
-					<button type="button" aria-label={$i18n.t('Back')} on:click={back}>
+					<button
+						type="button"
+						aria-label={`${$i18n.t('Back')}: ${active.control.label}`}
+						on:click={back}
+					>
 						<ChevronLeft className="size-3.5" />
 						<span>{active.control.label}</span>
 					</button>
@@ -173,7 +177,6 @@
 							{:else if $mobile}
 								<button
 									type="button"
-									aria-label={control.label}
 									id={`model-control-${model.id}-${key}`}
 									class={rowClass}
 									on:click={(event) =>
@@ -186,13 +189,7 @@
 									maxWidth={240}
 									contentClass="w-60 max-h-[calc(100dvh-2rem)] overflow-y-auto scrollbar-thin"
 								>
-									<button
-										slot="trigger"
-										type="button"
-										aria-label={control.label}
-										aria-haspopup="menu"
-										class={rowClass}
-									>
+									<button slot="trigger" type="button" aria-haspopup="menu" class={rowClass}>
 										{@render summary(model, key, control)}
 									</button>
 									{@render choices(model, key, control)}

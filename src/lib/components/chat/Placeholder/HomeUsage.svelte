@@ -20,7 +20,9 @@
 <button
 	type="button"
 	class="flex h-full w-full flex-col overflow-hidden px-5 py-2.5 text-start"
-	aria-label={$i18n.t('settings.personal.usage.title')}
+	aria-label={usage
+		? `${$i18n.t('settings.personal.usage.title')}: ${$i18n.t('{{tokens}} tokens today', { tokens: formatNumber(today?.tokens ?? 0) })}, ${$i18n.t('{{count}} day streak', { count: usage.current_streak })}`
+		: $i18n.t('settings.personal.usage.title')}
 	on:click={() => showSettings.set('usage')}
 >
 	{#if usage}
