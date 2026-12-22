@@ -172,7 +172,7 @@
 	export let onOpenFile: ((path: string, page?: number | null) => void) | null = null;
 	export let onBrowseDirectory: ((path: string) => void) | null = null;
 	export let onFilesMoved: (() => void) | null = null;
-	$: effectiveMachineId = machineId ?? $selectedMachineId;
+	$: effectiveMachineId = target?.selector ?? machineId ?? $selectedMachineId;
 
 	export let chatId: string | null = null;
 	export let machineContext: MachineContext | null = null;
@@ -2278,16 +2278,18 @@
 			}
 		});
 
-		const unsubFileNavDir = showFileNavDir.subscribe(async (filePath) => {
+		const unsubFileNavDir = showFileNavDir.subscribe(async (request) => {
 			if (
 				onSelectDirectory ||
-				!filePath ||
+				!request?.path ||
 				!selectedMachine ||
-				effectiveMachineId !== $selectedMachineId
+				selectedMachine.selector !== request.target.selector ||
+				selectedMachine.context.userId !== request.target.context.userId ||
+				selectedMachine.context.modelId !== request.target.context.modelId ||
+				(isPerChatMachine && selectedMachine.context.chatId !== request.target.context.chatId)
 			)
 				return;
-			showFileNavDir.set(null);
-			filePath = normalizePath(filePath);
+			let filePath = normalizePath(request.path);
 			if (!isInsideFileRoot(filePath)) {
 				filePath = fileRoot?.path ?? '/';
 			}

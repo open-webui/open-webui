@@ -4,7 +4,9 @@ import type { FileEntry, MachineTarget } from '$lib/apis/machines';
 export type OpenMachinePath = (
 	target: MachineTarget,
 	path: string,
-	type: FileEntry['type']
+	type: FileEntry['type'],
+	page?: number | null,
+	inSplit?: boolean
 ) => void;
 
 // A bare /word may be a slash command.
