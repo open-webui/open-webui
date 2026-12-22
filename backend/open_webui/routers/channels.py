@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import FileResponse, Response
 from open_webui.config import ENABLE_ADMIN_CHAT_ACCESS, ENABLE_ADMIN_EXPORT
 from open_webui.constants import ERROR_MESSAGES
-from open_webui.env import ENABLE_PROFILE_IMAGE_URL_FORWARDING, STATIC_DIR
+from open_webui.env import ENABLE_PROFILE_IMAGE_URL_FORWARDING, PROFILE_IMAGE_ALLOWED_MIME_TYPES, STATIC_DIR
 from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_db, get_async_session
 from open_webui.models.access_grants import AccessGrants, has_public_read_access_grant, has_public_write_access_grant
@@ -2214,13 +2214,14 @@ async def get_webhook_profile_image(
             try:
                 header, base64_data = webhook.profile_image_url.split(',', 1)
                 image_data = base64.b64decode(base64_data)
-                media_type = header.split(';')[0].lstrip('data:')
+                media_type = header.split(';')[0].lstrip('data:').lower()
 
-                return Response(
-                    content=image_data,
-                    media_type=media_type,
-                    headers={'Content-Disposition': 'inline'},
-                )
+                if media_type in PROFILE_IMAGE_ALLOWED_MIME_TYPES:
+                    return Response(
+                        content=image_data,
+                        media_type=media_type,
+                        headers={'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff'},
+                    )
             except Exception as e:
                 pass
 
