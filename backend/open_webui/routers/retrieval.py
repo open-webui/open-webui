@@ -720,6 +720,7 @@ async def get_rag_config(request: Request, user=Depends(get_admin_user)):
         'RAG_EXTERNAL_RERANKER_TIMEOUT': config['rag.external_reranker_timeout'],
         # Chunking settings
         'TEXT_SPLITTER': config['rag.text_splitter'],
+        'TIKTOKEN_ENCODING_NAME': config['rag.tiktoken_encoding_name'],
         'RAG_TOKENIZER_MODEL': config['rag.tokenizer_model'],
         'ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER': config['rag.enable_markdown_header_text_splitter'],
         'CHUNK_SIZE': config['rag.chunk_size'],
@@ -976,6 +977,7 @@ class ConfigForm(BaseModel):
 
     # Chunking settings
     TEXT_SPLITTER: str | None = None
+    TIKTOKEN_ENCODING_NAME: str | None = None
     RAG_TOKENIZER_MODEL: str | None = None
     ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER: bool | None = None
     CHUNK_SIZE: int | None = None
@@ -1052,6 +1054,14 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
     }
     if form_data.RAG_TOKENIZER_MODEL is not None:
         updates['rag.tokenizer_model'] = form_data.RAG_TOKENIZER_MODEL.strip()
+    if form_data.TIKTOKEN_ENCODING_NAME is not None:
+        encoding_name = form_data.TIKTOKEN_ENCODING_NAME.strip() or config['rag.tiktoken_encoding_name']
+        if (
+            encoding_name != config['rag.tiktoken_encoding_name']
+            and encoding_name not in tiktoken.list_encoding_names()
+        ):
+            raise HTTPException(400, 'Unknown Tiktoken encoding.')
+        updates['rag.tiktoken_encoding_name'] = encoding_name
     if form_data.RAG_RERANKING_MODEL is not None:
         updates['rag.reranking_model'] = form_data.RAG_RERANKING_MODEL.strip()
     if form_data.RAG_EXTERNAL_RERANKER_URL is not None:
@@ -1175,6 +1185,7 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
         'RAG_EXTERNAL_RERANKER_TIMEOUT': config['rag.external_reranker_timeout'],
         # Chunking settings
         'TEXT_SPLITTER': config['rag.text_splitter'],
+        'TIKTOKEN_ENCODING_NAME': config['rag.tiktoken_encoding_name'],
         'RAG_TOKENIZER_MODEL': config['rag.tokenizer_model'],
         'CHUNK_SIZE': config['rag.chunk_size'],
         'CHUNK_MIN_SIZE_TARGET': config['rag.chunk_min_size_target'],

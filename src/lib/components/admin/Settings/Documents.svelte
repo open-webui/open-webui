@@ -159,6 +159,7 @@
 			'settings.admin.documents.bypassEmbeddingAndRetrieval.label'
 		),
 		TEXT_SPLITTER: $i18n.t('settings.admin.documents.textSplitter.label'),
+		TIKTOKEN_ENCODING_NAME: $i18n.t('settings.admin.documents.tiktokenEncoding.label'),
 		RAG_TOKENIZER_MODEL: $i18n.t('settings.admin.documents.tokenizerModel.label'),
 		ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER: $i18n.t(
 			'settings.admin.documents.markdownHeaderTextSplitter.label'
@@ -196,6 +197,9 @@
 		RAG_EXTERNAL_RERANKER_URL: $i18n.t('settings.admin.documents.ragExternalRerankerUrl.label'),
 		RAG_EXTERNAL_RERANKER_API_KEY: $i18n.t(
 			'settings.admin.documents.ragExternalRerankerApiKey.label'
+		),
+		RAG_EXTERNAL_RERANKER_TIMEOUT: $i18n.t(
+			'settings.admin.documents.ragExternalRerankerTimeout.label'
 		),
 		RAG_RERANKING_MODEL: $i18n.t('settings.admin.documents.rerankingModel.label'),
 		RAG_RERANKING_BATCH_SIZE: $i18n.t('settings.admin.documents.rerankingBatchSize.label'),
@@ -434,6 +438,7 @@
 				KNOWLEDGE_MAX_FILE_SIZE: RAGConfig.KNOWLEDGE_MAX_FILE_SIZE ?? '',
 				FILE_IMAGE_COMPRESSION_WIDTH: RAGConfig.FILE_IMAGE_COMPRESSION_WIDTH ?? '',
 				FILE_IMAGE_COMPRESSION_HEIGHT: RAGConfig.FILE_IMAGE_COMPRESSION_HEIGHT ?? '',
+				RAG_EXTERNAL_RERANKER_TIMEOUT: String(RAGConfig.RAG_EXTERNAL_RERANKER_TIMEOUT ?? ''),
 				ALLOWED_FILE_EXTENSIONS: RAGConfig.ALLOWED_FILE_EXTENSIONS.split(',')
 					.map((ext) => ext.trim())
 					.filter((ext) => ext !== ''),
@@ -1247,6 +1252,23 @@
 						</SettingsSelect>
 					</AdminSettingRow>
 
+					{#if RAGConfig.TEXT_SPLITTER === 'token' || RAGConfig.RAG_FULL_TEXT_THRESHOLD_TYPE === 'token'}
+						<AdminSettingField
+							label={$i18n.t('settings.admin.documents.tiktokenEncoding.label')}
+							description={$i18n.t('settings.admin.documents.tiktokenEncoding.description')}
+							forId="tiktoken-encoding"
+						>
+							<input
+								id="tiktoken-encoding"
+								class={inputClass}
+								placeholder="cl100k_base"
+								bind:value={RAGConfig.TIKTOKEN_ENCODING_NAME}
+								autocomplete="off"
+								required
+							/>
+						</AdminSettingField>
+					{/if}
+
 					{#if RAGConfig.TEXT_SPLITTER === 'token_transformers'}
 						<AdminSettingField
 							label={$i18n.t('settings.admin.documents.tokenizerModel.label')}
@@ -1716,6 +1738,24 @@
 										/>
 									</AdminSettingField>
 								</div>
+
+								<AdminSettingRow
+									label={$i18n.t('settings.admin.documents.ragExternalRerankerTimeout.label')}
+									description={$i18n.t(
+										'settings.admin.documents.ragExternalRerankerTimeout.description'
+									)}
+									let:labelId
+								>
+									<input
+										id={`${labelId}-control`}
+										class="{inputClass} w-28!"
+										type="number"
+										min="1"
+										step="1"
+										placeholder={$i18n.t('No limit')}
+										bind:value={RAGConfig.RAG_EXTERNAL_RERANKER_TIMEOUT}
+									/>
+								</AdminSettingRow>
 							{/if}
 
 							<AdminSettingField
