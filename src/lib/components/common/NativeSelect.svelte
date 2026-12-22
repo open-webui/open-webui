@@ -8,10 +8,12 @@
 	export let placeholder = '';
 	export let className = '';
 	export let required = false;
+	export let ariaLabel = '';
 </script>
 
 <select
 	class={className}
+	aria-label={ariaLabel || undefined}
 	bind:value
 	{required}
 	on:change={() => {

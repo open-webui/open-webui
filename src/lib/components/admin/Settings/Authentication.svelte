@@ -451,10 +451,12 @@
 				{/if}
 
 				<AdminSettingField
+					forId="pending-user-overlay-title"
 					label={$i18n.t('settings.admin.authentication.pendingUserOverlayTitle.label')}
 					description={$i18n.t('settings.admin.authentication.pendingUserOverlayTitle.description')}
 				>
 					<Textarea
+						id="pending-user-overlay-title"
 						className={textareaClass}
 						placeholder={$i18n.t(
 							'Enter a title for the pending user info overlay. Leave empty for default.'
@@ -465,12 +467,14 @@
 				</AdminSettingField>
 
 				<AdminSettingField
+					forId="pending-user-overlay-content"
 					label={$i18n.t('settings.admin.authentication.pendingUserOverlayContent.label')}
 					description={$i18n.t(
 						'settings.admin.authentication.pendingUserOverlayContent.description'
 					)}
 				>
 					<Textarea
+						id="pending-user-overlay-content"
 						className={textareaClass}
 						placeholder={$i18n.t(
 							'Enter content for the pending user info overlay. Leave empty for default.'

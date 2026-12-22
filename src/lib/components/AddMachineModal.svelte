@@ -529,8 +529,9 @@
 		{#if error}<p role="alert" class="text-sm text-base-700 dark:text-base-300">{error}</p>{/if}
 		{#if showLocalOption || localMachine}
 			<div class="flex items-center justify-between">
-				<div class="text-xs text-base-500">{$i18n.t('Type')}</div>
+				<div id="machine-type-label" class="text-xs text-base-500">{$i18n.t('Type')}</div>
 				<button
+					aria-labelledby="machine-type-label machine-type-state"
 					type="button"
 					class="flex items-center gap-1.5 text-xs text-base-700 dark:text-base-300"
 					disabled={localMachine || sshPhase !== 'form'}
@@ -541,10 +542,10 @@
 					}}
 				>
 					{#if localMachine || target === 'local'}
-						{$i18n.t('Local')}
+						<span id="machine-type-state">{$i18n.t('Local')}</span>
 						<ExperimentalBadge />
 					{:else}
-						{$i18n.t('Remote')}
+						<span id="machine-type-state">{$i18n.t('Remote')}</span>
 					{/if}
 				</button>
 			</div>

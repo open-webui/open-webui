@@ -219,6 +219,7 @@
 								</div>
 							{:else if inputType === 'select' && inputOptions.length}
 								<NativeSelect
+									ariaLabel={inputPlaceholder ? inputPlaceholder : $i18n.t('Select an option')}
 									className="w-full mt-2 rounded-lg py-2 px-4 text-sm dark:text-base-300 dark:bg-base-900 outline-hidden"
 									bind:value={_inputValue}
 									options={inputOptions}

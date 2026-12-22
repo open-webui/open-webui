@@ -2924,6 +2924,11 @@
 													placement="top"
 												>
 													<button
+														aria-label={resolveLocalizedFunction(
+															filter,
+															$localizedFunctions,
+															$i18n.language
+														)}
 														on:click|preventDefault={() => {
 															if (
 																filter?.has_user_valves &&

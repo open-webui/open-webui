@@ -410,7 +410,11 @@
 											{#if (valves[property] ?? null) !== null}
 												<div class="mt-1">
 													{#if valves_spec.properties[property]?.enum ?? null}
-														<SettingsSelect bind:value={valves[property]} className="w-full">
+														<SettingsSelect
+															ariaLabel={valves_spec.properties[property].title}
+															bind:value={valves[property]}
+															className="w-full"
+														>
 															{#each valves_spec.properties[property].enum as option}
 																<option value={option} selected={option === valves[property]}>
 																	{option}

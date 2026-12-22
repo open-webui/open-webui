@@ -243,8 +243,9 @@
 		{/if}
 
 		<div class="flex items-center justify-between">
-			<div class="text-xs text-base-500">{$i18n.t('Runs on')}</div>
+			<div id="runtime-where-label" class="text-xs text-base-500">{$i18n.t('Runs on')}</div>
 			<button
+				aria-labelledby="runtime-where-label runtime-where-state"
 				type="button"
 				class="text-xs text-base-700 disabled:opacity-60 dark:text-base-300"
 				disabled={busy || !(phase === 'form' || (where === 'local' && phase === 'choose'))}
@@ -257,7 +258,9 @@
 					if (where === 'local') checkLocal();
 				}}
 			>
-				{where === 'local' ? $i18n.t('This server') : $i18n.t('Remote')}
+				<span id="runtime-where-state"
+					>{where === 'local' ? $i18n.t('This server') : $i18n.t('Remote')}</span
+				>
 			</button>
 		</div>
 
