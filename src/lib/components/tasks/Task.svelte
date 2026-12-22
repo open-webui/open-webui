@@ -447,7 +447,8 @@
 					<div class={railLabel}>{$i18n.t('Folder')}</div>
 					<TaskFolder
 						folder={task.folder}
-						disabled={!editable}
+						disabled={!editable ||
+							(task.user_id !== $user?.id && task.folder?.user_id !== $user?.id)}
 						onChange={(next) => void update({ folder_id: next.id })}
 					/>
 				</div>

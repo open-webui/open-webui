@@ -27,7 +27,7 @@ from open_webui.models.users import Users
 from open_webui.routers.chats import add_active_state_to_chat_list
 from open_webui.routers.folders import check_folders_permission
 from open_webui.socket.main import emit_to_users
-from open_webui.utils.access_control.folders import accessible_folder_ids, has_folder_access
+from open_webui.utils.access_control.folders import accessible_folder_ids, has_folder_access, has_folder_move_access
 from open_webui.utils.access_control.tasks import folder_user_ids, has_task_access
 from open_webui.utils.auth import get_verified_user, is_verified_user
 from pydantic import BaseModel, Field
@@ -427,6 +427,8 @@ async def update_task_by_id(
 
     previous_assignee = task.assignee_id
     if folder_id != task.folder_id:
+        if task.user_id != user.id and not await has_folder_move_access(user.id, task.folder_id, folder_id, db=db):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
         # The assignee comes along only if they can edit the new folder too.
         if 'assignee_id' in changes:
             keep = changes['assignee_id'] is not None
