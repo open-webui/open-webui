@@ -22,6 +22,7 @@
 	import { uploadFile } from '$lib/apis/files';
 	import { decodeString, formatFileSize } from '$lib/utils';
 	import { withListFocus } from '$lib/utils/listFocus';
+	import { announce } from '$lib/utils/announce';
 
 	import FilesOverlay from '$lib/components/chat/MessageInput/FilesOverlay.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
@@ -178,6 +179,7 @@
 			itemId
 		};
 		uploads = [...uploads, pending];
+		announce($i18n.t('Uploading...'));
 		let failed = false;
 
 		try {
@@ -206,7 +208,7 @@
 				collection_name: uploaded?.meta?.collection_name || uploaded?.collection_name,
 				url: `${uploaded.id}`
 			};
-			await save((current) => {
+			const saved = await save((current) => {
 				const max = maxFiles();
 				if (max && current.length >= max) {
 					toast.error($i18n.t('Maximum number of files per folder is {{max}}.', { max }));
@@ -214,6 +216,7 @@
 				}
 				return [...current, item];
 			});
+			if (saved) announce($i18n.t('File uploaded successfully'));
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {

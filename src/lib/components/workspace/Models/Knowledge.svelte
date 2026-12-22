@@ -18,6 +18,7 @@
 
 	import { uploadFile } from '$lib/apis/files';
 	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
+	import { announce } from '$lib/utils/announce';
 
 	import { toast } from 'svelte-sonner';
 	import { v4 as uuidv4 } from 'uuid';
@@ -73,6 +74,7 @@
 		}
 
 		selectedItems = [...selectedItems, fileItem];
+		announce($i18n.t('Uploading...'));
 
 		try {
 			// If the file is an audio file, provide the language for STT.
@@ -110,6 +112,7 @@
 				fileItem.url = `${uploadedFile.id}`;
 
 				selectedItems = selectedItems;
+				if (!uploadedFile.error) announce($i18n.t('File uploaded successfully'));
 			} else {
 				selectedItems = selectedItems.filter((item) => item?.itemId !== tempItemId);
 			}

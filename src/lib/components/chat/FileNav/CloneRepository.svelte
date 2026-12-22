@@ -10,6 +10,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import MachineSettingsModal from '../MachineSettingsModal.svelte';
 	import Icon from './Icon.svelte';
+	import { announce } from '$lib/utils/announce';
 
 	const i18n = getContext<any>('i18n');
 	export let machine: MachineTarget;
@@ -40,6 +41,7 @@
 	async function submit() {
 		if (disabled || cloning) return;
 		cloning = true;
+		announce($i18n.t('Cloning…'));
 		cloningDirectory = directory;
 		error = '';
 		try {

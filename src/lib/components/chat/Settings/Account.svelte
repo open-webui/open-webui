@@ -23,6 +23,7 @@
 	import Mfa from './Account/Mfa.svelte';
 	import { generateInitialsImage } from '$lib/utils';
 	import { copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import EllipsisHorizontal from '$lib/components/icons/EllipsisHorizontal.svelte';
@@ -624,6 +625,7 @@
 												on:click={() => {
 													copyToClipboard(APIKey);
 													APIKeyCopied = true;
+													announce($i18n.t('Copied'));
 													setTimeout(() => {
 														APIKeyCopied = false;
 													}, 2000);

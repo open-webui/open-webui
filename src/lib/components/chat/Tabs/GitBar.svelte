@@ -14,6 +14,7 @@
 		type GitHost
 	} from '$lib/apis/machines/git';
 	import { copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import { settings } from '$lib/stores';
 	import { formatChord, keybindings } from '$lib/shortcuts';
 	import Icon from '../FileNav/Icon.svelte';
@@ -714,7 +715,7 @@
 													on:click={async () => {
 														if (!(await copyToClipboard(branch.name))) {
 															error = $i18n.t('Could not copy branch name');
-														}
+														} else announce($i18n.t('Copied'));
 													}}
 													><Icon name="copy" class="size-3.25" />{$i18n.t(
 														'Copy branch name'
@@ -1403,7 +1404,7 @@
 															on:click={async () => {
 																if (!(await copyToClipboard(commit.hash))) {
 																	error = $i18n.t('Could not copy commit hash');
-																}
+																} else announce($i18n.t('Copied'));
 															}}
 															><Icon name="copy" class="size-3.25" />{$i18n.t(
 																'Copy commit hash'

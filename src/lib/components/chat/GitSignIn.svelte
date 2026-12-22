@@ -4,6 +4,7 @@
 	import { connectGitHost, getGitAccount, type GitAccount } from '$lib/apis/machines/git';
 	import { mobile } from '$lib/stores';
 	import { copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Icon from './FileNav/Icon.svelte';
 
@@ -67,7 +68,9 @@
 						type="button"
 						class="font-mono text-sm tracking-wider text-base-800 dark:text-base-200 hover:text-base-600 dark:hover:text-base-400"
 						title={$i18n.t('Copy')}
-						on:click={() => device && copyToClipboard(device.code)}>{device.code}</button
+						on:click={async () => {
+							if (device && (await copyToClipboard(device.code))) announce($i18n.t('Copied'));
+						}}>{device.code}</button
 					>
 					<a
 						class="flex items-center gap-1 text-base-500 hover:text-base-700 dark:hover:text-base-300"
