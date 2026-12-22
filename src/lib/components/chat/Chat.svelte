@@ -3,7 +3,7 @@
 	import { getMachines } from '$lib/apis/machines';
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
-	import { setChatContext } from './context';
+	import { getMessageStore, setChatContext } from './context';
 	import {
 		estimateRequestTokens,
 		captureUsageCheckpoint,
@@ -2311,6 +2311,7 @@
 					}
 				} else if (type === 'chat:message:delta' || type === 'message') {
 					message.content += data.content;
+					return updateStreamingMessage(message);
 				} else if (type === 'chat:message' || type === 'replace') {
 					message.content = data.content;
 				} else if (type === 'chat:message:voice') {
@@ -4556,6 +4557,15 @@
 		}
 	};
 
+	// Updates only this message's store; `history` is not invalidated.
+	// Anything that needs live streaming text must read getMessageStore().
+	const updateStreamingMessage = (message: { id: string }) => {
+		getMessageStore(history.messages[message.id])?.update((current) =>
+			Object.assign(current, message)
+		);
+		onHistoryChange(history);
+	};
+
 	const responseCompletionEventHandler = (data, message) => {
 		message.output = applyResponseStreamEvent(message.output ?? [], data);
 
@@ -4573,8 +4583,8 @@
 			message.content = getOutputText(message.output) || message.content;
 		}
 
+		if (data?.type?.endsWith('.delta')) return updateStreamingMessage(message);
 		history.messages[message.id] = message;
-		history = history;
 	};
 
 	const chatCompletionEventHandler = async (data, message, chatId, shared = false) => {
@@ -4662,7 +4672,6 @@
 		}
 
 		history.messages[message.id] = message;
-		history = history;
 
 		if (done) {
 			message.done = true;

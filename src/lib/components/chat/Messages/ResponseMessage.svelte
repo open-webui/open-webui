@@ -72,7 +72,7 @@
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import OutputEditView from './OutputEditView.svelte';
 	import { getOutputText, replaceOutputMessageText, type OutputItem } from './structuredOutput';
-	import { getChatContext } from '$lib/components/chat/context';
+	import { getChatContext, getMessageStore } from '$lib/components/chat/context';
 
 	const { audioQueue, models } = getChatContext();
 
@@ -143,13 +143,14 @@
 	export let selectedModels = [];
 
 	let messageSource = history.messages[messageId];
+	$: messageStore = getMessageStore(history.messages[messageId]);
 	let message: MessageType = { ...messageSource };
 	$: isAgent =
 		message.model?.startsWith('agent:') || selectedModels.some((id) => id.startsWith('agent:'));
 	// Agents regenerate on a fork of their own conversation; continuing or copying a reply has no turn to fork.
 	$: canBranch = !isAgent;
-	$: if (history.messages) {
-		const source = history.messages[messageId];
+	$: if (messageStore) {
+		const source = $messageStore;
 		if (source) {
 			// Fast path for the fields that change most often while streaming.
 			// Responses streams update output even when legacy content is unchanged.
