@@ -34,6 +34,13 @@
 				</div>
 
 				<button
+					aria-label={`${displaySpec.properties[property].title}: ${
+						(valves[property] ?? null) !== null
+							? $i18n.t('Custom')
+							: (displaySpec?.required ?? []).includes(property)
+								? $i18n.t('None')
+								: $i18n.t('Default')
+					}`}
 					class="px-2 py-1 text-xs flex rounded-lg transition hover:bg-base-50/70 dark:hover:bg-base-850/50"
 					type="button"
 					on:click={() => {
@@ -116,6 +123,7 @@
 							</div>
 						{:else if displaySpec.properties[property]?.input?.type === 'multiselect' && displaySpec.properties[property]?.input?.options}
 							<MultiSelect
+								ariaLabel={displaySpec.properties[property].title}
 								className="w-full rounded-lg py-2 px-4 text-sm dark:text-base-300 dark:bg-base-850 outline-hidden border border-base-100/30 dark:border-base-850/30"
 								bind:value={valves[property]}
 								options={displaySpec.properties[property].input.options}
@@ -181,6 +189,7 @@
 								</div>
 							{:else if displaySpec.properties[property]?.input?.type === 'select' && displaySpec.properties[property]?.input?.options}
 								<NativeSelect
+									ariaLabel={displaySpec.properties[property].title}
 									className="w-full rounded-lg py-2 px-4 text-sm dark:text-base-300 dark:bg-base-850 outline-hidden border border-base-100/30 dark:border-base-850/30"
 									bind:value={valves[property]}
 									options={displaySpec.properties[property].input.options}

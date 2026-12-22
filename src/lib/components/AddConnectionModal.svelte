@@ -402,21 +402,22 @@
 					<div>
 						<div class="flex gap-2">
 							<div class="flex w-full justify-between items-center">
-								<div class=" text-xs text-base-500">{$i18n.t('Connection Type')}</div>
+								<div id="connection-type-label" class=" text-xs text-base-500">
+									{$i18n.t('Connection Type')}
+								</div>
 
 								<div class="">
 									<button
+										aria-labelledby="connection-type-label connection-type-state"
 										on:click={() => {
 											connectionType = connectionType === 'local' ? 'external' : 'local';
 										}}
 										type="button"
 										class=" text-xs text-base-700 dark:text-base-300"
 									>
-										{#if connectionType === 'local'}
-											{$i18n.t('Local')}
-										{:else}
-											{$i18n.t('External')}
-										{/if}
+										<span id="connection-type-state"
+											>{connectionType === 'local' ? $i18n.t('Local') : $i18n.t('External')}</span
+										>
 									</button>
 								</div>
 							</div>
@@ -785,6 +786,7 @@
 											)}
 										>
 											<Textarea
+												id="headers-input"
 												className={`w-full text-sm ${inputClass}`}
 												bind:value={headers}
 												placeholder={$i18n.t('Enter additional headers in JSON format')}

@@ -339,10 +339,12 @@
 
 					{#if webConfig.ENABLE_WEB_SEARCH_CONFIRMATION}
 						<AdminSettingField
+							forId="web-search-confirmation-content"
 							label={$i18n.t('settings.admin.web.webSearchConfirmationContent.label')}
 							description={$i18n.t('settings.admin.web.webSearchConfirmationContent.description')}
 						>
 							<Textarea
+								id="web-search-confirmation-content"
 								className={textareaClass}
 								placeholder={$i18n.t(
 									'Your query will be sent to the configured web search provider.'
@@ -1281,6 +1283,7 @@
 									placement="top-start"
 								>
 									<Textarea
+										ariaLabel={$i18n.t('settings.admin.web.yandexWebSearchConfig.label')}
 										className={textareaClass}
 										bind:value={webConfig.YANDEX_WEB_SEARCH_CONFIG}
 										maxSize={200}
@@ -1325,6 +1328,7 @@
 								</div>
 
 								<Textarea
+									ariaLabel={$i18n.t('settings.admin.web.parameters.label')}
 									className={textareaClass}
 									bind:value={webConfig.LINKUP_SEARCH_PARAMS}
 									maxSize={200}

@@ -75,20 +75,19 @@
 				<form class="flex flex-col w-full" on:submit|preventDefault={submitHandler}>
 					<div>
 						<div class="flex w-full justify-between items-center mb-1.5">
-							<div class="text-xs text-base-500">{$i18n.t('Type')}</div>
+							<div id="memory-type-label" class="text-xs text-base-500">{$i18n.t('Type')}</div>
 
 							<button
+								aria-labelledby="memory-type-label memory-type-state"
 								type="button"
 								class="text-xs text-base-700 dark:text-base-300"
 								on:click={() => {
 									type = type === 'user' ? 'context' : 'user';
 								}}
 							>
-								{#if type === 'user'}
-									{$i18n.t('User')}
-								{:else}
-									{$i18n.t('Context')}
-								{/if}
+								<span id="memory-type-state"
+									>{type === 'user' ? $i18n.t('User') : $i18n.t('Context')}</span
+								>
 							</button>
 						</div>
 

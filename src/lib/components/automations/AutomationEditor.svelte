@@ -939,7 +939,7 @@
 								state={is_active}
 								disabled={!canManage}
 								on:change={toggleHandler}
-								ariaLabel={is_active ? $i18n.t('Active') : $i18n.t('Paused')}
+								ariaLabel={$i18n.t('Status')}
 							/>
 						</div>
 

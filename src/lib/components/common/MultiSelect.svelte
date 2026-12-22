@@ -11,6 +11,7 @@
 	export let options: ({ label?: string; value: string } | string)[] = [];
 	export let placeholder = '';
 	export let className = '';
+	export let ariaLabel = '';
 
 	let open = false;
 	let triggerEl;
@@ -103,7 +104,7 @@
 <button
 	bind:this={triggerEl}
 	class="focus-ring {className}"
-	aria-label={placeholder}
+	aria-label={`${ariaLabel}: ${selectedLabels.length ? selectedLabels.join(', ') : placeholder}`}
 	type="button"
 	aria-expanded={open}
 	on:click={() => toggleOpen(!$mobile)}
@@ -124,7 +125,7 @@
 			class="rounded-2xl min-w-[10.625rem] max-h-72 overflow-y-auto p-1 border border-base-100 dark:border-base-800 bg-base-0 dark:bg-base-850 dark:text-base-0 shadow-lg"
 			role="listbox"
 			aria-multiselectable="true"
-			aria-label={placeholder}
+			aria-label={ariaLabel}
 		>
 			{#each items as item}
 				<button

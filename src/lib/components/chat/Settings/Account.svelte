@@ -506,6 +506,7 @@
 							summary={system.trim() || $i18n.t('Default')}
 						>
 							<Textarea
+								ariaLabel={$i18n.t('settings.personal.general.sections.systemPrompt.title')}
 								bind:value={system}
 								className={systemPromptTextareaClass}
 								rows="4"

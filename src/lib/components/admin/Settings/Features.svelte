@@ -508,10 +508,12 @@
 					<Switch bind:state={adminConfig.ENABLE_COMMUNITY_SHARING} ariaLabelledbyId={labelId} />
 				</AdminSettingRow>
 				<AdminSettingField
+					forId="response-watermark"
 					label={$i18n.t('settings.admin.general.responseWatermark.label')}
 					description={$i18n.t('settings.admin.general.responseWatermark.description')}
 				>
 					<Textarea
+						id="response-watermark"
 						className={textareaClass}
 						placeholder={$i18n.t('Enter a watermark for the response. Leave empty for none.')}
 						bind:value={adminConfig.RESPONSE_WATERMARK}
@@ -614,10 +616,12 @@
 					</AdminSettingRow>
 
 					<AdminSettingField
+						forId="context-compaction-prompt"
 						label={$i18n.t('settings.admin.interface.contextCompactionPrompt.label')}
 						description={$i18n.t('settings.admin.interface.contextCompactionPrompt.description')}
 					>
 						<Textarea
+							id="context-compaction-prompt"
 							className={textareaClass}
 							bind:value={chatConfig.CONTEXT_COMPACTION_PROMPT_TEMPLATE}
 							maxSize={300}

@@ -320,10 +320,12 @@
 				{#if systemModelConfig.ENABLE_TITLE_GENERATION}
 					{@render taskModelField('TITLE_GENERATION_MODEL')}
 					<AdminSettingField
+						forId="title-generation-prompt"
 						label={$i18n.t('settings.admin.interface.titleGenerationPrompt.label')}
 						description={$i18n.t('settings.admin.interface.titleGenerationPrompt.description')}
 					>
 						<Textarea
+							id="title-generation-prompt"
 							className={textareaClass}
 							bind:value={systemModelConfig.TITLE_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
@@ -346,10 +348,12 @@
 				{#if systemModelConfig.ENABLE_FOLLOW_UP_GENERATION}
 					{@render taskModelField('FOLLOW_UP_GENERATION_MODEL')}
 					<AdminSettingField
+						forId="follow-up-generation-prompt"
 						label={$i18n.t('settings.admin.interface.followUpGenerationPrompt.label')}
 						description={$i18n.t('settings.admin.interface.followUpGenerationPrompt.description')}
 					>
 						<Textarea
+							id="follow-up-generation-prompt"
 							className={textareaClass}
 							bind:value={systemModelConfig.FOLLOW_UP_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
@@ -372,10 +376,12 @@
 				{#if systemModelConfig.ENABLE_TAGS_GENERATION}
 					{@render taskModelField('TAGS_GENERATION_MODEL')}
 					<AdminSettingField
+						forId="tags-generation-prompt"
 						label={$i18n.t('settings.admin.interface.tagsGenerationPrompt.label')}
 						description={$i18n.t('settings.admin.interface.tagsGenerationPrompt.description')}
 					>
 						<Textarea
+							id="tags-generation-prompt"
 							className={textareaClass}
 							bind:value={systemModelConfig.TAGS_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
@@ -412,10 +418,12 @@
 				{/if}
 				{@render taskModelField('QUERY_GENERATION_MODEL')}
 				<AdminSettingField
+					forId="query-generation-prompt"
 					label={$i18n.t('settings.admin.interface.queryGenerationPrompt.label')}
 					description={$i18n.t('settings.admin.interface.queryGenerationPrompt.description')}
 				>
 					<Textarea
+						id="query-generation-prompt"
 						className={textareaClass}
 						bind:value={systemModelConfig.QUERY_GENERATION_PROMPT_TEMPLATE}
 						maxSize={300}
@@ -456,12 +464,14 @@
 					</AdminSettingRow>
 
 					<AdminSettingField
+						forId="autocomplete-generation-prompt"
 						label={$i18n.t('settings.admin.interface.autocompleteGenerationPrompt.label')}
 						description={$i18n.t(
 							'settings.admin.interface.autocompleteGenerationPrompt.description'
 						)}
 					>
 						<Textarea
+							id="autocomplete-generation-prompt"
 							className={textareaClass}
 							bind:value={systemModelConfig.AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE}
 							maxSize={300}
@@ -475,10 +485,12 @@
 
 			<AdminSettingSection title={$i18n.t('Prompts')}>
 				<AdminSettingField
+					forId="image-prompt-generation-prompt"
 					label={$i18n.t('settings.admin.interface.imagePromptGenerationPrompt.label')}
 					description={$i18n.t('settings.admin.interface.imagePromptGenerationPrompt.description')}
 				>
 					<Textarea
+						id="image-prompt-generation-prompt"
 						className={textareaClass}
 						bind:value={systemModelConfig.IMAGE_PROMPT_GENERATION_PROMPT_TEMPLATE}
 						maxSize={300}
@@ -497,10 +509,12 @@
 				</AdminSettingRow>
 				{#if systemModelConfig.ENABLE_VOICE_MODE_PROMPT}
 					<AdminSettingField
+						forId="voice-mode-prompt"
 						label={$i18n.t('settings.admin.interface.promptTemplate.label')}
 						description={$i18n.t('settings.admin.interface.promptTemplate.description')}
 					>
 						<Textarea
+							id="voice-mode-prompt"
 							className={textareaClass}
 							bind:value={systemModelConfig.VOICE_MODE_PROMPT_TEMPLATE}
 							maxSize={300}
@@ -511,10 +525,12 @@
 					</AdminSettingField>
 				{/if}
 				<AdminSettingField
+					forId="tools-function-calling-prompt"
 					label={$i18n.t('settings.admin.interface.toolsFunctionCallingPrompt.label')}
 					description={$i18n.t('settings.admin.interface.toolsFunctionCallingPrompt.description')}
 				>
 					<Textarea
+						id="tools-function-calling-prompt"
 						className={textareaClass}
 						bind:value={systemModelConfig.TOOLS_FUNCTION_CALLING_PROMPT_TEMPLATE}
 						maxSize={300}

@@ -63,10 +63,11 @@
 				>
 					<div>
 						<div class="text-xs flex items-center justify-between mb-2">
-							<div class="font-normal">{$i18n.t('Actions')}</div>
+							<div id="floating-actions-label" class="font-normal">{$i18n.t('Actions')}</div>
 
 							<div class="flex items-center gap-2 text-base-500 dark:text-base-400">
 								<button
+									aria-labelledby="floating-actions-label floating-actions-state"
 									type="button"
 									on:click={() => {
 										if (floatingActionButtons === null) {
@@ -90,9 +91,9 @@
 									}}
 								>
 									{#if floatingActionButtons === null}
-										<span class="">{$i18n.t('Default')}</span>
+										<span id="floating-actions-state">{$i18n.t('Default')}</span>
 									{:else}
-										<span class="">{$i18n.t('Custom')}</span>
+										<span id="floating-actions-state">{$i18n.t('Custom')}</span>
 									{/if}
 								</button>
 

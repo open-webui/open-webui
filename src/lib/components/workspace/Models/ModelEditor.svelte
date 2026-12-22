@@ -1421,6 +1421,7 @@
 
 									{#if editingLocale}
 										<Textarea
+											ariaLabel={$i18n.t('Description')}
 											className="w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 font-normal text-base-900 dark:text-base-100"
 											placeholder={info.meta.description ||
 												$i18n.t('Add a short description about what this model does')}
@@ -1434,6 +1435,7 @@
 										/>
 									{:else if enableDescription}
 										<Textarea
+											ariaLabel={$i18n.t('Description')}
 											className="w-full resize-none overflow-y-hidden bg-transparent py-1 text-[0.8125rem] outline-hidden placeholder:text-base-300 dark:placeholder:text-base-700 font-normal text-base-900 dark:text-base-100"
 											placeholder={$i18n.t('Add a short description about what this model does')}
 											minSize={32}

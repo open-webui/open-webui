@@ -137,7 +137,10 @@
 									{$i18n.t('Parameters')}
 								</div>
 
-								<Textarea readonly value={JSON.stringify(document.metadata.parameters, null, 2)}
+								<Textarea
+									ariaLabel={$i18n.t('Parameters')}
+									readonly
+									value={JSON.stringify(document.metadata.parameters, null, 2)}
 								></Textarea>
 							</div>
 						{/if}
