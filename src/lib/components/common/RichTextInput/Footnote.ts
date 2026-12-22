@@ -19,7 +19,7 @@ export const FootnoteReference = Node.create({
 	renderHTML: ({ node, HTMLAttributes }) => [
 		'sup',
 		{ 'data-type': 'footnote-reference', class: 'footnote-reference', ...HTMLAttributes },
-		node.attrs.label
+		String(node.attrs.label)
 	],
 	renderText: ({ node }) => `[^${node.attrs.label}]`,
 	addInputRules() {

@@ -55,7 +55,11 @@ export default Node.create<{ context: Map<any, any> }>({
 		return [
 			'div',
 			{ 'data-file-id': node.attrs.id, 'data-file-size': node.attrs.size },
-			['a', { href: `/api/v1/files/${encodeURIComponent(node.attrs.id)}/content` }, node.attrs.name]
+			[
+				'a',
+				{ href: `/api/v1/files/${encodeURIComponent(node.attrs.id)}/content` },
+				String(node.attrs.name)
+			]
 		];
 	},
 	renderText({ node }) {
