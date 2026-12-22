@@ -199,8 +199,10 @@
 
 		<!-- Tabs -->
 		<div class="px-5 border-b border-base-100 dark:border-base-850">
-			<div class="flex gap-4">
+			<div role="tablist" aria-label={model.name ?? $i18n.t('Model')} class="flex gap-4">
 				<button
+					role="tab"
+					aria-selected={selectedTab === 'overview'}
 					class="py-2 text-sm font-normal border-b-2 transition-colors {selectedTab === 'overview'
 						? 'border-base-1000 dark:border-base-0 text-base-900 dark:text-base-0'
 						: 'border-transparent text-base-500 hover:text-base-700 dark:hover:text-base-300'}"
@@ -210,6 +212,8 @@
 				</button>
 				{#if $config?.features?.enable_admin_chat_access}
 					<button
+						role="tab"
+						aria-selected={selectedTab === 'chats'}
 						class="py-2 text-sm font-normal border-b-2 transition-colors {selectedTab === 'chats'
 							? 'border-base-1000 dark:border-base-0 text-base-900 dark:text-base-0'
 							: 'border-transparent text-base-500 hover:text-base-700 dark:hover:text-base-300'}"
