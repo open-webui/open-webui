@@ -498,9 +498,10 @@
 						<div class="my-1 border-t border-base-100 dark:border-base-0/10" role="separator"></div>
 						{#each ['grid', 'list'] as mode}
 							<button
+								role="menuitemradio"
+								aria-checked={viewMode === mode}
 								type="button"
 								class="select-none flex h-7 w-full items-center gap-2 rounded-lg px-2 text-xs hover:bg-base-50/40 dark:hover:bg-base-0/4 transition"
-								aria-pressed={viewMode === mode}
 								on:click={() => {
 									onViewModeChange(mode === 'grid' ? 'grid' : 'list');
 									actionsMenuOpen = false;

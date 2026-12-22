@@ -108,6 +108,8 @@
 
 			{#each filteredModels as model (model.id)}
 				<button
+					role="menuitemradio"
+					aria-checked={model_id === model.id}
 					class="h-[1.6875rem] px-2 rounded-xl w-full text-start text-[0.8125rem] {model_id ===
 					model.id
 						? 'text-base-900 dark:text-base-100'

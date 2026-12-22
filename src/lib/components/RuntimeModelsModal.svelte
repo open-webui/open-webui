@@ -328,6 +328,7 @@
 					{#each models as model (model.name)}
 						<div class="group {row} {activeClass(chosen === model.name)}">
 							<button
+								aria-current={chosen === model.name ? 'true' : undefined}
 								class="flex min-w-0 flex-1 items-center gap-2 text-start"
 								type="button"
 								title={model.name}
@@ -360,6 +361,7 @@
 				</div>
 				{#each repos as found (found.repo)}
 					<button
+						aria-current={repo === found.repo ? 'true' : undefined}
 						class="{row} text-start {activeClass(repo === found.repo)}"
 						type="button"
 						title={found.repo}

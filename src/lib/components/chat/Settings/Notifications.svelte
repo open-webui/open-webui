@@ -477,6 +477,7 @@
 		<div class="flex flex-wrap gap-1">
 			{#each events as event}
 				<button
+					aria-pressed={form.events.includes(event.event)}
 					class="h-6 rounded-md px-2 text-[0.6875rem] transition-colors {form.events.includes(
 						event.event
 					)
@@ -497,6 +498,7 @@
 			<div class="flex gap-1">
 				{#each ['away', 'always'] as mode}
 					<button
+						aria-pressed={form.delivery === mode}
 						class="h-6 rounded-md px-2 text-[0.6875rem] transition-colors {form.delivery === mode
 							? 'bg-base-200/60 text-base-900 dark:bg-base-0/10 dark:text-base-0'
 							: 'text-base-500 hover:text-base-800 dark:hover:text-base-300'}"

@@ -169,9 +169,10 @@
 				<DropdownMenu className="min-w-[9.375rem] z-[9999999] font-normal">
 					{#each ['unified', 'split'] as value}
 						<button
+							role="menuitemradio"
+							aria-checked={mode === value}
 							type="button"
 							class="select-none font-normal transition"
-							aria-pressed={mode === value}
 							on:click={() => setMode(value as 'unified' | 'split')}
 						>
 							<Icon
@@ -187,9 +188,10 @@
 					{/each}
 					<hr class="border-base-100 dark:border-base-800" />
 					<button
+						role="menuitemcheckbox"
+						aria-checked={ignoreWhitespace}
 						type="button"
 						class="select-none font-normal transition"
-						aria-pressed={ignoreWhitespace}
 						on:click={() => {
 							ignoreWhitespace = !ignoreWhitespace;
 							whitespaceChanged();

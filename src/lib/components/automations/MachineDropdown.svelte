@@ -69,6 +69,8 @@
 
 			{#each machines as server (server.id)}
 				<button
+					role="menuitemradio"
+					aria-checked={machineServerId === server.id}
 					class="flex w-full h-[1.6875rem] justify-between gap-2 items-center px-2 text-[0.8125rem] cursor-pointer rounded-xl {machineServerId ===
 					server.id
 						? 'text-base-900 dark:text-base-100'

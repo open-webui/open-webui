@@ -53,6 +53,8 @@
 			{#each options as option (option.id)}
 				<Tooltip content={option.label}>
 					<button
+						role="menuitemradio"
+						aria-checked={option.id === value && active}
 						type="button"
 						class="{buttonClass} {option.id === value && active ? activeClass : idleClass}"
 						aria-label={option.label}

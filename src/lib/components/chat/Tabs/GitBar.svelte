@@ -684,6 +684,8 @@
 										: 'text-base-500 dark:text-base-400 hover:bg-base-100/30 dark:hover:bg-base-800/20'}"
 								>
 									<button
+										role="menuitemradio"
+										aria-checked={branch.current}
 										class="flex items-center gap-2 min-w-0 flex-1 h-full px-2 text-inherit"
 										disabled={busy || branch.current}
 										on:click={() => act('checkout', { branch: branch.name })}
@@ -793,6 +795,8 @@
 							{#each worktrees.filter((tree) => `${tree.branch} ${tree.path}`
 									.toLowerCase()
 									.includes(worktreeSearch.toLowerCase())) as tree}<button
+									role="menuitemradio"
+									aria-checked={tree.current}
 									class="flex items-center gap-2 w-full h-6 px-2 rounded-xl text-xs {tree.current
 										? 'bg-base-100 dark:bg-base-0/6 text-base-900 dark:text-base-0'
 										: 'text-base-600 dark:text-base-300 hover:bg-base-50 dark:hover:bg-base-0/5'}"
@@ -950,9 +954,13 @@
 				>
 					<div
 						data-swipe-no-gesture
+						role="tablist"
+						aria-label={$i18n.t('Git')}
 						class="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hidden"
 					>
 						{#each ['changes', 'history', ...(gitHost?.available ? [...(gitHost.issues ? ['issues'] : []), 'pull requests'] : signInHost ? ['pull requests'] : [])] as section}<button
+								role="tab"
+								aria-selected={view === section}
 								class="px-2.5 py-0.5 shrink-0 rounded-md text-[0.6875rem] font-normal transition-colors duration-75 {view ===
 								section
 									? 'bg-base-100/40 dark:bg-base-800/25 text-base-900 dark:text-base-0'
@@ -1001,8 +1009,9 @@
 							<DropdownMenu className="w-48"
 								><div class="py-0.5 text-xs font-normal">
 									<button
+										role="menuitemcheckbox"
+										aria-checked={hideWhitespace}
 										class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-start text-xs text-base-500 dark:text-base-400 hover:bg-base-100 dark:hover:bg-base-0/6"
-										aria-pressed={hideWhitespace}
 										on:click={() => (hideWhitespace = !hideWhitespace)}
 										><Icon name="code" class="size-3.25" /><span class="min-w-0 flex-1 truncate"
 											>{$i18n.t('Hide whitespace')}</span
@@ -1023,6 +1032,8 @@
 										{$i18n.t('Display')}
 									</div>
 									{#each ['unified', 'split'] as mode}<button
+											role="menuitemradio"
+											aria-checked={diffMode === mode}
 											class="flex h-6 w-full items-center gap-2 rounded-xl px-2 text-start text-xs {diffMode ===
 											mode
 												? 'bg-base-100 dark:bg-base-0/6 text-base-900 dark:text-base-0'
@@ -1369,6 +1380,7 @@
 										>
 											<Tooltip content={commit.hash} className="flex min-w-0 flex-1"
 												><button
+													aria-current={selectedCommit?.hash === commit.hash ? 'true' : undefined}
 													class="flex min-w-0 flex-1 items-center gap-1.5 px-2.5 py-1.5 text-start"
 													on:click={() => selectCommit(commit)}
 												>

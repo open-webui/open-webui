@@ -691,6 +691,7 @@
 				{#each filtered as model (model.id)}
 					<div class="group {row} {activeClass(view === 'model' && selectedId === model.id)}">
 						<button
+							aria-current={view === 'model' && selectedId === model.id ? 'true' : undefined}
 							class="flex min-w-0 flex-1 items-center gap-2 text-start"
 							type="button"
 							title={model.name}
@@ -729,6 +730,7 @@
 
 		<div class="shrink-0 px-2 pb-2">
 			<button
+				aria-current={view === 'create' ? 'true' : undefined}
 				class="{row} text-start {activeClass(view === 'create')}"
 				type="button"
 				on:click={() => (view = 'create')}
@@ -737,6 +739,7 @@
 				<span class="min-w-0 truncate">{$i18n.t('Create a model')}</span>
 			</button>
 			<button
+				aria-current={view === 'upload' ? 'true' : undefined}
 				class="{row} text-start {activeClass(view === 'upload')}"
 				type="button"
 				on:click={() => (view = 'upload')}
@@ -901,6 +904,7 @@
 					<div class="flex gap-1">
 						{#each [['file', $i18n.t('File Mode')], ['url', $i18n.t('URL Mode')]] as [mode, name] (mode)}
 							<button
+								aria-pressed={modelUploadMode === mode}
 								class="h-7 rounded-lg px-2 text-xs transition-colors duration-75 {activeClass(
 									modelUploadMode === mode
 								)}"

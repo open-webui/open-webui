@@ -194,6 +194,8 @@
 					in:fly={{ x: -20, duration: 150 }}
 				>
 					<button
+						role="menuitemradio"
+						aria-checked={target_type === 'chat' && !folder_id}
 						type="button"
 						class="flex h-[1.6875rem] w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {target_type ===
 							'chat' && !folder_id
@@ -211,6 +213,8 @@
 					</button>
 
 					<button
+						role="menuitemradio"
+						aria-checked={target_type === 'chat' && !!folder_id}
 						type="button"
 						class="flex h-[1.6875rem] w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {target_type ===
 							'chat' && folder_id
@@ -234,6 +238,8 @@
 					</button>
 
 					<button
+						role="menuitemradio"
+						aria-checked={target_type === 'channel'}
 						type="button"
 						class="flex h-[1.6875rem] w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {target_type ===
 						'channel'
@@ -331,6 +337,8 @@
 						{#each filteredFolderOptions as folder (folder.id)}
 							{@const path = folderPath(folder)}
 							<button
+								role="menuitemradio"
+								aria-checked={target_type === 'chat' && folder_id === folder.id}
 								type="button"
 								class="flex h-[1.6875rem] w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {target_type ===
 									'chat' && folder_id === folder.id
@@ -395,6 +403,8 @@
 					<div class="overflow-y-auto scrollbar-thin">
 						{#each filteredChannelOptions as channel (channel.id)}
 							<button
+								role="menuitemradio"
+								aria-checked={target_type === 'channel' && channel_id === channel.id}
 								type="button"
 								class="flex h-[1.6875rem] w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-transparent px-2 text-[0.8125rem] hover:bg-base-50/40 hover:text-base-900 dark:hover:bg-base-800/40 dark:hover:text-base-100 {target_type ===
 									'channel' && channel_id === channel.id

@@ -73,9 +73,10 @@
 			>
 				{#each items as item (item.value)}
 					<button
+						role="menuitemradio"
+						aria-checked={item.value === videoModelId}
 						type="button"
 						class="flex min-h-7 w-full items-center justify-between gap-2 rounded-xl px-2 py-1 text-start text-xs hover:bg-base-50 dark:hover:bg-base-800"
-						aria-pressed={item.value === videoModelId}
 						on:click={() => select(item.value)}
 					>
 						<span class="min-w-0 flex-1 truncate">{item.label}</span>

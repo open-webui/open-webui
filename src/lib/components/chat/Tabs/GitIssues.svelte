@@ -253,6 +253,8 @@
 				<div slot="content">
 					<DropdownMenu className="w-32">
 						{#each states as option}<button
+								role="menuitemradio"
+								aria-checked={state === option.value}
 								on:click={() => {
 									if (state === option.value) return;
 									state = option.value;
@@ -281,6 +283,7 @@
 			</div>{/if}
 		<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden">
 			{#each filtered as issue (issue.number)}<button
+					aria-current={selected?.number === issue.number ? 'true' : undefined}
 					class="flex w-full min-w-0 flex-col px-2.5 py-1.5 text-start border-b border-base-50/50 dark:border-base-0/2 transition-colors duration-75 {selected?.number ===
 					issue.number
 						? 'bg-base-100/40 dark:bg-base-800/25'
