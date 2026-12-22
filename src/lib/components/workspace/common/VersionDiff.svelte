@@ -133,8 +133,9 @@
 			<div slot="content">
 				<DropdownMenu className="w-32">
 					{#each ['split', 'unified'] as option}<button
+							role="menuitemradio"
+							aria-checked={mode === option}
 							type="button"
-							aria-pressed={mode === option}
 							on:click={() => {
 								mode = option as 'split' | 'unified';
 								showMode = false;

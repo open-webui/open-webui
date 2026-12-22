@@ -264,6 +264,8 @@
 						<DropdownMenu className="min-w-[9.375rem]">
 							{#each DAYS as day, i (day.key)}
 								<button
+									role="menuitemcheckbox"
+									aria-checked={activeDays.includes(day.key)}
 									type="button"
 									class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 									on:click={() => toggleDay(day.key)}

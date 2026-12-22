@@ -79,6 +79,7 @@
 					{#each entries as entry}
 						<li>
 							<button
+								aria-current={selected?.id === entry.id ? 'true' : undefined}
 								class="w-full rounded-lg px-3 py-1.5 text-start text-xs transition {selected?.id ===
 								entry.id
 									? 'bg-base-1000/[0.05] text-base-900 dark:bg-base-0/[0.06] dark:text-base-100'

@@ -1770,6 +1770,8 @@
 						class="flex items-center gap-0.5 rounded-xl border border-base-100 bg-base-0 p-1 dark:border-base-850 dark:bg-base-950"
 					>
 						<button
+							role="menuitemradio"
+							aria-checked={color === null}
 							type="button"
 							class="{buttonClass} {color === null ? activeClass : idleClass}"
 							aria-label={$i18n.t('No color')}
@@ -1782,6 +1784,8 @@
 						</button>
 						{#each Object.entries(COLORS) as [key, value] (key)}
 							<button
+								role="menuitemradio"
+								aria-checked={color === key}
 								type="button"
 								class="{buttonClass} {color === key ? activeClass : idleClass}"
 								aria-label={$i18n.t('Color')}
@@ -1792,6 +1796,8 @@
 						{/each}
 						<!-- Any other color, from the browser's own picker; the menu stays open for it. -->
 						<button
+							role="menuitemradio"
+							aria-checked={!!color && !(color in COLORS)}
 							type="button"
 							class="{buttonClass} {color && !(color in COLORS) ? activeClass : idleClass}"
 							aria-label={$i18n.t('Custom color')}
@@ -1836,6 +1842,8 @@
 					>
 						{#each [{ scale: 1, label: $i18n.t('Thin') }, { scale: 2, label: $i18n.t('Medium') }, { scale: 4, label: $i18n.t('Thick') }] as option (option.scale)}
 							<button
+								role="menuitemradio"
+								aria-checked={widthScale === option.scale}
 								type="button"
 								class="{buttonClass} {widthScale === option.scale ? activeClass : idleClass}"
 								aria-label={option.label}

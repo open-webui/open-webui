@@ -37,6 +37,8 @@
 		{/if}
 		{#each options as folder (folder.id)}
 			<button
+				role="menuitemradio"
+				aria-checked={folder.id === folderId}
 				type="button"
 				class={row}
 				disabled={folder.id === folderId}

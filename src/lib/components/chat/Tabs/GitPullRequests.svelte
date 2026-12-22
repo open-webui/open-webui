@@ -353,6 +353,8 @@
 				<div slot="content">
 					<DropdownMenu className="w-32">
 						{#each states as option}<button
+								role="menuitemradio"
+								aria-checked={state === option.value}
 								on:click={() => {
 									if (state === option.value) return;
 									state = option.value;
@@ -382,6 +384,7 @@
 		<div class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden">
 			{#each filtered as pr (pr.number)}{@const checks =
 					pr.state === 'OPEN' ? checksSummary(pr.statusCheckRollup) : null}<button
+					aria-current={selected?.number === pr.number ? 'true' : undefined}
 					class="flex w-full min-w-0 flex-col px-2.5 py-1.5 text-start border-b border-base-50/50 dark:border-base-0/2 transition-colors duration-75 {selected?.number ===
 					pr.number
 						? 'bg-base-100/40 dark:bg-base-800/25'
@@ -567,9 +570,13 @@
 			</form>
 		{:else if selected}
 			<div
+				role="tablist"
+				aria-label={selected.title}
 				class="flex items-center gap-0.5 px-1 h-7 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 			>
 				{#each tabs as tab}<button
+						role="tab"
+						aria-selected={view === tab.value}
 						class="px-2 py-0.5 shrink-0 rounded-md text-[0.6875rem] font-normal transition-colors duration-75 {view ===
 						tab.value
 							? 'bg-base-100/40 dark:bg-base-800/25 text-base-900 dark:text-base-0'
@@ -675,6 +682,8 @@
 									<div slot="content">
 										<DropdownMenu className="w-48">
 											{#each mergeMethods as method}<button
+													role="menuitemradio"
+													aria-checked={mergeMethod === method.value}
 													on:click={() => (mergeMethod = method.value)}
 													><span class="flex-1 text-start">{method.label}</span
 													>{#if mergeMethod === method.value}<Icon

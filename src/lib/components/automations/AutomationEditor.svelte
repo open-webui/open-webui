@@ -1212,6 +1212,8 @@
 							<DropdownMenu className="min-w-[9.375rem]">
 								{#each runsSortOptions as option (option.value)}
 									<button
+										role="menuitemradio"
+										aria-checked={runsDirection === option.value}
 										type="button"
 										class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 										on:click={() => setRunsDirection(option.value)}

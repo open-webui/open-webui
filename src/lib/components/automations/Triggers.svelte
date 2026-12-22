@@ -116,6 +116,8 @@
 					<DropdownMenu className="min-w-[9.375rem]">
 						{#each triggerKinds.filter((option) => option.key !== 'WEBHOOK' || card === webhookCard || (canEdit && allowWebhook && !webhookEnabled)) as option (option.key)}
 							<button
+								role="menuitemradio"
+								aria-checked={option.key === kind?.key}
 								type="button"
 								class="flex h-7 w-full select-none items-center gap-2 rounded-lg px-2 text-xs transition hover:bg-base-50/40 dark:hover:bg-base-0/4"
 								on:click={() => setTriggerKind(card, option.key)}

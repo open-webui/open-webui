@@ -318,6 +318,10 @@
 				{#each slideComments as comment, index (comment.id)}
 					{#if comment.location?.kind === 'slide'}
 						<button
+							aria-current={selectedComment?.id === comment.id ||
+							selectedComment?.parentId === comment.id
+								? 'true'
+								: undefined}
 							type="button"
 							data-slide-comment={comment.id}
 							data-file-comment-id={comment.id}
