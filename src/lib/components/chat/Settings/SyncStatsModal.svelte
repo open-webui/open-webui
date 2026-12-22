@@ -331,6 +331,12 @@
 	className="bg-base-0 dark:bg-base-900 rounded-3xl"
 >
 	<div class="w-full">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{error
+				? errorMessage || $i18n.t('There was an error syncing your stats. Please try again.')
+				: ''}
+		</div>
+
 		{#if completed}
 			<div class="px-4 py-4">
 				<div class="text-sm font-medium mb-1">{$i18n.t('Sync Complete!')}</div>

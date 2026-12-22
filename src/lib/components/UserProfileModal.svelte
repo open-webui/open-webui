@@ -98,6 +98,10 @@
 	onRequestClose={close}
 >
 	<div class="relative flex max-h-[calc(100dvh-3rem)] flex-col">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{failed ? $i18n.t('Unknown user') : ''}
+		</div>
+
 		<button
 			type="button"
 			aria-label={$i18n.t('Close')}

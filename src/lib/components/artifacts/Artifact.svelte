@@ -169,6 +169,8 @@
 
 <PageTitle title={`${artifact?.title ?? $i18n.t('Artifact')} / ${$WEBUI_NAME}`} />
 
+<div class="sr-only" aria-live="polite" aria-atomic="true">{error ?? ''}</div>
+
 {#if artifact}
 	<AccessControlModal
 		bind:show={showAccessControlModal}

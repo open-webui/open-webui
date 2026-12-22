@@ -238,6 +238,21 @@
 		? 'overflow-hidden'
 		: 'overflow-y-auto'} min-h-0 min-w-0 relative h-full"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{!fileLoading &&
+		(fileImageUrl ??
+			fileVideoUrl ??
+			fileAudioUrl ??
+			filePdfData ??
+			fileSqliteData ??
+			fileModelData ??
+			fileDocxData ??
+			excelWorkbook ??
+			fileOfficeSlides ??
+			fileContent) === null
+			? $i18n.t('Could not read file.')
+			: ''}
+	</div>
 	<!-- File preview -->
 	{#if fileLoading}
 		<div class="flex items-center justify-center h-full">

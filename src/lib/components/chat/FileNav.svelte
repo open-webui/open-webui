@@ -2515,6 +2515,9 @@
 		aria-label={$i18n.t('File browser')}
 		tabindex="-1"
 	>
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{selectedFile ? '' : ((isSearching ? matchError : error) ?? '')}
+		</div>
 		{#if isDragOver && !isSearching}
 			<div
 				class="pointer-events-none absolute inset-0 z-10 bg-base-1000/[0.02] dark:bg-base-0/[0.02]"

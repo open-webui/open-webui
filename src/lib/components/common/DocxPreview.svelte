@@ -285,6 +285,9 @@
 	style="--docx-scale: {docxScale};"
 >
 	<div bind:this={styleEl}></div>
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{error ? $i18n.t('Failed to load DOCX file. Please try downloading it instead.') : ''}
+	</div>
 
 	{#if loading}
 		<div class="absolute inset-0 flex items-center justify-center bg-base-0/70 dark:bg-base-950/60">
