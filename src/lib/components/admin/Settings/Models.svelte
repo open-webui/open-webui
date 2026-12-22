@@ -1205,6 +1205,7 @@
 											>
 												<img
 													src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.updated_at}`}
+													aria-hidden="true"
 													alt={$i18n.t('modelfile profile')}
 													class=" rounded-md size-5 object-cover"
 													loading="lazy"

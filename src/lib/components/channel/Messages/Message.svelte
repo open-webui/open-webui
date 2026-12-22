@@ -420,8 +420,7 @@
 						{#if message?.reply_to_message?.meta?.model_id}
 							<img
 								src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${message.reply_to_message.meta.model_id}&v=${$models.find((model) => model.id === message.reply_to_message.meta.model_id)?.info?.updated_at}`}
-								alt={message.reply_to_message.meta.model_name ??
-									message.reply_to_message.meta.model_id}
+								alt=""
 								class="size-4 ms-0.5 rounded object-cover"
 								on:error={(e) => {
 									// LICENSE covers this Open WebUI fallback logo.
@@ -446,7 +445,7 @@
 								src={message.reply_to_message.user?.role === 'webhook'
 									? `${WEBUI_API_BASE_URL}/channels/webhooks/${message.reply_to_message.user?.id}/profile/image`
 									: `${WEBUI_API_BASE_URL}/users/${message.reply_to_message.user?.id}/profile/image`}
-								alt={message.reply_to_message.user?.name ?? $i18n.t('Unknown User')}
+								alt=""
 								class="size-4 ms-0.5 rounded-full object-cover"
 							/>
 						{/if}
@@ -483,7 +482,7 @@
 							{#if message?.meta?.model_id}
 								<img
 									src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${message.meta.model_id}&v=${$models.find((model) => model.id === message.meta.model_id)?.info?.updated_at}`}
-									alt={message.meta.model_name ?? message.meta.model_id}
+									alt=""
 									class="size-6 mt-0.5 object-cover rounded-md"
 									on:error={(e) => {
 										// LICENSE covers this Open WebUI fallback logo.
@@ -503,8 +502,6 @@
 								{:else}
 									<span
 										class="flex size-6 mt-0.5 items-center justify-center rounded-lg bg-base-100 dark:bg-base-800"
-										role="img"
-										aria-label={$i18n.t('App')}
 									>
 										<Grid className="size-4" />
 									</span>

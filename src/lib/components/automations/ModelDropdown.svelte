@@ -125,7 +125,7 @@
 					<div class="flex text-base-1000 dark:text-base-100 line-clamp-1">
 						<img
 							src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${encodeURIComponent(model.id)}&v=${model.info?.updated_at}`}
-							alt={model?.name ?? model.id}
+							alt=""
 							class="rounded-md size-5 items-center me-2"
 							loading="lazy"
 							on:error={(e) => {

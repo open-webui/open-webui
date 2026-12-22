@@ -322,8 +322,7 @@
 							>
 								<span
 									class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-base-100 dark:bg-base-800"
-									role="img"
-									aria-label={$i18n.t('App')}><Grid className="size-4" /></span
+									><Grid className="size-4" /></span
 								>
 								<div class="min-w-0 flex-1">
 									<div class="mb-0.5 flex items-baseline gap-1.5 leading-5">

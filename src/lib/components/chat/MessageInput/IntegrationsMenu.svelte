@@ -457,7 +457,7 @@
 													? 'dark:invert-[80%]'
 													: ''}"
 												style="fill: currentColor;"
-												alt={resolveLocalizedFunction(filter, $localizedFunctions, $i18n.language)}
+												alt=""
 											/>
 										</div>
 									{:else}

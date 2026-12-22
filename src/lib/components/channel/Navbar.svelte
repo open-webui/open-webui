@@ -113,7 +113,7 @@
 									{#each channelMembers.slice(0, 2) as u, index}
 										<img
 											src={`${WEBUI_API_BASE_URL}/users/${u.id}/profile/image`}
-											alt={u.name}
+											alt=""
 											class=" size-5.5 rounded-full object-cover border border-base-0 dark:border-base-900 {index ===
 											1
 												? '-ms-2'

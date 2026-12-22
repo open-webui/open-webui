@@ -731,7 +731,7 @@
 														src="{WEBUI_API_BASE_URL}/models/model/profile/image?id={model.model_id}&v={$models.find(
 															(item) => item.id === model.model_id
 														)?.info?.updated_at}"
-														alt={model.name}
+														alt=""
 														class="size-5 rounded-md object-cover shrink-0"
 														on:error={(e) => {
 															// LICENSE covers this Open WebUI fallback logo.

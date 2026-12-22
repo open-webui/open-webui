@@ -237,7 +237,7 @@
 									<img
 										src="{WEBUI_API_BASE_URL}/models/model/profile/image?id={model.id}&v={model.info
 											?.updated_at}"
-										alt={model.name}
+										alt=""
 										loading="lazy"
 										class="size-5 rounded-md object-cover shrink-0"
 										on:error={(e) => {

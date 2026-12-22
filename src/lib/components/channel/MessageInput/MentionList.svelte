@@ -261,7 +261,7 @@
 							{:else if item.type === 'model'}
 								<img
 									src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${item.id}&lang=${$i18n.language}&v=${item.data?.info?.updated_at}`}
-									alt={item?.data?.name ?? item.id}
+									alt=""
 									loading="lazy"
 									class="size-4 shrink-0 rounded object-cover"
 									on:error={(e) => {
@@ -275,7 +275,7 @@
 							{:else if item.type === 'user'}
 								<img
 									src={`${WEBUI_API_BASE_URL}/users/${item.id}/profile/image`}
-									alt={item?.label ?? item.id}
+									alt=""
 									class="size-4 shrink-0 rounded-full object-cover"
 									on:error={(e) => {
 										// LICENSE covers this Open WebUI fallback logo.

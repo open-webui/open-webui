@@ -41,7 +41,7 @@
 				<img
 					src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${model.id}&lang=${$i18n.language}&v=${model.info?.updated_at}`}
 					class=" size-4 rounded"
-					alt="logo"
+					alt=""
 					on:error={(e) => {
 						// LICENSE covers this Open WebUI fallback logo.
 						// Do not alter, remove, obscure, or replace it except as LICENSE permits:

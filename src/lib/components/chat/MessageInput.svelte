@@ -2321,7 +2321,7 @@
 									<div class="flex items-center justify-between w-full">
 										<div class="ps-[0.0625rem] flex items-center gap-2 text-sm dark:text-base-500">
 											<img
-												alt={$i18n.t('model profile')}
+												alt=""
 												class="size-3.5 max-w-[1.75rem] object-cover rounded"
 												src={`${WEBUI_API_BASE_URL}/models/model/profile/image?id=${($models ?? []).find((model) => model.id === atSelectedModel.id).id}&lang=${$i18n.language}&v=${($models ?? []).find((model) => model.id === atSelectedModel.id)?.info?.updated_at}`}
 											/>

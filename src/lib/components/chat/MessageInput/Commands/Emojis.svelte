@@ -85,7 +85,7 @@
 			data-selected={emojiIdx === selectedIdx}
 		>
 			<div class="flex w-full min-w-0 items-center gap-2">
-				<div class="flex w-4 shrink-0 items-center justify-center">
+				<div aria-hidden="true" class="flex w-4 shrink-0 items-center justify-center">
 					<Emoji shortCode={emoji.shortCodes[0]} className="size-3.5" />
 				</div>
 				<div class="truncate min-w-0 flex-1">
