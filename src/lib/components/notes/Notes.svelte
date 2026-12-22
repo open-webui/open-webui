@@ -7,7 +7,6 @@
 
 	import WorkspaceAccessModal from '$lib/components/workspace/common/WorkspaceAccessModal.svelte';
 	let accessModal: WorkspaceAccessModal;
-	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
 	import { closePageTabs } from '$lib/stores/chatViewStates';
 	import fileSaver from 'file-saver';
@@ -54,6 +53,7 @@
 	import FileNavIcon from '../chat/FileNav/Icon.svelte';
 	import NoteGraphModal from './NoteGraphModal.svelte';
 	import { noteHref } from './links';
+	import { noteMarkdownToHtml } from './markdown';
 	import Dropdown from '../common/Dropdown.svelte';
 	import DropdownMenu from '../common/DropdownMenu.svelte';
 	import DropdownSub from '../common/DropdownSub.svelte';
@@ -230,7 +230,7 @@
 				data: {
 					content: {
 						json: null,
-						html: marked.parse(content ?? ''),
+						html: noteMarkdownToHtml(content ?? ''),
 						md: content
 					}
 				},

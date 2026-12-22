@@ -1,5 +1,4 @@
 import * as Y from 'yjs';
-import { marked } from 'marked';
 import {
 	ySyncPlugin,
 	ySyncPluginKey,
@@ -12,6 +11,7 @@ import {
 } from 'y-prosemirror';
 import type { Socket } from 'socket.io-client';
 import type { SessionUser } from '$lib/stores';
+import { noteMarkdownToHtml } from '$lib/components/notes/markdown';
 import { createNodeFromContent, Editor, Extension } from '@tiptap/core';
 import { keymap } from 'prosemirror-keymap';
 import { Plugin } from 'prosemirror-state';
@@ -392,7 +392,7 @@ class DocumentSession {
 								data.content
 									? data.content.json ||
 											data.content.html ||
-											marked.parse(data.content.md ?? '', { async: false })
+											noteMarkdownToHtml(data.content.md ?? '')
 									: this.initialContent
 							);
 							return;

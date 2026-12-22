@@ -7,27 +7,51 @@ import { parseNoteHref } from './links';
 const escape = (value: string) =>
 	value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+const trimLatex = (value: string) => value.trimStart().replace(/(?<!\\)((?:\\\\)*)\s+$/, '$1');
+
 const mathBlock: TokenizerExtension & RendererExtension = {
 	name: 'mathBlock',
 	level: 'block',
-	start: (src) => src.match(/^\$\$/m)?.index,
-	tokenizer(src) {
-		const match = src.match(/^\$\$\n?([\s\S]+?)\n?\$\$(?:\n|$)/);
-		if (match) return { type: 'mathBlock', raw: match[0], text: match[1].trim() };
+	start(src) {
+		const index = src.search(/\n {0,3}(?:\$\$|\\\[)/);
+		return index === -1 ? undefined : index + 1;
 	},
-	renderer: (token) => `<div data-type="math-block" data-latex="${escape(token.text)}"></div>`
+	tokenizer(src) {
+		const match =
+			src.match(/^ {0,3}\$\$(?!\$)((?:\\[\s\S]|(?!\$\$)[^\\])*?)\$\$[ \t]*(?:\n|$)/) ??
+			src.match(/^ {0,3}\\\[((?:\\[^[\]]|[^\\])*?)\\\][ \t]*(?:\n|$)/);
+		if (!match) return;
+		const text = trimLatex(match[1]);
+		if (text || match[0].trimStart().startsWith('$$'))
+			return { type: 'mathBlock', raw: match[0], text };
+	},
+	renderer: (token) =>
+		token.text
+			? `<div data-type="math-block" data-latex="${escape(token.text)}">${escape(token.text)}</div>`
+			: `<p>${escape(token.raw.trim()).replace(/\n/g, '<br>')}</p>`
 };
 
 const mathInline: TokenizerExtension & RendererExtension = {
 	name: 'mathInline',
 	level: 'inline',
-	start: (src) => src.indexOf('$'),
-	tokenizer(src) {
+	start: (src) => src.match(/\$|\\[([]/)?.index,
+	tokenizer(src, tokens) {
+		const prev = tokens.at(-1);
+		if (prev?.type === 'text' && /[A-Za-z0-9_$]$/.test(prev.raw)) return;
 		// No space just inside the dollars, as in Obsidian, so prices stay text.
-		const match = src.match(/^\$([^\s$](?:[^$\n]*[^\s$])?)\$(?!\d)/);
-		if (match) return { type: 'mathInline', raw: match[0], text: match[1] };
+		const match =
+			src.match(/^\$\$(?!\$)((?:\\[\s\S]|(?!\$\$)[^\\])*?)\$\$/) ??
+			src.match(/^\\\[((?:\\[^[\]]|[^\\])*?)\\\]/) ??
+			src.match(/^\\\(((?:\\[^()]|[^\\])*?)\\\)/) ??
+			src.match(/^\$(?!\s)((?:\\[^\n]|[^$\\\n])+?)(?<!(?<!\\)(?:\\\\)*\s)\$(?!\d)/);
+		if (!match) return;
+		const text = trimLatex(match[1].replace(/\s*\n\s*/g, ' '));
+		if (text || match[0].startsWith('$$')) return { type: 'mathInline', raw: match[0], text };
 	},
-	renderer: (token) => `<span data-type="math-inline" data-latex="${escape(token.text)}"></span>`
+	renderer: (token) =>
+		token.text
+			? `<span data-type="math-inline" data-latex="${escape(token.text)}">${escape(token.text)}</span>`
+			: escape(token.raw).replace(/\n/g, '<br>')
 };
 
 const footnoteDefinition: TokenizerExtension & RendererExtension = {
