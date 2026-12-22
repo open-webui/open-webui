@@ -932,9 +932,25 @@ def place_unplaced(nodes: dict, edges: dict) -> None:
 
 MERMAID_SKIP = re.compile(r'^(%%|classDef\b|class\b|style\b|linkStyle\b|click\b|direction\b)')
 MERMAID_ID = r'[A-Za-z0-9_]+(?:[.-](?![-.>=])[A-Za-z0-9_]+)*'
-MERMAID_SHAPE = (
-    r'\[\[.*?\]\]|\[\(.*?\)\]|\[/.*?/\]|\[\\.*?\\\]|\(\(\(.*?\)\)\)|\(\(.*?\)\)|\(\[.*?\]\)'
-    r'|\[.*?\]|\(.*?\)|\{\{.*?\}\}|\{.*?\}|>.*?\]'
+MERMAID_SHAPES = (
+    ('(((', ')))', 'ellipse'),
+    ('((', '))', 'ellipse'),
+    ('([', '])', 'pill'),
+    ('{{', '}}', 'hexagon'),
+    ('[[', ']]', 'rectangle'),
+    ('[(', ')]', 'cylinder'),
+    ('[/', '/]', 'parallelogram'),
+    ('[\\', '\\]', 'parallelogram'),
+    ('{', '}', 'diamond'),
+    ('(', ')', 'rectangle'),
+    ('[', ']', 'rectangle'),
+    ('>', ']', 'rectangle'),
+)
+MERMAID_QUOTED = r'"(?:\\.|[^"\\])*"'
+# A quoted label may contain the closing delimiter (for example ["v [m/s]"]).
+MERMAID_SHAPE = '|'.join(
+    re.escape(opening) + rf'(?:{MERMAID_QUOTED}|(?:(?!{re.escape(closing)}).))*?' + re.escape(closing)
+    for opening, closing, _ in MERMAID_SHAPES
 )
 MERMAID_NODE = re.compile(rf'\s*({MERMAID_ID})\s*({MERMAID_SHAPE})?(?::::\w+)?\s*')
 MERMAID_LINK = re.compile(r'\s*(<)?(-{2,}|={2,}|-\.+-)(>|x|o)?\s*(?:\|([^|]*)\|)?\s*')
@@ -953,23 +969,42 @@ def _mermaid_text(text: str) -> str:
 
 def _mermaid_shape(shape: str) -> tuple[str, str]:
     """A Mermaid shape's text, and the canvas shape closest to it."""
-    for opening, closing, canvas_shape in (
-        ('(((', ')))', 'ellipse'),
-        ('((', '))', 'ellipse'),
-        ('([', '])', 'pill'),
-        ('{{', '}}', 'hexagon'),
-        ('[[', ']]', 'rectangle'),
-        ('[(', ')]', 'cylinder'),
-        ('[/', '/]', 'parallelogram'),
-        ('[\\', '\\]', 'parallelogram'),
-        ('{', '}', 'diamond'),
-        ('(', ')', 'rectangle'),
-        ('[', ']', 'rectangle'),
-        ('>', ']', 'rectangle'),
-    ):
+    for opening, closing, canvas_shape in MERMAID_SHAPES:
         if shape.startswith(opening) and shape.endswith(closing):
             return _mermaid_text(shape[len(opening) : -len(closing)]), canvas_shape
     return _mermaid_text(shape), 'rectangle'
+
+
+def _mermaid_statements(line: str) -> list[str]:
+    """Split on semicolons outside quotes, brackets and link labels."""
+    statements = []
+    start = 0
+    depth = 0
+    quoted = False
+    escaped = False
+    in_link_label = False
+    for i, char in enumerate(line):
+        if quoted:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == '"':
+                quoted = False
+            continue
+        if char == '"':
+            quoted = True
+        elif char == '|' and depth == 0:
+            in_link_label = not in_link_label
+        elif char in '[({':
+            depth += 1
+        elif char in '])}' and depth > 0:
+            depth -= 1
+        elif char == ';' and depth == 0 and not in_link_label:
+            statements.append(line[start:i])
+            start = i + 1
+    statements.append(line[start:])
+    return statements
 
 
 def parse_mermaid(source: str, batch: str) -> list[dict]:
@@ -1016,7 +1051,7 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
             at += 1
 
     for line in lines:
-        for statement in line.rstrip(';').split(';'):
+        for statement in _mermaid_statements(line):
             statement = statement.strip()
             if not statement or MERMAID_SKIP.match(statement):
                 continue
