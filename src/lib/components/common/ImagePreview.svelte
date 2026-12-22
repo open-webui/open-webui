@@ -292,7 +292,10 @@
 		focusTrap = FocusTrap.createFocusTrap(previewElement, {
 			escapeDeactivates: false,
 			initialFocus: isMobile ? previewElement : undefined,
-			returnFocusOnDeactivate: !isMobile,
+			setReturnFocus: (previous) =>
+				isMobile && previous.matches('input, textarea, [contenteditable="true"]')
+					? false
+					: previous,
 			allowOutsideClick: true
 		});
 		focusTrap.activate();

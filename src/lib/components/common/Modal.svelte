@@ -74,8 +74,12 @@
 		}
 	};
 
-	const getReturnFocus = (previous: HTMLElement | SVGElement) =>
-		previous.isConnected ? previous : (returnFocusTarget ?? previous);
+	const getReturnFocus = (previous: HTMLElement | SVGElement) => {
+		const target = previous.isConnected ? previous : (returnFocusTarget ?? previous);
+		return get(mobile) && target.matches('input, textarea, [contenteditable="true"]')
+			? false
+			: target;
+	};
 
 	const isTopModal = () => {
 		const modals = document.getElementsByClassName('modal');
@@ -107,8 +111,11 @@
 		const isMobile = get(mobile);
 		focusTrap = FocusTrap.createFocusTrap(modalElement, {
 			escapeDeactivates: false,
-			returnFocusOnDeactivate: !isMobile,
-			initialFocus: isMobile && !autofocus ? modalElement : undefined,
+			initialFocus:
+				isMobile && !autofocus
+					? () =>
+							modalElement?.contains(document.activeElement) ? document.activeElement : modalElement
+					: undefined,
 			delayInitialFocus: !(isMobile && autofocus),
 			setReturnFocus: getReturnFocus,
 			allowOutsideClick: (e) => {
