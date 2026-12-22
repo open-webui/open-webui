@@ -51,7 +51,8 @@
 		'yandex',
 		'youcom',
 		'linkup',
-		'openserp'
+		'openserp',
+		'azure'
 	];
 	let webLoaderEngines = [
 		'playwright',
@@ -91,6 +92,10 @@
 		MOJEEK_SEARCH_API_KEY: $i18n.t('settings.admin.web.mojeekSearchApiKey.label'),
 		BOCHA_SEARCH_API_KEY: $i18n.t('settings.admin.web.bochaSearchApiKey.label'),
 		SERPSTACK_API_KEY: $i18n.t('settings.admin.web.serpstackApiKey.label'),
+		SERPSTACK_HTTPS: $i18n.t('settings.admin.web.serpstackHttps.label'),
+		AZURE_AI_SEARCH_API_KEY: $i18n.t('settings.admin.web.azureAiSearchApiKey.label'),
+		AZURE_AI_SEARCH_ENDPOINT: $i18n.t('settings.admin.web.azureAiSearchEndpoint.label'),
+		AZURE_AI_SEARCH_INDEX_NAME: $i18n.t('settings.admin.web.azureAiSearchIndexName.label'),
 		SERPER_API_KEY: $i18n.t('settings.admin.web.serperApiKey.label'),
 		SERPHOUSE_API_KEY: $i18n.t('settings.admin.web.serphouseApiKey.label'),
 		SERPHOUSE_DOMAIN: $i18n.t('settings.admin.web.serphouseDomain.label'),
@@ -165,6 +170,7 @@
 		'MOJEEK_SEARCH_API_KEY',
 		'BOCHA_SEARCH_API_KEY',
 		'SERPSTACK_API_KEY',
+		'AZURE_AI_SEARCH_API_KEY',
 		'SERPER_API_KEY',
 		'SERPHOUSE_API_KEY',
 		'SERPLY_API_KEY',
@@ -370,6 +376,8 @@
 									<option value={engine} disabled={$config?.features?.slim}>DDGS</option>
 								{:else if engine === 'serphouse'}
 									<option value={engine}>SERPHouse</option>
+								{:else if engine === 'azure'}
+									<option value={engine}>Azure AI Search</option>
 								{:else}
 									<option value={engine}>{engine}</option>
 								{/if}
@@ -684,6 +692,14 @@
 									bind:value={webConfig.SERPSTACK_API_KEY}
 								/>
 							</div>
+							<AdminSettingRow
+								className="mt-2"
+								label={$i18n.t('settings.admin.web.serpstackHttps.label')}
+								description={$i18n.t('settings.admin.web.serpstackHttps.description')}
+								let:labelId
+							>
+								<Switch bind:state={webConfig.SERPSTACK_HTTPS} ariaLabelledbyId={labelId} />
+							</AdminSettingRow>
 						</div>
 					{:else if webConfig.WEB_SEARCH_ENGINE === 'serper'}
 						<div class="mb-2.5 flex w-full flex-col">
@@ -1354,6 +1370,48 @@
 									/>
 								</div>
 							</div>
+						</div>
+					{:else if webConfig.WEB_SEARCH_ENGINE === 'azure'}
+						<div class="mb-2.5 flex w-full flex-col">
+							<div>
+								<div class=" self-center text-xs text-base-800 dark:text-base-200 mb-1">
+									{$i18n.t('settings.admin.web.azureAiSearchApiKey.label')}
+								</div>
+
+								<SensitiveInput
+									variant="settings"
+									placeholder={$i18n.t('Enter Azure AI Search API Key')}
+									bind:value={webConfig.AZURE_AI_SEARCH_API_KEY}
+								/>
+							</div>
+							<AdminSettingField
+								className="mt-2"
+								label={$i18n.t('settings.admin.web.azureAiSearchEndpoint.label')}
+								forId="azure-ai-search-endpoint"
+							>
+								<input
+									id="azure-ai-search-endpoint"
+									class={inputClass}
+									placeholder={$i18n.t('Enter Azure AI Search Endpoint')}
+									bind:value={webConfig.AZURE_AI_SEARCH_ENDPOINT}
+									autocomplete="off"
+									required
+								/>
+							</AdminSettingField>
+							<AdminSettingField
+								className="mt-2"
+								label={$i18n.t('settings.admin.web.azureAiSearchIndexName.label')}
+								forId="azure-ai-search-index-name"
+							>
+								<input
+									id="azure-ai-search-index-name"
+									class={inputClass}
+									placeholder={$i18n.t('Enter Azure AI Search Index Name')}
+									bind:value={webConfig.AZURE_AI_SEARCH_INDEX_NAME}
+									autocomplete="off"
+									required
+								/>
+							</AdminSettingField>
 						</div>
 					{/if}
 
