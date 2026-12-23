@@ -360,6 +360,8 @@ async def generate_image(
         )
 
         if image_urls:
+            if not await Config.get('images.edit.enable'):
+                return JSONCodec.dumps({'error': 'Image editing is disabled'})
             resolved_images = []
             for url in image_urls:
                 if (url.startswith('/') or ntpath.isabs(url)) and not url.startswith('/api/v1/files/'):
@@ -375,6 +377,8 @@ async def generate_image(
                 user=user,
             )
         else:
+            if not await Config.get('image_generation.enable'):
+                return JSONCodec.dumps({'error': 'Image generation is disabled'})
             images = await image_generations(
                 request=__request__,
                 form_data=CreateImageForm(prompt=prompt, size=size, model=model),
