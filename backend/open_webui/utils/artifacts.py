@@ -32,13 +32,14 @@ from open_webui.utils.auth import create_token, decode_token, is_verified_user
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
 from open_webui.utils.skill_files import MAX_FILES, MAX_IMPORT_BYTES, validate_path
-from open_webui.utils.validate import IMAGE_FORMATS
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 log = logging.getLogger(__name__)
 
 PAGE_SCRIPT = (Path(__file__).parent / 'artifact_page.js').read_text(encoding='utf-8')
+PREVIEW_MAX_BYTES = 4 * 1024 * 1024
+PREVIEW_MAX_PIXELS = 1_000_000
 
 # What the platform's own table may lack or get wrong; a browser refuses scripts and modules with another type.
 CONTENT_TYPES = {
@@ -459,7 +460,9 @@ async def delete_artifact(artifact: ArtifactModel) -> None:
 async def set_artifact_preview(artifact: ArtifactModel, version_id: str, data: bytes) -> bool:
     def encode() -> bytes:
         # Encoding it again makes sure that what is served is a picture.
-        with Image.open(io.BytesIO(data), formats=IMAGE_FORMATS) as image:
+        with Image.open(io.BytesIO(data), formats=('PNG',)) as image:
+            if image.width * image.height > PREVIEW_MAX_PIXELS:
+                raise ValueError('Preview image must be at most 1 megapixel.')
             output = io.BytesIO()
             image.convert('RGB').save(output, 'PNG', optimize=True)
             return output.getvalue()
