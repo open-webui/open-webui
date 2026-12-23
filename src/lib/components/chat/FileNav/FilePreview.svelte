@@ -352,6 +352,7 @@
 					bind:this={fileCodeEditorRef}
 					bind:value={codeValue}
 					filePath={selectedFile}
+					ariaLabel={$i18n.t('File content')}
 					onSave={readOnly ? null : saveCodeFile}
 					{searchTarget}
 				/>
@@ -469,6 +470,7 @@
 					bind:this={fileCodeEditorRef}
 					bind:value={codeValue}
 					filePath={selectedFile}
+					ariaLabel={$i18n.t('File content')}
 					onSave={readOnly ? null : saveCodeFile}
 				/>
 			</div>

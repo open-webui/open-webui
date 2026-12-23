@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
+	import type i18nType from '$lib/i18n';
+	import { createEventDispatcher, getContext, onDestroy, onMount, tick } from 'svelte';
 
 	import Collapsible from '$lib/components/common/Collapsible.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import ChevronRight from './icons/ChevronRight.svelte';
 	import Plus from './icons/Plus.svelte';
 
+	const i18n: typeof i18nType = getContext('i18n');
 	const dispatch = createEventDispatcher();
 	type AddHandler = () => void | Promise<void>;
 
@@ -168,6 +170,7 @@
 								<input
 									bind:this={nameInput}
 									bind:value={nameDraft}
+									aria-label={$i18n.t('Rename')}
 									class="flex-1 h-full min-w-0 bg-transparent text-xs text-base-500 dark:text-base-400 outline-hidden"
 									on:blur={saveRename}
 									on:keydown={(e) => {

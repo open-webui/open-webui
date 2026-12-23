@@ -290,6 +290,7 @@
 					bind:this={input}
 					use:focusWhenVisible
 					bind:value={draft}
+					aria-label={$i18n.t('Text')}
 					size={Math.max(4, draft.length)}
 					class="bg-transparent outline-hidden"
 					on:blur={commit}
