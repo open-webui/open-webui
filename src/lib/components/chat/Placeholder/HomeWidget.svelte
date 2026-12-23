@@ -24,6 +24,7 @@
 	export let editing = false;
 	/** What else this widget's menu has. */
 	export let options: Snippet<[HomeWidget]> | undefined = undefined;
+	export let moves: Snippet<[HomeWidget, string]>;
 	/** Unset for what Home can't do without. */
 	export let onRemove: (() => void) | undefined = undefined;
 	export let onDrag: (dragging: boolean) => void;
@@ -37,6 +38,7 @@
 	let frame: ArtifactFrame;
 	let asked = false;
 	let tile: HTMLElement;
+	$: label = name || (artifact?.title ?? $i18n.t('Artifact'));
 
 	const open = () => {
 		if (!artifact) return;
@@ -109,23 +111,19 @@
 	<!-- One control: click it for the menu, drag it to move the tile. -->
 	{#if editing}
 		<div class="absolute top-0 left-1/2 -translate-x-1/2">
-			{#if onRemove}
-				<Dropdown align="center" closeOnSelect>
-					<Tooltip content={`${$i18n.t('Drag to move')} · ${$i18n.t('Click for options')}`}>
-						{@render grip(
-							$i18n.t('Options for {{name}}', {
-								name: name || (artifact?.title ?? $i18n.t('Artifact'))
-							})
-						)}
-					</Tooltip>
-					<DropdownMenu slot="content" className="w-40">
-						{@render options?.(widget)}
+			<Dropdown align="center" closeOnSelect>
+				<Tooltip content={`${$i18n.t('Drag to move')} · ${$i18n.t('Click for options')}`}>
+					{@render grip($i18n.t('Options for {{name}}', { name: label }))}
+				</Tooltip>
+				<DropdownMenu slot="content" className="w-40">
+					{@render options?.(widget)}
+					{@render moves(widget, label)}
+					{#if onRemove}
+						<hr class="border-base-50/30 dark:border-base-800/30" />
 						<button type="button" on:click={onRemove}>{$i18n.t('Remove from Home')}</button>
-					</DropdownMenu>
-				</Dropdown>
-			{:else}
-				{@render grip($i18n.t('Drag to move'))}
-			{/if}
+					{/if}
+				</DropdownMenu>
+			</Dropdown>
 		</div>
 	{/if}
 </div>
@@ -134,6 +132,7 @@
 	<button
 		type="button"
 		draggable="true"
+		data-focus-row={widget.id}
 		class="group/grip flex h-3 w-12 cursor-grab items-center justify-center active:cursor-grabbing"
 		aria-label={label}
 		on:dragstart={onDragStart}

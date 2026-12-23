@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
-	import { getContext, onMount, type Snippet } from 'svelte';
+	import { getContext, onMount, tick, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type i18nType from '$lib/i18n';
 
@@ -22,6 +22,8 @@
 		type HomeWidget as SavedWidget
 	} from '$lib/stores';
 	import { updateUserSettings } from '$lib/apis/users';
+	import { announce } from '$lib/utils/announce';
+	import { withListFocus } from '$lib/utils/listFocus';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import HomeAutomation from './HomeAutomation.svelte';
 	import HomeCalendar from './HomeCalendar.svelte';
@@ -184,20 +186,25 @@
 		show(pinned());
 	};
 
-	/**
-	 * Puts the tile in the row it is held at: below the ones in its columns it is held past the middle of, and above the
-	 * rest, which make room if they have to. Any other tile stays where it is.
-	 */
 	const onDragOver = (event: DragEvent) => {
 		const from = started.find(({ id }) => id === draggedId);
 		if (!from) return;
 		event.preventDefault();
-		const { w, height } = from;
-		const tileWidth = w * step - GAP;
+		const tileWidth = from.w * step - GAP;
 		// The pointer holds the tile by the middle of its top (HomeWidget.svelte).
-		const x = Math.max(0, Math.min(columnAt(event.clientX - tileWidth / 2, tileWidth), steps - w));
-		const y = event.clientY + scrolled() - startedTop;
+		const x = Math.max(
+			0,
+			Math.min(columnAt(event.clientX - tileWidth / 2, tileWidth), steps - from.w)
+		);
+		place(from, x, event.clientY + scrolled() - startedTop);
+	};
 
+	/**
+	 * Puts the tile in the row it is held at: below the ones in its columns it is held past the middle of, and above the
+	 * rest, which make room if they have to. Any other tile stays where it is.
+	 */
+	const place = (from: (typeof started)[number], x: number, y: number, top = y) => {
+		const { w, height } = from;
 		const others = started.filter((tile) => tile !== from);
 		const shares = (tile: Place, x: number) => share(tile, { x, w });
 		const isAbove = (tile: Place) => shares(tile, x) && tile.y + tile.height / 2 < y;
@@ -213,7 +220,7 @@
 			let gap = Math.round(rowsTo(tile.y));
 			if (tile.id === from.id)
 				gap = Math.min(
-					Math.round(rowsTo(y)),
+					Math.round(rowsTo(top)),
 					below ? Math.floor(rowsTo(below.y - height - GAP)) : Infinity
 				);
 			// One it was moved past takes the room it left.
@@ -230,6 +237,30 @@
 			return;
 		const ids = new Set(next.map(({ id }) => id));
 		show($homeWidgets.map((item) => (ids.has(item.id) ? next.shift()! : item)));
+	};
+
+	const neighborOf = (tiles: Map<string, Place>, id: string, direction: number) => {
+		const from = tiles.get(id)!;
+		return [...tiles.values()]
+			.filter((tile) => share(tile, from) && (tile.y - from.y) * direction > 0)
+			.sort((a, b) => (a.y - b.y) * direction)[0];
+	};
+	const move = async (id: string, name: string, across: number, down: number) => {
+		onDragStart(id);
+		draggedId = null;
+		const from = started.find((tile) => tile.id === id)!;
+		const next = down ? neighborOf(places, id, down) : undefined;
+		if (across) {
+			const edges = started.flatMap((tile) => [tile.x, tile.x + tile.w, tile.x + tile.w - from.w]);
+			const x = [0, steps - from.w, ...edges]
+				.filter((x) => x >= 0 && x <= steps - from.w && (x - from.x) * across > 0)
+				.sort((a, b) => (a - b) * across)[0];
+			place(from, x, from.y);
+		} else if (down > 0) place(from, from.x, next!.y + next!.height / 2 + 1, 0);
+		else place(from, from.x, next?.y ?? 0);
+		await tick();
+		await save(pinned());
+		announce($i18n.t('Moved {{name}}', { name }));
 	};
 
 	// Widgets that were here when Home opened were asked about before; later ones are new.
@@ -370,6 +401,21 @@
 	<hr class="border-base-50/30 dark:border-base-800/30" />
 {/snippet}
 
+{#snippet moves(widget: SavedWidget, name: string)}
+	{@const { x, y, w } = places.get(widget.id)!}
+	{@const forward = document.documentElement.dir === 'rtl' ? -1 : 1}
+	{#each [[$i18n.t('Move up'), 0, -1, y > 0], [$i18n.t('Move down'), 0, 1, !!neighborOf(places, widget.id, 1)], [$i18n.t('Move left'), -forward, 0, forward > 0 ? x > 0 : x + w < steps], [$i18n.t('Move right'), forward, 0, forward > 0 ? x + w < steps : x > 0]] as const as [label, across, down, enabled]}
+		{#if !across || steps === STEPS}
+			<button
+				type="button"
+				class="disabled:opacity-40"
+				disabled={!enabled}
+				on:click={() => setTimeout(() => move(widget.id, name, across, down))}>{label}</button
+			>
+		{/if}
+	{/each}
+{/snippet}
+
 <!-- Rows of a pixel let a tile be as tall as its content, with its gap as a margin. -->
 <div class="text-start" style="margin-bottom: -{GAP}px" bind:clientWidth={width}>
 	<!-- Not a <ul>: the app's styles for text in lists would reach the message box. -->
@@ -399,7 +445,9 @@
 			>
 				<HomeWidget
 					{widget}
-					name={names[builtin ?? widget.id] ?? ''}
+					name={widget.id === HOME_COMPOSER
+						? $i18n.t('Message')
+						: (names[builtin ?? widget.id] ?? '')}
 					added={!opened.has(widget.id)}
 					{editing}
 					options={builtin === 'clock'
@@ -407,7 +455,10 @@
 						: builtin === 'calendar' && fitsMonth(widget)
 							? calendarMonth
 							: undefined}
-					onRemove={widget.id === HOME_COMPOSER ? undefined : () => save(removed(widget.id))}
+					{moves}
+					onRemove={widget.id === HOME_COMPOSER
+						? undefined
+						: () => withListFocus(grid, widget.id, () => void save(removed(widget.id)))}
 					onDrag={(dragging) => {
 						if (dragging) return onDragStart(widget.id);
 						draggedId = null;
