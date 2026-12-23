@@ -2019,6 +2019,16 @@ class OAuthManager(OAuthSessionRefresher):
                     db=db,
                 )
 
+    def _get_picture_access_token(self, provider: str, picture_url: str, token: dict) -> str | None:
+        """Return the access token if the provider itself serves the picture."""
+        access_token = token.get('access_token')
+        if not access_token or picture_url == OAUTH_PROVIDERS[provider].get('picture_url'):
+            return access_token
+
+        userinfo_endpoint = self.get_client(provider).server_metadata.get('userinfo_endpoint')
+        _, base_url = get_parsed_and_base_url(userinfo_endpoint)
+        return access_token if str(picture_url).startswith(f'{base_url}/') else None
+
     async def _process_picture_url(self, picture_url: str, access_token: str = None) -> str | None:
         """Process a picture URL and return a base64 encoded data URL.
 
@@ -2353,7 +2363,7 @@ class OAuthManager(OAuthSessionRefresher):
                             OAUTH_PROVIDERS[provider].get('picture_url', ''),
                         )
                         processed_picture_url = await self._process_picture_url(
-                            new_picture_url, token.get('access_token')
+                            new_picture_url, self._get_picture_access_token(provider, new_picture_url, token)
                         )
                         if processed_picture_url and processed_picture_url != user.profile_image_url:
                             updated_user = await Users.update_user_profile_image_url_by_id(
@@ -2388,7 +2398,10 @@ class OAuthManager(OAuthSessionRefresher):
                             OAUTH_PROVIDERS[provider].get('picture_url', ''),
                         )
                         picture_url = (
-                            await self._process_picture_url(picture_url, token.get('access_token')) or '/user.png'
+                            await self._process_picture_url(
+                                picture_url, self._get_picture_access_token(provider, picture_url, token)
+                            )
+                            or '/user.png'
                         )
                     else:
                         picture_url = '/user.png'
