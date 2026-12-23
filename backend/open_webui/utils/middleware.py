@@ -6787,6 +6787,18 @@ async def streaming_chat_response_handler(response, ctx):
                                         1 if request_messages and request_messages[0].get('role') == 'system' else 0,
                                         {'role': 'system', 'content': f'[CONVERSATION SUMMARY]\n{context_summary}'},
                                     )
+                                    for idx, message in enumerate(request_messages):
+                                        if message.get('role') == 'system':
+                                            continue
+                                        if message.get('role') == 'assistant':
+                                            request_messages.insert(
+                                                idx,
+                                                {
+                                                    'role': 'user',
+                                                    'content': 'Earlier messages were summarized above.',
+                                                },
+                                            )
+                                        break
                                 return request_messages
 
                             new_form_data['messages'] = get_request_messages(messages)
