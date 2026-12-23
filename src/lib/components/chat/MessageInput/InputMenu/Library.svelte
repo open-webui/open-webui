@@ -116,7 +116,11 @@
 		<div class="sr-only" aria-live="polite" aria-atomic="true">{resultsMessage}</div>
 		<SearchInput bind:value={query} placeholder={$i18n.t('Search Library')} />
 
-		<div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
+		<div
+			role={items.length ? 'menu' : undefined}
+			aria-label={$i18n.t('Library')}
+			class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin"
+		>
 			{#if items.length === 0 && itemsLoading}
 				<div class="py-4.5">
 					<Spinner />

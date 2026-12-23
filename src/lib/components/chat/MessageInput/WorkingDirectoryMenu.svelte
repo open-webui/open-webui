@@ -148,102 +148,109 @@
 {#snippet menuItems()}
 	<SearchInput bind:value={search} placeholder={$i18n.t('Search folders')} />
 	<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
-	<button
-		type="button"
-		role="menuitemradio"
-		aria-checked={!directory}
-		disabled={saving || disabled}
-		class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 {!directory
-			? 'bg-base-50/40 dark:bg-base-800/40'
-			: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
-		on:click={() => selectDirectory('')}
-	>
-		<Folder className="size-3.5 shrink-0" strokeWidth="2" />
-		<span class="flex-1 text-start">{$i18n.t('No folder')}</span>
-		{#if !directory}
-			<Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth="2" />
-		{/if}
-	</button>
-	{#if options.length > 0}
-		<div
-			class="px-2 py-1 text-[0.625rem] font-normal text-base-400 dark:text-base-500 uppercase tracking-wider"
-		>
-			{$i18n.t('Recently Used')}
-		</div>
-		{#if historyError}
-			<div role="status" class="px-2 py-1 text-[0.6875rem] text-base-500 dark:text-base-400">
-				{historyError}
-			</div>
-		{/if}
-		<div class="max-h-60 overflow-y-auto overflow-x-hidden scrollbar-thin">
-			{#each options as path}
-				{@const selected = !!directory && normalize(directory) === path}
-				<div
-					class="group/directory relative rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-				>
-					<button
-						type="button"
-						role="menuitemradio"
-						aria-checked={selected}
-						disabled={saving || disabled}
-						title={path}
-						class="flex h-[1.6875rem] w-full items-center justify-between gap-2 rounded-xl ps-2 {selected
-							? 'pe-14'
-							: 'pe-8'} text-[0.8125rem] font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 {selected
-							? 'bg-base-50/40 dark:bg-base-800/40'
-							: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
-						on:click={() => selectDirectory(path)}
-					>
-						<div class="flex min-w-0 flex-1 items-center gap-2">
-							<Folder className="size-3.5 shrink-0" strokeWidth="2" />
-							<span class="truncate">{folderName(path)}</span>
-						</div>
-						{#if selected}
-							<Check
-								className="absolute end-2 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
-								strokeWidth="2"
-							/>
-						{/if}
-					</button>
-					<div
-						class="absolute inset-y-0 {selected
-							? 'end-6'
-							: 'end-1'} flex items-center opacity-0 pointer-events-none transition-opacity group-hover/directory:opacity-100 group-hover/directory:pointer-events-auto group-focus-within/directory:opacity-100 group-focus-within/directory:pointer-events-auto"
-					>
-						<Tooltip content={$i18n.t('Open folder')} placement="top">
-							<button
-								type="button"
-								aria-label={$i18n.t('Open folder')}
-								disabled={saving || disabled}
-								class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 hover:text-base-700 dark:hover:text-base-200 focus-visible:outline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40"
-								on:click|stopPropagation={() => {
-									closeMenu();
-									showFileNav.set({
-										machineId: target.selector,
-										directory: path,
-										chatId
-									});
-								}}><FolderOpen className="size-3.5" /></button
-							>
-						</Tooltip>
-					</div>
-				</div>
-			{/each}
+	{#if options.length > 0 && historyError}
+		<div role="status" class="px-2 py-1 text-[0.6875rem] text-base-500 dark:text-base-400">
+			{historyError}
 		</div>
 	{/if}
-	<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
-	<button
-		type="button"
-		disabled={saving || disabled}
-		class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-base-800/40"
-		on:click={() => {
-			closeMenu();
-			showPicker = true;
-		}}
-	>
-		<FolderOpen className="size-3.5 shrink-0" strokeWidth="2" />
-		<span>{$i18n.t('Open folder')}</span>
-	</button>
+	<div role="menu" aria-label={$i18n.t('Working Directory')}>
+		<button
+			type="button"
+			role="menuitemradio"
+			aria-checked={!directory}
+			disabled={saving || disabled}
+			class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 {!directory
+				? 'bg-base-50/40 dark:bg-base-800/40'
+				: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
+			on:click={() => selectDirectory('')}
+		>
+			<Folder className="size-3.5 shrink-0" strokeWidth="2" />
+			<span class="flex-1 text-start">{$i18n.t('No folder')}</span>
+			{#if !directory}
+				<Check
+					className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+					strokeWidth="2"
+				/>
+			{/if}
+		</button>
+		{#if options.length > 0}
+			<div
+				class="px-2 py-1 text-[0.625rem] font-normal text-base-400 dark:text-base-500 uppercase tracking-wider"
+			>
+				{$i18n.t('Recently Used')}
+			</div>
+			<div class="max-h-60 overflow-y-auto overflow-x-hidden scrollbar-thin">
+				{#each options as path}
+					{@const selected = !!directory && normalize(directory) === path}
+					<div
+						class="group/directory relative rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+					>
+						<button
+							type="button"
+							role="menuitemradio"
+							aria-checked={selected}
+							disabled={saving || disabled}
+							title={path}
+							class="flex h-[1.6875rem] w-full items-center justify-between gap-2 rounded-xl ps-2 {selected
+								? 'pe-14'
+								: 'pe-8'} text-[0.8125rem] font-normal cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 {selected
+								? 'bg-base-50/40 dark:bg-base-800/40'
+								: 'hover:bg-base-50/40 dark:hover:bg-base-800/40'}"
+							on:click={() => selectDirectory(path)}
+						>
+							<div class="flex min-w-0 flex-1 items-center gap-2">
+								<Folder className="size-3.5 shrink-0" strokeWidth="2" />
+								<span class="truncate">{folderName(path)}</span>
+							</div>
+							{#if selected}
+								<Check
+									className="absolute end-2 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+									strokeWidth="2"
+								/>
+							{/if}
+						</button>
+						<div
+							class="absolute inset-y-0 {selected
+								? 'end-6'
+								: 'end-1'} flex items-center opacity-0 pointer-events-none transition-opacity group-hover/directory:opacity-100 group-hover/directory:pointer-events-auto group-focus-within/directory:opacity-100 group-focus-within/directory:pointer-events-auto"
+						>
+							<Tooltip content={$i18n.t('Open folder')} placement="top">
+								<button
+									type="button"
+									role="menuitem"
+									aria-label={$i18n.t('Open folder')}
+									disabled={saving || disabled}
+									class="flex size-6 shrink-0 items-center justify-center rounded-lg text-base-400 hover:text-base-700 dark:hover:text-base-200 focus-visible:outline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-40"
+									on:click|stopPropagation={() => {
+										closeMenu();
+										showFileNav.set({
+											machineId: target.selector,
+											directory: path,
+											chatId
+										});
+									}}><FolderOpen className="size-3.5" /></button
+								>
+							</Tooltip>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+		<hr class="mx-1 my-0.5 border-base-50/30 dark:border-base-800/30" />
+		<button
+			type="button"
+			role="menuitem"
+			disabled={saving || disabled}
+			class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-start text-[0.8125rem] font-normal cursor-pointer hover:bg-base-50/40 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-base-800/40"
+			on:click={() => {
+				closeMenu();
+				showPicker = true;
+			}}
+		>
+			<FolderOpen className="size-3.5 shrink-0" strokeWidth="2" />
+			<span>{$i18n.t('Open folder')}</span>
+		</button>
+	</div>
 {/snippet}
 
 {#if inMenu}
@@ -269,18 +276,20 @@
 		</div>
 	{:else if tab === 'directory'}
 		<div class="flex min-h-0 flex-col overflow-hidden" in:fly={{ x: 20, duration: 150 }}>
-			<button
-				role="menuitem"
-				class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
-				on:click={() => {
-					tab = '';
-				}}
-			>
-				<ChevronLeft />
-				<div class="flex items-center w-full justify-between">
-					<div>{$i18n.t('Working Directory')}</div>
-				</div>
-			</button>
+			<div role="menu" class="shrink-0">
+				<button
+					role="menuitem"
+					class="flex w-full shrink-0 justify-between gap-2 items-center h-[1.6875rem] px-2 text-[0.8125rem] font-normal select-none cursor-pointer rounded-xl hover:bg-base-50/40 dark:hover:bg-base-800/40"
+					on:click={() => {
+						tab = '';
+					}}
+				>
+					<ChevronLeft />
+					<div class="flex items-center w-full justify-between">
+						<div>{$i18n.t('Working Directory')}</div>
+					</div>
+				</button>
+			</div>
 			<div class="min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin">
 				{@render menuItems()}
 			</div>
@@ -289,6 +298,8 @@
 {:else}
 	<div data-working-directory-control class="flex items-center translate-x-0.5">
 		<Dropdown
+			role="dialog"
+			ariaLabel={$i18n.t('Working Directory')}
 			bind:show
 			align="start"
 			onOpenChange={(open) => {
