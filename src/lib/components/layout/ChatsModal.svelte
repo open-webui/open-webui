@@ -56,6 +56,9 @@
 	export let allChatsLoaded = false;
 	export let chatListLoading = false;
 
+	let chatListElement: HTMLDivElement;
+	$: (orderBy, direction, chatListElement?.scrollTo(0, 0));
+
 	let resultsMessage = '';
 	$: if (chatList !== null && !chatListLoading)
 		resultsMessage =
@@ -256,7 +259,10 @@
 								</button>
 							</div>
 						{/if}
-						<div class="text-start text-sm w-full mb-3 max-h-[22rem] overflow-y-scroll">
+						<div
+							bind:this={chatListElement}
+							class="text-start text-sm w-full mb-3 max-h-[22rem] overflow-y-scroll"
+						>
 							{#if chatList.length === 0}
 								<div
 									class="text-xs text-base-500 dark:text-base-400 text-center px-5 min-h-20 w-full h-full flex justify-center items-center"
