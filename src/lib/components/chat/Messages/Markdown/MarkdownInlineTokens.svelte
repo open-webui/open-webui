@@ -30,7 +30,7 @@
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import { config, skills, machineSkills, user } from '$lib/stores';
-	import { safeLinkUrl, unescapeHtml } from '$lib/utils';
+	import { safeLinkUrl, sanitizeDocument, unescapeHtml } from '$lib/utils';
 
 	import Image from '$lib/components/common/Image.svelte';
 	import KatexRenderer from './KatexRenderer.svelte';
@@ -100,7 +100,7 @@
 	};
 	$: inlineHtml =
 		markdown?.document && tokens.some((token) => token.type === 'html')
-			? DOMPurify.sanitize(
+			? sanitizeDocument(
 					// The list item already renders its own task checkbox.
 					markdown.parseInline?.(tokens.filter((token) => token.type !== 'checkbox')) ?? ''
 				)

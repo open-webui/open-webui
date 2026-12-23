@@ -5,12 +5,11 @@
 	import { v4 as uuidv4 } from 'uuid';
 	import { onDestroy, getContext, tick, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { copyToClipboard } from '$lib/utils';
+	import { copyToClipboard, sanitizeDocument } from '$lib/utils';
 	import { mobile } from '$lib/stores';
 	import Drawer from '$lib/components/common/Drawer.svelte';
 	import ResizableSidePanel from '$lib/components/common/ResizableSidePanel.svelte';
 	import { marked } from 'marked';
-	import DOMPurify from 'dompurify';
 	import { downloadSkillBlob as saveAs } from '$lib/apis/skills';
 	import FileTypeIcon from '$lib/components/chat/FileNav/FileTypeIcon.svelte';
 	import FileEntryRow from '$lib/components/chat/FileNav/FileEntryRow.svelte';
@@ -223,7 +222,7 @@
 		flush();
 		const request = requestId;
 		const document = new DOMParser().parseFromString(
-			DOMPurify.sanitize(await marked.parse(value)),
+			sanitizeDocument(await marked.parse(value)),
 			'text/html'
 		);
 		for (const image of Array.from(document.querySelectorAll('img'))) {
@@ -706,7 +705,7 @@
 		{:else if preview}
 			<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
 			<div
-				class="prose dark:prose-invert min-h-0 max-w-none flex-1 overflow-auto p-4"
+				class="prose dark:prose-invert min-h-0 max-w-none flex-1 overflow-auto p-4 contain-paint"
 				on:click={(event) => {
 					const link = (event.target as Element).closest('a[data-skill-path]') as HTMLAnchorElement;
 					if (link) {

@@ -43,9 +43,9 @@
 	export let target: MachineTarget | null = null;
 	import { getAllContexts, mount, unmount, setContext, onDestroy } from 'svelte';
 	import { writable } from 'svelte/store';
-	import DOMPurify from 'dompurify';
 	import { v4 as uuidv4 } from 'uuid';
 	import { downloadFileBlob } from '$lib/apis/machines';
+	import { sanitizeDocument } from '$lib/utils';
 	import MarkdownTokens from '../Messages/Markdown/MarkdownTokens.svelte';
 	import type { Token, Tokens } from 'marked';
 	import { toast } from 'svelte-sonner';
@@ -180,17 +180,14 @@
 			destroy();
 			const prefix = `markdown-${uuidv4()}`;
 			// Parse HTML together; keep Markdown components in slots the document cannot forge.
-			node.replaceChildren(
-				DOMPurify.sanitize(
-					tokens
-						.map((token, index) =>
-							token.type === 'html'
-								? token.text
-								: `<div id="${prefix}-${index}" style="display: contents"></div>`
-						)
-						.join(''),
-					{ RETURN_DOM_FRAGMENT: true }
-				)
+			node.innerHTML = sanitizeDocument(
+				tokens
+					.map((token, index) =>
+						token.type === 'html'
+							? token.text
+							: `<div id="${prefix}-${index}" style="display: contents"></div>`
+					)
+					.join('')
 			);
 			tokens.forEach((token, index) => {
 				const target = node.querySelector(`#${prefix}-${index}`);
@@ -252,10 +249,11 @@
 
 {#key resourceVersion}
 	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+	<!-- translate-0, as contain-paint would cut off wide content. -->
 	<div
 		use:resolveHtmlImages
 		on:click|capture={openLink}
-		class="document-markdown prose prose-sm dark:prose-invert min-w-0 max-w-none p-3"
+		class="document-markdown prose prose-sm dark:prose-invert min-w-0 max-w-none p-3 translate-0"
 	>
 		<MarkdownTokens {id} {tokens} editCodeBlock={false} />
 	</div>

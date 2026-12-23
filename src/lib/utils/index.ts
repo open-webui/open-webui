@@ -2467,6 +2467,40 @@ export const sanitizeSvg = (svg: string): string => {
 	}
 };
 
+/** Reduces document HTML to its content. Render it with `scopedHtml` when it keeps its style sheets. */
+export const sanitizeDocument = (html: string, keepStyles = false): string => {
+	const disableControls = (node: Element) => {
+		if (node.matches('button, select, textarea, input:not([type="checkbox"])')) {
+			node.setAttribute('disabled', '');
+		}
+	};
+	DOMPurify.addHook('afterSanitizeAttributes', disableControls);
+	try {
+		return DOMPurify.sanitize(html, {
+			FORBID_TAGS: keepStyles ? ['form'] : ['style', 'form', 'label'],
+			FORBID_ATTR: ['required']
+		});
+	} finally {
+		DOMPurify.removeHook('afterSanitizeAttributes', disableControls);
+	}
+};
+
+/** Renders sanitized HTML whose style sheets only reach HTML rendered this way. */
+export const scopedHtml = (node: HTMLElement, html: string) => {
+	node.classList.add('scoped-html');
+	const render = (source: string) => {
+		const template = document.createElement('template');
+		template.innerHTML = source;
+		for (const style of template.content.querySelectorAll('style')) {
+			const css = cssRules(style.textContent).join('').replaceAll(':root', '&');
+			style.textContent = `@scope (.scoped-html) {:where(:scope) {${css}}}`;
+		}
+		node.replaceChildren(template.content);
+	};
+	render(html);
+	return { update: render };
+};
+
 const configStrings = (value: any): string[] => {
 	if (typeof value === 'string') {
 		return [value];

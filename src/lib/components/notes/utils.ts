@@ -1,9 +1,8 @@
 import { getAccessToken } from '$lib/stores/session';
-import DOMPurify from 'dompurify';
 import { toast } from 'svelte-sonner';
 
 import { createNewNote } from '$lib/apis/notes';
-import { getTimeRange } from '$lib/utils';
+import { getTimeRange, sanitizeDocument } from '$lib/utils';
 import { saveElementPdf } from '$lib/utils/pdf';
 import { safeImageUrl } from '$lib/utils/safeImageUrl';
 // @ts-expect-error The installed file-saver package has no type declarations.
@@ -67,7 +66,7 @@ export const downloadPdf = async (note) => {
 	const virtualHeight = 1400; // Fixed height (adjust as needed)
 
 	// STEP 1. Get a DOM node to render
-	const html = DOMPurify.sanitize(note.data?.content?.html ?? '');
+	const html = sanitizeDocument(note.data?.content?.html ?? '');
 	const isDarkMode = document.documentElement.classList.contains('dark');
 
 	let node;
@@ -106,6 +105,7 @@ export const downloadPdf = async (note) => {
 		node.classList.add('dark:text-base-0');
 		node.style.width = `${virtualWidth}px`;
 		node.style.position = 'absolute';
+		node.style.contain = 'paint';
 		node.style.left = '-9999px';
 		node.style.height = 'auto';
 		node.style.padding = '40px 40px';

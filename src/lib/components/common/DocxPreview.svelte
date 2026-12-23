@@ -1,7 +1,7 @@
 <script lang="ts">
-	import DOMPurify from 'dompurify';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import type { Readable } from 'svelte/store';
+	import { sanitizeDocument } from '$lib/utils';
 	import { clampDocumentTargetPage } from '$lib/utils/documentPreview';
 
 	import Spinner from './Spinner.svelte';
@@ -241,7 +241,7 @@
 			try {
 				const { docxToHtml } = await import('$lib/utils/docxToHtml');
 				if (currentRender !== renderId) return;
-				fallbackHtml = DOMPurify.sanitize(await docxToHtml(arrayBuffer.slice(0)));
+				fallbackHtml = sanitizeDocument(await docxToHtml(arrayBuffer.slice(0)));
 			} catch (fallbackError) {
 				console.error('Error rendering DOCX fallback:', fallbackError);
 				error = true;
@@ -302,7 +302,7 @@
 			{$i18n.t('Failed to load DOCX file. Please try downloading it instead.')}
 		</div>
 	{:else if fallbackHtml}
-		<div bind:this={outerContainer} class="h-full overflow-auto overscroll-contain">
+		<div bind:this={outerContainer} class="h-full overflow-auto overscroll-contain contain-paint">
 			<div
 				class="max-w-[51rem] min-h-[66rem] my-4 mx-auto py-14 px-16 bg-base-0 text-base-900 shadow rounded-sm font-[Calibri,Arial,sans-serif] text-base leading-[1.45] [&_.docx-title]:m-0 [&_.docx-title]:mb-4 [&_.docx-title]:text-3xl [&_.docx-title]:leading-[1.2] [&_.docx-subtitle]:mt-[-0.5rem] [&_.docx-subtitle]:mb-5 [&_.docx-subtitle]:text-xl [&_.docx-subtitle]:text-base-500 [&_.docx-caption]:text-center [&_.docx-caption]:text-sm [&_.docx-caption]:text-base-500 [&_p]:mt-0 [&_p]:mb-[0.65rem] [&_img]:block [&_img]:max-w-full [&_img]:h-auto [&_img]:my-3 [&_img]:mx-auto [&_table]:w-full [&_table]:my-3 [&_table]:border-collapse [&_table]:font-[Calibri,Arial,sans-serif] [&_table]:text-[0.95rem] [&_td]:border [&_td]:border-base-300/70 [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_th]:border [&_th]:border-base-300/70 [&_th]:px-2 [&_th]:py-1.5 [&_th]:align-top [&_blockquote]:my-4 [&_blockquote]:border-l-[3px] [&_blockquote]:border-base-300 [&_blockquote]:pl-4 [&_blockquote]:text-base-700"
 			>

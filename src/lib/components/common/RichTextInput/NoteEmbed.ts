@@ -1,4 +1,3 @@
-import DOMPurify from 'dompurify';
 import { Node } from '@tiptap/core';
 import { DOMSerializer, Node as PMNode } from '@tiptap/pm/model';
 
@@ -10,6 +9,7 @@ import {
 	type NoteTarget
 } from '$lib/components/notes/links';
 import { noteMarkdownToHtml } from '$lib/components/notes/markdown';
+import { sanitizeDocument } from '$lib/utils';
 
 /** The JSON an embed shows: a whole page, a block, or a heading with its section. */
 const embeddedContent = (json: any, blockId?: string | null) => {
@@ -101,7 +101,7 @@ export default Node.create<{
 				if (!page.content?.json) {
 					// Pages written as Markdown by other writers have no editor JSON yet.
 					if (!attrs.blockId)
-						body.innerHTML = DOMPurify.sanitize(
+						body.innerHTML = sanitizeDocument(
 							page.content?.html || noteMarkdownToHtml(page.content?.md ?? '')
 						);
 					return;

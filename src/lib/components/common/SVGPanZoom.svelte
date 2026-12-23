@@ -10,6 +10,7 @@
 	import { copyToClipboard, sanitizeSvg } from '$lib/utils';
 
 	import PanzoomContainer from './PanzoomContainer.svelte';
+	import SVGContent from './SVGContent.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import Clipboard from '../icons/Clipboard.svelte';
 	import Reset from '../icons/Reset.svelte';
@@ -35,7 +36,11 @@
 		bind:this={panzoomRef}
 		className="flex h-full max-h-full justify-center items-center"
 	>
-		{@html sanitizeSvg(svg)}
+		{#if content}
+			{@html sanitizeSvg(svg)}
+		{:else}
+			<SVGContent {svg} />
+		{/if}
 	</PanzoomContainer>
 
 	{#if content}
