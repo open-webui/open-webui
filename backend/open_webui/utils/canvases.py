@@ -939,9 +939,11 @@ MERMAID_SHAPE = (
 MERMAID_NODE = re.compile(rf'\s*({MERMAID_ID})\s*({MERMAID_SHAPE})?(?::::\w+)?\s*')
 MERMAID_LINK = re.compile(r'\s*(<)?(-{2,}|={2,}|-\.+-)(>|x|o)?\s*(?:\|([^|]*)\|)?\s*')
 # "A -- text --> B" is "A -->|text| B" written another way.
-MERMAID_LINK_TEXT = re.compile(r'(--|==|-\.)\s+([^-=.>|\s][^>|]*?)\s+(-{2,}>?|={2,}>?|\.-+>?)')
-MERMAID_MESSAGE = re.compile(r'^(.+?)\s*(--?>>|--?>|--?x|--?\))\s*[+-]?\s*(.+?)\s*:\s*(.*)$')
+MERMAID_LINK_TEXT = re.compile(r'(--|==|-\.)\s+([^-=.>|\s][^>|]*?)\s(-{2,}>?|={2,}>?|\.-+>?)')
+MERMAID_MESSAGE = re.compile(r'^(?>(.*?\S)\s*(--?>>|--?>|--?x|--?\))\s*[+-]?\s*)([^:]*[^:\s])\s*:\s*(.*)$')
 MERMAID_PARTICIPANT = re.compile(r'^(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+))?$')
+MAX_MERMAID_LENGTH = 200_000
+MAX_MERMAID_STATEMENT_LENGTH = 1_000
 
 
 def _mermaid_text(text: str) -> str:
@@ -974,6 +976,8 @@ def _mermaid_shape(shape: str) -> tuple[str, str]:
 
 def parse_mermaid(source: str, batch: str) -> list[dict]:
     """A flowchart or sequence diagram as nodes and edges, without positions: the canvas lays them out."""
+    if len(source) > MAX_MERMAID_LENGTH:
+        raise CanvasOperationError(f'Mermaid source is at most {MAX_MERMAID_LENGTH} characters')
     lines = [line.strip() for line in source.strip().splitlines()]
     lines = [line for line in lines if line and not line.startswith('%%')]
     if not lines:
@@ -1020,6 +1024,8 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
             statement = statement.strip()
             if not statement or MERMAID_SKIP.match(statement):
                 continue
+            if len(statement) > MAX_MERMAID_STATEMENT_LENGTH:
+                raise CanvasOperationError(f'Mermaid: a statement is at most {MAX_MERMAID_STATEMENT_LENGTH} characters')
             if statement.startswith('subgraph'):
                 if len(stack) >= MAX_GROUP_DEPTH:
                     raise CanvasOperationError(f'Mermaid: subgraphs nest at most {MAX_GROUP_DEPTH} deep')
