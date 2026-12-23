@@ -7,7 +7,7 @@ from open_webui.internal.db import Base, JSONField, get_async_db_context
 from open_webui.models.channels import ChannelMember, Channels
 from open_webui.models.tags import Tag, TagModel, Tags
 from open_webui.models.users import User, UserNameResponse, Users
-from pydantic import BaseModel, ConfigDict, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationInfo, computed_field, field_validator
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -130,13 +130,13 @@ class MessageUserSlimResponse(MessageUserResponse):
     data: dict | bool | None = None
 
     @field_validator('data', mode='before')
-    def summarize_data(cls, v):
+    def summarize_data(cls, v, info: ValidationInfo):
         # No data or not a dict → False
         if not isinstance(v, dict):
             return False
 
         # Reply previews need card text, but not actions or other message data.
-        app = v.get('app')
+        app = v.get('app') if info.data.get('app_id') else None
         if isinstance(app, dict) and app.get('embeds'):
             return {'app': {'embeds': app['embeds']}}
 
@@ -155,7 +155,7 @@ class MessageWithReactionsResponse(MessageUserSlimResponse):
     def summarize_data(cls, v, info):
         if info.data.get('app_id') and isinstance(v, dict):
             return v
-        return super().summarize_data(v)
+        return super().summarize_data(v, info)
 
 
 class MessageResponse(MessageReplyToResponse):
@@ -305,11 +305,7 @@ class MessageTable:
             if not message:
                 return None
 
-            reply_to_message = (
-                await self.get_message_by_id(message.reply_to_id, include_thread_replies=False, db=db)
-                if message.reply_to_id
-                else None
-            )
+            reply_to_messages = await self._get_reply_to_messages([message], db)
 
             reactions = await self.get_reactions_by_message_id(id, db=db)
 
@@ -346,7 +342,7 @@ class MessageTable:
                 {
                     **MessageModel.model_validate(message).model_dump(),
                     'user': user_info,
-                    'reply_to_message': (reply_to_message.model_dump() if reply_to_message else None),
+                    'reply_to_message': reply_to_messages.get(message.reply_to_id),
                     'latest_reply_at': latest_reply_at,
                     'reply_count': reply_count,
                     'reactions': reactions,
@@ -465,7 +461,11 @@ class MessageTable:
             user_info = user_infos[target_id]
             if user_info is None and target.user_id in authors:
                 user_info = authors[target.user_id].model_dump()
-            reply_to_messages[target_id] = {**MessageModel.model_validate(target).model_dump(), 'user': user_info}
+            reply_to_messages[target_id] = {
+                **MessageModel.model_validate(target).model_dump(),
+                'content': target.content[:1000],  # only the start is shown
+                'user': user_info,
+            }
         return reply_to_messages
 
     async def get_messages_by_parent_id(
