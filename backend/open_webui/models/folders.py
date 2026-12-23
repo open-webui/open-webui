@@ -5,7 +5,7 @@ import uuid
 from typing import Optional
 
 from open_webui.internal.db import Base, JSONField, get_async_db_context
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Text, delete, func, select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,35 @@ class Folder(Base):
     updated_at = Column(BigInteger)
 
 
+FOLDER_KEY_TYPES = {
+    'icon': str,
+    'background_image_url': str,
+    'summary': str,
+    'description': str,
+    'system_prompt': str,
+    'machine_id': str,
+    'terminal_id': str,
+    'working_directory': str,
+    'model_ids': list,
+    'overview_order': list,
+    'files': list,
+    'statuses': list,
+}
+
+
+def sanitize_folder_data(data: Optional[dict]) -> Optional[dict]:
+    """A folder's data or meta, with None for known keys of another type and only texts in model_ids."""
+    if data is None:
+        return None
+    sanitized = dict(data)
+    for key, value in data.items():
+        if not isinstance(value, FOLDER_KEY_TYPES.get(key, object)):
+            sanitized[key] = None
+        elif key == 'model_ids':
+            sanitized[key] = [model_id for model_id in value if isinstance(model_id, str)]
+    return sanitized
+
+
 class FolderModel(BaseModel):
     id: str
     parent_id: Optional[str] = None
@@ -46,6 +75,11 @@ class FolderModel(BaseModel):
     updated_at: int
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator('data', 'meta')
+    @classmethod
+    def sanitize_data(cls, data: Optional[dict]) -> Optional[dict]:
+        return sanitize_folder_data(data)
 
 
 class FolderMetadataResponse(BaseModel):
@@ -80,6 +114,7 @@ def folder_status_ids(meta: dict | None) -> tuple[str, ...]:
         if (
             isinstance(item, dict)
             and isinstance(item.get('id'), str)
+            and isinstance(item.get('name', ''), str)
             and 0 < len(item['id']) <= 64
             and item['id'] != 'none'
             and item['id'] not in ids
@@ -347,18 +382,12 @@ class FolderTable:
 
                 folder.name = form_data.get('name', folder.name)
                 if 'data' in form_data:
-                    folder.data = {
-                        **(folder.data or {}),
-                        **form_data['data'],
-                    }
+                    folder.data = sanitize_folder_data({**(folder.data or {}), **form_data['data']})
                     if 'machine_id' in form_data['data']:
                         folder.data.pop('terminal_id', None)  # former name; would otherwise linger in the merge
 
                 if 'meta' in form_data:
-                    folder.meta = {
-                        **(folder.meta or {}),
-                        **form_data['meta'],
-                    }
+                    folder.meta = sanitize_folder_data({**(folder.meta or {}), **form_data['meta']})
 
                 folder.updated_at = int(time.time())
                 await db.commit()
