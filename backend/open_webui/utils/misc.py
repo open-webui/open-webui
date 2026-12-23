@@ -34,6 +34,8 @@ CONTEXT_TAGS = {
 }
 CONTEXT_TAG_RE = re.compile(r'<(/?(?:attached_files|' + '|'.join(CONTEXT_TAGS) + r'))>', re.IGNORECASE)
 MAX_DIFF_LINES = 5000
+SKILL_TOOL_NAMES = ('view_skill', 'read_skill_file', 'grep_skill_files', 'create_skill', 'update_skill_files')
+CONTEXT_SUMMARY_KEYS = ('contextSummary', 'context_summary', 'contextSummaryReplyId')
 
 
 def append_user_context(message: dict, text: str) -> None:
@@ -347,6 +349,37 @@ def get_output_text(output: list | None) -> str:
             texts.append(text)
 
     return '\n'.join(texts)
+
+
+def has_hidden_arguments(item: dict) -> bool:
+    """Whether the arguments of a tool call are hidden. Without a name yet it may be a hidden one."""
+    return bool(item.get('hidden')) or not item.get('name') or item['name'] in SKILL_TOOL_NAMES
+
+
+def strip_hidden_output(output: list) -> list:
+    """Output items without hidden context, arguments and results."""
+    hidden_call_ids = []
+    stripped_output = []
+    for item in output:
+        item_type = item.get('type') if isinstance(item, dict) else None
+        if item_type == 'open_webui:context':
+            item = {**item, 'text': ''}
+        elif item_type == 'open_webui:context_compaction':
+            item = {**item, 'summary': ''}
+        elif item_type == 'function_call':
+            # A batch also holds the arguments of other, hidden calls.
+            item = {
+                key: value
+                for key, value in item.items()
+                if key not in ('original_arguments', 'provider_function', 'provider_batch')
+            }
+            if has_hidden_arguments(item):
+                hidden_call_ids.append(item.get('call_id'))
+                item['arguments'] = '{}'
+        elif item_type == 'function_call_output' and item.get('call_id') in hidden_call_ids:
+            item = {**item, 'output': []}
+        stripped_output.append(item)
+    return stripped_output
 
 
 def get_paired_tool_call_ids(messages: list[dict]) -> list[set[str]]:
