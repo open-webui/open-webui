@@ -226,13 +226,13 @@
 				<tbody>
 					{#each sortedModels as model, idx (model.id)}
 						<tr
-							class="group cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-s-lg [&>td:last-child]:rounded-e-lg"
+							class="group cursor-pointer [&>*]:transition-colors hover:[&>*]:bg-base-1000/[0.035] dark:hover:[&>*]:bg-base-0/[0.045] [&>*:first-child]:rounded-s-lg [&>*:last-child]:rounded-e-lg"
 							on:click={() => openModal(model)}
 						>
 							<td class="px-1.5 py-1 text-base-500 dark:text-base-400 tabular-nums">
 								{model.rating !== '-' ? idx + 1 : '-'}
 							</td>
-							<td class="px-1.5 py-1 w-full max-w-0">
+							<th scope="row" class="px-1.5 py-1 w-full max-w-0 font-normal text-start">
 								<div class="flex items-center gap-2">
 									<img
 										src="{WEBUI_API_BASE_URL}/models/model/profile/image?id={model.id}&v={model.info
@@ -259,7 +259,7 @@
 										>
 									</Tooltip>
 								</div>
-							</td>
+							</th>
 							<td class="px-1.5 py-1 text-end text-base-800 dark:text-base-200 tabular-nums">
 								{model.rating}
 							</td>

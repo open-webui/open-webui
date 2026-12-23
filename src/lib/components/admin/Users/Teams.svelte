@@ -314,7 +314,7 @@
 									class="group cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
 									on:click={() => open(team)}
 								>
-									<td class="relative py-1.5">
+									<th scope="row" class="relative py-1.5 font-normal text-start">
 										{#each Array(Math.min(depth, 8)) as _, level}
 											<span
 												aria-hidden="true"
@@ -346,7 +346,7 @@
 												<span class="shrink-0">{$i18n.t('Archived')}</span>
 											{/if}
 										</div>
-									</td>
+									</th>
 									<td class="px-2.5 py-1.5">
 										{team.is_private ? $i18n.t('Private') : $i18n.t('Public')}
 									</td>

@@ -725,7 +725,10 @@
 											}}
 										>
 											<td class="font-normal px-3 py-1.5 text-base-400">{idx + 1}</td>
-											<td class="font-normal px-3 py-1.5 text-base-900 dark:text-base-0">
+											<th
+												scope="row"
+												class="font-normal px-3 py-1.5 text-base-900 dark:text-base-0 text-start"
+											>
 												<div class="flex items-center gap-2">
 													<img
 														src="{WEBUI_API_BASE_URL}/models/model/profile/image?id={model.model_id}&v={$models.find(
@@ -750,7 +753,7 @@
 														}}>{model.name}</button
 													>
 												</div>
-											</td>
+											</th>
 											<td class="font-normal px-3 py-1.5 text-end"
 												>{model.count.toLocaleString()}</td
 											>
@@ -908,7 +911,10 @@
 											selectedMetric === 'tokens' ? (user.total_tokens ?? 0) : user.count}
 										<tr class="text-xs">
 											<td class="font-normal px-3 py-1.5 text-base-400">{idx + 1}</td>
-											<td class="font-normal px-3 py-1.5 text-base-900 dark:text-base-0">
+											<th
+												scope="row"
+												class="font-normal px-3 py-1.5 text-base-900 dark:text-base-0 text-start"
+											>
 												<div class="flex items-center gap-2">
 													<ProfilePreview
 														user={{ id: user.user_id, name: user.name || user.email }}
@@ -930,7 +936,7 @@
 														>{user.name || user.email || user.user_id.substring(0, 8)}</span
 													>
 												</div>
-											</td>
+											</th>
 											<td class="font-normal px-3 py-1.5 text-end">{user.count.toLocaleString()}</td
 											>
 											{#each tokenColumns as column}

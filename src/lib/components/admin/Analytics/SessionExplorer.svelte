@@ -299,7 +299,7 @@
 									class:bg-base-50={selected?.id === session.id}
 									class:dark:bg-base-850={selected?.id === session.id}
 								>
-									<td class="px-2.5 py-1.5">
+									<th scope="row" class="px-2.5 py-1.5 font-normal text-start">
 										<button
 											type="button"
 											class="text-start block w-full max-w-[12rem] sm:max-w-80 rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-base-400"
@@ -323,7 +323,7 @@
 													>{/if}</span
 											>
 										</button>
-									</td>
+									</th>
 									<td class="px-2.5 py-1.5"
 										>{#if session.user_id}
 											<ProfilePreview

@@ -519,7 +519,10 @@
 			<tbody bind:this={listElement} class="">
 				{#each users as user (user.id)}
 					<tr class="dark:border-base-850 text-xs">
-						<td class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0 max-w-48">
+						<th
+							scope="row"
+							class="px-3 py-1.5 font-normal text-base-900 dark:text-base-0 max-w-48 text-start"
+						>
 							<div class="flex items-center gap-2">
 								<ProfilePreview {user} side="right" align="center" sideOffset={6}>
 									<img
@@ -553,7 +556,7 @@
 									</div>
 								{/if}
 							</div>
-						</td>
+						</th>
 						<td class="px-3 py-1.5 min-w-[5rem] w-20">
 							<button
 								class="-ms-1.25 inline-flex items-center rounded-xs px-1.25 py-px text-xs font-normal leading-4 capitalize transition {roleClass(

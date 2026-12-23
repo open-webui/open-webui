@@ -510,7 +510,7 @@
 					<tbody class="">
 						{#each items as feedback (feedback.id)}
 							<tr
-								class="cursor-pointer [&>td]:transition-colors hover:[&>td]:bg-base-1000/[0.035] dark:hover:[&>td]:bg-base-0/[0.045] [&>td:first-child]:rounded-s-lg [&>td:last-child]:rounded-e-lg"
+								class="cursor-pointer [&>*]:transition-colors hover:[&>*]:bg-base-1000/[0.035] dark:hover:[&>*]:bg-base-0/[0.045] [&>*:first-child]:rounded-s-lg [&>*:last-child]:rounded-e-lg"
 								on:click={() => openFeedbackModal(feedback)}
 							>
 								<td class="px-1.5 py-1">
@@ -527,7 +527,7 @@
 									</div>
 								</td>
 
-								<td class="px-1.5 py-1 w-full max-w-0">
+								<th scope="row" class="px-1.5 py-1 w-full max-w-0 font-normal text-start">
 									<div class="flex flex-col items-start gap-0.5 h-full">
 										<div class="flex flex-col h-full max-w-full">
 											{#if feedback.data?.sibling_model_ids}
@@ -578,7 +578,7 @@
 											{/if}
 										</div>
 									</div>
-								</td>
+								</th>
 
 								{#if feedback?.data?.rating}
 									<td class="px-1.5 py-1 text-end w-max">

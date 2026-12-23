@@ -456,7 +456,7 @@
 								class="cursor-pointer text-xs transition hover:bg-base-50/60 dark:hover:bg-base-900"
 								on:click={() => (showDefaultPermissionsModal = true)}
 							>
-								<td class="py-1.5">
+								<th scope="row" class="py-1.5 font-normal text-start">
 									<div class="flex items-center">
 										<span class="size-6 shrink-0"></span>
 										<button
@@ -472,7 +472,7 @@
 											>
 										</button>
 									</div>
-								</td>
+								</th>
 								<td class="px-2.5 py-1.5"></td>
 								<td class="px-2.5 py-1.5 whitespace-nowrap">{$i18n.t('Default permissions')}</td>
 							</tr>
@@ -502,7 +502,7 @@
 								}}
 								on:drop|preventDefault={() => moveGroup(group.id)}
 							>
-								<td class="relative py-1.5">
+								<th scope="row" class="relative py-1.5 font-normal text-start">
 									{#each group.ancestor_ids.slice(0, 8) as ancestorId, depth}
 										<span
 											aria-hidden="true"
@@ -559,7 +559,7 @@
 											}}
 										/>
 									</div>
-								</td>
+								</th>
 								<td class="px-2.5 py-1.5 tabular-nums">{group.member_count ?? 0}</td>
 								<td class="px-2.5 py-1.5 whitespace-nowrap">
 									{Object.keys(group.permissions ?? {}).length > 0

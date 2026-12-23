@@ -376,7 +376,7 @@
 					<div role="rowgroup">
 						{#each chatList as chat (chat.id)}
 							<div class="flex w-full justify-between gap-2 py-1 text-xs" role="row">
-								<div class="me-auto min-w-0 max-w-xl flex-1 self-center" role="cell">
+								<div class="me-auto min-w-0 max-w-xl flex-1 self-center" role="rowheader">
 									<a
 										class="block truncate text-base-800 hover:text-base-1000 dark:text-base-200 dark:hover:text-base-0"
 										href={`/c/${chat.id}`}
