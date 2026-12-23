@@ -506,7 +506,7 @@ async def get_ollama_tags(
         )
 
     if user.role == 'user' and not BYPASS_MODEL_ACCESS_CONTROL:
-        result['models'] = await get_filtered_models(result, user)
+        result = {**result, 'models': await get_filtered_models(result, user)}
 
     return result
 
