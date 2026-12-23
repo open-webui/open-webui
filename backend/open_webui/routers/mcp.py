@@ -145,7 +145,9 @@ async def build_tools(request, user, turn):
         '__chat_id__': metadata.get('chat_id'),
         '__message_id__': metadata.get('message_id'),
     }
-    server_ids = [tool_id.removeprefix('server:mcp:') for tool_id in tool_ids if tool_id.startswith('server:mcp:')]
+    server_ids = list(
+        dict.fromkeys(tool_id.removeprefix('server:mcp:') for tool_id in tool_ids if tool_id.startswith('server:mcp:'))
+    )
     other_ids = [tool_id for tool_id in tool_ids if not tool_id.startswith('server:mcp:')]
 
     tools = await get_tools(request, other_ids, user, extra_params) if other_ids else {}
