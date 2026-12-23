@@ -1342,7 +1342,7 @@ _SAFE_COLLECTION_NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,255}$')
 
 
 def _is_safe_collection_name(name: str) -> bool:
-    return isinstance(name, str) and bool(_SAFE_COLLECTION_NAME_RE.match(name))
+    return isinstance(name, str) and bool(_SAFE_COLLECTION_NAME_RE.fullmatch(name))
 
 
 def resolve_collection_names(collection_name: str) -> set[str]:
