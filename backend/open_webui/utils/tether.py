@@ -149,6 +149,7 @@ class Stream:
         self.sequence = self.incoming = 0
         self.window = presence.get('window', 256 * 1024)
         self.credit = self.receive_credit = self.window
+        self.buffered: int = 0
         self.wake = asyncio.Event()
         # Model output arrives as many tiny frames; a count of 64 failed streams far inside their window.
         self.queue = asyncio.Queue(maxsize=self.window // MIN_FRAME_COST)
@@ -241,6 +242,13 @@ class Stream:
         if count and not self.closed:
             self.receive_credit += count
             await self.send('window', bytes=count)
+
+    def reserve(self, size: int) -> bool:
+        """Count size bytes as held by this stream. False when it or all streams of the user exceed their limit."""
+        self.buffered = size
+        user_id = self.presence['user']
+        total = sum(stream.buffered for stream in self.owner.streams.values() if stream.presence['user'] == user_id)
+        return size <= MAX_MESSAGE and total <= BUFFER_BUDGET
 
     async def close(self):
         if self.cleanup is None:
@@ -686,15 +694,18 @@ class RelayResponse:
         if self.error:
             raise self.error
         if self.cached is None:
-            parts, size = [], 0
-            async for data in self.iter_any():
-                size += len(data)
-                if size > MAX_MESSAGE:
-                    await self.close()
-                    self.error = HTTPException(413, 'Response too large to buffer; use streaming.')
-                    raise self.error
-                parts.append(data)
-            self.cached = b''.join(parts)
+            buffer = bytearray()
+            try:
+                async for data in self.iter_any():
+                    buffer.extend(data)
+                    if not self.stream.reserve(len(buffer)):
+                        await self.close()
+                        self.error = HTTPException(413, 'Response too large to buffer; use streaming.')
+                        raise self.error
+                self.cached = bytes(buffer)
+            finally:
+                # The traceback of a stored error would keep the buffer alive.
+                buffer.clear()
         return self.cached
 
     async def text(self):
@@ -736,7 +747,7 @@ class RelaySocket:
         return self
 
     async def __anext__(self):
-        parts, size = [], 0
+        buffer = bytearray()
         while True:
             header, data = await self.stream.receive()
             if header['type'] == 'end':
@@ -744,13 +755,13 @@ class RelaySocket:
                 raise StopAsyncIteration
             if header['type'] != 'data':
                 raise ConnectionError('Invalid WebSocket relay message')
-            size += len(data)
-            if size > MAX_MESSAGE:
+            buffer.extend(data)
+            if not self.stream.reserve(len(buffer)):
                 raise ValueError('WebSocket message too large')
-            parts.append(data)
             await self.stream.consumed(len(data))
             if header.get('final'):
-                value = b''.join(parts)
+                self.stream.buffered = 0
+                value = bytes(buffer)
                 binary = header.get('kind') != 'text'
                 return SimpleNamespace(
                     type=aiohttp.WSMsgType.BINARY if binary else aiohttp.WSMsgType.TEXT,

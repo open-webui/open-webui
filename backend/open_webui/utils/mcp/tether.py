@@ -115,7 +115,7 @@ async def read_stdio(stream, incoming_writer):
             if header['type'] != 'data':
                 raise ValueError('Invalid MCP stream')
             buffer.extend(data)
-            if len(buffer) > MAX_MESSAGE:
+            if not stream.reserve(len(buffer)):
                 raise ValueError('MCP message too large')
             # Replenish credit before waiting for a complete line: messages may
             # exceed the relay window, but never the separate framing limit.
@@ -125,6 +125,7 @@ async def read_stdio(stream, incoming_writer):
                 buffer = bytearray(rest)
                 message = mcp_types.jsonrpc_message_adapter.validate_json(line, by_name=False)
                 await incoming_writer.send(SessionMessage(message))
+            stream.buffered = len(buffer)
 
 
 @asynccontextmanager
