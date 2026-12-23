@@ -855,10 +855,9 @@ async def run_program(
     """
     from uuid import uuid4
 
-    from pydantic_monty import AsyncMonty, MontyError
-
     from open_webui.utils.middleware import execute_tool_call, process_tool_result
     from open_webui.utils.tool_permissions import ToolApprovalRequired
+    from open_webui.utils.tool_sandbox import run_sandboxed
 
     callable_names = [
         name
@@ -905,17 +904,16 @@ async def run_program(
 
     output = {'stdout': [], 'stderr': []}
     result = None
+    timeout = float(await Config.get('chat.programmatic_tool_calling.timeout'))
     try:
-        async with AsyncMonty() as pool:
-            async with pool.checkout(
-                limits={'max_feed_duration_secs': float(await Config.get('chat.programmatic_tool_calling.timeout'))}
-            ) as session:
-                result = await session.feed_run(
-                    prelude + code,
-                    external_lookup={'call_tool': call_tool},
-                    print_callback=lambda stream, text: output[stream].append(text),
-                )
-    except MontyError as e:
+        result = await run_sandboxed(
+            prelude + code,
+            inputs={},
+            hosts={'call_tool': call_tool},
+            timeout=timeout,
+            print_callback=lambda stream, text: output[stream].append(text),
+        )
+    except RuntimeError as e:
         output['stderr'].append(str(e))
     except Exception as e:
         log.exception(f'run_program error: {e}')

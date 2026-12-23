@@ -11,6 +11,12 @@ import inspect
 import logging
 import types
 import uuid
+from collections.abc import Callable
+from contextlib import suppress
+from datetime import datetime, time, tzinfo
+from decimal import Decimal
+from pathlib import Path, PurePath
+from sys import getsizeof
 from typing import Any, Literal, Optional, Union
 
 from fastapi import HTTPException
@@ -24,9 +30,14 @@ from open_webui.retrieval.web.utils import assert_identity_encoding, get_ssrf_sa
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.plugin import extract_frontmatter
 from pydantic import BaseModel, Field, create_model
-from pydantic_monty import AsyncMonty, MontyError
+from pydantic_monty import AsyncMonty, MontyClassProxy, MontyError
 
 log = logging.getLogger(__name__)
+
+# Limits per program. MAX_OUTPUT_BYTES counts for prints and for the result separately.
+MAX_MEMORY_BYTES = 512 * 1024 * 1024
+MAX_OUTPUT_BYTES = 10 * 1024 * 1024
+MAX_ARGUMENTS_BYTES = 24 * 1024 * 1024
 
 TYPES = {
     'str': str,
@@ -280,17 +291,84 @@ async def _run(tool_id: str, code: str, inputs: dict, hosts: dict):
         if text.strip():
             log.info(f'Tool {tool_id}: {text.rstrip()}')
 
+    return await run_sandboxed(code, inputs, {'http_request': http_request, **hosts}, timeout, print_line)
+
+
+def _size(value: Any, limit: int) -> int:
+    """Rough size in bytes of a value from a program, counted until it is above the limit."""
+    size, items = 0, [value]
+    while items and size <= limit:
+        item = items.pop()
+        if item is None or isinstance(item, float):
+            continue
+        if isinstance(item, (str, bytes)):
+            size += len(item)
+        elif isinstance(item, int):
+            size += item.bit_length() // 8
+        elif isinstance(item, (dict, list, tuple)):
+            size += 8 * len(item)
+            items += [*item, *item.values()] if isinstance(item, dict) else item
+        else:
+            size += 32
+            if isinstance(item, (set, frozenset)):
+                items.append(list(item))
+            elif isinstance(item, MontyClassProxy):
+                items += [item.name, item.attributes]
+            elif isinstance(item, BaseException):
+                items.append(item.args)
+            elif isinstance(item, (Decimal, PurePath)):
+                items.append(str(item))
+            elif isinstance(item, (datetime, time)):
+                items.append(item.tzname())
+            elif isinstance(item, tzinfo):
+                items.append(item.tzname(None))
+    return size
+
+
+async def run_sandboxed(code: str, inputs: dict, hosts: dict, timeout: float | None, print_callback: Callable) -> Any:
+    """Run a program in a Monty worker with limits on memory, prints, arguments and result."""
+    printed_size = arguments_size = 0
+
+    def print_limited(stream: str, text: str):
+        nonlocal printed_size
+        if printed_size > MAX_OUTPUT_BYTES:
+            return
+        printed_size += getsizeof(text)
+        print_callback(stream, text if printed_size <= MAX_OUTPUT_BYTES else '\n[output truncated]\n')
+
+    def limited(function: Callable):
+        async def host(*args: Any, **kwargs: Any):
+            nonlocal arguments_size
+            size = _size((args, kwargs), MAX_ARGUMENTS_BYTES)
+            if arguments_size + size > MAX_ARGUMENTS_BYTES:
+                raise ValueError(f'Arguments of running calls are larger than {MAX_ARGUMENTS_BYTES // 1024 // 1024} MB')
+            arguments_size += size
+            try:
+                return await function(*args, **kwargs)
+            finally:
+                arguments_size -= size
+
+        return host
+
     try:
         async with AsyncMonty() as pool:
-            async with pool.checkout(limits={'max_feed_duration_secs': timeout}) as session:
-                return await session.feed_run(
+            async with pool.checkout(
+                limits={'max_feed_duration_secs': timeout, 'max_memory': MAX_MEMORY_BYTES}
+            ) as session:
+                # Make the worker the preferred target of the OOM killer.
+                with suppress(OSError):
+                    Path(f'/proc/{session.worker_pid}/oom_score_adj').write_text('1000')
+                result = await session.feed_run(
                     code,
                     inputs=inputs,
-                    external_lookup={'http_request': http_request, **hosts},
-                    print_callback=print_line,
+                    external_lookup={name: limited(function) for name, function in hosts.items()},
+                    print_callback=print_limited,
                 )
     except MontyError as e:
-        raise RuntimeError(str(e)) from None
+        raise RuntimeError(str(e)[:MAX_OUTPUT_BYTES]) from None
+    if _size(result, MAX_OUTPUT_BYTES) > MAX_OUTPUT_BYTES:
+        raise RuntimeError(f'Result is larger than {MAX_OUTPUT_BYTES // 1024 // 1024} MB')
+    return result
 
 
 async def http_request(

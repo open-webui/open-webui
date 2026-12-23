@@ -62,7 +62,6 @@ from open_webui.utils.machines import (
     initialize_machine_directory,
     resolve_machine_connection,
 )
-from pydantic_monty import AsyncMonty
 from open_webui.socket.main import get_event_emitter
 from open_webui.utils.tool_approval import pending_tool_calls
 
@@ -845,6 +844,7 @@ async def execute_automation_code(
     What the program prints is appended to `prints`, kept even when the run fails.
     """
     from open_webui.utils.oauth import get_system_oauth_token
+    from open_webui.utils.tool_sandbox import run_sandboxed
     from open_webui.utils.tools import call_tool_source, get_machine_tools
 
     action = automation.data['action']
@@ -912,20 +912,20 @@ async def execute_automation_code(
     ]
     timeout = min([float(await Config.get('automations.code_timeout')), *(i for i in intervals if i)])
     zone = _resolve_tz(user.timezone)
-    async with AsyncMonty() as pool:
-        async with pool.checkout(limits={'max_feed_duration_secs': timeout}) as session:
-            value = await session.feed_run(
-                action['code'],
-                inputs={
-                    'state': automation.state,
-                    'args': action.get('args'),
-                    'now': (datetime.now(zone) if zone else datetime.now().astimezone()).isoformat(),
-                    'trigger': {'type': trigger},
-                    'event': event,
-                },
-                external_lookup={'call_tool': call_tool},
-                print_callback=None if prints is None else lambda _stream, text: prints.append(text),
-            )
+    prints = [] if prints is None else prints
+    value = await run_sandboxed(
+        action['code'],
+        inputs={
+            'state': automation.state,
+            'args': action.get('args'),
+            'now': (datetime.now(zone) if zone else datetime.now().astimezone()).isoformat(),
+            'trigger': {'type': trigger},
+            'event': event,
+        },
+        hosts={'call_tool': call_tool},
+        timeout=timeout,
+        print_callback=lambda _stream, text: prints.append(text),
+    )
     return None if value is None else AutomationCodeResult.model_validate(value)
 
 
