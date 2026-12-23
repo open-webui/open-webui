@@ -137,7 +137,11 @@
 	/>
 </form>
 
-<div class="max-h-56 overflow-y-auto pt-0.5" role="group" aria-label={$i18n.t('Tags')}>
+<div
+	class="max-h-56 overflow-y-auto pt-0.5"
+	role={options.length || canCreate ? 'menu' : 'group'}
+	aria-label={$i18n.t('Tags')}
+>
 	{#each options as tag (tag.id)}
 		{@const checked = isAssigned(tag)}
 		<div
@@ -183,13 +187,13 @@
 		{#if checked && coloring === tag.id}
 			<div
 				class="flex items-center gap-0.5 pb-1 ps-6"
-				role="radiogroup"
+				role="group"
 				aria-label={$i18n.t('Color for {{tag}}', { tag: tag.name })}
 			>
 				{#each tagColors as color}
 					<button
 						type="button"
-						role="radio"
+						role="menuitemradio"
 						aria-checked={tagColor(tag) === color}
 						aria-label={$i18n.t(color)}
 						title={$i18n.t(color)}

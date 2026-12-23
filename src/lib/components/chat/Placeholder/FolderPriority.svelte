@@ -49,7 +49,13 @@
 
 <Tooltip content={label} placement="top-start" as="span" className="flex shrink-0">
 	{#if $canEdit?.(chat)}
-		<Dropdown bind:show align="start" onOpenChange={() => (query = '')}>
+		<Dropdown
+			role="dialog"
+			ariaLabel={$i18n.t('Priority')}
+			bind:show
+			align="start"
+			onOpenChange={() => (query = '')}
+		>
 			<button
 				type="button"
 				class="flex {($settings?.highContrastMode ?? false)
@@ -74,23 +80,25 @@
 					/>
 				</div>
 				<hr class="border-base-50/30 dark:border-base-800/30" />
-				{#each matches as item (item.id)}
-					<button
-						type="button"
-						role="menuitemradio"
-						aria-checked={current === item.id}
-						{disabled}
-						on:click={() => pick(item.id)}
-					>
-						<PriorityIcon priority={item.id} />
-						<span class="min-w-0 flex-1 truncate text-start">{item.name}</span>
-						{#if current === item.id}<Check className="size-3! shrink-0" />{/if}
-					</button>
-				{:else}
-					<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
-						{$i18n.t('No results')}
-					</div>
-				{/each}
+				<div role={matches.length ? 'menu' : undefined} class="dropdown-items">
+					{#each matches as item (item.id)}
+						<button
+							type="button"
+							role="menuitemradio"
+							aria-checked={current === item.id}
+							{disabled}
+							on:click={() => pick(item.id)}
+						>
+							<PriorityIcon priority={item.id} />
+							<span class="min-w-0 flex-1 truncate text-start">{item.name}</span>
+							{#if current === item.id}<Check className="size-3! shrink-0" />{/if}
+						</button>
+					{:else}
+						<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
+							{$i18n.t('No results')}
+						</div>
+					{/each}
+				</div>
 			</DropdownMenu>
 		</Dropdown>
 	{:else}

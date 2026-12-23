@@ -1569,6 +1569,8 @@
 					<DropdownMenu slot="content" className="w-48">
 						{#each facets as item (item.id)}
 							<DropdownSub
+								role={item.id === 'tags' || item.id === 'users' ? 'dialog' : 'menu'}
+								ariaLabel={$i18n.t(item.label)}
 								contentClass={subMenu}
 								maxWidth={item.id === 'users' ? 224 : 320}
 								sideOffset={6}
@@ -1603,46 +1605,54 @@
 										>{$i18n.t('Could not load tags. Retry')}</button
 									>
 								{/if}
-								{#each facetOptions(item.id, item.id === 'tags' || item.id === 'users' ? tagQuery : '') as option (`${option.facet}:${option.value}`)}
-									<button
-										type="button"
-										role={item.id === 'status' ||
-										item.id === 'priority' ||
-										item.id === 'tags' ||
-										item.id === 'users'
-											? 'menuitemcheckbox'
-											: 'menuitemradio'}
-										aria-checked={option.checked}
-										on:click={() => toggleOption(option)}
-									>
-										{#if option.status}
-											<StatusIcon status={option.status} />
-										{:else if option.priority}
-											<PriorityIcon priority={option.priority} />
-										{:else if option.avatar}
-											<img
-												src={option.avatar}
-												alt=""
-												class="size-3.5 shrink-0 rounded-full object-cover"
-											/>
-										{:else if item.id === 'tags'}
-											<span class="flex size-3.5 shrink-0 items-center justify-center"
-												><span class="size-2 rounded-full {option.dot}"></span></span
-											>
-										{/if}
-										<span class="min-w-0 flex-1 truncate text-start" title={option.label}
-											>{option.label}</span
+								<div
+									role={(item.id === 'tags' || item.id === 'users') &&
+									facetOptions(item.id, tagQuery).length
+										? 'menu'
+										: 'group'}
+									class="dropdown-items"
+								>
+									{#each facetOptions(item.id, item.id === 'tags' || item.id === 'users' ? tagQuery : '') as option (`${option.facet}:${option.value}`)}
+										<button
+											type="button"
+											role={item.id === 'status' ||
+											item.id === 'priority' ||
+											item.id === 'tags' ||
+											item.id === 'users'
+												? 'menuitemcheckbox'
+												: 'menuitemradio'}
+											aria-checked={option.checked}
+											on:click={() => toggleOption(option)}
 										>
-										{#if option.count != null}<span
-												class="shrink-0 text-xs tabular-nums text-base-400">{option.count}</span
-											>{/if}
-										{#if option.checked}<Check className="size-3! shrink-0" />{/if}
-									</button>
-								{:else}
-									<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
-										{$i18n.t('No results')}
-									</div>
-								{/each}
+											{#if option.status}
+												<StatusIcon status={option.status} />
+											{:else if option.priority}
+												<PriorityIcon priority={option.priority} />
+											{:else if option.avatar}
+												<img
+													src={option.avatar}
+													alt=""
+													class="size-3.5 shrink-0 rounded-full object-cover"
+												/>
+											{:else if item.id === 'tags'}
+												<span class="flex size-3.5 shrink-0 items-center justify-center"
+													><span class="size-2 rounded-full {option.dot}"></span></span
+												>
+											{/if}
+											<span class="min-w-0 flex-1 truncate text-start" title={option.label}
+												>{option.label}</span
+											>
+											{#if option.count != null}<span
+													class="shrink-0 text-xs tabular-nums text-base-400">{option.count}</span
+												>{/if}
+											{#if option.checked}<Check className="size-3! shrink-0" />{/if}
+										</button>
+									{:else}
+										<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
+											{$i18n.t('No results')}
+										</div>
+									{/each}
+								</div>
 							</DropdownSub>
 						{/each}
 						{#if filterCount}

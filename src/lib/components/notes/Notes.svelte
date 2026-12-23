@@ -797,6 +797,8 @@
 
 							{#if viewOption !== 'created'}
 								<DropdownSub
+									role="dialog"
+									ariaLabel={$i18n.t('Owner')}
 									contentClass="select-none z-50 max-h-80 overflow-y-auto"
 									maxWidth={224}
 									sideOffset={6}
@@ -824,30 +826,32 @@
 											bind:value={ownerQuery}
 										/>
 									</div>
-									{#each ownerFilterOptions as owner (owner.id)}
-										<button
-											type="button"
-											role="menuitemcheckbox"
-											aria-checked={selectedOwners.includes(owner.id)}
-											on:click={() => toggleOwner(owner.id)}
-										>
-											<img
-												src={`${WEBUI_API_BASE_URL}/users/${owner.id}/profile/image`}
-												alt=""
-												class="size-3.5 shrink-0 rounded-full object-cover"
-											/>
-											<span class="min-w-0 flex-1 truncate text-start" title={owner.name}
-												>{owner.name}</span
+									<div role={ownerFilterOptions.length ? 'menu' : undefined} class="dropdown-items">
+										{#each ownerFilterOptions as owner (owner.id)}
+											<button
+												type="button"
+												role="menuitemcheckbox"
+												aria-checked={selectedOwners.includes(owner.id)}
+												on:click={() => toggleOwner(owner.id)}
 											>
-											{#if selectedOwners.includes(owner.id)}<Check
-													className="size-3! shrink-0"
-												/>{/if}
-										</button>
-									{:else}
-										<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
-											{$i18n.t('No results')}
-										</div>
-									{/each}
+												<img
+													src={`${WEBUI_API_BASE_URL}/users/${owner.id}/profile/image`}
+													alt=""
+													class="size-3.5 shrink-0 rounded-full object-cover"
+												/>
+												<span class="min-w-0 flex-1 truncate text-start" title={owner.name}
+													>{owner.name}</span
+												>
+												{#if selectedOwners.includes(owner.id)}<Check
+														className="size-3! shrink-0"
+													/>{/if}
+											</button>
+										{:else}
+											<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
+												{$i18n.t('No results')}
+											</div>
+										{/each}
+									</div>
 								</DropdownSub>
 							{/if}
 
@@ -878,6 +882,8 @@
 							{/if}
 
 							<DropdownSub
+								role="dialog"
+								ariaLabel={$i18n.t('Tags')}
 								contentClass="select-none z-50 max-h-80 overflow-y-auto"
 								maxWidth={320}
 								sideOffset={6}
@@ -907,33 +913,35 @@
 										/>
 									</div>
 								{/if}
-								{#each tagFilterOptions as tag (tag.id)}
-									<button
-										type="button"
-										role="menuitemcheckbox"
-										aria-checked={selectedTags.includes(tag.id)}
-										on:click={() => toggleTag(tag.id)}
-									>
-										<span class="flex size-3.5 shrink-0 items-center justify-center"
-											><span
-												class="size-2 rounded-full {tag.id === UNTAGGED
-													? 'border border-dashed border-base-400 dark:border-base-500'
-													: tagDot(tag)}"
-											></span></span
+								<div role={tagFilterOptions.length ? 'menu' : undefined} class="dropdown-items">
+									{#each tagFilterOptions as tag (tag.id)}
+										<button
+											type="button"
+											role="menuitemcheckbox"
+											aria-checked={selectedTags.includes(tag.id)}
+											on:click={() => toggleTag(tag.id)}
 										>
-										<span class="min-w-0 flex-1 truncate text-start" title={tag.name}
-											>{tag.name}</span
-										>
-										{#if tag.count != null}<span class="shrink-0 text-xs tabular-nums text-base-400"
-												>{tag.count}</span
-											>{/if}
-										{#if selectedTags.includes(tag.id)}<Check className="size-3! shrink-0" />{/if}
-									</button>
-								{:else}
-									<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
-										{$i18n.t('No results')}
-									</div>
-								{/each}
+											<span class="flex size-3.5 shrink-0 items-center justify-center"
+												><span
+													class="size-2 rounded-full {tag.id === UNTAGGED
+														? 'border border-dashed border-base-400 dark:border-base-500'
+														: tagDot(tag)}"
+												></span></span
+											>
+											<span class="min-w-0 flex-1 truncate text-start" title={tag.name}
+												>{tag.name}</span
+											>
+											{#if tag.count != null}<span
+													class="shrink-0 text-xs tabular-nums text-base-400">{tag.count}</span
+												>{/if}
+											{#if selectedTags.includes(tag.id)}<Check className="size-3! shrink-0" />{/if}
+										</button>
+									{:else}
+										<div class="px-2 py-1.5 text-xs text-base-400 dark:text-base-500">
+											{$i18n.t('No results')}
+										</div>
+									{/each}
+								</div>
 							</DropdownSub>
 
 							{#if filterCount}

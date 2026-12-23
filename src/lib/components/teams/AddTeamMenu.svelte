@@ -47,6 +47,8 @@
 
 <!-- The section's +, GitBar's branch picker pattern: search the teams to join, then create. -->
 <Dropdown
+	role="dialog"
+	ariaLabel={$i18n.t('Add')}
 	bind:show
 	align="start"
 	onOpenChange={async (state) => {
@@ -88,7 +90,10 @@
 						bind:value={query}
 					/>
 				</div>
-				<div class="max-h-60 overflow-y-auto py-0.5 scrollbar-hidden">
+				<div
+					role={shown.length ? 'menu' : undefined}
+					class="max-h-60 overflow-y-auto py-0.5 scrollbar-hidden"
+				>
 					{#each shown as team (team.id)}
 						<!-- Picking a team joins it and opens it. -->
 						<button
@@ -109,13 +114,15 @@
 				{#if onCreate}<hr />{/if}
 			{/if}
 			{#if onCreate}
-				<button
-					type="button"
-					on:click={() => {
-						show = false;
-						onCreate?.();
-					}}><Plus className="size-3.5" />{$i18n.t('Create Team')}</button
-				>
+				<div role="menu" class="dropdown-items">
+					<button
+						type="button"
+						on:click={() => {
+							show = false;
+							onCreate?.();
+						}}><Plus className="size-3.5" />{$i18n.t('Create Team')}</button
+					>
+				</div>
 			{/if}
 		</DropdownMenu>
 	</div>

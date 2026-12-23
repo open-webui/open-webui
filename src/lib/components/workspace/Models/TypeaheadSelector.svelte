@@ -113,6 +113,8 @@
 
 {#if variant === 'dropdown'}
 	<Dropdown
+		role="dialog"
+		ariaLabel={label || triggerLabel || placeholder}
 		bind:this={dropdown}
 		anchorElement={valueElement}
 		bind:show
@@ -176,7 +178,10 @@
 					/>
 				</div>
 
-				<div class="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+				<div
+					role={matchedItems.length ? 'menu' : undefined}
+					class="flex max-h-64 flex-col gap-0.5 overflow-y-auto"
+				>
 					{#if selectedIds !== null && matchedItems.some((item) => !item.is_global)}
 						<button
 							type="button"
@@ -268,6 +273,8 @@
 				</div>
 
 				<div
+					role="menu"
+					aria-label={$i18n.t('Actions')}
 					class="mt-1 flex items-center justify-between gap-3 px-2 py-1.5 text-xs text-base-500 dark:text-base-400"
 				>
 					<!-- Previous bulk action label retained for i18n extraction: {$i18n.t('Disable all')} -->

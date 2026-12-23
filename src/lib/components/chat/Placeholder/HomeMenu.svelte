@@ -199,6 +199,8 @@
 				<span class="flex-1 truncate">{$i18n.t('Edit layout')}</span>
 			</button>
 			<DropdownSub
+				role="dialog"
+				ariaLabel={$i18n.t('Add widget')}
 				contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
 				maxWidth={240}
 				sideOffset={6}
@@ -209,60 +211,64 @@
 				</button>
 
 				<SearchInput bind:value={query} placeholder={$i18n.t('Search widgets')} />
-				{#each addableBuiltins as id (id)}
-					{@const picker = pickers[id]}
-					{#if picker}
-						<DropdownSub
-							contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
-							maxWidth={240}
-							sideOffset={6}
-						>
-							<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
+				<div role="menu" class="dropdown-items">
+					{#each addableBuiltins as id (id)}
+						{@const picker = pickers[id]}
+						{#if picker}
+							<DropdownSub
+								role="dialog"
+								ariaLabel={labels[id]}
+								contentClass="select-none z-50 w-60 max-w-[calc(100vw-2rem)]"
+								maxWidth={240}
+								sideOffset={6}
+							>
+								<button slot="trigger" type="button" class="{row} cursor-pointer outline-hidden">
+									<span class="flex-1 truncate">{labels[id]}</span>
+									<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
+								</button>
+
+								<HomeWidgetPicker
+									placeholder={picker.placeholder}
+									search={async (query) =>
+										(await picker.search(query)).filter((item) => !isOnHome(`${id}:${item.id}`))}
+									onPick={(picked) => add(`${id}:${picked}`)}
+								/>
+							</DropdownSub>
+						{:else}
+							<button type="button" class={row} on:click={() => add(id)}>
 								<span class="flex-1 truncate">{labels[id]}</span>
-								<Icon name="chevron-right" class="size-3.5 text-base-400 rtl:rotate-180" />
 							</button>
-
-							<HomeWidgetPicker
-								placeholder={picker.placeholder}
-								search={async (query) =>
-									(await picker.search(query)).filter((item) => !isOnHome(`${id}:${item.id}`))}
-								onPick={(picked) => add(`${id}:${picked}`)}
-							/>
-						</DropdownSub>
-					{:else}
-						<button type="button" class={row} on:click={() => add(id)}>
-							<span class="flex-1 truncate">{labels[id]}</span>
-						</button>
+						{/if}
+					{/each}
+					{#if addable.length}
+						{#if addableBuiltins.length}
+							<hr class="border-base-50/30 dark:border-base-800/30" />
+						{/if}
+						<div class="max-h-56 overflow-y-auto scrollbar-thin">
+							{#each addable as artifact (artifact.id)}
+								<button type="button" role="menuitem" class={row} on:click={() => add(artifact.id)}>
+									<span class="truncate" dir="auto">{artifact.title}</span>
+								</button>
+							{/each}
+						</div>
+					{:else if !addableBuiltins.length && (found || !$canUseArtifacts)}
+						<p class="px-2 py-1 text-[0.8125rem] text-base-400 dark:text-base-500">
+							{$i18n.t('No results found')}
+						</p>
 					{/if}
-				{/each}
-				{#if addable.length}
-					{#if addableBuiltins.length}
+
+					{#if $canUseArtifacts}
 						<hr class="border-base-50/30 dark:border-base-800/30" />
+						<button
+							type="button"
+							class={row}
+							on:click={() => {
+								show = false;
+								onAsk(`${$i18n.t('Make a widget for my Home that shows')} `);
+							}}>{$i18n.t('Ask a model for a new one')}</button
+						>
 					{/if}
-					<div class="max-h-56 overflow-y-auto scrollbar-thin">
-						{#each addable as artifact (artifact.id)}
-							<button type="button" role="menuitem" class={row} on:click={() => add(artifact.id)}>
-								<span class="truncate" dir="auto">{artifact.title}</span>
-							</button>
-						{/each}
-					</div>
-				{:else if !addableBuiltins.length && (found || !$canUseArtifacts)}
-					<p class="px-2 py-1 text-[0.8125rem] text-base-400 dark:text-base-500">
-						{$i18n.t('No results found')}
-					</p>
-				{/if}
-
-				{#if $canUseArtifacts}
-					<hr class="border-base-50/30 dark:border-base-800/30" />
-					<button
-						type="button"
-						class={row}
-						on:click={() => {
-							show = false;
-							onAsk(`${$i18n.t('Make a widget for my Home that shows')} `);
-						}}>{$i18n.t('Ask a model for a new one')}</button
-					>
-				{/if}
+				</div>
 			</DropdownSub>
 
 			{#if changed}

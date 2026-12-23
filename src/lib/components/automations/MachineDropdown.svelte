@@ -29,7 +29,7 @@
 </script>
 
 {#if machines.length > 0}
-	<Dropdown bind:show={showDropdown} {side} {align}>
+	<Dropdown role="dialog" ariaLabel={$i18n.t('Machine')} bind:show={showDropdown} {side} {align}>
 		<button
 			type="button"
 			aria-label={`${$i18n.t('Machine')}: ${machineServerId ? machineLabel : $i18n.t('None')}`}
@@ -68,48 +68,50 @@
 				{$i18n.t('Machine')}
 			</div>
 
-			{#each machines as server (server.id)}
-				<button
-					role="menuitemradio"
-					aria-checked={machineServerId === server.id}
-					class="flex w-full h-[1.6875rem] justify-between gap-2 items-center px-2 text-[0.8125rem] cursor-pointer rounded-xl {machineServerId ===
-					server.id
-						? 'text-base-900 dark:text-base-100'
-						: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100'}"
-					type="button"
-					on:click={() => {
-						if (machineServerId === server.id) {
-							machineServerId = '';
-							machineCwd = '';
-						} else {
-							machineServerId = server.id;
-						}
-						showDropdown = false;
-						onChange();
-					}}
-				>
-					<div class="flex flex-1 gap-2 items-center truncate">
-						<Cloud className="size-3.5 shrink-0" strokeWidth="2" />
-						<span class="truncate">{server.name || server.id}</span>
-					</div>
-					{#if machineServerId === server.id}
-						<div class="shrink-0 text-base-500 dark:text-base-400">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								viewBox="0 0 20 20"
-								fill="currentColor"
-								class="size-3.5"
-							>
-								<path
-									fill-rule="evenodd"
-									d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
-									clip-rule="evenodd"
-								/>
-							</svg>
+			<div role="menu">
+				{#each machines as server (server.id)}
+					<button
+						role="menuitemradio"
+						aria-checked={machineServerId === server.id}
+						class="flex w-full h-[1.6875rem] justify-between gap-2 items-center px-2 text-[0.8125rem] cursor-pointer rounded-xl {machineServerId ===
+						server.id
+							? 'text-base-900 dark:text-base-100'
+							: 'text-base-700 hover:text-base-900 dark:text-base-300 dark:hover:text-base-100'}"
+						type="button"
+						on:click={() => {
+							if (machineServerId === server.id) {
+								machineServerId = '';
+								machineCwd = '';
+							} else {
+								machineServerId = server.id;
+							}
+							showDropdown = false;
+							onChange();
+						}}
+					>
+						<div class="flex flex-1 gap-2 items-center truncate">
+							<Cloud className="size-3.5 shrink-0" strokeWidth="2" />
+							<span class="truncate">{server.name || server.id}</span>
 						</div>
-					{/if}
-				</button>
-			{/each}
+						{#if machineServerId === server.id}
+							<div class="shrink-0 text-base-500 dark:text-base-400">
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									viewBox="0 0 20 20"
+									fill="currentColor"
+									class="size-3.5"
+								>
+									<path
+										fill-rule="evenodd"
+										d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
+										clip-rule="evenodd"
+									/>
+								</svg>
+							</div>
+						{/if}
+					</button>
+				{/each}
+			</div>
 
 			{#if machineServerId}
 				<div class="border-t border-base-100 dark:border-base-800 mt-1 pt-1">

@@ -54,7 +54,7 @@
 {/snippet}
 
 {#if editable ?? $canEdit?.(chat as WorkspaceChat)}
-	<Dropdown bind:show {align}>
+	<Dropdown role="dialog" ariaLabel={$i18n.t('Tags')} bind:show {align}>
 		<button
 			type="button"
 			class="flex min-w-0 items-center gap-1 rounded-full"

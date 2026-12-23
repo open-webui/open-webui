@@ -403,7 +403,12 @@
 					<hr class="border-base-50/30 dark:border-base-800/30 mx-1 my-0.5" />
 
 					<!-- Same picker as folder chats. -->
-					<DropdownSub contentClass="select-none z-50 w-52" maxWidth={240}>
+					<DropdownSub
+						role="dialog"
+						ariaLabel={$i18n.t('Tags')}
+						contentClass="select-none z-50 w-52"
+						maxWidth={240}
+					>
 						<button
 							slot="trigger"
 							draggable="false"
