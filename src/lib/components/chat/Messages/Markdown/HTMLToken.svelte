@@ -107,7 +107,7 @@
 			{token.text}
 		{/if}
 	{:else if token.text.includes(`<file type="html"`)}
-		{@const match = token.text.match(/<file type="html" id="([^"]+)"/)}
+		{@const match = token.text.match(/<file type="html" id="([a-f0-9-]+)"/i)}
 		{@const fileId = match && match[1]}
 		{#if fileId}
 			<iframe
