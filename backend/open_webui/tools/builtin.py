@@ -1737,10 +1737,13 @@ async def manage_canvas(
     """
     if not __user__:
         return JSONCodec.dumps({'error': 'User context not available'})
+    lock = None
     try:
         from open_webui.models.canvases import CanvasForm, Canvases
+        from open_webui.socket.utils import SOCKET_EVENT_LOCKS
         from open_webui.utils.access_control.canvases import has_canvas_access
         from open_webui.utils.canvases import (
+            CANVAS_EXECUTOR,
             CanvasOperationError,
             draw_canvas,
             place_files,
@@ -1781,6 +1784,11 @@ async def manage_canvas(
                 {'status': 'success', 'id': canvas.id, 'title': canvas.title, 'applied': applied}, ensure_ascii=False
             )
 
+        if method in ('view', 'screenshot'):
+            # Each user has one canvas in memory at a time.
+            user_lock = SOCKET_EVENT_LOCKS.setdefault(('canvas', user.id), asyncio.Lock())
+            await user_lock.acquire()
+            lock = user_lock
         canvas = await Canvases.get_canvas_by_id(id) if id else None
         if not canvas:
             return JSONCodec.dumps({'error': 'Canvas not found', 'code': 'not_found'})
@@ -1810,9 +1818,13 @@ async def manage_canvas(
             if isinstance(image, str) and image:
                 return image
 
-            image = await asyncio.to_thread(
-                draw_canvas, nodes, edges, await resolve_refs(nodes, user), await read_images(nodes, user), ids or None
-            )
+            refs, images = await resolve_refs(nodes, user), await read_images(nodes, user)
+            try:
+                image = await asyncio.get_running_loop().run_in_executor(
+                    CANVAS_EXECUTOR, draw_canvas, nodes, edges, refs, images, ids or None
+                )
+            except CanvasOperationError as e:
+                return JSONCodec.dumps({'error': str(e), 'code': 'invalid_operation'})
             if not image:
                 return JSONCodec.dumps({'error': 'The canvas is empty'})
             note = (
@@ -1861,6 +1873,9 @@ async def manage_canvas(
     except Exception as e:
         log.exception(f'manage_canvas error: {e}')
         return JSONCodec.dumps({'error': str(e), 'code': 'unexpected_error'})
+    finally:
+        if lock:
+            lock.release()
 
 
 # Artifact tools
