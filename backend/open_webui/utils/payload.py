@@ -137,6 +137,17 @@ def apply_params_to_form_data(form_data: dict, model: dict, params: dict | None 
         'model_controls': dict,
     }
 
+    request_keys = {
+        'messages',
+        'files',
+        'features',
+        'tool_ids',
+        'skill_ids',
+        'machine_id',
+        'terminal_id',
+        'regeneration_prompt',
+    }
+
     for key in list(params.keys()):
         if key in open_webui_params:
             del params[key]
@@ -156,7 +167,7 @@ def apply_params_to_form_data(form_data: dict, model: dict, params: dict | None 
     else:
         if isinstance(params, dict):
             for key, value in params.items():
-                if value is not None and key not in form_data:
+                if value is not None and key not in form_data and key not in request_keys:
                     form_data[key] = value
 
         if 'logit_bias' in params and params['logit_bias'] is not None and 'logit_bias' not in form_data:

@@ -47,7 +47,7 @@ from open_webui.models.models import (
     ModelResponse,
     Models,
 )
-from open_webui.models.users import Users
+from open_webui.models.users import UserModel, Users
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import (
     filter_allowed_access_grants,
@@ -468,6 +468,7 @@ async def create_new_model(
         user,
         db,
     )
+    await _verify_new_dependencies(form_data, user, db)
 
     await _verify_images(request, form_data.meta, user, user.id, db)
     await _verify_voice_avatar(request, form_data.meta.voice_avatar, user, user.id, db)
@@ -711,6 +712,7 @@ async def import_models(
                         db,
                         existing_model.meta.knowledge if existing_model else None,
                     )
+                    await _verify_new_dependencies(imported_model, user, db, existing_model)
                     await _check_model_controls(imported_model, existing_model, user, request)
                     uploaded = None
                     save_attempted = False
@@ -820,6 +822,7 @@ async def sync_models(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=ERROR_MESSAGES.UNAUTHORIZED,
             )
+        await _verify_new_dependencies(model, user, db, previous)
         await _check_model_controls(model, previous, user, request)
         if previous and 'voice_avatar' not in model.meta.model_fields_set:
             model.meta.voice_avatar = previous.meta.voice_avatar
@@ -954,6 +957,62 @@ async def delete_model_history_entry(
     return True
 
 
+def _get_dependencies(model: ModelForm | ModelModel) -> set[tuple[str, str]]:
+    """(type, id) of the models, skills, tools, knowledge and notes a model names."""
+    meta = model.meta.model_dump()
+    dependencies = [('model', model.base_model_id)]
+    dependencies += [('model', model_id) for model_id in (meta.get('subagents') or {}).get('model_ids') or []]
+    dependencies += [('skill', skill_id) for skill_id in meta.get('skillIds') or []]
+    dependencies += [('tool', tool_id) for tool_id in meta.get('toolIds') or []]
+    dependencies += [
+        ('knowledge' if item['type'] == 'collection' else item['type'], item.get('id'))
+        for item in meta.get('knowledge') or []
+        if isinstance(item, dict) and item.get('type') not in (None, 'file')
+    ]
+    return {(resource_type, resource_id) for resource_type, resource_id in dependencies if resource_id}
+
+
+async def _verify_new_dependencies(
+    form: ModelForm | ModelModel, user: UserModel, db: AsyncSession, previous: ModelModel | None = None
+) -> None:
+    """Raise 403 if the model names something new that is closed to the user."""
+    if user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL:
+        return
+    dependencies = _get_dependencies(form) - (_get_dependencies(previous) if previous else set())
+    if not dependencies:
+        return
+    from open_webui.models.knowledge import Knowledges
+    from open_webui.models.notes import Notes
+    from open_webui.models.skills import Skills
+    from open_webui.models.tools import Tools
+
+    getters = {
+        'model': Models.get_model_by_id,
+        'skill': Skills.get_skill_by_id,
+        'tool': Tools.get_tool_by_id,
+        'knowledge': Knowledges.get_knowledge_by_id,
+        'note': Notes.get_note_by_id,
+    }
+    # The editor copies the default tools into new models.
+    default_tool_ids = (await Config.get('models.default_metadata', {}, db=db) or {}).get('toolIds') or []
+    for resource_type, resource_id in dependencies - {('tool', tool_id) for tool_id in default_tool_ids}:
+        if resource_type == 'model' and BYPASS_MODEL_ACCESS_CONTROL:
+            continue
+        if resource_type in getters:
+            resource = await getters[resource_type](resource_id, db=db)
+            # Models from other servers may name what this one does not have.
+            if not resource or resource.user_id == user.id:
+                continue
+            if resource_type == 'note':
+                if await has_note_access(user.id, resource, 'read', db):
+                    continue
+            elif await AccessGrants.has_access(
+                user_id=user.id, resource_type=resource_type, resource_id=resource_id, permission='read', db=db
+            ):
+                continue
+        raise HTTPException(403, f'Referenced {resource_type} is not accessible: {resource_id}')
+
+
 async def _verify_version_dependencies(request, form, user, db, previous: list | None = None):
     from open_webui.models.functions import Functions
     from open_webui.models.knowledge import Knowledges
@@ -983,7 +1042,7 @@ async def _verify_version_dependencies(request, form, user, db, previous: list |
         item.get('id') for item in previous or [] if isinstance(item, dict) and item.get('type') == 'file'
     }
     for item in form.meta.knowledge or []:
-        if not isinstance(item, dict) or not item.get('id') or item.get('legacy'):
+        if not isinstance(item, dict) or not item.get('id') or (item.get('legacy') and item.get('type') != 'file'):
             continue
         if item.get('type') == 'file':
             if item['id'] in previous_file_ids:
@@ -1035,6 +1094,7 @@ async def set_model_version(
         raise HTTPException(403, ERROR_MESSAGES.ACCESS_PROHIBITED)
     await _check_model_controls(form, model, user, request)
     await _verify_version_dependencies(request, form, user, db, model.meta.knowledge)
+    await _verify_new_dependencies(form, user, db, model)
     await _verify_images(request, form.meta, user, model.user_id, db)
     await _verify_voice_avatar(request, form.meta.voice_avatar, user, model.user_id, db)
     result = await Models.update_model_by_id(id, form, db=db, user_id=user.id, production_version_id=entry.id)
@@ -1309,6 +1369,7 @@ async def update_model_by_id(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=ERROR_MESSAGES.UNAUTHORIZED,
         )
+    await _verify_new_dependencies(form_data, user, db, model)
 
     if 'profile_image_url' not in form_data.meta.model_fields_set:
         form_data.meta.profile_image_url = model.meta.profile_image_url
