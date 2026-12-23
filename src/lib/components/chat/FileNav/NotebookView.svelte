@@ -4,7 +4,7 @@
 
 	import { getContext, onMount, onDestroy } from 'svelte';
 	import { marked } from 'marked';
-	import DOMPurify from 'dompurify';
+	import { sanitizeDocument, scopedHtml } from '$lib/utils';
 	import { highlightCode } from '$lib/utils/codeHighlight';
 	import {
 		createNotebookSession,
@@ -76,7 +76,7 @@
 
 	// Markdown / output helpers
 	const renderMarkdown = (src: string): string =>
-		DOMPurify.sanitize(marked.parse(src, { async: false }) as string);
+		sanitizeDocument(marked.parse(src, { async: false }) as string);
 
 	const stripAnsi = (s: string): string => s.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
 
@@ -94,7 +94,20 @@
 
 	const getOutputHtml = (output: NotebookOutput): string | null => {
 		if (!output.data?.['text/html']) return null;
-		return DOMPurify.sanitize(toStr(output.data['text/html']));
+		return sanitizeDocument(toStr(output.data['text/html']), true);
+	};
+
+	/** Toggles the checkbox of a clicked label. */
+	const toggleCheckbox = (event: MouseEvent) => {
+		const target = event.target as Element;
+		const label = target.closest('label');
+		if (!label?.htmlFor || target.closest('a[href], input')) return;
+		event.preventDefault();
+		const checkbox = (event.currentTarget as Element).querySelector<HTMLInputElement>(
+			`[type="checkbox"][id="${CSS.escape(label.htmlFor)}"]`
+		);
+		checkbox?.focus();
+		checkbox?.click();
 	};
 
 	const getOutputText = (output: NotebookOutput): string | null => {
@@ -397,7 +410,12 @@
 										{@const images = getOutputImages(output)}
 										{@const text = getOutputText(output)}
 										{#if html}
-											<div class="nb-output-html">{@html html}</div>
+											<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+											<div
+												class="nb-output-html"
+												use:scopedHtml={html}
+												on:click|capture={toggleCheckbox}
+											></div>
 										{/if}
 										{#each images as src}
 											<img {src} alt="Output" class="nb-output-img" />
@@ -457,6 +475,9 @@
 	.nb-cell-markdown {
 		padding-top: 0.5rem;
 		padding-bottom: 0.5rem;
+		overflow-x: auto;
+		overflow-y: hidden;
+		contain: layout;
 	}
 	.nb-markdown :global(h1) {
 		font-size: 1.4rem;
@@ -590,6 +611,8 @@
 	}
 	.nb-outputs {
 		border-top: 1px solid rgba(128, 128, 128, 0.15);
+		overflow: hidden;
+		contain: layout;
 	}
 	:global(.dark) .nb-outputs {
 		border-top-color: rgba(128, 128, 128, 0.25);

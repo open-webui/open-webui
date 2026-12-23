@@ -8,10 +8,11 @@
 	import MarkdownDocument from './MarkdownDocument.svelte';
 	import { settings, config } from '$lib/stores';
 	import { injectCsp } from '$lib/utils/csp';
-	import { parseCsv, sanitizeSvg } from '$lib/utils';
+	import { parseCsv } from '$lib/utils';
 	import Spinner from '../../common/Spinner.svelte';
 	import PdfPagesPreview from '../../common/PdfPagesPreview.svelte';
 	import PanzoomContainer from '../../common/PanzoomContainer.svelte';
+	import SVGContent from '../../common/SVGContent.svelte';
 	import DocxPreview from '../../common/DocxPreview.svelte';
 	import PptxPreview from '../../common/PptxPreview.svelte';
 	import JsonTreeView from './JsonTreeView.svelte';
@@ -458,7 +459,7 @@
 					className="svg-preview w-full h-full flex items-center justify-center p-3"
 					options={{ zoomDoubleClickSpeed: 1 }}
 				>
-					{@html sanitizeSvg(fileContent)}
+					<SVGContent svg={fileContent} alt={selectedFile?.split('/').pop()} />
 				</PanzoomContainer>
 			{/key}
 		{:else}

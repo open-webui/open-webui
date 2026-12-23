@@ -576,6 +576,7 @@ html.high-contrast .tiptap ul[data-type='taskList'] li[data-checked='true'] > di
 	margin: 0.75rem 0;
 	padding: 0.25rem 0 0.25rem 0.875rem;
 	border-inline-start: 2px solid color-mix(in oklab, var(--color-base-500) 30%, transparent);
+	contain: paint;
 }
 
 .tiptap .note-embed-title {
