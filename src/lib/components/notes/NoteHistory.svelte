@@ -9,6 +9,7 @@
 	import RichTextInput from '$lib/components/common/RichTextInput.svelte';
 	import { noteMarkdownToHtml } from './markdown';
 	import { getNoteHistory, getNoteHistoryById, restoreNoteHistoryById } from '$lib/apis/notes';
+	import type { NoteContent } from '$lib/apis/notes';
 
 	const i18n: any = getContext('i18n');
 
@@ -23,7 +24,7 @@
 	export let beforeRestore: () => Promise<void> = async () => {};
 
 	let entries: { id: string; title: string; created_at: number }[] | null = null;
-	let selected: { id: string; snapshot: { json: any; html: string; md: string } } | null = null;
+	let selected: { id: string; snapshot: NoteContent } | null = null;
 	let restoring = false;
 
 	$: if (show) load(noteId, pageId);
@@ -102,6 +103,7 @@
 								json={true}
 								value={selected.snapshot.json ?? null}
 								html={selected.snapshot.html || noteMarkdownToHtml(selected.snapshot.md ?? '')}
+								fileIds={selected.snapshot.file_ids}
 								editable={false}
 								link={true}
 								image={true}
