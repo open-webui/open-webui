@@ -219,6 +219,8 @@
 </script>
 
 <div class="notebook-view">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{kernelError ?? ''}</div>
+
 	<!-- Toolbar -->
 	{#if !readOnly && target?.baseUrl && target?.key && filePath}
 		<div class="nb-toolbar flex items-center gap-1 px-2 py-0.5">

@@ -126,6 +126,8 @@
 </script>
 
 <div class="sqlite-view flex flex-col h-full">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error ?? queryError ?? ''}</div>
+
 	{#if loading}
 		<div class="flex items-center justify-center h-full"><Spinner className="size-4" /></div>
 	{:else if error}

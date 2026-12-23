@@ -353,6 +353,17 @@
 					</div>
 				{/if}
 
+				<div class="sr-only" aria-live="polite" aria-atomic="true">
+					{selectedTab !== 'preview'
+						? ''
+						: isExcel && excelError
+							? $i18n.t('Failed to load Excel/CSV file. Please try downloading it instead.')
+							: isDocx && docxError
+								? $i18n.t('Failed to load DOCX file. Please try downloading it instead.')
+								: isPptx && pptxError
+									? $i18n.t('Failed to load PPTX file. Please try downloading it instead.')
+									: ''}
+				</div>
 				{#if isAudio || isPDF || isExcel || isCode || isMarkdown || isDocx || isPptx}
 					<div
 						role="tablist"

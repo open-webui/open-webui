@@ -364,6 +364,7 @@
 	role="region"
 	aria-label={$i18n.t('Pyodide file browser')}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error ?? ''}</div>
 	<!-- Retired upload hint: keep its translation. {$i18n.t('Drop files here')} -->
 	<FilesOverlay show={isDragOver} />
 

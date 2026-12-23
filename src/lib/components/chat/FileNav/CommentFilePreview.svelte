@@ -358,6 +358,9 @@
 	}}
 	on:click={(e) => reveal(e, touchInteraction || e.detail === 0)}
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{previewError ? $i18n.t('Preview failed') : ''}
+	</div>
 	{#if loading}<div class="flex h-full items-center justify-center">
 			<Spinner className="size-3.5 text-base-400 dark:text-base-500" />
 		</div>

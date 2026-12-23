@@ -84,7 +84,9 @@
 		</div>
 
 		<div class="sr-only" aria-live="polite" aria-atomic="true">
-			{#if query.trim() && !loading && !error}
+			{#if error}
+				{error}
+			{:else if query.trim() && !loading}
 				{filtered.length === 0
 					? $i18n.t('No results found')
 					: filtered.length === 1

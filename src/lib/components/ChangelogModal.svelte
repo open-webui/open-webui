@@ -91,6 +91,10 @@
 	containerClassName="p-3"
 >
 	<div class="flex max-h-[80vh] flex-col">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">
+			{error ? $i18n.t('Could not load release notes.') : ''}
+		</div>
+
 		<div
 			class="flex shrink-0 items-start justify-between gap-4 px-4 pb-2.5 pt-3 dark:text-base-0 text-base-1000"
 		>

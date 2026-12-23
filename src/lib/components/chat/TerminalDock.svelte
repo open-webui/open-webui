@@ -216,6 +216,8 @@
 </script>
 
 <div class="terminal-dock min-h-0">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{expanded ? error : ''}</div>
+
 	<div
 		class="flex h-7 min-w-0 items-center border-base-1000/5 text-[11px] text-base-500 dark:border-base-0/5 dark:text-base-400"
 		class:border-b={expanded}

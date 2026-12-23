@@ -137,6 +137,10 @@
 </script>
 
 <div id="tab-usage" class="flex h-full min-h-0 flex-col">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{!loading && !usage ? $i18n.t('Failed to load usage') : ''}
+	</div>
+
 	{#if loading}
 		<div class="flex flex-1 items-center justify-center">
 			<Spinner className="size-5" />

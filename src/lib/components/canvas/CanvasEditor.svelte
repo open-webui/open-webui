@@ -140,6 +140,8 @@
 
 <PageTitle title={`${canvas?.title ?? $i18n.t('Canvas')} / ${$WEBUI_NAME}`} />
 
+<div class="sr-only" aria-live="polite" aria-atomic="true">{error ?? ''}</div>
+
 {#if canvas}
 	<AccessControlModal
 		bind:show={showAccessControlModal}
