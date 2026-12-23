@@ -256,7 +256,7 @@
 		</ConsecutiveDetailsGroup>
 	{:else if displayItem.type === 'file'}
 		{#if displayItem.item?.displayed || ($settings?.machineFileDisplay ?? $settings?.terminalFileDisplay) === 'inline'}
-			<ToolOutputFile item={displayItem.item} {chatId} modelId={model?.id ?? null} />
+			<ToolOutputFile item={displayItem.item} {chatId} modelId={model?.id ?? null} {allowEmbeds} />
 		{/if}
 	{:else if displayItem.type === 'resource'}
 		<div class="my-1.5 max-w-full">

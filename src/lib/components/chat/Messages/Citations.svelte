@@ -104,7 +104,7 @@
 			if (typeof embedUrl === 'string' && (isValidHttpUrl(embedUrl) || embedUrl.startsWith('//'))) {
 				if (readOnly) {
 					// Open in new tab if readOnly
-					window.open(embedUrl, '_blank');
+					window.open(embedUrl, '_blank', 'noopener');
 					return;
 				} else {
 					showTabs.set(true);
@@ -184,6 +184,7 @@
 	citation={selectedCitation}
 	{showPercentage}
 	{showRelevance}
+	allowEmbeds={!readOnly}
 />
 
 {#if citations.length > 0}

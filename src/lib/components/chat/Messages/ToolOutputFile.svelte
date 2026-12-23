@@ -20,6 +20,7 @@
 	export let item: any;
 	export let chatId = '';
 	export let modelId: string | null = null;
+	export let allowEmbeds: boolean = false;
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -297,6 +298,7 @@
 					{targetPage}
 					bind:selectedExcelSheet
 					readOnly={true}
+					allowScripts={allowEmbeds ? undefined : false}
 				/>
 				{#if !loading && fileImageUrl === null && fileVideoUrl === null && fileAudioUrl === null && filePdfData === null && fileSqliteData === null && fileModelData === null && fileDocxData === null && fileContent === null && excelWorkbook === null && fileOfficeSlides === null}
 					<div
