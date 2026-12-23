@@ -463,7 +463,7 @@
 			id: 'admin:cluster',
 			titleKey: 'settings.admin.cluster.title',
 			title: $i18n.t('settings.admin.cluster.title'),
-			searchKeys: ['Nodes', 'Replication', 'Force Sync', 'Redis', 'Health'],
+			searchKeys: ['Force Sync All', 'Replication', 'Cluster Revision', 'Redis Pub/Sub active'],
 			searchPrefixes: ['settings.admin.cluster.']
 		},
 		{

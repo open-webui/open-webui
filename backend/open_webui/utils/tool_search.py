@@ -521,16 +521,30 @@ async def search_tools_with_embeddings(query: str, candidates: dict[str, dict], 
     config = await Config.get_many(
         'rag.embedding_engine',
         'rag.embedding_model',
+        'rag.openai.api_base_url',
+        'rag.ollama.base_url',
+        'rag.azure_openai.base_url',
+        'rag.azure_openai.api_version',
         'rag.embedding_query_prefix',
         'rag.embedding_content_prefix',
     )
-    embedding_engine = config.get('rag.embedding_engine', '')
-    embedding_model = config.get('rag.embedding_model', '')
     content_prefix = config['rag.embedding_content_prefix']
+    engine = config['rag.embedding_engine']
+    base_url = {
+        'openai': config['rag.openai.api_base_url'],
+        'ollama': config['rag.ollama.base_url'],
+        'azure_openai': config['rag.azure_openai.base_url'],
+    }.get(engine, '')
+    api_version = config['rag.azure_openai.api_version'] if engine == 'azure_openai' else ''
+    embedding_key = (engine, (config['rag.embedding_model'] or '').strip(), base_url, api_version)
     state = request.app.state
     cache_state = getattr(state, 'tool_search_embedding_cache', None)
-    if cache_state is None or cache_state['function'] is not embedding_function:
-        cache_state = {'function': embedding_function, 'vectors': OrderedDict()}
+    if (
+        cache_state is None
+        or cache_state['function'] is not embedding_function
+        or cache_state['embedding_key'] != embedding_key
+    ):
+        cache_state = {'function': embedding_function, 'embedding_key': embedding_key, 'vectors': OrderedDict()}
         state.tool_search_embedding_cache = cache_state
     cache = cache_state['vectors']
     query_vector = validate_embedding_vectors(
@@ -541,7 +555,7 @@ async def search_tools_with_embeddings(query: str, candidates: dict[str, dict], 
     missing = {}
     for name in names:
         text = semantic_tool_text(name, candidates[name])
-        key = (user.id, embedding_engine, embedding_model, content_prefix, hashlib.sha256(text.encode()).hexdigest())
+        key = (user.id, content_prefix, hashlib.sha256(text.encode()).hexdigest())
         if key in cache:
             vectors[name] = cache[key]
             cache.move_to_end(key)

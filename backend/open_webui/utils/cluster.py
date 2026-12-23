@@ -282,9 +282,12 @@ async def _sync_oauth_local(app: FastAPI) -> None:
 
 
 async def _sync_retrieval_local(app: FastAPI, *, force: bool = False) -> None:
+    from open_webui.retrieval.utils import RERANKING_RELOAD_LOCK, get_local_reranking_model
     from open_webui.routers.retrieval import (
         EMBEDDING_CONFIG_KEYS,
         RERANKING_CONFIG_KEYS,
+        _embedding_reload_lock,
+        get_local_embedding_model,
         load_embedding_model,
         load_reranking_model,
     )
@@ -297,52 +300,72 @@ async def _sync_retrieval_local(app: FastAPI, *, force: bool = False) -> None:
 
         external._store_list_cache.clear()
 
-    emb_config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
-    emb_sig = (emb_config.get('rag.embedding_engine', ''), emb_config.get('rag.embedding_model', ''))
-    if force or getattr(app.state, '_cluster_ef_signature', None) != emb_sig:
-        # Only reload local SentenceTransformer when engine/model actually changed (or forced when local engine active).
-        if emb_sig[0] == '' or getattr(app.state, 'ef', None) is not None:
-            await load_embedding_model(app, emb_config)
-            if emb_sig[0] == '' and emb_sig[1] and not USE_SLIM and app.state.ef is None:
-                raise RuntimeError('Failed to load local embedding model')
-        app.state._cluster_ef_signature = emb_sig
+    async with _embedding_reload_lock:
+        emb_config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
+        emb_sig = (emb_config.get('rag.embedding_engine', ''), emb_config.get('rag.embedding_model', ''))
+        local_ef_model = get_local_embedding_model(emb_config)
+        if (
+            force
+            or getattr(app.state, '_cluster_ef_signature', None) != emb_sig
+            or getattr(app.state, 'ef_model_name', None) != local_ef_model
+        ):
+            if local_ef_model is not None or getattr(app.state, 'ef', None) is not None:
+                await load_embedding_model(app, emb_config)
+                if local_ef_model is not None and app.state.ef is None:
+                    raise RuntimeError('Failed to load local embedding model')
+            else:
+                app.state.ef_model_name = None
+            app.state._cluster_ef_signature = emb_sig
 
-    rerank_config = await Config.get_many(*RERANKING_CONFIG_KEYS)
-    rerank_sig = (
-        rerank_config.get('rag.reranking_engine', ''),
-        rerank_config.get('rag.reranking_model', ''),
-        bool(rerank_config.get('rag.enable_hybrid_search', False)),
-        bool(rerank_config.get('rag.bypass_embedding_and_retrieval', False)),
-    )
-    if force or getattr(app.state, '_cluster_rf_signature', None) != rerank_sig:
-        needs_local_rf = rerank_sig[0] not in ('external', 'decisions') and rerank_sig[2] and not rerank_sig[3]
-        if needs_local_rf or getattr(app.state, 'rf', None) is not None:
-            await load_reranking_model(app, rerank_config)
-            if needs_local_rf and rerank_sig[1] and not USE_SLIM and app.state.rf is None:
-                raise RuntimeError('Failed to load local reranking model')
-        app.state._cluster_rf_signature = rerank_sig
+    async with RERANKING_RELOAD_LOCK:
+        rerank_config = await Config.get_many(*RERANKING_CONFIG_KEYS)
+        rerank_sig = (
+            rerank_config.get('rag.reranking_engine', ''),
+            rerank_config.get('rag.reranking_model', ''),
+            bool(rerank_config.get('rag.enable_hybrid_search', False)),
+            bool(rerank_config.get('rag.bypass_embedding_and_retrieval', False)),
+        )
+        local_rf_model = get_local_reranking_model(rerank_config)
+        if (
+            force
+            or getattr(app.state, '_cluster_rf_signature', None) != rerank_sig
+            or getattr(app.state, 'rf_model_name', None) != local_rf_model
+        ):
+            if local_rf_model is not None or getattr(app.state, 'rf', None) is not None:
+                await load_reranking_model(app, rerank_config)
+                if local_rf_model is not None and app.state.rf is None:
+                    raise RuntimeError('Failed to load local reranking model')
+            else:
+                app.state.rf_model_name = None
+            app.state._cluster_rf_signature = rerank_sig
 
 
 async def _sync_audio_local(app: FastAPI, *, force: bool = False) -> None:
     from open_webui.config import WHISPER_MODEL_AUTO_UPDATE
-    from open_webui.routers.audio import set_faster_whisper_model
+    from open_webui.routers.audio import _whisper_reload_lock, set_faster_whisper_model
 
-    audio_config = await Config.get_many('audio.stt.engine', 'audio.stt.whisper_model')
-    engine = audio_config.get('audio.stt.engine', '')
-    whisper_model = audio_config.get('audio.stt.whisper_model', '')
-    audio_sig = (engine, whisper_model)
+    async with _whisper_reload_lock:
+        audio_config = await Config.get_many('audio.stt.engine', 'audio.stt.whisper_model')
+        engine = audio_config.get('audio.stt.engine', '')
+        whisper_model = audio_config.get('audio.stt.whisper_model', '')
+        audio_sig = (engine, whisper_model)
 
-    if not force and getattr(app.state, '_cluster_audio_signature', None) == audio_sig:
-        return
+        if (
+            not force
+            and getattr(app.state, '_cluster_audio_signature', None) == audio_sig
+            and (engine != '' or getattr(app.state, 'faster_whisper_model_name', None) == whisper_model)
+        ):
+            return
 
-    if engine == '' and not USE_SLIM:
-        if getattr(app.state, 'faster_whisper_model', None) is not None or whisper_model:
-            app.state.faster_whisper_model = await asyncio.to_thread(
-                set_faster_whisper_model, whisper_model, WHISPER_MODEL_AUTO_UPDATE
-            )
-    else:
         app.state.faster_whisper_model = None
-    app.state._cluster_audio_signature = audio_sig
+        app.state.faster_whisper_model_name = None
+        if engine == '' and not USE_SLIM:
+            if whisper_model:
+                app.state.faster_whisper_model = await asyncio.to_thread(
+                    set_faster_whisper_model, whisper_model, WHISPER_MODEL_AUTO_UPDATE
+                )
+                app.state.faster_whisper_model_name = whisper_model
+        app.state._cluster_audio_signature = audio_sig
 
 
 async def _sync_config_local(app: FastAPI) -> None:

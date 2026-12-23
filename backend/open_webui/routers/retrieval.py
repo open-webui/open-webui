@@ -79,8 +79,10 @@ from open_webui.retrieval.utils import (
     filter_accessible_collections,
     get_content_from_url,
     get_embedding_function,
+    get_local_reranking_model,
     get_model_path,
     RERANKING_CONFIG_KEYS,
+    RERANKING_RELOAD_LOCK,
     get_app_reranking_function,
     is_media_content_type,
     is_youtube_url,
@@ -242,6 +244,7 @@ async def load_reranking_model(app, config: dict | None = None):
     if app.state.rf is not None:
         # unloads current internal reranking model and clears VRAM cache
         app.state.rf = None
+        app.state.rf_model_name = None
         import gc
 
         gc.collect()
@@ -251,12 +254,10 @@ async def load_reranking_model(app, config: dict | None = None):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-    if (
-        config['rag.reranking_engine'] not in ('external', 'decisions')
-        and config['rag.enable_hybrid_search']
-        and not config['rag.bypass_embedding_and_retrieval']
-    ):
-        app.state.rf = await asyncio.to_thread(get_rf, (config['rag.reranking_model'] or '').strip())
+    local_rf_model = get_local_reranking_model(config)
+    if local_rf_model is not None:
+        app.state.rf = await asyncio.to_thread(get_rf, local_rf_model)
+    app.state.rf_model_name = local_rf_model
 
 
 # API routes
@@ -558,11 +559,34 @@ def get_embedding_function_by_config(config: dict, ef):
     )
 
 
+_embedding_reload_lock = asyncio.Lock()
+
+
+def get_local_embedding_model(config: dict) -> str | None:
+    """Configured local embedding model name, or None when using a remote engine."""
+    if USE_SLIM or config['rag.embedding_engine'] != '':
+        return None
+    return (config['rag.embedding_model'] or '').strip() or None
+
+
+async def _ensure_embedding_model(app: FastAPI, config: dict) -> dict:
+    ef_model_name = get_local_embedding_model(config)
+    if getattr(app.state, 'ef_model_name', None) == ef_model_name:
+        return config
+    async with _embedding_reload_lock:
+        fresh_config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
+        ef_model_name = get_local_embedding_model(fresh_config)
+        if getattr(app.state, 'ef_model_name', None) != ef_model_name:
+            await load_embedding_model(app, fresh_config)
+        return {**config, **fresh_config}
+
+
 def get_app_embedding_function(app):
     """Embeds with the stored settings at call time, so every instance follows config changes."""
 
     async def embedding_function(query, prefix=None, user=None):
         config = await Config.get_many(*EMBEDDING_CONFIG_KEYS)
+        config = await _ensure_embedding_model(app, config)
         return await get_embedding_function_by_config(config, app.state.ef)(query, prefix, user)
 
     return embedding_function
@@ -576,6 +600,7 @@ async def load_embedding_model(app, config: dict | None = None):
     if app.state.ef is not None:
         # unloads current internal embedding model and clears VRAM cache
         app.state.ef = None
+        app.state.ef_model_name = None
         import gc
 
         gc.collect()
@@ -585,7 +610,10 @@ async def load_embedding_model(app, config: dict | None = None):
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-    app.state.ef = await asyncio.to_thread(get_ef, config['rag.embedding_engine'], config['rag.embedding_model'])
+    local_ef_model = get_local_embedding_model(config)
+    if local_ef_model is not None:
+        app.state.ef = await asyncio.to_thread(get_ef, config['rag.embedding_engine'], local_ef_model)
+    app.state.ef_model_name = local_ef_model
 
 
 @router.post('/embedding/update')
@@ -620,13 +648,14 @@ async def update_embedding_config(request: Request, form_data: EmbeddingModelUpd
             updates['rag.azure_openai.api_version'] = form_data.azure_openai_config.version or ''
         config.update(updates)
 
-        await load_embedding_model(request.app, config)
-        if hasattr(request.app.state, 'tool_search_embedding_cache'):
-            request.app.state.tool_search_embedding_cache = None
-        request.app.state._cluster_ef_signature = (
-            config.get('rag.embedding_engine', ''),
-            config.get('rag.embedding_model', ''),
-        )
+        async with _embedding_reload_lock:
+            await load_embedding_model(request.app, config)
+            if hasattr(request.app.state, 'tool_search_embedding_cache'):
+                request.app.state.tool_search_embedding_cache = None
+            request.app.state._cluster_ef_signature = (
+                config.get('rag.embedding_engine', ''),
+                config.get('rag.embedding_model', ''),
+            )
 
         await save_cluster_config(request.app, updates, ['retrieval'], reason='embedding_config_updated')
         return {
@@ -1119,13 +1148,6 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             )
         except ToolSearchError as e:
             raise HTTPException(400, str(e))
-    try:
-        await load_reranking_model(request.app, config)
-    except Exception as e:
-        log.error(f'Error loading reranking model: {e}')
-        updates['rag.enable_hybrid_search'] = False
-        config['rag.enable_hybrid_search'] = False
-
     if form_data.web is not None:
         for field, value in form_data.web.model_dump(exclude_unset=True).items():
             if field == 'YOUTUBE_LOADER_TRANSLATION':
@@ -1136,12 +1158,20 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
                 updates[RETRIEVAL_CONFIG_KEYS[field]] = value
         config.update(updates)
 
-    request.app.state._cluster_rf_signature = (
-        config.get('rag.reranking_engine', ''),
-        config.get('rag.reranking_model', ''),
-        bool(config.get('rag.enable_hybrid_search', False)),
-        bool(config.get('rag.bypass_embedding_and_retrieval', False)),
-    )
+    async with RERANKING_RELOAD_LOCK:
+        try:
+            await load_reranking_model(request.app, config)
+        except Exception as e:
+            log.error(f'Error loading reranking model: {e}')
+            updates['rag.enable_hybrid_search'] = False
+            config['rag.enable_hybrid_search'] = False
+
+        request.app.state._cluster_rf_signature = (
+            config.get('rag.reranking_engine', ''),
+            config.get('rag.reranking_model', ''),
+            bool(config.get('rag.enable_hybrid_search', False)),
+            bool(config.get('rag.bypass_embedding_and_retrieval', False)),
+        )
 
     await save_cluster_config(request.app, updates, ['retrieval'], reason='rag_config_updated')
 
@@ -1604,6 +1634,8 @@ async def save_docs_to_vector_db(
     add: bool = False,
     user: UserModel | None = None,
 ) -> bool:
+    config = await _ensure_embedding_model(request.app, config)
+    ef = request.app.state.ef
     texts, metadatas = await run_in_threadpool(
         _chunk_docs, request, docs, collection_name, config, metadata=metadata, split=split
     )
@@ -1620,7 +1652,7 @@ async def save_docs_to_vector_db(
                 return True
 
         log.debug('generating embeddings for %s', collection_name)
-        embedding_function = get_embedding_function_by_config(config, request.app.state.ef)
+        embedding_function = get_embedding_function_by_config(config, ef)
 
         batch_size = config['rag.embedding_batch_size']
         buffer_size = EMBEDDING_BUFFER_SIZE
