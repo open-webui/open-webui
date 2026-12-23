@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import logging
 import time
@@ -334,7 +335,7 @@ class YdocManager:
                 await self._redis.decrby(size_key, update_size)
                 return False
             redis_key = f'{self._redis_key_prefix}:{document_id}:updates'
-            await self._redis.rpush(redis_key, JSONCodec.dumps(list(update)))
+            await self._redis.rpush(redis_key, base64.b64encode(update_bytes))
             list_len = await self._redis.llen(redis_key)
             if list_len >= self.COMPACTION_THRESHOLD:
                 await self._compact_updates_redis(document_id)
@@ -355,6 +356,11 @@ class YdocManager:
             return await self._redis.scard(session_key)
         return sum(1 for members in self._users.values() if user_id in members)
 
+    @staticmethod
+    def _decode_update(update: str) -> bytes:
+        """Read a stored update, which earlier versions wrote as a JSON list of numbers."""
+        return bytes(JSONCodec.loads(update)) if update.startswith('[') else base64.b64decode(update)
+
     async def _compact_updates_redis(self, document_id: str):
         """Rolling compaction: squash oldest half into one snapshot."""
         redis_key = f'{self._redis_key_prefix}:{document_id}:updates'
@@ -364,14 +370,13 @@ class YdocManager:
         mid = len(all_updates) // 2
         ydoc = Y.Doc()
         for raw in all_updates[:mid]:
-            ydoc.apply_update(bytes(JSONCodec.loads(raw)))
-        snapshot_list = list(ydoc.get_update())
-        snapshot = JSONCodec.dumps(snapshot_list)
+            ydoc.apply_update(self._decode_update(raw))
+        snapshot = ydoc.get_update()
         pipe = self._redis.pipeline()
         pipe.delete(redis_key)
-        pipe.rpush(redis_key, snapshot, *all_updates[mid:])
+        pipe.rpush(redis_key, base64.b64encode(snapshot), *all_updates[mid:])
         await pipe.execute()
-        new_size = len(snapshot_list) + sum(len(JSONCodec.loads(raw)) for raw in all_updates[mid:])
+        new_size = len(snapshot) + sum(len(self._decode_update(raw)) for raw in all_updates[mid:])
         await self._redis.set(f'{self._redis_key_prefix}:{document_id}:size', new_size)
 
     def _compact_updates_memory(self, document_id: str):
@@ -389,7 +394,7 @@ class YdocManager:
         if self._redis:
             redis_key = f'{self._redis_key_prefix}:{document_id}:updates'
             updates = await self._redis.lrange(redis_key, 0, -1)
-            return [bytes(JSONCodec.loads(update)) for update in updates]
+            return [self._decode_update(update) for update in updates]
         else:
             return self._updates.get(document_id, [])
 
