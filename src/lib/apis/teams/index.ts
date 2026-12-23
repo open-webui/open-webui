@@ -103,7 +103,8 @@ export const createNewTeam = (
 	}
 ) => request<Team>(token, '/create', 'POST', team);
 
-export const getTeamById = (token: string, id: string) => request<Team>(token, `/id/${id}`);
+export const getTeamById = (token: string, id: string) =>
+	request<Team>(token, `/id/${encodeURIComponent(id)}`);
 
 export const getTeamInfoById = (token: string, id: string) =>
 	request<TeamInfo>(token, `/id/${id}/info`);

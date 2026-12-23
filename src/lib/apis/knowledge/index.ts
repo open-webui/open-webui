@@ -564,7 +564,7 @@ export const searchKnowledgeFiles = async (
 export const getKnowledgeById = async (token: string, id: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/knowledge/${id}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/knowledge/${encodeURIComponent(id)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

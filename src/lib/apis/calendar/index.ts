@@ -303,7 +303,7 @@ export const getCalendarEventById = async (
 ): Promise<CalendarEventModel> => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/events/${eventId}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/calendars/events/${encodeURIComponent(eventId)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',
