@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -245,7 +246,7 @@ async def subscribe_calendar(
     url = ics_url(form_data.url)
     try:
         content, headers = await fetch_ics(url)
-        parsed = parse_ics(content, user.timezone)
+        parsed = await asyncio.to_thread(parse_ics, content, user.timezone)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e) or ERROR_MESSAGES.INVALID_URL) from e
 
@@ -755,7 +756,7 @@ async def import_calendar_file(
     if max_bytes is not None and len(content) > max_bytes:
         raise HTTPException(status_code=413, detail='The file is larger than the upload size limit')
     try:
-        parsed = parse_ics(content, user.timezone)
+        parsed = await asyncio.to_thread(parse_ics, content, user.timezone)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     await CalendarEvents.sync_calendar_events(calendar_id, user.id, ical_events(calendar_id, parsed['events']))
