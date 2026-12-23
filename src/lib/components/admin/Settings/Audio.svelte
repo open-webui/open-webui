@@ -76,6 +76,7 @@
 	let STT_ENGINE = '';
 	let STT_MODEL = '';
 	let STT_SUPPORTED_CONTENT_TYPES = '';
+	let STT_ALLOWED_EXTENSIONS = '';
 	let STT_WHISPER_MODEL = '';
 	let STT_AZURE_API_KEY = '';
 	let STT_AZURE_REGION = '';
@@ -124,6 +125,7 @@
 		AUDIO_STT_ENGINE: STT_ENGINE,
 		AUDIO_STT_MODEL: STT_MODEL,
 		AUDIO_STT_SUPPORTED_CONTENT_TYPES: STT_SUPPORTED_CONTENT_TYPES,
+		AUDIO_STT_ALLOWED_EXTENSIONS: STT_ALLOWED_EXTENSIONS,
 		WHISPER_MODEL: STT_WHISPER_MODEL,
 		AUDIO_STT_AZURE_API_KEY: STT_AZURE_API_KEY,
 		AUDIO_STT_AZURE_REGION: STT_AZURE_REGION,
@@ -152,6 +154,7 @@
 		REALTIME_CALL_PROMPT_TEMPLATE: $i18n.t('Prompt Template'),
 		AUDIO_STT_ENGINE: $i18n.t('settings.admin.audio.speechToTextEngine.label'),
 		AUDIO_STT_SUPPORTED_CONTENT_TYPES: $i18n.t('settings.admin.audio.supportedMimeTypes.label'),
+		AUDIO_STT_ALLOWED_EXTENSIONS: $i18n.t('settings.admin.audio.allowedFileExtensions.label'),
 		AUDIO_STT_OPENAI_API_BASE_URL: $i18n.t('settings.admin.audio.sttOpenaiApiBaseUrl.label'),
 		AUDIO_STT_OPENAI_API_KEY: $i18n.t('settings.admin.audio.sttOpenaiApiKey.label'),
 		AUDIO_STT_OPENAI_API_REQUEST_FORMAT: $i18n.t('settings.admin.audio.requestFormat.label'),
@@ -319,6 +322,9 @@
 				ENGINE: STT_ENGINE,
 				MODEL: STT_MODEL,
 				SUPPORTED_CONTENT_TYPES: STT_SUPPORTED_CONTENT_TYPES.split(','),
+				ALLOWED_EXTENSIONS: STT_ALLOWED_EXTENSIONS.split(',')
+					.map((ext) => ext.trim().toLowerCase().replace(/^\./, ''))
+					.filter((ext) => ext !== ''),
 				WHISPER_MODEL: STT_WHISPER_MODEL,
 				DEEPGRAM_API_KEY: STT_DEEPGRAM_API_KEY,
 				AZURE_API_KEY: STT_AZURE_API_KEY,
@@ -384,6 +390,7 @@
 			STT_ENGINE = res.stt.ENGINE;
 			STT_MODEL = res.stt.MODEL;
 			STT_SUPPORTED_CONTENT_TYPES = (res?.stt?.SUPPORTED_CONTENT_TYPES ?? []).join(',');
+			STT_ALLOWED_EXTENSIONS = (res?.stt?.ALLOWED_EXTENSIONS ?? []).join(', ');
 			STT_WHISPER_MODEL = res.stt.WHISPER_MODEL;
 			STT_AZURE_API_KEY = res.stt.AZURE_API_KEY;
 			STT_AZURE_REGION = res.stt.AZURE_REGION;
@@ -575,6 +582,18 @@
 						class={inputClass}
 						bind:value={STT_SUPPORTED_CONTENT_TYPES}
 						placeholder={$i18n.t('e.g., audio/wav,audio/mpeg,video/* (leave blank for defaults)')}
+					/>
+				</AdminSettingField>
+				<AdminSettingField
+					label={$i18n.t('settings.admin.audio.allowedFileExtensions.label')}
+					description={$i18n.t('settings.admin.audio.allowedFileExtensions.description')}
+					forId="stt-allowed-extensions"
+				>
+					<input
+						id="stt-allowed-extensions"
+						class={inputClass}
+						bind:value={STT_ALLOWED_EXTENSIONS}
+						placeholder={$i18n.t('e.g. mp3, wav, m4a')}
 					/>
 				</AdminSettingField>
 			{/if}
