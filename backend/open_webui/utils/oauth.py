@@ -153,7 +153,7 @@ logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
 
-async def get_system_oauth_token(request, user):
+async def get_system_oauth_token(request, user, force_refresh: bool = False):
     """Get the system OAuth token for a user.
 
     Primary path: use the oauth_session_id cookie (browser requests).
@@ -164,10 +164,19 @@ async def get_system_oauth_token(request, user):
     try:
         oauth_session_id = request.cookies.get('oauth_session_id', None)
         if oauth_session_id:
-            oauth_token = await request.app.state.oauth_manager.get_oauth_token(
-                user.id,
-                oauth_session_id,
-            )
+            if force_refresh:
+                cookie_session = await OAuthSessions.get_session_by_id_and_user_id(oauth_session_id, user.id)
+                if cookie_session and not (cookie_session.provider or '').startswith('mcp:'):
+                    return await request.app.state.oauth_manager.get_oauth_token(
+                        user.id,
+                        oauth_session_id,
+                        force_refresh=True,
+                    )
+            else:
+                oauth_token = await request.app.state.oauth_manager.get_oauth_token(
+                    user.id,
+                    oauth_session_id,
+                )
 
         # Fallback: no cookie (automation, API key, etc.) — use most recent session
         if oauth_token is None:
@@ -181,6 +190,7 @@ async def get_system_oauth_token(request, user):
                 oauth_token = await request.app.state.oauth_manager.get_oauth_token(
                     user.id,
                     best.id,
+                    force_refresh=force_refresh,
                 )
     except Exception as e:
         log.error(f'Error getting OAuth token: {e}')
