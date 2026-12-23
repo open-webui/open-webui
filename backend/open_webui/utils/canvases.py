@@ -680,7 +680,7 @@ def check_html(html: str) -> None:
         raise ValueError('it is empty')
     if len(html.encode('utf-8', errors='replace')) > MAX_HTML_BYTES:
         raise ValueError(f'it is over {MAX_HTML_BYTES // 1024} KiB')
-    if re.search(r'<script\b[^>]*\s(?:src|type\s*=\s*["\']?module)\b', html, re.IGNORECASE):
+    if re.search(r'<script\b[^<>]*\s(?:src|type\s*=\s*["\']?module)\b', html, re.IGNORECASE):
         raise ValueError('scripts must be classic and inline: a canvas page has no network. Chart.js is built in')
 
 

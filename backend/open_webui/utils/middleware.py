@@ -356,7 +356,7 @@ DEFAULT_CODE_INTERPRETER_TAGS = [('<code_interpreter>', '</code_interpreter>')]
 
 def _start_tag_pattern(start_tag: str) -> str:
     if start_tag.startswith('<') and start_tag.endswith('>'):
-        return rf'<{re.escape(start_tag[1:-1])}(\s.*?)?>'
+        return rf'<{re.escape(start_tag[1:-1])}(\s[^<>\n]*)?>'
     return re.escape(start_tag)
 
 
@@ -4805,7 +4805,7 @@ async def streaming_chat_response_handler(response, ctx):
                     attributes = {}
                     if not tag_content:
                         return attributes
-                    matches = re.findall(r'(\w+)\s*=\s*"([^"]+)"', tag_content)
+                    matches = re.findall(r'\b(\w+)\s*=\s*"([^"]+)"', tag_content)
                     for key, value in matches:
                         attributes[key] = value
                     return attributes

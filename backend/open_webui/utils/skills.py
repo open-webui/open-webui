@@ -6,8 +6,8 @@ from open_webui.utils.misc import get_content_from_message, set_last_user_messag
 
 
 # Match DB skill IDs and machine skill IDs created by the $ picker.
-SKILL_ID_RE = r'(?:[a-z0-9_-]+|terminal:[^|>\s]+)'
-SKILL_MENTION_RE = re.compile(rf'<(?:\$({SKILL_ID_RE})(?:\|[^>]*)?|/({SKILL_ID_RE})\|[^>]*)>')
+SKILL_ID_RE = r'(?:[a-z0-9_-]+|terminal:[^<|>\s]+)'
+SKILL_MENTION_RE = re.compile(rf'<(?:\$({SKILL_ID_RE})(?:\|(?:(?!<\$)[^>])*+)?|/({SKILL_ID_RE})\|(?:(?!</)[^>])*+)>')
 
 
 def _get_text_parts(message: dict) -> list[str]:
@@ -29,7 +29,9 @@ def extract_skill_ids_from_messages(messages: list[dict]) -> set[str]:
     return ids
 
 
-SKILL_MENTION_STRIP_RE = re.compile(rf'<(?:\$({SKILL_ID_RE})(?:\|([^>]*))?|/({SKILL_ID_RE})\|([^>]*))>')
+SKILL_MENTION_STRIP_RE = re.compile(
+    rf'<(?:\$({SKILL_ID_RE})(?:\|((?:(?!<\$)[^>])*+))?|/({SKILL_ID_RE})\|((?:(?!</)[^>])*+))>'
+)
 
 
 def replace_skill_mentions_with_labels(text: str) -> str:

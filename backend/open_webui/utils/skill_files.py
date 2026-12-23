@@ -78,7 +78,7 @@ def iter_skill_headings(content: str):
             continue
         heading = re.match(r' {0,3}(#{1,6})(?:[ \t]+(.*)|$)', text)
         if heading:
-            title = re.sub(r'(?:^|[ \t]+)#+[ \t]*$', '', heading[2] or '').strip()
+            title = re.sub(r'(?:^|[ \t])#+[ \t]*$', '', heading[2] or '').strip()
             yield {'title': title, 'level': len(heading[1]), 'offset': line_offset}
 
 

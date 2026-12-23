@@ -121,7 +121,7 @@ def parse_arguments(raw):
     """Accept complete JSON or JSON-compatible Python literals, never invent missing values."""
     if isinstance(raw, str):
         text = raw.strip()
-        fence = re.fullmatch(r'```(?:json)?\s*\n(.*?)\n```', text, re.DOTALL)
+        fence = text.endswith('\n```') and re.fullmatch(r'```(?:json)?\s*\n(.*?)\n```', text, re.DOTALL)
         if fence:
             text = fence[1]
         try:
@@ -246,8 +246,8 @@ def split_tool_calls(calls):
     return expanded
 
 
-_CALL_BLOCK = re.compile(r'<tool_call>(.*?)</tool_call>|<function=([\w.\-]+)>(.*?)</function>', re.DOTALL)
-_PARAMETER = re.compile(r'<parameter=([\w.\-]+)>(.*?)</parameter>', re.DOTALL)
+_CALL_BLOCK = re.compile(r'\s*(?:<tool_call>(.*?)</tool_call>|<function=([\w.\-]+)>(.*?)</function>)', re.DOTALL)
+_PARAMETER = re.compile(r'\s*<parameter=([\w.\-]+)>(.*?)</parameter>', re.DOTALL)
 
 
 def recover_tool_calls(text, allowed_names):
@@ -255,9 +255,7 @@ def recover_tool_calls(text, allowed_names):
     if not isinstance(text, str) or len(text) > 65_536:
         return []
     calls, cursor = [], 0
-    for match in _CALL_BLOCK.finditer(text):
-        if text[cursor : match.start()].strip():
-            return []
+    while match := _CALL_BLOCK.match(text, cursor):
         try:
             if match[1] is not None:
                 data = parse_arguments(match[1])
@@ -267,8 +265,8 @@ def recover_tool_calls(text, allowed_names):
             else:
                 name, body = match[2], match[3]
                 arguments, end = {}, 0
-                for parameter in _PARAMETER.finditer(body):
-                    if body[end : parameter.start()].strip() or parameter[1] in arguments:
+                while parameter := _PARAMETER.match(body, end):
+                    if parameter[1] in arguments:
                         return []
                     arguments[parameter[1]] = parameter[2]
                     end = parameter.end()
