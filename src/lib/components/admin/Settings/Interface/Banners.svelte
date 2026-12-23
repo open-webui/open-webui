@@ -1,6 +1,8 @@
 <script lang="ts">
+	import type { Banner } from '$lib/types';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import LocalizedField from '$lib/components/common/LocalizedField.svelte';
+	import ReorderHandle from '$lib/components/common/ReorderHandle.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import EllipsisVertical from '$lib/components/icons/EllipsisVertical.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -9,7 +11,7 @@
 	import SettingsSelect from '$lib/components/common/SettingsSelect.svelte';
 	const i18n = getContext('i18n');
 
-	export let banners = [];
+	export let banners: Banner[] = [];
 	export let locale = '';
 
 	const positionChangeHandler = (bannerListElement: HTMLElement) => {
@@ -40,13 +42,19 @@
 			class="flex items-start gap-1 rounded-lg border border-base-100/40 bg-transparent px-2 py-1 transition focus-within:border-blue-400 dark:border-base-850/50 dark:focus-within:border-blue-500"
 			id="banner-item-{banner.id}"
 		>
-			<Tooltip content={$i18n.t('Reorder')}>
-				<div
-					class="item-handle flex h-6 w-3 shrink-0 cursor-move items-center justify-center text-base-400 dark:text-base-600"
-				>
-					<EllipsisVertical className="size-3.5" />
-				</div>
-			</Tooltip>
+			<ReorderHandle
+				id="banner-reorder-{banner.id}"
+				name={banner.content}
+				index={bannerIdx}
+				count={banners.length}
+				className="item-handle -ms-2 -me-1 flex h-6 w-6 shrink-0 ps-2 pe-1 cursor-move items-center justify-center text-base-400 dark:text-base-600"
+				onMove={(direction) => {
+					banners.splice(bannerIdx + direction, 0, ...banners.splice(bannerIdx, 1));
+					banners = banners;
+				}}
+			>
+				<EllipsisVertical className="size-3.5" />
+			</ReorderHandle>
 			<div class="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-start sm:gap-2">
 				<SettingsSelect
 					bind:value={banner.type}

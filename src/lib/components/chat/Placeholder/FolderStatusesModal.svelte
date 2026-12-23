@@ -12,6 +12,7 @@
 	} from '$lib/utils/folders';
 	import { colorDot, tagColors } from '$lib/utils/tags';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import ReorderHandle from '$lib/components/common/ReorderHandle.svelte';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
 	import EmojiPicker from '$lib/components/common/EmojiPicker.svelte';
@@ -140,7 +141,7 @@
 
 		<form on:submit|preventDefault={save}>
 			<div bind:this={list} class="max-h-[60vh] overflow-y-auto">
-				{#each draft as item (item.id)}
+				{#each draft as item, itemIdx (item.id)}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div
 						class="group flex h-8 items-center gap-2 rounded-lg px-1 transition-opacity {dragId ===
@@ -154,11 +155,17 @@
 						on:dragover|preventDefault={() => reorder(item.id)}
 						on:dragend={() => (dragId = '')}
 					>
-						<span
-							class="flex w-3 shrink-0 cursor-grab justify-center text-base-300 opacity-0 transition group-hover:opacity-100 dark:text-base-600"
-							role="button"
-							tabindex="-1"
-							aria-label={$i18n.t('Reorder')}
+						<ReorderHandle
+							id="status-reorder-{item.id}"
+							name={item.name}
+							index={itemIdx}
+							count={draft.length}
+							className="-ms-1 -me-2 flex size-6 shrink-0 cursor-grab items-center justify-center ps-1 pe-2 text-base-300 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 dark:text-base-600"
+							onMove={(direction) => {
+								const next = [...draft];
+								next.splice(itemIdx + direction, 0, ...next.splice(itemIdx, 1));
+								draft = next;
+							}}
 							on:pointerdown={() => (dragId = item.id)}
 							on:pointerup={() => (dragId = '')}
 						>
@@ -173,7 +180,7 @@
 									r="1"
 								/></svg
 							>
-						</span>
+						</ReorderHandle>
 
 						{#if item.id === NO_STATUS}
 							<span class="flex size-6 shrink-0 items-center justify-center"><StatusIcon /></span>

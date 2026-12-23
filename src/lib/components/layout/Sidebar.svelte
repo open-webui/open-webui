@@ -88,6 +88,7 @@
 	} from '$lib/apis/chats';
 	import { createNewFolder, getFolders, updateFolderParentIdById } from '$lib/apis/folders';
 	import { updateUserSettings } from '$lib/apis/users';
+	import { announce } from '$lib/utils/announce';
 	import { placeInSection, saveFolderListSettings } from '$lib/utils/folderSections';
 	import { v4 as uuidv4 } from 'uuid';
 	import { WEBUI_API_BASE_URL, WEBUI_BASE_URL } from '$lib/constants';
@@ -138,7 +139,9 @@
 	import Dropdown from '../common/Dropdown.svelte';
 	import DropdownMenu from '../common/DropdownMenu.svelte';
 	import CheckIcon from '../icons/Check.svelte';
+	import ChevronDown from '../icons/ChevronDown.svelte';
 	import ChevronRight from '../icons/ChevronRight.svelte';
+	import ChevronUp from '../icons/ChevronUp.svelte';
 	import DropdownSub from '../common/DropdownSub.svelte';
 	import ArchiveBoxIcon from '../icons/ArchiveBox.svelte';
 	import GarbageBinIcon from '../icons/GarbageBin.svelte';
@@ -313,6 +316,7 @@
 	].filter((group) => group.length > 0);
 	let showFolders = false;
 	let showFoldersMenu = false;
+	let openSectionMenu = '';
 	// Sections of the user's own in the folder list
 	$: folderSections = $settings?.folderSections ?? [];
 	let renamingSectionId: string | null = null;
@@ -578,6 +582,25 @@
 		}
 	});
 
+	const saveSectionOrder = async (visibleOrder: string[]) => {
+		// Hidden sections keep their slots; visible ones fill the rest in the new order.
+		const queue = [...visibleOrder];
+		const next = sectionOrder.map((id) => (visibleOrder.includes(id) ? queue.shift() : id));
+		settings.set({ ...$settings, sidebarSectionOrder: next });
+		await updateUserSettings(getAccessToken(), { ui: { sidebarSectionOrder: next } });
+	};
+
+	const moveSection = async (id: string, direction: number) => {
+		await tick();
+		const trigger = document.activeElement as HTMLElement | null;
+		const next = visibleSections.filter((section) => section !== id);
+		next.splice(visibleSections.indexOf(id) + direction, 0, id);
+		void saveSectionOrder(next);
+		await tick();
+		trigger?.focus();
+		announce($i18n.t('Moved {{name}}', { name: sectionLabels[id] }));
+	};
+
 	const sortableSections = (node: HTMLElement) => {
 		if ($mobile) return;
 		const sortable = new Sortable(node, {
@@ -594,11 +617,7 @@
 				// Put the node back so Svelte's keyed each does the move.
 				from.insertBefore(item, from.children[oldIndex + (oldIndex < newIndex ? 0 : 1)] ?? null);
 
-				// Hidden sections keep their slots; visible ones fill the rest in the new order.
-				const queue = [...visibleOrder];
-				const next = sectionOrder.map((id) => (visibleOrder.includes(id) ? queue.shift() : id));
-				settings.set({ ...$settings, sidebarSectionOrder: next });
-				await updateUserSettings(getAccessToken(), { ui: { sidebarSectionOrder: next } });
+				await saveSectionOrder(visibleOrder);
 			}
 		});
 		return { destroy: () => sortable.destroy() };
@@ -1376,6 +1395,28 @@
 <!-- Every section heading's ⋯ menu ends with these. -->
 {#snippet sectionVisibilityItems(id: string, close = () => {})}
 	<button
+		class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 disabled:opacity-40"
+		disabled={visibleSections[0] === id}
+		on:click={() => {
+			close();
+			moveSection(id, -1);
+		}}
+	>
+		<ChevronUp className="size-3.5" />
+		<div class="flex items-center">{$i18n.t('Move up')}</div>
+	</button>
+	<button
+		class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900 disabled:opacity-40"
+		disabled={visibleSections.at(-1) === id}
+		on:click={() => {
+			close();
+			moveSection(id, 1);
+		}}
+	>
+		<ChevronDown className="size-3.5" />
+		<div class="flex items-center">{$i18n.t('Move down')}</div>
+	</button>
+	<button
 		class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
 		on:click={() => {
 			close();
@@ -1390,7 +1431,11 @@
 
 <!-- A ⋯ menu for headings that have no other menu items. -->
 {#snippet sectionMoreMenu(id: string)}
-	<Dropdown align="start">
+	<Dropdown
+		align="start"
+		show={openSectionMenu === id}
+		onOpenChange={(open) => (openSectionMenu = open ? id : '')}
+	>
 		<Tooltip content={$i18n.t('More')}>
 			<button
 				type="button"
@@ -1403,7 +1448,7 @@
 
 		<div slot="content">
 			<DropdownMenu className="min-w-[10.625rem]">
-				{@render sectionVisibilityItems(id)}
+				{@render sectionVisibilityItems(id, () => (openSectionMenu = ''))}
 			</DropdownMenu>
 		</div>
 	</Dropdown>

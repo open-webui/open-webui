@@ -45,6 +45,7 @@
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import AdminSettingRow from './AdminSettingRow.svelte';
 	import Search from '$lib/components/icons/Search.svelte';
+	import ReorderHandle from '$lib/components/common/ReorderHandle.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import FilterMenu from '$lib/components/workspace/common/FilterMenu.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
@@ -536,6 +537,10 @@
 		const target = parent.children[oldIndex < newIndex ? oldIndex : oldIndex + 1];
 		parent.insertBefore(item, target);
 
+		moveModel(oldIndex, newIndex);
+	};
+
+	const moveModel = (oldIndex: number, newIndex: number) => {
 		// Anchor on the visible neighbor so filtered-out models keep their place
 		const movedModelId = filteredModels[oldIndex].id;
 		const anchorModelId = filteredModels[newIndex].id;
@@ -1176,9 +1181,16 @@
 												/>{/if}
 										</button>
 									{:else}
-										<Tooltip content={$i18n.t('Drag to reorder')}>
-											<EllipsisVertical className="size-3.5 cursor-move model-item-handle" />
-										</Tooltip>
+										<ReorderHandle
+											id="model-reorder-{model.id}"
+											name={model.name}
+											index={modelIdx}
+											count={filteredModels.length}
+											className="-my-[0.3125rem] -ms-2.5 flex size-6 cursor-move items-center justify-end model-item-handle"
+											onMove={(direction) => moveModel(modelIdx, modelIdx + direction)}
+										>
+											<EllipsisVertical className="size-3.5" />
+										</ReorderHandle>
 									{/if}
 								</div>
 
