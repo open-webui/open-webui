@@ -85,7 +85,7 @@ from open_webui.utils.auth import (
 )
 from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_account, update_mfa_config
+from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_password, update_mfa_config
 from open_webui.utils.misc import validate_email_format
 from open_webui.utils.rate_limit import RateLimiter
 from open_webui.utils.sessions import (
@@ -598,10 +598,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
             )
 
         if username_list and form_data.user.lower() in username_list:
-            if (await get_mfa_config()).ENABLE_MFA:
-                existing = await Users.get_user_by_email(email, db=db)
-                if existing:
-                    await limit_account(existing.id, 'password')
+            is_limited = await limit_password(request, email)
             # Also needed after binding as the user: the search can match someone else's entry.
             connection_user = Connection(
                 server,
@@ -610,7 +607,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
                 auto_bind='NONE',
                 authentication='SIMPLE',
             )
-            if not await asyncio.to_thread(connection_user.bind):
+            if is_limited or not await asyncio.to_thread(connection_user.bind):
                 raise Exception('Authentication failed.')
 
             if not email:
@@ -906,17 +903,16 @@ async def signin(
                 detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED,
             )
 
-        if (await get_mfa_config()).ENABLE_MFA:
-            existing = await Users.get_user_by_email(form_data.email.lower(), db=db)
-            if existing:
-                await limit_account(existing.id, rate_limit_key if is_known_device else 'password')
+        is_limited = await limit_password(
+            request, form_data.email.lower(), rate_limit_key if is_known_device else 'password'
+        )
 
         authenticated = await Auths.authenticate_user(
             form_data.email.lower(),
             lambda pw: verify_password(form_data.password, pw),
             db=db,
         )
-        user, auth = authenticated if authenticated else (None, None)
+        user, auth = authenticated if authenticated and not is_limited else (None, None)
 
     if user:
         return await create_signin_response(request, user, db, response, source=auth_source, auth=auth)
