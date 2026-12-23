@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { settings } from '$lib/stores';
 	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import { getContext, onMount } from 'svelte';
@@ -122,7 +123,9 @@
 					<span class="flex items-center justify-center">
 						<span
 							class="flex size-4 items-center justify-center rounded-full {isToday
-								? 'bg-blue-500 text-white'
+								? ($settings?.highContrastMode ?? false)
+									? 'bg-blue-600 text-white'
+									: 'bg-blue-500 text-white'
 								: day.getMonth() !== today.getMonth()
 									? 'text-base-300 dark:text-base-600'
 									: ''}">{day.getDate()}</span

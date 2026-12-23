@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getContext, onDestroy } from 'svelte';
-	import { config, user } from '$lib/stores';
+	import { config, settings, user } from '$lib/stores';
 	import type { CommentsRequest } from './CommentsPanel.svelte';
 	import { isSavedChatId } from '$lib/utils/chatId';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -75,7 +75,10 @@
 				{#if count > 0}
 					<span
 						aria-hidden="true"
-						class="absolute -top-[3px] -end-[5px] flex h-3 min-w-3 items-center justify-center whitespace-nowrap rounded-full bg-red-500 px-px text-[8px] leading-none font-normal text-white"
+						class="absolute -top-[3px] -end-[5px] flex h-3 min-w-3 items-center justify-center whitespace-nowrap rounded-full {($settings?.highContrastMode ??
+						false)
+							? 'bg-red-600'
+							: 'bg-red-500'} px-px text-[8px] leading-none font-normal text-white"
 						>{count > 99 ? '99+' : count}</span
 					>
 				{/if}
