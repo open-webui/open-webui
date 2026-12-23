@@ -6,7 +6,7 @@
 	import type RFB from '@novnc/novnc';
 	import Icon from '../FileNav/Icon.svelte';
 	import { machineRequest, type MachineTarget } from '$lib/apis/machines';
-	import { openMachineSocket } from '$lib/apis/machines/socket';
+	import { openMachineSocket, reconnectOnExpiredToken } from '$lib/apis/machines/socket';
 
 	const i18n = getContext<any>('i18n');
 	export let target: MachineTarget;
@@ -129,11 +129,22 @@
 					});
 				});
 			}
-			socket.addEventListener('close', (event) => {
+			socket.addEventListener('close', async (event) => {
 				if (version !== generation) return;
 				viewer?.disconnect();
 				viewer = null;
 				socket = null;
+				if (
+					await reconnectOnExpiredToken(
+						event,
+						() => version === generation,
+						() => void connect(),
+						() => {
+							status = $i18n.t('Reconnecting…');
+						}
+					)
+				)
+					return;
 				if (event.code >= 4000 && event.code < 5000) {
 					error = $i18n.t('Desktop access denied. Reopen this tab.');
 					status = '';

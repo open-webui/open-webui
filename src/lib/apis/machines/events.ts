@@ -1,5 +1,5 @@
 import type { ListeningPort, MachineTarget } from './index';
-import { openMachineSocket } from './socket';
+import { openMachineSocket, reconnectOnExpiredToken } from './socket';
 
 function watchMachineEvents(
 	target: MachineTarget,
@@ -26,8 +26,17 @@ function watchMachineEvents(
 				/* Ignore invalid event frames. */
 			}
 		};
-		socket.onclose = (event) => {
+		socket.onclose = async (event) => {
 			if (stopped) return;
+			if (
+				await reconnectOnExpiredToken(
+					event,
+					() => !stopped,
+					connect,
+					() => onError('Live updates unavailable')
+				)
+			)
+				return;
 			onError('Live updates unavailable');
 			if (event.code >= 4000 && event.code < 5000) return;
 			retry = setTimeout(connect, retryDelay);

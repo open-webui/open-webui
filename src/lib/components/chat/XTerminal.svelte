@@ -4,7 +4,11 @@
 	import type { Terminal } from '@xterm/xterm';
 	import type { FitAddon } from '@xterm/addon-fit';
 	import { machineRequest, MachineRequestError, type MachineTarget } from '$lib/apis/machines';
-	import { assignTerminalChat, openMachineSocket } from '$lib/apis/machines/socket';
+	import {
+		assignTerminalChat,
+		openMachineSocket,
+		reconnectOnExpiredToken
+	} from '$lib/apis/machines/socket';
 	import { mobile } from '$lib/stores';
 
 	export let target: MachineTarget;
@@ -276,16 +280,26 @@
 				disconnect();
 				await outputPending;
 				if (destroyed) return;
-				if (event.code === 1000 || [4001, 4003, 4004].includes(event.code)) {
+				if (
+					await reconnectOnExpiredToken(
+						event,
+						() => !destroyed,
+						() => void connect(),
+						() => {
+							reconnecting = true;
+						}
+					)
+				)
+					return;
+				if (event.code === 1000 || [4001, 4003, 4004, 4012].includes(event.code)) {
 					reconnecting = false;
+					const denied = [4001, 4003, 4012].includes(event.code);
 					onUnavailable(
-						event.code === 4001 || event.code === 4003
-							? 'Terminal access denied'
-							: 'Session no longer available',
-						event.code === 4001 || event.code === 4003 ? 403 : 404
+						denied ? 'Terminal access denied' : 'Session no longer available',
+						denied ? 403 : 404
 					);
 					write(
-						event.code === 4001 || event.code === 4003
+						denied
 							? '\r\n[Terminal access denied. Check your sign-in and permissions.]\r\n'
 							: '\r\n[Session no longer available.]\r\n'
 					);

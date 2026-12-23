@@ -641,6 +641,23 @@ async def get_verified_user_by_token(token: str, *, via_cookie: bool = False):
     return user
 
 
+def decode_session_token(token: str) -> dict | None:
+    """Decode a signed session JWT without checking exp."""
+    try:
+        claims = jwt.decode(token, SESSION_SECRET, algorithms=[ALGORITHM], options={'verify_exp': False})
+    except jwt.InvalidTokenError:
+        return None
+    if (
+        type(claims.get('exp')) is not int
+        or claims.get('typ') != 'session'
+        or not isinstance(claims.get('sid'), str)
+        or not claims['sid']
+        or 'id' not in claims
+    ):
+        return None
+    return claims
+
+
 async def get_verified_user_by_id(user_id: str | None):
     if not user_id:
         return None
