@@ -17,18 +17,20 @@ import qrcode.image.svg
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from open_webui.env import WEBUI_AUTH, WEBUI_SECRET_KEY
 from open_webui.internal.db import get_async_db
 from open_webui.models.auths import Auth, AuthModel, Auths, MfaChallenge, MfaData, MfaLimit, MfaResetTicket
 from open_webui.models.config import Config
 from open_webui.models.users import Users
+from open_webui.utils.rate_limit import RateLimiter
 from pydantic import BaseModel, StrictBool, ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 CHALLENGE_SECONDS = 300
 LIMIT_SECONDS = 900
+password_limiter = RateLimiter(limit=10, window=LIMIT_SECONDS)
 MFA_CONFIG_KEYS = {
     'ENABLE_MFA': 'auth.mfa.enable',
     'MFA_ALLOW_OAUTH_BYPASS': 'auth.mfa.allow_oauth_bypass',
@@ -165,6 +167,31 @@ async def limit_account(user_id: str, kind: str, *, expected_stamp=None, check_s
             if error.status_code != 409:
                 raise
     raise HTTPException(409, 'Authentication is busy. Please try again.')
+
+
+async def limit_password(request: Request, email: str, kind: str = 'password') -> bool:
+    """Count a password attempt, True when the stored limit refuses it."""
+    if not (await get_mfa_config()).ENABLE_MFA:
+        return False
+    user = await Users.get_user_by_email(email)
+    redis = request.app.state.redis
+    key = f'mfa:{kind}:{email}'
+    # Refused attempts don't extend the wait
+    if not await password_limiter.remaining(redis, key) or await password_limiter.is_limited(redis, key):
+        await record_mfa_event('auth.mfa.throttled', user.id if user else None)
+        raise HTTPException(
+            429,
+            'Too many attempts. Please try again later.',
+            headers={'Retry-After': str(password_limiter.window + password_limiter.bucket_size)},
+        )
+    if user:
+        try:
+            await limit_account(user.id, kind)
+        except HTTPException as error:
+            if error.status_code == 503:
+                raise
+            return True
+    return False
 
 
 def new_challenge(auth: AuthModel, kind: str, auth_method: str, auth_time: int, **context) -> tuple[str, MfaChallenge]:
