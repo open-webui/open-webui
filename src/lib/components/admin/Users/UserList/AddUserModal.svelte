@@ -186,9 +186,9 @@
 						on:click={() => (view = 'form')}>{$i18n.t('Add User')}</button
 					>
 					<span aria-hidden="true">›</span>
-					<span>{$i18n.t('Import CSV')}</span>
+					<h2>{$i18n.t('Import CSV')}</h2>
 				{:else}
-					<span>{$i18n.t('Add User')}</span>
+					<h2>{$i18n.t('Add User')}</h2>
 				{/if}
 			</div>
 			<button

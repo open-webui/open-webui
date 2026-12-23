@@ -247,13 +247,13 @@
 >
 	<div>
 		<div class=" flex justify-between dark:text-base-100 px-4 pt-3 pb-2">
-			<div class="text-sm font-medium self-center">
+			<h2 class="text-sm font-medium self-center">
 				{#if edit}
 					{$i18n.t('settings.admin.models.routerModels.edit.label')}
 				{:else}
 					{$i18n.t('settings.admin.models.routerModels.add.label')}
 				{/if}
-			</div>
+			</h2>
 			<div class="flex items-center gap-2">
 				<LanguageModeSelect
 					bind:value={locale}

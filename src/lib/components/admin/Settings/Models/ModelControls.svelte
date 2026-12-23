@@ -210,9 +210,9 @@
 >
 	<div class="px-4 pb-4 pt-3 dark:text-base-200">
 		<div class="mb-3 flex items-center justify-between gap-3">
-			<div class="text-sm font-medium">
+			<h2 class="text-sm font-medium">
 				{editingKey ? $i18n.t('Edit control') : $i18n.t('Add control')}
-			</div>
+			</h2>
 			<button
 				type="button"
 				class={actionClass}

@@ -18,7 +18,7 @@
 <Modal bind:show ariaLabel={name} size="md">
 	<div class="px-2 py-4">
 		<div class="mb-3 flex items-center justify-between gap-2 px-2 text-sm">
-			<span class="flex-1 truncate" dir="auto">{name}</span>
+			<h2 class="flex-1 truncate" dir="auto">{name}</h2>
 			<button
 				type="button"
 				aria-label={$i18n.t('Close')}

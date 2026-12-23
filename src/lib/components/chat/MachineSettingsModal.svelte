@@ -79,7 +79,7 @@
 
 	<div class="flex-1 min-w-0 min-h-0 flex flex-col">
 		<div class="flex shrink-0 items-center gap-1.5 dark:text-base-300 px-4 pt-3 pb-1">
-			<div class="text-sm">{current.name}</div>
+			<h2 class="text-sm">{current.name}</h2>
 			{#if label}<div
 					class="min-w-0 truncate text-xs text-base-500 dark:text-base-400"
 					title={label}

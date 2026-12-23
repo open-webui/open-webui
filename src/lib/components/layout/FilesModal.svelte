@@ -293,12 +293,12 @@
 		</div>
 
 		<div class="mb-2 flex h-6 items-center gap-2">
-			<div class="flex flex-1 items-center gap-1.5 text-sm font-medium">
+			<h2 class="flex flex-1 items-center gap-1.5 text-sm font-medium">
 				{$i18n.t('Files')}
 				{#if shownFileCount !== null}<span class="text-xs font-normal tabular-nums text-base-400"
 						>{shownFileCount}</span
 					>{/if}
-			</div>
+			</h2>
 			<Dropdown closeOnSelect align="end">
 				<button
 					type="button"

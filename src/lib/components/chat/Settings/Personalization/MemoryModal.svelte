@@ -58,13 +58,13 @@
 <Modal ariaLabel={edit ? $i18n.t('Edit Memory') : $i18n.t('Add Memory')} bind:show size="sm">
 	<div>
 		<div class=" flex justify-between dark:text-base-300 px-4 pt-3 pb-2">
-			<div class="text-sm font-medium self-center">
+			<h2 class="text-sm font-medium self-center">
 				{#if edit}
 					{$i18n.t('Edit Memory')}
 				{:else}
 					{$i18n.t('Add Memory')}
 				{/if}
-			</div>
+			</h2>
 			<button aria-label={$i18n.t('Close')} class="self-center" on:click={() => (show = false)}>
 				<XMark className={'size-4'} />
 			</button>

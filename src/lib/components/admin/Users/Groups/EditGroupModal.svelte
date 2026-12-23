@@ -261,9 +261,9 @@
 
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		<div class="flex shrink-0 justify-between px-4 pt-3 pb-1 dark:text-base-300">
-			<div class="self-center text-sm">
+			<h2 class="self-center text-sm">
 				{navTabs.find((tab) => tab.id === selectedTab)?.label ?? title}
-			</div>
+			</h2>
 		</div>
 
 		<form

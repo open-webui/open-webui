@@ -289,7 +289,7 @@
 
 	<div class={showPersonalization ? 'flex-1 min-w-0 min-h-0 flex flex-col' : ''}>
 		<div class=" flex shrink-0 justify-between dark:text-base-300 px-4 pt-3 pb-1">
-			<div class=" text-sm self-center">
+			<h2 class=" text-sm self-center">
 				{#if showPersonalization}
 					{selectedTab === 'personalization'
 						? $i18n.t('settings.personal.personalization.title')
@@ -299,7 +299,7 @@
 				{:else}
 					{$i18n.t('Create Folder')}
 				{/if}
-			</div>
+			</h2>
 			<div class="flex items-center gap-1">
 				{#if edit && folder && selectedTab === 'general' && ($user?.role === 'admin' || (folder.user_id === $user?.id && $user?.permissions?.sharing?.folders))}
 					<AccessButton disabled={loading} on:click={() => (showAccessModal = true)} />
@@ -630,7 +630,7 @@
 	<Modal bind:show={showDirectoryPicker} ariaLabel={$i18n.t('Choose working directory')} size="md">
 		<div class="px-2 py-4">
 			<div class="mb-3 flex items-center justify-between px-2 text-sm">
-				<span>{$i18n.t('Choose working directory')}</span>
+				<h2>{$i18n.t('Choose working directory')}</h2>
 				<button
 					type="button"
 					aria-label={$i18n.t('Close')}

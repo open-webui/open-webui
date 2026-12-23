@@ -83,7 +83,7 @@
 <Modal ariaLabel={citation?.source?.name ?? $i18n.t('Citation')} size="lg" bind:show>
 	<div>
 		<div class=" flex justify-between dark:text-base-300 px-4.5 pt-3 pb-2">
-			<div class=" text-sm font-medium self-center flex items-center">
+			<h2 class=" text-sm font-medium self-center flex items-center">
 				{#if citation?.source?.name}
 					{@const document = mergedDocuments?.[0]}
 					{#if document?.metadata?.file_id || isValidHttpUrl(document.source?.url)}
@@ -113,7 +113,7 @@
 				{:else}
 					{$i18n.t('Citation')}
 				{/if}
-			</div>
+			</h2>
 			<button
 				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
 				aria-label={$i18n.t('Close citation modal')}

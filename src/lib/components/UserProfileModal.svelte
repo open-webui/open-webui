@@ -143,11 +143,11 @@
 						class="size-12 shrink-0 rounded-full bg-base-50 object-cover ring-1 ring-base-200/70 dark:bg-base-850 dark:ring-base-0/10"
 					/>
 					<div class="min-w-0 flex-1">
-						<div
+						<h2
 							class="break-words text-base leading-tight text-base-900 dark:text-base-0 md:text-lg"
 						>
 							{user.name}
-						</div>
+						</h2>
 						<div class="flex items-center gap-1.5 py-0.5 text-xs text-base-500">
 							<span
 								class="size-1.5 shrink-0 rounded-full {!user.archived_at && user.is_active

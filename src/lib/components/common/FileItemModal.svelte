@@ -247,7 +247,7 @@
 		<div class=" pb-2">
 			<div class="flex items-start justify-between">
 				<div>
-					<div class="text-sm font-medium dark:text-base-100">
+					<h2 class="text-sm font-medium dark:text-base-100">
 						<a
 							href={item?.type === 'file'
 								? item?.url?.startsWith('http')
@@ -262,7 +262,7 @@
 						>
 							{item?.name ?? 'File'}
 						</a>
-					</div>
+					</h2>
 				</div>
 
 				<div>

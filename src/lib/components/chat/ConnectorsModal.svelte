@@ -70,7 +70,7 @@
 <Modal ariaLabel={$i18n.t('Available Tools')} bind:show size="md">
 	<div>
 		<div class=" flex justify-between dark:text-base-300 px-4 pt-3 pb-1">
-			<div class=" text-sm font-medium self-center">{$i18n.t('Available Tools')}</div>
+			<h2 class=" text-sm font-medium self-center">{$i18n.t('Available Tools')}</h2>
 			<button
 				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
 				aria-label={$i18n.t('Close')}

@@ -116,7 +116,7 @@
 	<div>
 		<div class=" flex justify-between dark:text-base-300 px-4 pt-3 pb-1">
 			<div class="flex items-center gap-2 text-sm font-medium self-center">
-				<div>{title}</div>
+				<h2>{title}</h2>
 				{#if count !== null}
 					<div class="text-sm font-medium text-base-500 dark:text-base-500">
 						{formatNumber(count)}

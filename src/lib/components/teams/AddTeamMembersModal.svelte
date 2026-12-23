@@ -39,7 +39,7 @@
 <Modal ariaLabel={$i18n.t('Add Members')} size="sm" bind:show>
 	<div>
 		<div class="flex justify-between dark:text-base-100 px-4 pt-3 mb-1">
-			<div class="self-center text-sm font-medium">{$i18n.t('Add Members')}</div>
+			<h2 class="self-center text-sm font-medium">{$i18n.t('Add Members')}</h2>
 			<button
 				aria-label={$i18n.t('Close')}
 				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
