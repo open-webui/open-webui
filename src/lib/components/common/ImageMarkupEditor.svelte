@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import type i18nType from '$lib/i18n';
+	import { getContext, onMount, tick } from 'svelte';
+
+	const i18n: typeof i18nType = getContext('i18n');
 
 	/** The viewer's image, already loaded: the canvas takes its natural size. */
 	export let image: HTMLImageElement;
@@ -312,6 +315,7 @@
 	<input
 		bind:this={textInput}
 		bind:value={textValue}
+		aria-label={$i18n.t('Text')}
 		class="absolute bg-transparent outline-hidden border-none p-0 m-0 font-semibold leading-none"
 		style:left="{(textAt[0] / canvas.width) * 100}%"
 		style:top="{(textAt[1] / canvas.height) * 100}%"

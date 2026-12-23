@@ -133,6 +133,7 @@
 						bind:this={input}
 						use:focusWhenVisible
 						bind:value={draft}
+						aria-label={$i18n.t('Text')}
 						rows="1"
 						class="nodrag w-full resize-none bg-transparent text-center outline-hidden"
 						on:blur={commit}
@@ -184,6 +185,7 @@
 					bind:this={input}
 					use:focusWhenVisible
 					bind:value={draft}
+					aria-label={$i18n.t('Text')}
 					rows={Math.max(1, draft.split('\n').length)}
 					cols={Math.max(4, ...draft.split('\n').map((line) => line.length))}
 					class="nodrag resize-none bg-transparent text-center outline-hidden"

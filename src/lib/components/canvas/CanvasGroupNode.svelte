@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type i18nType from '$lib/i18n';
 	import { getContext } from 'svelte';
 	import { NodeResizer, type NodeProps } from '@xyflow/svelte';
 
@@ -10,6 +11,7 @@
 	export let data: $$Props['data'];
 	export let selected: $$Props['selected'] = false;
 
+	const i18n: typeof i18nType = getContext('i18n');
 	const canvas = getContext<CanvasContext>('canvas');
 	const { editing, snap } = canvas;
 
@@ -76,6 +78,7 @@
 				bind:this={input}
 				use:focusWhenVisible
 				bind:value={draft}
+				aria-label={$i18n.t('Name')}
 				class="nodrag bg-transparent outline-hidden"
 				on:blur={commit}
 				on:keydown={(e) => {

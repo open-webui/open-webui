@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type i18nType from '$lib/i18n';
 	import { getContext } from 'svelte';
 
 	import type { MachineServer } from '$lib/apis/machines/index';
@@ -6,7 +7,7 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import Cloud from '$lib/components/icons/Cloud.svelte';
 
-	const i18n = getContext('i18n');
+	const i18n: typeof i18nType = getContext('i18n');
 
 	export let machines: MachineServer[] = [];
 	export let machineServerId = '';
@@ -119,6 +120,7 @@
 						<input
 							type="text"
 							bind:value={machineCwd}
+							aria-label={$i18n.t('Working Directory')}
 							placeholder="/home/user/project"
 							class="w-full bg-transparent outline-hidden text-[0.8125rem] py-1 placeholder:text-base-400 dark:placeholder:text-base-600"
 							on:click={(e) => e.stopPropagation()}

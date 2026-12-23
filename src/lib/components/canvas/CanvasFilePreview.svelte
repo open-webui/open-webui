@@ -192,7 +192,13 @@
 		<div class="flex size-full items-center justify-center"><Spinner className="size-4" /></div>
 	{/if}
 {:else if preview?.fileContent !== undefined && (source || !(isDrawnText(name) || isMarkdownFile(name)))}
-	<FileCodeEditor bind:value={text} filePath={name} readOnly={!editable} onSave={save} />
+	<FileCodeEditor
+		bind:value={text}
+		filePath={name}
+		ariaLabel={$i18n.t('File content')}
+		readOnly={!editable}
+		onSave={save}
+	/>
 {:else if preview?.fileContent !== undefined && editable && isMarkdownFile(name)}
 	<MarkdownFileEditor bind:value={text} path={name} onSave={save} />
 {:else if preview?.excelWorkbook}
