@@ -113,7 +113,7 @@ def page_paths(pages: list[dict]) -> dict[str, str]:
 
 
 def get_content_files(content: dict | None) -> list[dict]:
-    """Attachment blocks are authoritative; HTML/Markdown support external note writers."""
+    """Attachment blocks are authoritative; text attaches the links in file_ids, or all links if it has no list."""
     if not isinstance(content, dict):
         return []
     document = content.get('json')
@@ -137,9 +137,10 @@ def get_content_files(content: dict | None) -> list[dict]:
             stack.extend(reversed(node.get('content') or []))
     else:
         html = content.get('html') or markdown.markdown(content.get('md') or '')
+        file_ids = content.get('file_ids')
         for link in BeautifulSoup(html, 'html.parser').find_all('a', href=True):
             match = re.fullmatch(r'/api/v1/files/([\w-]+)/content', link['href'])
-            if match:
+            if match and (file_ids is None or match[1] in file_ids):
                 file_id = match[1]
                 files[file_id] = {'type': 'file', 'id': file_id, 'name': link.get_text() or file_id, 'size': 0}
     return list(files.values())
@@ -238,6 +239,8 @@ def page_tags(data: dict) -> dict[str, str]:
 def migrate_page_files(page: dict, files: list[dict]) -> None:
     """Consume legacy attachment lists once, preserving existing content and inline images."""
     content = page['content']
+    if 'file_ids' in content:
+        content['file_ids'] += [file['id'] for file in files if isinstance(file, dict) and file.get('id')]
     existing = {file['id'] for file in get_content_files(content)}
     changed = False
     for file in files:
@@ -475,6 +478,8 @@ def update_page_content(
             key in content and not isinstance(content[key], str) for key in ('md', 'html')
         ):
             raise ValueError('Page content must contain text markdown and HTML')
+        if not isinstance(content.get('json'), dict):
+            content = {**content, 'file_ids': [file['id'] for file in get_content_files(page['content'])]}
         page['content'] = {'json': None, 'html': '', 'md': '', **deepcopy(content)}
         page['revision'] = page.get('revision', 0) + 1
         # Socket snapshots retain their generation. External replacements invalidate old documents.
@@ -541,6 +546,20 @@ def sanitize_note_data(data: Optional[dict]) -> Optional[dict]:
             'md': md,
         },
     }
+
+
+def sanitize_incoming_data(data: Optional[dict]) -> Optional[dict]:
+    """Page content of a form. The server keeps the file list itself."""
+    data = sanitize_note_data(data)
+    content = (data or {}).get('content')
+    if not isinstance(content, dict):
+        return data
+    if re.search(r'"(type|id)": \[', json.dumps(content.get('json'))):
+        raise ValueError('Invalid page content')
+    content = {key: value for key, value in content.items() if key != 'file_ids'}
+    if not isinstance(content.get('json'), dict):
+        content = {'html': '', 'md': '', **content, 'json': None, 'file_ids': []}
+    return {**data, 'content': content}
 
 
 class NoteModel(BaseModel):
@@ -635,7 +654,7 @@ class NoteForm(BaseModel):
     def sanitize_data(cls, data):
         if isinstance(data, dict) and 'pages' in data:
             raise ValueError('Create pages using page operations')
-        return sanitize_note_data(data)
+        return sanitize_incoming_data(data)
 
 
 class NoteUpdateForm(BaseModel):
@@ -650,7 +669,7 @@ class NoteUpdateForm(BaseModel):
     @field_validator('data', mode='before')
     @classmethod
     def sanitize_data(cls, data):
-        return sanitize_note_data(data)
+        return sanitize_incoming_data(data)
 
 
 class NoteUserResponse(NoteModel):
@@ -964,7 +983,14 @@ class NoteTable:
         async with get_async_db_context(db) as db:
             result = await db.execute(select(Note).filter(Note.id == id).execution_options(populate_existing=True))
             note = result.scalars().first()
-            return await self._to_note_model(note, db=db) if note else None
+            if not note:
+                return None
+            note_model = await self._to_note_model(note, db=db)
+            for page in note_model.data['pages']:
+                content = page['content']
+                if not isinstance(content.get('json'), dict) and 'file_ids' not in content:
+                    content['file_ids'] = [file['id'] for file in get_content_files(content)]
+            return note_model
 
     async def get_note_ids_by_file_id(self, file_id: str, owner_id: str, db: AsyncSession | None = None) -> list[str]:
         """Find current file attachments in notes owned by the file owner."""

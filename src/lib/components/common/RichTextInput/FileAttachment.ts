@@ -1,4 +1,5 @@
 import { Node } from '@tiptap/core';
+import { DOMParser as PMDOMParser, type Schema } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { createClassComponent } from 'svelte/legacy';
@@ -13,6 +14,24 @@ const fileItemStyle = {
 	colorClassName:
 		'bg-base-50/60 dark:bg-base-0/[0.03] border border-base-100/80 dark:border-base-0/5'
 };
+
+/** Stored page text as a document: links to `fileIds` are attachments, all others stay links. */
+export const noteHtmlToDoc = (schema: Schema, html: string, fileIds: string[] = []) =>
+	new PMDOMParser(schema, [
+		{
+			tag: 'a[href^="/api/v1/files/"]',
+			node: 'fileAttachment',
+			getAttrs: (element) => {
+				const id = element
+					.getAttribute('href')
+					?.match(/^\/api\/v1\/files\/([\w-]+)\/content$/)?.[1];
+				if (!id || !fileIds.includes(id)) return false;
+				const size = element.parentElement?.getAttribute('data-file-size');
+				return { id, name: element.textContent, size: Number(size) || 0 };
+			}
+		},
+		...PMDOMParser.fromSchema(schema).rules
+	]).parse(new DOMParser().parseFromString(html, 'text/html').body);
 
 export default Node.create<{ context: Map<any, any> }>({
 	name: 'fileAttachment',
@@ -29,32 +48,10 @@ export default Node.create<{ context: Map<any, any> }>({
 			size: { default: 0, rendered: false }
 		};
 	},
-	parseHTML() {
-		return [
-			{
-				tag: 'div[data-file-id]',
-				getAttrs: (element) => ({
-					id: element.getAttribute('data-file-id'),
-					name: element.textContent,
-					size: Number(element.getAttribute('data-file-size')) || 0
-				})
-			},
-			{
-				tag: 'a[href^="/api/v1/files/"]',
-				priority: 100,
-				getAttrs: (element) => {
-					const match = element
-						.getAttribute('href')
-						?.match(/^\/api\/v1\/files\/([\w-]+)\/content$/);
-					return match ? { id: match[1], name: element.textContent, size: 0 } : false;
-				}
-			}
-		];
-	},
 	renderHTML({ node }) {
 		return [
 			'div',
-			{ 'data-file-id': node.attrs.id, 'data-file-size': node.attrs.size },
+			{ 'data-file-id': node.attrs.id, 'data-file-size': node.attrs.size, 'file-attachment': '' },
 			[
 				'a',
 				{ href: `/api/v1/files/${encodeURIComponent(node.attrs.id)}/content` },
@@ -131,7 +128,22 @@ export default Node.create<{ context: Map<any, any> }>({
 						return decorations;
 					}
 				},
-				props: { decorations: (state) => fileUploadsKey.getState(state) }
+				props: {
+					decorations: (state) => fileUploadsKey.getState(state),
+					clipboardParser: new PMDOMParser(this.editor.schema, [
+						{
+							// Not data-*, which DOMPurify would keep.
+							tag: 'div[file-attachment][data-file-id]',
+							node: 'fileAttachment',
+							getAttrs: (element) => ({
+								id: element.getAttribute('data-file-id'),
+								name: element.textContent,
+								size: Number(element.getAttribute('data-file-size')) || 0
+							})
+						},
+						...PMDOMParser.fromSchema(this.editor.schema).rules
+					])
+				}
 			})
 		];
 	},

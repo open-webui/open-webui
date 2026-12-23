@@ -644,7 +644,7 @@ export const copyToClipboard = async (text, html = null, formatted = false) => {
 			marked.use(markedExtension(options));
 			// DEVELOPER NOTE: Go to `$lib/components/chat/Messages/Markdown.svelte` to add extra markdown extensions for rendering.
 
-			const htmlContent = marked.parse(text);
+			const htmlContent = DOMPurify.sanitize(marked.parse(text, { async: false }));
 
 			// Add basic styling to make the content look better when pasted
 			styledHtml = `
