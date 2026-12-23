@@ -40,7 +40,8 @@
 			<button
 				type="button"
 				class="shrink-0 text-base-500 transition hover:text-base-800 dark:hover:text-base-200"
-				aria-label={$i18n.t('Callout type')}>{$i18n.t(label(type))}</button
+				aria-label={`${$i18n.t('Callout type')}: ${$i18n.t(label(type))}`}
+				>{$i18n.t(label(type))}</button
 			>
 			<DropdownMenu slot="content" className="w-36">
 				{#each types as value}

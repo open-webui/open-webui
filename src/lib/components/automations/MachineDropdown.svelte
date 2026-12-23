@@ -31,7 +31,7 @@
 	<Dropdown bind:show={showDropdown} {side} {align}>
 		<button
 			type="button"
-			aria-label={machineLabel}
+			aria-label={`${$i18n.t('Machine')}: ${machineServerId ? machineLabel : $i18n.t('None')}`}
 			title={machineLabel}
 			class={plain
 				? 'flex w-full min-w-0 items-center text-start text-xs font-normal leading-6 text-base-700 dark:text-base-300'

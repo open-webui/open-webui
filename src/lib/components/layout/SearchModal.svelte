@@ -407,7 +407,7 @@
 				{#if sharing !== 'all'}<button
 						class="{quietButton} !h-[1.375rem] bg-base-50/60 dark:bg-base-800/40"
 						on:click={() => (sharing = 'all')}
-						aria-label={$i18n.t('Remove sharing filter')}
+						aria-label={`${$i18n.t('Remove sharing filter')}: ${$i18n.t(sharing === 'mine' ? 'Created by you' : 'Shared with you')}`}
 						>{$i18n.t(sharing === 'mine' ? 'Created by you' : 'Shared with you')}<XMark
 							className="size-2.5"
 						/></button
@@ -415,7 +415,7 @@
 				{#if scope}<button
 						class="{quietButton} !h-[1.375rem] max-w-48 bg-base-50/60 dark:bg-base-800/40"
 						on:click={() => (scope = '')}
-						aria-label={$i18n.t('Remove location filter')}
+						aria-label={`${$i18n.t('Remove location filter')}: ${scopeName}`}
 						><span class="truncate">{scopeName}</span><XMark
 							className="size-2.5 shrink-0"
 						/></button

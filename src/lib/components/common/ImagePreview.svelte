@@ -443,7 +443,7 @@
 				type="button"
 				class="h-7 min-w-12 shrink-0 rounded-md px-1.5 py-1 text-center text-[0.6875rem] font-normal tabular-nums transition {idleClass}"
 				on:click={() => panzoomRef?.reset()}
-				aria-label={$i18n.t('Reset zoom')}
+				aria-label={`${$i18n.t('Reset zoom')}: ${Math.round(zoomLevel * 100)}%`}
 			>
 				{Math.round(zoomLevel * 100)}%
 			</button>

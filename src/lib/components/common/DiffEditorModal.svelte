@@ -593,7 +593,7 @@
 								type="button"
 								class="secondary"
 								disabled={!chunkCount}
-								aria-label={$i18n.t('Copy change to proposal')}
+								aria-label={`${$i18n.t('Original')}: ${$i18n.t('Copy change to proposal')}`}
 								title={$i18n.t('Copy change to proposal')}
 								on:click={() => copy('to-proposal')}>{$i18n.t('Original')} →</button
 							>
@@ -601,7 +601,7 @@
 								type="button"
 								class="secondary"
 								disabled={!chunkCount}
-								aria-label={$i18n.t('Copy change to original')}
+								aria-label={`${$i18n.t('Proposed revision')}: ${$i18n.t('Copy change to original')}`}
 								title={$i18n.t('Copy change to original')}
 								on:click={() => copy('to-working')}>← {$i18n.t('Proposed revision')}</button
 							>
