@@ -598,7 +598,7 @@ class ChatMessageTable:
         # is fully navigable (callers like the frontend rely on this).
         for msg_id, msg in messages_map.items():
             parent_id = msg.get('parentId')
-            if parent_id and parent_id in messages_map:
+            if isinstance(parent_id, str) and parent_id in messages_map:
                 children = messages_map[parent_id]['childrenIds']
                 if msg_id not in children:
                     children.append(msg_id)

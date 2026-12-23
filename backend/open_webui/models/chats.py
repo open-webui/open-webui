@@ -65,9 +65,14 @@ NO_FOLDER_PRIORITY = 'none'
 def _as_seconds(value):
     # Older rows may hold numbers as strings; chats set before tracking have none.
     try:
-        return int(value)
-    except (TypeError, ValueError):
+        return int(float(value))
+    except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _status_durations(meta: dict) -> dict:
+    durations = meta.get('folder_status_durations')
+    return durations if isinstance(durations, dict) else {}
 
 
 def folder_status_since(meta: dict, status: str | None):
@@ -78,7 +83,7 @@ def folder_status_since(meta: dict, status: str | None):
     started = _as_seconds(meta.get('folder_status_at'))
     if status is None or started is None:
         return None
-    return started - (_as_seconds((meta.get('folder_status_durations') or {}).get(status)) or 0)
+    return started - (_as_seconds(_status_durations(meta).get(status)) or 0)
 
 
 CHAT_SEARCH_FILTER_PREFIXES = ('tag:', 'folder:', 'pinned:', 'archived:', 'shared:')
@@ -624,7 +629,7 @@ class ChatTable:
 
     @staticmethod
     def _add_child_id_to_parent(messages: dict, parent_id: str | None, child_id: str) -> bool:
-        parent = messages.get(parent_id) if parent_id else None
+        parent = messages.get(parent_id) if isinstance(parent_id, str) else None
         if not isinstance(parent, dict):
             return False
 
@@ -853,7 +858,11 @@ class ChatTable:
                 'title': self._clean_null_bytes(form_data.chat['title'] if 'title' in form_data.chat else 'New Chat'),
                 'chat': self._clean_null_bytes(form_data.chat),
                 # Tags are stored as links, see import_chats.
-                'meta': {key: value for key, value in (form_data.meta or {}).items() if key != 'tags'},
+                'meta': {
+                    key: value
+                    for key, value in self._clean_null_bytes(form_data.meta or {}).items()
+                    if key != 'tags' and (key != 'internal' or value is True)
+                },
                 'variables': form_data.variables or {},
                 'pinned': form_data.pinned,
                 'archived': form_data.archived,
@@ -2041,7 +2050,7 @@ class ChatTable:
                 return True
         # A run chat is readable by anyone the automation is shared with.
         automation_id = (chat.meta or {}).get('automation_id')
-        if automation_id and permission == 'read':
+        if isinstance(automation_id, str) and permission == 'read':
             from open_webui.models.automations import Automations
             from open_webui.utils.access_control.automations import has_automation_access
 
@@ -2762,12 +2771,13 @@ class ChatTable:
             chat['status_entered_at'] = _as_seconds(meta.get('folder_status_at')) if chat['status'] else None
             chat['status_durations'] = {
                 key: seconds
-                for key, value in (meta.get('folder_status_durations') or {}).items()
+                for key, value in _status_durations(meta).items()
                 if key in valid_status_ids and (seconds := _as_seconds(value))
             }
             priority = meta.get('folder_priority')
             chat['priority'] = priority if priority in FOLDER_PRIORITIES else None
-            chat['automation_id'] = meta.get('automation_id')
+            automation_id = meta.get('automation_id')
+            chat['automation_id'] = automation_id if isinstance(automation_id, str) else None
             # Only explain matches the title doesn't already show.
             chat['search_snippet'] = (
                 chat_search_snippet(bodies.get(chat['id']) or {}, search)
@@ -2826,7 +2836,7 @@ class ChatTable:
                 return True  # Same status: keep its clock running.
             now = int(time.time())
             started = _as_seconds(meta.get('folder_status_at'))
-            durations = dict(meta.get('folder_status_durations') or {})
+            durations = dict(_status_durations(meta))
             if previous and previous != 'none' and started is not None:  # 'none' was stored by older builds
                 durations[previous] = (_as_seconds(durations.get(previous)) or 0) + max(0, now - started)
             await session.execute(
