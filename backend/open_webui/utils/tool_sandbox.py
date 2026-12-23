@@ -47,6 +47,28 @@ TYPES = {
 }
 GENERICS = {'dict', 'Dict', 'list', 'List', 'tuple', 'Tuple', 'set', 'Set'}
 FACTORIES = {'list': list, 'dict': dict, 'set': set}
+EVENT_TYPES = {
+    'status',
+    'message',
+    'chat:message:delta',
+    'replace',
+    'chat:message',
+    'files',
+    'chat:message:files',
+    'embeds',
+    'chat:message:embeds',
+    'source',
+    'citation',
+    'notification',
+    'chat:message:error',
+    'chat:message:follow_ups',
+    'chat:message:favorite',
+    'chat:title',
+    'chat:tags',
+    'chat:reload',
+    'confirmation',
+    'input',
+}
 
 # Valves cannot be pydantic models in Monty (no inheritance, no nested classes), so the source gets these
 # instead. They read the values the host validated.
@@ -243,6 +265,8 @@ def _host(function):
     """An event emitter or caller as a Monty host function."""
 
     async def host(data):
+        if data.get('type') not in EVENT_TYPES:
+            return {'error': f'The tool sandbox cannot send `{data.get("type")}` events.'}
         return _jsonable(await function(data))
 
     return host
@@ -382,9 +406,10 @@ async def load_sandboxed_tool(tool_id: str, content: str):
             if key in ('__event_emitter__', '__event_call__'):
                 if value is not None:
                     hosts[key] = _host(value)
-            elif key != '__request__' and not callable(value):
+            elif key not in ('__request__', '__oauth_token__') and not callable(value):
                 arguments[key] = value
         arguments = _jsonable(arguments)
+        (arguments.get('__user__') or {}).pop('settings', None)
 
         valves = getattr(tool, 'valves', None)
         user_valves = (arguments.get('__user__') or {}).get('valves')
