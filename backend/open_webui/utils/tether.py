@@ -283,11 +283,11 @@ class Connection:
     def full(self):
         return len(self.routes) >= self.presence.get('max_concurrent_streams', DEFAULT_CONCURRENT_STREAMS)
 
-    async def send(self, header, data):
+    async def send(self, packet: bytes):
         # Lock waiters are FIFO; each stream yields after one chunk.
         async with self.lock:
             try:
-                await asyncio.wait_for(self.ws.send_bytes(encode(header, data)), 10)
+                await asyncio.wait_for(self.ws.send_bytes(packet), 10)
             except TimeoutError as error:
                 # A socket that cannot drain fails every stream at once, not each after its own timeout.
                 await self.disconnect()
@@ -296,19 +296,20 @@ class Connection:
     def forward(self, header, data):
         if self.closing:
             return
-        if self.queued + len(data) > BUFFER_BUDGET:
+        packet = encode(header, data)
+        if self.queued + len(packet) > BUFFER_BUDGET:
             # Never block the listener on a stuck socket: drop the connection in the background.
             self.closing = asyncio.create_task(self.disconnect())
             return
-        self.queued += len(data)
-        self.outbox.put_nowait((header, data))
+        self.queued += len(packet)
+        self.outbox.put_nowait(packet)
 
     async def _forward(self):
         while True:
-            header, data = await self.outbox.get()
-            self.queued -= len(data)
+            packet = await self.outbox.get()
+            self.queued -= len(packet)
             try:
-                await self.send(header, data)
+                await self.send(packet)
             except Exception:
                 # The router's cleanup fails the affected streams on every worker.
                 await self.disconnect()
@@ -491,7 +492,7 @@ class Hub:
                     raise HTTPException(429, 'Tether has too many active operations.')
                 connection.routes[header['stream']] = self.worker
             try:
-                await connection.send(header, data)
+                await connection.send(encode(header, data))
             finally:
                 if header['type'] == 'cancel':
                     connection.routes.pop(header['stream'], None)
