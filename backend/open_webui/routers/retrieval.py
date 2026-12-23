@@ -767,6 +767,9 @@ async def get_rag_config(request: Request, user=Depends(get_admin_user)):
             'BOCHA_SEARCH_API_KEY': config['web.search.bocha_search_api_key'],
             'SERPSTACK_API_KEY': config['web.search.serpstack_api_key'],
             'SERPSTACK_HTTPS': config['web.search.serpstack_https'],
+            'AZURE_AI_SEARCH_API_KEY': config['web.search.azure_ai_search_api_key'],
+            'AZURE_AI_SEARCH_ENDPOINT': config['web.search.azure_ai_search_endpoint'],
+            'AZURE_AI_SEARCH_INDEX_NAME': config['web.search.azure_ai_search_index_name'],
             'SERPER_API_KEY': config['web.search.serper_api_key'],
             'SERPHOUSE_API_KEY': config['web.search.serphouse_api_key'],
             'SERPHOUSE_DOMAIN': config['web.search.serphouse_domain'],
@@ -851,6 +854,9 @@ class WebConfig(BaseModel):
     BOCHA_SEARCH_API_KEY: str | None = None
     SERPSTACK_API_KEY: str | None = None
     SERPSTACK_HTTPS: bool | None = None
+    AZURE_AI_SEARCH_API_KEY: str | None = None
+    AZURE_AI_SEARCH_ENDPOINT: str | None = None
+    AZURE_AI_SEARCH_INDEX_NAME: str | None = None
     SERPER_API_KEY: str | None = None
     SERPHOUSE_API_KEY: str | None = None
     SERPHOUSE_DOMAIN: str | None = None
@@ -1222,6 +1228,9 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
             'BOCHA_SEARCH_API_KEY': config['web.search.bocha_search_api_key'],
             'SERPSTACK_API_KEY': config['web.search.serpstack_api_key'],
             'SERPSTACK_HTTPS': config['web.search.serpstack_https'],
+            'AZURE_AI_SEARCH_API_KEY': config['web.search.azure_ai_search_api_key'],
+            'AZURE_AI_SEARCH_ENDPOINT': config['web.search.azure_ai_search_endpoint'],
+            'AZURE_AI_SEARCH_INDEX_NAME': config['web.search.azure_ai_search_index_name'],
             'SERPER_API_KEY': config['web.search.serper_api_key'],
             'SERPHOUSE_API_KEY': config['web.search.serphouse_api_key'],
             'SERPHOUSE_DOMAIN': config['web.search.serphouse_domain'],
