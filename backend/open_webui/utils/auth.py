@@ -532,16 +532,18 @@ async def get_current_user(
                 detail=ERROR_MESSAGES.UNAUTHORIZED,
             )
     except Exception as e:
-        # Delete the token cookie
-        if request.cookies.get('token'):
-            response.delete_cookie('token')
+        # Audit middleware resolves the user for logging without a response object.
+        if response is not None:
+            # Delete the token cookie
+            if request.cookies.get('token'):
+                response.delete_cookie('token')
 
-        if request.cookies.get('oauth_id_token'):
-            response.delete_cookie('oauth_id_token')
+            if request.cookies.get('oauth_id_token'):
+                response.delete_cookie('oauth_id_token')
 
-        # Delete OAuth session if present
-        if request.cookies.get('oauth_session_id'):
-            response.delete_cookie('oauth_session_id')
+            # Delete OAuth session if present
+            if request.cookies.get('oauth_session_id'):
+                response.delete_cookie('oauth_session_id')
 
         raise e
 
