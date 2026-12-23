@@ -12,6 +12,7 @@ from zipfile import ZipFile
 from bs4 import BeautifulSoup
 from lxml import etree
 from open_webui.retrieval.loaders.base import Document
+from open_webui.utils.misc import read_archive_entry
 
 
 class TextLoader:
@@ -98,7 +99,8 @@ class DocxLoader(TextLoader):
 
 
 def _read_xml(archive, member):
-    return etree.fromstring(archive.read(member), parser=etree.XMLParser(resolve_entities=False, no_network=True))
+    data = read_archive_entry(archive, archive.getinfo(member))
+    return etree.fromstring(data, parser=etree.XMLParser(resolve_entities=False, no_network=True))
 
 
 _PPTX_MAIN = '{http://schemas.openxmlformats.org/presentationml/2006/main}'
@@ -206,7 +208,7 @@ class EpubLoader(TextLoader):
                 if member in seen:
                     continue
                 seen.add(member)
-                chapter = archive.read(member)
+                chapter = read_archive_entry(archive, archive.getinfo(member))
                 encoding = 'utf-16' if chapter.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else 'utf-8-sig'
                 chapters.append(_html_body_text(chapter.decode(encoding)))
         return [Document(page_content='\n\n'.join(chapters), metadata={'source': self.file_path})]
