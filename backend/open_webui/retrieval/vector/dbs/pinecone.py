@@ -195,9 +195,8 @@ class PineconeClient(VectorDBBase):
         if self.metric.lower() == 'cosine':
             # Cosine similarity ranges from -1 to 1, normalize to 0 to 1
             return (score + 1.0) / 2.0
-        elif self.metric.lower() in ['euclidean', 'dotproduct']:
-            # These are already suitable for ranking (smaller is better for Euclidean)
-            return score
+        elif self.metric.lower() == 'euclidean':
+            return 1.0 / (1.0 + max(0.0, score))
         else:
             # For other metrics, use as is
             return score
