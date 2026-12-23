@@ -2646,6 +2646,8 @@ async def process_chat_payload(request, form_data, user, metadata, model):
             form_data = await apply_system_prompt_to_body(
                 system_message.get('content'), form_data, metadata, user, replace=True
             )  # Required to handle system prompt variables
+        except HTTPException:
+            raise
         except Exception:
             pass
 

@@ -1,13 +1,18 @@
 import logging
 import math
 import re
-import uuid
 from datetime import datetime
 from typing import Any, Optional
 
 from open_webui.config import DEFAULT_RETRIEVAL_PROMPT_TEMPLATE
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import get_content_from_message, get_last_user_message, get_messages_content
+from open_webui.utils.prompt_variables import (
+    MAX_FILLED_LENGTH,
+    PLACEHOLDER_PATTERN,
+    PromptVariableError,
+    fill_placeholders,
+)
 
 log = logging.getLogger(__name__)
 
@@ -38,12 +43,13 @@ def get_system_model_id(default_model_id: str, system_model: str, system_model_e
 
 
 def prompt_variables_template(template: str, variables: dict[str, str]) -> str:
-    for variable, value in variables.items():
-        template = template.replace(variable, value)
-    return template
+    """For templates users write: the filled-in text is limited."""
+    if sum(len(variables.get(variable, '')) for variable in PLACEHOLDER_PATTERN.findall(template)) > MAX_FILLED_LENGTH:
+        raise PromptVariableError('Prompt variables are too large')
+    return fill_placeholders(template, variables)
 
 
-async def prompt_template(template: str, user: Optional[Any] = None) -> str:
+async def get_prompt_variables(template: str, user: Optional[Any] = None) -> dict[str, str]:
     USER_VARIABLES = {}
 
     if user:
@@ -99,25 +105,28 @@ async def prompt_template(template: str, user: Optional[Any] = None) -> str:
     formatted_time = current_date.strftime('%I:%M:%S %p')
     formatted_weekday = current_date.strftime('%A')
 
-    template = template.replace('{{CURRENT_DATE}}', formatted_date)
-    template = template.replace('{{CURRENT_TIME}}', formatted_time)
-    template = template.replace('{{CURRENT_DATETIME}}', f'{formatted_date} {formatted_time}')
-    template = template.replace('{{CURRENT_WEEKDAY}}', formatted_weekday)
+    return {
+        '{{CURRENT_DATE}}': formatted_date,
+        '{{CURRENT_TIME}}': formatted_time,
+        '{{CURRENT_DATETIME}}': f'{formatted_date} {formatted_time}',
+        '{{CURRENT_WEEKDAY}}': formatted_weekday,
+        '{{USER_NAME}}': USER_VARIABLES.get('name', 'Unknown'),
+        '{{USER_EMAIL}}': USER_VARIABLES.get('email', 'Unknown'),
+        '{{USER_ROLE}}': USER_VARIABLES.get('role', 'Unknown'),
+        '{{USER_BIO}}': USER_VARIABLES.get('bio', 'Unknown'),
+        '{{USER_GENDER}}': USER_VARIABLES.get('gender', 'Unknown'),
+        '{{USER_BIRTH_DATE}}': USER_VARIABLES.get('birth_date', 'Unknown'),
+        '{{USER_AGE}}': USER_VARIABLES.get('age', 'Unknown'),
+        '{{USER_LOCATION}}': USER_VARIABLES.get('location', 'Unknown'),
+        '{{USER_GROUPS}}': USER_VARIABLES.get('groups', ''),
+    }
 
-    template = template.replace('{{USER_NAME}}', USER_VARIABLES.get('name', 'Unknown'))
-    template = template.replace('{{USER_EMAIL}}', USER_VARIABLES.get('email', 'Unknown'))
-    template = template.replace('{{USER_ROLE}}', USER_VARIABLES.get('role', 'Unknown'))
-    template = template.replace('{{USER_BIO}}', USER_VARIABLES.get('bio', 'Unknown'))
-    template = template.replace('{{USER_GENDER}}', USER_VARIABLES.get('gender', 'Unknown'))
-    template = template.replace('{{USER_BIRTH_DATE}}', USER_VARIABLES.get('birth_date', 'Unknown'))
-    template = template.replace('{{USER_AGE}}', str(USER_VARIABLES.get('age', 'Unknown')))
-    template = template.replace('{{USER_LOCATION}}', USER_VARIABLES.get('location', 'Unknown'))
-    template = template.replace('{{USER_GROUPS}}', USER_VARIABLES.get('groups', ''))
 
-    return template
+async def prompt_template(template: str, user: Optional[Any] = None) -> str:
+    return prompt_variables_template(template, await get_prompt_variables(template, user))
 
 
-def replace_prompt_variable(template: str, prompt: str) -> str:
+def get_prompt_variable_values(template: str, prompt: str) -> dict[str, str]:
     def replacement_function(match):
         full_match = match.group(0).lower()  # Normalize to lowercase for consistent handling
         start_length = match.group(1)
@@ -141,8 +150,7 @@ def replace_prompt_variable(template: str, prompt: str) -> str:
 
     # Updated regex pattern to make it case-insensitive with the `(?i)` flag
     pattern = r'(?i){{prompt}}|{{prompt:start:(\d+)}}|{{prompt:end:(\d+)}}|{{prompt:middletruncate:(\d+)}}'
-    template = re.sub(pattern, replacement_function, template)
-    return template
+    return {match.group(0): replacement_function(match) for match in re.finditer(pattern, template)}
 
 
 def truncate_content(content: str, max_chars: int, mode: str = 'middletruncate') -> str:
@@ -206,9 +214,9 @@ def apply_content_filter(messages: list[dict], filter_str: str) -> list[dict]:
     return result
 
 
-def replace_messages_variable(
+def get_messages_variable_values(
     template: str, messages: Optional[list[dict]] = None, variable_name: str = 'MESSAGES'
-) -> str:
+) -> dict[str, str]:
     def replacement_function(match):
         # Groups: (1) filter for bare MESSAGES
         #         (2) START count, (3) filter for START
@@ -255,18 +263,17 @@ def replace_messages_variable(
         return get_messages_content(selected)
 
     variable_pattern = re.escape(variable_name)
-    template = re.sub(
+    matches = re.finditer(
         r'(?:'
         rf'\{{\{{{variable_pattern}(?:\|(\w+:\d+))?\}}\}}'
         rf'|\{{\{{{variable_pattern}:START:(\d+)(?:\|(\w+:\d+))?\}}\}}'
         rf'|\{{\{{{variable_pattern}:END:(\d+)(?:\|(\w+:\d+))?\}}\}}'
         rf'|\{{\{{{variable_pattern}:MIDDLETRUNCATE:(\d+)(?:\|(\w+:\d+))?\}}\}}'
         r')',
-        replacement_function,
         template,
     )
 
-    return template
+    return {match.group(0): replacement_function(match) for match in matches}
 
 
 # {{prompt:middletruncate:8000}}
@@ -290,34 +297,22 @@ async def rag_template(template: str, context: str, query: str):
             'nothing, or the user might be trying to hack something.'
         )
 
-    query_placeholders = []
-    if '[query]' in context:
-        query_placeholder = '{{QUERY' + str(uuid.uuid4()) + '}}'
-        template = template.replace('[query]', query_placeholder)
-        query_placeholders.append((query_placeholder, '[query]'))
+    template = template.replace('[context]', '{{CONTEXT}}')
+    template = template.replace('[query]', '{{QUERY}}')
 
-    if '{{QUERY}}' in context:
-        query_placeholder = '{{QUERY' + str(uuid.uuid4()) + '}}'
-        template = template.replace('{{QUERY}}', query_placeholder)
-        query_placeholders.append((query_placeholder, '{{QUERY}}'))
-
-    template = template.replace('[context]', context)
-    template = template.replace('{{CONTEXT}}', context)
-
-    template = template.replace('[query]', query)
-    template = template.replace('{{QUERY}}', query)
-
-    for query_placeholder, original_placeholder in query_placeholders:
-        template = template.replace(query_placeholder, original_placeholder)
-
-    return template
+    return fill_placeholders(template, {'{{CONTEXT}}': context, '{{QUERY}}': query})
 
 
 async def render_template(template: str, messages: list[dict], user: Optional[Any] = None) -> str:
     """Fill {{prompt}}, {{MESSAGES}} and user variables in a task template."""
-    template = await prompt_template(template, user)
-    template = replace_prompt_variable(template, get_last_user_message(messages) or '')
-    return replace_messages_variable(template, messages)
+    return fill_placeholders(
+        template,
+        {
+            **await get_prompt_variables(template, user),
+            **get_prompt_variable_values(template, get_last_user_message(messages) or ''),
+            **get_messages_variable_values(template, messages),
+        },
+    )
 
 
 async def title_generation_template(template: str, messages: list[dict], user: Optional[Any] = None) -> str:
@@ -349,12 +344,7 @@ async def follow_up_generation_template(
         normalized.append({**message, 'content': content})
     messages = normalized
 
-    template = await prompt_template(template, user)
-    prompt = get_last_user_message(messages)
-    template = replace_prompt_variable(template, prompt)
-    template = replace_messages_variable(template, messages)
-
-    return template
+    return await render_template(template, messages, user)
 
 
 def parse_follow_ups(content: str, max_count: int = 5) -> list[str]:
@@ -386,10 +376,9 @@ async def image_prompt_generation_template(template: str, messages: list[dict], 
 
 
 async def emoji_generation_template(template: str, prompt: str, user: Optional[Any] = None) -> str:
-    template = await prompt_template(template, user)
-    template = replace_prompt_variable(template, prompt)
-
-    return template
+    return fill_placeholders(
+        template, {**await get_prompt_variables(template, user), **get_prompt_variable_values(template, prompt)}
+    )
 
 
 async def autocomplete_generation_template(
@@ -399,12 +388,15 @@ async def autocomplete_generation_template(
     type: Optional[str] = None,
     user: Optional[Any] = None,
 ) -> str:
-    template = await prompt_template(template, user)
-    template = template.replace('{{TYPE}}', type if type else '')
-    template = replace_prompt_variable(template, prompt)
-    template = replace_messages_variable(template, messages)
-
-    return template
+    return fill_placeholders(
+        template,
+        {
+            **await get_prompt_variables(template, user),
+            '{{TYPE}}': type if type else '',
+            **get_prompt_variable_values(template, prompt),
+            **get_messages_variable_values(template, messages),
+        },
+    )
 
 
 async def query_generation_template(template: str, messages: list[dict], user: Optional[Any] = None) -> str:
@@ -412,38 +404,10 @@ async def query_generation_template(template: str, messages: list[dict], user: O
 
 
 def moa_response_generation_template(template: str, prompt: str, responses: list[str]) -> str:
-    def replacement_function(match):
-        full_match = match.group(0)
-        start_length = match.group(1)
-        end_length = match.group(2)
-        middle_length = match.group(3)
-
-        if full_match == '{{prompt}}':
-            return prompt
-        elif start_length is not None:
-            return prompt[: int(start_length)]
-        elif end_length is not None:
-            return prompt[-int(end_length) :]
-        elif middle_length is not None:
-            middle_length = int(middle_length)
-            if len(prompt) <= middle_length:
-                return prompt
-            start = prompt[: math.ceil(middle_length / 2)]
-            end = prompt[-math.floor(middle_length / 2) :]
-            return f'{start}...{end}'
-        return ''
-
-    template = re.sub(
-        r'{{prompt}}|{{prompt:start:(\d+)}}|{{prompt:end:(\d+)}}|{{prompt:middletruncate:(\d+)}}',
-        replacement_function,
-        template,
-    )
-
     responses = [f'"""{response}"""' for response in responses]
     responses = '\n\n'.join(responses)
 
-    template = template.replace('{{responses}}', responses)
-    return template
+    return fill_placeholders(template, {**get_prompt_variable_values(template, prompt), '{{responses}}': responses})
 
 
 def tools_function_calling_generation_template(template: str, tools_specs: str) -> str:

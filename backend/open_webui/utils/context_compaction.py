@@ -22,12 +22,8 @@ from open_webui.utils.misc import (
     is_empty_reply,
 )
 from open_webui.utils.payload import apply_params_to_form_data
-from open_webui.utils.task import (
-    prompt_template,
-    prompt_variables_template,
-    replace_messages_variable,
-    replace_prompt_variable,
-)
+from open_webui.utils.prompt_variables import fill_placeholders
+from open_webui.utils.task import get_messages_variable_values, get_prompt_variable_values, get_prompt_variables
 
 log = logging.getLogger(__name__)
 
@@ -494,7 +490,6 @@ async def _generate_summary(
         raise ValueError('No available model for context compaction')
 
     summary_prompt_template = summary_prompt_template.strip() or DEFAULT_CONTEXT_COMPACTION_PROMPT
-    summary_prompt_template = await prompt_template(summary_prompt_template, user)
     boundary_prefix = _message_prefix(messages[0])
     has_unique_prefix = (
         boundary_prefix and sum(_message_prefix(message) == boundary_prefix for message in [*compacted, *messages]) == 1
@@ -513,13 +508,20 @@ async def _generate_summary(
                     'content': f'{get_content_from_message(message) or ""}\n[TOOL CALLS] {JSONCodec.dumps(tool_calls)}',
                 }
 
-    async def render_prompt(template: str) -> str:
+    async def render_prompt(variables: dict[str, str]) -> str:
         all_messages = [*compacted, *messages]
-        prompt = replace_prompt_variable(template, get_last_user_message(all_messages) or '')
-        prompt = replace_messages_variable(prompt, all_messages)
-        prompt = replace_messages_variable(prompt, compacted, 'COMPACTED_MESSAGES')
-        prompt = replace_messages_variable(prompt, messages, 'RECENT_MESSAGES')
-        return prompt_variables_template(prompt, {'{{PREVIOUS_SUMMARY}}': summary or ''})
+        return fill_placeholders(
+            summary_prompt_template,
+            {
+                **await get_prompt_variables(summary_prompt_template, user),
+                **get_prompt_variable_values(summary_prompt_template, get_last_user_message(all_messages) or ''),
+                **get_messages_variable_values(summary_prompt_template, all_messages),
+                **get_messages_variable_values(summary_prompt_template, compacted, 'COMPACTED_MESSAGES'),
+                **get_messages_variable_values(summary_prompt_template, messages, 'RECENT_MESSAGES'),
+                '{{PREVIOUS_SUMMARY}}': summary or '',
+                **variables,
+            },
+        )
 
     system_model_params = task_config.get('system_model.params') or {}
     if not isinstance(system_model_params, dict):
@@ -542,18 +544,14 @@ async def _generate_summary(
         and sum(_message_prefix(message) == boundary_prefix for message in form_data['messages']) == 1
     ):
         prompt = await render_prompt(
-            prompt_variables_template(
-                summary_prompt_template,
-                {
-                    '{{COMPACTED_MESSAGES}}': (
-                        'Every non-system message above before (excluding) the message beginning with '
-                        f'"{boundary_prefix}".'
-                    ),
-                    '{{RECENT_MESSAGES}}': (
-                        f'The message above beginning with "{boundary_prefix}" and every message after it.'
-                    ),
-                },
-            )
+            {
+                '{{COMPACTED_MESSAGES}}': (
+                    f'Every non-system message above before (excluding) the message beginning with "{boundary_prefix}".'
+                ),
+                '{{RECENT_MESSAGES}}': (
+                    f'The message above beginning with "{boundary_prefix}" and every message after it.'
+                ),
+            }
         )
         payload = {
             'model': compaction_model_id,
@@ -576,7 +574,7 @@ async def _generate_summary(
         if text:
             return text
 
-    prompt = await render_prompt(summary_prompt_template)
+    prompt = await render_prompt({})
     payload = {
         'model': compaction_model_id,
         'messages': [{'role': 'user', 'content': prompt}],
