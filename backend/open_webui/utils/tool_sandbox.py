@@ -157,6 +157,8 @@ def _model(node: ast.ClassDef) -> type[BaseModel]:
     for statement in node.body:
         if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
             name = statement.target.id
+            if name.startswith('__'):
+                continue
             annotation = _annotation(statement.annotation)
             default = _value(statement.value, f'{node.name}.{name}') if statement.value else ...
             fields[name] = (Any if annotation is inspect.Parameter.empty else annotation, default)
