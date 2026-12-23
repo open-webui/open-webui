@@ -486,8 +486,9 @@ async def lifespan(app: FastAPI):
         if REDIS_TASK_TTL > 0:
             app.state.redis_run_heartbeat = asyncio.create_task(redis_run_heartbeat(app))
 
-        from open_webui.utils.cluster import cluster_heartbeat_loop, cluster_sync_listener
+        from open_webui.utils.cluster import cluster_heartbeat_loop, cluster_sync_listener, reconcile_cluster_drift
 
+        await reconcile_cluster_drift(app)
         app.state.cluster_sync_listener = asyncio.create_task(cluster_sync_listener(app))
         app.state.cluster_heartbeat_loop = asyncio.create_task(cluster_heartbeat_loop(app))
 

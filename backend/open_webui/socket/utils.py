@@ -221,12 +221,16 @@ class CachedRedisDict(RedisDict):
 
     def __init__(self, name: str, redis_url: str, redis_sentinels: list = [], redis_cluster: bool = False):
         super().__init__(name, redis_url, redis_sentinels, redis_cluster, cache_set_signature=True)
+        self._root_name = name
+        self._bypass_shared = False
         self._cache: dict = {}
         self._cached_signature: str | None = None
         self._cached_values: list | None = None
         self._checked_at: float | None = None
 
     def _refresh_cache(self) -> dict:
+        if self._bypass_shared:
+            return self._cache
         now = time.monotonic()
         if self._checked_at is not None and now - self._checked_at < self.REFRESH_TTL:
             return self._cache
@@ -239,8 +243,20 @@ class CachedRedisDict(RedisDict):
         self._checked_at = now if stored_signature is not None else None
         return self._cache
 
+    def select_generation(self, revision: int, *, bypass_shared: bool = False) -> None:
+        # Workers still rebuilding an older revision can only write to that revision's keys.
+        self._bypass_shared = bypass_shared
+        self.name = f'{self._root_name}:v{revision}' if revision else self._root_name
+        self._signature_name = f'{self.name}:signature'
+        self.invalidate_local_cache()
+
     def set(self, mapping: dict) -> None:
         super().set(mapping)
+        self._bypass_shared = False
+        if mapping and self.name != self._root_name:
+            # Bound the lifetime of abandoned generations, even if a worker missed the invalidation.
+            self.redis.expire(self.name, 86400)
+            self.redis.expire(self._signature_name, 86400)
         self._checked_at = None
 
     def clear(self) -> None:

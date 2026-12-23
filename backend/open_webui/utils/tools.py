@@ -1619,21 +1619,32 @@ TOOL_SERVERS_RETRY_COOLDOWN_SECONDS = 30
 
 def _has_enabled_openapi_tool_servers(connections: list[dict[str, Any]]) -> bool:
     return any(
-        connection.get('config', {}).get('enable') and connection.get('type', 'openapi') == 'openapi'
+        (connection.get('config') or {}).get('enable') and connection.get('type', 'openapi') == 'openapi'
         for connection in connections
     )
 
 
-async def set_tool_servers(request: Request):
+def _server_cache_key(request: Request, domain: str) -> str:
+    revision = getattr(request.app.state, f'{domain}_revision', 0)
+    return f'{REDIS_KEY_PREFIX}:{domain}:v{revision}'
+
+
+async def set_tool_servers(request: Request, *, strict: bool = False):
     if not ENABLE_TOOL_SERVERS:
         return []
 
+    cache_key = _server_cache_key(request, 'tool_servers')
     connections = await Config.get('tool_server.connections', []) or []
     has_enabled_openapi = _has_enabled_openapi_tool_servers(connections)
 
     try:
-        request.app.state.TOOL_SERVERS = await get_tool_servers_data(connections)
+        servers = await get_tool_servers_data(connections)
+        if cache_key != _server_cache_key(request, 'tool_servers'):
+            return request.app.state.TOOL_SERVERS or []
+        request.app.state.TOOL_SERVERS = servers
     except Exception as e:
+        if strict:
+            raise
         log.error(f'Error fetching tool server data: {e}')
         request.app.state.TOOL_SERVERS = getattr(request.app.state, 'TOOL_SERVERS', None) or []
 
@@ -1645,9 +1656,9 @@ async def set_tool_servers(request: Request):
 
     try:
         if request.app.state.redis is not None:
-            redis_kwargs = {'ex': TOOL_SERVERS_RETRY_COOLDOWN_SECONDS} if is_negative_cache else {}
+            redis_kwargs = {'ex': TOOL_SERVERS_RETRY_COOLDOWN_SECONDS if is_negative_cache else 86400}
             await request.app.state.redis.set(
-                f'{REDIS_KEY_PREFIX}:tool_servers',
+                cache_key,
                 JSONCodec.dumps(request.app.state.TOOL_SERVERS),
                 **redis_kwargs,
             )
@@ -1657,7 +1668,7 @@ async def set_tool_servers(request: Request):
     return request.app.state.TOOL_SERVERS
 
 
-async def get_tool_servers(request: Request):
+async def get_tool_servers(request: Request, *, strict: bool = False):
     if not ENABLE_TOOL_SERVERS:
         return []
 
@@ -1667,8 +1678,9 @@ async def get_tool_servers(request: Request):
         if request.app.state.redis is not None:
             data = None
             try:
-                data = await request.app.state.redis.get(f'{REDIS_KEY_PREFIX}:tool_servers')
-                if data is not None:
+                cache_key = _server_cache_key(request, 'tool_servers')
+                data = await request.app.state.redis.get(cache_key)
+                if data is not None and cache_key == _server_cache_key(request, 'tool_servers'):
                     tool_servers = JSONCodec.loads(data)
                     request.app.state.TOOL_SERVERS = tool_servers
             except Exception as e:
@@ -1677,16 +1689,18 @@ async def get_tool_servers(request: Request):
                 use_memory_cache = data is None
 
         cached_tool_servers = getattr(request.app.state, 'TOOL_SERVERS', None)
-        if use_memory_cache and cached_tool_servers is not None:
+        if not strict and use_memory_cache and cached_tool_servers is not None:
             retry_after = getattr(request.app.state, 'TOOL_SERVERS_RETRY_AFTER', None)
             if retry_after is None or time.monotonic() < retry_after:
                 tool_servers = cached_tool_servers
 
         if tool_servers is None:
-            tool_servers = await set_tool_servers(request)
+            tool_servers = await set_tool_servers(request, strict=strict)
 
         return tool_servers
     except Exception as e:
+        if strict:
+            raise
         log.error(f'Failed to load tool servers, skipping: {e}')
         return getattr(request.app.state, 'TOOL_SERVERS', None) or []
 
@@ -1766,6 +1780,7 @@ async def set_machines(request: Request):
     if not ENABLE_TOOL_SERVERS:
         return []
 
+    cache_key = _server_cache_key(request, 'machines')
     connections = await Config.get('machines.connections', []) or []
 
     # Build server configs compatible with get_tool_servers_data
@@ -1800,7 +1815,7 @@ async def set_machines(request: Request):
             }
         )
 
-    request.app.state.MACHINES = await get_tool_servers_data(server_configs)
+    machines = await get_tool_servers_data(server_configs)
 
     # Fetch system prompts concurrently (runs at cache time, not per-request)
     connections_by_id = {c.get('id'): c for c in connections if c.get('id')}
@@ -1817,12 +1832,18 @@ async def set_machines(request: Request):
             server['system_prompt'] = prompt
 
     await asyncio.gather(
-        *[_fetch_system_prompt(s) for s in request.app.state.MACHINES],
+        *[_fetch_system_prompt(s) for s in machines],
         return_exceptions=True,
     )
 
+    if cache_key != _server_cache_key(request, 'machines'):
+        return request.app.state.MACHINES
+    request.app.state.MACHINES = machines
     if request.app.state.redis is not None:
-        await request.app.state.redis.set(f'{REDIS_KEY_PREFIX}:machines', JSONCodec.dumps(request.app.state.MACHINES))
+        try:
+            await request.app.state.redis.set(cache_key, JSONCodec.dumps(machines), ex=86400)
+        except Exception as e:
+            log.warning('Failed to cache machines: %s', e)
 
     return request.app.state.MACHINES
 
@@ -1835,11 +1856,14 @@ async def get_machines(request: Request):
     machines = None
     if request.app.state.redis is not None:
         try:
-            data = await request.app.state.redis.get(f'{REDIS_KEY_PREFIX}:machines')
+            cache_key = _server_cache_key(request, 'machines')
+            data = await request.app.state.redis.get(cache_key)
             if data is not None:
                 machines = JSONCodec.loads(data)
                 connections = await Config.get('machines.connections', []) or []
-                if machines or not any(
+                if cache_key != _server_cache_key(request, 'machines'):
+                    machines = None
+                elif machines or not any(
                     connection.get('url') and connection.get('enabled', True) for connection in connections
                 ):
                     request.app.state.MACHINES = machines
@@ -2208,7 +2232,7 @@ async def get_tool_servers_data(servers: list[dict[str, Any]]) -> list[dict[str,
     tasks = []
     server_entries = []
     for idx, server in enumerate(servers):
-        if server.get('config', {}).get('enable') and server.get('type', 'openapi') == 'openapi':
+        if (server.get('config') or {}).get('enable') and server.get('type', 'openapi') == 'openapi':
             info = server.get('info', {})
 
             auth_type = server.get('auth_type', 'bearer')

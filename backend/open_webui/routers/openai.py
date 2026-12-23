@@ -28,7 +28,6 @@ from open_webui.env import (
     ENABLE_FORWARD_USER_INFO_HEADERS,
     ENABLE_OPENAI_API_PASSTHROUGH,
     MODELS_CACHE_TTL,
-    REDIS_KEY_PREFIX,
 )
 from open_webui.events import EVENTS, publish_event, publish_model_provider_request_failed
 from open_webui.internal.db import get_async_session
@@ -50,6 +49,7 @@ from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, 
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
+from open_webui.utils.cluster import notify_cluster_change, save_cluster_config
 from open_webui.utils.headers import bearer_auth_header, get_headers_and_cookies, include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import convert_logit_bias_input_to_json, get_provider_function, merge_tool_call_batches
@@ -84,7 +84,6 @@ log = logging.getLogger(__name__)
 _STRIP_PROXY_HEADERS = frozenset({'content-encoding', 'content-length', 'transfer-encoding', 'server', 'date'})
 _MODEL_LIST_TIMEOUT = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
 _UNSUPPORTED_OPENAI_MODEL_KEYWORDS = ('babbage', 'dall-e', 'davinci', 'embedding', 'tts', 'whisper')
-BASE_MODELS_CACHE_KEY = f'{REDIS_KEY_PREFIX}:models:base'
 
 
 def _clean_proxy_headers(raw_headers) -> dict:
@@ -312,21 +311,6 @@ async def get_tether_model(request: Request, user, model_id) -> dict | None:
 
 
 async def clear_models_cache(request: Request):
-    await get_all_models.cache.clear()
-    await get_tether_models.cache.clear()
-    redis = getattr(request.app.state, 'redis', None)
-    if redis is not None:
-        await redis.delete(BASE_MODELS_CACHE_KEY)
-    request.app.state.BASE_MODELS = []
-    request.app.state.OPENAI_MODELS.clear()
-    models = getattr(request.app.state, 'MODELS', None)
-    if hasattr(models, 'clear'):
-        models.clear()
-    else:
-        request.app.state.MODELS = {}
-
-    from open_webui.utils.cluster import notify_cluster_change
-
     await notify_cluster_change(
         request.app,
         ['models'],
@@ -543,16 +527,18 @@ async def update_config(request: Request, form_data: OpenAIConfigForm, user=Depe
     valid_keys = set(map(str, range(len(form_data.OPENAI_API_BASE_URLS))))
     api_configs = {key: value for key, value in form_data.OPENAI_API_CONFIGS.items() if key in valid_keys}
 
-    await Config.upsert(
+    await save_cluster_config(
+        request.app,
         {
             'openai.enable': form_data.ENABLE_OPENAI_API,
             'openai.api_base_urls': form_data.OPENAI_API_BASE_URLS,
             'openai.api_keys': api_keys,
             'openai.api_configs': api_configs,
-        }
+        },
+        ['models'],
+        reason='openai_config_updated',
+        clear_base_models=True,
     )
-
-    await clear_models_cache(request)
 
     await publish_event(
         request,
@@ -780,10 +766,12 @@ async def get_filtered_models(models, user, db=None):
 )
 async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
     log.debug('get_all_models()')
+    generation = getattr(request.app.state, 'model_cache_generation', 0)
 
     enable_openai_api, api_base_urls, _, api_configs = await get_openai_runtime_config()
     if not enable_openai_api:
-        request.app.state.OPENAI_MODELS.clear()
+        if generation == getattr(request.app.state, 'model_cache_generation', 0):
+            request.app.state.OPENAI_MODELS.clear()
         return {'data': []}
 
     responses = await get_all_models_responses(request, user=user)
@@ -841,6 +829,8 @@ async def get_all_models(request: Request, user: UserModel) -> dict[str, list]:
     models = get_merged_models(map(extract_data, responses))
     log.debug('models: %s', models)
 
+    if generation != getattr(request.app.state, 'model_cache_generation', 0):
+        return await get_all_models(request, user=user)
     if isinstance(request.app.state.OPENAI_MODELS, RedisDict):
         request.app.state.OPENAI_MODELS.set(models)
     else:

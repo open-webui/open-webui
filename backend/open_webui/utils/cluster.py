@@ -1,4 +1,5 @@
-# cluster.py: Distributed cluster node discovery, health tracking, and zero-lag state synchronization.
+"""Cluster discovery, health checks and cache invalidation."""
+
 from __future__ import annotations
 
 import asyncio
@@ -6,12 +7,13 @@ import logging
 import os
 import socket
 import time
+from collections import deque
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from open_webui.env import (
     CLUSTER_HEARTBEAT_INTERVAL,
     CLUSTER_NODE_TTL,
@@ -21,6 +23,8 @@ from open_webui.env import (
     VERSION,
     WEBSOCKET_MANAGER,
 )
+from open_webui.models.cluster import read_revisions, record_mutation
+from open_webui.models.config import Config
 from open_webui.socket.utils import CachedRedisDict, RedisDict
 from open_webui.utils.json_codec import JSONCodec, dumps_bytes
 from starlette.datastructures import Headers
@@ -40,9 +44,6 @@ SYNC_DOMAINS: tuple[str, ...] = (
 )
 
 CLUSTER_SYNC_CHANNEL = f'{REDIS_KEY_PREFIX}:cluster:sync'
-CLUSTER_REVISION_KEY = f'{REDIS_KEY_PREFIX}:cluster:revision'
-CLUSTER_DOMAIN_REVISIONS_KEY = f'{REDIS_KEY_PREFIX}:cluster:revisions'
-CLUSTER_LAST_MUTATION_KEY = f'{REDIS_KEY_PREFIX}:cluster:last_mutation'
 CLUSTER_NODES_INDEX_KEY = f'{REDIS_KEY_PREFIX}:cluster:nodes'
 CLUSTER_NODE_KEY_PREFIX = f'{REDIS_KEY_PREFIX}:cluster:node'
 
@@ -59,6 +60,10 @@ class ClusterNodeState:
     deployment_id: str = DEPLOYMENT_ID
     started_at: float = field(default_factory=time.time)
     applied_revision: int = 0
+    local_revision: int = 0
+    completed_commands: deque[str] = field(default_factory=lambda: deque(maxlen=128))
+    base_revision: int = 0
+    errors: dict[str, str] = field(default_factory=dict)
     domain_revisions: dict[str, int] = field(default_factory=lambda: {d: 0 for d in SYNC_DOMAINS})
     last_sync_at: float | None = None
     last_sync_duration_ms: float | None = None
@@ -103,17 +108,6 @@ def _make_internal_request(app: FastAPI) -> Request:
 
 def _node_key(node_id: str) -> str:
     return f'{CLUSTER_NODE_KEY_PREFIX}:{node_id}'
-
-
-def _parse_int(value: Any, default: int = 0) -> int:
-    if value is None:
-        return default
-    if isinstance(value, bytes):
-        value = value.decode('utf-8', errors='ignore')
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 def _normalize_domains(domains: list[str] | tuple[str, ...] | None) -> list[str]:
@@ -197,33 +191,7 @@ async def _redis_publish(redis: Any, payload: dict[str, Any]) -> None:
         await redis.publish(CLUSTER_SYNC_CHANNEL, encoded)
 
 
-async def _read_cluster_revisions(redis: Any) -> tuple[int, dict[str, int], dict[str, Any] | None]:
-    pipe = redis.pipeline(transaction=False)
-    pipe.get(CLUSTER_REVISION_KEY)
-    pipe.hgetall(CLUSTER_DOMAIN_REVISIONS_KEY)
-    pipe.get(CLUSTER_LAST_MUTATION_KEY)
-    raw_rev, raw_domains, raw_mutation = await pipe.execute()
-
-    cluster_revision = _parse_int(raw_rev, 0)
-    domain_revisions = {d: 0 for d in SYNC_DOMAINS}
-    if isinstance(raw_domains, dict):
-        for k, v in raw_domains.items():
-            key = k.decode('utf-8') if isinstance(k, bytes) else str(k)
-            if key in domain_revisions:
-                domain_revisions[key] = _parse_int(v, 0)
-    cluster_revision = max(cluster_revision, max(domain_revisions.values(), default=0))
-
-    last_mutation = None
-    if raw_mutation:
-        try:
-            last_mutation = JSONCodec.loads(raw_mutation)
-        except Exception:
-            last_mutation = None
-
-    return cluster_revision, domain_revisions, last_mutation
-
-
-async def _clear_models_local(app: FastAPI, *, clear_base_models: bool = False, force: bool = False) -> None:
+async def _clear_models_local(app: FastAPI, revision: int, base_revision: int, *, targeted: bool) -> None:
     from open_webui.routers import ollama, openai
     from open_webui.utils.images.connections import get_synced_image_models
     from open_webui.utils.videos.connections import get_synced_video_models
@@ -239,17 +207,23 @@ async def _clear_models_local(app: FastAPI, *, clear_base_models: bool = False, 
         if cache is not None:
             await cache.clear()
 
-    if clear_base_models or force:
+    state = get_cluster_state(app)
+    base_revision = max(base_revision, state.base_revision)
+    reset_base = targeted or base_revision > state.base_revision
+    if reset_base:
         app.state.BASE_MODELS = []
+        state.base_revision = base_revision
+        app.state.bypass_base_models_cache = targeted
 
+    app.state.model_cache_generation = getattr(app.state, 'model_cache_generation', 0) + 1
     for attr in ('MODELS', 'OPENAI_MODELS', 'OLLAMA_MODELS'):
+        if attr != 'MODELS' and not reset_base:
+            continue
         store = getattr(app.state, attr, None)
         if isinstance(store, CachedRedisDict):
-            # Immediately drop the worker's 1.0s TTL snapshot without deleting Redis data written by the mutating node.
-            store.invalidate_local_cache()
+            store.select_generation(revision if attr == 'MODELS' else base_revision, bypass_shared=targeted)
         elif isinstance(store, dict):
-            if attr == 'MODELS' or clear_base_models or force:
-                store.clear()
+            store.clear()
 
 
 async def _sync_tool_servers_local(app: FastAPI, *, refetch_upstream: bool = False) -> None:
@@ -258,9 +232,9 @@ async def _sync_tool_servers_local(app: FastAPI, *, refetch_upstream: bool = Fal
     app.state.TOOL_SERVERS_RETRY_AFTER = None
     request = _make_internal_request(app)
     if refetch_upstream or getattr(app.state, 'redis', None) is None:
-        await set_tool_servers(request)
+        await set_tool_servers(request, strict=True)
     else:
-        await get_tool_servers(request)
+        await get_tool_servers(request, strict=True)
 
     oauth_client_manager = getattr(app.state, 'oauth_client_manager', None)
     if oauth_client_manager is not None and hasattr(oauth_client_manager, 'sync_from_config'):
@@ -308,7 +282,6 @@ async def _sync_oauth_local(app: FastAPI) -> None:
 
 
 async def _sync_retrieval_local(app: FastAPI, *, force: bool = False) -> None:
-    from open_webui.models.config import Config
     from open_webui.routers.retrieval import (
         EMBEDDING_CONFIG_KEYS,
         RERANKING_CONFIG_KEYS,
@@ -330,6 +303,8 @@ async def _sync_retrieval_local(app: FastAPI, *, force: bool = False) -> None:
         # Only reload local SentenceTransformer when engine/model actually changed (or forced when local engine active).
         if emb_sig[0] == '' or getattr(app.state, 'ef', None) is not None:
             await load_embedding_model(app, emb_config)
+            if emb_sig[0] == '' and emb_sig[1] and not USE_SLIM and app.state.ef is None:
+                raise RuntimeError('Failed to load local embedding model')
         app.state._cluster_ef_signature = emb_sig
 
     rerank_config = await Config.get_many(*RERANKING_CONFIG_KEYS)
@@ -343,12 +318,13 @@ async def _sync_retrieval_local(app: FastAPI, *, force: bool = False) -> None:
         needs_local_rf = rerank_sig[0] not in ('external', 'decisions') and rerank_sig[2] and not rerank_sig[3]
         if needs_local_rf or getattr(app.state, 'rf', None) is not None:
             await load_reranking_model(app, rerank_config)
+            if needs_local_rf and rerank_sig[1] and not USE_SLIM and app.state.rf is None:
+                raise RuntimeError('Failed to load local reranking model')
         app.state._cluster_rf_signature = rerank_sig
 
 
 async def _sync_audio_local(app: FastAPI, *, force: bool = False) -> None:
     from open_webui.config import WHISPER_MODEL_AUTO_UPDATE
-    from open_webui.models.config import Config
     from open_webui.routers.audio import set_faster_whisper_model
 
     audio_config = await Config.get_many('audio.stt.engine', 'audio.stt.whisper_model')
@@ -380,15 +356,21 @@ async def _sync_config_local(app: FastAPI) -> None:
 
 async def _apply_domain_sync(app: FastAPI, domain: str, *, force: bool, opts: dict[str, Any]) -> None:
     if domain == 'models':
-        await _clear_models_local(app, clear_base_models=bool(opts.get('clear_base_models', False)), force=force)
+        await _clear_models_local(
+            app, opts['revision'], opts.get('base_revision', 0), targeted=opts.get('targeted', False)
+        )
     elif domain == 'tool_servers':
+        app.state.tool_servers_revision = opts['revision']
         await _sync_tool_servers_local(app, refetch_upstream=bool(opts.get('refetch_upstream', False)))
     elif domain == 'machines':
+        app.state.machines_revision = opts['revision']
         await _sync_machines_local(app, refetch_upstream=bool(opts.get('refetch_upstream', False)))
     elif domain == 'tools':
-        await _sync_tools_local(app)
+        if not opts.get('origin'):
+            await _sync_tools_local(app)
     elif domain == 'functions':
-        await _sync_functions_local(app)
+        if not opts.get('origin'):
+            await _sync_functions_local(app)
     elif domain == 'oauth':
         await _sync_oauth_local(app)
     elif domain == 'retrieval':
@@ -416,22 +398,30 @@ async def apply_cluster_sync(
     opts = options or {}
 
     async with state.sync_lock:
+        command_id = opts.get('command_id')
+        if command_id and command_id in state.completed_commands:
+            return {
+                'ok': True,
+                'domains': resolved_domains,
+                'errors': {},
+                'duration_ms': 0,
+                'applied_revision': state.applied_revision,
+            }
         t0 = time.perf_counter()
         errors: dict[str, str] = {}
 
         for domain in resolved_domains:
             try:
-                await _apply_domain_sync(app, domain, force=force, opts=opts)
-                target_rev = (
-                    int(domain_revisions[domain])
-                    if domain_revisions and domain in domain_revisions
-                    else (int(revision) if revision is not None else None)
-                )
-                if target_rev is not None:
-                    state.domain_revisions[domain] = max(state.domain_revisions.get(domain, 0), target_rev)
+                current = state.domain_revisions[domain]
+                target = int(domain_revisions.get(domain, 0) if domain_revisions is not None else revision or 0)
+                if revision is not None and target <= current and not force:
+                    continue
+                await _apply_domain_sync(app, domain, force=force, opts={**opts, 'revision': max(target, current)})
+                state.domain_revisions[domain] = max(current, target)
+                state.errors.pop(domain, None)
             except Exception as e:
-                log.exception('Cluster sync failed for domain %s: %s', domain, e)
-                errors[domain] = f'{type(e).__name__}: {e}'
+                log.error('Cluster sync failed for domain %s (%s)', domain, type(e).__name__)
+                errors[domain] = state.errors[domain] = type(e).__name__
 
         duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         state.last_sync_at = time.time()
@@ -439,16 +429,13 @@ async def apply_cluster_sync(
         state.last_sync_reason = reason
         state.sync_count += 1
 
-        if errors:
-            state.last_sync_error = '; '.join(f'{k}: {v}' for k, v in errors.items())
-        else:
-            state.last_sync_error = None
-            if revision is not None:
-                state.applied_revision = max(state.applied_revision, int(revision))
+        if command_id and not errors:
+            state.completed_commands.append(command_id)
+        state.last_sync_error = '; '.join(f'{k}: {v}' for k, v in state.errors.items()) or None
+        state.applied_revision = max(state.domain_revisions.values())
 
     if publish_heartbeat:
-        with suppress(Exception):
-            await write_node_heartbeat(app, probe=False)
+        await write_node_heartbeat(app, probe=False)
 
     return {
         'ok': not errors,
@@ -459,6 +446,37 @@ async def apply_cluster_sync(
     }
 
 
+async def _new_mutation(
+    app: FastAPI, domains: list[str], reason: str, *, clear_base_models: bool, updates: dict | None = None
+) -> dict:
+    state = get_cluster_state(app)
+    mutation = {
+        'domains': domains,
+        'source_node_id': state.node_id,
+        'source_hostname': state.hostname,
+        'reason': reason,
+        'timestamp': time.time(),
+    }
+    if getattr(app.state, 'redis', None) is None:
+        if updates is not None:
+            await Config.upsert(updates)
+        state.local_revision += 1
+        return {
+            **mutation,
+            'revision': state.local_revision,
+            'base_revision': state.local_revision if clear_base_models else state.base_revision,
+        }
+    return await record_mutation(mutation, clear_base_models=clear_base_models, updates=updates)
+
+
+async def save_cluster_config(
+    app: FastAPI, updates: dict, domains: list[str], *, reason: str, clear_base_models: bool = False
+) -> int:
+    """Commit settings and their revision together, before notifying workers."""
+    mutation = await _new_mutation(app, domains, reason, clear_base_models=clear_base_models, updates=updates)
+    return await _propagate_change(app, mutation)
+
+
 async def notify_cluster_change(
     app: FastAPI,
     domains: list[str] | tuple[str, ...],
@@ -466,66 +484,55 @@ async def notify_cluster_change(
     reason: str = 'mutation',
     options: dict[str, Any] | None = None,
 ) -> int:
-    """Record a state mutation in Redis and broadcast instant invalidation to peer nodes."""
-    state = get_cluster_state(app)
-    resolved_domains = _normalize_domains(domains)
-    if not resolved_domains:
-        return state.applied_revision
+    """Persist the change before any fallible cache I/O, then apply it on the writer and peers."""
+    resolved = _normalize_domains(domains)
+    if not resolved:
+        return get_cluster_state(app).applied_revision
+    clear_base = 'functions' in resolved or bool((options or {}).get('clear_base_models'))
+    mutation = await _new_mutation(app, resolved, reason, clear_base_models=clear_base)
+    return await _propagate_change(app, mutation)
 
-    now = time.time()
+
+async def _propagate_change(app: FastAPI, mutation: dict) -> int:
+    revision = mutation['revision']
+    opts = {'base_revision': mutation['base_revision']}
+    await apply_cluster_sync(
+        app,
+        mutation['domains'],
+        revision=revision,
+        reason=mutation['reason'],
+        options={**opts, 'origin': True, 'refetch_upstream': True},
+    )
     redis = getattr(app.state, 'redis', None)
+    if redis is not None:
+        try:
+            await _redis_publish(redis, {**mutation, 'action': 'sync', 'options': opts})
+        except Exception as e:
+            log.warning('Cluster broadcast failed for revision %s, heartbeat will reconcile: %s', revision, e)
 
-    if redis is None:
-        state.applied_revision += 1
-        for domain in resolved_domains:
-            state.domain_revisions[domain] = state.applied_revision
-        state.last_sync_at = now
-        state.last_sync_reason = reason
-        state.last_sync_duration_ms = 0.0
-        return state.applied_revision
+    return revision
 
-    try:
-        revision = int(await redis.incr(CLUSTER_REVISION_KEY))
-        mutation = {
-            'revision': revision,
-            'domains': resolved_domains,
-            'source_node_id': state.node_id,
-            'source_hostname': state.hostname,
-            'reason': reason,
-            'timestamp': now,
-        }
-        pipe = redis.pipeline(transaction=False)
-        pipe.hset(CLUSTER_DOMAIN_REVISIONS_KEY, mapping={d: str(revision) for d in resolved_domains})
-        pipe.set(CLUSTER_LAST_MUTATION_KEY, JSONCodec.dumps(mutation))
-        await pipe.execute()
 
-        # The originating node already performed the local mutation; advance its applied revision immediately.
-        async with state.sync_lock:
-            state.applied_revision = max(state.applied_revision, revision)
-            for domain in resolved_domains:
-                state.domain_revisions[domain] = max(state.domain_revisions.get(domain, 0), revision)
-            state.last_sync_at = now
-            state.last_sync_reason = reason
+def _ack_key(command_id: str) -> str:
+    return f'{REDIS_KEY_PREFIX}:cluster:ack:{command_id}'
 
-        await _redis_publish(
-            redis,
-            {
-                'action': 'sync',
-                'domains': resolved_domains,
-                'revision': revision,
-                'source_node_id': state.node_id,
-                'reason': reason,
-                'timestamp': now,
-                'force': False,
-                'options': options or {},
-            },
-        )
-        with suppress(Exception):
-            await write_node_heartbeat(app, probe=False)
-        return revision
-    except Exception as e:
-        log.warning('Failed to broadcast cluster change (%s): %s', reason, e)
-        return state.applied_revision
+
+async def _run_force_command(app: FastAPI, command: dict) -> bool:
+    redis = getattr(app.state, 'redis', None)
+    result = await apply_cluster_sync(
+        app,
+        command['domains'],
+        revision=command['revision'],
+        domain_revisions=command.get('domain_revisions'),
+        reason=command['reason'],
+        force=True,
+        options={**command['options'], 'command_id': command['command_id']},
+    )
+    if redis is not None and result['ok']:
+        key = _ack_key(command['command_id'])
+        await redis.sadd(key, get_cluster_state(app).node_id)
+        await redis.expire(key, 120)
+    return result['ok']
 
 
 async def trigger_cluster_force_sync(
@@ -536,126 +543,69 @@ async def trigger_cluster_force_sync(
     wait_timeout_s: float = 5.0,
     reason: str = 'manual_force_sync',
 ) -> dict[str, Any]:
-    """Force authoritative rehydration and push a sync command across the cluster (or one node)."""
     state = get_cluster_state(app)
-    resolved_domains = _normalize_domains(domains)
+    resolved = _normalize_domains(domains)
     t0 = time.perf_counter()
     redis = getattr(app.state, 'redis', None)
+    status = await get_cluster_status(app, probe_local=False)
+    if redis is not None and (not status['redis_connected'] or not state.db_ok):
+        raise HTTPException(503, 'Cluster state is unavailable')
+    expected = {node['node_id'] for node in status['nodes']}
+    if target_node_id is not None:
+        if target_node_id not in expected:
+            raise HTTPException(404, 'Unknown cluster node')
+        expected = {target_node_id}
+        # A targeted refresh must not make the rest of the cluster appear behind.
+        revision = status['cluster_revision']
+        domain_revisions = status['domain_revisions']
+        base_revision = (status['last_mutation'] or {}).get('base_revision', state.base_revision)
+    else:
+        mutation = await _new_mutation(app, resolved, reason, clear_base_models='models' in resolved)
+        revision = mutation['revision']
+        domain_revisions = dict.fromkeys(resolved, revision)
+        base_revision = mutation['base_revision']
 
-    # First clear/rehydrate shared Redis-backed caches authoritatively on the coordinating node
-    # when syncing all nodes (or when targeting self).
-    should_rehydrate_shared = target_node_id is None or target_node_id == state.node_id
-    if should_rehydrate_shared:
-        if 'models' in resolved_domains:
-            from open_webui.utils.models import invalidate_models_cache
-
-            await invalidate_models_cache(
-                _make_internal_request(app),
-                clear_base_models=True,
-                reason=reason,
-                notify_cluster=False,
-            )
-        if 'tool_servers' in resolved_domains:
-            from open_webui.utils.tools import set_tool_servers
-
-            with suppress(Exception):
-                await set_tool_servers(_make_internal_request(app))
-        if 'machines' in resolved_domains:
-            from open_webui.utils.tools import set_machines
-
-            with suppress(Exception):
-                await set_machines(_make_internal_request(app))
-
-    if redis is None:
-        new_rev = state.applied_revision + 1
-        result = await apply_cluster_sync(
-            app,
-            resolved_domains,
-            revision=new_rev,
-            reason=reason,
-            force=True,
-            options={'clear_base_models': True},
-            publish_heartbeat=False,
-        )
-        cluster_status = await get_cluster_status(app)
-        return {
-            'status': result['ok'],
-            'revision': new_rev,
-            'domains': resolved_domains,
-            'target_node_id': target_node_id,
-            'converged': result['ok'],
-            'elapsed_ms': round((time.perf_counter() - t0) * 1000.0, 2),
-            'cluster': cluster_status,
-        }
-
-    now = time.time()
-    revision = int(await redis.incr(CLUSTER_REVISION_KEY))
-    mutation = {
-        'revision': revision,
-        'domains': resolved_domains,
+    command = {
+        'action': 'sync',
+        'command_id': uuid4().hex,
         'source_node_id': state.node_id,
-        'source_hostname': state.hostname,
-        'reason': reason,
-        'timestamp': now,
-    }
-    pipe = redis.pipeline(transaction=False)
-    pipe.hset(CLUSTER_DOMAIN_REVISIONS_KEY, mapping={d: str(revision) for d in resolved_domains})
-    pipe.set(CLUSTER_LAST_MUTATION_KEY, JSONCodec.dumps(mutation))
-    await pipe.execute()
-
-    # Publish to peer nodes first so they run concurrently with this node's local refresh.
-    # When targeting a single remote node, ask that node to refetch upstream; when broadcasting to all,
-    # the coordinator already rehydrated Redis above so peers read from Redis without a thundering herd.
-    peer_refetch = target_node_id is not None and target_node_id != state.node_id
-    await _redis_publish(
-        redis,
-        {
-            'action': 'sync',
-            'domains': resolved_domains,
-            'revision': revision,
-            'source_node_id': state.node_id,
-            'target_node_id': target_node_id,
-            'reason': reason,
-            'timestamp': now,
-            'force': True,
-            'options': {'clear_base_models': True, 'refetch_upstream': peer_refetch},
-        },
-    )
-
-    if target_node_id is None or target_node_id == state.node_id:
-        await apply_cluster_sync(
-            app,
-            resolved_domains,
-            revision=revision,
-            reason=reason,
-            force=True,
-            options={'clear_base_models': True, 'refetch_upstream': False},
-            publish_heartbeat=True,
-        )
-
-    converged = False
-    deadline = time.monotonic() + max(0.0, float(wait_timeout_s))
-    cluster_status = await get_cluster_status(app, probe_local=False)
-
-    while True:
-        nodes = cluster_status['nodes']
-        relevant = [n for n in nodes if target_node_id is None or n['node_id'] == target_node_id]
-        if relevant and all(n['replication']['applied_revision'] >= revision for n in relevant):
-            converged = True
-            break
-        if time.monotonic() >= deadline:
-            break
-        await asyncio.sleep(0.08)
-        cluster_status = await get_cluster_status(app, probe_local=False)
-
-    return {
-        'status': True,
+        'target_node_id': target_node_id,
+        'domains': resolved,
         'revision': revision,
-        'domains': resolved_domains,
+        'domain_revisions': domain_revisions,
+        'reason': reason,
+        'force': True,
+        'options': {'base_revision': base_revision, 'targeted': target_node_id is not None, 'refetch_upstream': True},
+    }
+    if redis is not None and (target_node_id is None or target_node_id != state.node_id):
+        await _redis_publish(redis, command)
+    if state.node_id in expected:
+        converged = await _run_force_command(app, command)
+    else:
+        converged = False
+
+    acknowledged = {state.node_id} if converged else set()
+    if redis is not None:
+        deadline = time.monotonic() + wait_timeout_s
+        while True:
+            members = await redis.smembers(_ack_key(command['command_id']))
+            acknowledged = {m.decode() if isinstance(m, bytes) else m for m in members}
+            converged = expected <= acknowledged
+            if converged or time.monotonic() >= deadline:
+                break
+            await asyncio.sleep(0.08)
+
+    status = await get_cluster_status(app, probe_local=False)
+    return {
+        'status': True if redis is not None else converged,
+        'revision': revision,
+        'domains': resolved,
         'target_node_id': target_node_id,
         'converged': converged,
+        'acknowledged_nodes': len(expected & acknowledged),
+        'expected_nodes': len(expected),
         'elapsed_ms': round((time.perf_counter() - t0) * 1000.0, 2),
-        'cluster': cluster_status,
+        'cluster': status,
     }
 
 
@@ -664,7 +614,11 @@ def _build_local_node_payload(app: FastAPI, now: float) -> dict[str, Any]:
     redis_configured = getattr(app.state, 'redis', None) is not None
     startup_complete = bool(getattr(app.state, 'startup_complete', False))
 
-    if not startup_complete or not state.db_ok or (redis_configured and not state.redis_ok):
+    if (
+        not startup_complete
+        or not state.db_ok
+        or (redis_configured and (not state.redis_ok or not state.pubsub_connected))
+    ):
         node_status = 'degraded'
     elif state.last_sync_error:
         node_status = 'degraded'
@@ -715,10 +669,16 @@ async def write_node_heartbeat(app: FastAPI, *, probe: bool = True) -> dict[str,
 
     redis = getattr(app.state, 'redis', None)
     if redis is not None:
-        pipe = redis.pipeline(transaction=False)
-        pipe.set(_node_key(state.node_id), JSONCodec.dumps(payload), ex=CLUSTER_NODE_TTL)
-        pipe.zadd(CLUSTER_NODES_INDEX_KEY, {state.node_id: now})
-        await pipe.execute()
+        try:
+            pipe = redis.pipeline(transaction=False)
+            pipe.set(_node_key(state.node_id), JSONCodec.dumps(payload), ex=CLUSTER_NODE_TTL)
+            pipe.zadd(CLUSTER_NODES_INDEX_KEY, {state.node_id: now})
+            await pipe.execute()
+        except Exception as e:
+            log.warning('Failed to publish cluster heartbeat: %s', e)
+            state.redis_ok = False
+            state.redis_latency_ms = None
+            payload = _build_local_node_payload(app, now)
 
     return payload
 
@@ -738,32 +698,13 @@ async def deregister_cluster_node(app: FastAPI) -> None:
 
 
 async def reconcile_cluster_drift(app: FastAPI) -> bool:
-    """Check cluster revisions in Redis and self-heal any domains where this node fell behind."""
-    redis = getattr(app.state, 'redis', None)
-    if redis is None:
+    """Recover missed messages even when Redis was down throughout a mutation."""
+    if getattr(app.state, 'redis', None) is None:
         return False
-
     state = get_cluster_state(app)
-    cluster_rev, cluster_domains, _ = await _read_cluster_revisions(redis)
-    if cluster_rev == 0:
-        return False
-
-    # On initial boot, baseline this node to the current revision since startup already read fresh DB state.
-    if state.applied_revision == 0 and state.sync_count == 0 and state.last_heartbeat_at is None:
-        async with state.sync_lock:
-            state.applied_revision = cluster_rev
-            for domain, rev in cluster_domains.items():
-                state.domain_revisions[domain] = rev
-        return False
-
-    lagging_domains = [domain for domain, rev in cluster_domains.items() if rev > state.domain_revisions.get(domain, 0)]
-
-    if not lagging_domains and state.applied_revision >= cluster_rev:
-        return False
-
+    cluster_rev, cluster_domains, last = await read_revisions()
+    lagging_domains = [d for d in SYNC_DOMAINS if cluster_domains.get(d, 0) > state.domain_revisions[d]]
     if not lagging_domains:
-        async with state.sync_lock:
-            state.applied_revision = max(state.applied_revision, cluster_rev)
         return False
 
     log.info(
@@ -780,7 +721,7 @@ async def reconcile_cluster_drift(app: FastAPI) -> bool:
         domain_revisions=cluster_domains,
         reason='drift_self_heal',
         force=False,
-        options={'clear_base_models': 'models' in lagging_domains},
+        options={'base_revision': (last or {}).get('base_revision', 0), 'refetch_upstream': True},
         publish_heartbeat=False,
     )
     return True
@@ -797,7 +738,10 @@ async def _handle_pubsub_message(app: FastAPI, state: ClusterNodeState, message:
         if target and target != state.node_id:
             return
         force = bool(cmd.get('force', False))
-        if cmd.get('source_node_id') == state.node_id and not force:
+        if cmd.get('source_node_id') == state.node_id:
+            return
+        if force:
+            await _run_force_command(app, cmd)
             return
 
         await apply_cluster_sync(
@@ -871,8 +815,7 @@ async def _fetch_redis_cluster_nodes(
     redis: Any,
     local_node_id: str,
     local_payload: dict[str, Any],
-) -> tuple[int, dict[str, int], dict[str, Any] | None, list[dict[str, Any]]]:
-    cluster_revision, domain_revisions, last_mutation = await _read_cluster_revisions(redis)
+) -> list[dict[str, Any]]:
     raw_ids = await redis.zrange(CLUSTER_NODES_INDEX_KEY, 0, -1)
     node_ids = [nid.decode('utf-8') if isinstance(nid, bytes) else str(nid) for nid in raw_ids]
     if local_node_id not in node_ids:
@@ -886,7 +829,9 @@ async def _fetch_redis_cluster_nodes(
             pipe.get(_node_key(nid))
         values = await pipe.execute()
         for nid, raw in zip(node_ids, values):
-            if raw:
+            if nid == local_node_id:
+                raw_nodes.append(local_payload)
+            elif raw:
                 try:
                     raw_nodes.append(JSONCodec.loads(raw))
                 except Exception:
@@ -901,7 +846,7 @@ async def _fetch_redis_cluster_nodes(
     if not any(n.get('node_id') == local_node_id for n in raw_nodes):
         raw_nodes.append(local_payload)
 
-    return cluster_revision, domain_revisions, last_mutation, raw_nodes
+    return raw_nodes
 
 
 def _enrich_node_status(
@@ -923,7 +868,7 @@ def _enrich_node_status(
 
     if heartbeat_age_s > stale_threshold:
         sync_state, node_status = 'stale', 'stale'
-    elif rep.get('last_sync_error'):
+    elif rep.get('last_sync_error') or not node.get('db_ok'):
         sync_state, node_status = 'error', 'degraded'
     elif revision_lag > 0 or lagging_domains:
         sync_state, node_status = 'lagging', node.get('status', 'healthy')
@@ -968,13 +913,19 @@ async def get_cluster_status(app: FastAPI, *, probe_local: bool = True) -> dict[
 
     if redis is not None:
         try:
-            cluster_revision, domain_revisions, last_mutation, raw_nodes = await _fetch_redis_cluster_nodes(
-                redis, state.node_id, local_payload
-            )
+            cluster_revision, revisions, last_mutation = await read_revisions()
+            domain_revisions = {d: revisions.get(d, 0) for d in SYNC_DOMAINS}
+        except Exception as e:
+            log.warning('Failed to read cluster revisions: %s', e)
+            state.db_ok = False
+            local_payload.update(status='degraded', db_ok=False)
+        try:
+            raw_nodes = await _fetch_redis_cluster_nodes(redis, state.node_id, local_payload)
             redis_connected = True
         except Exception as e:
             log.warning('Failed to fetch cluster status from Redis: %s', e)
-            last_mutation = None
+            state.redis_ok = False
+            local_payload.update(status='degraded', redis_ok=False, redis_latency_ms=None, pubsub_connected=False)
 
     stale_threshold = max(CLUSTER_HEARTBEAT_INTERVAL * 2.5, 25.0)
     enriched_nodes = [
@@ -988,6 +939,8 @@ async def get_cluster_status(app: FastAPI, *, probe_local: bool = True) -> dict[
         )
         for node in raw_nodes
     ]
+    if redis is not None and not redis_connected:
+        enriched_nodes[0]['sync_state'] = 'error'
     enriched_nodes.sort(key=lambda n: (not n['is_current'], n.get('hostname', ''), n.get('node_id', '')))
 
     summary = {
@@ -999,7 +952,7 @@ async def get_cluster_status(app: FastAPI, *, probe_local: bool = True) -> dict[
     }
 
     return {
-        'mode': 'clustered' if (redis is not None and redis_connected) else 'standalone',
+        'mode': 'clustered' if redis is not None else 'standalone',
         'redis_configured': redis is not None,
         'redis_connected': redis_connected,
         'websocket_manager': 'redis' if WEBSOCKET_MANAGER == 'redis' else 'local',

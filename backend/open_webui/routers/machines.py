@@ -29,6 +29,7 @@ from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
 from open_webui.utils.browser import browser_access, create_browser_token
+from open_webui.utils.cluster import notify_cluster_change
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.machines import (
@@ -278,12 +279,13 @@ async def install_machine_packages(request: Request, machine_id: str, form: Inst
 
 
 @router.post('/managed/{machine_id}/configure')
-async def configure_machine(machine_id: str, form: ConfigureForm, user=Depends(get_admin_user)):
+async def configure_machine(request: Request, machine_id: str, form: ConfigureForm, user=Depends(get_admin_user)):
     """Change where terminal sessions start and the Open Terminal flags, then restart Open Terminal with them."""
     try:
         await managed.configure(machine_id, form.start_dir, form.flags)
     except Exception as error:
         _ssh_fail(error)
+    await notify_cluster_change(request.app, ['machines'], reason='machine_configured')
     return {'status': True}
 
 
@@ -305,7 +307,7 @@ async def machine_logs(machine_id: str, lines: int = 200, user=Depends(get_admin
 
 
 @router.delete('/managed/{machine_id}')
-async def uninstall_machine(machine_id: str, force: bool = False, user=Depends(get_admin_user)):
+async def uninstall_machine(request: Request, machine_id: str, force: bool = False, user=Depends(get_admin_user)):
     """Uninstall from the machine and remove it. With force, remove it even if the machine is unreachable."""
     try:
         await managed.uninstall(machine_id)
@@ -313,6 +315,7 @@ async def uninstall_machine(machine_id: str, force: bool = False, user=Depends(g
         if not force or str(error) == 'Unknown machine.':
             _ssh_fail(error)
         await managed.remove(machine_id)
+    await notify_cluster_change(request.app, ['machines'], reason='machine_removed')
     return {'status': True}
 
 

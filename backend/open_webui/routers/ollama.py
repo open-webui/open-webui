@@ -22,7 +22,6 @@ from open_webui.env import (
     AIOHTTP_FILE_STREAM_CHUNK_SIZE,
     BYPASS_MODEL_ACCESS_CONTROL,
     MODELS_CACHE_TTL,
-    REDIS_KEY_PREFIX,
 )
 from open_webui.events import EVENTS, publish_event, publish_model_provider_request_failed
 from open_webui.internal.db import get_async_session
@@ -36,6 +35,7 @@ from open_webui.utils.access_control import check_model_access, get_model_info, 
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
+from open_webui.utils.cluster import notify_cluster_change, save_cluster_config
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import calculate_sha256
@@ -59,7 +59,6 @@ log = logging.getLogger(__name__)
 # Also drop server and date: uvicorn adds its own and forwarding both duplicates them.
 _STRIP_PROXY_HEADERS = frozenset({'content-encoding', 'content-length', 'transfer-encoding', 'server', 'date'})
 _MODEL_LIST_TIMEOUT = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
-BASE_MODELS_CACHE_KEY = f'{REDIS_KEY_PREFIX}:models:base'
 
 
 def _clean_proxy_headers(raw_headers) -> dict:
@@ -291,20 +290,6 @@ class OllamaConfigForm(BaseModel):
 
 
 async def clear_models_cache(request: Request):
-    await get_all_models.cache.clear()
-    redis = getattr(request.app.state, 'redis', None)
-    if redis is not None:
-        await redis.delete(BASE_MODELS_CACHE_KEY)
-    request.app.state.BASE_MODELS = []
-    request.app.state.OLLAMA_MODELS.clear()
-    models = getattr(request.app.state, 'MODELS', None)
-    if hasattr(models, 'clear'):
-        models.clear()
-    else:
-        request.app.state.MODELS = {}
-
-    from open_webui.utils.cluster import notify_cluster_change
-
     await notify_cluster_change(
         request.app,
         ['models'],
@@ -323,15 +308,17 @@ async def update_config(
     valid_keys = {str(i) for i in range(len(form_data.OLLAMA_BASE_URLS))}
     api_configs = {k: v for k, v in form_data.OLLAMA_API_CONFIGS.items() if k in valid_keys}
 
-    await Config.upsert(
+    await save_cluster_config(
+        request.app,
         {
             'ollama.enable': form_data.ENABLE_OLLAMA_API,
             'ollama.base_urls': form_data.OLLAMA_BASE_URLS,
             'ollama.api_configs': api_configs,
-        }
+        },
+        ['models'],
+        reason='ollama_config_updated',
+        clear_base_models=True,
     )
-
-    await clear_models_cache(request)
 
     await publish_event(
         request,
@@ -388,10 +375,12 @@ async def get_ollama_connection_config() -> tuple[list, dict]:
 async def get_all_models(request: Request, user: UserModel | None = None):
     """Aggregate model tags from every enabled Ollama backend."""
     log.debug('get_all_models()')
+    generation = getattr(request.app.state, 'model_cache_generation', 0)
 
     if not await Config.get('ollama.enable'):
         models_dict: dict = {'models': []}
-        request.app.state.OLLAMA_MODELS.clear()
+        if generation == getattr(request.app.state, 'model_cache_generation', 0):
+            request.app.state.OLLAMA_MODELS.clear()
         return models_dict
 
     # Fan-out tag requests to every backend
@@ -455,6 +444,8 @@ async def get_all_models(request: Request, user: UserModel | None = None):
 
     # Keep the moving expiry in the API response, outside the shared map's signature.
     models = {m['model']: {k: v for k, v in m.items() if k != 'expires_at'} for m in models_dict['models']}
+    if generation != getattr(request.app.state, 'model_cache_generation', 0):
+        return await get_all_models(request, user=user)
     if isinstance(request.app.state.OLLAMA_MODELS, RedisDict):
         request.app.state.OLLAMA_MODELS.set(models)
     else:

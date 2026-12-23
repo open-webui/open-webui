@@ -26,6 +26,8 @@
 	let status: ClusterStatus | null = null;
 	let loading = true;
 	let refreshing = false;
+	let requestId = 0;
+	let polling = false;
 	let loadError: string | null = null;
 
 	let syncingAll = false;
@@ -135,14 +137,19 @@
 	$: anySyncing = syncingAll || syncingNodeId !== null || syncingDomain !== null;
 
 	const fetchStatus = async (silent = false) => {
+		if (polling || anySyncing) return;
+		polling = true;
+		const id = ++requestId;
 		if (!silent) {
 			refreshing = true;
 		}
 		try {
 			const res = await getClusterStatus(getAccessToken());
+			if (id !== requestId) return;
 			status = res;
 			loadError = null;
 		} catch (err) {
+			if (id !== requestId) return;
 			loadError = `${err}`;
 			if (!silent) {
 				toast.error(`${err}`);
@@ -150,6 +157,7 @@
 		} finally {
 			loading = false;
 			refreshing = false;
+			polling = false;
 		}
 	};
 
@@ -159,6 +167,7 @@
 		label?: string;
 	}) => {
 		if (anySyncing) return;
+		requestId++;
 
 		if (options?.targetNodeId) {
 			syncingNodeId = options.targetNodeId;
@@ -176,9 +185,10 @@
 			});
 
 			status = res.cluster;
+			loadError = null;
 
-			const synced = res.cluster.summary.synced_nodes;
-			const total = res.cluster.summary.total_nodes;
+			const synced = res.acknowledged_nodes ?? res.cluster.summary.synced_nodes;
+			const total = res.expected_nodes ?? res.cluster.summary.total_nodes;
 			const duration = Math.round(res.elapsed_ms);
 
 			if (res.converged) {
@@ -245,7 +255,7 @@
 			<div class="flex h-48 items-center justify-center">
 				<Spinner className="size-5" />
 			</div>
-		{:else if loadError && !status}
+		{:else if loadError}
 			<div
 				class="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-xs text-red-600 dark:text-red-400"
 			>
@@ -265,13 +275,12 @@
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex flex-wrap items-center gap-2">
 						<span
-							class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium {status.mode ===
-							'clustered'
+							class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium {status.redis_connected
 								? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
 								: 'bg-base-100 text-base-600 dark:bg-base-0/8 dark:text-base-300'}"
 						>
 							<span
-								class="size-1.5 rounded-full {status.mode === 'clustered'
+								class="size-1.5 rounded-full {status.redis_connected
 									? 'bg-emerald-500'
 									: 'bg-base-400'}"
 							></span>
@@ -280,7 +289,9 @@
 
 						<span class="text-[0.6875rem] text-base-500 dark:text-base-400 tabular-nums">
 							{status.redis_connected
-								? $i18n.t('Redis Pub/Sub active')
+								? status.nodes.every((node) => node.pubsub_connected)
+									? $i18n.t('Redis Pub/Sub active')
+									: $i18n.t('Polling')
 								: status.redis_configured
 									? $i18n.t('Redis disconnected')
 									: $i18n.t('Redis not configured')}
@@ -302,7 +313,7 @@
 
 						<button
 							type="button"
-							disabled={anySyncing}
+							disabled={anySyncing || (status.redis_configured && !status.redis_connected)}
 							on:click={() => handleForceSync()}
 							class="inline-flex h-7 items-center gap-1.5 rounded-lg bg-base-900 px-3 text-xs font-medium text-base-0 transition hover:bg-base-800 disabled:opacity-50 dark:bg-base-0 dark:text-base-950 dark:hover:bg-base-200"
 						>
@@ -554,7 +565,7 @@
 
 								<button
 									type="button"
-									disabled={anySyncing}
+									disabled={anySyncing || (status.redis_configured && !status.redis_connected)}
 									on:click={() =>
 										handleForceSync({
 											targetNodeId: node.node_id,
@@ -679,7 +690,7 @@
 
 							<button
 								type="button"
-								disabled={anySyncing}
+								disabled={anySyncing || (status.redis_configured && !status.redis_connected)}
 								on:click={() =>
 									handleForceSync({
 										domains: [domain],

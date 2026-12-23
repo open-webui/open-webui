@@ -18,6 +18,7 @@ from open_webui.routers import ollama, openai
 from open_webui.socket.utils import RedisDict
 from open_webui.utils.access_control import has_base_model_access
 from open_webui.utils.chat_variables import get_chat_variables_schema
+from open_webui.utils.cluster import notify_cluster_change
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.plugin import (
     get_function_module_from_cache,
@@ -29,6 +30,11 @@ logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
 BASE_MODELS_CACHE_KEY = f'{REDIS_KEY_PREFIX}:models:base'
+
+
+def base_models_cache_key(app) -> str:
+    revision = getattr(getattr(app.state, 'cluster_state', None), 'base_revision', 0)
+    return f'{BASE_MODELS_CACHE_KEY}:v{revision}' if revision else BASE_MODELS_CACHE_KEY
 
 
 def public_model_params(params):
@@ -118,6 +124,15 @@ async def publish_model_availability_events(request: Request, base_models: list[
 
 
 async def get_all_models(request, refresh: bool = False, user: UserModel = None):
+    while True:
+        generation = getattr(request.app.state, 'model_cache_generation', 0)
+        models = await _build_models(request, refresh, user, generation)
+        if generation == getattr(request.app.state, 'model_cache_generation', 0):
+            return models
+
+
+async def _build_models(request, refresh, user, generation):
+    base_key = base_models_cache_key(request.app)
     config = await Config.get_many(
         'models.base_models_cache',
         'router.models',
@@ -130,17 +145,23 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
         await ollama.get_all_models.cache.clear()
         redis = getattr(request.app.state, 'redis', None)
         if redis is not None:
-            await redis.delete(BASE_MODELS_CACHE_KEY)
+            await redis.delete(base_key)
         request.app.state.BASE_MODELS = []
 
     redis = getattr(request.app.state, 'redis', None)
-    use_cache = config.get('models.base_models_cache') and not refresh
+    use_cache = (
+        config.get('models.base_models_cache')
+        and not refresh
+        and not getattr(request.app.state, 'bypass_base_models_cache', False)
+    )
     base_models = None
 
     if use_cache and redis is not None:
-        cached_base_models = await redis.get(BASE_MODELS_CACHE_KEY)
+        cached_base_models = await redis.get(base_key)
         if cached_base_models:
             base_models = JSONCodec.loads(cached_base_models)
+            if generation != getattr(request.app.state, 'model_cache_generation', 0):
+                return []
             request.app.state.BASE_MODELS = base_models
         else:
             await openai.get_all_models.cache.clear()
@@ -150,19 +171,32 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
 
     if base_models is None:
         base_models = await get_all_base_models(request, user=user)
+        if generation != getattr(request.app.state, 'model_cache_generation', 0):
+            return []
         await publish_model_availability_events(request, base_models)
         if base_models:
+            if generation != getattr(request.app.state, 'model_cache_generation', 0):
+                return []
             request.app.state.BASE_MODELS = base_models
             if config.get('models.base_models_cache') and redis is not None:
-                await redis.set(BASE_MODELS_CACHE_KEY, JSONCodec.dumps(base_models))
+                await redis.set(base_key, JSONCodec.dumps(base_models), ex=86400)
         else:
+            if redis is not None and getattr(request.app.state, 'bypass_base_models_cache', False):
+                await redis.delete(base_key)
             base_models = request.app.state.BASE_MODELS
 
-    # deep copy the base models to avoid modifying the original list
+    if generation != getattr(request.app.state, 'model_cache_generation', 0):
+        return []
+    request.app.state.bypass_base_models_cache = False
+    # Copy before merging presets into the provider data.
     models = [model.copy() for model in base_models]
 
     # If there are no models, return an empty list
-    if len(models) == 0:
+    if not models:
+        if isinstance(request.app.state.MODELS, RedisDict):
+            request.app.state.MODELS.set({})
+        else:
+            request.app.state.MODELS = {}
         return []
 
     config['router.models'] = await heal_router_models(models, config)
@@ -496,6 +530,8 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
             model['ollama'] = model['ollama'].copy()
             model['ollama'].pop('expires_at', None)
         models_dict[model['id']] = model
+    if generation != getattr(request.app.state, 'model_cache_generation', 0):
+        return []
     if isinstance(request.app.state.MODELS, RedisDict):
         try:
             request.app.state.MODELS.set(models_dict)
@@ -512,46 +548,10 @@ async def invalidate_models_cache(
     *,
     clear_base_models: bool = False,
     reason: str = 'models_updated',
-    notify_cluster: bool = True,
 ) -> None:
-    """Clear merged model registry caches locally/in Redis and notify peer cluster nodes."""
-    if clear_base_models:
-        await openai.get_all_models.cache.clear()
-        await openai.get_tether_models.cache.clear()
-        await ollama.get_all_models.cache.clear()
-        redis = getattr(request.app.state, 'redis', None)
-        if redis is not None:
-            try:
-                await redis.delete(BASE_MODELS_CACHE_KEY)
-            except Exception as e:
-                log.warning(f'Failed to delete Redis base models cache: {e}')
-        request.app.state.BASE_MODELS = []
-        for attr in ('OPENAI_MODELS', 'OLLAMA_MODELS'):
-            provider_models = getattr(request.app.state, attr, None)
-            if hasattr(provider_models, 'clear'):
-                try:
-                    provider_models.clear()
-                except Exception as e:
-                    log.warning(f'Failed to clear {attr}: {e}')
-
-    models = getattr(request.app.state, 'MODELS', None)
-    if hasattr(models, 'clear'):
-        try:
-            models.clear()
-        except Exception as e:
-            log.warning(f'Failed to clear MODELS cache: {e}')
-    else:
-        request.app.state.MODELS = {}
-
-    if notify_cluster:
-        from open_webui.utils.cluster import notify_cluster_change
-
-        await notify_cluster_change(
-            request.app,
-            ['models'],
-            reason=reason,
-            options={'clear_base_models': clear_base_models},
-        )
+    await notify_cluster_change(
+        request.app, ['models'], reason=reason, options={'clear_base_models': clear_base_models}
+    )
 
 
 async def add_tether_model(request: Request, user, model_id, models=None):

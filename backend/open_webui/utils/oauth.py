@@ -1075,8 +1075,9 @@ class OAuthClientManager(OAuthSessionRefresher):
         if not ENABLE_TOOL_SERVERS:
             raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
-        if client_id in self.clients:
-            return self.clients[client_id]['client']
+        clients = self.clients
+        if client_id in clients:
+            return clients[client_id]['client']
 
         try:
             connections = await Config.get('tool_server.connections', [])
@@ -1105,6 +1106,8 @@ class OAuthClientManager(OAuthSessionRefresher):
                 oauth_client_info = resolve_oauth_client_info(connection)
                 oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
                 oauth_client_info = apply_connection_oauth_options(connection, oauth_client_info)
+                if self.clients is not clients:
+                    return self.clients.get(client_id, {}).get('client')
                 return self.add_client(expected_client_id, OAuthClientInformationFull(**oauth_client_info))['client']
             except InvalidToken:
                 log.error(
@@ -1141,23 +1144,9 @@ class OAuthClientManager(OAuthSessionRefresher):
 
     async def sync_from_config(self) -> int:
         """Reconcile in-memory MCP OAuth clients with the persisted tool_server.connections config."""
-        if not ENABLE_TOOL_SERVERS:
-            for client_id in [cid for cid in list(self.clients) if cid.startswith('mcp:')]:
-                self.remove_client(client_id)
-            return 0
-
-        try:
-            connections = await Config.get('tool_server.connections', []) or []
-        except Exception as e:
-            log.error('Failed to read tool_server.connections while syncing OAuth clients: %s', e)
-            return len(self.clients)
-
-        # Drop existing mcp:* registrations so updated credentials, scopes, URLs, or deletions take effect immediately.
-        for client_id in [cid for cid in list(self.clients) if cid.startswith('mcp:')]:
-            self.remove_client(client_id)
-
-        synced = 0
-        for connection in connections:
+        connections = await Config.get('tool_server.connections', []) if ENABLE_TOOL_SERVERS else []
+        replacement = OAuthClientManager(self.app)
+        for connection in connections or []:
             if connection.get('type', 'openapi') != 'mcp':
                 continue
             auth_type = connection.get('auth_type', 'none')
@@ -1169,26 +1158,14 @@ class OAuthClientManager(OAuthSessionRefresher):
             if not server_id or not oauth_client_info:
                 continue
 
-            try:
-                resolved = resolve_oauth_client_info(connection)
-                resolved = await recover_oauth_client_metadata(connection, resolved)
-                resolved = apply_connection_oauth_options(connection, resolved)
-                self.add_client(f'mcp:{server_id}', OAuthClientInformationFull(**resolved))
-                synced += 1
-            except InvalidToken:
-                log.error(
-                    'Error syncing OAuth client for MCP tool server %s: InvalidToken. '
-                    'Stored OAuth client data is invalid; reconnect this tool server.',
-                    server_id,
-                )
-            except Exception as e:
-                log.error(
-                    'Error syncing OAuth client for MCP tool server %s: %s',
-                    server_id,
-                    f'{type(e).__name__}: {e}' if str(e) else type(e).__name__,
-                )
+            resolved = resolve_oauth_client_info(connection)
+            resolved = await recover_oauth_client_metadata(connection, resolved)
+            resolved = apply_connection_oauth_options(connection, resolved)
+            replacement.add_client(f'mcp:{server_id}', OAuthClientInformationFull(**resolved))
 
-        return synced
+        # Replace the registry only after every required config read and registration succeeded.
+        self.oauth, self.clients = replacement.oauth, replacement.clients
+        return len(self.clients)
 
     async def _preflight_authorization_url(self, client, client_info: OAuthClientInformationFull) -> bool:
         # TODO: Replace this logic with a more robust OAuth client registration validation
@@ -1596,7 +1573,6 @@ class OAuthManager(OAuthSessionRefresher):
         self._clients = {}
 
     async def initialize(self):
-        # Provider connections are fixed for this worker's lifetime.
         await load_oauth_providers()
 
         for name, provider_config in list(OAUTH_PROVIDERS.items()):
@@ -1616,10 +1592,9 @@ class OAuthManager(OAuthSessionRefresher):
 
     async def reload(self):
         """Reload OIDC/OAuth2 provider definitions and registered clients from persisted config."""
-        self.oauth = OAuth()
-        self.oauth.oauth2_client_cls = OAuthLoginClient
-        self._clients = {}
-        await self.initialize()
+        replacement = OAuthManager(self.app)
+        await replacement.initialize()
+        self.oauth, self._clients = replacement.oauth, replacement._clients
 
     def get_client(self, provider_name):
         if provider_name not in self._clients:

@@ -101,6 +101,8 @@ export interface ClusterSyncResponse {
 	domains: string[];
 	target_node_id: string | null;
 	converged: boolean;
+	acknowledged_nodes: number;
+	expected_nodes: number;
 	elapsed_ms: number;
 	cluster: ClusterStatus;
 }

@@ -36,7 +36,6 @@ from open_webui.config import (
     ELEVENLABS_API_BASE_URL,
     WHISPER_COMPUTE_TYPE,
     WHISPER_LANGUAGE,
-    WHISPER_MODEL_AUTO_UPDATE,
     WHISPER_MODEL_DIR,
     WHISPER_MULTILINGUAL,
     WHISPER_VAD_FILTER,
@@ -58,6 +57,7 @@ from open_webui.models.config import Config
 from open_webui.routers.audio import realtime
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.cluster import save_cluster_config
 from open_webui.utils.headers import include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import strict_match_mime_type
@@ -415,7 +415,8 @@ async def update_audio_config(request: Request, form_data: AudioConfigUpdateForm
             raise HTTPException(400, 'Local Whisper is unavailable in slim. Select an external speech-to-text engine.')
         if form_data.tts.ENGINE == 'transformers' and current.get('audio.tts.engine') != 'transformers':
             raise HTTPException(400, 'Local TTS is unavailable in slim. Select an external text-to-speech engine.')
-    await Config.upsert(
+    await save_cluster_config(
+        request.app,
         {
             **(
                 config_updates(form_data.realtime.model_dump(exclude_unset=True), REALTIME_CONFIG_KEYS)
@@ -424,20 +425,10 @@ async def update_audio_config(request: Request, form_data: AudioConfigUpdateForm
             ),
             **config_updates(form_data.tts.model_dump(exclude_unset=True), TTS_CONFIG_KEYS),
             **config_updates(form_data.stt.model_dump(exclude_unset=True), STT_CONFIG_KEYS),
-        }
+        },
+        ['audio'],
+        reason='audio_config_updated',
     )
-
-    if form_data.stt.ENGINE == '' and not USE_SLIM:
-        request.app.state.faster_whisper_model = await asyncio.to_thread(
-            set_faster_whisper_model, form_data.stt.WHISPER_MODEL, WHISPER_MODEL_AUTO_UPDATE
-        )
-    else:
-        request.app.state.faster_whisper_model = None
-    request.app.state._cluster_audio_signature = (form_data.stt.ENGINE, form_data.stt.WHISPER_MODEL)
-
-    from open_webui.utils.cluster import notify_cluster_change
-
-    await notify_cluster_change(request.app, ['audio'], reason='audio_config_updated')
 
     config = await get_audio_config(request, user)
     await publish_event(
