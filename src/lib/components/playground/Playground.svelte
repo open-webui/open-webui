@@ -57,7 +57,10 @@
 						)
 							? ''
 							: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-						href="/playground">{$i18n.t('Chat')}</a
+						href="/playground"
+						aria-current={['/playground', '/playground/'].includes($pageUrl.pathname)
+							? 'page'
+							: undefined}>{$i18n.t('Chat')}</a
 					>
 
 					<!-- <a
@@ -72,7 +75,10 @@
 						class="min-w-fit px-1 text-sm {$pageUrl.pathname.includes('/playground/completions')
 							? ''
 							: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-						href="/playground/completions">{$i18n.t('Completions')}</a
+						href="/playground/completions"
+						aria-current={$pageUrl.pathname.includes('/playground/completions')
+							? 'page'
+							: undefined}>{$i18n.t('Completions')}</a
 					>
 
 					<a
@@ -80,7 +86,9 @@
 						class="min-w-fit px-1 text-sm {$pageUrl.pathname.includes('/playground/images')
 							? ''
 							: 'text-base-300 dark:text-base-600 hover:text-base-700 dark:hover:text-base-0'} transition select-none"
-						href="/playground/images">{$i18n.t('Images')}</a
+						href="/playground/images"
+						aria-current={$pageUrl.pathname.includes('/playground/images') ? 'page' : undefined}
+						>{$i18n.t('Images')}</a
 					>
 				</div>
 			</div>

@@ -1028,6 +1028,7 @@
 										aria-haspopup={undefined}
 										aria-expanded={undefined}
 										aria-controls={undefined}
+										aria-current={current ? 'page' : undefined}
 									>
 										<div class="min-w-0 truncate">
 											{folders[folderId].name}
