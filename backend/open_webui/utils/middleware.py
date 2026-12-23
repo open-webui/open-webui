@@ -145,6 +145,7 @@ from open_webui.utils.misc import (
     prepend_to_first_user_message_content,
     set_last_user_message_content,
     strip_empty_content_blocks,
+    strip_hidden_tool_results,
 )
 from open_webui.utils.models import check_model_access
 from open_webui.utils.oauth import get_system_oauth_token
@@ -4501,6 +4502,8 @@ async def outlet_filter_handler(ctx):
                                 outlet_message_id,
                                 message_update,
                             )
+                        if original_message.get('user_id') != user.id:
+                            message.update(strip_hidden_tool_results(message))
 
             if event_emitter:
                 await event_emitter(
@@ -6438,6 +6441,7 @@ async def streaming_chat_response_handler(response, ctx):
                 async def emit_output():
                     nonlocal stream_sequence
                     start = output_start - 1 if is_message_continuation() else output_start
+                    hidden_call_ids = {item.get('call_id') for item in output if item.get('hidden')}
                     frontend_output = []
                     for item in full_output()[start:]:
                         if item.get('type') == 'function_call_output':
@@ -6447,6 +6451,7 @@ async def streaming_chat_response_handler(response, ctx):
                                 'output': [
                                     part for part in item.get('output', []) if part.get('type') != 'input_image'
                                 ],
+                                **({'hidden': True} if item.get('call_id') in hidden_call_ids else {}),
                             }
                         frontend_output.append(item)
 

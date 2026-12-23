@@ -61,7 +61,7 @@ from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
-from open_webui.utils.misc import get_output_text
+from open_webui.utils.misc import get_output_text, strip_hidden_tool_results
 from open_webui.utils.redis import (
     build_sentinel_kwargs,
     build_sentinel_url,
@@ -1951,7 +1951,7 @@ async def get_event_emitter(request_info, update_db=True):
                         'message_id': message_id,
                         'user_id': user_id,
                         'shared': True,
-                        'data': shared_event,
+                        'data': {**shared_event, 'data': strip_hidden_tool_results(shared_event.get('data'))},
                     },
                     room=f'chat:{chat_id}',
                     skip_sid=request_info.get('session_id'),

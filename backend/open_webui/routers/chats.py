@@ -60,7 +60,7 @@ from open_webui.utils.auth import bearer_security, get_admin_user, get_current_u
 from open_webui.utils.chat_fork import build_fork_history
 from open_webui.utils.context_compaction import compact_chat_branch, get_chat_context_usage
 from open_webui.utils.json_codec import JSONCodec
-from open_webui.utils.misc import get_message_list
+from open_webui.utils.misc import get_message_list, strip_hidden_tool_results
 from open_webui.utils.models import get_all_models
 from open_webui.utils.tool_permissions import DEFAULT_TOOL_PERMISSIONS_AUTO_PROMPT, get_tool_permissions_auto_config
 from open_webui.utils.tool_search import DEFAULT_TOOL_SEARCH_DECISIONS_PROMPT, validate_decisions_config
@@ -203,7 +203,7 @@ async def shared_chat_response(chat, user=None, db=None):
     data = (await chat_response(chat, db=db)).model_dump()
     if user is None or chat.user_id != user.id:
         data['variables'] = {}
-        for key in ('params', 'tool_servers', 'tool_ids', 'filter_ids', 'variables'):
+        for key in ('system', 'params', 'tool_servers', 'tool_ids', 'filter_ids', 'variables'):
             data['chat'].pop(key, None)
         if data['chat'].get('files'):
             # The owner set these, but replies open them with the replier's access.
@@ -226,6 +226,7 @@ async def shared_chat_response(chat, user=None, db=None):
             meta = message.pop('meta', None) or {}
             if meta.get('internal') is True:
                 message['meta'] = {'internal': True, 'type': meta.get('type')}
+            message.update(strip_hidden_tool_results(message))
     missing_ids = {message['user_id'] for message in messages if message.get('role') == 'user'} - authors.keys()
     if missing_ids:
         for author in await Users.get_users_by_user_ids(list(missing_ids), db=db):
@@ -1626,12 +1627,11 @@ async def get_chat_by_id(
         from open_webui.utils.agents.session import ensure_chat_selections
 
         chat = await ensure_chat_selections(chat)
+        streams = await get_response_streams_by_chat_id(request.app.state.redis, id)
+        stream_sequences = apply_response_streams({'chat': chat.chat}, streams).get('stream_sequences')
         data = await shared_chat_response(chat, user, db=db)
         data['write_access'] = await Chats.has_chat_access(id, user, db=db, permission='write', chat=chat)
-        data = apply_response_streams(
-            data,
-            await get_response_streams_by_chat_id(request.app.state.redis, id),
-        )
+        data['stream_sequences'] = stream_sequences
         data['context_usage'] = await get_chat_context_usage(chat)
         data['run_ids'] = (
             await Chats.filter_run_ids_by_user_id(
