@@ -108,7 +108,7 @@ def page_paths(pages: list[dict]) -> dict[str, str]:
     paths = {}
     for page in pages:
         parent_path = paths.get(page.get('parent_id'))
-        paths[page['id']] = f'{parent_path} / {page["title"]}' if parent_path else page['title']
+        paths[page['id']] = f'{parent_path[-500:]} / {page["title"]}' if parent_path else page['title']
     return paths
 
 
@@ -364,6 +364,9 @@ def document_page(data: dict, document_id: str) -> dict:
     return page
 
 
+MAX_PAGES_JSON_LENGTH = 100_000
+
+
 def apply_page_operation(data: dict, operation: NotePageOperation) -> dict:
     data = normalize_pages(data)
     pages = data['pages']
@@ -444,6 +447,8 @@ def apply_page_operation(data: dict, operation: NotePageOperation) -> dict:
             ids[page['id']] = operation.new_id
             if set(ids.values()) & {p['id'] for p in pages}:
                 raise ValueError('A duplicated page ID already exists')
+            if len(JSONCodec.dumps(pages + branch, ensure_ascii=False)) > MAX_PAGES_JSON_LENGTH:
+                raise ValueError('This note is too large to duplicate a page')
             copies = deepcopy(branch)
             for copy in copies:
                 copy.update(
@@ -633,6 +638,8 @@ class NoteForm(BaseModel):
     @field_validator('data', mode='before')
     @classmethod
     def sanitize_data(cls, data):
+        if isinstance(data, dict) and data.get('files'):
+            raise ValueError('Attach files through page content')
         if isinstance(data, dict) and 'pages' in data:
             raise ValueError('Create pages using page operations')
         return sanitize_note_data(data)
