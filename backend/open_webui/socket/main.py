@@ -51,7 +51,6 @@ from open_webui.runs import (
     REDIS_PUBSUB_RECONNECT_INTERVAL,
     cleanup_run,
     create_run,
-    has_active_runs,
     stop_item_runs,
 )
 from open_webui.utils.access_control import has_permission
@@ -1234,9 +1233,8 @@ async def ydoc_document_join(sid, data):
     if not user:
         return
 
+    document_id = normalize_document_id(data['document_id'])
     try:
-        document_id = normalize_document_id(data['document_id'])
-
         if document_id.startswith('note:'):
             if not await has_notes_access(user.get('id'), user.get('role')):
                 return
@@ -1278,7 +1276,6 @@ async def ydoc_document_join(sid, data):
 
         reader = await Users.get_user_by_id(user_id)
         if not reader or not await join_room(sid, f'doc_{document_id}', reader):
-            await YDOC_MANAGER.remove_user(document_id, sid)
             return
         if document_id.startswith('note:'):
 
@@ -1344,6 +1341,9 @@ async def ydoc_document_join(sid, data):
     except Exception as e:
         log.error(f'Error in yjs_document_join: {e}')
         await sio.emit('error', {'message': 'Failed to join document'}, room=sid)
+    finally:
+        if sid not in get_session_ids_from_room(f'doc_{document_id}'):
+            await YDOC_MANAGER.remove_user(document_id, sid)
 
 
 async def document_save_handler(document_id, data, user):
@@ -1549,11 +1549,13 @@ async def yjs_document_update(sid, data):
         async def debounced_save():
             await asyncio.sleep(0.5)
             async with YDOC_MANAGER.lock(document_id):
-                await document_save_handler(document_id, data.get('data', {}), user)
-                if not await YDOC_MANAGER.get_users(document_id):
-                    await YDOC_MANAGER.clear_document(document_id)
-                # A waiting disconnect must see that this save has finished.
-                await cleanup_run(REDIS, run_id, document_id)
+                try:
+                    await document_save_handler(document_id, data.get('data', {}), user)
+                finally:
+                    if not await YDOC_MANAGER.get_users(document_id):
+                        await YDOC_MANAGER.clear_document(document_id)
+                    # A waiting disconnect must see that this save has finished.
+                    await cleanup_run(REDIS, run_id, document_id)
 
         if document_id.startswith(('note:', 'canvas:')) and data.get('data'):
             # Only drop the pending save when a new one takes its place.
@@ -1602,10 +1604,6 @@ async def yjs_document_leave(sid, data):
         if document_id.startswith('note:') and not await YDOC_MANAGER.get_users(document_id):
             # The editing session ended: keep the page as it stands in its history.
             await Notes.insert_history_for_document(document_id)
-
-        if not await YDOC_MANAGER.get_users(document_id) and not await has_active_runs(REDIS, document_id):
-            log.debug('Cleaning up document %s as no users are left', document_id)
-            await YDOC_MANAGER.clear_document(document_id)
 
     except Exception as e:
         log.error(f'Error in yjs_document_leave: {e}')
@@ -1695,16 +1693,17 @@ async def disconnect(sid, reason=None):
 
     async with SOCKET_EVENT_LOCKS.setdefault(('session', sid), asyncio.Lock()):
         session = await asyncio.to_thread(remove_session)
-    if session is not None:
-        for room in session.get('rooms', []):
-            await sio.leave_room(sid, room)
-            await publish_room_presence(room)
+    try:
+        if session is not None:
+            for room in session.get('rooms', []):
+                await sio.leave_room(sid, room)
+                await publish_room_presence(room)
 
-        # Clean up USAGE_POOL entries for this session
-        async with USAGE_POOL_LOCK:
-            await asyncio.to_thread(remove_usage)
-
-    await remove_document_session(sid)
+            # Clean up USAGE_POOL entries for this session
+            async with USAGE_POOL_LOCK:
+                await asyncio.to_thread(remove_usage)
+    finally:
+        await remove_document_session(sid)
 
 
 async def _make_channel_emitter(request_info):
