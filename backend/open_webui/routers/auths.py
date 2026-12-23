@@ -522,7 +522,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
             attributes=search_attributes,
         )
         if not search_success or not connection_app.entries:
-            raise HTTPException(400, detail='User not found in the LDAP server')
+            raise Exception('User not found in the LDAP server')
 
         entry = connection_app.entries[0]
         entry_username = entry[f'{LDAP_ATTRIBUTE_FOR_USERNAME}'].value
@@ -540,7 +540,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
 
         # TODO: support multiple emails if LDAP returns a list
         if not email:
-            raise HTTPException(400, 'User does not have a valid email address.')
+            email = ''
         elif isinstance(email, str):
             email = email.lower()
         elif isinstance(email, list):
@@ -611,7 +611,10 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
                 authentication='SIMPLE',
             )
             if not await asyncio.to_thread(connection_user.bind):
-                raise HTTPException(400, 'Authentication failed.')
+                raise Exception('Authentication failed.')
+
+            if not email:
+                raise HTTPException(400, 'User does not have a valid email address.')
 
             user = await Users.get_user_by_email(email, db=db)
             if expected_user_id is not None:
@@ -624,7 +627,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
                     # first-user registration.  Matches signup_handler pattern.
                     user = await Auths.insert_new_auth(
                         email=email,
-                        password=str(uuid.uuid4()),
+                        password=await get_password_hash(str(uuid.uuid4())),
                         name=cn,
                         role=await Config.get('ui.default_user_role'),
                         db=db,
@@ -678,7 +681,7 @@ async def authenticate_ldap(request, form_data, db, *, expected_user_id=None):
             else:
                 raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)
         else:
-            raise HTTPException(400, 'User record mismatch.')
+            raise Exception('User record mismatch.')
     except HTTPException:
         raise
     except Exception as e:
