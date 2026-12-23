@@ -1255,6 +1255,39 @@ html.high-contrast:not(.dark) input[type='checkbox']:not(:checked) {
 		color: var(--color-base-300);
 	}
 
+	html:where(.high-contrast):not(:where(.dark)) .rounded-full.bg-green-500 {
+		background-color: var(--color-green-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .rounded-full.bg-yellow-500 {
+		background-color: var(--color-yellow-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .rounded-full.bg-sky-500 {
+		background-color: var(--color-sky-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .rounded-full.bg-amber-500 {
+		background-color: var(--color-amber-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .rounded-full.bg-teal-500 {
+		background-color: var(--color-teal-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .rounded-full.bg-emerald-500 {
+		background-color: var(--color-emerald-700);
+		border-color: var(--color-emerald-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .text-green-500 {
+		color: var(--color-green-700);
+	}
+
+	html:where(.high-contrast):not(:where(.dark)) .text-teal-500 {
+		color: var(--color-teal-700);
+	}
+
 	html:where(.high-contrast) input[type='range'].dark\:bg-base-700 {
 		background-color: var(--color-base-600);
 	}
