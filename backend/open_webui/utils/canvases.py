@@ -8,6 +8,7 @@ saved either way, and the caller gets back what was applied.
 import asyncio
 import base64
 import hashlib
+import html.entities
 import io
 import json
 import math
@@ -935,11 +936,18 @@ MERMAID_ID = r'[A-Za-z0-9_]+(?:[.-](?![-.>=])[A-Za-z0-9_]+)*'
 MERMAID_SHAPE = (
     r'\[\[.*?\]\]|\[\(.*?\)\]|\[/.*?/\]|\[\\.*?\\\]|\(\(\(.*?\)\)\)|\(\(.*?\)\)|\(\[.*?\]\)'
     r'|\[.*?\]|\(.*?\)|\{\{.*?\}\}|\{.*?\}|>.*?\]'
-)
+).replace('.*?', r'(?:\s*"[^"]*"\s*|.*?)')
 MERMAID_NODE = re.compile(rf'\s*({MERMAID_ID})\s*({MERMAID_SHAPE})?(?::::\w+)?\s*')
-MERMAID_LINK = re.compile(r'\s*(<)?(-{2,}|={2,}|-\.+-)(>|x|o)?\s*(?:\|([^|]*)\|)?\s*')
+MERMAID_LINK = re.compile(r'\s*(<)?(-{2,}|={2,}|-\.+-)(>|x|o)?\s*(?:\|(\s*"[^"]*"\s*|[^|]*)\|)?\s*')
+MERMAID_LABEL = r'[-=][>xo]?\s*\|(?:\s*"[^"]*"\s*|[^|]*)\||\B"[^"]*"\B|[\[({][^\[\](){}"]*[\])}]|\w>[^\[\]">]*\]'
 # "A -- text --> B" is "A -->|text| B" written another way.
-MERMAID_LINK_TEXT = re.compile(r'(--|==|-\.)\s+([^-=.>|\s][^>|]*?)\s(-{2,}>?|={2,}>?|\.-+>?)')
+MERMAID_LINK_TEXT = re.compile(
+    rf'{MERMAID_LABEL}|(?<![-=.])(--|==|-\.)(\s*"[^"]*"\s*|\s+[^-=.>|\s][^>|]*?\s)(-{{2,}}>?|={{2,}}>?|-\.-+>|\.-+>?)'
+)
+# A semicolon ends a statement, but not inside a label.
+MERMAID_STATEMENT = re.compile(
+    rf'(?:{MERMAID_LABEL}|(?<![-=.])(--|==|-\.)\s(?:(?!--|==|-\.|\.-)[^>|"])+\s(?:\1|\.)[-=>]++(?!\s*\|)|[^;])+'
+)
 MERMAID_MESSAGE = re.compile(r'^(?>(.*?\S)\s*(--?>>|--?>|--?x|--?\))\s*[+-]?\s*)([^:]*[^:\s])\s*:\s*(.*)$')
 MERMAID_PARTICIPANT = re.compile(r'^(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+))?$')
 MAX_MERMAID_LENGTH = 200_000
@@ -950,7 +958,19 @@ def _mermaid_text(text: str) -> str:
     text = text.strip()
     if len(text) >= 2 and text[0] == text[-1] == '"':
         text = text[1:-1]
-    return re.sub(r'<br\s*/?>', '\n', text).strip()
+    text = re.sub(r'<br\s*/?>', '\n', text)
+    return re.sub(r'&#\w+;|#(\d{1,6});|[&#](\w+;)', _mermaid_character, text).strip()
+
+
+def _mermaid_character(match: re.Match) -> str:
+    """The character a code such as &gt;, #gt;, &#62; or #62; stands for."""
+    number, name = match.groups()
+    if name:
+        return html.entities.html5.get(name, match.group())
+    if not number:
+        return html.unescape(match.group())
+    character = chr(int(number))
+    return character if character.isprintable() else match.group()
 
 
 def _mermaid_shape(shape: str) -> tuple[str, str]:
@@ -1020,8 +1040,8 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
             at += 1
 
     for line in lines:
-        for statement in line.rstrip(';').split(';'):
-            statement = statement.strip()
+        for part in MERMAID_STATEMENT.finditer(line):
+            statement = part.group().strip()
             if not statement or MERMAID_SKIP.match(statement):
                 continue
             if len(statement) > MAX_MERMAID_STATEMENT_LENGTH:
@@ -1084,6 +1104,8 @@ def _parse_flowchart(lines: list[str], batch: str, direction: str) -> list[dict]
 
 def _link_with_text(match: re.Match) -> str:
     opening, text, closing = match.group(1), match.group(2), match.group(3)
+    if not opening:
+        return match.group()
     head = '>' if closing.endswith('>') else ''
     body = {'--': '--', '==': '==', '-.': '-.-'}[opening]
     return f'{body}{head}|{text}| '
