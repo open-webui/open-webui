@@ -100,7 +100,7 @@ def keep_target_refs(target: Optional[dict], previous: Optional[dict]) -> Option
 
 class AutomationSchedule(BaseModel):
     type: Literal['schedule'] = 'schedule'
-    rrule: str
+    rrule: str = Field(max_length=100_000)
 
 
 class AutomationWebhook(BaseModel):

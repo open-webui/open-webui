@@ -454,7 +454,7 @@ async def get_events(
                     if 'COUNT=' in upper_rrule and 'DTSTART' in upper_rrule:
                         # COUNT runs from DTSTART, anchoring on the next run would restart it
                         try:
-                            start_at = schedule_start_ns(rrule_str, user.timezone)
+                            start_at = await evaluate_recurrence(schedule_start_ns, rrule_str, user.timezone)
                         except ValueError:
                             pass
 

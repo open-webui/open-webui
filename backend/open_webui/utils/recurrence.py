@@ -46,13 +46,11 @@ def _parse_rule(s: str, now: Optional[datetime] = None):
     upper = s.upper()
     if 'EXRULE' in upper:
         raise ValueError('EXRULE is not supported in recurrence rules')
-
-    parsed = rrulestr(s, ignoretz=True)
-    rules = parsed._rrule if isinstance(parsed, rruleset) else [parsed]
-    if len(rules) > 1:
+    if upper.count('FREQ=') > 1:
         raise ValueError('only one RRULE is supported per recurrence rule')
 
-    rule = rules[0]
+    parsed = rrulestr(s, ignoretz=True)
+    rule = parsed._rrule[0] if isinstance(parsed, rruleset) else parsed
     start = rule._dtstart.replace(tzinfo=None)
     anchor = now or datetime.now()
     parts = s.split()
@@ -119,6 +117,8 @@ async def evaluate_recurrence(func: Callable, *args):
 
 def localize_rrule(s: str, tz: str = None) -> str:
     """Rewrite a zoned DTSTART (UTC "Z" or TZID) in the user's local time, which is how schedules are read."""
+    if s.upper().count('FREQ=') > 1:
+        return s  # validate_rrule reports it
     try:
         parsed = rrulestr(s)
     except Exception:

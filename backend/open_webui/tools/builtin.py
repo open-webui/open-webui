@@ -4855,6 +4855,7 @@ async def manage_automation(
             localize_rrule,
             validate_rrule,
         )
+        from open_webui.utils.recurrence import evaluate_recurrence
 
         user_id = __user__.get('id')
         user = await Users.get_user_by_id(user_id)
@@ -4918,8 +4919,8 @@ async def manage_automation(
         if automation.triggers is not None:
             new_triggers = [t.model_dump() for t in automation.triggers]
             for trigger in new_triggers:
-                trigger['rrule'] = localize_rrule(trigger['rrule'], user.timezone)
                 try:
+                    trigger['rrule'] = await evaluate_recurrence(localize_rrule, trigger['rrule'], user.timezone)
                     await validate_rrule(trigger['rrule'], tz=user.timezone)
                 except ValueError as e:
                     return JSONCodec.dumps({'error': f'Invalid schedule: {e}'})

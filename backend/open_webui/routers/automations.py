@@ -46,6 +46,7 @@ from open_webui.utils.automations import (
 from open_webui.utils.misc import get_content_from_message
 from open_webui.utils.prompt_variables import PromptVariableError, fill_variables
 from open_webui.utils.rate_limit import RateLimiter
+from open_webui.utils.recurrence import evaluate_recurrence
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -95,13 +96,12 @@ async def check_automation_triggers(form_data: AutomationForm, user, db, is_crea
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.UNAUTHORIZED)
     for trigger in form_data.data.triggers:
         if trigger.type == 'schedule':
-            trigger.rrule = localize_rrule(trigger.rrule, user.timezone)
+            try:
+                trigger.rrule = await evaluate_recurrence(localize_rrule, trigger.rrule, user.timezone)
+                await validate_rrule(trigger.rrule, tz=user.timezone)
+            except ValueError as e:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     schedules = [t.rrule for t in form_data.data.triggers if t.type == 'schedule']
-    for rrule in schedules:
-        try:
-            await validate_rrule(rrule, tz=user.timezone)
-        except ValueError as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     for i, rrule in enumerate(schedules or [None]):
         await check_automation_limits(None, user, rrule, db, is_create=is_create and i == 0)
 
@@ -469,8 +469,8 @@ async def update_automation_by_id(
         )
         owner_tz = await get_owner_timezone(automation, user)
         for schedule in schedules:
-            schedule.rrule = localize_rrule(schedule.rrule, owner_tz)
             try:
+                schedule.rrule = await evaluate_recurrence(localize_rrule, schedule.rrule, owner_tz)
                 await validate_rrule(schedule.rrule, tz=owner_tz)
             except ValueError as e:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
