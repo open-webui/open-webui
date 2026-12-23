@@ -62,7 +62,8 @@
 		team.parent_id && byId.has(team.parent_id) ? team.parent_id : null;
 	const ancestorIds = (team: Team) => {
 		const ids: string[] = [];
-		for (let id = parentOf(team); id; id = parentOf(byId.get(id)!)) ids.push(id);
+		for (let id = parentOf(team); id && !ids.includes(id); id = parentOf(byId.get(id)!))
+			ids.push(id);
 		return ids;
 	};
 	$: matches = (team: Team) =>
@@ -78,7 +79,7 @@
 		const inList = new Set(list.map((team) => team.id));
 		const parentIn = (team: Team) => {
 			const parent = parentOf(team);
-			return parent && inList.has(parent) ? parent : null;
+			return parent && inList.has(parent) && !ancestorIds(team).includes(team.id) ? parent : null;
 		};
 		const children = new Map<string | null, Team[]>();
 		for (const team of list)
