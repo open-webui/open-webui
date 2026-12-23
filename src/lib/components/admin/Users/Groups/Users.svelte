@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onDestroy } from 'svelte';
 	import type { Writable } from 'svelte/store';
@@ -33,6 +34,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { parseCsv } from '$lib/utils';
 	import { withListFocus } from '$lib/utils/listFocus';
+	import { announce } from '$lib/utils/announce';
 
 	type GroupUser = {
 		id: string;
@@ -111,6 +113,8 @@
 
 	let page = 1;
 
+	const sortOrderId = `sort-order-${uuidv4()}`;
+
 	const setSortKey = (key: string) => {
 		if (orderBy === key) {
 			direction = direction === 'asc' ? 'desc' : 'asc';
@@ -119,6 +123,7 @@
 			direction = key === 'last_active_at' ? 'desc' : 'asc';
 		}
 		page = 1;
+		announce(direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	// The user list's role badge colours.
@@ -316,11 +321,15 @@
 		type="button"
 		class="flex items-center gap-1 transition hover:text-base-600 dark:hover:text-base-400 {className}"
 		on:click={() => setSortKey(key)}
+		aria-describedby={orderBy === key ? sortOrderId : undefined}
 	>
 		<span class="truncate">{label}</span>
 		{#if orderBy === key}
 			{#if direction === 'asc'}<ChevronUp className="size-2.5 shrink-0" strokeWidth="2.5" />
 			{:else}<ChevronDown className="size-2.5 shrink-0" strokeWidth="2.5" />{/if}
+			<span id={sortOrderId} hidden
+				>{direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+			>
 		{/if}
 	</button>
 {/snippet}

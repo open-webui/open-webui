@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getAccessToken } from '$lib/stores/session';
 	import type i18nType from '$lib/i18n';
 	import type { AppLayoutContext, LibraryContext } from '$lib/types';
@@ -31,6 +32,7 @@
 	import MoveToFolder from '$lib/components/common/MoveToFolder.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { capitalizeFirstLetter, formatDateDetails, formatShortDate } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import { groupNotes } from '$lib/components/notes/utils';
 	import Icon from '$lib/components/chat/FileNav/Icon.svelte';
 	import FilterMenu, {
@@ -125,6 +127,8 @@
 
 	let sortKey: 'name' | 'updated_at' = 'updated_at';
 	let sortDirection: 'asc' | 'desc' = 'desc';
+	const sortOrderId = `sort-order-${uuidv4()}`;
+
 	const setSortKey = (key: typeof sortKey) => {
 		if (sortKey === key) sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
 		else {
@@ -132,6 +136,7 @@
 			sortDirection = key === 'updated_at' ? 'desc' : 'asc';
 		}
 		page = 1;
+		announce(sortDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	// As the note list does: a canvas opens in its own tab beside the list, or here when there are no tabs.
@@ -371,10 +376,14 @@
 				class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
 			>
 				<div class="flex min-w-0 flex-1 items-center">
+					<span id={sortOrderId} hidden
+						>{sortDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+					>
 					<button
 						class="flex min-w-0 items-center gap-1 py-0.5 text-start"
 						type="button"
 						on:click={() => setSortKey('name')}
+						aria-describedby={sortKey === 'name' ? sortOrderId : undefined}
 					>
 						{$i18n.t('Title')}
 						{#if sortKey === 'name'}
@@ -390,6 +399,7 @@
 					class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-end"
 					type="button"
 					on:click={() => setSortKey('updated_at')}
+					aria-describedby={sortKey === 'updated_at' ? sortOrderId : undefined}
 				>
 					{$i18n.t('Updated at')}
 					{#if sortKey === 'updated_at'}

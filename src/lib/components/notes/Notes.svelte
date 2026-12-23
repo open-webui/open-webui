@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getAccessToken } from '$lib/stores/session';
 	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	import { getPageContext } from '$lib/utils/page';
@@ -50,6 +51,7 @@
 	import { refreshFolderChatLists, registerFolderRefreshHandler } from '$lib/stores/chatList';
 	import TagIcon from '../icons/Tag.svelte';
 	import { tagDot, type FolderTag } from '$lib/utils/tags';
+	import { announce } from '$lib/utils/announce';
 	import FileNavIcon from '../chat/FileNav/Icon.svelte';
 	import NoteGraphModal from './NoteGraphModal.svelte';
 	import { noteHref } from './links';
@@ -480,6 +482,8 @@
 		tick().then(() => focusIfLost(filterButton));
 	};
 
+	const sortOrderId = `sort-order-${uuidv4()}`;
+
 	const setSortKey = (key: string) => {
 		if (sortKey === key) {
 			sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
@@ -487,6 +491,7 @@
 			sortKey = key;
 			sortDirection = key === 'updated_at' ? 'desc' : 'asc';
 		}
+		announce(sortDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	let dragged = false;
@@ -1132,10 +1137,14 @@
 								class="flex w-full items-center gap-2 px-2 pb-2 text-xs text-base-400 dark:text-base-600"
 							>
 								<div class="flex min-w-0 flex-1 items-center">
+									<span id={sortOrderId} hidden
+										>{sortDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+									>
 									<button
 										class="flex min-w-0 items-center gap-1 py-0.5 text-start"
 										type="button"
 										on:click={() => setSortKey('name')}
+										aria-describedby={sortKey === 'name' ? sortOrderId : undefined}
 									>
 										{$i18n.t('Title')}
 										{#if sortKey === 'name'}
@@ -1152,6 +1161,7 @@
 									class="flex shrink-0 items-center justify-end gap-1 py-0.5 text-end"
 									type="button"
 									on:click={() => setSortKey('updated_at')}
+									aria-describedby={sortKey === 'updated_at' ? sortOrderId : undefined}
 								>
 									{$i18n.t('Updated at')}
 									{#if sortKey === 'updated_at'}

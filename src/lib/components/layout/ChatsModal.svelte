@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getAccessToken } from '$lib/stores/session';
 	import { toast } from 'svelte-sonner';
 	import { getContext } from 'svelte';
@@ -15,6 +16,7 @@
 	import { closeChatTabs } from '$lib/stores/chatViewStates';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { copyToClipboard, formatNumber } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -78,6 +80,8 @@
 	export let unarchiveHandler: null | Function = null;
 	export let unshareHandler: null | Function = null;
 
+	const sortOrderId = `sort-order-${uuidv4()}`;
+
 	const setSortKey = (key) => {
 		if (orderBy === key) {
 			direction = direction === 'asc' ? 'desc' : 'asc';
@@ -85,6 +89,7 @@
 			orderBy = key;
 			direction = key === 'updated_at' ? 'desc' : 'asc';
 		}
+		announce(direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	const deleteHandler = async (chatId) => {
@@ -206,11 +211,15 @@
 										{$i18n.t('User')}
 									</div>
 								{/if}
+								<span id={sortOrderId} hidden
+									>{direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+								>
 								<button
 									class="px-1.5 py-1 cursor-pointer select-none {showUserInfo
 										? 'flex-1'
 										: 'basis-3/5'}"
 									on:click={() => setSortKey('title')}
+									aria-describedby={orderBy === 'title' ? sortOrderId : undefined}
 								>
 									<div class="flex gap-1.5 items-center">
 										{$i18n.t('Title')}
@@ -235,6 +244,7 @@
 										? 'w-28'
 										: 'sm:basis-2/5'} justify-end"
 									on:click={() => setSortKey('updated_at')}
+									aria-describedby={orderBy === 'updated_at' ? sortOrderId : undefined}
 								>
 									<div class="flex gap-1.5 items-center">
 										{$i18n.t('Updated at')}

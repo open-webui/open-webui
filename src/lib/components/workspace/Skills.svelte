@@ -37,6 +37,7 @@
 		toggleSkillById
 	} from '$lib/apis/skills';
 	import { capitalizeFirstLetter } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import TagInput from '$lib/components/common/Tags/TagInput.svelte';
 
 	import Tooltip from '../common/Tooltip.svelte';
@@ -252,6 +253,8 @@
 		loadSkillItems();
 	}
 
+	const sortOrderId = `sort-order-${uuidv4()}`;
+
 	const setSortKey = (key: string) => {
 		if (sortKey === key) {
 			sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
@@ -260,6 +263,7 @@
 			sortDirection = key === 'updated_at' ? 'desc' : 'asc';
 		}
 		page = 1;
+		announce(sortDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	const openSkill = (skill) => {
@@ -483,10 +487,14 @@
 				<div
 					class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_auto] @max-[36rem]:gap-x-2 min-h-6 text-xs text-base-500 dark:text-base-400"
 				>
+					<span id={sortOrderId} hidden
+						>{sortDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+					>
 					<button
 						class="flex min-w-0 flex-1 items-center gap-1 py-0.5 text-start"
 						type="button"
 						on:click={() => setSortKey('name')}
+						aria-describedby={sortKey === 'name' ? sortOrderId : undefined}
 					>
 						{$i18n.t('Name')}
 						{#if sortKey === 'name'}
@@ -504,6 +512,7 @@
 						class="@max-[36rem]:hidden flex min-w-0 items-center gap-1 py-0.5 text-start"
 						type="button"
 						on:click={() => setSortKey('updated_at')}
+						aria-describedby={sortKey === 'updated_at' ? sortOrderId : undefined}
 					>
 						{$i18n.t('Updated at')}
 						{#if sortKey === 'updated_at'}

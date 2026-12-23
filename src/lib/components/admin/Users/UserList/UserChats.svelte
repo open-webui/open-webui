@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getAccessToken } from '$lib/stores/session';
+	import { announce } from '$lib/utils/announce';
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import type { i18n as i18nType } from 'i18next';
@@ -54,6 +56,8 @@
 
 	let searchDebounceTimeout: ReturnType<typeof setTimeout>;
 
+	const sortOrderId = `sort-order-${uuidv4()}`;
+
 	const setSortKey = (key: string) => {
 		if (orderBy === key) {
 			direction = direction === 'asc' ? 'desc' : 'asc';
@@ -61,6 +65,7 @@
 			orderBy = key;
 			direction = key === 'updated_at' ? 'desc' : 'asc';
 		}
+		announce(direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	const searchHandler = async () => {
@@ -124,11 +129,15 @@
 		type="button"
 		class="flex items-center gap-1 transition hover:text-base-600 dark:hover:text-base-400 {className}"
 		on:click={() => setSortKey(key)}
+		aria-describedby={orderBy === key ? sortOrderId : undefined}
 	>
 		<span class="truncate">{label}</span>
 		{#if orderBy === key}
 			{#if direction === 'asc'}<ChevronUp className="size-2.5 shrink-0" strokeWidth="2.5" />
 			{:else}<ChevronDown className="size-2.5 shrink-0" strokeWidth="2.5" />{/if}
+			<span id={sortOrderId} hidden
+				>{direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+			>
 		{/if}
 	</button>
 {/snippet}

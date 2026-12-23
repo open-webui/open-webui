@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { v4 as uuidv4 } from 'uuid';
 	import { getContext } from 'svelte';
 	import dayjs from 'dayjs';
 	import calendar from 'dayjs/plugin/calendar';
@@ -31,17 +32,23 @@
 	export let orderBy: SortKey | null = null;
 	export let direction: 'asc' | 'desc' = 'desc';
 	export let onSort: ((key: SortKey) => void) | null = null;
+
+	const sortOrderId = `sort-order-${uuidv4()}`;
 </script>
 
 <div>
 	{#if chatList && chatList.length > 0}
 		<div class="flex text-xs font-normal mb-1.5">
+			<span id={sortOrderId} hidden
+				>{direction === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending')}</span
+			>
 			{#if showUserInfo}
 				{#if onSort}
 					<button
 						type="button"
 						class="px-1.5 py-1 w-32 cursor-pointer select-none"
 						on:click={() => onSort?.('user_name')}
+						aria-describedby={orderBy === 'user_name' ? sortOrderId : undefined}
 					>
 						<div class="flex gap-1.5 items-center">
 							{$i18n.t('User')}
@@ -69,6 +76,7 @@
 						? 'flex-1'
 						: 'basis-3/5'} cursor-pointer select-none text-start"
 					on:click={() => onSort?.('title')}
+					aria-describedby={orderBy === 'title' ? sortOrderId : undefined}
 				>
 					<div class="flex gap-1.5 items-center">
 						{$i18n.t('Title')}
@@ -89,6 +97,7 @@
 						? 'w-28'
 						: 'basis-2/5'} justify-end cursor-pointer select-none"
 					on:click={() => onSort?.('updated_at')}
+					aria-describedby={orderBy === 'updated_at' ? sortOrderId : undefined}
 				>
 					<div class="flex gap-1.5 items-center">
 						{$i18n.t('Updated at')}

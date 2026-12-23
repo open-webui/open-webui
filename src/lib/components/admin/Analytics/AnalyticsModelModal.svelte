@@ -8,6 +8,7 @@
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { config } from '$lib/stores';
+	import { announce } from '$lib/utils/announce';
 
 	export let show = false;
 	export let model: { id: string; name: string } | null = null;
@@ -159,6 +160,7 @@
 			chatDirection = key === 'updated_at' ? 'desc' : 'asc';
 		}
 		loadChats();
+		announce(chatDirection === 'asc' ? $i18n.t('Ascending') : $i18n.t('Descending'));
 	};
 
 	const selectTab = (tab: Tab) => {
