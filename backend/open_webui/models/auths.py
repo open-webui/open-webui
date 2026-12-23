@@ -9,6 +9,7 @@ from typing import Literal
 
 from open_webui.internal.db import Base, get_async_db, get_async_db_context
 from open_webui.models.auth_sessions import AuthSession, AuthSessionModel
+from open_webui.models.config import Config
 from open_webui.models.users import User, UserModel, UserProfileImageResponse, Users, UserStatus
 from open_webui.utils.validate import validate_image_url
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
@@ -338,6 +339,10 @@ class AuthsTable:
         """Create an Auth + User pair inside a single transaction."""
         async with get_async_db_context(db) as session:
             log.debug('insert_new_auth')
+
+            # Checked before the insert, a count afterwards can miss simultaneous signups.
+            if not await Users.has_users(db=session):
+                await Config.upsert({'ui.enable_signup': False}, db=session)
 
             new_id = str(uuid.uuid4())
 
