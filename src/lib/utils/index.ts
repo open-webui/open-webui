@@ -2501,6 +2501,17 @@ export const renderMermaidDiagram = async (
 			throw new Error('External resource loading is disabled for rendered diagrams');
 		}
 
+		if (diagram.type === 'eventmodeling') {
+			// Diagrams of this type share one db, so keep its original getState.
+			const getState = (diagram.db.originalGetState ??= diagram.db.getState);
+			diagram.db.getState = () => {
+				const state = getState();
+				for (const box of state.boxes) {
+					box.text = DOMPurify.sanitize(box.text, { ALLOWED_TAGS: [] });
+				}
+				return state;
+			};
+		}
 		const { svg } = await mermaid.render(id, code);
 		return sanitizeSvg(svg);
 	} finally {
