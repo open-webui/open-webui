@@ -204,8 +204,13 @@ def _advance_start(recur: icalendar.vRecur, start: dt.date, zone: Optional[dt.tz
 
     all_day = not isinstance(start, dt.datetime)
     min_start = dt.datetime.fromtimestamp(MIN_EVENT_NS // NS + 1, tz=zone).replace(tzinfo=None)
-    year, month = start.year, start.month
-    skipped = 0
+    interval_months = interval * 12 if yearly else interval
+    skipped = max(0, ((min_start.year - start.year) * 12 + min_start.month - start.month) // interval_months - 1)
+    # Repetitions on days that some months lack cannot be counted without going through them.
+    if count is not None and skipped and start.day > 28 and (not yearly or start.month == 2):
+        return None
+    year, month = divmod(start.year * 12 + start.month - 1 + skipped * interval_months, 12)
+    month += 1
     while True:
         if yearly:
             year += interval
@@ -558,7 +563,7 @@ async def refresh_subscribed_calendar(calendar_id: str):
         else:
             content, headers = await fetch_ics(source['url'], source.get('etag'), source.get('last_modified'))
             if content is not None:
-                parsed = parse_ics(content, tz)
+                parsed = await asyncio.to_thread(parse_ics, content, tz)
                 await CalendarEvents.sync_calendar_events(
                     cal.id, cal.user_id, ical_events(cal.id, parsed['events']), delete_missing=True
                 )
@@ -799,7 +804,7 @@ async def _sync_caldav_calendar(cal, source: dict, tz: Optional[str]) -> dict:
     events = []
     for href, (etag, body) in fetched.items():
         try:
-            parsed = parse_ics(body, tz)
+            parsed = await asyncio.to_thread(parse_ics, body, tz)
         except ValueError:
             log.warning(f'Skipping an event that is not iCalendar: {href}')
             continue
