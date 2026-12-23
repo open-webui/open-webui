@@ -65,7 +65,7 @@ export const shortCodesToEmojis = writable(
 		}
 
 		return acc;
-	}, {})
+	}, Object.create(null))
 );
 
 export const TTSWorker = writable(null);
