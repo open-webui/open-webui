@@ -348,6 +348,10 @@
 	}
 </script>
 
+<div class="sr-only" aria-live="polite" aria-atomic="true">
+	{validRange && loadError ? $i18n.t('Unable to load analytics. Please try again.') : ''}
+</div>
+
 <div class="flex flex-wrap items-center justify-between mb-1 gap-x-4 gap-y-2">
 	<h2 class="text-sm font-normal text-base-900 dark:text-base-0 shrink-0">
 		<slot name="title">{$i18n.t('Analytics')}</slot>
@@ -528,7 +532,7 @@
 			{$i18n.t('Choose a valid start and end date.')}
 		</div>
 	{:else if loadError}
-		<div role="alert" class="my-10 text-center text-xs text-base-500 dark:text-base-400">
+		<div class="my-10 text-center text-xs text-base-500 dark:text-base-400">
 			{$i18n.t('Unable to load analytics. Please try again.')}
 			<button class="ms-2 underline underline-offset-2" on:click={loadDashboard}
 				>{$i18n.t('Retry')}</button

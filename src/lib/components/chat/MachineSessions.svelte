@@ -108,6 +108,10 @@
 	aria-label={$i18n.t('Sessions on {{name}}', { name: label })}
 	class="flex h-full flex-col text-xs text-base-600 dark:text-base-400"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{#if error}{$i18n.t('Sessions unavailable')} · {error}{/if}
+	</div>
+
 	<div class="flex items-center gap-2 px-4 pb-1">
 		<div class="flex min-w-0 flex-1 items-center gap-1.5 text-base-500">
 			<span class="min-w-0 truncate"
@@ -141,7 +145,7 @@
 		</button>
 	</div>
 	<div class="flex flex-1 flex-col px-2 pb-3">
-		{#if error}<div role="alert" class="px-2 py-1.5 break-words">
+		{#if error}<div class="px-2 py-1.5 break-words">
 				{$i18n.t('Sessions unavailable')}
 				<span class="text-base-500">· {error}</span>
 			</div>{/if}

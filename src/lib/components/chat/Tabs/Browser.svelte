@@ -135,6 +135,8 @@
 </script>
 
 <div class="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	<div class="flex min-w-0 shrink-0 items-center gap-1 px-1.5 py-[3px] sm:px-2">
 		{#each [{ name: 'Back', icon: 'chevron-left', disabled: !chromeBack, action: () => chrome?.command('back') }, { name: 'Forward', icon: 'chevron-right', disabled: !chromeForward, action: () => chrome?.command('forward') }, { name: 'Refresh', icon: 'refresh', disabled: !currentUrl, action: reload }] as button}
 			<Tooltip content={$i18n.t(button.name)}
@@ -222,7 +224,7 @@
 			>{/if}
 	</div>
 	{#if error}
-		<p role="alert" class="px-2 py-1 text-xs text-base-500 dark:text-base-400">{error}</p>
+		<p class="px-2 py-1 text-xs text-base-500 dark:text-base-400">{error}</p>
 	{:else if connectionStatus}
 		<p role="status" class="px-2 py-1 text-xs text-base-500 dark:text-base-400">
 			{$i18n.t(connectionStatus)}

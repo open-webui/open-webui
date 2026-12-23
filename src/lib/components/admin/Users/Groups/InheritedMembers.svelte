@@ -17,6 +17,10 @@
 </script>
 
 <div class="flex h-full min-h-0 w-full min-w-0 flex-col">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{#await members catch error}{String(error)}{/await}
+	</div>
+
 	<!-- The Users tab's toolbar. -->
 	<div class="flex h-8 w-full shrink-0 items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
@@ -112,6 +116,6 @@
 			</div>
 		{/if}
 	{:catch error}
-		<p role="alert" class="py-4 text-center text-xs text-red-500">{String(error)}</p>
+		<p class="py-4 text-center text-xs text-red-500">{String(error)}</p>
 	{/await}
 </div>

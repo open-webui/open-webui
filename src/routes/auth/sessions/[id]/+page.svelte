@@ -76,6 +76,8 @@
 		class="min-h-dvh w-full px-4 pb-4 flex flex-col items-center justify-center text-center"
 	>
 		<div class="my-auto w-full max-w-xs shrink-0">
+			<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 			{#if $config?.metadata?.auth_logo_position === 'center'}
 				<div class="flex justify-center mb-6">
 					<img
@@ -93,7 +95,7 @@
 				<h1 class="text-base font-medium tracking-tight">
 					{$i18n.t('Could not complete sign-in')}
 				</h1>
-				<p role="alert" class="mt-4 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
+				<p class="mt-4 text-xs leading-4 text-red-600 dark:text-red-400">{error}</p>
 				<p class="mt-2 text-xs leading-5 text-base-500 dark:text-base-400">
 					{$i18n.t('Return to the app and sign in again.')}
 				</p>

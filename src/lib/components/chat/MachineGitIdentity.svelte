@@ -55,6 +55,8 @@
 	aria-label={$i18n.t('Commit as')}
 	class="px-4 pb-4 text-xs text-base-600 dark:text-base-400"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	<div class="text-base-800 dark:text-base-200">{$i18n.t('Commit as')}</div>
 	<div class="pt-0.5 pb-2 text-base-500 dark:text-base-400">
 		{isSaved || loading
@@ -96,7 +98,7 @@
 			</button>
 		</form>
 	{/if}
-	{#if error}<div role="alert" class="pt-1 break-words text-red-600 dark:text-red-400">
+	{#if error}<div class="pt-1 break-words text-red-600 dark:text-red-400">
 			{error}
 		</div>{/if}
 </section>

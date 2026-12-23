@@ -355,6 +355,10 @@
 />
 
 <div class="flex h-full w-full min-w-0 flex-col overflow-hidden">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{conflict ? $i18n.t('This skill has a newer version. Your draft is preserved.') : ''}
+	</div>
+
 	<form
 		inert={loading}
 		class="flex h-full min-h-0 min-w-0 flex-col"
@@ -452,7 +456,6 @@
 		</div>
 
 		{#if conflict}<div
-				role="alert"
 				class="flex flex-wrap gap-3 bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100"
 			>
 				<span>{$i18n.t('This skill has a newer version. Your draft is preserved.')}</span><button

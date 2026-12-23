@@ -63,6 +63,8 @@
 </script>
 
 <div class="space-y-3 text-start text-xs text-base-700 dark:text-base-300">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	{#if result}
 		<MfaRecoveryCodes
 			codes={result.recovery_codes}
@@ -147,7 +149,7 @@
 				}}
 			/>
 		</label>
-		{#if error}<p role="alert" class="text-xs leading-4 text-red-600 dark:text-red-400">
+		{#if error}<p class="text-xs leading-4 text-red-600 dark:text-red-400">
 				{error}
 			</p>{/if}
 		<div class="flex justify-end text-base-700 dark:text-base-300">

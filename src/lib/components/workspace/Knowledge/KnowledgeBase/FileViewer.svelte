@@ -211,6 +211,10 @@
 </script>
 
 <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-base-0 dark:bg-base-900">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{state.mode === 'preview' ? previewError : indexedError}
+	</div>
+
 	<div class="flex h-8 shrink-0 items-center gap-1 px-2.5 text-xs">
 		{#if mobile}<button
 				type="button"
@@ -284,7 +288,7 @@
 	</div>
 	{#if state.mode === 'preview'}
 		{#if previewError}<div class="p-4 text-xs text-base-500">
-				<p role="alert">{previewError}</p>
+				<p>{previewError}</p>
 				<button class="mt-2" type="button" on:click={loadOriginal}>{$i18n.t('Retry')}</button>
 			</div>
 		{:else}<FilePreview
@@ -298,7 +302,7 @@
 			/>{/if}
 	{:else if indexedLoading}<div class="p-4"><Spinner className="size-4" /></div>
 	{:else if indexedError}<div class="p-4 text-xs">
-			<p role="alert">{indexedError}</p>
+			<p>{indexedError}</p>
 			<button type="button" on:click={loadIndexed}>{$i18n.t('Retry')}</button>
 		</div>
 	{:else if state.indexed !== null}

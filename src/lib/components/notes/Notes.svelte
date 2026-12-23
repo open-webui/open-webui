@@ -636,6 +636,8 @@
 <NoteGraphModal bind:show={showGraph} onOpen={(target) => open(noteHref(target))} />
 
 <div id="notes-container" bind:this={containerElement} class="w-full min-h-full h-full">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 	{#if loaded && items !== null && total !== null}
 		<input
 			id="notes-import-input"
@@ -1110,7 +1112,6 @@
 
 			{#if error}
 				<div
-					role="alert"
 					class="mx-1 flex items-center justify-between gap-3 rounded-xl bg-red-50/60 px-3 py-2 text-xs text-red-600 dark:bg-red-500/5 dark:text-red-400"
 				>
 					<span class="min-w-0 truncate">{error}</span>

@@ -56,12 +56,14 @@
 
 <main id="main-content" class="flex min-h-screen items-center justify-center px-5 py-10">
 	<div class="w-full max-w-sm">
+		<div class="sr-only" aria-live="polite" aria-atomic="true">{error}</div>
+
 		{#if 'challenge' in flow}
 			<MfaChallengeForm challenge={flow.challenge} onComplete={signIn} onCancel={cancel} />
 		{:else if codes.length}
 			<MfaRecoveryCodes {codes} onContinue={signIn} />
 		{:else if error}
-			<p role="alert" class="text-xs text-red-500">{error}</p>
+			<p class="text-xs text-red-500">{error}</p>
 			<button
 				type="button"
 				class="mt-3 text-xs text-base-500 hover:text-base-700 dark:hover:text-base-200"

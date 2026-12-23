@@ -218,6 +218,10 @@
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 text-[0.6875rem]">
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{listError}</div>
+
+	<div class="sr-only" aria-live="polite" aria-atomic="true">{showingDetail ? error : ''}</div>
+
 	<div
 		class="min-w-0 flex-1 flex-col overflow-hidden @min-[560px]:flex @min-[560px]:flex-[0_0_var(--git-list-width)] {showingDetail
 			? 'hidden'
@@ -228,7 +232,7 @@
 			class="flex min-w-0 items-center gap-1.5 h-7 ps-2.5 pe-1 shrink-0 border-b border-base-100/50 dark:border-base-0/2"
 		>
 			<div class="sr-only" aria-live="polite" aria-atomic="true">
-				{#if search.trim() && !listLoading}
+				{#if search.trim() && !listLoading && !listError}
 					{filtered.length === 0
 						? $i18n.t('No results found')
 						: filtered.length === 1
@@ -276,7 +280,6 @@
 			</Tooltip>
 		</div>
 		{#if listError}<div
-				role="alert"
 				class="px-2.5 py-1.5 text-[0.6875rem] text-base-500 dark:text-base-400 break-words"
 			>
 				{listError}
@@ -373,7 +376,6 @@
 			</div>
 		{/if}
 		{#if error && showingDetail}<div
-				role="alert"
 				class="px-2.5 py-1.5 text-[0.6875rem] text-base-500 dark:text-base-400 break-words"
 			>
 				{error}

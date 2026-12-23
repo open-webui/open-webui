@@ -100,6 +100,10 @@
 	aria-label={$i18n.t('System info for {{name}}', { name: label })}
 	class="text-xs text-base-600 dark:text-base-400"
 >
+	<div class="sr-only" aria-live="polite" aria-atomic="true">
+		{#if error}{$i18n.t('System info unavailable')} {error}{/if}
+	</div>
+
 	<div class="flex items-start gap-3 px-4 pb-1">
 		<div class="min-w-0 flex-1">
 			{#if data}<div
@@ -123,7 +127,7 @@
 		</button>
 	</div>
 	<div class="px-4 pt-1 pb-4">
-		{#if error}<div role="alert" class="px-2 py-2 text-xs break-words">
+		{#if error}<div class="px-2 py-2 text-xs break-words">
 				<div>{$i18n.t('System info unavailable')}</div>
 				<div class="mt-0.5 text-[0.6875rem] text-base-500">{error}</div>
 			</div>{/if}
