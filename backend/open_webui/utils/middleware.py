@@ -722,8 +722,7 @@ def cut_block(text: str, start: int, end: int, max_size: int) -> list[tuple[int,
                 cut = breaks[-1]
                 break
         pieces.append((start, start + cut))
-        rest = text[start + cut : end]
-        start = end - len(rest.lstrip())
+        start = next(index for index in range(start + cut, end) if not text[index].isspace())
     pieces.append((start, end))
     return pieces
 
