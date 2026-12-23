@@ -739,6 +739,14 @@ async def join_user_channels(sid: str, user_id: str, role: str) -> None:
             await sio.enter_room(sid, f'channel:{channel.id}')
 
 
+@sio.eio.on('message')
+async def receive_packet(eio_sid: str, data: str | bytes) -> None:
+    """Engine.IO message hook for binary packets."""
+    await sio._handle_eio_message(eio_sid, data)
+    if eio_sid in sio._binary_packet and sio.manager.sid_from_eio_sid(eio_sid, '/') not in LOCAL_AUTHENTICATED_SIDS:
+        del sio._binary_packet[eio_sid]
+
+
 @sio.event
 async def connect(sid, environ, auth=None):
     scope = (environ or {}).get('asgi.scope') or {}
@@ -1676,6 +1684,7 @@ async def yjs_awareness_update(sid, data):
 async def disconnect(sid, reason=None):
     await encryption.disconnect(sid)
     LOCAL_AUTHENTICATED_SIDS.discard(sid)
+    sio._binary_packet.pop(sio.manager.eio_sid_from_sid(sid, '/'), None)
 
     def remove_session() -> dict | None:
         if sid in SESSION_POOL:
