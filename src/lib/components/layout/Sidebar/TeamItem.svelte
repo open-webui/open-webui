@@ -187,6 +187,7 @@
 			href="/teams/{team.id}"
 			class="-my-1 -ms-1.5 flex min-w-0 flex-1 items-center self-stretch ps-1.5"
 			aria-label={team.name}
+			aria-current={onTeam ? 'page' : undefined}
 			draggable="false"
 			on:click={() => {
 				if ($mobile) showSidebar.set(false);
