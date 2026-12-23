@@ -16,10 +16,13 @@ from urllib.parse import unquote
 import aiohttp
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
+from open_webui.models.chats import Chats
 from open_webui.models.config import Config
+from open_webui.utils.auth import get_verified_user_by_id
 from open_webui.utils.machines import (
     get_machine_client,
     get_machine_url,
+    has_machine_access,
     machine_headers,
     resolve_machine_connection,
     split_template_id,
@@ -53,9 +56,9 @@ def decode(raw):
 
 
 class Tunnel:
-    def __init__(self, user_id, connection_id: str):
+    def __init__(self, user_id):
         self.user_id = user_id
-        self.connection_id = connection_id
+        self.connection: dict = {}
         self.id = self.url = self.ws = None
         # Keeps other OS users on the machine out of the local port. Open WebUI never accepts it.
         self.token = secrets.token_urlsafe(32)
@@ -124,6 +127,24 @@ class Tunnel:
             for task in list(self.answers):
                 task.cancel()
 
+    async def has_access(self) -> bool:
+        """Whether the user may still use the machine."""
+        machine_id = self.connection['id']
+        connection_id = split_template_id(machine_id)[0] if self.connection.get('template_id') else machine_id
+        connections = await Config.get('machines.connections', []) or []
+        configured = next((c for c in connections if c.get('id') == connection_id), None)
+        if configured and not (configured.get('config') or {}).get('open_webui_access', False):
+            return False
+        principal_id = self.user_id
+        if self.connection.get('scope') == 'chat':
+            user = await get_verified_user_by_id(self.user_id)
+            chat = await Chats.get_chat_metadata_by_id(self.connection.get('chat_id'))
+            if not user or not chat or not await Chats.has_chat_access(chat.id, user, permission='write', chat=chat):
+                return False
+            # Whoever replies uses the machine of the chat's owner, until an agent session gives them their own.
+            principal_id = self.connection.get('instance_user_id') or chat.user_id
+        return await has_machine_access('user', principal_id, machine_id, principal_id)
+
     async def answer(self, header, queue):
         """Answer one request from the machine with Open WebUI's own app."""
         stream = header['stream']
@@ -137,12 +158,7 @@ class Tunnel:
                 await self.send(stream, 'http-response', status=403, headers=[['content-length', '0']])
                 await self.send(stream, 'end')
                 return
-            connections = await Config.get('machines.connections', []) or []
-            connection = next((c for c in connections if c.get('id') == self.connection_id), {})
-            if connection and (
-                not connection.get('enabled', True)
-                or not (connection.get('config') or {}).get('open_webui_access', False)
-            ):
+            if not await self.has_access():
                 # Turned off after the tunnel opened, maybe on another worker.
                 while (await queue.get())[0]['type'] == 'data':
                     pass
@@ -234,10 +250,10 @@ async def get_tunnel(request, user, metadata):
         return None
     tunnel = tunnels.get(key)
     if tunnel is None or tunnel.task.done():
-        connection_id = split_template_id(connection['id'])[0] if connection.get('template_id') else connection['id']
-        tunnel = tunnels[key] = Tunnel(user_id, connection_id)
+        tunnel = tunnels[key] = Tunnel(user_id)
         tunnel.task = asyncio.create_task(tunnel.run(url, headers, cookies, connection.get('service', 'open_terminal')))
         tunnel.task.add_done_callback(lambda _: tunnels.get(key) is tunnel and tunnels.pop(key))
+    tunnel.connection = connection
     try:
         # As long as opening an agent socket may take.
         return await asyncio.wait_for(asyncio.shield(tunnel.ready), 30)

@@ -228,8 +228,6 @@ async def has_machine_access(principal_type: str, principal_id: str, machine_id:
         target = await get_verified_user_by_id(principal_id)
         if not target:
             return False
-        if target.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL:
-            return True
         is_admin = target.role == 'admin'
         user_id = target.id
         group_ids = {group.id for group in await Groups.get_groups_by_member_id(target.id, include_inherited=True)}
@@ -242,6 +240,8 @@ async def has_machine_access(principal_type: str, principal_id: str, machine_id:
     connection = next((c for c in connections if c.get('id') == connection_id and c.get('enabled', True)), None)
     if not connection:
         return False
+    if is_admin and BYPASS_ADMIN_ACCESS_CONTROL:
+        return True
     grants = (connection.get('config') or {}).get('access_grants', [])
     # Connections without grants are admin-only, as in has_connection_access.
     if not grants:
