@@ -28,6 +28,7 @@ from open_webui.models.messages import Message, MessageForm, Messages
 from open_webui.models.users import UserModel, Users
 from open_webui.runs import create_run
 from open_webui.utils.auth import is_verified_user
+from open_webui.utils.channels import can_use_channels
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -278,7 +279,7 @@ async def check_app_channel_access(
             allowed = await AccessGrants.has_access(
                 user.id, 'channel', channel_id, 'write' if require_write else 'read', db=db
             )
-        if not allowed:
+        if not allowed or not await can_use_channels(user, db=db):
             raise HTTPException(403, 'Channel access denied')
     return channel
 

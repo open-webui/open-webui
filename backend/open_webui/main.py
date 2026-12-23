@@ -1362,6 +1362,7 @@ async def chat_completion(
             # Gate channel: branch — caller needs write access on the channel, and the
             # supplied message_id must belong to that channel and be the caller's own.
             if chat_id.startswith('channel:'):
+                await channels.check_channels_access(request, user)
                 channel_id = chat_id.removeprefix('channel:')
                 channel = await Channels.get_channel_by_id(channel_id)
                 if not channel:

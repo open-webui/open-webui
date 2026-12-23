@@ -59,6 +59,7 @@ from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_verified_user_by_token
+from open_webui.utils.channels import get_user_ids_with_channels_permission
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
 from open_webui.utils.misc import get_output_text
@@ -515,6 +516,7 @@ async def periodic_socket_authentication():
     while True:
         await asyncio.sleep(30)
         await encryption.sweep()
+        user_id_by_sid = {}
         for sid in tuple(LOCAL_AUTHENTICATED_SIDS):
             session_user = await get_socket_session_user(sid)
             if session_user:
@@ -524,6 +526,17 @@ async def periodic_socket_authentication():
                     await revalidate_comment_subscription(sio, sid, session_user)
                 except Exception:
                     log.exception('Could not revalidate comment subscription')
+                if session_user['role'] != 'admin':
+                    user_id_by_sid[sid] = session_user['id']
+        try:
+            user_ids_with_permission = await get_user_ids_with_channels_permission(list(user_id_by_sid.values()))
+            revoked_sids = {sid for sid, user_id in user_id_by_sid.items() if user_id not in user_ids_with_permission}
+            for room in tuple(sio.manager.rooms.get('/', {})):
+                if room and room.startswith('channel:'):
+                    for sid in revoked_sids.intersection(get_session_ids_from_room(room)):
+                        await sio.leave_room(sid, room)
+        except Exception:
+            log.exception('Could not revalidate channel rooms')
 
 
 async def get_socket_session_user(sid: str, *, wait_for_disconnect: bool = True) -> dict | None:
