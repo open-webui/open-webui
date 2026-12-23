@@ -86,10 +86,17 @@ async def run(transport, output, prompt, images, options):
                 params['config'][f'mcp_servers.{server["name"]}.bearer_token_env_var'] = 'OPEN_WEBUI_TOKEN'
         if options.get('resume'):
             params['threadId'] = options['resume']
+            params['excludeTurns'] = True
         if options.get('resume') and options.get('fork'):
             # A regenerated or edited message: copy the thread through the turn it follows.
             result = await client.request('thread/fork', {**params, 'lastTurnId': options['resume_at']})
             turns = result['thread'].get('turns') or []
+            if options.get('resume_at') and not turns:
+                page = await client.request(
+                    'thread/turns/list',
+                    {'threadId': result['thread']['id'], 'limit': 1, 'sortDirection': 'desc', 'itemsView': 'notLoaded'},
+                )
+                turns = page.get('data') or []
             if options.get('resume_at') and (not turns or turns[-1].get('id') != options['resume_at']):
                 raise ValueError('Update Codex to regenerate or edit earlier messages in this chat')
         else:
