@@ -15,6 +15,7 @@ from open_webui.utils.access_control import filter_allowed_access_grants, valida
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.artifacts import (
+    PREVIEW_MAX_BYTES,
     ArtifactOperationError,
     artifact_response,
     call_artifact_tool,
@@ -348,7 +349,7 @@ async def set_preview(
     db: AsyncSession = Depends(get_async_session),
 ):
     artifact = await get_artifact_with_access(id, user, 'write', db)
-    return await set_artifact_preview(artifact, version_id, await file.read())
+    return await set_artifact_preview(artifact, version_id, await file.read(PREVIEW_MAX_BYTES))
 
 
 # History
