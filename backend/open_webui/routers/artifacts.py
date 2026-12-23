@@ -66,9 +66,9 @@ async def get_list_filter(user, db: AsyncSession) -> dict:
 # The page itself: the token in the address is the sign-in (utils/artifacts.py).
 
 
-@router.get('/view/{token}/{path:path}')
-async def get_artifact_view_file(token: str, path: str):
-    return await get_artifact_page(token, path)
+@router.get('/view/{signature}/{payload}/{path:path}')
+async def get_artifact_view_file(signature: str, payload: str, path: str):
+    return await get_artifact_page(f'{payload}.{signature}', path)
 
 
 # Artifacts

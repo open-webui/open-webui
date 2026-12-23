@@ -529,8 +529,9 @@ async def create_artifact_view(
         }
     )
     closed = bool(snapshot['data']['tools'])
+    payload, signature = token.rsplit('.', 1)
     return {
-        'path': f'/api/v1/artifacts/view/{token}/',
+        'path': f'/api/v1/artifacts/view/{signature}/{payload}/',
         'closed': closed,
         'tools': [tool_summary(tool) for tool in snapshot['data']['tools']],
     }
@@ -591,7 +592,8 @@ async def get_artifact_page(token: str, path: str) -> Response:
         raise HTTPException(404, 'Not found')
 
     if snapshot['data']['tools']:
-        csp = closed_page_csp(f'{data["origin"]}/api/v1/artifacts/view/')
+        signature = token.rsplit('.', 1)[1]
+        csp = closed_page_csp(f'{data["origin"]}/api/v1/artifacts/view/{signature}/')
     else:
         csp = '; '.join(filter(None, [f'sandbox {OPEN_SANDBOX}', IFRAME_CSP]))
     headers = {
