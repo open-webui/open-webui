@@ -569,6 +569,13 @@ def convert_chat_completions_response_to_anthropic(
         prompt_tokens = openai_usage.get('prompt_tokens')
         if prompt_tokens is not None:
             usage_input = max(prompt_tokens - (cache_creation or 0) - (cache_read or 0), 0)
+    elif (
+        cache_creation is None
+        and cache_read is not None
+        and openai_usage.get('cache_read_input_tokens') is None
+        and openai_usage.get('prompt_tokens') == usage_input
+    ):
+        usage_input = max(usage_input - cache_read, 0)
 
     usage_output = openai_usage.get('output_tokens')
     if usage_output is None:
@@ -703,6 +710,13 @@ async def convert_chat_completions_stream_to_anthropic(
                         prompt_tokens = usage_data.get('prompt_tokens')
                         if prompt_tokens is not None:
                             usage_input = max(prompt_tokens - (cache_creation or 0) - (cache_read or 0), 0)
+                    elif (
+                        cache_creation is None
+                        and cache_read is not None
+                        and usage_data.get('cache_read_input_tokens') is None
+                        and usage_data.get('prompt_tokens') == usage_input
+                    ):
+                        usage_input = max(usage_input - cache_read, 0)
 
                     usage_output = usage_data.get('output_tokens')
                     if usage_output is None:
