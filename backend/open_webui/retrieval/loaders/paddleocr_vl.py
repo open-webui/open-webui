@@ -6,7 +6,7 @@ from typing import List
 
 import requests
 from open_webui.env import GLOBAL_LOG_LEVEL
-from open_webui.retrieval.loaders.base import Document
+from open_webui.retrieval.loaders.base import Document, error_reason
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
@@ -117,7 +117,7 @@ class PaddleOCRVLLoader:
             log.error(f'Error calling PaddleOCR-vl: {e}')
             return [
                 Document(
-                    page_content=f'Error during OCR processing: {e}',
+                    page_content=f'Error during OCR processing: {error_reason(e)}',
                     metadata={
                         'error': 'processing_failed',
                         'file_name': self.file_name,

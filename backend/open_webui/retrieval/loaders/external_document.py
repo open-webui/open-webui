@@ -64,7 +64,7 @@ class ExternalDocumentLoader(BaseLoader):
             response = requests.put(f'{url}/process', data=data, headers=headers)
         except Exception as e:
             log.error(f'Error connecting to endpoint: {e}')
-            raise Exception(f'Error connecting to endpoint: {e}')
+            raise Exception(f'Error connecting to endpoint: {type(e).__name__}')
 
         if response.ok:
             response_data = response.json()

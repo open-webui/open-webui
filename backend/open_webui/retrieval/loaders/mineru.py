@@ -9,7 +9,7 @@ from typing import List, Optional
 
 import requests
 from fastapi import HTTPException, status
-from open_webui.retrieval.loaders.base import Document
+from open_webui.retrieval.loaders.base import Document, error_reason
 
 log = logging.getLogger(__name__)
 
@@ -197,7 +197,7 @@ class MinerULoader:
                 detail='MinerU Local API request timed out',
             )
         except requests.HTTPError as e:
-            error_detail = f'MinerU Local API request failed: {e}'
+            error_detail = f'MinerU Local API request failed: {error_reason(e)}'
             if e.response is not None:
                 try:
                     error_data = e.response.json()
@@ -208,7 +208,7 @@ class MinerULoader:
         except Exception as e:
             raise HTTPException(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f'Error calling MinerU Local API: {str(e)}',
+                detail=f'Error calling MinerU Local API: {type(e).__name__}',
             )
 
         # Parse response
@@ -427,12 +427,12 @@ class MinerULoader:
         except requests.HTTPError as e:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                detail=f'MinerU V1 API request failed: {e} - {e.response.text}',
+                detail=f'MinerU V1 API request failed: {error_reason(e)} - {e.response.text}',
             )
         except Exception as e:
             raise HTTPException(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f'Error calling MinerU V1 API: {str(e)}',
+                detail=f'Error calling MinerU V1 API: {type(e).__name__}',
             )
         return response
 
@@ -505,7 +505,7 @@ class MinerULoader:
             )
             response.raise_for_status()
         except requests.HTTPError as e:
-            error_detail = f'Failed to request upload URL: {e}'
+            error_detail = f'Failed to request upload URL: {error_reason(e)}'
             if e.response is not None:
                 try:
                     error_data = e.response.json()
@@ -516,7 +516,7 @@ class MinerULoader:
         except Exception as e:
             raise HTTPException(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f'Error requesting upload URL: {str(e)}',
+                detail=f'Error requesting upload URL: {type(e).__name__}',
             )
 
         try:
@@ -573,12 +573,12 @@ class MinerULoader:
         except requests.HTTPError as e:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                detail=f'Failed to upload file to presigned URL: {e}',
+                detail=f'Failed to upload file to presigned URL: {error_reason(e)}',
             )
         except Exception as e:
             raise HTTPException(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f'Error uploading file: {str(e)}',
+                detail=f'Error uploading file: {type(e).__name__}',
             )
 
         log.debug('File uploaded successfully')
@@ -606,7 +606,7 @@ class MinerULoader:
                 )
                 response.raise_for_status()
             except requests.HTTPError as e:
-                error_detail = f'Failed to poll batch status: {e}'
+                error_detail = f'Failed to poll batch status: {error_reason(e)}'
                 if e.response is not None:
                     try:
                         error_data = e.response.json()
@@ -617,7 +617,7 @@ class MinerULoader:
             except Exception as e:
                 raise HTTPException(
                     status.HTTP_500_INTERNAL_SERVER_ERROR,
-                    detail=f'Error polling batch status: {str(e)}',
+                    detail=f'Error polling batch status: {type(e).__name__}',
                 )
 
             try:
@@ -695,12 +695,12 @@ class MinerULoader:
         except requests.HTTPError as e:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                detail=f'Failed to download results ZIP: {e}',
+                detail=f'Failed to download results ZIP: {error_reason(e)}',
             )
         except Exception as e:
             raise HTTPException(
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f'Error downloading results: {str(e)}',
+                detail=f'Error downloading results: {type(e).__name__}',
             )
 
         # Save ZIP to temporary file before reading.

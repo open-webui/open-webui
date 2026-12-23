@@ -10,6 +10,7 @@ import zipfile
 import ftfy
 import requests
 from fastapi import HTTPException
+from azure.core.exceptions import ServiceRequestError, ServiceResponseError
 from azure.identity import DefaultAzureCredential
 from open_webui.env import (
     AIOHTTP_CLIENT_SESSION_SSL,
@@ -364,7 +365,11 @@ class Loader:
 
     def load(self, filename: str, file_content_type: str, file_path: str) -> list[Document]:
         loader = self._get_loader(filename, file_content_type, file_path)
-        docs = loader.load()
+        try:
+            docs = loader.load()
+        except (requests.RequestException, UnicodeEncodeError, ServiceRequestError, ServiceResponseError) as e:
+            log.exception(e)
+            raise Exception(f'Error calling the document service: {type(e).__name__}')
         # ftfy's auto mode unescapes entities on every line before the first literal '<', rewriting the document.
         return [
             Document(
