@@ -117,9 +117,15 @@ class ModelParams(BaseModel):
 
     model_config = ConfigDict(extra='allow')
 
+    system: str | None = Field(default=None, exclude_if=lambda value: value is None)
     model_controls: dict[ModelControlKey, ModelControl] = Field(
         default_factory=dict, exclude_if=lambda value: not value
     )
+
+    @field_validator('system', mode='before')
+    @classmethod
+    def normalize_system(cls, v: Any) -> str | None:
+        return v if isinstance(v, str) else None
 
 
 class ModelVoice(BaseModel):
@@ -162,6 +168,9 @@ class ModelVoiceAvatar(BaseModel):
         return self
 
 
+ModelMetaIds = Annotated[list[str] | None, Field(exclude_if=lambda value: value is None)]
+
+
 class ModelMeta(BaseModel):
     """Metadata for a workspace model entry (profile, description, tags, capabilities)."""
 
@@ -171,6 +180,13 @@ class ModelMeta(BaseModel):
     i18n: dict[str, Any] | None = None
     capabilities: dict | None = None
     knowledge: list[Any] | None = None
+    actionIds: ModelMetaIds = None
+    filterIds: ModelMetaIds = None
+    defaultFilterIds: ModelMetaIds = None
+    defaultFeatureIds: ModelMetaIds = None
+    toolIds: ModelMetaIds = None
+    skillIds: ModelMetaIds = None
+    builtinTools: dict | None = Field(default=None, exclude_if=lambda value: value is None)
     subagents: ModelSubagents | None = None
     voice: ModelVoice | None = None
     voice_avatar: ModelVoiceAvatar | None = None
@@ -195,6 +211,18 @@ class ModelMeta(BaseModel):
     @classmethod
     def strip_knowledge_content(cls, v):
         return strip_extracted_content_from_model_knowledge(v)
+
+    @field_validator(
+        'actionIds', 'filterIds', 'defaultFilterIds', 'defaultFeatureIds', 'toolIds', 'skillIds', mode='before'
+    )
+    @classmethod
+    def normalize_ids(cls, v: Any) -> list[str] | None:
+        return [item for item in v if isinstance(item, str)] if isinstance(v, list) else None
+
+    @field_validator('builtinTools', mode='before')
+    @classmethod
+    def normalize_builtin_tools(cls, v: Any) -> dict | None:
+        return v if isinstance(v, dict) else None
 
     @model_validator(mode='before')
     @classmethod
