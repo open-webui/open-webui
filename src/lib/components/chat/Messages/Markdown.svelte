@@ -64,7 +64,8 @@
 	setContext('markdown', {
 		get allowRemoteContent() {
 			return allowRemoteContent;
-		}
+		},
+		lexer
 	});
 
 	export let sourceIds = [];
@@ -91,7 +92,12 @@
 		if (processed === lastParsedContent) return;
 		lastParsedContent = processed;
 
-		tokens = marked.lexer(processed);
+		tokens = lexer(processed);
+	};
+
+	/** @param {string} source */
+	function lexer(source) {
+		const tokens = marked.lexer(source);
 		if (!allowHtml || !allowRemoteContent) {
 			marked.walkTokens(tokens, (token) => {
 				if (
@@ -106,7 +112,8 @@
 				}
 			});
 		}
-	};
+		return tokens;
+	}
 
 	const updateHandler = (content) => {
 		if (content) {
