@@ -250,7 +250,7 @@ def _extract_numeric_flag(tokens: list[str]) -> tuple[Optional[int], list[str]]:
 
 async def _build_directory_tree(knowledge_id: str) -> dict:
     """Build an in-memory directory tree for a KB. Returns {dirs, files, path_to_dir_id, dir_id_to_path, parent_id_to_subdirs, dir_id_to_files}."""
-    from open_webui.models.knowledge import Knowledges
+    from open_webui.models.knowledge import MAX_DIRECTORY_PATH_LENGTH, Knowledges
 
     all_dirs = await Knowledges.get_all_directories(knowledge_id)
     files_with_dirs = await Knowledges.get_files_with_directory_ids(knowledge_id)
@@ -276,6 +276,7 @@ async def _build_directory_tree(knowledge_id: str) -> dict:
             path = f'{parent_path}/{d["name"]}' if parent_path else d['name']
         else:
             path = d['name']
+        path = path[:MAX_DIRECTORY_PATH_LENGTH]
         dir_id_to_path[dir_id] = path
         return path
 

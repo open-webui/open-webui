@@ -24,6 +24,7 @@ from open_webui.models.files import FileMetadataResponse, FileModel, FileModelRe
 from open_webui.models.groups import Groups
 from open_webui.models.knowledge import (
     KNOWLEDGE_SORTABLE_FIELDS,
+    MAX_DIRECTORY_PATH_LENGTH,
     KnowledgeDirectoryForm,
     KnowledgeDirectoryModel,
     KnowledgeFileListResponse,
@@ -1991,6 +1992,8 @@ async def reset_knowledge_by_id(
 
 # Sync Knowledge Diff
 
+MAX_SYNC_PATHS_LENGTH = 16 * 1024 * 1024
+
 
 class FileManifestEntry(BaseModel):
     filename: str  # basename: "readme.md"
@@ -2026,25 +2029,38 @@ async def sync_knowledge_diff(
     """
     await _verify_knowledge_write_access(id, user, db)
 
+    required_directory_paths: set[str] = set()
+    required_paths_length = 0
+    for path in {entry.path for entry in form_data.manifest if entry.path}:
+        while path not in required_directory_paths:
+            required_directory_paths.add(path)
+            required_paths_length += len(path)
+            if len(path) > MAX_DIRECTORY_PATH_LENGTH or required_paths_length > MAX_SYNC_PATHS_LENGTH:
+                raise HTTPException(
+                    400,
+                    f'Directory path limit exceeded ({MAX_DIRECTORY_PATH_LENGTH} characters maximum per path, {MAX_SYNC_PATHS_LENGTH} in total).',
+                )
+            path = path.rsplit('/', 1)[0]
+
     # Index existing state
     existing_directories = await Knowledges.get_all_directories(id, db=db)
 
     # Build directory path lookups
-    directory_by_id = {directory.id: directory for directory in existing_directories}
-    directory_path_by_id: dict[str, str] = {}
+    directory_path_by_id: dict[str, str | None] = dict.fromkeys(directory.id for directory in existing_directories)
     directory_id_by_path: dict[str, str] = {}
+    directories_by_parent_id: dict[str | None, list[KnowledgeDirectoryModel]] = {}
     for directory in existing_directories:
-        segments = [directory.name]
-        parent_id = directory.parent_id
-        while parent_id:
-            parent = directory_by_id.get(parent_id)
-            if not parent:
-                break
-            segments.insert(0, parent.name)
-            parent_id = parent.parent_id
-        full_path = '/'.join(segments)
-        directory_path_by_id[directory.id] = full_path
-        directory_id_by_path[full_path] = directory.id
+        # Subdirectories left behind by a deleted parent count as top level.
+        parent_id = directory.parent_id if directory.parent_id in directory_path_by_id else None
+        directories_by_parent_id.setdefault(parent_id, []).append(directory)
+    parents = [(None, '')]
+    for parent_id, prefix in parents:
+        for directory in directories_by_parent_id.get(parent_id, []):
+            full_path = f'{prefix}{directory.name}'
+            if full_path in required_directory_paths:
+                directory_path_by_id[directory.id] = full_path
+                directory_id_by_path[full_path] = directory.id
+                parents.append((directory.id, f'{full_path}/'))
 
     # Retry uploads left pending by a restart after an hour.
     pending_files = {
@@ -2060,8 +2076,12 @@ async def sync_knowledge_diff(
 
     # Index existing files by (path, filename) → {file_id, checksum}
     indexed_files: dict[tuple[str, str], dict] = {}
+    deleted: list[dict] = []
     for file_model, directory_id in knowledge_files:
         file_path = directory_path_by_id.get(directory_id, '') if directory_id else ''
+        if file_path is None:
+            deleted.append({'file_id': file_model.id, 'filename': file_model.filename})
+            continue
         stored_checksum = (file_model.meta or {}).get('file_hash')
         indexed_files[(file_path, file_model.filename)] = {
             'file_id': file_model.id,
@@ -2071,7 +2091,6 @@ async def sync_knowledge_diff(
     # Diff files
     added: list[dict] = []
     modified: list[dict] = []
-    deleted: list[dict] = []
     unmodified_count = 0
     manifest_keys: set[tuple[str, str]] = set()
 
@@ -2113,17 +2132,8 @@ async def sync_knowledge_diff(
     )
 
     # Diff directories
-    required_directory_paths: set[str] = set()
-    for entry in form_data.manifest:
-        if entry.path:
-            segments = entry.path.split('/')
-            for depth in range(len(segments)):
-                required_directory_paths.add('/'.join(segments[: depth + 1]))
-
     mkdir = sorted([p for p in required_directory_paths if p not in directory_id_by_path], key=lambda p: p.count('/'))
-
-    orphaned_directory_paths = set(directory_id_by_path) - required_directory_paths
-    rmdir = [directory_id_by_path[p] for p in orphaned_directory_paths]
+    rmdir = [directory_id for directory_id, path in directory_path_by_id.items() if path is None]
 
     return SyncDiffResponse(
         added=added,
