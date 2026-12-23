@@ -127,6 +127,7 @@ ADMIN_CONFIG_KEYS = {
     'ADMIN_EMAIL': 'auth.admin.email',
     'WEBUI_URL': 'webui.url',
     'ENABLE_LOGIN_FORM': 'ui.enable_login_form',
+    'ENABLE_PASSWORD_CHANGE_FORM': 'ui.enable_password_change_form',
     'ENABLE_SIGNUP': 'ui.enable_signup',
     'ENABLE_API_KEYS': 'auth.enable_api_keys',
     'ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS': 'auth.api_key.endpoint_restrictions',
@@ -1308,6 +1309,7 @@ class AdminConfig(MfaConfigForm):
     ADMIN_EMAIL: str | None = None
     WEBUI_URL: str
     ENABLE_LOGIN_FORM: bool = True
+    ENABLE_PASSWORD_CHANGE_FORM: bool = True
     ENABLE_SIGNUP: bool
     ENABLE_API_KEYS: bool
     ENABLE_API_KEYS_ENDPOINT_RESTRICTIONS: bool
@@ -1424,6 +1426,8 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
             updates.pop(key, None)
     if 'ENABLE_LOGIN_FORM' not in form_data.model_fields_set:
         updates.pop('ui.enable_login_form', None)
+    if 'ENABLE_PASSWORD_CHANGE_FORM' not in form_data.model_fields_set:
+        updates.pop('ui.enable_password_change_form', None)
     if 'ENABLE_ENCRYPTED_CHANNELS' not in form_data.model_fields_set:
         updates.pop('channels.encryption.enable', None)
     if 'ENABLE_COMMENTS' not in form_data.model_fields_set:
