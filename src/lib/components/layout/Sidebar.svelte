@@ -2052,7 +2052,7 @@
 												<span>{archivedTeams.length}</span>
 											</button>
 											{#if showArchivedTeams}
-												<div class="opacity-60">
+												<div class={($settings?.highContrastMode ?? false) ? '' : 'opacity-60'}>
 													{#each archivedTeams as team (team.id)}
 														<TeamItem {team} onMove={moveTeam} />
 													{/each}

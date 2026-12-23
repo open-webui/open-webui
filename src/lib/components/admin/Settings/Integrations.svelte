@@ -462,7 +462,7 @@
 										<div class="flex w-full">
 											<div
 												class="flex-1 relative flex gap-1.5 items-center {connection?.enabled ===
-												false
+													false && !($settings?.highContrastMode ?? false)
 													? 'opacity-50'
 													: ''}"
 											>

@@ -656,7 +656,8 @@
 				<div class="flex flex-col gap-2">
 					{#each visibleConnections as entry (`${entry.type}-${entry.idx}`)}
 						<div
-							class:opacity-50={entry.type === 'openai' ? !ENABLE_OPENAI_API : !ENABLE_OLLAMA_API}
+							class:opacity-50={!($settings?.highContrastMode ?? false) &&
+								(entry.type === 'openai' ? !ENABLE_OPENAI_API : !ENABLE_OLLAMA_API)}
 						>
 							{#if entry.type === 'openai'}
 								<OpenAIConnection
@@ -788,7 +789,10 @@
 								>
 									<Server className="size-3" />
 								</div>
-								<div class="min-w-0 flex-1" class:opacity-50={!enabled}>
+								<div
+									class="min-w-0 flex-1"
+									class:opacity-50={!enabled && !($settings?.highContrastMode ?? false)}
+								>
 									<div class="flex min-w-0 flex-wrap items-center gap-1.5">
 										<button
 											type="button"

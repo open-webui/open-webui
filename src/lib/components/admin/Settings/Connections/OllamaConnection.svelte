@@ -2,6 +2,7 @@
 	import { getContext, tick } from 'svelte';
 	const i18n = getContext('i18n');
 
+	import { settings } from '$lib/stores';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Switch from '$lib/components/common/Switch.svelte';
@@ -67,7 +68,7 @@
 		<button
 			type="button"
 			class="flex min-w-0 flex-wrap items-center gap-1.5 text-start cursor-pointer text-base-800 dark:text-base-200 transition-colors duration-150 group-hover/setting-row:text-base-900 group-focus-within/setting-row:text-base-900 dark:group-hover/setting-row:text-white dark:group-focus-within/setting-row:text-white w-full bg-transparent outline-hidden"
-			class:opacity-50={!(config?.enable ?? true)}
+			class:opacity-50={!(config?.enable ?? true) && !($settings?.highContrastMode ?? false)}
 			on:click={() => (showConfigModal = true)}
 		>
 			<span class="min-w-[6rem] max-w-full truncate"

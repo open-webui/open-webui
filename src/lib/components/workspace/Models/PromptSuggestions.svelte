@@ -2,6 +2,7 @@
 	import { getContext, tick } from 'svelte';
 	import { saveAs } from 'file-saver';
 	import { toast } from 'svelte-sonner';
+	import { settings } from '$lib/stores';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -106,7 +107,9 @@
 	{#each _promptSuggestions as prompt, promptIdx}
 		<div
 			class="rounded-xl px-2 py-1.5 focus-within:bg-base-50 dark:focus-within:bg-base-850 {inherited
-				? 'opacity-60 focus-within:opacity-100'
+				? ($settings?.highContrastMode ?? false)
+					? 'opacity-80 focus-within:opacity-100'
+					: 'opacity-60 focus-within:opacity-100'
 				: ''}"
 		>
 			<div class="flex items-start gap-2">

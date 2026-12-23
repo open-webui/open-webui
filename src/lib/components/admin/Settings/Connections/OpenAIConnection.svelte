@@ -2,6 +2,7 @@
 	import { getContext, tick } from 'svelte';
 	const i18n = getContext('i18n');
 
+	import { settings } from '$lib/stores';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { WEBUI_BASE_URL } from '$lib/constants';
 	import Switch from '$lib/components/common/Switch.svelte';
@@ -72,7 +73,10 @@
 		})}
 		placement="top-start"
 	>
-		<div class="flex w-full min-w-0 gap-2" class:opacity-50={!(config?.enable ?? true)}>
+		<div
+			class="flex w-full min-w-0 gap-2"
+			class:opacity-50={!(config?.enable ?? true) && !($settings?.highContrastMode ?? false)}
+		>
 			<div class="relative min-w-0 flex-1">
 				<button
 					type="button"

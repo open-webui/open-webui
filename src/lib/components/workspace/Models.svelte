@@ -762,7 +762,11 @@
 							<div
 								class="grid grid-cols-[minmax(0,1fr)_9rem_8rem_9.5rem] items-center gap-x-4 px-2 @max-[48rem]:grid-cols-[minmax(0,1fr)_7rem_9.5rem] @max-[48rem]:gap-x-3 @max-[36rem]:grid-cols-[minmax(0,1fr)_auto] @max-[36rem]:gap-x-2 min-h-12 rounded-lg py-1.5 hover:bg-base-1000/[0.03] dark:hover:bg-base-0/[0.03] group text-start {model.write_access
 									? 'cursor-pointer'
-									: ''} {model?.meta?.hidden ? 'opacity-50 dark:opacity-50' : ''}"
+									: ''} {model?.meta?.hidden
+									? ($settings?.highContrastMode ?? false)
+										? 'opacity-80'
+										: 'opacity-50 dark:opacity-50'
+									: ''}"
 								id="model-item-{model.id}"
 								role="presentation"
 								on:click={(e) => {

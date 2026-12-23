@@ -4,6 +4,7 @@
 	import { getContext, tick } from 'svelte';
 	const i18n = getContext('i18n');
 
+	import { settings } from '$lib/stores';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
@@ -40,7 +41,8 @@
 	<Tooltip className="w-full relative" content={''} placement="top-start">
 		<div class="flex w-full">
 			<div
-				class="flex-1 relative flex gap-1.5 items-center {!(connection?.config?.enable ?? true)
+				class="flex-1 relative flex gap-1.5 items-center {!(connection?.config?.enable ?? true) &&
+				!($settings?.highContrastMode ?? false)
 					? 'opacity-50'
 					: ''}"
 			>

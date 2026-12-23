@@ -81,7 +81,8 @@
 <div
 	id="sidebar-channel-item"
 	bind:this={itemElement}
-	class:opacity-60={channel?.is_channel_muted}
+	class:opacity-60={channel?.is_channel_muted && !($settings?.highContrastMode ?? false)}
+	class:opacity-80={channel?.is_channel_muted && ($settings?.highContrastMode ?? false)}
 	class=" w-full {className} rounded-xl flex relative group hover:bg-base-100 dark:hover:bg-base-900 {channel?.type ===
 	'dm'
 		? 'px-1 py-[0.1875rem]'

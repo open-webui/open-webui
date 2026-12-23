@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { settings } from '$lib/stores';
 	import { getAccessToken } from '$lib/stores/session';
 	import { getContext, onMount } from 'svelte';
 	import type { Writable } from 'svelte/store';
@@ -1230,7 +1231,8 @@
 		{#each connections.filter(hasStoreIds) as connection (connection.id)}
 			<div class="group/setting-row flex w-full gap-2 items-center">
 				<div
-					class="flex-1 relative flex gap-1.5 items-center min-w-0 {connection.enabled === false
+					class="flex-1 relative flex gap-1.5 items-center min-w-0 {connection.enabled === false &&
+					!($settings?.highContrastMode ?? false)
 						? 'opacity-50'
 						: ''}"
 				>
@@ -1287,7 +1289,7 @@
 					<div class="flex w-full">
 						<div
 							class="flex-1 relative flex gap-1.5 items-center min-w-0 {connection?.enabled ===
-							false
+								false && !($settings?.highContrastMode ?? false)
 								? 'opacity-50'
 								: ''}"
 						>

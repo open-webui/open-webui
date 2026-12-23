@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { settings } from '$lib/stores';
 	import { getAccessToken } from '$lib/stores/session';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { getContext, onMount } from 'svelte';
@@ -89,7 +90,12 @@
 				<div
 					class="group/setting-row flex w-full items-center gap-3 text-xs text-base-800 dark:text-base-200"
 				>
-					<div class="flex min-w-0 flex-1 items-center gap-1.5 {app.is_active ? '' : 'opacity-50'}">
+					<div
+						class="flex min-w-0 flex-1 items-center gap-1.5 {app.is_active ||
+						($settings?.highContrastMode ?? false)
+							? ''
+							: 'opacity-50'}"
+					>
 						{#if app.data.manifest.profile_image_url}
 							<ProfileImage
 								src={app.data.manifest.profile_image_url}

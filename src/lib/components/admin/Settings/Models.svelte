@@ -1151,7 +1151,11 @@
 									model.id
 								)
 									? 'bg-base-50/70 dark:bg-base-850/50'
-									: ''} {model?.meta?.hidden ? 'opacity-50 dark:opacity-50' : ''}"
+									: ''} {model?.meta?.hidden
+									? ($settings?.highContrastMode ?? false)
+										? 'opacity-80'
+										: 'opacity-50 dark:opacity-50'
+									: ''}"
 								id="model-item-{model.id}"
 							>
 								<!-- The checkbox sits nearer the start but fills the handle's width, so selecting moves nothing. -->

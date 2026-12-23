@@ -1691,7 +1691,9 @@
 															editingLocale
 														]?.[key]?.trim()
 															? ''
-															: 'opacity-60 focus-within:opacity-100'}"
+															: ($settings?.highContrastMode ?? false)
+																? 'opacity-80 focus-within:opacity-100'
+																: 'opacity-60 focus-within:opacity-100'}"
 													>
 														<Textarea
 															className="min-h-5 w-full min-w-0 resize-none overflow-hidden bg-transparent text-[0.8125rem] font-normal leading-5 text-base-900 outline-hidden placeholder:text-base-500 dark:text-base-100 dark:placeholder:text-base-400"

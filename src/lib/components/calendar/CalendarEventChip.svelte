@@ -2,6 +2,7 @@
 	import { getContext } from 'svelte';
 	const i18n = getContext<any>('i18n');
 	import { createEventDispatcher } from 'svelte';
+	import { settings } from '$lib/stores';
 	import type { CalendarEventModel } from '$lib/apis/calendar';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 
@@ -16,7 +17,11 @@
 <Tooltip content="{event.title}{event.location ? ` · ${event.location}` : ''}">
 	<button
 		class="pointer-events-auto w-full text-start text-xs flex items-start gap-1.5 py-[0.0625rem] px-0.5 rounded-md
-			{event.meta?.automation_id ? 'opacity-60' : ''}
+			{event.meta?.automation_id
+			? ($settings?.highContrastMode ?? false)
+				? 'opacity-80'
+				: 'opacity-60'
+			: ''}
 			hover:bg-base-50 dark:hover:bg-base-800/50 transition truncate"
 		{draggable}
 		on:dragstart

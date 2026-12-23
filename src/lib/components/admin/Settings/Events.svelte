@@ -738,7 +738,10 @@
 					class="group/setting-row has-[button[id$=-control]:enabled]:[&_label]:cursor-pointer has-[button[id$=-control]:disabled]:[&_label]:cursor-not-allowed flex w-full gap-2 items-center"
 				>
 					<div
-						class="flex-1 min-w-0 flex gap-1.5 items-center {webhook.enabled ? '' : 'opacity-50'}"
+						class="flex-1 min-w-0 flex gap-1.5 items-center {webhook.enabled ||
+						($settings?.highContrastMode ?? false)
+							? ''
+							: 'opacity-50'}"
 					>
 						<div class="outline-hidden w-full bg-transparent text-sm truncate">
 							<label

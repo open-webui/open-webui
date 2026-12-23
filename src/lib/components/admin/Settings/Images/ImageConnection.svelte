@@ -4,6 +4,7 @@
 	import { getContext } from 'svelte';
 	const i18n = getContext<any>('i18n');
 
+	import { settings } from '$lib/stores';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Switch from '$lib/components/common/Switch.svelte';
 	import Cog6 from '$lib/components/icons/Cog6.svelte';
@@ -44,7 +45,7 @@
 			<div
 				class="flex-1 min-w-0 relative flex gap-1.5 items-center {!(
 					connection?.config?.enable ?? true
-				)
+				) && !($settings?.highContrastMode ?? false)
 					? 'opacity-50'
 					: ''}"
 			>
