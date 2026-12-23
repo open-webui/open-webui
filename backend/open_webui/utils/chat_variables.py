@@ -264,32 +264,22 @@ def validate_chat_variables(
     return validated
 
 
-def render_chat_variables(
-    system_prompt: str | None,
+def get_chat_variable_values(
+    system_prompt: str,
     variables: Any,
     *,
     required: bool = True,
-) -> str | None:
-    if not system_prompt:
-        return system_prompt
-
+) -> dict[str, str]:
     try:
         validated = validate_chat_variables(system_prompt, variables, required=required)
     except ChatVariablesError:
         validated = {}
 
-    def replace(match: re.Match) -> str:
-        key = match.group(1).strip()
-        value = validated.get(key, '')
-        return '' if value is None else str(value)
-
-    return CHAT_VARIABLE_ANY_RE.sub(replace, system_prompt)
+    values = {key: '' if value is None else str(value) for key, value in validated.items()}
+    return {match.group(0): values.get(match.group(1), '') for match in CHAT_VARIABLE_ANY_RE.finditer(system_prompt)}
 
 
-def render_user_variables(system_prompt: str | None, variables: Any) -> str | None:
-    if not system_prompt:
-        return system_prompt
-
+def get_user_variable_values(system_prompt: str, variables: Any) -> dict[str, str]:
     variables = normalize_user_variables(variables)
 
     def replace(match: re.Match) -> str:
@@ -298,4 +288,4 @@ def render_user_variables(system_prompt: str | None, variables: Any) -> str | No
             return ''
         return variables.get(key, '')
 
-    return USER_VARIABLE_ANY_RE.sub(replace, system_prompt)
+    return {match.group(0): replace(match) for match in USER_VARIABLE_ANY_RE.finditer(system_prompt)}
