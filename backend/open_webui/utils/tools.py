@@ -121,7 +121,7 @@ from open_webui.utils.headers import (
 )
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mcp.client import MCPClient, OAuthTokenAuth
-from open_webui.utils.misc import is_string_allowed
+from open_webui.utils.misc import is_string_allowed, sanitize_data_for_db
 from open_webui.utils.oauth import get_system_oauth_token
 from open_webui.utils.plugin import (
     get_tool_contents_cache,
@@ -357,7 +357,7 @@ async def call_tool_source(request, user, source: dict, arguments: dict, extra_p
         if not tools or name not in tools:
             namespace = source.get('tool_id', 'builtin')
             raise ValueError(f'Tool "{namespace}.{name}" is not available.')
-        result = await tools[name]['callable'](**arguments)
+        result = await tools[name]['callable'](**sanitize_data_for_db(arguments))
         result = result[0] if isinstance(result, tuple) else result
     if isinstance(result, str):
         try:
