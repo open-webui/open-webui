@@ -47,6 +47,7 @@
 		getConnectorsCatalog,
 		getConnectorAuth
 	} from '$lib/apis/configs';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	export let saveSettings: Function;
 	/** Opened from the chat's machine menu: start Add Machine on this type ('local' or 'url'). */
@@ -68,6 +69,8 @@
 	let showConnectorCatalogModal = false;
 	// A connector picked in Search connectors, opened in Add Connection with its URL, name and auth type filled in.
 	let catalogConnector: any = null;
+	let serverListElement: HTMLDivElement;
+	let addConnectionButton: HTMLButtonElement;
 
 	// GitHub-style servers declare the Authorization header they want; for the rest, ask the server itself.
 	const selectConnector = async (connector: any) => {
@@ -334,6 +337,7 @@
 
 							<Dropdown closeOnSelect align="end">
 								<button
+									bind:this={addConnectionButton}
 									aria-label={$i18n.t('settings.admin.integrations.addConnection.label')}
 									title={$i18n.t('settings.admin.integrations.addConnection.label')}
 									disabled={servers === null}
@@ -385,17 +389,23 @@
 							</Dropdown>
 						</div>
 
-						<div class="flex flex-col gap-1">
+						<div bind:this={serverListElement} class="flex flex-col gap-1">
 							{#each servers ?? [] as server, idx}
 								<Connection
 									bind:connection={server}
 									onSubmit={() => {
 										updateHandler();
 									}}
-									onDelete={() => {
-										servers = (servers ?? []).filter((_, i) => i !== idx);
-										updateHandler();
-									}}
+									onDelete={() =>
+										withListFocus(
+											serverListElement,
+											server.url,
+											() => {
+												servers = (servers ?? []).filter((_, i) => i !== idx);
+												updateHandler();
+											},
+											addConnectionButton
+										)}
 								/>
 							{/each}
 						</div>

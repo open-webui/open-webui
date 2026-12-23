@@ -31,6 +31,7 @@
 		updateNotificationTarget,
 		type NotificationTarget
 	} from '$lib/apis/notifications';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n: Writable<any> = getContext('i18n');
 
@@ -69,6 +70,8 @@
 	let formOpen = false;
 	let showDeleteConfirm = false;
 	let deleteTargetId: string | null = null;
+	let listElement: HTMLDivElement;
+	let addTargetButton: HTMLButtonElement;
 	let form = {
 		id: '',
 		url: '',
@@ -220,7 +223,7 @@
 </script>
 
 <div id="tab-notifications" class="flex h-full flex-col text-sm">
-	<div class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pe-1.5">
+	<div bind:this={listElement} class="flex-1 min-h-0 w-full overflow-y-auto scrollbar-hover pe-1.5">
 		<UserSettingSection title={$i18n.t('settings.personal.notifications.title')} first>
 			<UserSettingRow let:labelId>
 				<span slot="label">
@@ -295,6 +298,7 @@
 						{$i18n.t('settings.personal.notifications.notificationTargets.label')}
 					</span>
 					<button
+						bind:this={addTargetButton}
 						class="flex h-6 w-6 items-center justify-center rounded-lg text-base-400 transition-colors duration-75 hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 						type="button"
 						on:click={openNewTarget}
@@ -385,6 +389,7 @@
 									<button
 										class="text-[0.625rem] text-base-400 transition-colors duration-100 hover:text-base-600 dark:hover:text-base-300"
 										type="button"
+										data-focus-row={target.id}
 										on:click={() => {
 											deleteTargetId = target.id;
 											showDeleteConfirm = true;
@@ -417,10 +422,17 @@
 <ConfirmDialog
 	bind:show={showDeleteConfirm}
 	confirmLabel={$i18n.t('Remove')}
-	on:confirm={async () => {
+	on:confirm={() => {
 		if (!deleteTargetId) return;
-		await deleteNotificationTarget(getAccessToken(), deleteTargetId);
-		await loadTargets();
+		withListFocus(
+			listElement,
+			deleteTargetId,
+			async (id) => {
+				await deleteNotificationTarget(getAccessToken(), id);
+				await loadTargets();
+			},
+			addTargetButton
+		);
 	}}
 />
 

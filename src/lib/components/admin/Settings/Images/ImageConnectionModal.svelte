@@ -25,6 +25,7 @@
 		type ImageCapabilities,
 		type ImageCapability
 	} from '$lib/utils/images';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	type ConnectionType = 'openai' | 'gemini' | 'comfyui' | 'automatic1111';
 	type WorkflowNode = { type: string; key: string; node_ids: string };
@@ -36,6 +37,9 @@
 	export let edit = false;
 
 	export let connection: any = null;
+
+	let modelListElement: HTMLDivElement;
+	let addModelButton: HTMLButtonElement;
 
 	const GENERATION_WORKFLOW_NODES: WorkflowNode[] = [
 		{ type: 'prompt', key: 'text', node_ids: '' },
@@ -555,7 +559,7 @@
 							</div>
 						</div>
 
-						<div class="flex flex-col w-full mt-2">
+						<div bind:this={modelListElement} class="flex flex-col w-full mt-2">
 							<div class="mb-1 flex justify-between">
 								<div class="mb-0.5 text-xs text-base-500">
 									{$i18n.t('Model IDs')}
@@ -575,9 +579,16 @@
 														MODELID: modelId
 													})}
 													type="button"
-													on:click={() => {
-														modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
-													}}
+													data-focus-row={modelIdx}
+													on:click={() =>
+														withListFocus(
+															modelListElement,
+															`${modelIdx}`,
+															() => {
+																modelIds = modelIds.filter((_, idx) => idx !== modelIdx);
+															},
+															addModelButton
+														)}
 												>
 													<Minus strokeWidth="2" className="size-3.5" />
 												</button>
@@ -639,6 +650,7 @@
 
 							<div>
 								<button
+									bind:this={addModelButton}
 									type="button"
 									aria-label={$i18n.t('Add')}
 									class={($settings?.highContrastMode ?? false)

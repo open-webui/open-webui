@@ -12,6 +12,7 @@
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import EllipsisVertical from '$lib/components/icons/EllipsisVertical.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n: any = getContext('i18n');
 	export let controls: Record<string, ModelControl> | undefined = undefined;
@@ -47,6 +48,10 @@
 	const addOption = () => {
 		options = [...options, { id: uuidv4(), label: '', params: { '': '' } }];
 	};
+	let controlListElement: HTMLDivElement;
+	let optionListElement: HTMLDivElement;
+	let addControlButton: HTMLButtonElement;
+
 	const edit = async (key = '') => {
 		editingKey = key;
 		const control = controls?.[key];
@@ -156,6 +161,7 @@
 			{$i18n.t('Let people choose approved parameter presets in chat.')}
 		</p>
 		<button
+			bind:this={addControlButton}
 			type="button"
 			class="text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"
 			aria-label={$i18n.t('Add control')}
@@ -163,7 +169,7 @@
 			on:click={() => edit()}><Plus className="size-3" /></button
 		>
 	</div>
-	<div use:sortable={moveControl}>
+	<div bind:this={controlListElement} use:sortable={moveControl}>
 		{#each Object.entries(controls ?? {}) as [key, control], index (key)}
 			<div class="flex items-center gap-1 py-0.5">
 				<button
@@ -193,10 +199,17 @@
 					type="button"
 					class="ms-2 flex shrink-0 items-center justify-center rounded text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
 					aria-label={`${$i18n.t('Remove')} ${control.label}`}
-					on:click={() => {
-						delete controls?.[key];
-						controls = { ...controls };
-					}}><XMark className="size-3" /></button
+					data-focus-row={key}
+					on:click={() =>
+						withListFocus(
+							controlListElement,
+							key,
+							() => {
+								delete controls?.[key];
+								controls = { ...controls };
+							},
+							addControlButton
+						)}><XMark className="size-3" /></button
 				>
 			</div>
 		{/each}
@@ -276,7 +289,7 @@
 					{/each}
 				</div>
 			</div>
-			<div>
+			<div bind:this={optionListElement}>
 				<span class="text-xs font-normal text-base-800 dark:text-base-200"
 					>{$i18n.t('Options')}</span
 				>
@@ -304,10 +317,12 @@
 									type="button"
 									class="flex shrink-0 items-center justify-center rounded text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
 									aria-label={`${$i18n.t('Remove')} ${option.label || $i18n.t('option')}`}
-									on:click={() => {
-										options = options.filter((item) => item.id !== option.id);
-										if (defaultOption === option.id) defaultOption = '';
-									}}><XMark className="size-3" /></button
+									data-focus-row={option.id}
+									on:click={() =>
+										withListFocus(optionListElement, option, () => {
+											options = options.filter((item) => item.id !== option.id);
+											if (defaultOption === option.id) defaultOption = '';
+										})}><XMark className="size-3" /></button
 								>
 							</div>
 							<div class="ps-8"><CustomParams compact bind:value={option.params} /></div>
@@ -317,6 +332,7 @@
 				<button
 					type="button"
 					class="mt-1 flex items-center gap-1.5 py-1 text-xs text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300"
+					data-focus-fallback
 					on:click={addOption}
 				>
 					<Plus className="size-3" />

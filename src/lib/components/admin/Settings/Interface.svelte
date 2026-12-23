@@ -38,6 +38,7 @@
 
 	let banners: Banner[] = [];
 	let bannerLocale = '';
+	let addBannerButton: HTMLButtonElement;
 	let visibility: Visibility = { ...($config?.ui?.visibility ?? {}) };
 
 	let savedConfig: Record<string, any> | null = null;
@@ -192,6 +193,7 @@
 								<LanguageModeSelect bind:value={bannerLocale} className="w-fit" />
 							{/if}
 							<button
+								bind:this={addBannerButton}
 								class="flex size-6 items-center justify-end text-base-400 dark:text-base-600"
 								type="button"
 								aria-label={$i18n.t('settings.admin.general.addBanner.label')}
@@ -218,7 +220,7 @@
 					<div class="mb-2 text-[0.6875rem] text-base-500 dark:text-base-400">
 						{$i18n.t('Create announcements shown to users in the app.')}
 					</div>
-					<Banners bind:banners locale={bannerLocale} />
+					<Banners bind:banners locale={bannerLocale} addButton={addBannerButton} />
 				</div>
 
 				<fieldset id="ui-i18n-settings" disabled={saving} class="min-w-0">

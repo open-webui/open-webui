@@ -6,6 +6,7 @@
 	import { mobile } from '$lib/stores';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import { withListFocus } from '$lib/utils/listFocus';
 	const i18n = getContext<Writable<I18n>>('i18n');
 	export let compact = false;
 	export let value: Record<string, unknown> = {};
@@ -59,12 +60,14 @@
 		keep_alive: []
 	};
 
+	let listElement: HTMLDivElement;
+
 	const focusNew = (node: HTMLInputElement, empty: boolean) => {
 		if (empty && !$mobile) node.focus();
 	};
 </script>
 
-<div class="flex flex-col justify-center">
+<div bind:this={listElement} class="flex flex-col justify-center">
 	<datalist id={`${id}-names`}>
 		{#each Object.keys(suggestions) as name}
 			{#if !Object.hasOwn(value ?? {}, name)}
@@ -140,11 +143,13 @@
 						? 'mt-4 flex h-5 w-3 items-center justify-center rounded text-base-400 hover:text-base-700 dark:text-base-500 dark:hover:text-base-300'
 						: 'flex shrink-0 rounded-sm p-1 px-3 text-xs outline-hidden transition'}
 					aria-label={`${$i18n.t('Remove')} ${key || $i18n.t('parameter')}`}
-					on:click={() => {
-						delete value[key];
-						value = { ...value };
-						onChange(value);
-					}}
+					data-focus-row={`${id}-${index}`}
+					on:click={() =>
+						withListFocus(listElement, `${id}-${index}`, () => {
+							delete value[key];
+							value = { ...value };
+							onChange(value);
+						})}
 				>
 					{#if compact}<XMark className="size-3" />{:else}{$i18n.t('Remove')}{/if}
 				</button>
@@ -157,6 +162,7 @@
 			? 'flex w-fit items-center gap-1.5 whitespace-nowrap py-1 text-xs text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300 disabled:opacity-40'
 			: 'mt-1 mb-5 flex w-full items-center justify-center gap-2 text-center'}
 		title={$i18n.t('Add Custom Parameter')}
+		data-focus-fallback
 		disabled={Object.hasOwn(value ?? {}, '')}
 		on:click={() => {
 			value = value ?? {};

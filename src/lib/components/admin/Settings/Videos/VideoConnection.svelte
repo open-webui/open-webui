@@ -60,6 +60,7 @@
 		<Tooltip content={$i18n.t('Configure')} className="self-start">
 			<button
 				aria-label={$i18n.t('Configure')}
+				data-focus-row={connection?.id}
 				class="flex size-6 items-center justify-center rounded-lg text-base-400 transition-colors hover:text-base-700 dark:text-base-600 dark:hover:text-base-300"
 				on:click={() => {
 					showConfigModal = true;

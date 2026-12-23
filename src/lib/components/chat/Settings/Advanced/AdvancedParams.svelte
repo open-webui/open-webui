@@ -9,6 +9,7 @@
 	import { getContext } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import { config } from '$lib/stores';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -24,6 +25,8 @@
 	$: if (params) {
 		onChange(params);
 	}
+
+	let listElement: HTMLDivElement;
 
 	type ModelParam = {
 		key: string;
@@ -520,7 +523,8 @@
 				class="flex shrink-0 rounded-sm p-1 text-base-400 transition hover:text-base-700 dark:text-base-500 dark:hover:text-base-300"
 				type="button"
 				aria-label={`${$i18n.t('Remove')} ${label}`}
-				on:click={onRemove}
+				data-focus-row={label}
+				on:click={() => withListFocus(listElement, label, onRemove)}
 			>
 				<XMark className="size-3" strokeWidth="2" />
 			</button>
@@ -532,7 +536,13 @@
 	<Tooltip content={tip} placement="top-start" className="inline-tooltip">
 		<UserSettingRow let:labelId className="w-full py-0.5" labelClassName={rowLabelClass}>
 			<span slot="label">{label}</span>
-			<button id={`${labelId}-control`} class={buttonClass} type="button" on:click={onClick}>
+			<button
+				id={`${labelId}-control`}
+				class={buttonClass}
+				type="button"
+				data-focus-row={label}
+				on:click={onClick}
+			>
 				<span class="ms-2 self-center">{value}</span>
 			</button>
 		</UserSettingRow>
@@ -540,6 +550,7 @@
 {/snippet}
 
 <div
+	bind:this={listElement}
 	class={layout === 'grid'
 		? 'grid grid-cols-1 gap-x-5 gap-y-1 pb-safe-bottom text-xs text-base-900 dark:text-base-100 sm:grid-cols-2 lg:grid-cols-3'
 		: 'space-y-1 pb-safe-bottom text-xs text-base-900 dark:text-base-100'}

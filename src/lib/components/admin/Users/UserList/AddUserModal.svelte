@@ -22,6 +22,7 @@
 	import ArrowUpTray from '$lib/components/icons/ArrowUpTray.svelte';
 	import ArrowDownTray from '$lib/components/icons/ArrowDownTray.svelte';
 	import Document from '$lib/components/icons/Document.svelte';
+	import { focusIfLost } from '$lib/utils/listFocus';
 
 	const i18n: any = getContext('i18n');
 	const dispatch = createEventDispatcher();
@@ -42,6 +43,7 @@
 
 	let csvFile: File | null = null;
 	let csvInput: HTMLInputElement;
+	let fileButton: HTMLButtonElement;
 	let dragging = false;
 
 	// Literal $i18n.t calls, so i18n:parse keeps the keys.
@@ -345,13 +347,17 @@
 						aria-label={$i18n.t('Remove')}
 						class="rounded-lg p-1 text-base-400 transition hover:text-base-700 disabled:opacity-60 dark:text-base-500 dark:hover:text-base-200"
 						disabled={loading}
-						on:click={() => (csvFile = null)}
+						on:click={() => {
+							csvFile = null;
+							tick().then(() => focusIfLost(fileButton));
+						}}
 					>
 						<XMark className="size-3.5" />
 					</button>
 				</div>
 			{:else}
 				<button
+					bind:this={fileButton}
 					type="button"
 					class="mt-1 flex h-28 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-xs transition-colors {dragging
 						? 'border-base-400 bg-base-50 text-base-900 dark:border-base-500 dark:bg-base-850/50 dark:text-base-0'

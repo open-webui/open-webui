@@ -20,6 +20,8 @@
 	import Trash from '$lib/components/icons/Trash.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
+	import { mobile } from '$lib/stores';
+	import { withListFocus } from '$lib/utils/listFocus';
 
 	const i18n = getContext<Writable<i18nType>>('i18n');
 
@@ -97,6 +99,8 @@
 		chatListLoading = false;
 	};
 
+	let listElement: HTMLDivElement;
+
 	const deleteHandler = async (chatId: string) => {
 		const res = await deleteChatById(getAccessToken(), chatId).catch((error) => {
 			toast.error(`${error}`);
@@ -112,7 +116,7 @@
 	bind:show={showDeleteConfirmDialog}
 	on:confirm={() => {
 		if (selectedChatId) {
-			deleteHandler(selectedChatId);
+			withListFocus(listElement, selectedChatId, deleteHandler);
 			selectedChatId = null;
 		}
 	}}
@@ -134,7 +138,7 @@
 {/snippet}
 
 <!-- The group Users tab's toolbar, column labels and rows. -->
-<div class="flex w-full flex-col">
+<div bind:this={listElement} class="flex w-full flex-col">
 	<div class="flex h-8 w-full shrink-0 items-center gap-2">
 		<div class="flex min-w-0 flex-1 items-center">
 			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
@@ -149,6 +153,7 @@
 			</div>
 			<input
 				class="w-full rounded-e-xl bg-transparent py-1 text-sm outline-hidden"
+				data-focus-fallback={$mobile ? undefined : ''}
 				bind:value={query}
 				aria-label={$i18n.t('Search Chats')}
 				placeholder={$i18n.t('Search Chats')}
@@ -224,6 +229,7 @@
 						class="flex w-4 shrink-0 text-base-400 opacity-0 transition hover:text-base-700 focus:opacity-100 group-hover:opacity-100 dark:text-base-500 dark:hover:text-base-200"
 						aria-label={$i18n.t('Delete Chat')}
 						title={$i18n.t('Delete Chat')}
+						data-focus-row={chat.id}
 						on:click={() => {
 							selectedChatId = chat.id;
 							showDeleteConfirmDialog = true;

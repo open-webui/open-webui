@@ -1,7 +1,9 @@
 <script lang="ts">
 	import TagList from './Tags/TagList.svelte';
 	import { getContext, createEventDispatcher, tick } from 'svelte';
+	import { mobile } from '$lib/stores';
 	import { v4 as uuidv4 } from 'uuid';
+	import { focusIfLost, withListFocus } from '$lib/utils/listFocus';
 	const dispatch = createEventDispatcher();
 
 	const i18n = getContext('i18n');
@@ -64,6 +66,13 @@
 		suggestionsOpen = false;
 	};
 
+	const removeTag = async (tagName: string) => {
+		if (!containerElement) return;
+		await withListFocus(containerElement, tagName, () => void dispatch('delete', tagName));
+		if (!$mobile && tags.length === 0) focusIfLost(inputElement);
+		suggestionsOpen = false;
+	};
+
 	const handlePointerDown = (event: PointerEvent) => {
 		if (!suggestionsOpen) return;
 
@@ -83,13 +92,7 @@
 />
 
 <div bind:this={containerElement} class="flex flex-wrap items-center gap-1 w-full">
-	<TagList
-		{tags}
-		{disabled}
-		on:delete={(e) => {
-			dispatch('delete', e.detail);
-		}}
-	/>
+	<TagList {tags} {disabled} on:delete={(e) => removeTag(e.detail)} />
 
 	{#if !disabled}
 		<div class="flex-1 min-w-24">
