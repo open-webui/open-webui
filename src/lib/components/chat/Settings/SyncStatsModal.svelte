@@ -13,6 +13,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { announce } from '$lib/utils/announce';
 
 	const i18n = getContext('i18n');
 
@@ -200,6 +201,7 @@
 			postToOpener({ type: 'sync:complete' });
 			syncing = false;
 			completed = true;
+			announce($i18n.t('Sync Complete!'));
 		} catch (err: any) {
 			handleError(err?.message || 'An unexpected error occurred');
 		}

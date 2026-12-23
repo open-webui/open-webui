@@ -23,6 +23,7 @@
 	import AccessControlModal from '../common/AccessControlModal.svelte';
 	import { user, settings } from '$lib/stores';
 	import { slugify, formatDate, copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
@@ -277,6 +278,7 @@
 	const copyContent = async () => {
 		if (await copyToClipboard(content)) {
 			contentCopied = true;
+			announce($i18n.t('Copied'));
 			if (copyTimer) clearTimeout(copyTimer);
 			copyTimer = setTimeout(() => (contentCopied = false), 2000);
 		}

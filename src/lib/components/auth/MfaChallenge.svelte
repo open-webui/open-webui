@@ -4,6 +4,7 @@
 	import MfaRecoveryCodes from './MfaRecoveryCodes.svelte';
 	import ChevronRight from '$lib/components/icons/ChevronRight.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
+	import { announce } from '$lib/utils/announce';
 	const i18n: any = getContext('i18n');
 	export let challenge: MfaChallenge;
 	export let onComplete: (result: any) => void | Promise<void>;
@@ -31,6 +32,7 @@
 	const verify = async () => {
 		if (busy || !code.trim()) return;
 		busy = true;
+		announce($i18n.t('Verifying…'));
 		error = '';
 		try {
 			if (challenge.next_step === 'recover') {

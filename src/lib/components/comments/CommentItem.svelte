@@ -21,6 +21,7 @@
 	import { commentsRequest, type ResourceComment } from '$lib/apis/comments';
 	import { highlightAnchor, middleTruncate } from './anchors';
 	import { commentLink, copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	export let comment: ResourceComment;
 	export let onReply: (comment: ResourceComment) => void;
 	export let onChange: () => Promise<void>;
@@ -149,7 +150,8 @@
 											const copied = await copyToClipboard(
 												new URL(commentLink(comment), location.origin).href
 											);
-											if (!copied) toast.error($i18n.t('Unable to copy link'));
+											if (copied) announce($i18n.t('Copied'));
+											else toast.error($i18n.t('Unable to copy link'));
 										}}><Link /><span>{$i18n.t('Copy link')}</span></button
 									>
 									{#if comment.can_delete}

@@ -45,6 +45,7 @@
 		getWeekday,
 		extractCurlyBraceWords
 	} from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 
 	import { getSessionUser } from '$lib/apis/auths';
 
@@ -509,6 +510,7 @@
 		}
 
 		files = [...files, fileItem];
+		announce($i18n.t('Uploading...'));
 
 		try {
 			if (prepareImage) file = await prepareImageFileHandler(file);
@@ -550,6 +552,7 @@
 				fileItem.url = `${uploadedFile.id}`;
 
 				files = files;
+				if (!uploadedFile.error) announce($i18n.t('File uploaded successfully'));
 			} else {
 				throw new Error($i18n.t('Failed to upload file.'));
 			}

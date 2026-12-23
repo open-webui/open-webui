@@ -11,6 +11,7 @@
 	import Tooltip from '../../common/Tooltip.svelte';
 	import Markdown from '../Messages/Markdown.svelte';
 	import { copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import {
 		primaryButton,
 		disabledButton,
@@ -178,7 +179,8 @@
 	const checksTitle = (summary: NonNullable<ReturnType<typeof checksSummary>>) =>
 		$i18n.t('Checks: {{failed}} failing, {{pending}} pending, {{passed}} passing', summary);
 	const copy = async (text: string) => {
-		if (!(await copyToClipboard(text))) error = $i18n.t('Could not copy to clipboard');
+		if (await copyToClipboard(text)) announce($i18n.t('Copied'));
+		else error = $i18n.t('Could not copy to clipboard');
 	};
 	const sendToChat = (text: string) => onDraft?.(text);
 

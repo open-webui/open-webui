@@ -2,6 +2,7 @@
 	import '$lib/utils/codemirror';
 	import { getContext } from 'svelte';
 	import { copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import { basicSetup, EditorView } from 'codemirror';
 	import { Compartment, EditorState, type Text } from '@codemirror/state';
 	import { keymap, type ViewUpdate } from '@codemirror/view';
@@ -208,6 +209,7 @@
 		if (success) {
 			copied = { side, text };
 			error = '';
+			announce($i18n.t('Copied'));
 		} else error = $i18n.t('Could not copy to clipboard. Please try again.');
 	};
 	const preventSave = (event: KeyboardEvent) => {

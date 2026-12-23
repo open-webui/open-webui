@@ -14,6 +14,7 @@
 	import AdminSettingField from './AdminSettingField.svelte';
 	import AdminSettingSection from './AdminSettingSection.svelte';
 	import AdminSettingSaveButton from './AdminSettingSaveButton.svelte';
+	import { announce } from '$lib/utils/announce';
 
 	const i18n: any = getContext('i18n');
 
@@ -145,8 +146,15 @@
 						<button
 							class="shrink-0 text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0"
 							type="button"
-							on:click={() => {
-								checkForVersionUpdates();
+							on:click={async () => {
+								await checkForVersionUpdates();
+								announce(
+									version.latest === null
+										? $i18n.t('Could not check for updates')
+										: updateAvailable
+											? `v${version.latest} ${$i18n.t('available!')}`
+											: $i18n.t('(latest)')
+								);
 							}}
 						>
 							{$i18n.t('settings.admin.general.checkForUpdates.label')}

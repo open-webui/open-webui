@@ -68,6 +68,7 @@
 	import BulkActionBar from './FileNav/BulkActionBar.svelte';
 	import TerminalDock from './TerminalDock.svelte';
 	import { machineIdOf } from '$lib/utils/machines';
+	import { announce } from '$lib/utils/announce';
 
 	// Directory and preview state belong to this tab, including its machine connection.
 	let savedPath = '/';
@@ -1682,6 +1683,7 @@
 		const destination = currentPath;
 		const sessionId = chatId ?? undefined;
 		uploading = true;
+		announce($i18n.t('Uploading...'));
 		try {
 			for (const entry of await input) {
 				if (
@@ -1697,6 +1699,7 @@
 					: await createDirectory(machine, path);
 				if (!result) throw new Error(entry.path);
 			}
+			announce($i18n.t('File uploaded successfully'));
 		} catch (error) {
 			toast.error(`${$i18n.t('Upload failed')}: ${error instanceof Error ? error.message : error}`);
 		} finally {

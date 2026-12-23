@@ -9,6 +9,7 @@
 	import Tooltip from '../../common/Tooltip.svelte';
 	import Markdown from '../Messages/Markdown.svelte';
 	import { copyToClipboard } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import {
 		primaryButton,
 		disabledButton,
@@ -96,7 +97,8 @@
 		list?.map((person) => person.login || person.name).join(', ') || $i18n.t('None');
 
 	const copy = async (text: string) => {
-		if (!(await copyToClipboard(text))) error = $i18n.t('Could not copy to clipboard');
+		if (await copyToClipboard(text)) announce($i18n.t('Copied'));
+		else error = $i18n.t('Could not copy to clipboard');
 	};
 	const commentPrompt = (issue: Issue, item: NonNullable<Issue['comments']>[number]) =>
 		[

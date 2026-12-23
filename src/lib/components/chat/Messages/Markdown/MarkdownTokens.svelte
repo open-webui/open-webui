@@ -29,6 +29,7 @@
 	import { type Token, type Tokens } from 'marked';
 	import { v4 as uuidv4 } from 'uuid';
 	import { copyToClipboard, unescapeHtml } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 	import { resolveChatMessageToolCall } from '$lib/apis/chats';
 
 	import { WEBUI_BASE_URL } from '$lib/constants';
@@ -313,9 +314,10 @@
 					<button
 						aria-label={$i18n.t('Copy')}
 						class="p-1 rounded-lg bg-transparent transition"
-						on:click={(e) => {
+						on:click={async (e) => {
 							e.stopPropagation();
-							copyToClipboard(token.raw.trim(), null, $settings?.copyFormatted ?? false);
+							if (await copyToClipboard(token.raw.trim(), null, $settings?.copyFormatted ?? false))
+								announce($i18n.t('Copied'));
 						}}
 					>
 						<Clipboard className=" size-3.5" strokeWidth="1.5" />

@@ -4,6 +4,7 @@
 	import { tick, getContext, onMount, onDestroy } from 'svelte';
 	import { config, mobile, settings } from '$lib/stores';
 	import { blobToFile, calculateSHA256, extractCurlyBraceWords } from '$lib/utils';
+	import { announce } from '$lib/utils/announce';
 
 	import { transcribeAudio } from '$lib/apis/audio';
 	import XMark from '$lib/components/icons/XMark.svelte';
@@ -421,6 +422,7 @@
 	const confirmRecording = async () => {
 		loading = true;
 		confirmed = true;
+		announce($i18n.t('Processing...'));
 
 		if (recording && mediaRecorder) {
 			await mediaRecorder.stop();
