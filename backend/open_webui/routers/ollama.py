@@ -36,7 +36,7 @@ from open_webui.utils.access_control import check_model_access, get_model_info, 
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
-from open_webui.utils.headers import get_headers_and_cookies
+from open_webui.utils.headers import STRIPPED_HOST_HEADERS, get_headers_and_cookies
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import calculate_sha256
 from open_webui.utils.model_ids import strip_provider_model_prefix
@@ -56,13 +56,15 @@ log = logging.getLogger(__name__)
 # clients to attempt decompression of an already-decoded payload, resulting
 # in ZlibError.  See https://github.com/aio-libs/aiohttp/issues/4462.
 # Also drop server and date: uvicorn adds its own and forwarding both duplicates them.
-_STRIP_PROXY_HEADERS = frozenset({'content-encoding', 'content-length', 'transfer-encoding', 'server', 'date'})
+_STRIP_PROXY_HEADERS = frozenset(
+    {'content-encoding', 'content-length', 'transfer-encoding', 'server', 'date', *STRIPPED_HOST_HEADERS}
+)
 _MODEL_LIST_TIMEOUT = aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST)
 BASE_MODELS_CACHE_KEY = f'{REDIS_KEY_PREFIX}:models:base'
 
 
 def _clean_proxy_headers(raw_headers) -> dict:
-    """Return a copy of *raw_headers* without the encoding, server and date headers."""
+    """Return a copy of *raw_headers* without the _STRIP_PROXY_HEADERS entries."""
     return {k: v for k, v in raw_headers.items() if k.lower() not in _STRIP_PROXY_HEADERS}
 
 
