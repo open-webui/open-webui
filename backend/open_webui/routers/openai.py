@@ -39,7 +39,13 @@ from open_webui.models.models import Models
 from open_webui.utils.tether import RelayClient, get_tether_connections
 from open_webui.models.users import UserModel
 from open_webui.socket.utils import RedisDict
-from open_webui.utils.access_control import check_model_access, get_model_info, has_connection_access, has_permission
+from open_webui.utils.access_control import (
+    check_model_access,
+    get_model_info,
+    has_connection_access,
+    has_permission,
+    resolve_model_id,
+)
 from open_webui.utils.anthropic import ANTHROPIC_VERSION, get_anthropic_models, is_anthropic_url, strip_cache_control
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -1798,16 +1804,23 @@ async def embeddings(request: Request, form_data: dict, user):
     """
     # Find correct backend url/key based on model
     model_id = form_data.get('model')
-    # Check if model is already in app state cache to avoid expensive get_all_models() call
-    models = request.app.state.OPENAI_MODELS
-    if not models or model_id not in models:
-        await get_all_models(request, user=user)
+    tether_model = await get_tether_model(request, user, model_id)
+    relay = None
+    if tether_model is not None:
+        url, key, api_config = tether_model['base_url'], '', {}
+        relay = RelayClient(user.id, tether_model['service'])
+    else:
+        model_id = form_data['model'] = await resolve_model_id(request, user, model_id)
+        # Check if model is already in app state cache to avoid expensive get_all_models() call
         models = request.app.state.OPENAI_MODELS
-    if model_id not in models:
-        raise HTTPException(status_code=404, detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model_id))
-    idx = models[model_id]['urlIdx']
+        if not models or model_id not in models:
+            await get_all_models(request, user=user)
+            models = request.app.state.OPENAI_MODELS
+        if model_id not in models:
+            raise HTTPException(status_code=404, detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model_id))
+        idx = models[model_id]['urlIdx']
 
-    url, key, api_config = await get_openai_connection(idx)
+        url, key, api_config = await get_openai_connection(idx)
 
     form_data['model'] = strip_provider_model_prefix(form_data['model'], api_config.get('prefix_id'))
     # Prepare payload/body
@@ -1840,7 +1853,7 @@ async def embeddings(request: Request, form_data: dict, user):
     requested_model = form_data.get('model')
 
     try:
-        session = await get_session()
+        session = relay or await get_session()
         r = await session.request(
             method='POST',
             url=embeddings_url,
@@ -1854,7 +1867,7 @@ async def embeddings(request: Request, form_data: dict, user):
         if 'text/event-stream' in r.headers.get('Content-Type', ''):
             streaming = True
             return StreamingResponse(
-                stream_wrapper(r, passthrough=True),
+                stream_wrapper(r, relay, passthrough=True),
                 status_code=r.status,
                 headers=_clean_proxy_headers(r.headers),
             )
@@ -1890,7 +1903,7 @@ async def embeddings(request: Request, form_data: dict, user):
         )
     finally:
         if not streaming:
-            await cleanup_response(r)
+            await cleanup_response(r, relay)
 
 
 class ResponsesForm(BaseModel):
@@ -1930,7 +1943,7 @@ async def responses(
     set_audit_model(model_id)
 
     # Enforce per-model access control
-    await check_model_access(user, await get_model_info(request, model_id), BYPASS_MODEL_ACCESS_CONTROL)
+    model_id = payload['model'] = await resolve_model_id(request, user, model_id)
 
     models = request.app.state.OPENAI_MODELS
     if not models or model_id not in models:
