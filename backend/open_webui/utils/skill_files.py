@@ -8,7 +8,7 @@ import re
 import stat
 import time
 import zipfile
-from pathlib import PurePosixPath
+from itertools import pairwise
 from typing import Literal
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
@@ -20,6 +20,8 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_SKILL_BYTES = 50 * 1024 * 1024
 MAX_IMPORT_BYTES = 200 * 1024 * 1024
 MAX_FILES = 1000
+OPERATIONS_BUDGET_SECONDS = 2
+MAX_PATH_CHARS = 1024
 SKILL_CONTENT_MAX_CHARS = 20_000
 SKILL_INJECTION_MAX_CHARS = 100_000
 SKILL_PREVIEW_MAX_CHARS = 5_000
@@ -249,6 +251,8 @@ class SkillFileOperation(BaseModel):
 def validate_path(path: str) -> str:
     if not path or path.startswith('/') or '\\' in path or '\x00' in path or ':' in path:
         raise ValueError('File paths must be relative POSIX paths')
+    if len(path) > MAX_PATH_CHARS:
+        raise ValueError(f'File paths may contain at most {MAX_PATH_CHARS} characters')
     if any(part in ('', '.', '..') for part in path.split('/')):
         raise ValueError('Invalid file path')
     return path
@@ -289,9 +293,10 @@ def validate_files(files: list[dict], previous: list[dict] | None = None) -> lis
         result.append(file)
     if total > max(MAX_SKILL_BYTES, sum(len(file_bytes(f)) for f in previous.values())):
         raise ValueError('Skill exceeds 50 MiB')
-    for path in paths:
-        if any(str(parent) in paths for parent in PurePosixPath(path).parents if str(parent) != '.'):
-            raise ValueError(f'A file is also used as a directory: {path}')
+    # Without the slash, 'a-b' would sort between 'a' and 'a/b'.
+    for parent, path in pairwise(sorted(p + '/' for p in paths)):
+        if path.startswith(parent):
+            raise ValueError(f'A file is also used as a directory: {path[:-1]}')
     root = next((f for f in result if f['path'] == 'SKILL.md'), None)
     if root is None or root.get('encoding'):
         raise ValueError('A skill requires a UTF-8 SKILL.md at its root')
@@ -300,7 +305,10 @@ def validate_files(files: list[dict], previous: list[dict] | None = None) -> lis
 
 def apply_operations(files: list[dict], operations: list[dict]) -> list[dict]:
     result = {f['path']: dict(f) for f in files}
+    deadline = time.monotonic() + OPERATIONS_BUDGET_SECONDS
     for raw in operations:
+        if time.monotonic() > deadline:
+            raise ValueError(f'Operations exceeded {OPERATIONS_BUDGET_SECONDS}s, send fewer at once')
         operation = SkillFileOperation.model_validate(raw)
         path = validate_path(operation.path)
         if operation.op == 'put':
@@ -319,7 +327,7 @@ def apply_operations(files: list[dict], operations: list[dict]) -> list[dict]:
                 destination = validate_path(operation.destination or '')
                 if destination.startswith(path + '/'):
                     raise ValueError('Cannot move a directory into itself')
-                moved = {destination + p[len(path) :]: result[p] for p in matched}
+                moved = {validate_path(destination + p[len(path) :]): result[p] for p in matched}
                 if any(p in result and p not in matched for p in moved):
                     raise ValueError('Move would overwrite an existing file')
                 for p in matched:
