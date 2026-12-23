@@ -905,7 +905,7 @@ async def get_models(request: Request, url_idx: int | None = None, user=Depends(
             raise HTTPException(status_code=500, detail=error_detail)
 
     if user.role == 'user' and not BYPASS_MODEL_ACCESS_CONTROL:
-        models['data'] = await get_filtered_models(models, user)
+        models = {**models, 'data': await get_filtered_models(models, user)}
 
     return models
 
