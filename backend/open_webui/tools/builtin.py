@@ -80,6 +80,7 @@ from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.memory import get_chat_search_condition
+from open_webui.utils.misc import limit_search_terms
 from open_webui.utils.notifications import notify_target
 from open_webui.utils.sanitize import sanitize_code
 from open_webui.utils.skill_files import SkillFile, SkillFileOperation, skill_content_page, skill_overview
@@ -1178,6 +1179,7 @@ async def search_notes(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
+        query = query[:500]
         user_id = __user__.get('id')
         user_group_ids = [group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)]
 
@@ -1209,7 +1211,7 @@ async def search_notes(
                 content_lower = md_content.lower()
 
                 # Find the first matching word to center the snippet around.
-                search_words = query.lower().split()
+                search_words = limit_search_terms(query.lower().split())
                 match_pos = -1
                 match_len = len(query)
                 for word in search_words:
@@ -2127,6 +2129,7 @@ async def search_chats(
         return JSONCodec.dumps({'error': 'User context not available'})
 
     try:
+        query = query[:500]
         user_id = __user__.get('id')
 
         where = await get_chat_search_condition(UserModel(**__user__), getattr(__request__.state, 'metadata', None))

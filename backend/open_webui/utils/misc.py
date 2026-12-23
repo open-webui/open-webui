@@ -1056,6 +1056,11 @@ def json_text_variants(value: str) -> list[str]:
     return [raw] if raw == escaped else [raw, escaped]
 
 
+def limit_search_terms(terms: list) -> list:
+    """The first 12 different terms."""
+    return list(dict.fromkeys(terms))[:12]
+
+
 def sanitize_text_for_db(text: str) -> str:
     """Remove null bytes and invalid UTF-8 surrogates from text for PostgreSQL storage."""
     if not isinstance(text, str):

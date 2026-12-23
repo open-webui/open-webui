@@ -17,6 +17,7 @@ from open_webui.models.pins import Pins, ResourcePin, delete_resource_pins
 from open_webui.models.tags import ResourceTag, Tags, delete_resource_tags, get_tag_id, resource_tag_filter
 from open_webui.models.users import User, UserModel, UserResponse
 from open_webui.utils.json_codec import JSONCodec
+from open_webui.utils.misc import limit_search_terms
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import (
     JSON,
@@ -487,7 +488,7 @@ def update_page_content(
 def matching_page(data: dict, query: str = '') -> dict:
     pages = normalize_pages(data)['pages']
     paths = page_paths(pages)
-    terms = query.lower().split()
+    terms = limit_search_terms(query.lower().split())
     for require_all in (True, False):
         for page in pages:
             text = f'{paths[page["id"]]} {page["content"].get("md", "")}'.lower()
@@ -772,7 +773,7 @@ class NoteTable:
             stmt = select(Note, User).outerjoin(User, User.id == Note.user_id)
             if filter:
                 query_key, operators = parse_search_operators(filter.get('query') or '')
-                for key, value in operators:
+                for key, value in limit_search_terms(operators):
                     if key == 'tag':
                         # Nested tags: tag:project also finds project/alpha, as in Obsidian.
                         tag_id = get_tag_id(value)
@@ -805,7 +806,7 @@ class NoteTable:
                     # All words must match somewhere in title OR content (AND semantics).
                     search_words = query_key.split()
                     normalized_words = [w.replace('-', '') for w in search_words if w.replace('-', '')]
-                    for word in normalized_words:
+                    for word in limit_search_terms(normalized_words):
                         stmt = stmt.filter(
                             or_(
                                 func.replace(func.replace(Note.title, '-', ''), ' ', '').icontains(

@@ -6,6 +6,7 @@ from open_webui.models.access_grants import AccessGrantModel, AccessGrants
 from open_webui.models.artifact_history import ArtifactHistories, ArtifactHistory
 from open_webui.models.pins import delete_resource_pins
 from open_webui.models.users import User, UserModel, UserResponse
+from open_webui.utils.misc import limit_search_terms
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import JSON, BigInteger, Column, Index, Text, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -186,7 +187,7 @@ class ArtifactTable:
     ) -> ArtifactListResponse:
         async with get_async_db_context(db) as db:
             stmt = select(Artifact, User).outerjoin(User, User.id == Artifact.user_id)
-            for word in (filter.get('query') or '').split():
+            for word in limit_search_terms((filter.get('query') or '')[:500].split()):
                 stmt = stmt.filter(Artifact.title.icontains(word, autoescape=True))
 
             view_option = filter.get('view_option')

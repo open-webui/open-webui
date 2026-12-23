@@ -22,7 +22,7 @@ from open_webui.models.chat_messages import ChatMessage, ChatMessages
 from open_webui.models.folders import Folders
 from open_webui.models.tags import Tags, delete_resource_tags, get_tag_id, resource_tag_filter
 from open_webui.runs import has_active_runs
-from open_webui.utils.misc import get_output_text, sanitize_data_for_db, sanitize_text_for_db
+from open_webui.utils.misc import get_output_text, limit_search_terms, sanitize_data_for_db, sanitize_text_for_db
 from open_webui.utils.session_records import has_pending_tool_approval
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import (
@@ -90,7 +90,7 @@ def chat_search_content_query(text: str) -> str:
 
 
 def chat_search_terms(text: str) -> list[str]:
-    return list(dict.fromkeys(re.findall(r'[a-z0-9]+', text.lower())))[:12]
+    return limit_search_terms(re.findall(r'[a-z0-9]+', text.lower()))
 
 
 def chat_message_list(chat: dict) -> list:
@@ -2306,7 +2306,7 @@ class ChatTable:
         Search chats without loading their bodies, with pagination applied in SQL.
         where adds a condition the chats must also meet.
         """
-        search_text = sanitize_text_for_db(search_text).lower().strip()
+        search_text = sanitize_text_for_db(search_text[:500]).lower().strip()
 
         if not search_text and where is None:
             return await self.get_chat_list_by_user_id(
@@ -2412,7 +2412,7 @@ class ChatTable:
                     stmt = stmt.filter(exact_match_clause)
 
             # Every tag must match, unless 'none' asks for untagged chats.
-            for tag_id in ['none'] if 'none' in tag_ids else tag_ids:
+            for tag_id in ['none'] if 'none' in tag_ids else limit_search_terms(tag_ids):
                 stmt = stmt.filter(resource_tag_filter('chat', Chat.id, [tag_id]))
 
             if dialect_name == 'postgresql':
