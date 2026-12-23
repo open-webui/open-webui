@@ -55,6 +55,7 @@ from open_webui.routers.retrieval import ProcessFileForm, index_file, process_fi
 from open_webui.socket.main import emit_to_users
 from open_webui.storage.provider import Storage
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.channels import can_use_channels
 from open_webui.utils.misc import strict_match_mime_type
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -578,7 +579,7 @@ async def upload_file_handler(
 
         if 'channel_id' in file_metadata:
             channel = await Channels.get_channel_by_id_and_user_id(file_metadata['channel_id'], user.id, db=db)
-            if channel:
+            if channel and await can_use_channels(user, db=db):
                 await Channels.add_file_to_channel_by_id(channel.id, file_item.id, user.id, db=db)
 
         if process:

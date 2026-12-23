@@ -155,6 +155,7 @@
 			if (!hasAccess) {
 				return;
 			}
+			$socket?.emit('join-channels', {});
 			if (
 				$user?.role !== 'admin' &&
 				$user?.permissions?.chat?.temporary &&

@@ -17,6 +17,7 @@ from open_webui.models.users import UserModel, Users
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.notes import has_note_access
+from open_webui.utils.channels import can_use_channels
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
@@ -108,7 +109,7 @@ async def has_access_to_file(
 
     # Check if the file is associated with any channels the user has access to
     channels = await Channels.get_channels_by_file_id_and_user_id(file_id, user.id, db=db)
-    if access_type == 'read' and channels:
+    if access_type == 'read' and channels and await can_use_channels(user, db=db):
         return True
 
     # An image on a canvas is uploaded to it: the file itself says which canvas, as only its owner can set.
