@@ -5,6 +5,7 @@ import logging
 import secrets
 import time
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from open_webui.constants import ERROR_MESSAGES
@@ -146,6 +147,10 @@ def _client_event_data(data: Optional[dict]) -> Optional[dict]:
     return None if data is None else {k: v for k, v in data.items() if k not in CALDAV_EVENT_KEYS}
 
 
+def _hide_event_secrets(event: CalendarEventModel) -> CalendarEventModel:
+    return event.model_copy(update={'data': _client_event_data(event.data)})
+
+
 def _hide_calendar_secrets(cal: CalendarModel, user: UserModel) -> CalendarModel:
     """A CalDAV password is never sent back, not even to its owner."""
     if not cal.data:
@@ -153,7 +158,7 @@ def _hide_calendar_secrets(cal: CalendarModel, user: UserModel) -> CalendarModel
     owner = cal.user_id == user.id
     data = {k: v for k, v in cal.data.items() if owner or k != 'publish'}
     if 'source' in data:
-        hidden = ('password',) if owner else ('url', 'username', 'password')
+        hidden = ('password',) if owner else ('url', 'username', 'password', 'error')
         data['source'] = {k: v for k, v in data['source'].items() if k not in hidden}
     return cal.model_copy(update={'data': data})
 
@@ -262,7 +267,7 @@ async def subscribe_calendar(
     calendar = await Calendars.insert_new_calendar(
         user.id,
         CalendarForm(
-            name=(form_data.name or '').strip() or parsed['name'] or url.split('/')[2],
+            name=(form_data.name or '').strip() or parsed['name'] or urlsplit(url).netloc.split('@')[-1],
             color=form_data.color,
             data={'source': {**source, 'next_sync_at': next_sync_ns(source, now)}},
         ),
@@ -392,7 +397,7 @@ async def get_events(
     )
 
     # Expand recurring stored events
-    expanded = await expand_events(events, start_ns, end_ns, user.timezone)
+    expanded = await expand_events([_hide_event_secrets(event) for event in events], start_ns, end_ns, user.timezone)
 
     # 2. Virtual automation events (Scheduled Tasks calendar)
     if await _user_has_automations(request, user) and (
@@ -514,7 +519,7 @@ async def create_event(request: Request, form_data: CalendarEventForm, user: Use
         subject_id=event.id,
         data={'calendar_id': event.calendar_id, 'title': event.title},
     )
-    return event
+    return _hide_event_secrets(event)
 
 
 @router.get('/events/search', response_model=CalendarEventListResponse)
@@ -526,7 +531,9 @@ async def search_events(
     user: UserModel = Depends(get_verified_user),
 ):
     await check_calendar_permission(request, user)
-    return await CalendarEvents.search_events(user_id=user.id, query=query, skip=skip, limit=limit)
+    result = await CalendarEvents.search_events(user_id=user.id, query=query, skip=skip, limit=limit)
+    result.items = [_hide_event_secrets(event) for event in result.items]
+    return result
 
 
 @router.get('/events/{event_id}', response_model=CalendarEventModel)
@@ -538,7 +545,7 @@ async def get_event(request: Request, event_id: str, user: UserModel = Depends(g
 
     await _check_calendar_access(event.calendar_id, user, 'read')
 
-    return event
+    return _hide_event_secrets(event)
 
 
 @router.post('/events/{event_id}/update', response_model=CalendarEventModel)
@@ -575,7 +582,7 @@ async def update_event(
         subject_id=updated.id,
         data={'calendar_id': updated.calendar_id, 'title': updated.title},
     )
-    return updated
+    return _hide_event_secrets(updated)
 
 
 @router.delete('/events/{event_id}/delete')
@@ -842,4 +849,4 @@ async def set_default_calendar(request: Request, calendar_id: str, user: UserMod
         subject_id=cal.id,
         data={'name': cal.name},
     )
-    return cal
+    return _hide_calendar_secrets(cal, user)
