@@ -2,7 +2,7 @@
 
 import math
 
-from open_webui.models.chat_messages import ChatMessage, _token_columns
+from open_webui.models.chat_messages import ChatMessage, _token_columns, _token_count
 from open_webui.models.chats import Chat
 from open_webui.models.folders import Folder
 from open_webui.models.groups import group_user_memberships
@@ -83,7 +83,8 @@ def chat_filters(db, group_id=None, query='', hide_subagents=False, model_id=Non
 def session_query(
     db, *, start_date=None, end_date=None, group_id=None, query='', hide_subagents=False, model_id=None, chat_id=None
 ):
-    input_tokens, output_tokens = _token_columns(db.get_bind().dialect.name)
+    dialect = db.get_bind().dialect.name
+    input_tokens, output_tokens = _token_columns(dialect)
     assistant = ChatMessage.role == 'assistant'
     human = (ChatMessage.role == 'user') & (
         func.coalesce(cast(json_text(db, ChatMessage.meta, 'internal'), Text), 'false').notin_(['true', '1'])
@@ -97,20 +98,20 @@ def session_query(
     # No transcript/output columns enter the list query, even when sorting by tokens.
     cache_fields = {
         'cache_read': func.coalesce(
-            json_text(db, ChatMessage.usage, 'cache_read_input_tokens'),
-            json_text(db, ChatMessage.usage, 'input_tokens_details', 'cached_tokens'),
-            json_text(db, ChatMessage.usage, 'prompt_tokens_details', 'cached_tokens'),
+            _token_count(dialect, 'cache_read_input_tokens'),
+            _token_count(dialect, 'input_tokens_details', 'cached_tokens'),
+            _token_count(dialect, 'prompt_tokens_details', 'cached_tokens'),
         ),
         'cache_write': func.coalesce(
-            json_text(db, ChatMessage.usage, 'cache_creation_input_tokens'),
-            json_text(db, ChatMessage.usage, 'input_tokens_details', 'cache_write_tokens'),
-            json_text(db, ChatMessage.usage, 'prompt_tokens_details', 'cache_write_tokens'),
+            _token_count(dialect, 'cache_creation_input_tokens'),
+            _token_count(dialect, 'input_tokens_details', 'cache_write_tokens'),
+            _token_count(dialect, 'prompt_tokens_details', 'cache_write_tokens'),
         ),
     }
     stats = (
         select(
             ChatMessage.chat_id.label('chat_id'),
-            *[func.sum(case((assistant, cast(field, Integer)))).label(key) for key, field in cache_fields.items()],
+            *[func.sum(case((assistant, field))).label(key) for key, field in cache_fields.items()],
             *[
                 func.sum(case((assistant & field.isnot(None), 1), else_=0)).label(key + '_responses')
                 for key, field in cache_fields.items()
@@ -125,7 +126,9 @@ def session_query(
                         assistant
                         & input_tokens.isnot(None)
                         & output_tokens.isnot(None)
-                        & func.coalesce(ChatMessage.usage['incomplete'].as_boolean(), False).is_(False),
+                        & ~func.coalesce(cast(json_text(db, ChatMessage.usage, 'incomplete'), Text), 'false').in_(
+                            ['true', '1']
+                        ),
                         1,
                     ),
                     else_=0,
@@ -154,8 +157,8 @@ def session_query(
             User.id.label('user_id'),
             User.name.label('user_name'),
             Folder.name.label('folder_name'),
-            json_text(db, Chat.meta, 'type').label('kind'),
-            json_text(db, Chat.meta, 'forked_from').label('forked_from'),
+            cast(json_text(db, Chat.meta, 'type'), Text).label('kind'),
+            cast(json_text(db, Chat.meta, 'forked_from'), Text).label('forked_from'),
             *[column for column in stats.c if column.name != 'chat_id'],
         )
         .join(stats, stats.c.chat_id == Chat.id)
@@ -555,7 +558,9 @@ async def trace_chart(db, trace, responses):
             ordered.c.status,
             input_tokens.label('input_tokens'),
             output_tokens.label('output_tokens'),
-            func.coalesce(ChatMessage.usage['incomplete'].as_boolean(), False).label('incomplete'),
+            func.coalesce(cast(json_text(db, ChatMessage.usage, 'incomplete'), Text), 'false')
+            .in_(['true', '1'])
+            .label('incomplete'),
             func.row_number().over(order_by=ordered.c.offset).label('ordinal'),
         )
         .join(ChatMessage, ChatMessage.id == ordered.c.message_id)
