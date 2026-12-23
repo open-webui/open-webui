@@ -838,6 +838,7 @@ async def get_item_access(room: str) -> ItemAccess | None:
     """All rooms of the item a room shows, and who may read it."""
     from open_webui.models.artifacts import Artifacts
     from open_webui.utils.access_control.artifacts import has_artifact_access
+    from open_webui.utils.artifacts import can_use_artifacts
 
     kind, id = room_item(room).split(':')
     if kind == 'chat':
@@ -849,12 +850,16 @@ async def get_item_access(room: str) -> ItemAccess | None:
     if kind == 'note' and (note := await Notes.get_note_by_id(id)):
 
         async def can_read_note(user: UserModel) -> bool:
+            if not await has_notes_access(user.id, user.role):
+                return False
             return user.role == 'admin' or await has_note_access(user.id, note, 'read')
 
         return ItemAccess(note_rooms(note), can_read_note)
     if kind == 'canvas' and (canvas := await Canvases.get_canvas_by_id(id)):
 
         async def can_read_canvas(user: UserModel) -> bool:
+            if not await can_use_canvas(user.id, user.role):
+                return False
             return user.role == 'admin' or await has_canvas_access(user.id, canvas, 'read')
 
         return ItemAccess(
@@ -863,6 +868,8 @@ async def get_item_access(room: str) -> ItemAccess | None:
     if kind == 'artifact' and (artifact := await Artifacts.get_artifact_by_id(id)):
 
         async def can_read_artifact(user: UserModel) -> bool:
+            if not await can_use_artifacts(user):
+                return False
             return user.role == 'admin' or await has_artifact_access(user.id, artifact, 'read')
 
         return ItemAccess(
@@ -1201,12 +1208,16 @@ async def close_canvas(canvas_id: str):
         await YDOC_MANAGER.clear_document(document_id)
 
 
-async def get_canvas_for_document(document_id: str, user: dict, permission: str) -> CanvasModel | None:
+async def can_use_canvas(user_id: str, role: str) -> bool:
     config = await Config.get_many('canvas.enable', 'user.permissions')
     if not config.get('canvas.enable'):
-        return None
+        return False
+    return role == 'admin' or await has_permission(user_id, 'features.canvas', config.get('user.permissions'))
+
+
+async def get_canvas_for_document(document_id: str, user: dict, permission: str) -> CanvasModel | None:
     is_admin = user.get('role') == 'admin'
-    if not is_admin and not await has_permission(user['id'], 'features.canvas', config.get('user.permissions')):
+    if not await can_use_canvas(user['id'], user.get('role')):
         return None
     canvas = await Canvases.get_canvas_by_id(document_id.split(':')[1])
     if canvas and (is_admin or await has_canvas_access(user['id'], canvas, permission)):

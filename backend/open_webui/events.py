@@ -1229,6 +1229,7 @@ class SocketSessionEventSink:
             EVENTS.FOLDER_PARENT_UPDATED.name,
             EVENTS.FOLDER_DELETED.name,
             EVENTS.CHAT_ALL_DELETED.name,
+            EVENTS.USER_PERMISSIONS_UPDATED.name,
         }:
             await refresh_access()
         elif event.event == EVENTS.NOTE_FOLDER_UPDATED.name:

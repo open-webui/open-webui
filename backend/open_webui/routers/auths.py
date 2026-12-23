@@ -1464,7 +1464,13 @@ async def update_admin_config(request: Request, form_data: AdminConfig, user=Dep
     if form_data.CHANNEL_MODEL_RESPONSE_MODE not in ['thread', 'channel']:
         updates.pop('channels.model_response_mode', None)
 
+    previous = await Config.get_many('notes.enable', 'canvas.enable', 'artifacts.enable')
     changed = await update_mfa_config(request, updates)
+    if any(updates[key] != value for key, value in previous.items()):
+        from open_webui.socket.main import refresh_access, sio
+
+        await sio.emit('events', {'data': {'type': 'access:updated'}})
+        await refresh_access()
     return {**(await get_config_values(ADMIN_CONFIG_KEYS)), 'sessions_revoked': changed}
 
 
