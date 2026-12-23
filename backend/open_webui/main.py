@@ -1683,6 +1683,7 @@ async def chat_completion(
                 if run_id:
                     response_meta['run_id'] = run_id
                 message['meta'] = response_meta
+                message['role'] = message.get('role') or 'assistant'
                 message['done'] = False
                 message['error'] = None
                 if agent_model:
