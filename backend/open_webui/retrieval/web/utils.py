@@ -309,6 +309,10 @@ _DROPPED_RESPONSE_HEADERS = {'connection', 'content-encoding', 'content-length',
 # The Playwright loader only reads the page HTML, which none of these feed.
 _DROPPED_RESOURCE_TYPES = {'font', 'image', 'media'}
 
+# Every page request goes through our own fetch, so the browser itself needs no network.
+_UNREACHABLE_PROXY = {'server': 'http://127.0.0.1:9'}
+_REMOVE_WEBRTC = 'delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection;'
+
 # Include collapsed disclosures, even when a named group permits only one to be open.
 _RENDERED_PAGE_TEXT = """() => {
     for (const details of document.querySelectorAll('details')) {
@@ -363,9 +367,11 @@ def verify_ssl_cert(url: str) -> bool:
             if isinstance(AIOHTTP_CLIENT_SESSION_SSL, ssl.SSLContext)
             else ssl.create_default_context(cafile=certifi.where())
         )
+        ipv4_addresses, _ = resolve_hostname(hostname)
+        _assert_addresses_allowed(ipv4_addresses)
         with context.wrap_socket(ssl.socket(), server_hostname=hostname) as s:
             s.settimeout(10)
-            s.connect((hostname, parsed_url.port or 443))
+            s.connect((ipv4_addresses[0], parsed_url.port or 443))
         return True
     except ssl.SSLError:
         return False
@@ -983,8 +989,9 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
                         # opened before the page so it outlives any route still in flight at teardown
                         with (
                             get_ssrf_safe_requests_session(self.trust_env, store_cookies=False) as session,
-                            browser.new_page(service_workers='block') as page,
+                            browser.new_page(service_workers='block', proxy=_UNREACHABLE_PROXY) as page,
                         ):
+                            page.context.add_init_script(_REMOVE_WEBRTC)
                             page.route('**/*', lambda route: self._intercept_navigation_sync(route, session))
                             # sync close() hangs the dispatcher; a no-op handler still never connects to the server
                             page.route_web_socket('**/*', lambda ws_route: None)
@@ -1024,8 +1031,9 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
                         # opened before the page so it outlives any route still in flight at teardown
                         async with (
                             get_ssrf_safe_session(self.trust_env, store_cookies=False) as session,
-                            await browser.new_page(service_workers='block') as page,
+                            await browser.new_page(service_workers='block', proxy=_UNREACHABLE_PROXY) as page,
                         ):
+                            await page.context.add_init_script(_REMOVE_WEBRTC)
                             await page.route('**/*', lambda route: self._intercept_navigation(route, session))
                             await page.route_web_socket('**/*', lambda ws_route: ws_route.close())
                             response = await page.goto(url, timeout=self.playwright_timeout)
