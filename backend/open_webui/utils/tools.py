@@ -337,6 +337,8 @@ async def call_tool_source(request, user, source: dict, arguments: dict, extra_p
             raise ValueError(f'MCP server {source["server_id"]} is not available.')
         client, _ = connected
         try:
+            if name not in client.tool_definitions:
+                raise ValueError(f'Tool "{source["server_id"]}.{name}" is not available.')
             raw = await client.call_tool_raw(name, arguments)
         finally:
             await client.disconnect()
