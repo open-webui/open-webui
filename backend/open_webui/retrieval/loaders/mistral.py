@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 from open_webui.env import ENABLE_FORWARD_USER_INFO_HEADERS, GLOBAL_LOG_LEVEL
-from open_webui.retrieval.loaders.base import Document
+from open_webui.retrieval.loaders.base import Document, error_reason
 from open_webui.utils.headers import include_user_info_headers
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
@@ -398,7 +398,7 @@ class MistralLoader:
             # Return an error document on failure
             return [
                 Document(
-                    page_content=f'Error during processing: {e}',
+                    page_content=f'Error during processing: {error_reason(e)}',
                     metadata={
                         'error': 'processing_failed',
                         'file_name': self.file_name,
