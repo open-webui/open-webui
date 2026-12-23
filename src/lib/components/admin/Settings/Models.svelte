@@ -860,8 +860,8 @@
 		? $i18n.t(
 				'This will reset the saved settings for this base model to their defaults. The model will remain available.'
 			)
-		: $i18n.t('Are you sure you want to delete **{{modelName}}**?', {
-				modelName: modelToDelete?.name
+		: $i18n.t('Are you sure you want to delete "{{NAME}}"?', {
+				NAME: modelToDelete?.name
 			})}
 	confirmLabel={canResetModel(modelToDelete) ? $i18n.t('Reset') : $i18n.t('Delete')}
 	bind:show={showDeleteModal}

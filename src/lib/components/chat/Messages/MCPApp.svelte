@@ -294,6 +294,7 @@
 	<ConfirmDialog
 		bind:show={showConfirmation}
 		title={confirmationTitle}
+		delayConfirm
 		on:confirm={() => confirmCall?.(true)}
 		on:cancel={() => confirmCall?.(false)}
 	>

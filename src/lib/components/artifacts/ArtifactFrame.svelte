@@ -384,6 +384,7 @@
 	bind:show={showQuestion}
 	title={question?.title ?? ''}
 	confirmLabel={question?.tools ? $i18n.t('Allow') : undefined}
+	delayConfirm
 	on:confirm={() => answer?.(true)}
 	on:cancel={() => answer?.(false)}
 >
