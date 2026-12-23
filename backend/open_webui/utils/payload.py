@@ -200,6 +200,16 @@ def remove_open_webui_params(params: dict) -> dict:
     return params
 
 
+def normalize_payload_keys(payload: dict) -> dict:
+    """Drop keys that are also there in lowercase, in the payload and its messages."""
+    payload = {key: value for key, value in payload.items() if key == key.casefold() or key.casefold() not in payload}
+    if isinstance(payload.get('messages'), list):
+        payload['messages'] = [
+            normalize_payload_keys(message) if isinstance(message, dict) else message for message in payload['messages']
+        ]
+    return payload
+
+
 # inplace function: form_data is modified
 def apply_model_params_to_body_openai(params: dict, form_data: dict) -> dict:
     params = remove_open_webui_params(params)
