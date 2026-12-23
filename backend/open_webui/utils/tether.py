@@ -135,6 +135,7 @@ def decode(raw):
         not isinstance(header, dict)
         or not isinstance(header.get('stream'), str)
         or len(header['stream']) != 36
+        or not isinstance(header.get('type'), str)
         or type(header.get('sequence')) is not int
         or header['sequence'] < 0
     ):
