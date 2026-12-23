@@ -83,6 +83,9 @@ USAGE_DETAIL_KEYS = {
     'output_tokens_details',
 }
 
+# Some providers skip items or number parts across all items of a response.
+MAX_PLACEHOLDER_INDEX = 100
+
 
 def _is_numeric_usage_value(value) -> bool:
     return isinstance(value, Number) and not isinstance(value, bool)
@@ -625,6 +628,8 @@ def handle_responses_streaming_event(
             delta = data.get('delta', '')
 
             output_index = data.get('output_index', max(len(current_output) - 1, 0))
+            if output_index > max(len(current_output) + 2, MAX_PLACEHOLDER_INDEX):
+                return current_output, None
 
             # Chat Completions can start an item with a delta, without an added event.
             if output_index >= len(current_output):
@@ -674,6 +679,8 @@ def handle_responses_streaming_event(
                             item['content'] = list(item['content'])
                         content_list = item['content']
 
+                        if content_index > max(len(content_list), MAX_PLACEHOLDER_INDEX):
+                            return current_output, None
                         while len(content_list) <= content_index:
                             content_list.append({'type': 'text', 'text': ''})
 
@@ -701,6 +708,8 @@ def handle_responses_streaming_event(
                                 item['summary'] = list(item['summary'])
                             summary_list = item['summary']
 
+                            if summary_index > max(len(summary_list), MAX_PLACEHOLDER_INDEX):
+                                return current_output, None
                             while len(summary_list) <= summary_index:
                                 summary_list.append({'type': 'summary_text', 'text': ''})
 
@@ -720,6 +729,8 @@ def handle_responses_streaming_event(
                                 item['content'] = list(item['content'])
                             content_list = item['content']
 
+                            if content_index > max(len(content_list), MAX_PLACEHOLDER_INDEX):
+                                return current_output, None
                             while len(content_list) <= content_index:
                                 # Reasoning content parts default to text
                                 content_list.append({'type': 'text', 'text': ''})
