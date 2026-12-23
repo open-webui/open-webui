@@ -27,6 +27,7 @@ from typing import (
 
 import aiohttp
 import certifi
+import chardet
 import requests
 import urllib3.connection
 import urllib3.connectionpool
@@ -267,15 +268,22 @@ class _SSRFSafeAdapter(HTTPAdapter):
 class _SSRFSafeConnector(aiohttp.TCPConnector):
     """Rejects filter-listed request targets, and non-global IPs on each new connection."""
 
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._proxy_hosts: set[str] = set()
+
     async def connect(self, req, traces, timeout):
         # Per request, not per connection: _resolve_host sees the proxy and pooled reuse skips it.
         _assert_host_allowed(req.url.host)
+        if req.proxy:
+            self._proxy_hosts.add(req.proxy.raw_host)
         return await super().connect(req, traces, timeout)
 
     async def _resolve_host(self, host, port, traces=None):
         # aiohttp answers IP-literal hosts itself without consulting a resolver.
         results = await super()._resolve_host(host, port, traces=traces)
-        _assert_addresses_allowed([entry['host'] for entry in results])
+        if host not in self._proxy_hosts:
+            _assert_addresses_allowed([entry['host'] for entry in results])
         return results
 
 
@@ -1074,6 +1082,7 @@ WEB_LOADER_HEADERS = {
     'Connection': 'keep-alive',
     'Upgrade-Insecure-Requests': '1',
 }
+WEB_LOADER_MAX_FIELD_SIZE = 64 * 1024
 
 
 class SafeWebBaseLoader(BaseLoader):
@@ -1112,7 +1121,8 @@ class SafeWebBaseLoader(BaseLoader):
         async def fetch(url):
             async with semaphore:
                 try:
-                    return await self._fetch(url)
+                    content, encoding = await self._fetch(url)
+                    return content.decode(encoding)
                 except Exception as e:
                     if not self.continue_on_failure:
                         raise
@@ -1121,9 +1131,11 @@ class SafeWebBaseLoader(BaseLoader):
 
         return await asyncio.gather(*(fetch(url) for url in urls))
 
-    async def _fetch(self, url: str, retries: int = 3, cooldown: int = 2, backoff: float = 1.5) -> str:
+    async def _fetch(self, url: str, retries: int = 3, cooldown: int = 2, backoff: float = 1.5) -> tuple[bytes, str]:
         connector = _SSRFSafeConnector()
-        async with aiohttp.ClientSession(trust_env=self.trust_env, connector=connector) as session:
+        async with aiohttp.ClientSession(
+            trust_env=self.trust_env, connector=connector, max_field_size=WEB_LOADER_MAX_FIELD_SIZE
+        ) as session:
             for i in range(retries):
                 try:
                     kwargs: Dict = dict(
@@ -1142,8 +1154,7 @@ class SafeWebBaseLoader(BaseLoader):
                         if self.raise_for_status:
                             response.raise_for_status()
                         assert_identity_encoding(response.headers.getall('Content-Encoding', ()))
-                        body = await response.read()
-                        return body.decode(get_text_encoding(response.get_encoding()))
+                        return await response.read(), get_text_encoding(response.get_encoding())
                 except aiohttp.ClientConnectionError as e:
                     if i == retries - 1:
                         raise
@@ -1190,6 +1201,19 @@ class SafeWebBaseLoader(BaseLoader):
     async def aload(self) -> list[Document]:
         """Load data into Document objects."""
         return [document async for document in self.alazy_load()]
+
+    async def aload_page(self) -> list[Document]:
+        """Load a single page the way load does, without a thread waiting for the server."""
+        url = self.web_paths[0]
+        # WEB_SEARCH_TRUST_ENV covers search results only.
+        self.trust_env = True
+        try:
+            content, _ = await self._fetch(url, retries=1)
+            encoding = (await asyncio.to_thread(chardet.detect, content))['encoding'] or 'utf-8'
+            return [await asyncio.to_thread(self._document_from_html, content.decode(encoding, 'replace'), url)]
+        except Exception as e:
+            log.warning('Error loading %s: %s', url, e)
+            return []
 
 
 def get_web_loader(
