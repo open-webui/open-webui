@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import re
 import sys
@@ -30,6 +31,7 @@ from open_webui.env import (
     OPEN_WEBUI_DIR,
     USE_SLIM,
 )
+from open_webui.utils.chat_variables import is_nested_too_deep
 from open_webui.utils.json_codec import JSONCodec
 from sqlalchemy import Dialect, MetaData, create_engine, event, text, types
 from sqlalchemy.engine.url import make_url
@@ -114,16 +116,27 @@ reattach_ssl_mode_to_url = reattach_ssl_params_to_url
 
 
 _SURROGATES = re.compile('[\ud800-\udfff]')
+MAX_STORED_JSON_DEPTH = 248  # pydantic stops serializing at depth 255
 
 
-def strip_unstorable_json(value):
-    """Drop U+0000 and lone surrogates from every string, keys included."""
+def strip_unstorable_json(value, depth: int = 1):
+    """Drop U+0000 and lone surrogates from every string (keys too) and too deep containers, null NaN and Infinity."""
     if isinstance(value, str):
         return _SURROGATES.sub('', value.replace('\x00', ''))
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, dict):
-        return {strip_unstorable_json(k): strip_unstorable_json(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [strip_unstorable_json(v) for v in value]
+        return {
+            strip_unstorable_json(k): strip_unstorable_json(v, depth + 1)
+            for k, v in value.items()
+            if depth < MAX_STORED_JSON_DEPTH or not isinstance(v, (list, tuple, dict))
+        }
+    if isinstance(value, (list, tuple)):
+        return [
+            strip_unstorable_json(v, depth + 1)
+            for v in value
+            if depth < MAX_STORED_JSON_DEPTH or not isinstance(v, (list, tuple, dict))
+        ]
     return value
 
 
@@ -137,7 +150,13 @@ def dumps_json_for_db(value) -> str:
     """
     serialized = JSONCodec.dumps(value, ensure_ascii=False)
     # A literally typed backslash-u0000 also matches; the re-dump then leaves it as is.
-    if '\\u0000' in serialized or (not serialized.isascii() and _SURROGATES.search(serialized)):
+    if (
+        '\\u0000' in serialized
+        or 'Infinity' in serialized
+        or 'NaN' in serialized
+        or (not serialized.isascii() and _SURROGATES.search(serialized))
+        or is_nested_too_deep(value, MAX_STORED_JSON_DEPTH)
+    ):
         serialized = JSONCodec.dumps(strip_unstorable_json(value), ensure_ascii=False)
     return serialized
 
