@@ -44,6 +44,7 @@ from open_webui.utils.payload import (
     apply_model_params_to_body_ollama,
     apply_model_params_to_body_openai,
     apply_system_prompt_to_body,
+    normalize_payload_keys,
 )
 from open_webui.utils.session_pool import cleanup_response, get_client_timeout, get_session, stream_wrapper
 from pydantic import BaseModel, ConfigDict, validator
@@ -95,7 +96,7 @@ async def send_request(
     url: str,
     method: str = 'POST',
     *,
-    payload: Union[str, bytes | None] = None,
+    payload: dict | None = None,
     key: str | None = None,
     user: UserModel = None,
     stream: bool = False,
@@ -116,7 +117,7 @@ async def send_request(
         r = await session.request(
             method,
             url,
-            data=payload,
+            data=JSONCodec.dumps(normalize_payload_keys(payload)) if payload is not None else None,
             headers=headers,
             cookies=cookies,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
@@ -648,7 +649,7 @@ async def unload_model(
         try:
             res = await send_request(
                 f'{url}/api/generate',
-                payload=JSONCodec.dumps(payload),
+                payload=payload,
                 key=key,
                 user=user,
                 api_config=api_config,
@@ -690,7 +691,7 @@ async def pull_model(
     # Admins may pull from any registry
     return await send_request(
         f'{url}/api/pull',
-        payload=JSONCodec.dumps({**form_data, 'insecure': True}),
+        payload={**form_data, 'insecure': True},
         key=key,
         user=user,
         stream=True,
@@ -735,7 +736,7 @@ async def push_model(
 
     return await send_request(
         f'{url}/api/push',
-        payload=form_data.model_dump_json(exclude_none=True).encode(),
+        payload=form_data.model_dump(exclude_none=True),
         key=key,
         user=user,
         stream=True,
@@ -770,7 +771,7 @@ async def create_model(
 
     return await send_request(
         f'{url}/api/create',
-        payload=form_data.model_dump_json(exclude_none=True).encode(),
+        payload=form_data.model_dump(exclude_none=True),
         key=key,
         user=user,
         stream=True,
@@ -814,7 +815,7 @@ async def copy_model(
 
     await send_request(
         f'{url}/api/copy',
-        payload=form_data.model_dump_json(exclude_none=True).encode(),
+        payload=form_data.model_dump(exclude_none=True),
         key=key,
         user=user,
         api_config=api_config,
@@ -864,7 +865,7 @@ async def delete_model(
     await send_request(
         f'{url}/api/delete',
         'DELETE',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=key,
         user=user,
         api_config=api_config,
@@ -918,7 +919,7 @@ async def show_model_info(
 
     return await send_request(
         f'{url}/api/show',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=key,
         user=user,
         api_config=api_config,
@@ -974,7 +975,7 @@ async def embed(
 
     return await send_request(
         f'{url}/api/embed',
-        payload=form_data.model_dump_json(exclude_none=True).encode(),
+        payload=form_data.model_dump(exclude_none=True),
         key=key,
         user=user,
         api_config=api_config,
@@ -1028,7 +1029,7 @@ async def embeddings(
 
     return await send_request(
         f'{url}/api/embeddings',
-        payload=form_data.model_dump_json(exclude_none=True).encode(),
+        payload=form_data.model_dump(exclude_none=True),
         key=key,
         user=user,
         api_config=api_config,
@@ -1086,7 +1087,7 @@ async def generate_completion(
 
     return await send_request(
         f'{url}/api/generate',
-        payload=form_data.model_dump_json(exclude_none=True).encode(),
+        payload=form_data.model_dump(exclude_none=True),
         key=get_api_key(url_idx, url, api_configs),
         user=user,
         stream=True,
@@ -1222,7 +1223,7 @@ async def generate_chat_completion(
 
     return await send_request(
         f'{url}/api/chat',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=get_api_key(url_idx, url, api_configs),
         user=user,
         stream=form_data.stream,
@@ -1315,7 +1316,7 @@ async def generate_openai_completion(
 
     return await send_request(
         f'{url}/v1/completions',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=get_api_key(url_idx, url, api_configs),
         user=user,
         stream=payload.get('stream', False),
@@ -1367,7 +1368,7 @@ async def generate_openai_embeddings(
 
     return await send_request(
         f'{url}/v1/embeddings',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=get_api_key(url_idx, url, (await Config.get('ollama.api_configs', {}))),
         user=user,
         metadata=metadata,
@@ -1422,7 +1423,7 @@ async def generate_openai_chat_completion(
 
     return await send_request(
         f'{url}/v1/chat/completions',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=get_api_key(url_idx, url, api_configs),
         user=user,
         stream=payload.get('stream', False),
@@ -1475,7 +1476,7 @@ async def generate_anthropic_messages(
 
     return await send_request(
         f'{url}/v1/messages',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=get_api_key(url_idx, url, api_configs),
         user=user,
         stream=payload.get('stream', False),
@@ -1534,7 +1535,7 @@ async def generate_responses(
 
     return await send_request(
         f'{url}/v1/responses',
-        payload=JSONCodec.dumps(payload),
+        payload=payload,
         key=get_api_key(url_idx, url, api_configs),
         user=user,
         stream=payload.get('stream', False),

@@ -61,6 +61,7 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.headers import include_user_info_headers
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import strict_match_mime_type
+from open_webui.utils.payload import normalize_payload_keys
 from open_webui.utils.session_pool import get_session
 from pydantic import BaseModel, Field
 
@@ -523,7 +524,8 @@ async def _tts_openai(request, payload, file_path, file_body_path, user):
     payload['model'] = await Config.get('audio.tts.model')
     if not payload.get('voice'):
         payload['voice'] = await Config.get('audio.tts.voice')
-    payload = {**payload, **(await Config.get('audio.tts.openai.params') or {})}
+    params = await Config.get('audio.tts.openai.params') or {}
+    payload = {**normalize_payload_keys({**payload, **params}), **params}
     api_key = await Config.get('audio.tts.openai.api_key')
     api_base_url = await Config.get('audio.tts.openai.api_base_url')
 

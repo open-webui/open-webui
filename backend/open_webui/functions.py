@@ -39,6 +39,7 @@ from open_webui.utils.oauth import get_system_oauth_token
 from open_webui.utils.payload import (
     apply_model_params_to_body_openai,
     apply_system_prompt_to_body,
+    normalize_payload_keys,
 )
 from open_webui.utils.plugin import (
     get_function_module_from_cache,
@@ -280,6 +281,7 @@ async def generate_function_chat_completion(request, form_data, user, models: di
     function_module = await get_function_module_by_id(request, pipe_id)
 
     pipe = function_module.pipe
+    form_data = normalize_payload_keys(form_data)
     params = await get_function_params(function_module, form_data, user, extra_params)
 
     if form_data.get('stream', False):

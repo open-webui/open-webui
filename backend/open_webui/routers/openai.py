@@ -57,6 +57,7 @@ from open_webui.utils.model_ids import strip_provider_model_prefix
 from open_webui.utils.payload import (
     apply_model_params_to_body_openai,
     apply_system_prompt_to_body,
+    normalize_payload_keys,
 )
 from open_webui.utils.response import convert_responses_usage_to_chat_completions, get_responses_finish_reason
 from open_webui.utils.session_pool import (
@@ -456,7 +457,7 @@ async def get_anthropic_request_target(request: Request, form_data: dict, user: 
             headers.pop('Authorization', None)
             headers.setdefault('x-api-key', key)
 
-    return requested_model, payload, url, key, headers, cookies
+    return requested_model, normalize_payload_keys(payload), url, key, headers, cookies
 
 
 async def count_anthropic_tokens(request: Request, form_data: dict, user: UserModel) -> int:
@@ -1681,7 +1682,7 @@ async def generate_chat_completion(
     if not is_streaming_request:
         payload.pop('stream_options', None)
 
-    payload = JSONCodec.dumps(payload)
+    payload = JSONCodec.dumps(normalize_payload_keys(payload))
 
     r = None
     streaming = False
@@ -1824,7 +1825,7 @@ async def embeddings(request: Request, form_data: dict, user):
 
     form_data['model'] = strip_provider_model_prefix(form_data['model'], api_config.get('prefix_id'))
     # Prepare payload/body
-    body = JSONCodec.dumps(form_data)
+    body = JSONCodec.dumps(normalize_payload_keys(form_data))
 
     r = None
     streaming = False
@@ -1956,7 +1957,7 @@ async def responses(
     url, key, api_config = await get_openai_connection(idx)
 
     payload['model'] = strip_provider_model_prefix(payload['model'], api_config.get('prefix_id'))
-    body = JSONCodec.dumps(payload)
+    body = JSONCodec.dumps(normalize_payload_keys(payload))
 
     r = None
     streaming = False
