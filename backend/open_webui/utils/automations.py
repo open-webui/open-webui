@@ -63,7 +63,7 @@ from open_webui.utils.machines import (
     resolve_machine_connection,
 )
 from pydantic_monty import AsyncMonty
-from open_webui.socket.main import get_event_emitter
+from open_webui.socket.main import get_event_emitter, refresh_access
 from open_webui.utils.tool_approval import pending_tool_calls
 
 log = logging.getLogger(__name__)
@@ -536,6 +536,7 @@ async def _execute_automation(
         folder_id = automation.folder_id
         if folder_id and not await has_folder_write_access(automation.user_id, folder_id):
             await Automations.clear_folder_ids(automation.user_id, [folder_id])
+            await refresh_access()
             folder_id = None
 
         # Generate proper UUIDs for messages (same as frontend)
