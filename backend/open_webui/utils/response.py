@@ -45,6 +45,18 @@ def normalize_usage(usage: dict) -> dict:
         result.pop(key, None)
         if value is not None:
             result[key] = value
+    cached_tokens = usage_counter(usage.get('prompt_eval_cached_count'))
+    if cached_tokens is not None and 'input_tokens' in result:
+        has_cached = any(
+            isinstance(result.get(key), dict) and usage_counter(result[key].get('cached_tokens')) is not None
+            for key in ('input_tokens_details', 'prompt_tokens_details')
+        )
+        if not has_cached:
+            details = result.get('input_tokens_details')
+            result['input_tokens_details'] = {
+                **(details if isinstance(details, dict) else {}),
+                'cached_tokens': cached_tokens,
+            }
     return result
 
 
@@ -160,16 +172,19 @@ def merge_usage(current: dict | None, incoming: dict | None) -> dict:
                 result[alias + '_details'] = incoming_usage[alias + '_details']
             else:
                 result.pop(alias + '_details', None)
+    if 'input_tokens' in incoming_usage and 'prompt_eval_cached_count' not in incoming_usage:
+        result.pop('prompt_eval_cached_count', None)
 
     return result
 
 
 def update_usage_snapshot(current: dict | None, incoming: dict | None) -> dict:
     """Usage events within one provider call are snapshots, not extra model calls."""
-    result = {**(current or {}), **normalize_usage(incoming or {})}
+    incoming_usage = normalize_usage(incoming or {})
+    result = {**(current or {}), **incoming_usage}
     for key in USAGE_DETAIL_KEYS:
-        if isinstance((current or {}).get(key), dict) and isinstance((incoming or {}).get(key), dict):
-            result[key] = {**current[key], **incoming[key]}
+        if isinstance((current or {}).get(key), dict) and isinstance(incoming_usage.get(key), dict):
+            result[key] = {**current[key], **incoming_usage[key]}
     if all(key in result for key in ('input_tokens', 'output_tokens')):
         result['total_tokens'] = result['input_tokens'] + result['output_tokens']
     return result
@@ -246,6 +261,12 @@ def convert_ollama_usage_to_chat_completions(data: dict) -> dict:
             result.pop(key, None)
     if 'total_duration' not in data:
         result.pop('approximate_total', None)
+
+    cached_tokens = usage_counter(data.get('prompt_eval_cached_count'))
+    if cached_tokens is not None and 'input_tokens' in result:
+        result['input_tokens_details'] = {'cached_tokens': cached_tokens}
+        result['prompt_tokens_details'] = {'cached_tokens': cached_tokens}
+        result['prompt_eval_cached_count'] = cached_tokens
     return result
 
 
