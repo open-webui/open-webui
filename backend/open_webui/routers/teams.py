@@ -7,7 +7,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
 from open_webui.models.access_grants import AccessGrant
 from open_webui.models.config import Config
-from open_webui.models.folders import Folder
+from open_webui.models.folders import Folder, sanitize_folder_data
 from open_webui.models.knowledge import Knowledge
 from open_webui.models.models import Model
 from open_webui.models.prompts import Prompt
@@ -155,7 +155,7 @@ async def get_team_members(
 
 # What is shared with a team, by resource type: (table, extra columns returned with id and name).
 TEAM_ITEM_TYPES = {
-    'folder': (Folder, {'icon': lambda row: (row.meta or {}).get('icon')}),
+    'folder': (Folder, {'icon': lambda row: (sanitize_folder_data(row.meta) or {}).get('icon')}),
     'model': (Model, {'profile_image_url': lambda row: (row.meta or {}).get('profile_image_url')}),
     'knowledge': (Knowledge, {}),
     'prompt': (Prompt, {'command': lambda row: row.command}),
