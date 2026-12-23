@@ -1,4 +1,5 @@
 import asyncio
+import codecs
 import http.cookiejar
 import ipaddress
 import logging
@@ -126,6 +127,14 @@ def assert_identity_encoding(content_encodings: Sequence[str]) -> None:
     if not is_identity_encoding(content_encodings):
         log.warning('Blocked compressed response body: %s', ', '.join(content_encodings))
         raise ValueError(ERROR_MESSAGES.COMPRESSED_RESPONSE)
+
+
+def get_text_encoding(charset: str) -> str:
+    """The codec for a charset name, utf-8 for host name codecs and codecs of other packages."""
+    codec = codecs.lookup(charset)
+    if codec.name in ('idna', 'punycode') or not codec.incrementaldecoder.__module__.startswith('encodings.'):
+        return 'utf-8'
+    return codec.name
 
 
 def validate_url(url: Union[str, Sequence[str]]):
@@ -1133,7 +1142,8 @@ class SafeWebBaseLoader(BaseLoader):
                         if self.raise_for_status:
                             response.raise_for_status()
                         assert_identity_encoding(response.headers.getall('Content-Encoding', ()))
-                        return await response.text()
+                        body = await response.read()
+                        return body.decode(get_text_encoding(response.get_encoding()))
                 except aiohttp.ClientConnectionError as e:
                     if i == retries - 1:
                         raise
