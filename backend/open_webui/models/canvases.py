@@ -113,7 +113,7 @@ class CanvasModel(BaseModel):
 
     title: str
     data: dict | None = None
-    meta: dict | None = None
+    meta: dict | None = Field(default=None, exclude=True)
     folder_id: str | None = None
 
     access_grants: list[AccessGrantModel] = Field(default_factory=list)
