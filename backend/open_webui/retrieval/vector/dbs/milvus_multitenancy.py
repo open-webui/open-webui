@@ -280,7 +280,7 @@ class MilvusClient(VectorDBBase):
                 batch_ids.append(entity.get('id'))
                 batch_docs.append(entity.get('text'))
                 batch_metadatas.append(entity.get('metadata'))
-                batch_dists.append(hit.get('distance'))
+                batch_dists.append((hit.get('distance') + 1.0) / 2.0)
             ids.append(batch_ids)
             documents.append(batch_docs)
             metadatas.append(batch_metadatas)
