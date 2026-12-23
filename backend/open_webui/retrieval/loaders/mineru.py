@@ -10,6 +10,7 @@ from typing import List, Optional
 import requests
 from fastapi import HTTPException, status
 from open_webui.retrieval.loaders.base import Document
+from open_webui.utils.misc import read_archive_entry
 
 log = logging.getLogger(__name__)
 
@@ -720,17 +721,12 @@ class MinerULoader:
                 for member in md_members:
                     log.debug('Found markdown file in ZIP: %s', member.filename)
                     try:
-                        with zip_ref.open(member, 'r') as f:
-                            if self.max_markdown_bytes is None:
-                                content = f.read()
-                            else:
-                                content = f.read(self.max_markdown_bytes + 1)
-                                if len(content) > self.max_markdown_bytes:
-                                    raise HTTPException(
-                                        status.HTTP_502_BAD_GATEWAY,
-                                        detail=f'Markdown file in results ZIP is too large: {member.filename}',
-                                    )
-                            markdown_content = content.decode('utf-8')
+                        if self.max_markdown_bytes is not None and member.file_size > self.max_markdown_bytes:
+                            raise HTTPException(
+                                status.HTTP_502_BAD_GATEWAY,
+                                detail=f'Markdown file in results ZIP is too large: {member.filename}',
+                            )
+                        markdown_content = read_archive_entry(zip_ref, member).decode('utf-8')
                     except UnicodeDecodeError as e:
                         read_errors.append(f'{member.filename}: {e}')
                         log.warning(f'Failed to decode {member.filename}: {e}')
@@ -748,7 +744,7 @@ class MinerULoader:
                     member = next((m for m in members if m.filename.endswith(suffix)), None)
                     if member and member.file_size <= MAX_PAGE_DATA_BYTES:
                         try:
-                            self.page_data = json.loads(zip_ref.read(member))
+                            self.page_data = json.loads(read_archive_entry(zip_ref, member))
                             break
                         except ValueError as e:
                             log.warning(f'Failed to read {member.filename}: {e}')

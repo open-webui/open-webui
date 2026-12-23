@@ -120,11 +120,12 @@ class ExcelLoader:
         self.file_path = file_path
 
     def load(self) -> list[Document]:
+        import olefile
         from msoffcrypto import OfficeFile
 
         with open(self.file_path, 'rb') as file:
             try:
-                is_encrypted = OfficeFile(file).is_encrypted()
+                is_encrypted = olefile.isOleFile(file) and OfficeFile(file).is_encrypted()
             except Exception:
                 # Not an Office file or too damaged to tell; reading it fails below.
                 is_encrypted = False
@@ -568,11 +569,15 @@ class Loader:
             if max_file_size_bytes > 0:
                 try:
                     with zipfile.ZipFile(file_path) as archive:
-                        # Pivot caches duplicate sheet data and are never read by the built-in loaders.
+                        # Pivot caches duplicate sheet data.
                         uncompressed_size = sum(
                             entry.file_size
                             for entry in archive.infolist()
-                            if not (file_ext in ['xlsx', 'xlsm'] and entry.filename.startswith('xl/pivotCache/'))
+                            if not (
+                                file_ext in ['xlsx', 'xlsm']
+                                and file_content_type != 'application/epub+zip'
+                                and entry.filename.startswith('xl/pivotCache/')
+                            )
                         )
                 except (zipfile.BadZipFile, OSError):
                     pass
