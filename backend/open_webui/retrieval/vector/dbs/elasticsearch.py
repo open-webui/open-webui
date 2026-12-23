@@ -131,7 +131,7 @@ class ElasticsearchClient(VectorDBBase):
                         'similarity': 'cosine',
                     },
                     'text': {'type': 'text'},
-                    'metadata': {'type': 'object'},
+                    'metadata': {'type': 'flattened'},
                 },
             }
         }
