@@ -159,7 +159,7 @@
 	<!-- The pen at work, its nib on the line and at one size whatever the zoom. -->
 	<div
 		class="pointer-events-none absolute origin-bottom-left text-base-500 dark:text-base-400"
-		style="left: {tip[0]}px; bottom: calc(100% - {tip[1]}px); transform: scale({1 /
+		style="left: {Number(tip[0])}px; bottom: calc(100% - {Number(tip[1])}px); transform: scale({1 /
 			$viewport.zoom});"
 	>
 		<CanvasToolIcon name="pen" className="size-4" />

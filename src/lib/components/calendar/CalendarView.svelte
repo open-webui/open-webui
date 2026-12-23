@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeColor } from '$lib/utils';
 	import { focusIfLost } from '$lib/utils/listFocus';
 	import { createEventDispatcher, getContext, onMount, tick } from 'svelte';
 	import { settings } from '$lib/stores';
@@ -552,7 +553,10 @@
 									{/if}
 
 									{#each layoutDay(day, filteredEvents) as p (p.event.instance_id || p.event.id)}
-										{@const color = p.event.color || calColorMap[p.event.calendar_id] || '#3b82f6'}
+										{@const color =
+											safeColor(p.event.color) ||
+											safeColor(calColorMap[p.event.calendar_id]) ||
+											'#3b82f6'}
 										{@const tint = `color-mix(in srgb, ${color} 20%, transparent)`}
 										{@const oneLine = p.height < 2 * MIN_EVENT_REM}
 										<button

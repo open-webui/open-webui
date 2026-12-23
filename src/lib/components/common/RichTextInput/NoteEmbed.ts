@@ -112,6 +112,7 @@ export default Node.create<{
 					);
 					const serializer = DOMSerializer.fromSchema(editor.schema);
 					for (const child of content) body.append(serializer.serializeNode(child));
+					for (const element of body.querySelectorAll('a, code')) element.removeAttribute('class');
 				} catch {
 					body.textContent = '';
 				}

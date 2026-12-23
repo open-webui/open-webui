@@ -1107,6 +1107,9 @@ export const safeLinkUrl = (url: string): string | undefined => {
 	return SAFE_LINK_PROTOCOLS.includes(protocol) ? url : undefined;
 };
 
+export const safeColor = (color?: string | null): string | undefined =>
+	color && /^#?\w+$/.test(color) ? color : undefined;
+
 export const isYoutubeUrl = (url: string) => {
 	return (
 		url.startsWith('https://www.youtube.com') ||

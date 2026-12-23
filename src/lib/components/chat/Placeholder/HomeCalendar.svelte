@@ -4,6 +4,7 @@
 	import { getContext, onMount } from 'svelte';
 
 	import { getCalendarEvents, getCalendars, type CalendarEventModel } from '$lib/apis/calendar';
+	import { safeColor } from '$lib/utils';
 	import HomeTile from './HomeTile.svelte';
 
 	/** How many rows the tile has room for. */
@@ -94,7 +95,9 @@
 					>
 					<span
 						class="h-4 w-0.5 rounded-full"
-						style="background: {event.color || colors[event.calendar_id] || '#3b82f6'}"
+						style="background: {safeColor(event.color) ||
+							safeColor(colors[event.calendar_id]) ||
+							'#3b82f6'}"
 					></span>
 					<span dir="auto" class="truncate">{event.title}</span>
 				</a>
