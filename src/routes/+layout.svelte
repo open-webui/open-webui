@@ -782,7 +782,7 @@
 				}
 				const title = `${data?.user?.name}${event?.channel?.type !== 'dm' ? ` (#${event?.channel?.name})` : ''}`;
 				const content = data?.content?.replace(
-					/<([@#])([^|>\s]+)(?:\|([^>]*))?>/g,
+					/<([@#])([^<|>\s]+)(?:\|((?:(?!<\1)[^>])*?))?>/g,
 					(_, trigger, id, label) => trigger + (label || id)
 				);
 

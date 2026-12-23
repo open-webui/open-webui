@@ -561,7 +561,7 @@ def closed_page_csp(base: str) -> str:
 def add_page_script(html: str) -> str:
     script = f'<script>{PAGE_SCRIPT}</script>'
     # Before anything of the page's own, but after the doctype, which has to come first.
-    for tag in (r'<head\b[^>]*>', r'<html\b[^>]*>', r'<!doctype\b[^>]*>'):
+    for tag in (r'<head\b[^<>]*>', r'<html\b[^<>]*>', r'<!doctype\b[^<>]*>'):
         if match := re.search(tag, html, re.I):
             return html[: match.end()] + script + html[match.end() :]
     return script + html

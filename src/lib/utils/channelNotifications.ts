@@ -4,4 +4,6 @@ export const shouldNotifyChannelMessage = (
 	userId: string
 ): boolean =>
 	!isMuted ||
-	Array.from(content.matchAll(/<@U:([^|>]+)(?:\|[^>]+)?>/g)).some((match) => match[1] === userId);
+	Array.from(content.matchAll(/<@U:([^<|>]+)(?:\|(?:(?!<@)[^>])+?)?>/g)).some(
+		(match) => match[1] === userId
+	);

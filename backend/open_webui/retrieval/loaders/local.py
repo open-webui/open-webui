@@ -127,7 +127,7 @@ def _pptx_text(element: etree._Element) -> list[str]:
     if element.tag == _PPTX_DRAWING + 'p':
         return [''.join(parts)]
     if element.tag == _PPTX_DRAWING + 'tc':
-        return [re.sub(r'\s*[\n\t]\s*', ' ', ' '.join(parts)).strip()]
+        return [re.sub(r'(?<!\s)\s*[\n\t]\s*', ' ', ' '.join(parts)).strip()]
     if sep := _PPTX_BLOCKS.get(element.tag):
         text = sep.join(parts)
         return [text] if text.strip() else []
