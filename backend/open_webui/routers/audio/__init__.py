@@ -433,6 +433,11 @@ async def update_audio_config(request: Request, form_data: AudioConfigUpdateForm
         )
     else:
         request.app.state.faster_whisper_model = None
+    request.app.state._cluster_audio_signature = (form_data.stt.ENGINE, form_data.stt.WHISPER_MODEL)
+
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(request.app, ['audio'], reason='audio_config_updated')
 
     config = await get_audio_config(request, user)
     await publish_event(

@@ -267,6 +267,9 @@ async def upload_pipeline(
                 response.raise_for_status()
                 data = await response.json()
 
+        from open_webui.routers import openai
+
+        await openai.clear_models_cache(request)
         await publish_event(
             request,
             EVENTS.PIPELINE_UPLOADED,
@@ -323,6 +326,9 @@ async def add_pipeline(request: Request, form_data: AddPipelineForm, user=Depend
                 response.raise_for_status()
                 data = await response.json()
 
+        from open_webui.routers import openai
+
+        await openai.clear_models_cache(request)
         await publish_event(
             request,
             EVENTS.PIPELINE_ADDED,
@@ -373,6 +379,9 @@ async def delete_pipeline(request: Request, form_data: DeletePipelineForm, user=
                 response.raise_for_status()
                 data = await response.json()
 
+        from open_webui.routers import openai
+
+        await openai.clear_models_cache(request)
         await publish_event(
             request,
             EVENTS.PIPELINE_DELETED,

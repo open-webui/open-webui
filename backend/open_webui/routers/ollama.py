@@ -303,6 +303,15 @@ async def clear_models_cache(request: Request):
     else:
         request.app.state.MODELS = {}
 
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(
+        request.app,
+        ['models'],
+        reason='ollama_models_cache_cleared',
+        options={'clear_base_models': True},
+    )
+
 
 @router.post('/config/update')
 async def update_config(

@@ -518,7 +518,14 @@ async def search_tools_with_embeddings(query: str, candidates: dict[str, dict], 
     embedding_function = getattr(request.app.state, 'EMBEDDING_FUNCTION', None) if request else None
     if embedding_function is None or user is None:
         raise ToolSearchError('Embedding search requires a configured embedding model and user context.')
-    config = await Config.get_many('rag.embedding_query_prefix', 'rag.embedding_content_prefix')
+    config = await Config.get_many(
+        'rag.embedding_engine',
+        'rag.embedding_model',
+        'rag.embedding_query_prefix',
+        'rag.embedding_content_prefix',
+    )
+    embedding_engine = config.get('rag.embedding_engine', '')
+    embedding_model = config.get('rag.embedding_model', '')
     content_prefix = config['rag.embedding_content_prefix']
     state = request.app.state
     cache_state = getattr(state, 'tool_search_embedding_cache', None)
@@ -534,7 +541,7 @@ async def search_tools_with_embeddings(query: str, candidates: dict[str, dict], 
     missing = {}
     for name in names:
         text = semantic_tool_text(name, candidates[name])
-        key = (user.id, content_prefix, hashlib.sha256(text.encode()).hexdigest())
+        key = (user.id, embedding_engine, embedding_model, content_prefix, hashlib.sha256(text.encode()).hexdigest())
         if key in cache:
             vectors[name] = cache[key]
             cache.move_to_end(key)

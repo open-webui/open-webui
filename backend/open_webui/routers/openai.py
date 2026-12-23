@@ -325,6 +325,15 @@ async def clear_models_cache(request: Request):
     else:
         request.app.state.MODELS = {}
 
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(
+        request.app,
+        ['models'],
+        reason='openai_models_cache_cleared',
+        options={'clear_base_models': True},
+    )
+
 
 async def get_model_management_connection(url_idx: int) -> tuple[str, str, dict, str]:
     if not await Config.get('openai.enable'):

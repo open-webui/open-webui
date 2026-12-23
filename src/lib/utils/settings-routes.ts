@@ -20,6 +20,7 @@ const SETTINGS_SLUGS: Record<string, string> = {
 	'admin:system-model': 'admin/system-model',
 	'admin:interface': 'admin/interface',
 	'admin:analytics': 'admin/analytics',
+	'admin:cluster': 'admin/cluster',
 	'admin:db': 'admin/database',
 	'admin:connections': 'admin/connections',
 	'admin:models': 'admin/models',

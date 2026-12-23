@@ -116,10 +116,35 @@ async def import_config(request: Request, form_data: ImportConfigForm, user=Depe
     from open_webui.utils.mfa import update_mfa_config
 
     await update_mfa_config(request, form_data.config)
+    affected_domains = ['config']
     if 'tool_server.connections' in form_data.config:
         await set_tool_servers(request)
+        await request.app.state.oauth_client_manager.sync_from_config()
+        affected_domains.append('tool_servers')
     if 'machines.connections' in form_data.config:
         await set_machines(request)
+        affected_domains.append('machines')
+    if any(k.startswith(('openai.', 'ollama.', 'models.', 'router.')) for k in form_data.config):
+        from open_webui.utils.models import invalidate_models_cache
+
+        await invalidate_models_cache(request, clear_base_models=True, reason='config_imported', notify_cluster=False)
+        affected_domains.append('models')
+    if any(k.startswith('oauth.') for k in form_data.config):
+        await request.app.state.oauth_manager.reload()
+        affected_domains.append('oauth')
+    if any(k.startswith('rag.') for k in form_data.config):
+        affected_domains.append('retrieval')
+    if any(k.startswith('audio.') for k in form_data.config):
+        affected_domains.append('audio')
+
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(
+        request.app,
+        affected_domains,
+        reason='config_imported',
+        options={'clear_base_models': 'models' in affected_domains},
+    )
     await publish_event(
         request,
         EVENTS.CONFIG_IMPORTED,
@@ -180,6 +205,9 @@ async def set_connections_config(
     user=Depends(get_admin_user),
 ):
     await Config.upsert(config_updates(form_data.model_dump(exclude_unset=True), CONNECTIONS_CONFIG_KEYS))
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, clear_base_models=True, reason='connections_config_updated')
     values = await get_config_values(CONNECTIONS_CONFIG_KEYS)
     await publish_event(
         request,
@@ -398,6 +426,9 @@ async def set_tool_servers_config(
                     )
                     continue
 
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(request.app, ['tool_servers'], reason='tool_servers_config_updated')
     await publish_event(
         request,
         EVENTS.CONFIG_TOOL_SERVERS_UPDATED,
@@ -473,6 +504,9 @@ async def set_machines_config(
 
     await set_machines(request)
 
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(request.app, ['machines'], reason='machines_config_updated')
     await publish_event(
         request,
         EVENTS.CONFIG_MACHINES_UPDATED,
@@ -747,6 +781,9 @@ async def get_models_config(request: Request, user=Depends(get_admin_user)):
 @router.post('/models', response_model=ModelsConfigForm)
 async def set_models_config(request: Request, form_data: ModelsConfigForm, user=Depends(get_admin_user)):
     await Config.upsert(config_updates(form_data.model_dump(), MODELS_CONFIG_KEYS))
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, clear_base_models=False, reason='models_config_updated')
     values = await get_config_values(MODELS_CONFIG_KEYS)
     await publish_event(
         request,
@@ -950,6 +987,9 @@ async def set_router_models_config(
     for model_id in previous_ids - router_model_ids:
         if await Models.get_model_by_id(model_id):
             await Models.delete_model_by_id(model_id)
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, clear_base_models=False, reason='router_models_config_updated')
     values = await get_config_values(ROUTER_MODELS_CONFIG_KEYS)
     await publish_event(
         request,

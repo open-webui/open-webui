@@ -187,6 +187,11 @@ async def sync_functions(
         for id in previous_ids - {entry.id for entry in result}:
             get_functions_cache(request).pop(id, None)
             get_function_contents_cache(request).pop(id, None)
+        from open_webui.utils.cluster import notify_cluster_change
+        from open_webui.utils.models import invalidate_models_cache
+
+        await invalidate_models_cache(request, reason='functions_synced', notify_cluster=False)
+        await notify_cluster_change(request.app, ['functions', 'models'], reason='functions_synced')
         return result
     except Exception as e:
         log.exception(f'Failed to load a function: {e}')
@@ -234,6 +239,11 @@ async def create_new_function(
 
             if function:
                 set_function_module_in_cache(request, function.id, function.content, function_module, source_module)
+                from open_webui.utils.cluster import notify_cluster_change
+                from open_webui.utils.models import invalidate_models_cache
+
+                await invalidate_models_cache(request, reason='function_created', notify_cluster=False)
+                await notify_cluster_change(request.app, ['functions', 'models'], reason='function_created')
                 await publish_event(
                     request,
                     EVENTS.FUNCTION_CREATED,
@@ -308,6 +318,11 @@ async def toggle_function_by_id(
         function = await Functions.update_function_by_id(id, {'is_active': not function.is_active}, db=db)
 
         if function:
+            from open_webui.utils.cluster import notify_cluster_change
+            from open_webui.utils.models import invalidate_models_cache
+
+            await invalidate_models_cache(request, reason='function_toggled', notify_cluster=False)
+            await notify_cluster_change(request.app, ['functions', 'models'], reason='function_toggled')
             await publish_event(
                 request,
                 EVENTS.FUNCTION_ENABLED if function.is_active else EVENTS.FUNCTION_DISABLED,
@@ -344,6 +359,11 @@ async def toggle_global_by_id(
         function = await Functions.update_function_by_id(id, {'is_global': not function.is_global}, db=db)
 
         if function:
+            from open_webui.utils.cluster import notify_cluster_change
+            from open_webui.utils.models import invalidate_models_cache
+
+            await invalidate_models_cache(request, reason='function_global_toggled', notify_cluster=False)
+            await notify_cluster_change(request.app, ['functions', 'models'], reason='function_global_toggled')
             await publish_event(
                 request,
                 EVENTS.FUNCTION_UPDATED,
@@ -397,6 +417,11 @@ async def _update_function(request, id, form_data, user, db, version_id=None):
 
         if function:
             set_function_module_in_cache(request, function.id, function.content, function_module, source_module)
+            from open_webui.utils.cluster import notify_cluster_change
+            from open_webui.utils.models import invalidate_models_cache
+
+            await invalidate_models_cache(request, reason='function_updated', notify_cluster=False)
+            await notify_cluster_change(request.app, ['functions', 'models'], reason='function_updated')
             await publish_event(
                 request,
                 EVENTS.FUNCTION_UPDATED,
@@ -437,6 +462,11 @@ async def delete_function_by_id(
         FUNCTIONS.pop(id, None)
         FUNCTION_CONTENTS = get_function_contents_cache(request)
         FUNCTION_CONTENTS.pop(id, None)
+        from open_webui.utils.cluster import notify_cluster_change
+        from open_webui.utils.models import invalidate_models_cache
+
+        await invalidate_models_cache(request, reason='function_deleted', notify_cluster=False)
+        await notify_cluster_change(request.app, ['functions', 'models'], reason='function_deleted')
         await publish_event(
             request,
             EVENTS.FUNCTION_DELETED,

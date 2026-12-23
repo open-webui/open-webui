@@ -158,6 +158,7 @@
 		'admin:groups': $i18n.t('System'),
 		'admin:teams': $i18n.t('System'),
 		'admin:analytics': $i18n.t('System'),
+		'admin:cluster': $i18n.t('System'),
 		'admin:db': $i18n.t('System'),
 		'admin:connections': $i18n.t('AI'),
 		'admin:models': $i18n.t('AI'),
@@ -457,6 +458,13 @@
 			titleKey: 'settings.admin.analytics.title',
 			title: $i18n.t('settings.admin.analytics.title'),
 			searchPrefixes: ['settings.admin.analytics.']
+		},
+		{
+			id: 'admin:cluster',
+			titleKey: 'settings.admin.cluster.title',
+			title: $i18n.t('settings.admin.cluster.title'),
+			searchKeys: ['Nodes', 'Replication', 'Force Sync', 'Redis', 'Health'],
+			searchPrefixes: ['settings.admin.cluster.']
 		},
 		{
 			id: 'admin:db',
@@ -1371,6 +1379,10 @@
 			{:else if selectedTab === 'admin:analytics'}
 				{#await import('$lib/components/admin/Analytics.svelte') then { default: AdminAnalytics }}
 					<AdminAnalytics openView={typeof tabState?.id === 'string' ? tabState.id : ''} />
+				{/await}
+			{:else if selectedTab === 'admin:cluster'}
+				{#await import('$lib/components/admin/Settings/Cluster.svelte') then { default: AdminCluster }}
+					<AdminCluster />
 				{/await}
 			{:else if selectedTab === 'admin:integrations'}
 				{#await import('$lib/components/admin/Settings/Integrations.svelte') then { default: AdminIntegrations }}

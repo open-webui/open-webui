@@ -621,6 +621,15 @@ async def update_embedding_config(request: Request, form_data: EmbeddingModelUpd
 
         await load_embedding_model(request.app, config)
         await Config.upsert(updates)
+        if hasattr(request.app.state, 'tool_search_embedding_cache'):
+            request.app.state.tool_search_embedding_cache = None
+        request.app.state._cluster_ef_signature = (
+            config.get('rag.embedding_engine', ''),
+            config.get('rag.embedding_model', ''),
+        )
+        from open_webui.utils.cluster import notify_cluster_change
+
+        await notify_cluster_change(request.app, ['retrieval'], reason='embedding_config_updated')
         return {
             'status': True,
             'RAG_EMBEDDING_ENGINE': config['rag.embedding_engine'],
@@ -1129,6 +1138,15 @@ async def update_rag_config(request: Request, form_data: ConfigForm, user=Depend
         config.update(updates)
 
     await Config.upsert(updates)
+    request.app.state._cluster_rf_signature = (
+        config.get('rag.reranking_engine', ''),
+        config.get('rag.reranking_model', ''),
+        bool(config.get('rag.enable_hybrid_search', False)),
+        bool(config.get('rag.bypass_embedding_and_retrieval', False)),
+    )
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(request.app, ['retrieval'], reason='rag_config_updated')
 
     return {
         'status': True,

@@ -172,6 +172,7 @@ from open_webui.routers import (
     canvases,
     channels,
     chats,
+    cluster,
     comments,
     configs,
     evaluations,
@@ -485,6 +486,11 @@ async def lifespan(app: FastAPI):
         if REDIS_TASK_TTL > 0:
             app.state.redis_run_heartbeat = asyncio.create_task(redis_run_heartbeat(app))
 
+        from open_webui.utils.cluster import cluster_heartbeat_loop, cluster_sync_listener
+
+        app.state.cluster_sync_listener = asyncio.create_task(cluster_sync_listener(app))
+        app.state.cluster_heartbeat_loop = asyncio.create_task(cluster_heartbeat_loop(app))
+
     if WEBSOCKET_MANAGER == 'redis':
         # socket.io only starts listening on its first connect; event call answers need it earlier
         sio.manager_initialized = True
@@ -586,6 +592,16 @@ async def lifespan(app: FastAPI):
 
     if hasattr(app.state, 'redis_run_heartbeat'):
         app.state.redis_run_heartbeat.cancel()
+
+    if hasattr(app.state, 'cluster_sync_listener'):
+        app.state.cluster_sync_listener.cancel()
+
+    if hasattr(app.state, 'cluster_heartbeat_loop'):
+        app.state.cluster_heartbeat_loop.cancel()
+
+    from open_webui.utils.cluster import deregister_cluster_node
+
+    await deregister_cluster_node(app)
 
     if hasattr(app.state, 'prefetch_tool_servers'):
         app.state.prefetch_tool_servers.cancel()
@@ -805,6 +821,7 @@ app.include_router(audio.router, prefix='/api/v1/audio', tags=['audio'])
 app.include_router(retrieval.router, prefix='/api/v1/retrieval', tags=['retrieval'])
 
 app.include_router(configs.router, prefix='/api/v1/configs', tags=['configs'])
+app.include_router(cluster.router, prefix='/api/v1/cluster', tags=['cluster'])
 
 from open_webui.env import UVICORN_WORKERS, REDIS_URL
 from open_webui.routers import tether

@@ -104,6 +104,11 @@ async def update_config(request: Request, form_data: VideosConfig, user=Depends(
             VIDEO_CONNECTIONS_CONFIG_KEY: connections,
         }
     )
+    from open_webui.utils.cluster import notify_cluster_change
+    from open_webui.utils.videos.connections import get_synced_video_models
+
+    await get_synced_video_models.cache.clear()
+    await notify_cluster_change(request.app, ['models'], reason='videos_config_updated')
 
     values = await get_video_config_values()
     await publish_event(

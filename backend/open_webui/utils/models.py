@@ -500,12 +500,58 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
         try:
             request.app.state.MODELS.set(models_dict)
         except Exception as e:
-            log.warning(f'Failed to update Redis model cache, using in-process cache: {e}')
-            request.app.state.MODELS = models_dict
+            log.warning(f'Failed to update Redis model cache, retaining RedisDict handle: {e}')
     else:
         request.app.state.MODELS = models_dict
 
     return models
+
+
+async def invalidate_models_cache(
+    request: Request,
+    *,
+    clear_base_models: bool = False,
+    reason: str = 'models_updated',
+    notify_cluster: bool = True,
+) -> None:
+    """Clear merged model registry caches locally/in Redis and notify peer cluster nodes."""
+    if clear_base_models:
+        await openai.get_all_models.cache.clear()
+        await openai.get_tether_models.cache.clear()
+        await ollama.get_all_models.cache.clear()
+        redis = getattr(request.app.state, 'redis', None)
+        if redis is not None:
+            try:
+                await redis.delete(BASE_MODELS_CACHE_KEY)
+            except Exception as e:
+                log.warning(f'Failed to delete Redis base models cache: {e}')
+        request.app.state.BASE_MODELS = []
+        for attr in ('OPENAI_MODELS', 'OLLAMA_MODELS'):
+            provider_models = getattr(request.app.state, attr, None)
+            if hasattr(provider_models, 'clear'):
+                try:
+                    provider_models.clear()
+                except Exception as e:
+                    log.warning(f'Failed to clear {attr}: {e}')
+
+    models = getattr(request.app.state, 'MODELS', None)
+    if hasattr(models, 'clear'):
+        try:
+            models.clear()
+        except Exception as e:
+            log.warning(f'Failed to clear MODELS cache: {e}')
+    else:
+        request.app.state.MODELS = {}
+
+    if notify_cluster:
+        from open_webui.utils.cluster import notify_cluster_change
+
+        await notify_cluster_change(
+            request.app,
+            ['models'],
+            reason=reason,
+            options={'clear_base_models': clear_base_models},
+        )
 
 
 async def add_tether_model(request: Request, user, model_id, models=None):

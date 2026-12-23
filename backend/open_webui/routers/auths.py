@@ -1703,6 +1703,10 @@ async def update_oauth_config(request: Request, form_data: OAuthConfigForm, user
     except ValueError as e:
         raise HTTPException(400, detail=str(e))
     await Config.upsert(oauth_config_updates(form_data.model_dump(exclude_none=True)))
+    await request.app.state.oauth_manager.reload()
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(request.app, ['oauth'], reason='oauth_config_updated')
     return await get_oauth_config_values()
 
 

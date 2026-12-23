@@ -259,6 +259,13 @@ class CachedRedisDict(RedisDict):
         super().delete_many(*keys)
         self._checked_at = None
 
+    def invalidate_local_cache(self) -> None:
+        """Drop this worker's in-process snapshot so the next read checks Redis immediately."""
+        self._cache = {}
+        self._cached_signature = None
+        self._cached_values = None
+        self._checked_at = None
+
     def __getitem__(self, key):
         value = self._refresh_cache().get(key)
         if value is None:

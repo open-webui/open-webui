@@ -488,6 +488,9 @@ async def create_new_model(
             detail=ERROR_MESSAGES.DEFAULT(),
         )
 
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, reason='model_created')
     await publish_event(
         request,
         EVENTS.MODEL_CREATED,
@@ -779,6 +782,9 @@ async def import_models(
                         raise
 
                     imported_ids.append(model_id)
+            from open_webui.utils.models import invalidate_models_cache
+
+            await invalidate_models_cache(request, reason='models_imported')
             await publish_event(
                 request,
                 EVENTS.MODEL_IMPORTED,
@@ -831,6 +837,9 @@ async def sync_models(
             model.meta.background_image_url = previous.meta.background_image_url
         await _verify_images(request, model.meta, user, owner_id, db, previous.meta if previous else None)
     models = await Models.sync_models(user.id, form_data.models, db=db)
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, reason='models_synced')
     await publish_event(
         request,
         EVENTS.MODEL_SYNCED,
@@ -1040,6 +1049,9 @@ async def set_model_version(
     result = await Models.update_model_by_id(id, form, db=db, user_id=user.id, production_version_id=entry.id)
     if result is None:
         raise HTTPException(404, ERROR_MESSAGES.NOT_FOUND)
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, reason='model_version_updated')
     await publish_event(
         request,
         EVENTS.MODEL_UPDATED,
@@ -1231,6 +1243,9 @@ async def toggle_model_by_id(
             model = await Models.toggle_model_by_id(id, db=db)
 
             if model:
+                from open_webui.utils.models import invalidate_models_cache
+
+                await invalidate_models_cache(request, reason='model_toggled')
                 await publish_event(
                     request,
                     EVENTS.MODEL_ENABLED if model.is_active else EVENTS.MODEL_DISABLED,
@@ -1323,6 +1338,9 @@ async def update_model_by_id(
     await _check_model_controls(form_data, model, user, request)
     model = await Models.update_model_by_id(form_data.id, form_data, db=db, user_id=user.id)
     if model:
+        from open_webui.utils.models import invalidate_models_cache
+
+        await invalidate_models_cache(request, reason='model_updated')
         await publish_event(
             request,
             EVENTS.MODEL_UPDATED,
@@ -1404,6 +1422,9 @@ async def update_model_access_by_id(
     await Models.update_model_updated_at_by_id(form_data.id, db=db)
 
     model = await Models.get_model_by_id(form_data.id, db=db)
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, reason='model_access_updated')
     await publish_event(
         request,
         EVENTS.MODEL_ACCESS_UPDATED,
@@ -1448,6 +1469,9 @@ async def delete_model_by_id(
 
     result = await Models.delete_model_by_id(form_data.id, db=db)
     if result:
+        from open_webui.utils.models import invalidate_models_cache
+
+        await invalidate_models_cache(request, reason='model_deleted')
         await publish_event(
             request,
             EVENTS.MODEL_DELETED,
@@ -1464,5 +1488,8 @@ async def delete_all_models(
 ):
     result = await Models.delete_all_models(db=db)
     if result:
+        from open_webui.utils.models import invalidate_models_cache
+
+        await invalidate_models_cache(request, reason='models_deleted_all')
         await publish_event(request, EVENTS.MODEL_DELETED, actor=user, subject_type='model')
     return result

@@ -539,6 +539,9 @@ async def provision(
         await step('health')
         await tunnels.socket_for(machine_id)
         await set_machines(request)  # load its OpenAPI spec like any other machine
+        from open_webui.utils.cluster import notify_cluster_change
+
+        await notify_cluster_change(request.app, ['machines'], reason='machine_provisioned')
         await notify_machines_changed([admin_id])
         await step('ready', message=warning)
     except Exception as error:
@@ -600,6 +603,9 @@ async def install(request, machine_id: str, admin_id: str, deps: list[str], pack
         if 'Will run:' in output:  # something was installed: restart so the server offers it
             await restart(machine_id)
             await set_machines(request)
+            from open_webui.utils.cluster import notify_cluster_change
+
+            await notify_cluster_change(request.app, ['machines'], reason='machine_packages_installed')
         await step('ready', output=output.strip()[-2000:])
     except Exception as error:
         log.exception('Installing packages on %s failed', machine_id)

@@ -283,6 +283,11 @@ async def update_config(request: Request, form_data: ImagesConfig, user=Depends(
     updates = config_updates(form_data.model_dump(exclude={'IMAGE_CONNECTIONS'}), IMAGE_CONFIG_KEYS)
     updates[IMAGE_CONNECTIONS_CONFIG_KEY] = connections
     await Config.upsert(updates)
+    from open_webui.utils.cluster import notify_cluster_change
+    from open_webui.utils.images.connections import get_synced_image_models
+
+    await get_synced_image_models.cache.clear()
+    await notify_cluster_change(request.app, ['models'], reason='images_config_updated')
 
     values = await get_config_values(IMAGE_CONFIG_KEYS)
     await publish_event(
