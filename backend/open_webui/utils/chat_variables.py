@@ -6,8 +6,8 @@ from typing import Any
 from open_webui.utils.json_codec import JSONCodec
 
 CHAT_VARIABLE_KEY_RE = re.compile(r'^[a-z][a-z0-9_]*$')
-CHAT_VARIABLE_ANY_RE = re.compile(r'{{\s*chat\.variables\.([^\s|}]+)(?:\s*\|\s*([^}]*))?\s*}}')
-USER_VARIABLE_ANY_RE = re.compile(r'{{\s*user\.variables\.([^\s|}]+)(?:\s*\|\s*([^}]*))?\s*}}')
+CHAT_VARIABLE_ANY_RE = re.compile(r'{{\s*chat\.variables\.([^\s|{}]+)\s*(?:\|([^{}]*))?}}')
+USER_VARIABLE_ANY_RE = re.compile(r'{{\s*user\.variables\.([^\s|{}]+)\s*(?:\|([^{}]*))?}}')
 MAX_VARIABLE_VALUE_LENGTH = 20_000
 MAX_VARIABLES_JSON_LENGTH = 100_000
 MAX_JSON_VALUE_DEPTH = 32

@@ -1,9 +1,7 @@
 export const placeholders = (text: string) =>
 	[
 		...new Set(
-			Array.from(text.matchAll(/\{\{\s*-?\s*([^},]+)(?:,[^}]+)?\s*\}\}/g), (match) =>
-				match[1].trim()
-			)
+			Array.from(text.matchAll(/\{\{(?:\s*-)?([^},]+)(?:,[^}]+)?\}\}/g), (match) => match[1].trim())
 		)
 	].sort();
 

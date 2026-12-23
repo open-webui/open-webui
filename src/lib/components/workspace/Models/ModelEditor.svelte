@@ -350,8 +350,8 @@
 		const variables = extractInputVariables(prompt);
 		const warnings: string[] = [];
 		const seenDefinitions: Record<string, string> = {};
-		const typedRegex = /{{\s*chat\.variables\.([a-zA-Z0-9_.-]+)\s*\|\s*([^}]*)\s*}}/g;
-		const typedUserRegex = /{{\s*user\.variables\.([a-zA-Z0-9_.-]+)\s*\|\s*([^}]*)\s*}}/g;
+		const typedRegex = /{{\s*chat\.variables\.([a-zA-Z0-9_.-]+)\s*\|([^{}]*)}}/g;
+		const typedUserRegex = /{{\s*user\.variables\.([a-zA-Z0-9_.-]+)\s*\|([^{}]*)}}/g;
 
 		for (const match of prompt.matchAll(typedRegex)) {
 			const key = match[1];
