@@ -285,7 +285,7 @@ class DocumentSession {
 		this.socket.emit(
 			'ydoc:document:update',
 			{ document_id: this.documentId, update, initialize: true },
-			(state: number[] | null) => {
+			(state: ArrayBuffer | null) => {
 				if (!state || !this.primary) return;
 				Y.applyUpdate(this.doc, new Uint8Array(state), 'server');
 				this.markSynced();
