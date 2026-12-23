@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getAccessToken } from '$lib/stores/session';
+	import { safeColor } from '$lib/utils';
 	import { getPageContext } from '$lib/utils/page';
 	const { goto, url: pageUrl, tab: pageTab, active } = getPageContext();
 
@@ -486,7 +487,7 @@
 							>
 								<span
 									class="size-2.5 shrink-0 rounded-full"
-									style="background-color: {cal.color || '#3b82f6'};"
+									style="background-color: {safeColor(cal.color) || '#3b82f6'};"
 								></span>
 								<span class="min-w-0 flex-1 truncate text-start">{cal.name}</span>
 								{#if cal.user_id !== $user?.id && cal.user}
@@ -524,7 +525,7 @@
 									<button type="button" on:click={() => handleEditCalendar(cal)}>
 										<span
 											class="size-2.5 shrink-0 rounded-full"
-											style="background-color: {cal.color || '#3b82f6'};"
+											style="background-color: {safeColor(cal.color) || '#3b82f6'};"
 										></span>
 										<span class="min-w-0 flex-1 truncate text-start">{cal.name}</span>
 									</button>

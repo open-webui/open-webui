@@ -133,6 +133,7 @@ export default Node.create<{
 						const current = target && directory?.title(target, this.options.currentNoteId());
 						if (current) link.textContent = current;
 					}
+					for (const element of body.querySelectorAll('a, code')) element.removeAttribute('class');
 				} catch {
 					body.textContent = '';
 				}

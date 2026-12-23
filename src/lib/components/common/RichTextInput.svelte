@@ -206,7 +206,7 @@
 		}
 	});
 
-	import { TableKit } from '@tiptap/extension-table';
+	import { Table, TableKit } from '@tiptap/extension-table';
 	import { ListKit } from '@tiptap/extension-list';
 	import { Placeholder, CharacterCount } from '@tiptap/extensions';
 
@@ -217,6 +217,7 @@
 	import FileHandler from '@tiptap/extension-file-handler';
 	import Typography from '@tiptap/extension-typography';
 	import Highlight from '@tiptap/extension-highlight';
+	import Link from '@tiptap/extension-link';
 	import Code from '@tiptap/extension-code';
 	import Italic from '@tiptap/extension-italic';
 	import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
@@ -233,6 +234,7 @@
 				);
 				(pre as HTMLElement).classList.add('hljs');
 				(pre as HTMLElement).style.margin = '0';
+				contentDOM!.className = contentDOM!.className.split(/\s/)[0];
 				const button = document.createElement('button');
 				button.type = 'button';
 				button.contentEditable = 'false';
@@ -311,6 +313,29 @@
 					type: this.type
 				})
 			];
+		}
+	});
+
+	const FixedLink = Link.extend({
+		// Without the class in renderHTML, opening an old note would save it again.
+		addMarkView() {
+			return ({ mark }) => {
+				const { dom, contentDOM } = DOMSerializer.renderSpec(
+					document,
+					mark.type.spec.toDOM!(mark, true)
+				);
+				(dom as HTMLElement).removeAttribute('class');
+				return { dom: dom as HTMLElement, contentDOM };
+			};
+		}
+	});
+
+	const FixedTable = Table.extend({
+		renderHTML(props) {
+			const table = this.parent!(props) as any;
+			// Stored column widths may be text.
+			if (table[1].style.includes(';')) delete table[1].style;
+			return table;
 		}
 	});
 
@@ -1057,7 +1082,7 @@
 			extensions: [
 				...extensions,
 				StarterKit.configure({
-					link: link ? { autolink: autoFormat, linkOnPaste: autoFormat } : false,
+					link: false,
 					code: false, // Disabled in favor of FixedCode (see workaround above)
 					...(messageInput ? { italic: false } : {}),
 					// When rich text is on, ListKit + CodeBlockLowlight provide these.
@@ -1078,6 +1103,7 @@
 					...(richText ? {} : { strike: false })
 				}),
 				FixedCode,
+				...(link ? [FixedLink.configure({ autolink: autoFormat, linkOnPaste: autoFormat })] : []),
 				...(messageInput ? [PromptItalic] : []),
 				...(dragHandle ? [ListItemDragHandle] : []),
 				Placeholder.configure({ placeholder: () => _placeholder, showOnlyWhenEditable: false }),
@@ -1099,9 +1125,8 @@
 								}
 							}),
 							Typography,
-							TableKit.configure({
-								table: { resizable: true }
-							}),
+							FixedTable.configure({ resizable: true }),
+							TableKit.configure({ table: false }),
 							ListKit.configure({
 								taskItem: {
 									nested: true

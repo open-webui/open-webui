@@ -58,7 +58,7 @@ export const AIAutocompletion = Extension.create({
 						default: null,
 						parseHTML: (element) => element.getAttribute('class'),
 						renderHTML: (attributes) => {
-							if (!attributes.class) return {};
+							if (attributes.class !== 'ai-autocompletion') return {};
 							return { class: attributes.class };
 						}
 					},
