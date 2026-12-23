@@ -1086,7 +1086,7 @@ def _strip_null_bytes_deep(obj):
         for k, v in obj.items():
             cleaned[sanitize_text_for_db(k) if isinstance(k, str) else k] = _strip_null_bytes_deep(v)
         return cleaned
-    elif isinstance(obj, list):
+    elif isinstance(obj, (list, tuple, set, frozenset)):
         return [_strip_null_bytes_deep(v) for v in obj]
     return obj
 
@@ -1106,7 +1106,7 @@ def _has_null_bytes_or_surrogates(obj) -> bool:
             return True
     elif isinstance(obj, dict):
         return any(_has_null_bytes_or_surrogates(k) or _has_null_bytes_or_surrogates(v) for k, v in obj.items())
-    elif isinstance(obj, list):
+    elif isinstance(obj, (list, tuple, set, frozenset)):
         return any(_has_null_bytes_or_surrogates(v) for v in obj)
     return False
 
