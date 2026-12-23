@@ -32,7 +32,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.models import Models
 from open_webui.models.users import UserModel
 from open_webui.socket.utils import RedisDict
-from open_webui.utils.access_control import check_model_access, get_model_info
+from open_webui.utils.access_control import check_model_access, get_model_info, resolve_model_id
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.cache import cached
@@ -900,7 +900,7 @@ async def show_model_info(
     model = payload.get('model')
 
     if url_idx is None:
-        await check_model_access(user, await get_model_info(request, model), BYPASS_MODEL_ACCESS_CONTROL)
+        model = payload['model'] = await resolve_model_id(request, user, model)
 
         await get_all_models(request, user=user)
         models = request.app.state.OLLAMA_MODELS
@@ -914,7 +914,7 @@ async def show_model_info(
     prefix_id = api_config.get('prefix_id')
     payload['model'] = strip_provider_model_prefix(payload['model'], prefix_id)
     if isinstance(payload.get('name'), str):
-        payload['name'] = strip_provider_model_prefix(payload['name'], prefix_id)
+        payload['name'] = payload['model']
 
     return await send_request(
         f'{url}/api/show',
@@ -951,7 +951,7 @@ async def embed(
 
     log.debug('generate_ollama_batch_embeddings %s', form_data)
     set_audit_model(form_data.model)
-    await check_model_access(user, await get_model_info(request, form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
+    form_data.model = await resolve_model_id(request, user, form_data.model)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
 
     if url_idx is None:
@@ -1005,7 +1005,7 @@ async def embeddings(
 
     log.debug('generate_ollama_embeddings %s', form_data)
     set_audit_model(form_data.model)
-    await check_model_access(user, await get_model_info(request, form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
+    form_data.model = await resolve_model_id(request, user, form_data.model)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
 
     if url_idx is None:
@@ -1066,7 +1066,7 @@ async def generate_completion(
         raise HTTPException(status_code=503, detail=ERROR_MESSAGES.OLLAMA_API_DISABLED)
 
     set_audit_model(form_data.model)
-    await check_model_access(user, await get_model_info(request, form_data.model), BYPASS_MODEL_ACCESS_CONTROL)
+    form_data.model = await resolve_model_id(request, user, form_data.model)
     await validate_ollama_backend_idx(request, form_data.model, url_idx, user)
 
     if url_idx is None:

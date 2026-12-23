@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import HTTPException
 from open_webui.config import DEFAULT_USER_PERMISSIONS
+from open_webui.env import BYPASS_MODEL_ACCESS_CONTROL
 from open_webui.models.access_grants import (
     normalize_access_grants,
     strip_anyone_access_grants,
@@ -468,3 +469,12 @@ async def check_model_access(
         if user.role != 'admin':
             log.warning('Model access denied: user_id=%r reason=model_unregistered', user.id)
             raise HTTPException(status_code=403, detail='Model not found')
+
+
+async def resolve_model_id(request: HTTPConnection, user: UserModel, model_id: str) -> str:
+    """Enforce access to a model and return the id to request, which is the base model's for a workspace model."""
+    model_info = await get_model_info(request, model_id)
+    await check_model_access(user, model_info, BYPASS_MODEL_ACCESS_CONTROL)
+    if model_info and model_info.base_model_id:
+        return model_info.base_model_id
+    return model_id
