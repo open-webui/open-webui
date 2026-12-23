@@ -6807,7 +6807,7 @@
 	<Modal ariaLabel={$i18n.t('Chat Variables')} bind:show={showChatVariablesModal} size="md">
 		<div>
 			<div class="flex justify-between px-4 pt-3 pb-1 dark:text-base-300">
-				<div class="self-center text-sm font-medium">{$i18n.t('Chat Variables')}</div>
+				<h2 class="self-center text-sm font-medium">{$i18n.t('Chat Variables')}</h2>
 				<button
 					aria-label={$i18n.t('Close')}
 					class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"

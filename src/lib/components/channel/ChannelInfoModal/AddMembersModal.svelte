@@ -90,9 +90,9 @@
 		<div>
 			<div class=" flex justify-between dark:text-base-100 px-4 pt-3 mb-1">
 				<div class="text-sm font-medium self-center">
-					<div class="flex items-center gap-0.5 shrink-0">
+					<h2 class="flex items-center gap-0.5 shrink-0">
 						{$i18n.t('Add Members')}
-					</div>
+					</h2>
 				</div>
 				<button
 					aria-label={$i18n.t('Close')}

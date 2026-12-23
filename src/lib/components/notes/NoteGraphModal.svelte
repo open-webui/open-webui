@@ -46,7 +46,7 @@
 <Modal bind:show size="xl" ariaLabel={$i18n.t('Graph view')}>
 	<div class="flex h-[min(52rem,85dvh)] flex-col">
 		<div class="flex justify-between px-4 pt-3 pb-2 dark:text-base-100">
-			<div class="self-center text-sm font-medium">{$i18n.t('Graph view')}</div>
+			<h2 class="self-center text-sm font-medium">{$i18n.t('Graph view')}</h2>
 			<button
 				aria-label={$i18n.t('Close')}
 				class="self-center rounded-lg px-0 py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"

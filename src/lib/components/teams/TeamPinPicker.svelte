@@ -64,7 +64,7 @@
 <!-- The share dialog's Add Access layout, with the member picker's search and rows. -->
 <Modal ariaLabel={$i18n.t('Pinned')} size="sm" bind:show>
 	<div class="flex justify-between px-4 pt-3 mb-1 dark:text-base-100">
-		<div class="self-center text-sm font-medium">{$i18n.t('Pinned')}</div>
+		<h2 class="self-center text-sm font-medium">{$i18n.t('Pinned')}</h2>
 		<button
 			aria-label={$i18n.t('Close')}
 			class="self-center rounded-lg px-0 py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200"

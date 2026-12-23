@@ -342,7 +342,7 @@
 	<Modal bind:show={showPicker} ariaLabel={$i18n.t('Choose working directory')} size="md">
 		<div class="px-2 py-4">
 			<div class="mb-3 flex items-center justify-between px-2 text-sm">
-				<span>{$i18n.t('Choose working directory')}</span>
+				<h2>{$i18n.t('Choose working directory')}</h2>
 				<button
 					type="button"
 					aria-label={$i18n.t('Close')}

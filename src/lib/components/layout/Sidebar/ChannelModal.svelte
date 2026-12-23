@@ -143,13 +143,13 @@
 <Modal ariaLabel={edit ? $i18n.t('Edit Channel') : $i18n.t('Create Channel')} size="md" bind:show>
 	<div>
 		<div class=" flex justify-between dark:text-base-300 px-4 pt-3 pb-1">
-			<div class=" text-sm self-center">
+			<h2 class=" text-sm self-center">
 				{#if edit}
 					{$i18n.t('Edit Channel')}
 				{:else}
 					{$i18n.t('Create Channel')}
 				{/if}
-			</div>
+			</h2>
 			<button
 				aria-label={$i18n.t('Close')}
 				class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"

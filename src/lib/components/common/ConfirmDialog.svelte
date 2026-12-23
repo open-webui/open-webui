@@ -191,13 +191,13 @@
 			}}
 		>
 			<div class="px-5 py-5 flex flex-col">
-				<div class="text-sm font-medium dark:text-base-200 mb-2.5">
+				<h2 class="text-sm font-medium dark:text-base-200 mb-2.5">
 					{#if title !== ''}
 						{title}
 					{:else}
 						{$i18n.t('Confirm your action')}
 					{/if}
-				</div>
+				</h2>
 
 				<slot>
 					<div class=" text-sm text-base-500 flex-1">

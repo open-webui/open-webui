@@ -46,7 +46,7 @@
 
 <Modal ariaLabel={data?.server_name} bind:show size="sm">
 	<div class="flex justify-between dark:text-base-300 px-4 pt-3 pb-1">
-		<div class="text-sm font-medium self-center">{data.server_name}</div>
+		<h2 class="text-sm font-medium self-center">{data.server_name}</h2>
 		<button
 			type="button"
 			aria-label={$i18n.t('Close')}

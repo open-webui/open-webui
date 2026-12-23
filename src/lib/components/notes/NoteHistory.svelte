@@ -56,7 +56,7 @@
 	<div class="flex h-[min(36rem,80dvh)] flex-col p-1">
 		<div class="flex items-center justify-between px-3 pt-2 pb-3">
 			<div class="min-w-0">
-				<div class="text-sm">{$i18n.t('Version history')}</div>
+				<h2 class="text-sm">{$i18n.t('Version history')}</h2>
 				<div class="truncate text-xs text-base-500">{pageTitle}</div>
 			</div>
 			{#if editable && selected}

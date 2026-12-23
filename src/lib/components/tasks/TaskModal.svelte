@@ -149,7 +149,7 @@
 			<div class="flex min-w-0 items-center gap-1 text-xs text-base-500 dark:text-base-400">
 				<TaskFolder folder={target} onChange={(next) => void chooseFolder(next)} />
 				<span aria-hidden="true">›</span>
-				<span>{$i18n.t('New task')}</span>
+				<h2>{$i18n.t('New task')}</h2>
 			</div>
 			<button
 				type="button"

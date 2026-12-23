@@ -121,9 +121,9 @@
 	{:else}
 		<div>
 			<div class=" flex justify-between dark:text-base-100 px-4 pt-3 pb-1">
-				<div class=" text-sm font-medium self-center">
+				<h2 class=" text-sm font-medium self-center">
 					{$i18n.t('Manage Models')}
-				</div>
+				</h2>
 				<button
 					aria-label={$i18n.t('Close')}
 					class="self-center rounded-lg py-1 text-base-500 transition hover:text-base-700 dark:text-base-400 dark:hover:text-base-200 px-0"
