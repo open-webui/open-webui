@@ -992,6 +992,8 @@ async def signup(
 
     if WEBUI_AUTH:
         if has_users:
+            if not ENABLE_PASSWORD_AUTH or WEBUI_AUTH_TRUSTED_EMAIL_HEADER:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACTION_PROHIBITED)
             if not await Config.get('ui.enable_signup') or not await Config.get('ui.enable_login_form'):
                 raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
         # Don't gate the first admin on ENABLE_SIGNUP: it auto-disables and can persist stale across a DB reset.
