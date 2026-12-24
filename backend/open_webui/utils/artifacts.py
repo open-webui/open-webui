@@ -12,6 +12,7 @@ import re
 import time
 import uuid
 import zipfile
+from itertools import pairwise
 from pathlib import Path
 from typing import Literal
 
@@ -196,6 +197,8 @@ async def read_source(request, user, metadata: dict, source: str) -> dict[str, b
 
 async def apply_operations(artifact_id: str, files: list[dict], operations: list, request, user, metadata: dict):
     """The file list after the operations, and what was stored for it. Nothing stays stored if one fails."""
+    if len(operations) > 2 * MAX_FILES:
+        raise ArtifactOperationError(f'One request may contain at most {2 * MAX_FILES} operations')
     limit = await Config.get('rag.file.max_size')
     result = {file['path']: file for file in files}
     contents = {file['hash']: file['storage_path'] for file in files}
@@ -227,7 +230,8 @@ async def apply_operations(artifact_id: str, files: list[dict], operations: list
         }
 
     def under(path: str) -> list[str]:
-        return [name for name in result if not path or name == path or name.startswith(path + '/')]
+        folder = path + '/'
+        return [name for name in result if not path or name == path or name.startswith(folder)]
 
     try:
         for index, raw in enumerate(operations):
@@ -278,9 +282,9 @@ async def apply_operations(artifact_id: str, files: list[dict], operations: list
             raise ArtifactOperationError('An artifact needs an index.html')
         if len(result) > MAX_FILES:
             raise ArtifactOperationError(f'An artifact may contain at most {MAX_FILES} files')
-        for path in result:
-            if any(str(parent) in result for parent in Path(path).parents if str(parent) != '.'):
-                raise ArtifactOperationError(f'A file is also used as a folder: {path}')
+        for parent, path in pairwise(sorted(name + '/' for name in result)):
+            if path.startswith(parent):
+                raise ArtifactOperationError(f'A file is also used as a folder: {path[:-1]}')
     except BaseException:
         await delete_contents(stored)
         raise

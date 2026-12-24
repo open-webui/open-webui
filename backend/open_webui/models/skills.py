@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from typing import Optional
@@ -424,7 +425,7 @@ class SkillsTable:
                 )
                 files = files if files is not None else skill.data['files']
                 if updated.get('operations') is not None:
-                    files = apply_operations(files, updated['operations'])
+                    files = await asyncio.to_thread(apply_operations, files, updated['operations'])
                 if updated.get('content') is not None:
                     files = [f for f in files if f['path'] != 'SKILL.md'] + [
                         {'path': 'SKILL.md', 'content': updated['content']}
