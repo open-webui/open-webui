@@ -237,8 +237,9 @@ async def _verify_knowledge_file_access(
     user,
     db: AsyncSession,
     previous: list | None = None,
+    is_new_model: bool = False,
 ) -> None:
-    """Raise 403 if any newly added knowledge item references a file the caller cannot read."""
+    """Raise 403 if any newly added knowledge item references a file the caller cannot write."""
     if not knowledge_items or user.role == 'admin':
         return
     previous_file_ids = {
@@ -250,9 +251,16 @@ async def _verify_knowledge_file_access(
         file_id = item.get('id')
         if not file_id or file_id in previous_file_ids:
             continue
-        if not await has_access_to_file(file_id, 'read', user, db=db):
+        if not await has_access_to_file(file_id, 'write', user, db=db):
+            # A copy of a model the caller can open keeps its files.
+            if is_new_model and await has_access_to_file(file_id, 'read', user, db=db):
+                model_owners = await Models.get_model_owner_ids_by_file_id(file_id, owner_id=None, db=db)
+                if user.id in model_owners.values() or await AccessGrants.get_accessible_resource_ids(
+                    user_id=user.id, resource_type='model', resource_ids=list(model_owners), permission='read', db=db
+                ):
+                    continue
             log.warning(
-                'knowledge file access denied: user %s cannot read file %s',
+                'knowledge file access denied: user %s cannot write file %s',
                 user.id,
                 file_id,
             )
@@ -467,6 +475,7 @@ async def create_new_model(
         getattr(form_data.meta, 'knowledge', None) if form_data.meta else None,
         user,
         db,
+        is_new_model=True,
     )
 
     await _verify_images(request, form_data.meta, user, user.id, db)
@@ -710,6 +719,7 @@ async def import_models(
                         user,
                         db,
                         existing_model.meta.knowledge if existing_model else None,
+                        is_new_model=existing_model is None,
                     )
                     await _check_model_controls(imported_model, existing_model, user, request)
                     uploaded = None
@@ -989,7 +999,7 @@ async def _verify_version_dependencies(request, form, user, db, previous: list |
             if item['id'] in previous_file_ids:
                 continue
             file = await Files.get_file_by_id(item['id'], db=db)
-            if not file or not (user.role == 'admin' or await has_access_to_file(file.id, 'read', user, db=db)):
+            if not file or not (user.role == 'admin' or await has_access_to_file(file.id, 'write', user, db=db)):
                 raise HTTPException(400, 'A referenced knowledge file is missing or inaccessible.')
         elif item.get('type') == 'note':
             await require_resource('note', item['id'], await Notes.get_note_by_id(item['id'], db=db))
