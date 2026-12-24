@@ -243,9 +243,10 @@
 		});
 	}
 
-	async function flushActivePage() {
+	async function flushActivePage(leaving = false) {
 		while (pendingFileUploads.size) await Promise.all([...pendingFileUploads]);
-		if (note?.write_access && inputElement) await inputElement.flush();
+		if (note?.write_access && inputElement && (!leaving || editor?.isEditable))
+			await inputElement.flush();
 		if (debounceTimeout || titleInputFocused) {
 			if (debounceTimeout) clearTimeout(debounceTimeout);
 			debounceTimeout = null;
@@ -259,7 +260,7 @@
 		url.searchParams.set('page', pageId);
 		try {
 			pageBusy = true;
-			await flushActivePage();
+			await flushActivePage(true);
 			await goto(url.pathname + url.search, { noScroll: true, keepFocus: true });
 		} catch (error) {
 			toast.error(String(error));
@@ -967,7 +968,7 @@
 	const flushBeforeLeave = async () => {
 		if (!note || !inputElement || loading || pageBusy) return;
 		try {
-			await flushActivePage();
+			await flushActivePage(true);
 		} catch (error) {
 			toast.error(String(error));
 			throw error;
