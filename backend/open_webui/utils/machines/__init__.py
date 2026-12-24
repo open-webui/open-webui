@@ -426,29 +426,26 @@ def machine_headers(connection):
 async def can_use_session_machine(user, chat, state: dict) -> bool:
     """Whether a chat's agent machine is the caller's own, or belongs to someone who shared the chat for replies."""
     from open_webui.models.access_grants import AccessGrants
-    from open_webui.models.folders import Folders
+    from open_webui.models.config import Config
     from open_webui.models.shared_chats import SharedChats
-    from open_webui.utils.access_control.folders import has_folder_access
     from open_webui.utils.agents.session import instance_user_id_of
 
     instance_user_id = instance_user_id_of(state)
     if instance_user_id == user.id:
         return True
-    # Mirrors the write channels of Chats.has_chat_access.
+    # Tether machines, which the config doesn't list, and ones with Open WebUI Access stay their owner's.
+    machine_id = state['machine_id']
+    connection_id = split_template_id(machine_id)[0] if machine_id.startswith('template:') else machine_id
+    connections = await Config.get('machines.connections', []) or []
+    connection = next((c for c in connections if c.get('id') == connection_id), None)
+    if not connection or (connection.get('config') or {}).get('open_webui_access', False):
+        return False
     shared = await SharedChats.get_by_chat_id(chat.id)
     if (
         shared
         and shared.user_id == instance_user_id
         and shared.chat.get('share_mode') == 'continue'
         and await AccessGrants.has_access(user.id, 'shared_chat', chat.id, 'read')
-    ):
-        return True
-    folder = await Folders.get_folder_by_id(chat.folder_id) if chat.folder_id else None
-    if (
-        folder
-        and folder.user_id == instance_user_id
-        and (folder.data or {}).get('share_mode') == 'continue'
-        and await has_folder_access(user.id, folder, 'write', None)
     ):
         return True
     return False
@@ -580,6 +577,10 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
         if stored and stored != machine_id:
             raise HTTPException(409, 'Chat machine selection changed; refresh the chat')
 
+    open_webui_access = (connection.get('config') or {}).get('open_webui_access', False)
+    if scope == 'chat' and chat and chat.user_id != user.id and open_webui_access:
+        return None
+
     principal = instance_user
     if not shared_session and scope == 'chat' and chat:
         owner = user if chat.user_id == user.id else await get_verified_user_by_id(chat.user_id)
@@ -591,7 +592,8 @@ async def find_machine_connection(user, machine_id, metadata=None, request=None)
             and not await has_connection_write_access(owner, connection)
         ):
             raise HTTPException(403, 'Machine connection access denied')
-        principal = owner
+        if await can_use_session_machine(user, chat, {'machine_id': machine_id, 'user': owner.id}):
+            principal = owner
     elif (
         scope == 'chat'
         and chat
