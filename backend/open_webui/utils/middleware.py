@@ -4225,11 +4225,17 @@ async def background_tasks_handler(ctx):
                     expected_title = None
                     if str(message['model']).startswith('agent:'):
                         first_user = next((m for m in messages if m.get('role') == 'user'), {})
-                        title = (
-                            replace_skill_mentions_with_labels(first_user.get('content', '')).strip()[:50] or 'New Chat'
-                        )
+                        first_user_content = first_user.get('content', '')
+                        first_user_text = first_user_content if isinstance(first_user_content, str) else ''
+                        labeled_first_user = replace_skill_mentions_with_labels(first_user_text).strip()
+                        title = labeled_first_user[:50] or 'New Chat'
+                        expected_initial_titles = {'New Chat'}
+                        if draft_title := first_user_text.strip()[:100]:
+                            expected_initial_titles.add(draft_title)
+                        if labeled_draft_title := labeled_first_user[:100]:
+                            expected_initial_titles.add(labeled_draft_title)
                         updated = await Chats.update_chat_title_by_id(
-                            metadata['chat_id'], title, expected_title='New Chat'
+                            metadata['chat_id'], title, expected_title=expected_initial_titles
                         )
                         if not updated:
                             return  # The chat was deleted or already renamed.
