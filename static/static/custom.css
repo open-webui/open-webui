@@ -1,0 +1,218 @@
+/* =========================================================
+   EMI-AI | Enterprise Theme
+   Brand: Navy #123456 | Cyan #00AEEF | White #FFFFFF
+   ========================================================= */
+
+:root {
+    --emi-ai-navy: #123456;
+    --emi-ai-cyan: #00AEEF;
+    --emi-ai-white: #FFFFFF;
+
+    --emi-ai-cyan-soft: rgba(0, 174, 239, 0.10);
+    --emi-ai-cyan-border: rgba(0, 174, 239, 0.35);
+
+    --emi-ai-radius: 12px;
+}
+
+/* ================= APP PALETTE HOOK =================
+   The UI colours come from Tailwind `base-*` utilities, which Open WebUI mixes
+   from --app-bg (background) and --app-fg (strongest text) in src/tailwind.css.
+   Setting these two variables re-tints every surface, border and text colour in
+   both themes. A user-chosen theme colour (set inline by theme.ts) still wins. */
+
+html:not(.dark) {
+    --app-bg: #FFFFFF;
+    --app-fg: #123456;
+}
+
+html.dark {
+    --app-bg: #0D1B2A;
+    --app-fg: #FFFFFF;
+}
+
+/* ================= LIGHT THEME ================= */
+
+html:not(.dark) {
+    --emi-ai-surface: #FFFFFF;
+    --emi-ai-surface-secondary: #F4F7FA;
+    --emi-ai-border: #E1E8EF;
+    --emi-ai-text: #123456;
+}
+
+/* ================= DARK THEME ================= */
+
+html.dark {
+    --emi-ai-surface: #101C2B;
+    --emi-ai-surface-secondary: #16263A;
+    --emi-ai-border: #263D56;
+    --emi-ai-text: #FFFFFF;
+}
+
+/* ================= GLOBAL INTERFACE ================= */
+
+body {
+    accent-color: var(--emi-ai-cyan);
+}
+
+::selection {
+    background: rgba(0, 174, 239, 0.25);
+}
+
+/* ================= SIDEBAR ================= */
+
+/* The sidebar is <div id="sidebar">, not <aside> */
+#sidebar,
+#sidebar nav {
+    scrollbar-width: thin;
+}
+
+/* Navigation hover */
+#sidebar a:hover,
+#sidebar button:hover {
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* ================= PRIMARY ACTIONS ================= */
+
+/* Main chat send button */
+#send-message-button:not(:disabled) {
+    background-color: var(--emi-ai-cyan) !important;
+    color: var(--emi-ai-white) !important;
+    transition: background-color 150ms ease, transform 150ms ease;
+}
+
+#send-message-button:not(:disabled):hover {
+    background-color: var(--emi-ai-navy) !important;
+}
+
+#send-message-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Keyboard focus */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--emi-ai-navy); /* navy: 3:1+ contrast on white */
+    outline-offset: 2px;
+}
+
+html.dark button:focus-visible,
+html.dark a:focus-visible,
+html.dark input:focus-visible,
+html.dark textarea:focus-visible {
+    outline-color: var(--emi-ai-cyan);
+}
+
+/* ================= INPUTS ================= */
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus {
+    border-color: var(--emi-ai-cyan) !important;
+}
+
+/* ================= DROPDOWNS ================= */
+
+[role="menu"],
+[role="listbox"] {
+    border-color: var(--emi-ai-border);
+}
+
+/* ================= PANELS AND CARDS ================= */
+
+html:not(.dark) .rounded-xl,
+html:not(.dark) .rounded-2xl {
+    border-color: var(--emi-ai-border);
+}
+
+/* ================= SCROLLBARS ================= */
+
+* {
+    scrollbar-color: rgba(18, 52, 86, 0.35) transparent;
+    scrollbar-width: thin;
+}
+
+html.dark * {
+    scrollbar-color: rgba(0, 174, 239, 0.35) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(18, 52, 86, 0.30);
+    border-radius: 10px;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+    background: rgba(0, 174, 239, 0.35);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--emi-ai-cyan);
+}
+
+/* ================= TRANSITIONS ================= */
+
+button,
+a {
+    transition-duration: 150ms;
+}
+
+
+/* EMI-AI | Selected Chat Styling */
+html:not(.dark) #sidebar-chat-item.selected {
+    background-color: rgba(0, 174, 239, 0.10) !important;
+    box-shadow: inset 3px 0 0 #00AEEF;
+    border-radius: 12px;
+}
+
+html.dark #sidebar-chat-item.selected {
+    background-color: rgba(0, 174, 239, 0.14) !important;
+    box-shadow: inset 3px 0 0 #00AEEF;
+    border-radius: 12px;
+}
+
+#sidebar-chat-item.selected:hover {
+    background-color: rgba(0, 174, 239, 0.18) !important;
+}
+
+#sidebar-chat-item {
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+
+/* ================= ACCENT DETAILS (cyan used sparingly) ================= */
+
+/* Primary navigation icon hover in the collapsed sidebar rail */
+#sidebar-new-chat-button:hover {
+    color: var(--emi-ai-cyan);
+}
+
+/* Native form controls and text caret */
+input, textarea {
+    caret-color: var(--emi-ai-cyan);
+}
+
+/* Links inside rendered chat messages */
+html:not(.dark) .markdown-prose a,
+html:not(.dark) .markdown-prose-sm a {
+    text-decoration-color: var(--emi-ai-cyan-border);
+}
+
+html.dark .markdown-prose a,
+html.dark .markdown-prose-sm a {
+    text-decoration-color: var(--emi-ai-cyan);
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

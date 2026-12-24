@@ -241,7 +241,7 @@
 			<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
 			<img
 				src="{WEBUI_BASE_URL}/static/splash.png"
-				alt="Open WebUI"
+				alt="EMI-AI"
 				class="relative z-[2] mt-8 -ms-1 size-10 opacity-10 dark:invert {night ? 'glow' : ''}"
 				on:click={(e) => e.detail === 5 && launch()}
 			/>

@@ -452,7 +452,7 @@
 	title={$i18n.t('Delete Calendar')}
 	message={caldav
 		? $i18n.t(
-				'This removes "{{name}}" from Open WebUI. The calendar and its events stay on the server.',
+				'This removes "{{name}}" from EMI-AI. The calendar and its events stay on the server.',
 				{ name: calendar?.name ?? '' }
 			)
 		: $i18n.t(

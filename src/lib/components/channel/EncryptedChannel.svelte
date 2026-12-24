@@ -114,7 +114,7 @@
 	import PageTitle from '$lib/components/common/PageTitle.svelte';
 </script>
 
-<PageTitle title={$i18n.t('Encrypted chat') + ' \u00b7 Open WebUI'} />
+<PageTitle title={$i18n.t('Encrypted chat') + ' / EMI-AI'} />
 <div
 	class="h-full max-h-full w-full min-w-0 flex flex-col {$showSidebar && !pageTab
 		? 'md:max-w-[calc(100%-var(--sidebar-width))]'

@@ -500,7 +500,7 @@
 <ConfirmDialog
 	bind:show={showForceRemoveRuntime}
 	message={$i18n.t(
-		"Couldn't reach the computer to delete the runtime. Remove it from Open WebUI anyway?"
+		"Couldn't reach the computer to delete the runtime. Remove it from EMI-AI anyway?"
 	)}
 	confirmLabel={$i18n.t('Remove')}
 	on:confirm={() => selectedRuntime && removeRuntimeHandler(selectedRuntime, true)}
@@ -764,7 +764,7 @@
 					<span slot="badge" class="ms-1"><ExperimentalBadge /></span>
 					<div class="flex w-full items-center gap-2">
 						<div class="min-w-0 flex-1 text-xs text-base-500 dark:text-base-400">
-							{$i18n.t('Model servers Open WebUI installs on this server or over SSH.')}
+							{$i18n.t('Model servers EMI-AI installs on this server or over SSH.')}
 						</div>
 						<button
 							class="relative flex size-6.5 shrink-0 items-center justify-center rounded-full border border-base-100 bg-base-50/60 text-base-500 transition-colors hover:bg-base-100 hover:text-base-900 dark:border-base-850 dark:bg-base-850/50 dark:text-base-400 dark:hover:bg-base-850 dark:hover:text-base-0"

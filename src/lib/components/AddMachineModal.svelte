@@ -683,7 +683,7 @@
 					</div>
 					{#if signIn !== 'manual'}
 						<p class="mt-1 text-xs text-base-500">
-							{$i18n.t('Used once to authorize Open WebUI, never stored.')}
+							{$i18n.t('Used once to authorize EMI-AI, never stored.')}
 						</p>
 					{/if}
 				</div>
@@ -818,7 +818,7 @@
 			{#if installingLocal || localMachine}
 				<p class="text-xs text-base-500">
 					{$i18n.t(
-						'Runs on the server Open WebUI runs on. Anyone you share it with can run commands there.'
+						'Runs on the server EMI-AI runs on. Anyone you share it with can run commands there.'
 					)}
 				</p>
 			{/if}
@@ -963,7 +963,7 @@
 							{#if chatUploads === 'filesystem'}
 								{$i18n.t("Files attached in chat are saved to the machine's working folder.")}
 							{:else}
-								{$i18n.t('Files attached in chat are stored in Open WebUI.')}
+								{$i18n.t('Files attached in chat are stored in EMI-AI.')}
 							{/if}
 						</p>
 					</div>
@@ -994,19 +994,19 @@
 				<div class="flex items-center justify-between gap-3">
 					<div>
 						<label for="open-webui-access" class="text-xs font-medium"
-							>{$i18n.t('Open WebUI Access')}</label
+							>{$i18n.t('EMI-AI Access')}</label
 						>
 						<p class="text-xs text-base-500">
 							{#if openWebUIAccess}
-								{$i18n.t('Commands and coding agents on the machine can use Open WebUI as you.')}
+								{$i18n.t('Commands and coding agents on the machine can use EMI-AI as you.')}
 							{:else}
-								{$i18n.t('Commands and coding agents on the machine cannot reach Open WebUI.')}
+								{$i18n.t('Commands and coding agents on the machine cannot reach EMI-AI.')}
 							{/if}
 						</p>
 					</div>
 					<Switch
 						id="open-webui-access"
-						ariaLabel={$i18n.t('Open WebUI Access')}
+						ariaLabel={$i18n.t('EMI-AI Access')}
 						bind:state={openWebUIAccess}
 					/>
 				</div>
@@ -1057,7 +1057,7 @@
 							>{$i18n.t('Forward cookies')}</label
 						>
 						<p class="text-xs text-base-500">
-							{$i18n.t('Forward cookies from your Open WebUI request to this server.')}
+							{$i18n.t('Forward cookies from your EMI-AI request to this server.')}
 						</p>
 					</div>
 					<Switch
@@ -1141,7 +1141,7 @@
 <ConfirmDialog
 	bind:show={showForceDelete}
 	message={$i18n.t(
-		"Couldn't reach the machine to uninstall Open Terminal. Remove it from Open WebUI anyway?"
+		"Couldn't reach the machine to uninstall Open Terminal. Remove it from EMI-AI anyway?"
 	)}
 	confirmLabel={$i18n.t('Remove')}
 	on:confirm={() => remove(true)}

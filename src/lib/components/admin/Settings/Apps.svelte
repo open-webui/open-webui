@@ -63,7 +63,7 @@
 		<div class="mb-2 flex items-center justify-between">
 			<div class="flex items-center gap-1.5 text-xs text-base-800 dark:text-base-200">
 				<Tooltip
-					content={$i18n.t('Connect external apps to Open WebUI.')}
+					content={$i18n.t('Connect external apps to EMI-AI.')}
 					placement="top-start"
 					className="w-fit"
 				>

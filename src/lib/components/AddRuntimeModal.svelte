@@ -263,7 +263,7 @@
 
 		{#if where === 'local' && phase !== 'installing'}
 			<p class="text-xs text-base-500">
-				{$i18n.t('Runs beside Open WebUI. Only for a single Open WebUI instance.')}
+				{$i18n.t('Runs beside EMI-AI. Only for a single EMI-AI instance.')}
 			</p>
 			{#if phase === 'form' && busy}
 				<div class="flex items-center gap-1.5 text-xs text-base-500" aria-live="polite">
@@ -329,7 +329,7 @@
 					</div>
 					{#if signIn !== 'manual'}
 						<p class="mt-1 text-xs text-base-500">
-							{$i18n.t('Used once to authorize Open WebUI, never stored.')}
+							{$i18n.t('Used once to authorize EMI-AI, never stored.')}
 						</p>
 					{/if}
 				</div>

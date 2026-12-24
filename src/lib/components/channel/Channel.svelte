@@ -562,10 +562,10 @@
 				} else {
 					return e.name;
 				}
-			}, '')) + ' / Open WebUI'}
+			}, '')) + ' '}
 	/>
 {:else}
-	<PageTitle title={(channel?.name ?? 'Channel') + ' / Open WebUI'} />
+	<PageTitle title={(channel?.name ?? 'Channel') + ' '} />
 {/if}
 
 {#if !channel || messages === null}
