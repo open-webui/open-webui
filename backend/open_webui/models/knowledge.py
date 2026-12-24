@@ -549,13 +549,20 @@ class KnowledgeTable:
             result = await db.execute(select(Knowledge.id, Knowledge.name).filter(Knowledge.id.in_(ids)))
             return dict(result.all())
 
-    async def get_knowledges_by_file_id(self, file_id: str, db: Optional[AsyncSession] = None) -> list[KnowledgeModel]:
+    async def get_knowledges_by_file_id(
+        self, file_id: str, owner_id: Optional[str] = None, db: Optional[AsyncSession] = None
+    ) -> list[KnowledgeModel]:
         try:
             async with get_async_db_context(db) as db:
                 result = await db.execute(
                     select(Knowledge)
                     .join(KnowledgeFile, Knowledge.id == KnowledgeFile.knowledge_id)
-                    .filter(KnowledgeFile.file_id == file_id)
+                    .filter(
+                        KnowledgeFile.file_id == file_id,
+                        or_(Knowledge.user_id == owner_id, KnowledgeFile.user_id == owner_id)
+                        if owner_id is not None
+                        else True,
+                    )
                 )
                 knowledges = result.scalars().all()
                 knowledge_ids = [k.id for k in knowledges]

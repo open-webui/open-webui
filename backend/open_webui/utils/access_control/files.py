@@ -86,25 +86,25 @@ async def has_access_to_file(
 
     # Check if the file is associated with any knowledge bases the user has access to.
     # An object (knowledge base or workspace model) confers write/delete on a file only when
-    # the object's OWNER owns that file; otherwise a read-only file laundered into an object
-    # the user controls would gain write/delete on it (CWE-863). Knowledge base read is unaffected.
-    knowledge_bases = await Knowledges.get_knowledges_by_file_id(file_id, db=db)
+    # the object's OWNER owns that file, or its owner added it to the knowledge base; otherwise
+    # a read-only file laundered into an object the user controls would gain write/delete on it
+    # (CWE-863). Knowledge base read is unaffected.
+    knowledge_bases = await Knowledges.get_knowledges_by_file_id(
+        file_id, owner_id=None if access_type == 'read' else file_owner_id, db=db
+    )
     if user_group_ids is None:
         user_group_ids = {
             group.id for group in await Groups.get_groups_by_member_id(user.id, db=db, include_inherited=True)
         }
     for knowledge_base in knowledge_bases:
-        if (
-            knowledge_base.user_id == user.id
-            or await AccessGrants.has_access(
-                user_id=user.id,
-                resource_type='knowledge',
-                resource_id=knowledge_base.id,
-                permission=access_type,
-                user_group_ids=user_group_ids,
-                db=db,
-            )
-        ) and (access_type == 'read' or knowledge_base.user_id == file_owner_id):
+        if knowledge_base.user_id == user.id or await AccessGrants.has_access(
+            user_id=user.id,
+            resource_type='knowledge',
+            resource_id=knowledge_base.id,
+            permission=access_type,
+            user_group_ids=user_group_ids,
+            db=db,
+        ):
             return True
 
     # Check if the file is associated with any channels the user has access to
