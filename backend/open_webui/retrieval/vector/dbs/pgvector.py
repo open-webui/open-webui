@@ -101,11 +101,17 @@ class PgvectorClient(VectorDBBase):
                         pool_recycle=PGVECTOR_POOL_RECYCLE,
                         pool_pre_ping=True,
                         poolclass=QueuePool,
+                        hide_parameters=PGVECTOR_PGCRYPTO,
                     )
                 else:
-                    engine = create_engine(PGVECTOR_DB_URL, pool_pre_ping=True, poolclass=NullPool)
+                    engine = create_engine(
+                        PGVECTOR_DB_URL,
+                        pool_pre_ping=True,
+                        poolclass=NullPool,
+                        hide_parameters=PGVECTOR_PGCRYPTO,
+                    )
             else:
-                engine = create_engine(PGVECTOR_DB_URL, pool_pre_ping=True)
+                engine = create_engine(PGVECTOR_DB_URL, pool_pre_ping=True, hide_parameters=PGVECTOR_PGCRYPTO)
 
             enable_iam_token_auth(engine)
             SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, expire_on_commit=False)
