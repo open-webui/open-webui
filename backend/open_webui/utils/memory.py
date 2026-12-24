@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 MEMORY_CONTEXT_OPEN = '<memory_context>'
 MEMORY_CONTEXT_CLOSE = '</memory_context>'
+MAX_MEMORY_PATH_LENGTH = 1024
 
 
 def clean_memory_content(content: str | None) -> str:
@@ -32,6 +33,8 @@ def clean_memory_content(content: str | None) -> str:
 
 
 def clean_memory_path(path: str | None) -> str | None:
+    if len(path or '') > MAX_MEMORY_PATH_LENGTH:
+        raise HTTPException(status_code=400, detail='Invalid memory path')
     value = re.sub(r'/+', '/', (path or '').strip().strip('/'))
     if not value:
         return None
@@ -42,7 +45,6 @@ def clean_memory_path(path: str | None) -> str | None:
 
 
 def memory_vector_text(content: str, path: str | None = None) -> str:
-    path = clean_memory_path(path)
     return f'{path}\n{content}' if path else content
 
 
@@ -64,8 +66,6 @@ def _path_rank(memory_path: str | None, lookup_path: str | None) -> tuple | None
     if not lookup_path:
         return None
 
-    memory_path = clean_memory_path(memory_path)
-    lookup_path = clean_memory_path(lookup_path)
     if not memory_path or not lookup_path:
         return None
 
@@ -90,10 +90,9 @@ def _path_rank(memory_path: str | None, lookup_path: str | None) -> tuple | None
 
 
 def _memory_matches_query(memory, query: str) -> bool:
-    value = query.strip().lower()
-    if not value:
+    if not query:
         return True
-    return value in (memory.content or '').lower() or value in (memory.path or '').lower()
+    return query in (memory.content or '').lower() or query in (memory.path or '').lower()
 
 
 def search_memory_rows(
@@ -111,7 +110,7 @@ def search_memory_rows(
     if memory_type != 'all':
         rows = [memory for memory in rows if memory.type == memory_type]
 
-    query = (query or '').strip()
+    query = (query or '').strip().lower()
     lookup_path = clean_memory_path(path)
     if lookup_path:
         basename = _path_parts(lookup_path)[-1] if _path_parts(lookup_path) else lookup_path
@@ -142,6 +141,7 @@ def list_memory_path_groups(
     memory_type: str = 'all',
     limit: int = 100,
 ) -> dict:
+    query = query.strip().lower()
     rows = [
         memory
         for memory in (memories or [])
@@ -242,7 +242,7 @@ def memory_path_hints(query: str, memories: list, limit: int = 6) -> list[str]:
     hints: list[str] = []
     for memory in sorted(memories or [], key=lambda item: (item.path or '', item.content or '', item.id or '')):
         path = memory.path
-        if not path or path in hints:
+        if not path or len(path) > MAX_MEMORY_PATH_LENGTH or path in hints:
             continue
         parts = _path_parts(path)
         last = parts[-1] if parts else path
