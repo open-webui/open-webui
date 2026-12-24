@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import posixpath
+import time
 from contextlib import suppress
 from typing import Literal
 from urllib.parse import quote, unquote
@@ -27,7 +28,7 @@ from open_webui.models.auths import Auths
 from open_webui.models.groups import Groups
 from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
-from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
+from open_webui.utils.auth import decode_token, get_admin_user, get_token_user, get_verified_user, is_verified_user
 from open_webui.utils.browser import browser_access, create_browser_token
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
 from open_webui.utils.json_codec import JSONCodec
@@ -752,7 +753,7 @@ async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
     The first auth message carries terminal context and an optional native bearer.
     Browsers authenticate with the same-origin handshake cookie.
 
-    Returns ``(user, connection, chat_id, token)`` on success, or ``None`` after
+    Returns ``(user, connection, chat_id, claims)`` on success, or ``None`` after
     closing *ws* with an appropriate error code.
     """
     # First-message authentication
@@ -775,24 +776,34 @@ async def _resolve_authenticated_connection(ws: WebSocket, server_id: str):
         await ws.close(code=4001, reason='Invalid token')
         return None
 
+    claims = decode_token(token)
+    if claims is None:
+        await ws.close(code=4001, reason='Invalid token')
+        return None
+
     ws.state.auth = payload
-    result = await _resolve_machine_access(ws, server_id, token)
+    result = await _resolve_machine_access(ws, server_id, claims)
     if result is None:
         return None
     user, connection = result
     chat_id = payload.get('chat_id', '')
-    return user, connection, chat_id if isinstance(chat_id, str) else '', token
+    return user, connection, chat_id if isinstance(chat_id, str) else '', claims
 
 
-async def _resolve_machine_access(ws: WebSocket, server_id: str, token: str):
+async def _resolve_machine_access(ws: WebSocket, server_id: str, claims: dict):
     """Resolve current access for both the handshake and an open terminal session."""
     if not ENABLE_TOOL_SERVERS:
         await ws.close(code=4003, reason='Tool servers are disabled')
         return None
 
+    # Browsers renew their access token without reopening sockets, so an open socket follows
+    # the session itself: get_token_user rechecks its deadline and revocation.
+    via_cookie = not ws.state.auth.get('token')
+    renewable = via_cookie and claims.get('typ') == 'session'
     try:
-        user = await get_verified_user_by_token(token, via_cookie=not ws.state.auth.get('token'))
-        if user is None:
+        expired = not renewable and 'exp' in claims and claims['exp'] <= time.time()
+        user = None if expired else await get_token_user(claims, via_cookie=via_cookie)
+        if not is_verified_user(user):
             await ws.close(code=4001, reason='Invalid token')
             return None
     except Exception:
@@ -864,7 +875,7 @@ async def _proxy_terminal_websocket(
     result = await _resolve_authenticated_connection(ws, server_id)
     if result is None:
         return
-    user, connection, chat_id, token = result
+    user, connection, chat_id, claims = result
 
     base_url = get_machine_url(connection)
     if not base_url:
@@ -964,7 +975,7 @@ async def _proxy_terminal_websocket(
                     while True:
                         # Poll current state so revocation also works across workers.
                         await asyncio.sleep(10)
-                        if await _resolve_machine_access(ws, server_id, token) is None:
+                        if await _resolve_machine_access(ws, server_id, claims) is None:
                             return
                 except Exception:
                     log.exception('Terminal access recheck failed')
