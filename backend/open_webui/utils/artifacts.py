@@ -24,11 +24,13 @@ from open_webui.models.auth_sessions import session_deadline
 from open_webui.models.auths import Auths
 from open_webui.models.config import Config
 from open_webui.models.files import Files
+from open_webui.models.users import UserModel, Users
 from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.auth import create_token, decode_token, is_verified_user
+from open_webui.utils.chat_id import CHANNEL_CHAT_ID_PREFIX
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
 from open_webui.utils.skill_files import MAX_FILES, MAX_IMPORT_BYTES, validate_path
@@ -341,9 +343,27 @@ async def call_artifact_tool(request, user, artifact: ArtifactModel, name: str, 
     tool = next((tool for tool in artifact.data['tools'] if f'{tool["namespace"]}.{tool["name"]}' == name), None)
     if not tool:
         raise HTTPException(403, f'This artifact may not call "{name}".')
+    if not await is_approved(user, artifact.id, artifact.data):
+        raise HTTPException(409, 'This artifact changed. Open it again.')
     extra_params = await tool_params(request, user)
     builtins = await get_automation_builtins(request, extra_params) if tool['source']['type'] == 'builtin' else {}
     return await call_tool_source(request, user, tool['source'], arguments, extra_params, builtins)
+
+
+def get_approvals(user: UserModel) -> dict:
+    """The artifacts whose tools this person allowed, each with the version they saw."""
+    ui_settings = (user.settings.ui if user.settings else None) or {}
+    return ui_settings.get('artifactTools') or {}
+
+
+async def is_approved(user: UserModel, artifact_id: str, data: dict) -> bool:
+    """Whether the page is the one this person allowed. A new title alone changes nothing."""
+    version_id = get_approvals(user).get(artifact_id)
+    # Older approvals are lists of tool names.
+    if not isinstance(version_id, str):
+        return False
+    entry = await ArtifactHistories.get_history_by_id(artifact_id, version_id)
+    return entry is not None and entry.snapshot['data'] == data
 
 
 # Changes
@@ -410,6 +430,14 @@ async def update_artifact(
         await delete_contents(stored)
         raise
     if updated.version_id != artifact.version_id:
+        chat_id = metadata.get('chat_id') if metadata else None
+        is_own_change = metadata is None or (
+            chat_id and not chat_id.startswith(CHANNEL_CHAT_ID_PREFIX) and not metadata.get('automation_id')
+        )
+        adds_tool = any(tool not in artifact.data['tools'] for tool in updated.data['tools'])
+        if is_own_change and not adds_tool and await is_approved(user, artifact.id, artifact.data):
+            approvals = {**get_approvals(user), artifact.id: updated.version_id}
+            await Users.update_user_settings_by_id(user.id, {'ui': {'artifactTools': approvals}})
         await emit_to_artifact(artifact.id, 'artifact:updated', {'version_id': updated.version_id})
     return updated
 
@@ -536,6 +564,8 @@ async def create_artifact_view(
         'path': f'/api/v1/artifacts/view/{token}/',
         'closed': closed,
         'tools': [tool_summary(tool) for tool in snapshot['data']['tools']],
+        'version_id': version_id or artifact.version_id,
+        'approved': await is_approved(user, artifact.id, snapshot['data']),
     }
 
 

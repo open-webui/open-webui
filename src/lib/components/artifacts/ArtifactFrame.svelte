@@ -101,6 +101,7 @@
 		try {
 			const next = await viewArtifact(getAccessToken(), artifact.id, id ?? undefined);
 			if (closed || current !== opening) return;
+			answer?.(false);
 			approving = null;
 			picturing = null;
 			called = false;
@@ -108,6 +109,9 @@
 			port = null;
 			state = next.state;
 			view = next;
+			const approvedId = $settings?.artifactTools?.[artifact.id];
+			if (!id && next.approved !== (approvedId === next.version_id))
+				setApproved(next.approved ? next.version_id : undefined);
 			onReady();
 		} catch (e) {
 			view = null;
@@ -144,18 +148,24 @@
 		return asked;
 	};
 
-	const isApproved = (name: string) =>
-		($settings?.artifactTools?.[artifact.id] ?? []).includes(name);
+	const isApproved = (view: ArtifactView) =>
+		view.approved || $settings?.artifactTools?.[artifact.id] === view.version_id;
 
-	const approve = (tools: ArtifactView['tools']) =>
+	const setApproved = (approvedId?: string) =>
+		settings.set({
+			...$settings,
+			artifactTools: { ...$settings?.artifactTools, [artifact.id]: approvedId }
+		});
+
+	const approve = (view: ArtifactView) =>
 		(approving ??= (async () => {
-			const accepted = await ask({ title: $i18n.t('Let this artifact use your tools?'), tools });
+			const accepted = await ask({
+				title: $i18n.t('Let this artifact use your tools?'),
+				tools: view.tools
+			});
 			if (accepted) {
-				const artifactTools = {
-					...$settings?.artifactTools,
-					[artifact.id]: tools.map((tool) => tool.name)
-				};
-				settings.set({ ...$settings, artifactTools });
+				setApproved(view.version_id);
+				const artifactTools = $settings?.artifactTools;
 				await updateUserSettings(getAccessToken(), { ui: { artifactTools } }).catch(console.error);
 			}
 			return accepted;
@@ -163,21 +173,20 @@
 
 	/** Ask now about tools this person has not allowed yet, as when adding the widget. */
 	export const allowTools = async () => {
-		const tools = view?.tools ?? [];
-		if (tools.every((tool) => isApproved(tool.name))) return;
+		if (versionId || !view?.tools.length || isApproved(view)) return;
 		approving = null;
 		// A widget's calls have failed by now, so it starts over.
-		if ((await approve(tools)) && widget) await load(versionId);
+		if ((await approve(view)) && widget) await load(versionId);
 	};
 
 	const call = async (name: string, args: Record<string, unknown>) => {
 		const tools = view?.tools ?? [];
 		const tool = tools.find((tool) => tool.name === name);
-		if (!tool) throw new Error(`This artifact may not call "${name}".`);
+		if (!view || !tool) throw new Error(`This artifact may not call "${name}".`);
 		if (versionId) throw new Error('An earlier version cannot call tools.');
-		if ((widget || embedded) && !isApproved(name))
+		if ((widget || embedded) && !isApproved(view))
 			throw new Error('Open this artifact to allow its tools.');
-		if (!isApproved(name) && !(await approve(tools)))
+		if (!isApproved(view) && !(await approve(view)))
 			throw new Error('The tools of this artifact were not allowed.');
 		if (
 			!tool.read_only &&
@@ -389,6 +398,9 @@
 >
 	{#if question?.tools}
 		<div class="space-y-2 text-sm text-base-500">
+			{#if typeof $settings?.artifactTools?.[artifact.id] === 'string'}
+				<p>{$i18n.t('This artifact has changed since you allowed it.')}</p>
+			{/if}
 			<p>{$i18n.t('It will use these as you, with your accounts:')}</p>
 			<ul class="space-y-1">
 				{#each question.tools as tool (tool.name)}
@@ -400,12 +412,13 @@
 					</li>
 				{/each}
 			</ul>
-			<p>
-				{$i18n.t(
-					'{{name}} and anyone else who can edit this artifact can change what it does with the results.',
-					{ name: artifact.user?.name ?? $i18n.t('Deleted User') }
-				)}
-			</p>
+			{#if artifact.write_access}
+				<p>
+					{$i18n.t(
+						'Everyone who can open this artifact can read what it saves, which can include results of these tools.'
+					)}
+				</p>
+			{/if}
 		</div>
 	{:else}
 		<pre class="text-sm break-words whitespace-pre-wrap">{question?.text ?? ''}</pre>
