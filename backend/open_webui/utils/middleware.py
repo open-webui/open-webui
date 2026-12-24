@@ -4225,11 +4225,22 @@ async def background_tasks_handler(ctx):
                     expected_title = None
                     if str(message['model']).startswith('agent:'):
                         first_user = next((m for m in messages if m.get('role') == 'user'), {})
-                        title = (
-                            replace_skill_mentions_with_labels(first_user.get('content', '')).strip()[:50] or 'New Chat'
-                        )
+                        first_user_text = (get_content_from_message(first_user) or '').strip()
+                        last_user_text = (get_last_user_message(messages) or '').strip()
+                        title = replace_skill_mentions_with_labels(first_user_text).strip()[:50] or 'New Chat'
+                        # Folder and tabbed chats pre-create the chat with up to 100 chars of
+                        # the draft prompt (ChatTab.svelte) instead of 'New Chat'. Accept those
+                        # auto-saved draft titles so title generation still runs while manual
+                        # renames remain protected.
+                        expected_titles = {'New Chat'}
+                        for candidate in (first_user_text, last_user_text):
+                            if candidate:
+                                expected_titles.add(candidate[:100])
+                                utf16_draft = candidate.encode('utf-16-le')[:200].decode('utf-16-le', 'ignore')
+                                if utf16_draft:
+                                    expected_titles.add(utf16_draft)
                         updated = await Chats.update_chat_title_by_id(
-                            metadata['chat_id'], title, expected_title='New Chat'
+                            metadata['chat_id'], title, expected_title=expected_titles
                         )
                         if not updated:
                             return  # The chat was deleted or already renamed.
