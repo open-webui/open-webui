@@ -465,8 +465,8 @@ try:
 except (ValueError, TypeError):
     UVICORN_WORKERS = 1
 
-# tiny delta-stream frames make per-frame websocket compression CPU-bound, allow opting out (true/false)
-UVICORN_WS_PER_MESSAGE_DEFLATE = os.getenv('UVICORN_WS_PER_MESSAGE_DEFLATE', 'True').lower() == 'true'
+# tiny delta-stream frames make per-frame websocket compression CPU-bound, allow opting in (true/false)
+UVICORN_WS_PER_MESSAGE_DEFLATE = os.getenv('UVICORN_WS_PER_MESSAGE_DEFLATE', 'False').lower() == 'true'
 
 # Websocket support
 
@@ -1159,7 +1159,10 @@ ENABLE_RESPONSES_API_STATEFUL = os.getenv('ENABLE_RESPONSES_API_STATEFUL', 'Fals
 CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE = os.getenv('CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE', '')
 
 if CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE == '':
-    CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE = None
+    # Falls back to the upload size limit, plus a third for Base64
+    CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE = (
+        int(os.getenv('FILE_MAX_SIZE', os.getenv('RAG_FILE_MAX_SIZE', '0'))) * 1024 * 1024 * 4 // 3 or None
+    )
 else:
     try:
         CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE = int(CHAT_STREAM_RESPONSE_CHUNK_MAX_BUFFER_SIZE)
