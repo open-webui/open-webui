@@ -6,11 +6,13 @@ import logging
 import os
 import re
 import time
+import unicodedata
 from typing import Any, Awaitable, Optional, Union
 from urllib.parse import quote
 
 import aiohttp
 import numpy as np
+import regex
 import requests
 import tiktoken
 from fastapi import HTTPException
@@ -291,6 +293,14 @@ def _content_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+# Letters, digits and combining marks, so vowel signs in scripts like Devanagari stay attached to their word.
+_BM25_WORD_RE = regex.compile(r'[\p{L}\p{N}\p{M}]+')
+
+
+def _bm25_tokens(text: str) -> list[str]:
+    return _BM25_WORD_RE.findall(unicodedata.normalize('NFKC', text).casefold())
+
+
 def _bm25_search(
     collection_result: GetResult,
     query: str,
@@ -303,7 +313,7 @@ def _bm25_search(
         for idx, meta in enumerate(collection_result.metadatas[0])
     ]
     bm25_texts = get_enriched_texts(collection_result) if enable_enriched_texts else original_texts
-    scores = bm25_scores([text.split() for text in bm25_texts], query.split())
+    scores = bm25_scores([_bm25_tokens(text) for text in bm25_texts], _bm25_tokens(query))
     ranked = sorted(range(len(bm25_texts)), key=scores.__getitem__, reverse=True)[:k]
     return [Document(page_content=original_texts[idx], metadata=metadatas[idx]) for idx in ranked]
 
