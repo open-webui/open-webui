@@ -563,7 +563,8 @@ async def realtime_call(ws: WebSocket):
             # Also limits a call to the provider's one-hour session lifetime.
             for _ in range(60):
                 await asyncio.sleep(60)
-                current = await get_verified_user_by_token(token, via_cookie=via_cookie)
+                # Browsers renew their token elsewhere, so follow the session instead.
+                current = await get_verified_user_by_token(token, via_cookie=via_cookie, verify_exp=not via_cookie)
                 if not current or not await Config.get('audio.realtime.enabled'):
                     raise ValueError('Call authorization expired')
                 if current.role != 'admin' and not await has_permission(

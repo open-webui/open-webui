@@ -240,9 +240,9 @@ def create_token(data: dict, expires_delta: Union[timedelta, None] = None) -> st
     return encoded_jwt
 
 
-def decode_token(token: str) -> dict | None:
+def decode_token(token: str, *, verify_exp: bool = True) -> dict | None:
     try:
-        decoded = jwt.decode(token, SESSION_SECRET, algorithms=[ALGORITHM])
+        decoded = jwt.decode(token, SESSION_SECRET, algorithms=[ALGORITHM], options={'verify_exp': verify_exp})
         return decoded
     except Exception:
         return None
@@ -628,10 +628,13 @@ def get_verified_user(user=Depends(get_current_user)):
     return user
 
 
-async def get_verified_user_by_token(token: str, *, via_cookie: bool = False):
+async def get_verified_user_by_token(token: str, *, via_cookie: bool = False, verify_exp: bool = True):
     """Resolve a verified user from a raw token, for WebSocket handshakes that run outside the HTTP dependency chain."""
-    decoded = decode_token(token)
+    decoded = decode_token(token, verify_exp=verify_exp)
     if decoded is None or 'id' not in decoded:
+        return None
+    # Only a session has a deadline of its own to fall back on.
+    if not verify_exp and 'sid' not in decoded:
         return None
 
     user = await get_token_user(decoded, via_cookie=via_cookie)
