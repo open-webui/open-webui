@@ -1,6 +1,7 @@
 """SAML 2.0 sign-in. Mounted at /oauth/saml only when SAML_IDP_METADATA_URL is set."""
 
 import asyncio
+import html
 import logging
 import time
 import urllib.parse
@@ -17,7 +18,7 @@ from open_webui.models.config import Config
 from open_webui.models.nonces import Nonces
 from open_webui.utils.oauth import get_oauth_runtime_config
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.responses import RedirectResponse
+from starlette.responses import HTMLResponse, RedirectResponse
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +37,8 @@ async def get_base_url(request: Request) -> str:
 
 async def get_saml_settings(request: Request, idp: bool = True) -> dict:
     config = await Config.get_namespace('oauth.saml')
+    if not (await Config.get('webui.url') or config.get('oauth.saml.sp_entity_id')):
+        raise HTTPException(400, detail=ERROR_MESSAGES.REQUIRED_FIELD_EMPTY('WebUI URL or SAML_SP_ENTITY_ID'))
     base_url = await get_base_url(request)
     settings = {
         'strict': True,
@@ -48,7 +51,7 @@ async def get_saml_settings(request: Request, idp: bool = True) -> dict:
             'x509cert': config.get('oauth.saml.sp_cert') or '',
             'privateKey': config.get('oauth.saml.sp_private_key') or '',
         },
-        'security': {'wantAssertionsSigned': True},
+        'security': {'wantAssertionsSigned': True, 'requestedAuthnContext': False},
     }
     if not idp:
         return settings
@@ -100,7 +103,10 @@ async def saml_login(request: Request):
         auth = get_saml_auth(await get_saml_settings(request))
     except Exception as e:
         return await get_error_redirect(request, str(e) or type(e).__name__)
-    return RedirectResponse(auth.login())
+    login_url = auth.login()
+    request_ids = request.session.get('saml_request_ids', [])
+    request.session['saml_request_ids'] = [*request_ids, auth.get_last_request_id()][-5:]
+    return RedirectResponse(login_url)
 
 
 @router.get('/metadata')
@@ -112,7 +118,8 @@ async def saml_metadata(request: Request):
 @router.post('/acs')
 async def saml_acs(request: Request, response: Response, db: AsyncSession = Depends(get_async_session)):
     try:
-        auth = get_saml_auth(await get_saml_settings(request), dict(await request.form()))
+        post_data = dict(await request.form())
+        auth = get_saml_auth(await get_saml_settings(request), post_data)
         auth.process_response()
         error = auth.get_last_error_reason() or ', '.join(auth.get_errors())
     except Exception as e:
@@ -122,6 +129,18 @@ async def saml_acs(request: Request, response: Response, db: AsyncSession = Depe
     # The Web SSO profile requires NotOnOrAfter on bearer assertions; it bounds the replay check.
     if not error and not auth.get_last_assertion_not_on_or_after():
         error = 'Assertion has no NotOnOrAfter'
+    request_id = auth.get_last_response_in_response_to()
+    if not error and not request_id:
+        return RedirectResponse(f'{await get_base_url(request)}/oauth/saml/login', 303)
+    if not error and request_id not in request.session.get('saml_request_ids', []):
+        if 'reposted' not in post_data:
+            # The IdP's POST has no SameSite cookies, so post again from here, with a referrer to keep the Origin
+            return HTMLResponse(
+                '<meta name="referrer" content="same-origin"><body onload="document.forms[0].submit()">'
+                '<form method="post"><input type="hidden" name="reposted">'
+                f'<input type="hidden" name="SAMLResponse" value="{html.escape(post_data["SAMLResponse"])}"></form>'
+            )
+        error = 'Response does not match a request from this browser'
     if not error and not await mark_assertion_used(
         request, auth.get_last_assertion_id(), auth.get_last_assertion_not_on_or_after()
     ):
