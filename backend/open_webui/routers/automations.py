@@ -28,6 +28,7 @@ from open_webui.models.channels import Channels
 from open_webui.models.config import Config
 from open_webui.models.folders import Folders
 from open_webui.models.groups import Groups
+from open_webui.socket.main import refresh_access
 from open_webui.utils.access_control.automations import can_manage_automation, has_automation_access
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.access_control import has_permission, validate_access_grants
@@ -484,6 +485,8 @@ async def update_automation_by_id(
     if form_data.expires_at != automation.expires_at:
         check_automation_expiry(form_data.expires_at, next_run_at)
     updated = await Automations.update_by_id(id, form_data, next_run_at, db=db)
+    if automation.folder_id != updated.folder_id:
+        await refresh_access()
     response = await enrich_automation(updated, db, viewer=user)
     await publish_event(
         request,
@@ -668,6 +671,7 @@ async def delete_automation_by_id(
     await AutomationRuns.delete_by_automation(id, db=db)
     result = await Automations.delete(id, db=db)
     if result:
+        await refresh_access()
         await publish_event(
             request,
             EVENTS.AUTOMATION_DELETED,
@@ -708,6 +712,7 @@ async def update_automation_access_by_id(
         db=db,
     )
     await AccessGrants.set_access_grants('automation', id, access_grants, db=db)
+    await refresh_access()
     await publish_event(
         request,
         EVENTS.AUTOMATION_ACCESS_UPDATED,
