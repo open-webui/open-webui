@@ -96,9 +96,23 @@ def get_room_sid_map(manager, namespace: str, room: str):
 
 
 class JSONOnlyPacket(Packet):
-    """Packet class for JSON-serializable payloads only, skipping python-socketio's per-emit binary scan."""
+    """Packet class for JSON-serializable payloads and Yjs states, skipping python-socketio's per-emit binary scan."""
 
-    uses_binary_events = False
+    @classmethod
+    def data_is_binary(cls, data: Any) -> bool:
+        """Whether an event or an answer carries a Yjs state, the only bytes the handlers send."""
+        payload = data[-1] if isinstance(data, list) and data else None
+        state = payload.get('state') if isinstance(payload, dict) else payload
+        return isinstance(state, bytes)
+
+    @classmethod
+    def deconstruct_binary(cls, data: Any) -> tuple[list, list[bytes]]:
+        """Take the Yjs state out without walking the rest of the payload."""
+        *arguments, payload = data
+        placeholder = {'_placeholder': True, 'num': 0}
+        if isinstance(payload, dict):
+            return [*arguments, {**payload, 'state': placeholder}], [payload['state']]
+        return [*arguments, placeholder], [payload]
 
     @classmethod
     def reconstruct_binary(cls, data: Any, attachments: list[bytes]):
@@ -1239,7 +1253,24 @@ def with_document_lock(handler):
     return wrapped
 
 
+def with_free_socket(handler: Callable[..., Awaitable[Any]]):
+    """Handle a session's document requests in order."""
+
+    @wraps(handler)
+    async def wrapped(sid: str, data: dict):
+        async with SOCKET_EVENT_LOCKS.setdefault(('document_request', sid), asyncio.Lock()):
+            # Looked up again each time, as the socket may be gone.
+            while (eio_socket := sio.eio.sockets.get(sio.manager.eio_sid_from_sid(sid, '/'))) and any(
+                packet and packet.binary for packet in eio_socket.queue._queue
+            ):
+                await asyncio.sleep(0.1)
+            return await handler(sid, data)
+
+    return wrapped
+
+
 @sio.on('ydoc:document:join')
+@with_free_socket
 @with_document_lock
 async def ydoc_document_join(sid, data):
     """Handle user joining a document"""
@@ -1330,10 +1361,11 @@ async def ydoc_document_join(sid, data):
             'ydoc:document:state',
             {
                 'document_id': document_id,
-                'state': list(state_update),  # Convert bytes to list for JSON
+                'state': state_update,
                 'content': page['content'] if document_id.startswith('note:') else canvas.data,
             },
             room=sid,
+            ignore_queue=True,
         )
 
         # Notify other users about the new user
@@ -1420,6 +1452,7 @@ async def document_save_handler(document_id, data, user):
 
 
 @sio.on('ydoc:document:state')
+@with_free_socket
 @with_document_lock
 async def yjs_document_state(sid, data):
     """Send the current state of the Yjs document to the user"""
@@ -1452,16 +1485,18 @@ async def yjs_document_state(sid, data):
             'ydoc:document:state',
             {
                 'document_id': document_id,
-                'state': list(state_update),  # Convert bytes to list for JSON
+                'state': state_update,
                 'sessions': active_session_ids,
             },
             room=sid,
+            ignore_queue=True,
         )
     except Exception as e:
         log.error(f'Error in yjs_document_state: {e}')
 
 
 @sio.on('ydoc:document:update')
+@with_free_socket
 @with_document_lock
 async def yjs_document_update(sid, data):
     """Handle Yjs document updates"""
@@ -1526,7 +1561,7 @@ async def yjs_document_update(sid, data):
                 ydoc = Y.Doc()
                 for stored_update in updates:
                     ydoc.apply_update(bytes(stored_update))
-                return list(ydoc.get_update())
+                return ydoc.get_update()
 
         if update:
             user_id = data.get('user_id', sid)
@@ -1552,7 +1587,7 @@ async def yjs_document_update(sid, data):
                 log.warning(f'Update for document {document_id} is invalid or over the size limit. Rejecting update.')
 
             if data.get('initialize'):
-                return update if stored else None
+                return bytes(update) if stored else None
 
         if data.get('flush'):
             await stop_item_runs(REDIS, document_id)
@@ -1587,6 +1622,7 @@ async def yjs_document_update(sid, data):
 
 
 @sio.on('ydoc:document:leave')
+@with_free_socket
 @with_document_lock
 async def yjs_document_leave(sid, data):
     """Handle user leaving a document"""
