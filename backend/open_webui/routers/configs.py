@@ -31,6 +31,7 @@ from open_webui.utils.oauth import (
     apply_connection_oauth_options,
     decrypt_data,
     encrypt_data,
+    get_connection_oauth_signature,
     get_discovery_urls,
     get_oauth_client_info_with_client_id_metadata_document,
     get_oauth_client_info_with_dynamic_client_registration,
@@ -386,10 +387,11 @@ async def set_tool_servers_config(
                     oauth_client_info = resolve_oauth_client_info(connection)
                     oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
                     oauth_client_info = apply_connection_oauth_options(connection, oauth_client_info)
-                    request.app.state.oauth_client_manager.add_client(
+                    entry = request.app.state.oauth_client_manager.add_client(
                         f'{server_type}:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
                     )
+                    entry['config_signature'] = get_connection_oauth_signature(connection)
                 except Exception as e:
                     log.debug(
                         'Failed to add OAuth client for MCP tool server %s: %s',

@@ -318,6 +318,9 @@ def transcode_audio_to_mp3(audio_data: bytes, content_type_header: str, output_p
     return True
 
 
+_whisper_reload_lock = asyncio.Lock()
+
+
 def set_faster_whisper_model(model: str, auto_update: bool = False):
     if USE_SLIM:
         raise HTTPException(503, 'Configure an external speech-to-text engine. Local Whisper is unavailable in slim.')
@@ -415,24 +418,26 @@ async def update_audio_config(request: Request, form_data: AudioConfigUpdateForm
             raise HTTPException(400, 'Local Whisper is unavailable in slim. Select an external speech-to-text engine.')
         if form_data.tts.ENGINE == 'transformers' and current.get('audio.tts.engine') != 'transformers':
             raise HTTPException(400, 'Local TTS is unavailable in slim. Select an external text-to-speech engine.')
-    await Config.upsert(
-        {
-            **(
-                config_updates(form_data.realtime.model_dump(exclude_unset=True), REALTIME_CONFIG_KEYS)
-                if form_data.realtime
-                else {}
-            ),
-            **config_updates(form_data.tts.model_dump(exclude_unset=True), TTS_CONFIG_KEYS),
-            **config_updates(form_data.stt.model_dump(exclude_unset=True), STT_CONFIG_KEYS),
-        }
-    )
-
-    if form_data.stt.ENGINE == '' and not USE_SLIM:
-        request.app.state.faster_whisper_model = await asyncio.to_thread(
-            set_faster_whisper_model, form_data.stt.WHISPER_MODEL, WHISPER_MODEL_AUTO_UPDATE
+    async with _whisper_reload_lock:
+        await Config.upsert(
+            {
+                **(
+                    config_updates(form_data.realtime.model_dump(exclude_unset=True), REALTIME_CONFIG_KEYS)
+                    if form_data.realtime
+                    else {}
+                ),
+                **config_updates(form_data.tts.model_dump(exclude_unset=True), TTS_CONFIG_KEYS),
+                **config_updates(form_data.stt.model_dump(exclude_unset=True), STT_CONFIG_KEYS),
+            }
         )
-    else:
+
         request.app.state.faster_whisper_model = None
+        request.app.state.faster_whisper_model_name = None
+        if form_data.stt.ENGINE == '' and not USE_SLIM:
+            request.app.state.faster_whisper_model = await asyncio.to_thread(
+                set_faster_whisper_model, form_data.stt.WHISPER_MODEL, WHISPER_MODEL_AUTO_UPDATE
+            )
+            request.app.state.faster_whisper_model_name = form_data.stt.WHISPER_MODEL
 
     config = await get_audio_config(request, user)
     await publish_event(
@@ -957,10 +962,23 @@ async def speech(request: Request, user=Depends(get_verified_user)):
 
 
 async def _transcribe_whisper(request, file_path, languages, file_dir, id):
-    if request.app.state.faster_whisper_model is None:
-        request.app.state.faster_whisper_model = await asyncio.to_thread(
-            set_faster_whisper_model, await Config.get('audio.stt.whisper_model')
-        )
+    whisper_model = await Config.get('audio.stt.whisper_model')
+    if (
+        request.app.state.faster_whisper_model is None
+        or getattr(request.app.state, 'faster_whisper_model_name', None) != whisper_model
+    ):
+        async with _whisper_reload_lock:
+            whisper_model = await Config.get('audio.stt.whisper_model')
+            if (
+                request.app.state.faster_whisper_model is None
+                or getattr(request.app.state, 'faster_whisper_model_name', None) != whisper_model
+            ):
+                request.app.state.faster_whisper_model = None
+                request.app.state.faster_whisper_model_name = None
+                request.app.state.faster_whisper_model = await asyncio.to_thread(
+                    set_faster_whisper_model, whisper_model
+                )
+                request.app.state.faster_whisper_model_name = whisper_model
 
     model = request.app.state.faster_whisper_model
 

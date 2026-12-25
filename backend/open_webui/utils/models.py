@@ -5,7 +5,13 @@ import sys
 
 from fastapi import Request
 from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
-from open_webui.env import BYPASS_MODEL_ACCESS_CONTROL, ENABLE_FUNCTIONS, GLOBAL_LOG_LEVEL, REDIS_KEY_PREFIX
+from open_webui.env import (
+    BYPASS_MODEL_ACCESS_CONTROL,
+    ENABLE_FUNCTIONS,
+    GLOBAL_LOG_LEVEL,
+    REDIS_KEY_PREFIX,
+    WEBSOCKET_MANAGER,
+)
 from open_webui.events import EVENTS, publish_event
 from open_webui.functions import get_function_models
 from open_webui.models.access_grants import AccessGrants
@@ -496,9 +502,15 @@ async def get_all_models(request, refresh: bool = False, user: UserModel = None)
             model['ollama'] = model['ollama'].copy()
             model['ollama'].pop('expires_at', None)
         models_dict[model['id']] = model
-    if isinstance(request.app.state.MODELS, RedisDict):
+    models_store = request.app.state.MODELS
+    if WEBSOCKET_MANAGER == 'redis' and not isinstance(models_store, RedisDict):
+        from open_webui.socket.main import MODELS
+
+        models_store = MODELS
+    if isinstance(models_store, RedisDict):
         try:
-            request.app.state.MODELS.set(models_dict)
+            models_store.set(models_dict)
+            request.app.state.MODELS = models_store
         except Exception as e:
             log.warning(f'Failed to update Redis model cache, using in-process cache: {e}')
             request.app.state.MODELS = models_dict

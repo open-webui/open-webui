@@ -301,6 +301,7 @@ from open_webui.utils.oauth import (
     decrypt_data,
     encrypt_data,
     get_client_id_metadata_document,
+    get_connection_oauth_signature,
     get_oauth_client_info_with_client_id_metadata_document,
     get_oauth_client_info_with_dynamic_client_registration,
     get_oauth_client_info_with_static_credentials,
@@ -707,10 +708,11 @@ async def initialize_runtime_config(app: FastAPI):
                     oauth_client_info = resolve_oauth_client_info(tool_server_connection)
                     oauth_client_info = await recover_oauth_client_metadata(tool_server_connection, oauth_client_info)
                     oauth_client_info = apply_connection_oauth_options(tool_server_connection, oauth_client_info)
-                    app.state.oauth_client_manager.add_client(
+                    entry = app.state.oauth_client_manager.add_client(
                         f'mcp:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
                     )
+                    entry['config_signature'] = get_connection_oauth_signature(tool_server_connection)
                 except InvalidToken:
                     log.error(
                         'Error adding OAuth client for MCP tool server %s: InvalidToken. '
@@ -726,7 +728,9 @@ async def initialize_runtime_config(app: FastAPI):
 
     app.state.EMBEDDING_FUNCTION = None
     app.state.ef = None
+    app.state.ef_model_name = None
     app.state.rf = None
+    app.state.rf_model_name = None
     app.state.YOUTUBE_LOADER_TRANSLATION = None
 
     try:
@@ -742,6 +746,7 @@ async def initialize_runtime_config(app: FastAPI):
 
 
 app.state.faster_whisper_model = None
+app.state.faster_whisper_model_name = None
 app.state.speech_synthesiser = None
 app.state.speech_speaker_embeddings_dataset = None
 
@@ -3028,7 +3033,7 @@ async def oauth_client_authorize(
         raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
     client = await oauth_client_manager.get_client(client_id)
-    client_info = await oauth_client_manager.get_client_info(client_id)
+    client_info = oauth_client_manager.get_cached_client_info(client_id)
     if client is None or client_info is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
 
@@ -3046,7 +3051,7 @@ async def oauth_client_authorize(
             )
 
         client = await oauth_client_manager.get_client(client_id)
-        client_info = await oauth_client_manager.get_client_info(client_id)
+        client_info = oauth_client_manager.get_cached_client_info(client_id)
         if client is None or client_info is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
