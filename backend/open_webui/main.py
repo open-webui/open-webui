@@ -152,6 +152,7 @@ from open_webui.events import (
 )
 from open_webui.internal.db import engine, get_async_session
 from open_webui.models.access_grants import AccessGrants
+from open_webui.models.auths import Auths
 from open_webui.models.channels import Channels
 from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
@@ -252,6 +253,7 @@ from open_webui.utils.auth import (
     get_license_data,
     get_verified_user,
     get_token_user,
+    verify_password,
 )
 from open_webui.utils.chat import (
     register_temporary_chat_session,
@@ -443,6 +445,13 @@ async def lifespan(app: FastAPI):
     from open_webui.utils.mfa import validate_mfa_configuration
 
     await validate_mfa_configuration()
+    if WEBUI_AUTH:
+        built_in = await Auths.authenticate_user('admin@localhost', lambda pw: verify_password('admin', pw))
+        if built_in and built_in[0].role == 'admin':
+            raise ValueError(
+                'WEBUI_AUTH is on, but the single-user account still has its built-in password. '
+                'Start with WEBUI_AUTH=False, set a new password in Settings > Account and turn WEBUI_AUTH on again.'
+            )
     await initialize_runtime_config(app)
     await migrate_legacy_webhook_config()
     await migrate_legacy_image_config()
