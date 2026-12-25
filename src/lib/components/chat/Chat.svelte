@@ -1764,7 +1764,12 @@
 			revealedSearchMessage = key;
 			autoScroll = false;
 			history.currentId = getDeepestChildId(history, target);
-			tick().then(() => messagesRef?.scrollToMessage(target));
+			tick().then(async () => {
+				await messagesRef?.scrollToMessage(target);
+				if (!messagesContainerElement) return;
+				const { scrollTop, scrollHeight, clientHeight } = messagesContainerElement;
+				autoScroll = scrollHeight - scrollTop <= clientHeight + 5;
+			});
 		} else if (!target) revealedSearchMessage = '';
 	}
 
