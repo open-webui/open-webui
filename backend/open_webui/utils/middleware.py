@@ -143,6 +143,7 @@ from open_webui.utils.misc import (
     is_raster_image_content_type,
     merge_system_messages,
     prepend_to_first_user_message_content,
+    sanitize_data_for_db,
     set_last_user_message_content,
     strip_empty_content_blocks,
 )
@@ -3643,6 +3644,8 @@ async def execute_tool_call(form_data, metadata, event_caller, tool_call, histor
             tool_call['status'] = 'failed'
             return params, 'Error: Uploaded file display is not available.', None, None
     tool_type = tool.get('type', '')
+    if tool_type not in ('external', 'terminal', 'mcp'):
+        params = sanitize_data_for_db(params)
     if tool_type != 'mcp':
         allowed_params = tool.get('spec', {}).get('parameters', {}).get('properties', {})
         unknown = [key for key in params if key not in allowed_params and not key.startswith('__')]

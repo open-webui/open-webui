@@ -357,10 +357,12 @@ def file_summaries(files: list[dict]) -> list[dict]:
 def parse_import(
     data: bytes, filename: str, *, discover_skills: bool = False, directory: str | None = None
 ) -> list[dict]:
+    from open_webui.utils.misc import sanitize_data_for_db
+
     if len(data) > MAX_IMPORT_BYTES:
         raise ValueError('Import exceeds 200 MiB')
     if filename.lower().endswith('.json'):
-        value = json.loads(data)
+        value = sanitize_data_for_db(json.loads(data))
         packages = value if isinstance(value, list) else [value]
     elif filename.lower().endswith(('.zip', '.skill')):
         entries = {}

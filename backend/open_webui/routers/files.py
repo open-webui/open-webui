@@ -56,7 +56,7 @@ from open_webui.socket.main import emit_to_users
 from open_webui.storage.provider import Storage
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.channels import can_use_channels
-from open_webui.utils.misc import strict_match_mime_type
+from open_webui.utils.misc import sanitize_data_for_db, strict_match_mime_type
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -449,7 +449,7 @@ async def upload_file_handler(
 
     if isinstance(metadata, str):
         try:
-            metadata = JSONCodec.loads(metadata)
+            metadata = sanitize_data_for_db(JSONCodec.loads(metadata))
         except JSONCodec.JSONDecodeError:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

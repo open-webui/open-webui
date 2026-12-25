@@ -62,7 +62,7 @@ from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.channels import get_user_ids_with_channels_permission
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
-from open_webui.utils.misc import get_output_text
+from open_webui.utils.misc import get_output_text, sanitize_data_for_db
 from open_webui.utils.redis import (
     build_sentinel_kwargs,
     build_sentinel_url,
@@ -1497,6 +1497,7 @@ async def yjs_document_update(sid, data):
                 log.warning(f'User {user.get("id")} does not have write access to note {note_id}. Rejecting update.')
                 return
 
+            data['data'] = sanitize_data_for_db(data.get('data', {}))
             snapshot = data.get('data')
             if isinstance(snapshot, dict) and 'content' in snapshot:
                 editor = await Users.get_user_by_id(user['id'])
