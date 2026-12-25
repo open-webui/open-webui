@@ -21,14 +21,13 @@ from open_webui.models.config import Config
 from open_webui.models.models import Models
 from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.cluster import notify_cluster_change, save_cluster_config
 from open_webui.utils.headers import bearer_auth_header, get_custom_headers
 from open_webui.utils.machines import MANAGED_SCHEMES
 from open_webui.utils.mcp.client import MCPClient
 from open_webui.utils.oauth import (
     OAUTH_MAX_FIELD_SIZE,
-    OAuthClientInformationFull,
     _get_oauth_server_metadata,
-    apply_connection_oauth_options,
     decrypt_data,
     encrypt_data,
     get_discovery_urls,
@@ -36,15 +35,11 @@ from open_webui.utils.oauth import (
     get_oauth_client_info_with_dynamic_client_registration,
     get_oauth_client_info_with_static_credentials,
     get_protected_resource_metadata,
-    recover_oauth_client_metadata,
-    resolve_oauth_client_info,
 )
 from open_webui.utils.tool_search import ToolSearchError, validate_decisions_config
 from open_webui.utils.tools import (
     get_tool_server_data,
     get_tool_server_url,
-    set_machines,
-    set_tool_servers,
 )
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
@@ -116,10 +111,24 @@ async def import_config(request: Request, form_data: ImportConfigForm, user=Depe
     from open_webui.utils.mfa import update_mfa_config
 
     await update_mfa_config(request, form_data.config)
-    if 'tool_server.connections' in form_data.config:
-        await set_tool_servers(request)
-    if 'machines.connections' in form_data.config:
-        await set_machines(request)
+    affected_domains = ['config']
+    for domain, prefixes in {
+        'tool_servers': ('tool_server.connections',),
+        'machines': ('machines.connections',),
+        'models': ('openai.', 'ollama.', 'models.', 'router.', 'images.', 'videos.'),
+        'oauth': ('oauth.',),
+        'retrieval': ('rag.',),
+        'audio': ('audio.',),
+    }.items():
+        if any(key.startswith(prefixes) for key in form_data.config):
+            affected_domains.append(domain)
+
+    await notify_cluster_change(
+        request.app,
+        affected_domains,
+        reason='config_imported',
+        options={'clear_base_models': 'models' in affected_domains},
+    )
     await publish_event(
         request,
         EVENTS.CONFIG_IMPORTED,
@@ -179,7 +188,13 @@ async def set_connections_config(
     form_data: ConnectionsConfigForm,
     user=Depends(get_admin_user),
 ):
-    await Config.upsert(config_updates(form_data.model_dump(exclude_unset=True), CONNECTIONS_CONFIG_KEYS))
+    await save_cluster_config(
+        request.app,
+        config_updates(form_data.model_dump(exclude_unset=True), CONNECTIONS_CONFIG_KEYS),
+        ['models'],
+        clear_base_models=True,
+        reason='connections_config_updated',
+    )
     values = await get_config_values(CONNECTIONS_CONFIG_KEYS)
     await publish_event(
         request,
@@ -354,50 +369,10 @@ async def set_tool_servers_config(
     form_data: ToolServersConfigForm,
     user=Depends(get_admin_user),
 ):
-    existing_connections = await Config.get('tool_server.connections', []) or []
-    for connection in existing_connections:
-        server_type = connection.get('type', 'openapi')
-        auth_type = connection.get('auth_type', 'none')
-
-        if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
-            # Remove existing OAuth clients for tool servers
-            server_id = (connection.get('info') or {}).get('id')
-            client_key = f'{server_type}:{server_id}'
-
-            try:
-                request.app.state.oauth_client_manager.remove_client(client_key)
-            except Exception:
-                pass
-
-    # Set new tool server connections
     connections = [connection.model_dump() for connection in form_data.TOOL_SERVER_CONNECTIONS]
-    await Config.upsert({'tool_server.connections': connections})
-
-    await set_tool_servers(request)
-
-    for connection in connections if ENABLE_TOOL_SERVERS else []:
-        server_type = connection.get('type', 'openapi')
-        if server_type == 'mcp':
-            server_id = (connection.get('info') or {}).get('id')
-            auth_type = connection.get('auth_type', 'none')
-
-            if auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd') and server_id:
-                try:
-                    oauth_client_info = resolve_oauth_client_info(connection)
-                    oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
-                    oauth_client_info = apply_connection_oauth_options(connection, oauth_client_info)
-                    request.app.state.oauth_client_manager.add_client(
-                        f'{server_type}:{server_id}',
-                        OAuthClientInformationFull(**oauth_client_info),
-                    )
-                except Exception as e:
-                    log.debug(
-                        'Failed to add OAuth client for MCP tool server %s: %s',
-                        server_id,
-                        f'{type(e).__name__}: {e}' if str(e) else type(e).__name__,
-                    )
-                    continue
-
+    await save_cluster_config(
+        request.app, {'tool_server.connections': connections}, ['tool_servers'], reason='tool_servers_config_updated'
+    )
     await publish_event(
         request,
         EVENTS.CONFIG_TOOL_SERVERS_UPDATED,
@@ -469,10 +444,9 @@ async def set_machines_config(
     submitted = {connection.get('id') for connection in connections}
     connections += [machine for machine_id, machine in machines.items() if machine_id not in submitted]
 
-    await Config.upsert({'machines.connections': connections})
-
-    await set_machines(request)
-
+    await save_cluster_config(
+        request.app, {'machines.connections': connections}, ['machines'], reason='machines_config_updated'
+    )
     await publish_event(
         request,
         EVENTS.CONFIG_MACHINES_UPDATED,
@@ -746,7 +720,12 @@ async def get_models_config(request: Request, user=Depends(get_admin_user)):
 
 @router.post('/models', response_model=ModelsConfigForm)
 async def set_models_config(request: Request, form_data: ModelsConfigForm, user=Depends(get_admin_user)):
-    await Config.upsert(config_updates(form_data.model_dump(), MODELS_CONFIG_KEYS))
+    await save_cluster_config(
+        request.app,
+        config_updates(form_data.model_dump(), MODELS_CONFIG_KEYS),
+        ['models'],
+        reason='models_config_updated',
+    )
     values = await get_config_values(MODELS_CONFIG_KEYS)
     await publish_event(
         request,
@@ -950,6 +929,9 @@ async def set_router_models_config(
     for model_id in previous_ids - router_model_ids:
         if await Models.get_model_by_id(model_id):
             await Models.delete_model_by_id(model_id)
+    from open_webui.utils.models import invalidate_models_cache
+
+    await invalidate_models_cache(request, clear_base_models=False, reason='router_models_config_updated')
     values = await get_config_values(ROUTER_MODELS_CONFIG_KEYS)
     await publish_event(
         request,

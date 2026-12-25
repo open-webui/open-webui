@@ -13,7 +13,9 @@ def cached(ttl: float | None = None, *, key_builder: Callable[..., Hashable]):
         entries: dict[Hashable, tuple[float, object]] = {}
 
         async def clear():
-            entries.clear()
+            # A pending request may complete after this invalidation.
+            nonlocal entries
+            entries = {}
 
         @functools.wraps(func)
         async def wrapper(*args, **kwargs):
@@ -23,8 +25,9 @@ def cached(ttl: float | None = None, *, key_builder: Callable[..., Hashable]):
             if now < expires_at:
                 return value
 
+            generation = entries
             result = await func(*args, **kwargs)
-            if result is not None:
+            if result is not None and generation is entries:
                 now = time.monotonic()
                 while entries and next(iter(entries.values()))[0] <= now:
                     del entries[next(iter(entries))]

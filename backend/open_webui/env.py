@@ -458,6 +458,17 @@ else:
     except Exception:
         REDIS_RECONNECT_DELAY = None
 
+# Cluster synchronization & node health discovery
+try:
+    CLUSTER_HEARTBEAT_INTERVAL = max(float(os.getenv('CLUSTER_HEARTBEAT_INTERVAL', '10')), 2.0)
+except ValueError:
+    CLUSTER_HEARTBEAT_INTERVAL = 10.0
+
+try:
+    CLUSTER_NODE_TTL = max(int(os.getenv('CLUSTER_NODE_TTL', '35')), int(CLUSTER_HEARTBEAT_INTERVAL * 3))
+except ValueError:
+    CLUSTER_NODE_TTL = max(35, int(CLUSTER_HEARTBEAT_INTERVAL * 3))
+
 # Uvicorn
 
 try:

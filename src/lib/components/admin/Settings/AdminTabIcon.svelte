@@ -10,6 +10,7 @@
 	import NetworkRight from '$lib/components/icons/NetworkRight.svelte';
 	import Page from '$lib/components/icons/Page.svelte';
 	import Puzzle from '$lib/components/icons/Puzzle.svelte';
+	import Server from '$lib/components/icons/Server.svelte';
 	import SettingsAlt from '$lib/components/icons/SettingsAlt.svelte';
 	import SoundHigh from '$lib/components/icons/SoundHigh.svelte';
 	import Spark from '$lib/components/icons/Spark.svelte';
@@ -68,4 +69,6 @@
 	<NetworkRight {className} {strokeWidth} />
 {:else if id === 'db'}
 	<Database {className} {strokeWidth} />
+{:else if id === 'cluster'}
+	<Server {className} {strokeWidth} />
 {/if}

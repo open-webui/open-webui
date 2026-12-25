@@ -892,6 +892,21 @@ def apply_connection_oauth_options(connection: dict, oauth_client_info: dict) ->
     return options
 
 
+def get_connection_oauth_signature(connection: dict) -> tuple:
+    """Comparable key for the connection fields that define a registered MCP OAuth client."""
+    info = connection.get('info') or {}
+    config = connection.get('config') or {}
+    return (
+        connection.get('url'),
+        connection.get('auth_type', 'none'),
+        info.get('oauth_client_info', ''),
+        info.get('oauth_client_id'),
+        info.get('oauth_client_secret'),
+        info.get('oauth_scope') or config.get('oauth_scope'),
+        get_connection_oauth_resource_parameter(connection),
+    )
+
+
 def scope_has_resource_indicator(scope: str | None) -> bool:
     if not scope:
         return False
@@ -1068,20 +1083,19 @@ class OAuthClientManager(OAuthSessionRefresher):
         return self.clients[client_id]
 
     async def ensure_client_from_config(self, client_id):
-        """
-        Lazy-load an OAuth client from the current TOOL_SERVER_CONNECTIONS
-        config if it hasn't been registered on this node yet.
-        """
+        """Load, refresh, or remove an MCP OAuth client to match TOOL_SERVER_CONNECTIONS."""
         if not ENABLE_TOOL_SERVERS:
             raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
-        if client_id in self.clients:
-            return self.clients[client_id]['client']
+        clients = self.clients
+        entry = clients.get(client_id)
+        if not client_id.startswith('mcp:'):
+            return entry['client'] if entry else None
 
         try:
             connections = await Config.get('tool_server.connections', [])
         except Exception:
-            connections = []
+            return entry['client'] if entry else None
 
         for connection in connections or []:
             if connection.get('type', 'openapi') != 'mcp':
@@ -1089,7 +1103,8 @@ class OAuthClientManager(OAuthSessionRefresher):
             if connection.get('auth_type', 'none') not in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
                 continue
 
-            server_id = (connection.get('info') or {}).get('id')
+            info = connection.get('info') or {}
+            server_id = info.get('id')
             if not server_id:
                 continue
 
@@ -1097,31 +1112,50 @@ class OAuthClientManager(OAuthSessionRefresher):
             if client_id != expected_client_id:
                 continue
 
-            oauth_client_info = (connection.get('info') or {}).get('oauth_client_info', '')
-            if not oauth_client_info:
+            if not info.get('oauth_client_info', ''):
                 continue
+
+            config_signature = get_connection_oauth_signature(connection)
+            if entry and entry.get('config_signature') == config_signature:
+                return entry['client']
 
             try:
                 oauth_client_info = resolve_oauth_client_info(connection)
                 oauth_client_info = await recover_oauth_client_metadata(connection, oauth_client_info)
                 oauth_client_info = apply_connection_oauth_options(connection, oauth_client_info)
-                return self.add_client(expected_client_id, OAuthClientInformationFull(**oauth_client_info))['client']
+                client_info_model = OAuthClientInformationFull(**oauth_client_info)
+                if self.clients is not clients:
+                    return self.clients.get(client_id, {}).get('client')
+                current_entry = self.clients.get(client_id)
+                if current_entry is not entry:
+                    return current_entry['client'] if current_entry else None
+                if current_entry is not None:
+                    self.remove_client(client_id)
+                new_entry = self.add_client(client_id, client_info_model)
+                new_entry['config_signature'] = config_signature
+                return new_entry['client']
             except InvalidToken:
+                if self.clients is clients and entry and self.clients.get(client_id) is entry:
+                    self.remove_client(client_id)
                 log.error(
                     'Failed to lazily add OAuth client %s from config: InvalidToken. '
                     'Stored OAuth client data is invalid; reconnect this tool server. '
                     'Is WEBUI_SECRET_KEY set and unchanged?',
                     expected_client_id,
                 )
-                continue
+                return None
             except Exception as e:
+                if self.clients is clients and entry and self.clients.get(client_id) is entry:
+                    self.remove_client(client_id)
                 log.error(
                     'Failed to lazily add OAuth client %s from config: %s',
                     expected_client_id,
                     f'{type(e).__name__}: {e}' if str(e) else type(e).__name__,
                 )
-                continue
+                return None
 
+        if self.clients is clients and entry and self.clients.get(client_id) is entry:
+            self.remove_client(client_id)
         return None
 
     def remove_client(self, client_id):
@@ -1138,6 +1172,32 @@ class OAuthClientManager(OAuthSessionRefresher):
                 self.oauth._registry.pop(client_id, None)
 
         return True
+
+    async def sync_from_config(self) -> int:
+        """Reconcile in-memory MCP OAuth clients with the persisted tool_server.connections config."""
+        connections = await Config.get('tool_server.connections', []) if ENABLE_TOOL_SERVERS else []
+        replacement = OAuthClientManager(self.app)
+        for connection in connections or []:
+            if connection.get('type', 'openapi') != 'mcp':
+                continue
+            auth_type = connection.get('auth_type', 'none')
+            if auth_type not in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
+                continue
+
+            server_id = (connection.get('info') or {}).get('id')
+            oauth_client_info = (connection.get('info') or {}).get('oauth_client_info', '')
+            if not server_id or not oauth_client_info:
+                continue
+
+            resolved = resolve_oauth_client_info(connection)
+            resolved = await recover_oauth_client_metadata(connection, resolved)
+            resolved = apply_connection_oauth_options(connection, resolved)
+            entry = replacement.add_client(f'mcp:{server_id}', OAuthClientInformationFull(**resolved))
+            entry['config_signature'] = get_connection_oauth_signature(connection)
+
+        # Replace the registry only after every required config read and registration succeeded.
+        self.oauth, self.clients = replacement.oauth, replacement.clients
+        return len(self.clients)
 
     async def _preflight_authorization_url(self, client, client_info: OAuthClientInformationFull) -> bool:
         # TODO: Replace this logic with a more robust OAuth client registration validation
@@ -1213,25 +1273,17 @@ class OAuthClientManager(OAuthSessionRefresher):
 
         return True
 
+    def get_cached_client_info(self, client_id: str) -> OAuthClientInformationFull | None:
+        entry = self.clients.get(client_id)
+        return entry['client_info'] if entry else None
+
     async def get_client(self, client_id):
-        if not ENABLE_TOOL_SERVERS:
-            raise HTTPException(status_code=403, detail='Tool servers are disabled')
-
-        if client_id not in self.clients:
-            await self.ensure_client_from_config(client_id)
-
-        client = self.clients.get(client_id)
-        return client['client'] if client else None
+        return await self.ensure_client_from_config(client_id)
 
     async def get_client_info(self, client_id):
-        if not ENABLE_TOOL_SERVERS:
-            raise HTTPException(status_code=403, detail='Tool servers are disabled')
+        await self.ensure_client_from_config(client_id)
 
-        if client_id not in self.clients:
-            await self.ensure_client_from_config(client_id)
-
-        client = self.clients.get(client_id)
-        return client['client_info'] if client else None
+        return self.get_cached_client_info(client_id)
 
     async def get_server_metadata_url(self, client_id):
         client = await self.get_client(client_id)
@@ -1303,6 +1355,7 @@ class OAuthClientManager(OAuthSessionRefresher):
 
         try:
             client = await self.get_client(client_id)
+            client_info = self.get_cached_client_info(client_id)
             if not client:
                 log.error(f'No OAuth client found for provider {client_id}')
                 return None
@@ -1319,7 +1372,6 @@ class OAuthClientManager(OAuthSessionRefresher):
                 'refresh_token': token_data['refresh_token'],
                 'client_id': client.client_id,
             }
-            client_info = await self.get_client_info(client_id)
             if should_send_oauth_resource(client_info):
                 refresh_data['resource'] = client_info.resource
 
@@ -1387,13 +1439,8 @@ class OAuthClientManager(OAuthSessionRefresher):
 
     async def handle_authorize(self, request, client_id: str, user_id: str) -> RedirectResponse:
         client = await self.get_client(client_id)
-        if client is None:
-            raise HTTPException(404)
-        client_info = await self.get_client_info(client_id)
-        if client_info is None:
-            # get_client registers client_info too
-            client_info = await self.get_client_info(client_id)
-        if client_info is None:
+        client_info = self.get_cached_client_info(client_id)
+        if client is None or client_info is None:
             raise HTTPException(404)
 
         redirect_uri = client_info.redirect_uris[0] if client_info.redirect_uris else None
@@ -1431,14 +1478,14 @@ class OAuthClientManager(OAuthSessionRefresher):
 
     async def handle_callback(self, request, client_id: str, response):
         client = await self.get_client(client_id)
-        if client is None:
+        client_info = self.get_cached_client_info(client_id)
+        if client is None or client_info is None:
             raise HTTPException(404)
 
         error_message = None
         state = request.query_params.get('state')
         user_id = None
         try:
-            client_info = await self.get_client_info(client_id)
             state_data = await client.framework.get_state_data(request.session, state) if state else None
             user_id = state_data.get('user_id') if state_data else None
             if not user_id:
@@ -1545,7 +1592,6 @@ class OAuthManager(OAuthSessionRefresher):
         self._clients = {}
 
     async def initialize(self):
-        # Provider connections are fixed for this worker's lifetime.
         await load_oauth_providers()
 
         for name, provider_config in list(OAUTH_PROVIDERS.items()):
@@ -1562,6 +1608,12 @@ class OAuthManager(OAuthSessionRefresher):
                 OAUTH_PROVIDERS.pop(name)
                 continue
             self._clients[name] = client
+
+    async def reload(self):
+        """Reload OIDC/OAuth2 provider definitions and registered clients from persisted config."""
+        replacement = OAuthManager(self.app)
+        await replacement.initialize()
+        self.oauth, self._clients = replacement.oauth, replacement._clients
 
     def get_client(self, provider_name):
         if provider_name not in self._clients:

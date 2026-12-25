@@ -172,6 +172,7 @@ from open_webui.routers import (
     canvases,
     channels,
     chats,
+    cluster,
     comments,
     configs,
     evaluations,
@@ -301,6 +302,7 @@ from open_webui.utils.oauth import (
     decrypt_data,
     encrypt_data,
     get_client_id_metadata_document,
+    get_connection_oauth_signature,
     get_oauth_client_info_with_client_id_metadata_document,
     get_oauth_client_info_with_dynamic_client_registration,
     get_oauth_client_info_with_static_credentials,
@@ -485,6 +487,12 @@ async def lifespan(app: FastAPI):
         if REDIS_TASK_TTL > 0:
             app.state.redis_run_heartbeat = asyncio.create_task(redis_run_heartbeat(app))
 
+        from open_webui.utils.cluster import cluster_heartbeat_loop, cluster_sync_listener, reconcile_cluster_drift
+
+        await reconcile_cluster_drift(app)
+        app.state.cluster_sync_listener = asyncio.create_task(cluster_sync_listener(app))
+        app.state.cluster_heartbeat_loop = asyncio.create_task(cluster_heartbeat_loop(app))
+
     if WEBSOCKET_MANAGER == 'redis':
         # socket.io only starts listening on its first connect; event call answers need it earlier
         sio.manager_initialized = True
@@ -586,6 +594,16 @@ async def lifespan(app: FastAPI):
 
     if hasattr(app.state, 'redis_run_heartbeat'):
         app.state.redis_run_heartbeat.cancel()
+
+    if hasattr(app.state, 'cluster_sync_listener'):
+        app.state.cluster_sync_listener.cancel()
+
+    if hasattr(app.state, 'cluster_heartbeat_loop'):
+        app.state.cluster_heartbeat_loop.cancel()
+
+    from open_webui.utils.cluster import deregister_cluster_node
+
+    await deregister_cluster_node(app)
 
     if hasattr(app.state, 'prefetch_tool_servers'):
         app.state.prefetch_tool_servers.cancel()
@@ -707,10 +725,11 @@ async def initialize_runtime_config(app: FastAPI):
                     oauth_client_info = resolve_oauth_client_info(tool_server_connection)
                     oauth_client_info = await recover_oauth_client_metadata(tool_server_connection, oauth_client_info)
                     oauth_client_info = apply_connection_oauth_options(tool_server_connection, oauth_client_info)
-                    app.state.oauth_client_manager.add_client(
+                    entry = app.state.oauth_client_manager.add_client(
                         f'mcp:{server_id}',
                         OAuthClientInformationFull(**oauth_client_info),
                     )
+                    entry['config_signature'] = get_connection_oauth_signature(tool_server_connection)
                 except InvalidToken:
                     log.error(
                         'Error adding OAuth client for MCP tool server %s: InvalidToken. '
@@ -726,7 +745,9 @@ async def initialize_runtime_config(app: FastAPI):
 
     app.state.EMBEDDING_FUNCTION = None
     app.state.ef = None
+    app.state.ef_model_name = None
     app.state.rf = None
+    app.state.rf_model_name = None
     app.state.YOUTUBE_LOADER_TRANSLATION = None
 
     try:
@@ -742,6 +763,7 @@ async def initialize_runtime_config(app: FastAPI):
 
 
 app.state.faster_whisper_model = None
+app.state.faster_whisper_model_name = None
 app.state.speech_synthesiser = None
 app.state.speech_speaker_embeddings_dataset = None
 
@@ -805,6 +827,7 @@ app.include_router(audio.router, prefix='/api/v1/audio', tags=['audio'])
 app.include_router(retrieval.router, prefix='/api/v1/retrieval', tags=['retrieval'])
 
 app.include_router(configs.router, prefix='/api/v1/configs', tags=['configs'])
+app.include_router(cluster.router, prefix='/api/v1/cluster', tags=['cluster'])
 
 from open_webui.env import UVICORN_WORKERS, REDIS_URL
 from open_webui.routers import tether
@@ -3028,7 +3051,7 @@ async def oauth_client_authorize(
         raise HTTPException(status_code=403, detail='Tool servers are disabled')
 
     client = await oauth_client_manager.get_client(client_id)
-    client_info = await oauth_client_manager.get_client_info(client_id)
+    client_info = oauth_client_manager.get_cached_client_info(client_id)
     if client is None or client_info is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
 
@@ -3046,7 +3069,7 @@ async def oauth_client_authorize(
             )
 
         client = await oauth_client_manager.get_client(client_id)
-        client_info = await oauth_client_manager.get_client_info(client_id)
+        client_info = oauth_client_manager.get_cached_client_info(client_id)
         if client is None or client_info is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

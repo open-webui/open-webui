@@ -83,6 +83,7 @@ from open_webui.utils.auth import (
     validate_password,
     verify_password,
 )
+from open_webui.utils.cluster import save_cluster_config
 from open_webui.utils.groups import apply_default_group_assignment
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.mfa import MFA_CONFIG_KEYS, MfaConfigForm, get_mfa_config, limit_password, update_mfa_config
@@ -1702,7 +1703,12 @@ async def update_oauth_config(request: Request, form_data: OAuthConfigForm, user
         oauth_client_kwargs(form_data.OAUTH_SCOPES, form_data.OAUTH_TIMEOUT, form_data.OAUTH_CODE_CHALLENGE_METHOD)
     except ValueError as e:
         raise HTTPException(400, detail=str(e))
-    await Config.upsert(oauth_config_updates(form_data.model_dump(exclude_none=True)))
+    await save_cluster_config(
+        request.app,
+        oauth_config_updates(form_data.model_dump(exclude_none=True)),
+        ['oauth'],
+        reason='oauth_config_updated',
+    )
     return await get_oauth_config_values()
 
 

@@ -35,6 +35,7 @@ from open_webui.routers.files import get_file_content_by_id, get_max_file_size_b
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.cluster import save_cluster_config
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.images.comfyui import (
     ComfyUICreateImageForm,
@@ -282,7 +283,7 @@ async def update_config(request: Request, form_data: ImagesConfig, user=Depends(
 
     updates = config_updates(form_data.model_dump(exclude={'IMAGE_CONNECTIONS'}), IMAGE_CONFIG_KEYS)
     updates[IMAGE_CONNECTIONS_CONFIG_KEY] = connections
-    await Config.upsert(updates)
+    await save_cluster_config(request.app, updates, ['models'], reason='images_config_updated')
 
     values = await get_config_values(IMAGE_CONFIG_KEYS)
     await publish_event(

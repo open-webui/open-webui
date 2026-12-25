@@ -464,6 +464,9 @@ async def toggle_tool_by_id(
     tool = await Tools.toggle_tool_by_id(id, db=db)
     if tool is None:
         raise HTTPException(status_code=404, detail=ERROR_MESSAGES.NOT_FOUND)
+    from open_webui.utils.cluster import notify_cluster_change
+
+    await notify_cluster_change(request.app, ['tools'], reason='tool_toggled')
     await publish_event(
         request,
         EVENTS.TOOL_ENABLED if tool.is_active else EVENTS.TOOL_DISABLED,
@@ -637,6 +640,9 @@ async def create_new_tools(
 
             if tools:
                 set_tool_module_in_cache(request, tools.id, tools.content, tool_module, source_module)
+                from open_webui.utils.cluster import notify_cluster_change
+
+                await notify_cluster_change(request.app, ['tools'], reason='tool_created')
                 await publish_event(
                     request,
                     EVENTS.TOOL_CREATED,
@@ -785,6 +791,9 @@ async def _update_tool(request, id, form_data, user, db, version_id=None):
 
         if tools:
             set_tool_module_in_cache(request, tools.id, tools.content, tool_module, source_module)
+            from open_webui.utils.cluster import notify_cluster_change
+
+            await notify_cluster_change(request.app, ['tools'], reason='tool_updated')
             await publish_event(
                 request,
                 EVENTS.TOOL_UPDATED,
@@ -906,6 +915,9 @@ async def delete_tools_by_id(
         TOOLS.pop(id, None)
         TOOL_CONTENTS = get_tool_contents_cache(request)
         TOOL_CONTENTS.pop(id, None)
+        from open_webui.utils.cluster import notify_cluster_change
+
+        await notify_cluster_change(request.app, ['tools'], reason='tool_deleted')
         await publish_event(
             request,
             EVENTS.TOOL_DELETED,

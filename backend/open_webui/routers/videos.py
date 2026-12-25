@@ -21,6 +21,7 @@ from open_webui.routers.images import (
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.audit import set_audit_model
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.cluster import save_cluster_config
 from open_webui.utils.headers import get_headers_and_cookies
 from open_webui.utils.images.comfyui import (
     ComfyUICreateVideoForm,
@@ -97,12 +98,15 @@ async def update_config(request: Request, form_data: VideosConfig, user=Depends(
     if len({connection['id'] for connection in connections}) != len(connections):
         raise HTTPException(status_code=400, detail=ERROR_MESSAGES.DEFAULT('Video connection IDs must be unique'))
 
-    await Config.upsert(
+    await save_cluster_config(
+        request.app,
         {
             'video_generation.enable': form_data.ENABLE_VIDEO_GENERATION,
             VIDEO_GENERATION_DEFAULT_MODEL_CONFIG_KEY: form_data.VIDEO_GENERATION_DEFAULT_MODEL,
             VIDEO_CONNECTIONS_CONFIG_KEY: connections,
-        }
+        },
+        ['models'],
+        reason='videos_config_updated',
     )
 
     values = await get_video_config_values()

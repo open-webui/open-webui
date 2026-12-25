@@ -24,6 +24,7 @@ import aiohttp
 import asyncssh
 
 from open_webui.models.config import Config
+from open_webui.utils.cluster import notify_cluster_change
 from open_webui.utils.machines import MachineError, local, ssh
 
 log = logging.getLogger(__name__)
@@ -472,7 +473,6 @@ async def provision(
     When omitted, the machine keeps what the admin chose last time.
     """
     from open_webui.utils.machines import notify_machines_changed
-    from open_webui.utils.tools import set_machines
 
     step = partial(emit_step, admin_id, machine_id)
     existing = None
@@ -538,7 +538,7 @@ async def provision(
 
         await step('health')
         await tunnels.socket_for(machine_id)
-        await set_machines(request)  # load its OpenAPI spec like any other machine
+        await notify_cluster_change(request.app, ['machines'], reason='machine_provisioned')
         await notify_machines_changed([admin_id])
         await step('ready', message=warning)
     except Exception as error:
@@ -581,7 +581,6 @@ async def configure(machine_id: str, start_dir: str, flags: str):
 
 async def install(request, machine_id: str, admin_id: str, deps: list[str], packages: list[str]):
     """Run `open-terminal install-deps` on a machine that is already set up, streaming progress to the admin."""
-    from open_webui.utils.tools import set_machines
 
     step = partial(emit_step, admin_id, machine_id)
     try:
@@ -599,7 +598,7 @@ async def install(request, machine_id: str, admin_id: str, deps: list[str], pack
         await update_state(machine_id, deps=deps, packages=packages, warning=None)
         if 'Will run:' in output:  # something was installed: restart so the server offers it
             await restart(machine_id)
-            await set_machines(request)
+            await notify_cluster_change(request.app, ['machines'], reason='machine_packages_installed')
         await step('ready', output=output.strip()[-2000:])
     except Exception as error:
         log.exception('Installing packages on %s failed', machine_id)
