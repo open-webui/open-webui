@@ -32,6 +32,7 @@ from open_webui.utils.access_control.files import has_access_to_file
 from open_webui.utils.auth import create_token, decode_token, is_verified_user
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
+from open_webui.utils.misc import read_archive_entry
 from open_webui.utils.skill_files import MAX_FILES, MAX_IMPORT_BYTES, validate_path
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -186,7 +187,7 @@ async def read_source(request, user, metadata: dict, source: str) -> dict[str, b
                 raise ArtifactOperationError(f'{source} has more than {MAX_FILES} files')
             if sum(entry.file_size for entry in entries) > MAX_IMPORT_BYTES:
                 raise ArtifactOperationError(f'{source} exceeds {MAX_IMPORT_BYTES // 1024 // 1024} MiB')
-            return {entry.filename.replace('\\', '/'): zipped.read(entry) for entry in entries}
+            return {entry.filename.replace('\\', '/'): read_archive_entry(zipped, entry) for entry in entries}
 
     files = await asyncio.to_thread(extract)
     # A folder's entries start with its name; a single file's is the name alone.

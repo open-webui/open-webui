@@ -14,6 +14,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 
 import aiohttp
 import yaml
+from open_webui.utils.misc import read_archive_entry
 from pydantic import BaseModel, ConfigDict
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -390,7 +391,7 @@ def parse_import(
                 if info.flag_bits & 1:
                     raise ValueError('Encrypted skill archives are not supported')
                 try:
-                    entries[path] = archive.read(info)
+                    entries[path] = read_archive_entry(archive, info)
                 except NotImplementedError as error:
                     raise ValueError('Skill archive uses an unsupported compression method') from error
         roots = (

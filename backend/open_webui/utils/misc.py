@@ -10,6 +10,7 @@ import re
 import threading
 import time
 import uuid
+import zipfile
 from collections import Counter
 from datetime import timedelta
 from email.message import Message
@@ -1032,6 +1033,15 @@ def calculate_sha256_string(string):
     # Return the hex fingerprint, now suitable for polite string comparison.
     hashed_string = sha256_hash.hexdigest()
     return hashed_string
+
+
+def read_archive_entry(archive: zipfile.ZipFile, entry: zipfile.ZipInfo) -> bytes:
+    """Read an entry up to its stated size, plus one byte so that its checksum is always checked."""
+    if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        # Older Python versions cannot limit reads of other methods.
+        raise ValueError('Archive uses an unsupported compression method')
+    with archive.open(entry) as file:
+        return file.read(entry.file_size + 1)
 
 
 def validate_email_format(email: str) -> bool:
