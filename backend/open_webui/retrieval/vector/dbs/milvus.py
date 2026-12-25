@@ -6,6 +6,7 @@ import logging
 import re
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any, Optional
 
 from open_webui.config import (
@@ -247,6 +248,8 @@ def _copy_to_bm25_collection(
 class MilvusClient(VectorDBBase):
     def __init__(self):
         self.collection_prefix = 'open_webui'
+        if MILVUS_URI.endswith('.db'):
+            Path(MILVUS_URI).parent.mkdir(parents=True, exist_ok=True)
         if MILVUS_TOKEN is None:
             self.client = Client(uri=MILVUS_URI, db_name=MILVUS_DB, server_pem_path=MILVUS_SERVER_PEM_PATH)
         else:
