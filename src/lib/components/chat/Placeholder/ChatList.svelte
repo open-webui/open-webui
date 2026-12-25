@@ -320,7 +320,7 @@
 							>
 								<time
 									class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
-									datetime={new Date(chat.created_at * 1000).toISOString()}
+									datetime={new Date(chat.created_at * 1000).toJSON()}
 									>{formatShortDate(chat.created_at, $i18n.language)}</time
 								>
 							</Tooltip>
@@ -339,7 +339,7 @@
 								>
 									<time
 										class="w-14 text-end text-[0.6875rem] tabular-nums text-base-400 dark:text-base-500"
-										datetime={new Date(chat.updated_at * 1000).toISOString()}
+										datetime={new Date(chat.updated_at * 1000).toJSON()}
 										>{formatShortDate(chat.updated_at, $i18n.language)}</time
 									>
 								</Tooltip>

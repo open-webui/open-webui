@@ -194,7 +194,7 @@ async def get_activity(
         # A later page: up to the end of the second the last one stopped at. Rows from that second
         # come again, and the page drops them by id.
         if timestamp is not None:
-            query = query.where(at < (timestamp + 1) * (NS if ns else 1))
+            query = query.where(at < min((timestamp + 1) * (NS if ns else 1), 2**63 - 1))
         return (await db.execute(query.order_by(at.desc()).limit(limit))).all()
 
     model_list = getattr(request.app.state, 'MODELS', {}) or {}
