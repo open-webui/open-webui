@@ -368,9 +368,9 @@
 				src={serveUrl}
 				sandbox="{(allowScripts ?? $settings?.iframeSandboxAllowScripts ?? true)
 					? 'allow-scripts'
-					: ''}{($settings?.iframeSandboxAllowDownloads ?? true)
+					: ''}{allowScripts !== false && ($settings?.iframeSandboxAllowDownloads ?? true)
 					? ' allow-downloads'
-					: ''}{($settings?.iframeSandboxAllowForms ?? true)
+					: ''}{allowScripts !== false && ($settings?.iframeSandboxAllowForms ?? true)
 					? ' allow-forms'
 					: ''}{($settings?.iframeSandboxAllowSameOrigin ?? false) ? ' allow-same-origin' : ''}"
 				class="w-full h-full border-none bg-base-0"
@@ -384,9 +384,9 @@
 				srcdoc={injectCsp(fileContent, $config?.ui?.iframe_csp ?? '')}
 				sandbox="{(allowScripts ?? $settings?.iframeSandboxAllowScripts ?? true)
 					? 'allow-scripts'
-					: ''}{($settings?.iframeSandboxAllowDownloads ?? true)
+					: ''}{allowScripts !== false && ($settings?.iframeSandboxAllowDownloads ?? true)
 					? ' allow-downloads'
-					: ''}{($settings?.iframeSandboxAllowForms ?? true)
+					: ''}{allowScripts !== false && ($settings?.iframeSandboxAllowForms ?? true)
 					? ' allow-forms'
 					: ''}{($settings?.iframeSandboxAllowSameOrigin ?? false) ? ' allow-same-origin' : ''}"
 				class="w-full h-full border-none bg-base-0"

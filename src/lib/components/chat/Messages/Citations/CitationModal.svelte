@@ -21,6 +21,7 @@
 	export let citation;
 	export let showPercentage = false;
 	export let showRelevance = true;
+	export let allowEmbeds: boolean = false;
 
 	let mergedDocuments = [];
 
@@ -189,11 +190,11 @@
 							{#if document.metadata?.html}
 								<iframe
 									class="w-full border-0 h-auto rounded-none"
-									sandbox="{($settings?.iframeSandboxAllowScripts ?? true)
+									sandbox="{allowEmbeds && ($settings?.iframeSandboxAllowScripts ?? true)
 										? 'allow-scripts'
-										: ''}{($settings?.iframeSandboxAllowForms ?? true)
+										: ''}{allowEmbeds && ($settings?.iframeSandboxAllowForms ?? true)
 										? ' allow-forms'
-										: ''}{($settings?.iframeSandboxAllowDownloads ?? true)
+										: ''}{allowEmbeds && ($settings?.iframeSandboxAllowDownloads ?? true)
 										? ' allow-downloads'
 										: ''}{($settings?.iframeSandboxAllowSameOrigin ?? false)
 										? ' allow-same-origin'
