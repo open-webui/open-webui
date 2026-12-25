@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 import aiohttp
 import numpy as np
+import regex
 import requests
 import tiktoken
 from fastapi import HTTPException
@@ -303,7 +304,9 @@ def _bm25_search(
         for idx, meta in enumerate(collection_result.metadatas[0])
     ]
     bm25_texts = get_enriched_texts(collection_result) if enable_enriched_texts else original_texts
-    scores = bm25_scores([text.split() for text in bm25_texts], query.split())
+    # regex's \w keeps combining marks attached, unlike re's.
+    corpus = [regex.findall(r'\w+', text.casefold()) for text in bm25_texts]
+    scores = bm25_scores(corpus, regex.findall(r'\w+', query.casefold()))
     ranked = sorted(range(len(bm25_texts)), key=scores.__getitem__, reverse=True)[:k]
     return [Document(page_content=original_texts[idx], metadata=metadatas[idx]) for idx in ranked]
 
