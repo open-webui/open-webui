@@ -113,9 +113,13 @@ class ImportConfigForm(BaseModel):
 
 @router.post('/import', response_model=dict)
 async def import_config(request: Request, form_data: ImportConfigForm, user=Depends(get_admin_user)):
+    from open_webui.socket.main import refresh_access, sio
     from open_webui.utils.mfa import update_mfa_config
 
     await update_mfa_config(request, form_data.config)
+    if {'user.permissions', 'notes.enable', 'canvas.enable', 'artifacts.enable'} & form_data.config.keys():
+        await sio.emit('events', {'data': {'type': 'access:updated'}})
+        await refresh_access()
     if 'tool_server.connections' in form_data.config:
         await set_tool_servers(request)
     if 'machines.connections' in form_data.config:
