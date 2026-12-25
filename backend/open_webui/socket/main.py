@@ -40,8 +40,17 @@ from open_webui.models.channels import Channels
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import Chats
 from open_webui.models.config import Config
+from open_webui.models.files import Files
 from open_webui.models.folders import Folders
-from open_webui.models.notes import Notes, NoteUpdateForm, document_page, get_content_files, get_page, normalize_pages
+from open_webui.models.notes import (
+    Notes,
+    NoteUpdateForm,
+    document_page,
+    get_content_files,
+    get_note_files,
+    get_page,
+    normalize_pages,
+)
 from open_webui.models.users import UserModel, UserNameResponse, Users
 from open_webui.socket.encryption import Relay
 from open_webui.socket.redis_room_channels import AsyncRedisRoomChannelManager
@@ -56,7 +65,7 @@ from open_webui.runs import (
 )
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.canvases import has_canvas_access
-from open_webui.utils.access_control.files import has_access_to_note_files
+from open_webui.utils.access_control.files import get_note_file_ids, has_access_to_note_files
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_verified_user_by_token
 from open_webui.utils.channels import get_user_ids_with_channels_permission
@@ -1227,6 +1236,22 @@ async def get_canvas_for_document(document_id: str, user: dict, permission: str)
     return None
 
 
+def get_document_files(ydoc: Y.Doc) -> list[dict] | None:
+    """The attachment blocks of a note's live document, or None if the list would be incomplete."""
+    root = ydoc.get('prosemirror', type=Y.XmlFragment)
+    files, stack = [], [root]
+    block_count = str(root).count('</fileAttachment>')
+    while stack and len(files) < block_count:
+        for node in stack.pop().children:
+            if isinstance(node, Y.XmlElement):
+                stack.append(node)
+                if node.tag == 'fileAttachment':
+                    files.append({'type': 'file', 'id': node.attributes.get('id'), 'block': node})
+            elif isinstance(node, Y.XmlText):
+                block_count -= str(node).count('</fileAttachment>')
+    return files if len(files) == block_count else None
+
+
 def with_document_lock(handler):
     @wraps(handler)
     async def wrapped(sid, data):
@@ -1528,6 +1553,42 @@ async def yjs_document_update(sid, data):
                     ydoc.apply_update(bytes(stored_update))
                 return list(ydoc.get_update())
 
+        cleared_files = []
+        if update and isinstance(update, list) and document_id.startswith('note:'):
+            ydoc = Y.Doc()
+            for stored_update in await YDOC_MANAGER.get_updates(document_id):
+                ydoc.apply_update(bytes(stored_update))
+            known_ids = get_note_file_ids(get_document_files(ydoc))
+            applied_updates = []
+            subscription = ydoc.observe(lambda event: applied_updates.append(event.update))
+            try:
+                ydoc.apply_update(bytes(update))
+                files = get_document_files(ydoc)
+                if files is None:
+                    await sio.emit('error', {'message': 'Cannot attach files you cannot access'}, room=sid)
+                    return
+                added_ids = get_note_file_ids(files) - known_ids
+                if added_ids:
+                    added_ids -= get_note_file_ids(get_note_files(note.data))
+                    # The first content is the saved page, not an edit by the person who opens it.
+                    editor = None if data.get('initialize') else await Users.get_user_by_id(user['id'])
+                    for file_id in await Files.get_owner_ids_by_file_ids(list(added_ids)):
+                        if editor and await has_access_to_note_files(None, [{'type': 'file', 'id': file_id}], editor):
+                            added_ids.remove(file_id)
+                cleared_files = [file for file in files if not isinstance(file['id'], str) or file['id'] in added_ids]
+                with ydoc.transaction():
+                    for file in cleared_files:
+                        file['block'].attributes['id'] = ''
+            finally:
+                ydoc.unobserve(subscription)
+            merged_update = Y.merge_updates(*applied_updates)
+            repeated_update = Y.merge_updates(merged_update)
+            # Only map keys may change places; legacy JSON items would be stored differently than they were checked.
+            if repeated_update != merged_update and sorted(repeated_update) != sorted(merged_update):
+                await sio.emit('error', {'message': 'Cannot attach files you cannot access'}, room=sid)
+                return
+            update = list(merged_update)
+
         if update:
             user_id = data.get('user_id', sid)
 
@@ -1553,6 +1614,13 @@ async def yjs_document_update(sid, data):
 
             if data.get('initialize'):
                 return update if stored else None
+
+            if cleared_files:
+                await sio.emit(
+                    'ydoc:document:update',
+                    {'document_id': document_id, 'user_id': user_id, 'update': update, 'socket_id': None},
+                    room=sid,
+                )
 
         if data.get('flush'):
             await stop_item_runs(REDIS, document_id)
