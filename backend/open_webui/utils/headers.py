@@ -28,6 +28,8 @@ from open_webui.utils.oauth import get_system_oauth_token
 log = logging.getLogger(__name__)
 
 USER_GROUPS_PLACEHOLDERS = ('{{USER_GROUPS}}', '{{USER_GROUP_IDS}}')
+# Browsers apply these to the host that answered, which is ours when we proxy.
+STRIPPED_HOST_HEADERS = ('strict-transport-security', 'alt-svc', 'nel', 'report-to', 'clear-site-data')
 
 
 def normalize_bearer_token(token: Any) -> str:
