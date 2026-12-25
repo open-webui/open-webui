@@ -67,15 +67,17 @@
 		clearTimeout(searchDebounceTimeout);
 
 		page = 1;
-		chatList = null;
+		chatListLoading = true;
 
 		if (query === '') {
 			chatList = await getChatListByUserId(getAccessToken(), user.id, page, filter);
 			allChatsLoaded = (chatList ?? []).length === 0;
+			chatListLoading = false;
 		} else {
 			searchDebounceTimeout = setTimeout(async () => {
 				chatList = await getChatListByUserId(getAccessToken(), user.id, page, filter);
 				allChatsLoaded = (chatList ?? []).length === 0;
+				chatListLoading = false;
 			}, 500);
 		}
 	};
@@ -139,7 +141,7 @@
 		<div class="flex min-w-0 flex-1 items-center">
 			<div class="me-3 ms-1 self-center"><Search className="size-3.5" /></div>
 			<div class="sr-only" aria-live="polite" aria-atomic="true">
-				{#if query && chatList !== null}
+				{#if query && chatList !== null && !chatListLoading}
 					{chatList.length === 0
 						? $i18n.t('No results found')
 						: chatList.length === 1
