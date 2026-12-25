@@ -22,8 +22,9 @@ from open_webui.env import (
 )
 from open_webui.models.groups import Groups
 from open_webui.utils.aws import AWS_SIGV4
-from open_webui.utils.chat_variables import render_user_variables
+from open_webui.utils.chat_variables import get_user_variable_values
 from open_webui.utils.oauth import get_system_oauth_token
+from open_webui.utils.prompt_variables import fill_placeholders
 
 log = logging.getLogger(__name__)
 
@@ -168,9 +169,8 @@ def parse_custom_headers(
     for key, value in custom_headers.items():
         if not isinstance(value, str):
             value = str(value)
-        value = render_user_variables(value, getattr(user, 'variables', {}) if user else {})
-        for token, val in template_vars.items():
-            value = value.replace(token, val)
+        user_variables = get_user_variable_values(value, getattr(user, 'variables', {}) if user else {})
+        value = fill_placeholders(value, {**template_vars, **user_variables})
         # Encode Unicode and controls after substitution; preserve ASCII header syntax and existing escapes.
         parsed_headers[key] = quote(value, safe=punctuation + ' \t')
 

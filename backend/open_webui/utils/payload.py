@@ -4,7 +4,7 @@ from typing import Callable, Optional
 
 from fastapi import HTTPException
 
-from open_webui.utils.chat_variables import render_chat_variables, render_user_variables
+from open_webui.utils.chat_variables import get_chat_variable_values, get_user_variable_values
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.misc import (
     add_or_update_system_message,
@@ -13,7 +13,8 @@ from open_webui.utils.misc import (
     merge_model_params,
     replace_system_message_content,
 )
-from open_webui.utils.task import prompt_template, prompt_variables_template
+from open_webui.utils.prompt_variables import PromptVariableError
+from open_webui.utils.task import get_prompt_variables, prompt_variables_template
 
 log = logging.getLogger(__name__)
 
@@ -60,25 +61,20 @@ async def resolve_system_prompt(
     if not system:
         return ''
 
-    if metadata:
-        system = render_chat_variables(
-            system,
-            metadata.get('chat_variables', {}),
-            required=False,
-        )
-
-    system = render_user_variables(system, getattr(user, 'variables', {}) if user else {})
+    # Legacy (API Usage)
+    variables = await get_prompt_variables(system, user)
 
     # Metadata (WebUI Usage)
     if metadata:
-        variables = metadata.get('variables', {})
-        if variables:
-            system = prompt_variables_template(system, variables)
+        variables.update(metadata.get('variables') or {})
+        variables.update(get_chat_variable_values(system, metadata.get('chat_variables', {}), required=False))
 
-    # Legacy (API Usage)
-    system = await prompt_template(system, user)
+    variables.update(get_user_variable_values(system, getattr(user, 'variables', {}) if user else {}))
 
-    return system
+    try:
+        return prompt_variables_template(system, variables)
+    except PromptVariableError as e:
+        raise HTTPException(400, str(e))
 
 
 # What goes out cannot be taken back. Let it be shaped

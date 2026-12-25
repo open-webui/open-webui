@@ -2,9 +2,12 @@
 
 import json
 import re
+from collections import Counter
 from typing import Any, Optional
 
 VARIABLE_PATTERN = re.compile(r'{{\s*([^|{}\s]+)\s*(?:\|([^{}]+))?}}')
+PLACEHOLDER_PATTERN = re.compile(r'{{[^{}]*}}')
+MAX_FILLED_LENGTH = 1_000_000
 
 NUMBER_TYPES = {'number', 'range'}
 
@@ -112,10 +115,17 @@ def _check(name: str, definition: dict[str, Any], value: Any) -> None:
         raise PromptVariableError(f'Variable "{name}" must be one of: {", ".join(map(_to_text, options))}')
 
 
+def fill_placeholders(template: str, values: dict[str, str]) -> str:
+    """Single pass: values are never re-expanded."""
+    return PLACEHOLDER_PATTERN.sub(lambda m: values.get(m.group(0), m.group(0)), template)
+
+
 def fill_variables(template: str, values: Optional[dict[str, Any]] = None, *, strict: bool = True) -> str:
     """Unmatched variables without a default stay as written."""
     values = values or {}
     variables = extract_variables(template)
+    counts = Counter(match.group(1) for match in VARIABLE_PATTERN.finditer(template))
+    filled_length = 0
     resolved: dict[str, str] = {}
     missing = []
     for name, definition in variables.items():
@@ -129,6 +139,9 @@ def fill_variables(template: str, values: Optional[dict[str, Any]] = None, *, st
         if strict:
             _check(name, definition, value)
         resolved[name] = _to_text(value)
+        filled_length += len(resolved[name]) * counts[name]
+        if filled_length > MAX_FILLED_LENGTH:
+            raise PromptVariableError('Prompt variables are too large')
     if strict and missing:
         raise PromptVariableError(f'Missing required variable(s): {", ".join(missing)}')
     # Single pass: values are never re-expanded.
