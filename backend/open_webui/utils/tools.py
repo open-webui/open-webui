@@ -480,11 +480,17 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
     ]
     if len(enabled_ids) != len(tool_ids):
         log.debug('Excluded tools disabled by plugin configuration')
-    tool_ids = enabled_ids
+    tool_ids = list(dict.fromkeys(tool_id.split('|')[0] for tool_id in enabled_ids))
     if not tool_ids:
         return {}
 
     tools_dict = {}
+    name_counts: dict[str, int] = {}
+
+    def get_numbered_name(function_name: str) -> str:
+        count = name_counts[function_name] = name_counts.get(function_name, 0) + 1
+        return function_name if count == 1 else f'{function_name}_{count}'
+
     await sync_tool_sandbox_engine(request)
 
     bypass_access_control = user.role == 'admin' and BYPASS_ADMIN_ACCESS_CONTROL
@@ -607,7 +613,7 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
                 while function_name in tools_dict:
                     log.warning(f'Tool {function_name} already exists in another tools!')
                     # Prepend tool ID to function name
-                    function_name = f'{tool_id}_{function_name}'
+                    function_name = get_numbered_name(f'{tool_id}_{spec["name"]}')
 
                 tool_dict['spec'] = {**tool_dict['spec'], 'name': function_name}
                 tools_dict[function_name] = tool_dict
@@ -621,11 +627,6 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
                 elif len(splits) >= 3:
                     type = splits[1]
                     server_id = ':'.join(splits[2:])
-
-                server_id_splits = server_id.split('|')
-                if len(server_id_splits) == 2:
-                    server_id = server_id_splits[0]
-                    function_names = server_id_splits[1].split(',')
 
                 if type == 'tether':
                     # A tool server the user added in Tether, reached through it.
@@ -721,7 +722,7 @@ async def get_tools(request: Request, tool_ids: list[str], user: UserModel, extr
                     while function_name in tools_dict:
                         log.warning(f'Tool {function_name} already exists in another tools!')
                         # Prepend server ID to function name
-                        function_name = re.sub(r'[^a-zA-Z0-9_-]', '_', f'{server_id}_{function_name}')
+                        function_name = get_numbered_name(re.sub(r'[^a-zA-Z0-9_-]', '_', f'{server_id}_{spec["name"]}'))
 
                     tool_dict['spec'] = {**tool_dict['spec'], 'name': function_name}
                     tools_dict[function_name] = tool_dict
