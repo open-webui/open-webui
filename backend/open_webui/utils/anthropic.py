@@ -145,7 +145,9 @@ def is_anthropic_messages_passthrough(url: str, api_config: dict | None = None) 
 
 
 def convert_anthropic_payload_to_chat_completions(
-    anthropic_payload: dict, passthrough_params: list[str] | str | None = None
+    anthropic_payload: dict,
+    passthrough_params: list[str] | str | None = None,
+    reasoning_format: str | None = None,
 ) -> dict:
     """
     Convert an Anthropic Messages API request to OpenAI Chat Completions format.
@@ -196,6 +198,7 @@ def convert_anthropic_payload_to_chat_completions(
             # Convert Anthropic content blocks to OpenAI format
             openai_content = []
             tool_calls = []
+            reasoning_parts = []
 
             for block in content:
                 block_type = block.get('type', 'text')
@@ -211,9 +214,12 @@ def convert_anthropic_payload_to_chat_completions(
                         )
                     )
                 elif block_type in ('thinking', 'redacted_thinking'):
-                    # Unsigned thinking cannot be replayed upstream
                     if block_type == 'redacted_thinking' or block.get('signature'):
                         openai_content.append(_copy_cache_control(block, dict(block)))
+                    elif reasoning_format in {'thinking', 'reasoning_content', 'reasoning'} and role == 'assistant':
+                        thinking = block.get('thinking')
+                        if isinstance(thinking, str) and thinking:
+                            reasoning_parts.append(thinking)
                 elif block_type == 'image':
                     source = block.get('source', {})
                     if source.get('type') == 'base64':
@@ -379,9 +385,14 @@ def convert_anthropic_payload_to_chat_completions(
                 else:
                     msg_dict['content'] = None
                 msg_dict['tool_calls'] = tool_calls
+                if reasoning_parts:
+                    msg_dict[reasoning_format] = '\n'.join(reasoning_parts)
                 messages.append(msg_dict)
             elif openai_content or role == 'assistant':
-                messages.append({'role': role, 'content': _finalize_chat_completions_content(openai_content)})
+                msg_dict = {'role': role, 'content': _finalize_chat_completions_content(openai_content)}
+                if reasoning_parts:
+                    msg_dict[reasoning_format] = '\n'.join(reasoning_parts)
+                messages.append(msg_dict)
         else:
             messages.append({'role': role, 'content': str(content) if content else ''})
 
