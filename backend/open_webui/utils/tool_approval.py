@@ -41,6 +41,16 @@ def tool_continuation():
     }
 
 
+def reject_pending_tool_approvals(output: list[dict]) -> bool:
+    rejected = False
+    for item in output:
+        if item.get('type') == 'function_call' and item.get('status') in {'pending', 'queued', 'requires_approval'}:
+            item['status'] = 'rejected'
+            item.pop('approved', None)
+            rejected = True
+    return rejected
+
+
 async def complete_tool_call(chat_id, message_id, call, result):
     async with Chats.edit_message_output(chat_id, message_id) as message:
         if not message:
@@ -54,6 +64,7 @@ async def complete_tool_call(chat_id, message_id, call, result):
         pending = pending_tool_calls(output)
         if result.get('status') == 'incomplete':
             message['done'] = True
+            reject_pending_tool_approvals(output)
         elif not pending:
             # Only the transaction completing the last call may start the model again.
             output.append(tool_continuation())
@@ -134,6 +145,9 @@ async def resolve_tool_call_output(
             or function_call.get('approved') is True
         ):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Tool call has already been resolved.')
+
+        if message.get('done') is not False:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Tool call is no longer pending.')
 
         active = any(
             item.get('approved') is True or item.get('status') == 'in_progress' for item in pending_tool_calls(output)
