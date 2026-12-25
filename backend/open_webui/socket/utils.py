@@ -434,6 +434,9 @@ class YdocManager:
                 self._users[document_id].remove(user_id)
                 if not self._users[document_id]:
                     del self._users[document_id]
+        if not await self.get_users(document_id) and not await has_active_runs(self._redis, document_id):
+            log.debug('Cleaning up document %s as no users are left', document_id)
+            await self.clear_document(document_id)
 
     async def remove_user_from_all_documents(self, user_id: str) -> list[str]:
         if self._redis:
@@ -445,8 +448,6 @@ class YdocManager:
         for document_id in document_ids:
             async with self.lock(document_id):
                 await self.remove_user(document_id, user_id)
-                if not await self.get_users(document_id) and not await has_active_runs(self._redis, document_id):
-                    await self.clear_document(document_id)
         return list(document_ids)
 
     async def clear_document(self, document_id: str):
