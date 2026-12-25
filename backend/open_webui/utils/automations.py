@@ -415,18 +415,20 @@ async def _execute_channel_automation(
 
 
 _run_semaphore: asyncio.Semaphore | None = None
+_run_max_concurrent: int | None = None
 
 
 async def execute_automation(
     app, automation: AutomationModel, variables: Optional[dict] = None, trigger: str = 'manual'
 ) -> None:
     """`trigger` is what started the run: schedule, webhook or manual. A webhook's variables are its body."""
-    global _run_semaphore
+    global _run_semaphore, _run_max_concurrent
     max_concurrent = await Config.get('automations.max_concurrent')
     if not max_concurrent:
         return await _execute_automation(app, automation, variables, trigger)
-    if _run_semaphore is None:
-        _run_semaphore = asyncio.Semaphore(int(max_concurrent))
+    if _run_max_concurrent != int(max_concurrent):
+        _run_max_concurrent = int(max_concurrent)
+        _run_semaphore = asyncio.Semaphore(_run_max_concurrent)
     async with _run_semaphore:
         await _execute_automation(app, automation, variables, trigger)
 
