@@ -58,15 +58,15 @@ def split_properties(value: str, delimiter: str) -> list[str]:
     return result
 
 
-def is_nested_too_deep(value: Any) -> bool:
+def is_nested_too_deep(value: Any, max_depth: int = MAX_JSON_VALUE_DEPTH) -> bool:
     stack = [(value, 1)]
     while stack:
         item, depth = stack.pop()
-        if isinstance(item, (list, dict)):
-            if depth > MAX_JSON_VALUE_DEPTH:
+        if isinstance(item, (list, tuple, dict)):
+            if depth > max_depth:
                 return True
             children = item.values() if isinstance(item, dict) else item
-            stack.extend((child, depth + 1) for child in children)
+            stack.extend((child, depth + 1) for child in children if isinstance(child, (list, tuple, dict)))
     return False
 
 
