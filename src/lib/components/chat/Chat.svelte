@@ -6394,7 +6394,7 @@
 				getAccessToken(),
 				{
 					id: _chatId,
-					title: draftTitle || 'New Chat',
+					title: selectedModelIds[0]?.startsWith('agent:') ? 'New Chat' : draftTitle || 'New Chat',
 					...(parentChatId && { originalChatId: parentChatId, branchPointMessageId }),
 					models: selectedModels,
 					machine_id: $selectedMachineId,
