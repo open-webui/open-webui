@@ -1210,7 +1210,7 @@
 		const signal = startChatLoad();
 		modelDefaults = null;
 		cancelBrowserInteractions();
-		endCall();
+		if ($chatId !== chatIdProp) endCall();
 		noteChatDebug('navigateHandler start');
 		// Mark the outgoing chat as read before loading the new one.
 		// $chatId still holds the previous chat here — loadChat() updates it.
@@ -3305,7 +3305,7 @@
 		if (!loading && !$temporaryChat) void saveDraft(getChatInputDraft(), getDraftChatId(), false);
 		bridge?.end();
 		// Another chat may open in a tab beside this one, which then stays mounted.
-		if (to?.route.id === '/(app)/c/[id]') endCall();
+		if (to?.route.id === '/(app)/c/[id]' && to.params?.id !== $chatId) endCall();
 		pendingUrlActions = null;
 	});
 	$: if (!$user && (bridge?.connected || bridge?.connecting)) bridge.end();
