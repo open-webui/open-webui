@@ -2221,6 +2221,24 @@ async def apply_message_user_access(messages: list[dict], user: UserModel) -> No
                 item['output'] = await get_resolved_image_parts(item['output'], message_user)
 
 
+async def get_mentioned_skill_ids(messages: list[dict], user: UserModel) -> set[str]:
+    """Skills mentioned by the user, or by others who may read them."""
+    from open_webui.models.skills import Skills as SkillsModel
+
+    skill_ids_by_user = {}
+    for message in messages:
+        if message.get('role') == 'user' and (message.get('meta') or {}).get('internal') is not True:
+            skill_ids = extract_skill_ids_from_messages([message])
+            skill_ids_by_user.setdefault(message.get('user_id'), set()).update(skill_ids)
+
+    mentioned_skill_ids = skill_ids_by_user.pop(user.id, set())
+    for message_user_id, skill_ids in skill_ids_by_user.items():
+        if message_user_id and skill_ids:
+            skills = await SkillsModel.get_skills(user_id=message_user_id, defer_content=True)
+            mentioned_skill_ids |= skill_ids & {skill.id for skill in skills}
+    return mentioned_skill_ids
+
+
 MESSAGE_REPLAY_KEYS = (
     'id',
     'role',
@@ -2468,6 +2486,9 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     chat_id = metadata.get('chat_id')
     user_message_id = metadata.get('user_message_id')
     pending_assistant_message = None
+    mentioned_skill_ids = extract_skill_ids_from_messages(
+        [message for message in form_data.get('messages', []) if message.get('role') == 'user']
+    )
     chat = await Chats.get_chat_metadata_by_id(chat_id) if is_saved_chat_id(chat_id) else None
     is_note_chat = bool(chat and (chat.meta or {}).get('internal') is True and (chat.meta or {}).get('type') == 'note')
     model_capabilities = model.get('info', {}).get('meta', {}).get('capabilities') or {}
@@ -2551,10 +2572,13 @@ async def process_chat_payload(request, form_data, user, metadata, model):
                         ]
                         metadata['media_file_ids'].extend(f['id'] for f in media_files)
 
+            # Needs the authors, which the next call removes.
+            mentioned_skill_ids = await get_mentioned_skill_ids(db_messages, user)
             await apply_message_user_access(db_messages, user)
 
     if regeneration_prompt:
         form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})
+        mentioned_skill_ids |= extract_skill_ids_from_messages(form_data['messages'][-1:])
 
     filter_functions = (
         await get_filter_functions(request, model, metadata['enabled_filter_ids']) if ENABLE_FUNCTIONS else []
@@ -2902,9 +2926,7 @@ async def process_chat_payload(request, form_data, user, metadata, model):
     chat_context = metadata.get('chat_context') or {}
     metadata['chat_context'] = chat_context
     skill_versions = chat_context.setdefault('skill_versions', {})
-    mentioned_skill_ids = set(chat_context.get('mentioned_skill_ids') or []) | extract_skill_ids_from_messages(
-        [message for message in form_data.get('messages', []) if message.get('role') == 'user']
-    )
+    mentioned_skill_ids |= set(chat_context.get('mentioned_skill_ids') or [])
     activated_skill_ids = set(form_data.pop('skill_ids', None) or []) | mentioned_skill_ids
     skill_ids = sorted(activated_skill_ids | set(model.get('info', {}).get('meta', {}).get('skillIds', [])))
     if payload_tools is None and await Config.get('skills.lazy_loading.enable', False):
