@@ -74,6 +74,8 @@ from open_webui.utils.sessions import refresh_socket_token, socket_token
 from redis.exceptions import RedisError
 from socketio.packet import Packet
 from starlette.requests import HTTPConnection
+from starlette.responses import Response
+from starlette.types import Message, Receive, Scope, Send
 
 logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
@@ -88,6 +90,7 @@ SOCKETIO_CORS_ORIGINS = '*' if CORS_ALLOW_ORIGIN == ['*'] else CORS_ALLOW_ORIGIN
 
 # Large notes outgrow the 1 MB default; match uvicorn's 16 MiB websocket limit
 SOCKETIO_MAX_HTTP_BUFFER_SIZE = 16 * 1024 * 1024
+SOCKETIO_MAX_ANONYMOUS_BUFFER_SIZE = 8 * 1024
 
 
 def get_room_sid_map(manager, namespace: str, room: str):
@@ -490,7 +493,31 @@ async def periodic_usage_pool_cleanup():
             await asyncio.sleep(retry_delay)
 
 
-app = socketio.ASGIApp(
+def exceeds_anonymous_limit(scope: Scope, size: int) -> bool:
+    """Whether a message of this size comes from a connection that may not send it yet."""
+    if size <= SOCKETIO_MAX_ANONYMOUS_BUFFER_SIZE:
+        return False
+    eio_sid = scope.get('eio_sid') or HTTPConnection(scope).query_params.get('sid')
+    return sio.manager.sid_from_eio_sid(eio_sid, '/') not in LOCAL_AUTHENTICATED_SIDS
+
+
+class SocketApp(socketio.ASGIApp):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def receive_message() -> Message:
+            message = await receive()
+            if exceeds_anonymous_limit(scope, len(message.get('text') or message.get('bytes') or '')):
+                return {'type': 'websocket.disconnect'}
+            return message
+
+        if scope['type'] == 'http' and exceeds_anonymous_limit(
+            scope, int(HTTPConnection(scope).headers.get('content-length') or 0)
+        ):
+            await Response(status_code=413)(scope, receive, send)
+        else:
+            await super().__call__(scope, receive_message, send)
+
+
+app = SocketApp(
     sio,
     socketio_path='/ws/socket.io',
 )
@@ -755,6 +782,8 @@ async def join_user_channels(sid: str, user_id: str, role: str) -> None:
 @sio.event
 async def connect(sid, environ, auth=None):
     scope = (environ or {}).get('asgi.scope') or {}
+    # A websocket shares nothing but this scope with SocketApp.
+    scope['eio_sid'] = sio.manager.eio_sid_from_sid(sid, '/')
     bearer = (auth or {}).get('token')
     token = await socket_token(HTTPConnection(scope), bearer) if scope else bearer
     if not token:
