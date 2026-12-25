@@ -41,11 +41,12 @@
 		loadNextChatListPage,
 		refreshChatList,
 		refreshFolderChatLists,
-		refreshSidebar,
 		registerFolderRefreshHandler,
+		removeChats,
 		setAllChatsRead,
 		setChatActive,
 		setChatReadAt,
+		setChatsArchived,
 		chatListView,
 		setChatListView
 	} from '$lib/stores/chatList';
@@ -221,6 +222,7 @@
 		if ($selectionBusy || ids.length === 0 || (action === 'delete' && !canDeleteChats)) return;
 		selectionBusy.set(true);
 		const succeeded = new Set<string>();
+		const archivedUpdates: { id: string; archived: boolean; pinned: boolean }[] = [];
 		try {
 			for (const id of ids) {
 				try {
@@ -231,6 +233,13 @@
 					if (!result) throw new Error('Chat action failed');
 					updateFolderChatLists({ id }, undefined, true);
 					succeeded.add(id);
+					if (action === 'archive') {
+						archivedUpdates.push({
+							id,
+							archived: !!result.archived,
+							pinned: !!result.pinned
+						});
+					}
 				} catch (error) {
 					console.error(`Failed to ${action} chat:`, error);
 				}
@@ -251,7 +260,11 @@
 					chatId.set('');
 				}
 				await Promise.all([
-					refreshSidebar(getAccessToken()),
+					action === 'delete'
+						? removeChats(getAccessToken(), [...succeeded])
+						: setChatsArchived(getAccessToken(), archivedUpdates),
+					refreshFolderChatLists(null),
+					refreshFolderChatLists(),
 					...(action === 'delete'
 						? [getAllTags(getAccessToken()).then((value) => tags.set(value))]
 						: [])

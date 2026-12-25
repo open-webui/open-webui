@@ -12,7 +12,12 @@
 		markChatUnreadById,
 		updateChatFolderIdById
 	} from '$lib/apis/chats';
-	import { refreshSidebar } from '$lib/stores/chatList';
+	import {
+		refreshChatList,
+		refreshFolderChatLists,
+		removeChats,
+		setChatsArchived
+	} from '$lib/stores/chatList';
 	import { updateFolderChatLists } from '$lib/stores/folderStates';
 	import type { WorkspaceChat } from '$lib/utils/folders';
 	import ChatMenu from '$lib/components/layout/Sidebar/ChatMenu.svelte';
@@ -38,7 +43,12 @@
 	let menuButtonElement: HTMLButtonElement;
 
 	// Same actions as the sidebar chat item, refreshing this view and the sidebar after each.
-	async function run(action: () => Promise<unknown>, removed = false) {
+	async function run<T>(
+		action: () => Promise<T | null>,
+		removed = false,
+		updateChatList: (result: T) => Promise<unknown> = () =>
+			refreshChatList(getAccessToken(), { refreshPinned: true })
+	) {
 		if (busy) return;
 		busy = true;
 		const menus = Array.from(document.getElementsByName('folder-chat-menu'));
@@ -58,7 +68,9 @@
 				}
 			}
 			await Promise.all([
-				refreshSidebar(getAccessToken()),
+				updateChatList(result),
+				refreshFolderChatLists(null),
+				refreshFolderChatLists(),
 				getAllTags(getAccessToken()).then((value) => tags.set(value)),
 				onChange()
 			]);
@@ -93,12 +105,29 @@
 		});
 
 	const archive = () =>
-		run(async () => {
-			await archiveChatById(getAccessToken(), chat.id);
-			toast.success($i18n.t('Chat archived.'));
-		}, true);
+		run(
+			async () => {
+				const res = await archiveChatById(getAccessToken(), chat.id);
+				if (!res) {
+					toast.error($i18n.t('Failed to archive chat.'));
+					return null;
+				}
+				toast.success(res.archived ? $i18n.t('Chat archived.') : $i18n.t('Chat unarchived.'));
+				return res;
+			},
+			true,
+			(res) =>
+				setChatsArchived(getAccessToken(), [
+					{ id: chat.id, archived: !!res.archived, pinned: !!res.pinned }
+				])
+		);
 
-	const remove = () => run(() => deleteChatById(getAccessToken(), chat.id), true);
+	const remove = () =>
+		run(
+			() => deleteChatById(getAccessToken(), chat.id),
+			true,
+			() => removeChats(getAccessToken(), [chat.id])
+		);
 
 	const move = (id: string, folderId: string | null) =>
 		run(async () => {
