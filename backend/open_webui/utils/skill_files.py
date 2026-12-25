@@ -31,6 +31,7 @@ SKILL_MANIFEST_MAX_CHARS = 5_000
 SKILL_GREP_MAX_CHARS = 6_000
 SKILL_GREP_EXCERPT_MAX_CHARS = 1_200
 SKILL_GREP_LOCATIONS_MAX_CHARS = 2_000
+SKILL_FRONTMATTER_MAX_CHARS = 10_000
 
 
 async def skill_content_page(
@@ -341,12 +342,12 @@ def apply_operations(files: list[dict], operations: list[dict]) -> list[dict]:
 
 def frontmatter(content: str) -> dict:
     match = re.match(r'\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)', content, re.DOTALL)
-    if not match:
+    if not match or len(match.group(1)) > SKILL_FRONTMATTER_MAX_CHARS:
         return {}
     try:
-        value = yaml.safe_load(match.group(1))
-        return value if isinstance(value, dict) else {}
-    except yaml.YAMLError:
+        value = yaml.load(match.group(1), Loader=yaml.BaseLoader)
+        return {k: v for k, v in value.items() if isinstance(v, str)} if isinstance(value, dict) else {}
+    except (yaml.YAMLError, RecursionError, ValueError, OverflowError):
         return {}
 
 

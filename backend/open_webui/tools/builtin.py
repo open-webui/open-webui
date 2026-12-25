@@ -4265,7 +4265,7 @@ async def create_skill(
                 id=id,
                 name=name,
                 content=content,
-                description=str(frontmatter(content).get('description', '')),
+                description=(await asyncio.to_thread(frontmatter, content)).get('description', ''),
                 files=[{'path': 'SKILL.md', 'content': content}, *(files or [])],
                 commit_message=commit_message,
                 access_grants=[],
