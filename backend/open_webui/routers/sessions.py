@@ -18,6 +18,7 @@ from open_webui.utils.auth import (
     get_human_user,
     require_recent_auth,
     revoke_session,
+    verification_methods,
     verify_proof,
 )
 from open_webui.utils.rate_limit import RateLimiter
@@ -281,6 +282,9 @@ async def authorize(session_id: UUID, request: Request, user=Depends(get_human_u
             request.session['device_login'] = {**intent, 'sid': sid}
             raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
     elif not confirm:
+        options = await verification_methods(request, user)
+        if not options['password'] and not options['factor'] and not options['providers']:
+            await require_recent_auth(request)
         raise HTTPException(403, {'code': 'confirm_device_login', 'name': row.data['name']})
     else:
         await confirm_session_proof(request, proof)

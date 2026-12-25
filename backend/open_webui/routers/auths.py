@@ -81,6 +81,7 @@ from open_webui.utils.auth import (
     require_recent_auth,
     revoke_session,
     validate_password,
+    verification_methods,
     verify_password,
 )
 from open_webui.utils.groups import apply_default_group_assignment
@@ -709,27 +710,6 @@ async def confirmation_options(request: Request, user=Depends(get_human_user)):
             'time': int(time.time()),
         }
     return options
-
-
-async def verification_methods(request, user):
-    from open_webui.utils.mfa import get_auth, is_mfa_required
-
-    method = request.state.claims.get('auth_method')
-    config = await get_mfa_config()
-    auth = await get_auth(user.id)
-    factor = bool(config.ENABLE_MFA and auth.mfa and auth.mfa.secret and not auth.mfa.reset_required)
-    # A trusted header or silent SSO redirect is not an interactive proof.
-    providers = (
-        [name for name in ('oidc', 'google', 'microsoft') if name in OAUTH_PROVIDERS and name in (user.oauth or {})]
-        if method == 'oauth' and not is_mfa_required(method, config)
-        else []
-    )
-    return {
-        'password': method in ('password', 'ldap') and ENABLE_PASSWORD_AUTH,
-        'ldap': method == 'ldap',
-        'factor': is_mfa_required(method, config) or (factor and method in ('oauth', 'trusted_header')),
-        'providers': providers,
-    }
 
 
 @router.get('/reauth')

@@ -313,6 +313,28 @@ async def require_recent_auth(request: Request) -> int:
     raise HTTPException(403, 'reauthentication_required')
 
 
+async def verification_methods(request: Request, user: UserModel) -> dict:
+    from open_webui.config import ENABLE_PASSWORD_AUTH, OAUTH_PROVIDERS
+    from open_webui.utils.mfa import get_auth, get_mfa_config, is_mfa_required
+
+    method = request.state.claims.get('auth_method')
+    config = await get_mfa_config()
+    auth = await get_auth(user.id)
+    factor = bool(config.ENABLE_MFA and auth.mfa and auth.mfa.secret and not auth.mfa.reset_required)
+    # A trusted header or silent SSO redirect is not an interactive proof.
+    providers = (
+        [name for name in ('oidc', 'google', 'microsoft') if name in OAUTH_PROVIDERS and name in (user.oauth or {})]
+        if method == 'oauth' and not is_mfa_required(method, config)
+        else []
+    )
+    return {
+        'password': method in ('password', 'ldap') and ENABLE_PASSWORD_AUTH,
+        'ldap': method == 'ldap',
+        'factor': is_mfa_required(method, config) or (factor and method in ('oauth', 'trusted_header')),
+        'providers': providers,
+    }
+
+
 async def verify_proof(claims: dict, *, browser: bool = False) -> dict:
     """Recheck the signed login proof before creating, exchanging or refreshing a session."""
     proof = {key: claims.get(key) for key in ('auth_time', 'auth_method', 'session_stamp', 'mfa_verified')}
