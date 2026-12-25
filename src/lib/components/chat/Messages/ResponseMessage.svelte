@@ -666,6 +666,8 @@
 	};
 
 	const contentCopyHandler = (e) => {
+		// Keep what inner editors already copied, such as full code blocks
+		if (e.defaultPrevented) return;
 		if (contentContainerElement) {
 			e.preventDefault();
 			// Get the selected HTML
