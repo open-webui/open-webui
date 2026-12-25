@@ -987,7 +987,11 @@ class SafePlaywrightURLLoader(BaseLoader, RateLimitMixin, URLProcessingMixin):
         with sync_playwright() as p:
             # Use remote browser if ws_endpoint is provided, otherwise use local browser
             if self.playwright_ws_url:
-                browser = p.chromium.connect(self.playwright_ws_url)
+                try:
+                    browser = p.chromium.connect(self.playwright_ws_url)
+                except Exception as e:
+                    log.error('Error connecting to the remote Playwright browser: %s', e)
+                    raise ValueError('Could not connect to the remote Playwright browser.') from None
             else:
                 browser = p.chromium.launch(headless=self.headless, proxy=self.proxy)
 
