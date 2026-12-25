@@ -166,7 +166,7 @@ async def get_folders(
             accessible_files = await get_accessible_folder_files(
                 folder.data['files'], user, db=db, user_group_ids=user_group_ids
             )
-            if len(accessible_files) != len(folder.data.get('files', [])):
+            if len(accessible_files) != len(folder.data.get('files') or []):
                 folder.data['files'] = accessible_files
                 await Folders.update_folder_by_id_and_user_id(
                     folder.id, user.id, FolderUpdateForm(data=folder.data), db=db

@@ -82,7 +82,7 @@ class PinTable:
         """The user's pins on what they can still read, oldest first."""
         from open_webui.models.artifacts import Artifact, Artifacts
         from open_webui.models.canvases import Canvas, Canvases
-        from open_webui.models.folders import Folder
+        from open_webui.models.folders import Folder, sanitize_folder_data
         from open_webui.models.notes import Note, Notes
         from open_webui.utils.access_control.folders import accessible_folder_ids
 
@@ -91,7 +91,7 @@ class PinTable:
             for resource_type in resource_types:
                 if resource_type == 'folder':
                     model = Folder
-                    stmt = select(Folder.id, Folder.name.label('title'), Folder.meta['icon'].as_string().label('icon'))
+                    stmt = select(Folder.id, Folder.name.label('title'), Folder.meta['icon'].label('icon'))
                     if filter:
                         stmt = stmt.where(Folder.id.in_(accessible_folder_ids(user_id, filter['group_ids'])))
                 else:
@@ -111,7 +111,7 @@ class PinTable:
                 )
                 pins += [
                     PinModel(resource_type=resource_type, resource_id=row['id'], **{**row, 'title': row['title'] or ''})
-                    for row in result.mappings()
+                    for row in map(sanitize_folder_data, result.mappings())
                 ]
             return sorted(pins, key=lambda pin: pin.created_at)
 

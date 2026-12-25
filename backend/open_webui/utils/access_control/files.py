@@ -220,7 +220,11 @@ async def get_accessible_folder_files(
     entries = [
         entry
         for entry in entries
-        if isinstance(entry, dict) and entry.get('type') in FOLDER_FILE_TYPES and entry.get('id')
+        if isinstance(entry, dict)
+        and isinstance(entry.get('type'), str)
+        and entry['type'] in FOLDER_FILE_TYPES
+        and isinstance(entry.get('id'), str)
+        and entry['id']
     ]
     is_admin = user.role == 'admin'
     if not is_admin and user_group_ids is None:
