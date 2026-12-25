@@ -267,7 +267,7 @@ export const getPromptList = async (token: string = '') => {
 export const getPromptById = async (token: string, promptId: string) => {
 	let error = null;
 
-	const res = await fetch(`${WEBUI_API_BASE_URL}/prompts/id/${promptId}`, {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/prompts/id/${encodeURIComponent(promptId)}`, {
 		method: 'GET',
 		headers: {
 			Accept: 'application/json',

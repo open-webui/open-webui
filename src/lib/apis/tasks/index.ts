@@ -171,7 +171,8 @@ export const deleteTaskTagById = (token: string, id: string, name: string) =>
 export const updateTaskTagColorById = (token: string, id: string, name: string, color: string) =>
 	request<FolderTag[]>(token, `/id/${id}/tags`, 'PATCH', { name, color });
 
-export const getTaskById = (token: string, id: string) => request<Task>(token, `/id/${id}`);
+export const getTaskById = (token: string, id: string) =>
+	request<Task>(token, `/id/${encodeURIComponent(id)}`);
 
 // Only the fields given change; null clears one.
 export const updateTaskById = (token: string, id: string, changes: TaskChanges) =>

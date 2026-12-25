@@ -91,6 +91,7 @@ export const getFolders = async (token: string = '') => {
 };
 
 export const getFolderById = async (token: string, id: string) => {
+	if (!/^[a-f0-9-]{36}$/i.test(id)) throw Object.assign(new Error('Not found'), { status: 404 });
 	let error = null;
 
 	const res = await fetch(`${WEBUI_API_BASE_URL}/folders/${id}`, {
