@@ -610,6 +610,8 @@ async def get_artifact_page(token: str, path: str) -> Response:
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
     }
+    if snapshot['data']['tools']:
+        headers['Connection-Allowlist'] = '(response-origin)'
     if file['content_type'] == 'text/html':
         html = add_page_script((await read_file(file)).decode('utf-8', errors='replace'))
         return Response(html, media_type='text/html', headers=headers)
