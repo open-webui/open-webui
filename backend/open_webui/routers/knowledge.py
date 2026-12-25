@@ -1608,9 +1608,9 @@ async def add_file_to_knowledge_by_id(
             detail=ERROR_MESSAGES.FILE_NOT_PROCESSED,
         )
 
-    # KB write-access alone is not enough — caller must also be able to read the file.
+    # KB write-access alone is not enough — caller must also have write access to the file.
     if file.user_id != user.id and user.role != 'admin':
-        if not await has_access_to_file(file.id, 'read', user, db=db):
+        if not await has_access_to_file(file.id, 'write', user, db=db):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
@@ -2253,10 +2253,10 @@ async def add_files_to_knowledge_batch(
             detail=f'File {missing_ids[0]} not found',
         )
 
-    # Per-file read-access check — same gate as the single-file endpoint.
+    # Per-file write-access check — same gate as the single-file endpoint.
     if user.role != 'admin':
         for file in files:
-            if file.user_id != user.id and not await has_access_to_file(file.id, 'read', user, db=db):
+            if file.user_id != user.id and not await has_access_to_file(file.id, 'write', user, db=db):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
