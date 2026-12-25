@@ -11,6 +11,8 @@ import os
 import posixpath
 import re
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import cache, partial, update_wrapper, wraps
 from typing import (
     Any,
@@ -1473,13 +1475,40 @@ def get_tool_specs(tool_module: object) -> list[dict]:
 # and non-operation path-item fields (summary, description, servers, parameters).
 OPENAPI_HTTP_METHODS = {'get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'}
 
+SCHEMA_BUDGET = 16_000_000
+TOOL_SCHEMA_BUDGET = 1_000_000
+
+
+class SchemaBudget:
+    """Characters that the resolved schemas of an OpenAPI file may still take, some reserved for its later tools."""
+
+    def __init__(self, remaining: int):
+        self.remaining = remaining
+        self.reserved = 0
+
+
+_active_budget: ContextVar[SchemaBudget | None] = ContextVar('schema_budget', default=None)
+
+
+@contextmanager
+def schema_budget(remaining: int):
+    token = _active_budget.set(SchemaBudget(remaining))
+    try:
+        yield
+    finally:
+        _active_budget.reset(token)
+
 
 def resolve_schema(schema, components, resolved_schemas=None):
     """
     Recursively resolves a JSON schema using OpenAPI components.
     """
-    if not schema:
+    budget = _active_budget.get()
+    if not isinstance(schema, dict) or budget.remaining < budget.reserved:
         return {}
+
+    inner_keywords = ('properties', 'items', 'oneOf', 'anyOf', 'allOf')
+    budget.remaining -= len(str({key: value for key, value in schema.items() if key not in inner_keywords})) + 30
 
     if resolved_schemas is None:
         resolved_schemas = set()
@@ -1499,10 +1528,11 @@ def resolve_schema(schema, components, resolved_schemas=None):
         # Per-path visited set so sibling refs to the same schema still resolve
         return resolve_schema(resolved, components, resolved_schemas | {schema_name})
 
-    resolved_schema = copy.deepcopy(schema)
+    resolved_schema = copy.copy(schema)
 
     # Recursively resolve inner schemas
     if 'properties' in resolved_schema:
+        resolved_schema['properties'] = copy.copy(resolved_schema['properties'])
         for prop, prop_schema in resolved_schema['properties'].items():
             resolved_schema['properties'][prop] = resolve_schema(prop_schema, components, resolved_schemas)
 
@@ -1519,6 +1549,7 @@ def resolve_schema(schema, components, resolved_schemas=None):
     return resolved_schema
 
 
+@schema_budget(SCHEMA_BUDGET)
 def convert_openapi_to_tool_payload(openapi_spec):
     """
     Converts an OpenAPI specification into a custom tool payload structure.
@@ -1530,6 +1561,7 @@ def convert_openapi_to_tool_payload(openapi_spec):
         list: A list of tool payloads.
     """
     tool_payload = []
+    budget = _active_budget.get()
 
     for path, methods in openapi_spec.get('paths', {}).items():
         if not isinstance(methods, dict):
@@ -1547,6 +1579,7 @@ def convert_openapi_to_tool_payload(openapi_spec):
             if not isinstance(operation, dict):
                 continue
             if operation.get('operationId'):
+                budget.reserved = max(budget.remaining - TOOL_SCHEMA_BUDGET, 0)
                 tool = {
                     'name': operation.get('operationId'),
                     'description': operation.get(
@@ -2110,6 +2143,24 @@ async def get_machine_tools(
     return tools_dict, system_prompt
 
 
+class ToolServerSpecLoader(yaml.SafeLoader):
+    """SafeLoader that limits the size of what it reads."""
+
+    repeated: int = 0
+
+    def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node:
+        is_alias = self.check_event(yaml.AliasEvent)
+        repeated_before = self.repeated
+        node = super().compose_node(parent, index)
+        if is_alias:
+            self.repeated += getattr(node, 'size', float('inf'))
+        else:
+            node.size = node.end_mark.index - node.start_mark.index + self.repeated - repeated_before
+        if self.repeated > SCHEMA_BUDGET:
+            raise ValueError('Tool server file is too large')
+        return node
+
+
 async def get_tool_server_data(
     url: str, headers: dict | None, service: str = 'open_terminal', user_id: str | None = None
 ) -> dict[str, Any]:
@@ -2139,13 +2190,13 @@ async def get_tool_server_data(
 
                 # Check if URL ends with .yaml or .yml to determine format
                 if url.lower().endswith(('.yaml', '.yml')):
-                    res = yaml.safe_load(text_content)
+                    res = await asyncio.to_thread(yaml.load, text_content, Loader=ToolServerSpecLoader)
                 else:
                     try:
                         res = JSONCodec.loads(text_content)
                     except JSONCodec.JSONDecodeError:
                         # Fall back to YAML for non-.yml URLs that aren't valid JSON
-                        res = yaml.safe_load(text_content)
+                        res = await asyncio.to_thread(yaml.load, text_content, Loader=ToolServerSpecLoader)
 
     except (aiohttp.ClientConnectionError, TimeoutError) as err:
         error = str(err) or type(err).__name__
@@ -2401,7 +2452,8 @@ async def execute_tool_server(
         request_body_content = operation.get('requestBody', {}).get('content')
         if request_body_content and params:
             json_schema = request_body_content.get('application/json', {}).get('schema')
-            resolved_body_schema = resolve_schema(json_schema, openapi.get('components', {}))
+            with schema_budget(TOOL_SCHEMA_BUDGET):
+                resolved_body_schema = resolve_schema(json_schema, openapi.get('components', {}))
             is_composed_schema = any(keyword in resolved_body_schema for keyword in ('allOf', 'anyOf', 'oneOf'))
             body_properties = {} if is_composed_schema else (resolved_body_schema.get('properties') or {})
             # Strict servers reject declared parameters in the body, unless the body schema declares them too.
