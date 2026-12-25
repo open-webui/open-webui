@@ -170,7 +170,7 @@ async def build_tool_server_headers(
     elif auth_type == 'session':
         headers.update(bearer_auth_header(request.state.token.credentials))
     elif auth_type == 'system_oauth':
-        oauth_token = await get_system_oauth_token(request, user)
+        oauth_token = await get_system_oauth_token(request, user, force_refresh=refresh)
         if oauth_token:
             headers.update(bearer_auth_header(oauth_token.get('access_token', '')))
     elif auth_type in ('oauth_2.1', 'oauth_2.1_static', 'oauth_2.1_cimd'):
