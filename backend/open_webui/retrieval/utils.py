@@ -22,6 +22,7 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
     AIOHTTP_CLIENT_ALLOW_REDIRECTS,
     AIOHTTP_CLIENT_SESSION_SSL,
+    AIOHTTP_CLIENT_TIMEOUT,
     AIOHTTP_CLIENT_TIMEOUT_EMBEDDING,
     BYPASS_RETRIEVAL_ACCESS_CONTROL,
     EMBEDDING_MAX_RETRIES,
@@ -49,7 +50,15 @@ from open_webui.retrieval.vector.async_client import ASYNC_VECTOR_DB_CLIENT
 from open_webui.retrieval.external import retrieve_external_knowledge
 from open_webui.retrieval.vector.factory import get_vector_db_client
 from open_webui.retrieval.vector.main import GetResult, SearchResult
-from open_webui.retrieval.web.utils import get_web_loader
+from open_webui.retrieval.web.utils import (
+    WEB_LOADER_HEADERS,
+    WEB_LOADER_MAX_FIELD_SIZE,
+    SafeWebBaseLoader,
+    assert_identity_encoding,
+    get_ssrf_safe_session,
+    get_web_loader,
+    validate_url,
+)
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.files import get_owner_accessible_folder_files, has_access_to_file
@@ -93,8 +102,8 @@ def build_loader_from_config(config: dict):
     return Loader(config)
 
 
-def _extract_text_from_binary_response(
-    request, response: requests.Response, url: str, config: dict
+async def _extract_text_from_binary_response(
+    request, response: aiohttp.ClientResponse, url: str, config: dict
 ) -> tuple[str, list]:
     """Download response body to a temp file and extract text using the Loader pipeline."""
     import mimetypes
@@ -128,16 +137,16 @@ def _extract_text_from_binary_response(
     tmp_fd, tmp_path = tempfile.mkstemp(suffix=suffix)
     try:
         downloaded = 0
-        # Stream to disk; response.content buffers the whole body in memory first.
+        # Stream to disk; response.read() buffers the whole body in memory first.
         with os.fdopen(tmp_fd, 'wb') as tmp:
-            for chunk in response.iter_content(64 * 1024):
+            async for chunk in response.content.iter_chunked(64 * 1024):
                 downloaded += len(chunk)
                 if max_bytes and downloaded > max_bytes:
                     raise ValueError(ERROR_MESSAGES.FILE_TOO_LARGE(size=f'{max_size} MB'))
                 tmp.write(chunk)
 
         loader = build_loader_from_config(config)
-        docs = loader.load(filename, content_type, tmp_path)
+        docs = await loader.aload(filename, content_type, tmp_path)
         for doc in docs:
             doc.metadata['source'] = url
         content = ' '.join([doc.page_content for doc in docs])
@@ -230,22 +239,13 @@ async def get_content_from_url(request, url: str, *, config: dict | None = None)
             'rag.youtube_loader_proxy_url',
         )
 
-    # The rest of this function performs synchronous, blocking work: an SSRF-guarded
-    # `requests` probe and a synchronous document loader (`loader.load()`). Run it in a
-    # worker thread so the event loop stays free while waiting on network/parsing.
-    return await asyncio.to_thread(_get_content_from_url_sync, request, url, config)
-
-
-def _get_content_from_url_sync(request, url: str, config: dict):
-    from open_webui.retrieval.web.utils import WEB_LOADER_HEADERS, validate_url, get_ssrf_safe_requests_session
-
     # Validate URL before making any request (blocks private IPs, non-HTTP, filter list)
-    validate_url(url)
+    await asyncio.to_thread(validate_url, url)
 
     # Send YouTube URLs directly to YoutubeLoader; probing youtu.be can misclassify its 303 as binary.
     if is_youtube_url(url):
         loader = get_loader(request, url, config)
-        docs = loader.load()
+        docs = await loader.aload()
         content = ' '.join([doc.page_content for doc in docs])
         return content, docs
 
@@ -254,33 +254,40 @@ def _get_content_from_url_sync(request, url: str, config: dict):
     # called on the originally-submitted URL only; following 3xx redirects without
     # re-validation would let an attacker reach private IPs (RFC1918, loopback,
     # cloud-metadata 169.254.169.254) via a public host that redirects internally.
-    try:
-        # Probe through the connect-time SSRF guard; bare requests.get re-resolves (DNS-rebinding gap).
-        session = get_ssrf_safe_requests_session()
-        # Match the web loader's request, or sites that block unknown clients make a file look like a web page.
-        session.headers = WEB_LOADER_HEADERS
-        session.verify = config['web.loader.ssl_verification']
-        response = session.get(url, stream=True, timeout=30, allow_redirects=AIOHTTP_CLIENT_ALLOW_REDIRECTS)
-        response.raise_for_status()
-        content_type = response.headers.get('Content-Type', '')
-    except Exception:
-        content_type = ''
-        response = None
+    # Probe through the connect-time SSRF guard; a bare session re-resolves (DNS-rebinding gap).
+    async with get_ssrf_safe_session() as session:
+        try:
+            async with asyncio.timeout(30):
+                response = await session.get(
+                    url,
+                    # Match the web loader's request, or sites that block unknown clients make a file look like a page.
+                    headers=WEB_LOADER_HEADERS,
+                    ssl=AIOHTTP_CLIENT_SESSION_SSL if config['web.loader.ssl_verification'] else False,
+                    timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT, sock_read=30),
+                    max_field_size=WEB_LOADER_MAX_FIELD_SIZE,
+                    allow_redirects=AIOHTTP_CLIENT_ALLOW_REDIRECTS,
+                )
+            response.raise_for_status()
+            assert_identity_encoding(response.headers.getall('Content-Encoding', ()))
+            content_type = response.headers.get('Content-Type', '')
+        except Exception:
+            content_type = ''
+            response = None
 
-    # Text / HTML / unknown — use the configured web loader
-    if response is None or _is_text_content_type(content_type):
-        if response is not None:
-            response.close()
-        loader = get_loader(request, url, config)
-        docs = loader.load()
-        content = ' '.join([doc.page_content for doc in docs])
-        return content, docs
+        # Text / HTML / unknown — use the configured web loader
+        if response is None or _is_text_content_type(content_type):
+            if response is not None:
+                response.close()
+            loader = await asyncio.to_thread(get_loader, request, url, config)
+            if isinstance(loader, SafeWebBaseLoader):
+                docs = await loader.aload_page()
+            else:
+                docs = await loader.aload()
+            content = ' '.join([doc.page_content for doc in docs])
+            return content, docs
 
-    # Binary content (PDF, DOCX, XLSX, PPTX, etc.) — download and extract
-    try:
-        return _extract_text_from_binary_response(request, response, url, config)
-    finally:
-        response.close()
+        # Binary content (PDF, DOCX, XLSX, PPTX, etc.) — download and extract
+        return await _extract_text_from_binary_response(request, response, url, config)
 
 
 CHUNK_HASH_KEY = '_chunk_hash'
