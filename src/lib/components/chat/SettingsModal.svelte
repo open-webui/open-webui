@@ -61,6 +61,12 @@
 	const mergeUiSettings = (defaults: Record<string, any>, userSettings: Record<string, any>) => {
 		const merged = { ...defaults };
 		for (const [key, value] of Object.entries(userSettings)) {
+			if (value === null) continue;
+			if (key === 'imageCompressionSize' && typeof value === 'object' && !Array.isArray(value)) {
+				if (!value.width && !value.height) continue;
+				merged[key] = value;
+				continue;
+			}
 			const defaultValue = merged[key];
 			merged[key] =
 				defaultValue &&
