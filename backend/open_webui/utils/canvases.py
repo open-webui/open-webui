@@ -18,6 +18,7 @@ import re
 import time
 import uuid
 from collections import ChainMap
+from concurrent.futures import ThreadPoolExecutor
 
 import pycrdt as Y
 from open_webui.env import FRONTEND_BUILD_DIR
@@ -60,6 +61,11 @@ IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
 MAX_ELEMENTS = 5_000
 MAX_GROUP_DEPTH = 20
 OPERATIONS_BUDGET_SECONDS = 2
+MAX_NAMED_ELEMENTS = 20
+MAX_DESCRIPTIONS_LENGTH = 500_000
+
+# Views and screenshots share two threads, so that they never take the ones the rest of the app needs.
+CANVAS_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix='canvas')
 
 NODE_FIELDS = {
     'type': str,
@@ -1236,15 +1242,12 @@ def _inside(point: tuple[float, float], box) -> bool:
     return box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]
 
 
-def describe_ink(node: dict, nodes: dict) -> str:
+def describe_ink(node: dict, nodes: dict, boxes: dict) -> str:
     """Where a stroke or line sits, by the elements it touches: plain geometry, no tuned distances."""
     points = [point for stroke in strokes_of(node) for point in stroke]
     if not points or not isinstance(node.get('x'), (int, float)):
         return 'not placed yet'
     absolute = [(node['x'] + p[0], node['y'] + p[1]) for p in points]
-    boxes = {
-        id: box for id, other in nodes.items() if other.get('type') not in ('drawing', 'line') and (box := _box(other))
-    }
 
     def name(id):
         text = nodes[id].get('text') or nodes[id].get('label')
@@ -1276,7 +1279,8 @@ def describe_ink(node: dict, nodes: dict) -> str:
             down = [round(100 * (min(max(y, top), bottom) - top) / (bottom - top)) for y in bounds[1::2]]
             return f' at {across[0]}-{across[1]}% from its left and {down[0]}-{down[1]}% from its top'
 
-        return 'over ' + ', '.join(name(id) + part(id) for id in over)
+        named = 'over ' + ', '.join(name(id) + part(id) for id in over[:MAX_NAMED_ELEMENTS])
+        return named + (f' and {len(over) - MAX_NAMED_ELEMENTS} more' if len(over) > MAX_NAMED_ELEMENTS else '')
     if not boxes:
         return 'on an empty canvas'
     center = ((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2)
@@ -1285,6 +1289,22 @@ def describe_ink(node: dict, nodes: dict) -> str:
         key=lambda id: math.dist(center, ((boxes[id][0] + boxes[id][2]) / 2, (boxes[id][1] + boxes[id][3]) / 2)),
     )
     return f'in empty space; the nearest element is {name(nearest)}'
+
+
+def describe_drawings(nodes: dict) -> dict[str, str]:
+    """What the drawings and lines of a canvas show, by id, as many as fit the budget."""
+    boxes = {
+        id: box for id, other in nodes.items() if other.get('type') not in ('drawing', 'line') and (box := _box(other))
+    }
+    deadline = time.thread_time() + OPERATIONS_BUDGET_SECONDS
+    descriptions, length = {}, 0
+    for id, node in reversed(nodes.items()):
+        if node.get('type') in ('drawing', 'line'):
+            if length > MAX_DESCRIPTIONS_LENGTH or time.thread_time() > deadline:
+                break
+            descriptions[id] = describe_ink(node, nodes, boxes)
+            length += len(descriptions[id])
+    return descriptions
 
 
 async def resolve_refs(nodes: dict, user) -> dict:
@@ -1301,10 +1321,14 @@ async def resolve_refs(nodes: dict, user) -> dict:
     from open_webui.utils.artifacts import can_use_artifacts
 
     is_admin = user.role == 'admin'
-    states = {}
+    states, resolved = {}, {}
     for id, node in nodes.items():
         ref = node.get('ref') if node.get('type') == 'ref' else None
         if not ref:
+            continue
+        key = str(ref)
+        if key in resolved:
+            states[id] = resolved[key]
             continue
         state = None
         if ref['type'] == 'task':
@@ -1342,7 +1366,7 @@ async def resolve_refs(nodes: dict, user) -> dict:
             other = await Users.get_user_by_id(ref['id'])
             if other:
                 state = {'title': other.name}
-        states[id] = state or {'unavailable': True}
+        states[id] = resolved[key] = state or {'unavailable': True}
     return states
 
 
@@ -1392,6 +1416,9 @@ async def view_canvas(
 
     data = await read_canvas_data(canvas)
     nodes, edges = data['nodes'], data['edges']
+    descriptions = {}
+    if any(node.get('type') in ('drawing', 'line') for node in nodes.values()):
+        descriptions = await asyncio.get_running_loop().run_in_executor(CANVAS_EXECUTOR, describe_drawings, nodes)
     refs = await resolve_refs(nodes, user)
     pages = {
         id: await read_html(nodes[id]['file'], user)
@@ -1401,7 +1428,8 @@ async def view_canvas(
 
     def shown_node(id, node):
         if node.get('type') in ('drawing', 'line'):
-            shown = {'id': id, 'type': node['type'], 'description': describe_ink(node, nodes)}
+            description = descriptions.get(id, 'not described: there is too much on this canvas')
+            shown = {'id': id, 'type': node['type'], 'description': description}
             for key in ('x', 'y', 'width', 'height', 'tool', 'color', 'strokeWidth', 'dashed', 'toEnd'):
                 if key in node:
                     shown[key] = node[key]
@@ -1513,6 +1541,11 @@ COLOR_VALUES = dict(zip(COLORS, ('#fb464c', '#e9973f', '#e0de71', '#44cf6e', '#5
 INK_WIDTH = {'pen': 2, 'highlighter': 14}
 # As close as the canvas zooms in (MAX_ZOOM in elements.ts).
 MAX_ZOOM = 4
+SCREENSHOT_BUDGET_SECONDS = 15
+MAX_DRAWN_POINTS = 1_000_000
+MAX_TEXT_LENGTH = 10_000
+MAX_PIXELS_AWAY = 500_000
+MAX_IMAGE_PIXELS = 50_000_000
 SIDE_DIRECTIONS = {'top': (0, -1), 'right': (1, 0), 'bottom': (0, 1), 'left': (-1, 0)}
 
 
@@ -1594,12 +1627,15 @@ async def read_images(nodes: dict, user) -> dict[str, bytes]:
     """The pictures of a canvas's image nodes that this user may see."""
     from open_webui.utils.files import get_image_base64_from_file_id
 
-    images = {}
+    images, contents = {}, {}
     for id, node in nodes.items():
         if node.get('type') == 'file' and not node.get('name') and isinstance(node.get('file'), str):
-            data_url = await get_image_base64_from_file_id(node['file'], user)
-            if data_url:
-                images[id] = base64.b64decode(data_url.split(',', 1)[1])
+            file_id = node['file']
+            if file_id not in contents:
+                data_url = await get_image_base64_from_file_id(file_id, user)
+                contents[file_id] = base64.b64decode(data_url.split(',', 1)[1]) if data_url else None
+            if contents[file_id]:
+                images[id] = contents[file_id]
     return images
 
 
@@ -1612,13 +1648,36 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
         except OSError:
             return ImageFont.load_default(size)
 
+    framed_ids = set(ids) if ids else None
+    last_rest = time.thread_time()
+    deadline = last_rest + SCREENSHOT_BUDGET_SECONDS
+
+    def check_budget():
+        """Stops a drawing that takes too long, and rests now and then so that others are served."""
+        nonlocal last_rest
+        now = time.thread_time()
+        if now > deadline:
+            raise CanvasOperationError(f'Drawing exceeded {SCREENSHOT_BUDGET_SECONDS}s, show fewer elements with ids')
+        if now - last_rest > 0.005:
+            time.sleep((now - last_rest) / 5)
+            last_rest = now
+
+    def clip(text: str | None) -> str:
+        return (text or '')[:MAX_TEXT_LENGTH]
+
     measure = font(13).getlength
     nodes = {id: node for id, node in nodes.items() if node.get('x') is not None and node.get('y') is not None}
+    ink_points = sum(len(stroke) for node in nodes.values() for stroke in strokes_of(node))
+    # An arrow's points become curves, so they weigh more.
+    arrow_points = sum(10 * len((edge.get('route') or {}).get('points') or [0]) for edge in edges.values())
+    if ink_points + arrow_points > MAX_DRAWN_POINTS:
+        raise CanvasOperationError('The lines of this canvas have too many points to draw')
     for id, node in nodes.items():
         # A box no browser has laid out yet is at its smallest: widen it to its text, and what marks it with it.
         if 'layout' in node and node['type'] == 'text':
+            check_budget()
             width = _placed_box(node)[2]
-            text_width = max(measure(line) for line in (node.get('text') or '').split('\n')) + 24
+            text_width = max(measure(line) for line in clip(node.get('text')).split('\n')) + 24
             spill = max(0, text_width - width) / 2
             nodes[id] = {**node, 'x': node['x'] - spill, 'width': width + 2 * spill}
     refit_ink(nodes)
@@ -1642,7 +1701,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
     }
 
     def framed(elements: dict) -> list:
-        return [(id, element) for id, element in elements.items() if ids is None or id in ids]
+        return [(id, element) for id, element in elements.items() if framed_ids is None or id in framed_ids]
 
     corners = [corner for _, box in framed(boxes) for corner in (box[:2], box[2:])]
     corners += [point for _, (line, label) in framed(lines) for point in (*line, label)]
@@ -1661,18 +1720,33 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
     image = Image.new('RGB', (math.ceil(width * scale), math.ceil(height * scale)), 'white')
     draw = ImageDraw.Draw(image, 'RGBA')
 
+    def clamp(pixels: float) -> float:
+        return max(-MAX_PIXELS_AWAY, min(MAX_PIXELS_AWAY, pixels))
+
     def at(points):
-        return [((x - left) * scale, (y - top) * scale) for x, y in points]
+        check_budget()
+        return [(clamp((x - left) * scale), clamp((y - top) * scale)) for x, y in points]
 
     def thick(size):
-        return max(1, round(size * scale))
+        return max(1, round(min(size * scale, image.width + image.height)))
+
+    def is_outside(points: list, margin: float = 0) -> bool:
+        xs, ys = [x for x, _ in points], [y for _, y in points]
+        return (
+            max(xs) < left - margin
+            or max(ys) < top - margin
+            or min(xs) > left + width + margin
+            or min(ys) > top + height + margin
+        )
 
     text_font, label_font = font(thick(13)), font(thick(12))
 
-    def stroke(points, color, size, dash=None):
+    def stroke(points, color, size, dash=None, target: ImageDraw.ImageDraw = draw):
         points = at(points)
         if not dash:
-            draw.line(points, fill=color, width=thick(size), joint='curve')
+            for start in range(0, len(points) - 1, 8):
+                check_budget()
+                target.line(points[start : start + 10], fill=color, width=thick(size), joint='curve')
             return
         on, off = (thick(part) for part in dash)
         walked = 0
@@ -1681,10 +1755,11 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             # Dashes carry on around corners.
             mark = -(walked % (on + off))
             while mark < length:
+                check_budget()
                 a, b = max(mark, 0), min(mark + on, length)
                 if a < b:
                     ends = [(ax + (bx - ax) * part / length, ay + (by - ay) * part / length) for part in (a, b)]
-                    draw.line(ends, fill=color, width=thick(size))
+                    target.line(ends, fill=color, width=thick(size))
                 mark += on + off
             walked += length
 
@@ -1701,7 +1776,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
 
     def write(text, x, y, color='#171717'):
         draw.multiline_text(
-            at([(x, y)])[0], text, fill=color, font=text_font, anchor='mm', align='center', spacing=7 * scale
+            at([(x, y)])[0], clip(text), fill=color, font=text_font, anchor='mm', align='center', spacing=7 * scale
         )
 
     for id, node in nodes.items():
@@ -1715,7 +1790,7 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
                 outline=color or '#d4d4d4',
                 width=thick(1),
             )
-            draw.text(at([(x + 4, y - 22)])[0], node.get('label') or '', fill='#525252', font=text_font)
+            draw.text(at([(x + 4, y - 22)])[0], clip(node.get('label')), fill='#525252', font=text_font)
 
     for id, node in nodes.items():
         # Only a browser can draw a page or a preview: here it is a box with its title, like an unreadable image.
@@ -1729,16 +1804,20 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
         (px, py), (qx, qy) = at([seen[:2], seen[2:]])
         try:
             with Image.open(io.BytesIO(images[id]), formats=IMAGE_FORMATS) as picture:
+                if picture.width * picture.height > MAX_IMAGE_PIXELS:
+                    raise ValueError('Image too large')
                 picture = ImageOps.exif_transpose(picture).convert('RGBA')
             across, down = picture.width / (x1 - x0), picture.height / (y1 - y0)
             part = ((seen[0] - x0) * across, (seen[1] - y0) * down, (seen[2] - x0) * across, (seen[3] - y0) * down)
             picture = picture.resize((max(1, round(qx - px)), max(1, round(qy - py))), box=part)
             image.paste(picture, (round(px), round(py)), picture)
-        except (KeyError, OSError, ValueError):
+        except (KeyError, OSError, ValueError, Image.DecompressionBombError):
             draw.rectangle((px, py, qx, qy), outline='#d4d4d4', width=thick(1))
             write(node.get('label') or ('HTML' if node['type'] == 'html' else node.get('name') or 'Image'), (x0 + x1) / 2, (y0 + y1) / 2)
 
     for id, (line, _) in lines.items():
+        if is_outside(line, 10):
+            continue
         edge = edges[id]
         color = color_value(edge.get('color')) or '#6b7280'
         stroke(line, color, 1.5, (6, 4) if edge.get('dashed') else None)
@@ -1760,6 +1839,8 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
             text = '\n'.join(part for part in (kind, state.get('title') or 'Not available', details) if part)
         color = color_value(node.get('color'))
         x0, y0, x1, y1 = boxes[id]
+        if is_outside([(x0, y0), (x1, y1)]):
+            continue
         x, y = (x0 + x1) / 2, (y0 + y1) / 2
         if shape == 'lifeline':
             stroke([(x, y0 + SEQUENCE_ROW), (x, y1)], '#a3a3a3', 1, (3, 3))
@@ -1801,19 +1882,23 @@ def draw_canvas(nodes: dict, edges: dict, refs: dict, images: dict, ids: list[st
         node = nodes[id]
         color = color_value(node.get('color')) or '#262626'
         size = node.get('strokeWidth') or INK_WIDTH[node.get('tool') or 'pen']
+        if is_outside(line, size + 10):
+            continue
         if node.get('tool') == 'highlighter':
-            if color not in highlights:
-                highlights[color] = Image.new('L', image.size)
-            ImageDraw.Draw(highlights[color]).line(at(line), fill=round(255 * 0.35), width=thick(size), joint='curve')
+            highlights.setdefault(color, []).append((line, size))
             continue
         stroke(line, color, size, (size * 4, size * 3) if node.get('dashed') else None)
         if node.get('toEnd') == 'arrow':
             tip(line, color)
-    for color, mask in highlights.items():
+    for color, highlighted in highlights.items():
+        mask = Image.new('L', image.size)
+        mask_draw = ImageDraw.Draw(mask)
+        for line, size in highlighted:
+            stroke(line, round(255 * 0.35), size, target=mask_draw)
         image.paste(color, (0, 0, *image.size), mask)
 
     for id, (_, (x, y)) in lines.items():
-        if label := edges[id].get('label'):
+        if label := clip(edges[id].get('label')):
             place = at([(x, y)])[0]
             x0, y0, x1, y1 = draw.multiline_textbbox(place, label, font=label_font, anchor='mm')
             draw.rectangle((x0 - 4 * scale, y0 - 2 * scale, x1 + 4 * scale, y1 + 2 * scale), fill='#ffffffe6')
