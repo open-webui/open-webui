@@ -121,6 +121,8 @@ type ResponseStreamEvent = {
 	[key: string]: unknown;
 };
 
+const MAX_PLACEHOLDER_INDEX = 100;
+
 const GROUPABLE_OUTPUT_TYPES = new Set([
 	'reasoning',
 	'function_call',
@@ -860,6 +862,16 @@ export function applyResponseStreamEvent(
 	}
 
 	if (!responseEventUpdatesOutputItem(eventType)) {
+		return output;
+	}
+
+	const { content, summary } = output[outputIndex] ?? {};
+	if (
+		outputIndex > Math.max(output.length + 2, MAX_PLACEHOLDER_INDEX) ||
+		(event.content_index ?? 0) > Math.max(content?.length ?? 0, MAX_PLACEHOLDER_INDEX) ||
+		(event.summary_index ?? 0) >
+			Math.max(Array.isArray(summary) ? summary.length : 0, MAX_PLACEHOLDER_INDEX)
+	) {
 		return output;
 	}
 
