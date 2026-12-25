@@ -33,6 +33,7 @@
 	import ChevronUp from '$lib/components/icons/ChevronUp.svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
+	import DOMPurify from 'dompurify';
 	import fileSaver from 'file-saver';
 	const { saveAs } = fileSaver;
 
@@ -102,13 +103,13 @@
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';
 	import { createNoteDirectory, noteHref, pageBlocks, pageTitle, type NoteTarget } from './links';
 	import { noteMarkdownToHtml } from './markdown';
-	import { DOMParser as PMDOMParser, DOMSerializer, Node as PMNode } from 'prosemirror-model';
+	import { DOMSerializer, Node as PMNode } from 'prosemirror-model';
 	import NoteSidePanel from './NoteSidePanel.svelte';
 	import NoteProperties, { type NoteProperty } from './NoteProperties.svelte';
 	import NotePalette, { type NoteCommand } from './NotePalette.svelte';
 	import NoteHistory from './NoteHistory.svelte';
 	import NoteLinkPreview from './NoteLinkPreview.svelte';
-	import { fileUploadsKey } from '../common/RichTextInput/FileAttachment';
+	import { fileUploadsKey, noteHtmlToDoc } from '../common/RichTextInput/FileAttachment';
 	import Spinner from '../common/Spinner.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
@@ -175,12 +176,22 @@
 	// Source mode edits the page's Markdown; the hidden editor follows it.
 	let showSource = false;
 	let sourceText = '';
+	let sourceFileIds: string[] = [];
 	let sourceShown = false;
 	$: (id, activePageId, (showSource = false));
 	$: if (showSource !== sourceShown) {
 		sourceShown = showSource;
-		if (showSource) sourceText = activePage?.content?.md ?? '';
+		if (showSource) {
+			sourceText = activePage?.content?.md ?? '';
+			sourceFileIds = activePage?.content?.json
+				? contentFiles(activePage.content).map((file) => file.id)
+				: (activePage?.content?.file_ids ?? []);
+		}
 	}
+	const applySource = () =>
+		editor?.commands.setContent(
+			noteHtmlToDoc(editor.schema, noteMarkdownToHtml(sourceText), sourceFileIds)
+		);
 	let loadGeneration = 0;
 	let pageScroll: Record<string, number> = {};
 	$: activePage = note?.data?.pages?.find((p) => p.id === activePageId);
@@ -568,11 +579,11 @@
 			let targetJson = target.content.json;
 			if (!targetJson) {
 				// A page written as Markdown elsewhere has no editor JSON yet: parse it like the editor would.
-				const element = new DOMParser().parseFromString(
+				targetJson = noteHtmlToDoc(
+					editor.schema,
 					target.content.html || noteMarkdownToHtml(target.content.md ?? ''),
-					'text/html'
-				).body;
-				targetJson = PMDOMParser.fromSchema(editor.schema).parse(element).toJSON();
+					target.content.file_ids
+				).toJSON();
 			}
 			const json = {
 				type: 'doc',
@@ -828,7 +839,7 @@
 		if (showSource) {
 			const base = sourceText.replace(/\n+$/, '');
 			sourceText = base ? `${base}\n\n${content}` : content;
-			editor.commands.setContent(noteMarkdownToHtml(sourceText));
+			applySource();
 			return;
 		}
 		editor.commands.insertContent(noteMarkdownToHtml(content));
@@ -1412,7 +1423,12 @@ ${content}
 				note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? remote : p));
 				if (remote.id === activePageId && !note.write_access)
 					editor?.commands.setContent(
-						remote.content.json || remote.content.html || noteMarkdownToHtml(remote.content.md)
+						remote.content.json ||
+							noteHtmlToDoc(
+								editor.schema,
+								remote.content.html || noteMarkdownToHtml(remote.content.md),
+								remote.content.file_ids
+							)
 					);
 			}
 			return;
@@ -1785,7 +1801,7 @@ ${content}
 									onCopyToClipboard={async () => {
 										const res = await copyToClipboard(
 											activePage.content.md,
-											editorHtml,
+											editor && !editor.isEmpty ? editor.getHTML() : DOMPurify.sanitize(editorHtml),
 											true
 										).catch((error) => {
 											toast.error(`${error}`);
@@ -2036,7 +2052,7 @@ ${content}
 										placeholder={$i18n.t('Write something...')}
 										readonly={!note?.write_access}
 										bind:value={sourceText}
-										on:input={() => editor?.commands.setContent(noteMarkdownToHtml(sourceText))}
+										on:input={applySource}
 									/>
 								{/if}
 								{#if activePageId === note.data.pages[0].id}
@@ -2086,6 +2102,7 @@ ${content}
 											json={true}
 											bind:value={renderedPage.content.json}
 											html={editorHtml}
+											fileIds={renderedPage.content.file_ids}
 											extensions={noteExtensions}
 											floatingMenu={false}
 											documentId={activeDocumentId}

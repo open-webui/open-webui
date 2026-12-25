@@ -208,7 +208,7 @@
 	import { Placeholder, CharacterCount } from '@tiptap/extensions';
 
 	import Image from './RichTextInput/Image/index.js';
-	import FileAttachment from './RichTextInput/FileAttachment';
+	import FileAttachment, { noteHtmlToDoc } from './RichTextInput/FileAttachment';
 	// import TiptapImage from '@tiptap/extension-image';
 
 	import FileHandler from '@tiptap/extension-file-handler';
@@ -471,6 +471,7 @@
 	export let id = '';
 	export let value = '';
 	export let html = '';
+	export let fileIds: string[] = [];
 
 	export let json = false;
 	export let raw = false;
@@ -580,7 +581,7 @@
 	}
 
 	$: if (value === null && html !== null && editor && !provider) {
-		editor.commands.setContent(html);
+		editor.commands.setContent(attachments ? noteHtmlToDoc(editor.schema, html, fileIds) : html);
 	}
 
 	export const getWordAtDocPos = () => {

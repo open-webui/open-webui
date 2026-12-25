@@ -12,6 +12,7 @@ import {
 import type { Socket } from 'socket.io-client';
 import type { SessionUser } from '$lib/stores';
 import { noteMarkdownToHtml } from '$lib/components/notes/markdown';
+import { noteHtmlToDoc } from './FileAttachment';
 import { createNodeFromContent, Editor, Extension } from '@tiptap/core';
 import { keymap } from 'prosemirror-keymap';
 import { Plugin } from 'prosemirror-state';
@@ -391,8 +392,11 @@ class DocumentSession {
 							this.initializeContent(
 								data.content
 									? data.content.json ||
-											data.content.html ||
-											noteMarkdownToHtml(data.content.md ?? '')
+											noteHtmlToDoc(
+												editor.schema,
+												data.content.html || noteMarkdownToHtml(data.content.md ?? ''),
+												data.content.file_ids
+											).toJSON()
 									: this.initialContent
 							);
 							return;

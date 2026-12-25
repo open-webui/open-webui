@@ -9,7 +9,7 @@ type NoteItem = {
 	access_grants?: object[];
 };
 
-export type NoteContent = { json: any; html: string; md: string };
+export type NoteContent = { json: any; html: string; md: string; file_ids?: string[] };
 export type NotePage = {
 	id: string;
 	parent_id?: string | null;

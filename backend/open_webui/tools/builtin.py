@@ -36,7 +36,6 @@ from open_webui.models.messages import Message, Messages
 from open_webui.models.notes import (
     NotePageConflict,
     Notes,
-    get_content_files,
     get_content_links,
     get_page,
     matching_page,
@@ -74,7 +73,6 @@ from open_webui.routers.retrieval import search_web as _search_web
 from open_webui.socket.main import close_changed_note_documents, refresh_access, sio
 from open_webui.tools.visualizations import render_visualization  # noqa: F401 — re-exported
 from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 — re-exported
-from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
@@ -1390,9 +1388,6 @@ async def manage_note(
             folder_id = await _chat_folder_id(__metadata__, user_id) if folder else None
             # No grants of its own - only the owner and the folder's members can access
             form = NoteForm(title=title, data={'content': {'md': content}}, folder_id=folder_id, access_grants=[])
-            editor = await Users.get_user_by_id(user_id)
-            if not editor or not await has_access_to_note_files(None, get_content_files(form.data['content']), editor):
-                return JSONCodec.dumps({'error': 'Cannot attach files you cannot access'})
             new_note = await Notes.insert_new_note(user_id, form)
             if not new_note:
                 return JSONCodec.dumps({'error': 'Failed to create note'})
@@ -1609,11 +1604,6 @@ async def manage_note(
         if title:
             update_data['title'] = title
 
-        editor = await Users.get_user_by_id(__user__['id'])
-        if not editor or not await has_access_to_note_files(
-            note, get_content_files(update_data['data']['content']), editor
-        ):
-            return JSONCodec.dumps({'error': 'Cannot attach files you cannot access'})
         form = NoteUpdateForm(**update_data)
         updated_note = await Notes.update_note_by_id(note_id, form)
 
