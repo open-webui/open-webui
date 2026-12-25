@@ -11,20 +11,20 @@ import time
 from urllib.parse import urlencode
 
 from open_webui.events import EVENTS, publish_event
-from open_webui.routers.mcp import turns
-from open_webui.utils.machines import machine_id_of
 from open_webui.models.chats import Chats
+from open_webui.routers.mcp import turns
+from open_webui.utils.agents.workspace import resolve_agent_cwd
 from open_webui.utils.chat_id import is_saved_chat_id
+from open_webui.utils.machines import get_machine_file, get_machine_json, machine_id_of, upload_files_to_machine
+from open_webui.utils.machines.tunnel import get_tunnel
 from open_webui.utils.middleware import convert_url_images_to_base64, publish_chat_finished_event
 from open_webui.utils.misc import get_message_list
-from open_webui.utils.machines import get_machine_file, get_machine_json, upload_files_to_machine
-from open_webui.utils.machines.tunnel import get_tunnel
 from open_webui.utils.subagents import get_queued_messages, insert_queued_turn
 
-from .session import get_resume_point, instance_user_id_of
+from . import acp, claude_code, codex, pi
 from .output import Output
+from .session import get_resume_point, instance_user_id_of
 from .transport import MachineTransport
-from . import acp, codex, claude_code, pi
 
 log = logging.getLogger(__name__)
 
@@ -168,11 +168,11 @@ async def run(request, form_data, user, metadata, model):
         **agent,
         'instance_user_id': transport.user_id,
     }
-    # Browsing files must not move an existing agent conversation's workspace.
-    cwd = (previous or {}).get('cwd') or metadata.get('initial_machine_cwd')
-    if not cwd:
-        directory = await get_machine_json(request, user, metadata, '/files/cwd')
-        cwd = (directory or {}).get('cwd')
+    # Keep a valid workspace, but recover when a saved workspace was moved or deleted.
+    async def read_machine_json(path, **kwargs):
+        return await get_machine_json(request, user, metadata, path, **kwargs)
+
+    cwd = await resolve_agent_cwd(previous, metadata, read_machine_json)
     if not cwd:
         raise ValueError('Agent working directory is unavailable')
     output.state['cwd'] = cwd
