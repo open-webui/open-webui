@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import { writable, type Writable } from 'svelte/store';
-import { chatId, models, temporaryChat, audioQueue } from '$lib/stores';
+import { chatId, models, temporaryChat, audioQueue, selectedMachineId } from '$lib/stores';
 import type { ChatContext } from '$lib/types';
 
 export const setChatContext = (context: ChatContext) => setContext('chat', context);
@@ -11,7 +11,8 @@ export const getChatContext = (): ChatContext =>
 		chatId,
 		models,
 		temporary: temporaryChat,
-		audioQueue
+		audioQueue,
+		selectedMachineId
 	};
 
 // Keep history plain and cloneable. Replacing a message also replaces its store.

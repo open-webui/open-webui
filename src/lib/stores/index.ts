@@ -7,6 +7,7 @@ import {
 import { APP_NAME } from '$lib/constants';
 import { type Writable, derived, get, writable } from 'svelte/store';
 import type { CommentTarget } from '$lib/apis/comments';
+import type { MachineTarget } from '$lib/apis/machines';
 import type { Team } from '$lib/apis/teams';
 import type { ModelConfig } from '$lib/apis';
 import type { Banner } from '$lib/types';
@@ -337,13 +338,22 @@ export const showEmbeds = writable(false);
 /** A voice call is open in the main chat's floating call window. */
 export const voiceCall = writable(false);
 export const showFileNav = writable<{
-	machineId: string;
+	target: MachineTarget;
 	directory: string;
 	chatId: string | null;
 } | null>(null);
-export type FileNavOpenRequest = string | { path: string; page?: number | null };
+export type FileNavOpenRequest =
+	| string
+	| {
+			path: string;
+			page?: number | null;
+			target?: MachineTarget;
+	  };
 export const showFileNavPath: Writable<FileNavOpenRequest | null> = writable(null);
-export const showFileNavDir: Writable<string | null> = writable(null);
+export const showFileNavDir = writable<{
+	path: string;
+	target: MachineTarget;
+} | null>(null);
 export const selectedMachineId: Writable<string | null> = writable(null);
 
 export const embed = writable<any>(null);
