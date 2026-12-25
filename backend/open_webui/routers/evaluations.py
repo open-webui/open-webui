@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from open_webui.constants import ERROR_MESSAGES
-from open_webui.env import MPS_INFERENCE_LOCK
+from open_webui.env import ENABLE_ADMIN_CHAT_ACCESS, MPS_INFERENCE_LOCK
 from open_webui.events import EVENTS, publish_event
 from open_webui.env import USE_SLIM
 from open_webui.retrieval.utils import cosine_similarity
@@ -177,6 +177,13 @@ def _compute_similarities(feedbacks: list[LeaderboardFeedbackData], query: str) 
     }
 
 
+def _hide_snapshot(feedback: FeedbackModel, user: UserModel) -> FeedbackModel:
+    """Leave out another user's chat while admins may not open it."""
+    if feedback.user_id != user.id and not ENABLE_ADMIN_CHAT_ACCESS:
+        feedback.snapshot = None
+    return feedback
+
+
 class LeaderboardEntry(BaseModel):
     model_id: str
     rating: int
@@ -283,7 +290,8 @@ async def export_all_feedbacks(
     user=Depends(get_admin_user),
     db: AsyncSession = Depends(get_async_session),
 ):
-    return await Feedbacks.get_all_feedbacks(model_id=model_id, start_date=start_date, end_date=end_date, db=db)
+    feedbacks = await Feedbacks.get_all_feedbacks(model_id=model_id, start_date=start_date, end_date=end_date, db=db)
+    return [_hide_snapshot(feedback, user) for feedback in feedbacks]
 
 
 PAGE_ITEM_COUNT = 30
@@ -382,7 +390,7 @@ async def get_feedback_by_id(id: str, user=Depends(get_verified_user), db: Async
     if not feedback:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
 
-    return feedback
+    return _hide_snapshot(feedback, user)
 
 
 @router.post('/feedback/{id}', response_model=FeedbackModel)
@@ -408,7 +416,7 @@ async def update_feedback_by_id(
         subject_id=feedback.id,
         data={'rating': (feedback.data or {}).get('rating')},
     )
-    return feedback
+    return _hide_snapshot(feedback, user)
 
 
 @router.delete('/feedback/{id}')
