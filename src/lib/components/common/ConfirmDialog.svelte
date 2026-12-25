@@ -1,3 +1,8 @@
+<script context="module" lang="ts">
+	// Shared by all dialogs
+	let lastPress = Infinity;
+</script>
+
 <script lang="ts">
 	import DOMPurify from 'dompurify';
 
@@ -16,13 +21,20 @@
 	import SensitiveInput from './SensitiveInput.svelte';
 	import NativeSelect from './NativeSelect.svelte';
 
+	const MARKDOWN_TAGS =
+		'a blockquote br code del em h1 h2 h3 h4 h5 h6 hr img li ol p pre strong table tbody td th thead tr ul'.split(
+			' '
+		);
+
 	export let title = '';
 	export let message = '';
+	export let renderMarkdown = false;
 
 	export let cancelLabel: string | undefined = undefined;
 	export let confirmLabel: string | undefined = undefined;
 	export let confirmFirst = false;
 	export let primaryAction: 'confirm' | 'cancel' = 'confirm';
+	export let delayConfirm = false;
 
 	export let onConfirm = () => {};
 
@@ -75,10 +87,13 @@
 
 	const init = () => {
 		_inputValue = inputValue;
+		lastPress = Infinity;
 	};
 
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.isComposing || event.keyCode === 229) return;
+		const topModal = [...document.getElementsByClassName('modal')].at(-1);
+		if (delayConfirm && (event.repeat || topModal !== modalElement)) return;
 		if (
 			event.key === 'Escape' ||
 			($settings?.keyboardShortcuts !== false && matchKeybinding(event) === Shortcut.CLOSE_MODAL)
@@ -95,11 +110,15 @@
 
 			event.preventDefault();
 			event.stopPropagation();
-			confirmHandler();
+			confirmHandler(event);
 		}
 	};
 
-	const confirmHandler = async () => {
+	const confirmHandler = async (event: Event) => {
+		const isEarly = event.timeStamp - lastPress < 500;
+		lastPress = performance.now();
+		if (delayConfirm && (isEarly || document.fullscreenElement)) return;
+
 		show = false;
 		await tick();
 		await onConfirm();
@@ -122,6 +141,7 @@
 			const isMobile = get(mobile);
 			focusTrap = FocusTrap.createFocusTrap(modalElement, {
 				initialFocus: isMobile ? dialogElement : undefined,
+				preventScroll: delayConfirm,
 				setReturnFocus: getReturnFocus,
 				// The call window stays usable above the dialog.
 				allowOutsideClick: (e) =>
@@ -186,6 +206,7 @@
 			tabindex="-1"
 			class="m-auto max-w-full w-[32rem] mx-2 bg-base-0 dark:bg-base-950 rounded-3xl max-h-[100dvh] overflow-y-auto scrollbar-hidden shadow-3xl border border-base-0 dark:border-base-900"
 			in:flyAndScale|global
+			on:introend={() => (lastPress = performance.now())}
 			on:mousedown={(e) => {
 				e.stopPropagation();
 			}}
@@ -201,9 +222,14 @@
 
 				<slot>
 					<div class=" text-sm text-base-500 flex-1">
-						{#if message !== ''}
-							{@const html = DOMPurify.sanitize(marked.parse(message, { async: false }))}
+						{#if renderMarkdown && message !== ''}
+							{@const html = DOMPurify.sanitize(marked.parse(message, { async: false }), {
+								ALLOWED_TAGS: MARKDOWN_TAGS,
+								ALLOWED_ATTR: ['href', 'src', 'alt', 'start', 'align']
+							})}
 							{@html html}
+						{:else if message !== ''}
+							{message}
 						{:else}
 							{$i18n.t('This action cannot be undone. Do you wish to continue?')}
 						{/if}

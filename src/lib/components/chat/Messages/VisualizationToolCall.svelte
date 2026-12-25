@@ -324,6 +324,7 @@
 	<ConfirmDialog
 		bind:show={showConfirmation}
 		title={$i18n.t('Confirm Prompt from Embed')}
+		delayConfirm
 		on:confirm={() => confirmCall?.(true)}
 		on:cancel={() => confirmCall?.(false)}
 	>

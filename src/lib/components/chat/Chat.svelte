@@ -360,6 +360,8 @@
 	let userScrolled: boolean = false;
 	$: isNearTop = lastScrollTop <= 100;
 
+	let showEmbedPromptConfirm = false;
+	let pendingEmbedPrompt = '';
 	let showEventConfirmation = false;
 	let pendingUrlActions: { urls: string[]; call: boolean } | null = null;
 	let eventConfirmationTitle = '';
@@ -2519,18 +2521,9 @@
 				if (isSameOrigin) {
 					await tick();
 					submitHandler(prompt);
-				} else {
-					eventConfirmationInput = false;
-					eventConfirmationTitle = $i18n.t('Confirm Prompt from Embed');
-					eventConfirmationMessage = prompt;
-					eventInteractionId = null;
-					eventCallback = async (confirmed: boolean) => {
-						if (confirmed) {
-							await tick();
-							submitHandler(prompt);
-						}
-					};
-					showEventConfirmation = true;
+				} else if (!showEmbedPromptConfirm) {
+					pendingEmbedPrompt = prompt;
+					showEmbedPromptConfirm = true;
 				}
 			}
 		}
@@ -2553,18 +2546,9 @@
 				if (isSameOrigin) {
 					await tick();
 					submitHandler(event.data.text);
-				} else {
-					eventConfirmationInput = false;
-					eventConfirmationTitle = $i18n.t('Confirm Prompt from Embed');
-					eventConfirmationMessage = event.data.text;
-					eventInteractionId = null;
-					eventCallback = async (confirmed: boolean) => {
-						if (confirmed) {
-							await tick();
-							submitHandler(event.data.text);
-						}
-					};
-					showEventConfirmation = true;
+				} else if (!showEmbedPromptConfirm && typeof event.data.text === 'string') {
+					pendingEmbedPrompt = event.data.text;
+					showEmbedPromptConfirm = true;
 				}
 			}
 		}
@@ -6848,6 +6832,7 @@
 <EventConfirmDialog
 	show={pendingUrlActions !== null}
 	title={$i18n.t('Open link')}
+	delayConfirm
 	on:confirm={async () => {
 		const actions = pendingUrlActions;
 		const url = $page.url.href;
@@ -6880,6 +6865,8 @@
 	message={($config?.features?.web_search_confirmation_content ?? '').trim() !== ''
 		? ($config?.features?.web_search_confirmation_content ?? '')
 		: $i18n.t('Your query will be sent to the configured web search provider.')}
+	renderMarkdown
+	delayConfirm
 	confirmLabel={$i18n.t('Continue')}
 	cancelLabel={$i18n.t('Cancel')}
 	on:confirm={confirmWebSearch}
@@ -6889,6 +6876,14 @@
 		}
 		pendingWebSearchPrompt = null;
 	}}
+/>
+
+<EventConfirmDialog
+	bind:show={showEmbedPromptConfirm}
+	title={$i18n.t('Confirm Prompt from Embed')}
+	message={pendingEmbedPrompt}
+	delayConfirm
+	on:confirm={() => submitHandler(pendingEmbedPrompt)}
 />
 
 <ShareChatModal bind:show={showShareModal} chatId={$chatId} />
@@ -6909,6 +6904,8 @@
 	bind:show={showEventConfirmation}
 	title={eventConfirmationTitle}
 	message={eventConfirmationMessage}
+	renderMarkdown
+	delayConfirm
 	input={eventConfirmationInput}
 	inputPlaceholder={eventConfirmationInputPlaceholder}
 	inputValue={eventConfirmationInputValue}
@@ -6946,6 +6943,7 @@
 			title={$i18n.t('Tool Permissions')}
 			confirmLabel={$i18n.t('Allow')}
 			cancelLabel={$i18n.t('Deny')}
+			delayConfirm
 			on:confirm={() => resolveBrowserInteraction(interaction, true)}
 			on:cancel={() => resolveBrowserInteraction(interaction, false)}
 		>
