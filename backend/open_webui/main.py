@@ -1597,8 +1597,13 @@ async def chat_completion(
                         event_emitter = await get_event_emitter(
                             {**metadata, 'message_id': turn['currentId']}, update_db=False
                         )
+                        # Earlier replies keep the output and done state the page already has.
                         turn['messages'] = {
-                            mid: {key: value for key, value in message.items() if key != 'meta'}
+                            mid: {
+                                key: value
+                                for key, value in message.items()
+                                if key not in ('meta', 'output') and not (key == 'done' and value is True)
+                            }
                             for mid, message in turn['messages'].items()
                         }
                         await event_emitter({'type': 'chat:messages', 'data': turn})

@@ -15,7 +15,7 @@ from datetime import timedelta
 from email.message import Message
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Optional, Sequence, Union
+from typing import Any, Callable, Optional, Sequence, Union
 
 import aiohttp
 from fastapi import HTTPException
@@ -288,6 +288,32 @@ def get_output_text(output: list | None) -> str:
             texts.append(text)
 
     return '\n'.join(texts)
+
+
+def strip_hidden_tool_results(data: Any) -> Any:
+    """Copy of a message or event data with its hidden tool results and hidden skill ids emptied."""
+    if not isinstance(data, dict):
+        return data
+
+    hidden_calls = {}
+
+    def strip_item(item: Any) -> Any:
+        if isinstance(item, dict):
+            call_id = str(item.get('call_id') or item.get('id'))
+            if item.get('type') == 'function_call':
+                hidden_calls[call_id] = item.get('hidden')
+                if item.get('hidden') and item.get('name') == 'view_skill':
+                    return {**item, 'arguments': '{}'}
+            elif item.get('type') == 'function_call_output' and (item.get('hidden') or hidden_calls.get(call_id)):
+                return {**item, 'output': []}
+        return item
+
+    data = {**data}
+    if 'item' in data:
+        data['item'] = strip_item(data['item'])
+    if isinstance(data.get('output'), list):
+        data['output'] = [strip_item(item) for item in data['output']]
+    return data
 
 
 def get_paired_tool_call_ids(messages: list[dict]) -> list[set[str]]:
