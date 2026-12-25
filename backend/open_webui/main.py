@@ -11,6 +11,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from uuid import uuid4
 
 import aiohttp
@@ -2953,6 +2954,10 @@ async def register_client(request, client_id: str) -> bool:
     oauth_server_key = (connection.get('config') or {}).get('oauth_server_key')
 
     try:
+        # Keep the address the client was registered with
+        redirect_uri = resolve_oauth_client_info(connection)['redirect_uris'][0]
+        request = SimpleNamespace(base_url=redirect_uri.split('/oauth/clients/')[0])
+
         if auth_type == 'oauth_2.1_static':
             # Static credentials: rebuild from admin-provided credentials + fresh metadata
             info = connection.get('info') or {}
